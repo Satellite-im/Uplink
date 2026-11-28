@@ -114,6 +114,7 @@ void main() {
     expect(noteIcon('The Codes tab is always there'), Lucide.keyRound);
     expect(noteIcon('Tap someone\'s picture or name in a space to open their profile.'), Lucide.circleUser, reason: 'a profile, though it says picture');
     expect(noteIcon('Windows: the app and its installer are signed'), Lucide.shieldCheck);
+    expect(noteIcon('Discord and the other networks: a sign-in that fails to reach a device is tried again'), Lucide.link, reason: 'a sign-in, not a signed installer');
     expect(noteIcon('Help and docs: step-by-step guides at gogho.st/docs'), Lucide.bookOpen);
     expect(noteIcon('Something nobody has a word for'), Lucide.sparkles);
     expect(LucideMore.headphones, isNotNull);

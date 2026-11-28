@@ -33,6 +33,20 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The launch splash plays the logo's film through once** (0.12.57, 2026-11-28; Matt: "make it so that the splash
+  screen loading plays at least once on loading all the way through"). The phone's splash went 0.9 s after the logo
+  was seen and at most 3 s after the app was ready, and the computer's as soon as the app had loaded, so the film (97
+  frames at 24 a second, about 4.1 s) was usually cut off part way round. `LogoLoop` (`lib/art/logo_loop.dart`)
+  listens to the film from its first frame and is whole once all 97 frames have been shown and the first has come
+  round again: counted in frames shown, not seconds, so a busy device that plays it late still shows all of it. The
+  phone's splash (`lib/ui/launch_gate.dart`) goes only once it is whole, even when the app was opened to show
+  something, and after `LaunchGate.longest` (8 s) whatever; the computer's (`lib/desktop/main.dart`) waits for it, 8 s
+  more at most, before the window gives way to the app. Done at once where the device asks for less motion or the film
+  can't be read. Tests: `test/logo_loop_test.dart`, `test/launch_gate_test.dart`.
+  - **What's New comes up again.** `appVersion` (`lib/ui/settings_panes.dart`) is what What's New compares with the
+    last version seen, and what Settings › About and feedback report; 0.12.55 and 0.12.56 went out still saying 0.12.54,
+    so neither showed its notes. A release now refuses an `appVersion` that isn't its version (`tool/lib/notes.mjs`,
+    `requireAppVersion`).
 - **A sign-in kept for the account reaches a device that was off or failed once** (0.12.56, 2026-11-28; GMFB-69,
   Matt: his second Mac had Discord switched on and stuck at "Sign in" while his phone was signed in). A device settles
   every network it finds no session of as off at its first start, and the sign-in sync (`lib/inbox/curl_sync.dart`)

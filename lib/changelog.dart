@@ -25,9 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.57', '2026-11-28', [
+    'The launch splash plays the Uplink logo all the way round once as the app opens, on your phone and your computer, where it often went part way through.',
+    'What\'s new comes up again after an update: the last two updates didn\'t show their notes, and Settings › About named the wrong version.',
+  ]),
   ReleaseNotes('0.12.56', '2026-11-28', [
     'Discord, Slack, Messenger and Instagram signed in on one device now reach your other devices, even one where the network was off only because it had never been used there.',
-    'A sign-in that fails to reach a device is tried again by itself, where it stayed at Sign in.',
+    'Discord and the other networks: a sign-in that fails to reach a device is tried again by itself, where it stayed at Sign in.',
   ]),
   ReleaseNotes('0.12.55', '2026-11-28', [
     'Pictures from Discord, Slack, X, Messenger, Instagram, LinkedIn, WhatsApp and Matrix come through whole: one that was still loading could fail with an error about renaming a file, or arrive broken.',

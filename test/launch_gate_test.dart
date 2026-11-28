@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/art/loading_logo.dart';
+import 'package:ghost_messaging/art/logo_loop.dart';
 import 'package:ghost_messaging/ui/launch_gate.dart';
 
 import 'support/drawn_ink.dart';
@@ -199,17 +201,71 @@ void main() {
     LaunchGate.hurry();
   });
 
+  // The film through once whatever (Matt, 2026-11-28: "make it so that the splash screen loading plays at least once on
+  // loading all the way through"): the app ready, the logo's least long gone, even opened to show something, the splash
+  // stays until the last of the film's frames has been shown.
+  testWidgets('the splash stays until the logo\'s film has played through once', (tester) async {
+    phone(tester);
+    final film = _Film();
+    final loop = LogoLoop.listening(ImageStream()..setCompleter(film));
+    final (gate, launch) = LaunchGate.forTest(loop: loop);
+    await tester.pumpWidget(gate);
+    await filmShown(tester, find.byType(RawImage));
+    await tester.pump();
+    final frame = (await tester.runAsync(() => createTestImage(width: 4, height: 4)))!;
+    addTearDown(frame.dispose);
+    launch.open(const _App());
+    launch.hurry();
+    await tester.pump();
+    // All but the film's last frame shown, and its first not yet back: the app is ready and long past its least.
+    for (var i = 0; i < LogoLoop.frames; i++) {
+      film.show(frame);
+    }
+    await tester.pump(const Duration(seconds: 2));
+    expect(loop.shown, LogoLoop.frames);
+    expect(launch.leaving, isFalse, reason: 'not before the film has come round to its first frame again');
+    expect(whole(tester), isTrue);
+    // Round to its first frame: the whole film has been shown, and the splash goes.
+    film.show(frame);
+    await tester.pump();
+    await tester.pump();
+    expect(loop.isWhole, isTrue);
+    expect(launch.leaving, isTrue);
+    await tester.pump(LaunchGate.fade);
+    await tester.pump(LaunchGate.fade);
+    expect(splash, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a film that never plays through doesn\'t leave the splash up for good', (tester) async {
+    phone(tester);
+    final loop = LogoLoop.listening(ImageStream()..setCompleter(_Film()));
+    final (gate, launch) = LaunchGate.forTest(loop: loop);
+    await tester.pumpWidget(gate);
+    await filmShown(tester, find.byType(RawImage));
+    launch.open(const _App());
+    await tester.pump();
+    await tester.pump(LaunchGate.longest - const Duration(milliseconds: 200));
+    expect(launch.leaving, isFalse);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(launch.leaving, isTrue);
+    expect(loop.isWhole, isFalse);
+    await tester.pump(LaunchGate.fade);
+    await tester.pump(LaunchGate.fade);
+    expect(splash, findsNothing);
+  });
+
   testWidgets('a logo that was never seen doesn\'t leave the splash up for good', (tester) async {
     phone(tester);
     final (gate, launch) = LaunchGate.forTest();
     await tester.pumpWidget(gate);
     launch.open(const _App());
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 2800));
+    await tester.pump(LaunchGate.longest - const Duration(milliseconds: 200));
     expect(launch.seenAt, isNull);
     expect(launch.leaving, isFalse);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(launch.leaving, isTrue, reason: 'three seconds after the app was under it, whatever else');
+    expect(launch.leaving, isTrue, reason: 'LaunchGate.longest after the app was under it, whatever else');
     await tester.pump(LaunchGate.fade);
     await tester.pump(LaunchGate.fade);
     expect(splash, findsNothing);
@@ -291,4 +347,14 @@ class _AppState extends State<_App> {
 class _Nothing extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async => throw FlutterError('no $key in this build');
+}
+
+/// A film the test shows frame by frame, as the pictures' cache would hand them out.
+class _Film extends ImageStreamCompleter {
+  /// Kept alive as the logo on the page keeps the real one: the loop leaving it doesn't let it go.
+  _Film() {
+    keepAlive();
+  }
+
+  void show(ui.Image image) => setImage(ImageInfo(image: image.clone()));
 }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../art/loading_logo.dart';
+import '../art/logo_loop.dart';
 
 /// A phone's loading splash (Matt, 2026-11-27: "also on the phone add a loading splash screen using the same logo"):
 /// the logo turning (lib/art/loading_logo.dart) on the page from the app's first frame, the app put under it as soon
@@ -22,13 +23,18 @@ import '../art/loading_logo.dart';
 /// timed from the app's start was seen for a blink. So its time runs from the frame the logo is first in, on a screen
 /// that has drawn.
 ///
+/// **The film is seen whole.** The splash goes only once the logo's film has played through at least once, all four
+/// seconds of it ([LogoLoop]; Matt, 2026-11-28: "make it so that the splash screen loading plays at least once on
+/// loading all the way through"), however soon the app is ready under it. Where the phone asks for less motion the
+/// logo stands still and there is no film to wait for.
+///
 /// **The app loads under it.** The app is put under the splash the moment it can be, and draws its first page
 /// there (the heaviest frames it has, and the list filling in), so what the splash leaves is the app as it stands,
 /// not as it is still arriving. Nothing under the splash can be pressed or read out until it starts to go.
 ///
 /// **Never in the way of somewhere to go.** Opened to show something (a notification pressed, something shared in, a
-/// link), the app says so ([LaunchGate.hurry]) and the splash goes at once. And whatever happens or doesn't, it is
-/// gone [LaunchGate.longest] after the app is under it.
+/// link), the app says so ([LaunchGate.hurry]) and the splash doesn't wait out [LaunchGate.least]; it still lets the
+/// film play through once. And whatever happens or doesn't, it is gone [LaunchGate.longest] after the app is under it.
 class PhoneSplash extends StatelessWidget {
   const PhoneSplash({super.key, this.onShown});
 
@@ -83,8 +89,9 @@ class LaunchGate extends StatefulWidget {
   static const settle = Duration(milliseconds: 200);
 
   /// The longest the splash stays once the app is under it, whatever has or hasn't happened: a logo that was never
-  /// seen (no screen yet, as when the app is started with none) doesn't leave it up for good.
-  static const longest = Duration(seconds: 3);
+  /// seen (no screen yet, as when the app is started with none), or a film that stalled, doesn't leave it up for good.
+  /// Past the film's four seconds and the reading before them ([LogoLoop.longest]).
+  static const longest = LogoLoop.longest;
 
   static LaunchHandle? _up;
 
@@ -93,6 +100,8 @@ class LaunchGate extends StatefulWidget {
     final launch = LaunchHandle._(least);
     _up = launch;
     runApp(LaunchGate._(launch));
+    // The film is listened to from the frame the logo is put on the page in: the splash waits for it to go round once.
+    launch._play(LogoLoop.start(moving: !PlatformDispatcher.instance.accessibilityFeatures.disableAnimations));
     // A frame of the app's is on the screen: before that, nothing of the splash has been seen however long ago it
     // was built.
     unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) => launch._drawn()));
@@ -103,10 +112,12 @@ class LaunchGate extends StatefulWidget {
   static void hurry() => _up?.hurry();
 
   /// For a test: the gate itself, to pump, and its handle. The screen counts as drawn from the start unless
-  /// [drawn] says not, and then from [LaunchHandle.screenDrawn].
+  /// [drawn] says not, and then from [LaunchHandle.screenDrawn]. The film counts as played through unless [loop] is
+  /// one still going.
   @visibleForTesting
-  static (Widget, LaunchHandle) forTest({Duration least = least, bool drawn = true}) {
+  static (Widget, LaunchHandle) forTest({Duration least = least, bool drawn = true, LogoLoop? loop}) {
     final launch = LaunchHandle._(least);
+    launch._play(loop ?? LogoLoop.done());
     if (drawn) launch._drawn();
     return (LaunchGate._(launch), launch);
   }
@@ -185,7 +196,8 @@ class LaunchHandle extends ChangeNotifier {
   Future<void> get left => _left.future;
   final Completer<void> _left = Completer<void>();
 
-  bool _screen = false, _hurried = false, _settled = false, _had = false;
+  bool _screen = false, _hurried = false, _settled = false, _had = false, _played = false;
+  LogoLoop? _loop;
   bool? _there;
   Timer? _settling, _having, _giveUp;
 
@@ -222,6 +234,15 @@ class LaunchHandle extends ChangeNotifier {
     }
   }
 
+  /// The film the splash waits for: it goes only once this has played through ([LogoLoop.whole]).
+  void _play(LogoLoop loop) {
+    _loop = loop;
+    unawaited(loop.whole.then((_) {
+      _played = true;
+      _consider();
+    }));
+  }
+
   /// [app] under the splash, from now on; the splash goes once the app has settled there and the logo has been seen
   /// for its least (already, where the reading took longer than that).
   void open(Widget app) {
@@ -236,7 +257,8 @@ class LaunchHandle extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The app has somewhere to go: the splash doesn't wait for the logo's least.
+  /// The app has somewhere to go: the splash doesn't wait for the logo's least, though it still lets the film play
+  /// through once.
   void hurry() {
     if (_hurried) return;
     _hurried = true;
@@ -244,7 +266,7 @@ class LaunchHandle extends ChangeNotifier {
   }
 
   void _consider() {
-    if (_app != null && _settled && (_had || _hurried)) _leave();
+    if (_app != null && _settled && (_had || _hurried) && _played) _leave();
   }
 
   void _leave() {
@@ -258,6 +280,7 @@ class LaunchHandle extends ChangeNotifier {
     for (final timer in [_settling, _having, _giveUp]) {
       timer?.cancel();
     }
+    _loop?.cancel();
     if (identical(LaunchGate._up, this) && !_leaving) LaunchGate._up = null;
   }
 

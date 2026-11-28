@@ -12,6 +12,7 @@ import '../games/game_activity.dart';
 import '../accent.dart';
 import '../account/account.dart';
 import '../app_lock/app_lock.dart';
+import '../art/logo_loop.dart';
 import '../app_state.dart';
 import '../kit/settings_css.dart';
 import '../looks.dart';
@@ -162,6 +163,10 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   await AppLock.start(state, folder: store.dir, keychain: store.keychain);
   final step = ValueNotifier<SplashStep>((words: 'Starting Uplink', progress: null));
   runApp(_SplashApp(sheet: accents.of(state), state: state, step: step));
+  // The logo's film, listened to from its first frame: the splash goes only once it has played through once
+  // (lib/art/logo_loop.dart; Matt, 2026-11-28: "make it so that the splash screen loading plays at least once on loading
+  // all the way through"), however quick the loading. Still where the computer asks for less motion.
+  final logoLoop = LogoLoop.start(moving: !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations);
   // The app's own updates, looked for before anything else, as Discord does: a version found is brought down and
   // restarted into from the splash. Offline, or with nothing new, the app opens as it is and goes on looking every few
   // hours. A Mac swaps in the Mac's zip; Windows runs the new installer from gogho.st, silently; Linux swaps in the
@@ -240,6 +245,9 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   });
   // Loaded: the window its own size again, and the app in it; on its own with no username yet, the small window for
   // signing up or in (lib/desktop/window_size.dart; Matt, 2026-11-20: "make the sign up / sign in window smaller").
+  // The film through once first, or [LogoLoop.longest] more at most where it stalled.
+  await logoLoop.whole.timeout(LogoLoop.longest, onTimeout: () {});
+  logoLoop.cancel();
   await leaveSplashWindow(compact: alone && state.choice('me_username', '').isEmpty);
   runApp(DesktopApp(sheet: sheet, state: state, link: link, calls: calls, store: store, envPeers: envPeers, updates: macUpdates, accents: accents));
 }

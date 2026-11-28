@@ -26,8 +26,13 @@
   - The look is /uplink.css, shared with every page: black and white, slanted display type, sticker cards, the needle.
   - Every picture of the app is the app, drawn in HTML by the kit in site/mock. The hero is a foldable phone in 3D
     (site/hero3d.js, from site-src/hero3d) with the app on its screens, lifted apart into its layers and drawn back.
-  - The space pictures under /art/space/ are Matt's to make; until they are there each slot shows the CSS starfield
-    (every <img> there removes itself on error).
+  - The space pictures under /art/space/ are Matt's to make. Only the hero's is there (Matt, 2026-11-28: "use the
+    "new hero" hero image from the desktop for the hero on the website as well, remove the rest of the hero
+    background images I'm going to slowly replace them"): every other slot stands without its <img>, showing the
+    CSS starfield, with a comment naming the picture it waits for. One is put back as uplink.css has it ("A space
+    picture's slot"): an <img> that removes itself on error.
+  - The logo is in the bar and not in the hero as well (Matt, the same day: "remove the duplicate UPLINK logo
+    that's in the hero it's enough to have it only in the navbar").
   - Icons are Lucide's (ISC licence), inline. The display face is Saira (OFL), from Google Fonts; no scripts from
     anywhere else.
 -->
@@ -66,7 +71,6 @@
   @media (max-width: 940px) { .hero .u-wrap { grid-template-columns: minmax(0, 1fr); padding-top: 2.5rem; min-height: 0; } }
   .hero .u-needle { left: 64%; height: 135%; width: 2px; opacity: .55; z-index: 0; }
   @media (max-width: 940px) { .hero .u-needle { left: 93%; height: 30%; bottom: auto; top: -4%; transform-origin: 50% 0; opacity: .4; } }
-  .hero-logo { width: clamp(9rem, 22vw, 13.5rem + var(--u-wide) * .08); height: auto; margin: 0 0 1.6rem -.4rem; filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 18px 40px rgba(0,0,0,.6)); }
   /* On a wide screen the hero's words are larger and its lines longer (--u-wide, in uplink.css). */
   .hero .u-h1 { font-size: clamp(2.5rem, 5.6vw, 4.6rem + var(--u-wide) * .03); margin-top: 1.3rem; }
   .hero .u-lede { font-size: clamp(1.05rem, 2.1vw, 1.2rem + var(--u-wide) * .006); max-width: calc(36rem + var(--u-wide) * .2); }
@@ -233,7 +237,6 @@
   <i class="u-needle u-needle--glow" aria-hidden="true"></i>
   <div class="u-wrap">
     <div>
-      <img class="hero-logo" src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink">
       <span class="u-tag"><b id="now">New</b><span>Private by design</span></span>
       <h1 class="u-h1">Private text, voice and video. <em>In full quality.</em></h1>
       <p class="u-lede">Chats and calls with friends are sealed on your device before they leave it, so our server passes them along and can't read them. Voice at up to 510 kb/s stereo, video up to 4K, and files sent whole, tens of gigabytes at a time. On your phone and your computer.</p>
@@ -503,11 +506,11 @@
 
 <section id="features">
   <div class="head">
-    <div class="u-slot u-slot--bg u-slot--fade u-stars"><img class="u-slot-img" src="/art/space/messages.webp" alt="" loading="lazy" onerror="this.remove()"></div>
+    <div class="u-slot u-slot--bg u-slot--fade u-stars"><!-- waits for its new picture, /art/space/messages.webp --></div>
     <div class="u-wrap u-center">
       <span class="u-kicker">More than a messenger</span>
       <h2 class="u-h2">Share files, sync folders, <em style="display:inline-block">record every voice.</em></h2>
-      <p class="u-sub">Uplink also does the jobs you'd open another app for, and keeps them as private as your chats. Each one plays below.</p>
+      <p class="u-sub" style="text-wrap:balance">Uplink also does the jobs you'd open another app for, and keeps them as private as your chats.</p>
     </div>
   </div>
   <div class="u-wrap after-head">
@@ -719,7 +722,7 @@
 </section>
 
 <section class="calls u-night u-stars" id="calls">
-  <div class="u-slot u-slot--bg u-night"><img class="u-slot-img" src="/art/space/calls.webp" alt="" loading="lazy" onerror="this.remove()"></div>
+  <div class="u-slot u-slot--bg u-night"><!-- waits for its new picture, /art/space/calls.webp --></div>
   <div class="u-wrap split">
     <div>
       <span class="u-kicker">Voice and video</span>
@@ -962,7 +965,7 @@
 <section class="u-section" id="desktop">
   <div class="u-wrap split">
     <div class="u-slot u-stars u-night deskart" aria-hidden="true">
-      <img class="u-slot-img" src="/art/space/desktop.webp" alt="" loading="lazy" onerror="this.remove()">
+      <!-- waits for its new picture, /art/space/desktop.webp -->
       <div class="window">
         <div class="chrome"><i></i><i></i><i></i></div>
         <div class="gm gm-fit" data-mock="wide" style="--w:750;--h:832">
@@ -1109,7 +1112,7 @@
 
 <section id="privacy">
   <div class="head">
-    <div class="u-slot u-slot--bg u-slot--fade u-stars"><img class="u-slot-img" src="/art/space/privacy.webp" alt="" loading="lazy" onerror="this.remove()"></div>
+    <div class="u-slot u-slot--bg u-slot--fade u-stars"><!-- waits for its new picture, /art/space/privacy.webp --></div>
     <div class="u-wrap u-center">
       <span class="u-kicker">Private by default</span>
       <h2 class="u-h2">Nothing goes <em>where it shouldn't.</em></h2>
