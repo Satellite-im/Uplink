@@ -32,6 +32,8 @@ import 'emoji.dart';
 import 'settings.dart';
 import 'store.dart';
 import '../l10n/words.dart';
+import '../analytics/analytics.dart';
+import '../ui/settings_panes.dart' show appVersion;
 
 /// Uplink in a web page (Matt: "the full web client"; docs/OPEN_NETWORK.md, part 6): one more device of an
 /// account, running as a computer with no phone linked does ([Sms.standalone], lib/standalone), on the same calls
@@ -216,6 +218,8 @@ Future<void> _start(Browser b) async {
   if (webFiles) unawaited(FilesStore.instance.start());
   SpaceGroups.instance.start(state);
   watchForRemoval(b);
+  // Usage events to PostHog, under the username (lib/analytics), as the app's own start does (lib/main.dart).
+  Analytics.instance.start(state, appVersion: appVersion);
   runApp(WebApp(state: state, accents: accents));
 }
 
@@ -288,6 +292,7 @@ class WebApp extends StatelessWidget {
             title: 'Uplink',
             color: const Color(0xFF4F5BD5),
             debugShowCheckedModeBanner: false,
+            navigatorObservers: [AnalyticsWatch()],
             pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) => PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
             builder: (context, child) {
               final wide = MediaQuery.sizeOf(context).width >= AppShell.wideAt;

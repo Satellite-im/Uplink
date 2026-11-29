@@ -12,6 +12,7 @@ import 'package:ghost_messaging/files/files_model.dart';
 import 'package:ghost_messaging/me/picture_make.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
+import 'package:ghost_messaging/ui/circles/circle_face.dart' show CircleFace, CircleFulls, pictureWidthOf;
 import 'package:ghost_messaging/ui/circles/circle_picture.dart';
 import 'package:image/image.dart' as img;
 
@@ -72,6 +73,26 @@ Uint8List logo(int side) {
   return Uint8List.fromList(img.encodePng(im));
 }
 
+/// A round badge that fills its square: grain on a dark disc with a gold rim, and nothing at all outside the disc, as
+/// a round logo is saved (its corners clear). [inset] leaves that much of the square's half clear inside the round too.
+Uint8List badge(int side, {double inset = 0}) {
+  final r = Random(7);
+  final im = img.Image(width: side, height: side, numChannels: 4);
+  final most = side / 2 * (1 - inset);
+  for (final p in im) {
+    final dx = p.x + 0.5 - side / 2, dy = p.y + 0.5 - side / 2;
+    final d = sqrt(dx * dx + dy * dy);
+    final n = 30 + r.nextInt(40);
+    final rim = d > most * 0.93;
+    p
+      ..r = rim ? 200 + r.nextInt(40) : n
+      ..g = rim ? 140 + r.nextInt(30) : n
+      ..b = rim ? 30 : n
+      ..a = d <= most ? 255 : 0;
+  }
+  return Uint8List.fromList(img.encodePng(im));
+}
+
 img.Image shown(String b64) => img.decodeImage(base64.decode(b64))!;
 bool isJpeg(List<int> b) => b.length > 2 && b[0] == 0xFF && b[1] == 0xD8;
 bool isPng(List<int> b) => b.length > 3 && b[0] == 0x89 && b[1] == 0x50;
@@ -118,6 +139,54 @@ void main() {
       expect(d.getPixel(d.width ~/ 2, d.height ~/ 2).a, 255);
       final small = shown((await circlePictureOf(art(100, 100)))!);
       expect([small.width, small.height], [100, 100], reason: 'no larger than it is');
+    });
+
+    test('a round logo with clear corners is as sharp as a photo: 256 across, where its PNG fitted at 128 or 72', () async {
+      // Matt, 2026-11-29: "the space logos are uploading at a low resolution". A face is round wherever it is drawn,
+      // so what is clear outside the round is never seen, and is no reason to keep the picture as a PNG.
+      final face = (await circlePictureOf(badge(1024)))!;
+      expect(isJpeg(base64.decode(face)), isTrue, reason: 'its corners are not seen: a photo, as far as a face goes');
+      expect([shown(face).width, shown(face).height], [256, 256]);
+      expect(face.length, lessThanOrEqualTo(circlePictureMax));
+      final light = (await circlePictureOf(badge(1024), most: circlePictureMax ~/ 3))!;
+      expect(isJpeg(base64.decode(light)), isTrue);
+      expect(shown(light).width, greaterThanOrEqualTo(160), reason: 'and in a third of the room, where the PNG was 72 across');
+      // Its middle is the badge's grain, not the black a clear corner becomes.
+      final mid = shown(face).getPixel(128, 128);
+      expect(mid.r > 15 && mid.r < 90, isTrue, reason: 'r${mid.r}');
+
+      // Clear inside the round too (a badge smaller than the window): seen through there, so its ground is kept.
+      final small = (await circlePictureOf(badge(1024, inset: 0.25)))!;
+      expect(isPng(base64.decode(small)), isTrue, reason: 'a JPEG would put a black ring round it');
+      // A banner is not round: what is clear at its corners is seen, and kept.
+      final wide = img.Image(width: 900, height: 300, numChannels: 4);
+      for (final p in wide) {
+        p
+          ..r = 40
+          ..g = 90
+          ..b = 160
+          ..a = (p.x < 30 && p.y < 30) ? 0 : 255;
+      }
+      expect(isPng(base64.decode((await circleBannerOf(Uint8List.fromList(img.encodePng(wide))))!)), isTrue);
+    });
+
+    test('a face is drawn from the full picture wherever its stand-in has fewer pixels than it is drawn with', () async {
+      // A stand-in says how wide it is in its first bytes, PNG or JPEG.
+      // A badge with a clear ring inside the round, in the little room a full circle has left: a small PNG.
+      final jpeg = (await circlePictureOf(art(1200, 1200)))!, png = (await circlePictureOf(badge(1024, inset: 0.25), most: circlePictureMax ~/ 3))!;
+      expect(pictureWidthOf(base64.decode(jpeg)), 256);
+      expect(isPng(base64.decode(png)), isTrue);
+      expect(pictureWidthOf(base64.decode(png)), shown(png).width);
+      expect(shown(png).width, lessThan(152), reason: 'grain can\'t be made small as a PNG');
+      expect(pictureWidthOf(Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8])), isNull);
+
+      // A circle's settings on a computer draw its face 76 points across: 152 pixels. That was always the stand-in
+      // (under 160), however small the stand-in was.
+      expect(CircleFace.sharpTo(jpeg), 256);
+      expect(152 <= CircleFace.sharpTo(jpeg), isTrue, reason: 'sharp from a stand-in of 256');
+      expect(152 <= CircleFace.sharpTo(png), isFalse, reason: 'not from one of ${shown(png).width}: the full picture is asked for');
+      expect(88 <= CircleFace.sharpTo(png), shown(png).width >= 88, reason: 'nor a list\'s 44 points, where it has fewer than 88');
+      expect(CircleFace.sharpTo('not a picture'), CircleFulls.fullFrom, reason: 'unread, the old rule stands');
     });
 
     test('a lighter one, for a circle with little room left, is the same part in a third of the characters', () async {

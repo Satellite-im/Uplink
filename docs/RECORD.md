@@ -686,6 +686,19 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   circle's settings, each with its cut on the relay and in the app's cache at the picture's own size (3000 by 1000,
   2000 by 2000) and no temporary file left behind; and with the relay stopped, a banner set from its stand-in once
   the two minutes were up. Not tried on a Mac, which is where he met the refusal, nor on an iPhone.
+  - **A round logo's picture was still soft** (0.12.66, 2026-11-29; Matt, with a circle's settings on a computer:
+    "the space logos are uploading at a low resolution"). Two things together. A logo saved round has clear corners,
+    and any clear pixel made its stand-in a PNG, which for a logo with grain in it fits the manifest at 128 pixels
+    across, or 72 in the lighter one a full circle takes, against a JPEG's 256. And a face was drawn from the stand-in
+    whenever it was 160 pixels or fewer, whatever the stand-in's own size: a circle's settings draw it 76 points
+    across, which is 152 pixels on a computer. Now what is clear outside a face's round is not counted
+    (`pictureStandIn(round:)`, `_seeThrough`: a face is round wherever it is drawn, so the corners are never seen; clear
+    inside the round still keeps the PNG, and a banner is as before), and a face is drawn from the full picture
+    whenever it has more pixels than its stand-in does (`CircleFace.sharpTo`, `pictureWidthOf`, read from the
+    stand-in's first bytes), so a circle whose picture was set before is sharp without choosing it again, wherever its
+    full copy is. In a browser, which keeps no files, such a picture is soft until it is chosen again. Tests:
+    circle_picture_test (a round badge with clear corners, and one clear inside the round; the width read from a PNG
+    and a JPEG; 152 pixels from a stand-in of 256 and from a smaller one).
 - **Looks and their packs** (0.12.50; `lib/looks.dart`, `lib/app_state.dart`, `lib/packs/resource_pack.dart`,
   `lib/ui/resource_packs_ui.dart`, `lib/ui/look_picker.dart`, the look blocks in `assets/css/app.css`; Matt, 2026-11-27, of
   0.12.48 on his phone: "I see the runestone theme but I wanted it to use the duckscape look", then "I think we should

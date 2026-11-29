@@ -188,9 +188,27 @@ Future<ui.Image> _decodedFor(Uint8List bytes, ui.Rect? crop, double shape, doubl
 }
 
 /// Whether any of [rgba]'s pixels can be seen through: a logo on no ground, which a JPEG would put on black.
-bool _seeThrough(ByteData rgba) {
-  for (var i = 3; i < rgba.lengthInBytes; i += 4) {
-    if (rgba.getUint8(i) < 250) return true;
+///
+/// [round]: the picture, [width] by [height], is only ever drawn under a round window (a circle's face), so what is
+/// clear outside that round is never seen and is not counted. A round logo with clear corners is as good as a photo
+/// there, and counting its corners made its stand-in a PNG, which fits a circle's manifest at 128 pixels across, or 72
+/// where there is little room, against a JPEG's 256 (Matt, 2026-11-29: "the space logos are uploading at a low
+/// resolution"). The round is taken a little in from the square's edge, where a round logo's own soft rim is.
+bool _seeThrough(ByteData rgba, {int width = 0, int height = 0, bool round = false}) {
+  if (!round || width <= 0 || height <= 0 || rgba.lengthInBytes < width * height * 4) {
+    for (var i = 3; i < rgba.lengthInBytes; i += 4) {
+      if (rgba.getUint8(i) < 250) return true;
+    }
+    return false;
+  }
+  final cx = width / 2, cy = height / 2;
+  final r = (cx < cy ? cx : cy) * 0.97, r2 = r * r;
+  for (var y = 0; y < height; y++) {
+    final dy = y + 0.5 - cy;
+    for (var x = 0; x < width; x++) {
+      final dx = x + 0.5 - cx;
+      if (dx * dx + dy * dy <= r2 && rgba.getUint8((y * width + x) * 4 + 3) < 250) return true;
+    }
   }
   return false;
 }
@@ -199,7 +217,10 @@ bool _seeThrough(ByteData rgba) {
 /// high, as base64 of at most [most] characters, at the largest of [widths] (pixels across, largest first) that fits.
 /// A JPEG, at the best of [qualities] that fits; a PNG where the part kept can be seen through, so a logo keeps its
 /// ground. Never made larger than the part kept is. Null where it can't be read or nothing fits.
-Future<String?> pictureStandIn(Uint8List bytes, {ui.Rect? crop, required double shape, required List<int> widths, List<int> qualities = const [84, 74, 64, 54], required int most}) async {
+///
+/// [round]: it is drawn under a round window alone (a circle's face), so only what can be seen through inside that
+/// round makes it a PNG ([_seeThrough]); what is clear outside it is black in the JPEG, where nobody sees it.
+Future<String?> pictureStandIn(Uint8List bytes, {ui.Rect? crop, required double shape, required List<int> widths, List<int> qualities = const [84, 74, 64, 54], required int most, bool round = false}) async {
   ui.Image? image;
   try {
     image = await _decodedFor(bytes, crop, shape, widths.first * 2.0);
@@ -217,7 +238,7 @@ Future<String?> pictureStandIn(Uint8List bytes, {ui.Rect? crop, required double 
       try {
         final rgba = await made.toByteData(format: ui.ImageByteFormat.rawRgba);
         if (rgba == null) continue;
-        if (_seeThrough(rgba)) {
+        if (_seeThrough(rgba, width: width, height: height, round: round)) {
           final png = await made.toByteData(format: ui.ImageByteFormat.png);
           if (png == null) continue;
           final b64 = base64.encode(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));

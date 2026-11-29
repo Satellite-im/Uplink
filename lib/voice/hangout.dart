@@ -94,6 +94,7 @@ class HangoutRoom extends ChangeNotifier {
     _loadVotes();
     _loadReactions();
     _loadUnsaid();
+    _loadUsernames();
   }
 
   /// The most messages a device keeps of one space's chat, and hands over to one that asks what it missed.
@@ -282,6 +283,32 @@ class HangoutRoom extends ChangeNotifier {
   /// The username each install here has said it goes by, kept after it leaves: one person's phone and paired computer
   /// are two installs here under one username.
   final Map<String, String> usernames = {};
+
+  /// The most usernames kept of one space, the newest heard last.
+  static const usernamesKept = 500;
+
+  /// Takes [username] as what [from] goes by, and keeps it for the next visit (Matt, 2026-11-29: "I'm unable to send a
+  /// friend request to this user, and they can't send one to me"): a card opened on someone who is not in the space
+  /// just now knew no username, so it offered no friend request. Kept with the polls' votes, under a key of its own.
+  void _heardUsername(String from, String username) {
+    if (usernames[from] == username) return;
+    usernames.remove(from);
+    usernames[from] = username;
+    while (usernames.length > usernamesKept) {
+      usernames.remove(usernames.keys.first);
+    }
+    final s = store;
+    if (s is HangoutVotesStore) (s as HangoutVotesStore).keepVotes('${channel.chatRoom}:n', jsonEncode(usernames));
+  }
+
+  void _loadUsernames() {
+    final s = store;
+    if (s is! HangoutVotesStore) return;
+    try {
+      final kept = jsonDecode((s as HangoutVotesStore).votesOf('${channel.chatRoom}:n') ?? '{}');
+      if (kept is Map) usernames.addAll({for (final e in kept.entries) if (e.value is String && (e.value as String).isNotEmpty) '${e.key}': e.value as String});
+    } catch (_) {}
+  }
 
   /// Whether [m] mentions the person on this device: this install, or another install of theirs (their phone, their
   /// computer), known by saying the same username as this one does (Matt, 2026-11-19: "Add mentions support to spaces
@@ -1355,7 +1382,7 @@ class HangoutRoom extends ChangeNotifier {
             circle: channel.blend ? BlendTag.fromJson(m['cb']) : null);
         final tag = channel.blend ? BlendTag.fromJson(m['cb']) : null;
         if (tag != null) blendTags[from] = tag;
-        if (m['u'] is String && (m['u'] as String).isNotEmpty) usernames[from] = m['u'] as String;
+        if (m['u'] is String && (m['u'] as String).isNotEmpty) _heardUsername(from, m['u'] as String);
         notifyListeners();
         // Come in asking who is here (a person's second device, whom the relay announces to nobody): told, once.
         if (m['q'] == true) _greet(from);

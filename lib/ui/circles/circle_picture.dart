@@ -67,8 +67,11 @@ class CirclePick {
 
 /// [bytes] as a circle's picture's stand-in: the part chosen ([crop]: the middle square where none is), base64, at
 /// most [most] characters ([circlePictureMax] where not said). Null where it can't be read.
+///
+/// A face is round wherever it is drawn (CircleFace), so a logo whose corners alone are clear is kept as a photo is
+/// (`round`): its stand-in was a PNG a quarter of the size, and a face up to 160 pixels across was drawn from it.
 Future<String?> circlePictureOf(Uint8List bytes, {ui.Rect? crop, int most = circlePictureMax}) =>
-    pictureStandIn(bytes, crop: crop, shape: 1, widths: const [circleFaceSide, 224, 192, 160, 128, 96, 72, 56, 40], most: most);
+    pictureStandIn(bytes, crop: crop, shape: 1, widths: const [circleFaceSide, 224, 192, 160, 128, 96, 72, 56, 40], most: most, round: true);
 
 /// [bytes] as a circle's banner's stand-in: the band chosen ([crop]: the middle band where none is), base64, at most
 /// [most] characters ([circleBannerMax] where not said). Null where it can't be read.

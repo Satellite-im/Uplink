@@ -174,4 +174,21 @@ void main() {
     expect(asked, 1);
     await mine.close();
   });
+
+  test('a username said in a space is still known after they leave, and on the next visit, so their card can ask them to be friends', () async {
+    final hub = _Hub();
+    final c = VoiceChannel.make('General', kind: SpaceKind.text);
+    final store = MemoryHangoutStore();
+    final mine = HangoutRoom(channel: c, route: _Route(hub, 'me-id'), name: 'Sam', store: store);
+    await mine.open();
+    final beau = _Route(hub, 'beau-id');
+    await beau.join(c.chatRoom, c.chatToken);
+    beau.send(c.chatRoom, NetCrypto.seal(c.key, utf8.encode(jsonEncode({'t': 'hi', 'n': 'Beau', 'u': 'beau_1'}))));
+    await _until(() => mine.usernames['beau-id'] == 'beau_1');
+    await mine.close();
+    // Another visit, with Beau away: nobody is present, and the username is there.
+    final again = HangoutRoom(channel: c, route: _Route(hub, 'me-id'), name: 'Sam', store: store);
+    expect(again.present, isEmpty);
+    expect(again.usernames['beau-id'], 'beau_1');
+  });
 }

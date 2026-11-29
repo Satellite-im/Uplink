@@ -93,14 +93,46 @@ LucideIcon spaceKindIcon(SpaceKind kind) => switch (kind) {
       SpaceKind.open => Lucide.compass,
     };
 
+/// How many pixels across a picture is, read from its first bytes: a PNG's or a JPEG's (what a circle's stand-in is);
+/// null for anything else.
+int? pictureWidthOf(Uint8List b) {
+  // A PNG: its signature, then its header's width.
+  if (b.length >= 24 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+  // A JPEG: its first start-of-frame (C0 to CF, but for C4, C8 and CC) says how tall, then how wide.
+  if (b.length >= 4 && b[0] == 0xFF && b[1] == 0xD8) {
+    var i = 2;
+    while (i + 8 < b.length) {
+      if (b[i] != 0xFF) {
+        i++;
+        continue;
+      }
+      final m = b[i + 1];
+      if (m == 0xFF) {
+        i++;
+      } else if (m == 0x01 || (m >= 0xD0 && m <= 0xD9)) {
+        i += 2;
+      } else if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+        return (b[i + 7] << 8) | b[i + 8];
+      } else {
+        i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+      }
+    }
+  }
+  return null;
+}
+
 /// Circles' pictures at full size on this device (Circle.pictureFile; Matt, 2026-11-27: "upload at full resolution"):
 /// the part of the picture chosen, cut at the picture's own resolution, kept on the relay under the circle's seed as
-/// its banner's is. A face drawn with more pixels than its stand-in is sharp at ([fullFrom]) asks for it here: it is
+/// its banner's is. A face drawn with more pixels than its stand-in has ([CircleFace.sharpTo]) asks for it here: it is
 /// brought down once, and the faces showing are told when it has come.
 class CircleFulls extends ChangeNotifier {
   static final CircleFulls instance = CircleFulls();
 
-  /// A face this many pixels across or fewer is drawn from the stand-in, which is that sharp or sharper.
+  /// Where a stand-in's own size can't be read, a face this many pixels across or fewer is drawn from it. Until
+  /// 0.12.64 this was the rule for every face, whatever its stand-in: a stand-in is 256 pixels across at best, but
+  /// one that had to shrink to fit its circle's manifest is 128, 72 or fewer, and a face of 152 pixels (the 76 points
+  /// of a circle's settings on a computer) was drawn from that (Matt, 2026-11-29: "the space logos are uploading at a
+  /// low resolution").
   static const fullFrom = 160;
 
   final Set<String> _asked = {};
@@ -150,6 +182,7 @@ class CircleFace extends StatelessWidget {
   final bool ringed;
 
   static final Map<String, Uint8List?> _pictures = {};
+  static final Map<String, int?> _widths = {};
 
   /// The last few pictures drawn, decoded: kept to 32, the oldest let go, as each change of a circle's picture would
   /// otherwise add one (of up to 24 KB) for as long as the app runs.
@@ -162,16 +195,29 @@ class CircleFace extends StatelessWidget {
     try {
       got = base64.decode(b64);
     } catch (_) {}
-    if (_pictures.length >= 32) _pictures.remove(_pictures.keys.first);
+    if (_pictures.length >= 32) {
+      final oldest = _pictures.keys.first;
+      _pictures.remove(oldest);
+      _widths.remove(oldest);
+    }
     return _pictures[b64] = got;
+  }
+
+  /// How many pixels across a face can be drawn from the stand-in [b64] and still be sharp: as many as the stand-in
+  /// has ([CircleFulls.fullFrom] where that can't be read). A face drawn larger asks for the circle's full picture.
+  static double sharpTo(String b64) {
+    final bytes = _bytes(b64);
+    final width = bytes == null ? null : (_widths.containsKey(b64) ? _widths[b64] : (_widths[b64] = pictureWidthOf(bytes)));
+    return (width == null || width <= 0 ? CircleFulls.fullFrom : width).toDouble();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Drawn large, and the circle has its picture at full size: drawn again when that has come.
+    // Drawn with more pixels than its stand-in has, and the circle has its picture at full size: drawn from that,
+    // and drawn again when it has come.
     final pixels = size * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 1);
     final c = circle;
-    if (c == null || picture == null || pixels <= CircleFulls.fullFrom || c.pictureFile == null) return _face(context, null, pixels);
+    if (c == null || picture == null || c.pictureFile == null || pixels <= sharpTo(picture!)) return _face(context, null, pixels);
     return ListenableBuilder(listenable: CircleFulls.instance, builder: (context, _) => _face(context, CircleFulls.instance.of(c), pixels));
   }
 

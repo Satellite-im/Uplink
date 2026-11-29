@@ -220,7 +220,7 @@ class Analytics {
     'Draggable', 'DragTarget', 'LongPressDraggable', 'ReorderableListView', 'Tooltip', 'Text', 'RichText',
     'DefaultTextStyle', 'IconTheme', 'Image', 'HapticTarget', 'HapticsProvider', 'GlassBackdrop', 'FieldSlot',
     'PageStorage', 'Title', 'Semantics', 'ExcludeSemantics', 'MergeSemantics', 'Offstage', 'TickerMode',
-    'AnimatedList', 'SliverList', 'Overlay', 'Directionality',
+    'AnimatedList', 'SliverList', 'Overlay', 'OverlayPortal', 'Directionality',
   };
 
   static bool _isPlumbing(String name) =>

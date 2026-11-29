@@ -125,7 +125,8 @@ _Ghost _ghostOf(ProfileSubject who) {
   final me = (who.id.isNotEmpty && (who.id == Net.instance.id || who.id == who.room?.me)) || (user.isNotEmpty && myName != null && tidyHandle(user) == myName);
   return _Ghost(
     id: who.id.isNotEmpty ? who.id : (buddy?.id ?? ''),
-    username: buddy?.username ?? here?.username ?? (me ? (myName ?? '') : tidyHandle(user)),
+    // Someone not in the space just now is still known by the username they said here before (HangoutRoom.usernames).
+    username: buddy?.username ?? here?.username ?? (who.id.isNotEmpty && !me ? who.room?.usernames[who.id] : null) ?? (me ? (myName ?? '') : tidyHandle(user)),
     name: me ? Me.instance.shownName : (buddy?.shown ?? (here?.name.isNotEmpty == true ? here!.name : who.name)),
     buddy: buddy,
     status: me ? Me.instance.status : (buddy?.status.isNotEmpty == true ? buddy!.status : (here?.status ?? '')),

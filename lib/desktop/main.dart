@@ -34,6 +34,7 @@ import 'ui/desk_title_bar.dart';
 import 'ui/launch_splash.dart';
 import 'window_size.dart';
 import '../ui/settings_panes.dart' show appVersion;
+import '../analytics/analytics.dart';
 import 'desk.dart';
 import 'link/link.dart';
 import 'platform.dart';
@@ -229,6 +230,8 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   // folder beside everything else this computer keeps: GHOST_DESK_DIR's when it is set, as the store's is.
   InstalledPlugins.instance = InstalledPlugins(root: Directory('${store.dir.path}${PlatformInfo.pathSeparator}plugins'));
   await InstalledPlugins.instance.load(state, appVersion: appVersion);
+  // Usage events to PostHog, under the username (lib/analytics), as the phone's start does (lib/main.dart).
+  Analytics.instance.start(state, appVersion: appVersion);
   // Which plugins are on, synced across the Uplink account's devices (GMFB-9: lib/plugins/plugin_sync.dart): the
   // person's switches heard from here on; the account's list is met once the relay is reached.
   PluginSync.instance.start(state);
@@ -408,7 +411,7 @@ class _DesktopAppState extends State<DesktopApp> {
             navigatorKey: _navigator,
             pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) => PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
             // Each page that opens asks for a look for a newer version, as on the phone.
-            navigatorObservers: [UpdateWatch()],
+            navigatorObservers: [UpdateWatch(), AnalyticsWatch()],
             builder: (context, child) => Directionality(textDirection: Words.instance.direction, child: GlacierTheme(
               sheet: accents?.of(state) ?? sheet,
               attrs: ghostAttrs(state, 'desktop'),
