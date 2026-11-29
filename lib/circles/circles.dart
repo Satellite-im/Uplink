@@ -1042,6 +1042,11 @@ class Circles extends ChangeNotifier {
     for (final m in said) {
       room?.sayPlain(m, keep: true);
     }
+    // Said in the manifest too, which every device has to have to see the circle's spaces: one that hasn't heard the
+    // header in the room (a brand-new device, once the relay's kept `rk` is gone) still knows a key exists that it
+    // lacks, and asks, rather than seal under the seed's key (GMFB-26).
+    final epoch = k.known(c.seed);
+    await _publish(bySeed(c.seed) ?? c, (m) => m.next(extra: {...m.extra, 'ke': epoch}));
     return true;
   }
 
@@ -1115,6 +1120,14 @@ class Circles extends ChangeNotifier {
     if (_app != null && !Voice.separateKey) unawaited(Net.instance.want('circles', all.isNotEmpty));
     Voice.instance.setCircled([for (final c in all) ...c.channels]);
     _openRooms();
+    // The newest key each circle's manifest names (GMFB-26): a device that hasn't heard it yet knows it lacks it, seals
+    // nothing under an older key or the seed's, and asks.
+    final k = keys;
+    if (k != null) {
+      for (final c in all) {
+        if (c.manifest.isSigned && k.hint(c.seed, c.manifest.keyEpoch) && k.lacking(c.seed)) unawaited(_rooms[c.seed]?.askKey());
+      }
+    }
     notifyListeners();
   }
 
@@ -1651,7 +1664,7 @@ class CircleRoom {
     if (k == null || s == null || s.id != me) return;
     final now = DateTime.now();
     // At most every half minute for the same newest epoch; at once for a newer one.
-    final want = k.newest(circle.seed)?.epoch ?? 0;
+    final want = k.known(circle.seed);
     if (_askedKey != null && want <= _askedFor && now.difference(_askedKey!) < const Duration(seconds: 30)) return;
     _askedKey = now;
     _askedFor = want;
@@ -1721,6 +1734,9 @@ class CircleRoom {
     _send(sealed, keep: keep);
   }
 
+  /// What the room says under the seed's key alone ([sayPlain]), so is taken from it after a change too.
+  static const _plainKinds = {'ik', 'rk', 'kb', 'k?', 'sync?', 'circle', 'joined', 'out'};
+
   /// Says [what], sealed with the seed's key alone: what a device without the newest key must read (an inbox, a new key
   /// in boxes, asking for it).
   void sayPlain(Map<String, Object?> what, {bool keep = false}) => _sayPlain(what, keep: keep);
@@ -1774,7 +1790,7 @@ class CircleRoom {
 
   /// Opens what [from] said with the circle's key and acts on its kind: `sync?`, `circle`, `joined` or `was`.
   void _heard(String from, Uint8List bytes) {
-    final o = keys?.open(circle.seed, circle.key, 'circle', bytes) ?? (clear: NetCrypto.open(circle.key, bytes), unknown: false);
+    final o = keys?.open(circle.seed, circle.key, 'circle', bytes) ?? (clear: NetCrypto.open(circle.key, bytes), unknown: false, stale: false);
     final clear = o.clear;
     if (clear == null) {
       // Sealed under a key this device hasn't got: kept, to be read once it comes, and asked for.
@@ -1791,6 +1807,11 @@ class CircleRoom {
     } catch (_) {
       return;
     }
+    // Under a key older than the newest known, past the moments after the change (CircleKeys.stale): only what the room
+    // keeps under the seed's key on purpose is taken, for a device without the newest key must read it, and each is
+    // signed or says nothing secret (a manifest, an inbox, boxes, asking, a join). What the newest key covers (`was`)
+    // may be from someone put out, who holds the seed and every key before (GMFB-26).
+    if (o.stale && !_plainKinds.contains(m['t'])) return;
     switch (m['t']) {
       case 'out':
         // Banned, as the owner or an admin says, in the last ten minutes. Only with circle keys on (with them off the

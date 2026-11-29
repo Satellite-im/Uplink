@@ -1,0 +1,227 @@
+/// The Wallet plugin's own page: connecting a wallet, what is connected, and letting go of it (Matt, 2026-11-28: "a
+/// plugin to enable a crypto wallet in app through wallet connect or metamask or something"). What a connection is and
+/// where it is kept is lib/wallet/wallet.dart; here it is drawn.
+///
+/// Connecting shows the pairing's address three ways: as a QR code (a wallet on another device scans it: how a
+/// computer is connected), as a link to copy (any wallet takes one pasted into its WalletConnect field), and, on a
+/// phone, by the name of a wallet that opens such a link itself. The page waits; the wallet's approval turns it into
+/// the connected page by itself.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/widgets.dart';
+import 'package:glacier/glacier.dart';
+
+import '../../art/app_icon.dart';
+import '../../art/lucide.g.dart';
+import '../../art/lucide_more.dart';
+import '../../desktop/ui/qr.dart';
+import '../../kit/semantic_colors.dart';
+import '../../kit/settings_kit.dart';
+import '../../kit/settings_type.dart';
+import '../../l10n/words.dart';
+import '../../wallet/chains.dart';
+import '../../wallet/wallet.dart';
+import '../common.dart';
+import '../dialup/bevel.dart' show isBevelChrome;
+
+/// Copies [text] and says [said].
+void walletCopy(BuildContext context, String text, String said) {
+  unawaited(Clipboard.setData(ClipboardData(text: text)));
+  toast(context, said);
+}
+
+/// Keeps the wallet's line up while a page that uses it is open, and hears what the wallet said as the app comes back
+/// to the front (the person was away in their wallet, approving).
+mixin WalletAttending<T extends StatefulWidget> on State<T> implements WidgetsBindingObserver {
+  Wallet get wallet;
+
+  void walletChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void attendWallet() {
+    wallet.hold();
+    wallet.addListener(walletChanged);
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(wallet.wake());
+  }
+
+  void leaveWallet() {
+    WidgetsBinding.instance.removeObserver(this);
+    wallet.removeListener(walletChanged);
+    wallet.release();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(wallet.wake());
+  }
+}
+
+class WalletScreen extends StatefulWidget {
+  const WalletScreen({super.key, this.wallet});
+
+  /// For a test; the app's own otherwise.
+  final Wallet? wallet;
+
+  @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver, WalletAttending<WalletScreen> {
+  @override
+  Wallet get wallet => widget.wallet ?? Wallet.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    attendWallet();
+  }
+
+  @override
+  void dispose() {
+    leaveWallet();
+    // A pairing nobody is looking at is given up: its address is no longer on any screen. After this page has stopped
+    // listening, since giving it up is told to whoever listens.
+    wallet.cancelConnecting();
+    super.dispose();
+  }
+
+  void _disconnect() {
+    final name = wallet.session?.peer.name ?? 'the wallet';
+    showChoices(context, title: 'Disconnect $name? You can connect it again whenever you like.', choices: [
+      Choice('Disconnect', Lucide.unlink, () => unawaited(wallet.disconnect()), danger: true),
+    ]);
+  }
+
+  Future<void> _openIn(WalletApp app, String uri) async {
+    final opened = await wallet.openIn(app, uri);
+    if (!opened && mounted) toast(context, 'Couldn\'t open ${app.name}. Copy the link and paste it in your wallet instead.');
+  }
+
+  List<Widget> _connected(Tokens t) {
+    final s = wallet.session!;
+    final host = Uri.tryParse(s.peer.url)?.host ?? '';
+    return [
+      PaneSection(title: 'Connected wallet', footer: const Tr('Uplink never holds your keys or your coins. Every transfer is shown and approved in your wallet.'), children: [
+        SettingRow(key: const ValueKey('wallet-connected'), icon: AppIcon(Lucide.circleCheck, size: 18), label: s.peer.name, hint: host.isEmpty ? null : Text(host)),
+        for (final chain in WalletChain.all)
+          if (wallet.addressOn(chain) case final address?)
+            SettingRow(
+              key: ValueKey('wallet-address-${chain.id}'),
+              icon: AppIcon(Lucide.keyRound, size: 18),
+              label: chain.name,
+              hint: Text(address, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), mono: true)),
+              value: const Tr('Copy'),
+              onPress: () => walletCopy(context, address, 'Address copied'),
+            )
+          else
+            SettingRow(key: ValueKey('wallet-address-${chain.id}'), icon: AppIcon(Lucide.circleDashed, size: 18), label: chain.name, hint: Text('${s.peer.name} shared no account on ${chain.name}. Connect it again with ${chain.name} switched on to send there.')),
+      ]),
+      SizedBox(height: t.space(5)),
+      PaneSection(children: [
+        SettingRow(key: const ValueKey('wallet-disconnect'), icon: AppIcon(Lucide.unlink, size: 18), label: 'Disconnect', labelColor: t.danger, hint: const Tr('Ends the connection here and in your wallet.'), onPress: _disconnect),
+      ]),
+    ];
+  }
+
+  List<Widget> _connecting(Tokens t, String uri) => [
+        PaneSection(
+          title: wallet.onPhone ? 'Open it in your wallet' : 'Scan it with your wallet',
+          description: Text(wallet.onPhone ? 'Choose your wallet, or copy the link and paste it into your wallet\'s WalletConnect field. Then approve the connection there.'.t : 'In your wallet\'s app, choose WalletConnect or its scanner and point it at this code. Then approve the connection there.'.t),
+          footer: const Tr('Waiting for your wallet. This code is good for five minutes.'),
+          children: [
+            SettingRowBox(
+              child: Center(child: Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: QrView(key: const ValueKey('wallet-qr'), data: uri, size: 232, radius: isBevelChrome(t) ? 0 : 14, label: 'The wallet connection, as a QR code'))),
+            ),
+            if (wallet.onPhone)
+              for (final app in WalletApp.known)
+                SettingRow(key: ValueKey('wallet-open-${app.name}'), icon: AppIcon(Lucide.externalLink, size: 18), label: 'Open ${app.name}', onPress: () => unawaited(_openIn(app, uri))),
+            SettingRow(key: const ValueKey('wallet-copy-link'), icon: AppIcon(Lucide.copy, size: 18), label: 'Copy the link', hint: const Tr('For a wallet\'s WalletConnect field. Anyone with it could answer in your place, so paste it only into your wallet.'), onPress: () => walletCopy(context, uri, 'Link copied')),
+          ],
+        ),
+        SizedBox(height: t.space(5)),
+        PaneSection(children: [
+          SettingRow(key: const ValueKey('wallet-cancel'), icon: AppIcon(Lucide.x, size: 18), label: 'Cancel', onPress: wallet.cancelConnecting),
+        ]),
+      ];
+
+  List<Widget> _idle(Tokens t) => [
+        PaneSection(
+          title: 'Your wallet',
+          description: const Tr('Connect a wallet you already have, like MetaMask, Rainbow or Trust Wallet, to send Ether and Monad to friends from a chat.'),
+          footer: Text(wallet.connectProblem ?? 'Uplink never holds your keys or your coins. Every transfer is shown and approved in your wallet.'.t, key: const ValueKey('wallet-problem')),
+          children: [
+            if (wallet.setUp)
+              SettingRow(key: const ValueKey('wallet-connect'), icon: AppIcon(LucideMore.qrCode, size: 18), label: 'Connect a wallet', hint: const Tr('Over WalletConnect. Your wallet asks you before it shares anything.'), onPress: () => unawaited(wallet.startConnecting()))
+            else
+              SettingRow(key: const ValueKey('wallet-not-set-up'), icon: AppIcon(Lucide.circleAlert, size: 18), label: 'Not available here', hint: const Tr('This build of Uplink wasn\'t given what it needs to connect a wallet. On a phone or a computer, update Uplink; a page in a browser can\'t connect one yet.')),
+          ],
+        ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final uri = wallet.connectUri;
+    return GhostPage(
+      title: 'Wallet',
+      body: SettingsPaneScope(
+        finder: SettingsFinder(),
+        child: LayoutBuilder(builder: (context, box) {
+          final side = box.maxWidth > 640 + 2 * t.space(4) ? (box.maxWidth - 640) / 2 : t.space(4);
+          return ListView(padding: EdgeInsetsDirectional.fromSTEB(side, t.space(3), side, t.space(8) + MediaQuery.paddingOf(context).bottom), children: [
+            if (!wallet.loaded) const SizedBox.shrink() else if (wallet.session != null) ..._connected(t) else if (uri != null) ..._connecting(t, uri) else ..._idle(t),
+          ]);
+        }),
+      ),
+    );
+  }
+}
+
+/// The Wallet plugin's row on its own settings card: what is connected, and the way to its page.
+class WalletSettingsRow extends StatefulWidget implements PaneRow {
+  const WalletSettingsRow({super.key, this.wallet});
+  final Wallet? wallet;
+
+  @override
+  State<WalletSettingsRow> createState() => _WalletSettingsRowState();
+}
+
+class _WalletSettingsRowState extends State<WalletSettingsRow> {
+  Wallet get _wallet => widget.wallet ?? Wallet.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _wallet.addListener(_changed);
+    unawaited(_wallet.load());
+  }
+
+  @override
+  void dispose() {
+    _wallet.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _wallet.session;
+    final first = _wallet.chains.isEmpty ? null : _wallet.addressOn(_wallet.chains.first);
+    return SettingRow(
+      key: const ValueKey('wallet-row'),
+      icon: AppIcon(LucideMore.circleDollarSign, size: 18),
+      label: 'Your wallet',
+      hint: Text(s == null ? (_wallet.setUp ? 'None connected yet.'.t : 'Not available in this build of Uplink.'.t) : '${s.peer.name}${first == null ? '' : ' · ${EthAddress.short(first)}'}'),
+      value: Text(s == null ? 'Connect'.t : 'Connected'.t),
+      onPress: () => push<void>(context, (_) => WalletScreen(wallet: widget.wallet)),
+    );
+  }
+}

@@ -23,10 +23,24 @@ function klipyDefine() {
   return [`--dart-define=KLIPY_APP_KEY=${m[1]}`];
 }
 
+// The app's WalletConnect project id (lib/wallet/wallet.dart: the Wallet plugin connects a person's own wallet over
+// WalletConnect's relay, which takes no connection without one), from ~/.config/ghostmessaging/walletconnect.env, one
+// line `WALLETCONNECT_PROJECT_ID=…`: 32 hex digits, made once at dashboard.reown.com. It is public where it is used
+// (every site that uses WalletConnect ships its own in its pages), but it is Matt's project and is kept out of the
+// repository as the others are. Without the file a release builds and the Wallet plugin says it can't connect a wallet.
+export const walletEnv = join(homedir(), '.config/ghostmessaging/walletconnect.env');
+function walletDefine() {
+  if (!existsSync(walletEnv)) return [];
+  const m = readFileSync(walletEnv, 'utf8').match(/^\s*WALLETCONNECT_PROJECT_ID\s*=\s*([0-9a-f]{32})\s*$/m);
+  if (!m) throw new Error(`${walletEnv} needs one line: WALLETCONNECT_PROJECT_ID=<32 hex digits>.`);
+  return [`--dart-define=WALLETCONNECT_PROJECT_ID=${m[1]}`];
+}
+
 /** The `--dart-define`s, and a line saying which (without the values). */
 export function telegramDefines() {
-  const klipy = klipyDefine();
-  const andKlipy = klipy.length ? '; KLIPY previews on' : '; no KLIPY key';
+  const wallet = walletDefine();
+  const klipy = [...klipyDefine(), ...wallet];
+  const andKlipy = `${klipy.length > wallet.length ? '; KLIPY previews on' : '; no KLIPY key'}${wallet.length ? '; wallets connect' : '; no WalletConnect project id'}`;
   if (!existsSync(telegramEnv)) return { args: klipy, said: `  (no ${telegramEnv}: Telegram is off in this build${andKlipy})` };
   const kept = {};
   for (const line of readFileSync(telegramEnv, 'utf8').split('\n')) {

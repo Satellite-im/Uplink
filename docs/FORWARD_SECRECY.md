@@ -8,7 +8,8 @@ works with one account on several devices and with builds from before it.
 > `CircleKeys.enabled` (taking part) is **on** since 2026-11-26: every device holds an inbox and says it, takes a key
 > handed to it, asks for one it lacks, and opens and seals under a circle's newest key. `CircleKeys.makes` (making a
 > new key at a ban or kick) is **off**: no device makes one, so in practice circles are still sealed with their
-> seeds' keys and banning someone doesn't change a circle's key yet. See "Switching it on" below.
+> seeds' keys and banning someone doesn't change a circle's key yet. The gaps for chat and calls (step 2 of
+> "Switching it on") are closed as of 2026-11-28; switching `makes` on is the step left. See "Switching it on" below.
 
 Code: `lib/net/forward_secrecy.dart` (friends and an account's own devices), `lib/circles/circle_keys.dart` (circles),
 with the switchboard (`lib/net/switchboard.dart`), the circle's room (`CircleRoom` in `lib/circles/circles.dart`) and a
@@ -203,8 +204,19 @@ undone for a circle. So, in steps:
    inboxes and can take and read a key the day one is made. Nothing changes for anyone meanwhile. Tested:
    `test/circle_keys_test.dart`, "a device that doesn't make keys changes nothing at a ban, and still takes and reads a
    key a device that does made".
-2. **Close the gaps for chat and calls** below ("Not built yet"): a brand-new device sealing with the old key, call
-   setup, packets under an old key taken forever.
+2. **Close the gaps for chat and calls** (2026-11-28, done):
+   - *A brand-new device sealing with the seed's key.* Every new key is named in the manifest too (`ke`, signed by the
+     owner or an admin, published right after the boxes; `CircleManifest.keyEpoch`). A device can't see a circle's
+     spaces without its manifest, so one that has heard no header yet (no kept `rk`, nobody to answer a sync) still
+     knows a key exists that it lacks (`CircleKeys.hint`), seals nothing, and asks. A key made on a device that knows
+     only the manifest's number goes past it.
+   - *Call setup.* A circle voice space's call signalling (`VoiceSession`: who is in the call, offers, answers, ways to
+     connect) is sealed like its chat, under the newest key with the purpose `call`. While this device lacks the key it
+     says nothing in the call and asks; when the key comes it says who it is again and offers every member a new
+     connection, as on coming back to the room.
+   - *Packets under an old key taken forever.* See "Nothing under an older key is taken" below.
+
+   Tested in `test/circle_keys_test.dart` (the tests after "GMFB-26, step 2").
 3. **Switch `makes` on** once nearly every device has updated past step 1 (Matt's call: it is the moment older builds
    stop reading a circle that bans someone).
 4. **Files spaces** under epochs.
@@ -244,6 +256,15 @@ epoch key they've held, so earlier messages still open.
   seed's. It keeps what it would have said, at most 100 items, saved with the space so a restart doesn't lose them,
   and asks for the key. Reactions wait as reactions. Everything goes as soon as nothing newer is lacking, whatever
   caused that. Meanwhile the space shows "Waiting for the circle's new key".
+- **Nothing under an older key is taken** (`CircleKeys.stale`). Once a device knows of an epoch, what comes under the
+  seed's key or an older epoch's is dropped in a space's chat and a call, and in the circle's room for what the newest
+  key covers (`was`). Whoever was put out holds the seed and every key before the change, and could otherwise go on
+  writing into the circle's spaces and setting up its calls with a changed app. The room still takes what it keeps
+  under the seed's key on purpose (its manifest, inboxes, boxes, asking, joins, `out`), each signed or saying nothing
+  secret. For **2 minutes** after a device learns of a newer epoch (`graceAfterChange`, on its own clock, in memory only)
+  older packets are still taken: what members said before they heard of the change was on its way. The relay doesn't
+  stamp room packets with a time, so "said before the change" can't be told from the packet itself; what members said
+  before it comes back under the newest key when a device asks for what it missed.
 - **Unreadable packets wait.** A packet under an epoch this device doesn't hold is kept (the newest 200 per room). The
   circle's room asks for the key, and the packet is opened when the key comes.
 - **Headers are judged as they're taken.** A header carries the admin list generation (`gv`) its signer could sign
@@ -293,9 +314,10 @@ epoch key they've held, so earlier messages still open.
 
 ### Mixed versions in circles
 
-- A build from before keeps sealing with the seed's keys. Newer builds still open what it sends.
+- A build from before keeps sealing with the seed's keys. Newer builds open what it sends until the circle's key first
+  changes; after that (past the 2 minutes) they **drop** it in spaces and calls, as they would anything under the seed.
 - After a change, a build from before **can't read** what newer builds post in the circle's room or its spaces'
-  chat. Once it updates, it asks and is given the key. Messages the relay kept (7 days, 300 per room) then open when
+  chat, can't be heard in them, and can't set up a call with newer builds. Once it updates, it asks and is given the key. Messages the relay kept (7 days, 300 per room) then open when
   it next joins the room.
 - Browser guests in a circle space (`site/join`) don't know about epochs, so after a change they can't read the
   space's chat.
@@ -346,14 +368,16 @@ epoch key they've held, so earlier messages still open.
 - **A banned member can still see the circle's traffic:** who is in its rooms, and when and how much is said. They can
   also come back openly under a new identity through the link, if they still have it. Members see them join, and
   can ban them again. Links themselves can't be revoked yet.
-- **Not covered in a circle:** files in its Files spaces, and the call signalling of its voice spaces (call audio and
-  video were already sealed per call by WebRTC). Spaces that aren't in a circle are also not covered. For all of
-  these, the seed is still the key.
+- **Not covered in a circle:** files in its Files spaces. Spaces that aren't in a circle are also not covered. For
+  these, the seed is still the key. (Its voice spaces' call signalling is covered since 2026-11-28; call audio and video
+  were already sealed per call by WebRTC.)
+- **The 2 minutes after a change:** someone put out can still write under the old key in that window, to devices that
+  learned of the change within it.
 - **A member the circle has never seen** come in or write is not given the key until they do.
 - **The manifest** (name, spaces, roles) is readable by someone put out, as above.
-- **A device that hasn't heard of any epoch yet** (a brand new device, before the relay's kept `rk` or a hint
-  reaches it) seals with the seed's key, because it can't know better. This is the main reason the circle half stays
-  switched off.
+- **A device holding a manifest from before the change** (and no kept `rk`, and nobody answering its sync) seals with
+  the seed's key, because it can't know better. A device gets the newest manifest as it comes into the circle, so this
+  is a device that was away through the change with nobody else online when it came back.
 
 ## Compatibility rules (summary)
 
@@ -367,7 +391,8 @@ epoch key they've held, so earlier messages still open.
 | Any | Acknowledgements and `fsk` | Old sealing, with the prekey |
 | Any | Over data texts (SMS) | Old sealing, nothing added |
 | Circle, new, epoch held (switched off) | Circle, old build | Old build can't read it until it updates and is given the key |
-| Circle, old build | Circle, new | Seed's key, accepted |
+| Circle, old build | Circle, new, no epoch known | Seed's key, accepted |
+| Circle, old build | Circle, new, epoch known | Dropped in spaces and calls, 2 minutes after the device learned of it |
 
 **Relay:** nothing is needed. Prekeys travel inside sealed envelopes, and circle keys travel in the circle's room as
 kept packets. A relay that knows nothing about this carries all of it. One optional relay change is written and
@@ -380,6 +405,6 @@ saves passed-on packets from bouncing back. The app works without it.
 - One-time prekeys (per-message deletion on the receiving side), or a ratchet per pair of devices. Both would shorten
   the 15-day window for a stolen device. The multi-device hand-off would need to change for either one.
 - Rotating a circle's seed and links, so a banned member can't come back through an old link.
-- Epochs for circle Files spaces and voice-space signalling, and for browser guests.
+- Epochs for circle Files spaces, and for browser guests.
 - Scheduled circle rotation.
 - A way to see, in Settings, which friends' devices get forward-secret messages.

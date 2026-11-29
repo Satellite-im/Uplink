@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import '../aside.dart';
 import 'dart:typed_data';
 
@@ -28,7 +29,10 @@ import 'circle.dart';
 ///     [3: "GE1"][4: the epoch, big-endian][4: the commitment's first 4 bytes][12: nonce][AES-256-GCM, 16 tag]
 ///
 /// So the seed alone, which the banned person still has, opens nothing sealed after, and a key from an earlier epoch
-/// opens nothing of a later one. What is sealed the old way still opens (a build from before goes on with it).
+/// opens nothing of a later one. What is sealed the old way, or under an older epoch, opens but is [stale] once a
+/// newer epoch is known, past a moment's grace: whoever was put out holds those keys, so it is dropped where the
+/// newest key covers it (a space's chat, a call). The newest epoch is named in the manifest too ([hint]), so a device
+/// that hasn't heard its header yet still seals nothing under the seed's key.
 ///
 /// **Coming later.** A member's device that hasn't got the newest key (away when it changed, a new device, a member let
 /// back) asks for it (`k?`, with its inbox); a member's device that has it answers with a box for that inbox and the
@@ -74,6 +78,23 @@ class CircleKeys {
 
   /// The epochs' keys this device holds, by circle seed, then `epoch:tag`.
   final Map<String, Map<String, Uint8List>> _keys = {};
+
+  /// The newest epoch each circle's manifest says it has (`ke`, CircleManifest.keyEpoch), by seed: what a device that
+  /// has heard no header yet (a brand-new one, before the room's kept `rk` reaches it) knows from the manifest it has
+  /// to have to see the circle's spaces at all. It seals nothing in them until it holds that epoch's key ([lacking]).
+  final Map<String, int> _hinted = {};
+
+  /// When this device learned of a newer epoch of each circle than it knew before (ms, by [clock]), by seed: for
+  /// [graceAfterChange]. In memory only: after a restart nothing is in its grace.
+  final Map<String, int> _learned = {};
+
+  /// How long after this device learns of a newer epoch it still takes what is sealed under an older key, or the
+  /// seed's: what members said in the moments before they heard of the change was on its way. Past it, a packet under
+  /// a key older than the newest known is [stale]: whoever was put out holds those keys, so it may be theirs.
+  static const graceAfterChange = Duration(minutes: 2);
+
+  /// The time, in ms: a test sets its own.
+  int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
   Future<void> _writing = Future.value();
 
   /// When this device last said its inbox in each circle's room to be kept by the relay (ms): once a day at most, else
@@ -109,6 +130,7 @@ class CircleKeys {
     final kept = await _secrets.read(secretsName);
     _epochs.clear();
     _keys.clear();
+    _hinted.clear();
     NetKeys? inbox;
     if (kept != null && kept.isNotEmpty) {
       final j = jsonDecode(kept) as Map;
@@ -122,6 +144,9 @@ class CircleKeys {
       }
       for (final e in ((j['ik'] as Map?) ?? const {}).entries) {
         if (e.value is int) _keptInbox['${e.key}'] = e.value as int;
+      }
+      for (final e in ((j['kh'] as Map?) ?? const {}).entries) {
+        if (e.value is int && (e.value as int) >= 1 && (e.value as int) <= epochMost) _hinted['${e.key}'] = e.value as int;
       }
     }
     final made = inbox == null;
@@ -143,6 +168,7 @@ class CircleKeys {
           },
       },
       'ik': _keptInbox,
+      'kh': _hinted,
     });
     return _writing = _writing.catchError((_) {}).then((_) => _secrets.write(secretsName, text));
   }
@@ -199,12 +225,39 @@ class CircleKeys {
     return best;
   }
 
+  /// The number of the newest epoch of [seed]'s circle known: from a header taken, or its manifest ([hint]); 0 for none.
+  int known(String seed) => math.max(newest(seed)?.epoch ?? 0, _hinted[seed] ?? 0);
+
   /// Whether a newer epoch of [seed]'s circle is known than this device holds the key of: it should ask.
   bool lacking(String seed) {
-    final n = newest(seed);
-    if (n == null) return false;
+    final k = known(seed);
+    if (k == 0) return false;
     final c = current(seed);
-    return c == null || n.epoch > c.epoch;
+    return c == null || k > c.epoch;
+  }
+
+  /// [seed]'s circle's manifest says its newest epoch is [epoch] (CircleManifest.keyEpoch, signed by the owner or an
+  /// admin): known from now on, so a device that has heard no header yet seals nothing under the seed's key and asks
+  /// for the key. True where it is newer than this device knew.
+  bool hint(String seed, int epoch) {
+    if (epoch < 1 || epoch > epochMost || epoch <= (_hinted[seed] ?? 0)) return false;
+    final before = known(seed);
+    _hinted[seed] = epoch;
+    unawaited(_save());
+    if (epoch <= before) return false;
+    _learned[seed] = clock();
+    return true;
+  }
+
+  /// Whether what is sealed under [epoch] (0: the seed's key, the old way) is too old to take in [seed]'s circle now: a
+  /// newer epoch is known, and this device learned of it more than [graceAfterChange] ago. Its sender may be someone
+  /// put out, who holds the seed and every key before the change. A member on a build from before seals the old way
+  /// always, and is not heard after a change until they update.
+  bool stale(String seed, int epoch) {
+    final k = known(seed);
+    if (epoch >= k) return false;
+    final learned = _learned[seed];
+    return learned == null || clock() - learned > graceAfterChange.inMilliseconds;
   }
 
   /// Whether two believed headers name the newest epoch of [seed]'s circle with different keys: two admins changed it
@@ -232,7 +285,8 @@ class CircleKeys {
 
   /// Forgets [seed]'s circle: left.
   Future<void> forget(String seed) async {
-    final had = _epochs.remove(seed) != null;
+    _learned.remove(seed);
+    final had = (_epochs.remove(seed) != null) | (_hinted.remove(seed) != null);
     if (_keys.remove(seed) == null && !had && _keptInbox.remove(seed) == null) return;
     _keptInbox.remove(seed);
     await _save();
@@ -243,6 +297,8 @@ class CircleKeys {
     _epochs.clear();
     _keys.clear();
     _keptInbox.clear();
+    _hinted.clear();
+    _learned.clear();
     _inbox = NetKeys.generate();
     await _save();
   }
@@ -285,13 +341,15 @@ class CircleKeys {
   /// Null where [signer] may not change [c].
   Future<List<Map<String, Object?>>?> rotate(Circle c, NetSigner signer, Iterable<CircleInbox> to) async {
     if (!c.manifest.canSign(signer.id)) return null;
-    final epoch = (newest(c.seed)?.epoch ?? 0) + 1;
+    // Past any epoch known, its manifest's too: a device that holds no header yet makes none that clashes.
+    final epoch = known(c.seed) + 1;
     if (epoch > epochMost) return null;
     final key = NetCrypto.randomBytes(32);
     final unsigned = CircleEpoch(seed: c.seed, epoch: epoch, commit: commitOf(c.seed, epoch, key), by: signer.id, byKey: NetCrypto.hex(signer.publicKey), at: DateTime.now().millisecondsSinceEpoch, sig: '', gv: c.manifest.grantsVersion);
     final header = unsigned.withSig(NetCrypto.hex(await signer.sign(unsigned.signed)));
     (_epochs[c.seed] ??= []).add(header);
     (_keys[c.seed] ??= {})[header.name] = key;
+    _learned[c.seed] = clock();
     _madeHere.add('${c.seed}:${header.name}');
     unawaited(_save());
     // Each box is an EC key made and multiplied: built on an isolate of their own, off the screens' (finding 9).
@@ -358,6 +416,7 @@ class CircleKeys {
     final known = _epochs[c.seed] ??= [];
     var changed = false;
     if (!known.any((x) => x.name == h.name && x.commit == h.commit)) {
+      if (h.epoch > this.known(c.seed)) _learned[c.seed] = clock();
       known.add(h);
       changed = true;
     }
@@ -411,8 +470,10 @@ class CircleKeys {
   }
 
   /// [bytes] opened for [seed]'s circle: under an epoch's key where it says one and this device holds it, or the old
-  /// way with [base]. [unknown] where it was sealed under an epoch this device doesn't hold: it should ask.
-  ({Uint8List? clear, bool unknown}) open(String seed, List<int> base, String purpose, List<int> bytes) {
+  /// way with [base]. [unknown] where it was sealed under an epoch this device doesn't hold: it should ask. [stale]
+  /// where it opened under a key older than the newest known, past the grace after the change ([stale]): the caller
+  /// drops it, but for what the circle's room keeps under the seed's key on purpose (its manifest, inboxes, boxes).
+  ({Uint8List? clear, bool unknown, bool stale}) open(String seed, List<int> base, String purpose, List<int> bytes) {
     final b = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
     var unknown = false;
     if (b.length > _head + 28 && b[0] == _magic[0] && b[1] == _magic[1] && b[2] == _magic[2]) {
@@ -421,14 +482,14 @@ class CircleKeys {
       final epochKey = _keys[seed]?[name];
       if (epochKey != null) {
         final clear = FastGcm(_keyFor(epochKey, base, purpose, epoch)).open(Uint8List.sublistView(b, _head, _head + 12), _aad(b.sublist(0, _head), purpose), Uint8List.sublistView(b, _head + 12));
-        if (clear != null) return (clear: clear, unknown: false);
+        if (clear != null) return (clear: clear, unknown: false, stale: stale(seed, epoch));
       } else {
         unknown = true;
       }
     }
     // The old way: what a build from before says, and the one in sixteen million sealed the old way that starts "GE1".
     final clear = NetCrypto.open(base, b);
-    return (clear: clear, unknown: clear == null && unknown);
+    return (clear: clear, unknown: clear == null && unknown, stale: clear != null && stale(seed, 0));
   }
 }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
@@ -77,6 +78,27 @@ class _Route implements VoiceRoute {
   Stream<({String room, String from, Uint8List bytes})> get packets => _packets.stream;
   @override
   Stream<({String room, List<String> members})> get looks => _looks.stream;
+}
+
+class _NoMedia implements VoiceMedia {
+  @override
+  final ValueNotifier<Map<String, double>> levels = ValueNotifier(const {});
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  set muted(bool on) {}
+  @override
+  set deafened(bool on) {}
+  @override
+  Future<void> setVideo(bool on) async {}
+  @override
+  VoicePeer peer(String id, {required void Function(Map<String, dynamic> candidate) onCandidate}) => throw UnimplementedError();
+  @override
+  void setPeerVolume(String id, double volume) {}
+  @override
+  void setPeerMuted(String id, bool muted) {}
 }
 
 Future<void> _until(bool Function() ok, {int seconds = 5}) async {
@@ -318,6 +340,71 @@ void main() {
       expect(said.map((m) => m['t']), ['rk', 'kb']);
       expect([for (final m in said) (m['x'] as List).length], [CircleKeys.boxesPerMessage, 5]);
       expect(utf8.encode(jsonEncode(said.first)).length, lessThan(64 * 1024));
+    });
+
+    test('a manifest naming a key it hasn\'t heard the header of: known, nothing sealed under the seed, kept', () async {
+      final store = MemoryFsStore();
+      final k = CircleKeys(secrets: store);
+      await k.load();
+      expect(k.lacking(c.seed), isFalse);
+      expect(k.hint(c.seed, 2), isTrue);
+      expect(k.hint(c.seed, 2), isFalse, reason: 'known already');
+      expect(k.hint(c.seed, 1), isFalse, reason: 'never lowered');
+      expect(k.known(c.seed), 2);
+      expect(k.lacking(c.seed), isTrue);
+      expect(k.seal(c.seed, c.key, 'space', [1]), isNull);
+      await k.flushed();
+      final again = CircleKeys(secrets: store);
+      await again.load();
+      expect(again.known(c.seed), 2, reason: 'kept across a start');
+      expect(again.lacking(c.seed), isTrue);
+      // A key made on a device that knows only the hint goes past it.
+      final ownerKeys = mine.keys!..hint(c.seed, 2);
+      final said = (await ownerKeys.rotate(c, KeysSigner(owner), const []))!;
+      expect(CircleEpoch.fromJson(said.single['h'])!.epoch, 3);
+    });
+
+    test('past the moments after a change, what is under the seed\'s key or an older one is stale; a restart has no grace', () async {
+      final store = MemoryFsStore();
+      final mayaKeys = CircleKeys(secrets: store);
+      await mayaKeys.load();
+      var now = 1000000;
+      mayaKeys.clock = () => now;
+      final old = NetCrypto.seal(c.key, utf8.encode('the old way'));
+      expect(mayaKeys.open(c.seed, c.key, 'space', old).stale, isFalse, reason: 'no epoch known: as before');
+
+      final ownerKeys = mine.keys!;
+      expect(mayaKeys.take(c, maya.id, (await ownerKeys.rotate(c, KeysSigner(owner), [await inboxOf(mayaKeys, maya)]))!.single), isTrue);
+      final one = ownerKeys.seal(c.seed, c.key, 'space', [1])!;
+      expect(mayaKeys.open(c.seed, c.key, 'space', one).stale, isFalse);
+      expect(mayaKeys.open(c.seed, c.key, 'space', old).stale, isFalse, reason: 'within the grace after she learned of it');
+      now += CircleKeys.graceAfterChange.inMilliseconds + 1;
+      final o = mayaKeys.open(c.seed, c.key, 'space', old);
+      expect(o.clear, isNotNull, reason: 'it opens; the caller drops it');
+      expect(o.stale, isTrue);
+      expect(mayaKeys.open(c.seed, c.key, 'space', one).stale, isFalse, reason: 'the newest key is never stale');
+
+      // Changed again: epoch 1 is stale after its own grace, epoch 2 not.
+      expect(mayaKeys.take(c, maya.id, (await ownerKeys.rotate(c, KeysSigner(owner), [await inboxOf(mayaKeys, maya)]))!.single), isTrue);
+      expect(mayaKeys.open(c.seed, c.key, 'space', one).stale, isFalse);
+      now += CircleKeys.graceAfterChange.inMilliseconds + 1;
+      expect(mayaKeys.open(c.seed, c.key, 'space', one).stale, isTrue);
+      expect(mayaKeys.open(c.seed, c.key, 'space', ownerKeys.seal(c.seed, c.key, 'space', [2])!).stale, isFalse);
+
+      // Started again just after a change: no grace, as nothing says when it learned of it.
+      await mayaKeys.flushed();
+      final again = CircleKeys(secrets: store);
+      await again.load();
+      expect(again.open(c.seed, c.key, 'space', old).stale, isTrue);
+    });
+
+    test('a call\'s key is apart from a space\'s and the room\'s', () async {
+      final mayaKeys = CircleKeys.fresh();
+      expect(mayaKeys.take(c, maya.id, (await mine.keys!.rotate(c, KeysSigner(owner), [await inboxOf(mayaKeys, maya)]))!.single), isTrue);
+      final call = mine.keys!.seal(c.seed, c.key, 'call', [7])!;
+      expect(mayaKeys.open(c.seed, c.key, 'call', call).clear, [7]);
+      expect(mayaKeys.open(c.seed, c.key, 'space', call).clear, isNull);
+      expect(mayaKeys.open(c.seed, c.key, 'circle', call).clear, isNull);
     });
   });
 
@@ -630,6 +717,117 @@ void main() {
       expect(his.keys!.current(c.seed)!.epoch, 2);
       expect(his.keys!.open(c.seed, c.key, 'space', whileOut).clear, isNull, reason: 'what was said while he was out stays shut to him');
       expect(his.bySeed(c.seed), isNotNull);
+    });
+
+    // GMFB-26, step 2 of "Switching it on": the gaps for chat and calls.
+
+    test('a new key is named in the manifest: a brand-new device that hears no header still waits for it, not the seed', () async {
+      expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
+      await _until(() => mine.bySeed(c.seed)!.manifest.keyEpoch == 1);
+      expect(mine.bySeed(c.seed)!.manifest.keyEpoch, 1, reason: 'the manifest says epoch 1, signed by the owner');
+      // Maya's new phone, on a relay where nobody else is now: no kept `rk`, nobody to answer a sync, only the manifest.
+      final alone = _Hub();
+      final newPhone = Circles.forTest(signer: KeysSigner(maya), route: _Route(alone, maya.id));
+      closing.add(newPhone.clear);
+      newPhone.join(_copy(mine.bySeed(c.seed)!));
+      await _settle();
+      expect(newPhone.keys!.newest(c.seed), isNull, reason: 'no header heard');
+      expect(newPhone.keys!.lacking(c.seed), isTrue, reason: 'the manifest says a key exists that it lacks');
+      final text = mine.bySeed(c.seed)!.spaces.firstWhere((s) => s.kind == SpaceKind.text);
+      final channel = mine.bySeed(c.seed)!.channelOf(text);
+      final ear = _Route(alone, sam.id);
+      await ear.join(channel.chatRoom, channel.chatToken);
+      final room = HangoutRoom(channel: channel, route: _Route(alone, maya.id), name: 'Maya', signer: KeysSigner(maya))..circleKeys = newPhone.keys;
+      await room.open();
+      closing.add(room.close);
+      room.send('from my new phone');
+      await _settle();
+      expect(room.waitingForKey, isTrue);
+      for (final b in ear.heard[channel.chatRoom] ?? const <Uint8List>[]) {
+        expect(_opensWithSeedsOnly(c, b), isFalse, reason: 'nothing under the seed, which Sam holds');
+      }
+    });
+
+    test('past the moments after a change, the seed\'s key is not taken in a space: someone holding it can\'t write there', () async {
+      final hersSpace = await space(hers, maya, 'Maya');
+      expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
+      await _until(() => hers.keys!.current(c.seed) != null);
+      // Someone with the seeds who never came in openly (Sam under a new key, say), writing with a build that seals the
+      // old way.
+      final eve = NetKeys.generate();
+      final text = mine.bySeed(c.seed)!.spaces.firstWhere((s) => s.kind == SpaceKind.text);
+      final evesRoom = HangoutRoom(channel: mine.bySeed(c.seed)!.channelOf(text), route: _Route(hub, eve.id), name: 'Eve', signer: KeysSigner(eve))..circleKeys = null;
+      await evesRoom.open();
+      closing.add(evesRoom.close);
+      // In the moments after the change, what was on its way under the old key is still taken.
+      evesRoom.send('just before she heard');
+      await _until(() => hersSpace.messages.any((m) => m.text == 'just before she heard'));
+      expect(hersSpace.messages.map((m) => m.text), contains('just before she heard'));
+      // Later, nothing under it.
+      final real = hers.keys!.clock;
+      hers.keys!.clock = () => real() + CircleKeys.graceAfterChange.inMilliseconds + 1000;
+      evesRoom.send('written later under the seed');
+      await _settle(200);
+      expect(hersSpace.messages.any((m) => m.text == 'written later under the seed'), isFalse);
+    });
+
+    test('a call in a circle\'s space is set up under its newest key: what is said under the seed later is not heard', () async {
+      expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
+      await _until(() => hers.keys!.current(c.seed) != null);
+      final voice = mine.bySeed(c.seed)!.spaces.firstWhere((s) => s.kind == SpaceKind.voice);
+      final channel = mine.bySeed(c.seed)!.channelOf(voice);
+      final ear = _Route(hub, sam.id);
+      await ear.join(channel.room, channel.token);
+      final call = VoiceSession(channel: channel, route: _Route(hub, maya.id), media: _NoMedia(), name: 'Maya')..circleKeys = hers.keys
+        // The listener in the room is Sam, whom the call refuses as it does anyone banned: no connection is offered him.
+        ..refuse = ((id) => id == sam.id);
+      await call.join();
+      closing.add(call.leave);
+      await _settle();
+      // What she says opens under the circle's newest key for the call, and with nothing Sam holds.
+      final said = ear.heard[channel.room] ?? const <Uint8List>[];
+      expect(said, isNotEmpty);
+      for (final b in said) {
+        expect(NetCrypto.open(channel.key, b), isNull, reason: 'not under the seed');
+        expect(mine.keys!.open(c.seed, channel.key, 'call', b).clear, isNotNull, reason: 'under the newest key, for a call');
+      }
+      // Someone with the seed says who they are in the call, the old way: in the moments after the change, heard.
+      void sayAs(String id, String name) => _Route(hub, id).send(channel.room, NetCrypto.seal(channel.key, utf8.encode(jsonEncode({'t': 'me', 'n': name}))));
+      sayAs(NetKeys.generate().id, 'Early');
+      await _until(() => call.members.values.any((m) => m.name == 'Early'));
+      expect(call.members.values.map((m) => m.name), contains('Early'));
+      final real = hers.keys!.clock;
+      hers.keys!.clock = () => real() + CircleKeys.graceAfterChange.inMilliseconds + 1000;
+      sayAs(NetKeys.generate().id, 'Late');
+      await _settle(200);
+      expect(call.members.values.any((m) => m.name == 'Late'), isFalse, reason: 'not heard, so nothing is offered to them');
+    });
+
+    test('in a call, a device without the circle\'s newest key says nothing, and says who it is once the key comes', () async {
+      expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
+      await _until(() => hers.keys!.current(c.seed) != null);
+      final laterKeys = CircleKeys.fresh();
+      laterKeys.take(hers.bySeed(c.seed)!, maya.id, {'h': hers.keys!.current(c.seed)!.toJson(), 'x': []});
+      expect(laterKeys.lacking(c.seed), isTrue);
+      final voice = mine.bySeed(c.seed)!.spaces.firstWhere((s) => s.kind == SpaceKind.voice);
+      final channel = mine.bySeed(c.seed)!.channelOf(voice);
+      final ear = _Route(hub, sam.id);
+      await ear.join(channel.room, channel.token);
+      final call = VoiceSession(channel: channel, route: _Route(hub, maya.id), media: _NoMedia(), name: 'Maya too')..circleKeys = laterKeys
+        // The listener in the room is Sam, whom the call refuses as it does anyone banned: no connection is offered him.
+        ..refuse = ((id) => id == sam.id);
+      await call.join();
+      closing.add(call.leave);
+      await _settle();
+      expect(ear.heard[channel.room] ?? const <Uint8List>[], isEmpty, reason: 'nothing said under an older key or the seed');
+      final inbox = CircleKeys.inboxOf(c.seed, maya.id, await laterKeys.inboxSaid(c.seed, KeysSigner(maya)))!;
+      expect(laterKeys.take(hers.bySeed(c.seed)!, maya.id, mine.keys!.handOn(mine.bySeed(c.seed)!, inbox)!), isTrue);
+      await _until(() => (ear.heard[channel.room] ?? const <Uint8List>[]).isNotEmpty);
+      final said = [
+        for (final b in ear.heard[channel.room] ?? const <Uint8List>[])
+          if (mine.keys!.open(c.seed, channel.key, 'call', b).clear case final clear?) jsonDecode(utf8.decode(clear)) as Map,
+      ];
+      expect(said.any((m) => m['t'] == 'me' && m['n'] == 'Maya too'), isTrue, reason: 'said once the key came, under it');
     });
   });
 

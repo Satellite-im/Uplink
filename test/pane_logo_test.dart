@@ -19,7 +19,7 @@ import 'support/list_harness.dart';
 
 /// The logo in the pane before a conversation is chosen (lib/ui/shell.dart, PaneLogo; Matt, 2026-11-28: "Make the
 /// uplink logo on the "choose a conversation" the animated version and make it the same size as it is on the loading
-/// page"): the one that turns (lib/art/loading_logo.dart), as wide as a phone's loading page has it on the same
+/// page"), standing since the same day ("make the logo on this section static"): the film's first frame (lib/art/loading_logo.dart), as wide as a phone's loading page has it on the same
 /// screen, by itself in the page's ink, and smaller only where the pane has less room. A computer's pane, which has
 /// it as wide as the launch splash does, is in test/desk_screens_test.dart. Pictures in build/themes/pane-logo.
 Future<void> _fonts() async {
@@ -52,7 +52,7 @@ void main() {
     ('dark', {'theme': 'dark'}),
     ('dialup', {'look': 'dialup', 'theme': 'light'}),
   ]) {
-    testWidgets('beside the list it is the logo that turns, as wide as the loading page has it ($name)', (tester) async {
+    testWidgets('beside the list it is the logo standing, as wide as the loading page has it ($name)', (tester) async {
       // A folding phone opened out.
       await open(tester, const Size(750, 832), choices: choices);
       expect(words, findsOneWidget);
@@ -81,16 +81,16 @@ void main() {
       expect(shares.ink, inInclusiveRange(0.15, 0.4), reason: '$shares');
       expect(shares.page, inInclusiveRange(0.5, 0.85), reason: '$shares');
       expect(shares.other, 0, reason: '$shares');
-      // It turns: a moment on, the picture in its place is another frame of the film.
+      // It stands (Matt, 2026-11-28: "make the logo on this section static"): the film's first frame, and a moment
+      // on still the same picture.
+      expect((tester.widget<Image>(find.descendant(of: logo, matching: find.byType(Image))).image as AssetImage).assetName, LoadingLogo.still);
       final first = tester.widget<RawImage>(film).image!.clone();
       addTearDown(first.dispose);
-      var turned = false;
-      for (var i = 0; i < 100 && !turned; i++) {
+      for (var i = 0; i < 20; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump(const Duration(milliseconds: 50));
-        turned = !tester.widget<RawImage>(film).image!.isCloneOf(first);
       }
-      expect(turned, isTrue, reason: 'the film goes on past its first frame');
+      expect(tester.widget<RawImage>(film).image!.isCloneOf(first), isTrue, reason: 'it does not turn');
       expect(tester.takeException(), isNull);
     });
   }
@@ -141,7 +141,7 @@ void main() {
     expect(logo, findsNothing);
     expect(anywhere, findsOneWidget);
     expect(TickerMode.valuesOf(tester.element(anywhere)).enabled, isFalse);
-    // The conversation shut: it is back, and turning.
+    // The conversation shut: it is back.
     AppShellState.live!.close();
     await settle(tester);
     expect(logo, findsOneWidget);

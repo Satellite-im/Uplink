@@ -51,15 +51,13 @@
 <link rel="stylesheet" href="/mock/h3-plugins.css">
 <link rel="stylesheet" href="/mock/h3-space.css">
 <link rel="stylesheet" href="/mock/features.css">
-<link rel="stylesheet" href="/mock/calls.css">
+<link rel="stylesheet" href="/mock/calls3d.css">
+<link rel="stylesheet" href="/mock/pair3d.css">
 <link rel="stylesheet" href="/mock/inbox.css">
-<link rel="stylesheet" href="/mock/desktop.css">
 <script src="/mock/mock.js" defer></script>
 <script src="/mock/hero.js" defer></script>
 <script src="/mock/features.js" defer></script>
-<script src="/mock/calls.js" defer></script>
 <script src="/mock/inbox.js" defer></script>
-<script src="/mock/desktop.js" defer></script>
 <style>
   /* --- hero: always night --- */
   .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--u-rule); }
@@ -125,12 +123,6 @@
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
   @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
   .split .u-chips { margin-top: 1.8rem; }
-  .duo { position: relative; height: 36rem; }
-  .duo > .gm { position: absolute; width: 15.5rem; border-radius: 1.8rem; box-shadow: 0 0 0 1.5px rgba(255,255,255,.4), 0 30px 60px -20px rgba(0, 0, 0, .7); }
-  .duo > .a { left: 8%; top: 0; transform: rotate(-6deg); }
-  .duo > .b { right: 6%; top: 4rem; transform: rotate(5deg); }
-  .duo .u-needle { left: 50%; height: 115%; opacity: .5; }
-  @media (max-width: 520px) { .duo { height: 30rem; } .duo > .gm { width: 11.5rem; } .duo > .a { left: 0; } .duo > .b { right: 0; } }
 
   /* one inbox: the flow is site/mock/inbox.css; these are the two paragraphs under it */
   .ext { font-size: .95rem; text-align: center; margin: 1.6rem auto 0; }
@@ -138,11 +130,13 @@
   .netnote .u-i { width: 1.1rem; height: 1.1rem; color: var(--u-ink-2); margin-top: .15rem; }
 
   /* desktop */
-  .deskart { padding: 2.5rem 1.5rem; border: 1px solid var(--u-rule); }
-  @media (max-width: 520px) { .deskart { padding: 1.5rem .75rem; } }
-  .window { position: relative; background: #0d0d12; border: 1px solid rgba(255,255,255,.3); border-radius: var(--u-r); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .8); overflow: hidden; }
-  .window .chrome { display: flex; gap: .4rem; padding: .65rem .85rem; border-bottom: 1px solid rgba(255,255,255,.14); }
-  .window .chrome i { width: .62rem; height: .62rem; border-radius: 50%; border: 1.25px solid rgba(255,255,255,.6); }
+  .desk { position: relative; margin: 0 var(--u-gutter); border-radius: var(--u-r-lg); border: 1px solid var(--u-rule); overflow: hidden; padding: 6rem 0; }
+  /* Its picture the other way round (the sun at the left): the planet under the laptop and the phone, the dark sky under the words. */
+  .desk .u-slot-img { transform: scaleX(-1); }
+  .desk .u-slot--bg::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(270deg, rgba(4,4,6,.9), rgba(4,4,6,.55) 52%, rgba(4,4,6,.12)); }
+  .desk > .u-wrap { position: relative; z-index: 1; }
+  @media (max-width: 900px) { .desk .u-slot--bg::before { background: linear-gradient(180deg, rgba(4,4,6,.15), rgba(4,4,6,.6) 45%, rgba(4,4,6,.9)); } }
+  @media (max-width: 700px) { .desk { padding: 4.25rem 0; margin: 0 .5rem; } }
   .steps { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 1rem; counter-reset: s; }
   .steps li { display: flex; gap: 1rem; align-items: flex-start; color: var(--u-ink-2); }
   .steps li::before { counter-increment: s; content: counter(s); flex: none; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; font-family: var(--u-display); font-style: italic; font-weight: 900; border: 1.5px solid var(--u-ink); border-radius: var(--u-r-sm); color: var(--u-ink); transform: skewX(var(--u-slant)); }
@@ -237,7 +231,7 @@
   <i class="u-needle u-needle--glow" aria-hidden="true"></i>
   <div class="u-wrap">
     <div>
-      <span class="u-tag"><b id="now">New</b><span>Private by design</span></span>
+      <span class="u-tag"><b id="now">0.12.59</b><span>Private by design</span></span>
       <h1 class="u-h1">Private text, voice and video. <em>In full quality.</em></h1>
       <p class="u-lede">Chats and calls with friends are sealed on your device before they leave it, so our server passes them along and can't read them. Voice at up to 510 kb/s stereo, video up to 4K, and files sent whole, tens of gigabytes at a time. On your phone and your computer.</p>
       <div class="getit" data-getit>
@@ -722,123 +716,114 @@
 </section>
 
 <section class="calls u-night u-stars" id="calls">
-  <div class="u-slot u-slot--bg u-night"><!-- waits for its new picture, /art/space/calls.webp --></div>
+  <div class="u-slot u-slot--bg u-night"><img class="u-slot-img" src="/art/space/calls.webp" alt="" loading="lazy" onerror="this.remove()"></div>
+  <!-- The sound between a microphone and a laptop, in 3D (site/calls3d.js, built by tool/build-calls3d.mjs from
+       site-src/calls3d; site/mock/calls3d.css says how it is written). The microphone, the laptop and the cable
+       between them are WebGL: each of the two its model where the site has one (/model/, never in this repository)
+       and a plain one of our own where it has not. What is on the laptop's screen is the app, in HTML, as below;
+       the sound is lines the script draws.
+       This box is all of the card and lies BEHIND its words (Matt, 2026-11-28: "make it so the 3d goes behind the
+       text on the left instead of getting clipped"); where in it the two stand is the empty .c3-stage in the
+       words' second column, which the script measures. ?c3t=6.5 on the page's address holds it at that second. -->
+  <div class="c3" id="c3" aria-hidden="true" inert>
+    <canvas class="c3-gl"></canvas>
+    <div class="c3-space"><div class="c3-cam">
+
+      <!-- ============ the laptop's screen: a page 960 across ============ -->
+      <div class="gm c3-screen" data-screen="laptop">
+        <div class="c3-paper"></div>
+
+        <!-- the space, as the app has it on a wide window (test/shots/22-hangout-wide-*.png): the list at the
+             left, the space in its call beside it. The pieces are the hero's own (site/mock/h3-space.css),
+             laid out here as that screen lays them out. The laptop is yours: you are the one talking.
+             A piece marked .c3-lift is lifted off the glass when the page is taken apart (Matt, 2026-11-28: "on
+             the Studio Sound screen do the break out view on the laptop"), data-z steps of the gap, as the
+             hero's layers are (site/mock/hero3d.css). -->
+        <div class="c3-pane c3-real">
+          <aside class="c3-list">
+            <div class="c3-list__row c3-lift" data-z="0.8">
+              <label class="gm-search h3s-search"><svg class="h3s-search__glass" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m11 11 3.5 3.5" stroke-linecap="round"/></svg><input tabindex="-1" placeholder="Search messages" autocomplete="off"></label>
+              <span class="c3-list__souls"><button class="h3s-souls" tabindex="-1"><span class="h3s-flame"><svg class="gm-i" viewBox="0 0 256 256"><path d="M208,144A80,80,0,0,1,130.06,224,40,40,0,0,0,168,184c0-40-40-64-40-64s-40,24-40,64A40,40,0,0,0,125.94,224,80,80,0,0,1,48,144c0-72,80-120,80-120S208,72,208,144Z" style="opacity:.2"/><path d="M183.89,153.34a57.6,57.6,0,0,1-46.56,46.55A8.75,8.75,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68ZM216,144a88,88,0,0,1-176,0c0-27.92,11-56.47,32.66-84.85a8,8,0,0,1,11.93-.89l24.12,23.41,22-60.41a8,8,0,0,1,12.63-3.41C165.21,36,216,84.55,216,144Zm-16,0c0-46.09-35.79-85.92-58.21-106.33L119.52,98.74a8,8,0,0,1-13.09,3L80.06,76.16C64.09,99.21,56,122,56,144a72,72,0,0,0,144,0Z"/></svg></span><span class="h3s-souls__count">0</span></button></span>
+            </div>
+            <div class="c3-list__row c3-lift" data-z="0.9">
+              <div class="gm-seg h3s-seg" data-gm-tabs><span class="gm-seg__thumb"></span>
+                <button class="gm-seg__tab" tabindex="-1" aria-selected="true"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#message-circle"/></svg></button>
+                <button class="gm-seg__tab" tabindex="-1" aria-selected="false"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#key-round"/></svg></button>
+                <button class="gm-seg__tab" tabindex="-1" aria-selected="false"><svg class="gm-i gm-i--flat" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm0-160a72,72,0,1,0,72,72A72.08,72.08,0,0,0,128,56Zm0,128a56,56,0,1,1,56-56A56.06,56.06,0,0,1,128,184Z"/></svg></button>
+              </div>
+              <button class="gm-roundbtn h3s-filter" tabindex="-1"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#funnel"/></svg></button>
+            </div>
+            <div class="gm-row h3s-row c3-lift" data-z="0.5"><span class="h3s-row__face"><span class="gm-av h3s-on-card" data-hue="coral">D</span></span><span class="h3s-row__main"><span class="h3s-row__top"><span class="h3s-row__who"><span class="h3s-row__name">Dad</span></span><svg class="gm-i h3s-row__pin"><use href="/mock/icons.svg#pin"/></svg><span class="h3s-row__time">12:33 PM</span></span><span class="h3s-row__bottom"><span class="h3s-row__snip">Call me when you land</span></span></span></div>
+            <div class="gm-row h3s-row is-unread c3-lift" data-z="0.65"><span class="h3s-row__face"><span class="gm-av h3s-on-card" data-hue="magenta">MC</span></span><span class="h3s-row__main"><span class="h3s-row__top"><span class="h3s-row__who"><span class="h3s-row__name">Maya Chen</span></span><span class="h3s-row__time">5:29 PM</span></span><span class="h3s-row__bottom"><span class="h3s-row__snip">Sounds good, see you at 7! Bring the projector cable if you still have it</span><span class="h3s-row__dot"><i class="h3s-dot"></i></span></span></span></div>
+            <div class="gm-row h3s-row c3-lift" data-z="0.5"><span class="h3s-row__face"><span class="gm-av h3s-on-card" data-hue="indigo">RF</span></span><span class="h3s-row__main"><span class="h3s-row__top"><span class="h3s-row__who"><span class="h3s-row__name">Riley Fox</span><svg class="gm-i h3s-row__lock gm-i--flat"><use href="/mock/icons.svg#lock"/></svg></span><span class="h3s-row__time">5:03 PM</span></span><span class="h3s-row__bottom"><span class="h3s-row__snip">Only our two phones can read this now</span></span></span></div>
+            <div class="gm-row h3s-row c3-lift" data-z="0.5"><span class="h3s-row__face"><span class="gm-av h3s-on-card" data-hue="orange">NH</span></span><span class="h3s-row__main"><span class="h3s-row__top"><span class="h3s-row__who"><span class="h3s-row__name">Noor Haddad</span></span><span class="h3s-row__time">3:33 PM</span></span><span class="h3s-row__bottom"><span class="h3s-row__snip">Encryption key</span></span></span></div>
+            <nav class="h3s-dock c3-list__dock c3-lift" data-z="1.7">
+              <button class="gm-dock__btn h3s-dock__btn" tabindex="-1" aria-selected="false"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#plus"/></svg></button>
+              <button class="gm-dock__btn h3s-dock__btn" tabindex="-1" aria-selected="false"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#message-square"/></svg><span class="h3s-count c3-list__count">2</span></button>
+              <button class="gm-dock__btn h3s-dock__btn" tabindex="-1" aria-selected="false"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#contact-round"/></svg></button>
+              <button class="gm-dock__btn h3s-dock__btn" tabindex="-1" aria-selected="false"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#archive"/></svg></button>
+              <button class="gm-dock__btn h3s-dock__btn" tabindex="-1" aria-selected="false"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#settings"/></svg></button>
+            </nav>
+          </aside>
+          <main class="c3-call">
+            <div class="h3s-title c3-lift" data-z="0.8"><b class="h3s-title__name">Friday hang</b><span class="h3s-title__sub">3 in voice</span></div>
+            <button class="h3s-more c3-call__more c3-lift" data-z="1.1" tabindex="-1"><svg class="gm-i gm-i--flat" viewBox="0 0 256 256"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128ZM128,72a12,12,0,1,0-12-12A12,12,0,0,0,128,72Zm0,112a12,12,0,1,0,12,12A12,12,0,0,0,128,184Z"/></svg></button>
+            <div class="h3s-people c3-call__people c3-lift" data-z="1.25">
+              <div class="h3s-person c3-invite"><span class="h3s-person__face"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#link"/></svg></span><span class="h3s-person__text"><span class="h3s-person__name">Invite to space</span></span></div>
+              <i class="h3s-people__rule"></i>
+              <div class="h3s-person" data-who="you"><span class="h3s-person__face"><span class="gm-rip" data-gm-ripple data-level="0" style="--size:38px">M</span></span><span class="h3s-person__text"><span class="h3s-person__name h3s-person__name--owner">You</span><span class="h3s-person__state">listening</span></span><span class="h3s-person__mic"><svg class="gm-i h3s-mic gm-i--flat"><use href="/mock/icons.svg#mic"/></svg></span></div>
+              <i class="h3s-people__rule"></i>
+              <div class="h3s-person" data-who="maya"><span class="h3s-person__face"><span class="gm-rip" data-gm-ripple data-level="0" style="--size:38px">M</span></span><span class="h3s-person__text"><span class="h3s-person__name">Maya Chen</span><span class="h3s-person__state">listening</span></span><span class="h3s-person__mic"><svg class="gm-i h3s-mic gm-i--flat"><use href="/mock/icons.svg#mic"/></svg></span></div>
+              <i class="h3s-people__rule"></i>
+              <div class="h3s-person" data-who="sam"><span class="h3s-person__face"><span class="gm-rip" style="--size:38px">S</span></span><span class="h3s-person__text"><span class="h3s-person__name">Sam</span><span class="h3s-person__state h3s-person__state--muted">muted</span></span><span class="h3s-person__mic"><svg class="gm-i h3s-mic h3s-mic--muted gm-i--flat"><use href="/mock/icons.svg#mic-off"/></svg></span></div>
+            </div>
+            <div class="c3-call__ctls">
+              <button class="h3s-ctl c3-lift" data-z="1.6" tabindex="-1"><span class="h3s-ctl__btn"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#video-off"/></svg></span><span class="h3s-ctl__label">Video</span></button>
+              <button class="h3s-ctl c3-lift" data-z="1.6" tabindex="-1"><span class="h3s-ctl__btn"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#headphones"/></svg></span><span class="h3s-ctl__label">Deafen</span></button>
+              <button class="h3s-ctl h3s-ctl--mic c3-lift" data-z="2.4" tabindex="-1"><span class="h3s-ctl__btn"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#mic"/></svg></span><span class="h3s-ctl__title">Mic on</span><span class="h3s-ctl__hint">Tap to mute</span></button>
+              <button class="h3s-ctl c3-lift" data-z="1.6" tabindex="-1"><span class="h3s-ctl__btn"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#screen-share"/></svg></span><span class="h3s-ctl__label">Share screen</span></button>
+              <button class="h3s-ctl h3s-ctl--leave c3-lift" data-z="1.6" tabindex="-1"><span class="h3s-ctl__btn"><svg class="gm-i gm-i--flat"><use href="/mock/icons.svg#x"/></svg></span><span class="h3s-ctl__label">Leave</span></button>
+            </div>
+            <div class="c3-call__split"><i class="h3s-split"></i><i class="h3s-grip"></i></div>
+            <div class="c3-call__chat c3-lift" data-z="0.7">
+              <span class="gm-av" data-hue="cyan" style="--size:28px">MC</span>
+              <span><span class="h3s-who">Maya Chen</span><span class="gm-msg gm-msg--in h3s-msg" data-g="solo"><span class="gm-bubble">Starting the movie in 10, hop in</span></span></span>
+            </div>
+            <form class="gm-composer h3s-composer c3-call__composer c3-lift" data-z="0.95">
+              <button type="button" class="gm-composer__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#plus"/></svg></button>
+              <input class="gm-composer__input" tabindex="-1" placeholder="Message Friday hang" autocomplete="off">
+              <button type="button" class="gm-composer__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#sticker"/></svg></button>
+              <button type="button" class="gm-composer__btn gm-composer__mic" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#mic"/></svg></button>
+            </form>
+          </main>
+        </div>
+
+      </div>
+
+    </div></div>
+    <svg class="c3-lines"></svg>
+    <div class="c3-tags">
+      <span class="c3-tag" data-tag="seal"><span class="u-tag"><svg class="u-i"><use href="#i-lock"/></svg><span>Sealed end to end</span></span></span>
+      <span class="c3-tag" data-tag="rate"><span class="u-tag"><svg class="u-i"><use href="#i-wave"/></svg><span class="js-words">Stereo · 48 kHz · 510 kb/s</span></span></span>
+    </div>
+  </div>
   <div class="u-wrap split">
     <div>
-      <span class="u-kicker">Voice and video</span>
-      <h2 class="u-h2">Talk like you're <em>in the same room.</em></h2>
-      <p class="u-sub">Every group has a space that stays open, so talking is as easy as texting. Spaces get a link anyone can open, in the app or straight from a browser, and a chat beside the call.</p>
+      <span class="u-kicker">Studio sound</span>
+      <h2 class="u-h2">Studio sound, <em>on every call.</em></h2>
+      <p class="u-sub">Calls carry your voice in stereo at up to 510 kb/s, the most the codec holds and past the point an ear can tell it from the microphone. Video goes up to 4K, and all of it is sealed on your device first.</p>
       <div class="u-chips">
-        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="u-i"><use href="#i-video"/></svg>Up to 4K video</span></span>
-        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="u-i"><use href="#i-wave"/></svg>RNNoise and DeepFilterNet noise suppression</span></span>
-        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="u-i"><use href="#i-mic"/></svg>510 kb/s stereo sound</span></span>
-        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="u-i"><use href="#i-music"/></svg>Music mode</span></span>
-        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="u-i"><use href="#i-link"/></svg>Join by link</span></span>
-        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="u-i"><use href="#i-shield"/></svg>Roles and moderators</span></span>
+        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="gm-i c3-ci"><use href="/mock/icons.svg#audio-lines"/></svg>Stereo at 510 kb/s</span></span>
+        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="gm-i c3-ci"><use href="/mock/icons.svg#music"/></svg>Music mode: the mic, untouched</span></span>
+        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="gm-i c3-ci"><use href="/mock/icons.svg#sparkles"/></svg>Noise out, voice left in</span></span>
+        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="gm-i c3-ci"><use href="/mock/icons.svg#sliders-horizontal"/></svg>Each voice its own volume</span></span>
+        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="gm-i c3-ci"><use href="/mock/icons.svg#circle-dot"/></svg>Each voice its own track when recorded</span></span>
+        <span class="u-chip"><span style="display:inline-flex;align-items:center;gap:.45rem"><svg class="gm-i c3-ci"><use href="/mock/icons.svg#video"/></svg>Video up to 4K</span></span>
       </div>
     </div>
-    <div class="duo" aria-hidden="true">
-      <i class="u-needle u-needle--glow"></i>
-      <div class="gm gm-fit calls-mock a" data-mock="hangout" data-calls-tab="people" style="--w:412;--h:892" aria-label="A space with four people, Maya speaking">
-  <div class="gm-stage">
-    <div class="gm-screen">
-      <div class="gm-status"><span>7:42</span><span class="gm-status__icons"><i></i></span></div>
-      <header class="gm-head">
-        <button class="gm-iconbtn" aria-label="Back" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#arrow-left"/></svg></button>
-        <span class="gm-head__title">Friday hang</span>
-        <span class="gm-head__actions">
-          <button class="gm-iconbtn calls-link" aria-label="Copy invite link" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#link"/></svg></button>
-          <button class="gm-iconbtn" aria-label="Roles and moderation" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#shield-check"/></svg></button>
-        </span>
-      </header>
-      <div class="gm-seg calls-seg" data-gm-tabs>
-        <span class="gm-seg__thumb"></span>
-        <button class="gm-seg__tab" aria-selected="true" aria-label="People" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#users"/></svg></button>
-        <button class="gm-seg__tab" aria-selected="false" aria-label="Chat" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#message-circle"/></svg></button>
-      </div>
-      <div class="calls-panes">
-        <div class="calls-pane calls-pane--people">
-          <div class="gm-members">
-            <div class="gm-member calls-you"><span class="gm-rip" data-gm-ripple data-level="0">M</span><span class="gm-member__name">You</span><svg class="gm-i calls-muted"><use href="/mock/icons.svg#mic-off"/></svg><span class="gm-tag gm-tag--solid">Owner</span></div>
-            <div class="gm-member" data-who="maya"><span class="gm-rip" data-gm-ripple data-level="0.6">M</span><span class="gm-member__name">Maya Chen</span><span class="gm-tag">Moderator</span></div>
-            <div class="gm-member" data-who="sam"><span class="gm-rip" data-gm-ripple data-level="0">S</span><span class="gm-member__name">Sam</span><svg class="gm-i"><use href="/mock/icons.svg#mic-off"/></svg></div>
-            <div class="gm-member" data-who="riley"><span class="gm-rip" data-gm-ripple data-level="0">R</span><span class="gm-member__name">Riley<small>guest</small></span></div>
-          </div>
-          <div class="calls-foot">
-            <div class="gm-calldock">
-              <button class="gm-ctl calls-mic" aria-pressed="false" aria-label="Mute" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#mic"/></svg><svg class="gm-i gm-i--chev"><use href="/mock/icons.svg#chevron-up"/></svg></button>
-              <button class="gm-ctl calls-ears" aria-pressed="false" aria-label="Deafen" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#headphones"/></svg><svg class="gm-i gm-i--chev"><use href="/mock/icons.svg#chevron-up"/></svg></button>
-              <button class="gm-ctl gm-ctl--round calls-cam" aria-pressed="false" aria-label="Camera" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#video-off"/></svg></button>
-              <button class="gm-endbtn calls-leave" aria-label="Leave" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#phone-off"/></svg></button>
-            </div>
-            <button class="gm-pillbtn calls-join" tabindex="-1"><svg class="gm-i gm-i--20"><use href="/mock/icons.svg#phone"/></svg>Join</button>
-          </div>
-        </div>
-        <div class="calls-pane calls-pane--chat" aria-hidden="true">
-          <div class="gm-scroll gm-scroll--end">
-            <div class="calls-chat">
-              <div class="calls-group" data-from="maya" data-at="7:40 PM"><div class="calls-by"><b>Maya Chen</b><span class="gm-tag">Moderator</span><time>7:40 PM</time></div><p>Starting the movie in 10, hop in</p><p>Bring snacks 🍿</p></div>
-              <div class="calls-group" data-from="riley" data-at="7:41 PM"><div class="calls-by"><b>Riley</b><time>7:41 PM</time></div><p>On my way!</p></div>
-              <div class="calls-group" data-from="you" data-at="7:41 PM"><div class="calls-by"><b>You</b><span class="gm-tag gm-tag--solid">Owner</span><time>7:41 PM</time></div><p>Saving you a seat</p></div>
-            </div>
-          </div>
-          <form class="calls-composer"><input class="calls-composer__input" placeholder="Message Friday hang" aria-label="Message Friday hang" autocomplete="off" tabindex="-1"><button class="calls-composer__send" aria-label="Send" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#arrow-up"/></svg></button></form>
-        </div>
-      </div>
-      <div class="calls-toast" role="status">Invite link copied</div>
-    </div>
-  </div>
-</div>
-      <div class="gm gm-fit calls-mock b" data-mock="hangout-chat" data-calls-tab="chat" style="--w:412;--h:892" aria-label="The space's chat">
-  <div class="gm-stage">
-    <div class="gm-screen">
-      <div class="gm-status"><span>7:42</span><span class="gm-status__icons"><i></i></span></div>
-      <header class="gm-head">
-        <button class="gm-iconbtn" aria-label="Back" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#arrow-left"/></svg></button>
-        <span class="gm-head__title">Friday hang</span>
-        <span class="gm-head__actions">
-          <button class="gm-iconbtn calls-link" aria-label="Copy invite link" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#link"/></svg></button>
-          <button class="gm-iconbtn" aria-label="Roles and moderation" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#shield-check"/></svg></button>
-        </span>
-      </header>
-      <div class="gm-seg calls-seg" data-gm-tabs>
-        <span class="gm-seg__thumb"></span>
-        <button class="gm-seg__tab" aria-selected="false" aria-label="People" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#users"/></svg></button>
-        <button class="gm-seg__tab" aria-selected="true" aria-label="Chat" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#message-circle"/></svg></button>
-      </div>
-      <div class="calls-panes">
-        <div class="calls-pane calls-pane--people" aria-hidden="true">
-          <div class="gm-members">
-            <div class="gm-member calls-you"><span class="gm-rip" data-gm-ripple data-level="0">M</span><span class="gm-member__name">You</span><svg class="gm-i calls-muted"><use href="/mock/icons.svg#mic-off"/></svg><span class="gm-tag gm-tag--solid">Owner</span></div>
-            <div class="gm-member" data-who="maya"><span class="gm-rip" data-gm-ripple data-level="0.6">M</span><span class="gm-member__name">Maya Chen</span><span class="gm-tag">Moderator</span></div>
-            <div class="gm-member" data-who="sam"><span class="gm-rip" data-gm-ripple data-level="0">S</span><span class="gm-member__name">Sam</span><svg class="gm-i"><use href="/mock/icons.svg#mic-off"/></svg></div>
-            <div class="gm-member" data-who="riley"><span class="gm-rip" data-gm-ripple data-level="0">R</span><span class="gm-member__name">Riley<small>guest</small></span></div>
-          </div>
-          <div class="calls-foot">
-            <div class="gm-calldock">
-              <button class="gm-ctl calls-mic" aria-pressed="false" aria-label="Mute" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#mic"/></svg><svg class="gm-i gm-i--chev"><use href="/mock/icons.svg#chevron-up"/></svg></button>
-              <button class="gm-ctl calls-ears" aria-pressed="false" aria-label="Deafen" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#headphones"/></svg><svg class="gm-i gm-i--chev"><use href="/mock/icons.svg#chevron-up"/></svg></button>
-              <button class="gm-ctl gm-ctl--round calls-cam" aria-pressed="false" aria-label="Camera" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#video-off"/></svg></button>
-              <button class="gm-endbtn calls-leave" aria-label="Leave" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#phone-off"/></svg></button>
-            </div>
-            <button class="gm-pillbtn calls-join" tabindex="-1"><svg class="gm-i gm-i--20"><use href="/mock/icons.svg#phone"/></svg>Join</button>
-          </div>
-        </div>
-        <div class="calls-pane calls-pane--chat">
-          <div class="gm-scroll gm-scroll--end">
-            <div class="calls-chat">
-              <div class="calls-group" data-from="maya" data-at="7:40 PM"><div class="calls-by"><b>Maya Chen</b><span class="gm-tag">Moderator</span><time>7:40 PM</time></div><p>Starting the movie in 10, hop in</p><p>Bring snacks 🍿</p></div>
-              <div class="calls-group" data-from="riley" data-at="7:41 PM"><div class="calls-by"><b>Riley</b><time>7:41 PM</time></div><p>On my way!</p></div>
-              <div class="calls-group" data-from="you" data-at="7:41 PM"><div class="calls-by"><b>You</b><span class="gm-tag gm-tag--solid">Owner</span><time>7:41 PM</time></div><p>Saving you a seat</p></div>
-            </div>
-          </div>
-          <form class="calls-composer"><input class="calls-composer__input" placeholder="Message Friday hang" aria-label="Message Friday hang" autocomplete="off" tabindex="-1"><button class="calls-composer__send" aria-label="Send" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#arrow-up"/></svg></button></form>
-        </div>
-      </div>
-      <div class="calls-toast" role="status">Invite link copied</div>
-    </div>
-  </div>
-</div>
+    <div class="c3-col">
+      <!-- Where the microphone and the laptop stand: the box above is drawn about the middle of this. -->
+      <div class="c3-stage" id="calls-stage" aria-hidden="true"></div>
     </div>
   </div>
 </section>
@@ -966,146 +951,230 @@
   </div>
 </section>
 
-<div class="u-rule" aria-hidden="true"></div>
+<section class="desk u-night u-stars" id="desktop">
+  <div class="u-slot u-slot--bg u-night"><img class="u-slot-img" src="/art/space/desktop.webp" alt="" loading="lazy" onerror="this.remove()"></div>
+  <!-- Pairing a computer with the phone, in 3D (site/calls3d.js, built by tool/build-calls3d.mjs from
+       site-src/calls3d: pair.js and link.js; site/mock/pair3d.css says how it is written). Matt, 2026-11-28: "use a
+       floating QR code and a physical 3d phone with a camera that shows the view it's pointed at that scans the QR
+       code on the laptop and shows the linking process in a break out view". The laptop and the phone are WebGL:
+       each its model where the site has one (/model/, never in this repository) and a plain one of our own where
+       it has not. What is on their screens is the app, in HTML, as below: every page of it is the app's own
+       (lib/desktop/ui/wizard.dart on the computer, lib/ui/computers.dart on the phone; test/shots/mac-2-code,
+       mac-3-digits, mac-4-conversations and 10-pair-*), one on at a time, and a piece marked .c3-lift lifts off
+       the glass. What the phone's camera sees is drawn by the script, through the lens on its back.
+       This box is all of the card and lies behind its words; where in it the two stand is the empty .c3-stage in
+       the words' first column, which the script measures. ?p3t=6.5 on the page's address holds it at that second.
+       It is in two decks, each a canvas with its screens over it: the laptop and its page, then the phone and its
+       page. The phone stands in front of the laptop, and HTML is painted over the WebGL under it, so drawn as one
+       the laptop's page lay across the phone (Matt: "the laptops screen seems to overlap the phone").
+       The card's picture (Matt: "use the "space.png" image on my desktop for this section's background and show
+       the background in the phone camera") is shown the other way round, its sun at the left, so that the planet
+       is under the two and the dark sky under the words; the phone's camera sees the same picture behind the laptop.
+       The code is a real one, drawn by the app's own encoder: it holds this site's address (https://gogho.st/#get),
+       so that a phone pointed at this page is sent somewhere worth going. -->
+  <div class="c3 p3" id="p3" aria-hidden="true" inert>
+    <canvas class="c3-gl"></canvas>
+    <div class="c3-space"><div class="c3-cam">
 
-<section class="u-section" id="desktop">
-  <div class="u-wrap split">
-    <div class="u-slot u-stars u-night deskart" aria-hidden="true">
-      <!-- waits for its new picture, /art/space/desktop.webp -->
-      <div class="window">
-        <div class="chrome"><i></i><i></i><i></i></div>
-        <div class="gm gm-fit" data-mock="wide" style="--w:750;--h:832">
-  <div class="gm-stage">
-    <div class="gm-split dk-split">
-      <aside class="gm-split__list">
-        <div class="gm-screen">
-          <div class="gm-status"></div>
-          <div class="gm-titlebar">
-            <h1 class="gm-titlebar__title">Messages</h1>
-            <button class="gm-iconbtn gm-iconbtn--muted" aria-label="Clean up"><svg class="gm-i"><use href="/mock/icons.svg#brush-cleaning"/></svg></button>
-            <button class="gm-roundbtn dk-readall" aria-label="Mark all read"><svg class="gm-i"><use href="/mock/icons.svg#check-check"/></svg></button>
-          </div>
-          <label class="gm-search"><svg class="gm-i"><use href="/mock/icons.svg#search"/></svg><input placeholder="Search messages" aria-label="Search messages"></label>
-          <div class="gm-row-flex" style="gap:10px;margin:10px var(--s2) 0">
-            <div class="gm-seg" data-gm-tabs style="flex:1">
-              <span class="gm-seg__thumb"></span>
-              <button class="gm-seg__tab" aria-selected="true" aria-label="Chats"><svg class="gm-i"><use href="/mock/icons.svg#message-circle"/></svg></button>
-              <button class="gm-seg__tab" aria-label="Encrypted"><svg class="gm-i"><use href="/mock/icons.svg#key-round"/></svg></button>
-              <button class="gm-seg__tab" aria-label="Spaces"><svg class="gm-i"><use href="/mock/icons.svg#headphones"/></svg></button>
-            </div>
-            <button class="gm-roundbtn" aria-label="Filter"><svg class="gm-i"><use href="/mock/icons.svg#funnel"/></svg></button>
-          </div>
-          <div class="gm-scroll" style="padding-top:17px">
-            <div class="gm-list dk-list" data-gm-select>
-              <div class="gm-row" role="button" tabindex="0" data-dk="dad"><div class="gm-row__in">
-                <span class="gm-av" data-hue="coral">D</span>
-                <div class="gm-row__main">
-                  <div class="gm-row__top"><span class="gm-row__name">Dad</span><span class="gm-row__fill"></span><svg class="gm-i gm-row__pin"><use href="/mock/icons.svg#pin"/></svg><span class="gm-row__time">3:59 PM</span></div>
-                  <div class="gm-row__bottom"><span class="gm-row__snip">Call me when you land</span></div>
-                </div>
-              </div></div>
-              <div class="gm-row is-selected" role="button" tabindex="0" data-dk="maya"><div class="gm-row__in">
-                <span class="gm-av" data-hue="magenta">MC</span>
-                <div class="gm-row__main">
-                  <div class="gm-row__top"><span class="gm-row__name">Maya Chen</span><span class="gm-row__fill"></span><span class="gm-row__time">8:55 PM</span></div>
-                  <div class="gm-row__bottom"><span class="gm-row__snip">Sounds good, see you at 7! Bring the projector cable if you still have it</span><span class="gm-row__dot"></span></div>
-                </div>
-              </div></div>
-              <div class="gm-row" role="button" tabindex="0" data-dk="riley"><div class="gm-row__in">
-                <span class="gm-av" data-hue="indigo">RF</span>
-                <div class="gm-row__main">
-                  <div class="gm-row__top"><span class="gm-row__name">Riley Fox<svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg></span><span class="gm-row__fill"></span><span class="gm-row__time">8:29 PM</span></div>
-                  <div class="gm-row__bottom"><span class="gm-row__snip">Only our two phones can read this now</span></div>
-                </div>
-              </div></div>
-              <div class="gm-row is-unread" role="button" tabindex="0" data-dk="group"><div class="gm-row__in">
-                <span class="gm-av gm-av--pair" style="--pair:48px"><span class="gm-av" data-hue="slate">JD</span><span class="gm-av" data-hue="blue">SR</span></span>
-                <div class="gm-row__main">
-                  <div class="gm-row__top"><span class="gm-row__name">Jordan, Sam, Alex</span><span class="gm-row__fill"></span><span class="gm-row__time">8:07 PM</span></div>
-                  <div class="gm-row__bottom"><span class="gm-row__snip">Picture</span><span class="gm-row__dot"></span></div>
-                </div>
-              </div></div>
-              <div class="gm-row" role="button" tabindex="0" data-dk="noor"><div class="gm-row__in">
-                <span class="gm-av" data-hue="orange">NH</span>
-                <div class="gm-row__main">
-                  <div class="gm-row__top"><span class="gm-row__name">Noor Haddad</span><span class="gm-row__fill"></span><span class="gm-row__time">6:59 PM</span></div>
-                  <div class="gm-row__bottom"><span class="gm-row__snip">Encryption key</span></div>
-                </div>
-              </div></div>
+      <!-- ============ the computer's screen: a page 1100 across, the window the app's pictures were taken in ============ -->
+      <div class="gm c3-screen" data-screen="desk">
+        <div class="c3-paper"></div>
+        <div class="c3-pane">
+
+          <!-- the code to scan (wizard.dart _showing) -->
+          <div class="c3-page p3-wiz is-on" data-page="code">
+            <div class="p3-wiz__col">
+              <div class="p3-wiz__body">
+                <div class="p3-say p3-bit c3-lift" data-z=".45"><h3>Scan this with your phone</h3><p>Point the phone's camera at it and open the link in Uplink. Or, in Uplink on the phone: Settings › Computers › Pair a computer.</p></div>
+                <div class="p3-qrbox"><div class="p3-qr p3-bit c3-lift js-qr" data-z="2.5" data-plain data-rows="11111110101111001000101111111|10000010100100011010101000001|10111010011100100100001011101|10111010101110001011001011101|10111010110100100110001011101|10000010101011010111001000001|11111110101010101010101111111|00000000011010100001100000000|00010010000101100101000111011|10101101110001001001111000101|00101110000010001110101101010|01001100000010110010011000110|11101011110001110001101101000|00011101000011111111110101010|11000111100111010010111000001|01110001010100101010101100001|10010110010110011101110000011|01111001110111110101111001111|10001111000010111000110101011|00000000011110011110100011001|10111110000011010100111111111|00000000111100001011100010011|11111110000110000010101011110|10000010011100111000100010110|10111010000100101000111111000|10111010111111010001111011001|10111010011110110101100010001|10000010010101101100100101010|11111110001111011110110011010"><svg viewBox="0 0 37 37" shape-rendering="crispEdges" aria-hidden="true"><rect width="37" height="37" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM12 4h1v1h-1zM14 4h4v1h-4zM20 4h1v1h-1zM24 4h1v1h-1zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM19 5h2v1h-2zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h3v1h-3zM18 6h1v1h-1zM21 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h3v1h-3zM20 7h1v1h-1zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM15 8h1v1h-1zM18 8h1v1h-1zM21 8h2v1h-2zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h2v1h-2zM19 9h1v1h-1zM21 9h3v1h-3zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM13 11h2v1h-2zM16 11h1v1h-1zM18 11h1v1h-1zM23 11h2v1h-2zM7 12h1v1h-1zM10 12h1v1h-1zM15 12h1v1h-1zM17 12h2v1h-2zM21 12h1v1h-1zM23 12h1v1h-1zM27 12h3v1h-3zM31 12h2v1h-2zM4 13h1v1h-1zM6 13h1v1h-1zM8 13h2v1h-2zM11 13h3v1h-3zM17 13h1v1h-1zM20 13h1v1h-1zM23 13h4v1h-4zM30 13h1v1h-1zM32 13h1v1h-1zM6 14h1v1h-1zM8 14h3v1h-3zM16 14h1v1h-1zM20 14h3v1h-3zM24 14h1v1h-1zM26 14h2v1h-2zM29 14h1v1h-1zM31 14h1v1h-1zM5 15h1v1h-1zM8 15h2v1h-2zM16 15h1v1h-1zM18 15h2v1h-2zM22 15h1v1h-1zM25 15h2v1h-2zM30 15h2v1h-2zM4 16h3v1h-3zM8 16h1v1h-1zM10 16h4v1h-4zM17 16h3v1h-3zM23 16h2v1h-2zM26 16h2v1h-2zM29 16h1v1h-1zM7 17h3v1h-3zM11 17h1v1h-1zM16 17h10v1h-10zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM4 18h2v1h-2zM9 18h4v1h-4zM15 18h3v1h-3zM19 18h1v1h-1zM22 18h1v1h-1zM24 18h3v1h-3zM32 18h1v1h-1zM5 19h3v1h-3zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM18 19h1v1h-1zM20 19h1v1h-1zM22 19h1v1h-1zM24 19h1v1h-1zM26 19h2v1h-2zM32 19h1v1h-1zM4 20h1v1h-1zM7 20h1v1h-1zM9 20h2v1h-2zM13 20h1v1h-1zM15 20h2v1h-2zM19 20h3v1h-3zM23 20h3v1h-3zM31 20h2v1h-2zM5 21h4v1h-4zM11 21h3v1h-3zM15 21h5v1h-5zM21 21h1v1h-1zM23 21h4v1h-4zM29 21h4v1h-4zM4 22h1v1h-1zM8 22h4v1h-4zM16 22h1v1h-1zM18 22h3v1h-3zM24 22h2v1h-2zM27 22h1v1h-1zM29 22h1v1h-1zM31 22h2v1h-2zM13 23h4v1h-4zM19 23h4v1h-4zM24 23h1v1h-1zM28 23h2v1h-2zM32 23h1v1h-1zM4 24h1v1h-1zM6 24h5v1h-5zM16 24h2v1h-2zM19 24h1v1h-1zM21 24h1v1h-1zM24 24h9v1h-9zM12 25h4v1h-4zM20 25h1v1h-1zM22 25h3v1h-3zM28 25h1v1h-1zM31 25h2v1h-2zM4 26h7v1h-7zM15 26h2v1h-2zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h4v1h-4zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h3v1h-3zM18 27h3v1h-3zM24 27h1v1h-1zM28 27h1v1h-1zM30 27h2v1h-2zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM20 28h1v1h-1zM24 28h6v1h-6zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h6v1h-6zM19 29h1v1h-1zM23 29h4v1h-4zM28 29h2v1h-2zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h4v1h-4zM18 30h2v1h-2zM21 30h1v1h-1zM23 30h2v1h-2zM28 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM17 31h2v1h-2zM20 31h2v1h-2zM24 31h1v1h-1zM27 31h1v1h-1zM29 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM14 32h4v1h-4zM19 32h4v1h-4zM24 32h2v1h-2zM28 32h2v1h-2zM31 32h1v1h-1z"/></svg></div></div>
+                <div class="p3-wait p3-bit c3-lift" data-z=".35"><i class="p3-spin"></i><span>Waiting for the phone: on this network first, then through the relay</span></div>
+              </div>
+              <div class="p3-wiz__foot">
+                <div class="p3-btn p3-btn--quiet p3-bit c3-lift" data-z=".6"><svg class="gm-i"><use href="/mock/icons.svg#copy"/></svg><span>Copy the code, to paste on the phone</span></div>
+                <div class="p3-btn p3-btn--quiet p3-bit c3-lift" data-z=".5"><svg class="gm-i"><use href="/mock/icons.svg#arrow-left"/></svg><span>Back</span></div>
+              </div>
             </div>
           </div>
-          <nav class="gm-dock gm-abs dk-dock" data-gm-tabs>
-            <button class="gm-dock__btn" aria-label="New"><svg class="gm-i"><use href="/mock/icons.svg#message-square-plus"/></svg></button>
-            <button class="gm-dock__btn" aria-selected="true" aria-label="Messages"><svg class="gm-i"><use href="/mock/icons.svg#message-square"/></svg></button>
-            <button class="gm-dock__btn" aria-label="Contacts"><svg class="gm-i"><use href="/mock/icons.svg#contact-round"/></svg></button>
-            <button class="gm-dock__btn" aria-label="Archived"><svg class="gm-i"><use href="/mock/icons.svg#archive"/></svg><span class="gm-count">1</span></button>
-            <button class="gm-dock__btn" aria-label="Settings"><svg class="gm-i"><use href="/mock/icons.svg#settings"/></svg></button>
-          </nav>
+
+          <!-- the six digits (wizard.dart _compare) -->
+          <div class="c3-page p3-wiz" data-page="digits">
+            <div class="p3-wiz__col">
+              <div class="p3-wiz__body">
+                <div class="p3-say p3-bit c3-lift" data-z=".5"><h3>Does Phone (2) show the same six digits?</h3><p>They are made from the key the two just agreed on. The same on both means nobody is in the middle. From then on they connect by local network, then relay, as chosen on the phone.</p></div>
+                <div class="p3-digits p3-bit c3-lift js-digits" data-z="2.2" data-plain>874 151</div>
+              </div>
+              <div class="p3-wiz__foot">
+                <div class="p3-btn p3-bit c3-lift js-match" data-z="1"><svg class="gm-i"><use href="/mock/icons.svg#check"/></svg><span>They match</span></div>
+                <div class="p3-btn p3-btn--quiet p3-bit c3-lift" data-z=".6"><svg class="gm-i"><use href="/mock/icons.svg#x"/></svg><span>They don't match</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- paired: its conversations (test/shots/mac-4-conversations) -->
+          <div class="c3-page p3-app gm-desk" data-page="app">
+            <aside class="p3-app__list">
+              <div class="gm-titlebar p3-bit c3-lift" data-z=".8">
+                <h1 class="gm-titlebar__title">Messages</h1>
+                <button class="gm-iconbtn gm-iconbtn--muted" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#brush-cleaning"/></svg></button>
+                <button class="gm-roundbtn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#check-check"/></svg></button>
+              </div>
+              <div class="p3-app__row p3-bit c3-lift" data-z=".7" data-at=".06"><label class="gm-search"><svg class="gm-i"><use href="/mock/icons.svg#search"/></svg><input tabindex="-1" placeholder="Search messages" autocomplete="off"></label></div>
+              <div class="p3-app__row p3-bit c3-lift" data-z=".75" data-at=".12">
+                <div class="gm-seg" data-gm-tabs><span class="gm-seg__thumb"></span>
+                  <button class="gm-seg__tab" tabindex="-1" aria-selected="true"><svg class="gm-i"><use href="/mock/icons.svg#message-circle"/></svg></button>
+                  <button class="gm-seg__tab" tabindex="-1" aria-selected="false"><svg class="gm-i"><use href="/mock/icons.svg#key-round"/></svg></button>
+                  <button class="gm-seg__tab" tabindex="-1" aria-selected="false"><svg class="gm-i"><use href="/mock/icons.svg#headphones"/></svg></button>
+                </div>
+                <button class="gm-roundbtn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#funnel"/></svg></button>
+              </div>
+              <div class="p3-app__rows">
+                <div class="p3-bit c3-lift" data-z=".5" data-at=".4"><div class="gm-row"><div class="gm-row__in"><span class="gm-av" data-hue="coral">D</span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Dad</span><span class="gm-row__fill"></span><svg class="gm-i gm-row__pin"><use href="/mock/icons.svg#pin"/></svg><span class="gm-row__time">9:10 AM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">Call me when you land</span></div></div></div></div></div>
+                <div class="p3-bit c3-lift" data-z=".65" data-at=".55"><div class="gm-row is-selected"><div class="gm-row__in"><span class="gm-av" data-hue="magenta">MC</span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Maya Chen</span><span class="gm-row__fill"></span><span class="gm-row__time">2:06 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">Sounds good, see you at 7! Bring the projector cable if you still have it</span></div></div></div></div></div>
+                <div class="p3-bit c3-lift" data-z=".5" data-at=".7"><div class="gm-row"><div class="gm-row__in"><span class="gm-av gm-av--pair" style="--pair:48px"><span class="gm-av" data-hue="slate">JD</span><span class="gm-av" data-hue="blue">SR</span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Jordan, Sam</span><span class="gm-row__fill"></span><span class="gm-row__time">1:18 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">Saturday works for me</span></div></div></div></div></div>
+                <div class="p3-bit c3-lift" data-z=".5" data-at=".85"><div class="gm-row"><div class="gm-row__in"><span class="gm-av" data-hue="indigo">RF</span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Riley Fox<svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg></span><span class="gm-row__fill"></span><span class="gm-row__time">Fri</span></div><div class="gm-row__bottom"><span class="gm-row__snip">Only our two phones can read this now</span></div></div></div></div></div>
+              </div>
+              <nav class="gm-dock p3-app__dock p3-bit c3-lift" data-z="1.5" data-at=".25" data-gm-tabs>
+                <button class="gm-dock__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#message-square-plus"/></svg></button>
+                <button class="gm-dock__btn" tabindex="-1" aria-selected="true"><svg class="gm-i"><use href="/mock/icons.svg#message-square"/></svg></button>
+                <button class="gm-dock__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#contact-round"/></svg></button>
+                <button class="gm-dock__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#archive"/></svg><span class="gm-count">1</span></button>
+                <button class="gm-dock__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#settings"/></svg></button>
+              </nav>
+            </aside>
+            <main class="p3-app__main">
+              <header class="gm-head p3-app__head p3-bit c3-lift" data-z=".6" data-at=".3">
+                <span class="gm-head__who"><span class="gm-av" data-hue="magenta" style="--size:40px">MC</span><span class="gm-head__text"><span class="gm-head__name">Maya Chen</span><span class="gm-head__sub">+15551230001</span></span></span>
+                <span class="gm-head__actions"><button class="gm-iconbtn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#settings"/></svg></button></span>
+              </header>
+              <div class="gm-thread p3-app__thread">
+                <div class="gm-day p3-bit" data-at=".6">Today</div>
+                <div class="p3-app__msg p3-bit c3-lift" data-z=".8" data-at=".8"><div class="gm-msg gm-msg--out" data-g="top"><div class="gm-bubble">Movie night is still on for tonight right?</div></div></div>
+                <div class="p3-app__msg p3-bit c3-lift" data-z=".95" data-at=".95"><div class="gm-msg gm-msg--out" data-g="bottom"><div class="gm-bubble">Dinner at mine first?</div><div class="gm-reacts"><span class="gm-react">❤️</span></div><div class="gm-meta"><span class="gm-row-flex">1:40 PM&nbsp;<svg class="gm-i gm-ticks"><use href="/mock/icons.svg#check-check"/></svg></span></div></div></div>
+                <div class="p3-app__msg p3-bit c3-lift" data-z="1.15" data-at="1.15"><div class="gm-msg gm-msg--in" data-g="solo"><div class="gm-bubble">Sounds good, see you at 7! Bring the projector cable if you still have it</div><div class="gm-meta">2:06 PM</div></div></div>
+                <div class="p3-app__msg p3-bit c3-lift js-said" data-z="1.5" data-at="0"><div class="gm-msg gm-msg--out" data-g="solo"><div class="gm-bubble">Leaving in ten</div><div class="gm-meta"><span class="gm-row-flex">Sent · now&nbsp;<svg class="gm-i gm-ticks"><use href="/mock/icons.svg#check"/></svg></span></div></div></div>
+              </div>
+              <div class="gm-hr"></div>
+              <form class="gm-composer gm-composer--foot p3-bit c3-lift" data-z=".9" data-at=".45" onsubmit="return false">
+                <button type="button" class="gm-composer__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#plus"/></svg></button>
+                <input class="gm-composer__input" tabindex="-1" placeholder="Text message" autocomplete="off">
+                <button type="button" class="gm-composer__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#sticker"/></svg></button>
+                <button type="button" class="gm-composer__btn gm-composer__mic" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#mic"/></svg></button>
+              </form>
+            </main>
+          </div>
         </div>
-      </aside>
-      <main class="gm-split__main">
-        <div class="gm-screen">
-          <div class="gm-status"></div>
-          <header class="gm-head dk-head">
-            <button class="gm-head__who">
-              <span class="gm-av dk-av" data-hue="magenta" style="--size:33px">MC</span>
-              <span class="gm-head__text"><span class="gm-head__name dk-name">Maya Chen</span><span class="gm-head__sub dk-sub">+15551230001</span></span>
-            </button>
-            <span class="gm-head__actions">
-              <button class="gm-iconbtn" aria-label="Call"><svg class="gm-i"><use href="/mock/icons.svg#phone"/></svg></button>
-              <button class="gm-iconbtn" aria-label="Settings"><svg class="gm-i"><use href="/mock/icons.svg#settings"/></svg></button>
-            </span>
+      </div>
+
+    </div></div>
+
+    <!-- lines that are behind the phone: the light from the lens on its back to the code (Matt, 2026-11-28: "the
+         scan lines should come from behind the phone model but currently they go in front of the phone screen") -->
+    <svg class="c3-lines c3-lines--under" aria-hidden="true"></svg>
+
+    <!-- ============ the second deck: the phone, in front of all of the first ============ -->
+    <canvas class="c3-gl"></canvas>
+    <div class="c3-space"><div class="c3-cam">
+
+      <!-- ============ the phone's screen: a page 412 across, the phone the app's pictures were taken on ============ -->
+      <div class="gm c3-screen" data-screen="phone">
+        <div class="c3-paper"></div>
+        <div class="c3-pane">
+          <div class="p3-status"><span>9:41</span><span class="gm-status__icons"><i></i><i></i><i></i></span></div>
+          <header class="gm-head p3-bar">
+            <button class="gm-iconbtn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#arrow-left"/></svg></button>
+            <span class="gm-head__title">Pair a computer</span>
+            <button class="gm-iconbtn gm-iconbtn--muted" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#info"/></svg></button>
           </header>
-          <div class="gm-scroll gm-scroll--end">
-            <div class="gm-thread js-dk-thread">
-              <div class="gm-msg gm-msg--in" data-g="solo">
-                <div class="gm-bubble">Here's the link <a href="#" onclick="return false">https://example.com/<wbr>tickets</a></div>
-                <div class="gm-meta">8:20 PM</div>
+
+          <!-- where it begins (computers.dart _start) -->
+          <div class="c3-page p3-ph is-on" data-page="start">
+            <div class="p3-lead p3-bit c3-lift" data-z=".6"><svg class="gm-i"><use href="/mock/icons.svg#laptop"/></svg><div><b>Your texts on your computer</b><p>Open Uplink on the computer. It shows a code to scan. The phone stays the only thing that sends and receives; the computer shows your conversations and sends through it, sealed between the two.</p></div></div>
+            <div class="p3-btn p3-bit c3-lift js-scan" data-z="1"><svg class="gm-i"><use href="/mock/icons.svg#qr-code"/></svg><span>Scan the code</span></div>
+            <div class="p3-btn p3-btn--quiet p3-bit c3-lift" data-z=".7"><svg class="gm-i"><use href="/mock/icons.svg#clipboard-paste"/></svg><span>Paste the code instead</span></div>
+          </div>
+
+          <!-- the camera (android: ScanActivity.kt): what it sees fills the screen, and one line of words lies over it -->
+          <div class="c3-page p3-ph p3-scan" data-page="scan">
+            <div class="p3-scan__hint p3-bit c3-lift" data-z=".8" data-plain data-ghost="none">Point the camera at the code on the other screen</div>
+          </div>
+
+          <!-- the code read: the computer is looked for (computers.dart _waiting) -->
+          <div class="c3-page p3-ph" data-page="find">
+            <div class="p3-lead p3-bit c3-lift" data-z=".8"><i class="p3-spin p3-spin--lg"></i><div><b>Looking for Robin's laptop</b><p>On this network first, then through the relay (gogho.st).</p></div></div>
+            <div class="p3-sec p3-bit c3-lift" data-z=".45" data-at=".08">
+              <div class="gm-sec__title">From then on, connect by</div>
+              <div class="gm-set">
+                <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#network"/></svg><div class="gm-set__text"><span class="gm-set__label">Local network, then relay</span><span class="gm-set__hint">Tries the network the two share first, and the relay when they are apart.</span></div><i class="p3-pick is-on"></i></div>
+                <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#wifi"/></svg><div class="gm-set__text"><span class="gm-set__label">Local network only</span><span class="gm-set__hint">Only while the phone and the computer are on the same network. Nothing leaves it.</span></div><i class="p3-pick"></i></div>
+                <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#cloud"/></svg><div class="gm-set__text"><span class="gm-set__label">Relay only</span><span class="gm-set__hint">Always through the relay, which passes sealed data it cannot read.</span></div><i class="p3-pick"></i></div>
               </div>
-              <div class="gm-preview"><div class="gm-preview__site">Hickory Premier</div><div class="gm-preview__title">Movie night: 7:00 PM, Theatre 2</div></div>
-              <div class="gm-day">Today</div>
-              <div class="gm-msg gm-msg--out" data-g="top"><div class="gm-bubble">Movie night is still on for tonight right?</div></div>
-              <div class="gm-msg gm-msg--out" data-g="bottom">
-                <div class="gm-bubble">Dinner at mine first?</div>
-                <div class="gm-reacts"><span class="gm-react">❤️</span></div>
-                <div class="gm-meta"><span class="gm-meta__lines"><span>Edited · correction sent</span><span class="gm-row-flex">Delivered · 8:29 PM&nbsp;<svg class="gm-i gm-ticks"><use href="/mock/icons.svg#check-check"/></svg></span></span></div>
-              </div>
-              <div class="gm-msg gm-msg--in" data-g="solo">
-                <div class="gm-bubble">Sounds good, see you at 7! Bring the projector cable if you still have it</div>
-                <div class="gm-reacts"><span class="gm-react">😂</span></div>
-                <div class="gm-meta">8:55 PM</div>
-              </div>
-              <button class="gm-action"><svg class="gm-i"><use href="/mock/icons.svg#calendar-plus"/></svg>Tomorrow 7 PM</button>
-              <div class="gm-msg gm-msg--in" data-g="solo"><div class="gm-jumbo">🎉🍿</div><div class="gm-meta">8:58 PM</div></div>
+              <div class="gm-sec__desc">The relay is gogho.st. It passes sealed data between the two while both are connected, and keeps none of it.</div>
             </div>
+            <div class="p3-btn p3-btn--quiet p3-bit c3-lift" data-z=".6" data-at=".14"><svg class="gm-i"><use href="/mock/icons.svg#x"/></svg><span>Cancel</span></div>
           </div>
-          <div class="gm-chips" data-gm-chips=".js-dk-composer">
-            <button class="gm-chip gm-chip--emoji">👍</button><button class="gm-chip">Sounds good</button><button class="gm-chip">Haha</button>
+
+          <!-- the six digits (computers.dart _compare) -->
+          <div class="c3-page p3-ph" data-page="digits">
+            <div class="p3-lead p3-bit c3-lift" data-z=".7"><svg class="gm-i"><use href="/mock/icons.svg#shield-check"/></svg><div><b>Does Robin's laptop show the same six digits?</b><p>They are made from the key the two just agreed on. The same on both means nobody is in the middle.</p></div></div>
+            <div class="p3-digits p3-bit c3-lift js-digits" data-z="2.4" data-plain data-at=".05">874 151</div>
+            <div class="p3-sec p3-bit c3-lift" data-z=".4" data-at=".1">
+              <div class="gm-sec__title">From then on, connect by</div>
+              <div class="gm-set">
+                <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#network"/></svg><div class="gm-set__text"><span class="gm-set__label">Local network, then relay</span><span class="gm-set__hint">Tries the network the two share first, and the relay when they are apart.</span></div><i class="p3-pick is-on"></i></div>
+                <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#wifi"/></svg><div class="gm-set__text"><span class="gm-set__label">Local network only</span><span class="gm-set__hint">Only while the phone and the computer are on the same network. Nothing leaves it.</span></div><i class="p3-pick"></i></div>
+                <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#cloud"/></svg><div class="gm-set__text"><span class="gm-set__label">Relay only</span><span class="gm-set__hint">Always through the relay, which passes sealed data it cannot read.</span></div><i class="p3-pick"></i></div>
+              </div>
+              <div class="gm-sec__desc">The relay is gogho.st. It passes sealed data between the two while both are connected, and keeps none of it.</div>
+            </div>
+            <div class="p3-swap">
+              <div class="p3-btn p3-bit c3-lift js-match" data-z="1.1" data-at=".15"><svg class="gm-i"><use href="/mock/icons.svg#check"/></svg><span>They match</span></div>
+              <div class="p3-lead p3-lead--then p3-bit js-then"><i class="p3-spin p3-spin--lg"></i><div><b>Now say so on the computer</b><p>Press "They match" there too.</p></div></div>
+            </div>
+            <div class="p3-btn p3-btn--quiet p3-bit c3-lift" data-z=".6" data-at=".2"><svg class="gm-i"><use href="/mock/icons.svg#x"/></svg><span>They don't match</span></div>
           </div>
-          <div class="gm-hr"></div>
-          <div class="gm-offer dk-offer">
-            <svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg>
-            <p>Maya Chen has Uplink too. Encrypt this conversation for better security?</p>
-            <button class="gm-pillbtn">Turn on</button>
-            <button class="gm-iconbtn" aria-label="Not now" style="width:36px;height:36px"><svg class="gm-i gm-i--20"><use href="/mock/icons.svg#x"/></svg></button>
+
+          <!-- paired (computers.dart _done) -->
+          <div class="c3-page p3-ph" data-page="done">
+            <div class="p3-lead p3-bit c3-lift" data-z=".9"><svg class="gm-i"><use href="/mock/icons.svg#circle-check"/></svg><div><b>Paired with Robin's laptop</b><p>Your conversations are on it now, by local network, then relay. A quiet notification stays while a computer is paired, so Android keeps the phone reachable.</p></div></div>
+            <div class="p3-btn p3-bit c3-lift js-done" data-z="1.3" data-at=".1"><svg class="gm-i"><use href="/mock/icons.svg#check"/></svg><span>Done</span></div>
           </div>
-          <form class="gm-composer gm-composer--foot js-dk-composer" data-gm-composer=".js-dk-thread">
-            <button type="button" class="gm-composer__btn" aria-label="Add"><svg class="gm-i"><use href="/mock/icons.svg#plus"/></svg></button>
-            <input class="gm-composer__input" placeholder="Text message" aria-label="Message">
-            <button type="button" class="gm-composer__btn" aria-label="Stickers"><svg class="gm-i"><use href="/mock/icons.svg#sticker"/></svg></button>
-            <button type="button" class="gm-composer__btn gm-composer__mic" aria-label="Voice message"><svg class="gm-i"><use href="/mock/icons.svg#mic"/></svg></button>
-            <button class="gm-composer__send" aria-label="Send"><svg class="gm-i"><use href="/mock/icons.svg#arrow-up"/></svg></button>
-          </form>
+
+          <!-- and then the same conversation the computer has open (Matt, 2026-11-28: "when the pairing is done,
+               show the same conversation on the phone and laptop for a moment"): what is written on the computer
+               is sent by the phone, and is in both -->
+          <div class="c3-page p3-chat" data-page="chat">
+            <header class="gm-head p3-chat__head p3-bit c3-lift" data-z=".9">
+              <button class="gm-iconbtn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#arrow-left"/></svg></button>
+              <span class="gm-head__who"><span class="gm-av" data-hue="magenta" style="--size:33px">MC</span><span class="gm-head__text"><span class="gm-head__name">Maya Chen</span><span class="gm-head__sub">+15551230001</span></span></span>
+              <span class="gm-head__actions"><button class="gm-iconbtn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#phone"/></svg></button><button class="gm-iconbtn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#settings"/></svg></button></span>
+            </header>
+            <div class="gm-thread p3-chat__thread">
+              <div class="gm-day p3-bit" data-at=".15">Today</div>
+              <div class="p3-app__msg p3-bit c3-lift" data-z=".8" data-at=".25"><div class="gm-msg gm-msg--out" data-g="top"><div class="gm-bubble">Movie night is still on for tonight right?</div></div></div>
+              <div class="p3-app__msg p3-bit c3-lift" data-z=".95" data-at=".35"><div class="gm-msg gm-msg--out" data-g="bottom"><div class="gm-bubble">Dinner at mine first?</div><div class="gm-reacts"><span class="gm-react">❤️</span></div><div class="gm-meta"><span class="gm-row-flex">1:40 PM&nbsp;<svg class="gm-i gm-ticks"><use href="/mock/icons.svg#check-check"/></svg></span></div></div></div>
+              <div class="p3-app__msg p3-bit c3-lift" data-z="1.15" data-at=".45"><div class="gm-msg gm-msg--in" data-g="solo"><div class="gm-bubble">Sounds good, see you at 7! Bring the projector cable if you still have it</div><div class="gm-meta">2:06 PM</div></div></div>
+              <div class="p3-app__msg p3-bit c3-lift js-said" data-z="1.5" data-at="0"><div class="gm-msg gm-msg--out" data-g="solo"><div class="gm-bubble">Leaving in ten</div><div class="gm-meta"><span class="gm-row-flex">Sent · now&nbsp;<svg class="gm-i gm-ticks"><use href="/mock/icons.svg#check"/></svg></span></div></div></div>
+            </div>
+            <form class="gm-composer p3-chat__composer p3-bit c3-lift" data-z=".7" data-at=".2" onsubmit="return false">
+              <button type="button" class="gm-composer__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#plus"/></svg></button>
+              <input class="gm-composer__input" tabindex="-1" placeholder="Text message" autocomplete="off">
+              <button type="button" class="gm-composer__btn" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#sticker"/></svg></button>
+              <button type="button" class="gm-composer__btn gm-composer__mic" tabindex="-1"><svg class="gm-i"><use href="/mock/icons.svg#mic"/></svg></button>
+            </form>
+          </div>
         </div>
-      </main>
+      </div>
+    </div></div>
+    <svg class="c3-lines" aria-hidden="true"></svg>
+    <div class="c3-tags">
+      <div class="c3-tag" data-tag="step"><span class="u-tag"><svg class="gm-i p3-ti js-icon"><use href="/mock/icons.svg#qr-code"/></svg><span class="js-words">Scan the code</span></span></div>
     </div>
   </div>
-</div>
-      </div>
-    </div>
-    <div>
+  <div class="u-wrap split">
+    <div class="c3-col"><div class="c3-stage p3-stage" id="pair-stage" aria-hidden="true"></div></div>
+    <div class="desk-words">
       <span class="u-kicker">On your computer</span>
-      <h2 class="u-h2">Everything, on <em>the big screen.</em></h2>
+      <h2 class="u-h2">Everything on <em>the big screen.</em></h2>
       <p class="u-sub">Uplink for Mac, Windows and Linux shows every conversation, sends texts through your phone (sealed between the two), and joins calls and spaces itself.</p>
       <ol class="steps">
         <li><span><b>Download for Mac, Windows or Linux.</b> On a Mac, open the disk image and drag the app to Applications. On Windows, run the installer (Windows asks once, as it does for any new app). On Ubuntu, Debian and their family, open the .deb to install it; on any other Linux, unpack the .tar.gz and run <code>ghost-messaging</code>.</span></li>
@@ -1187,6 +1256,9 @@
         if (id === 'linux' && info.tar && /^[A-Za-z0-9._-]+$/.test(info.tar.url)) {
           for (const a of document.querySelectorAll('[data-feed="linux-tar"]')) a.href = '/' + info.tar.url;
         }
+        // The tag over the hero's heading is the latest release's version (Matt, 2026-11-28, of the "New" that
+        // stood there until this answered: "do the version number instead"). The number written in the page is
+        // what shows until then, and where there is no apk.json (a copy of the site on a computer).
         if (id === 'apk') document.getElementById('now').textContent = info.version;
         pick();
       })
@@ -1263,5 +1335,17 @@
   addEventListener('resize', fit);
 </script>
 <script type="module" src="/hero3d.js"></script>
+<script type="module">
+  // The page's 3D pictures after the hero (site/calls3d.js, which brings three.js with it: the calls section's and
+  // the computer section's) are fetched as the first of their stages comes near, or at once where the page's
+  // address holds one at a moment (?c3t=..., ?p3t=...). Each begins by itself when its own stage is near.
+  const stages = ['calls-stage', 'pair-stage'].map((id) => document.getElementById(id)).filter(Boolean);
+  if (stages.length) {
+    const held = new URLSearchParams(location.search);
+    const load = () => import('/calls3d.js').catch((e) => console.error('calls3d', e));
+    if (held.has('c3t') || held.has('p3t') || !('IntersectionObserver' in window)) load();
+    else { const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '900px' }); for (const s of stages) near.observe(s); }
+  }
+</script>
 </body>
 </html>

@@ -66,6 +66,8 @@ import '../friends/buddies.dart';
 import '../net/net.dart' show Net;
 import '../souls/souls_send.dart' show SoulsCard;
 import 'souls_send.dart';
+import '../wallet/pay_card.dart' show walletCardLike;
+import 'wallet/wallet_cards.dart';
 import '../me/me.dart' show Me;
 import 'encryption.dart';
 import 'message_popover.dart';
@@ -1032,7 +1034,36 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       if (room && Sms.can('sendPictures')) Choice('Photos', Lucide.image, _attach),
       if (room && FilePlatform.canPick) Choice('Files', Lucide.file, _attachFiles, hint: 'Sealed, as your messages are'),
       Choice('Send souls', Lucide.flame, _sendSouls, hint: 'A thank-you from your souls to theirs'),
+      // With the Wallet plugin added: coins from the person's own wallet, and their address for a friend to send to.
+      if (_walletFriend case final friend?) ...walletChoices(context, friend),
     ]);
+  }
+
+  /// The friend the Wallet plugin's pages and cards are for here (lib/ui/wallet/wallet_cards.dart; Matt, 2026-11-28:
+  /// "the ability to send crypto between friends within the app"): the one souls can be sent to ([_soulsFriend]),
+  /// with the way words are sent into this conversation.
+  WalletFriend? get _walletFriend {
+    final b = _soulsFriend;
+    if (b == null) return null;
+    final address = _people.first.address;
+    return (
+      id: b.id,
+      name: b.shown,
+      address: address,
+      write: (words) async {
+        final sent = await Friends.instance.sendText(address, words);
+        if (mounted) unawaited(_load());
+        return sent;
+      },
+    );
+  }
+
+  /// [m] as one of the Wallet plugin's cards, where it is one in a chat with a friend ([_walletFriend]); null for every
+  /// other message. Asked of its first words before anything else, so a message that is none costs a glance.
+  Widget? _walletCard(Message m, List<Message> msgs, int i, {double maxWidth = 320, Widget Function(String words)? line}) {
+    if (!walletCardLike(m.body)) return null;
+    final friend = _walletFriend;
+    return friend == null ? null : walletCardFor(context, m, friend, msgs, i, maxWidth: maxWidth, onLongPress: () => _messageMenu(m), line: line);
   }
 
   /// Any files, for a friend by username (the hangout's own picker: lib/files/file_platform.dart).
@@ -1446,6 +1477,17 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
         if (older == null || !_sameDay(older.date, m.date)) items.add(_DayHeading(date: m.date, busy: busy));
         return items;
       }
+      // The Wallet plugin's cards (an ask, an address, a payment), on the side of whoever sent
+      // (lib/ui/wallet/wallet_cards.dart).
+      final coins = _walletCard(m, msgs, i, maxWidth: MediaQuery.sizeOf(context).width * 0.8);
+      if (coins != null) {
+        items.add(Padding(
+          padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(1)),
+          child: Align(alignment: m.outgoing ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart, child: coins),
+        ));
+        if (older == null || !_sameDay(older.date, m.date)) items.add(_DayHeading(date: m.date, busy: busy));
+        return items;
+      }
       if (_isLine(m)) {
         // A text that carried an encryption key, or a chat background: a line saying so, where its letters would
         // have been a bubble.
@@ -1568,6 +1610,13 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       final souls = _soulsCardOf(m);
       if (souls != null) {
         items.add(_soulsCard(souls, msgs, i, line: (words) => HostLine(words, onLongPress: () => _messageMenu(m))));
+        if (older == null || !_sameDay(older.date, m.date)) items.add(HostLine.day(m.date));
+        continue;
+      }
+      // The Wallet plugin's cards, as the room's speaker says them (lib/ui/wallet/wallet_cards.dart).
+      final coins = _walletCard(m, msgs, i, line: (words) => HostLine(words, onLongPress: () => _messageMenu(m)));
+      if (coins != null) {
+        items.add(coins);
         if (older == null || !_sameDay(older.date, m.date)) items.add(HostLine.day(m.date));
         continue;
       }

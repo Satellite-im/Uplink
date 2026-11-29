@@ -1684,19 +1684,17 @@ class _Nothing extends StatelessWidget {
   }
 }
 
-/// The logo in the pane before anything is chosen: the one that turns (lib/art/loading_logo.dart), as wide as the
+/// The logo in the pane before anything is chosen: the loading page's (lib/art/loading_logo.dart), as wide as the
 /// loading page has it and, as there, by itself in the page's ink (Matt, 2026-11-28: "Make the uplink logo on the
-/// "choose a conversation" the animated version and make it the same size as it is on the loading page"). It was
-/// the still mark on its black tile, 56 across; on a computer, the ghost the mark used to be, 40.
+/// "choose a conversation" the animated version and make it the same size as it is on the loading page"), and
+/// standing, the film's first frame (the same day: "make the logo on this section static"). It was the still mark
+/// on its black tile, 56 across; on a computer, the ghost the mark used to be, 40.
 ///
 /// [width] is the loading page's own: a phone's [PhoneSplash.logoWidth] of the window, a computer's splash's
 /// (lib/desktop/ui/launch_splash.dart). A pane with less room than that, across or down, has the logo as large as
 /// fits and never cut: it takes its place in the pane's column as a [Flexible], and what the words under it leave
 /// is what it has. In a window only just wide the pane has 271 across for it, and a small phone held on its side
 /// about 250 down.
-///
-/// It turns only while it is seen. A page open in the pane takes the pane's first page off the stage, and a
-/// picture off the stage is not read on, so nothing is worked out under a conversation.
 class PaneLogo extends StatelessWidget {
   const PaneLogo({super.key, required this.width, required this.color});
 
@@ -1708,10 +1706,7 @@ class PaneLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Flexible(
-        // Each frame of the film is drawn by itself, and not the words under it again with it.
-        child: RepaintBoundary(
-          child: FittedBox(fit: BoxFit.scaleDown, child: LoadingLogo(key: const ValueKey('pane-logo'), width: width, color: color)),
-        ),
+        child: FittedBox(fit: BoxFit.scaleDown, child: LoadingLogo(key: const ValueKey('pane-logo'), width: width, color: color, turning: false)),
       );
 }
 

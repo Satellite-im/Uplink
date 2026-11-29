@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.59', '2026-11-28', [
+    'A new Wallet plugin in the Marketplace: send Ether and Monad to a friend from your chat, from a wallet you already have, like MetaMask. Connecting a wallet isn\'t switched on yet in this update.',
+    'With no conversation open, the Uplink logo beside your list stands still.',
+    'Circles: messages and calls sealed with a key that was taken out of use are no longer taken in.',
+  ]),
   ReleaseNotes('0.12.58', '2026-11-28', [
     'With no conversation open, the pane beside your list shows the Uplink logo turning, as large as on the loading screen, where it showed a small still mark (a ghost on a computer).',
     'Your picture fills its round face in a call, under the ring that lights up as you talk, where it was a square cut flat inside it.',

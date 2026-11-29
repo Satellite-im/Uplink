@@ -515,6 +515,12 @@ class CircleManifest {
     return by == ownerId || !granted(id);
   }
 
+  /// The newest epoch of the circle's key its owner or an admin has made (`ke`; GMFB-26, lib/circles/circle_keys.dart):
+  /// said in the manifest, which every device must have to see the circle's spaces, so a device that hasn't yet heard
+  /// the key's header in the circle's room (a brand-new one) still knows not to seal anything under the seed's key. 0
+  /// for none: a build from before, or a circle whose key has never changed.
+  int get keyEpoch => extra['ke'] is int && (extra['ke'] as int) > 0 ? extra['ke'] as int : 0;
+
   /// Who was kicked, and when (ms since the epoch, on the kicker's clock): their app leaves the circle if it joined before
   /// then, and may come back by an invite or the link, unlike someone [removed] (banned), who is kept out (Matt,
   /// 2026-11-20: "I can't seem to kick users or ban them from circles"). Kept in the manifest's own field 'kk'.

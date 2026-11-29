@@ -439,7 +439,7 @@ void main() {
       expect(find.byType(SettingsScreen), findsNothing);
       expect(find.text('Maya Chen').hitTestable(), findsOneWidget);
       expect(find.text('Choose a conversation'), findsOneWidget);
-      // Over those words the logo that turns, as wide as the launch splash has it and in the page's ink as it is
+      // Over those words the logo, standing (Matt, 2026-11-28: "make the logo on this section static"), as wide as the launch splash has it and in the page's ink as it is
       // there (Matt, 2026-11-28: "Make the uplink logo on the "choose a conversation" the animated version and make
       // it the same size as it is on the loading page"): the ghost the mark used to be stood there, 40 across. The
       // pane of the smallest window has the room for all of it.

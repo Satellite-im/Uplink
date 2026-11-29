@@ -33,6 +33,21 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Wallet: coins sent to a friend from a chat, from your own wallet** (0.12.59, 2026-11-28, built without a
+  WalletConnect project id, so connecting says it isn't set up yet; Matt: "Is it
+  possible to make a plugin to enable a crypto wallet in app through wallet connect or metamask or something with the
+  ability to send crypto between friends within the app?", then "Support Monad and Ethereum sends, go ahead with this
+  and call the plugin whatever wallet provider we use or just Wallet"). A plugin of the app's own, off until added
+  (`lib/plugins/wallet.dart`). It connects a wallet the person already has over WalletConnect and holds no keys and no
+  coins: a transfer is asked of that wallet, which shows it and signs it (`lib/wallet/wallet.dart`; the protocol is
+  written here on what the app already had, `lib/wallet/wc/`). In a chat with a friend by username the + offers **Send
+  coins** (Ether on Ethereum, MON on Monad) and **Share my wallet address**; a friend's address is only ever the one
+  they sent in that chat. Three messages are drawn as cards (`lib/wallet/pay_card.dart`, `lib/ui/wallet/`): an ask, an
+  address, and a payment, which says coins were sent only once its chain shows that transfer
+  (`lib/wallet/payments.dart`). A build needs a WalletConnect project id (`tool/telegram-defines.mjs`), and it has not
+  yet been run against the real relay or a real wallet: docs/wallet.md says what is left before it ships. Tests:
+  `test/wallet_curve25519_test.dart`, `test/wallet_connect_test.dart`, `test/wallet_cards_test.dart`,
+  `test/wallet_ui_test.dart`.
 - **The empty pane has the turning logo; a picture fills its face in a call** (0.12.58, 2026-11-28).
   - **The pane with nothing open has the logo that turns** (Matt: "Make the uplink logo on the "choose a conversation"
     the animated version and make it the same size as it is on the loading page", then of the computer's pane: "this

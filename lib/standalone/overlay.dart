@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../friends/file_card.dart';
 import '../friends/buddies.dart';
 import '../sms.dart';
+import '../wallet/pay_card.dart' show walletPreview;
 import 'chats.dart';
 
 /// On the Android phone: its friends by username, beside its texts (Matt, 2026-11-15: "Yes, Android next", so an
@@ -132,7 +133,7 @@ abstract class UsernameOverlay implements SmsCalls {
         final t = chats.threadWith(address);
         if (!t.muted) {
           final name = chats.person(address)['name'] as String? ?? address;
-          unawaited(inner.invokeMethod('notifyChat', {'thread': t.id, 'who': name, 'body': FileCard.preview(body)}).catchError((_) => null));
+          unawaited(inner.invokeMethod('notifyChat', {'thread': t.id, 'who': name, 'body': FileCard.preview(walletPreview(body))}).catchError((_) => null));
         }
         return null;
       case 'netTextState' when row != null && chats.ownsRow(row):

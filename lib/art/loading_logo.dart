@@ -21,7 +21,7 @@ import 'package:flutter/widgets.dart';
 /// going from over an app whose pane has the logo too): they are the one film, in step, and the one that goes first
 /// leaves it to the other.
 class LoadingLogo extends StatefulWidget {
-  const LoadingLogo({super.key, required this.width, required this.color, this.onShown});
+  const LoadingLogo({super.key, required this.width, required this.color, this.onShown, this.turning = true});
 
   /// How wide it is drawn; its height follows from [shape].
   final double width;
@@ -32,6 +32,10 @@ class LoadingLogo extends StatefulWidget {
   /// Told once, after the frame in which the logo is first on the page (true), or in which it turned out that this
   /// build of the app can't read it (false): what a splash counts its time from.
   final ValueChanged<bool>? onShown;
+
+  /// Whether it turns. False draws [still] wherever it is: the pane with nothing open in it has the logo standing
+  /// (Matt, 2026-11-28: "make the logo on this section static"), as large as the loading page's.
+  final bool turning;
 
   static const asset = 'assets/art/loading-logo.webp';
 
@@ -101,7 +105,7 @@ class _LoadingLogoState extends State<LoadingLogo> {
   Widget build(BuildContext context) {
     final width = widget.width, color = widget.color;
     final height = width / LoadingLogo.shape;
-    final moving = !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final moving = widget.turning && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     Widget logo = ColorFiltered(
       colorFilter: ColorFilter.matrix(LoadingLogo.inked(color)),
       child: Image.asset(

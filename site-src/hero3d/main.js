@@ -198,16 +198,15 @@ function start(stage, phone) {
 
   // --- one moment ------------------------------------------------------------------------------------------------
   const look = new Vector3();
-  const lean = { x: 0, y: 0, tx: 0, ty: 0 }; // the pointer's small say in where the phone faces
   let dirty = true, intro = held != null || still.matches ? 1 : 0;
   function draw(t) {
     const fold = at(TRACK.fold, t);
     phone.setFold(fold);
     const k = EASE.io(intro); // the first second eases out of the page's own flat picture of the phone
     const drift = small ? 0.6 : 1;
-    const tilt = (at(TRACK.tilt, t) + 1.6 * Math.sin((2 * Math.PI * 5 * t) / L + 1) * drift) * k - lean.y * 5;
+    const tilt = (at(TRACK.tilt, t) + 1.6 * Math.sin((2 * Math.PI * 5 * t) / L + 1) * drift) * k;
     const spin = at(TRACK.spin, t) * k;
-    const yaw = (at(TRACK.yaw, t) + 3.2 * Math.sin((2 * Math.PI * 4 * t) / L) * drift) * k + lean.x * 7;
+    const yaw = (at(TRACK.yaw, t) + 3.2 * Math.sin((2 * Math.PI * 4 * t) / L) * drift) * k;
     rig.rotation.set(-tilt * RAD, yaw * RAD, spin * RAD, 'YXZ');
     let knock = 0;
     for (const sc of Object.values(SCENES)) {
@@ -364,12 +363,9 @@ function start(stage, phone) {
       told = clock;
       say(clock >= CUE.sent && clock < CUE.reset ? 'finish' : 'reset');
     }
-    lean.x += (lean.tx - lean.x) * Math.min(1, dt * 4);
-    lean.y += (lean.ty - lean.y) * Math.min(1, dt * 4);
     draw(clock);
     const moving = !frozen && !still.matches;
-    const leaning = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) > 0.002;
-    if (seen && !document.hidden && (moving || leaning)) raf = requestAnimationFrame(tick);
+    if (seen && !document.hidden && moving) raf = requestAnimationFrame(tick);
     else prev = 0;
   }
   const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
@@ -384,17 +380,10 @@ function start(stage, phone) {
   const finish = () => { phone.setFinish(root.dataset.theme !== 'light'); picture(); wake(); };
   new MutationObserver(finish).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   finish();
-  // The pointer leans it a little, anywhere over the hero.
-  const hero = stage.closest('.hero') || stage;
-  if (matchMedia('(hover: hover)').matches) {
-    hero.addEventListener('pointermove', (e) => {
-      const r = hero.getBoundingClientRect();
-      lean.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-      lean.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
-      wake();
-    }, { passive: true });
-    hero.addEventListener('pointerleave', () => { lean.tx = lean.ty = 0; wake(); });
-  }
+  // The pointer has no say in where the phone faces. It leaned it a little, anywhere over the hero; Matt,
+  // 2026-11-28: "remove the mouse controlling the positioning of the elements like panning them around, they can
+  // remain intractable but don't make it move their perspective around and rotate them". What is on its screens
+  // is still there to be used.
   window.__h3 = {
     seek(t) { frozen = true; clock = ((t % L) + L) % L; intro = 1; wake(); },
     play() { frozen = false; wake(); },

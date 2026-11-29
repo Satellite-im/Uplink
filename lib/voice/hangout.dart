@@ -125,6 +125,10 @@ class HangoutRoom extends ChangeNotifier {
     final circle = channel.circle, k = circleKeys;
     if (circle == null || k == null) return NetCrypto.open(channel.key, bytes);
     final o = k.open(circle, channel.key, 'space', bytes);
+    // Under a key older than the circle's newest, past the moments after the change: it may be from someone put out,
+    // who holds the seed and every key before (GMFB-26). What members said before is answered again under the newest
+    // key when this device asks for what it missed.
+    if (o.stale) return null;
     if (o.clear == null && o.unknown) {
       _unread.add((from: from, bytes: bytes, reaction: reaction));
       if (_unread.length > 200) _unread.removeAt(0);

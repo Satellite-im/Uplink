@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
 
+import '../circles/circle_keys.dart';
 import '../net/crypto.dart';
 import '../net/hub_carrier.dart';
 import '../sounds.dart';
@@ -558,6 +559,54 @@ class VoiceSession extends ChangeNotifier {
   /// Who is not answered at all (a hangout's banned: lib/voice/hangout.dart).
   bool Function(String id)? refuse;
 
+  /// The circle keys a circle's voice space's call is set up under (GMFB-26, lib/circles/circle_keys.dart): the app's own
+  /// unless a test gives its own. A space of no circle, or none here, is sealed with its seed's key alone, as before.
+  CircleKeys? get circleKeys => _circleKeys ?? CircleKeys.app;
+  set circleKeys(CircleKeys? k) => _circleKeys = k;
+  CircleKeys? _circleKeys;
+
+  /// Whether something this device would have said was not, for want of the circle's newest key: said again, and every
+  /// connection offered again, when it comes ([_keyCame]).
+  bool _keyWanted = false;
+
+  /// [clear] sealed for this call: under the circle's newest key held, for a circle's space, so whoever was put out of
+  /// the circle (holding its seeds) can't set up a call in it or hear what is offered. Null where a newer key of the
+  /// circle is known than this device holds: nothing is said under an older one; the key is asked for.
+  Uint8List? _seal(List<int> clear) {
+    final circle = channel.circle, k = circleKeys;
+    if (circle == null || k == null) return NetCrypto.seal(channel.key, clear);
+    final sealed = k.seal(circle, channel.key, 'call', clear);
+    if (sealed == null) {
+      _keyWanted = true;
+      k.missing(circle);
+    }
+    return sealed;
+  }
+
+  /// [bytes] opened for this call: under an epoch of the circle's key, or the seed's key. Null for one under a key
+  /// older than the circle's newest, past the moments after the change (it may be from someone put out), and for one
+  /// under a key this device lacks, which is asked for: the call is set up again once it comes.
+  Uint8List? _open(Uint8List bytes) {
+    final circle = channel.circle, k = circleKeys;
+    if (circle == null || k == null) return NetCrypto.open(channel.key, bytes);
+    final o = k.open(circle, channel.key, 'call', bytes);
+    if (o.stale) return null;
+    if (o.clear == null && o.unknown) {
+      _keyWanted = true;
+      k.missing(circle);
+    }
+    return o.clear;
+  }
+
+  /// The circle's key came: where something went unsaid or unread for want of it, this device says who it is again and
+  /// offers every member a new connection, as on coming back to the room.
+  void _keyCame() {
+    final circle = channel.circle, k = circleKeys;
+    if (!joined || !_keyWanted || circle == null || k == null || k.lacking(circle)) return;
+    _keyWanted = false;
+    _back([...members.keys]);
+  }
+
   /// Whether [id] (or this device, as [me]) listens on a stage (GMFB-29: HangoutRoom.listens): two who both listen
   /// have nothing to send each other, so they make no connection, and a stage holds many more listeners than a call
   /// where everyone connects to everyone. Null: everyone connects, as in any call.
@@ -769,6 +818,8 @@ class VoiceSession extends ChangeNotifier {
     _step(JoinStep.relay);
     _subs.add(route.packets.where((p) => p.room == channel.room).listen((p) => _heard(p.from, p.bytes)));
     _subs.add(route.events.where((e) => e.room == channel.room).listen(_event));
+    final circle = channel.circle, keys = circleKeys;
+    if (circle != null && keys != null) _subs.add(keys.taken.where((seed) => seed == circle).listen((_) => _keyCame()));
     // A call is joined now or said to have failed: a room asked for before the relay server is up waits for it
     // (HubCarrier.join), and a call should not.
     final there = await route.join(channel.room, channel.token).timeout(const Duration(seconds: 15), onTimeout: () => throw StateError('the relay server did not answer'));
@@ -831,6 +882,7 @@ class VoiceSession extends ChangeNotifier {
     _tries.clear();
     _said.clear();
     _awaitingAgain.clear();
+    _keyWanted = false;
     for (final id in _kept.keys.toList()) {
       _dropKept(id);
     }
@@ -1202,14 +1254,15 @@ class VoiceSession extends ChangeNotifier {
   void _say(Map<String, Object?> what) {
     if (!joined) return;
     try {
-      route.send(channel.room, NetCrypto.seal(channel.key, utf8.encode(jsonEncode(what))));
+      final sealed = _seal(utf8.encode(jsonEncode(what)));
+      if (sealed != null) route.send(channel.room, sealed);
     } catch (_) {}
   }
 
   /// A packet from the room: opened with the channel's key (anything that doesn't open is dropped) and acted on by its
   /// kind `t`.
   Future<void> _heard(String from, Uint8List bytes) async {
-    final clear = NetCrypto.open(channel.key, bytes);
+    final clear = _open(bytes);
     if (clear == null) return;
     Map<String, dynamic> m;
     try {
