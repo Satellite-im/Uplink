@@ -38,11 +38,16 @@ class ChainTx {
   final BigInt value;
 }
 
-/// What became of a transfer once it was in a block: whether it went through, and the block's number.
+/// One event a transfer left: which contract said it, its topics and its data, each in lower-case hex.
+typedef ChainLog = ({String address, List<String> topics, String data});
+
+/// What became of a transfer once it was in a block: whether it went through, the block's number, and the events it
+/// left (a token transfer's is how it is known: lib/wallet/payments.dart).
 class ChainReceipt {
-  const ChainReceipt({required this.ok, required this.block});
+  const ChainReceipt({required this.ok, required this.block, this.logs = const []});
   final bool ok;
   final int block;
+  final List<ChainLog> logs;
 }
 
 class ChainRpc {
@@ -101,7 +106,17 @@ class ChainRpc {
     if (j is! Map) return null;
     final status = quantityOf(j['status']), block = quantityOf(j['blockNumber']);
     if (status == null || block == null || !block.isValidInt) return null;
-    return ChainReceipt(ok: status == BigInt.one, block: block.toInt());
+    final logs = <ChainLog>[];
+    final raw = j['logs'];
+    if (raw is List) {
+      for (final l in raw.take(500)) {
+        if (l is! Map) continue;
+        final address = l['address'], topics = l['topics'], data = l['data'];
+        if (address is! String || topics is! List || data is! String) continue;
+        logs.add((address: address.toLowerCase(), topics: [for (final t in topics) if (t is String) t.toLowerCase()], data: data.toLowerCase()));
+      }
+    }
+    return ChainReceipt(ok: status == BigInt.one, block: block.toInt(), logs: logs);
   }
 
   /// The number of the chain's newest block.
@@ -114,6 +129,16 @@ class ChainRpc {
   /// What [address] holds, in the smallest unit.
   Future<BigInt> balance(String address) async {
     final n = quantityOf(await call('eth_getBalance', [address, 'latest']));
+    if (n == null) throw RpcError('${chain.name} didn\'t say what that address holds.');
+    return n;
+  }
+
+  /// How much of the token at [contract] [owner] holds, in its smallest unit.
+  Future<BigInt> tokenBalance(String contract, String owner) async {
+    final n = quantityOf(await call('eth_call', [
+      {'to': contract, 'data': erc20BalanceOf(owner)},
+      'latest',
+    ]));
     if (n == null) throw RpcError('${chain.name} didn\'t say what that address holds.');
     return n;
   }

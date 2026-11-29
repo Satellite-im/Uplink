@@ -79,6 +79,12 @@ class WalletAddress {
   /// The chains as words: "Ethereum and Monad".
   String get chainWords => [for (final c in chains) WalletChain.of(c)!.name].join(' and ');
 
+  /// What it receives, network by network: "ETH and USDC on Ethereum · MON and USDC on Monad".
+  String get receiveWords => [
+        for (final c in chains)
+          '${[for (final a in WalletAsset.on(WalletChain.of(c)!)) a.symbol].join(' and ')} on ${WalletChain.of(c)!.name}',
+      ].join(' · ');
+
   bool goodOn(WalletChain chain) => chains.contains(chain.id);
 
   static WalletAddress? of(String body) {
@@ -105,11 +111,17 @@ class WalletAddress {
   int get hashCode => Object.hash(address, Object.hashAll(chains));
 }
 
-/// Coins sent to a friend: how many, on which chain, to which address, the transfer's hash, and a note ('' for none).
+/// Coins sent to a friend: what ([asset]: a chain's own coin, or USDC on it), how many, to which address, the
+/// transfer's hash, and a note ('' for none).
 @immutable
 class WalletPayment {
-  const WalletPayment({required this.chain, required this.value, required this.to, required this.tx, this.note = ''});
+  WalletPayment({required this.chain, required this.value, required this.to, required this.tx, this.note = '', WalletAsset? asset})
+      : asset = asset ?? WalletAsset.nativeOf(chain),
+        assert(asset == null || asset.chain == chain);
   final WalletChain chain;
+
+  /// What was sent; the chain's own coin unless it says otherwise.
+  final WalletAsset asset;
 
   /// How many, in the smallest unit: more than none.
   final BigInt value;
@@ -131,29 +143,35 @@ class WalletPayment {
     return one.length > walletNoteMost ? one.substring(0, walletNoteMost).trim() : one;
   }
 
-  /// "0.05 ETH".
-  String get amount => coinsOf(value, chain);
+  /// "0.05 ETH", "25 USDC".
+  String get amount => '${coinsWords(value, places: asset.places)} ${asset.symbol}';
 
-  String get words => 'I sent you $amount on ${chain.name}.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}$_mark${jsonEncode({'c': chain.id, 'to': to, 'tx': tx, 'v': '$value'})}';
+  /// "0.05 ETH on Ethereum", "25 USDC on Monad": the amount with its network, as it is shown everywhere.
+  String get label => asset.amount(value);
+
+  String get words => 'I sent you $label.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}$_mark${jsonEncode({'c': chain.id, if (!asset.native) 't': asset.contract, 'to': to, 'tx': tx, 'v': '$value'})}';
 
   /// What this card claims, as one line: two cards that say the same of the same transfer are one claim.
-  String get claim => '${chain.id}:$tx:${to.toLowerCase()}:$value';
+  String get claim => '${chain.id}:${asset.native ? '' : asset.contract!.toLowerCase()}:$tx:${to.toLowerCase()}:$value';
 
   static WalletPayment? of(String body) {
     final lines = body.trim().split('\n');
     if (lines.length != 2 && lines.length != 3) return null;
     final j = _json(lines.last, _mark);
-    final c = j?['c'], to = j?['to'], tx = j?['tx'], v = j?['v'];
-    if (j == null || j.length != 4 || c is! int || to is! String || tx is! String || v is! String || !_digits.hasMatch(v)) return null;
+    final c = j?['c'], t = j?['t'], to = j?['to'], tx = j?['tx'], v = j?['v'];
+    if (j == null || j.length != (j.containsKey('t') ? 5 : 4) || c is! int || to is! String || tx is! String || v is! String || !_digits.hasMatch(v)) return null;
     final chain = WalletChain.of(c);
     final address = EthAddress.tidy(to);
     if (chain == null || address == null || address != to || EthAddress.hash(tx) != tx) return null;
+    // A token is one this build sends on that chain, named by its contract exactly as the app names it.
+    final asset = t == null ? WalletAsset.nativeOf(chain) : (t is String ? WalletAsset.token(c, t) : null);
+    if (asset == null || (t != null && t != asset.contract)) return null;
     final value = BigInt.parse(v);
     // The line a person reads must say what the line for the app says: the same coins on the same chain.
     final m = _first.firstMatch(lines.first);
-    if (m == null || m.group(2) != chain.symbol || m.group(3) != chain.name || parseCoins(m.group(1)!) != value) return null;
+    if (m == null || m.group(2) != asset.symbol || m.group(3) != chain.name || parseCoins(m.group(1)!, places: asset.places) != value) return null;
     final note = lines.length == 3 ? lines[1] : '';
     if (note.length > walletNoteMost || note != tidyNote(note) || (lines.length == 3 && note.isEmpty)) return null;
-    return WalletPayment(chain: chain, value: value, to: address, tx: tx, note: note);
+    return WalletPayment(chain: chain, value: value, to: address, tx: tx, note: note, asset: asset);
   }
 }

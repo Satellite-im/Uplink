@@ -50,7 +50,7 @@ typedef WalletFriend = ({String id, String name, String address, Future<bool> Fu
 List<Choice> walletChoices(BuildContext context, WalletFriend friend, {Wallet? wallet}) {
   if (!walletOn(context)) return const [];
   return [
-    Choice('Send coins', LucideMore.circleDollarSign, () => openSendCoins(context, friend, wallet: wallet), hint: 'Ether or Monad, from your own wallet'),
+    Choice('Send coins', LucideMore.circleDollarSign, () => openSendCoins(context, friend, wallet: wallet), hint: 'ETH, MON or USDC, from your own wallet'),
     Choice('Share my wallet address', Lucide.keyRound, () => shareWalletAddress(context, friend, wallet: wallet), hint: 'So ${friend.name} can send coins to you'),
   ];
 }
@@ -189,7 +189,7 @@ class _CardBox extends StatelessWidget {
 /// account wrote the message. [checks]: the Wallet plugin is added, so the chain is asked. [repeat]: the same transfer
 /// is on a message further up, so this one says nothing new.
 ({String title, String? line}) paymentCardWords(WalletPayment card, PaymentState state, {required bool mine, required String name, bool checks = true, bool repeat = false}) {
-  final n = card.amount, on = card.chain.name;
+  final n = card.label, on = card.chain.name;
   if (repeat) return (title: 'Payment card, repeated', line: 'The same transfer as the card above. Nothing more was sent.');
   if (!checks) return (title: mine ? 'You wrote that you sent $name $n' : '$name says $n was sent to you', line: 'Not checked. Add the Wallet plugin and it is looked up on $on.');
   return switch (state) {
@@ -263,7 +263,7 @@ class _WalletPaymentCardState extends State<WalletPaymentCard> {
 
   void _menu() {
     final c = widget.card;
-    showChoices(context, title: '${c.amount} on ${c.chain.name}, to ${c.to}', choices: [
+    showChoices(context, title: '${c.label}, to ${c.to}', choices: [
       Choice('Look at it on ${c.chain.explorerName}', Lucide.externalLink, () => unawaited((widget.open ?? Sms.instance.openLink)(c.chain.txPage(c.tx))), hint: 'In your browser'),
       Choice('Copy the transfer\'s hash', Lucide.copy, () => walletCopy(context, c.tx, 'Hash copied')),
     ]);
@@ -340,7 +340,7 @@ class _WalletAddressCardState extends State<WalletAddressCard> {
   void _menu() {
     final c = widget.card;
     showChoices(context, title: c.address, choices: [
-      if (!widget.mine && widget.on) Choice('Send coins to ${widget.friend.name}', LucideMore.circleDollarSign, () => openSendCoins(context, widget.friend, wallet: widget.wallet), hint: 'On ${c.chainWords}'),
+      if (!widget.mine && widget.on) Choice('Send coins to ${widget.friend.name}', LucideMore.circleDollarSign, () => openSendCoins(context, widget.friend, wallet: widget.wallet), hint: c.receiveWords),
       Choice('Copy the address', Lucide.copy, () => walletCopy(context, c.address, 'Address copied')),
     ]);
   }
@@ -350,12 +350,12 @@ class _WalletAddressCardState extends State<WalletAddressCard> {
     final c = widget.card;
     final title = widget.mine ? 'You shared your wallet address' : '${widget.friend.name}\'s wallet address';
     final draw = widget.line;
-    if (draw != null) return draw('$title: ${c.address}, for ${c.chainWords}.');
+    if (draw != null) return draw('$title: ${c.address}. Receives ${c.receiveWords}.');
     return _CardBox(
       icon: Lucide.keyRound,
       title: title,
       line: c.address,
-      after: 'For ${c.chainWords}',
+      after: 'Receives ${c.receiveWords}',
       maxWidth: widget.maxWidth,
       onPress: _menu,
       onLongPress: widget.onLongPress,

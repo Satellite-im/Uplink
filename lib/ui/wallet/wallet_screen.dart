@@ -122,9 +122,42 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
             SettingRow(key: ValueKey('wallet-address-${chain.id}'), icon: AppIcon(Lucide.circleDashed, size: 18), label: chain.name, hint: Text('${s.peer.name} shared no account on ${chain.name}. Connect it again with ${chain.name} switched on to send there.')),
       ]),
       SizedBox(height: t.space(5)),
+      ..._receiving(t),
       PaneSection(children: [
         SettingRow(key: const ValueKey('wallet-disconnect'), icon: AppIcon(Lucide.unlink, size: 18), label: 'Disconnect', labelColor: t.danger, hint: const Tr('Ends the connection here and in your wallet.'), onPress: _disconnect),
       ]),
+    ];
+  }
+
+  /// How to receive each thing, network by network (Matt, 2026-11-28: "clear distinctions about how to deposit each so
+  /// we dont get confused"). One address receives everything on both networks, and that is what confuses: USDC sent on
+  /// Ethereum is USDC on Ethereum, and does not turn up as USDC on Monad. So each network says what it receives and
+  /// what an exchange calls it, and the card under them says plainly that the two USDCs are apart.
+  List<Widget> _receiving(Tokens t) {
+    final chains = wallet.chains;
+    if (chains.isEmpty) return const [];
+    return [
+      PaneSection(
+        title: 'How to receive',
+        footer: Text(
+          'It\'s the same address on ${chains.length > 1 ? 'both networks' : chains.single.name}, but each network keeps its own coins. USDC sent on Ethereum stays USDC on Ethereum and never shows up as USDC on Monad, or the other way round. Tell whoever sends to you which network you want, and to choose it when they send. Moving USDC from one network to the other takes a bridge.',
+          key: const ValueKey('wallet-receive-note'),
+        ),
+        children: [
+          for (final c in chains)
+            SettingRow(
+              key: ValueKey('wallet-receive-${c.id}'),
+              icon: AppIcon(LucideMore.circleDollarSign, size: 18),
+              label: 'On ${c.name}: ${[for (final a in WalletAsset.on(c)) a.symbol].join(' and ')}',
+              hint: Text(c == WalletChain.ethereum
+                  ? 'ETH, and USDC on Ethereum (an ERC-20 token). From an exchange, withdraw to your address on the network called Ethereum or ERC-20. Not Base, Arbitrum or any other.'.t
+                  : 'MON, and USDC on Monad. From an exchange, withdraw to your address on the network called Monad. If it isn\'t offered there, the exchange can\'t send to Monad.'.t),
+              value: const Tr('Copy'),
+              onPress: () => walletCopy(context, wallet.addressOn(c)!, 'Address copied'),
+            ),
+        ],
+      ),
+      SizedBox(height: t.space(5)),
     ];
   }
 
@@ -152,7 +185,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
   List<Widget> _idle(Tokens t) => [
         PaneSection(
           title: 'Your wallet',
-          description: const Tr('Connect a wallet you already have, like MetaMask, Rainbow or Trust Wallet, to send Ether and Monad to friends from a chat.'),
+          description: const Tr('Connect a wallet you already have, like MetaMask, Rainbow or Trust Wallet, to send ETH, MON and USDC to friends from a chat.'),
           footer: Text(wallet.connectProblem ?? 'Uplink never holds your keys or your coins. Every transfer is shown and approved in your wallet.'.t, key: const ValueKey('wallet-problem')),
           children: [
             if (wallet.setUp)

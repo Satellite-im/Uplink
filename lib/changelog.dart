@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.60', '2026-11-28', [
+    'Wallet can now connect: add it in the Marketplace, connect MetaMask or another wallet, and send to a friend from your chat. Your wallet asks you before anything is sent.',
+    'Wallet sends USDC too: USDC on Ethereum and USDC on Monad, always named with their network so they can\'t be mixed up.',
+    'Your wallet\'s page has How to receive: which network to choose when you withdraw from an exchange, and why USDC on Ethereum and USDC on Monad are kept apart.',
+  ]),
   ReleaseNotes('0.12.59', '2026-11-28', [
     'A new Wallet plugin in the Marketplace: send Ether and Monad to a friend from your chat, from a wallet you already have, like MetaMask. Connecting a wallet isn\'t switched on yet in this update.',
     'With no conversation open, the Uplink logo beside your list stands still.',

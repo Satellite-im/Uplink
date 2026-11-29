@@ -336,12 +336,33 @@ class FakeChain {
   /// It answers nothing.
   bool down = false;
   final Map<String, ({String from, String? to, BigInt value, int? block, bool ok})> txs = {};
+
+  /// The events each transfer left, by its hash: a token transfer's Transfer event.
+  final Map<String, List<Map<String, Object?>>> logs = {};
+
+  /// What each address holds of each token, by the token's contract and then the address, both in lower case.
+  final Map<String, Map<String, BigInt>> tokens = {};
   final Map<String, BigInt> balances = {};
   final Set<String> contracts = {};
   final List<String> asked = [];
 
   /// A transfer in block [block] (null: sent and in no block yet), gone through unless [ok] is false.
   void put(String hash, {required String? to, required BigInt value, String from = myAddress, int? block, bool ok = true}) => txs[hash] = (from: from, to: to, value: value, block: block, ok: ok);
+
+  /// A token transfer of [value] of the token at [contract] to [to], as a wallet sends one: a call to the contract,
+  /// carrying no coin, whose receipt holds the contract's Transfer event. [event] false leaves the event out (a call
+  /// that moved nothing); [eventTo] and [eventValue] make it say something else.
+  void putToken(String hash, {required String contract, required String to, required BigInt value, String from = myAddress, int? block, bool ok = true, bool event = true, String? eventTo, BigInt? eventValue}) {
+    txs[hash] = (from: from, to: contract, value: BigInt.zero, block: block, ok: ok);
+    logs[hash] = [
+      if (event)
+        {
+          'address': contract.toLowerCase(),
+          'topics': [erc20TransferTopic, addressWord(from), addressWord(eventTo ?? to)],
+          'data': '0x${(eventValue ?? value).toRadixString(16).padLeft(64, '0')}',
+        },
+    ];
+  }
 
   Future<({int status, String body})> post(Uri url, String body) async {
     if (down) throw StateError('unreachable');
@@ -357,9 +378,15 @@ class FakeChain {
         result = t == null ? null : {'from': t.from, 'to': t.to, 'value': hexQuantity(t.value), 'blockNumber': t.block == null ? null : '0x${t.block!.toRadixString(16)}'};
       case 'eth_getTransactionReceipt':
         final t = txs[params[0]];
-        result = t?.block == null ? null : {'status': t!.ok ? '0x1' : '0x0', 'blockNumber': '0x${t.block!.toRadixString(16)}'};
+        result = t?.block == null ? null : {'status': t!.ok ? '0x1' : '0x0', 'blockNumber': '0x${t.block!.toRadixString(16)}', 'logs': logs[params[0]] ?? const []};
       case 'eth_getBalance':
         result = hexQuantity(balances[(params[0] as String).toLowerCase()] ?? BigInt.zero);
+      case 'eth_call':
+        final call = params[0] as Map;
+        final data = call['data'] as String;
+        if (!data.startsWith('0x70a08231')) return (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': j['id'], 'error': {'code': 3, 'message': 'execution reverted'}}));
+        final owner = '0x${data.substring(data.length - 40)}';
+        result = hexQuantity(tokens[(call['to'] as String).toLowerCase()]?[owner.toLowerCase()] ?? BigInt.zero);
       case 'eth_getCode':
         result = contracts.contains((params[0] as String).toLowerCase()) ? '0x6080' : '0x';
       default:

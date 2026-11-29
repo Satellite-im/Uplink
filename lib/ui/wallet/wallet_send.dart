@@ -53,7 +53,7 @@ class SendCoinsScreen extends StatefulWidget {
 class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingObserver, WalletAttending<SendCoinsScreen> {
   final _amount = TextEditingController();
   final _note = TextEditingController();
-  WalletChain? _chosen;
+  WalletAsset? _chosen;
   bool _sending = false;
   bool _asking = false;
 
@@ -64,7 +64,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
 
   /// The request this page last opened the wallet for, so it is opened once a request and not at every redraw.
   int? _openedFor;
-  final Map<int, BigInt?> _holds = {};
+  final Map<String, BigInt?> _holds = {};
 
   @override
   Wallet get wallet => widget.wallet ?? Wallet.instance;
@@ -126,44 +126,53 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     return theirs == null ? const [] : [for (final c in wallet.chains) if (theirs.goodOn(c)) c];
   }
 
-  WalletChain? get _chain {
-    final all = _chains;
+  /// What can be sent: each chain's own coin and USDC on it, for the chains above.
+  List<WalletAsset> get _assets => [for (final c in _chains) ...WalletAsset.on(c)];
+
+  WalletAsset? get _asset {
+    final all = _assets;
     return all.contains(_chosen) ? _chosen : all.firstOrNull;
   }
 
-  BigInt? get _value => parseCoins(_amount.text);
+  BigInt? get _value {
+    final a = _asset;
+    return a == null ? null : parseCoins(_amount.text, places: a.places);
+  }
 
-  void _readBalance(WalletChain chain) {
-    if (_holds.containsKey(chain.id)) return;
-    _holds[chain.id] = null;
-    unawaited(wallet.balance(chain).then((b) {
+  void _readBalance(WalletAsset asset) {
+    if (_holds.containsKey(asset.id)) return;
+    _holds[asset.id] = null;
+    unawaited(wallet.balance(asset.chain, asset: asset.native ? null : asset).then((b) {
       if (!mounted || b == null) return;
-      setState(() => _holds[chain.id] = b);
+      setState(() => _holds[asset.id] = b);
     }));
   }
 
   /// Why Send can't be pressed yet, in words under it; null where it can.
   String? get _why {
-    final chain = _chain, v = _value;
-    if (chain == null) return 'Choose a chain.';
+    final asset = _asset, v = _value;
+    if (asset == null) return 'Choose what to send.';
     if (_amount.text.trim().isEmpty) return 'Say how much to send.';
-    if (v == null) return 'That isn\'t an amount. Write it like 0.05.';
+    if (v == null) return asset.places < 18 ? 'That isn\'t an amount. Write it like 25 or 2.50, with at most ${asset.places} decimals.' : 'That isn\'t an amount. Write it like 0.05.';
     if (v <= BigInt.zero) return 'Say how much to send.';
-    final holds = _holds[chain.id];
-    if (holds != null && v > holds) return 'Your wallet holds about ${coinsAbout(holds)} ${chain.symbol} on ${chain.name}.';
+    final holds = _holds[asset.id];
+    if (holds != null && v > holds) return 'Your wallet holds about ${coinsAbout(holds, places: asset.places, most: asset.places < 4 ? asset.places : 4)} ${asset.label}.';
     return null;
   }
 
   void _ask() {
-    final chain = _chain, v = _value, theirs = _theirs;
-    if (_why != null || chain == null || v == null || theirs == null || _sending) return;
-    // Asked once more, with the amount, the name and the whole address: coins sent are the friend's from then on.
-    showChoices(context, title: 'Send ${coinsOf(v, chain)} to ${widget.name} on ${chain.name}? It goes to ${theirs.address} and can\'t be taken back.', choices: [
-      Choice('Send ${coinsOf(v, chain)}', Lucide.send, () => unawaited(_send(chain, v, theirs.address))),
+    final asset = _asset, v = _value, theirs = _theirs;
+    if (_why != null || asset == null || v == null || theirs == null || _sending) return;
+    final other = asset.native ? null : WalletAsset.all.where((a) => a.symbol == asset.symbol && a.chain != asset.chain).firstOrNull;
+    // Asked once more, with the amount and its network, the name and the whole address: coins sent are the friend's
+    // from then on, and USDC sent on one network does not arrive on the other.
+    showChoices(context, title: 'Send ${asset.amount(v)} to ${widget.name}? It goes to ${theirs.address} on ${asset.chain.name}${other == null ? '' : ', as ${asset.label}, not ${other.label}'}, and can\'t be taken back.', choices: [
+      Choice('Send ${asset.amount(v)}', Lucide.send, () => unawaited(_send(asset, v, theirs.address))),
     ]);
   }
 
-  Future<void> _send(WalletChain chain, BigInt value, String to) async {
+  Future<void> _send(WalletAsset asset, BigInt value, String to) async {
+    final chain = asset.chain;
     if (_sending) return;
     setState(() {
       _sending = true;
@@ -172,8 +181,8 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     });
     final note = WalletPayment.tidyNote(_note.text);
     try {
-      final hash = await wallet.send(chain: chain, to: to, value: value, address: widget.address, note: note);
-      final card = WalletPayment(chain: chain, value: value, to: to, tx: hash, note: note);
+      final hash = await wallet.send(asset: asset, to: to, value: value, address: widget.address, note: note);
+      final card = WalletPayment(chain: chain, value: value, to: to, tx: hash, note: note, asset: asset);
       var written = false;
       try {
         written = await widget.write(card.words);
@@ -181,7 +190,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
       HapticFeedback.lightImpact();
       if (!mounted) return;
       // The coins went and the message that says so didn't: said as it is, so nobody sends them a second time.
-      toast(context, written ? 'Sent ${card.amount} to ${widget.name}' : '${card.amount} went to ${widget.name}, but the card couldn\'t be put in the chat. Tell them yourself.');
+      toast(context, written ? 'Sent ${card.label} to ${widget.name}' : '${card.label} went to ${widget.name}, but the card couldn\'t be put in the chat. Tell them yourself.');
       Navigator.of(context).pop();
     } on WalletError catch (e) {
       if (!mounted) return;
@@ -245,11 +254,11 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
   List<Widget> _form(Tokens t, WalletAddress theirs) {
     final gap = SizedBox(height: t.space(5));
     final chains = _chains;
-    final chain = _chain;
+    final asset = _asset;
     final v = _value;
     final why = _why;
-    if (chain != null) _readBalance(chain);
-    final holds = chain == null ? null : _holds[chain.id];
+    if (asset != null) _readBalance(asset);
+    final holds = asset == null ? null : _holds[asset.id];
     final walletName = wallet.session?.peer.name ?? 'your wallet';
     return [
       PaneSection(title: 'To', children: [
@@ -271,26 +280,37 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
           ),
         ])
       else ...[
-        PaneSection(title: 'On', children: [
-          for (final c in chains)
-            SettingRow(
-              key: ValueKey('send-coins-chain-${c.id}'),
-              label: c.name,
-              hint: Text('Sends ${c.symbol}'),
-              control: Pick(checked: c == chain, label: 'Send on ${c.name}', disabled: _sending, onPress: () => setState(() => _chosen = c)),
-            ),
-        ]),
-        gap,
+        // What to send, network by network: USDC on Ethereum and USDC on Monad are two different things, each named
+        // with its network and drawn under it, so the one meant is the one chosen.
+        for (final c in chains) ...[
+          PaneSection(
+            title: 'On ${c.name}',
+            children: [
+              for (final a in WalletAsset.on(c))
+                SettingRow(
+                  key: ValueKey('send-coins-asset-${a.id}'),
+                  label: a.native ? a.symbol : a.label,
+                  hint: Text(a.native ? '${c.name}\'s own coin' : '${a.name} on ${c.name}. Not the same as ${[for (final o in WalletAsset.all) if (o.symbol == a.symbol && o.chain != c) o.label].join(', ')}.'),
+                  control: Pick(checked: a == asset, label: 'Send ${a.label}', disabled: _sending, onPress: () => setState(() => _chosen = a)),
+                ),
+            ],
+          ),
+          SizedBox(height: t.space(3)),
+        ],
+        SizedBox(height: t.space(2)),
         PaneSection(
-          title: 'How much',
-          footer: Text(holds == null ? 'Your wallet adds the network\'s fee.'.t : 'Your wallet holds about ${coinsAbout(holds)} ${chain!.symbol} on ${chain.name}, and adds the network\'s fee.', key: const ValueKey('send-coins-holds')),
+          title: 'How much ${asset!.label}',
+          footer: Text(
+            '${holds == null ? '' : 'Your wallet holds about ${coinsAbout(holds, places: asset.places, most: asset.places < 4 ? asset.places : 4)} ${asset.label}. '}${asset.native ? 'Your wallet adds the network\'s fee.' : 'Your wallet pays the network\'s fee in ${WalletAsset.nativeOf(asset.chain).symbol}, so it needs a little ${WalletAsset.nativeOf(asset.chain).symbol} too.'}',
+            key: const ValueKey('send-coins-holds'),
+          ),
           children: [
             SettingRowBox(
               child: GlacierInput(
                 key: const ValueKey('send-coins-amount'),
                 controller: _amount,
-                placeholder: '0.05',
-                ariaLabel: 'How much ${chain!.symbol}',
+                placeholder: asset.native ? '0.05' : '25',
+                ariaLabel: 'How much ${asset.label}',
                 autoFocus: true,
                 inputMode: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
@@ -319,7 +339,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
           SettingRow(
             key: const ValueKey('send-coins-send'),
             icon: AppIcon(Lucide.send, size: 18),
-            label: _sending ? 'Waiting for $walletName…' : (why == null && v != null ? 'Send ${coinsOf(v, chain)} to ${widget.name}' : 'Send'),
+            label: _sending ? 'Waiting for $walletName…' : (why == null && v != null ? 'Send ${asset.amount(v)} to ${widget.name}' : 'Send'),
             hint: Text(
               _sending ? (wallet.onPhone ? 'Approve it in $walletName, then come back here.' : 'Approve it in $walletName on your phone.') : (_problem ?? why ?? 'Your wallet shows the transfer and asks you to approve it. A card in the chat tells ${widget.name}.'),
               key: const ValueKey('send-coins-hint'),

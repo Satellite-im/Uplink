@@ -33,6 +33,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Wallet connects, and sends USDC on Ethereum and on Monad** (0.12.60, 2026-11-28; Matt: "Make sure we support USDC on
+  Ethereum and Monad USDC with clear distinctions about how to deposit each so we dont get confused"). Built with the
+  app's WalletConnect project id, so wallets connect; checked against WalletConnect's real relay, which refuses an
+  `origin` a project hasn't listed, so computers name none. USDC on Ethereum and USDC on Monad are two assets
+  (`WalletAsset`, `lib/wallet/chains.dart`), each always said with its network; the send page groups by network and
+  the wallet's page has How to receive. docs/wallet.md, "USDC, and keeping the two apart". Tests:
+  `test/wallet_usdc_test.dart`.
 - **Wallet: coins sent to a friend from a chat, from your own wallet** (0.12.59, 2026-11-28, built without a
   WalletConnect project id, so connecting says it isn't set up yet; Matt: "Is it
   possible to make a plugin to enable a crypto wallet in app through wallet connect or metamask or something with the

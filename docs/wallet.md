@@ -5,7 +5,7 @@ or something with the ability to send crypto between friends within the app?", t
 sends, go ahead with this and call the plugin whatever wallet provider we use or just Wallet".
 
 The **Wallet** plugin connects a wallet the person already has (MetaMask, Rainbow, Trust Wallet and any other that
-speaks WalletConnect) and sends Ether on Ethereum or MON on Monad to a friend from the chat with them. **Uplink holds
+speaks WalletConnect) and sends ETH or USDC on Ethereum, or MON or USDC on Monad, to a friend from the chat with them. **Uplink holds
 no keys and no coins**: a transfer is asked of the person's wallet, which shows it and signs it once they approve it
 there. Not released; **it has not yet been run against WalletConnect's real relay or a real wallet** (see
 [What has and hasn't been tried](#what-has-and-hasnt-been-tried)).
@@ -40,6 +40,51 @@ there. Not released; **it has not yet been run against WalletConnect's real rela
   the chat and the page closes.
 - **A payment card says coins were sent only once the chain shows it.** Until then it says where it stands. A press
   offers the transfer's page on Etherscan or Monadscan.
+
+## USDC, and keeping the two apart
+
+Matt, 2026-11-28: "Make sure we support USDC on Ethereum and Monad USDC with clear distinctions about how to deposit
+each so we dont get confused".
+
+Four things can be sent (`WalletAsset`, `lib/wallet/chains.dart`): **ETH** and **USDC on Ethereum**, **MON** and **USDC
+on Monad**. Both USDCs are Circle's own (developers.circle.com, USDC contract addresses), and were read from the chains
+on 2026-11-28: 6 places each, symbol `USDC`, the standard `Transfer` event.
+
+| | Contract | Places |
+| --- | --- | --- |
+| USDC on Ethereum | `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48` | 6 |
+| USDC on Monad | `0x754704Bc059F8C67012fEd69BC8A327a5aafb603` | 6 |
+
+**Why they get confused.** One address receives everything on both networks, so "my address" looks like enough. It
+isn't: USDC sent on Ethereum is USDC on Ethereum, and never shows up as USDC on Monad, or the other way round. A wallet
+looking at the wrong network shows nothing, and moving USDC across takes a bridge. So:
+
+- **USDC is never named without its network**, anywhere: `WalletAsset.label` is "USDC on Monad", and the send page's
+  choices, its question before sending, the cards ("Maya sent you 25 USDC on Monad"), the toasts and the notes all use
+  it. ETH and MON are named with theirs too ("0.05 ETH on Ethereum"), so every amount reads the same way.
+- **The send page groups by network.** Under **On Ethereum**: ETH, and USDC on Ethereum ("Not the same as USDC on
+  Monad"); under **On Monad**: MON, and USDC on Monad. The amount's heading names what is chosen ("How much USDC on
+  Monad"), and the last question says it again: "It goes to 0x… on Monad, as USDC on Monad, not USDC on Ethereum".
+- **The wallet's page has How to receive**, a row a network: what it receives, and what an exchange calls that network
+  when withdrawing ("Ethereum or ERC-20, not Base, Arbitrum or any other"; "Monad"). Under them: one address on both,
+  each network keeps its own coins, tell the sender which you want.
+- **An address card says what it receives**: "Receives ETH and USDC on Ethereum · MON and USDC on Monad".
+- **The fee.** USDC is a token: its transfer's fee is paid in the network's own coin, and the send page says so ("pays
+  the network's fee in MON, so it needs a little MON too").
+
+**Sending USDC** is a call to that network's USDC contract, `transfer(friend, amount)`, carrying no coin; the wallet
+works out its gas (on Monad too, where the limit is what is charged: a contract call's use varies). An address that is
+the contract itself is refused.
+
+**A USDC card as words** names its contract, which must be exactly the app's for that chain, and its first line must
+say the same token on the same network:
+
+    I sent you 25 USDC on Monad.
+    Wallet payment: {"c":143,"t":"0x754704Bc059F8C67012fEd69BC8A327a5aafb603","to":"0x…","tx":"0x…","v":"25000000"}
+
+**A USDC card is confirmed** by the receipt holding that contract's own `Transfer` event to the card's address for
+exactly its amount, deep enough (the same depths as below). It is read from the event, not from who made the call, so
+a transfer made through a contract wallet (a Safe, a smart account) confirms too, which a plain coin's can't.
 
 ## Why a plugin of the app's own
 
@@ -226,7 +271,8 @@ specification as the client, so a misreading would pass both. Before a release, 
 
 ## Not yet
 
-- Tokens (USDC and the like): a transfer is a contract call, and a card would name the token.
+- Tokens beyond USDC, and USDC on other networks (Base, Arbitrum and the rest): each is another asset, and another
+  way to be confused, so each wants its own place on the send page and in How to receive.
 - Asking for an amount ("Request 0.05 ETH").
 - A page in the public docs (`docs-src/pages/`), the words in other languages, and an icon of its own (it wears the
   coin: a new one needs the icon packs fetched, `tool/phosphor.mjs`).

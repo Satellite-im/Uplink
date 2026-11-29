@@ -108,6 +108,88 @@ class WalletChain {
   String toString() => name;
 }
 
+/// Something that can be sent: a chain's own coin, or a token on a chain (Matt, 2026-11-28: "Make sure we support
+/// USDC on Ethereum and Monad USDC with clear distinctions about how to deposit each so we dont get confused").
+///
+/// **USDC on Ethereum and USDC on Monad are two different assets.** One address receives both, but each stays on the
+/// network it was sent on, and a wallet shows them apart; moving one to the other takes a bridge. So USDC is never
+/// named without its network anywhere in the app: [label] is "USDC on Monad", and every card, page and question uses it.
+/// Both are Circle's own USDC (developers.circle.com, USDC contract addresses), 6 places each, read from the chains
+/// themselves on 2026-11-28.
+@immutable
+class WalletAsset {
+  const WalletAsset._({required this.chain, required this.symbol, required this.name, required this.places, this.contract});
+
+  final WalletChain chain;
+
+  /// "ETH", "MON", "USDC".
+  final String symbol;
+
+  /// "Ether", "Monad", "USD Coin".
+  final String name;
+
+  /// How many decimal places its smallest unit has.
+  final int places;
+
+  /// The token's contract, checksummed; null for the chain's own coin.
+  final String? contract;
+
+  bool get native => contract == null;
+
+  /// Its name in kept data: "1", "143:usdc".
+  String get id => native ? '${chain.id}' : '${chain.id}:${symbol.toLowerCase()}';
+
+  /// "ETH on Ethereum", "USDC on Monad": what it is called wherever it is shown.
+  String get label => '$symbol on ${chain.name}';
+
+  /// "25 USDC on Monad".
+  String amount(BigInt units) => '${coinsWords(units, places: places)} $label';
+
+  static const eth = WalletAsset._(chain: WalletChain.ethereum, symbol: 'ETH', name: 'Ether', places: 18);
+  static const usdcEthereum = WalletAsset._(chain: WalletChain.ethereum, symbol: 'USDC', name: 'USD Coin', places: 6, contract: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48');
+  static const mon = WalletAsset._(chain: WalletChain.monad, symbol: 'MON', name: 'Monad', places: 18);
+  static const usdcMonad = WalletAsset._(chain: WalletChain.monad, symbol: 'USDC', name: 'USD Coin', places: 6, contract: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603');
+
+  /// Everything that can be sent, grouped by network in the order the networks are offered.
+  static const all = [eth, usdcEthereum, mon, usdcMonad];
+
+  /// What can be sent on [chain]: its own coin first.
+  static List<WalletAsset> on(WalletChain chain) => [for (final a in all) if (a.chain == chain) a];
+
+  /// [chain]'s own coin.
+  static WalletAsset nativeOf(WalletChain chain) => all.firstWhere((a) => a.chain == chain && a.native);
+
+  /// The token at [contract] on chain [chainId], where it is one this app sends; null for any other.
+  static WalletAsset? token(int chainId, String contract) {
+    for (final a in all) {
+      if (!a.native && a.chain.id == chainId && EthAddress.same(a.contract!, contract)) return a;
+    }
+    return null;
+  }
+
+  static WalletAsset? ofId(String id) {
+    for (final a in all) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  @override
+  String toString() => label;
+}
+
+/// An ERC-20 token's `Transfer(from, to, value)` event, as its first topic: what a token transfer leaves in its receipt.
+const erc20TransferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
+/// [address] as a 32-byte word, in lower-case hex with "0x": how an event's topic carries it.
+String addressWord(String address) => '0x${address.substring(2).toLowerCase().padLeft(64, '0')}';
+
+/// The call data of an ERC-20 `transfer(to, amount)`.
+String erc20Transfer(String to, BigInt amount) => '0xa9059cbb${to.substring(2).toLowerCase().padLeft(64, '0')}${amount.toRadixString(16).padLeft(64, '0')}';
+
+/// The call data of an ERC-20 `balanceOf(owner)`.
+String erc20BalanceOf(String owner) => '0x70a08231${owner.substring(2).toLowerCase().padLeft(64, '0')}';
+
 final _typed = RegExp(r'^[0-9]{0,30}(?:[.,][0-9]{0,30})?$');
 
 /// What [typed] is in the smallest unit: "0.05" is 50000000000000000. Digits with at most one "." or "," before the

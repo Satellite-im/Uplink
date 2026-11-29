@@ -59,11 +59,14 @@ class WalletError implements Exception {
 
 /// A transfer the wallet was asked for and has not answered: enough to write its card when the answer comes.
 class PendingSend {
-  const PendingSend({required this.id, required this.chain, required this.to, required this.value, required this.address, required this.at, this.note = ''});
+  PendingSend({required this.id, required this.chain, required this.to, required this.value, required this.address, required this.at, this.note = '', WalletAsset? asset}) : asset = asset ?? WalletAsset.nativeOf(chain);
 
   /// The request's number.
   final int id;
   final WalletChain chain;
+
+  /// What was asked for: the chain's own coin, or USDC on it.
+  final WalletAsset asset;
   final String to;
   final BigInt value;
 
@@ -74,7 +77,7 @@ class PendingSend {
   /// When it was asked, ms since 1970.
   final int at;
 
-  Map<String, Object?> toJson() => {'i': id, 'c': chain.id, 'to': to, 'v': '$value', 'a': address, 'n': note, 'at': at};
+  Map<String, Object?> toJson() => {'i': id, 'c': chain.id, if (!asset.native) 'k': asset.id, 'to': to, 'v': '$value', 'a': address, 'n': note, 'at': at};
 
   static PendingSend? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -82,7 +85,10 @@ class PendingSend {
     if (i is! int || c is! int || to is! String || v is! String || a is! String || at is! int) return null;
     final chain = WalletChain.of(c), address = EthAddress.tidy(to), value = BigInt.tryParse(v);
     if (chain == null || address == null || value == null || value <= BigInt.zero) return null;
-    return PendingSend(id: i, chain: chain, to: address, value: value, address: a, at: at, note: n is String ? n : '');
+    final k = j['k'];
+    final asset = k is String ? WalletAsset.ofId(k) : WalletAsset.nativeOf(chain);
+    if (asset == null || asset.chain != chain) return null;
+    return PendingSend(id: i, chain: chain, to: address, value: value, address: a, at: at, note: n is String ? n : '', asset: asset);
   }
 }
 
@@ -126,7 +132,9 @@ class Wallet extends ChangeNotifier {
     return WcRelayConfig(
       projectId: projectId,
       userAgent: 'wc-2/uplink-dart-1.0.0/$os/$os',
-      app: PlatformInfo.isAndroid ? const {'packageName': _appId} : (PlatformInfo.isIOS ? const {'bundleId': _appId} : {'origin': PlatformInfo.isMacOS ? '$_appId.mac' : _appId}),
+      // The relay checks an Android package or an iPhone bundle against the project's allowlist, and refuses any
+      // `origin` a project hasn't listed (403, "origin not allowed": tried 2026-11-28), so a computer says none.
+      app: PlatformInfo.isAndroid ? const {'packageName': _appId} : (PlatformInfo.isIOS ? const {'bundleId': _appId} : const {}),
     );
   }
 
@@ -247,7 +255,7 @@ class Wallet extends ChangeNotifier {
     if (p == null) return;
     unawaited(_save());
     final hash = error == null && result is String ? EthAddress.hash(result) : null;
-    if (hash != null) unawaited(_write(p.address, WalletPayment(chain: p.chain, value: p.value, to: p.to, tx: hash, note: p.note).words).then<void>((_) {}, onError: (_) {}));
+    if (hash != null) unawaited(_write(p.address, WalletPayment(chain: p.chain, value: p.value, to: p.to, tx: hash, note: p.note, asset: p.asset).words).then<void>((_) {}, onError: (_) {}));
     notifyListeners();
   }
 
@@ -396,12 +404,14 @@ class Wallet extends ChangeNotifier {
     return WalletAddress(address: address, chains: [for (final c in all) if (EthAddress.same(addressOn(c)!, address)) c.id]);
   }
 
-  /// What this account's address holds on [chain]; null where there is none, or the chain couldn't be asked.
-  Future<BigInt?> balance(WalletChain chain) async {
+  /// What this account's address holds of [chain]'s own coin, or of [asset] where it is given (USDC); null where there is
+  /// no address there, or the chain couldn't be asked.
+  Future<BigInt?> balance(WalletChain chain, {WalletAsset? asset}) async {
     final a = addressOn(chain);
     if (a == null) return null;
     try {
-      return await _rpc(chain).balance(a);
+      final token = asset?.contract;
+      return token == null ? await _rpc(chain).balance(a) : await _rpc(chain).tokenBalance(token, a);
     } catch (_) {
       return null;
     }
@@ -414,7 +424,13 @@ class Wallet extends ChangeNotifier {
   /// that an approval heard only later still writes the card ([_late]).
   ///
   /// Throws a [WalletError]: with `unsure` where the wallet was asked and nothing was heard back, so coins may yet go.
-  Future<String> send({required WalletChain chain, required String to, required BigInt value, required String address, String note = ''}) async {
+  Future<String> send({WalletChain? chain, WalletAsset? asset, required String to, required BigInt value, required String address, String note = ''}) async {
+    final what = asset ?? WalletAsset.nativeOf(chain!);
+    return _send(what, to: to, value: value, address: address, note: note);
+  }
+
+  Future<String> _send(WalletAsset asset, {required String to, required BigInt value, required String address, String note = ''}) async {
+    final chain = asset.chain;
     await load();
     final client = _client, s = session;
     if (client == null || s == null) throw const WalletError('Connect a wallet first.');
@@ -423,9 +439,15 @@ class Wallet extends ChangeNotifier {
     final target = EthAddress.tidy(to);
     if (target == null || EthAddress.same(target, EthAddress.zero)) throw const WalletError('That isn\'t an address coins can be sent to.');
     if (EthAddress.same(from, target)) throw const WalletError('That is your own address.');
+    if (asset.contract != null && EthAddress.same(asset.contract!, target)) throw WalletError('That is the ${asset.label} contract itself, not a person\'s address.');
     if (value <= BigInt.zero) throw const WalletError('Say how much to send.');
-    final tx = <String, Object?>{'from': from, 'to': target, 'value': hexQuantity(value), 'data': '0x'};
-    if (chain.limitIsCharged) {
+    // A chain's own coin goes straight to the address; a token is a call to its contract, which moves it, and the
+    // wallet works out that call's gas.
+    final token = asset.contract;
+    final tx = token == null
+        ? <String, Object?>{'from': from, 'to': target, 'value': hexQuantity(value), 'data': '0x'}
+        : <String, Object?>{'from': from, 'to': token, 'value': '0x0', 'data': erc20Transfer(target, value)};
+    if (token == null && chain.limitIsCharged) {
       // Where the whole gas limit is paid for, a plain transfer asks for exactly what it uses. Only to an address with
       // no code in it: a contract's may need more, and then the wallet works the number out.
       try {
@@ -435,7 +457,7 @@ class Wallet extends ChangeNotifier {
     // What was asked long ago and never answered will not be answered now.
     _pending.removeWhere((_, p) => _now().millisecondsSinceEpoch - p.at > 15 * 60 * 1000);
     final id = client.newRequestId();
-    _pending[id] = PendingSend(id: id, chain: chain, to: target, value: value, address: address, at: _now().millisecondsSinceEpoch, note: WalletPayment.tidyNote(note));
+    _pending[id] = PendingSend(id: id, chain: chain, to: target, value: value, address: address, at: _now().millisecondsSinceEpoch, note: WalletPayment.tidyNote(note), asset: asset);
     await _save();
     _asked = id;
     notifyListeners();

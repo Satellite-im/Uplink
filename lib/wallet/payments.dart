@@ -127,7 +127,7 @@ class Payments extends ChangeNotifier {
         return stateOf(card);
       }
       final to = tx.to;
-      if (to == null || !EthAddress.same(to, card.to) || tx.value != card.value) {
+      if (card.asset.native && (to == null || !EthAddress.same(to, card.to) || tx.value != card.value)) {
         _set(card, PaymentState.unmatched);
         return stateOf(card);
       }
@@ -140,6 +140,12 @@ class Payments extends ChangeNotifier {
         _set(card, PaymentState.failed);
         return stateOf(card);
       }
+      // A token's coins move in its contract, and the contract says so in an event: that exact token, to that
+      // address, that many. Read from the receipt, so it holds whoever made the call (a contract wallet's too).
+      if (!card.asset.native && !_tokenMoved(receipt, card)) {
+        _set(card, PaymentState.unmatched);
+        return stateOf(card);
+      }
       _set(card, await rpc.head() >= receipt.block + card.chain.deep ? PaymentState.confirmed : PaymentState.pending);
     } on RpcError {
       // Not asked: it stays as it was, and is asked again later.
@@ -150,6 +156,16 @@ class Payments extends ChangeNotifier {
     }
     return stateOf(card);
   }
+}
+
+/// Whether [receipt] holds [card]'s token's own `Transfer` event to [card]'s address for [card]'s value.
+bool _tokenMoved(ChainReceipt receipt, WalletPayment card) {
+  final contract = card.asset.contract!.toLowerCase(), to = addressWord(card.to);
+  for (final l in receipt.logs) {
+    if (l.address != contract || l.topics.length != 3 || l.topics[0] != erc20TransferTopic || l.topics[2] != to) continue;
+    if (quantityOf(l.data) == card.value) return true;
+  }
+  return false;
 }
 
 /// A friend's address as last shared: the address card, and when its message was written (ms since 1970).

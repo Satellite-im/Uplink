@@ -31,7 +31,7 @@ class WalletPlugin extends GhostPlugin {
   String get name => 'Wallet';
 
   @override
-  String get description => 'Send Ether and Monad to a friend from a chat, from your own wallet. Uplink connects to it over WalletConnect and never holds your keys or your coins.';
+  String get description => 'Send ETH, MON and USDC to a friend from a chat, from your own wallet. Uplink connects to it over WalletConnect and never holds your keys or your coins.';
 
   @override
   LucideIcon get icon => LucideMore.circleDollarSign;
@@ -50,12 +50,13 @@ class WalletPlugin extends GhostPlugin {
   String get tagline => 'Send coins to a friend, from your own wallet.';
 
   @override
-  String get pitch => 'Connect MetaMask or another wallet, and send Ether or Monad to a friend from your chat. Your wallet asks you every time.';
+  String get pitch => 'Connect MetaMask or another wallet, and send ETH, MON or USDC to a friend from your chat. Your wallet asks you every time.';
 
   @override
   List<String> get adds => const [
         'Send coins in the + of a chat with a friend',
-        'Ether on Ethereum and Monad on Monad',
+        'ETH and USDC on Ethereum, MON and USDC on Monad, each named with its network',
+        'How to receive each, network by network, on your wallet\'s page',
         'A card in the chat, checked against the chain before it says coins were sent',
         'Share my wallet address, which is how a friend learns where to send',
         'Any wallet that speaks WalletConnect: MetaMask, Rainbow, Trust Wallet and others',
