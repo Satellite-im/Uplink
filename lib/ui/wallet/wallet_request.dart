@@ -21,6 +21,7 @@ import '../../wallet/pay_card.dart';
 import '../../wallet/payments.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
+import 'coin_icon.dart';
 import 'wallet_screen.dart';
 
 class RequestCoinsScreen extends StatefulWidget {
@@ -138,6 +139,7 @@ class _RequestCoinsScreenState extends State<RequestCoinsScreen> with WidgetsBin
                   for (final a in WalletAsset.on(c))
                     SettingRow(
                       key: ValueKey('request-coins-asset-${a.id}'),
+                      icon: CoinIcon(a, size: 22),
                       label: a.native ? a.symbol : a.label,
                       hint: Text(a.native ? '${c.name}\'s own coin' : '${a.name} on ${c.name}. ${widget.name} sends it on ${c.name}, to your address there.'),
                       control: Pick(checked: a == asset, label: 'Ask for ${a.label}', disabled: _asking, onPress: () => setState(() => _chosen = a)),

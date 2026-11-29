@@ -1075,7 +1075,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       final asked = WalletRequest.of(m.body);
       if (asked != null) requests.add((card: asked, mine: m.outgoing, paid: msgs.take(i).any((o) => o.outgoing != m.outgoing && WalletPayment.of(o.body)?.request == asked.id)));
     }
-    unawaited(push<void>(context, (_) => WalletPanelScreen(friend: friend, payments: payments, requests: requests)));
+    unawaited(showWalletPanel(context, friend, payments: payments, requests: requests));
   }
 
   /// [m] as one of the Wallet plugin's cards, where it is one in a chat with a friend ([_walletFriend]); null for every

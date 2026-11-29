@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.62', '2026-11-28', [
+    'The wallet opens as a drawer over your chat, with Send, Request and your address up top and your coins grouped by network.',
+    'ETH, MON and USDC each have their own icon, and USDC wears a small Ethereum or Monad badge so the two are easy to tell apart.',
+  ]),
   ReleaseNotes('0.12.61', '2026-11-28', [
     'A wallet in the message bar of a chat with a friend, once Wallet is added: your balances on Ethereum and Monad, what you and your friend have sent each other, and Send, Request and Share my address.',
     'Ask a friend for coins: a request card in the chat they pay with one press, with the coin, amount and address filled in. It says Paid once they have.',

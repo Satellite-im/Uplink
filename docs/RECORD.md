@@ -33,6 +33,10 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The wallet opens as a drawer, and the coins have faces** (0.12.62, 2026-11-28; Matt: "Add icons for all the
+  currencies and make the wallet open in a drawer with better iconography and colors"). `lib/ui/wallet/coin_icon.dart`
+  draws ETH, MON and USDC (USDC with its network's badge); the panel rises as a drawer (`showWalletPanel`) with coloured
+  actions, coins under their networks and totals as tiles.
 - **A wallet in a chat's message bar, and payment requests** (0.12.61, 2026-11-28; Matt: "I'd like to have a physical
   wallet icon in the chatbar that shows stats like balances send request etc"). In a chat with a friend, with Wallet
   added, a wallet beside Stickers opens its panel (`lib/ui/wallet/wallet_panel.dart`): balances network by network,

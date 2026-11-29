@@ -25,6 +25,7 @@ import '../../l10n/words.dart';
 import '../../wallet/chains.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
+import 'coin_icon.dart';
 import '../dialup/bevel.dart' show isBevelChrome;
 
 /// Copies [text] and says [said].
@@ -112,7 +113,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
           if (wallet.addressOn(chain) case final address?)
             SettingRow(
               key: ValueKey('wallet-address-${chain.id}'),
-              icon: AppIcon(Lucide.keyRound, size: 18),
+              icon: NetworkIcon(chain, size: 22),
               label: chain.name,
               hint: Text(address, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), mono: true)),
               value: const Tr('Copy'),
@@ -147,7 +148,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
           for (final c in chains)
             SettingRow(
               key: ValueKey('wallet-receive-${c.id}'),
-              icon: AppIcon(LucideMore.circleDollarSign, size: 18),
+              icon: NetworkIcon(c, size: 22),
               label: 'On ${c.name}: ${[for (final a in WalletAsset.on(c)) a.symbol].join(' and ')}',
               hint: Text(c == WalletChain.ethereum
                   ? 'ETH, and USDC on Ethereum (an ERC-20 token). From an exchange, withdraw to your address on the network called Ethereum or ERC-20. Not Base, Arbitrum or any other.'.t
@@ -189,7 +190,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
           footer: Text(wallet.connectProblem ?? 'Uplink never holds your keys or your coins. Every transfer is shown and approved in your wallet.'.t, key: const ValueKey('wallet-problem')),
           children: [
             if (wallet.setUp)
-              SettingRow(key: const ValueKey('wallet-connect'), icon: AppIcon(LucideMore.qrCode, size: 18), label: 'Connect a wallet', hint: const Tr('Over WalletConnect. Your wallet asks you before it shares anything.'), onPress: () => unawaited(wallet.startConnecting()))
+              SettingRow(key: const ValueKey('wallet-connect'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Connect a wallet', hint: const Tr('Over WalletConnect. Your wallet asks you before it shares anything.'), onPress: () => unawaited(wallet.startConnecting()))
             else
               SettingRow(key: const ValueKey('wallet-not-set-up'), icon: AppIcon(Lucide.circleAlert, size: 18), label: 'Not available here', hint: const Tr('This build of Uplink wasn\'t given what it needs to connect a wallet. On a phone or a computer, update Uplink; a page in a browser can\'t connect one yet.')),
           ],
@@ -250,7 +251,7 @@ class _WalletSettingsRowState extends State<WalletSettingsRow> {
     final first = _wallet.chains.isEmpty ? null : _wallet.addressOn(_wallet.chains.first);
     return SettingRow(
       key: const ValueKey('wallet-row'),
-      icon: AppIcon(LucideMore.circleDollarSign, size: 18),
+      icon: AppIcon(LucideMore.wallet, size: 18),
       label: 'Your wallet',
       hint: Text(s == null ? (_wallet.setUp ? 'None connected yet.'.t : 'Not available in this build of Uplink.'.t) : '${s.peer.name}${first == null ? '' : ' · ${EthAddress.short(first)}'}'),
       value: Text(s == null ? 'Connect'.t : 'Connected'.t),

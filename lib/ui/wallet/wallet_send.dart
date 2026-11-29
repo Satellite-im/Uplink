@@ -28,6 +28,7 @@ import '../../wallet/pay_card.dart';
 import '../../wallet/payments.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
+import 'coin_icon.dart';
 import 'wallet_screen.dart';
 
 class SendCoinsScreen extends StatefulWidget {
@@ -306,6 +307,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
                 if (_assets.contains(a))
                 SettingRow(
                   key: ValueKey('send-coins-asset-${a.id}'),
+                  icon: CoinIcon(a, size: 22),
                   label: a.native ? a.symbol : a.label,
                   hint: Text(a.native ? '${c.name}\'s own coin' : '${a.name} on ${c.name}. Not the same as ${[for (final o in WalletAsset.all) if (o.symbol == a.symbol && o.chain != c) o.label].join(', ')}.'),
                   control: Pick(checked: a == asset, label: 'Send ${a.label}', disabled: _sending, onPress: () => setState(() => _chosen = a)),

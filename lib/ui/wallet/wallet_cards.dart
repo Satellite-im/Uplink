@@ -32,6 +32,7 @@ import '../../wallet/pay_card.dart';
 import '../../wallet/payments.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
+import 'coin_icon.dart';
 import 'wallet_screen.dart';
 import 'wallet_request.dart';
 import 'wallet_send.dart';
@@ -148,8 +149,11 @@ Widget? walletCardFor(BuildContext context, Message m, WalletFriend friend, List
 
 /// A card's frame: an icon, a headline, a line under it, drawn as the souls card is (lib/ui/souls_send.dart).
 class _CardBox extends StatelessWidget {
-  const _CardBox({required this.icon, required this.title, this.line, this.after, this.real = true, this.maxWidth = 320, this.onPress, this.onLongPress, this.mono = false});
+  const _CardBox({required this.icon, required this.title, this.line, this.after, this.real = true, this.maxWidth = 320, this.onPress, this.onLongPress, this.mono = false, this.art});
   final LucideIcon icon;
+
+  /// Drawn in [icon]'s place: a coin's own face.
+  final Widget? art;
   final String title;
   final String? line;
 
@@ -173,8 +177,8 @@ class _CardBox extends StatelessWidget {
       padding: EdgeInsets.all(t.space(3)),
       decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.radius('lg')), border: Border.all(color: t.color('app-rule'))),
       child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 1), child: AppIcon(icon, size: 20, color: t.color(real ? 'app-ink' : 'app-ink-3'))),
-        SizedBox(width: t.space(2)),
+        Padding(padding: const EdgeInsets.only(top: 1), child: art == null ? AppIcon(icon, size: 20, color: t.color(real ? 'app-ink' : 'app-ink-3')) : Opacity(opacity: real ? 1 : 0.55, child: art)),
+        SizedBox(width: t.space(art == null ? 2 : 3)),
         Flexible(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color(real ? 'app-ink' : 'app-ink-2'), height: 1.3)),
@@ -297,6 +301,7 @@ class _WalletPaymentCardState extends State<WalletPaymentCard> {
           title: words.title,
           line: words.line,
           real: state == PaymentState.confirmed && widget.checks && !widget.repeat,
+          art: state == PaymentState.failed ? null : CoinIcon(widget.card.asset, size: 26),
           maxWidth: widget.maxWidth,
           onPress: _menu,
           onLongPress: widget.onLongPress,
@@ -435,6 +440,7 @@ class WalletRequestCard extends StatelessWidget {
     if (draw != null) return draw('$title. ${card.note.isEmpty ? '' : '${card.note}. '}$under');
     return _CardBox(
       icon: paid ? Lucide.circleCheck : LucideMore.wallet,
+      art: CoinIcon(card.asset, size: 26),
       title: title,
       line: card.note.isEmpty ? under : card.note,
       after: card.note.isEmpty ? null : under,
