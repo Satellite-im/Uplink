@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.71', '2026-11-29', [
+    'Battery: with the app out of sight, Uplink checks Bluesky, Mastodon, Teams, Google Chat and Discord every few minutes instead of every few seconds, and stops checking for scheduled messages and snoozes when there are none.',
+    'With the app closed, a new message on Bluesky, Mastodon, Teams or Google Chat can take up to three minutes to notify. Signal, Telegram and Uplink\'s own messages arrive as before.',
+  ]),
   ReleaseNotes('0.12.70', '2026-11-29', [
     'Fixed: on a computer, a message typed while your phone was away could blink out of the conversation for a moment as it was sent. It now stays in place until it shows as sent.',
     'Fixed: signing out with everything deleted could leave a Files space\'s list of files behind on the device. It is gone with the rest now.',

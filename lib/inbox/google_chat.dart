@@ -1,3 +1,4 @@
+import '../app_seen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -72,6 +73,9 @@ class GoogleChat extends InboxNetwork {
   // How often the spaces and the open one are asked for, and the choice the session is kept under.
   static const _idle = Duration(seconds: 30);
   static const _open = Duration(seconds: 6);
+
+  /// How often the conversations are asked for with the app out of sight: a new message there is told of within this.
+  static const _away = Duration(minutes: 3);
   static const _sessionKey = 'googlechat_session';
 
   @override
@@ -108,7 +112,7 @@ class GoogleChat extends InboxNetwork {
   final Map<String, String> _names = {};
   final Map<String, String> _photos = {};
 
-  Timer? _tick, _openTick;
+  PacedTimer? _tick, _openTick;
   String? _watching;
   int _sent = 0;
 
@@ -379,7 +383,8 @@ class GoogleChat extends InboxNetwork {
     _error = null;
     notifyListeners();
     _tick?.cancel();
-    _tick = Timer.periodic(_idle, (_) => refresh());
+    // Asked less often with the app put away, and the open chat not at all (lib/app_seen.dart PacedTimer).
+    _tick = PacedTimer(_idle, _away, refresh);
     refresh();
     if (_watching != null) watching = _watching;
   }
@@ -389,7 +394,7 @@ class GoogleChat extends InboxNetwork {
     _watching = chatId;
     _openTick?.cancel();
     if (chatId == null || _state != InboxState.ready) return;
-    _openTick = Timer.periodic(_open, (_) => load(chatId));
+    _openTick = PacedTimer(_open, null, () => load(chatId));
   }
 
   /// Whether Google's 429 still asks Uplink to wait.

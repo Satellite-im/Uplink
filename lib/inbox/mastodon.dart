@@ -1,3 +1,4 @@
+import '../app_seen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -32,6 +33,9 @@ class Mastodon extends InboxNetwork {
   static const _idle = Duration(seconds: 30);
   static const _open = Duration(seconds: 6);
 
+  /// How often the conversations are asked for with the app out of sight: a new message there is told of within this.
+  static const _away = Duration(minutes: 3);
+
   @override
   String get id => 'mastodon';
   @override
@@ -49,7 +53,7 @@ class Mastodon extends InboxNetwork {
   /// Each conversation's newest post (what a reply answers, and where its thread is read from) and the accounts in it.
   final Map<String, String> _lastStatus = {};
   final Map<String, List<String>> _accts = {};
-  Timer? _tick, _openTick;
+  PacedTimer? _tick, _openTick;
   String? _watching;
   int _sent = 0;
 
@@ -159,7 +163,8 @@ class Mastodon extends InboxNetwork {
     _error = null;
     notifyListeners();
     _tick?.cancel();
-    _tick = Timer.periodic(_idle, (_) => refresh());
+    // Asked less often with the app put away, and the open chat not at all (lib/app_seen.dart PacedTimer).
+    _tick = PacedTimer(_idle, _away, refresh);
     refresh();
     if (_watching != null) watching = _watching;
   }
@@ -169,7 +174,7 @@ class Mastodon extends InboxNetwork {
     _watching = chatId;
     _openTick?.cancel();
     if (chatId == null || _state != InboxState.ready) return;
-    _openTick = Timer.periodic(_open, (_) => load(chatId));
+    _openTick = PacedTimer(_open, null, () => load(chatId));
   }
 
   /// Asks for the conversations again now.

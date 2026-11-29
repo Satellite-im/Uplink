@@ -33,6 +33,26 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Out of sight, the app asks the networks far less often** (0.12.71, 2026-11-29; Matt: "Uplink is using 2x more
+  battery than reddit, are there any obvious performance improvements we can make?", then "Yes, make them"). Read
+  from the source, not measured on a phone. Kept running past the screen by its foreground service (Signal, Telegram,
+  a paired computer, or Ring when the app is closed), the app went on at its on-screen pace with the phone in a
+  pocket, and only four files asked `AppSeen` whether anyone could see it.
+  - **`PacedTimer`** (`lib/app_seen.dart`): a repeating timer with one pace while the app is seen and another, or
+    none, while it is not; brought back, the work is done at once. It follows the app's state itself.
+  - **Where it is used**: Bluesky, Mastodon, Teams and Google Chat ask for their conversations every 3 minutes away
+    (`_away`; every 20 to 30 seconds on the screen) and the open chat not at all; Discord's linked servers every 2
+    minutes (15 seconds); a Files space's list not at all (45 seconds). So with the app put away a new message on one
+    of those four networks is told of within three minutes, where it was half a minute.
+  - **Looks that ran for ever**: scheduled messages were looked for every 15 seconds and snoozes every 30, on every
+    phone, with nothing waiting. Each timer now runs only while its list has something in it (`Scheduled._watch`,
+    `Snoozes._watch`).
+  - **Tried and taken back**: the local network's reader without its tenth-of-a-second timer. Its flood tests
+    (`test/lan_sockets_test.dart`, finding 6) failed with it, and a phone's route already closes with the app put away
+    (`LanPolicy.sleepsAway`), so the saving was small. `lib/net/lan` is as it was.
+  - Not done: moving cosmetics that repeat for as long as they are on the screen, and waking by push in place of
+    staying connected. The Performance plugin's log from a phone is still the measurement this lacks
+    (docs/performance-audit.md, "Reading a real phone"). Test: `test/paced_timer_test.dart`.
 - **Someone with no username is asked to pick one** (0.12.69, 2026-11-29; Matt: "make it so that if a user hasn't
   picked a username they get a prompt to set a username in a drawer with iconography and whatnot";
   `lib/ui/username_prompt.dart`). A drawer from the foot of the window: an @ mark, "Pick your username", three things

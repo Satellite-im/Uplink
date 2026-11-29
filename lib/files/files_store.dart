@@ -1,3 +1,4 @@
+import '../app_seen.dart';
 import 'video_frame.dart';
 import '../circles/circles.dart' show Circles, CirclePerm;
 import 'dart:async';
@@ -506,7 +507,8 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
     final s = of(c);
     s._holds++;
     s._listen();
-    s._poller ??= Timer.periodic(poll, (_) => unawaited(s.refresh()));
+    // Not with the app put away: nobody is looking at the list, and it is read again as the app comes back.
+    s._poller ??= PacedTimer(poll, null, () => unawaited(s.refresh()));
     await s.refresh();
   }
 
@@ -1838,7 +1840,7 @@ class FilesSpace {
 
   /// How many [FilesStore.open]s hold this space: the poller and the chat room's listener run while any does.
   int _holds = 0;
-  Timer? _poller;
+  PacedTimer? _poller;
   StreamSubscription<Object?>? _sub;
 
   /// The space was made or found on the relay this run ([_ensure]); set back when the relay says it has no such space.

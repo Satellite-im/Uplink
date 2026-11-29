@@ -68,9 +68,19 @@ class Snoozed extends ChangeNotifier {
   void start(AppState app) {
     _app = app;
     _read(app.choice(storeKey, '{}'));
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => wakeDue());
+    _watch();
     wakeDue();
+  }
+
+  /// The half-minute look runs only while something is snoozed: with nothing, nothing wakes the app for it (Matt,
+  /// 2026-11-29, on the battery).
+  void _watch() {
+    if (_app == null || (_until.isEmpty && _messages.isEmpty)) {
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => wakeDue());
+    }
   }
 
   /// For a test: as it was before [start].
@@ -118,6 +128,7 @@ class Snoozed extends ChangeNotifier {
       if (_messages.isNotEmpty) 'm': {for (final e in _messages.entries) e.key: {'at': e.value.until, 't': e.value.title, 'x': e.value.words}},
       if (_reminders.isNotEmpty) 'r': {for (final e in _reminders.entries) e.key: {'at': e.value.until, 't': e.value.title, 'x': e.value.words}},
     }));
+    _watch();
     notifyListeners();
   }
 

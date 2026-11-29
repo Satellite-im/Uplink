@@ -1,3 +1,4 @@
+import '../app_seen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -34,6 +35,9 @@ class Bluesky extends InboxNetwork {
   static const _idle = Duration(seconds: 20);
   static const _open = Duration(seconds: 4);
 
+  /// How often the conversations are asked for with the app out of sight: a new message there is told of within this.
+  static const _away = Duration(minutes: 3);
+
   @override
   String get id => 'bluesky';
   @override
@@ -47,7 +51,7 @@ class Bluesky extends InboxNetwork {
   final Map<String, List<InboxMessage>> _messages = {};
   /// Each chat's cursor to the messages before the oldest held; null once there are none.
   final Map<String, String?> _older = {};
-  Timer? _tick, _openTick;
+  PacedTimer? _tick, _openTick;
   String? _watching;
 
   /// Counts this run's sends, for the id a message has until Bluesky gives it one (`local-<n>`).
@@ -137,7 +141,7 @@ class Bluesky extends InboxNetwork {
     _watching = chatId;
     _openTick?.cancel();
     if (chatId == null || _state != InboxState.ready) return;
-    _openTick = Timer.periodic(_open, (_) => load(chatId));
+    _openTick = PacedTimer(_open, null, () => load(chatId));
   }
 
   @override
@@ -316,7 +320,8 @@ class Bluesky extends InboxNetwork {
     _error = null;
     notifyListeners();
     _tick?.cancel();
-    _tick = Timer.periodic(_idle, (_) => refresh());
+    // Asked less often with the app put away, and the open chat not at all (lib/app_seen.dart PacedTimer).
+    _tick = PacedTimer(_idle, _away, refresh);
     refresh();
     if (_watching != null) watching = _watching;
   }

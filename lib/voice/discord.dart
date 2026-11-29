@@ -1,3 +1,4 @@
+import '../app_seen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -120,7 +121,7 @@ class DiscordServers extends ChangeNotifier {
   AppState? _app;
   List<DiscordLink> _links = const [];
   final Map<String, DiscordState> _states = {};
-  Timer? _timer;
+  PacedTimer? _timer;
 
   List<DiscordLink> get links => _links;
   /// [l]'s server as last read; empty before the first read.
@@ -173,7 +174,8 @@ class DiscordServers extends ChangeNotifier {
     _timer = null;
     if (_links.isEmpty) return;
     unawaited(refresh());
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) => refresh());
+    // Every two minutes with the app put away (lib/app_seen.dart PacedTimer).
+    _timer = PacedTimer(const Duration(seconds: 15), const Duration(minutes: 2), refresh);
   }
 
   /// One request to the bot's service. The answer's JSON (empty where it isn't JSON) with the HTTP status added as

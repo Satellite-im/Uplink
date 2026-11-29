@@ -1,3 +1,4 @@
+import '../app_seen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -53,6 +54,9 @@ class Teams extends InboxNetwork {
   static const _idle = Duration(seconds: 30);
   static const _open = Duration(seconds: 6);
 
+  /// How often the conversations are asked for with the app out of sight: a new message there is told of within this.
+  static const _away = Duration(minutes: 3);
+
   // What the page says for the two refusals that are not the person's mistake.
   static const workOnly = 'Microsoft Teams works with work and school accounts only. Personal Microsoft accounts (Teams free) can\'t be read by other apps.';
   static const adminNeeded = 'Your organisation needs its IT admin to approve Uplink before you can sign in. Ask them to allow it in Microsoft Entra, then try again.';
@@ -87,7 +91,7 @@ class Teams extends InboxNetwork {
   final Map<int, String> _hosted = {};
   final Map<int, String> _files = {};
 
-  Timer? _tick, _openTick;
+  PacedTimer? _tick, _openTick;
   String? _watching;
   int _sent = 0;
 
@@ -305,7 +309,8 @@ class Teams extends InboxNetwork {
     _error = null;
     notifyListeners();
     _tick?.cancel();
-    _tick = Timer.periodic(_idle, (_) => refresh());
+    // Asked less often with the app put away, and the open chat not at all (lib/app_seen.dart PacedTimer).
+    _tick = PacedTimer(_idle, _away, refresh);
     refresh();
     if (_watching != null) watching = _watching;
   }
@@ -315,7 +320,7 @@ class Teams extends InboxNetwork {
     _watching = chatId;
     _openTick?.cancel();
     if (chatId == null || _state != InboxState.ready) return;
-    _openTick = Timer.periodic(_open, (_) => load(chatId));
+    _openTick = PacedTimer(_open, null, () => load(chatId));
   }
 
   // --- chats ----------------------------------------------------------------------------------------------------------

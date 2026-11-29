@@ -107,9 +107,19 @@ class Scheduled extends ChangeNotifier {
     _app = app;
     _all = _read(app.choice(storeKey, '[]'));
     notifyListeners();
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) => sendDue());
+    _watch();
     unawaited(sendDue());
+  }
+
+  /// The quarter-minute look runs only while a message waits: with none, nothing wakes the app for it (Matt,
+  /// 2026-11-29, on the battery: the look ran for ever, on every phone, for a list that is nearly always empty).
+  void _watch() {
+    if (_app == null || _all.isEmpty) {
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      _timer ??= Timer.periodic(const Duration(seconds: 15), (_) => sendDue());
+    }
   }
 
   @visibleForTesting
@@ -135,6 +145,7 @@ class Scheduled extends ChangeNotifier {
   void _keep() {
     _all.sort((a, b) => a.at.compareTo(b.at));
     _app?.set(storeKey, jsonEncode([for (final m in _all) m.toJson()]));
+    _watch();
     notifyListeners();
   }
 
