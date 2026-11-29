@@ -15,9 +15,15 @@
  * then "set it up to open from ~/.config/uplink/release.env"). The AFM_ names are still read where the UPLINK_ ones
  * are not set, so a file copied from that .env works as it is.
  *
- * THE BOX COUNTS LOGINS and locks an account out after a few in a short window, so a script logs in ONCE ([logIn])
- * and everything after rides that one connection (SSH's ControlMaster). --keep-connection on a script leaves it open
- * for the next for ten minutes, so a run of several scripts spends a single login.
+ * THE BOX COUNTS PASSWORD LOGINS and locks an account out after a few in a short window, so a script logs in ONCE
+ * ([logIn]) and everything after rides that one connection (SSH's ControlMaster). --keep-connection on a script leaves
+ * it open for the next for ten minutes, so a run of several scripts spends a single login.
+ *
+ * A KEY LOGS IN WITHOUT THE PASSWORD (Matt, 2026-11-28, after a release was refused at the lockout: "We shouldn't have
+ * to worry about lockouts"). Where ~/.config/uplink/box_ed25519 exists (or UPLINK_DEPLOY_KEY names another), it is
+ * tried first, alone (IdentitiesOnly, no password prompt), and the password only where the box doesn't take it.
+ * `node tool/box-key.mjs` makes the key and puts its public half in the box's authorized_keys, with one last password
+ * login.
  *
  * The password goes to sshpass by its environment (`sshpass -e`), never on a command line where `ps` would show it.
  * sshpass answers 5 for a password the box refused.
@@ -32,6 +38,9 @@ export const BOX_ENV_KEYS = ['UPLINK_DEPLOY_HOST', 'UPLINK_DEPLOY_USER', 'UPLINK
 
 /** Where the login is kept. */
 export const RELEASE_ENV = process.env.UPLINK_RELEASE_ENV || join(homedir(), '.config', 'uplink', 'release.env');
+
+/** The key the box is logged in to with, where there is one ([openBox]); `tool/box-key.mjs` makes it. */
+export const BOX_KEY = process.env.UPLINK_DEPLOY_KEY || join(homedir(), '.config', 'uplink', 'box_ed25519');
 
 /** What each value was called in Ghost.md's .env, read where the Uplink name is not set. */
 const BEFORE = { UPLINK_DEPLOY_HOST: 'AFM_DEPLOY_HOST', UPLINK_DEPLOY_USER: 'AFM_DEPLOY_USER', UPLINK_DEPLOY_PASS: 'AFM_DEPLOY_PASS' };
@@ -128,10 +137,24 @@ export function openBox(env, sshOptions = boxSshOptions()) {
     if (result.error) stop(`ssh could not run: ${result.error.message}`);
     return result;
   };
-  const refused = (status) => (status === 5 ? 'the box refused the password: if release.env is right, this is the box\'s lockout; wait it out.' : `ssh ended with ${status}.`);
+  const refused = (status) => (status === 5 ? 'the box refused the password: if release.env is right, this is the box\'s lockout; wait it out, or log in with a key (node tool/box-key.mjs).' : `ssh ended with ${status}.`);
+  // The key, tried alone and never prompting; the shared connection it opens is what every later step rides, so the
+  // password is only ever asked for where the key was not taken.
+  const key = existsSync(BOX_KEY) ? BOX_KEY : null;
+  const withKey = key ? ['-i', key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'PreferredAuthentications=publickey'] : [];
   return {
     target,
+    /** Whether this box has a key to log in with. */
+    hasKey: key !== null,
     logIn() {
+      if (key) {
+        const viaKey = spawnSync('ssh', [...base, ...withKey, target, 'true'], { stdio: ['ignore', 'inherit', 'pipe'] });
+        if (viaKey.status === 0) {
+          console.log(`ok logged in to ${env.UPLINK_DEPLOY_HOST} with the key`);
+          return;
+        }
+        console.log(`! the box didn't take the key (${String(viaKey.stderr).trim().split('\n').pop() || `ssh ended with ${viaKey.status}`}): trying the password`);
+      }
       const result = sshpass(['ssh', ...base, target, 'true'], { stdio: ['ignore', 'inherit', 'inherit'] });
       if (result.status !== 0) stop(`Could not log in to ${env.UPLINK_DEPLOY_HOST} as ${env.UPLINK_DEPLOY_USER}: ${refused(result.status)}`);
       console.log(`ok logged in to ${env.UPLINK_DEPLOY_HOST}`);
