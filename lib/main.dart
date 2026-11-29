@@ -1,3 +1,4 @@
+import 'ui/username_prompt.dart' show usernamePromptLive;
 import 'api/api.dart';
 import 'api/methods.dart';
 import 'api/remote.dart';
@@ -116,6 +117,8 @@ void _logErrors() {
 /// before the first frame (the stylesheets, the choices, the plugins) and draws [GhostMessagingApp]. What needs the
 /// app to be usable (its network, friends, the inbox) starts later, in [_HomeState._check].
 Future<void> main() async {
+  // The app itself: someone with no username may be asked to pick one (lib/ui/username_prompt.dart).
+  usernamePromptLive = true;
   // On a computer this is the companion to the phone's app (lib/desktop): the same screens, asking the phone.
   if (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) return desktopMain();
   WidgetsFlutterBinding.ensureInitialized();

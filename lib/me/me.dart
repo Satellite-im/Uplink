@@ -736,6 +736,9 @@ class Me extends ChangeNotifier {
   // friends on the platform") ---------------------------------------------------------------------------------------
 
   /// This install's username on the relay server, as the person typed it; null where none is claimed.
+  /// Whether this install's own record is loaded ([start]): nothing is known of its username before.
+  bool get started => _app != null;
+
   String? get username {
     final u = _app?.choice('me_username', '') ?? '';
     return u.isEmpty ? null : u;

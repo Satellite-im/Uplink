@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.69', '2026-11-29', [
+    'No username yet? Uplink now asks you to pick one when it opens, in a drawer that says what a username is for. Choose Not now and it asks again in a week.',
+  ]),
   ReleaseNotes('0.12.68', '2026-11-29', [
     'New to Uplink? A banner across the top invites you into the Alpha Testers circle, where the people testing the app talk. Join with one press, or close it and it won\'t ask again.',
   ]),

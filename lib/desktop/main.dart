@@ -1,3 +1,4 @@
+import '../ui/username_prompt.dart' show usernamePromptLive;
 import 'links.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -252,6 +253,7 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   await logoLoop.whole.timeout(LogoLoop.longest, onTimeout: () {});
   logoLoop.cancel();
   await leaveSplashWindow(compact: alone && state.choice('me_username', '').isEmpty);
+  usernamePromptLive = true;
   runApp(DesktopApp(sheet: sheet, state: state, link: link, calls: calls, store: store, envPeers: envPeers, updates: macUpdates, accents: accents));
 }
 

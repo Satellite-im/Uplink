@@ -7,6 +7,7 @@ import '../invites/invite_relay.dart' show InviteRelayError;
 import 'whats_new.dart' show showWhatsNewIfUpdated;
 import 'circles/blend_invite.dart' show openBlendInvite;
 import 'circles/alpha_invite.dart' show AlphaInviteBanner;
+import 'username_prompt.dart' show maybePromptUsername;
 import 'circles/circle_invite_card.dart' show CircleInviteBanner, circleLinkElsewhere;
 import 'circles/circle_dock.dart';
 import 'circles/circle_screen.dart';
@@ -354,6 +355,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     // A circle's link held while the app was being set up, or copied by the invite page before the app was got
     // (lib/circles/pending_link.dart): the circle joined and opened, now there is a list to open it in.
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_takeHeldLink()));
+    // Someone with no username is asked to pick one, in a drawer (lib/ui/username_prompt.dart).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybePromptUsername(context);
+    });
     // And someone's add-me link that started the app on a computer or an iPhone before the frame was up (GMFB-34,
     // lib/desktop/links.dart): asked about now.
     WidgetsBinding.instance.addPostFrameCallback((_) {

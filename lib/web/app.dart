@@ -1,3 +1,4 @@
+import '../ui/username_prompt.dart' show usernamePromptLive;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -220,6 +221,7 @@ Future<void> _start(Browser b) async {
   watchForRemoval(b);
   // Usage events to PostHog, under the username (lib/analytics), as the app's own start does (lib/main.dart).
   Analytics.instance.start(state, appVersion: appVersion);
+  usernamePromptLive = true;
   runApp(WebApp(state: state, accents: accents));
 }
 
