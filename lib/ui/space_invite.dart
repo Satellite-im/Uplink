@@ -8,6 +8,7 @@ import '../invites/text_invites.dart';
 import '../sms.dart';
 import '../voice/channels.dart';
 import '../voice/voice.dart';
+import 'circles/blend_ui.dart' show showBlendAdd;
 import 'invite_people.dart';
 import 'shell.dart';
 
@@ -37,6 +38,13 @@ Future<void> showSpaceInvite(
   bool? canText,
 }) {
   if (channel.group != null) return Future.value();
+  // A blend: people come into it with a circle, and its own link opens nothing (everything in it is sealed under the
+  // blend's key, which the link doesn't hold: someone who joined by it saw an empty chat, and wrote to nobody). So
+  // Invite people there offers adding people to one's own circle, and inviting another circle (Matt, 2026-11-29).
+  if (channel.blend) {
+    showBlendAdd(context, channel);
+    return Future.value();
+  }
   // The shell stands under the outermost navigator the sheet is raised on: found here, before.
   final shell = AppShell.maybeOf(context);
   final write = compose ?? (shell == null ? (String words) => unawaited(Sms.instance.shareText(channel.name, words)) : (String words) => shell.compose(body: words));

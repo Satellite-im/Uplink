@@ -9,6 +9,7 @@ library;
 import 'package:flutter/widgets.dart';
 
 import '../../art/app_icon.dart';
+import '../../circles/blend.dart' show SpaceBlend;
 import '../../circles/circle.dart';
 import '../../voice/voice.dart';
 import 'circle_face.dart';
@@ -29,6 +30,7 @@ class CircleSpaceView {
     this.files,
     this.music,
     this.listening,
+    this.blendOut = false,
   });
 
   /// Its entry in the circle's list (name, kind, place, section) and itself as a space (rooms, chat, call).
@@ -75,8 +77,12 @@ class CircleSpaceView {
   /// Anyone is in its call now.
   bool get live => inVoice.isNotEmpty;
 
-  /// A blend: shared with other circles (lib/circles/blend.dart), marked with three circles of light.
-  bool get blend => channel.blend;
+  /// A blend: shared with at least one other circle (lib/circles/blend.dart), marked with three circles of light. A
+  /// space only opened to blend, with no other circle in it yet, is drawn as its kind (Matt, 2026-11-29).
+  bool get blend => space.isBlended;
+
+  /// A blend this circle was taken out of, or that ended: its row says so, since nothing reaches it any more.
+  final bool blendOut;
 
   /// Its kind's mark (headphones, a speech bubble, a folder).
   LucideIcon get icon => spaceKindIcon(kind);

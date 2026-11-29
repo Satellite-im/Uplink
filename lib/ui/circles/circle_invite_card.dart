@@ -26,6 +26,9 @@ import '../common.dart';
 import '../conversations.dart' show ConversationsScreen;
 import '../dialup/bevel.dart';
 import '../shell.dart';
+import '../../l10n/words.dart';
+import 'blend_invite.dart' show openBlendInvite, showBlendOffer;
+import 'blend_ui.dart' show BlendBadge;
 import 'circle_list.dart' show CircleSectionHeading;
 import 'circle_screen.dart' show CircleRowFace, CircleScreen;
 
@@ -64,6 +67,10 @@ String? circleLinkElsewhere(String link, {bool space = false}) {
 /// a share has them): the circle opened where it is held already, else its invite raised, as a friend's is, and the
 /// Circles tab shown where its card is. False where [text] holds no circle's link.
 bool openCircleLink(AppShellState shell, String text) {
+  // A blend's invite (gogho.st/join/#b.…): which of this device's circles to bring in is asked, wherever the link was
+  // opened from (Matt, 2026-11-29; lib/ui/circles/blend_invite.dart). It was taken for a circle's link that isn't
+  // complete, and on a phone it went on to a browser, where the page said it wasn't a space.
+  if (BlendInvite.isIn(text)) return openBlendInvite(shell.context, text);
   final link = Circles.linkIn(text);
   if (link == null) {
     // A circle's invite word (gogho.st/c/bookclub; lib/circles/invite_word.dart): the relay is asked for the link it is.
@@ -128,8 +135,35 @@ class CircleInviteBanner extends StatelessWidget {
         final shell = AppShell.maybeOf(context);
         // The Circles tab itself on screen: its card says it already.
         final tabUp = ConversationsScreen.shownTab.value == ConversationsScreen.circlesTab && shell != null && !shell.settingsOpen && shell.openCircleSeed == null;
-        if (i == null || Voice.instance.ringing != null || tabUp) return const SizedBox.shrink();
+        if (Voice.instance.ringing != null || tabUp) return const SizedBox.shrink();
         final t = context.tokens;
+        // A friend's invite into a blend, where no circle's invite waits (lib/circles/blends.dart offerNow).
+        final o = i == null ? circles.blends.offerNow : null;
+        if (o != null) {
+          return Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(t.space(3), MediaQuery.paddingOf(context).top + t.space(2), t.space(3), 0),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: t.lenOf('30rem')),
+                child: BlendOfferBannerCard(
+                  key: ValueKey('blend-offer-banner-${o.id}'),
+                  offer: o,
+                  onOpen: () {
+                    circles.blends.seenOffer(o.id);
+                    showCirclesTab(AppShell.maybeOf(context) ?? AppShellState.live);
+                  },
+                  onLater: () => circles.blends.laterOffer(o.id),
+                  onChoose: () {
+                    circles.blends.seenOffer(o.id);
+                    unawaited(showBlendOffer(context, o, circles: this.circles));
+                  },
+                ),
+              ),
+            ),
+          );
+        }
+        if (i == null) return const SizedBox.shrink();
         return Padding(
           padding: EdgeInsetsDirectional.fromSTEB(t.space(3), MediaQuery.paddingOf(context).top + t.space(2), t.space(3), 0),
           child: Align(
@@ -226,6 +260,15 @@ List<Widget> circleInviteRows(BuildContext context, List<CircleInvite> invites, 
   final cs = circles ?? Circles.instance;
   final now = [for (final i in invites) if (!i.later) i];
   final later = [for (final i in invites) if (i.later) i];
+  // Invites into blends wait with them (lib/circles/blends.dart offers): a circle of this device's is chosen for each.
+  final offers = cs.blends.offers;
+  final offersNow = [for (final o in offers) if (!o.later) o];
+  final offersLater = [for (final o in offers) if (o.later) o];
+  void choose(BlendOffer o) {
+    cs.blends.seenOffer(o.id);
+    unawaited(showBlendOffer(context, o, circles: circles));
+  }
+
   return [
     for (final i in now)
       CircleInviteCard(
@@ -234,7 +277,8 @@ List<Widget> circleInviteRows(BuildContext context, List<CircleInvite> invites, 
         onJoin: () => joinCircleInvite(context, i),
         onLater: () => cs.laterInvite(i.seed),
       ),
-    if (later.isNotEmpty) const CircleSectionHeading(key: ValueKey('circle-invites-heading'), name: 'Invites'),
+    for (final o in offersNow) BlendOfferCard(key: ValueKey('blend-offer-card-${o.id}'), offer: o, onChoose: () => choose(o), onLater: () => cs.blends.laterOffer(o.id)),
+    if (later.isNotEmpty || offersLater.isNotEmpty) const CircleSectionHeading(key: ValueKey('circle-invites-heading'), name: 'Invites'),
     for (final i in later)
       CircleInviteRow(
         key: ValueKey('circle-invite-row-${i.seed}'),
@@ -242,8 +286,172 @@ List<Widget> circleInviteRows(BuildContext context, List<CircleInvite> invites, 
         onJoin: () => joinCircleInvite(context, i),
         onDismiss: () => cs.dismissInvite(i.seed),
       ),
-    if (invites.isNotEmpty && circlesFollow) const CircleSectionHeading(key: ValueKey('circle-invites-yours'), name: 'Yours'),
+    for (final o in offersLater) BlendOfferRow(key: ValueKey('blend-offer-row-${o.id}'), offer: o, onChoose: () => choose(o), onDismiss: () => cs.blends.dismissOffer(o.id)),
+    if ((invites.isNotEmpty || offers.isNotEmpty) && circlesFollow) const CircleSectionHeading(key: ValueKey('circle-invites-yours'), name: 'Yours'),
   ];
+}
+
+/// Who offered [o] and whose blend it is, in a line: "Maya Chen invited one of your circles · hosted by Night Owls".
+String blendOfferLine(BlendOffer o) => [
+      o.from.isNotEmpty ? '{who} invited one of your circles'.tf({'who': o.from}) : 'From a link you opened'.t,
+      'hosted by {host}'.tf({'host': o.invite.hostName}),
+    ].join(' · ');
+
+/// A new invite into a blend at the top of the Circles tab, as a circle's invite is ([CircleInviteCard]): the blend's
+/// mark, its name, who invited and who hosts it, then Not now and Choose a circle, which raises the sheet where one of
+/// this device's circles is brought in (lib/ui/circles/blend_invite.dart).
+class BlendOfferCard extends StatelessWidget {
+  const BlendOfferCard({super.key, required this.offer, required this.onChoose, required this.onLater});
+  final BlendOffer offer;
+  final VoidCallback onChoose, onLater;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bevel = isBevelChrome(t);
+    final d = bevel ? DialupColors.of(t) : null;
+    final inv = offer.invite;
+    final ink = d?.onChrome ?? t.color('app-ink');
+    final soft = d?.inkSoft ?? t.color('app-ink-3');
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        const BlendBadge(size: 52),
+        SizedBox(width: t.space(3)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            _Overline(hue: inv.hostHue, text: 'Blend invite'.t),
+            Text(inv.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: ink)),
+            Text(blendOfferLine(offer), maxLines: 2, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: soft)),
+          ]),
+        ),
+      ]),
+      SizedBox(height: t.space(3)),
+      Row(children: [
+        Expanded(child: CircleInviteButton(key: ValueKey('blend-offer-later-${offer.id}'), label: 'Not now'.t, onPress: onLater, wide: true)),
+        SizedBox(width: t.space(2)),
+        Expanded(child: CircleInviteButton(key: ValueKey('blend-offer-choose-${offer.id}'), label: 'Choose a circle'.t, primary: true, onPress: onChoose, wide: true)),
+      ]),
+    ]);
+    return Semantics(
+      container: true,
+      label: '${inv.name}, ${'Blend invite'.t}, ${blendOfferLine(offer)}',
+      child: d != null
+          ? Padding(padding: EdgeInsets.all(t.space(2)), child: Bevel(padding: EdgeInsets.all(t.space(3)), child: body))
+          : Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.lenOf('0.1875rem')),
+              child: Container(
+                decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.lenOf('1rem'))),
+                clipBehavior: Clip.antiAlias,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  _HueStrip(hue: inv.hostHue),
+                  Padding(padding: EdgeInsets.all(t.space(3)), child: body),
+                ]),
+              ),
+            ),
+    );
+  }
+}
+
+/// An invite into a blend put off with Not now, under Invites: its mark, its name, who invited, Choose, and a cross
+/// that dismisses it.
+class BlendOfferRow extends StatelessWidget {
+  const BlendOfferRow({super.key, required this.offer, required this.onChoose, required this.onDismiss});
+  final BlendOffer offer;
+  final VoidCallback onChoose, onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final inv = offer.invite;
+    final row = Row(children: [
+      const BlendBadge(size: 36),
+      SizedBox(width: t.space(3)),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(inv.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink'))),
+          Text(blendOfferLine(offer), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+        ]),
+      ),
+      SizedBox(width: t.space(2)),
+      CircleInviteButton(key: ValueKey('blend-offer-row-choose-${offer.id}'), label: 'Choose'.t, primary: true, onPress: onChoose),
+      IconTap(key: ValueKey('blend-offer-dismiss-${offer.id}'), icon: Lucide.x, label: 'Dismiss'.t, size: 18, onPressed: onDismiss),
+    ]);
+    if (isBevelChrome(t)) {
+      return Container(
+        padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(2), t.space(1), t.space(2)),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.color('app-rule'), width: 1))),
+        child: row,
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.lenOf('0.1875rem')),
+      child: Container(
+        padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(2), t.space(1), t.space(2)),
+        decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.lenOf('1rem'))),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// The banner for an invite into a blend that came since the app started, drawn as a circle's is
+/// ([CircleInviteBannerCard]): the blend's mark, who invited, Not now and Choose a circle.
+class BlendOfferBannerCard extends StatelessWidget {
+  const BlendOfferBannerCard({super.key, required this.offer, required this.onOpen, required this.onLater, required this.onChoose});
+  final BlendOffer offer;
+  final VoidCallback onOpen, onLater, onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bevel = isBevelChrome(t);
+    final d = bevel ? DialupColors.of(t) : null;
+    final inv = offer.invite;
+    final ink = d?.onChrome ?? t.color('app-ink');
+    final soft = d?.inkSoft ?? t.color('app-ink-2');
+    final title = offer.from.isNotEmpty ? '{who} invited your circle into {blend}'.tf({'who': offer.from, 'blend': inv.name}) : 'Bring a circle into {blend}?'.tf({'blend': inv.name});
+    final line = '${'Blend'.t} · ${'hosted by {host}'.tf({'host': inv.hostName})}';
+    final row = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      GlacierPressable(
+        key: const ValueKey('blend-offer-banner-open'),
+        onPressed: onOpen,
+        semanticLabel: '$title. $line',
+        builder: (context, _) => Row(children: [
+          const BlendBadge(size: 40),
+          SizedBox(width: t.space(3)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'bold', color: ink)),
+              Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: soft)),
+            ]),
+          ),
+        ]),
+      ),
+      SizedBox(height: t.space(2)),
+      // Wrapped, not in a row: the two don't fit side by side in a look whose letters are wide (Runestone).
+      Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Wrap(alignment: WrapAlignment.end, spacing: t.space(2), runSpacing: t.space(2), children: [
+          CircleInviteButton(key: const ValueKey('blend-offer-banner-later'), label: 'Not now'.t, onPress: onLater),
+          CircleInviteButton(key: const ValueKey('blend-offer-banner-choose'), label: 'Choose a circle'.t, primary: true, onPress: onChoose),
+        ]),
+      ),
+    ]);
+    if (d != null) return Bevel(padding: EdgeInsets.all(t.space(3)), child: row);
+    return Container(
+      decoration: BoxDecoration(
+        color: t.color(t.isDark ? 'app-paper-2' : 'app-paper'),
+        borderRadius: BorderRadius.circular(t.radius('xl')),
+        border: Border.all(color: t.color('app-rule'), width: t.len('glacier-hairline')),
+        boxShadow: t.shadow('glacier-shadow-2'),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _HueStrip(hue: inv.hostHue),
+        Padding(padding: EdgeInsets.all(t.space(3)), child: row),
+      ]),
+    );
+  }
 }
 
 /// A new invite at the top of the Circles tab: the circle's face large, its name, who invited you and how many spaces,

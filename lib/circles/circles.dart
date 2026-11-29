@@ -17,7 +17,6 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -1192,6 +1191,8 @@ class Circles extends ChangeNotifier {
 
   /// An envelope from the network: a friend's circle invite is put among [invites]; anything else is passed over.
   void _received(Received r) {
+    // A friend's invite into a blend (lib/circles/blends.dart).
+    blends._received(r);
     if (r.envelope.kind != 'voice' || r.envelope.body['t'] != 'circle') return;
     // Only from a friend.
     if (Buddies.instance.byId(r.peer.id)?.state != 'yes') return;

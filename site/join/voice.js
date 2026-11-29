@@ -72,6 +72,43 @@ export function readCircleLink(fragment) {
   return { seed: m[1], name: readName(m[2], 'Circle'), owner: m[3] ?? '', relay };
 }
 
+/**
+ * A blend's invite, from the link's fragment (lib/circles/blend.dart BlendInvite): `#b.<code>`, the code base64url of
+ *
+ *     [1: 2][32: seed][32: secret][33: the host owner's key][4: made, seconds since 1970][kind 0 hue 0 host's name 0 name]
+ *
+ * or, as the app wrote it until 0.12.63, of a JSON object. A blend is another circle's space offered to one of the
+ * reader's circles, and is taken up in the app; the page says whose it is and hands the link over. Null where the
+ * fragment is not one.
+ */
+export function readBlendLink(fragment) {
+  const { rest, relay } = splitRelay(fragment);
+  const m = /^#?b\.([A-Za-z0-9_-]{40,})$/.exec(rest);
+  if (!m) return null;
+  let bytes;
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    bytes = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+  } catch (_) {
+    return null;
+  }
+  const words = (w, or) => (typeof w === 'string' && w.trim() ? w.trim().slice(0, 100) : or);
+  const text = (b) => new TextDecoder().decode(b);
+  if (bytes[0] === 0x7b) {
+    try {
+      const j = JSON.parse(text(bytes));
+      if (!/^[0-9a-f]{64}$/.test(j.s) || !/^[0-9a-f]{64}$/.test(j.x) || !/^0[23][0-9a-f]{64}$/.test(j.o)) return null;
+      return { name: words(j.n, 'Blend'), host: words(j.hn, 'Circle'), made: 0, relay };
+    } catch (_) {
+      return null;
+    }
+  }
+  if (bytes.length < 102 || bytes[0] !== 2 || (bytes[65] !== 2 && bytes[65] !== 3)) return null;
+  const said = text(bytes.subarray(102)).split('\u0000');
+  const made = ((bytes[98] << 24) | (bytes[99] << 16) | (bytes[100] << 8) | bytes[101]) >>> 0;
+  return { name: words(said[3], 'Blend'), host: words(said[2], 'Circle'), made: made * 1000, relay };
+}
+
 // lib/voice/voice.dart highestOpus and videoFor.
 export function highestOpus(sdp) {
   const lines = sdp.split('\r\n');

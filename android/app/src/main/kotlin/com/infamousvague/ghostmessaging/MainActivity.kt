@@ -854,7 +854,8 @@ open class MainActivity : FlutterActivity() {
                 setIntent(Intent(intent).setData(null))
                 if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
                 val fragment = link.encodedFragment ?: ""
-                return if (fragment.startsWith("c.")) mapOf("circle" to "https://gogho.st/join/#$fragment") else null
+                // A circle's link, or a blend's invite (#b.…, lib/circles/blend.dart): the app asks which circle to bring in.
+                return if (fragment.startsWith("c.") || fragment.startsWith("b.")) mapOf("circle" to "https://gogho.st/join/#$fragment") else null
             }
         }
         intent.data?.let { link ->
@@ -893,6 +894,10 @@ open class MainActivity : FlutterActivity() {
                 setIntent(Intent(intent).setData(null))
                 if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
                 if ((link.fragment ?: "").startsWith("c.")) return mapOf("circle" to link.toString())
+                // A blend's invite (https://gogho.st/join/#b.…; lib/circles/blend.dart): the app's, which asks which of
+                // this phone's circles to bring in. It went on to a browser as a space's link, where the page said it
+                // was not a space (Matt, 2026-11-29: "ways to send blend invites cleanly").
+                if ((link.fragment ?: "").startsWith("b.")) return mapOf("circle" to link.toString())
                 // Any other /join link is a space's. With the filter verified as an App Link (assetlinks.json; Matt,
                 // 2026-11-17: invites texted to contacts open the app straight away) Android no longer offers the
                 // browser for it, and the app has no page for a space's link opened from outside yet: it goes on to a

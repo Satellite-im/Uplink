@@ -35,6 +35,7 @@ import '../ripple_avatar.dart';
 import '../space_designs/space_design.dart' show callLevels;
 import '../spotify_panel.dart' show SongCover;
 import '../shell.dart';
+import '../../l10n/words.dart';
 import 'blend_ui.dart' show BlendBadge;
 import 'circle_face.dart';
 import 'circle_view.dart';
@@ -388,6 +389,8 @@ String talkingAlone(String name) => name == 'You' ? 'You\'re talking' : '$name i
 /// Their names are left out of a call's line where they are listed under the space, each with a face
 /// ([CircleVoicePeople]): there the line says how many.
 String? circleSpaceLine(CircleSpaceView s) {
+  // A blend this circle is no longer in (lib/circles/blends.dart outOf).
+  if (s.blendOut) return 'No longer shared with this circle'.t;
   if (s.live) {
     final names = s.inVoice.take(3).join(', ');
     if (s.inVoice.length == 1) return talkingAlone(names);
@@ -581,7 +584,7 @@ class CircleSpaceTile extends StatelessWidget {
         ),
         child: Row(children: [
           // Dial-Up's chosen row is its navy highlight: the mark in the highlight's own ink, where its hue would sink.
-          if (highlit) SizedBox.square(dimension: mark, child: Center(child: AppIcon(space.icon, size: mark * 0.56, color: d.onHighlight, wash: false))) else if (space.blend) BlendBadge(live: space.live, size: mark) else SpaceKindBadge(kind: space.kind, live: space.live, size: mark),
+          if (highlit) SizedBox.square(dimension: mark, child: Center(child: AppIcon(space.icon, size: mark * 0.56, color: d.onHighlight, wash: false))) else if (space.blend) Opacity(opacity: space.blendOut ? 0.45 : 1, child: BlendBadge(live: space.live && !space.blendOut, size: mark)) else SpaceKindBadge(kind: space.kind, live: space.live, size: mark),
           SizedBox(width: t.space(3) + 2),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

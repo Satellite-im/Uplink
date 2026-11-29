@@ -630,11 +630,12 @@ class _SectionBody extends StatelessWidget {
           for (final s in c.spaces)
             SettingRow(
               key: ValueKey('circle-settings-space-${s.seed}'),
-              icon: s.isBlend ? const BlendMark(size: 18) : AppIcon(spaceKindIcon(s.kind), size: 18),
+              icon: s.isBlended ? const BlendMark(size: 18) : AppIcon(spaceKindIcon(s.kind), size: 18),
               label: s.name,
               hint: Text([
                 spaceKindTitle(s.kind),
-                if (s.isBlend) 'Blend',
+                // Shared with another circle, or only opened to it so far (lib/circles/blend.dart isBlended).
+                if (s.isBlended) 'Blend'.t else if (s.isBlend) 'Open to blend'.t,
                 if (s.section != null) s.section!,
                 if (m.overrides[s.seed] case final per?) _count(per.length, 'role changed', 'roles changed'),
               ].join(' · ')),

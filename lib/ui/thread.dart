@@ -15,6 +15,7 @@ import '../art/app_icon.dart';
 import '../app_state.dart';
 import '../mentions.dart';
 import '../l10n/words.dart' show ownDirection;
+import 'circles/blend_invite.dart' show BlendLinkCard, blendLinkIn, blendLinkLabel, openBlendInvite;
 import '../desktop/platform.dart' show MacPlatform;
 import '../art/lucide.g.dart';
 import '../art/pixel_emoji.dart';
@@ -2908,6 +2909,9 @@ class _LinkedTextState extends State<LinkedText> {
   }
 
   Future<void> _open(String address) async {
+    // A blend's invite: which circle to bring in is asked here, in the app (lib/ui/circles/blend_invite.dart), where
+    // the system would have taken the link to a browser.
+    if (blendLinkIn(address) != null && openBlendInvite(context, address)) return;
     var opened = false;
     try {
       opened = await Sms.instance.openLink(address);
@@ -3017,12 +3021,15 @@ class _LinkedTextState extends State<LinkedText> {
       } else if ((mark != null && !code) || r.link >= 0) {
         // A link as written, or the words of a [words](address) one.
         final i = r.link >= 0 ? r.link : mark!.$4;
+        // A blend's invite written out whole is some two hundred letters: what it is an invite into stands for them (its
+        // card under the words has the rest).
+        final invite = r.link < 0 && a == _links[i].start && b == _links[i].end ? blendLinkLabel(_links[i].address) : null;
         spans.add(TextSpan(
-          text: words,
+          text: invite ?? words,
           style: (style ?? const TextStyle()).merge(TextStyle(decoration: TextDecoration.underline, decorationColor: ink)),
           recognizer: _taps[i],
           mouseCursor: SystemMouseCursors.click,
-          semanticsLabel: r.link >= 0 ? 'Link: $words, ${_links[i].address}' : 'Link: $words',
+          semanticsLabel: r.link >= 0 ? 'Link: $words, ${_links[i].address}' : 'Link: ${invite ?? words}',
         ));
       } else {
         spans.add(TextSpan(text: words, style: style));
@@ -3036,6 +3043,15 @@ class _LinkedTextState extends State<LinkedText> {
 
   @override
   Widget build(BuildContext context) {
+    final words = _words(context);
+    // A blend's invite among the words: its card under them, with the way to bring a circle in.
+    final invite = _links.map((l) => blendLinkIn(l.address)).whereType<String>().firstOrNull;
+    if (invite == null) return words;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [words, BlendLinkCard(link: invite)]);
+  }
+
+  /// The words themselves, with their links, mentions and formatting.
+  Widget _words(BuildContext context) {
     final text = widget.text;
     // Links and mentions in the order they come in the words (none over another: a link in a mention was left out).
     final marks = <(int, int, bool, int)>[

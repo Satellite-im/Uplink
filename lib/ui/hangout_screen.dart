@@ -38,7 +38,7 @@ import '../app_state.dart';
 import '../backgrounds.dart';
 import '../sms.dart' show Person;
 import 'circles/circle_face.dart' show SpaceKindBadge, TitleBarMark, spaceKindIcon;
-import 'circles/blend_ui.dart' show BlendBadge, CircleTagChip, shownTag;
+import 'circles/blend_ui.dart' show BlendBadge, BlendCircleHeading, BlendOutFoot, BlendWritingAs, CircleTagChip, blendPeopleByCircle, shownTag, withBlendStrip;
 import '../circles/blend.dart' show BlendTag;
 import '../reactions.dart' show reactionChoices;
 import 'reaction_stickers.dart' show ReactionPickRow, ReactionStickers;
@@ -208,8 +208,12 @@ class _HangoutScreenState extends State<HangoutScreen> {
     final line = spaceHeaderLine(c, room);
     final edit = room != null && room.canManage ? () => editSpaceAbout(context, room) : null;
     final live = c.hasVoice && Voice.instance.inChannel(c).isNotEmpty;
-    // A blend wears its mark, three circles of light, in place of its kind's (lib/ui/circles/blend_ui.dart).
-    final blend = room?.channel.blend ?? c.blend;
+    // A blend wears its mark, three circles of light, in place of its kind's (lib/ui/circles/blend_ui.dart): once
+    // another circle is in it, not while it is only opened to blend.
+    final blend = (room?.channel.blend ?? c.blend) && Circles.instance.blends.blended(c.seed);
+    // Who shares it, in a strip under the header that is always there (the header's line gives way to the description
+    // and to who is in voice), and the way to the blend's drawer.
+    final under = withBlendStrip(room?.channel ?? c, body);
     return GhostPage(
       title: c.name,
       actions: actions,
@@ -230,7 +234,7 @@ class _HangoutScreenState extends State<HangoutScreen> {
           ),
         ]),
       ),
-      body: body,
+      body: under,
     );
   }
 
@@ -296,12 +300,15 @@ class _HangoutScreenState extends State<HangoutScreen> {
                 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Padding(
                       padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), t.space(1)),
-                      child: Text('Waiting for the circle\'s new key. What you write goes once it arrives.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+                      child: Text(room.channel.blend ? 'Waiting for the blend\'s key. What you write goes once it arrives.' : 'Waiting for the circle\'s new key. What you write goes once it arrives.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
                     ),
                     Expanded(child: HangoutChat(room: room, bottom: bottom)),
                   ])
                 : HangoutChat(room: room, bottom: bottom);
         final chat = chatOver(bottom);
+        // A blend this device's circle is no longer in (lib/circles/blends.dart outOf): what was said while it was, and
+        // why nothing more comes, in the composer's place; no call to come into, where it would hear nobody.
+        if (room != null && room.outOfBlend) return _page(room, actions: [_membersButton(context, room)], body: chat);
         // A texting or Files space has no call: no Join, no one "in voice", just its chat (SpaceKind). So has every
         // space in a browser, which has no calls yet (Sms.callsHere).
         if (s == null && (!widget.channel.hasVoice || !Sms.callsHere)) {
@@ -1255,9 +1262,12 @@ class _HangoutChatState extends State<HangoutChat> {
   Widget _chatRoom(HangoutRoom room) {
     final c = DialupColors.of(context.tokens);
     final people = _people(room);
-    final entries = <({int at, HangoutMessage? m, ({int at, String id, bool came})? e})>[
-      for (final m in room.timeline) (at: m.at, m: m, e: null),
-      for (final e in _comings) (at: e.at, m: null, e: e),
+    final entries = <({int at, HangoutMessage? m, ({int at, String id, bool came})? e, CircleSystemNote? n})>[
+      for (final m in room.timeline) (at: m.at, m: m, e: null, n: null),
+      for (final e in _comings) (at: e.at, m: null, e: e, n: null),
+      // A blend's circles coming and going, said by Host as people's are (lib/circles/blends.dart notesIn).
+      if (room.channel.blend)
+        for (final n in (widget.circles ?? Circles.instance).blends.notesIn(room.channel.seed)) (at: n.at, m: null, e: null, n: n),
     ]..sort((a, b) => a.at.compareTo(b.at));
     final list = entries.reversed.toList();
     final going = room.outgoing.reversed.toList();
@@ -1305,8 +1315,10 @@ class _HangoutChatState extends State<HangoutChat> {
           final newer = i > 0 ? list[i - 1] : null;
           final newDay = older == null || !sameDay(older.at, x.at);
           final Widget line;
-          final e = x.e, m = x.m;
-          if (e != null) {
+          final e = x.e, m = x.m, note = x.n;
+          if (note != null) {
+            line = HostLine('${note.line}.');
+          } else if (e != null) {
             line = HostLine('${lineName(_nameOf(e.id))} has ${e.came ? 'entered' : 'left'} the room.');
           } else {
             final mine = m!.from == room.me;
@@ -1391,11 +1403,14 @@ class _HangoutChatState extends State<HangoutChat> {
         final system = circle != null && circle.manifest.systemSpace == room.channel.seed;
         // A thread's replies are in its page, not here (GMFB-36).
         final threads = room.threads;
+        // A blend's chat is told of its circles coming and going the same way (lib/circles/blends.dart notesIn).
+        final blendNotes = room.channel.blend ? circles.blends.notesIn(room.channel.seed) : const <CircleSystemNote>[];
         final list = <Object>[
           ...room.timeline,
           if (system) ...circles.systemNotesIn(circle),
+          ...blendNotes,
         ];
-        if (system) list.sort((a, b) => _atOf(a).compareTo(_atOf(b)));
+        if (system || blendNotes.isNotEmpty) list.sort((a, b) => _atOf(a).compareTo(_atOf(b)));
         final rows = [...list.reversed, if (welcome) _welcomeRow];
         // Messages with files on their way, newest at the foot, under everything sent.
         final going = room.outgoing.reversed.toList();
@@ -1530,7 +1545,10 @@ class _HangoutChatState extends State<HangoutChat> {
               // typing in a space the chat and chatbar don't slide up above the keyboard"): the list above, being the rest
               // of the column, shrinks to make room and keeps its newest messages in view.
               padding: composerFootPadding(t, bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? MediaQuery.viewInsetsOf(context).bottom : widget.bottom + MediaQuery.paddingOf(context).bottom),
-              child: mayWrite
+              child: room.outOfBlend
+                  // Its circle taken out of the blend: said in the box's place (lib/ui/circles/blend_ui.dart).
+                  ? BlendOutFoot(channel: room.channel, circles: widget.circles)
+                  : mayWrite
                   ? Builder(builder: (context) {
                       if (_recording != null) return VoiceRecorder(limit: _recording!, onDiscard: _discardVoice, onSend: _sendVoice, note: VoiceChanger.instance.note, carrier: false);
                       // The same buttons in the same places as every other conversation (lib/ui/composer_box.dart): files,
@@ -1589,6 +1607,8 @@ class _HangoutChatState extends State<HangoutChat> {
                         EmojiSuggestions(suggester: _shortcodes),
                         if (_editing != null) _EditingBar(words: _editing!.text, onClose: _stopEditing),
                         if (_replying != null && _editing == null) _ReplyBar(reply: _replying!, me: widget.room.me, onClose: _stopReplying),
+                        // In more than one of a blend's circles: which is written as, and a press to change it.
+                        if (_editing == null && room.channel.blend) BlendWritingAs(room: room, circles: widget.circles),
                         if (slow > 0 && _editing == null) _SlowModeLine(seconds: slow, left: left),
                         if (readOnly && _editing == null) const ReadOnlyAdminLine(),
                         if (_picked.isNotEmpty) SpacePickedStrip(files: _picked, onRemove: (p) => setState(() => _picked.remove(p))),
@@ -2271,6 +2291,14 @@ class SpaceMembers extends StatelessWidget {
           for (final role in r.ranked)
             if ([for (final id in byRole[role.id] ?? const <String>[]) if (!r.isOwner(id)) id] case final ids when ids.isNotEmpty) (role.name, role, ids..sort(byOrder)),
         ];
+        // A blend's people by the circle each is in it from (Matt, 2026-11-29; lib/ui/circles/blend_ui.dart): whose they
+        // are says more there than a role in a circle the reader may not be in.
+        final sections = <(Widget, List<String>)>[
+          if (room.channel.blend && Circles.instance.blends.blended(room.channel.seed))
+            for (final g in blendPeopleByCircle(room, byRole.values.expand((l) => l), mine: spaceCircleMembers(room).toSet())) (BlendCircleHeading(tag: g.tag, count: g.ids.length), g.ids..sort(byOrder))
+          else
+            for (final (heading, _, ids) in groups) (DrawerHeading('$heading · ${ids.length}'), ids),
+        ];
         // The count line and the headings on the drawer's gutter, where its head and Add people start.
         return ListView(
           shrinkWrap: shrinkWrap,
@@ -2280,8 +2308,8 @@ class SpaceMembers extends StatelessWidget {
               padding: EdgeInsets.only(bottom: t.space(3)),
               child: Text('$total member${total == 1 ? '' : 's'} · $here here now', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
             ),
-            for (final (heading, role, ids) in groups) ...[
-              DrawerHeading('$heading · ${ids.length}'),
+            for (final (heading, ids) in sections) ...[
+              heading,
               PaneSection(
                 children: [
                   for (final id in ids)
@@ -2298,7 +2326,7 @@ class SpaceMembers extends StatelessWidget {
                       labelAfter: VerifiedBadge(id: id, username: room.usernames[id], me: id == room.me, size: 14),
                       // In voice, and what they show the call (GMFB-66).
                       hint: Text(inVoice.contains(id) ? switch (Voice.instance.pictureOf(room.channel, id == room.me ? 'me' : id)) { (camera: _, screen: true) => 'In voice · sharing a screen', (camera: true, screen: _) => 'In voice · camera on', _ => 'In voice' } : (room.present.containsKey(id) ? 'Here now' : 'Away')),
-                      labelColor: roleInk(t, role),
+                      labelColor: roleInk(t, r.roleOf(id)),
                       // Their profile card (Matt, 2026-11-19: "Clicking on a users profile picture or name should open the profile
                       // drawer as well"), with Change role where this device may.
                       onPress: () => showProfile(context, ProfileSubject.ghost(id: id, name: _nameOf(room, id), room: room), more: [
@@ -2367,11 +2395,8 @@ String spaceHeaderLine(VoiceChannel c, HangoutRoom? room) {
   if (about != null) return about.replaceAll(RegExp(r'\s+'), ' ');
   final here = room?.present.length ?? 0;
   if (c.hasVoice && here > 0) return '$here here';
-  // A blend says the circles it blends (lib/circles/blend.dart).
-  if (room?.channel.blend ?? c.blend) {
-    final names = [for (final m in Circles.instance.blends.membersOf(c.seed)) m.name];
-    return names.length < 2 ? 'Blend · ${c.kind.label}' : 'Blend · ${names.join(' + ')}';
-  }
+  // A blend says so; its circles are in the strip under the header (lib/ui/circles/blend_ui.dart BlendStrip).
+  if ((room?.channel.blend ?? c.blend) && Circles.instance.blends.blended(c.seed)) return 'Blend · ${c.kind.label}';
   return c.kind.label;
 }
 

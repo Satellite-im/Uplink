@@ -124,7 +124,15 @@ enum SystemNoteKind {
   removed('r'),
   kicked('k'),
   admin('a'),
-  unadmin('u');
+  unadmin('u'),
+
+  /// In a blend's chat: a circle came into the blend, or went from it (lib/circles/blends.dart).
+  blendIn('bi'),
+  blendOut('bo'),
+
+  /// In a circle's system space: a blend another circle hosts was added to the circle, or the circle left one.
+  blendAdded('ba'),
+  blendLeft('bl');
 
   const SystemNoteKind(this.wire);
 
@@ -136,12 +144,17 @@ enum SystemNoteKind {
 /// One line in a circle's system space: what happened, to whom, and when. Kept on this device (Circles._note).
 @immutable
 class CircleSystemNote {
-  const CircleSystemNote({required this.kind, required this.id, required this.name, required this.at});
+  const CircleSystemNote({required this.kind, required this.id, required this.name, required this.at, this.more = ''});
   final SystemNoteKind kind;
 
-  /// Whom it is of: their id, and the name they went by ('' where none was heard).
+  /// Whom it is of: their id, and the name they went by ('' where none was heard). Of a blend: the circle's place in it
+  /// and its name ([SystemNoteKind.blendIn], [SystemNoteKind.blendOut]), or the space's seed and name
+  /// ([SystemNoteKind.blendAdded], [SystemNoteKind.blendLeft]).
   final String id;
   final String name;
+
+  /// What else it says: the host circle's name, of a blend added to a circle or left by it.
+  final String more;
 
   /// When (ms since 1970).
   final int at;
@@ -155,16 +168,20 @@ class CircleSystemNote {
       SystemNoteKind.kicked => '$who was kicked from the circle',
       SystemNoteKind.admin => '$who is now an admin',
       SystemNoteKind.unadmin => '$who is no longer an admin',
+      SystemNoteKind.blendIn => '${name.isEmpty ? 'A circle' : name} joined the blend',
+      SystemNoteKind.blendOut => '${name.isEmpty ? 'A circle' : name} left the blend',
+      SystemNoteKind.blendAdded => '${name.isEmpty ? 'A space' : name} was added: a blend with ${more.isEmpty ? 'another circle' : more}',
+      SystemNoteKind.blendLeft => 'The circle left ${name.isEmpty ? 'a blend' : name}${more.isEmpty ? '' : ', the blend with $more'}',
     };
   }
 
-  Map<String, Object?> toJson() => {'k': kind.wire, 'i': id, 'n': name, 'at': at};
+  Map<String, Object?> toJson() => {'k': kind.wire, 'i': id, 'n': name, 'at': at, if (more.isNotEmpty) 'x': more};
 
   static CircleSystemNote? fromJson(Object? j) {
     if (j is! Map || j['i'] is! String || j['at'] is! int) return null;
     final kind = SystemNoteKind.of(j['k']);
     if (kind == null) return null;
-    return CircleSystemNote(kind: kind, id: j['i'] as String, name: j['n'] is String ? j['n'] as String : '', at: j['at'] as int);
+    return CircleSystemNote(kind: kind, id: j['i'] as String, name: j['n'] is String ? j['n'] as String : '', at: j['at'] as int, more: j['x'] is String ? j['x'] as String : '');
   }
 
   @override
@@ -194,6 +211,17 @@ List<CircleSystemNote> systemNotesBetween(CircleManifest was, CircleManifest now
   for (final id in before.difference(after)) {
     if (now.removed.contains(id)) continue;
     out.add(CircleSystemNote(kind: SystemNoteKind.unadmin, id: id, name: nameOf(id), at: at));
+  }
+  // A blend another circle hosts, added to this circle or left by it (lib/circles/blend.dart: the guest's record, `bg`).
+  String hostOf(CircleSpace s) => s.extra['bg'] is Map && (s.extra['bg'] as Map)['hn'] is String ? (s.extra['bg'] as Map)['hn'] as String : '';
+  bool guest(CircleSpace s) => s.extra['bg'] is Map && s.extra['bl'] == null;
+  final had = {for (final s in was.spaces) if (guest(s)) s.seed: s};
+  final has = {for (final s in now.spaces) if (guest(s)) s.seed: s};
+  for (final s in has.values) {
+    if (!had.containsKey(s.seed)) out.add(CircleSystemNote(kind: SystemNoteKind.blendAdded, id: s.seed, name: s.name, at: at, more: hostOf(s)));
+  }
+  for (final s in had.values) {
+    if (!has.containsKey(s.seed)) out.add(CircleSystemNote(kind: SystemNoteKind.blendLeft, id: s.seed, name: s.name, at: at, more: hostOf(s)));
   }
   return out;
 }

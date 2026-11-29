@@ -31,7 +31,8 @@ import '../files_space/files_screen.dart';
 import '../hangout_screen.dart';
 import '../shell.dart';
 import 'arrange_spaces.dart';
-import 'blend_ui.dart' show showBlendInvite;
+import 'blend_invite.dart' show showInviteCircle;
+import 'blend_ui.dart' show BlendMark, confirmLeaveBlend, leaveBlend;
 import 'circle_face.dart';
 import 'circle_invite.dart';
 import 'circle_list.dart';
@@ -73,6 +74,9 @@ class FilesNotHere extends StatelessWidget {
 /// Opens [c], a space of a circle, in the pane: beside the circle's list in a wide window, over it on a phone.
 void openCircleSpace(BuildContext context, VoiceChannel c) {
   final shell = AppShell.maybeOf(context);
+  // A blend more than one of this device's circles is in: opened from this circle's list, it is written in as this
+  // circle (lib/circles/blends.dart cameBy).
+  Circles.instance.blends.cameBy(c);
   openCircleSpaceSeed.value = c.seed;
   Voice.instance.markRead(c);
   if (shell == null) {
@@ -98,7 +102,8 @@ void pressCircleSpace(BuildContext context, CircleSpaceView s, {required bool wi
   if (!wide || AppShell.maybeOf(context) == null) return;
   if (c.kind != SpaceKind.voice || !Sms.callsHere || smsTexterOf(s.space) != null) return;
   if (voice.session?.channel.room == c.room || voice.joining?.room == c.room) return;
-  if (!Circles.instance.allows(c, CirclePerm.voice) || voice.heldHangout(c)?.putOut != null) return;
+  // Nor into a blend this circle was taken out of: its page says so.
+  if (!Circles.instance.allows(c, CirclePerm.voice) || voice.heldHangout(c)?.putOut != null || s.blendOut) return;
   unawaited(() async {
     try {
       await joinPressedSpace(c);
@@ -208,6 +213,7 @@ CircleView circleView(BuildContext context, Circle c, {required VoidCallback onB
         return CircleSpaceView(
           space: s,
           channel: channel,
+          blendOut: channel.blend && circles.blends.outOf(s.seed),
           unread: voice.unreadIn(channel),
           mentions: voice.mentionsIn(channel),
           lastMessage: last == null ? null : '${who(last)}: ${last.summary}',
@@ -275,12 +281,25 @@ void showCircleSpaceMenu(BuildContext context, Circle c, CircleSpaceView s) {
   final host = s.space.blendHost;
   showChoices(context, title: '${s.name} · ${s.blend ? 'Blend' : spaceKindTitle(s.kind)}', choices: [
     Choice('Open', spaceKindIcon(s.kind), () => openCircleSpace(context, s.channel)),
-    // A blend this circle hosts: one more circle invited (lib/circles/blends.dart).
+    // A space this circle has opened to blend: one more circle invited (lib/ui/circles/blend_invite.dart), by a press
+    // on one of this device's other circles, to a friend, or as a link.
     if (canEdit && host != null && host.roomForMore)
-      Choice('Invite a circle', Lucide.plus, () async {
-        final inv = await circles.blends.invite(circles.bySeed(c.seed) ?? c, s.seed);
-        if (inv != null && context.mounted) showBlendInvite(context, inv);
-      }, hint: 'Into this blend'),
+      Choice('Invite a circle', Lucide.plus, () => showInviteCircle(context, circles.bySeed(c.seed) ?? c, s.seed), mark: const BlendMark(size: 18), hint: 'Into this blend'),
+    // Any space of this circle's own opened to other circles (Matt, 2026-11-29: "add to the drawerer for a circle space a
+    // "Open to blend" option"): what Open to blend in its settings does, and straight on to who to invite. No invite is
+    // made until one is sent.
+    if (canEdit && !s.space.isBlend)
+      Choice('Open to blend', Lucide.plus, () async {
+        final ok = await circles.blends.enable(circles.bySeed(c.seed) ?? c, s.seed);
+        if (!context.mounted) return;
+        if (!ok) return toast(context, 'Couldn\'t open {space} to blend'.tf({'space': s.name}), tone: GlacierToastTone.danger);
+        unawaited(showInviteCircle(context, circles.bySeed(c.seed) ?? c, s.seed));
+      }, mark: const BlendMark(size: 18), hint: 'Share it with other circles'),
+    // A blend another circle hosts: this circle taken out of it, or, once it is out, the space taken off the list.
+    if (canEdit && s.space.blendGuest != null)
+      s.blendOut
+          ? Choice('Remove it from the list', Lucide.x, () => unawaited(leaveBlend(context, circles.bySeed(c.seed) ?? c, s.seed)), hint: 'No longer shared with this circle')
+          : Choice('Leave the blend', Lucide.logOut, () => confirmLeaveBlend(context, circles.bySeed(c.seed) ?? c, s.name, s.seed), danger: true),
     if (canEdit) ...[
       Choice('Rename', Lucide.pencil, () => askCircleWords(context, title: 'Rename ${s.name}', initial: s.name, then: (name) => circles.updateSpace(c, s.seed, name: name))),
       Choice('Heading', Lucide.listTree, () => askCircleWords(context, title: 'Heading for ${s.name}', initial: s.section ?? '', hint: 'Spaces with the same heading are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty))),

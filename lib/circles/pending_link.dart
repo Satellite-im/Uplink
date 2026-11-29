@@ -37,7 +37,8 @@ class PendingCircleLink {
 
   /// Holds the circle's link in [text] for when the app is set up; false where [text] has none.
   static Future<bool> hold(String text) async {
-    final link = Circles.linkIn(text);
+    // A circle's link, or a blend's invite (lib/circles/blend.dart): offered once the app is set up.
+    final link = Circles.linkIn(text) ?? BlendInvite.linkIn(text);
     if (link == null) return false;
     _held = link;
     await writePref(_key, link);
@@ -56,7 +57,8 @@ class PendingCircleLink {
       await writePref(_clipKey, '1');
       if (link == null && fresh) {
         try {
-          link = Circles.linkIn(await readClipboard());
+          final clip = await readClipboard();
+          link = Circles.linkIn(clip) ?? BlendInvite.linkIn(clip);
         } catch (_) {}
       }
     }

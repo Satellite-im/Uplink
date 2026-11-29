@@ -4,10 +4,12 @@
 /// icon like a color blend of rgb for example. When in a blend text chat each message should have a tag with the circle
 /// name they're chatting from included").
 ///
-/// **What it is.** Any space of a circle (its *host*) can be made a blend by whoever may manage the circle's spaces. The
-/// host then invites other circles (*guests*, at most [blendCirclesMax] circles in all) with a code; an admin of the
-/// guest circle (manage spaces) accepts it, and the space is listed in the guest circle too, among its own spaces, under
-/// the same seed. Everyone in any of the circles is in one chat and one call.
+/// **What it is.** Any space of a circle (its *host*) can be opened to blend by whoever may manage the circle's spaces.
+/// The host then invites other circles (*guests*, at most [blendCirclesMax] circles in all), each with an invite of its
+/// own ([BlendInvite]: sent to a friend in the app, taken up at once by another circle of the same device, or handed
+/// over as a link); an admin of the guest circle (manage spaces) takes it up, and the space is listed in the guest
+/// circle too, among its own spaces, under the same seed. Everyone in any of the circles is in one chat and one call.
+/// It is drawn as a blend once another circle is in it ([SpaceBlend.isBlended]).
 ///
 /// **What each circle keeps** is in its own manifest, on the space's entry, which only its own members read:
 ///
@@ -51,6 +53,10 @@ String blendIdOf(String secret) => NetCrypto.hex(NetCrypto.sha256(utf8.encode('g
 /// The place of the host circle in a blend's tags and moderators.
 const blendHostId = 'h';
 
+/// How long an invite nobody took up stays good (Matt, 2026-11-29: "ways to send blend invites cleanly"): after it, the
+/// host takes it back and makes a new key, since whoever holds the invite could read the blend with it.
+const blendInviteLasts = Duration(days: 7);
+
 bool _isHex(Object? s, int length) => s is String && s.length == length && RegExp(r'^[0-9a-f]+$').hasMatch(s);
 
 List<String> _ids(Object? j) => [for (final x in (j is List ? j : const [])) if (x is String && x.length <= 64) x];
@@ -59,10 +65,11 @@ List<String> _ids(Object? j) => [for (final x in (j is List ? j : const [])) if 
 /// has said of itself since accepting (its name, colour, owner's key and who moderates it). [joined] is 0 until then.
 @immutable
 class BlendCircle {
-  const BlendCircle({required this.secret, this.name = '', this.hue = 'indigo', this.owner = '', this.joined = 0, this.mods = const [], this.made = 0});
+  const BlendCircle({required this.secret, this.name = '', this.hue = 'indigo', this.owner = '', this.joined = 0, this.mods = const [], this.made = 0, this.to = ''});
 
-  /// An invite for a new circle, with a secret of its own.
-  factory BlendCircle.invite({int? at}) => BlendCircle(secret: NetCrypto.hex(NetCrypto.randomBytes(32)), made: at ?? DateTime.now().millisecondsSinceEpoch);
+  /// An invite for a new circle, with a secret of its own; [to] says who it was sent to, where it was sent to someone.
+  factory BlendCircle.invite({int? at, String to = ''}) =>
+      BlendCircle(secret: NetCrypto.hex(NetCrypto.randomBytes(32)), made: at ?? DateTime.now().millisecondsSinceEpoch, to: to.trim().length > 60 ? to.trim().substring(0, 60) : to.trim());
 
   final String secret;
   final String name;
@@ -78,13 +85,23 @@ class BlendCircle {
   /// When the invite was made (ms).
   final int made;
 
+  /// Who the invite went to, as the host's admin sees them: a friend's name, a circle's, or '' for a link.
+  final String to;
+
   String get id => blendIdOf(secret);
   bool get pending => joined == 0;
 
-  BlendCircle copyWith({String? name, String? hue, String? owner, int? joined, List<String>? mods}) =>
-      BlendCircle(secret: secret, name: name ?? this.name, hue: hue ?? this.hue, owner: owner ?? this.owner, joined: joined ?? this.joined, mods: mods ?? this.mods, made: made);
+  /// Whether nobody took the invite up in [blendInviteLasts], at [now] (ms).
+  bool lapsed(int now) => pending && made > 0 && now - made > blendInviteLasts.inMilliseconds;
 
-  Map<String, Object> toJson() => {'x': secret, if (name.isNotEmpty) 'n': name, 'h': hue, if (owner.isNotEmpty) 'o': owner, if (joined > 0) 'j': joined, if (mods.isNotEmpty) 'm': mods, if (made > 0) 't': made};
+  /// The days left before it lapses, at [now], to the nearest: 7 as it is made, 0 on its last half day.
+  int daysLeft(int now) => made <= 0 ? blendInviteLasts.inDays : ((made + blendInviteLasts.inMilliseconds - now) / Duration.millisecondsPerDay).round().clamp(0, blendInviteLasts.inDays);
+
+  BlendCircle copyWith({String? name, String? hue, String? owner, int? joined, List<String>? mods}) =>
+      BlendCircle(secret: secret, name: name ?? this.name, hue: hue ?? this.hue, owner: owner ?? this.owner, joined: joined ?? this.joined, mods: mods ?? this.mods, made: made, to: to);
+
+  Map<String, Object> toJson() =>
+      {'x': secret, if (name.isNotEmpty) 'n': name, 'h': hue, if (owner.isNotEmpty) 'o': owner, if (joined > 0) 'j': joined, if (mods.isNotEmpty) 'm': mods, if (made > 0) 't': made, if (to.isNotEmpty) 'to': to};
 
   static BlendCircle? fromJson(Object? j) {
     if (j is! Map || !_isHex(j['x'], 64)) return null;
@@ -97,14 +114,16 @@ class BlendCircle {
       joined: j['j'] is int ? j['j'] as int : 0,
       mods: _ids(j['m']).take(40).toList(),
       made: j['t'] is int ? j['t'] as int : 0,
+      to: j['to'] is String ? ((j['to'] as String).trim().length > 60 ? (j['to'] as String).trim().substring(0, 60) : (j['to'] as String).trim()) : '',
     );
   }
 
   @override
-  bool operator ==(Object other) => other is BlendCircle && other.secret == secret && other.name == name && other.hue == hue && other.owner == owner && other.joined == joined && listEquals(other.mods, mods) && other.made == made;
+  bool operator ==(Object other) =>
+      other is BlendCircle && other.secret == secret && other.name == name && other.hue == hue && other.owner == owner && other.joined == joined && listEquals(other.mods, mods) && other.made == made && other.to == to;
 
   @override
-  int get hashCode => Object.hash(secret, name, hue, owner, joined, Object.hashAll(mods), made);
+  int get hashCode => Object.hash(secret, name, hue, owner, joined, Object.hashAll(mods), made, to);
 }
 
 /// What the host circle keeps of a blend, on the space's entry in its manifest (`bl`): the key, its number, and the
@@ -124,6 +143,12 @@ class BlendHost {
 
   /// Those that have accepted.
   List<BlendCircle> get joined => [for (final c in circles) if (!c.pending) c];
+
+  /// The invites nobody has taken up yet.
+  List<BlendCircle> get waiting => [for (final c in circles) if (c.pending) c];
+
+  /// How many more circles may be invited.
+  int get room => (blendCirclesMax - 1 - circles.length).clamp(0, blendCirclesMax);
 
   /// Whether another circle may be invited: every invite, taken up or not, counts, with the host.
   bool get roomForMore => circles.length + 1 < blendCirclesMax;
@@ -197,6 +222,10 @@ extension SpaceBlend on CircleSpace {
 
   bool get isBlend => blendHost != null || blendGuest != null;
 
+  /// Whether another circle shares it yet: a guest's always, a host's once a circle has accepted. A space only opened
+  /// to blend, with no other circle in it, is not drawn as one (Matt, 2026-11-29).
+  bool get isBlended => blendGuest != null || (blendHost?.joined.isNotEmpty ?? false);
+
   /// This space with [host] as its host's record (none, with null).
   CircleSpace withBlendHost(BlendHost? host) => copyWith(extra: {...extra, 'bl': ?host?.toJson()}..removeWhere((k, v) => k == 'bl' && host == null));
 
@@ -204,11 +233,18 @@ extension SpaceBlend on CircleSpace {
   CircleSpace withBlendGuest(BlendGuest? guest) => copyWith(extra: {...extra, 'bg': ?guest?.toJson()}..removeWhere((k, v) => k == 'bg' && guest == null));
 }
 
-/// A circle's invite into a blend, as a code another circle's admin pastes (or a link they open): the space's seed, the
-/// secret made for that circle, the host circle's owner key, name and colour, and the space's name and kind.
+/// A circle's invite into a blend, as a link another circle's admin opens (or pastes): the space's seed, the secret
+/// made for that circle, the host circle's owner key, name and colour, the space's name and kind, and when it was made.
+///
+/// The link is `https://gogho.st/join/#b.<code>`, the code base64url of
+///
+///     [1: 2][32: seed][32: secret][33: the host owner's key][4: made, seconds since 1970][kind 0 hue 0 host's name 0 name]
+///
+/// (the words in UTF-8, a zero byte between them; the kind as its wire word, empty for a voice space). Until 0.12.63 it
+/// was base64url of a JSON object (`{"s":…}`), which is still read. site/join/voice.js reads both, the same way.
 @immutable
 class BlendInvite {
-  const BlendInvite({required this.seed, required this.secret, required this.hostOwner, required this.hostName, required this.hostHue, required this.name, required this.kind});
+  const BlendInvite({required this.seed, required this.secret, required this.hostOwner, required this.hostName, required this.hostHue, required this.name, required this.kind, this.made = 0});
 
   final String seed;
   final String secret;
@@ -218,34 +254,120 @@ class BlendInvite {
   final String name;
   final SpaceKind kind;
 
+  /// When it was made (ms since 1970, to the second); 0 where it doesn't say (one made before 0.12.64).
+  final int made;
+
   String get id => blendIdOf(secret);
+
+  /// Whether nobody took it up in [blendInviteLasts], at [now] (ms): the host has taken it back, or is about to.
+  bool lapsed(int now) => made > 0 && now - made > blendInviteLasts.inMilliseconds;
+
+  static String _clean(String w) => w.replaceAll('\u0000', ' ').trim();
 
   /// The link (gogho.st/join/#b.…): the code is after the #, which a browser never sends to any server. Made while the
   /// app uses another relay, it names that relay too (lib/invites/link_relay.dart).
-  String get link => LinkRelay.mark('https://gogho.st/join/#b.${base64Url.encode(utf8.encode(jsonEncode({'s': seed, 'x': secret, 'o': hostOwner, 'hn': hostName, 'hh': hostHue, 'n': name, if (kind != SpaceKind.voice) 'k': kind.wire}))).replaceAll('=', '')}');
+  String get link {
+    final words = utf8.encode([kind == SpaceKind.voice ? '' : kind.wire, hostHue, _clean(hostName), _clean(name)].join('\u0000'));
+    final at = made ~/ 1000;
+    final bytes = <int>[2, ...NetCrypto.unhex(seed), ...NetCrypto.unhex(secret), ...NetCrypto.unhex(hostOwner), (at >> 24) & 0xff, (at >> 16) & 0xff, (at >> 8) & 0xff, at & 0xff, ...words];
+    return LinkRelay.mark('https://gogho.st/join/#b.${base64Url.encode(bytes).replaceAll('=', '')}');
+  }
 
-  /// The invite in [text] (its link, or the code after its #); null where there is none.
+  /// What goes with the link by a text or the share sheet.
+  String get words => '$hostName invites your circle into $name, a blend on Uplink: $link';
+
+  /// Whether [text] holds a blend's invite: its link, or its code alone.
+  static bool isIn(String? text) => text != null && parse(text) != null;
+
+  /// The first blend's invite link in [text], as it is written there (with the relay it names, where it names one);
+  /// null where there is none. Cheap where there is none: every link in every message is asked.
+  static String? linkIn(String? text) {
+    if (text == null) return null;
+    final at = text.indexOf('https://gogho.st/join/#b.');
+    if (at < 0) return null;
+    var link = text.substring(at).split(RegExp(r'\s')).first;
+    // Without what ends a sentence after it.
+    while (link.isNotEmpty && '.,;:!?)\'"'.contains(link[link.length - 1])) {
+      link = link.substring(0, link.length - 1);
+    }
+    return parse(link) == null ? null : link;
+  }
+
+  /// The invite in [text] (its link alone or among other words, or the code after its #); null where there is none.
   static BlendInvite? parse(String text) {
-    final link = LinkRelay.split(text.trim()).link;
+    // The link among other words (an invite's text, a message): from its start to the first space after it.
+    var t = text.trim();
+    final at = t.indexOf('https://gogho.st/join/#b.');
+    if (at >= 0) t = t.substring(at).split(RegExp(r'\s')).first;
+    final link = LinkRelay.split(t).link;
     final hash = link.contains('#') ? link.substring(link.indexOf('#') + 1) : link;
-    final m = RegExp(r'b\.([A-Za-z0-9_-]{40,})').firstMatch(hash);
+    final m = RegExp(r'^b\.([A-Za-z0-9_-]{40,})$').firstMatch(hash) ?? RegExp(r'b\.([A-Za-z0-9_-]{40,})').firstMatch(hash);
     if (m == null) return null;
     try {
-      final j = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(m.group(1)!))));
-      if (j is! Map || !_isHex(j['s'], 64) || !_isHex(j['x'], 64) || j['o'] is! String || !RegExp(r'^0[23][0-9a-f]{64}$').hasMatch(j['o'] as String)) return null;
+      final bytes = base64Url.decode(base64Url.normalize(m.group(1)!));
       String words(Object? w, String or) => w is String && w.trim().isNotEmpty ? (w.trim().length > 100 ? w.trim().substring(0, 100) : w.trim()) : or;
+      String hueOf(Object? h) => h is String && circleHues.contains(h) ? h : 'indigo';
+      if (bytes.isNotEmpty && bytes[0] == 0x7b) {
+        // As 0.12.63 wrote it.
+        final j = jsonDecode(utf8.decode(bytes));
+        if (j is! Map || !_isHex(j['s'], 64) || !_isHex(j['x'], 64) || j['o'] is! String || !RegExp(r'^0[23][0-9a-f]{64}$').hasMatch(j['o'] as String)) return null;
+        return BlendInvite(seed: j['s'] as String, secret: j['x'] as String, hostOwner: j['o'] as String, hostName: words(j['hn'], 'Circle'), hostHue: hueOf(j['hh']), name: words(j['n'], 'Blend'), kind: SpaceKind.of(j['k']));
+      }
+      if (bytes.length < 102 || bytes[0] != 2) return null;
+      final owner = NetCrypto.hex(bytes.sublist(65, 98));
+      if (!RegExp(r'^0[23][0-9a-f]{64}$').hasMatch(owner)) return null;
+      final made = (bytes[98] << 24) | (bytes[99] << 16) | (bytes[100] << 8) | bytes[101];
+      final said = utf8.decode(bytes.sublist(102), allowMalformed: true).split('\u0000');
+      String part(int i) => i < said.length ? said[i] : '';
       return BlendInvite(
-        seed: j['s'] as String,
-        secret: j['x'] as String,
-        hostOwner: j['o'] as String,
-        hostName: words(j['hn'], 'Circle'),
-        hostHue: j['hh'] is String && circleHues.contains(j['hh']) ? j['hh'] as String : 'indigo',
-        name: words(j['n'], 'Blend'),
-        kind: SpaceKind.of(j['k']),
+        seed: NetCrypto.hex(bytes.sublist(1, 33)),
+        secret: NetCrypto.hex(bytes.sublist(33, 65)),
+        hostOwner: owner,
+        hostName: words(part(2), 'Circle'),
+        hostHue: hueOf(part(1)),
+        name: words(part(3), 'Blend'),
+        kind: SpaceKind.of(part(0).isEmpty ? null : part(0)),
+        made: made * 1000,
       );
     } catch (_) {
       return null;
     }
+  }
+
+}
+
+/// A blend's invite offered to this device and not yet answered: a friend sent it in the app (CircleBlends.sendInvites),
+/// or its link was opened from outside. It waits, to be taken up by one of this device's circles or put off, until it
+/// is one or the other (as a circle's invite does, CircleInvite).
+@immutable
+class BlendOffer {
+  const BlendOffer({required this.link, required this.invite, this.from = '', required this.at, this.later = false, this.fresh = false});
+
+  /// The invite's link, as it came (it may name the relay the blend is on).
+  final String link;
+  final BlendInvite invite;
+
+  /// Who sent it, as this device knows them; empty for a link.
+  final String from;
+  final DateTime at;
+
+  /// Not now was pressed: kept under Invites in the Circles tab, without the card or the banner.
+  final bool later;
+
+  /// Came since the app started, and not yet answered: the banner over everything says it. Not kept.
+  final bool fresh;
+
+  String get id => invite.id;
+
+  BlendOffer copyWith({bool? later, bool? fresh}) => BlendOffer(link: link, invite: invite, from: from, at: at, later: later ?? this.later, fresh: fresh ?? this.fresh);
+
+  Map<String, Object?> toJson() => {'l': link, 'f': from, 'at': at.millisecondsSinceEpoch, if (later) 'lt': 1};
+
+  static BlendOffer? fromJson(Object? j) {
+    if (j is! Map || j['l'] is! String) return null;
+    final inv = BlendInvite.parse(j['l'] as String);
+    if (inv == null) return null;
+    return BlendOffer(link: j['l'] as String, invite: inv, from: j['f'] is String ? j['f'] as String : '', at: DateTime.fromMillisecondsSinceEpoch(j['at'] is int ? j['at'] as int : 0), later: j['lt'] == 1);
   }
 }
 
@@ -277,20 +399,25 @@ class BlendTag {
 /// A circle in a blend's list, as the host says it: its place, name and colour, and who moderates its people.
 @immutable
 class BlendMember {
-  const BlendMember({required this.id, required this.name, required this.hue, this.mods = const []});
+  const BlendMember({required this.id, required this.name, required this.hue, this.mods = const [], this.joined = 0});
   final String id;
   final String name;
   final String hue;
   final List<String> mods;
 
+  /// When the circle came into the blend (ms), as the host noted it; 0 for the host, and where the list doesn't say (one
+  /// said by a build before 0.12.64).
+  final int joined;
+
   BlendTag get tag => BlendTag(id: id, name: name, hue: hue);
 
-  Map<String, Object> toJson() => {'i': id, 'n': name, 'h': hue, if (mods.isNotEmpty) 'm': mods};
+  Map<String, Object> toJson() => {'i': id, 'n': name, 'h': hue, if (mods.isNotEmpty) 'm': mods, if (joined > 0) 'j': joined};
 
   static BlendMember? fromJson(Object? j) {
     final t = BlendTag.fromJson(j);
     if (t == null) return null;
-    return BlendMember(id: t.id, name: t.name, hue: t.hue, mods: _ids((j as Map)['m']).take(40).toList());
+    final at = (j as Map)['j'];
+    return BlendMember(id: t.id, name: t.name, hue: t.hue, mods: _ids(j['m']).take(40).toList(), joined: at is int && at > 0 ? at : 0);
   }
 }
 
@@ -344,7 +471,7 @@ class BlendRoster {
     final when = at ?? DateTime.now().millisecondsSinceEpoch;
     final members = [
       BlendMember(id: blendHostId, name: hostTag.name, hue: hostTag.hue, mods: hostMods),
-      for (final c in host.joined) BlendMember(id: c.id, name: c.name.isEmpty ? 'Circle' : c.name, hue: c.hue, mods: c.mods),
+      for (final c in host.joined) BlendMember(id: c.id, name: c.name.isEmpty ? 'Circle' : c.name, hue: c.hue, mods: c.mods, joined: c.joined),
     ];
     final key = NetCrypto.unhex(host.key);
     final boxes = {for (final c in host.circles) c.id: box(seed, host.epoch, c.secret, key)};

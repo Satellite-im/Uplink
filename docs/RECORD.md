@@ -62,6 +62,33 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
     invite a circle, show or call back an invite, take a circle out, leave); Join a blend under New space; Invite a
     circle in a blend's menu. Its words are in all 27 other languages. Tests: `test/blend_test.dart`,
     `test/blend_ui_test.dart`.
+  - **Easier to follow, and invites that send cleanly** (0.12.64, 2026-11-29; Matt: "Look over the blends and
+    find ways to make it more intuitive to use and ways to send blend invites cleanly", then "Build all 14"). Three
+    things misled people and are put right: an invite's link opened nothing (a phone sent it to a browser, where the
+    page said it was no space; now Android, the computers and an iPhone hand `#b.…` to the app, `site/join` says what
+    it is, and Join a circle by link takes one); Invite people inside a blend gave out the space's own link, which
+    reads nothing there (it now offers adding people to one's own circle, or inviting a circle: `showBlendAdd`); and a
+    circle taken out kept writing to nobody (`HangoutRoom.outOfBlend`: nothing is said, the composer's place and the
+    list say the circle is out, and its admins take the space off the list).
+    - **Invites** (`lib/ui/circles/blend_invite.dart`, `CircleBlends.sendInvites`, `bringIn`, `offers`): Invite a
+      circle is a drawer: another circle of one's own at a press with no code, a friend in the app (it reaches them as a
+      `BlendOffer`, with a banner, a card in the Circles tab and a sheet to choose which circle to bring), or a link, its
+      QR code or the share sheet. Each makes its own invite as it is used; the host's record says who each went to
+      (`BlendCircle.to`) and when, and one nobody took up in a week is taken back with a new key (`sweepLapsed`). The
+      link is packed bytes now, about 200 characters where it was 380 (the JSON of 0.12.63 is still read), and says
+      when it was made. In any chat an invite's link reads "Invite into …" with a card under it (`BlendLinkCard`, in
+      `LinkedText`), and a press on it asks in the app.
+    - **In the chat** (`lib/ui/circles/blend_ui.dart`): a strip of the circles' tags under the header that is always
+      there (`BlendStrip`), which opens the blend's drawer (`showBlendDrawer`: what a blend is, the circles and who is
+      here from each, invite, leave, which circle one writes as); lines for circles coming and going
+      (`CircleBlends.notesIn`, from when the list says each came in, `BlendMember.joined`), a toast to the host's
+      admins, and a line in a guest circle's system space when a blend is added or left; members listed by circle;
+      "Writing as" beside the composer for someone in more than one of the blend's circles (`speakFrom`; the room is
+      held as that circle has it, `channelAs`, so a list drawn behind no longer changes the tag).
+    - **One name**: Open to blend, in the space's menu and its settings, each going straight on to the invite drawer. A
+      space only opened to blend, with no other circle in it yet, keeps its kind's mark (`isBlended`).
+    - Someone still on 0.12.63 cannot read the new links or a friend's invite until they update. The site's page
+      changes with the next deploy of the site.
 - **The wallet opens as a drawer, and the coins have faces** (0.12.62, 2026-11-28; Matt: "Add icons for all the
   currencies and make the wallet open in a drawer with better iconography and colors"). `lib/ui/wallet/coin_icon.dart`
   draws ETH, MON and USDC (USDC with its network's badge); the panel rises as a drawer (`showWalletPanel`) with coloured

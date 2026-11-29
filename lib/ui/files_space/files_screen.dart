@@ -43,6 +43,7 @@ import '../../voice/channels.dart';
 import '../../voice/hangout.dart';
 import '../../voice/roles.dart';
 import '../../voice/voice.dart';
+import '../circles/blend_ui.dart' show withBlendStrip;
 import '../circles/circle_face.dart' show TitleBarMark;
 import '../common.dart';
 import '../skeleton.dart';
@@ -367,12 +368,16 @@ class _FilesSpaceScreenState extends State<FilesSpaceScreen> {
               ),
             ]),
             actions: actions,
-            body: _chat
-                ? (room == null ? const SizedBox.shrink() : HangoutChat(room: room))
-                : Stack(children: [
-                    _body(context, t, app, space),
-                    if (_over.value) const Positioned.fill(child: _DropHint()),
-                  ]),
+            // A Files space shared with other circles says whose it is under its header too (lib/ui/circles/blend_ui.dart).
+            body: withBlendStrip(
+              room?.channel ?? _c,
+              _chat
+                  ? (room == null ? const SizedBox.shrink() : HangoutChat(room: room))
+                  : Stack(children: [
+                      _body(context, t, app, space),
+                      if (_over.value) const Positioned.fill(child: _DropHint()),
+                    ]),
+            ),
           ),
         );
       },

@@ -24,7 +24,9 @@ List<Widget> linkCardsUnder(BuildContext context, String text, {bool Function(St
   final store = AppStore(app);
   if (!registry.isOn(plugin, store)) return const [];
   final others = registry.prefsOf(plugin, store).flag('others');
-  final links = MessageLink.find(text).map((l) => l.address).where((u) => skip == null || !skip(u)).toSet().take(2);
+  // A blend's invite has a card of its own under the words (LinkedText; lib/ui/circles/blend_invite.dart): no preview
+  // of the page it would open as well.
+  final links = MessageLink.find(text).map((l) => l.address).where((u) => (skip == null || !skip(u)) && !u.contains('gogho.st/join/#b.')).toSet().take(2);
   final t = context.tokens;
   return [for (final url in links) Padding(padding: EdgeInsets.only(top: t.space(1)), child: EmbedCard(key: ValueKey('embed-$url'), url: url, others: others))];
 }

@@ -151,6 +151,14 @@ class HangoutRoom extends ChangeNotifier {
   /// a guest circle's its own people (lib/circles/blends.dart). [tag] is the circle [target] speaks from, as said.
   bool Function(String by, String target, BlendTag? tag)? mayModerate;
 
+  /// Whether this device's circle was taken out of the blend, or the blend ended (lib/circles/blends.dart outOf).
+  bool Function()? blendOut;
+
+  /// Whether this is a blend this device's circle is no longer in: it holds the keys of before, under which whatever it
+  /// said would look sent here and reach nobody (those still in take nothing under an old key), so nothing is said, and
+  /// the screen says the circle is out (Matt, 2026-11-29: "find ways to make it more intuitive to use").
+  bool get outOfBlend => channel.blend && (blendOut?.call() ?? false);
+
   /// The circle each person here speaks from in a blend, as their messages and greetings say, by id.
   final Map<String, BlendTag> blendTags = {};
 
@@ -240,7 +248,7 @@ class HangoutRoom extends ChangeNotifier {
   }
 
   /// Whether what is said here waits for the circle's new key: the screen says so.
-  bool get waitingForKey => _unsaid.isNotEmpty || (channel.blend ? !blendKeys.has(channel.seed) : (channel.circle != null && (circleKeys?.lacking(channel.circle!) ?? false)));
+  bool get waitingForKey => !outOfBlend && (_unsaid.isNotEmpty || (channel.blend ? !blendKeys.has(channel.seed) : (channel.circle != null && (circleKeys?.lacking(channel.circle!) ?? false))));
 
   /// The circle's key came: what waited is said, and what couldn't be read is read.
   void _keyCame() {
@@ -468,7 +476,7 @@ class HangoutRoom extends ChangeNotifier {
   /// Whether this device may write here at all: the roster's Send messages, and not put out. Files and stickers are
   /// part of writing (Matt, 2026-11-18): whoever may write may send them (in a circle its roles say more:
   /// lib/ui/space_chat_files.dart spaceMayAttach).
-  bool get mayWrite => can(Perm.chat) && putOut == null && (mayPost?.call(me) ?? true);
+  bool get mayWrite => can(Perm.chat) && putOut == null && !outOfBlend && (mayPost?.call(me) ?? true);
 
   /// Whether [id] may post here (the roster aside): everyone but where [mayPost] says otherwise.
   bool _posts(String id) => mayPost?.call(id) ?? true;
@@ -592,6 +600,7 @@ class HangoutRoom extends ChangeNotifier {
   /// Sends a reaction: as one where the relay takes them, else as a kept packet; waits for the circle's key where it
   /// lacks it, as a reaction still (B10).
   void _sendReaction(Map<String, Object?> what) {
+    if (outOfBlend) return;
     final r = route;
     if (opened && r is ReactionRoute && (r as ReactionRoute).takesReactions) {
       final sealed = _seal(utf8.encode(jsonEncode(what)));
@@ -1275,7 +1284,7 @@ class HangoutRoom extends ChangeNotifier {
   /// deletion, the roster, the description), so a phone that was closed when it was said still has it (Matt, 2026-11-18:
   /// "I can't see their messages in spaces within a circle").
   void _say(Map<String, Object?> what, {bool keep = false}) {
-    if (!opened) return;
+    if (!opened || outOfBlend) return;
     try {
       final sealed = _seal(utf8.encode(jsonEncode(what)));
       if (sealed == null) return _wait(what, keep: keep);

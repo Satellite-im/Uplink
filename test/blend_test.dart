@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/circles/circles.dart';
+import 'package:ghost_messaging/friends/buddies.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
@@ -74,6 +76,79 @@ void main() {
       }
       expect(BlendInvite.parse('https://gogho.st/join/#c.${'a' * 64}'), isNull, reason: 'a circle\'s link');
       expect(BlendInvite.parse('b.${base64Url.encode(utf8.encode('{"s":"nope"}'))}'), isNull);
+    });
+
+    test('the invite\'s link is short, says when it was made, and one from 0.12.63 is still read', () {
+      final ownerKey = NetCrypto.hex(NetKeys.generate().public);
+      final seed = NetCrypto.hex(NetCrypto.randomBytes(32)), secret = NetCrypto.hex(NetCrypto.randomBytes(32));
+      const made = 1764400000000;
+      final inv = BlendInvite(seed: seed, secret: secret, hostOwner: ownerKey, hostName: 'Night Owls', hostHue: 'purple', name: 'Owls × Rockets', kind: SpaceKind.voice, made: made);
+      expect(inv.link.length, lessThan(230), reason: 'it was some 380 letters as JSON: short enough now for a QR code a phone reads across a table');
+      final back = BlendInvite.parse(inv.link)!;
+      expect([back.seed, back.secret, back.hostOwner, back.made, back.name, back.hostName, back.hostHue, back.kind], [seed, secret, ownerKey, made, 'Owls × Rockets', 'Night Owls', 'purple', SpaceKind.voice]);
+
+      // As 0.12.63 wrote it: a JSON object, which says nothing of when.
+      final old = 'https://gogho.st/join/#b.${base64Url.encode(utf8.encode(jsonEncode({'s': seed, 'x': secret, 'o': ownerKey, 'hn': 'Night Owls', 'hh': 'purple', 'n': 'Lounge', 'k': 'text'}))).replaceAll('=', '')}';
+      final was = BlendInvite.parse(old)!;
+      expect([was.seed, was.secret, was.name, was.kind, was.made], [seed, secret, 'Lounge', SpaceKind.text, 0]);
+
+      // Among other words, as its text has it, without what ends the sentence after it.
+      expect(inv.words, contains('Night Owls invites your circle into Owls × Rockets'));
+      expect(BlendInvite.linkIn('${inv.words}.'), inv.link);
+      expect(BlendInvite.parse('${inv.words}.')!.secret, secret);
+      expect(BlendInvite.linkIn('see https://gogho.st/join/#c.${'a' * 64}'), isNull, reason: 'a circle\'s link');
+      expect(BlendInvite.linkIn('nothing here'), isNull);
+
+      // Good for a week.
+      expect(back.lapsed(made + blendInviteLasts.inMilliseconds - 1), isFalse);
+      expect(back.lapsed(made + blendInviteLasts.inMilliseconds + 1), isTrue);
+      expect(was.lapsed(made * 2), isFalse, reason: 'one that doesn\'t say when it was made is the host\'s to take back');
+    });
+
+    test('the host\'s record of an invite says who it went to, and it lapses a week after it was made', () {
+      const day = Duration.millisecondsPerDay;
+      final g = BlendCircle.invite(at: 1000, to: '  Maya Chen ');
+      expect([g.to, g.pending, g.lapsed(1000 + 7 * day + 1), g.lapsed(1000 + 6 * day)], ['Maya Chen', true, true, false]);
+      expect(BlendCircle.fromJson(jsonDecode(jsonEncode(g.toJson()))), g);
+      expect(g.copyWith(joined: 5).lapsed(1000 + 99 * day), isFalse, reason: 'one taken up is no invite any more');
+      expect([g.daysLeft(1000), g.daysLeft(1000 + 3 * day), g.daysLeft(1000 + 6 * day + (day * 0.7).round()), g.daysLeft(1000 + 30 * day)], [7, 4, 0, 0]);
+      final in1 = BlendCircle.invite().copyWith(name: 'Rockets', joined: 9);
+      final host = BlendHost.fresh().withCircles([g, in1]);
+      expect([host.waiting, host.joined, host.room], [[g], [in1], blendCirclesMax - 3]);
+
+      // Only a space another circle is in is drawn as a blend: one just opened to blend is still its kind.
+      final s = CircleSpace.make('Lounge');
+      expect([s.withBlendHost(BlendHost.fresh().withCircles([g])).isBlended, s.withBlendHost(host).isBlended], [false, true]);
+      expect(s.withBlendGuest(BlendGuest(secret: g.secret, hostOwner: NetCrypto.hex(NetKeys.generate().public))).isBlended, isTrue);
+    });
+
+    test('the list says when each circle came in', () async {
+      final owner = NetKeys.generate();
+      final seed = NetCrypto.hex(NetCrypto.randomBytes(32));
+      final a = BlendCircle.invite().copyWith(name: 'Rockets', joined: 1764400000123);
+      final r = await BlendRoster.make(seed: seed, host: BlendHost.fresh().withCircles([a]), hostTag: const BlendTag(id: blendHostId, name: 'Owls'), hostMods: [owner.id], signerId: owner.id, publicKey: owner.public, sign: (m) async => KeysSigner(owner).sign(m));
+      final back = BlendRoster.fromJson(jsonDecode(jsonEncode(r.toJson())))!;
+      expect(back.trustedFor(NetCrypto.hex(owner.public)), isTrue);
+      expect([back.members.first.joined, back.members.last.joined], [0, 1764400000123]);
+    });
+
+    test('the join page reads an invite as the app does (site/join/voice.js)', () async {
+      if ((await Process.run('which', ['node'])).exitCode != 0) return markTestSkipped('no node on this machine');
+      final ownerKey = NetCrypto.hex(NetKeys.generate().public);
+      final seed = NetCrypto.hex(NetCrypto.randomBytes(32)), secret = NetCrypto.hex(NetCrypto.randomBytes(32));
+      final inv = BlendInvite(seed: seed, secret: secret, hostOwner: ownerKey, hostName: 'Night Öwls', hostHue: 'purple', name: 'Owls × Rockets ✨', kind: SpaceKind.text, made: 1764400000000);
+      final old = 'https://gogho.st/join/#b.${base64Url.encode(utf8.encode(jsonEncode({'s': seed, 'x': secret, 'o': ownerKey, 'hn': 'Night Owls', 'hh': 'purple', 'n': 'Lounge'}))).replaceAll('=', '')}';
+      const code = "const m = await import(process.argv[1]); console.log(JSON.stringify(process.argv.slice(2).map((l) => m.readBlendLink(l.slice(l.indexOf('#'))))));";
+      final ran = await Process.run('node', ['--input-type=module', '-e', code, '${Directory.current.path}/site/join/voice.js', inv.link, old, 'https://gogho.st/join/#c.${'a' * 64}', '#$seed.TG91bmdl']);
+      expect(ran.exitCode, 0, reason: '${ran.stderr}');
+      final read = jsonDecode('${ran.stdout}'.trim()) as List;
+      expect(read[0], {'name': 'Owls × Rockets ✨', 'host': 'Night Öwls', 'made': 1764400000000, 'relay': ''});
+      expect(read[1], {'name': 'Lounge', 'host': 'Night Owls', 'made': 0, 'relay': ''});
+      expect([read[2], read[3]], [null, null], reason: 'a circle\'s link and a space\'s are not a blend\'s invite');
+      // And the page hands it on rather than calling it no space.
+      final page = File('site/join/index.html').readAsStringSync();
+      expect(page, contains('readBlendLink(location.hash)'));
+      expect(page, contains("'ghostmsg://join/' + location.hash"));
     });
 
     test('a space\'s blend records live in its extra fields, kept by a build that doesn\'t know them', () {
@@ -234,6 +309,146 @@ void main() {
       final r2 = (await host.blends.rosterFor(host.bySeed(owls.seed)!, seed))!;
       guest.blends.heard(room, ownerKeys.id, {'t': 'blend', 'r': jsonDecode(jsonEncode(r2.toJson()))});
       expect(guest.blends.outOf(seed), isTrue);
+    });
+
+    test('a friend is sent an invite of their own in the app: it waits on their device until one of their circles takes it up', () async {
+      final seed = owls.spaces.first.seed;
+      await host.blends.enable(owls, seed);
+      final maya = Buddy(username: 'maya', id: guestKeys.id, key: NetCrypto.hex(guestKeys.public), name: 'Maya Chen');
+      final sent = <Map<String, Object?>>[];
+      host.blends.sendOverride = (f, body) async {
+        sent.add(body);
+        return true;
+      };
+      expect(await host.blends.sendInvites(host.bySeed(owls.seed)!, seed, [maya]), isEmpty);
+      final waiting = host.bySeed(owls.seed)!.space(seed)!.blendHost!.waiting.single;
+      expect([waiting.to, sent.single['t']], ['Maya Chen', 'blend-invite'], reason: 'the host\'s admins see who it went to');
+
+      // On Maya's device: offered, put off, then taken up by her circle.
+      final link = sent.single['l'] as String;
+      final o = guest.blends.offer(link, from: 'Ava')!;
+      expect([o.from, o.invite.name, o.invite.hostName, o.fresh, guest.blends.offerNow?.id], ['Ava', 'Lounge', 'Night Owls', true, o.id]);
+      guest.blends.laterOffer(o.id);
+      expect([guest.blends.offerNow, guest.blends.offers.single.later], [null, true]);
+      expect(guest.blends.offer(link)!.from, 'Ava', reason: 'opened again as a link, it is still Ava\'s');
+      expect(await guest.blends.accept(rockets, o.invite), isTrue);
+      expect(guest.blends.offers, isEmpty, reason: 'answered');
+      expect(guest.blends.offer(link), isNull, reason: 'a circle here took this very invite up');
+
+      // Someone who can't be reached: no invite is left waiting for them, and no new key is made over it.
+      host.blends.sendOverride = (f, body) async => false;
+      final epoch = host.bySeed(owls.seed)!.space(seed)!.blendHost!.epoch;
+      expect(await host.blends.sendInvites(host.bySeed(owls.seed)!, seed, [maya]), [maya]);
+      final after = host.bySeed(owls.seed)!.space(seed)!.blendHost!;
+      expect([after.circles.length, after.epoch], [1, epoch]);
+      host.blends.sendOverride = null;
+    });
+
+    test('another circle of one\'s own is brought in at a press, with no code; in both, it is written as the one last opened from', () async {
+      final seed = owls.spaces.first.seed;
+      await host.blends.enable(owls, seed);
+      expect(host.blends.blended(seed), isFalse, reason: 'opened to blend, with nobody else in it yet');
+      final comets = (await host.make(name: 'Comets', hue: 'mint'))!;
+      expect(await host.blends.bringIn(host.bySeed(owls.seed)!, seed, comets), isTrue);
+      await _settle();
+      final listed = host.bySeed(comets.seed)!.space(seed)!;
+      expect(listed.blendGuest!.hostName, 'Night Owls');
+      final g = host.bySeed(owls.seed)!.space(seed)!.blendHost!.circles.single;
+      expect([g.pending, g.name, g.hue, g.to, g.owner], [false, 'Comets', 'mint', 'Comets', comets.owner], reason: 'filled in here: a device does not hear its own greeting');
+      expect(host.blends.blended(seed), isTrue);
+      expect(host.blends.circlesHere(seed).map((c) => c.name), ['Night Owls', 'Comets']);
+
+      final asOwls = host.bySeed(owls.seed)!.channelOf(host.bySeed(owls.seed)!.space(seed)!), asComets = host.bySeed(comets.seed)!.channelOf(listed);
+      expect(host.blends.speaksFrom(seed)!.name, 'Night Owls', reason: 'the host\'s until another is chosen');
+      host.blends.cameBy(asComets);
+      expect([host.blends.channelAs(asOwls).circle, host.blends.tagFor(host.blends.channelAs(asOwls))!.name], [comets.seed, 'Comets'], reason: 'whichever circle\'s list asks for the room');
+      host.blends.speakFrom(host.bySeed(owls.seed)!, seed);
+      expect(host.blends.channelAs(asComets).circle, owls.seed);
+
+      expect(await host.blends.bringIn(host.bySeed(owls.seed)!, seed, host.bySeed(comets.seed)!), isFalse, reason: 'in it already');
+      expect(await host.blends.bringIn(host.bySeed(owls.seed)!, seed, host.bySeed(owls.seed)!), isFalse, reason: 'it hosts it');
+    });
+
+    test('an invite nobody took up in a week is taken back with a new key; a circle that came in stays', () async {
+      final seed = owls.spaces.first.seed;
+      await host.blends.enable(owls, seed);
+      final unused = (await host.blends.invite(host.bySeed(owls.seed)!, seed, to: 'Maya'))!;
+      final inv = (await host.blends.invite(host.bySeed(owls.seed)!, seed))!;
+      await guest.blends.accept(rockets, inv);
+      final gr = guest.bySeed(rockets.seed)!, hr = host.bySeed(owls.seed)!;
+      host.blends.heard(HangoutRoom(channel: hr.channelOf(hr.space(seed)!), route: _Route(_Hub(), ownerKeys.id), name: 'Ava'), guestKeys.id, jsonDecode(jsonEncode((await guest.blends.hiFor(gr, seed))!)) as Map<String, dynamic>);
+      await _settle();
+      final later = DateTime.now().millisecondsSinceEpoch + blendInviteLasts.inMilliseconds + 60000;
+      expect(unused.lapsed(later), isTrue);
+      await host.blends.sweepLapsed(now: later);
+      var h = host.bySeed(owls.seed)!.space(seed)!.blendHost!;
+      expect([h.circles.map((c) => c.id).toList(), h.epoch], [[inv.id], 2], reason: 'whoever holds the lapsed invite could have read the blend with it');
+      await host.blends.sweepLapsed(now: later);
+      h = host.bySeed(owls.seed)!.space(seed)!.blendHost!;
+      expect(h.epoch, 2, reason: 'nothing more lapsed: no key made for nothing');
+
+      // And on the other side, a lapsed invite is said to be, and not taken up.
+      final stale = BlendInvite(seed: seed, secret: NetCrypto.hex(NetCrypto.randomBytes(32)), hostOwner: owls.owner, hostName: 'Night Owls', hostHue: 'purple', name: 'Den', kind: SpaceKind.voice, made: DateTime.now().millisecondsSinceEpoch - 8 * Duration.millisecondsPerDay);
+      final comets = (await guest.make(name: 'Comets'))!;
+      expect(guest.blends.whyNot(comets, stale), contains('lapsed'));
+      expect(await guest.blends.accept(comets, stale), isFalse);
+    });
+
+    test('a circle taken out is told, and its room says nothing more; the chat is told who came and went', () async {
+      final seed = owls.spaces.first.seed;
+      await host.blends.enable(owls, seed);
+      final inv = (await host.blends.invite(host.bySeed(owls.seed)!, seed))!;
+      await guest.blends.accept(rockets, inv);
+      final gr = guest.bySeed(rockets.seed)!, hr = host.bySeed(owls.seed)!;
+      final came = <String>[];
+      host.blends.onCame = (seed, circle, space) => came.add('$circle joined $space');
+      final hostRoom = HangoutRoom(channel: hr.channelOf(hr.space(seed)!), route: _Route(_Hub(), ownerKeys.id), name: 'Ava');
+      host.blends.heard(hostRoom, guestKeys.id, jsonDecode(jsonEncode((await guest.blends.hiFor(gr, seed))!)) as Map<String, dynamic>);
+      await _settle();
+      final r1 = (await host.blends.rosterFor(host.bySeed(owls.seed)!, seed))!;
+      // Another of the host circle's devices hears the list: its chat is told, and whoever manages the blend there too.
+      host.blends.heard(hostRoom, ownerKeys.id, {'t': 'blend', 'r': jsonDecode(jsonEncode(r1.toJson()))});
+      expect(came, ['Rockets joined Lounge']);
+      expect(host.blends.notesIn(seed).map((n) => n.line), ['Rockets joined the blend']);
+
+      final hub = _Hub();
+      final room = HangoutRoom(channel: gr.channelOf(gr.space(seed)!), route: _Route(hub, guestKeys.id), name: 'Ben', signer: KeysSigner(guestKeys));
+      guest.blends.wire(room);
+      await room.open();
+      guest.blends.heard(room, ownerKeys.id, {'t': 'blend', 'r': jsonDecode(jsonEncode(r1.toJson()))});
+      expect([room.outOfBlend, room.mayWrite, room.send('hello')], [false, true, true]);
+      expect(guest.blends.notesIn(seed).map((n) => n.line), ['Rockets joined the blend']);
+
+      // Taken out: the next list has no box for them.
+      await host.blends.removeCircle(host.bySeed(owls.seed)!, seed, inv.id);
+      final r2 = (await host.blends.rosterFor(host.bySeed(owls.seed)!, seed))!;
+      guest.blends.heard(room, ownerKeys.id, {'t': 'blend', 'r': jsonDecode(jsonEncode(r2.toJson()))});
+      expect(guest.blends.outOf(seed), isTrue);
+      expect([room.outOfBlend, room.mayWrite, room.waitingForKey], [true, false, false]);
+      expect(room.send('am I still here?'), isFalse, reason: 'it looked sent, sealed under a key nobody takes any more, and reached no one');
+      expect(room.messages.map((m) => m.text), ['hello']);
+      expect(guest.blends.notesIn(seed).map((n) => n.line), ['Rockets joined the blend', 'Rockets left the blend']);
+      host.blends.heard(hostRoom, ownerKeys.id, {'t': 'blend', 'r': jsonDecode(jsonEncode(r2.toJson()))});
+      expect(host.blends.notesIn(seed).map((n) => n.line), ['Rockets joined the blend', 'Rockets left the blend']);
+      expect(came, ['Rockets joined Lounge'], reason: 'said once');
+      await room.close();
+      host.blends.onCame = null;
+    });
+
+    test('a circle\'s system space is told of a blend added to it, and of leaving one', () async {
+      final seed = owls.spaces.first.seed;
+      await host.blends.enable(owls, seed);
+      final inv = (await host.blends.invite(host.bySeed(owls.seed)!, seed))!;
+      final was = guest.bySeed(rockets.seed)!.manifest;
+      await guest.blends.accept(rockets, inv);
+      final now = guest.bySeed(rockets.seed)!.manifest;
+      final added = systemNotesBetween(was, now, nameOf: (_) => '', at: 5).single;
+      expect([added.kind, added.line], [SystemNoteKind.blendAdded, 'Lounge was added: a blend with Night Owls']);
+      expect(CircleSystemNote.fromJson(jsonDecode(jsonEncode(added.toJson())))!.line, added.line);
+      expect(guest.systemNotesIn(guest.bySeed(rockets.seed)!).map((n) => n.kind), contains(SystemNoteKind.blendAdded));
+      expect(systemNotesBetween(now, was, nameOf: (_) => '', at: 6).single.line, 'The circle left Lounge, the blend with Night Owls');
+      // The host's own space opened to blend is no blend added to it.
+      expect(systemNotesBetween(owls.manifest, host.bySeed(owls.seed)!.manifest, nameOf: (_) => '', at: 7), isEmpty);
     });
 
     test('moderation: the host\'s owner and admins anyone, a guest\'s owner its own people only', () async {

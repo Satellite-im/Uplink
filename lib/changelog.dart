@@ -25,6 +25,14 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.64', '2026-11-29', [
+    'A blend invite is a link that opens in the app now: tap it on Android, or open it from its page on a computer, and choose which of your circles to bring in. Pasting it into Join a circle by link works too.',
+    'Inviting a circle into a blend is one drawer: bring in another circle of your own with a tap, send a friend an invite in the app, or share a link or its QR code. Invites still waiting show who they went to, and lapse after a week.',
+    'A blend\'s chat shows the circles sharing it in a strip under its name. Tap the strip for the blend\'s drawer: who is here from each circle, inviting, leaving, and which circle you write as when you are in more than one.',
+    'A blend\'s chat says when a circle joins or leaves, and its members are listed by circle.',
+    'Fixed in blends: Invite people gave out a link that could read nothing there, and a circle taken out could keep writing to nobody. Invite people now adds to your own circle or invites another one, and a circle that is out is told so.',
+    'Sharing a space is called Open to blend everywhere, and the space keeps its usual mark until another circle has joined the blend.',
+  ]),
   ReleaseNotes('0.12.63', '2026-11-29', [
     'Blends: share any space with other circles. Its admins turn Blend on in the space\'s settings and send another circle an invite; that circle\'s admins paste it under New space › Join a blend. Up to eight circles share one chat and one call.',
     'In a blend every message, and everyone in its call, carries a tag in their circle\'s colour with its name, so you can see which circle each person is in it from.',

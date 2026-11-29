@@ -5,6 +5,7 @@ import 'add_me.dart' show askToAdd;
 import '../circles/invite_word.dart';
 import '../invites/invite_relay.dart' show InviteRelayError;
 import 'whats_new.dart' show showWhatsNewIfUpdated;
+import 'circles/blend_invite.dart' show openBlendInvite;
 import 'circles/circle_invite_card.dart' show CircleInviteBanner, circleLinkElsewhere;
 import 'circles/circle_dock.dart';
 import 'circles/circle_screen.dart';
@@ -344,6 +345,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     Circles.instance.removedFrom.addListener(_removed);
     _joins = Circles.instance.joined.listen(_someoneJoined);
     Circles.instance.addListener(_landIfReady);
+    // A circle came into a blend this device may manage: said, since nothing else told the host's admins it had (Matt,
+    // 2026-11-29; lib/circles/blends.dart onCame).
+    Circles.instance.blends.onCame = (seed, circle, space) {
+      if (mounted) toast(context, '{circle} joined {blend}'.tf({'circle': circle, 'blend': space}));
+    };
     // A circle's link held while the app was being set up, or copied by the invite page before the app was got
     // (lib/circles/pending_link.dart): the circle joined and opened, now there is a list to open it in.
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_takeHeldLink()));
@@ -597,6 +603,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   Future<void> _takeHeldLink() async {
     final link = await PendingCircleLink.take(fresh: Circles.instance.all.isEmpty);
     if (link == null || !mounted) return;
+    // A blend's invite held: which circle to bring in is asked, and it waits under Circles where there is none yet.
+    if (BlendInvite.isIn(link)) {
+      openBlendInvite(context, link);
+      return;
+    }
     // On another relay than this app's: said, not joined (GMFB-25).
     final away = circleLinkElsewhere(link);
     if (away != null) return toast(context, away, tone: GlacierToastTone.danger);
@@ -1094,6 +1105,12 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   /// Asks for a circle's invite link and joins it: in at once, its spaces in the list's place.
   void _joinByLink() => askCircleWords(context, title: 'Join a circle', hint: 'Paste the invite link someone sent you, or its invite word.', then: (text) async {
+        // A blend's invite pasted here: which of this device's circles to bring in is asked (it was answered "That isn't
+        // a circle's invite link").
+        if (BlendInvite.isIn(text)) {
+          openBlendInvite(context, text);
+          return;
+        }
         var link = Circles.linkIn(text) ?? text;
         // An invite word, as gogho.st/c/bookclub or the word alone (lib/circles/invite_word.dart): the relay is asked
         // for the circle's link it is.

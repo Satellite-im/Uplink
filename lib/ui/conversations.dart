@@ -773,7 +773,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
       // Counted by how many circles have anyone in voice now, and the invites not yet answered or put off. Not under
       // the rail, which shows the circles itself (Matt, 2026-11-20: "remove the circles icon from the segmented toggle
       // on the messages view since circles are now shown in the sidebar"); their invites are then atop Messages.
-      if (!AppShell.railOf(context)) (id: circlesTab, icon: Lucide.circleDot, label: 'Circles', count: Circles.instance.all.where((c) => Circles.instance.liveSpaces(c).isNotEmpty).length + Circles.instance.invites.where((i) => !i.later).length),
+      if (!AppShell.railOf(context)) (id: circlesTab, icon: Lucide.circleDot, label: 'Circles', count: Circles.instance.all.where((c) => Circles.instance.liveSpaces(c).isNotEmpty).length + Circles.instance.invites.where((i) => !i.later).length + Circles.instance.blends.offers.where((o) => !o.later).length),
     ]);
     final kinds = _plugins.kinds;
     if (tabs == null && kinds.isEmpty) return null;

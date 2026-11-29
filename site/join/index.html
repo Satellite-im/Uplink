@@ -165,6 +165,28 @@
     <p class="note">Set it up already? Open this link on that device, or paste it into the app (New › Join a circle by link). <button class="link" id="circle-copy">Copy link</button></p>
   </section>
 
+  <!-- A blend's invite (lib/circles/blend.dart): another circle's space offered to one of the reader's circles. It is
+       taken up in the app, by someone who manages a circle's spaces, so the page says whose it is and hands it to the
+       app (ghostmsg://join/#b.…), or to the download with the invite copied for the app to find once it is set up
+       (lib/circles/pending_link.dart). It was read as a space's link that wasn't one. Matt, 2026-11-29: "ways to send
+       blend invites cleanly". -->
+  <section id="blend" class="center" hidden>
+    <span class="u-kicker">Blend invite</span>
+    <h1 id="blend-title">Blend</h1>
+    <p class="sub"><b id="blend-host">A circle</b> invites one of your circles into <b id="blend-name">a blend</b>: a space several circles share on Uplink, with one chat and one call.</p>
+    <ol class="steps card">
+      <li><span class="t"><b>Open it in Uplink</b>, where you're in the circle to bring in.</span></li>
+      <li><span class="t"><b>Choose the circle.</b> You need to be one of the people who manage its spaces.</span></li>
+      <li><span class="t"><b>Everyone in it is in.</b> The blend is listed among the circle's own spaces.</span></li>
+    </ol>
+    <div class="row" style="justify-content:center;margin-top:1.25rem">
+      <a class="primary" id="blend-open" href="#">Open in Uplink</a>
+      <a class="quiet" id="blend-get" href="/">Get Uplink</a>
+    </div>
+    <p class="note" id="blend-note" aria-live="polite"></p>
+    <p class="note">Or paste the link into the app (New › Join a circle by link). <button class="link" id="blend-copy">Copy link</button></p>
+  </section>
+
   <!-- Before joining: who is here, your name, your microphone and camera. -->
   <section id="lobby" hidden>
     <span class="u-kicker lobby-kicker">Space invite</span>
@@ -244,7 +266,7 @@
 </dialog>
 
 <script type="module">
-import { readLink, readCircleLink, identity, connectHub, Hangout, Chat } from './voice.js';
+import { readLink, readCircleLink, readBlendLink, identity, connectHub, Hangout, Chat } from './voice.js';
 
 const $ = (id) => document.getElementById(id);
 const icons = {
@@ -254,7 +276,7 @@ const icons = {
   camOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/><path d="m2 2 20 20"/></svg>',
   leave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272"/><path d="M22 2 2 22"/><path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473"/></svg>',
 };
-const show = (id) => { for (const s of ['bad', 'circle', 'lobby', 'call', 'left']) $(s).hidden = s !== id; };
+const show = (id) => { for (const s of ['bad', 'circle', 'blend', 'lobby', 'call', 'left']) $(s).hidden = s !== id; };
 const store = { get: (k) => { try { return localStorage.getItem(k) ?? ''; } catch (_) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 const initial = (n) => (n.replace('@', '').trim()[0] ?? '?').toUpperCase();
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
@@ -320,6 +342,56 @@ if (circle) {
   };
   show('circle');
   throw new Error('a circle link');
+}
+// A blend's invite: whose it is, and the way to the app, where one of the reader's circles takes it up.
+const blend = readBlendLink(location.hash);
+if (blend) {
+  document.title = blend.name + ' · Uplink';
+  $('blend-title').textContent = blend.name;
+  $('blend-name').textContent = blend.name;
+  $('blend-host').textContent = blend.host;
+  const say = (words) => { $('blend-note').textContent = words; };
+  const ua = navigator.userAgent;
+  const iphone = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const kind = /Android/.test(ua) ? 'apk' : iphone ? null : /Mac OS X|Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : null;
+  const files = { apk: '/ghost-messaging.apk', mac: '/ghost-messaging-mac.dmg', windows: '/ghost-messaging-setup.exe' };
+  if (kind) {
+    $('blend-get').href = files[kind];
+    fetch('/' + kind + '.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        const file = info && info.dmg && /^[A-Za-z0-9._-]+$/.test(info.dmg.url) ? info.dmg : info;
+        if (file && /^[A-Za-z0-9._-]+$/.test(file.url)) $('blend-get').href = '/' + file.url;
+      })
+      .catch(() => {});
+  }
+  // An invite lasts a week (lib/circles/blend.dart blendInviteLasts): one past it is said to be, where it says when
+  // it was made.
+  if (blend.made && Date.now() - blend.made > 7 * 24 * 3600 * 1000) say('This invite has lapsed. Ask ' + blend.host + ' for a new one.');
+  else if (blend.relay) say(blend.name + ' is on the relay ' + blend.relay + '. In Uplink, use that relay first (Settings › Routes › Relay server), then open this link.');
+  // The app's own scheme, which the Android, Mac and Windows apps take (lib/desktop/links.dart, MainActivity.kt).
+  if (iphone) $('blend-open').hidden = true;
+  $('blend-open').href = 'ghostmsg://join/' + location.hash;
+  $('blend-open').addEventListener('click', () => {
+    let left = false;
+    const away = () => { left = true; };
+    window.addEventListener('blur', away, { once: true });
+    document.addEventListener('visibilitychange', away, { once: true });
+    setTimeout(() => {
+      if (!left && !document.hidden) say('Nothing opened? Uplink isn\'t on this device yet: get it, set it up and join or make a circle, then open this link again.');
+    }, 1800);
+  });
+  // Get the app: the invite copied as it goes, for the app to find once it is set up (it then waits under Circles).
+  $('blend-get').addEventListener('click', () => {
+    try {
+      navigator.clipboard.writeText(location.href).then(() => say('Your invite is copied. Install Uplink and open it: once it\'s set up, the invite waits under Circles.'), () => {});
+    } catch (_) {}
+  });
+  $('blend-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); $('blend-copy').textContent = 'Copied'; setTimeout(() => ($('blend-copy').textContent = 'Copy link'), 1800); } catch (_) {}
+  };
+  show('blend');
+  throw new Error('a blend invite');
 }
 const link = readLink(location.hash);
 if (!link) { show('bad'); throw new Error('not a hangout link'); }
