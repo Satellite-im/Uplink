@@ -6,6 +6,7 @@ import '../circles/invite_word.dart';
 import '../invites/invite_relay.dart' show InviteRelayError;
 import 'whats_new.dart' show showWhatsNewIfUpdated;
 import 'circles/blend_invite.dart' show openBlendInvite;
+import 'circles/alpha_invite.dart' show AlphaInviteBanner;
 import 'circles/circle_invite_card.dart' show CircleInviteBanner, circleLinkElsewhere;
 import 'circles/circle_dock.dart';
 import 'circles/circle_screen.dart';
@@ -1585,6 +1586,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               const PositionedDirectional(start: 0, end: 0, top: 0, child: RingCard()),
               // A friend's invite into a circle, or a circle's link opened from outside the app: said over everything
               // as it comes, with Join and Not now (lib/ui/circles/circle_invite_card.dart); it gives way to a call.
+              // Someone new, asked into the alpha testers' circle: a strip across the whole top, once
+              // (lib/ui/circles/alpha_invite.dart); under a call ringing and a friend's invite, which it gives way to.
+              const PositionedDirectional(start: 0, end: 0, top: 0, child: AlphaInviteBanner()),
               const PositionedDirectional(start: 0, end: 0, top: 0, child: CircleInviteBanner()),
               // The quick switcher (KeyCommand.quickSwitch): it takes no room here and draws over everything while up.
               PositionedDirectional(

@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.68', '2026-11-29', [
+    'New to Uplink? A banner across the top invites you into the Alpha Testers circle, where the people testing the app talk. Join with one press, or close it and it won\'t ask again.',
+  ]),
   ReleaseNotes('0.12.67', '2026-11-29', [
     'A circle\'s General chat now says when someone joins, with Wave beside it to welcome them. There is nothing to set up. To greet in another space, or not at all, choose it in the circle\'s settings under Welcome.',
   ]),

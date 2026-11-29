@@ -33,6 +33,20 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Someone new is asked into the alpha testers' circle** (0.12.68, 2026-11-29; Matt: "add a full width banner that
+  pops up for new users inviting them to join the alpha circle"; `lib/ui/circles/alpha_invite.dart`). A strip across
+  the whole top of the window (`AlphaInviteBanner` in the shell's stack, under a call ringing and a friend's invite):
+  the circle's face, "Join Alpha Testers", a line, Join and a close button.
+  - **Who is new** (`alpha_invite` in the install's choices): an install that finishes the walkthrough for the first
+    time (`alphaInviteForNewInstall`, lib/onboarding/onboarding.dart), or one with no walkthrough that has never been
+    told what's new (`alphaInviteIsDue`: `changelog_seen` empty). Anyone who ran a build before this one is never asked.
+    It waits for a username, and is asked once: Join or the close button ends it, as does holding the circle already.
+  - **Which circle**: whichever holds the invite word `alphatesters` (`alphaInviteWord`; lib/circles/invite_word.dart),
+    asked of the relay at each start while the banner is due, so no build carries a circle's key. **No circle had the
+    word when this was released**: the banner shows nothing until the Alpha Testers circle's owner sets it in Circle
+    settings › Invite word. A circle on another relay than the app's is not offered.
+  - Tests: `test/alpha_invite_test.dart` (who is new, Join, close, no username, no circle); pictures
+    `test/shots/alpha-invite-phone-*.png`. Not seen in the running app.
 - **A circle's general chat says who joined** (0.12.67, 2026-11-29; Matt: "I would like the general chat to show
   a system message when a user joins"). The greeting space came out an hour before, in 0.12.65 (`gr` in the circle's
   manifest, `lib/circles/welcome.dart`; Matt: "sends a message in general chat on alpha testers when a new user joins
@@ -631,6 +645,18 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   opened from the app. Relay limits: a file 2 GB, a space and the store by quota, per-address limits, reservations
   released after 10 minutes. Tests: circles_test, circles_trust_test, circle_list_test, circles_screens_test,
   files_space_test, files_space_screen_test, relay files_test and files_limits_test.
+  - **A Files store that is let go writes no list after** (2026-11-29; found making a test steady that failed now and
+    then when every test ran at once: "Directory not empty", as it deleted its own folder). A space's list is written
+    a moment after it changes, by another isolate (`lib/inbox/kept_writer.dart`, 300 ms after the last change).
+    `FilesStore.clear` stopped the polling and the listening and left that be, and `wipe` (signed out with everything
+    deleted, or removed from the account) deletes the folder straight after it: a list that waited, or one a reading
+    still under way brought, was written back into the folder just deleted, the names and keys of the space's files
+    in it. Now a space that is let go lets go of what waited and has nothing written by a reading that ends after
+    (`FilesSpace._dispose`, `_gone`), and `clear` answers once a list that was already being written has landed. The
+    tests' own temp folder showed how often: 1,752 of their folders left behind, nearly all holding nothing but such
+    a list, and 28 where it was written as the folder was being deleted. Not covered: an upload's or a download's
+    last steps (its copy kept beside what came down, the queue written once more), where the store is let go in the
+    instant they run. Tests: files_space_test (a store let go: a list that waited, and one a reading under way brings).
 - **A down arrow to the newest message, and each chat keeps its place** (0.9.2; `lib/ui/jump_to_latest.dart`;
   Matt, 2026-11-17: "add a down arrow that pops up when we enter a chat and we're not scrolled to the bottom or after we
   scroll up a certain amount, remember the scroll position when switching between chats"). In texts, Telegram and
@@ -1999,6 +2025,15 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   all from the phone every time, just fetching updates in the background"). A
   computer can read, send text, mark read, pin, mute and archive; it cannot delete, block, change encryption or
   send pictures. The relay is on our server since 2026-11-14 (`wss://ghost-sms.com/relay`).
+  - **A text that waited stays in the conversation as it is sent** (2026-11-29; found making a test steady that failed
+    now and then on a busy machine). What was typed while the phone was away is sent as it comes back
+    (`LinkCalls._flush`, `lib/desktop/remote.dart`). The phone's answer took the text out of those waiting, and the
+    conversation was then read from what the computer keeps, which has not got it until the phone has been read again:
+    for that moment (a round trip to the phone, longer for a long conversation or through the relay) the text was gone
+    from the screen, then back as sent. Now the conversation's next reading waits for the phone, as it does after a
+    picture, a sticker or a voice message is sent (`_went`), so the waiting text stays drawn until the phone's own
+    copy takes its place. Tests: desk_link_test (the phone slow to hand the conversation over once it is back,
+    `FakePhone.slow`; and the Mac's goodbye to the relay is waited for, where the test looked for it at once).
 - **Settings** (0.4.0; Matt, 2026-11-13: "make the settings page more like ghost kbd where it's nested sections and
   expand on the settings available"): a home of sections in groups with a search over every setting, each opening its
   own page, as Ghost Keyboard's does (`lib/ui/settings.dart` is the frame, `lib/ui/settings_panes.dart` the pages).
