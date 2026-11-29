@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.67', '2026-11-29', [
+    'A circle\'s General chat now says when someone joins, with Wave beside it to welcome them. There is nothing to set up. To greet in another space, or not at all, choose it in the circle\'s settings under Welcome.',
+  ]),
   ReleaseNotes('0.12.66', '2026-11-29', [
     'Fixed: someone\'s profile in a space offers Add as a friend even when they are not in the space just then. It used to offer it only while they were there.',
     'Usage sharing now works on computers too, with your username, as it does on phones. Turn it off in Settings › Share usage.',

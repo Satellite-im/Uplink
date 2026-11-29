@@ -33,6 +33,20 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A circle's general chat says who joined** (0.12.67, 2026-11-29; Matt: "I would like the general chat to show
+  a system message when a user joins"). The greeting space came out an hour before, in 0.12.65 (`gr` in the circle's
+  manifest, `lib/circles/welcome.dart`; Matt: "sends a message in general chat on alpha testers when a new user joins
+  inviting others to welcome them"): each member's app draws "{name} just joined. Say hello!" with Wave in the space
+  the circle's admins chose, for each join it has heard since it came in. But it greeted nowhere until someone chose a
+  space in the circle's settings (Welcome › Greet new members), so no general chat said anything. Now a circle that
+  has chosen nothing greets in its space named General (`CircleWelcome.generalSpace`: however it is capitalised, with
+  a chat everyone may write in, so not a Files space, a read-only one or a blend); its admins can still choose another
+  space, or None, which is written as `gr: none` (`greetNowhere`) so that it is not taken for nothing chosen. That is
+  no space's seed, so 0.12.65 greets nowhere for it too. A circle with no space called General greets nowhere until
+  one is chosen. Wave is offered for three days after someone joins (`Circles.joinNews`), since the lines now go back
+  to everyone who came in since the device did. Tests: circle_welcome_test (the default, a chosen space, None, a
+  General that won't do), circle_welcome_screens_test (the general chat with nothing chosen;
+  `test/shots/circle-welcome-greet-default-light.png`).
 - **Blends: one space shared by several circles** (0.12.63, 2026-11-29; Matt: "add a new feature called blends, blends
   will allow us to habe spaces that transcend multiple circles ... it should allow users to connect to a voice chat
   from multiple circles as well mark blends with a three overlapping circles icon like a color blend of rgb ... each

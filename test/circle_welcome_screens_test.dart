@@ -176,6 +176,22 @@ void main() {
     await tester.runAsync(room.close);
   });
 
+  testWidgets('with nothing chosen the general chat says who joined, and no other space does', (tester) async {
+    owner = NetKeys.generate();
+    admin = NetKeys.generate();
+    member = NetKeys.generate();
+    final h = await SpaceHarness.load(tester);
+    final c = await join(tester, member);
+    expect([c.manifest.extra['gr'], c.manifest.greetSpace], [null, general.seed]);
+    final riley = NetKeys.generate().id;
+    Circles.instance.heardJoined(c, riley, 'Riley', DateTime.now().millisecondsSinceEpoch + 60000);
+    final room = await roomOf(c, general, member, 'Sam Rivera', const []);
+    await h.shoot(tester, GhostPage(title: '# general', body: HangoutChat(room: room)), 'circle-welcome-greet-default', dark: false);
+    expect(find.text('Riley just joined. Say hello!'), findsOneWidget);
+    expect(find.byKey(ValueKey('greet-wave-$riley')), findsOneWidget);
+    await tester.runAsync(room.close);
+  });
+
   testWidgets('the greeting space: a line for each newcomer asks for a welcome, and Wave sends one, once', (tester) async {
     owner = NetKeys.generate();
     admin = NetKeys.generate();

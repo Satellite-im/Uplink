@@ -1505,8 +1505,11 @@ class _HangoutChatState extends State<HangoutChat> {
                         final at = DateTime.fromMillisecondsSinceEpoch(row.at);
                         final prev = i == rows.length - 1 ? null : rows[i + 1];
                         final newDay = prev == null || !_sameDay(_atOf(prev), row.at);
+                        // Wave while they are new (Circles.joinNews): the general chat greets by itself now, so its lines
+                        // go back to everyone who came in since this device did, and a welcome weeks late is no welcome.
+                        final fresh = DateTime.now().millisecondsSinceEpoch - row.at < Circles.joinNews.inMilliseconds;
                         final Widget line = greet && row.kind == SystemNoteKind.joined
-                            ? CircleGreetLine(note: row, onWave: mayWrite && !_waved.contains(row.id) && circles.mayPostIn(room.channel, room.me) ? () => _wave(row) : null)
+                            ? CircleGreetLine(note: row, onWave: fresh && mayWrite && !_waved.contains(row.id) && circles.mayPostIn(room.channel, room.me) ? () => _wave(row) : null)
                             : CircleSystemLine(note: row);
                         if (!newDay) return line;
                         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../net/crypto.dart';
+import '../voice/voice.dart' show SpaceKind;
 import 'circle.dart';
 
 /// Welcome messages, a welcome space and read-only spaces (Matt, 2026-11-20: "add - Welcome messages for new members and
@@ -30,9 +31,19 @@ import 'circle.dart';
 ///   sends a welcome in the member's own name. Like the system space's lines it is drawn by each app from the join it
 ///   heard, not sent, so nobody speaks for the circle; the newcomer's own app draws none of itself, and no app draws
 ///   one for a join from before it came in.
+///
+///   **It is the general chat unless the circle says otherwise** (Matt, the same day, once it was out: "I would like
+///   the general chat to show a system message when a user joins"). As first made (0.12.65) a circle greeted nowhere
+///   until one of its admins chose a space in its settings, so no general chat said anything. Now a circle that has
+///   chosen nothing greets in its space named General ([CircleWelcome.generalSpace]); its admins can choose another,
+///   or None, which is written as [greetNowhere].
 
 /// The most a welcome may say.
 const circleWelcomeMax = 1000;
+
+/// What a circle's `gr` says where its admins chose to greet newcomers nowhere. It is no space's seed, so a build from
+/// before it (0.12.65), which greets only in a space `gr` names, greets nowhere either.
+const greetNowhere = 'none';
 
 /// What a newcomer is called in a welcome that says "{name}" where they have given no name.
 const welcomeNoName = 'friend';
@@ -76,14 +87,28 @@ extension CircleWelcome on CircleManifest {
     return out;
   }
 
-  /// The space where a newcomer is greeted: one of the circle's spaces, or null ([Circles.greetingsIn]).
+  /// The space where a newcomer is greeted ([Circles.greetingsIn]): the one the circle's admins chose (`gr`), or,
+  /// where they have chosen nothing, its general chat ([generalSpace]). Null where they chose None ([greetNowhere]),
+  /// or it has no general chat.
   String? get greetSpace {
     final s = extra['gr'];
-    return s is String && spaces.any((x) => x.seed == s) ? s : null;
+    if (s == greetNowhere) return null;
+    return s is String && spaces.any((x) => x.seed == s) ? s : generalSpace;
   }
 
-  /// The manifest's `extra` with [space] as the greeting space (null: none).
-  Map<String, Object?> withGreetSpace(String? space) => {...extra}..remove('gr')..addAll({'gr': ?space});
+  /// The circle's general chat: its first space named General, however it is capitalised, with a chat every member
+  /// may write in. Not a Files space; not a read-only one (so not its system space), where nobody could answer the
+  /// greeting; and not a blend, whose chat other circles read too.
+  String? get generalSpace {
+    for (final s in ordered) {
+      if (s.name.trim().toLowerCase() == 'general' && s.kind != SpaceKind.files && !readOnlyOf(s) && s.extra['bl'] == null && s.extra['bg'] == null) return s.seed;
+    }
+    return null;
+  }
+
+  /// The manifest's `extra` with [space] as the greeting space; null says None, which is written ([greetNowhere])
+  /// so that it is not taken for nothing having been chosen.
+  Map<String, Object?> withGreetSpace(String? space) => {...extra, 'gr': space ?? greetNowhere};
 
   /// The manifest's `extra` with [space] as the system space (null: none).
   Map<String, Object?> withSystemSpace(String? space) => {...extra}..remove('sy')..addAll({'sy': ?space});
