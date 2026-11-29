@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.58', '2026-11-28', [
+    'With no conversation open, the pane beside your list shows the Uplink logo turning, as large as on the loading screen, where it showed a small still mark (a ghost on a computer).',
+    'Your picture fills its round face in a call, under the ring that lights up as you talk, where it was a square cut flat inside it.',
+  ]),
   ReleaseNotes('0.12.57', '2026-11-28', [
     'The launch splash plays the Uplink logo all the way round once as the app opens, on your phone and your computer, where it often went part way through.',
     'What\'s new comes up again after an update: the last two updates didn\'t show their notes, and Settings › About named the wrong version.',

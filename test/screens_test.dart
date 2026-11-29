@@ -2049,6 +2049,9 @@ void main() {
       // had stood up in a strip of its own at the window's right.
       expect(find.text('Choose a conversation'), findsOneWidget);
       expect(find.text('Or start a new chat from the bar under the list.'), findsOneWidget);
+      // Over the words, the logo that turns and not the still mark on its tile (test/pane_logo_test.dart).
+      expect(find.descendant(of: find.byKey(const ValueKey('shell-pane')), matching: find.byKey(const ValueKey('pane-logo'))), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('shell-pane')), matching: find.byType(GhostLogo)), findsNothing);
       final pill = tester.getRect(find.byType(NavPill));
       expect(tester.widget<NavPill>(find.byType(NavPill)).upright, isFalse);
       expect(pill.right, lessThanOrEqualTo(side));

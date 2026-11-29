@@ -5,7 +5,8 @@ import 'package:flutter/widgets.dart';
 /// The logo as it turns while the app loads or looks for an update (Matt, 2026-11-27: "update the update screen to
 /// use the loading_logo.mp4 and make it larger so it is visible, also on the phone add a loading splash screen using
 /// the same logo"): his film of it, four seconds that come back to where they began, going round for as long as it is
-/// shown. On a computer's launch splash (lib/desktop/ui/launch_splash.dart) and a phone's (lib/ui/launch_gate.dart).
+/// shown. On a computer's launch splash (lib/desktop/ui/launch_splash.dart) and a phone's (lib/ui/launch_gate.dart),
+/// and since 2026-11-28 in the pane beside the list before a conversation is chosen (lib/ui/shell.dart, PaneLogo).
 ///
 /// The film is the white logo on black. The app carries it as a picture that moves (assets/art/loading-logo.webp,
 /// made by tool/loading_logo.sh, which says why not the film itself), still black and white, and draws it in
@@ -15,8 +16,10 @@ import 'package:flutter/widgets.dart';
 /// Where the device is asked to move less (reduced motion), it is the film's first frame and no more
 /// ([still]): the same logo, the same size, drawn the same way, not turning.
 ///
-/// The film is read for as long as the logo is shown and let go of after: a picture that moves is kept whole by
-/// the pictures' cache (the file, and the frame it is on), and nothing shows this one again once the app is open.
+/// The film is read for as long as a logo is shown and let go of after the last of them: a picture that moves is
+/// kept whole by the pictures' cache (the file, and the frame it is on). Two can be up at once (a phone's splash
+/// going from over an app whose pane has the logo too): they are the one film, in step, and the one that goes first
+/// leaves it to the other.
 class LoadingLogo extends StatefulWidget {
   const LoadingLogo({super.key, required this.width, required this.color, this.onShown});
 
@@ -62,7 +65,18 @@ class LoadingLogo extends StatefulWidget {
 }
 
 class _LoadingLogoState extends State<LoadingLogo> {
+  /// How many logos are up. The film is let go of with the last of them: taken out of the cache from under one
+  /// still shown, that one would be handed the film anew the next time it asked (a page shut over it, the window
+  /// moved to another screen), and would be blank until its first frame was read again, then back at the start.
+  static int _up = 0;
+
   bool _told = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _up++;
+  }
 
   /// Says the logo is on the page, or can't be, once: after the frame being built now, which is the one it is in.
   void _tell(bool there) {
@@ -75,8 +89,10 @@ class _LoadingLogoState extends State<LoadingLogo> {
   @override
   void dispose() {
     // Asked of the cache and not waited on: the pictures under this are let go of first, so nothing is listening.
-    for (final name in [LoadingLogo.asset, LoadingLogo.still]) {
-      unawaited(AssetImage(name).evict().catchError((_) => false));
+    if (--_up == 0) {
+      for (final name in [LoadingLogo.asset, LoadingLogo.still]) {
+        unawaited(AssetImage(name).evict().catchError((_) => false));
+      }
     }
     super.dispose();
   }

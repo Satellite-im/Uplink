@@ -848,14 +848,16 @@
     <div class="u-wrap u-center">
       <span class="u-kicker">One inbox</span>
       <h2 class="u-h2">Every chat app, <em>right beside your texts.</em></h2>
-      <p class="u-sub">Sign in once and your WhatsApp, Telegram, Signal, Discord and the rest join your texts in one list, newest first, each marked with its app. Read them, answer them and send pictures without switching apps.</p>
+      <p class="u-sub">Sign in once and your WhatsApp, Telegram, Signal, Discord and the rest join your Uplink chats and your texts in one list, newest first, each marked with its app. Read them, answer them and send pictures without switching apps.</p>
     </div>
   </div>
   <div class="u-wrap after-head">
-    <!-- One inbox, drawn as a flow (site/mock/inbox.css and inbox.js): every network at the left in its own colour,
-         the ones linked in the app and the ones signed in to once in Chrome (the Uplink keys extension), and a wire
-         from each to a computer's window and a phone that show the same list. The script draws the wires and plays
-         it through; the markup is the still picture. -->
+    <!-- One inbox, drawn as a flow (site/mock/inbox.css and inbox.js): every source at the left in its own colour,
+         Uplink's own chats first (Matt, 2026-11-28: "include a few internal Uplink DM's not just external
+         networks"), then the networks linked in the app and the ones signed in to once in Chrome (the Uplink keys
+         extension), and a wire from each to a computer's window and a phone that show the same list. A chat with a
+         friend on Uplink has no network's mark on its face and a lock by its name, as the app shows a sealed chat.
+         The script draws the wires and plays it through; the markup is the still picture. -->
     <div class="fl" data-flow>
       <svg class="fl-marks" width="0" height="0" aria-hidden="true"><defs>
         <symbol id="n-texts" viewBox="0 0 24 24"><path d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9.6l-4.9 3.9A1 1 0 0 1 3 21.1V18.6A3 3 0 0 1 2 16.4V6a3 3 0 0 1 3-3Z"/></symbol>
@@ -878,6 +880,10 @@
       <div class="fl-board">
         <svg class="fl-wires" aria-hidden="true"></svg>
         <div class="u-sticker fl-panel">
+          <h3 class="fl-cap">Uplink to Uplink</h3>
+          <ul class="fl-nets">
+            <li class="fl-net" data-net="uplink"><span class="fl-disc"><svg viewBox="0 0 256 256"><use href="/mock/icons.svg#lock"/></svg></span><b>Chats with friends</b><small>sealed</small></li>
+          </ul>
           <h3 class="fl-cap">Linked in the app</h3>
           <ul class="fl-nets">
             <li class="fl-net" data-net="texts"><span class="fl-disc"><svg viewBox="0 0 24 24"><use href="#n-texts"/></svg></span><b>Texts &amp; picture messages</b><small>built in</small></li>
@@ -909,10 +915,10 @@
                   <div class="gm-titlebar"><h1 class="gm-titlebar__title">Messages</h1><span class="gm-roundbtn"><svg class="gm-i"><use href="/mock/icons.svg#check-check"/></svg></span></div>
                   <div class="gm-scroll"><div class="gm-list" data-fl-list data-max="5">
                     <div class="gm-row is-unread is-selected" data-id="jo" data-net="telegram"><div class="gm-row__in"><span class="gm-av" data-hue="amber">JP<span class="fl-badge" data-net="telegram"><svg viewBox="0 0 24 24"><use href="#n-telegram"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Jo Park</span><span class="gm-row__fill"></span><span class="gm-row__time">11:38 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">are you coming tonight?</span><span class="gm-row__dot"></span></div></div></div></div>
+                    <div class="gm-row" data-id="riley" data-net="uplink"><div class="gm-row__in"><span class="gm-av" data-hue="indigo">RF</span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Riley Fox<svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg></span><span class="gm-row__fill"></span><span class="gm-row__time">11:30 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">see you Saturday</span><span class="gm-row__dot"></span></div></div></div></div>
                     <div class="gm-row" data-id="crew" data-net="whatsapp"><div class="gm-row__in"><span class="gm-av" data-hue="slate">WC<span class="fl-badge" data-net="whatsapp"><svg viewBox="0 0 24 24"><use href="#n-whatsapp"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Weekend crew</span><span class="gm-row__fill"></span><span class="gm-row__time">11:21 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">tent is packed</span><span class="gm-row__dot"></span></div></div></div></div>
                     <div class="gm-row" data-id="maya" data-net="rcs"><div class="gm-row__in"><span class="gm-av" data-hue="magenta">MC<span class="fl-badge" data-net="rcs"><svg viewBox="0 0 24 24"><use href="#n-rcs"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Maya Chen</span><span class="gm-row__fill"></span><span class="gm-row__time">10:02 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">Sounds good, see you at 7!</span><span class="gm-row__dot"></span></div></div></div></div>
-                    <div class="gm-row" data-id="sam" data-net="discord"><div class="gm-row__in"><span class="gm-av" data-hue="blue">SR<span class="fl-badge" data-net="discord"><svg viewBox="0 0 24 24"><use href="#n-discord"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Sam Rivera</span><span class="gm-row__fill"></span><span class="gm-row__time">8:48 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">You: thanks!</span><span class="gm-row__dot"></span></div></div></div></div>
-                    <div class="gm-row" data-id="riley" data-net="signal"><div class="gm-row__in"><span class="gm-av" data-hue="indigo">RF<span class="fl-badge" data-net="signal"><svg viewBox="0 0 24 24"><use href="#n-signal"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Riley Fox</span><span class="gm-row__fill"></span><span class="gm-row__time">6:30 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">see you Saturday</span><span class="gm-row__dot"></span></div></div></div></div>
+                    <div class="gm-row" data-id="theo" data-net="uplink"><div class="gm-row__in"><span class="gm-av" data-hue="mint">TO</span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Theo Okafor<svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg></span><span class="gm-row__fill"></span><span class="gm-row__time">9:15 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">You: sent you the photos</span><span class="gm-row__dot"></span></div></div></div></div>
                   </div></div>
                   <div class="fl-toast"></div>
                 </div></aside>
@@ -942,11 +948,11 @@
               <label class="gm-search"><svg class="gm-i"><use href="/mock/icons.svg#search"/></svg><input tabindex="-1" placeholder="Search messages" aria-label="Search messages"></label>
               <div class="gm-scroll"><div class="gm-list" data-fl-list data-max="6">
                 <div class="gm-row is-unread" data-id="jo" data-net="telegram"><div class="gm-row__in"><span class="gm-av" data-hue="amber">JP<span class="fl-badge" data-net="telegram"><svg viewBox="0 0 24 24"><use href="#n-telegram"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Jo Park</span><span class="gm-row__fill"></span><span class="gm-row__time">11:38 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">are you coming tonight?</span><span class="gm-row__dot"></span></div></div></div></div>
+                <div class="gm-row" data-id="riley" data-net="uplink"><div class="gm-row__in"><span class="gm-av" data-hue="indigo">RF</span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Riley Fox<svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg></span><span class="gm-row__fill"></span><span class="gm-row__time">11:30 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">see you Saturday</span><span class="gm-row__dot"></span></div></div></div></div>
                 <div class="gm-row" data-id="crew" data-net="whatsapp"><div class="gm-row__in"><span class="gm-av" data-hue="slate">WC<span class="fl-badge" data-net="whatsapp"><svg viewBox="0 0 24 24"><use href="#n-whatsapp"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Weekend crew</span><span class="gm-row__fill"></span><span class="gm-row__time">11:21 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">tent is packed</span><span class="gm-row__dot"></span></div></div></div></div>
                 <div class="gm-row" data-id="maya" data-net="rcs"><div class="gm-row__in"><span class="gm-av" data-hue="magenta">MC<span class="fl-badge" data-net="rcs"><svg viewBox="0 0 24 24"><use href="#n-rcs"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Maya Chen</span><span class="gm-row__fill"></span><span class="gm-row__time">10:02 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">Sounds good, see you at 7!</span><span class="gm-row__dot"></span></div></div></div></div>
+                <div class="gm-row" data-id="theo" data-net="uplink"><div class="gm-row__in"><span class="gm-av" data-hue="mint">TO</span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Theo Okafor<svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg></span><span class="gm-row__fill"></span><span class="gm-row__time">9:15 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">You: sent you the photos</span><span class="gm-row__dot"></span></div></div></div></div>
                 <div class="gm-row" data-id="sam" data-net="discord"><div class="gm-row__in"><span class="gm-av" data-hue="blue">SR<span class="fl-badge" data-net="discord"><svg viewBox="0 0 24 24"><use href="#n-discord"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Sam Rivera</span><span class="gm-row__fill"></span><span class="gm-row__time">8:48 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">You: thanks!</span><span class="gm-row__dot"></span></div></div></div></div>
-                <div class="gm-row" data-id="riley" data-net="signal"><div class="gm-row__in"><span class="gm-av" data-hue="indigo">RF<span class="fl-badge" data-net="signal"><svg viewBox="0 0 24 24"><use href="#n-signal"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Riley Fox</span><span class="gm-row__fill"></span><span class="gm-row__time">6:30 PM</span></div><div class="gm-row__bottom"><span class="gm-row__snip">see you Saturday</span><span class="gm-row__dot"></span></div></div></div></div>
-                <div class="gm-row" data-id="dad" data-net="texts"><div class="gm-row__in"><span class="gm-av" data-hue="coral">D<span class="fl-badge" data-net="texts"><svg viewBox="0 0 24 24"><use href="#n-texts"/></svg></span></span><div class="gm-row__main"><div class="gm-row__top"><span class="gm-row__name">Dad</span><span class="gm-row__fill"></span><span class="gm-row__time">Fri</span></div><div class="gm-row__bottom"><span class="gm-row__snip">Love you, drive safe</span><span class="gm-row__dot"></span></div></div></div></div>
               </div></div>
               <div class="fl-toast"></div>
             </div></div>

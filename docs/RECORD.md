@@ -33,6 +33,19 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The empty pane has the turning logo; a picture fills its face in a call** (0.12.58, 2026-11-28).
+  - **The pane with nothing open has the logo that turns** (Matt: "Make the uplink logo on the "choose a conversation"
+    the animated version and make it the same size as it is on the loading page", then of the computer's pane: "this
+    screen should show the uplink logo from the boot screen animated"). `PaneLogo` (`lib/ui/shell.dart`) draws
+    `LoadingLogo` in the page's ink at the loading page's width: `PhoneSplash.logoWidth` on a phone, tablet or browser,
+    `LaunchSplash.logoWidth` (248) on a computer (`lib/desktop/ui/shell.dart`), where the still mark on its tile (56) and
+    the computer's ghost (40) stood; as large as fits in a smaller pane, and turning only while it is seen. Two logos
+    can be up at once (a phone's splash over an app whose pane has one), so the film is let go of with the last
+    (`lib/art/loading_logo.dart`). Tests: `test/pane_logo_test.dart`, `test/desk_screens_test.dart`,
+    `test/loading_logo_test.dart`.
+  - **A picture fills its round face in a call, under the talking ring** (Matt: his picture was a square cut flat inside
+    the ring in voice spaces). `lib/ui/ripple_avatar.dart` draws the ring over the picture, which fills the round.
+    Tests: `test/voice_face_test.dart`.
 - **The launch splash plays the logo's film through once** (0.12.57, 2026-11-28; Matt: "make it so that the splash
   screen loading plays at least once on loading all the way through"). The phone's splash went 0.9 s after the logo
   was seen and at most 3 s after the app was ready, and the computer's as soon as the app had loaded, so the film (97

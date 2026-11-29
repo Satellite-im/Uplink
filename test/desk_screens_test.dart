@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/ui/shell.dart' show pillScrolledScale;
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/art/loading_logo.dart';
 import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/desktop/link/crypto.dart';
 import 'package:ghost_messaging/desktop/link/link.dart';
@@ -22,6 +23,8 @@ import 'package:ghost_messaging/ui/settings.dart';
 import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/common.dart';
 import 'package:glacier/glacier.dart';
+
+import 'support/drawn_ink.dart';
 
 /// The Mac's screens, drawn at a window's size in light and dark and written to test/shots/mac-* (run with
 /// `flutter test --update-goldens test/desk_screens_test.dart`): the wizard's steps, the conversations with one
@@ -436,11 +439,24 @@ void main() {
       expect(find.byType(SettingsScreen), findsNothing);
       expect(find.text('Maya Chen').hitTestable(), findsOneWidget);
       expect(find.text('Choose a conversation'), findsOneWidget);
+      // Over those words the logo that turns, as wide as the launch splash has it and in the page's ink as it is
+      // there (Matt, 2026-11-28: "Make the uplink logo on the "choose a conversation" the animated version and make
+      // it the same size as it is on the loading page"): the ghost the mark used to be stood there, 40 across. The
+      // pane of the smallest window has the room for all of it.
+      final paneLogo = find.byKey(const ValueKey('pane-logo'));
+      expect(tester.widget<LoadingLogo>(paneLogo).width, 248);
+      expect(tester.widget<LoadingLogo>(paneLogo).color, tester.element(paneLogo).tokens.color('app-ink'));
+      expect(tester.getRect(paneLogo).width, closeTo(248, 0.01));
+      expect(tester.getRect(paneLogo).height, closeTo(248 / LoadingLogo.shape, 0.01));
+      expect(tester.getRect(find.text('Choose a conversation')).top, greaterThanOrEqualTo(tester.getRect(paneLogo).bottom));
       tester.view.physicalSize = const Size(1100 * 2.0, 740 * 2.0);
 
       await shoot('6-waiting', paired(null), dark: dark);
       expect(find.textContaining('Waiting for your phone'), findsOneWidget);
       expect(find.textContaining('is ready to install'), findsNothing);
+      // The pane with nothing open, as a picture (build/themes/pane-logo): the logo over its words.
+      await filmShown(tester, find.descendant(of: find.byKey(const ValueKey('shell-pane')), matching: find.byType(RawImage)));
+      (await Drawn.of(tester, find.byType(DesktopApp).evaluate().single)).keep('build/themes/pane-logo/mac-${dark ? 'dark' : 'light'}.png');
 
       // A newer version is in place beside this one: the banner the phone has says so over the page, and Update now
       // swaps it in and opens it (Matt: "bring the same update banner we have on mobile to the desktop app").

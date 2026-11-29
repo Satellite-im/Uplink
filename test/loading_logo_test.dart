@@ -188,6 +188,47 @@ void main() {
     }
     expect(imageCache.containsKey(key), isFalse, reason: 'not kept for as long as the app runs');
   });
+
+  // Two are up at once where a phone's splash goes from over an app whose pane has the logo too (lib/ui/shell.dart,
+  // PaneLogo; Matt, 2026-11-28: "Make the uplink logo on the "choose a conversation" the animated version").
+  testWidgets('with two up, the one that goes leaves the film to the other', (tester) async {
+    Widget up({required bool both}) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(children: [
+            const LoadingLogo(key: ValueKey('stays'), width: 124, color: Color(0xFF000000)),
+            if (both) const LoadingLogo(key: ValueKey('goes'), width: 248, color: Color(0xFF000000)),
+          ]),
+        );
+    Finder film(String which) => find.descendant(of: find.byKey(ValueKey(which)), matching: find.byType(RawImage));
+    await tester.pumpWidget(up(both: true));
+    await filmShown(tester, film('stays'));
+    // The one film, in step: both have the same frame of it.
+    expect(tester.widget<RawImage>(film('stays')).image!.isCloneOf(tester.widget<RawImage>(film('goes')).image!), isTrue);
+    late Object key;
+    await tester.runAsync(() async => key = await const AssetImage(LoadingLogo.asset).obtainKey(ImageConfiguration.empty));
+    expect(imageCache.containsKey(key), isTrue);
+    // One goes. The film is kept, and the other turns on with no gap: taken out of the cache, the next asking for it
+    // would have begun it again under a logo still on the page.
+    await tester.pumpWidget(up(both: false));
+    final then = tester.widget<RawImage>(film('stays')).image!.clone();
+    addTearDown(then.dispose);
+    var turned = false;
+    for (var i = 0; i < 100 && !turned; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(film('stays'), findsOneWidget, reason: 'never out of its place');
+      turned = !tester.widget<RawImage>(film('stays')).image!.isCloneOf(then);
+    }
+    expect(turned, isTrue, reason: 'it goes on turning');
+    expect(imageCache.containsKey(key), isTrue, reason: 'kept while a logo is shown');
+    // The last goes, and the film with it.
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(imageCache.containsKey(key), isFalse, reason: 'let go of with the last of them');
+  });
 }
 
 /// A build with none of the app's pictures in it.

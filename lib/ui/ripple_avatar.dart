@@ -69,9 +69,14 @@ class RippleAvatar extends StatelessWidget {
           child: Container(
             width: size,
             height: size,
-            decoration: BoxDecoration(
+            decoration: BoxDecoration(shape: BoxShape.circle, color: t.color('app-paper-3')),
+            // The ring is drawn over the face, not as the border of its ground: a decoration's border holds what is
+            // inside it in by its own width, and a picture was then a square laid inside the ring, its corners cut off
+            // by the circle and its four sides flat, short of the edge (Matt, 2026-11-28: "for some reason my profile
+            // is squared and getting cut off"). Over it, the picture is the whole face, round, and stays one size as
+            // the ring thickens and thins with their voice.
+            foregroundDecoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: t.color('app-paper-3'),
               border: Border.all(color: strength > 0.05 ? ink.withValues(alpha: (0.4 + strength * 0.6).clamp(0, 1)) : (ringed ? ink : t.color('app-rule')), width: strength > 0.05 || ringed ? 2.5 : 1),
             ),
             alignment: Alignment.center,

@@ -1,12 +1,12 @@
 /* One inbox, as a flow (site/mock/inbox.css), comes alive on top of mock.js (window.GM).
 
-   - The wires are drawn here, from where things stand on the page: one from each network's row to a fork, and from
-     the fork to the computer's window and to the phone. Drawn again whenever the board is another size. Where the
-     panel stands over the devices (a narrow screen) every network shares one wire down.
+   - The wires are drawn here, from where things stand on the page: one from each source's row (Uplink's own chats,
+     then every network) to a fork, and from the fork to the computer's window and to the phone. Drawn again whenever
+     the board is another size. Where the panel stands over the devices (a narrow screen) they all share one wire down.
    - While it is on screen it plays through, over and over: a network is signed in to in Chrome and the Uplink keys
-     extension hands that sign-in, sealed, to both devices; then each network in turn sends a chat down its wire, and
-     the same row comes to the top of the list on the computer and on the phone; then an answer written on the
-     computer shows on the phone, and what is read on one is read on the other.
+     extension hands that sign-in, sealed, to both devices; then a chat comes down each wire in turn, friends on
+     Uplink itself among the networks, and the same row comes to the top of the list on the computer and on the
+     phone; then an answer written on the computer shows on the phone, and what is read on one is read on the other.
    - Nothing moves by itself under prefers-reduced-motion (GM.loop never starts): the markup is the still picture,
      with its wires. FlowMock.wire() again after injecting the markup. */
 (() => {
@@ -15,12 +15,17 @@
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  // Who writes, and on which network: [name, the face's letters, its hue, the network].
+  // Who writes, and where from: [name, the face's letters, its hue, the network]. 'uplink' is no network: a friend on
+  // Uplink itself, whose chat has no network's mark on its face and a lock by its name, as the app shows a sealed
+  // chat (Matt, 2026-11-28: "include a few internal Uplink DM's not just external networks").
   const PEOPLE = {
+    riley: ['Riley Fox', 'RF', 'indigo', 'uplink'],
+    theo: ['Theo Okafor', 'TO', 'mint', 'uplink'],
+    imani: ['Imani Cole', 'IC', 'lime', 'uplink'],
     noor: ['Noor Haddad', 'NH', 'orange', 'instagram'],
     crew: ['Weekend crew', 'WC', 'slate', 'whatsapp'],
     sam: ['Sam Rivera', 'SR', 'blue', 'discord'],
-    riley: ['Riley Fox', 'RF', 'indigo', 'signal'],
+    ines: ['Ines Duarte', 'ID', 'red', 'signal'],
     priya: ['Priya Natarajan', 'PN', 'green', 'slack'],
     alex: ['Alex Kim', 'AK', 'rose', 'messenger'],
     kofi: ['Kofi Mensah', 'KM', 'cyan', 'x'],
@@ -30,15 +35,19 @@
     jo: ['Jo Park', 'JP', 'amber', 'telegram'],
   };
   const NAMES = { texts: 'Texts', rcs: 'Google Messages', whatsapp: 'WhatsApp', telegram: 'Telegram', signal: 'Signal', discord: 'Discord', messenger: 'Messenger', instagram: 'Instagram', slack: 'Slack', x: 'X', matrix: 'Matrix' };
-  // What comes in, in turn: one chat from every network. Jo's is last, into the conversation the computer has open.
+  // What comes in, in turn: one chat from every network, and three from friends on Uplink among them. Jo's is last,
+  // into the conversation the computer has open.
   const CHATS = [
     ['noor', 'that sunset though 😍'],
+    ['riley', 'running ten minutes late'],
     ['crew', "Ana: who's bringing the stove?"],
     ['sam', 'count me in for Saturday'],
-    ['riley', 'running ten minutes late'],
+    ['ines', 'landed, call you later'],
+    ['theo', 'the album is yours, all 2 GB'],
     ['priya', 'the new build is up'],
     ['alex', 'happy birthday!! 🎉'],
     ['kofi', 'saw your post, nice one'],
+    ['imani', 'free for a call?'],
     ['lena', 'the patch is merged'],
     ['maya', 'Bring the projector cable?'],
     ['dad', 'Call me when you land'],
@@ -47,13 +56,15 @@
   const LINKED = 'instagram';   // the network the walkthrough signs in to through the extension
 
   const badge = (net, small) => `<span class="fl-badge${small ? ' fl-badge--sm' : ''}" data-net="${net}"><svg viewBox="0 0 24 24"><use href="#n-${net}"/></svg></span>`;
+  // The lock the kit puts by the name of a chat that is sealed between two people on Uplink.
+  const LOCK = '<svg class="gm-i"><use href="/mock/icons.svg#lock"/></svg>';
   function rowOf(id, text, time, unread) {
-    const [name, letters, hue, net] = PEOPLE[id];
+    const [name, letters, hue, net] = PEOPLE[id], own = net === 'uplink';
     const row = document.createElement('div');
     row.className = 'gm-row' + (unread ? ' is-unread' : '');
     row.dataset.id = id; row.dataset.net = net;
-    row.innerHTML = `<div class="gm-row__in"><span class="gm-av" data-hue="${hue}">${letters}${badge(net)}</span><div class="gm-row__main">` +
-      `<div class="gm-row__top"><span class="gm-row__name">${esc(name)}</span><span class="gm-row__fill"></span><span class="gm-row__time">${esc(time)}</span></div>` +
+    row.innerHTML = `<div class="gm-row__in"><span class="gm-av" data-hue="${hue}">${letters}${own ? '' : badge(net)}</span><div class="gm-row__main">` +
+      `<div class="gm-row__top"><span class="gm-row__name">${esc(name)}${own ? LOCK : ''}</span><span class="gm-row__fill"></span><span class="gm-row__time">${esc(time)}</span></div>` +
       `<div class="gm-row__bottom"><span class="gm-row__snip">${esc(text)}</span><span class="gm-row__dot"></span></div></div></div>`;
     return row;
   }

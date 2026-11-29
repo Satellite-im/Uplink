@@ -41,6 +41,11 @@ class PhoneSplash extends StatelessWidget {
   /// [LoadingLogo.onShown]: told once the logo is on the page, or can't be.
   final ValueChanged<bool>? onShown;
 
+  /// How wide the logo is on a screen [across] wide: most of the way across a phone, and no wider than reads as a
+  /// logo on a tablet or an unfolded one. The pane with nothing open in it has the logo as wide (lib/ui/shell.dart,
+  /// PaneLogo).
+  static double logoWidth(double across) => (across * 0.62).clamp(160.0, 340.0);
+
   /// The page and the ink where the phone is [dark] or not: Android's own launch window's, and its opposite.
   static ({Color page, Color ink}) colours(bool dark) => dark ? (page: const Color(0xFF000000), ink: const Color(0xFFFFFFFF)) : (page: const Color(0xFFFFFFFF), ink: const Color(0xFF000000));
 
@@ -61,11 +66,7 @@ class PhoneSplash extends StatelessWidget {
       child: ColoredBox(
         color: c.page,
         child: Center(
-          child: LayoutBuilder(builder: (context, box) {
-            // Most of the way across a phone, and no wider than reads as a logo on a tablet or an unfolded one.
-            final width = (box.maxWidth * 0.62).clamp(160.0, 340.0);
-            return LoadingLogo(key: const ValueKey('launch-logo'), width: width, color: c.ink, onShown: onShown);
-          }),
+          child: LayoutBuilder(builder: (context, box) => LoadingLogo(key: const ValueKey('launch-logo'), width: logoWidth(box.maxWidth), color: c.ink, onShown: onShown)),
         ),
       ),
     );

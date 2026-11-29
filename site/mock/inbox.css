@@ -87,6 +87,10 @@
    each row with how it stands, as the extension's own window says it. */
 .fl-keys { margin-top: .85rem; border: 1px solid var(--u-rule); border-radius: var(--u-r); background: color-mix(in srgb, var(--u-ink) 4%, transparent); overflow: hidden; }
 .fl-keys .fl-cap { margin-top: .7rem; }
+/* Uplink's own chats are the first group, with the lock the app puts by a sealed chat's name as their mark (the
+   kit's own icon, its wash left out at this size); the caption of the group under a group stands clear of it. */
+.fl-nets + .fl-cap { margin-top: .85rem; }
+[data-net='uplink'] > .fl-disc svg { width: 64%; height: 64%; --gm-wash: 0; }
 .fl-keys .fl-nets { padding: 0 0 .4rem; }
 .fl-chrome { display: flex; align-items: center; gap: .55rem; padding: .42rem .6rem; border-bottom: 1px solid var(--u-rule); background: color-mix(in srgb, var(--u-ink) 5%, transparent); }
 .fl-lights { display: flex; gap: .28rem; }
