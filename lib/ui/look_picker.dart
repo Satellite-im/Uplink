@@ -90,9 +90,10 @@ class LookPicker extends StatelessWidget {
         if (look.ready || look == chosen) look,
     ];
     // A tile: [preview] in a frame, ringed where [on], with [label] under it.
-    Widget tile({required String label, required bool on, required Widget preview, required VoidCallback onPressed, required double side, Key? key}) => GlacierPressable(
+    Widget tile({required String label, required bool on, required Widget preview, required VoidCallback onPressed, required double side, Key? key, VoidCallback? onMenu}) => GlacierPressable(
           key: key,
           onPressed: onPressed,
+          onLongPress: onMenu,
           semanticLabel: '$label${on ? ', chosen' : ''}',
           builder: (context, state) => AnimatedScale(
             scale: state.pressed ? 0.95 : 1,
@@ -122,6 +123,8 @@ class LookPicker extends StatelessWidget {
           side: side,
           preview: CustomThemePreview(theme: theme, width: side),
           onPressed: () => theme == mine ? themeMenu(context, app, theme) : CustomTheme.use(app, theme),
+          // Held, or pressed with a mouse's other button, its menu whether it is in use or not.
+          onMenu: () => themeMenu(context, app, theme),
         );
     Widget card(Look family, double side) {
       final on = family == chosen;

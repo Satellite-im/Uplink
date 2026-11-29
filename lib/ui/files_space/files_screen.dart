@@ -19,7 +19,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
@@ -699,43 +698,40 @@ class FileRow extends StatelessWidget {
     final coming = store.downloading(file);
     final here = coming == null && store.cached(file) != null;
     final sub = [fileSize(file.size), fileWho(file), listWhen(file.when), if (showFolder && file.folder != null) folderWhere(file.folder!)].join(' · ');
-    return _Secondary(
-      onSecondary: onMenu,
-      child: GlacierPressable(
-        onPressed: onPressed,
-        onLongPress: onMenu,
-        semanticLabel: '${file.name}, ${file.kind.label}, $sub${here ? ', on this device' : ''}',
-        builder: (context, state) => Container(
-          margin: bevel ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: t.space(2), vertical: 1),
-          padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(2), t.space(1), t.space(2)),
-          decoration: BoxDecoration(
-            color: bevel ? null : (state.pressed || state.hovered ? t.color('app-paper-2') : null),
-            borderRadius: bevel ? null : BorderRadius.circular(t.radius('md')),
-          ),
-          child: Row(children: [
-            FileFace(file: file, size: 40),
-            SizedBox(width: t.space(3)),
-            Expanded(
-              flex: columns ? 5 : 1,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'medium', color: t.color('app-ink'))),
-                if (coming != null)
-                  Padding(padding: const EdgeInsetsDirectional.only(top: 6, end: 8), child: GlacierProgressBar(value: coming.progress * 100, size: GlacierProgressBarSize.sm, ariaLabel: 'Coming down'))
-                else if (!columns) ...[
-                  SizedBox(height: 2),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-                ],
-              ]),
-            ),
-            if (columns) ..._fileColumns(t, [fileSize(file.size), fileWho(file), listWhen(file.when), if (showFolder) file.folder == null ? '' : folderWhere(file.folder!)]),
-            if (here)
-              Padding(padding: EdgeInsets.symmetric(horizontal: t.space(1)), child: AppIcon(Lucide.circleCheck, size: 16, color: t.color('app-ink-3'), semanticLabel: 'On this device'))
-            // In columns the tick's room is kept either way, so every row's columns line up under the header.
-            else if (columns)
-              SizedBox(width: 16 + t.space(1) * 2),
-            IconTap(icon: Lucide.ellipsisVertical, label: 'More for ${file.name}', size: 18, onPressed: onMenu),
-          ]),
+    return GlacierPressable(
+      onPressed: onPressed,
+      onLongPress: onMenu,
+      semanticLabel: '${file.name}, ${file.kind.label}, $sub${here ? ', on this device' : ''}',
+      builder: (context, state) => Container(
+        margin: bevel ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: t.space(2), vertical: 1),
+        padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(2), t.space(1), t.space(2)),
+        decoration: BoxDecoration(
+          color: bevel ? null : (state.pressed || state.hovered ? t.color('app-paper-2') : null),
+          borderRadius: bevel ? null : BorderRadius.circular(t.radius('md')),
         ),
+        child: Row(children: [
+          FileFace(file: file, size: 40),
+          SizedBox(width: t.space(3)),
+          Expanded(
+            flex: columns ? 5 : 1,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'medium', color: t.color('app-ink'))),
+              if (coming != null)
+                Padding(padding: const EdgeInsetsDirectional.only(top: 6, end: 8), child: GlacierProgressBar(value: coming.progress * 100, size: GlacierProgressBarSize.sm, ariaLabel: 'Coming down'))
+              else if (!columns) ...[
+                SizedBox(height: 2),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+              ],
+            ]),
+          ),
+          if (columns) ..._fileColumns(t, [fileSize(file.size), fileWho(file), listWhen(file.when), if (showFolder) file.folder == null ? '' : folderWhere(file.folder!)]),
+          if (here)
+            Padding(padding: EdgeInsets.symmetric(horizontal: t.space(1)), child: AppIcon(Lucide.circleCheck, size: 16, color: t.color('app-ink-3'), semanticLabel: 'On this device'))
+          // In columns the tick's room is kept either way, so every row's columns line up under the header.
+          else if (columns)
+            SizedBox(width: 16 + t.space(1) * 2),
+          IconTap(icon: Lucide.ellipsisVertical, label: 'More for ${file.name}', size: 18, onPressed: onMenu),
+        ]),
       ),
     );
   }
@@ -759,32 +755,29 @@ class FolderRow extends StatelessWidget {
     final t = context.tokens;
     final bevel = isBevelChrome(t);
     final sub = [holds, ?where].join(' · ');
-    return _Secondary(
-      onSecondary: onMenu,
-      child: GlacierPressable(
-        onPressed: onPressed,
-        onLongPress: onMenu,
-        semanticLabel: 'Folder $name, $sub',
-        builder: (context, state) => Container(
-          margin: bevel ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: t.space(2), vertical: 1),
-          padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(2), t.space(1), t.space(2)),
-          decoration: BoxDecoration(
-            color: bevel ? null : (state.pressed || state.hovered ? t.color('app-paper-2') : null),
-            borderRadius: bevel ? null : BorderRadius.circular(t.radius('md')),
-          ),
-          child: Row(children: [
-            const _SpaceMark(size: 40),
-            SizedBox(width: t.space(3)),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'medium', color: t.color('app-ink'))),
-                SizedBox(height: 2),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-              ]),
-            ),
-            IconTap(icon: Lucide.ellipsisVertical, label: 'More for $name', size: 18, onPressed: onMenu),
-          ]),
+    return GlacierPressable(
+      onPressed: onPressed,
+      onLongPress: onMenu,
+      semanticLabel: 'Folder $name, $sub',
+      builder: (context, state) => Container(
+        margin: bevel ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: t.space(2), vertical: 1),
+        padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(2), t.space(1), t.space(2)),
+        decoration: BoxDecoration(
+          color: bevel ? null : (state.pressed || state.hovered ? t.color('app-paper-2') : null),
+          borderRadius: bevel ? null : BorderRadius.circular(t.radius('md')),
         ),
+        child: Row(children: [
+          const _SpaceMark(size: 40),
+          SizedBox(width: t.space(3)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'medium', color: t.color('app-ink'))),
+              SizedBox(height: 2),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+            ]),
+          ),
+          IconTap(icon: Lucide.ellipsisVertical, label: 'More for $name', size: 18, onPressed: onMenu),
+        ]),
       ),
     );
   }
@@ -803,37 +796,34 @@ class FolderTile extends StatelessWidget {
     final t = context.tokens;
     final bevel = isBevelChrome(t);
     final d = bevel ? DialupColors.of(t) : null;
-    return _Secondary(
-      onSecondary: onMenu,
-      child: GlacierPressable(
-        onPressed: onPressed,
-        onLongPress: onMenu,
-        semanticLabel: 'Folder $name, $holds',
-        builder: (context, state) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(bevel ? 0 : t.radius('lg')),
-                border: Border.all(color: d?.shadow ?? t.color(state.hovered ? 'app-ink-4' : 'app-rule'), width: bevel ? 1 : t.len('glacier-hairline')),
-              ),
-              child: Stack(fit: StackFit.expand, children: [
-                GlacierScope(
-                  attrs: const {'hue': 'amber'},
-                  child: Builder(builder: (context) {
-                    final t = context.tokens;
-                    return ColoredBox(color: bevel ? const Color(0x00000000) : settingsHueWash(t), child: Center(child: AppIcon(Lucide.folder, size: 44, color: settingsHue(t))));
-                  }),
-                ),
-                if (state.hovered) PositionedDirectional(top: 4, end: 4, child: _Corner(child: IconTap(icon: Lucide.ellipsisVertical, label: 'More for $name', size: 16, box: 28, onPressed: onMenu))),
-              ]),
+    return GlacierPressable(
+      onPressed: onPressed,
+      onLongPress: onMenu,
+      semanticLabel: 'Folder $name, $holds',
+      builder: (context, state) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(bevel ? 0 : t.radius('lg')),
+              border: Border.all(color: d?.shadow ?? t.color(state.hovered ? 'app-ink-4' : 'app-rule'), width: bevel ? 1 : t.len('glacier-hairline')),
             ),
+            child: Stack(fit: StackFit.expand, children: [
+              GlacierScope(
+                attrs: const {'hue': 'amber'},
+                child: Builder(builder: (context) {
+                  final t = context.tokens;
+                  return ColoredBox(color: bevel ? const Color(0x00000000) : settingsHueWash(t), child: Center(child: AppIcon(Lucide.folder, size: 44, color: settingsHue(t))));
+                }),
+              ),
+              if (state.hovered) PositionedDirectional(top: 4, end: 4, child: _Corner(child: IconTap(icon: Lucide.ellipsisVertical, label: 'More for $name', size: 16, box: 28, onPressed: onMenu))),
+            ]),
           ),
-          SizedBox(height: t.space(1) + 2),
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink'))),
-          Text(holds, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-        ]),
-      ),
+        ),
+        SizedBox(height: t.space(1) + 2),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink'))),
+        Text(holds, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+      ]),
     );
   }
 }
@@ -890,38 +880,35 @@ class FileTile extends StatelessWidget {
     final bevel = isBevelChrome(t);
     final d = bevel ? DialupColors.of(t) : null;
     final coming = store.downloading(file);
-    return _Secondary(
-      onSecondary: onMenu,
-      child: GlacierPressable(
-        onPressed: onPressed,
-        onLongPress: onMenu,
-        semanticLabel: '${file.name}, ${file.kind.label}, ${fileSize(file.size)}',
-        builder: (context, state) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(bevel ? 0 : t.radius('lg')),
-                border: Border.all(color: d?.shadow ?? t.color(state.hovered ? 'app-ink-4' : 'app-rule'), width: bevel ? 1 : t.len('glacier-hairline')),
-              ),
-              child: Stack(fit: StackFit.expand, children: [
-                FileTilePicture(file: file),
-                if (coming != null)
-                  PositionedDirectional(start: t.space(2), end: t.space(2), bottom: t.space(2), child: GlacierProgressBar(value: coming.progress * 100, size: GlacierProgressBarSize.sm, ariaLabel: 'Coming down')),
-                // What the list says by its tick, the grid says in a corner: on this device. Under a pointer the corner
-                // is the file's menu instead, as the … is in the list (a long press or a right click open it too).
-                if (state.hovered)
-                  PositionedDirectional(top: 4, end: 4, child: _Corner(child: IconTap(icon: Lucide.ellipsisVertical, label: 'More for ${file.name}', size: 16, box: 28, onPressed: onMenu)))
-                else if (coming == null && store.cached(file) != null)
-                  PositionedDirectional(top: 6, end: 6, child: _Corner(child: Padding(padding: const EdgeInsets.all(3), child: AppIcon(Lucide.circleCheck, size: 14, color: t.color('app-ink-2'), wash: false, semanticLabel: 'On this device')))),
-              ]),
+    return GlacierPressable(
+      onPressed: onPressed,
+      onLongPress: onMenu,
+      semanticLabel: '${file.name}, ${file.kind.label}, ${fileSize(file.size)}',
+      builder: (context, state) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(bevel ? 0 : t.radius('lg')),
+              border: Border.all(color: d?.shadow ?? t.color(state.hovered ? 'app-ink-4' : 'app-rule'), width: bevel ? 1 : t.len('glacier-hairline')),
             ),
+            child: Stack(fit: StackFit.expand, children: [
+              FileTilePicture(file: file),
+              if (coming != null)
+                PositionedDirectional(start: t.space(2), end: t.space(2), bottom: t.space(2), child: GlacierProgressBar(value: coming.progress * 100, size: GlacierProgressBarSize.sm, ariaLabel: 'Coming down')),
+              // What the list says by its tick, the grid says in a corner: on this device. Under a pointer the corner
+              // is the file's menu instead, as the … is in the list (a long press or a right click open it too).
+              if (state.hovered)
+                PositionedDirectional(top: 4, end: 4, child: _Corner(child: IconTap(icon: Lucide.ellipsisVertical, label: 'More for ${file.name}', size: 16, box: 28, onPressed: onMenu)))
+              else if (coming == null && store.cached(file) != null)
+                PositionedDirectional(top: 6, end: 6, child: _Corner(child: Padding(padding: const EdgeInsets.all(3), child: AppIcon(Lucide.circleCheck, size: 14, color: t.color('app-ink-2'), wash: false, semanticLabel: 'On this device')))),
+            ]),
           ),
-          SizedBox(height: t.space(1) + 2),
-          Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink'))),
-          Text('${fileSize(file.size)} · ${fileWho(file)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-        ]),
-      ),
+        ),
+        SizedBox(height: t.space(1) + 2),
+        Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink'))),
+        Text('${fileSize(file.size)} · ${fileWho(file)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+      ]),
     );
   }
 }
@@ -946,20 +933,6 @@ class _Corner extends StatelessWidget {
   }
 }
 
-/// A right click opens what a long press does.
-class _Secondary extends StatelessWidget {
-  const _Secondary({required this.onSecondary, required this.child});
-  final VoidCallback onSecondary;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Listener(
-        onPointerDown: (e) {
-          if (e.buttons == kSecondaryMouseButton) onSecondary();
-        },
-        child: child,
-      );
-}
 
 /// A file going up: its kind's mark, its name, how far it has got, and a way to stop it (or try again).
 class _TransferRow extends StatelessWidget {

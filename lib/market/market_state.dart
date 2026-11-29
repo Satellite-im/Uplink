@@ -24,6 +24,7 @@ import '../ui/settings_panes.dart' show appVersion;
 import 'listing_plugin.dart';
 import 'market_api.dart';
 import 'market_models.dart';
+import '../analytics/analytics.dart';
 
 /// One approval to check, as verifyApproval is asked it.
 typedef ApprovalCheck = ({PackApproval approval, String plugin, String version, String sha256, List<String> keys, Set<String> retired});
@@ -503,7 +504,10 @@ class MarketState extends ChangeNotifier {
   // --- adding and updating ------------------------------------------------------------------------------------------
 
   /// Adds [l]: the bytes that were checked, with its approval, switched on (the person agreed on its sheet).
-  Future<PackOutcome> install(ListingPlugin l) => _put(l, on: true);
+  Future<PackOutcome> install(ListingPlugin l) {
+    Analytics.instance.capture(UsageEvent.pluginAdded, {'plugin': l.id});
+    return _put(l, on: true);
+  }
 
   /// Puts [l] in place of the version on this device, the switch left as the person left it.
   Future<PackOutcome> update(ListingPlugin l) => _put(l, on: false);

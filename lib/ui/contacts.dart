@@ -1,6 +1,7 @@
 import 'blocking.dart';
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -149,18 +150,38 @@ class _ContactsScreenState extends State<ContactsScreen> {
       toast(context, 'There\'s no way to message ${s.name} from here yet');
       return;
     }
-    showChoices(context, title: 'Message ${s.name} with', choices: [
-      for (final r in s.reaches)
-        if (r.contact == null)
-          Choice(s.friend ? 'Uplink' : 'Text message', s.friend ? Lucide.userCheck : Lucide.messageSquare, () => _reach(s, r), hint: s.friend ? '${r.address} · over the internet' : r.address)
-        else
-          Choice(
-            Inbox.instance.named(r.contact!.network)?.name ?? r.contact!.network,
-            Lucide.messageSquare,
-            () => _reach(s, r),
-            mark: _mark(r.contact!.network, 20),
-            hint: r.contact!.handle ?? r.contact!.number ?? r.contact!.name,
-          ),
+    showChoices(context, title: 'Message ${s.name} with', choices: _ways(s));
+  }
+
+  /// A line for each way to write to [s], with the way's own mark.
+  List<Choice> _ways(Someone s) => [
+        for (final r in s.reaches)
+          if (r.contact == null)
+            Choice(s.friend ? 'Uplink' : 'Text message', s.friend ? Lucide.userCheck : Lucide.messageSquare, () => _reach(s, r), hint: s.friend ? '${r.address} · over the internet' : r.address)
+          else
+            Choice(
+              Inbox.instance.named(r.contact!.network)?.name ?? r.contact!.network,
+              Lucide.messageSquare,
+              () => _reach(s, r),
+              mark: _mark(r.contact!.network, 20),
+              hint: r.contact!.handle ?? r.contact!.number ?? r.contact!.name,
+            ),
+      ];
+
+  /// Someone's menu, from a finger held on their row or a mouse's other button (Matt, 2026-11-29: "add right click
+  /// and press and hold context menus everywhere it makes sense"): each way to write to them, their number to copy,
+  /// and Block or Unblock for a number the phone can block (lib/ui/blocking.dart).
+  void _menu(Someone s) {
+    final number = s.number;
+    showChoices(context, title: s.name, choices: [
+      ..._ways(s),
+      if (number != null && number.isNotEmpty)
+        Choice('Copy number', Lucide.copy, () {
+          Clipboard.setData(ClipboardData(text: number));
+          toast(context, 'Copied');
+        }, hint: number),
+      if (number != null && number.isNotEmpty && !number.startsWith('@') && Sms.can('setBlocked'))
+        Choice('Block', Lucide.ban, () => showPersonBlock(context, BlockTarget.number(number, s.name)), danger: true),
     ]);
   }
 
@@ -405,6 +426,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         ].join(' · ');
                         return GlacierPressable(
                           onPressed: () => _pressed(someone),
+                          onLongPress: () => _menu(someone),
                           semanticLabel: '${someone.name}, ${[for (final k in someone.kinds) k == 'phone' ? (someone.friend ? 'Uplink' : 'text') : Inbox.instance.named(k)?.name ?? k].join(', ')}',
                           builder: (context, state) => ColoredBox(
                             color: state.pressed || state.hovered ? t.color('app-paper-2') : const Color(0x00000000),

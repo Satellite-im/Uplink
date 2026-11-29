@@ -305,7 +305,7 @@ class _SoulsSentCardState extends State<SoulsSentCard> {
         return Semantics(
           label: words.line == null ? words.title : '${words.title}. ${words.line}',
           excludeSemantics: true,
-          child: GestureDetector(behavior: HitTestBehavior.opaque, onLongPress: widget.onLongPress, child: box),
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onLongPress: widget.onLongPress, onSecondaryTap: widget.onLongPress, child: box),
         );
       },
     );

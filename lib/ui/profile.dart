@@ -371,6 +371,7 @@ class _BuddiesScreenState extends State<BuddiesScreen> {
                       icon: AppIcon(Lucide.userRound, size: 18),
                       label: f.shown,
                       hint: Text(f.name.isEmpty ? (f.bio.isEmpty ? 'Friends' : f.bio) : '@${f.username}${f.bio.isEmpty ? '' : ' · ${f.bio}'}'),
+                      pressIsMenu: true,
                       onPress: () => showChoices(context, title: f.shown, choices: [
                         Choice('Remove friend', Lucide.userX, () => b.remove(f), danger: true),
                       ]),

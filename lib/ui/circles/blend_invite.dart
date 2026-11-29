@@ -284,6 +284,7 @@ class _InviteCircleListState extends State<InviteCircleList> {
                       icon: AppIcon(g.to.isEmpty ? Lucide.link : Lucide.send, size: 18),
                       label: blendInviteFor(g),
                       hint: Text(blendInviteLine(g)),
+                      pressIsMenu: true,
                       onPress: !edit
                           ? null
                           : () => showChoices(context, title: 'An invite into {blend}'.tf({'blend': h.space.name}), choices: [

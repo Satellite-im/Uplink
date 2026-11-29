@@ -34,6 +34,7 @@ import '../sms.dart';
 import '../sounds.dart';
 import 'channels.dart';
 import 'voice.dart';
+import '../analytics/analytics.dart';
 
 /// Where a conversation's call lines are kept (the username chats, lib/standalone/chats.dart, through the app's calls).
 abstract class CallNotes {
@@ -137,6 +138,7 @@ class FriendCalls {
     final me = _port.myId;
     final peer = _port.peerOf(buddy.id);
     if (me == null || peer == null) return false;
+    Analytics.instance.capture(UsageEvent.callStarted, {'kind': 'friend', 'video': video});
     // A call is a room on one relay: a friend on another would ring and never come into it (whoever asks for the call,
     // not only the conversation's button).
     if (Buddies.instance.apart(buddy)) return false;

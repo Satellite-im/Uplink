@@ -284,6 +284,7 @@ class OriginalLine extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: v.canFlip ? v.flip : null,
       onLongPress: card == null ? null : () => _copy(context, card),
+      onSecondaryTap: card == null ? null : () => _copy(context, card),
       child: Semantics(button: v.canFlip, hint: v.canFlip ? v.word : null, child: line),
     );
   }

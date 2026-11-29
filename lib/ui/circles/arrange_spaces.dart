@@ -85,6 +85,7 @@ class _ArrangeRow extends StatelessWidget {
     final line = [spaceKindTitle(space.kind), if (space.section != null) space.section!].join(' · ');
     return GlacierPressable(
       onPressed: edit ? () => showArrangeSpaceMenu(context, circle, space) : null,
+      onLongPress: edit ? () => showArrangeSpaceMenu(context, circle, space) : null,
       semanticLabel: '${space.name}, $line',
       builder: (context, state) => Container(
         color: state.pressed ? t.color('app-paper-2') : const Color(0x00000000),

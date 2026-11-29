@@ -23,6 +23,7 @@ import 'plugin_note_card.dart';
 import 'ripple_avatar.dart';
 import 'snooze_ui.dart';
 import 'thread.dart' show LinkedText;
+import '../analytics/analytics.dart';
 
 /// Opens [root]'s thread in [room].
 Future<void> openThread(BuildContext context, HangoutRoom room, HangoutMessage root) => push(context, (_) => SpaceThreadScreen(room: room, root: root));
@@ -161,7 +162,10 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
 
   /// Sends the box's words as a reply in this thread. The box is emptied only where the room took them.
   void _send() {
-    if (widget.room.send(_text.text, thread: widget.root.id)) _text.clear();
+    if (widget.room.send(_text.text, thread: widget.root.id)) {
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'space_thread'});
+      _text.clear();
+    }
   }
 
   @override

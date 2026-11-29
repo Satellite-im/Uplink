@@ -138,6 +138,7 @@ List<Widget> computersPane(BuildContext context, SettingsModel m) {
             icon: icon(Lucide.laptop),
             label: c.name,
             hint: Text('${computerLine(c)} · ${connectionLabel(c.mode).toLowerCase()}'),
+            pressIsMenu: true,
             onPress: () => manage(c),
           ),
         SettingRow(

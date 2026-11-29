@@ -139,6 +139,7 @@ class _BlockedListState extends State<BlockedList> {
                     key: ValueKey('blocked-ghost-${b.id}'),
                     icon: Avatar(people: [Person(address: '@${b.username}', name: b.shown)], size: 30),
                     label: b.username.isEmpty ? b.shown : '@${b.username}',
+                    pressIsMenu: true,
                     onPress: () => showChoices(context, title: 'Unblock ${b.username.isEmpty ? b.shown : '@${b.username}'}? They can ask to be friends again.', choices: [
                       Choice('Unblock', Lucide.check, () async {
                         try {
@@ -214,6 +215,7 @@ class _BlockedListState extends State<BlockedList> {
         ),
         label: who.name,
         hint: detail == null ? null : Text(detail),
+        pressIsMenu: true,
         onPress: () => confirmUnblock(context, who, done: _load),
       );
 }

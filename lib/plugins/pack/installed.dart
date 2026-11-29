@@ -25,6 +25,7 @@ import 'manifest.dart';
 import 'pack_plugin.dart';
 import 'review.dart';
 import 'review_keys.dart';
+import '../../analytics/analytics.dart';
 
 /// This device's plugins folder when none is given: on Android the app's own files, on a computer or an iPhone the
 /// folder lib/desktop/main.dart keeps everything else in (GHOST_DESK_DIR's where set). Under flutter test, a fresh
@@ -910,6 +911,7 @@ class InstalledPlugins extends ChangeNotifier {
         if (app == null) return _notLoaded;
         final s = _store[packId];
         if (s == null) return const PackOutcome.failed('not_found', 'It isn\'t on this device.');
+        Analytics.instance.capture(UsageEvent.pluginRemoved, {'plugin': packId});
         if (s.running) _reg.uninstall(registryIdOf(packId));
         // Read before its folder goes: a copy that no longer parses here still names the switches it waited for.
         _forget(app, packId, s.pack != null ? _incomingOf(s.pack) : _incomingIn([for (final v in _versionsOf(packId)) '${_storeDir(packId, v)}/package.ghostplugin']), everything: forget);

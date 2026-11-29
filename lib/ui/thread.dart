@@ -87,6 +87,7 @@ import 'schedule_ui.dart';
 import '../scheduled.dart' show ScheduleTarget;
 import 'translated_card.dart';
 import 'paste_images.dart';
+import '../analytics/analytics.dart';
 
 /// One conversation: its messages oldest at the top, newest by the composer.
 class ThreadScreen extends StatefulWidget {
@@ -600,6 +601,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     final to = _people.map((p) => p.address).toList();
     if (to.isEmpty) return;
     final files = List<String>.of(_attachments);
+    Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'thread', 'files': files.length});
     final pending = body.isEmpty && files.isEmpty ? null : _showPending(body, files: files);
     setState(() => _sending = true);
     HapticFeedback.lightImpact();
@@ -765,6 +767,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// back into a reaction (lib/reactions.dart).
   Future<void> _react(Message m, String emoji) async {
     final mine = (_folded.reactions[m.key] ?? const <Reaction>[]).any((r) => r.by.isEmpty && r.emoji == emoji);
+    Analytics.instance.capture(UsageEvent.reactionAdded, {'chat': 'thread', 'on': !mine});
     HapticFeedback.lightImpact();
     if (!mine) Sounds.instance.play(UiSound.reaction);
     try {
@@ -1104,6 +1107,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// are (lib/friends/file_card.dart; Matt, 2026-11-25: "also allow sending pictures and attachements to ghost
   /// users"). Throws with the reason where they did not go.
   Future<void> _sendFilesToFriend(String address, List<String> picks) async {
+    Analytics.instance.capture(UsageEvent.fileShared, {'chat': 'friend', 'count': picks.length});
     // The files are kept on this device's relay, and a friend who lives on another asks their own for them.
     final friend = _soulsFriend;
     if (friend != null && Buddies.instance.elsewhere(friend)) throw _NotSent('${friend.shown} is on another relay. Pictures and files can only be sent to friends on yours for now');
@@ -1145,6 +1149,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     return GestureDetector(
       key: ValueKey('file-card-${m.key}'),
       onLongPress: () => _messageMenu(m),
+      onSecondaryTap: () => _messageMenu(m),
       child: SpaceChatFiles(
         channel: FileCard.channelOf(card.seed),
         message: HangoutMessage(id: m.key, from: m.outgoing ? 'me' : m.address, name: '', text: '', at: m.date.millisecondsSinceEpoch, files: card.files),
@@ -2209,6 +2214,7 @@ class _Notice extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: onLongPress,
+      onSecondaryTap: onLongPress,
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: t.space(2)),
         child: Center(
@@ -2424,17 +2430,18 @@ class _Bubble extends StatelessWidget {
     // Where the bubble is on the screen goes with the long press, so what it brings up sits beside the bubble.
     final held = bubble;
     bubble = Builder(
-      builder: (at) => GestureDetector(
-        onLongPress: () {
+      builder: (at) {
+        void menu() {
           final box = at.findRenderObject();
           // Measured against the pane the conversation is in, which is where what it brings up is drawn: beside
           // the list (lib/ui/shell.dart) that is not the whole window.
           final pane = Navigator.of(at).context.findRenderObject();
           if (box is RenderBox && box.hasSize) onLongPress(box.localToGlobal(Offset.zero, ancestor: pane) & box.size);
-        },
-        onTap: ink0 ? onReveal : onTapFailed,
-        child: held,
-      ),
+        }
+
+        // A mouse's other button on it is the long press (a computer's window, a phone with a mouse).
+        return GestureDetector(onLongPress: menu, onSecondaryTap: menu, onTap: ink0 ? onReveal : onTapFailed, child: held);
+      },
     );
     if (sent.bubble != null && sent.bubble != BubbleEffect.invisibleInk) {
       bubble = BubbleEntrance(effect: sent.bubble!, play: playEntrance, child: bubble);

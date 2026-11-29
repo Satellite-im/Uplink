@@ -54,10 +54,12 @@
 <link rel="stylesheet" href="/mock/calls3d.css">
 <link rel="stylesheet" href="/mock/pair3d.css">
 <link rel="stylesheet" href="/mock/inbox.css">
+<link rel="stylesheet" href="/mock/blends.css">
 <script src="/mock/mock.js" defer></script>
 <script src="/mock/hero.js" defer></script>
 <script src="/mock/features.js" defer></script>
 <script src="/mock/inbox.js" defer></script>
+<script src="/mock/blends.js" defer></script>
 <style>
   /* --- hero: always night --- */
   .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--u-rule); }
@@ -1181,6 +1183,77 @@
         <li><span><b>Pair with your phone.</b> On your phone open Settings › Computers and scan the code the computer shows.</span></li>
         <li><span><b>That's it.</b> Both keep themselves up to date.</span></li>
       </ol>
+    </div>
+  </div>
+</section>
+
+<section id="blends">
+  <div class="head">
+    <div class="u-wrap u-center">
+      <span class="u-kicker">Blends</span>
+      <h2 class="u-h2">Several circles, <em>one room.</em></h2>
+      <p class="u-sub">Open any space to blend and invite other circles with a code, up to eight in all. Everyone shares one chat and one call, each message tagged with the circle it came from, and each circle keeps the rest of its spaces to itself.</p>
+    </div>
+  </div>
+  <div class="u-wrap after-head">
+    <!-- Blends (lib/circles/blend.dart), drawn as the blend's own mark (site/mock/blends.css and blends.js): three
+         circles of red, green and blue light, apart, then drawn together, white where all three meet. The host
+         opens a space to blend and hands its invite to each circle in turn; once they are in, the phone beside
+         them has the blend's chat as the app draws it, each name with its circle's pill. Matt, 2026-11-29: "Add a
+         new section with graphics and animations explaining blends". The script plays it through; the markup is
+         the still picture. -->
+    <div class="bl" data-blend data-merged data-blend-on data-call data-own>
+      <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+        <!-- BlendMarkPainter: three circles round a centre, each reaching it, added together as light. -->
+        <symbol id="bl-mark" viewBox="0 0 24 24"><g style="isolation:isolate"><circle cx="12" cy="8.17" r="6.96" fill="#ff2d2d" style="mix-blend-mode:screen"/><circle cx="8.27" cy="14.64" r="6.96" fill="#2dff5a" style="mix-blend-mode:screen"/><circle cx="15.73" cy="14.64" r="6.96" fill="#2d6bff" style="mix-blend-mode:screen"/></g></symbol>
+      </defs></svg>
+      <ol class="bl-steps"><li>Open a space to blend</li><li>Invite circles with a code</li><li>One chat, one call</li><li>Each circle keeps its own</li></ol>
+      <div class="bl-board u-sticker u-stars u-night">
+        <div class="bl-lights" aria-hidden="true">
+          <span class="bl-disc is-in" data-c="r"></span>
+          <span class="bl-disc is-in" data-c="g"></span>
+          <span class="bl-disc is-in" data-c="b"></span>
+          <div class="bl-label" data-c="r">
+            <span class="bl-faces"><i>MC</i><i>R</i><i>You</i></span>
+            <b>Night Owls</b>
+            <span class="bl-tag js-tag">Host</span>
+          </div>
+          <ul class="bl-own bl-own--r" data-c="r" style="--h: var(--bl-hr)"><li><svg class="u-i"><use href="#i-lock"/></svg>Movie picks</li><li><svg class="u-i"><use href="#i-lock"/></svg>Admins</li></ul>
+          <div class="bl-label" data-c="g">
+            <span class="bl-faces"><i>KM</i><i>AK</i></span>
+            <b>Synth Club</b>
+            <span class="bl-tag js-tag"></span>
+            <ul class="bl-own"><li><svg class="u-i"><use href="#i-lock"/></svg>Patches</li><li><svg class="u-i"><use href="#i-lock"/></svg>Gear swap</li></ul>
+          </div>
+          <div class="bl-label" data-c="b">
+            <span class="bl-faces"><i>LN</i><i>SR</i></span>
+            <b>Pixel Guild</b>
+            <span class="bl-tag js-tag"></span>
+            <ul class="bl-own"><li><svg class="u-i"><use href="#i-lock"/></svg>Sprites</li><li><svg class="u-i"><use href="#i-lock"/></svg>Game night</li></ul>
+          </div>
+          <span class="bl-hub"><svg><use href="#bl-mark"/></svg>Friday hang</span>
+          <span class="bl-code"><svg class="u-i"><use href="#i-link"/></svg>Invite into Friday hang</span>
+        </div>
+        <div class="bl-phone" aria-hidden="true" inert>
+          <div class="bl-ph-head">
+            <span class="bl-ph-mark"><svg class="is-space"><use href="/mock/icons.svg#message-circle"/></svg><svg class="is-blend"><use href="#bl-mark"/></svg></span>
+            <span class="bl-ph-title"><b>Friday hang</b><small class="js-sub">Blend · Night Owls + Synth Club + Pixel Guild</small></span>
+          </div>
+          <div class="bl-call">
+            <span class="bl-faces"><i data-h="r">MC</i><i data-h="g">KM</i><i data-h="b">LN</i><i data-h="g">AK</i><i data-h="b">SR</i></span>
+            <span><i class="bl-live"></i>5 in voice</span>
+            <span class="bl-join">Join</span>
+          </div>
+          <div class="bl-thread js-thread">
+            <div class="bl-msg" data-h="r"><span class="bl-who">Maya Chen <span class="bl-pill">Night Owls</span></span><span class="bl-bubble">Starting the movie in 10, hop in</span></div>
+            <div class="bl-msg" data-h="g"><span class="bl-who">Kofi Mensah <span class="bl-pill">Synth Club</span></span><span class="bl-bubble">bringing the synth for the intermission 🎹</span></div>
+            <div class="bl-msg" data-h="b"><span class="bl-who">Lena Novak <span class="bl-pill">Pixel Guild</span></span><span class="bl-bubble">first time in here, hi everyone!</span></div>
+            <div class="bl-msg bl-msg--out" data-h="r"><span class="bl-pill">Night Owls</span><span class="bl-bubble">Saving you all a seat</span></div>
+          </div>
+          <div class="bl-composer">Message Friday hang</div>
+        </div>
+      </div>
+      <p class="bl-foot"><svg class="u-i"><use href="#i-lock"/></svg>A blend's chat and call are sealed under a key of their own. No circle gets another's keys or spaces, and taking a circle out makes a new key.</p>
     </div>
   </div>
 </section>

@@ -28,6 +28,7 @@ import 'drawer_head.dart' show DrawerHead;
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'settings_panes.dart' show appVersion;
 import '../l10n/words.dart';
+import '../analytics/analytics.dart';
 
 /// Share feedback (Matt, 2026-11-19: "add a "share feedback" button hovering in the topbar of the app it should be a
 /// simple form which allows the user to upload screenshots and explain a bug, suggest a feature or a few other options
@@ -42,6 +43,7 @@ typedef FeedbackSend = Future<String> Function(FeedbackReport report);
 /// are signed with, to the relay the app is on; and where that is a relay of someone's own that takes no feedback, to
 /// Uplink's instead ([sendFeedbackOrOurs]).
 Future<String> sendFeedbackLive(FeedbackReport report) {
+  Analytics.instance.capture(UsageEvent.feedbackSent, {'type': report.type.wire});
   final hub = Net.instance.hub;
   final signer = hub?.signer ?? Voice.instance.signer;
   if (signer == null) return Future.error(FeedbackError('Couldn\'t reach the server. Try again in a moment.'));

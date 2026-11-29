@@ -19,6 +19,7 @@ import '../platform_info.dart';
 import '../plugins/pack/pack.dart' show InstalledPlugins, PackIssue, PackLimits, PackRevocation, packHere, packIdPattern, sha256Hex;
 import '../web/http.dart' show pageHttp;
 import 'market_models.dart';
+import '../analytics/analytics.dart';
 
 /// Whether [hubUrl] is Uplink's own relay: its host is gogho.st or ghost-sms.com.
 bool marketIsOwn(String hubUrl) {
@@ -125,6 +126,7 @@ class MarketApi {
   /// Route 7: the report's id. Signed with [signer] where given (the person's hub key, or their spaces' where they have
   /// no hub), else this api's.
   Future<String> report(PluginReport r, {NetSigner? signer}) async {
+    Analytics.instance.capture(UsageEvent.reportSent, {'what': 'plugin'});
     final j = await _json('POST', const ['report'], body: r.toJson(), signer: signer ?? this.signer, who: _reporting);
     return _text(j['id']);
   }

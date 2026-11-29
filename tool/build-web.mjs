@@ -62,6 +62,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { APP_HUB, connectFor, goodHub, pageWithHub, policyOf } from './lib/web_site.mjs';
+import { posthogDefine } from './telegram-defines.mjs';
 import { checkArgon2 } from './web/check-argon2.mjs';
 import { engineFonts, fontsDir, present } from './web/fallback-fonts.mjs';
 
@@ -109,7 +110,7 @@ if (existsSync(join(ROOT, 'extension', 'node_modules', '@noble', 'hashes'))) {
 const version = /^version:\s*(\S+?)\+(\d+)/m.exec(readFileSync(join(ROOT, 'pubspec.yaml'), 'utf8'));
 const built = spawnSync(
   'flutter',
-  ['build', 'web', '-t', 'lib/web/main.dart', profile ? '--profile' : '--release', '--no-web-resources-cdn', '--csp', '--pwa-strategy=none', '--no-wasm-dry-run', `--base-href=${base}`, ...(hub ? [`--dart-define=GHOST_WEB_HUB=${hub}`] : []), `--dart-define=GHOST_WEB_CALLS=${withCalls}`, `--dart-define=GHOST_WEB_FILES=${withFiles}`, '-o', out],
+  ['build', 'web', '-t', 'lib/web/main.dart', profile ? '--profile' : '--release', '--no-web-resources-cdn', '--csp', '--pwa-strategy=none', '--no-wasm-dry-run', `--base-href=${base}`, ...(hub ? [`--dart-define=GHOST_WEB_HUB=${hub}`] : []), `--dart-define=GHOST_WEB_CALLS=${withCalls}`, `--dart-define=GHOST_WEB_FILES=${withFiles}`, ...posthogDefine(), '-o', out],
   { cwd: ROOT, stdio: 'inherit' },
 );
 if (built.status !== 0) fail('flutter build web failed.');

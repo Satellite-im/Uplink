@@ -41,6 +41,7 @@ import 'invite_word.dart';
 import 'slow_mode.dart';
 import 'welcome.dart';
 import '../invites/link_relay.dart';
+import '../analytics/analytics.dart';
 
 export 'slow_mode.dart';
 export 'welcome.dart';
@@ -363,6 +364,7 @@ class Circles extends ChangeNotifier {
   Future<Circle?> make({required String name, String? hue, String icon = 'users', String? picture, List<CircleSpace>? spaces}) async {
     final s = signer;
     if (s == null) return null;
+    Analytics.instance.capture(UsageEvent.circleCreated, {'spaces': spaces?.length ?? 0});
     final owner = NetCrypto.hex(s.publicKey);
     final seed = NetCrypto.hex(NetCrypto.randomBytes(32));
     final first = CircleManifest(
@@ -503,6 +505,19 @@ class Circles extends ChangeNotifier {
           spaces: seed == null ? null : [for (final s in m.spaces) s.seed == seed ? s.copyWith(extra: {...s.extra, 'rdo': true}) : s],
           extra: m.withSystemSpace(seed),
         ));
+  }
+
+  /// Makes [seed] the space where [c]'s newcomers are greeted (null: none).
+  Future<bool> setGreetSpace(Circle c, String? seed) {
+    if (!can(c, CirclePerm.circle) || (seed != null && c.space(seed) == null)) return Future.value(false);
+    return _publish(c, (m) => m.next(extra: m.withGreetSpace(seed)));
+  }
+
+  /// Who [c]'s greeting space asks this device's person to welcome, oldest first: each join heard since this device
+  /// came into the circle (lib/circles/welcome.dart greetSpace).
+  List<CircleSystemNote> greetingsIn(Circle c) {
+    final since = _joinedAt[c.seed] ?? 0;
+    return [for (final n in _notes[c.seed] ?? const <CircleSystemNote>[]) if (n.kind == SystemNoteKind.joined && n.at > since) n];
   }
 
   /// Whether [space] is a read-only space of its circle.
@@ -852,6 +867,7 @@ class Circles extends ChangeNotifier {
   Circle? joinLink(String link) {
     final c = Circle.fromLink(link);
     if (c == null) return null;
+    Analytics.instance.capture(UsageEvent.circleJoined, {'via': 'link'});
     // An invite from a friend may have named another owner: the link is the one to go by.
     final waiting = inviteFor(c.seed);
     return join(waiting != null && waiting.circle.owner == c.owner ? (waiting.circle.merged(c.manifest) ?? waiting.circle) : c);
@@ -910,6 +926,7 @@ class Circles extends ChangeNotifier {
 
   /// Leaves [c]: off this device and its phone or computer. Its link brings it back.
   Future<void> leave(Circle c) async {
+    Analytics.instance.capture(UsageEvent.circleLeft);
     _markGone(c.seed);
     all = [for (final x in all) if (x.seed != c.seed) x];
     final room = _rooms.remove(c.seed);
@@ -926,6 +943,7 @@ class Circles extends ChangeNotifier {
   Circle? acceptInvite([String? seed]) {
     final i = seed == null ? invite : inviteFor(seed);
     if (i == null) return null;
+    Analytics.instance.capture(UsageEvent.circleJoined, {'via': 'invite'});
     _setInvites([for (final x in invites) if (x.seed != i.seed) x], tell: false);
     return join(i.circle);
   }

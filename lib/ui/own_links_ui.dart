@@ -87,6 +87,7 @@ class _OwnLinksSectionState extends State<OwnLinksSection> {
                 icon: AppIcon(Lucide.link, size: 18),
                 label: l.label,
                 hint: Text(l.short),
+                pressIsMenu: true,
                 onPress: () => showChoices(context, title: '${l.label}\n${l.address}', choices: [
                   Choice('Remove this link', Lucide.trash2, () => _keep([for (final x in me.ownLinks) if (x != l) x]), danger: true),
                 ]),

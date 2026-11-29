@@ -764,7 +764,7 @@ class StoreDrive implements SyncDrive {
     var t = store.transfers.where((t) => t.up && !t.chat && t.path == local && t.space.seed == channel.seed && (t.state == TransferState.queued || t.state == TransferState.running)).firstOrNull;
     if (t == null) {
       final before = store.transfers.length;
-      store.upload(channel, [local], folder: folder);
+      store.upload(channel, [local], folder: folder, synced: true);
       if (store.transfers.length == before) throw const SyncSkip('can\'t be read or written');
       t = store.transfers.last;
     }

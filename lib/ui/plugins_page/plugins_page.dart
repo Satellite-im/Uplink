@@ -237,6 +237,20 @@ class _PluginsPageState extends State<PluginsPage> {
     _registry.setOn(p, store, false);
   }
 
+  /// A card held, or pressed with a mouse's other button (Matt, 2026-11-29: "add right click and press and hold
+  /// context menus everywhere it makes sense"): its page, Add or Remove as its page has them, and Report for one from
+  /// the Marketplace.
+  void _cardMenu(GhostPlugin p) {
+    final on = _isOn(p, AppStore(AppState.of(context)));
+    final add = _addOf(p);
+    showChoices(context, title: p.name, choices: [
+      Choice('Open', Lucide.externalLink, () => _openPlugin(p)),
+      if (!on && add != null) Choice('Add', Lucide.plus, add),
+      if (on || p is StuckPackPlugin) Choice('Remove', Lucide.trash2, () => _switch(p, false), danger: true),
+      if (p is ListingPlugin || p.source == PluginSource.reviewed) Choice('Report', Lucide.flag, () => unawaited(reportPlugin(context, p, market: widget.market))),
+    ]);
+  }
+
   /// A card pressed: with room its page stands beside the shelves (pressed again, it closes); otherwise it opens over
   /// them.
   void _openPlugin(GhostPlugin plugin) {
@@ -468,6 +482,7 @@ class _PluginsPageState extends State<PluginsPage> {
             added: _isOn(p, store),
             onAdd: _addOf(p),
             onOpen: () => _openPlugin(p),
+            onMenu: () => _cardMenu(p),
             wide: wide,
             selected: _open == p.id && wide && (p is ListingPlugin) == _openListing,
             adding: p is ListingPlugin && (m?.adding(p.pack.id) ?? false),
@@ -598,7 +613,7 @@ class _PluginsPageState extends State<PluginsPage> {
     if (shelf == null) {
       if (featured.isNotEmpty) {
         final featuredCards = [
-          for (final p in featured) FeaturedPluginCard(plugin: p, added: _registry.isOn(p, store), onAdd: () => _add(p), onOpen: () => _openPlugin(p)),
+          for (final p in featured) FeaturedPluginCard(plugin: p, added: _registry.isOn(p, store), onAdd: () => _add(p), onOpen: () => _openPlugin(p), onMenu: () => _cardMenu(p)),
         ];
         // Tall enough for a pitch of three or four lines under the name, whole.
         final height = t.lenOf(isBevelChrome(t) ? '13rem' : '14.5rem');

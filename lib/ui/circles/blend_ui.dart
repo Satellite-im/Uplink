@@ -424,6 +424,7 @@ class BlendDrawerList extends StatelessWidget {
                   label: 'Writing as',
                   hint: const Tr('You\'re in more than one of this blend\'s circles'),
                   value: Text(from.name),
+                  pressIsMenu: true,
                   onPress: () => then((c) => pickBlendCircle(c, channel, circles: circles)),
                 ),
               ]),
@@ -454,6 +455,7 @@ class BlendDrawerList extends StatelessWidget {
                     label: out ? 'Remove it from the list'.t : 'Leave the blend'.t,
                     hint: Text(out ? 'It goes from the circle\'s list'.t : 'It goes from the circle\'s list. The others carry on.'.t),
                     value: Text(g.circle.name),
+                    pressIsMenu: !out,
                     onPress: () => then((c) => out ? unawaited(leaveBlend(c, g.circle, seed, circles: circles)) : confirmLeaveBlend(c, g.circle, channel.name, seed, circles: circles)),
                   ),
                 ]),
@@ -617,6 +619,7 @@ class BlendSection extends StatelessWidget {
               icon: AppIcon(Lucide.logOut, size: 18),
               label: out ? 'Remove it from the list' : 'Leave the blend',
               hint: Text(out ? 'It goes from the circle\'s list'.t : 'It goes from the circle\'s list. The others carry on.'.t),
+              pressIsMenu: !out,
               onPress: () => out ? unawaited(leaveBlend(context, circle, space.seed)) : confirmLeaveBlend(context, circle, space.name, space.seed),
             ),
         ],
@@ -676,6 +679,7 @@ class BlendSection extends StatelessWidget {
             icon: GlacierScope(attrs: {'hue': g.hue}, child: Builder(builder: (context) => Container(width: 10, height: 10, decoration: BoxDecoration(color: settingsHue(context.tokens), shape: BoxShape.circle)))),
             label: g.name,
             hint: const Tr('In the blend'),
+            pressIsMenu: true,
             onPress: !edit
                 ? null
                 : () => showChoices(context, title: '${g.name} · ${space.name}', choices: [
@@ -689,6 +693,7 @@ class BlendSection extends StatelessWidget {
             icon: AppIcon(g.to.isEmpty ? Lucide.link : Lucide.send, size: 18),
             label: blendInviteFor(g),
             hint: Text(blendInviteLine(g)),
+            pressIsMenu: true,
             onPress: !edit
                 ? null
                 : () => showChoices(context, title: 'An invite into {blend}'.tf({'blend': space.name}), choices: [

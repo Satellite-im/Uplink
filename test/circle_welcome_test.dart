@@ -209,6 +209,27 @@ void main() {
     await room.close();
   });
 
+  test('the greeting space: set by whoever may change the circle, and it asks for a welcome for each join heard since', () async {
+    final circles = Circles.instance;
+    expect(held().manifest.greetSpace, isNull);
+    expect(await circles.setGreetSpace(held(), 'ff' * 32), isFalse, reason: 'not one of its spaces');
+    expect(await circles.setGreetSpace(held(), general.seed), isTrue);
+    expect(held().manifest.greetSpace, general.seed);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    circles.heardJoined(held(), admin.id, 'Maya Chen', now - const Duration(days: 1).inMilliseconds);
+    expect(circles.greetingsIn(held()), isEmpty, reason: 'a join from before this device came in is old news');
+    circles.heardJoined(held(), member.id, 'Sam Rivera', now + 1000);
+    circles.heardJoined(held(), member.id, 'Sam Rivera', now + 2000);
+    expect(circles.greetingsIn(held()).map((n) => n.name), ['Sam Rivera'], reason: 'each newcomer once');
+    await circles.grantAdmin(held(), member.id);
+    expect(circles.greetingsIn(held()).map((n) => n.kind), [SystemNoteKind.joined], reason: 'only joins');
+    expect(await circles.setGreetSpace(held(), null), isTrue);
+    expect(held().manifest.greetSpace, isNull);
+    // A member who can't change the circle can't set it.
+    circles.signerOverride = KeysSigner(NetKeys.generate());
+    expect(await circles.setGreetSpace(held(), general.seed), isFalse);
+  });
+
   test('the system space\'s notes: joins heard, removals and admins made or taken away', () async {
     final circles = Circles.instance;
     circles.noteSeen(held(), {member.id: 'Sam Rivera', admin.id: 'Maya Chen'});

@@ -76,6 +76,8 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   // a look of your own is marked. After Runestone's, so its own notes keep the scroll.
   (['textures', 'four looks'], Lucide.palette),
   (['ai model'], Lucide.wandSparkles),
+  // The Wallet plugin and what it holds (lib/wallet).
+  (['wallet', 'usdc'], LucideMore.wallet),
   (['language'], LucideMore.languages),
   (['fixes'], Lucide.listChecks),
   (['replies on'], LucideMore.reply),

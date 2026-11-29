@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/gestures.dart' show TapGestureRecognizer;
+import 'package:flutter/gestures.dart' show TapGestureRecognizer, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -245,6 +245,35 @@ void main() {
     expect(inboxCode(chat('Login code: 48213', service: false)), isNull, reason: 'a person\'s chat');
     expect(inboxCode(chat('Login code: 48213', mine: true)), isNull);
     expect(inboxCode(chat('Welcome to Telegram')), isNull);
+  });
+
+  // A mouse can't slide a row: its other button has what the slides do (Matt, 2026-11-29: "Yes, right-click only").
+  // A finger held on the row still opens the chat, as he asked on 2026-11-15.
+  testWidgets('a chat pressed with the mouse\'s other button has a menu that pins and archives it; held, it opens', (tester) async {
+    final sheet = await loadSheet(tester);
+    telegram.listStore = AppState();
+    await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
+    await settle(tester);
+    await tester.tap(find.text('Sam Rivera'), buttons: kSecondaryButton);
+    await settle(tester);
+    expect(find.text('Pin'), findsOneWidget);
+    expect(find.text('Archive'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    await tester.tap(find.text('Pin'));
+    await settle(tester);
+    expect(telegram.localList('pinned'), {'30'});
+    await tester.tap(find.text('Sam Rivera'), buttons: kSecondaryButton);
+    await settle(tester);
+    expect(find.text('Unpin'), findsOneWidget);
+    await tester.tap(find.text('Archive'));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(telegram.archivedChats.map((c) => c.title), ['Sam Rivera']);
+    // Held: no menu, the chat itself.
+    await tester.longPress(find.text('Weekend crew'));
+    await settle(tester);
+    expect(find.text('Archive'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the filters sort Telegram\'s and Signal\'s chats as they sort texts: a kind hidden from Messages hides a chat of it too', (tester) async {

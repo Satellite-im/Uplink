@@ -176,6 +176,32 @@ void main() {
     await tester.runAsync(room.close);
   });
 
+  testWidgets('the greeting space: a line for each newcomer asks for a welcome, and Wave sends one, once', (tester) async {
+    owner = NetKeys.generate();
+    admin = NetKeys.generate();
+    member = NetKeys.generate();
+    final h = await SpaceHarness.load(tester);
+    var c = await join(tester, member);
+    final m = (await tester.runAsync(() => _sign(c.manifest.next(extra: c.manifest.withGreetSpace(general.seed)), owner)))!;
+    Circles.instance.join(Circle(seed: c.seed, owner: c.owner, manifest: m));
+    c = Circles.instance.bySeed(c.seed)!;
+    expect(c.manifest.greetSpace, general.seed);
+    final riley = NetKeys.generate().id;
+    final soon = DateTime.now().millisecondsSinceEpoch + 60000;
+    Circles.instance.heardJoined(c, riley, 'Riley', soon);
+    final room = await roomOf(c, general, member, 'Sam Rivera', [HangoutMessage(id: 'g1', from: admin.id, name: 'Maya Chen', text: 'Morning, owls', at: soon - 30000)]);
+    for (final dark in [true, false]) {
+      await h.shoot(tester, GhostPage(title: '# general', body: HangoutChat(room: room)), 'circle-welcome-greet-phone', dark: dark);
+    }
+    expect(find.text('Riley just joined. Say hello!'), findsOneWidget);
+    expect(find.text('Riley joined the circle'), findsNothing, reason: 'the system space\'s own line is not this one');
+    await tester.tap(find.byKey(ValueKey('greet-wave-$riley')));
+    await settle(tester);
+    expect(room.timeline.map((x) => x.text), contains('Welcome, Riley! 👋'));
+    expect(find.byKey(ValueKey('greet-wave-$riley')), findsNothing, reason: 'waved once');
+    await tester.runAsync(room.close);
+  });
+
   group('settings', () {
     late TokenSheet sheet;
 

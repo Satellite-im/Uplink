@@ -97,10 +97,13 @@ Widget inboxMark(InboxNetwork network, {double size = 18, bool badge = false}) =
 
 /// One chat in the list: drawn as a conversation is, so the tab reads like the rest of the app.
 class InboxChatRow extends StatelessWidget {
-  const InboxChatRow({super.key, required this.chat, required this.onPress, this.onLongPress, this.selected = false});
+  const InboxChatRow({super.key, required this.chat, required this.onPress, this.onLongPress, this.onMenu, this.selected = false});
   final InboxChat chat;
   final VoidCallback onPress;
   final VoidCallback? onLongPress;
+
+  /// A mouse's other button on the row, and only that: the chat's menu.
+  final VoidCallback? onMenu;
   final bool selected;
 
   @override
@@ -117,7 +120,7 @@ class InboxChatRow extends StatelessWidget {
     );
     final network = Inbox.instance.named(chat.network);
     // Its network's mark on the corner of the face, so a Telegram or Bluesky chat among the texts says what it is.
-    return ConversationRow(conversation: c, selected: selected, onPress: onPress, onLongPress: onLongPress ?? onPress, badge: network == null ? null : inboxMark(network, size: 20, badge: true));
+    return ConversationRow(conversation: c, selected: selected, onPress: onPress, onLongPress: onLongPress ?? onPress, onSecondary: onMenu, badge: network == null ? null : inboxMark(network, size: 20, badge: true));
   }
 }
 
@@ -487,6 +490,19 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
         final myId = group ? list.where((m) => m.mine && m.senderId.isNotEmpty).firstOrNull?.senderId ?? '' : '';
         final (mineBg, mineInk) = myBubble(t, app);
         // The window is named for the chat while it is open (lib/ui/window_title.dart).
+        // What the name brings up, held down or pressed with a mouse's other button: a group's drawer, or one to one
+        // Block or Unblock, on the network itself (lib/ui/blocking.dart).
+        final VoidCallback? titleMenu = chat?.group == true
+            ? () {
+                HapticFeedback.mediumImpact();
+                showGroupDrawer(context, _n, widget.chatId);
+              }
+            : chat != null && !chat.service && _n.canBlock
+                ? () {
+                    HapticFeedback.mediumImpact();
+                    showPersonBlock(context, BlockTarget.network(_n, widget.chatId, chat.title));
+                  }
+                : null;
         return WindowTitle(name: chat?.title ?? _n.name, child: GhostPage(
           title: chat?.title ?? _n.name,
           // Laid out as a conversation of texts' header is (lib/ui/thread.dart): the face, the name, a line under it;
@@ -496,18 +512,9 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
           // holding on the group name"): its details, people and rules, changed on the network itself.
           titleWidget: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onLongPress: chat?.group == true
-                ? () {
-                    HapticFeedback.mediumImpact();
-                    showGroupDrawer(context, _n, widget.chatId);
-                  }
-                // One to one: Block or Unblock, on the network itself (lib/ui/blocking.dart).
-                : chat != null && !chat.service && _n.canBlock
-                    ? () {
-                        HapticFeedback.mediumImpact();
-                        showPersonBlock(context, BlockTarget.network(_n, widget.chatId, chat.title));
-                      }
-                    : null,
+            onLongPress: titleMenu,
+            // A mouse's other button on the name, where a finger is held on it.
+            onSecondaryTap: titleMenu,
             child: Row(children: [
             SizedBox.square(
               dimension: t.lenOf('2.1rem'),
@@ -740,6 +747,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                             ? _InboxLine(key: ValueKey(m.id), network: _n, chatId: widget.chatId, message: m, first: newRun, myId: myId, onMenu: () => _messageMenu(m), onReact: (emoji) => _react(m, emoji), onEditedTap: () => _showOriginal(m))
                             : GestureDetector(
                         onLongPress: () => _messageMenu(m),
+                        onSecondaryTap: () => _messageMenu(m),
                         child: _InboxBubble(key: ValueKey(m.id), network: _n, chatId: widget.chatId, message: m, first: firstOfRun, last: lastOfRun, mineBg: mineBg, mineInk: mineInk, onReactionsTap: () => _messageMenu(m), onEditedTap: () => _showOriginal(m)),
                       )),
                     ]);

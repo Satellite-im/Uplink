@@ -67,8 +67,11 @@ class SpaceGroupRow extends StatelessWidget {
     final folded = groups.folded(heading.id);
     final d = heading.discord;
     final problem = d == null ? null : DiscordServers.instance.stateOf(d).problem;
+    void menu() => d != null ? _discordMenu(context, d) : _groupMenu(context, heading);
     return GlacierPressable(
       onPressed: () => groups.fold(heading.id, !folded),
+      // Its menu from the heading itself, held or pressed with a mouse's other button, as well as from its dots.
+      onLongPress: menu,
       semanticLabel: '${heading.name}, ${heading.count} ${heading.count == 1 ? 'space' : 'spaces'}, ${folded ? 'folded' : 'open'}',
       builder: (context, state) => Padding(
         padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(4), t.space(2), t.space(1)),
@@ -90,7 +93,7 @@ class SpaceGroupRow extends StatelessWidget {
             style: pageText(t, t.fontSize('xs'), color: problem != null ? t.colorOf('#dd3a30') : (heading.live > 0 ? t.colorOf('#2fb35a') : t.color('app-ink-3'))),
           ),
           const Spacer(),
-          IconTap(icon: Lucide.ellipsis, label: '${heading.name} options', size: 18, onPressed: () => d != null ? _discordMenu(context, d) : _groupMenu(context, heading)),
+          IconTap(icon: Lucide.ellipsis, label: '${heading.name} options', size: 18, onPressed: menu),
         ]),
       ),
     );

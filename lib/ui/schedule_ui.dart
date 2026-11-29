@@ -210,6 +210,7 @@ class _ScheduledRow extends StatelessWidget {
     return GlacierPressable(
       key: ValueKey('scheduled-${message.id}'),
       onPressed: () => unawaited(_menu(context)),
+      onLongPress: () => unawaited(_menu(context)),
       semanticLabel: 'Scheduled for ${scheduleWhen(message.when)}: ${message.text}',
       builder: (context, state) => Container(
         margin: EdgeInsets.only(bottom: t.space(1)),

@@ -84,7 +84,7 @@ class HostLine extends StatelessWidget {
         textAlign: centred ? TextAlign.center : TextAlign.start,
       ),
     );
-    return onLongPress == null ? line : GestureDetector(behavior: HitTestBehavior.opaque, onLongPress: onLongPress, child: line);
+    return onLongPress == null ? line : GestureDetector(behavior: HitTestBehavior.opaque, onLongPress: onLongPress, onSecondaryTap: onLongPress, child: line);
   }
 }
 

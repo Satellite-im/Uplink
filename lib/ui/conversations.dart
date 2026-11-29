@@ -1,3 +1,4 @@
+import 'group_drawer.dart' show showGroupDrawer;
 import 'blocking.dart';
 import '../friends/file_card.dart';
 import '../snooze.dart';
@@ -1368,6 +1369,18 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                       chat: chat,
                       selected: besideChat == 'inbox:${chat.network}:${chat.id}',
                       onPress: () => openInboxChat(context, network, chat),
+                      // A mouse can't slide the row as a finger does: its other button has what the slides do, and
+                      // the chat's own menu besides. A finger's hold still opens the chat (Matt, 2026-11-15: "Don't
+                      // use a press and hold menu on telegram chats"; 2026-11-29: "Yes, right-click only").
+                      onMenu: () => showChoices(context, title: chat.title, choices: [
+                        Choice('Open', LucideMore.messageCircle, () => openInboxChat(context, network, chat)),
+                        if (chat.unread > 0) Choice('Mark as read', Lucide.checkCheck, () => network.markRead(chat.id)),
+                        Choice(pinned ? 'Unpin' : 'Pin', pinned ? Lucide.pinOff : Lucide.pin, () => network.pin(chat.id, !pinned)),
+                        Choice(widget.archived ? 'Unarchive' : 'Archive', widget.archived ? Lucide.archiveRestore : Lucide.archive, () => network.archive(chat.id, !widget.archived)),
+                        if (chat.group) Choice('Group details', Lucide.users, () => showGroupDrawer(context, network, chat.id)),
+                        if (!chat.group && !chat.service && network.canBlock) Choice('Block', Lucide.ban, () => showPersonBlock(context, BlockTarget.network(network, chat.id, chat.title)), danger: true),
+                        Choice('Delete', Lucide.trash2, () => confirmInboxDelete(context, network, chat), danger: true),
+                      ]),
                     ),
             );
           }
@@ -1743,7 +1756,7 @@ class _RcsNotice extends StatelessWidget {
 /// One conversation in the list: its face, its name, its last words and when. The Mac's list (lib/desktop) draws its
 /// rows with it too.
 class ConversationRow extends StatelessWidget {
-  const ConversationRow({super.key, required this.conversation, required this.onPress, required this.onLongPress, this.selecting = false, this.selected = false, this.summary, this.badge, this.unreadCount, this.live, this.face, this.timed = true, this.mentioned = false});
+  const ConversationRow({super.key, required this.conversation, required this.onPress, required this.onLongPress, this.onSecondary, this.selecting = false, this.selected = false, this.summary, this.badge, this.unreadCount, this.live, this.face, this.timed = true, this.mentioned = false});
   final Conversation conversation;
 
   /// Its face at a size, in place of the people's: a circle's own (the Circles tab draws its circles as conversations,
@@ -1772,6 +1785,10 @@ class ConversationRow extends StatelessWidget {
   final VoidCallback onPress;
   final VoidCallback onLongPress;
 
+  /// A mouse's other button, where it is not the long press: a network's chat, which a finger slides and does not
+  /// hold (Matt, 2026-11-15), has a menu for a mouse alone (2026-11-29).
+  final VoidCallback? onSecondary;
+
   /// Several conversations are being chosen: the face gives way to a tick, and a tap chooses.
   final bool selecting;
   final bool selected;
@@ -1786,7 +1803,7 @@ class ConversationRow extends StatelessWidget {
     return GestureDetector(
       onLongPress: onLongPress,
       // A press with the other button, as a computer's lists have it, where a phone has a long press.
-      onSecondaryTap: onLongPress,
+      onSecondaryTap: onSecondary ?? onLongPress,
       child: GlacierPressable(
         onPressed: onPress,
         semanticLabel: selecting ? '${c.title}, ${selected ? 'selected' : 'not selected'}' : null,
@@ -1929,7 +1946,7 @@ class ConversationRow extends StatelessWidget {
     final d = DialupColors.of(t);
     return GestureDetector(
       onLongPress: onLongPress,
-      onSecondaryTap: onLongPress,
+      onSecondaryTap: onSecondary ?? onLongPress,
       child: GlacierPressable(
         onPressed: onPress,
         semanticLabel: selecting ? '${c.title}, ${selected ? 'selected' : 'not selected'}' : null,

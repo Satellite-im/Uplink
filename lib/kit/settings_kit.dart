@@ -499,6 +499,8 @@ class SettingRow extends StatelessWidget implements PaneRow {
     this.control,
     this.value,
     this.onPress,
+    this.onMenu,
+    this.pressIsMenu = false,
     this.layout = SettingRowLayout.trailing,
     this.disabled = false,
     this.disabledReason,
@@ -525,6 +527,15 @@ class SettingRow extends StatelessWidget implements PaneRow {
 
   /// Makes the whole row the button; a chevron appears by itself.
   final VoidCallback? onPress;
+
+  /// What the row brings up held down, or pressed with a mouse's other button: the menu of the thing it stands for
+  /// (a person, a computer, a recording). Not in the web original, where a row had no menu of its own. A row with no
+  /// [onPress] can have one too.
+  final VoidCallback? onMenu;
+
+  /// The press itself brings up the thing's menu (a paired computer's, a recording's), so a hold or a mouse's other
+  /// button brings up the same: a menu is never the left button's only.
+  final bool pressIsMenu;
 
   /// `trailing` seats the control at the row's end; `stacked` gives it the full width below the text.
   final SettingRowLayout layout;
@@ -610,6 +621,7 @@ class SettingRow extends StatelessWidget implements PaneRow {
         opacity: _off ? 0.5 : 1,
         child: GlacierPressable(
           onPressed: _off ? null : onPress,
+          onLongPress: onMenu ?? (pressIsMenu ? onPress : null),
           builder: (context, state) => GlacierFocusRing(
             visible: state.focused,
             radius: t.radius('sm'),
@@ -637,9 +649,11 @@ class SettingRow extends StatelessWidget implements PaneRow {
       );
       // `inert`, not just the look: out of reach of a tap, of the Tab key and of a screen reader. The same wrappers
       // either way, so a control keeps its state when its row is switched off and on.
+      // Its menu, where it has one and no press: over what is in the row, whose own controls still take their taps.
+      final held = onMenu == null ? plain : GestureDetector(behavior: HitTestBehavior.translucent, onLongPress: onMenu, onSecondaryTap: onMenu, child: plain);
       row = Opacity(
         opacity: _off ? 0.5 : 1,
-        child: IgnorePointer(ignoring: _off, child: ExcludeFocus(excluding: _off, child: ExcludeSemantics(excluding: _off, child: plain))),
+        child: IgnorePointer(ignoring: _off, child: ExcludeFocus(excluding: _off, child: ExcludeSemantics(excluding: _off, child: held))),
       );
     }
     return SettingsFindableMark(name: label.t, child: DefaultTextStyle(style: pageText(t, _rem(t)), child: row));

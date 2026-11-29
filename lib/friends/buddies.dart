@@ -22,6 +22,7 @@ import '../net/switchboard.dart';
 import '../sms.dart';
 import '../sounds.dart';
 import 'vouches.dart';
+import '../analytics/analytics.dart';
 
 /// Someone added by their username on Uplink, with no phone number between the two (Matt, 2026-11-14:
 /// "create a profile and username under "me" to register a username and add friends on the platform").
@@ -307,6 +308,7 @@ class Buddies extends ChangeNotifier {
       await _ask({'op': 'block', 'id': id, 'u': username, 'k': key});
       return;
     }
+    Analytics.instance.capture(UsageEvent.blocked);
     final had = byId(id);
     if (had?.state == 'yes' || had?.state == 'asked') await _port.send(id, Envelope(kind: 'buddy', body: {'s': 'end'}));
     if (had?.state == 'invited') await _port.send(id, Envelope(kind: 'buddy', body: {'s': 'no'}));
@@ -1264,6 +1266,7 @@ class Buddies extends ChangeNotifier {
   /// username to someone else, and nothing is kept or sent.
   Future<Buddy> add(String username, {String? keyPrefix}) async {
     if (_remote) return Buddy.fromJson((await _ask({'op': 'add', 'u': username, 'kp': ?keyPrefix}))['buddy'])!;
+    Analytics.instance.capture(UsageEvent.friendRequested);
     final typed = splitUsername(username);
     var name = typed.name;
     if (_port.username == null) throw MeError('Choose your own username first.');
@@ -1357,6 +1360,7 @@ class Buddies extends ChangeNotifier {
   /// one answer (found in review, 2026-11-23).
   Future<Buddy> accept(Buddy b) async {
     if (_remote) return Buddy.fromJson((await _ask({'op': 'accept', 'id': b.id}))['buddy'])!;
+    Analytics.instance.capture(UsageEvent.friendAccepted);
     var it = b;
     if (b.state == 'invited' && !b.checked) {
       final (:said, :refused) = await _lookUpWhy(b.username, b.id, dial: true);

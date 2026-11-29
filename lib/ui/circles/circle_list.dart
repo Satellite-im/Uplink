@@ -298,7 +298,7 @@ class CircleSpaceList extends StatelessWidget {
           for (final s in g.spaces) ...[
             CircleSpaceTile(space: s, selected: s.seed == view.selected, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
             // Who is in its call, each a row under it.
-            if (s.people.isNotEmpty || s.music != null) CircleVoicePeople(space: s, onPress: () => view.onOpen(s)),
+            if (s.people.isNotEmpty || s.music != null) CircleVoicePeople(space: s, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
           ],
         ],
         if (view.spaces.isEmpty)
@@ -406,9 +406,12 @@ String? circleSpaceLine(CircleSpaceView s) {
 /// ([SpaceFace]), else their initials. While this device is in the call itself, whoever is talking has rings going
 /// out from their face and their name in the ink. A press opens the space, as a press on the space does.
 class CircleVoicePeople extends StatelessWidget {
-  const CircleVoicePeople({super.key, required this.space, required this.onPress});
+  const CircleVoicePeople({super.key, required this.space, required this.onPress, this.onLongPress});
   final CircleSpaceView space;
   final VoidCallback onPress;
+
+  /// Held, or pressed with a mouse's other button: the space's menu, as its row above has it.
+  final VoidCallback? onLongPress;
 
   /// At most this many are listed; the rest are counted in a last line.
   static const most = 12;
@@ -539,6 +542,8 @@ class CircleVoicePeople extends StatelessWidget {
     return GlacierPressable(
       key: ValueKey('circle-voice-${space.seed}'),
       onPressed: onPress,
+      // The space's menu from the people under it too, as from its own row.
+      onLongPress: onLongPress,
       semanticLabel: 'In ${space.name}${space.listening == null ? '' : ', a stage with ${space.listening} listening'}: ${space.inVoice.join(', ')}${space.music == null ? '' : ', and Spotify playing ${space.music!.song}'}',
       builder: (context, _) => levels == null ? rows(const {}) : ValueListenableBuilder<Map<String, double>>(valueListenable: levels, builder: (context, l, _) => rows(l)),
     );

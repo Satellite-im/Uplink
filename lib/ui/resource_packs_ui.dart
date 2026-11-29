@@ -97,6 +97,8 @@ PaneSection texturesSection(BuildContext context, AppState app) {
             hint: Text(e.author.isEmpty ? 'A resource pack'.t : '${'By'.t} ${e.author}'),
             value: tick(chosen == e.id),
             onPress: () => chosen == e.id ? _packMenu(context, app, e) : packs.use(app, e.id),
+            // Held, or pressed with a mouse's other button: its menu, so one not in use can be taken off the device.
+            onMenu: () => _packMenu(context, app, e, using: chosen == e.id),
           ),
         if (!kept.any((e) => e.id == ResourcePacks.usual)) away(ResourcePacks.usual),
         if (chosen.isNotEmpty && chosen != ResourcePacks.usual && !kept.any((e) => e.id == chosen)) away(chosen),
@@ -113,10 +115,10 @@ PaneSection texturesSection(BuildContext context, AppState app) {
 }
 
 /// The pack in use, pressed: stop using it, or take it off this device.
-void _packMenu(BuildContext context, AppState app, PackEntry e) {
+void _packMenu(BuildContext context, AppState app, PackEntry e, {bool using = true}) {
   final packs = ResourcePacks.instance;
   showChoices(context, title: ResourcePacks.nameOf(e), choices: [
-    Choice('Use plain stone', Lucide.square, () => packs.use(app, '')),
+    if (using) Choice('Use plain stone', Lucide.square, () => packs.use(app, '')) else Choice('Use it', Lucide.check, () => packs.use(app, e.id)),
     Choice('Remove from this device', Lucide.trash2, () => packs.remove(app, e.id)),
   ]);
 }

@@ -35,6 +35,7 @@ import '../ui/recording_ui.dart';
 import '../voice/recorder.dart';
 import '../voice/voice.dart';
 import 'plugin.dart';
+import '../analytics/analytics.dart';
 
 /// Where a circle's recordings go: one of its Files spaces, and a folder in it.
 typedef RecordSaveTo = ({CircleSpace space, VoiceChannel channel, String folder});
@@ -94,6 +95,7 @@ class RecordCallPlugin extends GhostPlugin {
     final rec = CallRecorder.instance;
     final why = await rec.start(video: video);
     if (why != null) return why;
+    Analytics.instance.capture(UsageEvent.recordingStarted, {'video': rec.recordingVideo});
     if (rec.recordingVideo) return 'Recording voice and video. Everyone is asked whether they may be in it.';
     if (video) return 'Recording voices only: the video couldn\'t be started. Everyone is asked whether their voice may be in it.';
     return 'Recording. Everyone is asked whether their voice may be in it.';

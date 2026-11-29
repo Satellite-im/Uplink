@@ -216,6 +216,7 @@ class CircleMembersList extends StatelessWidget {
                         hint: Text(p.here ? 'On now' : 'Away'),
                         // Their profile card (Matt, 2026-11-19: "Clicking on a users profile picture or name should open
                         // the profile drawer as well"), with what this device may change about them in the circle.
+                        pressIsMenu: true,
                         onPress: () => circlePersonMenu(context, c, p),
                       ),
                   ],

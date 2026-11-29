@@ -35,6 +35,7 @@ import 'rtc.dart';
 import 'open_space.dart';
 import 'voice.dart';
 import 'voice_settings.dart';
+import '../analytics/analytics.dart';
 
 /// Someone calling a group: its channel, and who. Or, with [invite], a friend who invited this phone into a space.
 @immutable
@@ -748,6 +749,7 @@ class Voice extends ChangeNotifier {
 
   /// Rings everyone in [group]: their apps say the group is calling.
   Future<int> ring(Group group) async {
+    Analytics.instance.capture(UsageEvent.callStarted, {'kind': 'group', 'size': group.others.length + 1});
     var told = 0;
     final name = Me.instance.shownName.isEmpty ? 'Someone' : Me.instance.shownName;
     for (final m in group.others) {
@@ -1016,6 +1018,7 @@ class Voice extends ChangeNotifier {
     if (!Sms.callsHere) throw StateError('Calls aren\'t in the browser yet.');
     final route = _route;
     if (route == null) throw StateError('The relay server isn\'t connected.');
+    Analytics.instance.capture(UsageEvent.callJoined, {'video': video});
     // A texting or Files space has no call (SpaceKind).
     if (!c.hasVoice) throw StateError('${c.name} is a ${c.kind.label.toLowerCase()} space, with no voice.');
     // In a circle, as its roles say (lib/circles: CirclePerm.voice).
@@ -1223,6 +1226,7 @@ class Voice extends ChangeNotifier {
   /// and lets go of the hangout's chat held for the call.
   Future<void> leave() async {
     final s = session;
+    if (s != null) Analytics.instance.capture(UsageEvent.callLeft);
     session = null;
     CallCaptions.instance.follow();
     WatchTogether.instance.follow();

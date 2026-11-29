@@ -24,6 +24,7 @@ import '../net/net.dart';
 import '../plugins/codes.dart' show signInCode;
 import '../plugins/plugin_sync.dart';
 import '../sms.dart' show Sms;
+import '../analytics/analytics.dart';
 
 /// A network an account can be linked on (Matt, 2026-11-14: "allow linking popular social like telegram, discord, x,
 /// etc"). Discord, Telegram and X are proved by signing in there; Bluesky, Mastodon and GitHub by a code put in the
@@ -1011,6 +1012,7 @@ class Me extends ChangeNotifier {
     final got = await _ask({'dir': 'claim', 'name': tidyHandle(name)}, 'claim');
     if (got['ok'] != true) throw MeError(got['err'] == 'taken' ? '@${tidyHandle(name)} is taken.' : 'That username can\'t be used.');
     _app?.set('me_username', tidyHandle(name));
+    Analytics.instance.capture(UsageEvent.usernameClaimed);
     // It has a username on this relay now, whatever was said of one it couldn't have there, or of having given one up.
     if ((_app?.choice(takenName, '') ?? '').isNotEmpty) _app?.set(takenName, '');
     _noteGivenUp(false);

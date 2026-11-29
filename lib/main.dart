@@ -81,6 +81,7 @@ import 'inbox/inbox.dart';
 import 'inbox/telegram.dart';
 import 'ui/inbox_ui.dart';
 import 'ui/settings_panes.dart' show appVersion;
+import 'analytics/analytics.dart';
 import 'ui/shell.dart';
 import 'ui/update_banner.dart';
 import 'l10n/words.dart';
@@ -189,6 +190,8 @@ Future<void> main() async {
   // to develop and submit their own plugins to our plugin marketplace"): read from this phone's folder and each checked
   // again before any screen or the API asks the registry. At most three seconds; a slower disk finishes after.
   await InstalledPlugins.instance.load(state, appVersion: appVersion);
+  // Usage events to PostHog, under the username (lib/analytics): on unless switched off, and only in a build with a key.
+  Analytics.instance.start(state, appVersion: appVersion);
   // Which plugins are on, synced across the Uplink account's devices (GMFB-9: lib/plugins/plugin_sync.dart): the
   // person's switches heard from here on; the account's list is met once the relay is reached.
   PluginSync.instance.start(state);
@@ -294,7 +297,7 @@ class GhostMessagingApp extends StatelessWidget {
           title: 'Uplink',
           navigatorKey: _navigator,
           // Each page that opens asks for a look for a newer version (lib/ui/update_banner.dart).
-          navigatorObservers: [UpdateWatch()],
+          navigatorObservers: [UpdateWatch(), AnalyticsWatch()],
           color: const Color(0xFF4F5BD5),
           debugShowCheckedModeBanner: false,
           pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) =>

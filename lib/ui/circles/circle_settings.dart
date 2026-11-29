@@ -815,7 +815,7 @@ class _RolesList extends StatelessWidget {
           description: const Tr('Made by the owner, with no role: just under the owner, they can do everything but delete the circle or make admins.'),
           children: [
             for (final p in admins)
-              SettingRow(key: ValueKey('circle-role-admin-${p.id}'), icon: AppIcon(Lucide.shieldCheck, size: 18), label: p.me ? 'You' : p.name, labelColor: circleRoleInk(t, p), onPress: _isOwner(c) ? () => circlePersonMenu(context, c, p) : null),
+              SettingRow(key: ValueKey('circle-role-admin-${p.id}'), icon: AppIcon(Lucide.shieldCheck, size: 18), label: p.me ? 'You' : p.name, labelColor: circleRoleInk(t, p), onPress: _isOwner(c) ? () => circlePersonMenu(context, c, p) : null, onMenu: () => circlePersonMenu(context, c, p)),
           ],
         ),
       ],
@@ -868,6 +868,8 @@ class _RoleRow extends StatelessWidget {
       decoration: BoxDecoration(border: ruled ? Border(top: BorderSide(color: t.color('app-rule'), width: t.len('glacier-hairline'))) : null),
       child: GlacierPressable(
         onPressed: onOpen,
+        // The dots' menu from the row itself, held or pressed with a mouse's other button.
+        onLongPress: menu,
         semanticLabel: '${role.name}, ${_count(count, 'person', 'people')}${manage ? '' : ', above your own role'}',
         builder: (context, s) => GlacierFocusRing(
           visible: s.focused,
@@ -1323,6 +1325,9 @@ class _MembersState extends State<_Members> {
                     ),
               value: CircleRoleTag(person: p),
               onPress: !p.owner && manage ? () => widget.onOpen((kind: 'person', id: p.id)) : null,
+              // Held, or pressed with a mouse's other button: their card and what may be done with them here, for
+              // anyone, as the members' drawer has it.
+              onMenu: () => circlePersonMenu(context, c, p),
             ),
           if (people.isEmpty) SettingRow(label: 'No one matches "$_find"', disabled: true),
         ],

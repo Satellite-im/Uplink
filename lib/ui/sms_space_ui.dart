@@ -134,6 +134,7 @@ class _TextedPeopleScreenState extends State<TextedPeopleScreen> {
                     label: p.name,
                     // A member come in by themselves, or someone added here.
                     hint: Text(p.member != null ? '${p.number} · a member, by their linked number' : p.number),
+                    pressIsMenu: true,
                     onPress: () => showChoices(context, title: p.name, choices: [
                       Choice('Take out of the space', Lucide.userMinus, () => SmsSpaces.instance.remove(widget.space, p.number), danger: true),
                     ]),

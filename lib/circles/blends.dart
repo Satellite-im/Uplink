@@ -456,6 +456,7 @@ class CircleBlends {
   /// told it has come in.
   Future<bool> accept(Circle guest, BlendInvite inv, {String? section}) async {
     if (whyNot(guest, inv) != null) return false;
+    Analytics.instance.capture(UsageEvent.circleJoined, {'via': 'blend'});
     final last = guest.manifest.spaces.fold(-1, (n, s) => s.order > n ? s.order : n);
     final space = CircleSpace(seed: inv.seed, name: inv.name, kind: inv.kind, order: last + 1, section: section)
         .withBlendGuest(BlendGuest(secret: inv.secret, hostOwner: inv.hostOwner, hostName: inv.hostName, hostHue: inv.hostHue));

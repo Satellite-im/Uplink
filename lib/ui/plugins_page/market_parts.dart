@@ -126,10 +126,13 @@ class MarketRow extends StatelessWidget {
 /// A card's frame: the page's second paper, a hairline round it and the press's dip; with [selected], ringed in the
 /// ink, never colour alone. Under Dial-Up a raised silver panel that sinks while pressed.
 class MarketCard extends StatelessWidget {
-  const MarketCard({super.key, required this.child, this.onPress, this.label, this.selected = false, this.padding});
+  const MarketCard({super.key, required this.child, this.onPress, this.onMenu, this.label, this.selected = false, this.padding});
 
   final Widget child;
   final VoidCallback? onPress;
+
+  /// Held, or pressed with a mouse's other button: the menu of what the card is.
+  final VoidCallback? onMenu;
 
   /// What a screen reader says for the card's press.
   final String? label;
@@ -173,6 +176,7 @@ class MarketCard extends StatelessWidget {
     if (press == null) return frame(false, false);
     return GlacierPressable(
       onPressed: press,
+      onLongPress: onMenu,
       semanticLabel: label,
       selected: selected,
       builder: (context, state) => GlacierFocusRing(visible: state.focused, radius: bevel ? 0 : radius, child: frame(state.hovered, state.pressed)),

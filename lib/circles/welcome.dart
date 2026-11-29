@@ -24,6 +24,13 @@ import 'circle.dart';
 ///   they are heard ([CircleSystemNote]). Admins' announcements are written there, or in any read-only space, as
 ///   ordinary messages.
 
+/// - **The greeting space** (`gr`, a space's seed; Matt, 2026-11-29: "sends a message in general chat on alpha testers
+///   when a new user joins inviting others to welcome them") is a space, usually the circle's general chat, where each
+///   member's app writes a line as it hears someone join: "{name} just joined. Say hello!", with Wave beside it, which
+///   sends a welcome in the member's own name. Like the system space's lines it is drawn by each app from the join it
+///   heard, not sent, so nobody speaks for the circle; the newcomer's own app draws none of itself, and no app draws
+///   one for a join from before it came in.
+
 /// The most a welcome may say.
 const circleWelcomeMax = 1000;
 
@@ -68,6 +75,15 @@ extension CircleWelcome on CircleManifest {
     }
     return out;
   }
+
+  /// The space where a newcomer is greeted: one of the circle's spaces, or null ([Circles.greetingsIn]).
+  String? get greetSpace {
+    final s = extra['gr'];
+    return s is String && spaces.any((x) => x.seed == s) ? s : null;
+  }
+
+  /// The manifest's `extra` with [space] as the greeting space (null: none).
+  Map<String, Object?> withGreetSpace(String? space) => {...extra}..remove('gr')..addAll({'gr': ?space});
 
   /// The manifest's `extra` with [space] as the system space (null: none).
   Map<String, Object?> withSystemSpace(String? space) => {...extra}..remove('sy')..addAll({'sy': ?space});

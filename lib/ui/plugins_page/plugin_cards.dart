@@ -94,7 +94,10 @@ Widget? pluginLabelTags(BuildContext context, GhostPlugin plugin) {
 /// One plugin on a shelf: its tile, its name, its line, and Add or that it is added; pressed, its page. [wide] is a
 /// card standing in a grid, its colour across its head; otherwise a row, a phone's, its tile at its start.
 class PluginCard extends StatelessWidget {
-  const PluginCard({super.key, required this.plugin, required this.added, required this.onAdd, required this.onOpen, this.wide = false, this.selected = false, this.adding = false});
+  const PluginCard({super.key, required this.plugin, required this.added, required this.onAdd, required this.onOpen, this.onMenu, this.wide = false, this.selected = false, this.adding = false});
+
+  /// Held, or pressed with a mouse's other button: open it, add it or take it off, report it.
+  final VoidCallback? onMenu;
 
   final GhostPlugin plugin;
   final bool added;
@@ -125,6 +128,7 @@ class PluginCard extends StatelessWidget {
       return MarketCard(
         key: ValueKey('plugins-card-${plugin.id}'),
         onPress: onOpen,
+        onMenu: onMenu,
         label: plugin.name,
         selected: selected,
         padding: EdgeInsets.all(t.space(3)),
@@ -153,6 +157,7 @@ class PluginCard extends StatelessWidget {
     return MarketCard(
       key: ValueKey('plugins-card-${plugin.id}'),
       onPress: onOpen,
+      onMenu: onMenu,
       label: plugin.name,
       selected: selected,
       child: Column(
@@ -207,7 +212,10 @@ class PluginCard extends StatelessWidget {
 /// A plugin at the head of the page: the whole card in its colour, its icon large and faint, its name and line on it,
 /// and Add on glass. Under Dial-Up, a small window of its own: its name on a title bar, its line on the silver.
 class FeaturedPluginCard extends StatelessWidget {
-  const FeaturedPluginCard({super.key, required this.plugin, required this.added, required this.onAdd, required this.onOpen});
+  const FeaturedPluginCard({super.key, required this.plugin, required this.added, required this.onAdd, required this.onOpen, this.onMenu});
+
+  /// As a plugin's card in the shelves has it.
+  final VoidCallback? onMenu;
 
   final GhostPlugin plugin;
   final bool added;
@@ -223,6 +231,7 @@ class FeaturedPluginCard extends StatelessWidget {
     return GlacierPressable(
       key: ValueKey('plugins-featured-${plugin.id}'),
       onPressed: onOpen,
+      onLongPress: onMenu,
       semanticLabel: plugin.name,
       builder: (context, state) => GlacierFocusRing(
         visible: state.focused,
@@ -276,6 +285,7 @@ class FeaturedPluginCard extends StatelessWidget {
     return GlacierPressable(
       key: ValueKey('plugins-featured-${plugin.id}'),
       onPressed: onOpen,
+      onLongPress: onMenu,
       semanticLabel: plugin.name,
       builder: (context, state) => GlacierFocusRing(
         visible: state.focused,

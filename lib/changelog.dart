@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.65', '2026-11-29', [
+    'Usage sharing: Uplink now tells us which buttons you press and which pages you open, with your username, so we can see what\'s used and what\'s confusing. Never what you write, your files, your contacts or anyone else\'s name. Turn it off in Settings › Share usage.',
+    'Circles can greet new members: choose a space in the circle\'s settings, and when someone joins it says so there, with Wave beside it to welcome them in your own name.',
+    'Press and hold, or right-click on a computer, for a menu on circles, spaces, conversations, people and more.',
+    'Fixed: the arrow at the top left of a circle goes back to your conversations again.',
+    'Linux: Uplink starts on Ubuntu 24.04.',
+  ]),
   ReleaseNotes('0.12.64', '2026-11-29', [
     'A blend invite is a link that opens in the app now: tap it on Android, or open it from its page on a computer, and choose which of your circles to bring in. Pasting it into Join a circle by link works too.',
     'Inviting a circle into a blend is one drawer: bring in another circle of your own with a tap, send a friend an invite in the app, or share a link or its QR code. Invites still waiting show who they went to, and lapse after a week.',

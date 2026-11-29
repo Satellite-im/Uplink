@@ -8,6 +8,7 @@ import '../kit/settings_type.dart';
 import '../me/me.dart';
 import '../sms.dart';
 import 'common.dart';
+import 'profile_card.dart' show ProfileSubject, showProfile;
 
 /// The line under a friend request: what they said of themselves, or what the relay's directory said of the username
 /// they gave where it hasn't said it is theirs (Buddy.check; found in review, 2026-11-23), which is all a request not
@@ -72,6 +73,11 @@ class _UsernameFriendsState extends State<UsernameFriends> {
                 name: r.shown,
                 title: r.shown,
                 sub: requestLine(r),
+                // Held, or pressed with a mouse's other button: who is asking, and the two answers.
+                onMenu: () => showProfile(context, ProfileSubject.ghost(username: r.username, name: r.shown), more: [
+                  Choice('Accept', Lucide.userCheck, () => acceptRequest(context, r, buddies: b)),
+                  Choice('Decline', Lucide.x, () => b.decline(r), danger: true),
+                ]),
                 trailing: Row(mainAxisSize: MainAxisSize.min, spacing: t.space(2), children: [
                   _Pill(key: ValueKey('decline-${r.username}'), label: 'Decline', onPress: () => b.decline(r)),
                   _Pill(key: ValueKey('accept-${r.username}'), label: 'Accept', filled: true, onPress: () => acceptRequest(context, r, buddies: b)),
@@ -100,7 +106,7 @@ class _UsernameFriendsState extends State<UsernameFriends> {
 /// A line as the Contacts list draws its people: a face (or a mark), a name and a line under it, and what goes at the
 /// end.
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.title, required this.sub, this.name, this.icon, this.onPress, this.trailing});
+  const _Row({super.key, required this.title, required this.sub, this.name, this.icon, this.onPress, this.onMenu, this.trailing});
   final String title;
   final String sub;
 
@@ -108,6 +114,10 @@ class _Row extends StatelessWidget {
   final String? name;
   final LucideIcon? icon;
   final VoidCallback? onPress;
+
+  /// What it brings up held, or pressed with a mouse's other button; a row with a press and no menu of its own
+  /// brings up what the press does.
+  final VoidCallback? onMenu;
   final Widget? trailing;
 
   @override
@@ -135,9 +145,10 @@ class _Row extends StatelessWidget {
         if (trailing != null) ...[SizedBox(width: t.space(2)), trailing!],
       ]),
     );
-    if (onPress == null) return body;
+    if (onPress == null) return onMenu == null ? body : GestureDetector(behavior: HitTestBehavior.translucent, onLongPress: onMenu, onSecondaryTap: onMenu, child: body);
     return GlacierPressable(
       onPressed: onPress,
+      onLongPress: onMenu ?? onPress,
       semanticLabel: '$title, $sub',
       builder: (context, state) => ColoredBox(color: state.pressed || state.hovered ? t.color('app-paper-2') : const Color(0x00000000), child: body),
     );

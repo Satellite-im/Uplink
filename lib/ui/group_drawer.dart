@@ -241,6 +241,7 @@ class _GroupDrawerState extends State<GroupDrawer> {
           icon: Avatar(people: [Person(address: '${widget.network.id}:${p.id}', name: p.name)], size: 32),
           label: p.me ? '${p.name} (you)' : p.name,
           hint: Text([if (p.owner) 'Owner' else if (p.admin) 'Admin', ?note, ?p.number].join(' · ').ifEmpty('Member')),
+          pressIsMenu: true,
           onPress: g.canSetAdmins || g.canRemovePeople || p.number != null ? () => _person(p) : null,
         );
     final admins = [...g.people.where((p) => p.owner || p.admin), ...g.people.where((p) => !p.owner && !p.admin)];

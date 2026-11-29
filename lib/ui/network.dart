@@ -681,6 +681,7 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
               icon: icon(Lucide.userRound),
               label: peerLabel(p),
               hint: Text(board == null ? '' : 'By ${board.routes(p, metered: true).map((c) => c.name).join(', ').ifEmpty('no route now')}'),
+              pressIsMenu: true,
               onPress: () => showChoices(context, title: 'Test the way to ${peerLabel(p)}', choices: [
                 Choice('Send a test', Lucide.send, () => test(p)),
                 if (board?.carrier('hub') != null) Choice('By the relay server only', Lucide.globe, () => test(p, only: 'hub')),

@@ -36,7 +36,8 @@ export function sentBeside(hub) {
   const u = new URL(hub);
   const at = `${u.protocol === 'wss:' ? 'https:' : 'http:'}//${u.host}${u.pathname.replace(/\/hub$/, '').replace(/\/$/, '')}`;
   const own = u.hostname === 'gogho.st' || u.hostname === 'ghost-sms.com';
-  return [...(own ? [`${at}/market/abuse`] : []), `${at}/feedback`, `${at}/files/`];
+  // Usage events (lib/analytics/analytics.dart, Analytics.host): PostHog's US cloud, whichever hub.
+  return [...(own ? [`${at}/market/abuse`] : []), `${at}/feedback`, `${at}/files/`, 'https://us.i.posthog.com/batch/'];
 }
 
 /** connect-src for a build that names [hub]: the page's own address, the hub, and what it sends beside it. */

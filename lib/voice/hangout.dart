@@ -25,6 +25,7 @@ import '../me/pictures.dart';
 import 'plugin_note.dart';
 import 'space_reactions.dart';
 import 'polls.dart';
+import '../analytics/analytics.dart';
 
 export 'plugin_note.dart';
 export 'space_reactions.dart';
@@ -590,6 +591,7 @@ class HangoutRoom extends ChangeNotifier {
     final on = !reactionsOn(m).any((r) => r.emoji == emoji && r.mine);
     final at = DateTime.now().millisecondsSinceEpoch;
     if (!reactions.take(m.id, me, emoji, on: on, at: at)) return false;
+    Analytics.instance.capture(UsageEvent.reactionAdded, {'chat': 'space', 'on': on});
     final what = {'t': 'react', 'id': m.id, 'e': emoji, 'on': on, 'at': at};
     _sendReaction(what);
     _keepReactions();

@@ -217,6 +217,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                           label: m.label,
                           value: m.admin ? const Tr('Admin') : null,
                           hint: m.name != null && !m.me && !m.standIn ? Text(m.shown) : null,
+                          pressIsMenu: true,
                           onPress: ghost.amAdmin && !m.me ? () => _member(ghost, m) : null,
                         ),
                       if (ghost.amAdmin) SettingRow(icon: const AppIcon(Lucide.userPlus, size: 18), label: 'Add people', onPress: () => _addPeople(ghost)),

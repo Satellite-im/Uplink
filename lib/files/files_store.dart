@@ -33,6 +33,7 @@ import 'file_stream.dart';
 import 'files_api.dart';
 import 'files_http.dart';
 import 'files_model.dart';
+import '../analytics/analytics.dart';
 
 export 'file_kinds.dart';
 export 'file_stream.dart' show FileStream, StreamedMedia;
@@ -839,7 +840,8 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
 
   /// Adds files at [paths] (on this device) to [c], in [folder]. [owned] marks copies the app made (a phone's picks),
   /// which go once they are up.
-  void upload(VoiceChannel c, List<String> paths, {String? folder, bool owned = false}) {
+  void upload(VoiceChannel c, List<String> paths, {String? folder, bool owned = false, bool synced = false}) {
+    if (!synced) Analytics.instance.capture(UsageEvent.fileShared, {'chat': 'files', 'count': paths.length});
     for (final p in paths) {
       final f = File(p);
       if (!f.existsSync()) continue;
@@ -862,6 +864,7 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
   /// Adds files that are no paths on this device to [c], in [folder]: in a browser, those a person picked or dropped
   /// on the page (lib/files/browser_files.dart). They go up as any upload does, read a piece at a time.
   void uploadSources(VoiceChannel c, List<FileSource> sources, {String? folder}) {
+    Analytics.instance.capture(UsageEvent.fileShared, {'chat': 'files', 'count': sources.length});
     for (final src in sources) {
       final name = SpaceFile.cleanName(src.name.split('/').last.split(r'\\').last);
       final shown = name.isEmpty ? 'File' : name;

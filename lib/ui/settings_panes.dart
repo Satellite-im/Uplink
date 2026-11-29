@@ -62,6 +62,7 @@ import '../summaries.dart';
 import '../keep_running.dart';
 import '../net/net.dart' show Net;
 import '../l10n/words.dart';
+import '../analytics/analytics.dart';
 
 /// A row's icon at the size every settings row uses.
 Widget _icon(LucideIcon icon) => AppIcon(icon, size: 18);
@@ -287,6 +288,17 @@ List<SettingsSection> _ownSections() => [
     },
     page: _blocked,
   ),
+  // Usage events to PostHog (lib/analytics): on unless switched off here.
+  SettingsSection(
+    id: 'usage',
+    label: 'Share usage',
+    icon: _icon(Lucide.activity),
+    hue: 'blue',
+    group: 'privacy',
+    when: (m) => Analytics.projectKey.isNotEmpty,
+    summary: (m) => _onOff(m.app.flag(Analytics.shareKey)),
+    page: _usage,
+  ),
   // Reports you've made (GMFB-40): kept on this device alone (lib/ui/report_sheet.dart).
   SettingsSection(
     id: 'reports',
@@ -450,7 +462,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.12.64';
+const appVersion = '0.12.65';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -1145,6 +1157,24 @@ List<Widget> _encryption(BuildContext context, SettingsModel m) {
 // --- Blocked: numbers, and Telegram and Signal people (lib/ui/blocking.dart) -----------------------------------------
 
 List<Widget> _blocked(BuildContext context, SettingsModel m) => const [BlockedList()];
+
+/// Settings › Share usage: whether what's pressed and opened goes to PostHog, under the username (lib/analytics).
+List<Widget> _usage(BuildContext context, SettingsModel m) {
+  final app = m.app;
+  return [
+    PaneSection(
+      footer: const Tr('Sent with your username: which buttons you press and which pages you open, your device type and the app version. Never what you write, your files, your contacts or anyone else\'s name.'),
+      children: [
+        SettingRow(
+          icon: _icon(Lucide.activity),
+          label: 'Share usage',
+          hint: const Tr('Helps us see what\'s used and what\'s confusing.'),
+          control: GlacierSwitch(checked: app.flag(Analytics.shareKey), onCheckedChange: (v) => app.setFlag(Analytics.shareKey, v), ariaLabel: 'Share usage'),
+        ),
+      ],
+    ),
+  ];
+}
 
 // --- Android ----------------------------------------------------------------------------------------------------------
 

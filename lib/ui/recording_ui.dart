@@ -197,6 +197,7 @@ class RecordingsScreen extends StatelessWidget {
                         icon: AppIcon(r.video ? Lucide.video : Lucide.audioLines, size: 18),
                         label: '${r.space.isEmpty ? 'A call' : r.space} · ${_date(r.at)}${r.mixedFrom == null ? '' : ' · mixed again'}${r.video ? ' · with video' : ''}',
                         hint: Text('${_clock(Duration(seconds: r.seconds))} · ${r.people.join(', ')}${r.markers.isEmpty ? '' : ' · marked at ${r.markers.map((m) => _clock(Duration(seconds: m.floor()))).join(', ')}'}${_wordsNote(r)}'),
+                        pressIsMenu: true,
                         onPress: () => _actions(context, r),
                       ),
                   ]),

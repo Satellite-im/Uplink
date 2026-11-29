@@ -47,6 +47,8 @@ class GlacierPressable extends StatefulWidget {
 
   /// Null disables the control.
   final VoidCallback? onPressed;
+
+  /// A finger held on it, and a mouse's other button pressed on it: the one thing, a control's menu.
   final VoidCallback? onLongPress;
   final Widget Function(BuildContext context, PressState state) builder;
 
@@ -69,6 +71,10 @@ class GlacierPressable extends StatefulWidget {
   final ValueChanged<bool>? onFocusChange;
   final bool excludeSemantics;
 
+  /// Told of every press of every pressable control, a tap or a long press, as it happens: the app's usage events
+  /// (lib/analytics). Given the control's own context, never what it says.
+  static void Function(BuildContext context, {required bool long})? onAnyPress;
+
   @override
   State<GlacierPressable> createState() => _GlacierPressableState();
 }
@@ -80,6 +86,7 @@ class _GlacierPressableState extends State<GlacierPressable> {
 
   void _activate() {
     if (_disabled) return;
+    GlacierPressable.onAnyPress?.call(context, long: false);
     widget.onPressed!();
   }
 
@@ -119,6 +126,12 @@ class _GlacierPressableState extends State<GlacierPressable> {
   void dispose() {
     _hold?.cancel();
     super.dispose();
+  }
+
+  /// A finger held, or a mouse's other button: the control's menu.
+  void _longPressed() {
+    GlacierPressable.onAnyPress?.call(context, long: true);
+    widget.onLongPress?.call();
   }
 
   /// The gesture's tap: the press, unless the finger was held too long.
@@ -161,7 +174,10 @@ class _GlacierPressableState extends State<GlacierPressable> {
               _set(() => _pressed = false);
             },
       onTap: _disabled ? null : _tapped,
-      onLongPress: _disabled ? null : widget.onLongPress,
+      onLongPress: _disabled || widget.onLongPress == null ? null : _longPressed,
+      // A press with a mouse's other button is a finger's long press: what a control brings up when held, it
+      // brings up on a right click, so no menu in an app is a phone's only.
+      onSecondaryTap: _disabled || widget.onLongPress == null ? null : _longPressed,
       child: child,
     );
     child = HapticTarget(kind: widget.haptic, enabled: !_disabled, child: child);

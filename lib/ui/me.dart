@@ -515,6 +515,7 @@ class _LinkRow extends StatelessWidget implements PaneRow {
         icon: mark,
         label: n.name,
         value: Text('@$handle'),
+        pressIsMenu: true,
         onPress: () => showChoices(context, title: '@$handle on ${n.name}', choices: [
           if (page != null) Choice('Open profile', Lucide.externalLink, () => Sms.instance.openLink(page)),
           Choice('Copy handle', Lucide.copy, () {
@@ -914,6 +915,7 @@ class WatchListScreen extends StatelessWidget {
                         SettingRow(
                           label: '@${w.handle}',
                           value: here.contains(w.handle) ? const Tr('Here') : null,
+                          pressIsMenu: true,
                           onPress: () => showChoices(context, title: '@${w.handle} on ${n.name}', choices: [
                             if (n.profile(w.handle) != null) Choice('Open profile', Lucide.externalLink, () => Sms.instance.openLink(n.profile(w.handle)!)),
                             Choice('Stop watching for them', Lucide.eyeOff, () => me.removeWatch(w), danger: true),
