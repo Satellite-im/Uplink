@@ -44,6 +44,12 @@ class FakePhone {
   /// Each time a conversation's messages were asked for, and how many of them.
   final askedMessages = <({int thread, int limit})>[];
 
+  /// What the phone is slow over (a long conversation, a slow link: the real one takes its time too): a call named by
+  /// [slow] is answered only once [quick] names it, with what the phone has by then.
+  final _slow = <String, Completer<void>>{};
+  void slow(String method) => _slow.putIfAbsent(method, Completer<void>.new);
+  void quick(String method) => _slow.remove(method)?.complete();
+
   /// Every hello this phone answered, by how it arrived.
   final hellos = <String>[];
 
@@ -404,10 +410,20 @@ class _Session {
           _send({...answer, 'ok': false, 'e': 'Not paired yet'});
           return;
         }
-        try {
-          _send({...answer, 'ok': true, 'r': phone._call(m['m'] as String, (m['a'] as Map?)?.cast<String, dynamic>() ?? const {})});
-        } catch (e) {
-          _send({...answer, 'ok': false, 'e': '$e'});
+        final method = m['m'] as String;
+        void answerNow() {
+          try {
+            _send({...answer, 'ok': true, 'r': phone._call(method, (m['a'] as Map?)?.cast<String, dynamic>() ?? const {})});
+          } catch (e) {
+            _send({...answer, 'ok': false, 'e': '$e'});
+          }
+        }
+        // What the phone is slow over ([FakePhone.slow]) is answered when it gets to it.
+        final slow = phone._slow[method];
+        if (slow == null) {
+          answerNow();
+        } else {
+          unawaited(slow.future.then((_) => answerNow()));
         }
       default:
         close();

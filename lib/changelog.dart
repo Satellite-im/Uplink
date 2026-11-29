@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.70', '2026-11-29', [
+    'Fixed: on a computer, a message typed while your phone was away could blink out of the conversation for a moment as it was sent. It now stays in place until it shows as sent.',
+    'Fixed: signing out with everything deleted could leave a Files space\'s list of files behind on the device. It is gone with the rest now.',
+  ]),
   ReleaseNotes('0.12.69', '2026-11-29', [
     'No username yet? Uplink now asks you to pick one when it opens, in a drawer that says what a username is for. Choose Not now and it asks again in a week.',
   ]),

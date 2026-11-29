@@ -365,10 +365,13 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
     notifyListeners();
   }
 
-  /// For a test: everything forgotten.
+  /// For a test: everything forgotten. [wipe] begins with it, so once it has answered no list of this store's is on its
+  /// way to the disk: one that waited to be written is let go ([FilesSpace._dispose]), and one being written (another
+  /// isolate has it: lib/inbox/kept_writer.dart) has landed.
   @visibleForTesting
   Future<void> clear() async {
-    for (final s in _spaces.values) {
+    final gone = _spaces.values.toList();
+    for (final s in gone) {
       s._dispose();
     }
     _spaces.clear();
@@ -378,6 +381,7 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
     transfers.clear();
     _started = false;
     notifyListeners();
+    await Future.wait([for (final s in gone) s._settled]);
   }
 
   /// Everything of the Files spaces this device keeps deleted (lib/account/account.dart: signed out with everything
@@ -1904,9 +1908,9 @@ class FilesSpace {
     most: const Duration(seconds: 2),
   );
 
-  /// Has the log written soon ([_writer]).
+  /// Has the log written soon ([_writer]). Not once the store has let this space go ([_dispose]).
   void _save() {
-    if (!_store.browser) _writer.save();
+    if (!_store.browser && !_gone) _writer.save();
   }
 
   /// Writes the log now (a test that reads the file after).
@@ -1914,6 +1918,10 @@ class FilesSpace {
   void flushKept() {
     if (!_store.browser) _writer.flush();
   }
+
+  /// Whether the log waits to be written (a test of a store that is let go).
+  @visibleForTesting
+  bool get keptWaiting => !_store.browser && _writer.waiting;
 
   /// Reads the list again from the log: each signed entry under the roster it was written under where that is known
   /// (the log's own rosters, or this device's), the rest under the roster as it is now (FilesList.read).
@@ -2070,10 +2078,21 @@ class FilesSpace {
     });
   }
 
+  /// The store has let this space go ([FilesStore.clear]).
+  bool _gone = false;
+
+  /// Let go: no more polling or listening, and nothing more written. A log that waited to be written is not, and a
+  /// reading still under way has none written as it ends ([_save]). Whoever lets the store go may delete its folder
+  /// next ([FilesStore.wipe]: signed out with everything deleted), and the log was written back into it a moment after.
   void _dispose() {
+    _gone = true;
     _poller?.cancel();
     _sub?.cancel();
+    if (!_store.browser) _writer.cancel();
   }
+
+  /// Once a log that was being written as this was let go has landed.
+  Future<void> get _settled => _store.browser ? Future<void>.value() : _writer.settled;
 }
 
 /// Where a transfer stands. `waiting` is an upload that is tried again by itself (no relay, or the relay failing);

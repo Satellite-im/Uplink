@@ -165,8 +165,9 @@ void main() {
     await phone.rejoinLocal();
     await until(() => link.via == 'local', what: 'never came back to the local network');
     await until(() => phone.via == 'local');
-    // The Mac said it was leaving the relay's connection.
-    expect(phone.heard, contains('bye'));
+    // The Mac said it was leaving the relay's connection. Its word comes through the relay, a moment behind the local
+    // connection it left for: waited for, where it was looked for at once (and, on a busy machine, not there yet).
+    await until(() => phone.heard.contains('bye'), what: 'the Mac never said it was leaving the relay\'s connection');
     expect((await link.request('conversations') as List).length, 2);
   });
 
@@ -343,6 +344,37 @@ void main() {
     expect(after.first.state, 'sent');
     expect(after.where((m) => m.body == 'Typed while you were away').length, 1);
     expect(changes, contains(-1));
+  });
+
+  // The phone's answer to the send and the conversation read from it again are two things, a moment apart (longer for
+  // a long conversation or a slow link). Between them the text is the phone's and no longer among those waiting here:
+  // a conversation read just then was answered from what was kept, and the text was gone from it until the phone had
+  // been read (the test above failed on that, on a busy machine).
+  test('a text that waited stays in the conversation while the phone, back, is slow to hand the conversation over', () async {
+    final link = mac(MemoryStore());
+    await pair(link, 'local');
+    final bridge = LinkCalls(link, DeskStore(Directory.systemTemp.createTempSync('ghost-desk-test'), keychain: false));
+    await bridge.init();
+    Sms.calls = bridge;
+    expect((await Sms.instance.conversations()).first.title, 'Maya');
+    expect((await Sms.instance.messages(7)).single.body, 'See you at 7');
+
+    await phone.leaveLocal();
+    await until(() => !link.online);
+    expect(await Sms.instance.send(['+15550100'], 'Typed while you were away'), 7);
+    expect(bridge.waiting, 1);
+
+    phone.slow('messages');
+    await phone.rejoinLocal();
+    await until(() => bridge.waiting == 0, what: 'the waiting text never went');
+    expect(phone.sent.single.body, 'Typed while you were away');
+    // Sent, and the phone has not handed the conversation over yet: read now, it is the phone's to give.
+    final reading = Sms.instance.messages(7);
+    phone.quick('messages');
+    final after = await reading;
+    expect(after.first.body, 'Typed while you were away');
+    expect(after.first.state, 'sent');
+    expect(after.where((m) => m.body == 'Typed while you were away').length, 1);
   });
 
   test('a phone with a great many conversations hands them over a lot at a time, and what was read stays while it is away', () async {

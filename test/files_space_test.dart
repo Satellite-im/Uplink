@@ -420,6 +420,29 @@ void main() {
       expect(File('${dir.path}/Maya/queue.json').readAsStringSync(), '[]');
     });
 
+    // A space's list is written a moment after it changes, by another isolate (lib/inbox/kept_writer.dart). A store
+    // that was let go went on writing it: signed out with everything deleted (FilesStore.wipe), a list that waited, or
+    // one a reading under way brought, was written back into the folder just deleted. So was it into a test's own
+    // folder as the test deleted it ("Directory not empty", now and then, on a busy machine).
+    test('a store let go writes no list after: not one that waited, nor one a reading under way brings', () async {
+      final a = device(maya, 'Maya'), b = device(sam, 'Sam');
+      await a.open(space);
+      final mayas = a.of(space);
+      expect(mayas.keptWaiting, isTrue, reason: 'read from the relay: to be written a moment from now');
+      await a.wipe();
+      expect(mayas.keptWaiting, isFalse, reason: 'what waited would be written into the folder that was deleted');
+      expect(Directory('${dir.path}/Maya').existsSync(), isFalse);
+
+      await b.open(space);
+      final sams = b.of(space);
+      sams.flushKept();
+      expect(sams.keptWaiting, isFalse);
+      final reading = sams.refresh(); // under way as the store is let go
+      await b.clear();
+      await reading;
+      expect(sams.keptWaiting, isFalse, reason: 'a reading that ended after the store was let go');
+    });
+
     // Matt, 2026-11-21: "I need a way to see partially uploaded files, the oddysey uploaded partially but then
     // disconnected when I restarted the app it stopped uploading but kept the space reserved".
     test('an upload left part way that no device can pick up is listed with how far it got, and removing it frees its room', () async {

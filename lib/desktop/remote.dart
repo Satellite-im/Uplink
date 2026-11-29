@@ -1112,6 +1112,11 @@ class LinkCalls implements SmsCalls, CapableCalls {
         try {
           await link.request('send', {'key': w.key, 'addresses': w.addresses, 'body': w.body});
           _waiting.remove(w);
+          // The phone has it and this list no longer does: the conversation's next reading waits for the phone, as
+          // after anything else sent ([_went]). Answered from what is kept, which has not got the text yet, the
+          // conversation lost it for a moment: gone from the screen until the phone had been read again.
+          _stale(w.thread);
+          _hold.add(w.thread);
         } on LinkDown {
           return;
         } on PhoneError {
