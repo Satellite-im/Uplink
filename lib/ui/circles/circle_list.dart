@@ -35,6 +35,7 @@ import '../ripple_avatar.dart';
 import '../space_designs/space_design.dart' show callLevels;
 import '../spotify_panel.dart' show SongCover;
 import '../shell.dart';
+import 'blend_ui.dart' show BlendBadge;
 import 'circle_face.dart';
 import 'circle_view.dart';
 import 'new_circle.dart' show circleHueInk;
@@ -568,7 +569,7 @@ class CircleSpaceTile extends StatelessWidget {
       key: ValueKey('circle-space-${space.seed}'),
       onPressed: onPress,
       onLongPress: onLongPress,
-      semanticLabel: [space.name, spaceKindTitle(space.kind), if (space.unread > 0) '${space.unread} unread', ?sub].join(', '),
+      semanticLabel: [space.name, spaceKindTitle(space.kind), if (space.blend) 'blend', if (space.unread > 0) '${space.unread} unread', ?sub].join(', '),
       builder: (context, state) => Container(
         // A size nearer the conversations' rows (Matt, 2026-11-18: "The spaces should be a bit larger in the sidebar they
         // feel small compared to the rest of the app"): a larger mark, name and line, and more room round them.
@@ -580,7 +581,7 @@ class CircleSpaceTile extends StatelessWidget {
         ),
         child: Row(children: [
           // Dial-Up's chosen row is its navy highlight: the mark in the highlight's own ink, where its hue would sink.
-          if (highlit) SizedBox.square(dimension: mark, child: Center(child: AppIcon(space.icon, size: mark * 0.56, color: d.onHighlight, wash: false))) else SpaceKindBadge(kind: space.kind, live: space.live, size: mark),
+          if (highlit) SizedBox.square(dimension: mark, child: Center(child: AppIcon(space.icon, size: mark * 0.56, color: d.onHighlight, wash: false))) else if (space.blend) BlendBadge(live: space.live, size: mark) else SpaceKindBadge(kind: space.kind, live: space.live, size: mark),
           SizedBox(width: t.space(3) + 2),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

@@ -16,6 +16,7 @@ import '../net/crypto.dart';
 import '../net/hub_carrier.dart';
 import 'channels.dart' show AppHangoutStore;
 import '../circles/welcome.dart' show ReadOnlyRoom;
+import '../circles/blend.dart' show BlendKeys, BlendTag;
 import '../circles/circle_keys.dart';
 import 'roles.dart';
 import 'voice.dart';
@@ -115,13 +116,76 @@ class HangoutRoom extends ChangeNotifier {
   /// of the circle is known than this device holds: never sealed under an older one, which someone put out may hold
   /// (GMFB-26 review, finding 3); the caller keeps it until the key comes.
   Uint8List? _seal(List<int> clear) {
+    // A blend's chat: under the blend's key alone (lib/circles/blend.dart); null until it is here.
+    if (channel.blend) return blendKeys.seal(channel.seed, channel.key, 'space', clear);
     final circle = channel.circle, k = circleKeys;
     return circle == null || k == null ? NetCrypto.seal(channel.key, clear) : k.seal(circle, channel.key, 'space', clear);
+  }
+
+  /// The blend keys a blend's chat is sealed under (lib/circles/blend.dart): the app's own unless a test gives its own.
+  BlendKeys get blendKeys => _blendKeys ?? BlendKeys.app;
+  set blendKeys(BlendKeys k) => _blendKeys = k;
+  BlendKeys? _blendKeys;
+
+  /// Whether the packet [_open] last opened came sealed with the seed's key alone, in a blend: only the blend's own
+  /// words are taken so ([blendWords]), since a circle taken out of the blend still holds the seed.
+  bool _plain = false;
+
+  /// What a blend says sealed with the seed's key alone: its list, a circle saying it came or went, and asking for the
+  /// list (lib/circles/blends.dart). Each is checked by its signature or its circle's secret, not by the seal.
+  static const blendWords = {'blend', 'blend?', 'blend-hi', 'blend-bye'};
+
+  /// Told each time this device is in the room: opened, or back after the relay dropped.
+  void Function()? onOpened;
+
+  /// Told of the blend's own words heard here ([blendWords]), with who said them.
+  void Function(String from, Map<String, dynamic> said)? onBlend;
+
+  /// Told when something here waits for the blend's key, or came under one this device lacks: the list is asked for.
+  void Function()? onBlendKeyMissing;
+
+  /// The circle this device speaks from in a blend, for its messages and greeting; null where it is none.
+  BlendTag? Function()? blendTag;
+
+  /// Whether [by] may moderate [target] in a blend, beyond what the roster says: the host circle's moderators anyone,
+  /// a guest circle's its own people (lib/circles/blends.dart). [tag] is the circle [target] speaks from, as said.
+  bool Function(String by, String target, BlendTag? tag)? mayModerate;
+
+  /// The circle each person here speaks from in a blend, as their messages and greetings say, by id.
+  final Map<String, BlendTag> blendTags = {};
+
+  bool _blendMod(String by, String target) => channel.blend && (mayModerate?.call(by, target, blendTags[target]) ?? false);
+
+  /// Says [what] to the room sealed with the seed's key alone: a blend's own words ([blendWords]), which a device
+  /// without the blend's key has to read.
+  void sayPlain(Map<String, Object?> what, {bool keep = false}) {
+    if (!opened) return;
+    try {
+      final sealed = NetCrypto.seal(channel.key, utf8.encode(jsonEncode(what)));
+      final r = route;
+      if (keep && r is HubVoiceRoute) {
+        r.sendKept(_inRoom ?? hubRoom, sealed);
+      } else {
+        r.send(_inRoom ?? hubRoom, sealed);
+      }
+    } catch (_) {}
   }
 
   /// [bytes] opened for this space: under an epoch of the circle's key, or the seed's key. One under a key this device
   /// lacks is kept, opened again when the key comes, and the key asked for (finding 4).
   Uint8List? _open(Uint8List bytes, String from, {bool reaction = false}) {
+    _plain = false;
+    if (channel.blend) {
+      final o = blendKeys.open(channel.seed, channel.key, 'space', bytes);
+      if (o.stale) return null;
+      if (o.clear == null && o.unknown) {
+        _unread.add((from: from, bytes: bytes, reaction: reaction));
+        if (_unread.length > 200) _unread.removeAt(0);
+        onBlendKeyMissing?.call();
+      }
+      _plain = o.plain;
+      return o.clear;
+    }
     final circle = channel.circle, k = circleKeys;
     if (circle == null || k == null) return NetCrypto.open(channel.key, bytes);
     final o = k.open(circle, channel.key, 'space', bytes);
@@ -167,19 +231,23 @@ class HangoutRoom extends ChangeNotifier {
     if (_unsaid.length > mostUnsaid) _unsaid.removeAt(0);
     _keepUnsaid();
     final circle = channel.circle;
-    if (circle != null) circleKeys?.missing(circle);
+    if (channel.blend) {
+      onBlendKeyMissing?.call();
+    } else if (circle != null) {
+      circleKeys?.missing(circle);
+    }
     notifyListeners();
   }
 
   /// Whether what is said here waits for the circle's new key: the screen says so.
-  bool get waitingForKey => _unsaid.isNotEmpty || (channel.circle != null && (circleKeys?.lacking(channel.circle!) ?? false));
+  bool get waitingForKey => _unsaid.isNotEmpty || (channel.blend ? !blendKeys.has(channel.seed) : (channel.circle != null && (circleKeys?.lacking(channel.circle!) ?? false)));
 
   /// The circle's key came: what waited is said, and what couldn't be read is read.
   void _keyCame() {
     final circle = channel.circle, k = circleKeys;
     // With no circle keys (switched off, or a space of no circle), what a build with them on left waiting goes now,
     // under the seed's key, rather than wait for a key that never comes (third review, item 4).
-    if (circle != null && k != null && k.lacking(circle)) return;
+    if (channel.blend ? !blendKeys.has(channel.seed) : (circle != null && k != null && k.lacking(circle))) return;
     final said = [..._unsaid];
     _unsaid.clear();
     _keepUnsaid();
@@ -251,6 +319,7 @@ class HangoutRoom extends ChangeNotifier {
     final at = _inRoom = hubRoom;
     final circle = channel.circle, keys = circleKeys;
     if (circle != null && keys != null) _subs.add(keys.taken.where((s) => s == circle).listen((_) => _keyCame()));
+    _subs.add(blendKeys.taken.where((s) => s == channel.seed).listen((_) => _keyCame()));
     _subs.add(route.packets.where((p) => p.room == at).listen((p) => _heard(p.from, p.bytes)));
     _subs.add(route.events.where((e) => e.room == at).listen(_event));
     // Reactions as packets of their own (relay/lib/hub.dart toRoomReaction): nothing else is taken from one.
@@ -269,6 +338,7 @@ class HangoutRoom extends ChangeNotifier {
     for (final id in there) {
       present[id] = present[id] ?? HangoutPerson(id);
     }
+    onOpened?.call();
     _hi(ask: true);
     _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0});
     // What waited from before a restart goes now, where the key is here.
@@ -336,7 +406,7 @@ class HangoutRoom extends ChangeNotifier {
   /// nobody and saw those here without their names until they spoke.
   void _hi({bool ask = false}) {
     final me = Me.instance;
-    _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': _inVoice, if (_inVoice && _music.isNotEmpty) 'mp': _music, if (_inVoice && _picture.isNotEmpty) 'pv': _picture, if (ask) 'q': true, if (me.status.isNotEmpty) 'st': me.status, if (me.picture.isNotEmpty) 'ph': ProfilePictures.hashOf(me.picture), if (GamePresence.instance.forSpaces != null) 'ga': GamePresence.instance.forSpaces!.toJson(), if (!me.cosmetics.isEmpty) 'cx': me.cosmetics.toJson()});
+    _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': _inVoice, if (_inVoice && _music.isNotEmpty) 'mp': _music, if (_inVoice && _picture.isNotEmpty) 'pv': _picture, if (ask) 'q': true, if (me.status.isNotEmpty) 'st': me.status, if (me.picture.isNotEmpty) 'ph': ProfilePictures.hashOf(me.picture), if (GamePresence.instance.forSpaces != null) 'ga': GamePresence.instance.forSpaces!.toJson(), if (!me.cosmetics.isEmpty) 'cx': me.cosmetics.toJson(), if (channel.blend) 'cb': ?blendTag?.call()?.toJson()});
   }
 
   /// Pictures asked for and not yet answered, by whose: one asking at a time for each person.
@@ -430,6 +500,7 @@ class HangoutRoom extends ChangeNotifier {
       note: extra ? null : note,
       reply: reply ?? (thread == null ? null : _quoteOf(thread)),
       thread: thread,
+      circle: channel.blend ? blendTag?.call() : null,
     ));
     _add([m]);
     _say({'t': 'msg', ...m.toJson()}, keep: true);
@@ -455,7 +526,7 @@ class HangoutRoom extends ChangeNotifier {
     var q = question.trim();
     if (q.isEmpty || poll.options.length < PollSpec.least || !mayWrite) return false;
     if (q.length > PollSpec.questionMost) q = q.substring(0, PollSpec.questionMost);
-    final m = HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: me, name: name, text: q, at: DateTime.now().millisecondsSinceEpoch, poll: poll);
+    final m = HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: me, name: name, text: q, at: DateTime.now().millisecondsSinceEpoch, poll: poll, circle: channel.blend ? blendTag?.call() : null);
     _add([m]);
     _say({'t': 'msg', ...m.toJson()}, keep: true);
     return true;
@@ -537,7 +608,7 @@ class HangoutRoom extends ChangeNotifier {
   /// A packet that came as a reaction: taken only as one.
   void _heardReaction(String from, Uint8List bytes) {
     final clear = _open(bytes, from, reaction: true);
-    if (clear == null) return;
+    if (clear == null || _plain) return;
     try {
       final m = (jsonDecode(utf8.decode(clear)) as Map).cast<String, dynamic>();
       if (m['t'] == 'react') _takeReaction(from, m);
@@ -783,7 +854,7 @@ class HangoutRoom extends ChangeNotifier {
   /// Whether [m] was deleted before it came, by someone who may: the deletion is used up by it.
   bool _deletedEarly(HangoutMessage m) {
     final by = _pendingDeletes[m.id];
-    if (by == null || !(m.from == by || roster.isOwner(by) || (roster.can(by, Perm.manageMessages) && roster.outranks(by, m.from)))) return false;
+    if (by == null || !(m.from == by || roster.isOwner(by) || (roster.can(by, Perm.manageMessages) && roster.outranks(by, m.from)) || (channel.blend && (mayModerate?.call(by, m.from, m.circle) ?? false)))) return false;
     _pendingDeletes.remove(m.id);
     return true;
   }
@@ -801,7 +872,7 @@ class HangoutRoom extends ChangeNotifier {
   }
 
   /// Whether this device may delete [m]: its own, or anyone's with Manage messages.
-  bool canDelete(HangoutMessage m) => m.from == me || (can(Perm.manageMessages) && roster.outranks(me, m.from)) || roster.isOwner(me);
+  bool canDelete(HangoutMessage m) => m.from == me || (can(Perm.manageMessages) && roster.outranks(me, m.from)) || roster.isOwner(me) || (channel.blend && (mayModerate?.call(me, m.from, m.circle ?? blendTags[m.from]) ?? false));
 
   /// Deletes [m] here and for everyone (kept by the hub for whoever is away), where this device may.
   void delete(HangoutMessage m) {
@@ -892,7 +963,7 @@ class HangoutRoom extends ChangeNotifier {
 
   /// Whether this device may mute [id] for everyone and unmute them: its role has Mute others, and is above theirs
   /// (so never oneself: someone muted can't lift it).
-  bool canMuteForAll(String id) => can(Perm.muteOthers) && roster.outranks(me, id);
+  bool canMuteForAll(String id) => (can(Perm.muteOthers) && roster.outranks(me, id)) || _blendMod(me, id);
 
   /// Mutes [id] for everyone, or lets them speak again.
   Future<bool> muteForAll(String id, bool on) async {
@@ -953,7 +1024,7 @@ class HangoutRoom extends ChangeNotifier {
 
   /// Puts [id] out of the hangout now; they can come back.
   bool remove(String id) {
-    if (!can(Perm.removeMembers) || !roster.outranks(me, id)) return false;
+    if (!(can(Perm.removeMembers) && roster.outranks(me, id)) && !_blendMod(me, id)) return false;
     _say({'t': 'kick', 'to': id});
     present.remove(id);
     notifyListeners();
@@ -1185,6 +1256,7 @@ class HangoutRoom extends ChangeNotifier {
       for (final id in e.members!) {
         present[id] = HangoutPerson(id);
       }
+      onOpened?.call();
       _hi(ask: true);
       _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0});
     } else if (e.came != null) {
@@ -1228,16 +1300,20 @@ class HangoutRoom extends ChangeNotifier {
   void _heard(String from, Uint8List bytes) {
     final clear = _open(bytes, from);
     if (clear == null) return;
+    final plain = _plain;
     Map<String, dynamic> m;
     try {
       m = (jsonDecode(utf8.decode(clear)) as Map).cast<String, dynamic>();
     } catch (_) {
       return;
     }
+    // In a blend, what came sealed with the seed's key alone is only ever the blend's own words; and those are only
+    // ever taken so, never under the blend's key (where a guest's member could pass off their own).
+    if (channel.blend && plain != blendWords.contains(m['t'])) return;
     final to = m['to'];
     if (to != null && to != me) {
       // Others told to leave are gone from here too.
-      if (m['t'] == 'kick' && roster.can(from, Perm.removeMembers) && roster.outranks(from, '$to')) {
+      if (m['t'] == 'kick' && ((roster.can(from, Perm.removeMembers) && roster.outranks(from, '$to')) || _blendMod(from, '$to'))) {
         present.remove('$to');
         notifyListeners();
       }
@@ -1264,7 +1340,10 @@ class HangoutRoom extends ChangeNotifier {
             // What they are playing, as their greeting says now (lib/games/game_activity.dart): none said, none.
             game: GameActivity.fromJson(m['ga']),
             // What their profile wears (lib/me/cosmetics.dart): ids alone, drawn from the art this build has.
-            cosmetics: Cosmetics.fromJson(m['cx']) ?? Cosmetics.none);
+            cosmetics: Cosmetics.fromJson(m['cx']) ?? Cosmetics.none,
+            circle: channel.blend ? BlendTag.fromJson(m['cb']) : null);
+        final tag = channel.blend ? BlendTag.fromJson(m['cb']) : null;
+        if (tag != null) blendTags[from] = tag;
         if (m['u'] is String && (m['u'] as String).isNotEmpty) usernames[from] = m['u'] as String;
         notifyListeners();
         // Come in asking who is here (a person's second device, whom the relay announces to nobody): told, once.
@@ -1285,7 +1364,10 @@ class HangoutRoom extends ChangeNotifier {
         onSignal?.call(from, m);
       case 'msg':
         final msg = HangoutMessage.fromJson(m, from);
-        if (msg != null && roster.can(from, Perm.chat) && _posts(from)) _add([msg]);
+        if (msg != null && roster.can(from, Perm.chat) && _posts(from)) {
+          if (msg.circle != null) blendTags[from] = msg.circle!;
+          _add([msg]);
+        }
       case 'vote':
         if (_posts(from)) _heardVote(from, m);
       case 'votes':
@@ -1315,7 +1397,7 @@ class HangoutRoom extends ChangeNotifier {
         if (msg == null) {
           // Before the message it takes away: held for it.
           if (_pendingDeletes.length < _pendingEditsKept) _pendingDeletes[id] = from;
-        } else if (msg.from == from || roster.isOwner(from) || (roster.can(from, Perm.manageMessages) && roster.outranks(from, msg.from))) {
+        } else if (msg.from == from || roster.isOwner(from) || (roster.can(from, Perm.manageMessages) && roster.outranks(from, msg.from)) || (channel.blend && (mayModerate?.call(from, msg.from, msg.circle ?? blendTags[msg.from]) ?? false))) {
           _drop(id);
         }
       case 'sync?':
@@ -1353,13 +1435,15 @@ class HangoutRoom extends ChangeNotifier {
       case 'about':
         _heardAbout(m['a']);
       case 'mute':
-        if (roster.can(from, Perm.muteOthers) && roster.outranks(from, '${m['who']}')) _applyMute('${m['who']}', m['on'] == true);
+        if ((roster.can(from, Perm.muteOthers) && roster.outranks(from, '${m['who']}')) || _blendMod(from, '${m['who']}')) _applyMute('${m['who']}', m['on'] == true);
       case 'kick':
-        if (roster.can(from, Perm.removeMembers) && roster.outranks(from, me)) {
+        if ((roster.can(from, Perm.removeMembers) && roster.outranks(from, me)) || (channel.blend && (mayModerate?.call(from, me, blendTag?.call()) ?? false))) {
           putOut = roster.banned.contains(me) ? 'You were banned from this space.' : 'You were removed from this space.';
           onRoster?.call(roster);
           notifyListeners();
         }
+      case 'blend' || 'blend?' || 'blend-hi' || 'blend-bye':
+        if (channel.blend) onBlend?.call(from, m);
     }
   }
 
@@ -1373,8 +1457,11 @@ class HangoutRoom extends ChangeNotifier {
 /// Someone in a hangout's chat room, as they said they are.
 @immutable
 class HangoutPerson {
-  const HangoutPerson(this.id, {this.name = '', this.username, this.inVoice = false, this.guest = false, this.music = '', this.camera = false, this.screen = false, this.status = '', this.pictureHash = '', this.game, this.cosmetics = Cosmetics.none});
+  const HangoutPerson(this.id, {this.name = '', this.username, this.inVoice = false, this.guest = false, this.music = '', this.camera = false, this.screen = false, this.status = '', this.pictureHash = '', this.game, this.cosmetics = Cosmetics.none, this.circle});
   final String id;
+
+  /// The circle they speak from in a blend, as their greeting said (lib/circles/blend.dart); null elsewhere.
+  final BlendTag? circle;
   final String name;
   final String? username;
 
@@ -1415,8 +1502,12 @@ class HangoutPerson {
 /// (lib/files/files_store.dart, [ChatUploads]), but never written in its list: only the message knows of them.
 @immutable
 class HangoutMessage {
-  const HangoutMessage({required this.id, required this.from, required this.name, required this.text, required this.at, this.files = const [], this.sticker, this.voice = false, this.mentions = const [], this.poll, this.note, this.edited, this.reply, this.thread});
+  const HangoutMessage({required this.id, required this.from, required this.name, required this.text, required this.at, this.files = const [], this.sticker, this.voice = false, this.mentions = const [], this.poll, this.note, this.edited, this.reply, this.thread, this.circle});
   final String id;
+
+  /// In a blend, the circle its writer wrote from (`cb`, lib/circles/blend.dart): drawn as a tag beside their name. A
+  /// build from before reads none.
+  final BlendTag? circle;
 
   /// Who wrote it (their id on the hub, as the hub said), and the name they wrote it under.
   final String from;
@@ -1511,6 +1602,7 @@ class HangoutMessage {
         edited: edited ?? this.edited,
         reply: reply,
         thread: thread,
+        circle: circle,
       );
 
   /// As said in the room (the class comment has the fields). Who wrote it is not in it: the hub says who sent it.
@@ -1530,6 +1622,7 @@ class HangoutMessage {
         'ed': ?edited,
         if (reply != null) 'rp': reply!.toJson(),
         'th': ?thread,
+        if (circle != null) 'cb': circle!.toJson(),
       };
 
   /// From what [from] said: its id, words and time; null where it is not a message. A message whose files and sticker
@@ -1572,6 +1665,7 @@ class HangoutMessage {
       edited: j['ed'] is int ? j['ed'] as int : null,
       reply: SpaceReply.fromJson(j['rp']),
       thread: j['th'] is String && (j['th'] as String).isNotEmpty && (j['th'] as String).length <= 64 && j['th'] != j['id'] ? j['th'] as String : null,
+      circle: BlendTag.fromJson(j['cb']),
     );
   }
 

@@ -20,6 +20,7 @@ import '../voice/leveler.dart';
 import '../voice/open_space.dart' show OpenSpaces;
 import '../voice/voice.dart';
 import '../sms.dart';
+import 'circles/blend_ui.dart' show CircleTagChip, shownTag;
 import 'common.dart';
 import 'call_float.dart';
 import 'call_mini.dart' show MiniWords, toggleCallMini;
@@ -273,6 +274,9 @@ class CallPanel extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink')),
                         ),
+                          // In a blend, the circle they're in it from (lib/circles/blend.dart).
+                          if (room != null && room.channel.blend)
+                            if (shownTag(room.channel.seed, p.me ? room.blendTag?.call() : room.blendTags[p.id]) case final tag?) Padding(padding: const EdgeInsets.only(top: 2), child: CircleTagChip(tag: tag, small: true)),
                           // How this device's connection to them stands, where it isn't simply through (GMFB-4).
                           LinkWords(id: p.id),
                         ]),

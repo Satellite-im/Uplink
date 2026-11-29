@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
 
+import '../circles/blend.dart' show BlendKeys;
 import '../circles/circle_keys.dart';
 import '../net/crypto.dart';
 import '../net/hub_carrier.dart';
@@ -70,7 +71,7 @@ enum SpaceKind {
 /// from the source, and no browser or phone engine sends uncompressed sound or picture.
 @immutable
 class VoiceChannel {
-  const VoiceChannel({required this.seed, required this.name, this.group, this.mine = false, this.owner = '', this.discord, this.kind = SpaceKind.voice, this.circle});
+  const VoiceChannel({required this.seed, required this.name, this.group, this.mine = false, this.owner = '', this.discord, this.kind = SpaceKind.voice, this.circle, this.blend = false});
 
   /// 32 bytes in hex: everything else comes from it.
   final String seed;
@@ -97,6 +98,11 @@ class VoiceChannel {
   /// are listed in the circle, not in Messages; this is not kept in the space's JSON, since the circle's list of spaces
   /// is what says which are its.
   final String? circle;
+
+  /// A blend: a circle's space shared with other circles (lib/circles/blend.dart). Its chat and call are sealed under
+  /// the blend's own key, never a circle's ([circle] is the circle this device came into it by), and its [owner] is the
+  /// host circle's owner in every circle, so everyone believes the same roster. Not kept in the space's JSON either.
+  final bool blend;
 
   /// Whether it has a call: a [SpaceKind.voice] space, or a group's channel.
   bool get hasVoice => kind.hasVoice;
@@ -135,7 +141,7 @@ class VoiceChannel {
   bool get hangout => group == null;
 
   VoiceChannel copyWith({bool? mine, String? name, SpaceKind? kind}) =>
-      VoiceChannel(seed: seed, name: name ?? this.name, group: group, mine: mine ?? this.mine, owner: owner, discord: discord, kind: kind ?? this.kind, circle: circle);
+      VoiceChannel(seed: seed, name: name ?? this.name, group: group, mine: mine ?? this.mine, owner: owner, discord: discord, kind: kind ?? this.kind, circle: circle, blend: blend);
 
   /// As kept and shared: the seed, the name, and `m`, `o` and `k` only where they aren't the usual. The group, the
   /// Discord bridge and the circle are not carried.
@@ -565,6 +571,11 @@ class VoiceSession extends ChangeNotifier {
   set circleKeys(CircleKeys? k) => _circleKeys = k;
   CircleKeys? _circleKeys;
 
+  /// The blend keys a blend's call is sealed under (lib/circles/blend.dart): the app's own unless a test gives its own.
+  BlendKeys get blendKeys => _blendKeys ?? BlendKeys.app;
+  set blendKeys(BlendKeys k) => _blendKeys = k;
+  BlendKeys? _blendKeys;
+
   /// Whether something this device would have said was not, for want of the circle's newest key: said again, and every
   /// connection offered again, when it comes ([_keyCame]).
   bool _keyWanted = false;
@@ -573,6 +584,12 @@ class VoiceSession extends ChangeNotifier {
   /// the circle (holding its seeds) can't set up a call in it or hear what is offered. Null where a newer key of the
   /// circle is known than this device holds: nothing is said under an older one; the key is asked for.
   Uint8List? _seal(List<int> clear) {
+    // A blend's call is sealed under the blend's key alone (lib/circles/blend.dart); nothing goes before it is here.
+    if (channel.blend) {
+      final sealed = blendKeys.seal(channel.seed, channel.key, 'call', clear);
+      if (sealed == null) _keyWanted = true;
+      return sealed;
+    }
     final circle = channel.circle, k = circleKeys;
     if (circle == null || k == null) return NetCrypto.seal(channel.key, clear);
     final sealed = k.seal(circle, channel.key, 'call', clear);
@@ -587,6 +604,13 @@ class VoiceSession extends ChangeNotifier {
   /// older than the circle's newest, past the moments after the change (it may be from someone put out), and for one
   /// under a key this device lacks, which is asked for: the call is set up again once it comes.
   Uint8List? _open(Uint8List bytes) {
+    // A blend's: under one of its keys alone. Nothing sealed with the seed's key is taken, since a circle taken out of
+    // the blend holds the seed; and nothing under a key older than the newest, past the moment after it came.
+    if (channel.blend) {
+      final o = blendKeys.open(channel.seed, channel.key, 'call', bytes);
+      if (o.unknown) _keyWanted = true;
+      return o.plain || o.stale ? null : o.clear;
+    }
     final circle = channel.circle, k = circleKeys;
     if (circle == null || k == null) return NetCrypto.open(channel.key, bytes);
     final o = k.open(circle, channel.key, 'call', bytes);
@@ -602,7 +626,11 @@ class VoiceSession extends ChangeNotifier {
   /// offers every member a new connection, as on coming back to the room.
   void _keyCame() {
     final circle = channel.circle, k = circleKeys;
-    if (!joined || !_keyWanted || circle == null || k == null || k.lacking(circle)) return;
+    if (channel.blend) {
+      if (!joined || !_keyWanted || !blendKeys.has(channel.seed)) return;
+    } else if (!joined || !_keyWanted || circle == null || k == null || k.lacking(circle)) {
+      return;
+    }
     _keyWanted = false;
     _back([...members.keys]);
   }
@@ -820,6 +848,7 @@ class VoiceSession extends ChangeNotifier {
     _subs.add(route.events.where((e) => e.room == channel.room).listen(_event));
     final circle = channel.circle, keys = circleKeys;
     if (circle != null && keys != null) _subs.add(keys.taken.where((seed) => seed == circle).listen((_) => _keyCame()));
+    _subs.add(blendKeys.taken.where((seed) => seed == channel.seed).listen((_) => _keyCame()));
     // A call is joined now or said to have failed: a room asked for before the relay server is up waits for it
     // (HubCarrier.join), and a call should not.
     final there = await route.join(channel.room, channel.token).timeout(const Duration(seconds: 15), onTimeout: () => throw StateError('the relay server did not answer'));

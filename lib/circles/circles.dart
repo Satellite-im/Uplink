@@ -17,6 +17,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -24,6 +25,7 @@ import '../app_state.dart';
 import '../friends/buddies.dart';
 import '../me/me.dart';
 import '../net/crypto.dart';
+import '../net/fast_gcm.dart';
 import '../net/forward_secrecy.dart' show FsStore;
 import '../net/hub_carrier.dart';
 import '../net/net.dart';
@@ -33,6 +35,7 @@ import '../sms.dart';
 import '../voice/channels.dart';
 import '../voice/hangout.dart' show HangoutRoom;
 import '../voice/voice.dart';
+import 'blend.dart';
 import 'circle.dart';
 import 'circle_keys.dart';
 import 'invite_word.dart';
@@ -43,8 +46,11 @@ import '../invites/link_relay.dart';
 export 'slow_mode.dart';
 export 'welcome.dart';
 
+export 'blend.dart';
 export 'circle.dart';
 export 'circle_keys.dart';
+
+part 'blends.dart';
 
 /// Someone who has come into a circle (Circles.joined): its id, and the name they gave ('' where none).
 @immutable
@@ -132,6 +138,9 @@ class Circles extends ChangeNotifier {
   AppState? _app;
   VoiceRoute? _route;
 
+  /// Blends: spaces shared with other circles (lib/circles/blends.dart).
+  late final CircleBlends blends = CircleBlends._(this);
+
   /// The circles this device is in, in the order they were joined.
   List<Circle> all = [];
 
@@ -215,6 +224,7 @@ class Circles extends ChangeNotifier {
       }
       _announce.addAll((jsonDecode(app.choice('circles_announce', '[]')) as List).whereType<String>());
     } catch (_) {}
+    blends._load(app);
     try {
       for (final e in (jsonDecode(app.choice('circles_system', '{}')) as Map).entries) {
         _notes['${e.key}'] = [for (final j in (e.value is List ? e.value as List : const [])) ?CircleSystemNote.fromJson(j)];
@@ -499,14 +509,15 @@ class Circles extends ChangeNotifier {
   /// Whether [space] is a read-only space of its circle.
   bool isReadOnly(VoiceChannel space) {
     final s = circleOf(space)?.space(space.seed);
-    return s != null && readOnlyOf(s);
+    return s != null && !space.blend && readOnlyOf(s);
   }
 
   /// Whether [id] may post in [space]: anyone outside a read-only space; inside one, the circle's owner and admins.
   bool mayPostIn(VoiceChannel space, String id) {
     final c = circleOf(space);
     final s = c?.space(space.seed);
-    if (c == null || s == null || !readOnlyOf(s)) return true;
+    // A blend is never read-only: whose admins would it be bound to? (lib/circles/blend.dart)
+    if (c == null || s == null || space.blend || !readOnlyOf(s)) return true;
     return c.manifest.writesReadOnly(id) || c.manifest.writesReadOnly(sameAs(id));
   }
 
@@ -514,7 +525,7 @@ class Circles extends ChangeNotifier {
   ReadOnlyRoom? readOnlyRoomFor(VoiceChannel space) {
     final c = circleOf(space);
     final s = c?.space(space.seed);
-    return c == null || s == null ? null : readOnlyRoomOf(c.manifest, s);
+    return c == null || s == null || space.blend ? null : readOnlyRoomOf(c.manifest, s);
   }
 
   /// The space newcomers to [c] land in: its welcome space, where it has one.
@@ -555,9 +566,12 @@ class Circles extends ChangeNotifier {
 
   /// Takes a space out of [c]'s list, with what it said of each role. Its chat stays with whoever has it; it is just no
   /// longer the circle's.
-  Future<bool> removeSpace(Circle c, String seed) {
-    if (c.space(seed) == null) return Future.value(false);
-    return _publish(c, (m) {
+  Future<bool> removeSpace(Circle c, String seed) async {
+    final space = c.space(seed);
+    if (space == null) return false;
+    // A blend this circle hosts ends first: every guest circle is told, under a key none of them will have.
+    if (space.blendHost != null && !await blends.disable(c, seed)) return false;
+    return _publish(bySeed(c.seed) ?? c, (m) {
       final left = [for (final s in m.spaces) if (s.seed != seed) s];
       return m.next(spaces: left, extra: m.overrides.containsKey(seed) ? m.withOverrides(m.overrides, spaces: left) : null);
     });
@@ -1112,6 +1126,12 @@ class Circles extends ChangeNotifier {
   /// Whether [id] was put out of the circle [space] is in: not heard there (lib/voice/channels.dart).
   bool putOutOf(VoiceChannel space, String id) => circleOf(space)?.manifest.removed.contains(id) ?? false;
 
+  /// Tells listeners something changed (for lib/circles/blends.dart, which is no ChangeNotifier).
+  void _tell() => notifyListeners();
+
+  /// The blends kept in step one after another, never two at once (lib/circles/blends.dart).
+  Future<void> _blendSync = Future.value();
+
   /// Kept, handed to Voice, the rooms followed, and told.
   void _changed({bool keep = true}) {
     if (keep) _app?.set('circles', jsonEncode([for (final c in all) c.toJson()]));
@@ -1120,6 +1140,8 @@ class Circles extends ChangeNotifier {
     if (_app != null && !Voice.separateKey) unawaited(Net.instance.want('circles', all.isNotEmpty));
     Voice.instance.setCircled([for (final c in all) ...c.channels]);
     _openRooms();
+    // Each blend's key, list and greeting, as the circles now say (lib/circles/blends.dart).
+    _blendSync = _blendSync.then((_) => blends._sync()).catchError((_) {});
     // The newest key each circle's manifest names (GMFB-26): a device that hasn't heard it yet knows it lacks it, seals
     // nothing under an older key or the seed's, and asks.
     final k = keys;
@@ -1457,6 +1479,7 @@ class Circles extends ChangeNotifier {
     _lastJoin.clear();
     _announce.clear();
     _notes.clear();
+    blends._clear();
     Voice.instance.setCircled(const []);
     notifyListeners();
     for (final r in rooms) {

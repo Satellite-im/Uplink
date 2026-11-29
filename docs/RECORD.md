@@ -33,6 +33,35 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Blends: one space shared by several circles** (0.12.63, 2026-11-29; Matt: "add a new feature called blends, blends
+  will allow us to habe spaces that transcend multiple circles ... it should allow users to connect to a voice chat
+  from multiple circles as well mark blends with a three overlapping circles icon like a color blend of rgb ... each
+  message should habe a tag with the circle name they're chatting from", then ten choices: the host invites circles,
+  the guest's admins accept, the blend is listed among each circle's own spaces, at most eight circles, each circle
+  moderates its own and the host everyone, a new key when a circle leaves with what it saw kept, every kind of space,
+  a hue chip with the circle's name, the circle someone came in by, and the RGB mark the same everywhere).
+  - **What each circle keeps** (`lib/circles/blend.dart`): the host's manifest has the blend's key, its epoch and a
+    secret made for each guest circle invited (`bl` on the space); a guest's has its secret and the host's owner key,
+    name and colour (`bg`). No circle's seed, spaces or members go to another. `Circle.channelOf` makes a blend's space
+    `VoiceChannel.blend`, owned by the host's owner in every circle so everyone believes the same roster.
+  - **The key**: a blend's chat and call are sealed under its own key (`BlendKeys`, `GB1` packets, HKDF from the
+    blend's key and the space's room key), never a circle's. A host admin's device says a signed list in the blend's
+    room (`BlendRoster`: the circles, who moderates each, the key in a box for each circle under its secret), signed by
+    the host's owner or an admin with the owner's grant. Taking a circle out (or it leaving, `blend-bye`) raises the
+    epoch: what is sealed under an older key is dropped after two minutes, and history is said again under the new one.
+    Only the blend's own words (`blend`, `blend?`, `blend-hi`, `blend-bye`) are taken sealed with the seed's key, and
+    never under the blend's (`HangoutRoom.blendWords`). Files in a blend's chat are still kept under the space's seed,
+    as every space's are, so a circle taken out could fetch a file whose message it can no longer read.
+  - **What it does** (`lib/circles/blends.dart`, `Circles.blends`): turning it on and off, invites (`BlendInvite`,
+    gogho.st/join/#b.…), accepting, leaving, taking a circle out, the guest's `blend-hi` (its name, colour and
+    moderators, signed), the tag (`BlendTag`, `cb` on a message and a greeting) and `mayModerate` (the host's owner and
+    admins anyone, a guest's its own people by their tag). A blend is never read-only.
+  - **What it looks like** (`lib/ui/circles/blend_ui.dart`): `BlendMark`, three circles added as light is, on a dark
+    round (`BlendBadge`) in the circle's list, the arrange list, the settings list and the space's header; `CircleTagChip`
+    beside each name in the chat (bubbles and lines) and in the call; the Blend section of a space's settings (turn on,
+    invite a circle, show or call back an invite, take a circle out, leave); Join a blend under New space; Invite a
+    circle in a blend's menu. Its words are in all 27 other languages. Tests: `test/blend_test.dart`,
+    `test/blend_ui_test.dart`.
 - **The wallet opens as a drawer, and the coins have faces** (0.12.62, 2026-11-28; Matt: "Add icons for all the
   currencies and make the wallet open in a drawer with better iconography and colors"). `lib/ui/wallet/coin_icon.dart`
   draws ETH, MON and USDC (USDC with its network's badge); the panel rises as a drawer (`showWalletPanel`) with coloured

@@ -38,6 +38,8 @@ import '../app_state.dart';
 import '../backgrounds.dart';
 import '../sms.dart' show Person;
 import 'circles/circle_face.dart' show SpaceKindBadge, TitleBarMark, spaceKindIcon;
+import 'circles/blend_ui.dart' show BlendBadge, CircleTagChip, shownTag;
+import '../circles/blend.dart' show BlendTag;
 import '../reactions.dart' show reactionChoices;
 import 'reaction_stickers.dart' show ReactionPickRow, ReactionStickers;
 import 'circles/circle_welcome.dart' show CircleSystemLine, CircleWelcomeCard, ReadOnlyAdminLine, ReadOnlyFoot;
@@ -206,17 +208,19 @@ class _HangoutScreenState extends State<HangoutScreen> {
     final line = spaceHeaderLine(c, room);
     final edit = room != null && room.canManage ? () => editSpaceAbout(context, room) : null;
     final live = c.hasVoice && Voice.instance.inChannel(c).isNotEmpty;
+    // A blend wears its mark, three circles of light, in place of its kind's (lib/ui/circles/blend_ui.dart).
+    final blend = room?.channel.blend ?? c.blend;
     return GhostPage(
       title: c.name,
       actions: actions,
       // Dial-Up draws its own title bar and leaves titleWidget out: the line and the mark go there instead.
       subtitle: line,
       onTitle: edit,
-      titleLeading: TitleBarMark(icon: spaceKindIcon(c.kind), child: SpaceKindBadge(kind: c.kind, size: 18, live: live)),
+      titleLeading: TitleBarMark(icon: spaceKindIcon(c.kind), child: blend ? BlendBadge(size: 18, live: live) : SpaceKindBadge(kind: c.kind, size: 18, live: live)),
       titleWidget: GlacierPressable(
         onPressed: edit,
         builder: (context, state) => Row(children: [
-          SpaceKindBadge(kind: c.kind, size: t.lenOf('2.1rem'), live: live),
+          if (blend) BlendBadge(size: t.lenOf('2.1rem'), live: live) else SpaceKindBadge(kind: c.kind, size: t.lenOf('2.1rem'), live: live),
           SizedBox(width: t.space(2)),
           Expanded(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2080,8 +2084,13 @@ class _Message extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Flexible(child: _toPerson(Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: spaceNameInk(t, room, m.from) ?? t.color('app-accent'))))),
                 VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: 12),
+                // In a blend, the circle they write from (lib/circles/blend.dart).
+                if (_tag case final tag?) ...[SizedBox(width: t.space(1)), CircleTagChip(tag: tag, small: true)],
               ]),
             ),
+          // Your own run in a blend says your circle too, over its first bubble.
+          if (first && mine && _tag != null)
+            Padding(padding: EdgeInsetsDirectional.only(end: t.space(1), bottom: 2), child: CircleTagChip(tag: _tag!, small: true)),
           Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             // Their face by the run's last bubble, as in a group of texts.
             if (!mine) ...[
@@ -2103,6 +2112,9 @@ class _Message extends StatelessWidget {
 }
 
 extension on _Message {
+  /// The circle its writer wrote from, in a blend, as the blend's list names it; null elsewhere.
+  BlendTag? get _tag => room.channel.blend ? shownTag(room.channel.seed, message.circle ?? room.blendTags[message.from]) : null;
+
   /// The words, with their links and mentions pressable; a translation's as they are (the mentions are counted in the
   /// words as they came).
   Widget _words(Tokens t, ShownView? shown, TextStyle style, Color ink) {
@@ -2141,7 +2153,11 @@ extension on _Message {
       first: first,
       face: (size) => SpaceFace(room: room, id: m.from, name: name, size: size),
       nameInk: spaceNameInk(t, room, m.from),
-      badge: (size) => VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: size),
+      badge: (size) => Row(mainAxisSize: MainAxisSize.min, children: [
+        VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: size),
+        // In a blend, the circle they write from (lib/circles/blend.dart).
+        if (_tag case final tag?) ...[SizedBox(width: t.space(2)), CircleTagChip(tag: tag, small: true)],
+      ]),
       mentionsMe: mentionsMe,
       onMenu: menu,
       onPerson: onPerson == null ? null : () => onPerson!(m.from),
@@ -2351,6 +2367,11 @@ String spaceHeaderLine(VoiceChannel c, HangoutRoom? room) {
   if (about != null) return about.replaceAll(RegExp(r'\s+'), ' ');
   final here = room?.present.length ?? 0;
   if (c.hasVoice && here > 0) return '$here here';
+  // A blend says the circles it blends (lib/circles/blend.dart).
+  if (room?.channel.blend ?? c.blend) {
+    final names = [for (final m in Circles.instance.blends.membersOf(c.seed)) m.name];
+    return names.length < 2 ? 'Blend · ${c.kind.label}' : 'Blend · ${names.join(' + ')}';
+  }
   return c.kind.label;
 }
 

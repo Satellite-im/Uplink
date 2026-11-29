@@ -203,16 +203,23 @@ Anyone can write "I sent you 0.05 ETH". `Payments` asks the chain (`eth_getTrans
 | confirmed | That hash carried those coins straight to that address, went through, and is deep enough | "Maya sent you 0.05 ETH" |
 | pending | Not in a block yet, or not deep enough | "On its way" |
 | failed | In a block, and it did not go through | "Not sent. No coins moved." |
-| unmatched | A transfer of that hash that does not show those coins going straight to that address | "Not confirmed … look at it on Etherscan" |
+| unmatched | A transfer of that hash that does not show those coins going to that address, in itself or in its calls | "Not confirmed … look at it on Etherscan" |
 | missing | Nothing of that hash, after ten minutes of asking | "Not confirmed … no such transfer" |
 | unknown | The chain could not be reached | "Checking" |
 
 Deep enough is two blocks on Ethereum (about half a minute) and three on Monad (about a second, past its finality).
 What is confirmed is kept (`wallet_paid`), so a card is looked up once a device.
 
-**What this cannot tell.** A transfer from a contract wallet (a Safe, a smart account) moves its coins inside a call,
-and some such wallets answer with a hash that is not a transfer's at all. Those cards read as unmatched or missing
-though the coins moved. The card says only that it is not confirmed and offers the explorer; it never says a payment
+**Smart accounts.** A coin sent from a contract wallet (a Safe, a smart account) moves inside a call, not in the
+transfer itself. MetaMask sends this way on Monad: a relayer's transfer to its Delegation Manager, carrying 0 MON,
+whose calls reach the account, which pays (Matt's first real sends, 2026-11-29, all read "Not confirmed" for this).
+So where the transfer doesn't carry the coins itself, the chain's call tracer is asked (`debug_traceTransaction` with
+`callTracer`), and the card is confirmed where a call that went through, under none that failed, carried exactly
+those coins to that address. Monad's own servers offer the tracer; of Ethereum's, dRPC does.
+
+**What this cannot tell.** Where no server of the chain offers a tracer, a smart account's card reads as unmatched,
+and some such wallets answer with a hash that is not a transfer's at all, which reads as missing. Either way the
+coins may have moved. The card says only that it is not confirmed and offers the explorer; it never says a payment
 is false.
 
 **Who is believed.** The chains are read through public servers (`WalletChain.rpc`: publicnode, dRPC and Tenderly for

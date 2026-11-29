@@ -25,6 +25,7 @@ import 'package:flutter/foundation.dart';
 import '../net/crypto.dart';
 import '../voice/voice.dart';
 import '../invites/link_relay.dart';
+import 'blend.dart';
 
 /// The colours a circle may wear: the app's own hues (lib/kit/settings_css.dart `data-hue`), which every look in
 /// lib/looks.dart settles into its own page.
@@ -844,7 +845,11 @@ class Circle {
   VoiceChannel get bannerChannel => VoiceChannel(seed: seed, name: name, kind: SpaceKind.files, owner: owner, circle: seed);
 
   /// [space] as a space of this circle: owned by the circle's owner, marked as the circle's.
-  VoiceChannel channelOf(CircleSpace space) => VoiceChannel(seed: space.seed, name: space.name, kind: space.kind, owner: owner, circle: seed);
+  /// A blend (lib/circles/blend.dart) is owned by its host circle's owner in every circle it is in.
+  VoiceChannel channelOf(CircleSpace space) {
+    final guest = space.blendGuest;
+    return VoiceChannel(seed: space.seed, name: space.name, kind: space.kind, owner: guest?.hostOwner ?? owner, circle: seed, blend: guest != null || space.blendHost != null);
+  }
 
   /// Every space of the circle, as spaces.
   List<VoiceChannel> get channels => [for (final s in spaces) channelOf(s)];

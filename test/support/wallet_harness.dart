@@ -346,6 +346,30 @@ class FakeChain {
   final Set<String> contracts = {};
   final List<String> asked = [];
 
+  /// What a call tracer says of each transfer, by its hash: its tree of calls. A hash with none here, the server has
+  /// no tracer for.
+  final Map<String, Map<String, Object?>> traces = {};
+
+  /// A smart account's payment, as MetaMask sends one on Monad: a relayer's call, carrying no coin, to the delegation
+  /// manager, which calls the account, which pays [value] to [to]. [failed] makes the account's call fail.
+  void putSmart(String hash, {required String to, required BigInt value, int? block, bool failed = false}) {
+    const manager = '0xdb9b1e94b5b69df7e401ddbede43491141047db3', relayer = '0xb01caea8c6c47bbf4f4b4c5080ca642043359c2e';
+    txs[hash] = (from: relayer, to: manager, value: BigInt.zero, block: block, ok: true);
+    traces[hash] = {
+      'type': 'CALL', 'from': relayer, 'to': manager, 'value': '0x0',
+      'calls': [
+        {'type': 'STATICCALL', 'from': manager, 'to': '0x04658b29f6b82ed55274221a06fc97d318e25416'},
+        {
+          'type': 'CALL', 'from': manager, 'to': myAddress.toLowerCase(), 'value': '0x0',
+          if (failed) 'error': 'execution reverted',
+          'calls': [
+            {'type': 'CALL', 'from': myAddress.toLowerCase(), 'to': to.toLowerCase(), 'value': hexQuantity(value)},
+          ],
+        },
+      ],
+    };
+  }
+
   /// A transfer in block [block] (null: sent and in no block yet), gone through unless [ok] is false.
   void put(String hash, {required String? to, required BigInt value, String from = myAddress, int? block, bool ok = true}) => txs[hash] = (from: from, to: to, value: value, block: block, ok: ok);
 
@@ -389,6 +413,8 @@ class FakeChain {
         result = hexQuantity(tokens[(call['to'] as String).toLowerCase()]?[owner.toLowerCase()] ?? BigInt.zero);
       case 'eth_getCode':
         result = contracts.contains((params[0] as String).toLowerCase()) ? '0x6080' : '0x';
+      case 'debug_traceTransaction' when traces.containsKey(params[0]):
+        result = traces[params[0]];
       default:
         return (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': j['id'], 'error': {'code': -32601, 'message': 'no such method'}}));
     }

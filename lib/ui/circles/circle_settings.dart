@@ -49,6 +49,7 @@ import '../common.dart';
 import '../dialup/bevel.dart';
 import '../shell.dart';
 import 'arrange_spaces.dart';
+import 'blend_ui.dart';
 import 'circle_face.dart';
 import 'circle_invite.dart';
 import 'circle_picture.dart';
@@ -629,10 +630,11 @@ class _SectionBody extends StatelessWidget {
           for (final s in c.spaces)
             SettingRow(
               key: ValueKey('circle-settings-space-${s.seed}'),
-              icon: AppIcon(spaceKindIcon(s.kind), size: 18),
+              icon: s.isBlend ? const BlendMark(size: 18) : AppIcon(spaceKindIcon(s.kind), size: 18),
               label: s.name,
               hint: Text([
                 spaceKindTitle(s.kind),
+                if (s.isBlend) 'Blend',
                 if (s.section != null) s.section!,
                 if (m.overrides[s.seed] case final per?) _count(per.length, 'role changed', 'roles changed'),
               ].join(' · ')),
@@ -1201,7 +1203,7 @@ class _SpacePermissionsState extends State<_SpacePermissions> {
         ),
         // Only the owner and admins write here (Matt, 2026-11-20: "read only channels for system messages and admin /
         // moderation announcements"); the relay holds everyone else to it too (lib/circles/welcome.dart).
-        if (s.kind != SpaceKind.files)
+        if (s.kind != SpaceKind.files && !s.isBlend)
           SettingRow(
             key: const ValueKey('space-read-only'),
             icon: AppIcon(Lucide.lock, size: 18),
@@ -1218,6 +1220,9 @@ class _SpacePermissionsState extends State<_SpacePermissions> {
             ),
           ),
       ]),
+      gap,
+      // Shared with other circles, or to be (Matt, 2026-11-29: blends; lib/circles/blend.dart).
+      BlendSection(circle: c, space: s),
       gap,
       PaneSection(
         title: 'Permissions',

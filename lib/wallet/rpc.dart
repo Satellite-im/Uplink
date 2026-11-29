@@ -143,6 +143,29 @@ class ChainRpc {
     return n;
   }
 
+  /// The coins the transfer [hash] moved inside its calls, each to whom and how many: the calls that carried coins
+  /// and went through, with none above them that failed. A smart account's payment is one of these, not the transfer
+  /// itself (MetaMask's on Monad: its Delegation Manager calls the account, which pays). Asked of a server's call
+  /// tracer; throws an [RpcError] where no server of the chain offers one.
+  Future<List<({String to, BigInt value})>> innerMoves(String hash) async {
+    final j = await call('debug_traceTransaction', [
+      hash,
+      {'tracer': 'callTracer'},
+    ]);
+    final moves = <({String to, BigInt value})>[];
+    var seen = 0;
+    void walk(Object? c) {
+      if (c is! Map || ++seen > 5000 || c['error'] != null) return;
+      final type = c['type'], to = c['to'], value = quantityOf(c['value'] ?? '0x0');
+      if (type == 'CALL' && to is String && value != null && value > BigInt.zero) moves.add((to: to, value: value));
+      final calls = c['calls'];
+      if (calls is List) calls.forEach(walk);
+    }
+
+    walk(j);
+    return moves;
+  }
+
   /// Whether [address] is a contract (it has code): a transfer to one can use more than a plain transfer's gas.
   Future<bool> hasCode(String address) async {
     final code = await call('eth_getCode', [address, 'latest']);

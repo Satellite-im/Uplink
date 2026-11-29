@@ -12,6 +12,7 @@ import '../../circles/circles.dart';
 import '../../kit/settings_type.dart';
 import '../common.dart';
 import '../dialup/bevel.dart';
+import 'blend_ui.dart' show BlendBadge;
 import 'circle_face.dart';
 import 'new_circle.dart';
 import '../../l10n/words.dart';
@@ -89,7 +90,7 @@ class _ArrangeRow extends StatelessWidget {
         color: state.pressed ? t.color('app-paper-2') : const Color(0x00000000),
         padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2)),
         child: Row(children: [
-          SpaceKindBadge(kind: space.kind, size: 32),
+          if (space.isBlend) const BlendBadge(size: 32) else SpaceKindBadge(kind: space.kind, size: 32),
           SizedBox(width: t.space(3)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

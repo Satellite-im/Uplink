@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.63', '2026-11-29', [
+    'Blends: share any space with other circles. Its admins turn Blend on in the space\'s settings and send another circle an invite; that circle\'s admins paste it under New space › Join a blend. Up to eight circles share one chat and one call.',
+    'In a blend every message, and everyone in its call, carries a tag in their circle\'s colour with its name, so you can see which circle each person is in it from.',
+    'A blend wears its own mark, three overlapping circles of red, green and blue light, in your circle\'s list and over its chat.',
+    'Each circle\'s admins can moderate their own people in a blend, and the host circle\'s admins everyone. When a circle leaves or is taken out, the blend gets a new key, so it reads nothing said after.',
+  ]),
   ReleaseNotes('0.12.62', '2026-11-28', [
     'The wallet opens as a drawer over your chat, with Send, Request and your address up top and your coins grouped by network.',
     'ETH, MON and USDC each have their own icon, and USDC wears a small Ethereum or Monad badge so the two are easy to tell apart.',

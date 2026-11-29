@@ -75,6 +75,9 @@ class CircleSpaceView {
   /// Anyone is in its call now.
   bool get live => inVoice.isNotEmpty;
 
+  /// A blend: shared with other circles (lib/circles/blend.dart), marked with three circles of light.
+  bool get blend => channel.blend;
+
   /// Its kind's mark (headphones, a speech bubble, a folder).
   LucideIcon get icon => spaceKindIcon(kind);
 }

@@ -7,10 +7,11 @@
 /// - [PaymentState.confirmed]: all of the above. Kept with the app's choices, so a card is looked up once a device.
 /// - [PaymentState.pending]: the chain has the transfer, or may yet: not in a block, or not deep enough.
 /// - [PaymentState.failed]: it is in a block and did not go through. No coins moved.
-/// - [PaymentState.unmatched]: the chain has a transfer of that hash, and it does not show those coins going straight
-///   to that address. That is what a false card looks like, and also what a true one from a contract wallet looks
-///   like (its coins move inside a call), which nothing here can tell apart: the card says it isn't confirmed and
-///   offers the transfer's page.
+/// - [PaymentState.unmatched]: the chain has a transfer of that hash, and it does not show those coins going to that
+///   address. That is what a false card looks like. A smart account's coins move inside the transfer's calls
+///   (MetaMask's on Monad, Matt's first real sends, 2026-11-29), so where the transfer itself doesn't carry them the
+///   chain's call tracer is asked; a chain whose servers offer none can't tell, and the card says it isn't confirmed
+///   and offers the transfer's page.
 /// - [PaymentState.missing]: asked several times over ten minutes and the chain has no such transfer.
 /// - [PaymentState.unknown]: not asked yet, or the chain couldn't be reached.
 ///
@@ -127,10 +128,7 @@ class Payments extends ChangeNotifier {
         return stateOf(card);
       }
       final to = tx.to;
-      if (card.asset.native && (to == null || !EthAddress.same(to, card.to) || tx.value != card.value)) {
-        _set(card, PaymentState.unmatched);
-        return stateOf(card);
-      }
+      final plain = to != null && EthAddress.same(to, card.to) && tx.value == card.value;
       final receipt = await rpc.receipt(card.tx);
       if (receipt == null) {
         _set(card, PaymentState.pending);
@@ -138,6 +136,12 @@ class Payments extends ChangeNotifier {
       }
       if (!receipt.ok) {
         _set(card, PaymentState.failed);
+        return stateOf(card);
+      }
+      // A coin sent from a smart account moves inside the transfer's calls, not in the transfer itself: read from the
+      // chain's call tracer. A chain that offers none leaves such a card unmatched, as before.
+      if (card.asset.native && !plain && !await _movedInside(rpc, card)) {
+        _set(card, PaymentState.unmatched);
         return stateOf(card);
       }
       // A token's coins move in its contract, and the contract says so in an event: that exact token, to that
@@ -155,6 +159,16 @@ class Payments extends ChangeNotifier {
       _asking.remove(claim);
     }
     return stateOf(card);
+  }
+}
+
+/// Whether one of the calls inside [card]'s transfer carried exactly [card]'s coins to [card]'s address. False where
+/// the chain can't say.
+Future<bool> _movedInside(ChainRpc rpc, WalletPayment card) async {
+  try {
+    return (await rpc.innerMoves(card.tx)).any((m) => EthAddress.same(m.to, card.to) && m.value == card.value);
+  } on RpcError {
+    return false;
   }
 }
 

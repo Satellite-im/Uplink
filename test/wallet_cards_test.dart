@@ -238,6 +238,27 @@ void main() {
       expect(payments.stateOf(less), PaymentState.unmatched);
     });
 
+    test('a smart account\'s payment is found inside its calls (MetaMask on Monad)', () async {
+      final smart = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(4));
+      chain.putSmart(smart.tx, to: mayaAddress, value: card.value, block: 10);
+      expect(await payments.check(smart), PaymentState.confirmed);
+      // Inside calls that say something else, or that failed, are no payment.
+      final less = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(5));
+      chain.putSmart(less.tx, to: mayaAddress, value: BigInt.one, block: 10);
+      expect(await payments.check(less), PaymentState.unmatched);
+      final elsewhere = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(6));
+      chain.putSmart(elsewhere.tx, to: myAddress, value: card.value, block: 10);
+      expect(await payments.check(elsewhere), PaymentState.unmatched);
+      final undone = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(7));
+      chain.putSmart(undone.tx, to: mayaAddress, value: card.value, block: 10, failed: true);
+      expect(await payments.check(undone), PaymentState.unmatched);
+      // A chain with no tracer can't say: unmatched, as before.
+      final untraced = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(8));
+      chain.putSmart(untraced.tx, to: mayaAddress, value: card.value, block: 10);
+      chain.traces.remove(untraced.tx);
+      expect(await payments.check(untraced), PaymentState.unmatched);
+    });
+
     test('a chain that can\'t be reached leaves a card as it was, and is asked again', () async {
       chain.down = true;
       expect(await payments.check(card), PaymentState.unknown);

@@ -30,6 +30,7 @@ import '../profile_card.dart';
 import '../dialup/bevel.dart';
 import '../shell.dart';
 import '../../sms.dart' show Sms;
+import 'blend_ui.dart' show JoinBlendSection;
 import 'circle_face.dart';
 import 'circle_settings.dart';
 import 'circle_picture.dart';
@@ -589,6 +590,9 @@ class _NewCircleSpaceScreenState extends State<NewCircleSpaceScreen> {
             _hued('green', PaneSection(children: [
               SettingRow(key: const ValueKey('circle-space-add'), icon: AppIcon(Lucide.plus, size: 18), label: _adding ? 'Adding…' : 'Add the space', onPress: _adding ? null : _add),
             ])),
+            // Or a space another circle shares, by its invite (Matt, 2026-11-29: blends; lib/circles/blend.dart).
+            SizedBox(height: t.space(8)),
+            JoinBlendSection(circle: widget.circle, section: _section.text, onJoined: () => Navigator.of(context).maybePop()),
         ]),
       ),
     );

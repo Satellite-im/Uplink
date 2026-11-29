@@ -115,9 +115,9 @@ class Voice extends ChangeNotifier {
 
   /// Sets [circled] and looks again at what is held.
   void setCircled(List<VoiceChannel> spaces) {
-    final before = circled.map((c) => '${c.seed}${c.kind.wire}${c.name}').join();
+    final before = circled.map((c) => '${c.seed}${c.kind.wire}${c.name}${c.blend}').join();
     circled = spaces;
-    if (spaces.map((c) => '${c.seed}${c.kind.wire}${c.name}').join() != before) _look();
+    if (spaces.map((c) => '${c.seed}${c.kind.wire}${c.name}${c.blend}').join() != before) _look();
     // A space made read-only or opened again, or its circle's admins changed: its chat follows (into the room bound to
     // the owner's key, or out of it; lib/circles/welcome.dart).
     for (final c in spaces) {
@@ -647,7 +647,7 @@ class Voice extends ChangeNotifier {
       // A circle's space made another kind (or renamed): its room, held already, follows, so its roles and its
       // call match what it now is (HangoutRoom.updateChannel).
       final held = _hangouts[c.seed];
-      if (held != null && (held.channel.kind != c.kind || held.channel.name != c.name)) held.updateChannel(c);
+      if (held != null && (held.channel.kind != c.kind || held.channel.name != c.name || held.channel.blend != c.blend || held.channel.owner != c.owner)) held.updateChannel(c);
       if (!_listening.add(c.seed)) continue;
       // A space first listened to starts read: what was said in it before is not news.
       if (!_readAt.containsKey(c.seed)) {
@@ -886,7 +886,12 @@ class Voice extends ChangeNotifier {
   HangoutRoom? hangoutFor(VoiceChannel c) {
     if (!c.hangout) return null;
     final have = _hangouts[c.seed];
-    if (have != null) return have;
+    if (have != null) {
+      // A blend opened from another circle of this device's that is in it too: it speaks from that circle now (the
+      // circle it came in by; lib/circles/blend.dart).
+      if (c.blend && have.channel.circle != c.circle && c.circle != null) have.updateChannel(c);
+      return have;
+    }
     final route = _route;
     if (route == null) return null;
     final room = HangoutRoom(
@@ -903,6 +908,9 @@ class Voice extends ChangeNotifier {
     // In a circle's read-only space, only its owner and admins are heard, and its room is the one bound to the owner's
     // key, where the relay holds everyone else to it too (Matt, 2026-11-20; lib/circles/welcome.dart).
     room.mayPost = (id) => Circles.instance.mayPostIn(room.channel, id);
+    // A blend's words, key, tag and moderators (lib/circles/blends.dart).
+    Circles.instance.blends.wire(room);
+    room.onOpened = () => Circles.instance.blends.opened(room);
     unawaited(room.setReadOnly(Circles.instance.readOnlyRoomFor(c)));
     // Someone mentioning this device: its notification (lib/voice/mention_alerts.dart).
     room.onFresh = (fresh) {

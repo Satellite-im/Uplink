@@ -31,6 +31,7 @@ import '../files_space/files_screen.dart';
 import '../hangout_screen.dart';
 import '../shell.dart';
 import 'arrange_spaces.dart';
+import 'blend_ui.dart' show showBlendInvite;
 import 'circle_face.dart';
 import 'circle_invite.dart';
 import 'circle_list.dart';
@@ -271,8 +272,15 @@ void showCircleMenu(BuildContext context, Circle c) {
 void showCircleSpaceMenu(BuildContext context, Circle c, CircleSpaceView s) {
   final circles = Circles.instance;
   final canEdit = circles.can(c, CirclePerm.spaces);
-  showChoices(context, title: '${s.name} · ${spaceKindTitle(s.kind)}', choices: [
+  final host = s.space.blendHost;
+  showChoices(context, title: '${s.name} · ${s.blend ? 'Blend' : spaceKindTitle(s.kind)}', choices: [
     Choice('Open', spaceKindIcon(s.kind), () => openCircleSpace(context, s.channel)),
+    // A blend this circle hosts: one more circle invited (lib/circles/blends.dart).
+    if (canEdit && host != null && host.roomForMore)
+      Choice('Invite a circle', Lucide.plus, () async {
+        final inv = await circles.blends.invite(circles.bySeed(c.seed) ?? c, s.seed);
+        if (inv != null && context.mounted) showBlendInvite(context, inv);
+      }, hint: 'Into this blend'),
     if (canEdit) ...[
       Choice('Rename', Lucide.pencil, () => askCircleWords(context, title: 'Rename ${s.name}', initial: s.name, then: (name) => circles.updateSpace(c, s.seed, name: name))),
       Choice('Heading', Lucide.listTree, () => askCircleWords(context, title: 'Heading for ${s.name}', initial: s.section ?? '', hint: 'Spaces with the same heading are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty))),
