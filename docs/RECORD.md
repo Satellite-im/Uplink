@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A wallet in a chat's message bar, and payment requests** (0.12.61, 2026-11-28; Matt: "I'd like to have a physical
+  wallet icon in the chatbar that shows stats like balances send request etc"). In a chat with a friend, with Wallet
+  added, a wallet beside Stickers opens its panel (`lib/ui/wallet/wallet_panel.dart`): balances network by network,
+  what went each way with the friend, their requests to pay, and Send, Request and Share my address. Requests are a
+  new card (`WalletRequest`, `lib/ui/wallet/wallet_request.dart`) the friend pays with a press; the payment names it.
+  The wallet's words are in all 27 other languages. Tests: `test/wallet_panel_test.dart`.
 - **Wallet connects, and sends USDC on Ethereum and on Monad** (0.12.60, 2026-11-28; Matt: "Make sure we support USDC on
   Ethereum and Monad USDC with clear distinctions about how to deposit each so we dont get confused"). Built with the
   app's WalletConnect project id, so wallets connect; checked against WalletConnect's real relay, which refuses an

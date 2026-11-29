@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.61', '2026-11-28', [
+    'A wallet in the message bar of a chat with a friend, once Wallet is added: your balances on Ethereum and Monad, what you and your friend have sent each other, and Send, Request and Share my address.',
+    'Ask a friend for coins: a request card in the chat they pay with one press, with the coin, amount and address filled in. It says Paid once they have.',
+  ]),
   ReleaseNotes('0.12.60', '2026-11-28', [
     'Wallet can now connect: add it in the Marketplace, connect MetaMask or another wallet, and send to a friend from your chat. Your wallet asks you before anything is sent.',
     'Wallet sends USDC too: USDC on Ethereum and USDC on Monad, always named with their network so they can\'t be mixed up.',

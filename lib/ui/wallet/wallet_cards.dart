@@ -27,11 +27,13 @@ import '../../kit/settings_type.dart';
 import '../../plugins/registry.dart';
 import '../../plugins/wallet.dart';
 import '../../sms.dart' show Message, Sms;
+import '../../wallet/chains.dart' show EthAddress;
 import '../../wallet/pay_card.dart';
 import '../../wallet/payments.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
 import 'wallet_screen.dart';
+import 'wallet_request.dart';
 import 'wallet_send.dart';
 
 /// Whether the Wallet plugin is added on this device.
@@ -51,8 +53,14 @@ List<Choice> walletChoices(BuildContext context, WalletFriend friend, {Wallet? w
   if (!walletOn(context)) return const [];
   return [
     Choice('Send coins', LucideMore.circleDollarSign, () => openSendCoins(context, friend, wallet: wallet), hint: 'ETH, MON or USDC, from your own wallet'),
+    Choice('Request coins', Lucide.arrowDown, () => unawaited(push<void>(context, (_) => RequestCoinsScreen(name: friend.name, write: friend.write, wallet: wallet))), hint: 'A card ${friend.name} pays with a press'),
     Choice('Share my wallet address', Lucide.keyRound, () => shareWalletAddress(context, friend, wallet: wallet), hint: 'So ${friend.name} can send coins to you'),
   ];
+}
+
+/// Opens the page that pays [request], a friend's: its asset, amount and address filled in.
+void openPayRequest(BuildContext context, WalletFriend friend, WalletRequest request, {Wallet? wallet}) {
+  unawaited(push<void>(context, (_) => SendCoinsScreen(friend: friend.id, name: friend.name, address: friend.address, write: friend.write, wallet: wallet, paying: request)));
 }
 
 /// Opens the page coins are sent from.
@@ -125,6 +133,12 @@ Widget? walletCardFor(BuildContext context, Message m, WalletFriend friend, List
       onLongPress: onLongPress,
       line: line,
     );
+  }
+  final asked = WalletRequest.of(m.body);
+  if (asked != null) {
+    // Paid where a payment naming it is further down the page (newer), from the other side.
+    final paid = msgs.take(i).any((o) => o.outgoing != m.outgoing && WalletPayment.of(o.body)?.request == asked.id);
+    return WalletRequestCard(key: ValueKey('wallet-request-${m.key}'), card: asked, mine: m.outgoing, friend: friend, paid: paid, on: on, maxWidth: maxWidth, onLongPress: onLongPress, line: line);
   }
   if (WalletAsk.of(m.body) != null) {
     return WalletAskCard(key: ValueKey('wallet-ask-${m.key}'), mine: m.outgoing, friend: friend, on: on, maxWidth: maxWidth, onLongPress: onLongPress, line: line);
@@ -388,6 +402,45 @@ class WalletAskCard extends StatelessWidget {
       line: under,
       maxWidth: maxWidth,
       onPress: mine || !on ? null : () => shareWalletAddress(context, friend, wallet: wallet),
+      onLongPress: onLongPress,
+    );
+  }
+}
+
+/// A message that asks for an amount ([WalletRequest.of]), drawn as a card a press pays.
+class WalletRequestCard extends StatelessWidget {
+  const WalletRequestCard({super.key, required this.card, required this.mine, required this.friend, this.paid = false, this.on = true, this.maxWidth = 320, this.onLongPress, this.line, this.wallet});
+  final WalletRequest card;
+  final bool mine;
+  final WalletFriend friend;
+
+  /// A payment of it is in the chat.
+  final bool paid;
+  final bool on;
+  final double maxWidth;
+  final VoidCallback? onLongPress;
+  final Widget Function(String words)? line;
+  final Wallet? wallet;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = friend.name;
+    final title = mine ? 'You asked $name for ${card.label}' : '$name asks for ${card.label}';
+    final under = paid
+        ? (mine ? 'Paid. $name\'s payment is in the chat below.' : 'Paid. Your payment is in the chat below.')
+        : (mine
+            ? 'To your address on ${card.asset.chain.name}. Not paid yet.'
+            : (on ? 'To ${EthAddress.short(card.to)} on ${card.asset.chain.name}. Press to pay: your wallet asks you first.' : 'Add the Wallet plugin in the Marketplace to pay it.'));
+    final draw = line;
+    if (draw != null) return draw('$title. ${card.note.isEmpty ? '' : '${card.note}. '}$under');
+    return _CardBox(
+      icon: paid ? Lucide.circleCheck : LucideMore.wallet,
+      title: title,
+      line: card.note.isEmpty ? under : card.note,
+      after: card.note.isEmpty ? null : under,
+      real: paid || !mine,
+      maxWidth: maxWidth,
+      onPress: mine || paid || !on ? null : () => openPayRequest(context, friend, card, wallet: wallet),
       onLongPress: onLongPress,
     );
   }

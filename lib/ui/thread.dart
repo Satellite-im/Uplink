@@ -66,8 +66,9 @@ import '../friends/buddies.dart';
 import '../net/net.dart' show Net;
 import '../souls/souls_send.dart' show SoulsCard;
 import 'souls_send.dart';
-import '../wallet/pay_card.dart' show walletCardLike;
+import '../wallet/pay_card.dart' show WalletPayment, WalletRequest, walletCardLike;
 import 'wallet/wallet_cards.dart';
+import 'wallet/wallet_panel.dart';
 import '../me/me.dart' show Me;
 import 'encryption.dart';
 import 'message_popover.dart';
@@ -1058,6 +1059,25 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     );
   }
 
+  /// Opens the wallet's panel (lib/ui/wallet/wallet_panel.dart) with what has gone back and forth in this chat: its
+  /// payment and request cards, and which requests a payment answered.
+  void _openWallet() {
+    final friend = _walletFriend;
+    if (friend == null) return;
+    final msgs = _messages ?? const <Message>[];
+    final payments = <ChatPayment>[];
+    final requests = <ChatRequest>[];
+    for (var i = 0; i < msgs.length; i++) {
+      final m = msgs[i];
+      if (m.notice != null || !walletCardLike(m.body)) continue;
+      final paid = WalletPayment.of(m.body);
+      if (paid != null) payments.add((card: paid, mine: m.outgoing));
+      final asked = WalletRequest.of(m.body);
+      if (asked != null) requests.add((card: asked, mine: m.outgoing, paid: msgs.take(i).any((o) => o.outgoing != m.outgoing && WalletPayment.of(o.body)?.request == asked.id)));
+    }
+    unawaited(push<void>(context, (_) => WalletPanelScreen(friend: friend, payments: payments, requests: requests)));
+  }
+
   /// [m] as one of the Wallet plugin's cards, where it is one in a chat with a friend ([_walletFriend]); null for every
   /// other message. Asked of its first words before anything else, so a message that is none costs a glance.
   Widget? _walletCard(Message m, List<Message> msgs, int i, {double maxWidth = 320, Widget Function(String words)? line}) {
@@ -2017,6 +2037,11 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
               },
               send: editing ? IconTap(key: const ValueKey('composer-send'), icon: Lucide.check, label: 'Save edit', filled: true, size: 16, box: t.lenOf('2.25rem'), onPressed: canSend ? _saveEdit : null) : null,
               onSendMenu: editing ? null : _sendMenu,
+              // The Wallet plugin's wallet, in a chat with a friend: its panel of balances, Send and Request.
+              extra: [
+                if (!editing && _walletFriend != null && walletOn(context))
+                  IconTap(key: const ValueKey('composer-wallet'), icon: LucideMore.wallet, label: 'Wallet', size: 19, box: t.lenOf('2.25rem'), color: t.color('app-ink-2'), onPressed: _openWallet),
+              ],
             );
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               EmojiSuggestions(suggester: _shortcodes),

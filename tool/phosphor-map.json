@@ -278,5 +278,6 @@
   "workflow": "flow-arrow",
   "x": "x",
   "zoom-in": "magnifying-glass-plus",
-  "zoom-out": "magnifying-glass-minus"
+  "zoom-out": "magnifying-glass-minus",
+  "wallet": "wallet"
 }

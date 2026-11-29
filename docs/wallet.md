@@ -30,7 +30,18 @@ there. Not released; **it has not yet been run against WalletConnect's real rela
   and on a phone **Open MetaMask**, **Open Trust Wallet** and **Open Rainbow**, each that wallet's own https link. The
   wallet asks the person, and its approval turns the page into the connected one: the wallet's name and the address
   it shared on each chain.
-- **In a chat with a friend by username**, the composer's **+** gains **Send coins** and **Share my wallet address**.
+- **In a chat with a friend by username**, a **wallet** sits in the message bar beside Stickers, and the composer's
+  **+** gains **Send coins**, **Request coins** and **Share my wallet address**.
+- **The wallet's panel** (Matt, 2026-11-28: "I'd like to have a physical wallet icon in the chatbar that shows stats
+  like balances send request etc"; `lib/ui/wallet/wallet_panel.dart`): what the connected wallet holds of each asset,
+  network by network, read from the chains as it opens (and again from its refresh button); **With Maya**, what has
+  gone each way in this chat by asset, counted once a transfer from the payment cards the chain confirmed, with how
+  many are still on their way; Maya's requests still to pay, each a press from paying; and **Send**, **Request**,
+  **Share my address** and the wallet's settings.
+- **Requests** (`WalletRequest`, `lib/ui/wallet/wallet_request.dart`): ask a friend for an amount of one asset. The
+  card carries the asker's own address on that network, from their connected wallet, so the friend pays with a press:
+  the send page opens with that asset, amount and address and nothing else to choose. The payment names the request
+  (`r`), and the request's card then says it was paid. A request is a message: nothing is asked of any wallet by it.
 - **A friend's address comes from the friend.** Send coins with no address held for them offers **Ask Maya for it**,
   a message in the chat. Their app draws it as a card they answer with a press, which sends an address card. An
   address is never typed and never looked up.
@@ -164,6 +175,12 @@ line anyone can read, in a build without the plugin or from before it, and a las
     for the pizza
     Wallet payment: {"c":1,"to":"0x5aAe…","tx":"0x…","v":"50000000000000000"}
 
+    I'm asking for 25 USDC on Monad.
+    concert tickets
+    Wallet request: {"c":143,"id":"a1b2c3d4e5f60718","t":"0x7547…","to":"0xMine…","v":"25000000"}
+
+A payment that answers a request also carries `"r"` with the request's `id`.
+
 A card is the whole of a message or no card. The line a person reads must say what the line for the app says (the
 same coins on the same chain, the same address), or the message is words. They are drawn only in a chat with one
 friend by username, on a device that writes to them itself (`_soulsFriend`), and drawn whether or not the plugin is
@@ -273,7 +290,6 @@ specification as the client, so a misreading would pass both. Before a release, 
 
 - Tokens beyond USDC, and USDC on other networks (Base, Arbitrum and the rest): each is another asset, and another
   way to be confused, so each wants its own place on the send page and in How to receive.
-- Asking for an amount ("Request 0.05 ETH").
 - A page in the public docs (`docs-src/pages/`), the words in other languages, and an icon of its own (it wears the
   coin: a new one needs the icon packs fetched, `tool/phosphor.mjs`).
 - Android opening any installed wallet through the `wc:` scheme, in place of the three named.

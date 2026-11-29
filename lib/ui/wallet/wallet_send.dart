@@ -31,7 +31,7 @@ import '../common.dart';
 import 'wallet_screen.dart';
 
 class SendCoinsScreen extends StatefulWidget {
-  const SendCoinsScreen({super.key, required this.friend, required this.name, required this.address, required this.write, this.wallet, this.book});
+  const SendCoinsScreen({super.key, required this.friend, required this.name, required this.address, required this.write, this.wallet, this.book, this.paying});
 
   /// The friend's Uplink id, which their address is kept under, what they are called here, and the conversation with
   /// them ("@maya").
@@ -45,6 +45,10 @@ class SendCoinsScreen extends StatefulWidget {
   /// For a test; the app's own otherwise.
   final Wallet? wallet;
   final WalletBook? book;
+
+  /// The friend's request this pays, where it pays one: what, how much and where are its own, and only the note is
+  /// left to choose. Its address is the friend's word in the chat, as an address card's is.
+  final WalletRequest? paying;
 
   @override
   State<SendCoinsScreen> createState() => _SendCoinsScreenState();
@@ -73,6 +77,11 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
   @override
   void initState() {
     super.initState();
+    final paying = widget.paying;
+    if (paying != null) {
+      _chosen = paying.asset;
+      _amount.text = coinsWords(paying.value, places: paying.asset.places);
+    }
     _amount.addListener(_typed);
     _note.addListener(_typed);
     _book.addListener(walletChanged);
@@ -118,7 +127,10 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     setState(() {});
   }
 
-  WalletAddress? get _theirs => _book.of(widget.friend)?.card;
+  WalletAddress? get _theirs {
+    final paying = widget.paying;
+    return paying != null ? WalletAddress(address: paying.to, chains: [paying.asset.chain.id]) : _book.of(widget.friend)?.card;
+  }
 
   /// The chains coins can go on: where the friend's address is good and this wallet has an account.
   List<WalletChain> get _chains {
@@ -127,7 +139,11 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
   }
 
   /// What can be sent: each chain's own coin and USDC on it, for the chains above.
-  List<WalletAsset> get _assets => [for (final c in _chains) ...WalletAsset.on(c)];
+  List<WalletAsset> get _assets {
+    final paying = widget.paying;
+    if (paying != null) return _chains.contains(paying.asset.chain) ? [paying.asset] : const [];
+    return [for (final c in _chains) ...WalletAsset.on(c)];
+  }
 
   WalletAsset? get _asset {
     final all = _assets;
@@ -181,8 +197,8 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     });
     final note = WalletPayment.tidyNote(_note.text);
     try {
-      final hash = await wallet.send(asset: asset, to: to, value: value, address: widget.address, note: note);
-      final card = WalletPayment(chain: chain, value: value, to: to, tx: hash, note: note, asset: asset);
+      final hash = await wallet.send(asset: asset, to: to, value: value, address: widget.address, note: note, request: widget.paying?.id);
+      final card = WalletPayment(chain: chain, value: value, to: to, tx: hash, note: note, asset: asset, request: widget.paying?.id);
       var written = false;
       try {
         written = await widget.write(card.words);
@@ -287,6 +303,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
             title: 'On ${c.name}',
             children: [
               for (final a in WalletAsset.on(c))
+                if (_assets.contains(a))
                 SettingRow(
                   key: ValueKey('send-coins-asset-${a.id}'),
                   label: a.native ? a.symbol : a.label,
@@ -315,7 +332,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
                 inputMode: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
                 maxLength: 40,
-                disabled: _sending,
+                disabled: _sending || widget.paying != null,
               ),
             ),
           ],
@@ -368,7 +385,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     final t = context.tokens;
     final theirs = _theirs;
     return GhostPage(
-      title: 'Send coins',
+      title: widget.paying == null ? 'Send coins' : 'Pay ${widget.name}',
       body: SettingsPaneScope(
         finder: SettingsFinder(),
         child: LayoutBuilder(builder: (context, box) {

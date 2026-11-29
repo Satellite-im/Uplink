@@ -59,7 +59,10 @@ class WalletError implements Exception {
 
 /// A transfer the wallet was asked for and has not answered: enough to write its card when the answer comes.
 class PendingSend {
-  PendingSend({required this.id, required this.chain, required this.to, required this.value, required this.address, required this.at, this.note = '', WalletAsset? asset}) : asset = asset ?? WalletAsset.nativeOf(chain);
+  PendingSend({required this.id, required this.chain, required this.to, required this.value, required this.address, required this.at, this.note = '', WalletAsset? asset, this.request}) : asset = asset ?? WalletAsset.nativeOf(chain);
+
+  /// The friend's request it pays, where it pays one.
+  final String? request;
 
   /// The request's number.
   final int id;
@@ -77,7 +80,7 @@ class PendingSend {
   /// When it was asked, ms since 1970.
   final int at;
 
-  Map<String, Object?> toJson() => {'i': id, 'c': chain.id, if (!asset.native) 'k': asset.id, 'to': to, 'v': '$value', 'a': address, 'n': note, 'at': at};
+  Map<String, Object?> toJson() => {'i': id, 'c': chain.id, if (!asset.native) 'k': asset.id, 'r': ?request, 'to': to, 'v': '$value', 'a': address, 'n': note, 'at': at};
 
   static PendingSend? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -88,7 +91,8 @@ class PendingSend {
     final k = j['k'];
     final asset = k is String ? WalletAsset.ofId(k) : WalletAsset.nativeOf(chain);
     if (asset == null || asset.chain != chain) return null;
-    return PendingSend(id: i, chain: chain, to: address, value: value, address: a, at: at, note: n is String ? n : '', asset: asset);
+    final r = j['r'];
+    return PendingSend(id: i, chain: chain, to: address, value: value, address: a, at: at, note: n is String ? n : '', asset: asset, request: r is String && WalletRequest.goodId(r) ? r : null);
   }
 }
 
@@ -255,7 +259,7 @@ class Wallet extends ChangeNotifier {
     if (p == null) return;
     unawaited(_save());
     final hash = error == null && result is String ? EthAddress.hash(result) : null;
-    if (hash != null) unawaited(_write(p.address, WalletPayment(chain: p.chain, value: p.value, to: p.to, tx: hash, note: p.note, asset: p.asset).words).then<void>((_) {}, onError: (_) {}));
+    if (hash != null) unawaited(_write(p.address, WalletPayment(chain: p.chain, value: p.value, to: p.to, tx: hash, note: p.note, asset: p.asset, request: p.request).words).then<void>((_) {}, onError: (_) {}));
     notifyListeners();
   }
 
@@ -424,12 +428,12 @@ class Wallet extends ChangeNotifier {
   /// that an approval heard only later still writes the card ([_late]).
   ///
   /// Throws a [WalletError]: with `unsure` where the wallet was asked and nothing was heard back, so coins may yet go.
-  Future<String> send({WalletChain? chain, WalletAsset? asset, required String to, required BigInt value, required String address, String note = ''}) async {
+  Future<String> send({WalletChain? chain, WalletAsset? asset, required String to, required BigInt value, required String address, String note = '', String? request}) async {
     final what = asset ?? WalletAsset.nativeOf(chain!);
-    return _send(what, to: to, value: value, address: address, note: note);
+    return _send(what, to: to, value: value, address: address, note: note, request: request);
   }
 
-  Future<String> _send(WalletAsset asset, {required String to, required BigInt value, required String address, String note = ''}) async {
+  Future<String> _send(WalletAsset asset, {required String to, required BigInt value, required String address, String note = '', String? request}) async {
     final chain = asset.chain;
     await load();
     final client = _client, s = session;
@@ -457,7 +461,7 @@ class Wallet extends ChangeNotifier {
     // What was asked long ago and never answered will not be answered now.
     _pending.removeWhere((_, p) => _now().millisecondsSinceEpoch - p.at > 15 * 60 * 1000);
     final id = client.newRequestId();
-    _pending[id] = PendingSend(id: id, chain: chain, to: target, value: value, address: address, at: _now().millisecondsSinceEpoch, note: WalletPayment.tidyNote(note), asset: asset);
+    _pending[id] = PendingSend(id: id, chain: chain, to: target, value: value, address: address, at: _now().millisecondsSinceEpoch, note: WalletPayment.tidyNote(note), asset: asset, request: request);
     await _save();
     _asked = id;
     notifyListeners();

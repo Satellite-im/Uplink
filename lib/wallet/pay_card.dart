@@ -13,6 +13,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -21,19 +22,19 @@ import 'chains.dart';
 /// The longest note that goes with a payment, as souls' is.
 const walletNoteMost = 80;
 
-final _marker = RegExp(r'\n(?:Wallet payment|Wallet address|Wallet ask): [^\n]*\s*$');
+final _marker = RegExp(r'\n(?:Wallet payment|Wallet address|Wallet ask|Wallet request): [^\n]*\s*$');
 
 /// [text] as a list's preview shows it: one of these cards without its last line, which is for the app and not for
 /// reading. Any other words come back as they are.
 String walletPreview(String text) {
-  if (!text.startsWith('I sent you ') && !text.startsWith('My wallet address is ') && !text.startsWith(WalletAsk.line)) return text;
+  if (!text.startsWith('I sent you ') && !text.startsWith('My wallet address is ') && !text.startsWith(WalletAsk.line) && !text.startsWith(WalletRequest.opening)) return text;
   return text.replaceFirst(_marker, '');
 }
 
 /// Whether [body] may be one of these cards, by how it starts: asked before any of them is parsed.
 bool walletCardLike(String body) {
   final t = body.trimLeft();
-  return t.startsWith('I sent you ') || t.startsWith('My wallet address is ') || t.startsWith(WalletAsk.line);
+  return t.startsWith('I sent you ') || t.startsWith('My wallet address is ') || t.startsWith(WalletAsk.line) || t.startsWith(WalletRequest.opening);
 }
 
 Map? _json(String line, String mark) {
@@ -115,13 +116,16 @@ class WalletAddress {
 /// transfer's hash, and a note ('' for none).
 @immutable
 class WalletPayment {
-  WalletPayment({required this.chain, required this.value, required this.to, required this.tx, this.note = '', WalletAsset? asset})
+  WalletPayment({required this.chain, required this.value, required this.to, required this.tx, this.note = '', WalletAsset? asset, this.request})
       : asset = asset ?? WalletAsset.nativeOf(chain),
         assert(asset == null || asset.chain == chain);
   final WalletChain chain;
 
   /// What was sent; the chain's own coin unless it says otherwise.
   final WalletAsset asset;
+
+  /// The request it pays ([WalletRequest.id]), where it pays one.
+  final String? request;
 
   /// How many, in the smallest unit: more than none.
   final BigInt value;
@@ -149,7 +153,7 @@ class WalletPayment {
   /// "0.05 ETH on Ethereum", "25 USDC on Monad": the amount with its network, as it is shown everywhere.
   String get label => asset.amount(value);
 
-  String get words => 'I sent you $label.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}$_mark${jsonEncode({'c': chain.id, if (!asset.native) 't': asset.contract, 'to': to, 'tx': tx, 'v': '$value'})}';
+  String get words => 'I sent you $label.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}$_mark${jsonEncode({'c': chain.id, if (request != null) 'r': request, if (!asset.native) 't': asset.contract, 'to': to, 'tx': tx, 'v': '$value'})}';
 
   /// What this card claims, as one line: two cards that say the same of the same transfer are one claim.
   String get claim => '${chain.id}:${asset.native ? '' : asset.contract!.toLowerCase()}:$tx:${to.toLowerCase()}:$value';
@@ -158,8 +162,9 @@ class WalletPayment {
     final lines = body.trim().split('\n');
     if (lines.length != 2 && lines.length != 3) return null;
     final j = _json(lines.last, _mark);
-    final c = j?['c'], t = j?['t'], to = j?['to'], tx = j?['tx'], v = j?['v'];
-    if (j == null || j.length != (j.containsKey('t') ? 5 : 4) || c is! int || to is! String || tx is! String || v is! String || !_digits.hasMatch(v)) return null;
+    final c = j?['c'], t = j?['t'], r = j?['r'], to = j?['to'], tx = j?['tx'], v = j?['v'];
+    if (j != null && j.containsKey('r') && (r is! String || !WalletRequest.goodId(r))) return null;
+    if (j == null || j.length != 4 + (j.containsKey('t') ? 1 : 0) + (j.containsKey('r') ? 1 : 0) || c is! int || to is! String || tx is! String || v is! String || !_digits.hasMatch(v)) return null;
     final chain = WalletChain.of(c);
     final address = EthAddress.tidy(to);
     if (chain == null || address == null || address != to || EthAddress.hash(tx) != tx) return null;
@@ -172,6 +177,64 @@ class WalletPayment {
     if (m == null || m.group(2) != asset.symbol || m.group(3) != chain.name || parseCoins(m.group(1)!, places: asset.places) != value) return null;
     final note = lines.length == 3 ? lines[1] : '';
     if (note.length > walletNoteMost || note != tidyNote(note) || (lines.length == 3 && note.isEmpty)) return null;
-    return WalletPayment(chain: chain, value: value, to: address, tx: tx, note: note, asset: asset);
+    return WalletPayment(chain: chain, value: value, to: address, tx: tx, note: note, asset: asset, request: r is String ? r : null);
+  }
+}
+
+/// Asking a friend to send an amount (Matt, 2026-11-28: a wallet in the chat bar with "send request etc"): what, how
+/// much, and where to send it, which is the asker's own address on that network, from their connected wallet. A press
+/// on it in the friend's app opens the send page with all of that filled in; the payment that comes back names the
+/// request ([WalletPayment.request]), and the request's card then says it was paid.
+@immutable
+class WalletRequest {
+  const WalletRequest({required this.asset, required this.value, required this.to, required this.id, this.note = ''});
+  final WalletAsset asset;
+
+  /// How much, in the asset's smallest unit: more than none.
+  final BigInt value;
+
+  /// Where to send it: the asker's address on [asset]'s network, checksummed.
+  final String to;
+
+  /// The request's name, 16 hex digits made up afresh: what the payment names.
+  final String id;
+  final String note;
+
+  static const opening = 'I\'m asking for ';
+  static const _mark = 'Wallet request: ';
+  static final _first = RegExp(r"^I'm asking for ([0-9]+(?:\.[0-9]+)?) ([A-Z]{2,6}) on ([A-Za-z]{2,20})\.$");
+  static final _id = RegExp(r'^[0-9a-f]{16}$');
+  static final _digits = RegExp(r'^[1-9][0-9]{0,40}$');
+
+  static bool goodId(String id) => _id.hasMatch(id);
+
+  /// A fresh name for a request.
+  static String newId([math.Random? random]) {
+    final r = random ?? math.Random.secure();
+    return [for (var i = 0; i < 8; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  }
+
+  /// "25 USDC on Monad".
+  String get label => asset.amount(value);
+
+  String get words => '$opening$label.\n${note.isEmpty ? '' : '${WalletPayment.tidyNote(note)}\n'}$_mark${jsonEncode({'c': asset.chain.id, 'id': id, if (!asset.native) 't': asset.contract, 'to': to, 'v': '$value'})}';
+
+  static WalletRequest? of(String body) {
+    final lines = body.trim().split('\n');
+    if (lines.length != 2 && lines.length != 3) return null;
+    final j = _json(lines.last, _mark);
+    final c = j?['c'], id = j?['id'], t = j?['t'], to = j?['to'], v = j?['v'];
+    if (j == null || j.length != (j.containsKey('t') ? 5 : 4) || c is! int || id is! String || !_id.hasMatch(id) || to is! String || v is! String || !_digits.hasMatch(v)) return null;
+    final chain = WalletChain.of(c);
+    final address = EthAddress.tidy(to);
+    if (chain == null || address == null || address != to || EthAddress.same(address, EthAddress.zero)) return null;
+    final asset = t == null ? WalletAsset.nativeOf(chain) : (t is String ? WalletAsset.token(c, t) : null);
+    if (asset == null || (t != null && t != asset.contract)) return null;
+    final value = BigInt.parse(v);
+    final m = _first.firstMatch(lines.first);
+    if (m == null || m.group(2) != asset.symbol || m.group(3) != chain.name || parseCoins(m.group(1)!, places: asset.places) != value) return null;
+    final note = lines.length == 3 ? lines[1] : '';
+    if (note.length > walletNoteMost || note != WalletPayment.tidyNote(note) || (lines.length == 3 && note.isEmpty)) return null;
+    return WalletRequest(asset: asset, value: value, to: address, id: id, note: note);
   }
 }

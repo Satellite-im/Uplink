@@ -351,7 +351,8 @@ EdgeInsets composerFootPadding(Tokens t, {double bottom = 0}) => EdgeInsets.from
 /// them. One a conversation can't do is still shown, greyed out ([VoidCallback] null), so nothing moves from one
 /// conversation to the next ("if it's not avilable on a given chat just disable the button but still show it so the
 /// layout doesn't shift"). [send] replaces Send where something else goes there (Save edit). [onSendMenu] is Send
-/// pressed and held, or right-clicked: its menu, Send later (lib/ui/schedule_ui.dart).
+/// pressed and held, or right-clicked: its menu, Send later (lib/ui/schedule_ui.dart). [extra] is a plugin's own button,
+/// at the start of the end's row and of the row under the words: the Wallet's, in a chat with a friend.
 ({Widget plus, List<Widget> ends, List<Widget> below}) composerButtons(
   Tokens t, {
   required bool hasSomething,
@@ -363,6 +364,7 @@ EdgeInsets composerFootPadding(Tokens t, {double bottom = 0}) => EdgeInsets.from
   bool emoji = false,
   Widget? send,
   VoidCallback? onSendMenu,
+  List<Widget> extra = const [],
 }) {
   final box = t.lenOf('2.25rem');
   final ink = t.color('app-ink-2');
@@ -373,6 +375,8 @@ EdgeInsets composerFootPadding(Tokens t, {double bottom = 0}) => EdgeInsets.from
   return (
     plus: tap(Lucide.plus, 'Add an attachment', onAttach, key: 'composer-plus'),
     ends: [
+      // A plugin's own button where a conversation has one (the Wallet's), before the app's own.
+      ...extra,
       if (emoji) emojiButton(),
       tap(Lucide.sticker, 'Stickers', onSticker, key: 'composer-stickers'),
       SizedBox(width: t.space(1)),
@@ -381,6 +385,7 @@ EdgeInsets composerFootPadding(Tokens t, {double bottom = 0}) => EdgeInsets.from
       if (hasSomething || Sms.browser) sendButton else tap(Lucide.mic, 'Record a voice message', onRecord, key: 'composer-mic'),
     ],
     below: [
+      ...extra,
       if (!Sms.browser) tap(Lucide.mic, 'Record a voice message', onRecord, key: 'composer-mic'),
       if (emoji) emojiButton(),
       SizedBox(width: t.space(1)),

@@ -15,6 +15,7 @@ import 'package:ghost_messaging/sms.dart' show Person;
 import 'package:ghost_messaging/ui/common.dart' show IconTap;
 import 'package:ghost_messaging/ui/thread.dart';
 import 'package:ghost_messaging/ui/wallet/wallet_cards.dart';
+import 'package:ghost_messaging/ui/wallet/wallet_panel.dart';
 import 'package:ghost_messaging/ui/wallet/wallet_screen.dart';
 import 'package:ghost_messaging/ui/wallet/wallet_send.dart';
 import 'package:ghost_messaging/wallet/chains.dart';
@@ -612,10 +613,20 @@ void main() {
       expect(find.textContaining('Wallet address:'), findsNothing);
       expect(find.textContaining('Wallet ask:'), findsNothing);
       expect(WalletBook.instance.of(mayaKeys.id)!.card.address, mayaAddress, reason: 'kept under the friend\'s own id');
+      // The wallet in the message bar opens its panel.
+      tester.widget<IconTap>(find.byKey(const ValueKey('composer-wallet'))).onPressed!();
+      await settle(tester);
+      expect(find.byType(WalletPanelScreen), findsOneWidget);
+      final panel = tester.widget<WalletPanelScreen>(find.byType(WalletPanelScreen));
+      expect(panel.payments.single.card.tx, paid.tx);
+      expect(panel.payments.single.mine, isFalse);
+      Navigator.of(tester.element(find.byType(WalletPanelScreen))).pop();
+      await settle(tester);
       final plus = tester.widget<IconTap>(find.byKey(const ValueKey('composer-plus')));
       plus.onPressed!();
       await settle(tester);
       expect(find.text('Send coins'), findsOneWidget);
+      expect(find.text('Request coins'), findsOneWidget);
       expect(find.text('Share my wallet address'), findsOneWidget);
       await tester.tap(find.text('Send coins'));
       await settle(tester);
@@ -633,6 +644,7 @@ void main() {
       expect(find.text('Maya sent you 0.05 ETH on Ethereum'), findsNothing);
       expect(find.textContaining('Add the Wallet plugin in the Marketplace to answer'), findsOneWidget);
       expect(chain.asked, isEmpty);
+      expect(find.byKey(const ValueKey('composer-wallet')), findsNothing, reason: 'no wallet in the bar without the plugin');
       final plus = tester.widget<IconTap>(find.byKey(const ValueKey('composer-plus')));
       plus.onPressed!();
       await settle(tester);

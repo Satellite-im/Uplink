@@ -1,6 +1,6 @@
 // Every icon of the app's in square pixels, by its Lucide name, on a 24 grid: Pixelarticons' (MIT,
 // lib/art/PIXELARTICONS_LICENSE) where it has the icon, and the app's own Phosphor icon drawn in pixels where it
-// has not (62 of 280). Made by `python3 tool/pixel_icons.py` from tool/pixel-map.json; drawn by
+// has not (62 of 281). Made by `python3 tool/pixel_icons.py` from tool/pixel-map.json; drawn by
 // lib/art/app_icon.dart under a look that asks for them (`--app-icons: pixel`, Runestone).
 // coverage:ignore-file
 
@@ -278,6 +278,7 @@ const pixelIcons = <String, String>{
   'video-off': 'M4 5H2v14h14v-4h2v2h2v2h2V5h-2v2h-2v2h-2V5zm10 12H4V7h10zm-4-6H8V9H6v2h2v2H6v2h2v-2h2v2h2v-2h-2zm0 0V9h2v2z',
   'volume-2': 'M13 22h-2v-2H9v-2h2V6H9V4h2V2h2zm-4-4H7v-2h2zm10 0h-4v-2h4zM7 10H5v4h2v2H3V8h4zm14 6h-2V8h2zm-4-2h-2v-4h2zM9 8H7V6h2zm10 0h-4V6h4z',
   'volume-x': 'M13 22h-2v-2H9v-2h2V6H9V4h2V2h2zm-4-4H7v-2h2zm-2-8H5v4h2v2H3V8h4zm10.001 5.224h-2v-2H17v-2h-1.999v-2h2v2H19v2h-1.999zm3.999 0h-2v-2h2zm0-4h-2v-2h2zM9 8H7V6h2z',
+  'wallet': 'M18 5h2v2h-2zM4 3h14v2H4zM2 5h2v14H2zm2 14h16v2H4zm12-4h6v2h-6zm0-4h6v2h-6zm-2 0h2v6h-2z M20 7h2v12h-2zM4 7h16v2H4z',
   'wand-sparkles': 'M14 22h-2v-2h2zm6 0h-2v-2h2zM5 19h4v2H3v-6h2zm13 1h-2v-2h2zm4 0h-2v-2h2zm-11-1H9v-3h2zm9-1h-2v-2h2zm-7-2h-2v-3h2zm-5-1H5v-2h3zm3-2H8v-2h3zm4 0h-2v-2h2zm6 0h-2v-2h2zM4 12H2v-2h2zm9-1h-2V9h2zm4 0h-2V9h2zm-2-2h-2V7h2zm4 0h-2V7h2zM6 8H4V6h2zm11-1h-2V5h2zm4 0h-2V5h-2V3h4zM4 6H2V4h2zm4 0H6V4h2zm5-1h-2V3h2zM6 4H4V2h2z',
   'waves-horizontal': 'M2 18h4v-2H2zm0-6h4v-2H2zm0-6h4V4H2zm4 14h4v-2H6zm0-6h4v-2H6zm0-6h4V6H6zm4 10h4v-2h-4zm0-6h4v-2h-4zm0-6h4V4h-4zm4 14h4v-2h-4zm0-6h4v-2h-4zm0-6h4V6h-4zm4 10h4v-2h-4zm0-6h4v-2h-4zm0-6h4V4h-4z',
   'wifi': 'M11 19h2v2h-2zm-4-3h2v2H7zm8 0h2v2h-2zm-6-2h6v2H9zm-5-1h2v2H4zm2-2h2v2H6zm2-2h8v2H8zm-7 1h2v2H1zm20 0h2v2h-2zM3 8h2v2H3zm2-2h2v2H5zm2-2h10v2H7zm12 4h2v2h-2zm-2-2h2v2h-2zm1 7h2v2h-2zm-2-2h2v2h-2z',
