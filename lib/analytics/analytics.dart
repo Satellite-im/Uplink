@@ -228,6 +228,8 @@ class Analytics {
     'DefaultTextStyle', 'IconTheme', 'Image', 'HapticTarget', 'HapticsProvider', 'GlassBackdrop', 'FieldSlot',
     'PageStorage', 'Title', 'Semantics', 'ExcludeSemantics', 'MergeSemantics', 'Offstage', 'TickerMode',
     'AnimatedList', 'SliverList', 'Overlay', 'OverlayPortal', 'Directionality',
+    // The app's tooltip round a control (lib/ui/common.dart): the control is named by what holds it.
+    'HoverTip',
   };
 
   static bool _isPlumbing(String name) =>
@@ -310,11 +312,23 @@ abstract final class UsageEvent {
   static const feedbackSent = 'feedback_sent';
 }
 
-/// Tells [Analytics] which page came to the top, once it has been built.
+/// Tells [Analytics] which page came to the top, once it has been built. One on each Navigator: the app's own, and
+/// the frame's list and pane (lib/ui/shell.dart). [under] is the watch of what shows where this one's first route,
+/// an empty pane, is on top: the list beneath it.
 class AnalyticsWatch extends NavigatorObserver {
+  AnalyticsWatch({this.under});
+  final AnalyticsWatch? under;
+
+  /// The route on top of this watch's Navigator.
+  Route<dynamic>? top;
+
   void _top(Route<dynamic>? route) {
+    top = route;
     if (route == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => Analytics.instance.screenOpened(Analytics.screenOf(route)));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final shown = route.isFirst && under?.top != null ? under!.top! : route;
+      Analytics.instance.screenOpened(Analytics.screenOf(shown));
+    });
   }
 
   @override

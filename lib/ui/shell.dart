@@ -1,4 +1,5 @@
 import '../kit/semantic_colors.dart';
+import '../analytics/analytics.dart' show AnalyticsWatch;
 import '../circles/circles.dart';
 import '../circles/pending_link.dart';
 import '../desktop/links.dart' show DeskLinks;
@@ -239,6 +240,13 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// The frame's two navigators: the pane's pages, and what stands in the list's place.
   final _pane = GlobalKey<NavigatorState>();
   final _side = GlobalKey<NavigatorState>();
+
+  /// Which page is open, for usage events (lib/analytics): the list's and the pane's Navigators are the frame's own,
+  /// so the app's watch on its root Navigator never saw a conversation, a circle or Settings open (found 2026-11-30:
+  /// every page on a phone was `_Home`). The pane with nothing in it is the list under it.
+  final _sideWatch = AnalyticsWatch();
+  late final _paneWatch = AnalyticsWatch(under: _sideWatch);
+  late final List<NavigatorObserver> _paneObservers = [...widget.paneObservers, _paneWatch];
 
   /// The page open in the pane, and the conversation it is where it is one. Null: nothing is open.
   PageRouteBuilder<void>? _open;
@@ -1476,6 +1484,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                               onNotification: _pillHeard,
                               child: AppShell._apart(Navigator(
                               key: _side,
+                              observers: [_sideWatch],
                               onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (context, _, _) => const ConversationsScreen()),
                             )),
                             ),
@@ -1587,7 +1596,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                     },
                     child: AppShell._apart(Navigator(
                       key: _pane,
-                      observers: widget.paneObservers,
+                      observers: _paneObservers,
                       onGenerateRoute: (_) => PageRouteBuilder<void>(opaque: false, pageBuilder: (context, _, _) => const _Base()),
                     )),
                   )),

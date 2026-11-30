@@ -91,6 +91,48 @@ void main() {
     expect(p[r'$screen_name'], '_SecretPage');
     expect(jsonEncode(sent), isNot(contains('Alice')), reason: 'what a page shows is never sent');
   });
+
+  testWidgets('a page opened in a frame\'s own pane is named, and the list once the pane is empty again', (tester) async {
+    // The phone's and the computer's frame (lib/ui/shell.dart) opens pages on Navigators of its own: every page on a
+    // phone came to PostHog as `_Home` until these were watched (2026-11-30).
+    final app = AppState();
+    Analytics.instance.useForTest(app);
+    final side = GlobalKey<NavigatorState>(), pane = GlobalKey<NavigatorState>();
+    final sideWatch = AnalyticsWatch();
+    final paneWatch = AnalyticsWatch(under: sideWatch);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(children: [
+        Expanded(child: Navigator(key: side, observers: [sideWatch], onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (_, _, _) => const _ListPage()))),
+        Expanded(child: Navigator(key: pane, observers: [paneWatch], onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (_, _, _) => const _Home()))),
+      ]),
+    ));
+    await tester.pump();
+    String named() => Analytics.instance.screen;
+    expect(named(), '_ListPage', reason: 'the empty pane is the list under it');
+
+    pane.currentState!.push(PageRouteBuilder<void>(pageBuilder: (_, _, _) => const _ThreadPage()));
+    await tester.pumpAndSettle();
+    expect(named(), '_ThreadPage');
+
+    pane.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(named(), '_ListPage');
+    await Analytics.instance.flush();
+    expect([for (final e in events()) if (e['event'] == r'$screen') (e['properties']! as Map)[r'$screen_name']], ['_ListPage', '_ThreadPage', '_ListPage']);
+  });
+}
+
+class _ThreadPage extends StatelessWidget {
+  const _ThreadPage();
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+class _ListPage extends StatelessWidget {
+  const _ListPage();
+  @override
+  Widget build(BuildContext context) => const SizedBox();
 }
 
 class _Home extends StatelessWidget {

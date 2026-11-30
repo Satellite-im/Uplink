@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.78', '2026-11-30', [
+    'Usage sharing now says which page you\'re on in a chat, a circle or Settings, not just the home screen behind them, and which tab you tapped.',
+  ]),
   ReleaseNotes('0.12.77', '2026-11-30', [
     'Souls are Stardust now, with ✨ beside your count. Everything you had is still yours.',
     'Everyone new starts with 1,000 Stardust, given as they choose their username.',
