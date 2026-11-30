@@ -411,7 +411,16 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     if (!mounted) return;
     // Texts may be passed by in the walkthrough (Matt, 2026-11-20: "rework the onboarding on mobile so that SMS is not
     // required and you can 'skip this step'"): the app opens without them, and asks Android for none (Sms.textsOff).
-    final skipped = AppState.of(context).flag(textsSkippedKey, fallback: false);
+    final app = AppState.of(context);
+    var skipped = app.flag(textsSkippedKey, fallback: false);
+    // The page that asked to be the phone's texting app is no longer shown as the app starts (Matt, 2026-11-29: "i
+    // don't want to show the text messaging section in the onboarding"): a phone that can't send texts has passed
+    // them by, and goes on to its username. Not part way through setting up RCS from Settings (lib/ui/rcs_setup.dart),
+    // whose steps carry on on that page.
+    if (!s.usable && !skipped && !app.flag('rcs_setup', fallback: false)) {
+      passTextsBy(app);
+      skipped = true;
+    }
     Sms.textsOff = !s.usable;
     final allowed = s.usable || skipped;
     setState(() => _isDefault = allowed);

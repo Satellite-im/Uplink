@@ -311,3 +311,53 @@ class CircleMemberRow extends StatelessWidget {
     );
   }
 }
+
+/// A circle's members in an aside: a panel at the window's end, beside the chat on a wide window and over the page's
+/// end on a phone, that stays while the circle is used and is closed by its own button or by Members again (Matt,
+/// 2026-11-29: "make sure the users list opens in an aside instead of a modal drawer"). The shell holds it
+/// (AppShellState.toggleCircleMembers); [onClose] puts it away and [onAddPeople] opens the circle's invite drawer.
+class CircleMembersAside extends StatelessWidget {
+  const CircleMembersAside({super.key, required this.seed, required this.onClose, this.onAddPeople});
+  final String seed;
+  final VoidCallback onClose;
+  final VoidCallback? onAddPeople;
+
+  /// How wide it is beside the chat.
+  static double widthOf(Tokens t) => t.lenOf('17rem');
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bevel = isBevelChrome(t);
+    final ink = bevel ? DialupColors.of(t).onChrome : t.color('app-ink');
+    Widget tap(Key key, LucideIcon icon, String label, VoidCallback onPressed) => GlacierPressable(
+          key: key,
+          onPressed: onPressed,
+          semanticLabel: label,
+          builder: (context, state) => Container(
+            width: t.lenOf('2.25rem'),
+            height: t.lenOf('2.25rem'),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: state.hovered || state.pressed ? t.color('app-paper-3') : null),
+            alignment: Alignment.center,
+            child: AppIcon(icon, size: 17, color: ink),
+          ),
+        );
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(DrawerHead.gutter(t), MediaQuery.paddingOf(context).top + t.space(2), t.space(2), t.space(2)),
+        child: Row(children: [
+          Expanded(child: Text('Members'.t, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: ink))),
+          if (onAddPeople != null) tap(const ValueKey('members-add-people'), Lucide.userPlus, 'Add people'.t, onAddPeople!),
+          tap(const ValueKey('members-close'), Lucide.x, 'Close'.t, onClose),
+        ]),
+      ),
+      Container(height: t.len('glacier-hairline'), color: t.color('app-rule')),
+      Expanded(child: CircleMembersList(seed: seed)),
+    ]);
+    return Semantics(
+      container: true,
+      label: 'Members'.t,
+      child: bevel ? Bevel(child: body) : ColoredBox(key: const ValueKey('circle-members-aside'), color: t.color('app-paper-2'), child: body),
+    );
+  }
+}

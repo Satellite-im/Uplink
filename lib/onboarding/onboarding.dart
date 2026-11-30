@@ -58,6 +58,28 @@ const accountDueKey = 'account_due';
 /// The choice that texts were passed by in the walkthrough (lib/main.dart opens the app without them).
 const textsSkippedKey = 'texts_skipped';
 
+/// What an install is marked with as it gets past its start, by finishing the walkthrough or by there being none to
+/// show ([passTextsBy]): one doing so for the first time (not a [replay]) is to be asked for its username and password
+/// next ([accountDueKey]) and into the alpha testers' circle once it has a name (lib/ui/circles/alpha_invite.dart);
+/// and a new install has nothing new to be told of, so its notes start after the version it began with
+/// (lib/ui/whats_new.dart).
+void startedFresh(AppState app, {bool replay = false}) {
+  final first = !replay && !app.flag('onboarded', fallback: false);
+  if (first) app.setFlag(accountDueKey, true);
+  if (first) alphaInviteForNewInstall(app);
+  app.setFlag('onboarded', true);
+  if (app.choice(changelogSeenKey, '').isEmpty) app.set(changelogSeenKey, appVersion);
+}
+
+/// Texts passed by without being asked about (Matt, 2026-11-29: "i don't want to show the text messaging section in
+/// the onboarding"): the app no longer opens on the page that asks to be the phone's texting app. A phone that can't
+/// send texts is taken to have passed them by, as Skip on that page did, and goes straight on to its username; texts
+/// are off until they are turned on in Settings › Texts.
+void passTextsBy(AppState app) {
+  app.setFlag(textsSkippedKey, true);
+  startedFresh(app);
+}
+
 /// Plays a page's voice, and stops it (android MainActivity's "ghost/guide" channel). Where nothing answers (a
 /// computer, a test) the page's words are there all the same.
 class GuideVoice {
@@ -204,12 +226,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
   /// and password next, and has seen every note of what's new up to this version.
   void _finish() {
     widget.voice.stop();
-    if (!widget.replay && !AppState.of(context).flag('onboarded', fallback: false)) AppState.of(context).setFlag(accountDueKey, true);
-    // And asked into the alpha testers' circle once it has a name (lib/ui/circles/alpha_invite.dart).
-    if (!widget.replay && !AppState.of(context).flag('onboarded', fallback: false)) alphaInviteForNewInstall(AppState.of(context));
-    AppState.of(context).setFlag('onboarded', true);
-    // A new install has nothing new to be told of: the notes start after the version it began with (lib/ui/whats_new.dart).
-    if (AppState.of(context).choice(changelogSeenKey, '').isEmpty) AppState.of(context).set(changelogSeenKey, appVersion);
+    startedFresh(AppState.of(context), replay: widget.replay);
     if (widget.onDone != null) {
       widget.onDone!();
     } else {

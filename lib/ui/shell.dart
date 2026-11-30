@@ -1,3 +1,4 @@
+import '../kit/semantic_colors.dart';
 import '../circles/circles.dart';
 import '../circles/pending_link.dart';
 import '../desktop/links.dart' show DeskLinks;
@@ -11,11 +12,12 @@ import 'username_prompt.dart' show maybePromptUsername;
 import 'circles/circle_invite_card.dart' show CircleInviteBanner, circleLinkElsewhere;
 import 'circles/circle_dock.dart';
 import 'circles/circle_screen.dart';
-import 'circles/members_drawer.dart' show showCircleMembers;
+import 'circles/members_drawer.dart' show CircleMembersAside;
 import 'circles/new_circle.dart';
 import 'split_handle.dart';
 import 'window_chrome.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import '../platform_info.dart';
 
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -273,6 +275,19 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// The seed of the circle open in the list's place, or null.
   String? get openCircleSeed => _circleSeed;
   String? _circleSeed;
+
+  /// The circle whose members are in the aside at the window's end, by its seed; null with none there (Matt,
+  /// 2026-11-29: "make sure the users list opens in an aside instead of a modal drawer").
+  String? get circleMembersOpen => _membersOf;
+  String? _membersOf;
+
+  /// Opens [c]'s members in the aside, or puts the aside away where it is theirs already.
+  void toggleCircleMembers(Circle c) => setState(() => _membersOf = _membersOf == c.seed ? null : c.seed);
+
+  /// Puts the members aside away.
+  void closeCircleMembers() {
+    if (_membersOf != null) setState(() => _membersOf = null);
+  }
 
   /// The section of Settings whose page is in the pane, or null: the row Settings' list marks.
   final settingsSection = ValueNotifier<String?>(null);
@@ -862,6 +877,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       setState(() {
         _circle = null;
         _circleSeed = null;
+        // Its members go with it.
+        _membersOf = null;
       });
       // Its spaces go with it, and its settings or a new space of it open in the pane.
       if (_circlePage) close();
@@ -950,7 +967,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
           close();
         }
       case CircleDock.members:
-        unawaited(showCircleMembers(inside, c));
+        toggleCircleMembers(c);
       case CircleDock.invite:
         // As the circle's roles say (lib/circles: CirclePerm.invite).
         if (!Circles.instance.can(c, CirclePerm.invite)) {
@@ -1359,6 +1376,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= AppShell.wideAt;
       _wide = wide;
+      // The circle whose members are in the aside, while it is still one of this device's.
+      final membersOf = _membersOf == null ? null : Circles.instance.bySeed(_membersOf!);
+      // Beside the chat on a wide window, which gives it its width; over the page's end on a phone.
+      final asideW = membersOf == null ? 0.0 : (wide ? CircleMembersAside.widthOf(t) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86));
       _dragged ??= PaneWidth.of(AppState.of(context), 'list');
       // The navigation chosen (Settings › Developer): the rail is a column of its own at the window's left, the list
       // and the pane to its right; on a phone a page opened over the list covers it too.
@@ -1394,9 +1415,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         showing: _open == null ? null : _showing,
         rings: _dockRings,
         child: PopScope(
-          canPop: !(_paneBack || _sideBack),
+          canPop: !(_paneBack || _sideBack || (!wide && membersOf != null)),
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
+            // Over a phone's page the members aside is what back puts away first.
+            if (!wide && membersOf != null) return closeCircleMembers();
             // Beside Settings' list its page is all there is to go back from: back leaves Settings whole.
             if (wide && settingsOpen && _showing == 'settings' && (_open?.isCurrent ?? false)) return go('messages');
             // The Marketplace beside its page likewise.
@@ -1546,7 +1569,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                 start: wide ? railW + side + (dialup || hidden ? 0 : 1) : 0,
                 top: 0,
                 bottom: 0,
-                end: 0,
+                end: wide && membersOf != null ? asideW + 1 : 0,
                 // With nothing open on a narrow screen the pane is empty air over the list: touches go through.
                 // Over all of a narrow window, a page is at the window's left too.
                 // With the list put away the pane is at the window's left, and leaves the Mac's three buttons room.
@@ -1565,6 +1588,37 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                   )),
                 )),
               ),
+              // A circle's members in an aside at the window's end (lib/ui/circles/members_drawer.dart): beside the chat
+              // on a wide window, a line between them; on a phone over the page's end, the rest of the page dimmed
+              // and a touch on it putting the aside away.
+              if (membersOf != null && !wide)
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: const ValueKey('circle-members-scrim'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: closeCircleMembers,
+                    child: ColoredBox(color: t.sheetScrim),
+                  ),
+                ),
+              if (membersOf != null && wide) PositionedDirectional(end: asideW, top: 0, bottom: 0, width: 1, child: ColoredBox(color: t.color('app-rule'))),
+              if (membersOf != null)
+                PositionedDirectional(
+                  end: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: asideW,
+                  child: CircleMembersAside(
+                    key: ValueKey('members-aside-${membersOf.seed}'),
+                    seed: membersOf.seed,
+                    onClose: closeCircleMembers,
+                    // The circle's invite drawer, as Add people at the top of the members drawer opened it; raised from
+                    // inside the frame, so what it opens finds the shell.
+                    onAddPeople: () {
+                      final c = Circles.instance.bySeed(membersOf.seed);
+                      if (c != null) unawaited(showCircleInvite(_side.currentContext ?? context, c));
+                    },
+                  ),
+                ),
               // The line between the list and the pane, dragged to make the list wider or narrower; double clicked,
               // as it was made. Over both, so the pointer finds it on either side of the line.
               if (wide && !hidden)

@@ -262,7 +262,12 @@ void showCircleMenu(BuildContext context, Circle c) {
     // Its members here too, where the dock is the same on every page and has no Members of its own (NavStyle.unified).
     // Every space in it read at once, its unread mark gone from the list and the rail.
     Choice('Mark as read', Lucide.checkCheck, () => circles.markRead(c)),
-    Choice('Members', Lucide.users, () => showCircleMembers(context, c)),
+    // In the shell's aside (Matt, 2026-11-29); where there is no shell to hold one, the drawer.
+    Choice('Members', Lucide.users, () {
+      final live = AppShellState.live;
+      final shell = AppShell.maybeOf(context) ?? (live != null && live.mounted ? live : null);
+      shell != null ? shell.toggleCircleMembers(c) : unawaited(showCircleMembers(context, c));
+    }),
     if (circles.can(c, CirclePerm.invite)) Choice('Invite people', Lucide.userPlus, () => showCircleInvite(context, c)),
     if (canEdit) Choice('New space', Lucide.plus, () => openCircleNewSpace(context, c)),
     if (canEdit) Choice('Arrange spaces', Lucide.listTree, () => push<void>(context, (_) => ArrangeCircleSpacesScreen(seed: c.seed)), hint: 'Move, rename or delete them'),

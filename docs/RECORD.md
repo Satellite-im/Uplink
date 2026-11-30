@@ -33,6 +33,27 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A circle's members open in an aside, and the app no longer starts on the texts page** (0.12.73, 2026-11-29).
+  - **The aside** (Matt: "make sure the users list opens in an aside instead of a modal drawer";
+    `CircleMembersAside` in `lib/ui/circles/members_drawer.dart`, held by the shell: `AppShellState.toggleCircleMembers`,
+    `circleMembersOpen`). A panel at the window's end with Members, Add people (the circle's invite drawer) and a close
+    button over the list of 0.12.72. On a wide window it stands beside the pane, which gives it its width
+    (`CircleMembersAside.widthOf`, 17rem), a line between them, and stays while the circle is used; on a phone it is
+    over the page's end, the rest dimmed, and a touch there or back puts it away. It goes when the circle is left.
+  - **Every Members button is that one aside** (Matt: "the members list and the members buttons are also not aligned
+    they both open different UIs when they should toggle the aside"): the dock's Members, the circle's menu, and
+    Members in a space's header and on a profile card (`showSpaceMembers`, where the space is a circle's and the app's
+    frame is there) all open it and close it. A space of no circle keeps its own drawer, and so does a page drawn
+    outside the frame.
+  - **The texts page is not shown as the app starts** (Matt: "i don't want to show the text messaging section in the
+    onboarding"; `passTextsBy`, `startedFresh` in `lib/onboarding/onboarding.dart`, asked by `_check` in
+    `lib/main.dart`). A phone that can't send texts is taken to have passed them by, as Skip on that page did, is
+    marked as a new install is (its username and password next, the alpha invite due) and opens with texts off;
+    Settings › Texts turns them on. The page is still shown part way through setting up RCS from Settings
+    (`rcs_setup`), whose steps carry on on it. "Watch the walkthrough again" is gone from Settings › About: that page
+    was all it showed.
+  - Tests: `test/circle_dock_test.dart` (the aside on a phone and a wide window; the buttons),
+    `test/texts_passed_by_test.dart`; pictures `test/shots/circle-members-aside-*.png`. Not seen in the running app.
 - **A circle's members, listed as Discord lists a server's** (0.12.72, 2026-11-29; Matt: "refresh the users list on
   circles to be more like discord"; `lib/ui/circles/members_drawer.dart`). Still the drawer Members opens, with Add
   people at its top; the list in it is new.

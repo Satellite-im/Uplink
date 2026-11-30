@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -195,26 +197,90 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Members is a drawer, and Add people at its top switches it to the invite drawer', (tester) async {
+  // Matt, 2026-11-29: "make sure the users list opens in an aside instead of a modal drawer".
+  for (final (name, size) in [('a phone', const Size(412, 892)), ('a wide window', const Size(1100, 832))]) {
+    testWidgets('Members opens the circle\'s people in an aside at the window\'s end, not a drawer, on $name; Members again or its close button puts it away', (tester) async {
+      Circles.instance.join(_circle);
+      final sheet = await loadSheet(tester);
+      await pumpScreen(tester, sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name), size: size);
+      final wide = size.width >= AppShell.wideAt;
+      Circles.instance.noteSeen(Circles.instance.bySeed(_circle.seed)!, {'a1' * 33: 'Maya Chen', 'b2' * 33: 'Sam Rivera'});
+      AppShellState.live!.openCircle(_circle);
+      await settle(tester);
+      await tester.tap(_ring('circle-members'));
+      await settle(tester);
+      expect(find.byType(MembersDrawer), findsNothing);
+      final aside = find.byType(CircleMembersAside);
+      expect(aside, findsOneWidget);
+      expect(find.byType(CircleMembersList), findsOneWidget);
+      expect(AppShellState.live!.circleMembersOpen, _circle.seed);
+      // Who this device has seen in it, listed (away, so under Offline).
+      expect(find.byType(CircleMemberRow), findsNWidgets(2));
+      expect(find.text('OFFLINE — 2'), findsOneWidget);
+      // At the window's end, as tall as the window.
+      expect(tester.getRect(aside).right, size.width);
+      expect(tester.getRect(aside).height, size.height);
+      if (wide) {
+        // Beside the pane, which gives it its width: nothing dimmed, nothing covered.
+        expect(tester.getRect(find.byKey(const ValueKey('shell-pane'))).right, lessThanOrEqualTo(tester.getRect(aside).left));
+        expect(find.byKey(const ValueKey('circle-members-scrim')), findsNothing);
+      } else {
+        expect(tester.getRect(aside).width, lessThan(size.width));
+        expect(find.byKey(const ValueKey('circle-members-scrim')), findsOneWidget);
+      }
+      if (autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('shots/circle-members-aside-${wide ? 'wide' : 'phone'}.png'));
+      // Add people in its head opens the invite drawer; the aside stays where it is on a wide window.
+      await tester.tap(find.byKey(const ValueKey('members-add-people')));
+      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Invite people'), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(CircleMembersAside), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('members-close')));
+      await settle(tester);
+      expect(find.byType(CircleMembersAside), findsNothing);
+      expect(AppShellState.live!.circleMembersOpen, isNull);
+      // Open again, and Members again closes it (a wide window), or a touch on the dimmed page does (a phone).
+      AppShellState.live!.toggleCircleMembers(_circle);
+      await settle(tester);
+      expect(find.byType(CircleMembersAside), findsOneWidget);
+      if (wide) {
+        AppShellState.live!.toggleCircleMembers(_circle);
+      } else {
+        await tester.tapAt(const Offset(10, 400));
+      }
+      await settle(tester);
+      expect(find.byType(CircleMembersAside), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('every Members button is the one aside: the space\'s own opens it and the dock\'s closes it, and the other way round', (tester) async {
     Circles.instance.join(_circle);
     final sheet = await loadSheet(tester);
-    await pumpScreen(tester, sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name));
+    await pumpScreen(tester, sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name), size: const Size(1100, 832));
     AppShellState.live!.openCircle(_circle);
     await settle(tester);
+    // What Members in a space's header does (showSpaceMembers), for a space of this circle, inside the app's frame.
+    final mine = NetKeys.generate();
+    final channel = Circles.instance.bySeed(_circle.seed)!.channels.first;
+    final room = HangoutRoom(channel: channel, route: _NoRoute(mine.id), name: 'Me', signer: KeysSigner(mine), store: MemoryHangoutStore());
+    final inside = AppShellState.live!.context;
+    unawaited(showSpaceMembers(inside, room));
+    await settle(tester);
+    expect(find.byType(MembersDrawer), findsNothing, reason: 'not the drawer it used to open');
+    expect(find.byType(CircleMembersAside), findsOneWidget);
     await tester.tap(_ring('circle-members'));
     await settle(tester);
-    expect(find.byType(MembersDrawer), findsOneWidget);
-    expect(find.byType(CircleMembersList), findsOneWidget);
-    final add = find.byKey(const ValueKey('members-add-people'));
-    expect(add, findsOneWidget);
-    // At the top: above the list of people.
-    expect(tester.getRect(add).bottom, lessThanOrEqualTo(tester.getRect(find.byType(CircleMembersList)).top + 1));
-    await tester.tap(add);
+    expect(find.byType(CircleMembersAside), findsNothing, reason: 'the dock\'s Members closes what the space\'s opened');
+    await tester.tap(_ring('circle-members'));
     await settle(tester);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(MembersDrawer), findsNothing);
-    // The invite drawer, whichever is drawn: it is titled so.
-    expect(find.text('Invite people'), findsOneWidget);
+    expect(find.byType(CircleMembersAside), findsOneWidget);
+    unawaited(showSpaceMembers(inside, room));
+    await settle(tester);
+    expect(find.byType(CircleMembersAside), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

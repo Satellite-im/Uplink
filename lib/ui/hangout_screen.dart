@@ -2264,14 +2264,27 @@ Widget _membersButton(BuildContext context, HangoutRoom room) =>
 /// [room]'s members in the drawer (lib/ui/circles/members_drawer.dart), with Add people at its top opening the space's
 /// invite drawer; greyed for someone the space does not let invite, and left out for a group's space, which nobody is
 /// invited into.
-Future<void> showSpaceMembers(BuildContext context, HangoutRoom room) => showMembersDrawer(
-      context,
-      title: 'Members',
-      subtitle: room.channel.name,
-      list: (_) => SpaceMembers(room: room, shrinkWrap: true),
-      onAddPeople: room.channel.group != null ? null : () => showSpaceInvite(context, room.channel),
-      mayAdd: room.can(Perm.invite) && _circleInvites(room.channel),
-    );
+///
+/// In a circle's space, inside the app's frame, Members is the circle's own aside at the window's end, as the dock's
+/// Members is: every Members button opens and closes the one list (Matt, 2026-11-29: "the members list and the members
+/// buttons are also not aligned they both open different UIs when they should toggle the aside").
+Future<void> showSpaceMembers(BuildContext context, HangoutRoom room) {
+  final circle = Circles.instance.circleOf(room.channel);
+  final live = AppShellState.live;
+  final shell = AppShell.maybeOf(context) ?? (live != null && live.mounted ? live : null);
+  if (circle != null && shell != null) {
+    shell.toggleCircleMembers(circle);
+    return Future.value();
+  }
+  return showMembersDrawer(
+    context,
+    title: 'Members',
+    subtitle: room.channel.name,
+    list: (_) => SpaceMembers(room: room, shrinkWrap: true),
+    onAddPeople: room.channel.group != null ? null : () => showSpaceInvite(context, room.channel),
+    mayAdd: room.can(Perm.invite) && _circleInvites(room.channel),
+  );
+}
 
 /// Whether a circle's space lets this install invite people (its roles, then the space's own overrides: Deny, As the
 /// circle says or Allow; Matt, 2026-11-18: "tri toggles for permissions"). Always outside a circle.

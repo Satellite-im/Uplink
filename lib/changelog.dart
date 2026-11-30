@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.73', '2026-11-29', [
+    'A circle\'s members open in a panel at the side: beside the chat on a computer, where it stays open while you use the circle, and from the right edge on a phone. Every Members button opens and closes the same panel.',
+    'Setting up a new phone no longer starts by asking to be your texting app. You go straight to your username, and can turn texts on later in Settings › Texts.',
+  ]),
   ReleaseNotes('0.12.72', '2026-11-29', [
     'A circle\'s members list has a new look: people who are on are grouped under their role with a count, everyone away is under Offline, and each person has a dot for on or away with their status beneath their name.',
   ]),

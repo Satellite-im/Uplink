@@ -27,7 +27,6 @@ import '../emoji_sets.dart';
 import '../platform_info.dart';
 import '../kit/settings_kit.dart';
 import '../plugins/settings.dart';
-import '../onboarding/onboarding.dart';
 import '../kit/settings_type.dart';
 import '../custom_css.dart';
 import '../custom_theme.dart';
@@ -462,7 +461,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.12.72';
+const appVersion = '0.12.73';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -1623,8 +1622,9 @@ List<Widget> _about(BuildContext context, SettingsModel m) {
         SettingRow(icon: _icon(Lucide.ghost), label: 'Version', value: Text(m.update.current.isEmpty ? appVersion : m.update.current), onPress: () => versionTapped(context, m.app)),
         // The release notes again (lib/ui/whats_new.dart).
         SettingRow(icon: _icon(Lucide.sparkles), label: 'What\'s new', hint: const Tr('What the last update brought.'), onPress: () => showWhatsNew(context)),
-        // The first-run walkthrough again (lib/onboarding), on the phone, whose setup it is.
-        if (!Sms.remote) SettingRow(icon: _icon(LucideMore.rocket), label: 'Watch the walkthrough again', onPress: () => openOnboarding(context)),
+        // No "Watch the walkthrough again": its one page asked to be the phone's texting app, which the app no longer
+        // opens on (Matt, 2026-11-29: "i don't want to show the text messaging section in the onboarding"). Texts are
+        // turned on in Settings › Texts.
         // gogho.st/docs, in the browser.
         SettingRow(icon: _icon(Lucide.bookOpen), label: 'Help and docs', hint: const Tr('How everything works, step by step, at gogho.st/docs.'), onPress: openDocs),
         SettingRow(
