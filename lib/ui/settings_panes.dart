@@ -198,7 +198,7 @@ List<SettingsSection> _ownSections() => [
     group: 'look',
     summary: (m) => !Sounds.instance.on
         ? 'Off'
-        : '${_choiceName(Sounds.messageChoices, Sounds.instance.message)} · ${_choiceName(Sounds.ringChoices, Sounds.instance.ring)} · ${Sounds.instance.quiet}%',
+        : 'On · ${Sounds.instance.quiet}%',
     page: _sounds,
   ),
   SettingsSection(
@@ -461,7 +461,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.12.75';
+const appVersion = '0.12.76';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -706,12 +706,9 @@ List<Widget> _effects(BuildContext context, SettingsModel m) {
 
 // --- Sounds -----------------------------------------------------------------------------------------------------------
 
-/// The name of the sound chosen; the first one's where [id] is none of them.
-String _choiceName(List<SoundChoice> choices, String id) => choices.firstWhere((c) => c.id == id, orElse: () => choices.first).label;
-
-/// The app's sounds (lib/sounds.dart; Matt, 2026-11-16: "give me the options to pick from for the calling and
-/// notification sounds", and "for most UI sounds (outside of calling and new messages) play them at 33% volume by
-/// default").
+/// The app's sounds (lib/sounds.dart): on or off, the two loud ones to hear, and how loud the rest are (Matt,
+/// 2026-11-16: "for most UI sounds (outside of calling and new messages) play them at 33% volume by default"). One
+/// sound for each thing, the Satellite HUD set (2026-11-30): nothing to pick between.
 List<Widget> _sounds(BuildContext context, SettingsModel m) {
   final s = Sounds.instance;
   final t = context.tokens;
@@ -720,34 +717,15 @@ List<Widget> _sounds(BuildContext context, SettingsModel m) {
       SettingRow(
         icon: _icon(Lucide.audioLines),
         label: 'Sounds',
-        hint: const Tr('A message in and out, friends, calls, muting, and the phone and computer connecting.'),
+        hint: const Tr('Messages, invites, calls, muting and push to talk.'),
         control: GlacierSwitch(checked: s.on, onCheckedChange: s.setOn, ariaLabel: 'Sounds'),
       ),
     ]),
     PaneSection(
-      title: 'New message',
-      description: Text(Sms.remote ? 'Played as a text comes in. Tap one to hear it.' : 'Played as a text comes in, and the sound of its notification. Tap one to hear it.'),
+      description: const Tr('Tap one to hear it.'),
       children: [
-        for (final c in Sounds.messageChoices)
-          SettingRow(
-            icon: _icon(Lucide.messageSquare),
-            label: c.label,
-            control: Pick(checked: s.message == c.id, label: 'Use ${c.label} for new messages', onPress: () => s.setMessage(c.id)),
-            onPress: () => s.setMessage(c.id),
-          ),
-      ],
-    ),
-    PaneSection(
-      title: 'Ringing',
-      description: const Tr('Played while a group calls you. Tap one to hear it.'),
-      children: [
-        for (final c in Sounds.ringChoices)
-          SettingRow(
-            icon: _icon(Lucide.bell),
-            label: c.label,
-            control: Pick(checked: s.ring == c.id, label: 'Use ${c.label} for ringing', onPress: () => s.setRing(c.id)),
-            onPress: () => s.setRing(c.id),
-          ),
+        SettingRow(icon: _icon(Lucide.messageSquare), label: 'New message', onPress: () => s.play(UiSound.messageIn)),
+        SettingRow(icon: _icon(Lucide.bell), label: 'Ringing', onPress: () => s.play(UiSound.ringIn)),
       ],
     ),
     PaneSection(
@@ -761,7 +739,7 @@ List<Widget> _sounds(BuildContext context, SettingsModel m) {
             SizedBox(width: t.lenOf('3rem'), child: Text('${s.quiet}%', textAlign: TextAlign.end, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')))),
           ]),
         ),
-        SettingRow(icon: _icon(Lucide.volume2), label: 'Hear it', hint: const Tr('The sound of a reaction, at this loudness.'), onPress: () => s.play(UiSound.reaction)),
+        SettingRow(icon: _icon(Lucide.volume2), label: 'Hear it', hint: const Tr('The sound of muting, at this loudness.'), onPress: () => s.play(UiSound.mute)),
       ],
     ),
   ];

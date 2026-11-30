@@ -559,7 +559,7 @@ class Groups extends ChangeNotifier {
     final next = await _keep({'id': id, 'name': name, 'v': v, 'members': members, 'admins': admins});
     final who = next.member(from)?.label ?? 'Someone';
     if (!had) {
-      Sounds.instance.play(UiSound.groupAdded);
+      Sounds.instance.play(UiSound.notification);
       await _port.note(id, name.isEmpty ? '$who added you to a group' : '$who added you to "$name"');
       return;
     }

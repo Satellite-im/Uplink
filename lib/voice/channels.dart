@@ -1048,6 +1048,10 @@ class Voice extends ChangeNotifier {
   VoiceChannel? joining;
 
   Future<void> _join(VoiceChannel c, VoiceRoute route, {required bool video}) async {
+    // Straight from another call into this one: no disconnected and connected, but the user moved sound as this one
+    // is come into (lib/sounds.dart).
+    final moving = session?.joined ?? false;
+    if (moving) session!.quietLeave = true;
     await leave();
     // In a call here again, this one or another: the note that one moved away has had its answer (GMFB-50).
     movedAway.dismiss();
@@ -1076,6 +1080,7 @@ class Voice extends ChangeNotifier {
     }
     final name = _deskName != null ? bareName(_deskName!) : Me.instance.shownName;
     final s = session = VoiceSession(channel: c, route: route, media: m, name: name, username: _deskName == null ? Me.instance.username : _deskUsername, kbps: settings.sendKbps, stereo: settings.sendStereo);
+    if (moving) s.joinSound = UiSound.userMoved;
     // Taken over by another device of this identity coming into the call (VoiceSession.join): this one leaves it, as
     // Leave does, and says so until the person answers (GMFB-50: "a "would you like to reconnect" notification could
     // be nice"). It never comes back by itself: only Bring it back here does that.

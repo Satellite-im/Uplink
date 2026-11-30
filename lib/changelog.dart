@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.76', '2026-11-30', [
+    'New sounds throughout: one family of sleek, quiet tones for messages, invites, calls, muting and deafening, people joining, switching calls, push to talk and sharing your screen.',
+    'Sharing your screen, and someone else starting or stopping theirs, now has a sound, as do push to talk and moving straight from one call to another.',
+    'Fewer sounds you didn\'t need: reactions, copied codes, someone leaving and your computer finding your phone are quiet now. Settings › Sounds keeps the on switch and the loudness.',
+  ]),
   ReleaseNotes('0.12.75', '2026-11-30', [
     'Signing up is two steps: pick a username, which is also the name people see, then write down your recovery words, or skip that and do it later.',
     'No password is asked when you sign up. Set one in Settings › Me whenever you want to sign in on another device with your username.',

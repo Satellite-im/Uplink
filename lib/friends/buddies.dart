@@ -1513,7 +1513,7 @@ class Buddies extends ChangeNotifier {
       }
     }
     // A request new to this phone: the friend request's sound (lib/sounds.dart), once.
-    if (byId(from)?.state != 'invited') Sounds.instance.play(UiSound.friendRequest);
+    if (byId(from)?.state != 'invited') Sounds.instance.play(UiSound.notification);
     _put(Buddy(username: claimed, id: from, key: key, name: name, bio: bio, state: 'invited', at: DateTime.now().millisecondsSinceEpoch, picture: said.picture ?? '', status: said.status ?? '', links: said.links ?? const {}, cosmetics: said.cosmetics ?? Cosmetics.none, home: home ?? had?.home, check: check));
     unawaited(_save());
   }
@@ -1540,7 +1540,7 @@ class Buddies extends ChangeNotifier {
     if ((e.body['s'] == 'me' || e.body['s'] == 'yes') && u is String && Me.goodUsername(u) && tidyHandle(u) != had.username && splitUsername(had.username).relay == null && !elsewhere(had)) NameWatch.instance?.saidName(from, u);
     switch (e.body['s']) {
       case 'yes':
-        if (had.state == 'asked') Sounds.instance.play(UiSound.friendAccepted);
+        if (had.state == 'asked') Sounds.instance.play(UiSound.notification);
         if (had.state == 'asked' || had.state == 'yes') {
           _put(had.copyWith(state: 'yes', name: name, bio: bio, picture: said.picture, status: said.status, links: said.links, cosmetics: said.cosmetics, banner: said.banner, own: said.own));
           _heardCarried(had, e.body);

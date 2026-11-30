@@ -31,20 +31,22 @@ import java.io.File
 object Notifier {
     private const val CHANNEL = "messages"
     private const val CHANNEL_ALERTS = "alerts"
+
+    /** The new message sound's name: res/raw/notify_message_<it>.ogg, and its channel's ending. */
+    private const val SOUND = "hud"
     const val EXTRA_THREAD = "thread"
     const val KEY_REPLY = "reply"
 
     /**
-     * The messages' channel, with the message sound chosen in Settings › Sounds (lib/sounds.dart; Matt, 2026-11-16:
-     * "give me the options to pick from for the calling and notification sounds"). A channel's sound cannot change
-     * once it is made, so each sound has a channel of its own ("messages-sound-<take>"), the others are taken away as
-     * one is chosen, and the first channel ("messages", the phone's own sound) goes as well.
+     * The messages' channel, with the app's new message sound (lib/sounds.dart, the Satellite HUD set). A channel's
+     * sound cannot change once it is made, so each sound has a channel of its own ("messages-sound-<name>": the earlier
+     * sets were "messages-sound-1" to "-4"), the others are taken away as this one is made, and the first channel
+     * ("messages", the phone's own sound) goes as well.
      */
     fun channel(context: Context): String {
         val ui = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
-        val take = (ui.getString("sound_message", "4") ?: "4").filter { it.isDigit() }.ifEmpty { "4" }
         val silent = ui.getString("sounds", "on") == "off"
-        return if (silent) "$CHANNEL-sound-off" else "$CHANNEL-sound-$take"
+        return if (silent) "$CHANNEL-sound-off" else "$CHANNEL-sound-$SOUND"
     }
 
     /** Android's notification manager, with the app's channels made (and message channels of other sounds removed). */

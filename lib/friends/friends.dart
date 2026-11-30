@@ -552,12 +552,12 @@ class Friends extends ChangeNotifier {
         } else if (mine == 'yes') {
           await _say(address, 'yes');
         } else {
-          if (mine != 'invited') Sounds.instance.play(UiSound.friendRequest);
+          if (mine != 'invited') Sounds.instance.play(UiSound.notification);
           await _set(address, 'invited');
         }
       case 'yes':
         if (mine == 'want' || mine == 'asked' || mine == 'invited') {
-          if (mine != 'invited') Sounds.instance.play(UiSound.friendAccepted);
+          if (mine != 'invited') Sounds.instance.play(UiSound.notification);
           await _set(address, 'yes');
         } else if (mine.isEmpty) {
           // They hold this phone to have asked, and it has not (it took the request back, or was reset): theirs

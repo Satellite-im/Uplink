@@ -715,6 +715,24 @@ class VoiceSession extends ChangeNotifier {
   /// When this device came into the call.
   DateTime? since;
 
+  /// The sound played as this device comes in: connected, or user moved where it came straight from another call
+  /// (Voice.join), which then left without its own sound ([quietLeave]).
+  UiSound joinSound = UiSound.connected;
+
+  /// Leaving without the disconnected sound: going straight into another call, whose user moved sound says it.
+  bool quietLeave = false;
+
+  /// When the disconnected sound was last played for this call: the last of the others going says it, and leaving
+  /// just after does not say it again.
+  DateTime? _endSaid;
+
+  void _sayEnded() {
+    final at = _endSaid;
+    if (at != null && DateTime.now().difference(at) < const Duration(seconds: 5)) return;
+    _endSaid = DateTime.now();
+    Sounds.instance.play(UiSound.disconnected);
+  }
+
   /// Told when another device of this identity came into the call and took it over ([join]); without it the session
   /// just leaves.
   Future<void> Function()? onMovedAway;
@@ -865,7 +883,7 @@ class VoiceSession extends ChangeNotifier {
     joined = true;
     step = JoinStep.done;
     since = DateTime.now();
-    Sounds.instance.play(UiSound.hangoutJoin);
+    Sounds.instance.play(joinSound);
     // This identity is in the call on this device now ('moved'): another of its devices already in it (a phone and its
     // computer, or two computers signed in to one account, are one identity: Voice.separateKey) leaves, as Discord does
     // when one joins from elsewhere, and everyone else lets go of any connection they had with this identity, so the
@@ -900,7 +918,7 @@ class VoiceSession extends ChangeNotifier {
   Future<void> leave() async {
     // Whatever of coming in is still under way stops where it is ([join]).
     _gone = true;
-    if (joined) Sounds.instance.play(UiSound.hangoutLeave);
+    if (joined && !quietLeave) _sayEnded();
     if (joined) route.leave(channel.room);
     joined = false;
     _mendTimer?.cancel();
@@ -1003,11 +1021,14 @@ class VoiceSession extends ChangeNotifier {
       if (!screen) return;
       screen = false;
       screenSound = false;
+      Sounds.instance.play(UiSound.streamEnded);
       _sayState();
       notifyListeners();
     });
+    final was = screen;
     screen = on && started;
     screenSound = screen && withSound?.screenSound != null;
+    if (screen != was) Sounds.instance.play(screen ? UiSound.streamStarted : UiSound.streamEnded);
     _sayState();
     notifyListeners();
     return started;
@@ -1045,7 +1066,7 @@ class VoiceSession extends ChangeNotifier {
       // They offer: they came in.
       if (!members.containsKey(e.came!)) {
         Sounds.instance.stopLoop(UiSound.ringOut);
-        Sounds.instance.play(UiSound.someoneJoined);
+        Sounds.instance.play(UiSound.userJoined);
       }
       members[e.came!] = VoiceMember(e.came!);
       // An offer of this device's still unanswered was to them as they were before: theirs is the one to answer now.
@@ -1057,8 +1078,8 @@ class VoiceSession extends ChangeNotifier {
       final was = members.remove(e.went) != null;
       _forget(e.went!);
       unawaited(_peers.remove(e.went)?.close());
-      // The last of the others gone: the call is over, said so; anyone else going is someone leaving.
-      if (was) Sounds.instance.play(members.isEmpty ? UiSound.callEnded : UiSound.someoneLeft);
+      // The last of the others gone: the call is over, said so. Anyone else going has no sound of their own.
+      if (was && members.isEmpty) _sayEnded();
     }
     notifyListeners();
   }
@@ -1340,6 +1361,9 @@ class VoiceSession extends ChangeNotifier {
         notifyListeners();
       case 'me':
         final had = members[from] ?? VoiceMember(from);
+        // Someone else starting or stopping sharing their screen.
+        final sharing = m['s'] == 1;
+        if (joined && sharing != had.screen && (sharing || members.containsKey(from))) Sounds.instance.play(sharing ? UiSound.streamStarted : UiSound.streamEnded);
         Set<String> ids(Object? l) => {for (final x in (l is List ? l : const [])) if (x is String) x};
         members[from] = had
             .copyWith(name: bareName('${m['n'] ?? ''}'), muted: m['m'] == true, video: m['v'] == true, screen: m['s'] == 1, guest: m['g'] == true, username: m['u'] is String ? m['u'] as String : null, hand: m['h'] == 1)

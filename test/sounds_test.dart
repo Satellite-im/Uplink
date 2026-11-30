@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/sounds.dart';
 
-/// The interface sounds (lib/sounds.dart; Matt, 2026-11-16): the picked takes, the choices for a new message and
-/// ringing, and everything else at a third of its loudness unless changed.
+/// The interface sounds (lib/sounds.dart): the Satellite HUD set Matt picked (2026-11-30), one for each thing, a new
+/// message and ringing at full loudness and everything else at a third unless changed.
 Uint8List _wav(List<int> samples) {
   final data = ByteData(44 + samples.length * 2);
   void text(int at, String s) {
@@ -58,34 +58,33 @@ void main() {
     expect(Sounds.scaled(wav, 1), same(wav));
   });
 
-  test('every sound and every choice is in the app', () async {
+  test('every sound is in the app, and nothing that is not one of them', () async {
     for (final s in UiSound.values) {
-      if (s.loud) continue;
       expect((await rootBundle.load('assets/sounds/${s.file}.wav')).lengthInBytes, greaterThan(1000), reason: s.file);
     }
-    for (final c in [...Sounds.messageChoices.map((c) => 'message-in-${c.id}'), ...Sounds.ringChoices.map((c) => 'ring-in-${c.id}')]) {
-      expect((await rootBundle.load('assets/sounds/$c.wav')).lengthInBytes, greaterThan(1000), reason: c);
-    }
+    // Matt, 2026-11-30: "remove sounds that we don't have listed if they exist in the app".
+    final files = {for (final f in Directory('assets/sounds').listSync()) f.uri.pathSegments.last};
+    expect(files, {for (final s in UiSound.values) '${s.file}.wav'});
+    expect(UiSound.values.length, 17);
   });
 
-  test('a new message and ringing at full loudness, the rest at a third; the choices played; off is silent', () async {
+  test('a new message and ringing at full loudness, the rest at a third; off is silent', () async {
     final app = AppState();
     final s = Sounds.instance..start(app);
-    expect((s.message, s.ring, s.quiet, s.on), ('4', '2', 33, true));
+    expect((s.quiet, s.on), (33, true));
     s.play(UiSound.mute);
     s.play(UiSound.messageIn);
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect([for (final c in played) (c.arguments as Map)['name']], ['mute', 'message-in-4']);
+    expect([for (final c in played) (c.arguments as Map)['name']], ['mute', 'new-message']);
     final mute = await rootBundle.load('assets/sounds/mute.wav');
     expect((played.first.arguments as Map)['bytes'], isNot(mute.buffer.asUint8List()), reason: 'scaled down');
-    final message = await rootBundle.load('assets/sounds/message-in-4.wav');
+    final message = await rootBundle.load('assets/sounds/new-message.wav');
     expect((played.last.arguments as Map)['bytes'], message.buffer.asUint8List(), reason: 'as it is');
 
     played.clear();
-    s.setRing('3');
     s.loop(UiSound.ringIn);
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect([for (final c in played) (c.arguments as Map)['name']], ['ring-in-3', 'ring-in-3']);
+    expect([for (final c in played) (c.arguments as Map)['name']], ['incoming-call']);
     expect((played.last.arguments as Map)['loop'], isTrue);
     s.stopLoop(UiSound.ringIn);
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -93,22 +92,15 @@ void main() {
 
     played.clear();
     s.setOn(false);
-    s.play(UiSound.reaction);
+    s.play(UiSound.notification);
     s.loop(UiSound.ringIn);
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(played, isEmpty);
     s.setOn(true);
   });
 
-  // Matt, 2026-11-16: "use muted-bell-low".
-  test('the muted bell is the message sound: chosen once for everyone, and a later choice of theirs stays', () async {
-    final app = AppState()..set('sound_message', '2');
-    final s = Sounds.instance..start(app);
-    expect(s.message, '4', reason: 'a sound chosen before is moved to the muted bell, once');
-    expect(Sounds.messageChoices.first.label, 'Muted bell');
-    s.setMessage('3');
-    Sounds.instance.start(app);
-    expect(s.message, '3', reason: 'started again, the choice made since stays');
-    expect(File('android/app/src/main/res/raw/notify_message_4.ogg').lengthSync(), greaterThan(1000), reason: 'its notification sound on Android');
+  test('a notification on Android sounds as a new message does', () {
+    expect(File('android/app/src/main/res/raw/notify_message_hud.ogg').lengthSync(), greaterThan(1000));
+    expect(Directory('android/app/src/main/res/raw').listSync().map((f) => f.uri.pathSegments.last).where((n) => n.startsWith('notify_message')), ['notify_message_hud.ogg']);
   });
 }

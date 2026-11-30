@@ -39,6 +39,7 @@ import '../friends/buddies.dart';
 import '../net/name_watch.dart';
 import 'name_watch_words.dart';
 import '../sms.dart';
+import '../sounds.dart';
 import 'common.dart';
 import 'new_group.dart';
 import '../art/lucide_more.dart';
@@ -425,7 +426,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     // Letting go of push to talk: off again.
     if (e is KeyUpEvent && _talking != null && e.logicalKey == _talking) {
       _talking = null;
-      if (session != null && keys.pushToTalk) session.setMuted(true, quiet: true);
+      if (session != null && keys.pushToTalk) {
+        session.setMuted(true, quiet: true);
+        Sounds.instance.play(UiSound.pushToTalkOff);
+      }
       return true;
     }
     // The app locked (lib/app_lock, GMFB-46): no command starts behind the lock screen, whose number pad has the keys.
@@ -440,6 +444,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         if (session == null || !keys.pushToTalk || session.locked) return false;
         _talking = e.logicalKey;
         session.setMuted(false, quiet: true);
+        Sounds.instance.play(UiSound.pushToTalkOn);
       case KeyCommand.toggleMute:
         if (session == null) return false;
         session.setMuted(!session.muted);

@@ -432,10 +432,6 @@ class LinkCalls implements SmsCalls, CapableCalls {
       if (e.name == 'changed') unawaited(_changedOnPhone((e.args['thread'] as num?)?.toInt() ?? -1));
     });
     if (link.online) unawaited(_askCaps());
-    // The phone coming and going (lib/sounds.dart): disconnected as it goes, connected as it comes back. Not as the
-    // app first finds it.
-    _wasOnline = _everOnline = link.online;
-    link.addListener(_linkChanged);
     _connected = link.connected.stream.listen((_) async {
       await _askCaps();
       await _flush();
@@ -447,23 +443,7 @@ class LinkCalls implements SmsCalls, CapableCalls {
     });
   }
 
-  bool _wasOnline = false, _everOnline = false;
-
-  /// Plays the disconnected sound as the phone goes, and the connected sound as it comes back.
-  void _linkChanged() {
-    final now = link.online;
-    if (now == _wasOnline) return;
-    _wasOnline = now;
-    if (now) {
-      if (_everOnline) Sounds.instance.play(UiSound.connected);
-      _everOnline = true;
-    } else {
-      Sounds.instance.play(UiSound.disconnected);
-    }
-  }
-
   void dispose() {
-    link.removeListener(_linkChanged);
     _events?.cancel();
     _connected?.cancel();
     _listSaving?.cancel();

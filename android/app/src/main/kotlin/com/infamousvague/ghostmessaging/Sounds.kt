@@ -66,16 +66,15 @@ object Sounds {
     }
 
     /**
-     * The message sound chosen in Settings › Sounds, played by the phone itself: a text arrived in the conversation
+     * The new message sound (lib/sounds.dart), played by the phone itself: a text arrived in the conversation
      * open in front, where no notification is shown (Notifier.incoming).
      */
     fun messageIn(context: Context) {
         val ui = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
         if (ui.getString("sounds", "on") == "off") return
-        val take = ui.getString("sound_message", "4") ?: "4"
         try {
             // Read whole rather than by file descriptor, which needs the file stored uncompressed in the APK.
-            val bytes = context.assets.open("flutter_assets/assets/sounds/message-in-$take.wav").use { it.readBytes() }
+            val bytes = context.assets.open("flutter_assets/assets/sounds/new-message.wav").use { it.readBytes() }
             play(context, bytes, loop = false)
         } catch (_: Exception) {}
     }

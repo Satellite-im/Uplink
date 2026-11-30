@@ -540,7 +540,7 @@ class VoiceSession extends ChangeNotifier {
     final there = await route.join(channel.room, channel.token).timeout(const Duration(seconds: 15), onTimeout: () => throw StateError('the relay server did not answer'));
     joined = true;
     since = DateTime.now();
-    Sounds.instance.play(UiSound.hangoutJoin);
+    Sounds.instance.play(UiSound.connected);
     // This identity is in the call on this device now ('moved'): another of its devices already in it (a phone and its
     // computer, or two computers signed in to one account, are one identity: Voice.separateKey) leaves, as Discord does
     // when one joins from elsewhere, and everyone else lets go of any connection they had with this identity, so the
@@ -562,7 +562,7 @@ class VoiceSession extends ChangeNotifier {
   /// Goes out of the call: leaves the room, closes every connection and stops the microphone and camera. Safe to call
   /// when not joined.
   Future<void> leave() async {
-    if (joined) Sounds.instance.play(UiSound.hangoutLeave);
+    if (joined) Sounds.instance.play(UiSound.disconnected);
     if (joined) route.leave(channel.room);
     joined = false;
     for (final s in _subs) {
@@ -642,7 +642,7 @@ class VoiceSession extends ChangeNotifier {
       // They offer: they came in.
       if (!members.containsKey(e.came!)) {
         Sounds.instance.stopLoop(UiSound.ringOut);
-        Sounds.instance.play(UiSound.someoneJoined);
+        Sounds.instance.play(UiSound.userJoined);
       }
       members[e.came!] = VoiceMember(e.came!);
       _sayState();
@@ -653,7 +653,7 @@ class VoiceSession extends ChangeNotifier {
       _relayed.remove(e.went);
       unawaited(_peers.remove(e.went)?.close());
       // The last of the others gone: the call is over, said so; anyone else going is someone leaving.
-      if (was) Sounds.instance.play(members.isEmpty ? UiSound.callEnded : UiSound.someoneLeft);
+      if (was) Sounds.instance.play(UiSound.disconnected);
     }
     notifyListeners();
   }

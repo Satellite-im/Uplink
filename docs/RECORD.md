@@ -33,6 +33,34 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The Satellite HUD sounds** (0.12.76, 2026-11-30; Matt: "I'd like you to generate sounds with elevenlabs ... I want
+  the sounds to have a similar prompt so they all maintain the same kind of themes and general vibe", then "Wire all
+  these new sounds into the codebase and do a release make sure all the sounds are wired and remove sounds that we
+  don't have listed if they exist in the app (like the local network connection and disconnection)").
+  - **The set** (`lib/sounds.dart` `UiSound`, `assets/sounds/`): 17, one for each thing he listed. Ten styles were
+    tried on six sounds and he chose Satellite HUD; every prompt then began "Minimal UI sound for a futuristic
+    messaging app called Uplink. Sleek sci-fi interface, a spacecraft heads-up display, clean digital tones with a
+    subtle shimmering data texture, precise and cool." (ElevenLabs sound effects v3, 3 to 20 takes each, picked by
+    him). Some were cut from his picks: unmute is mute's two notes swapped at twice the speed, undeafen and stream
+    ended are deafen and stream started turned round (their notes re-pitched, the fade kept), push to talk on and off
+    are the two tones of one take (the higher on), and a notification is one of the new-message takes. The files are
+    his picks as he heard them, all raised 3.5 dB together (so their loudness next to each other is unchanged),
+    silence cut except the two rings; the takes, prompts and picks are in ~/Desktop/Uplink sounds - Satellite HUD.
+  - **Where each plays**: incoming call (ringing, full loudness) and outgoing call (ringing out); mute, unmute,
+    deafen, undeafen; user joined (someone else comes into the call); connected and disconnected (this device comes
+    into or leaves a call, and disconnected as the last of the others goes, said once in 5 s); user moved (straight
+    from one call into another, in place of disconnected and connected: `Voice._join` sets the old session's
+    `quietLeave` and the new one's `joinSound`); push to talk on and off (its key, `lib/ui/shell.dart`); stream
+    started and ended (this device's screen share, and anyone else's `screen` turning on or off); new message (full
+    loudness, and Android's notification channel `messages-sound-hud`, `notify_message_hud.ogg`); error (a message
+    that would not send); notification (a friend request, a friend accepting, being added to a group).
+  - **Gone**: the message and ring choices (Settings › Sounds now has the switch, the two loud sounds to hear and the
+    loudness of the rest), message out, reaction, code copied, someone left, call ended, reconnecting, hangout join and
+    leave, and the computer's sounds for its phone connecting and going (`lib/desktop/remote.dart`). Android's old
+    channels `messages-sound-1` to `-4` are removed as the new one is made.
+  - Tests: sounds_test (every `UiSound` has its file and assets/sounds holds nothing else; one notification sound on
+    Android). Not tried on a device: the screen-share, push-to-talk and user-moved sounds were checked by reading only.
+
 - **Two steps in: a username, then the recovery words** (0.12.75, 2026-11-30; Matt: "revamp the onboarding flow to be
   much simpler, the setting the app as the default SMS app step should be removed the signup flow should literally just
   be asking them for their username they want to use after setting up their account (display name should be set to

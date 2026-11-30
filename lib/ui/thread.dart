@@ -769,7 +769,6 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     final mine = (_folded.reactions[m.key] ?? const <Reaction>[]).any((r) => r.by.isEmpty && r.emoji == emoji);
     Analytics.instance.capture(UsageEvent.reactionAdded, {'chat': 'thread', 'on': !mine});
     HapticFeedback.lightImpact();
-    if (!mine) Sounds.instance.play(UiSound.reaction);
     try {
       await _sendWords(reactionText(emoji, m, removed: mine));
     } catch (e) {

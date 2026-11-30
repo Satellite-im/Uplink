@@ -12,7 +12,6 @@ library;
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import 'companies.dart';
-import '../sounds.dart';
 import 'company_marks.g.dart';
 import 'plugin.dart';
 import '../inbox/inbox.dart';
@@ -32,9 +31,8 @@ String? signInCode(String text) {
 }
 
 class CodesPlugin extends GhostPlugin {
-  /// A code copied: said, and its sound played (lib/sounds.dart).
+  /// A code copied: said.
   static void _copied(PluginHost host, String code) {
-    Sounds.instance.play(UiSound.codeCopied);
     host.copy(code, say: 'Copied $code');
   }
 
