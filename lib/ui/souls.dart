@@ -8,6 +8,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
@@ -23,18 +24,137 @@ import 'dialup/bevel.dart' show isBevelChrome;
 import 'nav_bar.dart' show HoverTip;
 import 'special_badges.dart';
 
-/// Stardust's mark: the sparkles emoji, ✨ (Matt, 2026-11-30: "Rename "Souls" to Stardust and update the icon to be a
-/// twinkling star emoji in app"), drawn by the emoji set chosen in Settings › Look as every emoji is.
-class SoulFlame extends StatelessWidget {
-  const SoulFlame({super.key, this.size = 16});
+/// Stardust's colour: a warm star-gold, pale and glowing on a dark look, deeper on a light one so it reads on white.
+Color stardustGold(Tokens t) => t.isDark ? const Color(0xFFFFD978) : const Color(0xFFD69A1E);
+
+/// Stardust's mark (Matt, 2026-11-30: "Rename "Souls" to Stardust and update the icon to be a twinkling star", then
+/// "use an icon from the icon pack we're using instead of the emoji and do some effects to the icon subtly"): the
+/// icon pack's sparkles in [stardustGold], washed from a paler gold at the top, with a soft glow behind it on a dark
+/// look. Now and then it twinkles: a little lift and turn, the glow brightening for a moment and a glint of white
+/// passing over it. Once three seconds after it is first shown (after any picture of the page is taken), then every
+/// [_rest] or so, at random, and at once when the count goes up ([twinkleOn]). Never where motion is turned down, and never while it is off screen.
+class SoulFlame extends StatefulWidget {
+  const SoulFlame({super.key, this.size = 16, this.twinkleOn});
   final double size;
 
+  /// Twinkles when this changes to a larger number (the count it stands beside).
+  final int? twinkleOn;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size * 1.15,
-        height: size * 1.15,
-        child: Center(child: Text('✨', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: size, height: 1))),
-      );
+  State<SoulFlame> createState() => _SoulFlameState();
+}
+
+class _SoulFlameState extends State<SoulFlame> with SingleTickerProviderStateMixin {
+  late final AnimationController _twinkle = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  Timer? _next;
+  bool _still = false;
+  static final _random = math.Random();
+
+  /// How long it rests between twinkles: about this, a little more or less.
+  static const _rest = Duration(seconds: 7);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.disableAnimationsOf(context) || context.tokens.reducedMotion;
+    if (still == _still && (_next != null || _twinkle.isAnimating)) return;
+    _still = still;
+    if (still) {
+      _next?.cancel();
+      _next = null;
+      _twinkle
+        ..stop()
+        ..value = 0;
+    } else {
+      _wait(const Duration(seconds: 3));
+    }
+  }
+
+  @override
+  void didUpdateWidget(SoulFlame old) {
+    super.didUpdateWidget(old);
+    final was = old.twinkleOn, now = widget.twinkleOn;
+    if (!_still && was != null && now != null && now > was) _play();
+  }
+
+  void _wait(Duration d) {
+    _next?.cancel();
+    _next = Timer(d, _play);
+  }
+
+  void _play() {
+    if (!mounted || _still) return;
+    _twinkle.forward(from: 0).whenComplete(() {
+      if (mounted && !_still) _wait(_rest + Duration(milliseconds: _random.nextInt(4000) - 2000));
+    });
+  }
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    _twinkle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final gold = stardustGold(t);
+    final size = widget.size;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _twinkle,
+        builder: (context, child) {
+          // 0 at rest, up to 1 and back in the middle of a twinkle.
+          final v = math.sin(Curves.easeInOut.transform(_twinkle.value) * math.pi);
+          final glow = (t.isDark ? 0.32 : 0.18) + v * (t.isDark ? 0.4 : 0.3);
+          return SizedBox(
+            width: size,
+            height: size,
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+              // A soft glow round the big star (the icon's lower left), fading to nothing: drawn as a gradient, not a
+              // shadow, so it is as soft on every renderer.
+              Positioned(
+                left: size * (0.44 - 0.6 - v * 0.1),
+                top: size * (0.56 - 0.6 - v * 0.1),
+                width: size * (1.2 + v * 0.2),
+                height: size * (1.2 + v * 0.2),
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: [gold.withValues(alpha: glow), gold.withValues(alpha: glow * 0.35), gold.withValues(alpha: 0)], stops: const [0, 0.45, 1]),
+                    ),
+                  ),
+                ),
+              ),
+              Transform.rotate(
+                angle: v * 0.22,
+                child: Transform.scale(
+                  scale: 1 + v * 0.15,
+                  child: ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (r) {
+                      // A glint of white crossing from the top left as it twinkles, over a gold paler at the top.
+                      final at = -0.4 + _twinkle.value * 1.8;
+                      final top = Color.lerp(gold, const Color(0xFFFFF6D8), t.isDark ? 0.55 : 0.35)!;
+                      return LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [top, gold, Color.lerp(gold, const Color(0xFFFFFFFF), v * 0.8)!, gold],
+                        stops: [0, (at - 0.12).clamp(0.01, 0.97), at.clamp(0.02, 0.98), (at + 0.12).clamp(0.03, 0.99)],
+                      ).createShader(r);
+                    },
+                    child: AppIcon(Lucide.sparkles, size: size, color: gold),
+                  ),
+                ),
+              ),
+            ]),
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// 1234 as "1,234", 12 500 as "12.5k".
@@ -132,7 +252,7 @@ class _SoulsChipState extends State<SoulsChip> {
                 alignment: Alignment.center,
                 child: ExcludeSemantics(
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const SoulFlame(size: 16),
+                    SoulFlame(size: 16, twinkleOn: n),
                     SizedBox(width: t.space(1)),
                     Text(soulsCount(n), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
                   ]),
@@ -233,7 +353,7 @@ class SoulsSheet extends StatelessWidget {
                 final badges = specialBadgesOf(Me.instance.special);
                 return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    const SoulFlame(size: 30),
+                    SoulFlame(size: 30, twinkleOn: n),
                     SizedBox(width: t.space(2)),
                     Text(soulsCount(n), style: pageText(t, t.fontSize('3xl'), weight: 'bold', color: t.color('app-ink'), height: 1.1)),
                     SizedBox(width: t.space(2)),

@@ -26,6 +26,7 @@ import 'plugin_note.dart';
 import 'space_reactions.dart';
 import 'polls.dart';
 import '../analytics/analytics.dart';
+import '../typing.dart';
 
 export 'plugin_note.dart';
 export 'space_reactions.dart';
@@ -338,6 +339,13 @@ class HangoutRoom extends ChangeNotifier {
 
   /// Says [what] to the chat room, for [onSignal]'s words: with `to`, to that one person's devices alone.
   void signal(Map<String, Object?> what) => _say(what);
+
+  /// Tells the room this device is typing ([on]) or stopped (lib/typing.dart): passed on by the relay, never kept,
+  /// passed over by a build from before it.
+  void sayTyping(bool on) => _say({'t': 'typing', 'on': on});
+
+  /// This room's chat, as lib/typing.dart keys it.
+  String get typingChat => Typing.roomChat(hubRoom);
 
   final List<StreamSubscription<Object?>> _subs = [];
 
@@ -1360,6 +1368,10 @@ class HangoutRoom extends ChangeNotifier {
     // Someone banned is not heard at all.
     if (roster.banned.contains(from) || (shut?.call(from) ?? false)) return;
     switch (m['t']) {
+      case 'typing':
+        // Another device of this identity typing is this person, not someone else.
+        if (from == me) return;
+        Typing.instance.heard(typingChat, from, on: m['on'] == true);
       case 'hi':
         // Another device of this identity is this person, not someone else here (counted with "here" otherwise).
         if (from == me) return;
@@ -1401,6 +1413,8 @@ class HangoutRoom extends ChangeNotifier {
       case 'sms?' || 'sms#':
         onSignal?.call(from, m);
       case 'msg':
+        // Their words are here: they are not typing them any more.
+        if (from != me) Typing.instance.heard(typingChat, from, on: false);
         final msg = HangoutMessage.fromJson(m, from);
         if (msg != null && roster.can(from, Perm.chat) && _posts(from)) {
           if (msg.circle != null) blendTags[from] = msg.circle!;

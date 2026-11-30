@@ -13,6 +13,7 @@ import '../net/packet.dart';
 import '../net/switchboard.dart';
 import '../sms.dart';
 import '../sounds.dart';
+import '../typing.dart';
 import 'buddies.dart' show Buddies;
 
 /// What [Friends] stands on: the app's routes (lib/net) and the phone. The app's own is [_AppPort]; a test gives two
@@ -457,6 +458,12 @@ class Friends extends ChangeNotifier {
     if (r.envelope.kind == sinceAsk && r.sealed && _port.isMine(r.peer)) return _answerSince(r.envelope, r.device);
     if (!r.sealed) return;
     final kind = r.envelope.kind;
+    // A friend typing (lib/typing.dart): shown in their chat; from anyone else, passed over without a word.
+    if (kind == 'typing') {
+      final who = _whose(r.peer.id);
+      if (who != null) Typing.instance.heard(Typing.friendChat(who.address), r.peer.id, on: r.envelope.body['on'] == true, at: r.envelope.at);
+      return;
+    }
     if (kind != 'friend' && kind != 'text') return;
     // Who sent it is the install whose key sealed it ([Received.peer]'s id), and who that is to this phone is the
     // record that names that id, encryption on with it: a number's, whose key it is, or a friend by username's. Never
@@ -1130,6 +1137,21 @@ class Friends extends ChangeNotifier {
   }
 
   // --- what goes ------------------------------------------------------------------------------------------------------
+
+  /// Whether the install [id] is using the app now, so a typing mark is worth sending it: one sent to someone away
+  /// would be held for them by the relay, and wake their phone. A test puts its own here.
+  static bool Function(String id) hereNow = (id) => Net.instance.presenceOfId(id)?.online ?? false;
+
+  /// Tells a friend this device is typing to them ([on]) or stopped (lib/typing.dart): no answer asked, nothing kept,
+  /// nothing at all where they aren't using the app now or no route that costs nothing is up.
+  Future<void> sendTyping(String address, bool on) async {
+    if (!_started || !isFriend(address) || !_port.internet) return;
+    final peer = _peerFor(address);
+    if (peer == null || !hereNow(peer.id)) return;
+    try {
+      await _port.send(peer, Envelope(kind: 'typing', ack: false, body: {'on': on}));
+    } catch (_) {}
+  }
 
   /// Sends [words] to a friend by the routes. True when a route took them: they are kept with the conversation and
   /// nothing more is to be done. False when [address] is not a friend or no route that costs nothing is up: the

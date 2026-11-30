@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.79', '2026-11-30', [
+    'Typing: see when a friend, a group of friends or someone in a space is typing, just above where you write. In a blend, Writing as moves aside while they do.',
+    'Stardust has a star of its own beside your count, in gold with a soft glow, that twinkles now and then and as you get more.',
+  ]),
   ReleaseNotes('0.12.78', '2026-11-30', [
     'Usage sharing now says which page you\'re on in a chat, a circle or Settings, not just the home screen behind them, and which tab you tapped.',
   ]),

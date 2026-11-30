@@ -92,6 +92,7 @@ import 'schedule_ui.dart';
 import '../scheduled.dart' show ScheduleTarget;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
+import '../typing.dart';
 
 /// A hangout: its chat, who is in it, and its call (Matt, 2026-11-15: "add a chat to hangouts so the whole group can
 /// send messages to the hangout as well as voice and video"; roles: "Implement a permissions system similar to
@@ -880,11 +881,17 @@ class _HangoutChatState extends State<HangoutChat> {
       final typing = _text.text.isNotEmpty;
       if (typing != _typing && mounted) setState(() => _typing = typing);
       _findMentions();
+      // Told to the room as typing (lib/typing.dart), but not while a message already sent is being changed.
+      _typingOut.changed(_editing == null ? _text.text : '');
     });
   }
 
+  /// This device's typing, told to the room.
+  late final _typingOut = TypingOut((on) => widget.room.sayTyping(on));
+
   @override
   void dispose() {
+    _typingOut.dispose();
     if (MentionAlerts.showing == widget.room.channel.seed) MentionAlerts.showing = null;
     widget.room.removeListener(_roomChanged);
     Voice.instance.removeListener(_voiceChanged);
@@ -1639,8 +1646,9 @@ class _HangoutChatState extends State<HangoutChat> {
                         EmojiSuggestions(suggester: _shortcodes),
                         if (_editing != null) _EditingBar(words: _editing!.text, onClose: _stopEditing),
                         if (_replying != null && _editing == null) _ReplyBar(reply: _replying!, me: widget.room.me, onClose: _stopReplying),
-                        // In more than one of a blend's circles: which is written as, and a press to change it.
-                        if (_editing == null && room.channel.blend) BlendWritingAs(room: room, circles: widget.circles),
+                        // Who is typing (lib/typing.dart); and in more than one of a blend's circles, which is written as
+                        // and a press to change it, slid to the line's end while someone types and back after.
+                        if (_editing == null) TypingLine(chat: room.typingChat, nameOf: _nameOf, trailing: room.channel.blend ? BlendWritingAs(room: room, circles: widget.circles) : null),
                         if (slow > 0 && _editing == null) _SlowModeLine(seconds: slow, left: left),
                         if (readOnly && _editing == null) const ReadOnlyAdminLine(),
                         if (_picked.isNotEmpty) SpacePickedStrip(files: _picked, onRemove: (p) => setState(() => _picked.remove(p))),

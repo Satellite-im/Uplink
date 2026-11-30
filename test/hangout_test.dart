@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/typing.dart';
 import 'package:ghost_messaging/files/file_kinds.dart';
 import 'package:ghost_messaging/files/files_api.dart' show FilesError;
 import 'package:ghost_messaging/files/files_model.dart';
@@ -239,6 +240,36 @@ void main() {
       await b.open();
       await _settle();
       expect(b.messages.map((m) => m.text), ['Who is around?', 'Me!']);
+    });
+
+    // Matt, 2026-11-30: "Add typing indicators next for all chats that show above the compose bar".
+    test('typing is said to the room and never kept: shown to the others, not to the one typing, and gone as their words come', () async {
+      Typing.instance.clear();
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      o.sayTyping(true);
+      await _settle();
+      expect(Typing.instance.inChat(a.typingChat), [owner.id]);
+      expect(a.typingChat, o.typingChat);
+      o.sayTyping(false);
+      await _settle();
+      expect(Typing.instance.inChat(a.typingChat), isEmpty);
+      o.sayTyping(true);
+      await _settle();
+      expect(o.send('Here now'), isTrue);
+      await _settle();
+      expect(Typing.instance.inChat(a.typingChat), isEmpty, reason: 'their message came');
+      // Someone coming in later is not handed it.
+      a.sayTyping(true);
+      await _settle();
+      Typing.instance.clear();
+      final b = bob.room(channel);
+      await b.open();
+      await _settle();
+      expect(Typing.instance.inChat(b.typingChat), isEmpty);
+      Typing.instance.clear();
     });
 
     test('a thread (GMFB-36): its replies reach everyone in it, off the chat, quoting where they hang for builds from before', () async {

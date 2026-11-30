@@ -24,6 +24,7 @@ import 'ripple_avatar.dart';
 import 'snooze_ui.dart';
 import 'thread.dart' show LinkedText;
 import '../analytics/analytics.dart';
+import '../typing.dart';
 
 /// Opens [root]'s thread in [room].
 Future<void> openThread(BuildContext context, HangoutRoom room, HangoutMessage root) => push(context, (_) => SpaceThreadScreen(room: room, root: root));
@@ -150,11 +151,16 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
     _text.addListener(() {
       final typing = _text.text.trim().isNotEmpty;
       if (typing != _typing) setState(() => _typing = typing);
+      _typingOut.changed(_text.text);
     });
   }
 
+  /// This device's typing, told to the room (lib/typing.dart).
+  late final _typingOut = TypingOut((on) => widget.room.sayTyping(on));
+
   @override
   void dispose() {
+    _typingOut.dispose();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -201,17 +207,21 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
           if (room.mayWrite)
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), pad.bottom + t.space(3)),
-              child: ComposerBox(
-                typing: _typing,
-                field: ComposerField(controller: _text, focusNode: _focus, hint: 'Reply in thread', onSubmitted: _send, enterSends: true),
-                below: [
-                  GlacierPressable(
-                    onPressed: _send,
-                    semanticLabel: 'Send',
-                    builder: (context, state) => AppIcon(Lucide.send, size: 22, color: t.color('app-accent')),
-                  ),
-                ],
-              ),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // Who is typing in the space's chat (lib/typing.dart).
+                TypingLine(chat: room.typingChat, nameOf: (id) => room.present[id]?.name ?? Voice.instance.nameOf(id)),
+                ComposerBox(
+                  typing: _typing,
+                  field: ComposerField(controller: _text, focusNode: _focus, hint: 'Reply in thread', onSubmitted: _send, enterSends: true),
+                  below: [
+                    GlacierPressable(
+                      onPressed: _send,
+                      semanticLabel: 'Send',
+                      builder: (context, state) => AppIcon(Lucide.send, size: 22, color: t.color('app-accent')),
+                    ),
+                  ],
+                ),
+              ]),
             ),
         ]);
       },

@@ -33,6 +33,28 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Typing indicators** (0.12.79, 2026-11-30; Matt: "Add typing indicators next for all chats that show above the
+  compose bar (if people are typing scoot the "writing as" over to the right then release").
+  - **Where** (`lib/typing.dart`): a friend's chat and a group of friends' (`lib/ui/thread.dart`), a space's chat and
+    its threads (`hangout_screen.dart`, `space_thread.dart`). SMS and the other networks say nothing of typing, so
+    nothing shows there. The line sits just above the compose bar: three dots that rise in turn and "Maya is typing…",
+    "Maya and Sam are typing…" or "Several people are typing…"; in a blend, "Writing as" slides from the line's start
+    to its end while someone types and back once they stop (`TypingLine`'s `trailing`). Nothing while editing a sent
+    message.
+  - **How it travels**: `TypingOut` says on as words come into the box, again every 3 s while they stay, off as it
+    empties (sending empties it). A friend: an envelope `typing` asking no answer, sent only while they are using the
+    app (`Friends.hereNow`, the hub's presence), so the relay never holds one or wakes a phone with it, and never by
+    text. A group of friends: `group` with `do: typing` to each member using the app. A space: the room's signal
+    `t: typing`, which the relay passes on and never keeps; a person's typing ends as their message comes. Whoever hears
+    it forgets it after 6 s without another, and an `on` stamped more than 30 s off is passed over.
+  - Tests: typing_test (the model, the sender's pace, the line and its slide), friends_test, hangout_test.
+
+- **Stardust's mark, from the icon pack** (0.12.79, 2026-11-30; Matt: "use an icon from the icon pack we're using
+  instead of the emoji and do some effects to the icon subtly"): `SoulFlame` draws Lucide's sparkles in star-gold
+  (`stardustGold`), washed paler at the top, over a soft radial glow; three seconds after it is shown, then every 5 to
+  9 s at random, and at once as the count goes up, it twinkles for 0.9 s (a lift of 15%, a small turn, the glow
+  brighter, a white glint across). Still where motion is turned down.
+
 - **Stardust, and 1,000 of it to start** (0.12.77, 2026-11-30; Matt: "give new users 1k souls", then "Rename "Souls"
   to Stardust and update the icon to be a twinkling star emoji in app"; the alpha invitation promises 1,000 free).
   - **The welcome** (`relay/lib/handles.dart` `_welcome`, `Handles.welcomeSouls`): the relay gives 1,000 as an

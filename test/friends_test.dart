@@ -7,6 +7,7 @@ import 'package:ghost_messaging/friends/friends.dart';
 import 'package:ghost_messaging/net/carrier.dart' show Peer;
 import 'package:ghost_messaging/net/packet.dart';
 import 'package:ghost_messaging/sms.dart' show E2eState;
+import 'package:ghost_messaging/typing.dart';
 
 import 'support/fake_friends.dart';
 
@@ -128,6 +129,34 @@ void main() {
     expect(annsPhone.isFriend(ben), isFalse);
     expect(bensPhone.isFriend(ann), isFalse);
     expect(await annsPhone.sendText(ben, 'still there?'), isFalse, reason: 'it goes as a text again');
+  });
+
+  // Matt, 2026-11-30: "Add typing indicators next for all chats that show above the compose bar".
+  test('a friend\'s typing reaches them only while they are using the app, asks no answer, and shows in their chat', () async {
+    Typing.instance.clear();
+    final was = Friends.hereNow;
+    addTearDown(() {
+      Friends.hereNow = was;
+      Typing.instance.clear();
+    });
+    await two(annIs: 'yes', benIs: 'yes');
+    final bensId = annsPhone.idOf(ben)!;
+    // Away: nothing is sent, so no relay holds it for later.
+    Friends.hereNow = (_) => false;
+    await annsPhone.sendTyping(ben, true);
+    await settle();
+    expect(a.sent.where((s) => s.envelope.kind == 'typing'), isEmpty);
+    Friends.hereNow = (id) => id == bensId;
+    await annsPhone.sendTyping(ben, true);
+    await settle();
+    final sent = a.sent.where((s) => s.envelope.kind == 'typing').single;
+    expect(sent.envelope.ack, isFalse);
+    expect(sent.sealed, isTrue);
+    expect(sent.metered, isFalse, reason: 'never a text');
+    expect(Typing.instance.inChat(Typing.friendChat(ann)), [bensPhone.idOf(ann)], reason: "in Ben's chat with Ann");
+    await annsPhone.sendTyping(ben, false);
+    await settle();
+    expect(Typing.instance.inChat(Typing.friendChat(ann)), isEmpty);
   });
 
   test('what a friend writes goes by the routes and is kept on both phones', () async {

@@ -10,6 +10,7 @@ import '../net/packet.dart';
 import '../net/switchboard.dart';
 import '../sms.dart';
 import '../sounds.dart';
+import '../typing.dart';
 import 'friends.dart';
 
 /// One member of a group: who they are to the routes ([id], the name of their [key]), the number the group lists them
@@ -442,6 +443,18 @@ class Groups extends ChangeNotifier {
 
   // --- what goes ------------------------------------------------------------------------------------------------------
 
+  /// Tells the members of group [id] who are using the app now that this device is typing there ([on]) or stopped
+  /// (lib/typing.dart): no answer asked, nothing kept, nobody away sent it (Friends.hereNow says why).
+  Future<void> sendTyping(String id, bool on) async {
+    final g = _by[id];
+    if (!_started || g == null || g.gone || !_port.internet) return;
+    await Future.wait([
+      for (final m in g.others)
+        if (_port.peer(m.id) case final peer? when Friends.hereNow(m.id))
+          _port.send(peer, Envelope(kind: 'group', ack: false, body: {'g': id, 'do': 'typing', 'on': on})).then((_) {}, onError: (_) {}),
+    ]);
+  }
+
   /// Sends [words] to a group. False, with nothing kept, where this phone is not in it or no route that costs
   /// nothing is up: the caller says so. True once they are kept in its conversation: sent where a route took them
   /// for at least one member (or there is nobody else in it), failed where none did.
@@ -492,6 +505,10 @@ class Groups extends ChangeNotifier {
           await _text(id, r);
         case 'leave':
           await _left(id, r.peer.id);
+        case 'typing':
+          // A member typing (lib/typing.dart): shown in the group's chat.
+          final g = _by[id];
+          if (g != null && !g.gone && g.member(r.peer.id) != null) Typing.instance.heard(Typing.groupChat(id), r.peer.id, on: r.envelope.body['on'] == true, at: r.envelope.at);
       }
     } catch (_) {}
   }

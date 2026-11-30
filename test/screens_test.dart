@@ -68,6 +68,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 
 import 'support/fake_video.dart';
 import 'package:ghost_messaging/ui/settings.dart';
+import 'package:ghost_messaging/ui/souls.dart' show SoulFlame;
 import 'package:ghost_messaging/ui/nav_bar.dart';
 import 'package:ghost_messaging/ui/new_group.dart';
 import 'package:ghost_messaging/ui/network.dart' show inviteText;
@@ -2051,7 +2052,8 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await _shootAgain(tester, '17-summary', dark: dark);
       expect(find.textContaining('Maya confirms 7pm'), findsOneWidget);
-      expect(find.byWidgetPredicate((w) => w is AppIcon && w.icon == Lucide.sparkles), findsOneWidget, reason: 'marked as a summary');
+      // Marked as a summary (the top bar's Stardust mark is drawn with the same icon, and is not counted).
+      expect(find.byWidgetPredicate((w) => w is AppIcon && w.icon == Lucide.sparkles).evaluate().where((e) => e.findAncestorWidgetOfExactType<SoulFlame>() == null), hasLength(1), reason: 'marked as a summary');
       // In Settings › Messages: the switch, and that it is made on this phone.
       await _shoot(tester, sheet, const SettingsSectionScreen('messages'), '17-summary-settings', dark: dark);
       expect(find.text('Summarize unread conversations'), findsOneWidget);

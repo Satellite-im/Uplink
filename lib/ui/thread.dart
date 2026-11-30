@@ -88,6 +88,7 @@ import '../scheduled.dart' show ScheduleTarget;
 import 'translated_card.dart';
 import 'paste_images.dart';
 import '../analytics/analytics.dart';
+import '../typing.dart';
 
 /// One conversation: its messages oldest at the top, newest by the composer.
 class ThreadScreen extends StatefulWidget {
@@ -187,6 +188,28 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   String? _groupId;
   bool get _isGhost => _ghost != null || _groupId != null;
 
+  /// This conversation as lib/typing.dart keys it: a group of friends, or one friend; null for anything else (a text to
+  /// a number, a group text), where nobody's typing is told.
+  String? get _typingChat {
+    final g = _ghost?.id ?? _groupId;
+    if (g != null) return Typing.groupChat(g);
+    if (_people.length == 1 && Friends.instance.isFriend(_people.first.address)) return Typing.friendChat(_people.first.address);
+    return null;
+  }
+
+  /// Who [id] is, typing here: a member of the group by the name it has for them, or the friend this is with.
+  String _typistName(String id) => _ghost?.member(id)?.label ?? (_people.length == 1 ? _people.first.label : 'Someone');
+
+  /// This device's typing, told to whoever [_typingChat] is.
+  late final _typingOut = TypingOut((on) {
+    final g = _ghost?.id ?? _groupId;
+    if (g != null) {
+      unawaited(Groups.instance.sendTyping(g, on));
+    } else if (_people.length == 1 && Friends.instance.isFriend(_people.first.address)) {
+      unawaited(Friends.instance.sendTyping(_people.first.address, on));
+    }
+  });
+
   /// Written to by username (`@name`, lib/standalone): words alone go that way, no pictures, stickers or voice yet.
   bool get _byName => _people.isNotEmpty && _people.every((p) => p.address.startsWith('@'));
 
@@ -273,6 +296,8 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     _text.addListener(() {
       // The composer draws itself again as the words change (it listens to them): the messages above are not
       // redrawn for a keystroke.
+      // Told as typing to a friend, or a group of friends (lib/typing.dart), but not while a sent one is changed.
+      _typingOut.changed(_editing == null ? _text.text : '');
       // What is typed and not sent is kept for this conversation, a moment after the typing stops.
       if (_editing != null) return;
       _draftSave?.cancel();
@@ -298,6 +323,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     if (_recordingLimit != null) Sms.instance.cancelVoice().catchError((_) {});
     Sms.instance.stopVoice().catchError((_) {});
     if (_editing == null) Sms.instance.setDraft(widget.thread, _text.text);
+    _typingOut.dispose();
     // The spot itself was kept by the arrow (JumpToLatest) as it went; how many messages it took to get there goes with it.
     ScrollMemory.hold(_spot, _limit);
     _scroll.dispose();
@@ -2049,6 +2075,8 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
             );
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               EmojiSuggestions(suggester: _shortcodes),
+              // Who is typing here (lib/typing.dart): a friend, or members of a group of friends.
+              if (_typingChat case final chat? when !editing) TypingLine(chat: chat, nameOf: _typistName),
               if (!editing) ScheduledStrip(to: _scheduleTarget),
               ComposerBox(field: field, typing: typing, plus: buttons.plus, ends: buttons.ends, below: buttons.below),
             ]);
