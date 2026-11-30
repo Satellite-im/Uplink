@@ -267,6 +267,58 @@ void main() {
     expect(users().values.where((u) => u['name'] == 'nobody_here'), isEmpty);
   });
 
+  // Matt, 2026-11-30: "give new users 1k souls".
+  test('a new person is given 1,000 souls with their first username, once, however they claim again or come back', () async {
+    const dave = 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4';
+    final accounts = {carol: 'acct-1', dave: 'acct-1'};
+    Handles open() => Handles(dataDir: dir, config: config, fetch: net.fetch, welcome: Handles.welcomeSouls)
+      ..accountOf = ((id) => accounts[id])
+      ..load();
+    var a = open();
+    for (final id in [alice, bob, carol, dave]) {
+      come(a, id);
+    }
+    await a.said(alice, {'dir': 'claim', 'name': 'maya'});
+    expect(last(alice, 'souls'), allOf(containsPair('n', 1000), containsPair('got', 1000), containsPair('why', 'Welcome to Uplink')));
+    expect(a.soulsOf(alice), 1000);
+    // A new name, or giving it up and claiming again: no more.
+    await a.said(alice, {'dir': 'claim', 'name': 'maya.chen'});
+    await a.said(alice, {'dir': 'release'});
+    await a.said(alice, {'dir': 'claim', 'name': 'maya'});
+    expect(a.soulsOf(alice), 1000);
+    // Not given without a username.
+    expect(a.soulsOf(bob), 0);
+    // One account on two devices (or after a reinstall): once.
+    await a.said(carol, {'dir': 'claim', 'name': 'carol'});
+    await a.said(dave, {'dir': 'claim', 'name': 'carol_phone'});
+    expect([a.soulsOf(carol), a.soulsOf(dave)], [1000, 0]);
+    // Kept across a restart, and the gift is said again at hello until the app has shown it.
+    a.save();
+    a = open();
+    await a.said(alice, {'dir': 'release'});
+    await a.said(alice, {'dir': 'claim', 'name': 'maya'});
+    expect(a.soulsOf(alice), 1000);
+  });
+
+  test('people already here when the welcome came in are not given it; anyone new is', () async {
+    final before = Handles(dataDir: dir, config: config, fetch: net.fetch)..load();
+    come(before, alice);
+    await before.said(alice, {'dir': 'claim', 'name': 'maya'});
+    before.save();
+    final file = File('${dir.path}/handles.json');
+    final all = jsonDecode(file.readAsStringSync()) as Map;
+    all.remove('welcomed');
+    file.writeAsStringSync(jsonEncode(all));
+    final a = Handles(dataDir: dir, config: config, fetch: net.fetch, welcome: Handles.welcomeSouls)..load();
+    for (final id in [alice, carol]) {
+      come(a, id);
+    }
+    await a.said(alice, {'dir': 'release'});
+    await a.said(alice, {'dir': 'claim', 'name': 'maya'});
+    await a.said(carol, {'dir': 'claim', 'name': 'carol'});
+    expect([a.soulsOf(alice), a.soulsOf(carol)], [0, 1000]);
+  });
+
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {
     const salt = '0123456789abcdef0123456789abcdef';
     final adminConfig = HandlesConfig(adminUser: 'wisp-keeper-1a2b', adminHash: '$salt:${Handles.adminHashOf(salt, 'open sesame')}');

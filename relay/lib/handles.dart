@@ -37,7 +37,7 @@ import 'texts.dart';
 /// What it can see beyond the hub: that an install has an account on a network, and how many handles another is
 /// watching for. What it cannot do: tell anyone a person's number, key or name. None of those are here.
 class Handles {
-  Handles({this.dataDir, this.config = const HandlesConfig(), Fetch? fetch, DateTime Function()? now, Random? random, TextCodes? texts, this.verbose = false})
+  Handles({this.dataDir, this.config = const HandlesConfig(), Fetch? fetch, DateTime Function()? now, Random? random, TextCodes? texts, this.verbose = false, this.welcome = 0})
       : _fetch = fetch ?? defaultFetch,
         _now = now ?? DateTime.now,
         _random = random ?? Random.secure(),
@@ -232,6 +232,33 @@ class Handles {
 
   /// How many souls [id] has, and the special badges it was given.
   int soulsOf(String id) => _souls[id] ?? 0;
+
+  /// The souls every new person starts with (Matt, 2026-11-30: "give new users 1k souls"; the alpha invitation
+  /// promises 1,000 free souls): given once, as their first username is claimed here, and told to them as a gift
+  /// with [welcomeWhy], as the admin page's are. bin/relay.dart gives [welcomeSouls]; [welcome] 0 gives none.
+  static const welcomeSouls = 1000;
+  final int welcome;
+  static const welcomeWhy = 'Welcome to Uplink';
+
+  /// Who has had [welcomeSouls] (or was here before they were given), by install and by account, so giving up a
+  /// username and claiming another, or the same account on another device or after a reinstall, doesn't give them
+  /// again. Kept as `welcomed`; a file from before it seeds it with everyone it knows (people who joined before
+  /// 2026-11-30 get no welcome from it).
+  final Set<String> _welcomed = {};
+
+  /// Gives [id] its [welcomeSouls] where neither it nor its account has had them: whether it did.
+  bool _welcome(String id) {
+    if (welcome <= 0) return false;
+    final account = accountOf?.call(id);
+    if (_welcomed.contains(id) || (account != null && _welcomed.contains('account:$account'))) return false;
+    _welcomed.add(id);
+    if (account != null) _welcomed.add('account:$account');
+    _souls[id] = soulsOf(id) + welcome;
+    _grant(id, {'souls': welcome, 'why': welcomeWhy, 'by': 'welcome'});
+    final gift = _keepUnseen(id, {'souls': welcome, 'why': welcomeWhy});
+    _here[id]?.call(_soulsMessage(id, got: welcome, why: welcomeWhy, gift: gift));
+    return true;
+  }
 
   /// A bounty's souls, given by the bounty key (bounty.dart) as the admin page gives them: added, kept, logged with why
   /// (`by: bounty`), and told to them where they are connected. Their total after.
@@ -591,6 +618,16 @@ class Handles {
         (all['showcase'] as Map? ?? const {}).forEach((id, b) => _showcase[id as String] = b as String);
         _grants.addAll([for (final g in (all['grants'] as List? ?? const [])) (g as Map).cast<String, Object?>()]);
         (all['unseen'] as Map? ?? const {}).forEach((id, list) => _unseen[id as String] = [for (final g in list as List) (g as Map).cast<String, Object?>()]);
+        final welcomed = all['welcomed'];
+        if (welcomed is List) {
+          _welcomed.addAll(welcomed.cast<String>());
+        } else {
+          // Kept from before the welcome: everyone already here counts as welcomed.
+          _welcomed
+            ..addAll([for (final v in _names.values) ?v['id']])
+            ..addAll(_was.keys)
+            ..addAll(_souls.keys);
+        }
         for (final r in (all['sent'] as List? ?? const [])) {
           if (r is Map && r['id'] is String && r['at'] is int && r['from'] is String && r['to'] is String && r['souls'] is int) {
             final receipt = r.cast<String, Object?>();
@@ -646,6 +683,7 @@ class Handles {
         'grants': _grants,
         'unseen': _unseen,
         'sent': _sent,
+        'welcomed': _welcomed.toList(),
       }));
       tmp.renameSync(file.path);
     } catch (_) {}
@@ -830,6 +868,7 @@ class Handles {
           _shown[k] = tidyName(name);
           _changed();
           tell({'dir': 'claim', 'name': tidyName(name), 'ok': true, 'k': k});
+          _welcome(id);
         case 'release':
           // Gives up this install's username: anyone may claim it from now on.
           final k = _nameOf.remove(id);

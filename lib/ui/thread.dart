@@ -1037,7 +1037,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     showChoices(context, choices: [
       if (room && Sms.can('sendPictures')) Choice('Photos', Lucide.image, _attach),
       if (room && FilePlatform.canPick) Choice('Files', Lucide.file, _attachFiles, hint: 'Sealed, as your messages are'),
-      Choice('Send souls', Lucide.flame, _sendSouls, hint: 'A thank-you from your souls to theirs'),
+      Choice('Send stardust', Lucide.sparkles, _sendSouls, hint: 'A little stardust to say thanks'),
       // With the Wallet plugin added: coins from the person's own wallet, and their address for a friend to send to.
       if (_walletFriend case final friend?) ...walletChoices(context, friend),
     ]);
@@ -1167,7 +1167,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     if (b == null) return;
     // Souls are kept by one relay and stay on it: a friend who lives on another has no count here to add to.
     if (Buddies.instance.elsewhere(b)) {
-      toast(context, '${b.shown} is on another relay. Souls can only be sent to friends on yours.');
+      toast(context, '${b.shown} is on another relay. Stardust can only be sent to friends on yours.');
       return;
     }
     final address = _people.first.address;
@@ -1191,7 +1191,6 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   Widget _soulsCard(({SoulsCard card, Buddy friend}) souls, List<Message> msgs, int i, {double maxWidth = 320, Widget Function(String words)? line}) {
     final m = msgs[i];
     final me = Net.instance.hub?.signer.id ?? '';
-    final receipt = 'Souls receipt: ${souls.card.id}';
     return SoulsSentCard(
       key: ValueKey('souls-${m.key}'),
       card: souls.card,
@@ -1199,7 +1198,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       name: souls.friend.shown,
       from: m.outgoing ? me : souls.friend.id,
       to: m.outgoing ? souls.friend.id : me,
-      repeat: msgs.skip(i + 1).any((o) => o.body.contains(receipt)),
+      repeat: msgs.skip(i + 1).any((o) => SoulsCard.of(o.body)?.id == souls.card.id),
       maxWidth: maxWidth,
       onLongPress: () => _messageMenu(m),
       line: line,

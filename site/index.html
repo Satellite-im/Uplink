@@ -60,6 +60,7 @@
 <script src="/mock/features.js" defer></script>
 <script src="/mock/inbox.js" defer></script>
 <script src="/mock/blends.js" defer></script>
+<script src="/news.js" defer></script>
 <style>
   /* --- hero: always night --- */
   .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--u-rule); }
@@ -159,6 +160,28 @@
   .install b { display: flex; align-items: center; gap: .55rem; margin-bottom: .5rem; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.1rem; text-transform: uppercase; }
   .install ol { margin: 0; padding-left: 1.1rem; color: var(--u-ink-2); }
   .install li + li { margin-top: .3rem; }
+
+  /* newsletter: a card under the last band (news.js sends it to EmailOctopus) */
+  .news { max-width: 48rem; margin: 0 auto 3rem; padding: 2rem clamp(1.25rem, 4vw, 2.5rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem 2.5rem; align-items: center; }
+  @media (max-width: 700px) { .news { grid-template-columns: 1fr; margin: 0 .5rem 2.5rem; } }
+  .news .u-kicker { margin-bottom: .6rem; }
+  .news p { margin: 0; color: var(--u-ink-2); }
+  .news-form { display: flex; gap: .6rem; }
+  .news-form[hidden] { display: none; }
+  .news-form input[type=email] { flex: 1; min-width: 0; font: inherit; font-size: 1rem; color: var(--u-ink); background: var(--u-bg); border: 1px solid var(--u-rule); border-radius: var(--u-r); padding: .8rem .95rem; }
+  .news-form input[type=email]::placeholder { color: var(--u-ink-3); }
+  .news-form input[type=email]:focus { outline: none; border-color: var(--u-ink); }
+  .news-form .u-btn { flex: none; }
+  .news-form .u-btn > span { display: flex; align-items: center; gap: .5rem; }
+  .news-form .u-btn[disabled] { opacity: .6; cursor: progress; }
+  @media (max-width: 420px) { .news-form { flex-direction: column; } }
+  .news-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .news .grecaptcha-badge { display: none !important; }
+  .news-said { min-height: 1.3em; margin: .55rem 0 0 !important; font-size: .9rem; color: var(--u-ink) !important; }
+  .news-said:empty { min-height: 0; margin: 0 !important; }
+  .news-said.is-ok { font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.15rem; }
+  .news-small { margin-top: .7rem !important; font-size: .74rem; color: var(--u-ink-3) !important; }
+  .news-small a { color: inherit; }
 </style>
 </head>
 <body>
@@ -1298,6 +1321,25 @@
     <div class="u-sticker"><b><svg class="u-i"><use href="#i-laptop"/></svg>On a computer</b><ol><li>Download for Mac, Windows or Linux and install it.</li><li>On your phone, Settings › Computers, and pair.</li></ol></div>
   </div>
 </div>
+
+<!-- The newsletter: an email address into the EmailOctopus list (site/news.js). Matt, 2026-11-30: "add a spot on the
+     website to allow users to sign up for our newsletter through email octopus". -->
+<section class="news u-sticker" id="news" aria-labelledby="news-h">
+  <div>
+    <span class="u-kicker">Newsletter</span>
+    <h2 class="u-h3" id="news-h">Hear what's next.</h2>
+    <p>New releases, what's coming, and alpha builds to try, now and then. Unsubscribe any time.</p>
+  </div>
+  <div>
+    <form class="news-form" novalidate>
+      <input type="email" name="email" placeholder="you@example.com" autocomplete="email" aria-label="Email address" required>
+      <span class="news-hp" aria-hidden="true"><input type="text" name="hpc4b27b6e-eb38-11e9-be00-06b4694bee2a" tabindex="-1" autocomplete="off"></span>
+      <button class="u-btn u-btn--solid" type="submit"><span><svg class="u-i"><use href="#i-send"/></svg>Subscribe</span></button>
+    </form>
+    <p class="news-said" role="status" aria-live="polite"></p>
+    <p class="news-small">Sent with EmailOctopus. Protected by reCAPTCHA: Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms</a> apply.</p>
+  </div>
+</section>
 
 <footer class="u-footer">
   <div class="u-wrap">

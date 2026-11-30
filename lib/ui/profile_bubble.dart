@@ -32,7 +32,7 @@ import 'nav_rail.dart';
 import 'plugins_page/plugin_art.dart' show PluginHues;
 import 'profile.dart' show ModeMark;
 import 'profile_card.dart' show ProfileFace;
-import 'souls.dart' show showSouls;
+import 'souls.dart' show SoulFlame, showSouls;
 import 'verified_badge.dart';
 import '../l10n/words.dart';
 
@@ -363,8 +363,8 @@ class _PeekState extends State<_Peek> {
                   ),
                 _PeekRow(
                   key: const ValueKey('profile-peek-souls'),
-                  icon: AppIcon(Lucide.flame, size: 18, color: t.color('app-ink-2')),
-                  label: '${me.souls} ${me.souls == 1 ? 'soul' : 'souls'}',
+                  icon: const SoulFlame(size: 16),
+                  label: '${me.souls} stardust',
                   end: AppIcon(Lucide.chevronRight, size: 16, color: t.color('app-ink-3')),
                   onPress: () {
                     final host = widget.host;

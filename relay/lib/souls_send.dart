@@ -50,20 +50,20 @@ class SoulsSend {
 
   static final _hex32 = RegExp(r'^[0-9a-f]{32}$');
 
-  /// What each refusal says, by its code. Plain words, and souls only ever called souls.
+  /// What each refusal says, by its code. Plain words; the points are called stardust (souls until 2026-11-30).
   static const words = {
-    'amount': 'Send between 1 and 100 souls at a time.',
-    'yourself': 'These are your souls already.',
-    'no_account': 'Choose a username first, then send souls.',
-    'no_receiver': 'They aren\'t on this relay, so souls can\'t reach them.',
+    'amount': 'Send between 1 and 100 stardust at a time.',
+    'yourself': 'This is your stardust already.',
+    'no_account': 'Choose a username first, then send stardust.',
+    'no_receiver': 'They aren\'t on this relay, so stardust can\'t reach them.',
     'id_used': 'That was sent already. Start again.',
-    'daily_limit': 'That\'s all the souls you can send today. More tomorrow.',
-    'not_enough': 'You don\'t have that many souls.',
+    'daily_limit': 'That\'s all the stardust you can send today. More tomorrow.',
+    'not_enough': 'You don\'t have that much stardust.',
     'rate_limited': 'Too many at once. Try again in a while.',
     'bad_signature': 'The app\'s signature didn\'t check out. Make sure your clock is right, then try again.',
     'bad_request': 'That couldn\'t be read.',
     'too_large': 'That\'s too long.',
-    'method': 'Souls are sent with POST.',
+    'method': 'Stardust is sent with POST.',
   };
 
   // Signed requests already taken (a hash of the key and what it signed -> its time), so one heard on the wire is not

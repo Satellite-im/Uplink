@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.77', '2026-11-30', [
+    'Souls are Stardust now, with ✨ beside your count. Everything you had is still yours.',
+    'Everyone new starts with 1,000 Stardust, given as they choose their username.',
+  ]),
   ReleaseNotes('0.12.76', '2026-11-30', [
     'New sounds throughout: one family of sleek, quiet tones for messages, invites, calls, muting and deafening, people joining, switching calls, push to talk and sharing your screen.',
     'Sharing your screen, and someone else starting or stopping theirs, now has a sound, as do push to talk and moving straight from one call to another.',

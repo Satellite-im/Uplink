@@ -80,9 +80,9 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
   /// Why Send can't be pressed yet, in words under it; null where it can.
   String? get _why {
     final n = _n;
-    if (_have < 1) return 'You have no souls to send yet.';
-    if (n == null || n < 1) return 'Say how many souls to send.';
-    if (n > soulsAtOnce) return 'Up to $soulsAtOnce souls at a time.';
+    if (_have < 1) return 'You have no stardust to send yet.';
+    if (n == null || n < 1) return 'Say how much stardust to send.';
+    if (n > soulsAtOnce) return 'Up to $soulsAtOnce stardust at a time.';
     if (n > _have) return 'You have ${soulsWords(_have)}.';
     return null;
   }
@@ -92,7 +92,7 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
     if (_why != null || n == null || _sending) return;
     // Asked once more, with the number and the name: souls sent are the friend's from then on.
     showChoices(context, title: 'Send ${soulsWords(n)} to ${widget.name}? They can\'t be taken back.', choices: [
-      Choice('Send ${soulsWords(n)}', Lucide.flame, () => unawaited(_send(n))),
+      Choice('Send ${soulsWords(n)}', Lucide.sparkles, () => unawaited(_send(n))),
     ]);
   }
 
@@ -139,7 +139,7 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
     final n = _n;
     final why = _why;
     return GhostPage(
-      title: 'Send souls',
+      title: 'Send stardust',
       body: SettingsPaneScope(
         finder: SettingsFinder(),
         child: LayoutBuilder(builder: (context, box) {
@@ -152,7 +152,7 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
                 SizedBox(width: t.space(2)),
                 Expanded(
                   child: Text(
-                    'You have ${soulsCount(_have)} ${_have == 1 ? 'soul' : 'souls'}. Send some to ${widget.name} to say thanks.',
+                    'You have ${soulsCount(_have)} stardust. Send some to ${widget.name} to say thanks.',
                     key: const ValueKey('send-souls-have'),
                     style: pageText(t, t.fontSize('md'), color: t.color('app-ink-2'), height: 1.4),
                   ),
@@ -165,7 +165,7 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
                   key: const ValueKey('send-souls-amount'),
                   controller: _amount,
                   placeholder: 'Up to $soulsAtOnce',
-                  ariaLabel: 'How many souls',
+                  ariaLabel: 'How much stardust',
                   autoFocus: true,
                   inputMode: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -192,7 +192,7 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
             PaneSection(children: [
               SettingRow(
                 key: const ValueKey('send-souls-send'),
-                icon: AppIcon(Lucide.flame, size: 18),
+                icon: AppIcon(Lucide.sparkles, size: 18),
                 label: _sending ? 'Sending…' : (why == null && n != null ? 'Send ${soulsWords(n)} to ${widget.name}' : 'Send'),
                 hint: Text(_problem ?? why ?? 'A card in the chat tells ${widget.name}.', key: const ValueKey('send-souls-hint')),
                 disabled: why != null || _sending,
@@ -210,7 +210,7 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
 /// account wrote the message. [repeat]: the same receipt is on a message further up, so this one says nothing new.
 ({String title, String? line}) soulsCardWords(SoulsCard card, SoulsCardState state, {required bool mine, required String name, bool repeat = false}) {
   final n = soulsWords(card.souls);
-  if (repeat) return (title: 'Souls card, repeated', line: 'The same $n as the card above. Nothing more was sent.');
+  if (repeat) return (title: 'Stardust card, repeated', line: 'The same $n as the card above. Nothing more was sent.');
   return switch (state) {
     SoulsCardState.confirmed => (title: mine ? 'You sent $name $n' : '$name sent you $n', line: card.note.isEmpty ? null : card.note),
     SoulsCardState.unknown => (title: mine ? '$n to $name' : '$n from $name', line: 'Not confirmed yet. Checking with the relay.'),
@@ -288,7 +288,7 @@ class _SoulsSentCardState extends State<SoulsSentCard> {
           child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: real ? const SoulFlame(size: 20) : AppIcon(Lucide.flame, size: 20, color: t.color('app-ink-3')),
+              child: real ? const SoulFlame(size: 20) : AppIcon(Lucide.sparkles, size: 20, color: t.color('app-ink-3')),
             ),
             SizedBox(width: t.space(2)),
             Flexible(

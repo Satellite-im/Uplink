@@ -29,7 +29,7 @@ void main() {
   // GMFB-25: souls are counted by each relay apart, and nothing said whose count was shown on a relay of one's own.
   test('on a relay of your own the Souls page says whose count it is; on Uplink\'s it says nothing more', () {
     expect(soulsRelayWords('wss://gogho.st/hub'), isNull);
-    expect(soulsRelayWords('wss://relay.example.com/hub'), startsWith('Each relay counts souls apart. This is your count on relay.example.com, and souls go only between people on it.'));
+    expect(soulsRelayWords('wss://relay.example.com/hub'), startsWith('Each relay counts stardust apart. This is your count on relay.example.com, and stardust goes only between people on it.'));
     expect(soulsRelayWords('wss://relay.example.com/hub'), contains('still yours there'));
     expect(sealedWords('wss://gogho.st/hub'), 'Your texts stay on this phone. Friends, circles and spaces go through gogho.st\'s relay, sealed so it can\'t read them.');
     expect(sealedWords('wss://relay.example.com/hub'), 'Your texts stay on this phone. Friends, circles and spaces go through the relay you chose (relay.example.com), sealed so it can\'t read them.');
@@ -90,7 +90,7 @@ void main() {
     // A gift while the app is open is said.
     Me.instance.hear({'dir': 'souls', 'n': 1275, 'got': 25, 'why': 'Found the crash'});
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.textContaining('You got 25 souls: Found the crash'), findsOneWidget);
+    expect(find.textContaining('You got 25 stardust: Found the crash'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     Me.instance.seedSouls(0);
   });
@@ -106,7 +106,7 @@ void main() {
     final shown = me.takeGifts();
     expect(shown, hasLength(2));
     expect(me.gifts.value, isEmpty);
-    expect(giftWords(shown.first), 'You got 40 souls: Bug bounty');
+    expect(giftWords(shown.first), 'You got 40 stardust: Bug bounty');
     expect(giftWords(shown.last), 'You were given the Bug hunter badge');
   });
 
@@ -126,26 +126,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.byKey(const ValueKey('souls-gifts')), findsOneWidget);
-    expect(find.text('You got 140 souls'), findsOneWidget);
-    expect(find.text('100 souls · Bug bounty: the Windows crash'), findsOneWidget);
-    expect(find.text('40 souls · Helped test calls'), findsOneWidget);
-    expect(find.text('See your souls'), findsOneWidget);
+    expect(find.text('You got 140 stardust'), findsOneWidget);
+    expect(find.text('100 stardust · Bug bounty: the Windows crash'), findsOneWidget);
+    expect(find.text('40 stardust · Helped test calls'), findsOneWidget);
+    expect(find.text('See your stardust'), findsOneWidget);
     expect(Me.instance.gifts.value, isEmpty, reason: 'taken, and the relay told');
     await h.again(tester, 'souls-away');
     Me.instance.seedSouls(0);
   });
 
-  testWidgets('the flame is a soul\'s ghostly white-green, glowing on a dark look (Matt, 2026-11-20: "make the fire for souls the white green ghostly color like a soul")', (tester) async {
+  testWidgets('stardust\'s mark is the sparkles emoji (Matt, 2026-11-30: "Rename "Souls" to Stardust and update the icon to be a twinkling star emoji in app")', (tester) async {
     final h = await SpaceHarness.load(tester);
     Me.instance.seedSouls(1250);
     await h.shoot(tester, GhostPage(title: 'Messages', actions: const [SoulsChip()], body: const SizedBox.expand()), 'souls-chip', dark: true);
-    final t = tester.element(find.byType(SoulsChip)).tokens;
-    expect(t.isDark, isTrue);
-    final flame = tester.widget<SoulFlame>(find.byType(SoulFlame));
-    expect(flame.size, 16);
-    final c = soulsFlame(t);
-    expect(c.g, greaterThan(c.r), reason: 'green');
-    expect(c.computeLuminance(), greaterThan(0.7), reason: 'and nearly white');
+    final mark = tester.widget<SoulFlame>(find.byType(SoulFlame));
+    expect(mark.size, 16);
+    expect(find.descendant(of: find.byType(SoulFlame), matching: find.text('✨')), findsOneWidget);
+    expect(find.bySemanticsLabel('1,250 stardust'), findsOneWidget);
     Me.instance.seedSouls(0);
   });
 

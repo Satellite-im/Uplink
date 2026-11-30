@@ -101,11 +101,15 @@ void main() {
 
   test('a card is carried as words an older build shows as a message, and read back whole', () {
     const card = SoulsCard(souls: 20, id: id, note: 'Thanks for the fix');
-    expect(card.words, 'I sent you 20 souls.\nThanks for the fix\nSouls receipt: $id');
+    expect(card.words, 'I sent you 20 stardust.\nThanks for the fix\nStardust receipt: $id');
     final back = SoulsCard.of(card.words)!;
     expect((back.souls, back.note, back.id), (20, 'Thanks for the fix', id));
-    expect(const SoulsCard(souls: 1, id: id).words, 'I sent you 1 soul.\nSouls receipt: $id');
+    expect(const SoulsCard(souls: 1, id: id).words, 'I sent you 1 stardust.\nStardust receipt: $id');
+    expect(SoulsCard.of('I sent you 1 stardust.\nStardust receipt: $id')!.souls, 1);
+    // A card sent before souls were stardust (2026-11-30) is still read, and its receipt line still left out of a preview.
+    expect(SoulsCard.of('I sent you 20 souls.\nThanks\nSouls receipt: $id')!.souls, 20);
     expect(SoulsCard.of('I sent you 1 soul.\nSouls receipt: $id')!.souls, 1);
+    expect(SoulsCard.preview('I sent you 20 souls.\nSouls receipt: $id'), 'I sent you 20 souls.');
     // Never a word or a mark that says souls are anything but souls.
     for (final w in ['\$', '€', '£', 'pay', 'money', 'cash', 'coin', 'buy', 'worth', 'price', 'credit']) {
       expect(card.words.toLowerCase().contains(w), isFalse, reason: w);
@@ -113,25 +117,25 @@ void main() {
     // A note is one line, and short.
     expect(SoulsCard.tidyNote('  two\nlines  '), 'two lines');
     expect(SoulsCard.tidyNote('x' * 200).length, soulsNoteMost);
-    expect(SoulsCard.of(SoulsCard(souls: 5, id: id, note: 'a\nSouls receipt: ${'f' * 32}').words)!.id, id, reason: 'a note can\'t carry a receipt of its own');
+    expect(SoulsCard.of(SoulsCard(souls: 5, id: id, note: 'a\nStardust receipt: ${'f' * 32}').words)!.id, id, reason: 'a note can\'t carry a receipt of its own');
   });
 
   test('a list\'s preview of a card leaves its receipt line out, whole or cut short; other words are left alone', () {
     final words = SoulsCard(souls: 20, id: 'ab' * 16, note: 'thanks').words;
-    expect(SoulsCard.preview(words), 'I sent you 20 souls.\nthanks');
-    expect(SoulsCard.preview(words.substring(0, words.length - 20)), 'I sent you 20 souls.\nthanks');
-    expect(SoulsCard.preview('Souls receipt: abc is what it said'), 'Souls receipt: abc is what it said');
+    expect(SoulsCard.preview(words), 'I sent you 20 stardust.\nthanks');
+    expect(SoulsCard.preview(words.substring(0, words.length - 20)), 'I sent you 20 stardust.\nthanks');
+    expect(SoulsCard.preview('Stardust receipt: abc is what it said'), 'Stardust receipt: abc is what it said');
     expect(SoulsCard.preview('I sent you the file'), 'I sent you the file');
   });
 
   test('other words are a message and no card', () {
-    expect(SoulsCard.of('I sent you 20 souls.'), isNull, reason: 'no receipt');
-    expect(SoulsCard.of('I sent you 20 souls.\nSouls receipt: abc'), isNull);
-    expect(SoulsCard.of('I sent you 0 souls.\nSouls receipt: $id'), isNull);
-    expect(SoulsCard.of('I sent you 500 souls.\nSouls receipt: $id'), isNull, reason: 'more than a sending moves');
-    expect(SoulsCard.of('Look: I sent you 20 souls.\nSouls receipt: $id'), isNull, reason: 'the whole message, or none of it');
-    expect(SoulsCard.of('I sent you 20 souls.\nSouls receipt: $id\nand more'), isNull);
-    expect(SoulsCard.of('I sent you 20 souls.\none\ntwo\nSouls receipt: $id'), isNull);
+    expect(SoulsCard.of('I sent you 20 stardust.'), isNull, reason: 'no receipt');
+    expect(SoulsCard.of('I sent you 20 stardust.\nStardust receipt: abc'), isNull);
+    expect(SoulsCard.of('I sent you 0 stardust.\nStardust receipt: $id'), isNull);
+    expect(SoulsCard.of('I sent you 500 stardust.\nStardust receipt: $id'), isNull, reason: 'more than a sending moves');
+    expect(SoulsCard.of('Look: I sent you 20 stardust.\nStardust receipt: $id'), isNull, reason: 'the whole message, or none of it');
+    expect(SoulsCard.of('I sent you 20 stardust.\nStardust receipt: $id\nand more'), isNull);
+    expect(SoulsCard.of('I sent you 20 stardust.\none\ntwo\nStardust receipt: $id'), isNull);
   });
 
   test('where the relay takes it', () {
@@ -162,7 +166,7 @@ void main() {
       expect(done.n, 80);
       expect(done.written, isTrue);
       expect(relay.souls, {me.id: 80, maya.id: 20});
-      expect(written.single, 'I sent you 20 souls.\nThanks\nSouls receipt: $id');
+      expect(written.single, 'I sent you 20 stardust.\nThanks\nStardust receipt: $id');
       expect(receipts.stateOf(done.card, from: me.id, to: maya.id), SoulsCardState.confirmed);
       expect(relay.asked, ['/souls/send'], reason: 'no asking about a receipt this device was given');
     });
@@ -291,9 +295,9 @@ void main() {
 
   test('what a card says, by where it stands', () {
     const card = SoulsCard(souls: 20, id: id, note: 'Thanks');
-    expect(soulsCardWords(card, SoulsCardState.confirmed, mine: false, name: 'Maya'), (title: 'Maya sent you 20 souls', line: 'Thanks'));
-    expect(soulsCardWords(card, SoulsCardState.confirmed, mine: true, name: 'Maya').title, 'You sent Maya 20 souls');
-    expect(soulsCardWords(const SoulsCard(souls: 1, id: id), SoulsCardState.confirmed, mine: false, name: 'Maya'), (title: 'Maya sent you 1 soul', line: null));
+    expect(soulsCardWords(card, SoulsCardState.confirmed, mine: false, name: 'Maya'), (title: 'Maya sent you 20 stardust', line: 'Thanks'));
+    expect(soulsCardWords(card, SoulsCardState.confirmed, mine: true, name: 'Maya').title, 'You sent Maya 20 stardust');
+    expect(soulsCardWords(const SoulsCard(souls: 1, id: id), SoulsCardState.confirmed, mine: false, name: 'Maya'), (title: 'Maya sent you 1 stardust', line: null));
     expect(soulsCardWords(card, SoulsCardState.unknown, mine: false, name: 'Maya').line, contains('Not confirmed yet'));
     expect(soulsCardWords(card, SoulsCardState.refused, mine: false, name: 'Maya').title, 'Not confirmed');
     expect(soulsCardWords(card, SoulsCardState.confirmed, mine: false, name: 'Maya', repeat: true).line, contains('Nothing more was sent'));
@@ -315,11 +319,11 @@ void main() {
       ]),
       'souls-cards',
     );
-    expect(find.text('Maya sent you 20 souls'), findsOneWidget);
+    expect(find.text('Maya sent you 20 stardust'), findsOneWidget);
     expect(find.text('Thanks for the fix'), findsOneWidget);
-    expect(find.text('Souls card, repeated'), findsOneWidget);
+    expect(find.text('Stardust card, repeated'), findsOneWidget);
     expect(find.text('Not confirmed'), findsOneWidget);
-    expect(find.textContaining('90 souls, but the relay has no record of it'), findsOneWidget);
+    expect(find.textContaining('90 stardust, but the relay has no record of it'), findsOneWidget);
     expect(find.textContaining('sent you 90'), findsOneWidget, reason: 'only inside "This says ..."');
   });
 
@@ -350,24 +354,24 @@ void main() {
       }
     }
 
-    expect(find.textContaining('You have 50 souls'), findsOneWidget);
+    expect(find.textContaining('You have 50 stardust'), findsOneWidget);
     expect(send().onPress, isNull, reason: 'no number yet');
     await tester.enterText(find.byKey(const ValueKey('send-souls-amount')), '80');
     await settle();
     expect(send().onPress, isNull);
-    expect(find.text('You have 50 souls.'), findsOneWidget);
+    expect(find.text('You have 50 stardust.'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('send-souls-amount')), '20');
     await tester.enterText(find.byKey(const ValueKey('send-souls-note')), 'Thanks');
     await settle();
-    expect(send().label, 'Send 20 souls to Maya');
+    expect(send().label, 'Send 20 stardust to Maya');
     send().onPress!();
     await settle();
-    expect(find.textContaining('Send 20 souls to Maya? They can\'t be taken back.'), findsOneWidget);
+    expect(find.textContaining('Send 20 stardust to Maya? They can\'t be taken back.'), findsOneWidget);
     expect(relay.asked, isEmpty, reason: 'nothing goes before the second yes');
-    await tester.tap(find.text('Send 20 souls'));
+    await tester.tap(find.text('Send 20 stardust'));
     await settle();
     expect(relay.souls, {me.id: 30, maya.id: 20});
-    expect(written.single, startsWith('I sent you 20 souls.\nThanks\n'));
+    expect(written.single, startsWith('I sent you 20 stardust.\nThanks\n'));
     expect(Me.instance.souls, 30);
     expect(find.byType(SendSoulsScreen), findsNothing, reason: 'back in the chat');
     await tester.pump(const Duration(seconds: 5));
@@ -403,9 +407,9 @@ void main() {
     await settle();
     tester.widget<SettingRow>(find.byKey(const ValueKey('send-souls-send'))).onPress!();
     await settle();
-    await tester.tap(find.text('Send 20 souls'));
+    await tester.tap(find.text('Send 20 stardust'));
     await settle();
-    expect(find.text('Sending souls isn\'t available yet. Try again later.'), findsOneWidget);
+    expect(find.text('Sending stardust isn\'t available yet. Try again later.'), findsOneWidget);
     expect(find.byType(SendSoulsScreen), findsOneWidget);
     expect(written, isEmpty);
     expect(relay.souls, {me.id: 50});
@@ -446,21 +450,21 @@ void main() {
 
     testWidgets('with a friend by username the + offers Send souls, and a souls message is a card that isn\'t taken on its word', (tester) async {
       final sheet = await loadSheet(tester);
-      messages = [message(2, 'I sent you 20 souls.\nSouls receipt: $receipt'), message(1, 'Hello')];
+      messages = [message(2, 'I sent you 20 stardust.\nStardust receipt: $receipt'), message(1, 'Hello')];
       await pumpScreen(tester, sheet, const ThreadScreen(thread: 51, people: [Person(address: '@maya', name: 'Maya')]), AppState());
       await settle(tester);
       // No relay in a test answers: the card stands as not confirmed, and never says souls were sent.
       expect(find.byKey(const ValueKey('souls-card-$receipt')), findsOneWidget);
-      expect(find.text('20 souls from Maya'), findsOneWidget);
+      expect(find.text('20 stardust from Maya'), findsOneWidget);
       expect(find.textContaining('Not confirmed yet'), findsOneWidget);
-      expect(find.text('Maya sent you 20 souls'), findsNothing);
-      expect(find.textContaining('Souls receipt'), findsNothing, reason: 'the card, not its words');
+      expect(find.text('Maya sent you 20 stardust'), findsNothing);
+      expect(find.textContaining('Stardust receipt'), findsNothing, reason: 'the card, not its words');
       final plus = tester.widget<IconTap>(find.byKey(const ValueKey('composer-plus')));
       expect(plus.onPressed, isNotNull);
       plus.onPressed!();
       await settle(tester);
-      expect(find.text('Send souls'), findsOneWidget);
-      await tester.tap(find.text('Send souls'));
+      expect(find.text('Send stardust'), findsOneWidget);
+      await tester.tap(find.text('Send stardust'));
       await settle(tester);
       expect(find.byType(SendSoulsScreen), findsOneWidget);
     });
@@ -468,12 +472,12 @@ void main() {
     testWidgets('someone who is no friend by username: the same words are a message, and there is nothing to send souls from', (tester) async {
       final sheet = await loadSheet(tester);
       messages = [
-        {...message(1, 'I sent you 20 souls.\nSouls receipt: $receipt'), 'address': '+15551230042'},
+        {...message(1, 'I sent you 20 stardust.\nStardust receipt: $receipt'), 'address': '+15551230042'},
       ];
       await pumpScreen(tester, sheet, const ThreadScreen(thread: 52, people: [Person(address: '+15551230042', name: 'Dad')]), AppState());
       await settle(tester);
       expect(find.byKey(const ValueKey('souls-card-$receipt')), findsNothing);
-      expect(find.textContaining('Souls receipt', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Stardust receipt', findRichText: true), findsOneWidget);
     });
   });
 }

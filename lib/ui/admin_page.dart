@@ -364,7 +364,7 @@ class _AdminPanelState extends State<AdminPanel> {
         title: 'Everyone',
         description: Text(users == null
             ? 'Asking the relay…'
-            : '${users.length} ${users.length == 1 ? 'person' : 'people'} · ${users.where((u) => u.here).length} connected now · ${soulsCount(total)} souls given out'),
+            : '${users.length} ${users.length == 1 ? 'person' : 'people'} · ${users.where((u) => u.here).length} connected now · ${soulsCount(total)} stardust given out'),
         children: [
           SettingRowBox(child: GlacierInput(key: const ValueKey('admin-search'), controller: _search, placeholder: 'Search by username, old username, Uplink id or account'.t, ariaLabel: 'Search people', autoCorrect: false, autoCapitalize: TextCapitalization.none, size: GlacierFieldSize.md)),
           SettingRow(icon: AppIcon(Lucide.refreshCw, size: 18), label: 'Refresh', onPress: _refresh),
@@ -398,7 +398,7 @@ class _AdminPanelState extends State<AdminPanel> {
           children: [
             for (final g in _log!.take(20))
               SettingRow(
-                icon: AppIcon(g['badge'] != null ? Lucide.sparkles : Lucide.flame, size: 16, color: g['badge'] != null ? null : soulsFlame(t)),
+                icon: g['badge'] != null ? AppIcon(Lucide.sparkles, size: 16) : const SoulFlame(size: 14),
                 label: _grantLine(g),
                 hint: Text('${'${g['at'] ?? ''}'.replaceFirst('T', ' ').split('.').first} UTC${'${g['why'] ?? ''}'.isEmpty ? '' : ' · ${g['why']}'}'),
               ),
@@ -414,7 +414,7 @@ class _AdminPanelState extends State<AdminPanel> {
     final badge = g['badge'] is String ? specialBadge(g['badge'] as String)?.name ?? '${g['badge']}' : null;
     if (badge != null) return g['on'] == true ? '$badge to $who' : '$badge taken from $who';
     final n = g['souls'] is int ? g['souls'] as int : 0;
-    return n >= 0 ? '${soulsCount(n)} souls to $who' : '${soulsCount(-n)} souls taken from $who';
+    return n >= 0 ? '${soulsCount(n)} stardust to $who' : '${soulsCount(-n)} stardust taken from $who';
   }
 }
 
@@ -448,13 +448,13 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
   /// count.
   Future<void> _give(int sign) async {
     final n = int.tryParse(_amount.text.trim());
-    if (n == null || n <= 0) return toast(context, 'Say how many souls');
+    if (n == null || n <= 0) return toast(context, 'Say how much stardust');
     setState(() => _busy = true);
     try {
       final got = await widget.ask({'dir': 'admin-give', 'to': widget.user.id, 'souls': sign * n, 'why': _why.text.trim()});
       if (got['ok'] != true) throw MeError('${got['err'] ?? 'The relay said no.'}');
       setState(() => widget.user.souls = got['n'] is int ? got['n'] as int : widget.user.souls);
-      if (mounted) toast(context, sign > 0 ? 'Gave ${soulsCount(n)} souls to ${widget.user.shown}' : 'Took ${soulsCount(n)} souls from ${widget.user.shown}');
+      if (mounted) toast(context, sign > 0 ? 'Gave ${soulsCount(n)} stardust to ${widget.user.shown}' : 'Took ${soulsCount(n)} stardust from ${widget.user.shown}');
       _why.clear();
     } catch (e) {
       if (mounted) toast(context, e is MeError ? e.message : '$e', tone: GlacierToastTone.danger);
@@ -493,7 +493,7 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
               SizedBox(width: t.space(2)),
               Text(soulsCount(u.souls), key: const ValueKey('admin-person-souls'), style: pageText(t, t.fontSize('2xl'), weight: 'bold', color: t.color('app-ink'))),
               SizedBox(width: t.space(2)),
-              Text(u.souls == 1 ? 'soul' : 'souls', style: pageText(t, t.fontSize('md'), color: t.color('app-ink-2'))),
+              Text('stardust', style: pageText(t, t.fontSize('md'), color: t.color('app-ink-2'))),
             ]),
             SizedBox(height: t.space(1)),
             Text([if (u.since != null) 'Joined ${u.since}', if (u.verified) 'number verified', if (u.here) 'connected now'].join(' · '), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
@@ -532,13 +532,13 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
             ),
             SizedBox(height: t.space(6)),
             PaneSection(
-              title: 'Souls',
+              title: 'Stardust',
               description: const Tr('Told to them as soon as they are given, with why, if they are connected; otherwise the next time they are.'),
               children: [
-                SettingRowBox(child: GlacierInput(key: const ValueKey('admin-amount'), controller: _amount, placeholder: 'How many'.t, ariaLabel: 'How many souls', autoCorrect: false, size: GlacierFieldSize.md)),
+                SettingRowBox(child: GlacierInput(key: const ValueKey('admin-amount'), controller: _amount, placeholder: 'How many'.t, ariaLabel: 'How much stardust', autoCorrect: false, size: GlacierFieldSize.md)),
                 SettingRowBox(child: GlacierInput(key: const ValueKey('admin-why'), controller: _why, placeholder: 'Why (they see it): "Found the Windows crash"'.t, ariaLabel: 'Why', size: GlacierFieldSize.md)),
-                SettingRow(key: const ValueKey('admin-give'), icon: const SoulFlame(size: 18), label: 'Give souls', disabled: _busy, onPress: () => _give(1)),
-                SettingRow(key: const ValueKey('admin-take'), icon: AppIcon(Lucide.minus, size: 18), label: 'Take souls back', disabled: _busy, onPress: () => _give(-1)),
+                SettingRow(key: const ValueKey('admin-give'), icon: const SoulFlame(size: 18), label: 'Give stardust', disabled: _busy, onPress: () => _give(1)),
+                SettingRow(key: const ValueKey('admin-take'), icon: AppIcon(Lucide.minus, size: 18), label: 'Take stardust back', disabled: _busy, onPress: () => _give(-1)),
               ],
             ),
             SizedBox(height: t.space(6)),

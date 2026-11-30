@@ -648,7 +648,7 @@ void main() {
       final plus = tester.widget<IconTap>(find.byKey(const ValueKey('composer-plus')));
       plus.onPressed!();
       await settle(tester);
-      expect(find.text('Send souls'), findsOneWidget);
+      expect(find.text('Send stardust'), findsOneWidget);
       expect(find.text('Send coins'), findsNothing);
       await done(tester);
     });

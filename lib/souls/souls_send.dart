@@ -35,8 +35,8 @@ import '../web/http.dart' show pageHttp;
 const soulsAtOnce = 100;
 const soulsNoteMost = 80;
 
-/// "1 soul", "20 souls".
-String soulsWords(int n) => '$n ${n == 1 ? 'soul' : 'souls'}';
+/// "1 stardust", "20 stardust" (souls until 2026-11-30).
+String soulsWords(int n) => '$n stardust';
 
 /// A sending as its card is carried in a conversation: how many, the note that went with them ('' for none), and the
 /// name of the relay's receipt for it.
@@ -46,7 +46,8 @@ class SoulsCard {
   final String note;
   final String id;
 
-  static final _words = RegExp(r'^I sent you (\d{1,3}) souls?\.\n(?:([^\n]{1,' '$soulsNoteMost' r'})\n)?Souls receipt: ([0-9a-f]{32})$');
+  /// Read as "souls" too: the words cards were sent as before stardust (2026-11-30).
+  static final _words = RegExp(r'^I sent you (\d{1,3}) (?:souls?|stardust)\.\n(?:([^\n]{1,' '$soulsNoteMost' r'})\n)?(?:Souls|Stardust) receipt: ([0-9a-f]{32})$');
 
   /// A note as it is sent: one line, its ends trimmed, [soulsNoteMost] characters at most.
   static String tidyNote(String note) {
@@ -55,7 +56,7 @@ class SoulsCard {
   }
 
   /// The message a card is sent as. A build from before cards shows these words as they are.
-  String get words => 'I sent you ${soulsWords(souls)}.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}Souls receipt: $id';
+  String get words => 'I sent you ${soulsWords(souls)}.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}Stardust receipt: $id';
 
   /// The card [body] is, where a message is one whole: null for any other words, and for a number no sending has.
   static SoulsCard? of(String body) {
@@ -66,7 +67,7 @@ class SoulsCard {
     return SoulsCard(souls: n, note: m.group(2) ?? '', id: m.group(3)!);
   }
 
-  static final _receiptLine = RegExp(r'\s*Souls receipt: [0-9a-f]{0,32}\s*$');
+  static final _receiptLine = RegExp(r'\s*(?:Souls|Stardust) receipt: [0-9a-f]{0,32}\s*$');
 
   /// [text] as a list's preview shows it: a card's words without its receipt line, which is for the app and not for
   /// reading (GMFB-39). Any other words come back as they are.
@@ -109,9 +110,9 @@ class SoulsSendError implements Exception {
   final String message;
 
   /// The relay has no such route: one from before souls could be sent.
-  static const notHere = SoulsSendError('not_here', 'Sending souls isn\'t available yet. Try again later.');
+  static const notHere = SoulsSendError('not_here', 'Sending stardust isn\'t available yet. Try again later.');
   static const unreachable = SoulsSendError('unreachable', 'Couldn\'t reach the relay. Check your connection and try again.');
-  static const noIdentity = SoulsSendError('no_identity', 'Sign in first, then send souls.');
+  static const noIdentity = SoulsSendError('no_identity', 'Sign in first, then send stardust.');
 
   @override
   String toString() => message;

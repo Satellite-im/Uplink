@@ -55,7 +55,7 @@ Future<void> _main(List<String> args) async {
   // The handles people linked are kept beside the pairings; the networks' sign-ins come from the environment
   // (GHOST_DISCORD_ID and the rest: handles.dart, docs/me.md in the app), and one that is not set is off.
   final data = Directory(option('data', 'relay-data'));
-  final handles = Handles(dataDir: data, config: HandlesConfig.fromEnvironment(Platform.environment), verbose: verbose);
+  final handles = Handles(dataDir: data, config: HandlesConfig.fromEnvironment(Platform.environment), verbose: verbose, welcome: Handles.welcomeSouls);
   // Waking a closed iPhone (pushes.dart): Apple's key from the environment (GHOST_APNS_KEY_FILE and the rest);
   // without it tokens are kept and nothing is sent.
   final pushes = Pushes(dataDir: data, config: ApnsConfig.fromEnvironment(Platform.environment));

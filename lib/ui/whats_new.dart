@@ -94,7 +94,7 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['developer mode'], Lucide.braces),
   (['icons', 'app icon', 'phosphor'], Lucide.shapes),
   (['sign up', 'sign-up', 'signing in'], Lucide.userPlus),
-  (['souls', 'flame'], Lucide.flame),
+  (['stardust', 'souls', 'flame'], Lucide.wandSparkles),
   (['badge'], LucideMore.badgeCheck),
   // The docs at gogho.st/docs (Matt, 2026-11-19: "Spend time creating a /docs/ page on ghost messaging").
   (['help and docs', 'gogho.st/docs'], Lucide.bookOpen),

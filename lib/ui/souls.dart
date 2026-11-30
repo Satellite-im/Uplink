@@ -23,30 +23,18 @@ import 'dialup/bevel.dart' show isBevelChrome;
 import 'nav_bar.dart' show HoverTip;
 import 'special_badges.dart';
 
-/// The flame's colour: a soul's, a ghostly white-green (Matt, 2026-11-20: "make the fire for souls the white green
-/// ghostly color like a soul"), pale and glowing on a dark look, a deeper mint on a light one so it reads on white.
-Color soulsFlame(Tokens t) => t.isDark ? const Color(0xFFC9FFE6) : const Color(0xFF3DBF8F);
-
-/// The souls' flame: its icon, washed in its own colour, with a soft glow behind it on a dark look.
+/// Stardust's mark: the sparkles emoji, ✨ (Matt, 2026-11-30: "Rename "Souls" to Stardust and update the icon to be a
+/// twinkling star emoji in app"), drawn by the emoji set chosen in Settings › Look as every emoji is.
 class SoulFlame extends StatelessWidget {
   const SoulFlame({super.key, this.size = 16});
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final c = soulsFlame(t);
-    final icon = AppIcon(Lucide.flame, size: size, strokeWidth: 2.1, color: c);
-    if (!t.isDark) return icon;
-    return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-      Container(
-        width: size * 0.55,
-        height: size * 0.55,
-        decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: c.withValues(alpha: 0.55), blurRadius: size * 0.6, spreadRadius: size * 0.05)]),
-      ),
-      icon,
-    ]);
-  }
+  Widget build(BuildContext context) => SizedBox(
+        width: size * 1.15,
+        height: size * 1.15,
+        child: Center(child: Text('✨', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: size, height: 1))),
+      );
 }
 
 /// 1234 as "1,234", 12 500 as "12.5k".
@@ -115,10 +103,10 @@ class _SoulsChipState extends State<SoulsChip> {
       listenable: Me.instance,
       builder: (context, _) {
         final n = Me.instance.souls;
-        final label = '${soulsCount(n)} ${n == 1 ? 'soul' : 'souls'}';
+        final label = '${soulsCount(n)} stardust';
         void open() => widget.onOpen != null ? widget.onOpen!() : showSouls(context);
         if (isBevelChrome(t)) {
-          return IconTap(key: const ValueKey('souls'), icon: Lucide.flame, label: label, onPressed: open);
+          return IconTap(key: const ValueKey('souls'), icon: Lucide.sparkles, label: label, onPressed: open);
         }
         final side = widget.side ?? t.len('glacier-control-height-md');
         return HoverTip(
@@ -158,20 +146,20 @@ class _SoulsChipState extends State<SoulsChip> {
   }
 }
 
-/// A gift in a sentence: "You got 40 souls: Bug bounty".
+/// A gift in a sentence: "You got 40 stardust: Bug bounty".
 String giftWords(SoulsGift g) {
   final badge = g.badge == null ? null : specialBadge(g.badge!);
   if (badge != null) return 'You were given the ${badge.name} badge';
-  if (g.souls > 0) return 'You got ${soulsCount(g.souls)} ${g.souls == 1 ? 'soul' : 'souls'}${g.why.isEmpty ? '' : ': ${g.why}'}';
-  return '${soulsCount(-g.souls)} ${g.souls == -1 ? 'soul was' : 'souls were'} taken back${g.why.isEmpty ? '' : ': ${g.why}'}';
+  if (g.souls > 0) return 'You got ${soulsCount(g.souls)} stardust${g.why.isEmpty ? '' : ': ${g.why}'}';
+  return '${soulsCount(-g.souls)} stardust was taken back${g.why.isEmpty ? '' : ': ${g.why}'}';
 }
 
-/// A gift as a line of the card: "40 souls · Bug bounty".
+/// A gift as a line of the card: "40 stardust · Bug bounty".
 String giftLine(SoulsGift g) {
   final badge = g.badge == null ? null : specialBadge(g.badge!);
   if (badge != null) return 'The ${badge.name} badge';
   final n = g.souls.abs();
-  final what = '${g.souls < 0 ? '−' : ''}${soulsCount(n)} ${n == 1 ? 'soul' : 'souls'}${g.souls < 0 ? ' taken back' : ''}';
+  final what = '${g.souls < 0 ? '−' : ''}${soulsCount(n)} stardust${g.souls < 0 ? ' taken back' : ''}';
   return g.why.isEmpty ? what : '$what · ${g.why}';
 }
 
@@ -179,7 +167,7 @@ String giftLine(SoulsGift g) {
 Future<void> showSoulsGifts(BuildContext context, List<SoulsGift> gifts) {
   final t = context.tokens;
   final got = gifts.fold<int>(0, (a, g) => a + (g.souls > 0 ? g.souls : 0));
-  final title = got > 0 ? 'You got ${soulsCount(got)} ${got == 1 ? 'soul' : 'souls'}' : (gifts.length == 1 ? giftWords(gifts.single) : 'Souls and badges');
+  final title = got > 0 ? 'You got ${soulsCount(got)} stardust' : (gifts.length == 1 ? giftWords(gifts.single) : 'Stardust and badges');
   return showChoices(
     context,
     title: title,
@@ -198,7 +186,7 @@ Future<void> showSoulsGifts(BuildContext context, List<SoulsGift> gifts) {
           ),
       ]),
     ),
-    choices: [Choice('See your souls', Lucide.flame, () => unawaited(showSouls(context)))],
+    choices: [Choice('See your stardust', Lucide.sparkles, () => unawaited(showSouls(context)))],
   );
 }
 
@@ -249,11 +237,11 @@ class SoulsSheet extends StatelessWidget {
                     SizedBox(width: t.space(2)),
                     Text(soulsCount(n), style: pageText(t, t.fontSize('3xl'), weight: 'bold', color: t.color('app-ink'), height: 1.1)),
                     SizedBox(width: t.space(2)),
-                    Text(n == 1 ? 'soul' : 'souls', style: pageText(t, t.fontSize('lg'), color: t.color('app-ink-2'))),
+                    Text('stardust', style: pageText(t, t.fontSize('lg'), color: t.color('app-ink-2'))),
                   ]),
                   SizedBox(height: t.space(3)),
                   Text(
-                    'Souls are Uplink\'s thank-you for helping make it better. Report a bug with Share feedback and say your username, and you may be given some.',
+                    'Stardust is Uplink\'s thank-you for helping make it better. Report a bug with Share feedback and say your username, and you may be given some.',
                     style: pageText(t, t.fontSize('md'), color: t.color('app-ink-2'), height: 1.45),
                   ),
                   SizedBox(height: t.space(2)),
@@ -305,5 +293,5 @@ String? soulsRelayWords(String hubUrl) {
   if (hubUrl == Net.defaultHub) return null;
   final u = Uri.tryParse(hubUrl);
   final host = u == null || u.host.isEmpty ? 'the relay you chose' : u.host;
-  return 'Each relay counts souls apart. This is your count on $host, and souls go only between people on it. The ones you were given on Uplink\'s relay are still yours there, and show again when you go back to it. Bug bounties are given on Uplink\'s relay.';
+  return 'Each relay counts stardust apart. This is your count on $host, and stardust goes only between people on it. The ones you were given on Uplink\'s relay are still yours there, and show again when you go back to it. Bug bounties are given on Uplink\'s relay.';
 }

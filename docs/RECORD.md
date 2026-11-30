@@ -33,6 +33,24 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Stardust, and 1,000 of it to start** (0.12.77, 2026-11-30; Matt: "give new users 1k souls", then "Rename "Souls"
+  to Stardust and update the icon to be a twinkling star emoji in app"; the alpha invitation promises 1,000 free).
+  - **The welcome** (`relay/lib/handles.dart` `_welcome`, `Handles.welcomeSouls`): the relay gives 1,000 as an
+    install claims its first username, once per install and once per account (`accountOf`), logged as a grant
+    `by: welcome` and told as a gift "Welcome to Uplink". Who has had it is kept as `welcomed`; a file from before it
+    seeds that with everyone already there, so people who joined before 2026-11-30 were not given it (Matt: "Deploy,
+    new only"). Only `bin/relay.dart` turns it on (`welcome:`); a Handles made elsewhere gives none. Live on the relay
+    since 2026-11-30, ahead of this build.
+  - **The name**: every word a person reads says stardust (one word for any number: "1 stardust", "20 stardust"),
+    in all 28 languages, and the relay's refusals. Stored keys, routes and code names stay `souls`, so no balance
+    moved. A chat card is sent as "I sent you 20 stardust." and "Stardust receipt:"; cards sent as souls by older
+    builds are still read (`SoulsCard._words`).
+  - **The mark** (`SoulFlame`, `lib/ui/souls.dart`): the sparkles emoji ✨, drawn by the emoji set chosen in Settings ›
+    Look; where only a line icon fits (menus, buttons), Lucide's sparkles; release notes about it, the wand with
+    sparkles (plain sparkles there means a note with no subject).
+  - Tests: handles_test (once per install and account, kept across a restart, none for those already there),
+    souls_send_test (old cards read), souls_test (the mark).
+
 - **The Satellite HUD sounds** (0.12.76, 2026-11-30; Matt: "I'd like you to generate sounds with elevenlabs ... I want
   the sounds to have a similar prompt so they all maintain the same kind of themes and general vibe", then "Wire all
   these new sounds into the codebase and do a release make sure all the sounds are wired and remove sounds that we
