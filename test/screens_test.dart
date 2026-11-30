@@ -73,6 +73,10 @@ import 'package:ghost_messaging/ui/new_group.dart';
 import 'package:ghost_messaging/ui/network.dart' show inviteText;
 import 'package:ghost_messaging/onboarding/onboarding.dart';
 import 'package:ghost_messaging/standalone/welcome.dart';
+import 'package:ghost_messaging/account/account.dart';
+import 'package:ghost_messaging/account/account_crypto.dart';
+import 'package:ghost_messaging/ui/account_screens.dart';
+import 'package:ghost_messaging/ui/launch_gate.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 import 'package:ghost_messaging/ui/space_designs/space_design.dart' show SpaceCallPage;
 import 'package:ghost_messaging/ui/sticker_picker.dart';
@@ -488,6 +492,41 @@ Future<void> _shoot(WidgetTester tester, TokenSheet sheet, Widget screen, String
   // The pictures hold the time of day, so they are written (--update-goldens), never compared: a plain run only
   // builds every screen and fails on an exception.
   if (autoUpdateGoldenFiles) await expectLater(find.byType(WidgetsApp), matchesGoldenFile('shots/$name-${dark ? 'dark' : 'light'}.png'));
+}
+
+/// The first-run flow's pictures, `flow-NN-…`: the splash, the texts step in its three states, the username and
+/// password page (empty, typed, and after this device was removed), the recovery words and their check,
+/// signing in each way, and the page a device is left on when its account ends.
+Future<void> _onboardingFlow(WidgetTester tester, TokenSheet sheet, {required bool dark}) async {
+  final words = AccountCrypto.wordsOf(List.generate(16, (i) => (i * 37 + 11) & 0xff));
+  final draft = AccountDraft(words, '0x9858EfFD232B4033E47d90003D41EC34EcaEda94');
+  final was = _statusSaid;
+  await _shoot(tester, sheet, const PhoneSplash(), 'flow-01-splash', dark: dark);
+  _statusSaid = const {'isDefault': false, 'contacts': false, 'notifications': false, 'phone': true};
+  await _shoot(tester, sheet, const Onboarding(), 'flow-02-texts', dark: dark);
+  _statusSaid = const {'isDefault': false, 'contacts': true, 'notifications': true, 'phone': true, 'gmInstalled': true, 'sms': true, 'bridge': false};
+  await _shoot(tester, sheet, const Onboarding(), 'flow-03-texts-beside-google-messages', dark: dark);
+  // The way to keep Google Messages is under the fold on a phone: scrolled to, so the picture shows it.
+  await tester.scrollUntilVisible(find.text('Use beside Google Messages'), 200, scrollable: find.byType(Scrollable).first);
+  await _shootAgain(tester, 'flow-03-texts-beside-google-messages', dark: dark);
+  _statusSaid = const {'isDefault': true, 'contacts': false, 'notifications': false, 'phone': true};
+  await _shoot(tester, sheet, const Onboarding(), 'flow-04-texts-done', dark: dark);
+  _statusSaid = const {'isDefault': true, 'contacts': true, 'notifications': false, 'phone': true};
+  await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), 'flow-05-welcome', dark: dark);
+  Finder field(String key) => find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText));
+  await tester.enterText(field('welcome-username'), 'maya.chen');
+  await tester.enterText(field('welcome-password'), 'correct horse battery');
+  await _shootAgain(tester, 'flow-06-welcome-typed', dark: dark);
+  await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), 'flow-07-welcome-after-removed', dark: dark, prefs: const {'acct_note': 'removed'});
+  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.words, made: true), 'flow-08-recovery-words', dark: dark);
+  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.confirm, made: true), 'flow-09-confirm-words', dark: dark);
+  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.confirm, typed: true, made: true), 'flow-10-confirm-words-typed', dark: dark);
+  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.done, made: true), 'flow-11-account-made', dark: dark);
+  await _shoot(tester, sheet, const SignInScreen(), 'flow-12-sign-in', dark: dark);
+  await _shoot(tester, sheet, const SignInScreen(needsCode: true), 'flow-13-sign-in-texted-code', dark: dark);
+  await _shoot(tester, sheet, const SignInScreen(words: true), 'flow-14-sign-in-recovery-words', dark: dark);
+  await _shoot(tester, sheet, const RestartScreen(), 'flow-15-account-ended', dark: dark);
+  _statusSaid = was;
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -987,6 +1026,9 @@ void main() {
       await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), '0-welcome', dark: dark);
       expect(find.text('Already have an account?'), findsOneWidget);
       expect(find.byKey(const ValueKey('welcome-sign-in')), findsOneWidget);
+      // The whole first-run flow, a picture a step in the order someone meets it (Matt, 2026-11-29: "add pages for
+      // the onboarding flow as that's what we'll clean up next"; tool/figma's "Onboarding flow" page).
+      await _onboardingFlow(tester, sheet, dark: dark);
       // Each effect at a moment of its run, over the conversation.
       const night = {ScreenEffect.fireworks, ScreenEffect.celebration, ScreenEffect.lasers, ScreenEffect.snow, ScreenEffect.goodNight, ScreenEffect.party, ScreenEffect.spotlight};
       for (final effect in ScreenEffect.values) {

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'dart:io' show Directory;
 
+import '../analytics/analytics.dart';
 import '../circles/circles.dart';
 import '../files/files_store.dart' show FilesStore;
 import '../friends/buddies.dart';
@@ -375,6 +376,7 @@ class Account extends ChangeNotifier {
     await port.identityImport(identity.scalar, identity.public);
     await profiles.apply(restore.backup);
     _keepHere(address: restore.address, mode: restore.backup.mode, sealed: sealed);
+    Analytics.instance.capture(UsageEvent.signedIn);
     return restart();
   }
 
@@ -392,6 +394,8 @@ class Account extends ChangeNotifier {
 
   /// Starts the app again; false where it cannot by itself.
   Future<bool> restart() async {
+    // What waits to go to PostHog goes first: the app starting again would drop it (a sign-in's own event with it).
+    await Analytics.instance.flush();
     await profiles.stopAll();
     return port.restart();
   }

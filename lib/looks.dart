@@ -166,6 +166,10 @@ enum Look {
   }
 }
 
+/// The platform every [ghostAttrs] call answers for, in place of the one asked: set only by the tests' Figma dumps
+/// (test/support/figma_dump.dart), which draw a phone's screen once more as a computer's. Null everywhere else.
+String? ghostPlatformOverride;
+
 /// The page's `data-` attributes for [s]'s choices on [platform] ('mobile' or 'desktop'): the look, and the theme
 /// where it is not the phone's own ('system'). The app (lib/main.dart, lib/desktop/main.dart) and every test that
 /// draws a screen take them from here, so a choice in AppState is all a look needs.
@@ -173,6 +177,7 @@ enum Look {
 /// A look of the person's own in use (lib/custom_theme.dart) stamps its own preset and brightness in place of the
 /// look's; the Readable font (GMFB-41) stamps `data-font` over any look's own face.
 Map<String, String> ghostAttrs(AppState s, String platform) {
+  platform = ghostPlatformOverride ?? platform;
   final custom = CustomTheme.used(s);
   final attrs = custom != null ? custom.attrs(platform: platform) : Look.of(s).attrs(platform: platform, theme: s.theme == 'system' ? null : s.theme);
   if (s.font == 'readable') attrs['font'] = 'readable';

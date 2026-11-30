@@ -62,14 +62,20 @@ class Analytics {
     screen = '';
   }
 
-  /// Whether events go anywhere: a key in the build and the person's switch on.
-  bool get enabled => (projectKey.isNotEmpty || sendWith != null) && (_app?.flag(shareKey) ?? false);
+  /// Whether events go anywhere: a key in the build, the person's switch on, and not a CI machine's launch check.
+  bool get enabled => !_ci && (projectKey.isNotEmpty || sendWith != null) && (_app?.flag(shareKey) ?? false);
+
+  /// Set where the app was started by a GitHub Actions job: glyph's Linux and Windows workflows launch each build to
+  /// check it starts, and each launch came to PostHog as a new install that opened the app and left (found
+  /// 2026-11-30, when sign-ups seemed missing among them).
+  bool _ci = false;
 
   /// Starts listening: every press ([GlacierPressable.onAnyPress]), the username as it comes and goes, and the app
   /// going to the background (which sends what waits).
   void start(AppState app, {required String appVersion}) {
     _app = app;
     _version = appVersion;
+    _ci = PlatformInfo.environment['GITHUB_ACTIONS'] == 'true';
     GlacierPressable.onAnyPress = _pressed;
     Me.instance.addListener(_meChanged);
     _named = Me.instance.username;
@@ -137,7 +143,8 @@ class Analytics {
     _sending = true;
     final batch = List.of(_queue);
     try {
-      await (sendWith ?? _post)(Uri.parse('$host/batch/'), jsonEncode({'api_key': projectKey, 'batch': batch}));
+      // Never waited on for ever: a send that hung would hold [_sending] and nothing after it would go.
+      await (sendWith ?? _post)(Uri.parse('$host/batch/'), jsonEncode({'api_key': projectKey, 'batch': batch})).timeout(const Duration(seconds: 30));
       _queue.removeRange(0, min(batch.length, _queue.length));
     } catch (_) {
       // Offline, or PostHog unreachable: tried again with the next batch.
@@ -282,6 +289,7 @@ abstract final class UsageEvent {
   static const tap = 'tap';
   static const longPress = 'long_press';
   static const signedOut = 'signed_out';
+  static const signedIn = 'signed_in';
   static const messageSent = 'message_sent';
   static const callStarted = 'call_started';
   static const callJoined = 'call_joined';
