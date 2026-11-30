@@ -26,6 +26,14 @@ import '../l10n/words.dart';
 /// makes the Uplink account at the same moment (lib/account), so the username can be signed in to on another device.
 /// The recovery words come after, to write down and check, and the check can be skipped.
 ///
+/// Since 2026-11-30 a device asks for the username alone (Matt: "the signup flow should literally just be asking them
+/// for their username they want to use after setting up their account (display name should be set to whatever they
+/// set their username to, to simplify) then the seed phrase should have a button to skip and do this later, that's it
+/// there should only be two setups to entry"): the name shown is the username until it is changed in Settings › Me,
+/// and the account is made with no password typed (Account.createWithoutPassword), one being set later in Settings ›
+/// Me. A page in a browser still asks for a password: it keeps no recovery words, so the password is what brings the
+/// account back to it ([askPassword]).
+///
 /// The username is claimed first, then the account is made with this install's own identity ("bound"): made the
 /// other way round, a fresh install would take the words' identity and have to start again before it had a username.
 ///
@@ -50,6 +58,10 @@ String? welcomeNote(String note) {
     _ => null,
   };
 }
+
+/// Whether the first page asks for a password as well as the username: only in a browser, which keeps no recovery
+/// words (Account.keepsWords) and so needs one to open the account again.
+bool get askPassword => !Account.keepsWords;
 
 class _StandaloneWelcomeState extends State<StandaloneWelcome> {
   final _username = TextEditingController();
@@ -80,7 +92,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
     final want = tidyHandle(_username.text);
     final password = _password.text;
     if (!Me.goodUsername(want)) return setState(() => _problem = 'A username is 3 to 20 letters, numbers, dots or underscores.');
-    if (password.length < minPassword) return setState(() => _problem = 'A password is at least $minPassword characters.');
+    if (askPassword && password.length < minPassword) return setState(() => _problem = 'A password is at least $minPassword characters.');
     setState(() {
       _busy = 'Checking…';
       _problem = null;
@@ -89,6 +101,8 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
     final navigator = Navigator.of(context);
     try {
       await Me.instance.claimUsername(want);
+      // The name shown is the username, until it is changed in Settings › Me.
+      if (Me.instance.displayName.isEmpty) Me.instance.setProfile(displayName: want);
     } catch (e) {
       if (mounted) setState(() => _problem = e is MeError ? e.message : '$e');
       if (mounted) setState(() => _busy = null);
@@ -97,7 +111,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
     try {
       if (mounted) setState(() => _busy = 'Creating your account…');
       final draft = Account.instance.draft();
-      await Account.instance.create(draft, password);
+      askPassword ? await Account.instance.create(draft, password) : await Account.instance.createWithoutPassword(draft);
       unawaited(navigator.push(PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 260),
         pageBuilder: (_, _, _) => CreateAccountScreen(step: CreateStep.words, draft: draft, made: true),
@@ -141,7 +155,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
               SizedBox(height: t.space(6)),
               Text('Uplink', style: pageText(t, t.fontSize('2xl'), weight: 'bold', color: t.color('app-ink'), height: 1.2)),
               SizedBox(height: t.space(2)),
-              Text('Pick a username and a password.', style: pageText(t, t.fontSize('md'), color: t.color('app-ink-2'), height: 1.45)),
+              Text(askPassword ? 'Pick a username and a password.'.t : 'Pick a username. It is how people find you, and the name they see.'.t, style: pageText(t, t.fontSize('md'), color: t.color('app-ink-2'), height: 1.45)),
               // Why this device starts with nothing, where it was just made to (lib/account/account.dart).
               if (welcomeNote(AppState.maybeOf(context)?.choice(StandaloneCalls.noteKey, '') ?? '') case final note?) ...[
                 SizedBox(height: t.space(4)),
@@ -164,7 +178,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
                       onSubmitted: (_) => _go(),
                     ),
                   ),
-                  SettingRowBox(
+                  if (askPassword) SettingRowBox(
                     child: GlacierInput(
                       key: const ValueKey('welcome-password'),
                       controller: _password,

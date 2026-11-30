@@ -33,6 +33,27 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Two steps in: a username, then the recovery words** (0.12.75, 2026-11-30; Matt: "revamp the onboarding flow to be
+  much simpler, the setting the app as the default SMS app step should be removed the signup flow should literally just
+  be asking them for their username they want to use after setting up their account (display name should be set to
+  whatever they set their username to, to simplify) then the seed phrase should have a button to skip and do this
+  later, that's it there should only be two setups to entry").
+  - **Step one** (`lib/standalone/welcome.dart`): the username alone. It is claimed, the name shown is set to it
+    (`Me.setProfile`, where none is set; changed in Settings › Me), and the account is made with no password typed
+    (`Account.createWithoutPassword`: sealed with a long random one, which no device keeps, only the key it makes, as
+    any). A page in a browser still asks for a password (`askPassword`): it keeps no recovery words, so the password is
+    what opens its account again.
+  - **Step two** (`CreateAccountScreen`, made at sign-up): the words, with I've written them down, which closes it with
+    no check after, and Skip, do this later (the list reminds until they are seen). The check is still there for an
+    account made from Settings › Me.
+  - **Later** (`Account.noPasswordYet`): Settings › Me says Set a password, with nothing to type before it
+    (`Account.setPassword`, from the words this device keeps), and Show recovery words shows them without one
+    (`wordsWithoutPassword`). Until a password is set the account signs in elsewhere with its words.
+  - **Nothing else before the app**: no texts page (0.12.73), and a computer of its own no longer offers to link a phone
+    after the username (Settings › Your phone does).
+  - Tests: `test/account_flow_test.dart` (made without a password, words shown, password set, signed in elsewhere),
+    `test/desk_alone_test.dart`, the first-run pictures `flow-NN-…` in `test/screens_test.dart`. Not seen in the
+    running app.
 - **A circle's members open in an aside, and the app no longer starts on the texts page** (0.12.73, 2026-11-29).
   - **The aside** (Matt: "make sure the users list opens in an aside instead of a modal drawer";
     `CircleMembersAside` in `lib/ui/circles/members_drawer.dart`, held by the shell: `AppShellState.toggleCircleMembers`,

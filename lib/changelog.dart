@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.75', '2026-11-30', [
+    'Signing up is two steps: pick a username, which is also the name people see, then write down your recovery words, or skip that and do it later.',
+    'No password is asked when you sign up. Set one in Settings › Me whenever you want to sign in on another device with your username.',
+  ]),
   ReleaseNotes('0.12.74', '2026-11-30', [
     'Usage sharing is more reliable: signing in on a new device no longer drops what was about to be sent, and the build checks we run on our own machines no longer count as people.',
   ]),

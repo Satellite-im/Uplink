@@ -1932,5 +1932,15 @@
   "w31a2c271": "3 à 20 lettres, chiffres ou _, en commençant par une lettre.",
   "w0d6d3b07": "Vous serez @{name}",
   "wbd79b37d": "Enregistrement…",
-  "wbc3b88aa": "En ligne"
+  "wbc3b88aa": "En ligne",
+  "w0f090ccc": "Mot de passe changé",
+  "w1ca2c939": "Pour vous connecter sur un autre appareil avec votre nom d'utilisateur",
+  "w3a5e2894": "Scellement…",
+  "w460aadd9": "Choisissez un nom d'utilisateur. C'est ainsi qu'on vous trouve, et le nom que l'on voit.",
+  "w97e56b5e": "Choisissez un nom d'utilisateur et un mot de passe.",
+  "wc52cc3b1": "Définir un mot de passe",
+  "wc773bf28": "Mot de passe défini",
+  "weba4c038": "Avec votre nom d'utilisateur et ce mot de passe, vous pouvez vous connecter sur un autre appareil. Vos mots de récupération ne changent pas.",
+  "wf8eb35db": "Passer, plus tard",
+  "wfa2a13a4": "Définir le mot de passe"
 }

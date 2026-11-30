@@ -589,13 +589,9 @@ class _DeskHomeState extends State<DeskHome> {
             PositionedDirectional(start: 0, end: 0, top: 0, height: 56, child: const WindowDragArea(child: SizedBox.expand())),
           ]));
         }
-        if (_offered == null) return ColoredBox(color: context.tokens.color('glacier-bg'));
-        if (!_offered!) {
-          return _sized(true, Stack(children: [
-            Positioned.fill(child: LinkOffer(onLink: () => setState(() => _linking = true), onSkip: _passBy)),
-            PositionedDirectional(start: 0, end: 0, top: 0, height: 56, child: const WindowDragArea(child: SizedBox.expand())),
-          ]));
-        }
+        // No offer to link a phone after the username (Matt, 2026-11-30: "there should only be two setups to entry"):
+        // the username and the recovery words are all a computer of its own asks; a phone is linked from Settings ›
+        // Your phone whenever it is wanted.
         return _sized(false, const DeskShell(key: ValueKey('alone')));
       },
     );

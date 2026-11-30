@@ -85,10 +85,10 @@ void main() {
   testWidgets('first a username, said in a computer\'s words', (tester) async {
     await open(tester);
     expect(find.byType(StandaloneWelcome), findsOneWidget);
-    // Only a username and a password (Matt, 2026-11-20: "very simple and just ask for a username and password").
+    // Only a username (Matt, 2026-11-30: "the signup flow should literally just be asking them for their username").
     expect(find.byKey(const ValueKey('welcome-username')), findsOneWidget);
-    expect(find.byKey(const ValueKey('welcome-password')), findsOneWidget);
-    expect(find.byType(GlacierInput), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('welcome-password')), findsNothing);
+    expect(find.byType(GlacierInput), findsOneWidget);
     expect(find.byType(PairWizard), findsNothing, reason: 'no phone is asked for before anything else');
     // Signing in is a section on this same page, not a page first (Matt, 2026-11-20: "it should have an 'already have
     // an account' section on the first page").
@@ -101,16 +101,14 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
   });
 
-  testWidgets('then linking a phone, offered once and passed by; the app opens without one', (tester) async {
+  // No offer to link a phone after the username (Matt, 2026-11-30: "there should only be two setups to entry"): the
+  // app opens, and Settings › Your phone links one whenever it is wanted.
+  testWidgets('with a username the app opens at once, no phone offered; Settings › Your phone links one later', (tester) async {
     final o = await open(tester, username: 'matt');
-    expect(find.byType(LinkOffer), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('link-offer-skip')));
-    await settle(tester);
+    expect(find.byType(LinkOffer), findsNothing);
     expect(find.byType(DeskShell), findsOneWidget);
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.textContaining('phone isn'), findsNothing, reason: 'nothing says a phone is missing');
-
-    // Settings › Your phone offers it again; once linked, the app opens again on it.
     tester.state<AppShellState>(find.byType(AppShell)).settings('phone');
     await settle(tester);
     expect(find.text('Link an Android phone'), findsWidgets);
@@ -120,16 +118,6 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1000)));
     await tester.pump(const Duration(seconds: 1));
     expect(o.restarts(), 1);
-  });
-
-  testWidgets('"Link my Android phone" shows the wizard, with Not now to go back', (tester) async {
-    await open(tester, username: 'matt');
-    await tester.tap(find.byKey(const ValueKey('link-offer-link')));
-    await settle(tester);
-    expect(find.byType(PairWizard), findsOneWidget);
-    await tester.tap(find.text('Not now'));
-    await settle(tester);
-    expect(find.byType(DeskShell), findsOneWidget);
   });
 }
 

@@ -6,6 +6,7 @@
 /// a signed-in device its address, a new password, the words again, and the devices signed in.
 library;
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -111,8 +112,16 @@ Widget _accountSection(BuildContext context) {
           hint: Text(shortAddress(address)),
           control: _CopyButton(text: address),
         ),
-        SettingRow(icon: _icon(Lucide.lock), label: 'Change password', onPress: () => push(context, (_) => const ChangePasswordScreen())),
-        SettingRow(icon: _icon(Lucide.eye), label: 'Show recovery words', hint: const Tr('After your password'), onPress: () => push(context, (_) => const ShowWordsScreen())),
+        // Made at sign-up with no password typed (Account.createWithoutPassword): a first one is set, and the words are
+        // shown without one.
+        SettingRow(
+          key: const ValueKey('account-password'),
+          icon: _icon(Lucide.lock),
+          label: Account.instance.noPasswordYet ? 'Set a password'.t : 'Change password'.t,
+          hint: Account.instance.noPasswordYet ? const Tr('To sign in on another device with your username') : null,
+          onPress: () => push(context, (_) => const ChangePasswordScreen()),
+        ),
+        SettingRow(icon: _icon(Lucide.eye), label: 'Show recovery words', hint: Account.instance.noPasswordYet ? null : const Tr('After your password'), onPress: () => push(context, (_) => const ShowWordsScreen())),
         SettingRow(
           icon: _icon(Lucide.laptop),
           label: 'Signed in on these devices',
@@ -470,7 +479,14 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
           _gap(context),
           SettingsCallout(icon: _icon(Lucide.shieldCheck), child: const Tr('Never type them into a website or tell them to anyone. Uplink will never ask for them except here, to sign in.')),
           _gap(context, 8),
-          PairButton(label: 'I\'ve written them down', icon: Lucide.arrowRight, onPressed: () => setState(() => _step = CreateStep.confirm)),
+          // At sign-up this is the last step (Matt, 2026-11-30: "there should only be two setups to entry"): written down
+          // closes it, with no check after; the check is still there for an account made from Settings › Me.
+          PairButton(
+            key: const ValueKey('words-written'),
+            label: 'I\'ve written them down',
+            icon: widget.made ? Lucide.check : Lucide.arrowRight,
+            onPressed: widget.made ? _make : () => setState(() => _step = CreateStep.confirm),
+          ),
           // Just made at sign-up (GMFB-3, @kevin: "We need to find a way to reduce friction when onboarding new users. I
           // find the seed phrase to be a frustrating hurdle"): the account is made and sealed with the password already,
           // so the words can wait. The conversations list reminds until they are seen (Settings › Me shows them).
@@ -478,7 +494,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             _gap(context, 2),
             PairButton(
               key: const ValueKey('words-later'),
-              label: 'Later',
+              label: 'Skip, do this later',
               icon: Lucide.clock,
               quiet: true,
               onPressed: () {
@@ -881,6 +897,19 @@ class _ShowWordsScreenState extends State<ShowWordsScreen> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    // An account with no password of its person's yet: the words this device keeps, at once (Account.noPasswordYet).
+    if (_words == null && Account.instance.noPasswordYet) {
+      unawaited(Account.instance.wordsWithoutPassword().then((words) {
+        if (!mounted || words == null) return;
+        setState(() => _words = words);
+        AppState.of(context).setFlag(wordsLater, false);
+      }));
+    }
+  }
+
+  @override
   void dispose() {
     _password.dispose();
     super.dispose();
@@ -952,6 +981,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
+  /// No password of the person's yet (Account.noPasswordYet): a first one, with nothing to type before it.
+  late final bool _first = Account.instance.noPasswordYet;
+
   Future<void> _change() async {
     if (_next.text.length < minPassword) return setState(() => _problem = 'A password is at least $minPassword characters.');
     if (_next.text != _again.text) return setState(() => _problem = 'The two new passwords are not the same.');
@@ -960,9 +992,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _problem = null;
     });
     try {
-      await Account.instance.changePassword(_old.text, _next.text);
+      _first ? await Account.instance.setPassword(_next.text) : await Account.instance.changePassword(_old.text, _next.text);
       if (mounted) {
-        toast(context, 'Password changed');
+        toast(context, _first ? 'Password set'.t : 'Password changed'.t);
         Navigator.of(context).pop();
       }
     } catch (e) {
@@ -973,15 +1005,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => _AccountPage(title: 'Change password', children: [
+  Widget build(BuildContext context) => _AccountPage(title: _first ? 'Set a password'.t : 'Change password'.t, children: [
+        if (!_first) ...[
+          PaneSection(
+            title: 'Your password now',
+            children: [_field(_old, 'Password', 'Password now', secret: true, autofill: 'current-password')],
+          ),
+          _gap(context),
+        ],
         PaneSection(
-          title: 'Your password now',
-          children: [_field(_old, 'Password', 'Password now', secret: true, autofill: 'current-password')],
-        ),
-        _gap(context),
-        PaneSection(
-          title: 'A new one',
-          description: const Tr('Your backup is sealed again with it. Your recovery words stay the same.'),
+          title: _first ? 'Choose a password'.t : 'A new one'.t,
+          description: _first
+              ? const Tr('With your username and this password you can sign in on another device. Your recovery words stay the same.')
+              : const Tr('Your backup is sealed again with it. Your recovery words stay the same.'),
           footer: _problemText(context, _problem),
           children: [
             _field(_next, 'New password', 'New password', secret: true, autofill: 'new-password'),
@@ -989,7 +1025,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           ],
         ),
         _gap(context, 8),
-        PairButton(label: _busy ? 'Sealing…' : 'Change password', icon: Lucide.lock, onPressed: _busy ? null : _change),
+        PairButton(label: _busy ? 'Sealing…'.t : (_first ? 'Set password'.t : 'Change password'.t), icon: Lucide.lock, onPressed: _busy ? null : _change),
       ]);
 }
 

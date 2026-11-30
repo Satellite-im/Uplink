@@ -265,6 +265,29 @@ void main() {
     expect((await phone.account.devices()).single.here, isTrue);
   });
 
+  // Matt, 2026-11-30: "the signup flow should literally just be asking them for their username".
+  test('made at sign-up with no password typed: the words shown without one, a password set later, and that signs in elsewhere', () async {
+    final phone = Device(accounts, handles, hasFriends: true);
+    await phone.claim('maya');
+    final draft = phone.account.draft();
+    expect(phone.account.noPasswordYet, isFalse, reason: 'no account yet');
+    expect(await phone.account.createWithoutPassword(draft), isFalse);
+    expect(phone.account.address, draft.address);
+    expect(phone.account.noPasswordYet, isTrue);
+    expect(await phone.account.wordsWithoutPassword(), draft.words, reason: 'the words this device keeps, with no password asked');
+    // Nobody signs in with a password nobody chose; the words do.
+    final elsewhere = Device(accounts, handles);
+    await expectLater(elsewhere.account.signInWithPassword('maya', 'correct horse battery'), throwsA(isA<AccountError>()));
+    // A first password, from this device, with nothing typed before it.
+    await phone.account.setPassword('correct horse battery');
+    expect(phone.account.noPasswordYet, isFalse);
+    expect(await phone.account.wordsWithoutPassword(), isNull, reason: 'the words are behind the password now');
+    expect(await phone.account.revealWords('correct horse battery'), draft.words);
+    final restore = await elsewhere.account.signInWithPassword('maya', 'correct horse battery');
+    expect(restore.address, draft.address);
+    await expectLater(phone.account.setPassword('another one entirely'), throwsA(isA<AccountError>()), reason: 'a second is a change, after the one now');
+  });
+
   test('signed in on a new device by username and password: the same identity, profile and friends, and a clean start', () async {
     final (phone, draft) = await made();
     final fresh = Device(accounts, handles);

@@ -494,38 +494,32 @@ Future<void> _shoot(WidgetTester tester, TokenSheet sheet, Widget screen, String
   if (autoUpdateGoldenFiles) await expectLater(find.byType(WidgetsApp), matchesGoldenFile('shots/$name-${dark ? 'dark' : 'light'}.png'));
 }
 
-/// The first-run flow's pictures, `flow-NN-…`: the splash, the texts step in its three states, the username and
-/// password page (empty, typed, and after this device was removed), the recovery words and their check,
-/// signing in each way, and the page a device is left on when its account ends.
+/// The first-run flow's pictures, `flow-NN-…`, as it has been since 2026-11-30 (Matt: "there should only be two setups
+/// to entry"): the splash, the username page (empty, typed, and after this device was removed), the recovery words
+/// with Skip, then the other ways in from that page: signing in each way, and the page a device is left on when its
+/// account ends. No texts page: the app no longer starts on it (lib/onboarding/onboarding.dart passTextsBy).
 Future<void> _onboardingFlow(WidgetTester tester, TokenSheet sheet, {required bool dark}) async {
   final words = AccountCrypto.wordsOf(List.generate(16, (i) => (i * 37 + 11) & 0xff));
   final draft = AccountDraft(words, '0x9858EfFD232B4033E47d90003D41EC34EcaEda94');
   final was = _statusSaid;
   await _shoot(tester, sheet, const PhoneSplash(), 'flow-01-splash', dark: dark);
-  _statusSaid = const {'isDefault': false, 'contacts': false, 'notifications': false, 'phone': true};
-  await _shoot(tester, sheet, const Onboarding(), 'flow-02-texts', dark: dark);
-  _statusSaid = const {'isDefault': false, 'contacts': true, 'notifications': true, 'phone': true, 'gmInstalled': true, 'sms': true, 'bridge': false};
-  await _shoot(tester, sheet, const Onboarding(), 'flow-03-texts-beside-google-messages', dark: dark);
-  // The way to keep Google Messages is under the fold on a phone: scrolled to, so the picture shows it.
-  await tester.scrollUntilVisible(find.text('Use beside Google Messages'), 200, scrollable: find.byType(Scrollable).first);
-  await _shootAgain(tester, 'flow-03-texts-beside-google-messages', dark: dark);
-  _statusSaid = const {'isDefault': true, 'contacts': false, 'notifications': false, 'phone': true};
-  await _shoot(tester, sheet, const Onboarding(), 'flow-04-texts-done', dark: dark);
-  _statusSaid = const {'isDefault': true, 'contacts': true, 'notifications': false, 'phone': true};
-  await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), 'flow-05-welcome', dark: dark);
+  _statusSaid = const {'isDefault': false, 'contacts': true, 'notifications': false, 'phone': true};
+  // Step one: the username alone.
+  await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), 'flow-02-username', dark: dark);
+  expect(find.byKey(const ValueKey('welcome-password')), findsNothing, reason: 'no password asked on a device of its own');
   Finder field(String key) => find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText));
   await tester.enterText(field('welcome-username'), 'maya.chen');
-  await tester.enterText(field('welcome-password'), 'correct horse battery');
-  await _shootAgain(tester, 'flow-06-welcome-typed', dark: dark);
-  await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), 'flow-07-welcome-after-removed', dark: dark, prefs: const {'acct_note': 'removed'});
-  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.words, made: true), 'flow-08-recovery-words', dark: dark);
-  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.confirm, made: true), 'flow-09-confirm-words', dark: dark);
-  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.confirm, typed: true, made: true), 'flow-10-confirm-words-typed', dark: dark);
-  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.done, made: true), 'flow-11-account-made', dark: dark);
-  await _shoot(tester, sheet, const SignInScreen(), 'flow-12-sign-in', dark: dark);
-  await _shoot(tester, sheet, const SignInScreen(needsCode: true), 'flow-13-sign-in-texted-code', dark: dark);
-  await _shoot(tester, sheet, const SignInScreen(words: true), 'flow-14-sign-in-recovery-words', dark: dark);
-  await _shoot(tester, sheet, const RestartScreen(), 'flow-15-account-ended', dark: dark);
+  await _shootAgain(tester, 'flow-03-username-typed', dark: dark);
+  await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), 'flow-04-username-after-removed', dark: dark, prefs: const {'acct_note': 'removed'});
+  // Step two: the recovery words, with Skip.
+  await _shoot(tester, sheet, CreateAccountScreen(draft: draft, step: CreateStep.words, made: true), 'flow-05-recovery-words', dark: dark);
+  expect(find.text('Skip, do this later'), findsOneWidget);
+  expect(find.byKey(const ValueKey('words-written')), findsOneWidget);
+  // Signing in instead, from the first page.
+  await _shoot(tester, sheet, const SignInScreen(), 'flow-06-sign-in', dark: dark);
+  await _shoot(tester, sheet, const SignInScreen(needsCode: true), 'flow-07-sign-in-texted-code', dark: dark);
+  await _shoot(tester, sheet, const SignInScreen(words: true), 'flow-08-sign-in-recovery-words', dark: dark);
+  await _shoot(tester, sheet, const RestartScreen(), 'flow-09-account-ended', dark: dark);
   _statusSaid = was;
 }
 
@@ -1021,8 +1015,8 @@ void main() {
       expect(find.text('Uplink is your texting app.'), findsOneWidget);
       expect(find.text('Continue'), findsOneWidget);
       _statusSaid = const {'isDefault': true, 'contacts': true, 'notifications': false, 'phone': true};
-      // Then the first page of one's own: a username and a password, and signing in to an account one has as a section
-      // on the same page (Matt, 2026-11-20).
+      // Then the first page of one's own: the username alone (Matt, 2026-11-30), and signing in to an account one has
+      // as a section on the same page (Matt, 2026-11-20).
       await _shoot(tester, sheet, StandaloneWelcome(onDone: () {}), '0-welcome', dark: dark);
       expect(find.text('Already have an account?'), findsOneWidget);
       expect(find.byKey(const ValueKey('welcome-sign-in')), findsOneWidget);

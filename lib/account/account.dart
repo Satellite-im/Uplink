@@ -243,6 +243,50 @@ class Account extends ChangeNotifier {
     return fresh;
   }
 
+  /// Makes the account [draft] names with no password typed (Matt, 2026-11-30: "the signup flow should literally just
+  /// be asking them for their username"): sealed with a long random one this device makes and keeps no copy of, only
+  /// the key it makes, as [create] keeps any. Its person signs in elsewhere with the recovery words until they choose a
+  /// password ([setPassword], Settings › Me › Set a password); this device shows the words it keeps without one
+  /// ([wordsWithoutPassword]). Not in a browser, which keeps no words: there a password is what opens them.
+  Future<bool> createWithoutPassword(AccountDraft draft) async {
+    final password = NetCrypto.hex(NetCrypto.randomBytes(24));
+    store.set('acct_pw_auto', 'yes');
+    try {
+      return await create(draft, password);
+    } catch (_) {
+      if (!signedIn) store.set('acct_pw_auto', '');
+      rethrow;
+    }
+  }
+
+  /// Whether this device's account was made without a password its person chose ([createWithoutPassword]), and none
+  /// has been set since.
+  bool get noPasswordYet => signedIn && store.choice('acct_pw_auto', '') == 'yes';
+
+  /// The recovery words this device keeps, where its account has no password of its person's yet ([noPasswordYet]);
+  /// null otherwise, where they are opened with the password ([revealWords]).
+  Future<List<String>?> wordsWithoutPassword() async => noPasswordYet && keepsWords ? _keptWords() : null;
+
+  /// A first password for an account made without one ([noPasswordYet]): the backup made again from the words this
+  /// device keeps and sealed both ways with [password], so the username and it sign in on another device.
+  Future<void> setPassword(String password) async {
+    final address = this.address;
+    if (address == null) throw AccountError('This device is not signed in.');
+    final words = await _keptWords();
+    if (words == null || !noPasswordYet) throw AccountError('Change your password from its own page, after the one now.');
+    final keys = _keysOf(words);
+    if (keys.address != address) throw AccountError('That backup is not this account\'s.');
+    final identity = NetKeys.fromScalar(await port.identityExport());
+    final mode = store.choice('acct_mode', 'bound');
+    final backup = profiles.fill(AccountBackup(words: words, identity: NetCrypto.hex(identity.scalar), mode: mode.isEmpty ? 'bound' : mode));
+    final pk = await PasswordKey.make(password);
+    final sealed = await _put(keys, identity, backup, pk);
+    store.set('acct_sealed', sealed);
+    store.set('acct_pw_auto', '');
+    await port.secretKeep(_pwKey, pk.toJson());
+    notifyListeners();
+  }
+
   /// How long [create] waits before asking a second time to list this device.
   @visibleForTesting
   static Duration addAgainAfter = const Duration(seconds: 2);
@@ -739,6 +783,7 @@ class Account extends ChangeNotifier {
     store.set('acct_address', '');
     store.set('acct_sealed', '');
     store.set('acct_mode', '');
+    store.set('acct_pw_auto', '');
     await port.secretKeep(_words, '');
     await port.secretKeep(_pwKey, '');
     // What a browser keeps in the words' place.
