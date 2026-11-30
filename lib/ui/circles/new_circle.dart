@@ -602,7 +602,7 @@ class _NewCircleSpaceScreenState extends State<NewCircleSpaceScreen> {
 /// Someone in a circle, as its settings list them.
 @immutable
 class CirclePerson {
-  const CirclePerson({required this.id, required this.name, this.owner = false, this.admin = false, this.here = false, this.me = false, this.hue});
+  const CirclePerson({required this.id, required this.name, this.owner = false, this.admin = false, this.here = false, this.me = false, this.hue, this.roleName, this.status = ''});
   final String id;
   final String name;
   final bool owner, admin;
@@ -612,6 +612,13 @@ class CirclePerson {
 
   /// In the circle's room, or one of its spaces, now.
   final bool here;
+
+  /// Their highest role's name, where they hold one of the circle's own roles: what the members list groups them
+  /// under while they are on (Matt, 2026-11-29: "refresh the users list on circles to be more like discord").
+  final String? roleName;
+
+  /// What they say of themselves now, where a space they are in heard it: their status, else what they are playing.
+  final String status;
 
   /// This install.
   final bool me;
@@ -629,12 +636,16 @@ List<CirclePerson> circlePeople(Circle c) {
   final ids = <String>{if (m.ownerId.isNotEmpty) m.ownerId, for (final id in m.adminGrants.keys) if (m.granted(id)) id};
   final here = <String>{...Circles.instance.presentIn(c)};
   final names = <String, String>{};
+  // What each one present says of themselves: their status, else their game.
+  final saying = <String, String>{};
   for (final ch in c.channels) {
     final room = voice.hangoutFor(ch);
     if (room == null) continue;
     for (final p in room.present.values) {
       here.add(p.id);
       if (p.name.isNotEmpty) names[p.id] = p.name;
+      final says = p.status.isNotEmpty ? p.status : (p.game?.name.isNotEmpty == true ? 'Playing ${p.game!.name}' : '');
+      if (says.isNotEmpty) saying.putIfAbsent(p.id, () => says);
     }
     for (final msg in room.messages) {
       ids.add(msg.from);
@@ -662,6 +673,9 @@ List<CirclePerson> circlePeople(Circle c) {
   for (final e in [...names.entries]) {
     if (same(e.key) != e.key) names.putIfAbsent(same(e.key), () => e.value);
   }
+  for (final e in [...saying.entries]) {
+    if (same(e.key) != e.key) saying.putIfAbsent(same(e.key), () => e.value);
+  }
   final folded = {for (final id in ids) same(id)};
   final hereNow = {for (final id in here) same(id)};
   // And everyone seen in it before, kept on this device: still members once they have gone.
@@ -684,7 +698,7 @@ List<CirclePerson> circlePeople(Circle c) {
 
   final people = [
     for (final id in folded)
-      if (id.isNotEmpty) CirclePerson(id: id, name: nameOf(id), owner: id == ownerNow, admin: id != ownerNow && m.granted(id), here: id == me || hereNow.contains(id), me: id == me, hue: m.nameHueOf(id)),
+      if (id.isNotEmpty) CirclePerson(id: id, name: nameOf(id), owner: id == ownerNow, admin: id != ownerNow && m.granted(id), here: id == me || hereNow.contains(id), me: id == me, hue: m.nameHueOf(id), roleName: m.rolesOf(id).firstOrNull?.name, status: saying[id] ?? ''),
   ];
   // As the roles stand (Matt, 2026-11-18: "permission hierarchy"): the owner, admins made by hand, then by each one's
   // highest role, then everyone else; by name within each.

@@ -17,8 +17,8 @@ import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../circles/circles.dart';
 import '../../kit/semantic_colors.dart';
-import '../../kit/settings_kit.dart';
 import '../../kit/settings_type.dart';
+import '../../l10n/words.dart';
 import '../../voice/channels.dart' show Voice;
 import '../dialup/bevel.dart';
 import '../verified_badge.dart';
@@ -165,9 +165,51 @@ class _Frame extends StatelessWidget {
   }
 }
 
-/// A circle's people, as its settings list them (circlePeople): the owner, the admins, then everyone else seen in it,
-/// each with their face, whether they are on now, and their role. The owner presses someone to make them an admin or
-/// take it back.
+/// One group of the members list: its heading, who is in it, whether it is the people who are away, and whether its
+/// heading is one of the circle's own roles' names (written as the circle wrote it, in no other language).
+typedef MemberGroup = ({String title, List<CirclePerson> people, bool away, bool role});
+
+/// [people] as the members list groups them, as Discord's does (Matt, 2026-11-29: "refresh the users list on circles
+/// to be more like discord"): whoever is on now under what they are in the circle (Owner, Admins, then each of the
+/// circle's own roles in its order, then Online for everyone else), and everyone who is away in one group at the foot,
+/// Offline. [people] comes in the roles' order already (circlePeople), which each group keeps.
+List<MemberGroup> circleMemberGroups(List<CirclePerson> people) {
+  final on = [for (final p in people) if (p.here) p];
+  final groups = <MemberGroup>[];
+  void add(String title, List<CirclePerson> who, {bool away = false, bool role = false}) {
+    if (who.isNotEmpty) groups.add((title: title, people: who, away: away, role: role));
+  }
+
+  add('Owner', [for (final p in on) if (p.owner) p]);
+  add('Admins', [for (final p in on) if (p.admin) p]);
+  final rest = [for (final p in on) if (!p.owner && !p.admin) p];
+  final roles = <String>[];
+  for (final p in rest) {
+    final r = p.roleName;
+    if (r != null && !roles.contains(r)) roles.add(r);
+  }
+  for (final r in roles) {
+    add(r, [for (final p in rest) if (p.roleName == r) p], role: true);
+  }
+  add('Online', [for (final p in rest) if (p.roleName == null) p]);
+  add('Offline', [for (final p in people) if (!p.here) p], away: true);
+  return groups;
+}
+
+/// [g]'s heading in the person's language; a role of the circle's own keeps its name.
+String memberGroupTitle(MemberGroup g) => g.role
+    ? g.title
+    : switch (g.title) {
+        'Owner' => 'Owner'.t,
+        'Admins' => 'Admins'.t,
+        'Online' => 'Online'.t,
+        _ => 'Offline'.t,
+      };
+
+/// A circle's people (circlePeople), listed as Discord lists a server's: those on now grouped under their role with a
+/// count, those away dimmed under Offline; each a face with a dot for whether they are on, their name in their role's
+/// colour, and under it what they say of themselves. A press or a hold on someone opens their card, with what this
+/// device may change about them in the circle.
 class CircleMembersList extends StatelessWidget {
   const CircleMembersList({super.key, required this.seed});
   final String seed;
@@ -181,51 +223,91 @@ class CircleMembersList extends StatelessWidget {
       builder: (context, _) {
         final c = circles.bySeed(seed);
         if (c == null) return Padding(padding: EdgeInsets.all(t.space(6)), child: Text('You left this circle.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))));
-        final people = circlePeople(c);
-        final here = people.where((p) => p.here).length;
-        final groups = [
-          ('Owner', [for (final p in people) if (p.owner) p]),
-          ('Admins', [for (final p in people) if (p.admin) p]),
-          ('Members', [for (final p in people) if (!p.owner && !p.admin) p]),
-        ];
-        // The count line and each role's heading on the drawer's gutter, as its head and Add people are; the rows are
-        // in only by their own padding.
+        final groups = circleMemberGroups(circlePeople(c));
         return ListView(
           shrinkWrap: true,
-          padding: EdgeInsetsDirectional.fromSTEB(DrawerHead.gutter(t), t.space(3), DrawerHead.gutter(t), t.space(4)),
+          padding: EdgeInsetsDirectional.fromSTEB(DrawerHead.gutter(t) - t.space(2), t.space(3), DrawerHead.gutter(t) - t.space(2), t.space(4)),
           children: [
-            Padding(
-              padding: EdgeInsets.only(bottom: t.space(3)),
-              child: Text('${people.length} ${people.length == 1 ? 'person' : 'people'} · $here on now', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
-            ),
-            for (final (name, group) in groups)
-              if (group.isNotEmpty) ...[
-                DrawerHeading('$name · ${group.length}'),
-                PaneSection(
-                  children: [
-                    for (final p in group)
-                      SettingRow(
-                        key: ValueKey('circle-member-${p.id}'),
-                        // Your face from your own name, as a space's members list draws it.
-                        icon: Opacity(opacity: p.here ? 1 : 0.5, child: RippleAvatar(name: p.me ? youFaceName() : p.name, level: 0, size: 30)),
-                        label: p.name,
-                        // The verified-number badge where they verified a number (Matt, 2026-11-19).
-                        labelAfter: VerifiedBadge(id: p.id, me: p.me, size: 14),
-                        // Their role's colour instead of a tag (Matt, 2026-11-17; the owner's crown went 2026-11-18).
-                        labelColor: circleRoleInk(t, p),
-                        hint: Text(p.here ? 'On now' : 'Away'),
-                        // Their profile card (Matt, 2026-11-19: "Clicking on a users profile picture or name should open
-                        // the profile drawer as well"), with what this device may change about them in the circle.
-                        pressIsMenu: true,
-                        onPress: () => circlePersonMenu(context, c, p),
-                      ),
-                  ],
-                ),
-                SizedBox(height: t.space(4)),
-              ],
+            for (final g in groups) ...[
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(2), t.space(2), 0),
+                // "Admins — 2", as Discord heads each group.
+                child: DrawerHeading('${memberGroupTitle(g)} — ${g.people.length}'),
+              ),
+              for (final p in g.people) CircleMemberRow(key: ValueKey('circle-member-${p.id}'), person: p, onPress: () => circlePersonMenu(context, c, p)),
+              SizedBox(height: t.space(3)),
+            ],
           ],
         );
       },
+    );
+  }
+}
+
+/// One person in the members list: their face with a dot at its corner (filled while they are on, a ring while away),
+/// their name in their role's colour, and what they say of themselves under it. Someone away is drawn fainter.
+class CircleMemberRow extends StatelessWidget {
+  const CircleMemberRow({super.key, required this.person, required this.onPress});
+  final CirclePerson person;
+  final VoidCallback onPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final p = person;
+    const face = 34.0, dot = 12.0;
+    final ground = t.color('app-paper-2');
+    final bevel = isBevelChrome(t);
+    final ink = circleRoleInk(t, p) ?? (bevel ? DialupColors.of(t).ink : t.color('app-ink'));
+    return GlacierPressable(
+      onPressed: onPress,
+      onLongPress: onPress,
+      semanticLabel: '${p.name}, ${p.here ? 'Online'.t : 'Offline'.t}${p.status.isEmpty ? '' : ', ${p.status}'}',
+      builder: (context, state) => Container(
+        padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.space(1) + 2),
+        decoration: BoxDecoration(color: state.hovered || state.pressed ? t.color('app-paper-3') : null, borderRadius: BorderRadius.circular(t.radius('md'))),
+        child: Opacity(
+          opacity: p.here ? 1 : 0.45,
+          child: Row(children: [
+            SizedBox(
+              width: face,
+              height: face,
+              child: Stack(clipBehavior: Clip.none, children: [
+                // Your face from your own name, as a space's members list draws it.
+                ExcludeSemantics(child: RippleAvatar(name: p.me ? youFaceName() : p.name, level: 0, size: face)),
+                PositionedDirectional(
+                  end: -2,
+                  bottom: -2,
+                  child: Container(
+                    key: ValueKey('circle-member-dot-${p.id}'),
+                    width: dot,
+                    height: dot,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      // A ring of the drawer's own ground round it, so it reads as cut into the face.
+                      color: p.here ? t.online : ground,
+                      border: Border.all(color: p.here ? ground : t.color('app-ink-3'), width: 2),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            SizedBox(width: t.space(3)),
+            Expanded(
+              child: ExcludeSemantics(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Flexible(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: ink))),
+                    // The verified-number badge where they verified a number (Matt, 2026-11-19).
+                    VerifiedBadge(id: p.id, me: p.me, size: 14),
+                  ]),
+                  if (p.status.isNotEmpty) Text(p.status, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: bevel ? DialupColors.of(t).inkSoft : t.color('app-ink-3'))),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

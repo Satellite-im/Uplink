@@ -33,6 +33,20 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A circle's members, listed as Discord lists a server's** (0.12.72, 2026-11-29; Matt: "refresh the users list on
+  circles to be more like discord"; `lib/ui/circles/members_drawer.dart`). Still the drawer Members opens, with Add
+  people at its top; the list in it is new.
+  - **Groups** (`circleMemberGroups`): whoever is on now under what they are in the circle, Owner, Admins, then each
+    of the circle's own roles in its order (a person's highest: `CirclePerson.roleName`), then Online for everyone
+    else; everyone away in one group at the foot, Offline, an admin among them. Each heading has its count ("Testers —
+    2"); a role's name is written as the circle wrote it, the four built-in headings in the person's language.
+  - **Rows** (`CircleMemberRow`): no boxed settings rows. A face with a dot at its corner (filled in the online colour
+    while on, a ring while away), the name in the role's colour with the verified badge, and under it what they say of
+    themselves (`CirclePerson.status`: their status, else "Playing …", as a space they are in heard it). Someone away
+    is drawn fainter. A press, a hold or a right click opens their card with what may be changed about them.
+  - Not done: the list as a panel docked beside the chat on a wide window, and profile pictures for the faces.
+  - Tests: `test/circle_members_list_test.dart`; pictures `test/shots/circle-members-list-*.png`. Not seen in the
+    running app.
 - **Out of sight, the app asks the networks far less often** (0.12.71, 2026-11-29; Matt: "Uplink is using 2x more
   battery than reddit, are there any obvious performance improvements we can make?", then "Yes, make them"). Read
   from the source, not measured on a phone. Kept running past the screen by its foreground service (Signal, Telegram,

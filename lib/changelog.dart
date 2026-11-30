@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.72', '2026-11-29', [
+    'A circle\'s members list has a new look: people who are on are grouped under their role with a count, everyone away is under Offline, and each person has a dot for on or away with their status beneath their name.',
+  ]),
   ReleaseNotes('0.12.71', '2026-11-29', [
     'Battery: with the app out of sight, Uplink checks Bluesky, Mastodon, Teams, Google Chat and Discord every few minutes instead of every few seconds, and stops checking for scheduled messages and snoozes when there are none.',
     'With the app closed, a new message on Bluesky, Mastodon, Teams or Google Chat can take up to three minutes to notify. Signal, Telegram and Uplink\'s own messages arrive as before.',
