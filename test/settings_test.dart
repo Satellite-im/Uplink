@@ -137,10 +137,15 @@ void main() {
       expect(ids, containsAll(['before', 'mac', 'after', 'me', 'appearance', 'background', 'emoji', 'effects', 'messages', 'plugins', 'encryption', 'blocked', 'archived']));
       // Developer is on both, shown once developer mode is on (twelve taps on Version; Matt, 2026-11-20).
       expect(ids, contains('developer'));
-      for (final id in ['handset', 'receipts', 'notifications', 'android', 'keyboard', 'computers', 'network', 'updates', 'about']) {
+      for (final id in ['handset', 'receipts', 'notifications', 'android', 'keyboard', 'computers', 'updates', 'about']) {
         expect(ids, isNot(contains(id)), reason: '$id is the phone\'s alone');
         if (id != 'handset') expect(phone, contains(id));
       }
+      // Routes go wherever the app's own network runs, a computer of its own among them (Matt, 2026-12-01: "routes
+      // doesn't show up on desktop"): listed on both, and shown where Sms.ownNetwork says so.
+      expect(ids, contains('network'));
+      final routes = settingsSectionsOn(SettingsWhere.computer).firstWhere((s) => s.id == 'network');
+      expect(routes.when!(SettingsModel(AppState())), Sms.ownNetwork && !Sms.browser);
     });
 
     test('Settings is drawn again when what a source is read from changes', () {

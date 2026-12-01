@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.89', '2026-12-01', [
+    'Settings › Routes is now on a Mac, Windows or Linux computer that runs its own account: switch the relay server, Direct, the local network and LoRa there, and choose your LoRa board.',
+  ]),
   ReleaseNotes('0.12.88', '2026-12-01', [
     'LoRa radio: plug a Meshtastic LoRa board into your Android phone and Uplink takes it by itself, then looks for your friends on the mesh. When nothing else reaches them, messages go by radio, still sealed end to end.',
     'On a Mac or Linux computer, choose a LoRa board\'s port under Settings › Routes › LoRa board, or type the address of a board on your Wi-Fi, to reach friends by radio too.',

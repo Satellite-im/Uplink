@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Settings › Routes on a computer of its own** (0.12.89, 2026-12-01; Matt: "routes doesn't show up on desktop").
+  The section was `SettingsWhere.phone`, so a computer that runs its own network could neither see nor switch its
+  routes (Direct on by default since 0.12.87, LoRa by USB since 0.12.88). Now shown wherever `Sms.ownNetwork`, never in
+  a browser, and still not on a computer that only follows its phone (`lib/ui/settings_panes.dart`; settings_test).
+
 - **LoRa radio by USB, taken by itself on a phone** (0.12.88, 2026-12-01; Matt: "Provision it to work on my network, then
   set up sending Uplink messages over LoRa", "would it be possible to hook up the lora device to my phone and communicate
   over usb", "when i plugin a LoRa32 device into the phone with uplink open it detects this and automatically enables the
