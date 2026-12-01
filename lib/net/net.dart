@@ -23,6 +23,8 @@ import 'kept_files.dart';
 import 'lan/lan_carrier.dart';
 import 'lan/lan_ground.dart';
 import 'lan/lan_wire.dart';
+import 'lora/lora_carrier.dart';
+import 'lora/mesh_link.dart';
 import 'ledger.dart';
 import 'p2p/node.dart';
 import 'p2p/node_factory.dart' show letP2pNodeGo;
@@ -72,10 +74,16 @@ class Net extends ChangeNotifier implements PeerBook {
   /// Settings › Routes says so ([directProblem]).
   static P2pNode? Function()? p2pNode;
 
-  /// Whether Direct is on where the person has not chosen ([directName]): off in the first release that carries the
-  /// core, so each person switches it on themselves; the default once Matt has used it, when this turns true and
-  /// whoever switched it off stays off.
-  static const directByDefault = false;
+  /// Whether Direct is on where the person has not chosen ([directName]): off in the first releases that carried the
+  /// core, so each person switched it on themselves; on by default on a computer since Matt's word (2026-12-01: "ship
+  /// direct on computers so more people use iroh"), and whoever switched it off stays off. A phone keeps it off until
+  /// chosen: iroh keeps a link helper's connection awake with a ping every 15 seconds, which a phone's battery and data
+  /// pay for (docs/OPEN_NETWORK.md, section 2).
+  static bool get directByDefault => debugDirectByDefault ?? (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux);
+
+  /// Stands in for this device's kind under a test: true as a computer, false as a phone.
+  @visibleForTesting
+  static bool? debugDirectByDefault;
 
   /// The person's choice of Direct, kept with their other choices: 'on' or 'off', nothing where they have not chosen.
   /// Direct is the one route that starts off, so its choice is its own, never in `net_off`, which lists the routes
@@ -614,6 +622,9 @@ class Net extends ChangeNotifier implements PeerBook {
           ..addListener(notifyListeners);
         final sms = _sms = SmsCarrier(_PhoneSms());
         routes = [hub, sms];
+        // The LoRa route, where the person has said where their Meshtastic board is (docs/LORA.md): by radio, last.
+        final lora = tcpMeshLink(app.choice(LoraCarrier.hostChoice, ''));
+        if (lora != null) routes.add(LoraCarrier(lora));
       }
       // This device's forward secrecy (GMFB-26): its prekeys in the secret store beside the account's words, never in
       // the account's backup. Where that store can't be read, none: everything is sealed the old way, as before.
@@ -713,7 +724,8 @@ class Net extends ChangeNotifier implements PeerBook {
         _nodeOf = signer.id;
       }
       if (node == null) {
-        directProblem = 'This build of the app doesn\'t carry the direct network\'s core, so Direct can\'t be switched on here. The other routes work as before.';
+        // Missing from the build, or there and not loaded (a Linux whose system libraries are older than the build's).
+        directProblem = 'Direct can\'t start on this device: its core isn\'t in this build of the app, or couldn\'t be loaded here. The other routes work as before.';
         return null;
       }
       return P2p(
@@ -1014,23 +1026,33 @@ class Net extends ChangeNotifier implements PeerBook {
     _host = null;
     if (host != null) {
       host.removeListener(_hostChanged);
-      await host.shutdown();
+      try {
+        await host.shutdown();
+      } catch (_) {}
     }
     HubDials.hosted = null;
     _joinPass = null;
+    // Each step below goes on whatever the one before it threw: the direct network's node must still be stopped and let
+    // go of at the end (review before Direct on by default, 2026-12-01).
     if (check != null) {
       check.removeListener(_directChanged);
-      await check.stop();
+      try {
+        await check.stop();
+      } catch (_) {}
     }
     if (ledger != null) {
       ledger.removeListener(_directChanged);
       board?.log = null;
-      await ledger.shutdown();
+      try {
+        await ledger.shutdown();
+      } catch (_) {}
     }
     if (board != null) {
       board.changed.removeListener(notifyListeners);
       board.usedChanged.removeListener(_routesUsedChanged);
-      await board.stop();
+      try {
+        await board.stop();
+      } catch (_) {}
     }
     // Which route each person was on is written as the routes go, for the next run.
     final routesKept = _routesKept;
@@ -1043,9 +1065,13 @@ class Net extends ChangeNotifier implements PeerBook {
     }
     if (p2p != null) {
       p2p.removeListener(_directChanged);
-      await p2p.shutdown();
+      try {
+        await p2p.shutdown();
+      } catch (_) {}
     }
-    await board?.dispose();
+    try {
+      await board?.dispose();
+    } catch (_) {}
     _peers.clear();
     _friendIds = {};
     recent.clear();

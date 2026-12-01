@@ -52,7 +52,7 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Uplink takes the sound of the Spotify app to play it to the people in your call, and what your Mac plays when you share your screen with its sound.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Uplink finds your phone on the network you share, to show its texts and send through it without a server in between, and, where you switch the Local network route on, your own devices and your friends' on that network.</string>
+	<string>Uplink finds your phone on the network you share, to show its texts and send through it without a server in between, and, with Direct and the Local network route, links straight to your own devices and your friends', on that network and through it.</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.social-networking</string>
 	<key>NSMainNibFile</key>

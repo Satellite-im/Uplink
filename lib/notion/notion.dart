@@ -222,6 +222,10 @@ class Notion {
     }
   }
 
+  /// Any request of Notion's API, [path] under /v1/, as Claude's tools ask it (lib/circles/claude_notion.dart). Throws
+  /// a [NotionError] as the rest do.
+  Future<Map<String, Object?>> request(String method, String path, {Map<String, Object?>? body}) => _ask(method, path, body: body);
+
   Future<Map<String, Object?>> _ask(String method, String path, {Map<String, Object?>? body}) async {
     final ({int status, String body}) r;
     try {

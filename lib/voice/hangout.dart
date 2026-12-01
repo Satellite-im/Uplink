@@ -523,7 +523,8 @@ class HangoutRoom extends ChangeNotifier {
   /// [note]: a plugin's, for it to draw as a card over [text] (lib/voice/plugin_note.dart); only with words alone.
   /// [reply]: the message this answers (GMFB-13), shown over it as a quote.
   /// [thread]: the message whose thread this goes in (GMFB-36); it quotes that message where nothing else is answered.
-  bool sendWith({String text = '', List<SpaceFile> files = const [], String? sticker, bool voice = false, String? id, List<Mention> mentions = const [], PluginChatNote? note, SpaceReply? reply, String? thread}) {
+  /// [byName]: the name it is written under, where not this device's own (Claude's answers: lib/circles/claude.dart).
+  bool sendWith({String text = '', List<SpaceFile> files = const [], String? sticker, bool voice = false, String? id, List<Mention> mentions = const [], PluginChatNote? note, SpaceReply? reply, String? thread, String? byName}) {
     var words = text.trim();
     if (sticker != null && !HangoutMessage.stickerPattern.hasMatch(sticker)) return false;
     final extra = files.isNotEmpty || sticker != null;
@@ -533,7 +534,7 @@ class HangoutRoom extends ChangeNotifier {
     final m = fitted(HangoutMessage(
       id: id ?? NetCrypto.hex(NetCrypto.randomBytes(8)),
       from: me,
-      name: name,
+      name: byName ?? name,
       text: words,
       at: DateTime.now().millisecondsSinceEpoch,
       files: sticker != null ? const [] : files.take(HangoutMessage.mostFiles).toList(),

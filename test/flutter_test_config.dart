@@ -4,10 +4,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/net/net.dart' show Net;
 
 import 'support/figma_dump.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   if (figmaDumpDir != null) goldenFileComparator = FigmaDumpComparator();
+  // Direct's default is the device's kind (on a computer, off on a phone): under a test it is a phone's, whatever machine
+  // runs the tests, unless a test says it is a computer (test/p2p_net_test.dart).
+  Net.debugDirectByDefault = false;
   await testMain();
 }

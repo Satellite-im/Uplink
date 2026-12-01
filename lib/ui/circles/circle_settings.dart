@@ -37,6 +37,8 @@ import '../../plugins/soundboard.dart' show SoundboardPlugin;
 import '../../voice/soundboard.dart' show circleSounds, boardCircleMost;
 import '../../plugins/notion.dart';
 import '../notion_settings.dart';
+import '../claude_ui.dart' show ClaudeCircleSection;
+import '../../circles/claude.dart' show ClaudeCircle;
 import '../soundboard_screen.dart';
 import '../../plugins/registry.dart' show PluginRegistry;
 import '../../plugins/record_call.dart' show RecordCallPlugin;
@@ -471,6 +473,11 @@ class _SectionBody extends StatelessWidget {
       if (list.any((p) => p.id == NotionPlugin.pluginId)) ...[
         SizedBox(height: context.tokens.space(5)),
         NotionCircleSection(circle: c, edit: edit),
+      ],
+      // Claude for the circle: the device that answers, its key and who may ask (lib/circles/claude.dart).
+      if (list.any((p) => p.id == ClaudeCircle.pluginId)) ...[
+        SizedBox(height: context.tokens.space(5)),
+        ClaudeCircleSection(circle: c, edit: edit),
       ],
       // Soundboard's own sounds for the circle (Matt, 2026-11-20: "build a soundboards plugin for circles").
       if (list.any((p) => p.id == SoundboardPlugin.pluginId)) ...[

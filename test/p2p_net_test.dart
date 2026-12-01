@@ -151,7 +151,7 @@ void main() {
     await Net.instance.start(_directOn(), carriers: [PlainCarrier('hub')]);
     expect(Net.instance.p2p, isNull);
     expect(Net.instance.board!.carrier('p2p'), isNull);
-    expect(Net.instance.directProblem, contains('doesn\'t carry the direct network\'s core'));
+    expect(Net.instance.directProblem, contains('its core isn\'t in this build of the app, or couldn\'t be loaded here'));
   });
 
   // Matt's brief, 2026-11-23: Direct starts off in its first release, and "a person who never switches Direct on runs
@@ -748,6 +748,22 @@ void main() {
     await _until(() => p2p.loaded, 'read');
     await p2p.up();
     expect(node.config!.helpers, ['https://link.one.example']);
+  });
+
+  // Matt, 2026-12-01: "ship direct on computers so more people use iroh".
+  test('on a computer Direct is on where the person has chosen nothing, and stays off where they switched it off', () async {
+    Net.debugDirectByDefault = true;
+    addTearDown(() => Net.debugDirectByDefault = false);
+    Net.p2pNode = () => node;
+    await Net.instance.start(AppState(), carriers: [PlainCarrier('hub')]);
+    expect([Net.directByDefault, Net.instance.directOn], [true, true]);
+    expect(Net.instance.p2p, isNotNull, reason: 'made at the start, nothing chosen');
+    expect(Net.instance.board!.carriers.map((c) => c.id), contains('p2p'));
+    await Net.instance.shutdown();
+
+    await Net.instance.start(AppState()..set(Net.directName, 'off'), carriers: [PlainCarrier('hub')]);
+    expect(Net.instance.directOn, isFalse, reason: 'switched off, it stays off');
+    expect(Net.instance.p2p, isNull);
   });
 
   test('switched off and on again at once, the second waits for the first: what the direct network going lets go of is never what the new one has let in', () async {

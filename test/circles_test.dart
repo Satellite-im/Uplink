@@ -342,7 +342,7 @@ void main() {
       expect(m.overrideOf(general.seed, muted.id).of(CirclePerm.write), PermOverride.deny);
       expect(m.overrideOf(general.seed, muted.id).of(CirclePerm.voice), PermOverride.inherit);
       // Everyone's: invite taken away here, writing as the circle gives it.
-      expect(m.permsIn(plain.id, general.seed), {CirclePerm.write, CirclePerm.voice, CirclePerm.files});
+      expect(m.permsIn(plain.id, general.seed), {CirclePerm.write, CirclePerm.voice, CirclePerm.files, CirclePerm.claude});
       // A role's Deny outweighs everyone's Allow.
       expect(m.permsIn(quiet.id, general.seed).contains(CirclePerm.write), isFalse);
       // One role's Allow outweighs another's Deny (deny first, then allow), and everyone's Deny.

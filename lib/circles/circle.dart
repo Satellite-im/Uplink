@@ -59,7 +59,11 @@ enum CirclePerm {
   invite('i', 'Invite people', 'Bring people in, and see the invite link'),
   write('w', 'Write', 'Send messages in chat spaces'),
   voice('v', 'Talk', 'Join voice spaces and talk'),
-  files('f', 'Share files', 'Add files in files spaces');
+  files('f', 'Share files', 'Add files in files spaces'),
+
+  /// Mention @Claude for an answer, where the circle has Claude on (lib/circles/claude.dart). A build from before
+  /// doesn't know the letter and keeps it as it came.
+  claude('a', 'Ask Claude', 'Mention @Claude in chat for an answer, where the circle has Claude');
 
   const CirclePerm(this.wire, this.label, this.blurb);
 
@@ -76,13 +80,13 @@ enum CirclePerm {
   static CirclePerm? of(Object? wire) => values.where((p) => p.wire == wire).firstOrNull;
 
   /// What everyone in a circle may do where its owner has said nothing else.
-  static const everyoneDefault = {invite, write, voice, files};
+  static const everyoneDefault = {invite, write, voice, files, claude};
 
   /// How the role editor groups them, as Discord's role page does (Matt, 2026-11-18: "closer to discord server
   /// settings"): the circle's own, then each kind of space's.
   static const groups = [
     ('General', [circle, spaces, roles, invite]),
-    ('Text', [write]),
+    ('Text', [write, claude]),
     ('Voice', [voice]),
     ('Files', [files]),
   ];
@@ -93,9 +97,9 @@ enum CirclePerm {
   /// space's messages (lib/ui/space_chat_files.dart asks for both).
   /// Never one that [signs]: whoever may change the circle can sign a manifest without the override anyway.
   static List<CirclePerm> inSpace(SpaceKind kind) => switch (kind) {
-        SpaceKind.text => const [write, files, invite],
-        SpaceKind.voice || SpaceKind.open => const [voice, write, invite],
-        SpaceKind.files => const [files, write, invite],
+        SpaceKind.text => const [write, files, invite, claude],
+        SpaceKind.voice || SpaceKind.open => const [voice, write, invite, claude],
+        SpaceKind.files => const [files, write, invite, claude],
       };
 
   /// Letters for [perms], in the enum's order: how roles and overrides write a set.

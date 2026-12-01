@@ -18,6 +18,7 @@ import '../sms.dart';
 import '../keys.dart';
 import '../sounds.dart';
 import '../circles/circles.dart';
+import '../circles/claude.dart' show ClaudeHost;
 import '../circles/sms_space.dart';
 import '../desk_stamp.dart';
 import 'captions.dart';
@@ -932,6 +933,8 @@ class Voice extends ChangeNotifier {
       MentionAlerts.instance?.heard(room, fresh, readAt: _readAt[c.seed] ?? 0, nameOf: nameOf);
       // An SMS space this phone texts for: what is written there goes out by text (lib/circles/sms_space.dart).
       SmsSpaces.instance.heard(room, fresh);
+      // A question to Claude, where this device answers for the circle (lib/circles/claude.dart).
+      ClaudeHost.instance.heard(room, fresh);
     };
     // An SMS space's phone asking members' phones for their numbers, and their answers (lib/circles/sms_space.dart).
     room.onSignal = (from, said) => SmsSpaces.instance.signal(room, from, said);

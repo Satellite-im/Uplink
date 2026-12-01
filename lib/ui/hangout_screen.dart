@@ -12,6 +12,8 @@ import '../art/app_icon.dart';
 import 'chat_rail.dart';
 import 'chat_rows.dart';
 import 'notion_card.dart';
+import '../circles/claude.dart' show ClaudeCircle, claudeMentionId, claudeName;
+import 'claude_ui.dart' show ClaudeFace, ClaudeTag, claudeClay;
 import 'link_cards.dart';
 import '../notion/notion.dart' show NotionLink;
 import '../art/lucide.g.dart';
@@ -1018,6 +1020,10 @@ class _HangoutChatState extends State<HangoutChat> {
       } else if ((p.here && !people[had].here) || (p.here == people[had].here && p.last > people[had].last)) {
         people[had] = p;
       }
+    }
+    // Claude, where the circle has it and this install may ask it (lib/circles/claude.dart).
+    if (ClaudeCircle.answeringIn(room.channel) != null && Circles.instance.allows(room.channel, CirclePerm.claude)) {
+      people.add(const MentionPerson(id: claudeMentionId, name: claudeName, username: 'claude'));
     }
     return people;
   }
@@ -2026,12 +2032,15 @@ class _Message extends StatelessWidget {
   /// [child], pressed for [message]'s writer's profile card, with a hand over it on a computer.
   Widget _toPerson(Widget child) {
     final on = onPerson;
-    if (on == null) return child;
+    if (on == null || _claude) return child;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => on(message.from), child: Semantics(button: true, child: child)),
     );
   }
+
+  /// Claude's answer, written by the install its circle names (lib/circles/claude.dart): drawn with Claude's face.
+  bool get _claude => ClaudeCircle.isAnswer(message, room.channel);
 
   /// Someone else's message that mentions you: drawn so it stands out, as other chat apps draw one.
   bool get mentionsMe => message.from != room.me && room.mentionsMe(message);
@@ -2151,8 +2160,8 @@ class _Message extends StatelessWidget {
             Padding(
               padding: EdgeInsetsDirectional.only(start: faceGap + t.space(3), bottom: 2),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(child: _toPerson(Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: spaceNameInk(t, room, m.from) ?? t.color('app-accent'))))),
-                VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: 12),
+                Flexible(child: _toPerson(Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: _claude ? claudeClay : (spaceNameInk(t, room, m.from) ?? t.color('app-accent')))))),
+                if (_claude) const ClaudeTag(small: true) else VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: 12),
                 // In a blend, the circle they write from (lib/circles/blend.dart).
                 if (_tag case final tag?) ...[SizedBox(width: t.space(1)), CircleTagChip(tag: tag, small: true)],
               ]),
@@ -2163,7 +2172,7 @@ class _Message extends StatelessWidget {
           Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             // Their face by the run's last bubble, as in a group of texts.
             if (!mine) ...[
-              SizedBox(width: faceSize, child: last ? _toPerson(ChatFace(room: room, id: m.from, name: name, size: faceSize)) : null),
+              SizedBox(width: faceSize, child: last ? (_claude ? ClaudeFace(size: faceSize) : _toPerson(ChatFace(room: room, id: m.from, name: name, size: faceSize))) : null),
               SizedBox(width: t.space(2)),
             ],
             // The words as they came, dimmed, in a card over a translated bubble.
@@ -2220,16 +2229,16 @@ extension on _Message {
       nameEffect: mine ? Me.instance.cosmetics.name : (room.present[m.from]?.cosmetics.name ?? ''),
       at: DateTime.fromMillisecondsSinceEpoch(m.at),
       first: first,
-      face: (size) => ChatFace(room: room, id: m.from, name: name, size: size),
-      nameInk: spaceNameInk(t, room, m.from),
+      face: (size) => _claude ? ClaudeFace(size: size) : ChatFace(room: room, id: m.from, name: name, size: size),
+      nameInk: _claude ? claudeClay : spaceNameInk(t, room, m.from),
       badge: (size) => Row(mainAxisSize: MainAxisSize.min, children: [
-        VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: size),
+        if (_claude) const ClaudeTag() else VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: size),
         // In a blend, the circle they write from (lib/circles/blend.dart).
         if (_tag case final tag?) ...[SizedBox(width: t.space(2)), CircleTagChip(tag: tag, small: true)],
       ]),
       mentionsMe: mentionsMe,
       onMenu: menu,
-      onPerson: onPerson == null ? null : () => onPerson!(m.from),
+      onPerson: onPerson == null || _claude ? null : () => onPerson!(m.from),
       reactions: [for (final r in reacted) (emoji: r.emoji, count: r.count, mine: r.mine)],
       reactionsKey: ValueKey('reactions-${m.id}'),
       onReact: room.mayReact ? react : null,

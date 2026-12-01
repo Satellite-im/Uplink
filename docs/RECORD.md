@@ -33,6 +33,31 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Claude in circles, Claude and Notion, fixes from chat, and Direct on computers** (0.12.87, 2026-12-01; Matt: "add the
+  ability to add claude to a Circle so users in that circle (if they have permission) can mention @claude and then ask a
+  question and claude will reply the admin of the server should be able to set the anthropic api key", "Claude should
+  also have context of the messages sent earlier in chat history", "and be able to connect to our notion board with the
+  feedback requests", then "Yes, build it" of fixing bugs from chat; and "ship direct on computers so more people use
+  iroh").
+  - **Claude** (`lib/circles/claude.dart`, `lib/ui/claude_ui.dart`): a circle plugin. An owner or admin gives it an
+    Anthropic API key on their own device, kept in its keychain and never in the manifest (which says only `h`, the
+    install that answers, `hn`, `m` the model, `fb` the feedback board). That install answers "@Claude" (a mention of
+    id `claude`, or typed) from anyone whose roles give Ask Claude (`CirclePerm.claude`, letter `a`, everyone's by
+    default), 15 a person an hour, with the chat's held history (`ClaudeHost.historyFor`, up to 60,000 characters,
+    dated), by the Messages API (Opus 5.5 by default, effort low, server-side fallbacks). Answers carry a `pn`
+    `claude`/`answer` note and are drawn as Claude's (its face, an AI tag) only from the install the manifest names.
+  - **Notion** (`lib/circles/claude_notion.dart`): where the circle has Notion with a token, Claude's tools search and
+    read it, and list and file on the feedback board its admins name, a filed request saying who asked by name and
+    Uplink id.
+  - **Fixes from chat** (`lib/circles/claude_fix.dart`): on the answering computer, its owner names Uplink's code, a
+    space and a budget; "@Claude fix …" from the owner runs Claude Code headless (`claude -p`, `dontAsk`, an allow list
+    of edits, flutter, dart and local git, no push) in a new worktree on `claude/fix-…`, and its commits and summary come
+    back to the chat. "@Claude stop" stops it.
+  - **Direct** on by default on Mac, Windows and Linux (`lib/net/net.dart`), off on phones until chosen.
+  - **LoRa** as a route (`lib/net/lora/`, docs/LORA.md) is in, dormant: it runs only where `lora_host` is set, which
+    nothing in the app sets yet.
+  - Tests: claude_circle_test, claude_circle_screens_test (pictures `test/shots/claude-*.png`), lora_test.
+
 - **A space's own settings** (0.12.86, 2026-12-01; Matt: "how do i make a voice chat private? add a small settings page
   available for each kind of space make it accessable via the press and hold / right click menu").
   `SpaceSettingsPage` (lib/ui/circles/circle_settings.dart), opened by Settings in a space's menu

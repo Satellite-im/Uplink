@@ -313,6 +313,10 @@ class P2pCarrier implements Carrier, LiveLinks {
     // from the account the stream proved to be (or, on one of this account's own, one it passed on) counts as
     // something said and is handed on: junk keeps nothing open (second review, M2).
     if (frame.isEmpty || frame[0] == _mark) return;
+    // Someone this device no longer links with (a friend taken away, whose node another friend's card still names) is
+    // let go here, on a link proved before: nothing more of theirs is taken from it (review before Direct on by default,
+    // 2026-12-01).
+    if (!p2p.mayLink(line.account!)) return _close(node, line);
     final packet = Packet.parse(frame);
     if (packet == null || (packet.passed ? p2p.me : packet.from) != line.account) return;
     _said(node, line);

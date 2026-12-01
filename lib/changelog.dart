@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.87', '2026-12-01', [
+    'Claude in circles: an admin gives Claude an Anthropic API key in Circle settings › Plugins, and anyone in the circle can write @Claude to ask it something. It answers in the chat, knowing what was said before.',
+    'Claude and Notion: where a circle has Notion, Claude can read it, and check and file bugs and ideas on the circle\'s feedback board for you.',
+    'Direct links your computer straight to your own devices and your friends\', with no server in between where it can, now on by default on Mac, Windows and Linux; switch it off in Settings › Routes.',
+  ]),
   ReleaseNotes('0.12.86', '2026-12-01', [
     'Space settings: press and hold a space in a circle, or right-click it, for its own settings. Turn on Admins only there to make a voice space\'s call private.',
     'Remote control: in a call on one of your devices, the others show which device it\'s on and can mute, deafen, set its volume, leave, or switch the call to themselves.',
