@@ -22,6 +22,10 @@ class MeshWire {
   /// Meshtastic's "everyone" address.
   static const broadcast = 0xFFFFFFFF;
 
+  /// What wakes a board's serial API before the first frame: its second marker byte, 32 times. Passed over as log text
+  /// where nothing sleeps (TCP).
+  static final wake = Uint8List.fromList(List.filled(32, start2));
+
   /// [message] as one frame.
   static Uint8List frame(List<int> message) {
     if (message.length > maxFrame) throw ArgumentError('frame too long: ${message.length}');

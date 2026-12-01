@@ -2035,5 +2035,8 @@
   "w91c2474b": "Pedidas em",
   "wf3c418d8": "As correções são pedidas em",
   "wfbf596eb": "Código do Uplink",
-  "wfc15e37f": "A pasta da sua cópia local (checkout) do Uplink neste computador. Cada correção é um novo worktree dentro da pasta .claude/worktrees dela."
+  "wfc15e37f": "A pasta da sua cópia local (checkout) do Uplink neste computador. Cada correção é um novo worktree dentro da pasta .claude/worktrees dela.",
+  "w07edc400": "Este dispositivo não consegue alcançar uma placa aí.",
+  "w1b07cf29": "Placa LoRa",
+  "wa65d3e75": "Nenhuma. Diga onde está sua placa Meshtastic para enviar por rádio quando nada mais chegar."
 }

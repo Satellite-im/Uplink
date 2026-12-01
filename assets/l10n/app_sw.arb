@@ -2035,5 +2035,8 @@
   "w91c2474b": "Huombwa katika",
   "wf3c418d8": "Marekebisho huombwa katika",
   "wfbf596eb": "Msimbo wa Uplink",
-  "wfc15e37f": "Folda ya nakala yako ya ndani (checkout) ya Uplink kwenye kompyuta hii. Kila rekebisho ni worktree mpya ndani ya folda yake ya .claude/worktrees."
+  "wfc15e37f": "Folda ya nakala yako ya ndani (checkout) ya Uplink kwenye kompyuta hii. Kila rekebisho ni worktree mpya ndani ya folda yake ya .claude/worktrees.",
+  "w07edc400": "Kifaa hiki hakiwezi kufikia bodi hapo.",
+  "w1b07cf29": "Bodi ya LoRa",
+  "wa65d3e75": "Hakuna. Taja bodi yako ya Meshtastic ilipo ili kutuma kwa redio wakati njia nyingine haifiki."
 }

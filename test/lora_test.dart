@@ -162,6 +162,19 @@ void main() {
       expect(MeshWire.parseFromRadio([0x12, 0x40, 1]), isNull, reason: 'cut short');
     });
 
+    test('where the board is names the link: network, serial port, or a phone\'s USB', () {
+      expect(meshLinkFor('192.168.18.117'), isA<TcpMeshLink>());
+      expect((meshLinkFor('serial:/dev/cu.usbserial-5') as SerialMeshLink).port, '/dev/cu.usbserial-5');
+      expect((meshLinkFor('/dev/ttyUSB0') as SerialMeshLink).port, '/dev/ttyUSB0');
+      expect(meshLinkFor(LoraCarrier.usb), isNull, reason: 'a computer has no phone USB host');
+      expect(meshLinkFor(''), isNull);
+    });
+
+    test('a serial port that is not there is said so', () async {
+      final link = SerialMeshLink('/dev/cu.no-such-board');
+      await expectLater(link.open(), throwsA(isA<StateError>()));
+    });
+
     test('a board address is read as host and port', () {
       final a = tcpMeshLink('192.168.18.117') as TcpMeshLink, b = tcpMeshLink('meshtastic.local:4500') as TcpMeshLink;
       expect((a.host, a.port), ('192.168.18.117', 4403));
@@ -269,6 +282,30 @@ void main() {
       expect(got.map((r) => r.envelope.body['t']), ['first', 'second']);
       expect(mesh.aired.first.to, MeshWire.broadcast, reason: 'refused for B alone, it went to everyone');
       expect(la.routed.values, contains(39));
+      await la.stop();
+      await lb.stop();
+    });
+
+    test('a hello on the mesh finds a friend: their answer says which board they are on, and Settings is told', () async {
+      final mesh = FakeMesh();
+      final a = NetKeys.generate(), b = NetKeys.generate();
+      String id(NetKeys k) => NetCrypto.idOf(k.public);
+      final key = NetCrypto.netKey(NetCrypto.conversationKey(a, b.public)!);
+      final la = LoraCarrier(mesh.board(0xA1)), lb = LoraCarrier(mesh.board(0xB2));
+      final left = Switchboard(me: id(a), peers: Book()..all[id(b)] = Peer(id: id(b), key: key), carriers: [la]);
+      Switchboard(me: id(b), peers: Book()..all[id(a)] = Peer(id: id(a), key: key), carriers: [lb]);
+      await la.start();
+      await lb.start();
+      var told = 0;
+      la.heard.addListener(() => told++);
+      expect(la.heardFrom, isEmpty);
+      final d = await left.send(Peer(id: id(b), key: key), Envelope(kind: LoraCarrier.hello), only: {LoraCarrier.routeId});
+      expect(d.via, LoraCarrier.routeId);
+      await _tick();
+      expect(la.heardFrom, [id(b)]);
+      expect(la.nodeOf(id(b)), 0xB2);
+      expect(lb.nodeOf(id(a)), 0xA1, reason: 'B learned of A from the hello itself');
+      expect(told, 1);
       await la.stop();
       await lb.stop();
     });

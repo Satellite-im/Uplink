@@ -2035,5 +2035,8 @@
   "w91c2474b": "Yêu cầu trong",
   "wf3c418d8": "Bản sửa được yêu cầu trong",
   "wfbf596eb": "Mã của Uplink",
-  "wfc15e37f": "Thư mục chứa bản sao cục bộ (checkout) Uplink của bạn trên máy tính này. Mỗi lần sửa là một worktree mới trong thư mục .claude/worktrees của nó."
+  "wfc15e37f": "Thư mục chứa bản sao cục bộ (checkout) Uplink của bạn trên máy tính này. Mỗi lần sửa là một worktree mới trong thư mục .claude/worktrees của nó.",
+  "w07edc400": "Thiết bị này không thể tới được bo mạch ở đó.",
+  "w1b07cf29": "Bo mạch LoRa",
+  "wa65d3e75": "Không có. Cho biết bo mạch Meshtastic của bạn ở đâu để gửi qua sóng radio khi không cách nào khác tới được."
 }

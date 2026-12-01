@@ -232,7 +232,7 @@ void main() {
     testWidgets('an address that cannot be one is refused where it was typed; nothing changes', (tester) async {
       final state = AppState();
       await open(tester, state);
-      await tester.enterText(find.byType(EditableText), 'ftp://nope');
+      await tester.enterText(find.descendant(of: find.byKey(const ValueKey('relay-address')), matching: find.byType(EditableText)), 'ftp://nope');
       await tester.tap(find.byKey(const ValueKey('relay-check-and-use')));
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byKey(const ValueKey('relay-problem')), findsOneWidget);
@@ -251,7 +251,7 @@ void main() {
       expect(Net.instance.hubUrl, Net.defaultHub);
       expect(inUse(tester), 'Uplink\'s relay (gogho.st)');
       expect(find.byKey(const ValueKey('relay-use-default')), findsNothing);
-      expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, '', reason: 'the field follows: ours is shown as empty');
+      expect(tester.widget<EditableText>(find.descendant(of: find.byKey(const ValueKey('relay-address')), matching: find.byType(EditableText))).controller.text, '', reason: 'the field follows: ours is shown as empty');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
     });

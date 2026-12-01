@@ -61,6 +61,20 @@ class LoraCarrier implements Carrier {
   static const routeId = 'lora';
   static const hostChoice = 'lora_host';
 
+  /// The choice's word for the board plugged into this Android phone by USB.
+  static const usb = 'usb';
+
+  /// What is said to friends as the route comes up, to find who is on the mesh (Net's look on LoRa): nothing but itself.
+  /// Their answer, which every build gives to anything sealed, tells this route which board each is on ([nodeOf]); a
+  /// build that doesn't know it passes it over and answers all the same.
+  static const hello = 'loraHi';
+
+  /// Goes up whenever someone is first heard from on the mesh ([heardFrom]).
+  final heard = ValueNotifier<int>(0);
+
+  /// The Uplink names heard from on the mesh since the route started, newest last.
+  Iterable<String> get heardFrom => _nodes.keys;
+
   @override
   String get id => routeId;
   @override
@@ -111,7 +125,14 @@ class LoraCarrier implements Carrier {
     _sub = link.bytes.listen(_take, onDone: () => _lost('The link to the LoRa board at ${link.label} was lost'), onError: (Object e) => _lost('The link to the LoRa board failed: $e'));
     final done = _configured = Completer<void>();
     _nonce = 1 + _random.nextInt(0x7FFFFFFE);
-    link.write(MeshWire.frame(MeshWire.wantConfig(_nonce)));
+    try {
+      // The board's serial API sleeps until it hears its frame marker: 32 of them wake it, as Meshtastic's own clients do.
+      link.write(MeshWire.wake);
+      link.write(MeshWire.frame(MeshWire.wantConfig(_nonce)));
+    } catch (e) {
+      _lost('The LoRa board at ${link.label} could not be written to: $e');
+      return;
+    }
     try {
       await done.future.timeout(answerWithin);
     } on TimeoutException {
@@ -181,8 +202,9 @@ class LoraCarrier implements Carrier {
       if (p.from == myNode) continue;
       final parsed = Packet.parse(p.payload);
       if (parsed == null) continue;
-      _nodes.remove(parsed.from);
+      final known = _nodes.remove(parsed.from);
       _nodes[parsed.from] = p.from;
+      if (known == null) heard.value++;
       if (_nodes.length > mostNodes) _nodes.remove(_nodes.keys.first);
       _arrived.add(Arrived(id, p.payload, address: '!${p.from.toRadixString(16).padLeft(8, '0')}'));
     }

@@ -2035,5 +2035,8 @@
   "w91c2474b": "İstendiği yer",
   "wf3c418d8": "Düzeltmelerin istendiği yer",
   "wfbf596eb": "Uplink'in kodu",
-  "wfc15e37f": "Uplink'in bu bilgisayardaki yerel kopyanızın (checkout) klasörü. Her düzeltme, onun .claude/worktrees klasöründe yeni bir worktree'dir."
+  "wfc15e37f": "Uplink'in bu bilgisayardaki yerel kopyanızın (checkout) klasörü. Her düzeltme, onun .claude/worktrees klasöründe yeni bir worktree'dir.",
+  "w07edc400": "Bu cihaz oradaki bir karta ulaşamıyor.",
+  "w1b07cf29": "LoRa kartı",
+  "wa65d3e75": "Yok. Başka hiçbir şey ulaşmadığında telsizle göndermek için Meshtastic kartının nerede olduğunu yaz."
 }

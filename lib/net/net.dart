@@ -25,6 +25,7 @@ import 'lan/lan_ground.dart';
 import 'lan/lan_wire.dart';
 import 'lora/lora_carrier.dart';
 import 'lora/mesh_link.dart';
+import 'lora/mesh_link_usb.dart' show AndroidUsbMeshLink;
 import 'ledger.dart';
 import 'p2p/node.dart';
 import 'p2p/node_factory.dart' show letP2pNodeGo;
@@ -611,6 +612,7 @@ class Net extends ChangeNotifier implements PeerBook {
       await _readPeers(direct: wantDirect);
       final signer = _signer = _PhoneSigner(me.id, me.key);
       final List<Carrier> routes;
+      LoraCarrier? lora;
       if (carriers != null) {
         routes = [...carriers];
       } else {
@@ -622,9 +624,10 @@ class Net extends ChangeNotifier implements PeerBook {
           ..addListener(notifyListeners);
         final sms = _sms = SmsCarrier(_PhoneSms());
         routes = [hub, sms];
-        // The LoRa route, where the person has said where their Meshtastic board is (docs/LORA.md): by radio, last.
-        final lora = tcpMeshLink(app.choice(LoraCarrier.hostChoice, ''));
-        if (lora != null) routes.add(LoraCarrier(lora));
+        // The LoRa route, where the person has said where their Meshtastic board is (docs/LORA.md): on the network, on a
+        // computer's serial port, or plugged into this phone by USB. By radio, last.
+        final link = meshLinkFor(app.choice(LoraCarrier.hostChoice, ''));
+        if (link != null) routes.add(lora = LoraCarrier(link));
       }
       // This device's forward secrecy (GMFB-26): its prekeys in the secret store beside the account's words, never in
       // the account's backup. Where that store can't be read, none: everything is sealed the old way, as before.
@@ -656,6 +659,7 @@ class Net extends ChangeNotifier implements PeerBook {
         routes.add(lan);
       }
       final board = _board = Switchboard(me: me.id, peers: this, carriers: routes, fs: fs);
+      if (lora case final LoraCarrier c) _watchLora(c);
       // The routes the person switched off; Direct and the local network by their own choices, whatever `net_off` says
       // of them.
       board.off.addAll(app.choice('net_off', '').split(',').where((s) => s.isNotEmpty && s != P2pCarrier.routeId && s != LanCarrier.routeId));
@@ -663,6 +667,8 @@ class Net extends ChangeNotifier implements PeerBook {
       if (lan != null && !lanOn) board.off.add(LanCarrier.routeId);
       board.changed.addListener(notifyListeners);
       board.usedChanged.addListener(_routesUsedChanged);
+      // A LoRa board plugged into this phone: the route takes it (docs/LORA.md).
+      if (carriers == null && PlatformInfo.isAndroid) _watchLoraPlug();
       _keepRoutes(board, me.id);
       _subs.add(board.received.listen(_received));
       if (p2p != null) _holdDirect(board, p2p, me.id, device);
@@ -1168,6 +1174,112 @@ class Net extends ChangeNotifier implements PeerBook {
   }
 
   /// Switches the route [id] on or off, and keeps the choice.
+  /// Where the LoRa route's board is, as the person said (LoraCarrier.hostChoice): empty for none.
+  String get loraBoard => _app?.choice(LoraCarrier.hostChoice, '') ?? '';
+
+  /// Says where the LoRa route's board is ([loraBoard]) and makes the route anew for it, or takes it away for nothing
+  /// (docs/LORA.md). Whether this device can reach a board named so (a phone has no serial ports, a computer no "usb").
+  Future<bool> setLoraBoard(String where) async {
+    final w = where.trim();
+    final link = meshLinkFor(w);
+    if (w.isNotEmpty && link == null) return false;
+    _app?.set(LoraCarrier.hostChoice, w);
+    final board = _board;
+    if (board != null) {
+      final had = board.carrier(LoraCarrier.routeId);
+      if (had != null) {
+        board.remove(had.id);
+        await had.stop().catchError((_) {});
+      }
+      if (link != null) {
+        final c = LoraCarrier(link);
+        board.add(c);
+        _watchLora(c);
+        await _apply();
+      }
+    }
+    notifyListeners();
+    return true;
+  }
+
+  /// The LoRa route, where there is one.
+  LoraCarrier? get lora => switch (_board?.carrier(LoraCarrier.routeId)) { final LoraCarrier c => c, _ => null };
+
+  /// The people heard from on the LoRa mesh since its route came up: each one's board is known, and what goes to them by
+  /// LoRa goes to it alone. For Settings › Routes.
+  List<Peer> get loraFriends {
+    final c = lora;
+    if (c == null) return const [];
+    return [for (final id in c.heardFrom) ?_peers[id]];
+  }
+
+  StreamSubscription<String>? _loraPlug;
+
+  /// Listens for a LoRa board plugged into this phone by USB (LoraUsb.kt), and takes one already plugged in as the app
+  /// starts.
+  void _watchLoraPlug() {
+    _loraPlug ??= AndroidUsbMeshLink.plugged.listen((what) {
+      if (what == 'attached') unawaited(loraPlugged());
+    }, onError: (_) {});
+    unawaited(AndroidUsbMeshLink.boards().then((b) => b.isEmpty ? null : loraPlugged()));
+  }
+
+  /// A LoRa board was plugged into this phone (Matt, 2026-12-01: "when i plugin a LoRa32 device into the phone with
+  /// uplink open it detects this and automatically enables the plugin and looks for friends who are also connected to
+  /// the lora network"). The LoRa route is switched on and takes the board, unless the person named another board
+  /// for it (an address on the network); once it is up, friends are looked for on the mesh ([_watchLora]).
+  Future<void> loraPlugged() async {
+    final board = _board;
+    if (board == null) return;
+    final now = loraBoard;
+    if (now.isNotEmpty && now != LoraCarrier.usb) return;
+    if (board.off.contains(LoraCarrier.routeId)) await setRoute(LoraCarrier.routeId, true);
+    final c = lora;
+    if (c == null) {
+      await setLoraBoard(LoraCarrier.usb);
+    } else if (c.state.value != CarrierState.up) {
+      await c.start();
+    }
+    _note('A LoRa board was plugged in', via: LoraCarrier.routeId);
+  }
+
+  /// Follows a LoRa route: each time it comes up, friends are looked for on the mesh ([_lookOnLora]); and whoever it
+  /// hears from is told to Settings.
+  void _watchLora(LoraCarrier c) {
+    c.heard.addListener(notifyListeners);
+    c.state.addListener(() {
+      if (c.state.value == CarrierState.up && identical(lora, c)) unawaited(_lookOnLora(c));
+      notifyListeners();
+    });
+  }
+
+  /// How many friends are looked for at once on the mesh, the most recently in touch first; and how far apart, so a
+  /// slow, shared channel isn't filled (US LongFast carries about a kilobit a second).
+  static const loraLookFor = 12;
+  static const loraLookApart = Duration(seconds: 2);
+  bool _looking = false;
+
+  /// Says [LoraCarrier.hello] to the friends most recently in touch, by LoRa alone. Each one whose app hears it answers,
+  /// and the route learns which board they're on.
+  Future<void> _lookOnLora(LoraCarrier c) async {
+    final board = _board;
+    if (board == null || _looking) return;
+    _looking = true;
+    try {
+      final used = board.used;
+      final friends = [for (final p in _peers.values) if (p.key != null && p.id != id) p]
+        ..sort((a, b) => (used[b.id]?.last.millisecondsSinceEpoch ?? 0).compareTo(used[a.id]?.last.millisecondsSinceEpoch ?? 0));
+      for (final p in friends.take(loraLookFor)) {
+        if (c.state.value != CarrierState.up || !identical(lora, c)) break;
+        if (c.nodeOf(p.id) != null) continue;
+        await board.send(p, Envelope(kind: LoraCarrier.hello), only: {LoraCarrier.routeId}).catchError((_) => const Delivery(''));
+        await Future<void>.delayed(loraLookApart);
+      }
+    } finally {
+      _looking = false;
+    }
+  }
+
   Future<void> setRoute(String id, bool value) async {
     // Direct starts off, and its choice is its own ([setDirect], [directName]).
     if (id == P2pCarrier.routeId) return setDirect(value);
@@ -1273,6 +1385,7 @@ class Net extends ChangeNotifier implements PeerBook {
   void _received(Received r) {
     final who = _who(r.peer);
     if (r.envelope.kind == 'ping') _note('A test came from $who', via: r.via);
+    if (r.envelope.kind == LoraCarrier.hello) _note('$who is on LoRa', via: r.via);
     for (final l in _listeners.toList()) {
       l(r);
     }

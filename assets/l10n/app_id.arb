@@ -2035,5 +2035,8 @@
   "w91c2474b": "Diminta di",
   "wf3c418d8": "Perbaikan diminta di",
   "wfbf596eb": "Kode Uplink",
-  "wfc15e37f": "Folder salinan lokal (checkout) Uplink Anda di komputer ini. Setiap perbaikan adalah worktree baru di dalam folder .claude/worktrees-nya."
+  "wfc15e37f": "Folder salinan lokal (checkout) Uplink Anda di komputer ini. Setiap perbaikan adalah worktree baru di dalam folder .claude/worktrees-nya.",
+  "w07edc400": "Perangkat ini tidak bisa menjangkau papan di sana.",
+  "w1b07cf29": "Papan LoRa",
+  "wa65d3e75": "Tidak ada. Sebutkan di mana papan Meshtastic kamu untuk mengirim lewat radio saat tidak ada jalur lain yang sampai."
 }

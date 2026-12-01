@@ -163,12 +163,18 @@ reason if the board can't be reached or doesn't answer within 20 seconds, and tr
 | Link | Device | How | State |
 |---|---|---|---|
 | `TcpMeshLink` | Any device with dart:io, board on Wi-Fi | TCP 4403, the same frames as serial | Done, checked on board 1 |
-| Desktop serial | Mac, Windows, Linux | `/dev/cu.usbserial-*` / `COMn` at 115200 8N1, the same frames. A serial package (`flutter_libserialport` or `libserialport` via FFI), or on macOS and Linux raw termios on the tty file | Next. Board 2 on the Mac needs it |
-| Android USB serial | Android phone, USB OTG | `usb_serial` (or `usb_serial_for_android` over a method channel): CP2102 `10c4:ea60` is supported. The USB permission dialog and a `device_filter.xml` for that ID. Same frames | Next. Board 1 on the phone needs it |
+| `SerialMeshLink` | Mac, Linux | `/dev/cu.usbserial-*`, `/dev/ttyUSB*` at 115200 8N1, the same frames. Dart's own file reads don't stream a tty (on the V3 they gave a few bytes, then none), so `/bin/sh` holds the port, sets it raw with `stty`, and copies it both ways with `cat`. The app speaks through the shell's stdin and stdout. No package, and the Mac app isn't sandboxed | Done, checked on board 2 |
+| `AndroidUsbMeshLink` | Android phone, USB OTG | `LoraUsb.kt`: Android's USB host API with the CP2102's own vendor requests (enable, 115200, 8N1, DTR and RTS low so the reset circuit leaves the board running), and bulk transfers both ways over `ghost_messaging/lora_usb`. Android asks once whether Uplink may use the board. No package | Built and compiles. Not yet run on a phone |
+| Windows serial | Windows | `COMn`. Needs a serial package or Win32 FFI | Not built. Windows can use TCP |
 | BLE | Phones (iPhone too) | Meshtastic's GATT service `6ba1b218-15a8-461f-9fa8-5dcae273eafd`: write ToRadio protobufs to `f75c76d2-…`, read FromRadio from `2c55e69e-…` until empty, and subscribe to `ed9da18c-…` (FromNum) for "there is more". No frame header. A BLE package such as `flutter_blue_plus` | Later. An iPhone can only use this. Wi-Fi must be off on the board, since Meshtastic turns BLE off while Wi-Fi is on |
 
-Which link to use is a setting per device: an address (TCP), a serial port (desktop), "the USB board" (Android), or a
-paired board (BLE). `Net.start` makes the one link it names. Choosing the link happens at the setting, and the
+Which link to use is a setting per device (`lora_host`, set in Settings › Routes › LoRa board, which also lists the
+serial ports or USB board found): an address (`192.168.18.117`, TCP), a serial port (`/dev/cu.usbserial-5`), or `usb`
+(the board plugged into this Android phone). `meshLinkFor` makes the link it names, and `Net.setLoraBoard` swaps the
+route in place.
+
+Every link starts the same way: 32 bytes of `0xC3` wake a board's serial API, as Meshtastic's own clients do, and then
+`want_config`. Choosing the link happens at the setting, and the
 carrier is the same on every device.
 
 ## 4. The first slice: what works now
@@ -176,7 +182,7 @@ carrier is the same on every device.
 - The route, the wire, the TCP link, and the wiring in `Net.start` (`lib/net/net.dart`). Where the kept choice
   `lora_host` (`LoraCarrier.hostChoice`) names a board (`192.168.18.117` or `Meshtastic.local:4403`), the LoRa route
   is added after the relay and SMS. Settings › Routes lists it with its on/off switch, as it does every route.
-- `test/lora_test.dart` (12 tests):
+- `test/lora_test.dart` (15 tests):
   - frames found among log text and across chunks;
   - packets encoded and read back;
   - the route coming up, and going down with a reason;
@@ -185,12 +191,39 @@ carrier is the same on every device.
   - the first packet broadcast and the next one sent to that board alone, with the mesh's ack;
   - a long text (about 280 characters) crossing in pieces and joined again;
   - a direct packet the board refuses sent again to every board;
-  - a text too long even in pieces not sent this way.
+  - a text too long even in pieces not sent this way;
+  - the board setting choosing TCP, serial or USB, and a serial port that isn't there said so;
+  - a `loraHi` finding a friend's board both ways, and Settings told.
 - **Checked on the real board** over Wi-Fi from the Dart code: the carrier came up, read node `!43396bc4`, and the
   board accepted a sealed Uplink packet for transmit (QueueStatus `res=0`).
+- **A whole exchange over the air, from the app's own code (2026-12-01).** Two Uplink installs ran on the Mac, A
+  through board 1 over Wi-Fi and B through board 2 over USB serial:
+  - A's sealed text reached B in 2.0 s.
+  - B's answer reached A 4.4 s after sending. A then knew B was on `!bd4fb508` and sent there directly.
+  - B's long reply (about 200 characters, in pieces) reached A in 5.0 s.
 - **Checked over the air between the two boards.** The Dart carrier on the Mac sent Uplink packets of 65 and 195
   bytes through board 1 (Wi-Fi). Board 2 heard all three on PRIVATE_APP from `!43396bc4`, read by Meshtastic's Python
   client over USB.
+
+## 4b. Plugging a board into the phone
+
+Matt asked (2026-12-01): "when i plugin a LoRa32 device into the phone with uplink open it detects this and
+automatically enables the plugin and looks for friends who are also connected to the lora network".
+
+- **Detected.** The manifest's `USB_DEVICE_ATTACHED` filter, for the CP210x IDs in `res/xml/lora_usb_boards.xml`,
+  offers to open Uplink when a board is plugged in. If the person ticks "always", Uplink may use the board without
+  asking again. While the app runs, `LoraUsb.kt` also hears the attach and detach broadcasts. Both reach Dart on
+  `ghost_messaging/lora_usb/plugged`. A board already plugged in when the app starts counts too.
+- **Enabled.** `Net.loraPlugged` switches the LoRa route on (even if it was switched off) and points it at `usb`.
+  It doesn't do this if the person named another board for it, such as an address on the network.
+- **Friends looked for.** Each time the route comes up, `Net._lookOnLora` sends a sealed `loraHi` envelope by LoRa
+  alone to up to 12 friends, the most recently in touch first, 2 s apart. A friend whose app hears it answers, as every
+  build answers anything sealed. A build that doesn't know `loraHi` passes it over and answers anyway. From that
+  answer the route learns which board each friend is on.
+- **Shown.** Settings › Routes › LoRa board lists the friends heard on the mesh, each with their board (`!bd4fb508`).
+  "Maya is on LoRa" appears in the routes' recent events.
+- Taking the board out drops the link. The route says why and tries again every 15 s, and plugging the board back in
+  starts it at once.
 
 ## 4a. The end-to-end test: phone ↔ Mac
 
@@ -199,8 +232,10 @@ carrier is the same on every device.
  Uplink (account A)                                                                          Uplink (account B)
 ```
 
-What it needs first: the Android USB serial link, the desktop serial link (or board 2 on Wi-Fi and the TCP link), and a
-setting for each device that names its board.
+The links and the setting are in. On the phone: plug board 1 in by USB OTG. Uplink takes it by itself (4b), and
+Android asks once whether Uplink may use it. On the Mac:
+pick `/dev/cu.usbserial-5` (board 2). The phone needs a build with this change. The Mac and the phone must be two
+different accounts. A Mac paired to the phone for the phone's own messages runs no routes of its own.
 
 1. A and B are friends who have already exchanged keys over the relay.
 2. On both devices, switch off every route but LoRa in Settings › Routes (the relay, Direct, LAN, SMS), or switch
@@ -220,9 +255,9 @@ Success means the texts from steps 3–5 appear on the other device, with nothin
 
 ## 5. Next
 
-1. **The two serial links** (desktop and Android) from the table in section 3, then the test in 4a.
-2. **Settings field for the board.** Settings › Routes › LoRa needs a field for `lora_host`, ideally finding boards
-   by mDNS (`_meshtastic._tcp`). Until then the route exists only where the choice is set.
+1. **Run the phone ↔ Mac test in 4a** on a build with the USB link.
+2. **Find boards on the network by mDNS** (`_meshtastic._tcp`) for the Settings box, as it already finds serial ports and
+   the USB board.
 3. **Bluetooth LE link for phones.** Meshtastic's GATT service (`6ba1b218-15a8-461f-9fa8-5dcae273eafd`; toRadio,
    fromRadio and fromNum characteristics) carries the same protobufs without the 4-byte frame header. Android and iOS
    then reach a board in a pocket.

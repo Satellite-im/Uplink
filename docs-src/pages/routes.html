@@ -117,6 +117,47 @@
 <li><b>Some networks keep devices apart</b> (many guest and hotel networks do): there the devices never hear each other, nothing is found, and the other routes carry everything as before. The same on a phone joined to a Wi-Fi that has no internet while its mobile data is on: Android sends everything by mobile data then, the relay carries, and this route finds nothing until mobile data is off.</li>
 </ul>
 
+<h2 id="lora">LoRa radio</h2>
+<p>A fourth way between Uplink apps: by radio, through a small LoRa board running <a href="https://meshtastic.org">Meshtastic</a>, with no internet and no phone signal. Two boards reach each other a few kilometres apart in the open, and further where other Meshtastic boards are about, since every board passes packets on. It is slow and the air is shared, so it comes last: it carries what no other route reaches.</p>
+<p><b>What you need:</b> a Meshtastic board for each of you, such as a Heltec WiFi LoRa 32 (V2 or V3), set to your country's region and to the same channel. Meshtastic's own flasher and app set a board up.</p>
+
+<steps>
+<step title="Plug the board into your Android phone">Use a USB cable (USB-C to USB-C, or an OTG adapter). Android offers to open Uplink for it. Tick <b>Always</b> and Uplink can use the board from then on without asking. With Uplink already open, it takes the board as soon as you plug it in.</step>
+<step title="Uplink switches LoRa on by itself">The LoRa route turns on and uses the board, and Uplink looks for your friends on the mesh: it says a short, sealed hello to the friends you were most recently in touch with. Each one whose board and app hear it answers.</step>
+<step title="See who's on the mesh">Under <ui>Settings › Routes › LoRa board</ui> are the friends heard on the mesh, each with their board. When nothing else reaches one of them, what you write goes to them by radio.</step>
+</steps>
+
+<m-screen title="Routes" back caption="Settings › Routes, with a LoRa board plugged into the phone.">
+  <m-section title="Routes" foot="The ways this phone reaches another, tried from the top.">
+    <m-row icon="globe" hue="blue" label="Relay server" hint="Through a server on the internet. The server sees who talks to whom, never what is said." switch="on"/>
+    <m-row icon="message-square" hue="green" label="SMS" hint="As data texts over the phone network. Each counts as a text on your plan." switch="on"/>
+    <m-row icon="network" hue="amber" label="LoRa" hint="Ready. By radio, through a Meshtastic board. Needs no internet or phone signal. Slow, so only small things go this way." switch="on"/>
+    <m-row icon="network" hue="amber" label="LoRa board" hint="usb"/>
+    <m-row icon="users" hue="rose" label="Maya Chen" hint="!bd4fb508"/>
+  </m-section>
+</m-screen>
+
+<p><b>On a computer</b> (a Mac or Linux), plug the board in by USB and pick its port under <ui>Settings › Routes › LoRa board</ui> (it lists the ports it finds, like <code>/dev/cu.usbserial-0001</code>), then press <b>Use this board</b>. A board on your Wi-Fi works from any device: type its address (<code>192.168.1.20</code>, or <code>Meshtastic.local</code>) instead.</p>
+
+<m-screen title="Routes" back caption="Choosing the board on a Mac.">
+  <m-section title="Routes">
+    <m-row icon="network" hue="amber" label="LoRa board" hint="None. Name where your Meshtastic board is to send by radio when nothing else reaches."/>
+    <m-row icon="usb" hue="slate" label="/dev/cu.usbserial-0001" chev tap/>
+    <m-field label="LoRa board" placeholder="192.168.1.20 · /dev/cu.usbserial-0001 · usb"/>
+    <m-row icon="check" hue="green" label="Use this board" chev/>
+  </m-section>
+</m-screen>
+
+<ul>
+<li><b>Sealed end to end.</b> What goes over the air is sealed between the two of you before it reaches the board, as on every route. The board adds its channel's encryption on top. Everyone on the channel hears every packet. Only the friend it was sealed for can open it, and the rest drop it unread.</li>
+<li><b>What others on the mesh can see:</b> that a packet came from a board, how big it is, and the 16-byte name your app is known by to your friends, though not who you are or what you said. On Meshtastic's default channel anyone with a board can see that much. A private channel shared only with your friends hides it from strangers.</li>
+<li><b>Small things only.</b> A radio packet holds about 200 bytes. A longer message crosses in up to six pieces and is put back together, so about 900 characters at most. Pictures, files and calls don't go this way.</li>
+<li><b>Speed:</b> a text and its answer take a few seconds between two boards in range (about 2 s one way on Meshtastic's LongFast setting). Further across a mesh, and on a busy channel, it takes longer.</li>
+<li><b>Which board each friend is on:</b> the first message to a friend goes to every board on the channel. Once their answer comes, the app knows their board and sends to it alone, and Meshtastic confirms it arrived.</li>
+<li><b>Unplugged:</b> the route says the board is gone and tries again every 15 seconds. Plug it back in and it's straight back.</li>
+<li><b>Not yet:</b> iPhones (which would need Bluetooth), Windows serial ports (a board on Wi-Fi works there), and finding boards on the network by themselves.</li>
+</ul>
+
 <h2 id="checked">How the relay is checked</h2>
 <p>The relay is fast and keeps messages for people who are away, so it comes first. Your app also checks what it says, so a relay that drops something, keeps it back, or gives someone's username to another key doesn't go unnoticed.</p>
 <ul>

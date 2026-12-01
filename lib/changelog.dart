@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.88', '2026-12-01', [
+    'LoRa radio: plug a Meshtastic LoRa board into your Android phone and Uplink takes it by itself, then looks for your friends on the mesh. When nothing else reaches them, messages go by radio, still sealed end to end.',
+    'On a Mac or Linux computer, choose a LoRa board\'s port under Settings › Routes › LoRa board, or type the address of a board on your Wi-Fi, to reach friends by radio too.',
+  ]),
   ReleaseNotes('0.12.87', '2026-12-01', [
     'Claude in circles: an admin gives Claude an Anthropic API key in Circle settings › Plugins, and anyone in the circle can write @Claude to ask it something. It answers in the chat, knowing what was said before.',
     'Claude and Notion: where a circle has Notion, Claude can read it, and check and file bugs and ideas on the circle\'s feedback board for you.',

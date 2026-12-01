@@ -11,6 +11,8 @@ import '../net/carrier.dart';
 import '../net/hub_link.dart';
 import '../net/lan/lan_carrier.dart';
 import '../net/lan/lan_ground.dart' show lanGroundMissing;
+import '../net/lora/lora_carrier.dart' show LoraCarrier;
+import '../net/lora/mesh_link.dart' show boardPlaces;
 import '../net/ledger.dart';
 import '../net/name_watch.dart';
 import '../net/net.dart';
@@ -584,6 +586,8 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
               )
             else
               _directOffRow(net, icon: icon(_routeIcon(id))),
+          // Where the LoRa route's Meshtastic board is (docs/LORA.md): the route is there only once this names one.
+          SettingRowBox(child: LoraBoardBox(key: const ValueKey('lora-board'), net: net)),
         ],
       ),
     if (board != null && net.p2p != null) directSection(context, net.p2p!),
@@ -907,6 +911,75 @@ class _RelayPassBoxState extends State<RelayPassBox> {
       GlacierInput(key: const ValueKey('relay-pass-field'), controller: _pass, type: GlacierInputType.password, placeholder: 'Its pass phrase'.t, ariaLabel: 'The relay\'s pass phrase', autoCorrect: false, size: GlacierFieldSize.md, onSubmitted: (_) => _try()),
       SizedBox(height: t.space(2)),
       SettingRow(key: const ValueKey('relay-pass-try'), icon: const AppIcon(Lucide.keyRound, size: 18), label: 'Use this pass phrase', onPress: _try),
+    ]);
+  }
+}
+
+/// Where the LoRa route's Meshtastic board is (Net.loraBoard): an address on the network, a computer's serial port, or
+/// `usb` for one plugged into this phone, with the ports and boards found here now to pick from. Empty, no LoRa route.
+class LoraBoardBox extends StatefulWidget {
+  const LoraBoardBox({super.key, required this.net});
+  final Net net;
+
+  @override
+  State<LoraBoardBox> createState() => _LoraBoardBoxState();
+}
+
+class _LoraBoardBoxState extends State<LoraBoardBox> {
+  late final _where = TextEditingController(text: widget.net.loraBoard);
+  List<String> _found = const [];
+  bool _refused = false;
+  static const _examples = '192.168.1.20 · /dev/cu.usbserial-0001 · usb';
+
+  @override
+  void initState() {
+    super.initState();
+    boardPlaces().then((found) {
+      if (mounted) setState(() => _found = found);
+    });
+  }
+
+  @override
+  void dispose() {
+    _where.dispose();
+    super.dispose();
+  }
+
+  Future<void> _use() async {
+    final ok = await widget.net.setLoraBoard(_where.text);
+    if (!mounted) return;
+    setState(() => _refused = !ok);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final now = widget.net.loraBoard;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SettingRow(
+        icon: const AppIcon(Lucide.network, size: 18),
+        label: 'LoRa board',
+        hint: Text(now.isEmpty ? 'None. Name where your Meshtastic board is to send by radio when nothing else reaches.'.t : now),
+      ),
+      // Who is on the mesh: friends heard from since the route came up, each with the board they're on.
+      for (final p in widget.net.loraFriends)
+        SettingRow(
+          key: ValueKey('lora-friend-${p.id}'),
+          icon: const AppIcon(Lucide.users, size: 18),
+          label: p.name ?? p.id.substring(0, 6),
+          hint: Text(LoraCarrier.nodeName(widget.net.lora?.nodeOf(p.id) ?? 0)),
+        ),
+      for (final place in _found)
+        if (place != now)
+          SettingRow(key: ValueKey('lora-found-$place'), icon: const AppIcon(Lucide.usb, size: 18), label: place, onPress: () => setState(() => _where.text = place)),
+      GlacierInput(key: const ValueKey('lora-board-field'), controller: _where, placeholder: _examples, ariaLabel: 'LoRa board', autoCorrect: false, size: GlacierFieldSize.md, onSubmitted: (_) => _use()),
+      if (_refused)
+        Padding(
+          padding: EdgeInsets.only(top: t.space(2)),
+          child: Text('This device can\'t reach a board there.'.t, key: const ValueKey('lora-board-refused'), style: pageText(t, t.fontSize('sm'), color: t.color('app-danger'))),
+        ),
+      SizedBox(height: t.space(2)),
+      SettingRow(key: const ValueKey('lora-board-use'), icon: const AppIcon(Lucide.check, size: 18), label: 'Use this board', onPress: _use),
     ]);
   }
 }

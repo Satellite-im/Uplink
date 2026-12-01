@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Meshtastic boards Uplink's LoRa route drives over USB (LoraUsb.kt): Silicon Labs CP210x bridges, as on Heltec's
+     WiFi LoRa 32 V2 and V3. Plugging one in offers to open Uplink, which then may use it without asking again. -->
+<resources>
+    <usb-device vendor-id="4292" product-id="60000" />
+    <usb-device vendor-id="4292" product-id="60016" />
+    <usb-device vendor-id="4292" product-id="60017" />
+</resources>

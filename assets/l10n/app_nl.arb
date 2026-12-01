@@ -2035,5 +2035,8 @@
   "w91c2474b": "Gevraagd in",
   "wf3c418d8": "Fixes worden gevraagd in",
   "wfbf596eb": "Code van Uplink",
-  "wfc15e37f": "De map van je lokale kopie (checkout) van Uplink op deze computer. Elke fix is een nieuwe worktree in de map .claude/worktrees daarvan."
+  "wfc15e37f": "De map van je lokale kopie (checkout) van Uplink op deze computer. Elke fix is een nieuwe worktree in de map .claude/worktrees daarvan.",
+  "w07edc400": "Dit apparaat kan daar geen board bereiken.",
+  "w1b07cf29": "LoRa-board",
+  "wa65d3e75": "Geen. Geef aan waar je Meshtastic-board is om via radio te versturen als niets anders aankomt."
 }

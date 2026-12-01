@@ -33,6 +33,23 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **LoRa radio by USB, taken by itself on a phone** (0.12.88, 2026-12-01; Matt: "Provision it to work on my network, then
+  set up sending Uplink messages over LoRa", "would it be possible to hook up the lora device to my phone and communicate
+  over usb", "when i plugin a LoRa32 device into the phone with uplink open it detects this and automatically enables the
+  plugin and looks for friends who are also connected to the lora network").
+  - **Links** under one `MeshLink` (`lib/net/lora/`): TCP to a board on Wi-Fi; `SerialMeshLink` on a Mac or Linux port
+    through a shell that holds it raw (Dart's file reads don't stream a tty); `AndroidUsbMeshLink` through
+    `LoraUsb.kt`, the CP2102's vendor requests over Android's USB host, no package. `lora_host` names the board (an
+    address, a port, or `usb`), set under Settings › Routes › LoRa board, which lists the ports and boards found.
+  - **Plugged in** (Android): the manifest's USB_DEVICE_ATTACHED filter (`res/xml/lora_usb_boards.xml`) and the attach
+    broadcast reach `Net.loraPlugged`, which switches the route on and points it at `usb` unless another board was named.
+    Each time the route comes up, a sealed `loraHi` goes by LoRa alone to the 12 friends most recently in touch; their
+    answers teach the route which board each is on, and Settings lists them.
+  - A direct packet the mesh refuses (`PKI_SEND_FAIL_PUBLIC_KEY`) goes again to every board.
+  - Checked over the air with two Heltec V3 boards on this Mac: a text in 2 s, its answer in 4 s, a long reply in pieces
+    in 5 s. Not yet run on a phone. docs/LORA.md; the docs' Routes page, section LoRa radio.
+  - Tests: lora_test (15).
+
 - **Claude in circles, Claude and Notion, fixes from chat, and Direct on computers** (0.12.87, 2026-12-01; Matt: "add the
   ability to add claude to a Circle so users in that circle (if they have permission) can mention @claude and then ask a
   question and claude will reply the admin of the server should be able to set the anthropic api key", "Claude should

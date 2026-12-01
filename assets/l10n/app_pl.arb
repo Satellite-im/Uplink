@@ -2035,5 +2035,8 @@
   "w91c2474b": "Zlecane w",
   "wf3c418d8": "Poprawki są zlecane w",
   "wfbf596eb": "Kod Uplink",
-  "wfc15e37f": "Folder Twojej lokalnej kopii (checkout) Uplink na tym komputerze. Każda poprawka to nowy worktree w jego folderze .claude/worktrees."
+  "wfc15e37f": "Folder Twojej lokalnej kopii (checkout) Uplink na tym komputerze. Każda poprawka to nowy worktree w jego folderze .claude/worktrees.",
+  "w07edc400": "To urządzenie nie może tam dotrzeć do płytki.",
+  "w1b07cf29": "Płytka LoRa",
+  "wa65d3e75": "Brak. Podaj, gdzie jest twoja płytka Meshtastic, aby wysyłać przez radio, gdy nic innego nie dociera."
 }

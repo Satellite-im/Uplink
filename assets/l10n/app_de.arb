@@ -2035,5 +2035,8 @@
   "w91c2474b": "Angefragt in",
   "wf3c418d8": "Fixes werden angefragt in",
   "wfbf596eb": "Code von Uplink",
-  "wfc15e37f": "Der Ordner deines Checkouts von Uplink auf diesem Computer. Jeder Fix ist ein neuer Worktree in dessen Ordner .claude/worktrees."
+  "wfc15e37f": "Der Ordner deines Checkouts von Uplink auf diesem Computer. Jeder Fix ist ein neuer Worktree in dessen Ordner .claude/worktrees.",
+  "w07edc400": "Dieses Gerät erreicht dort kein Board.",
+  "w1b07cf29": "LoRa-Board",
+  "wa65d3e75": "Keins. Gib an, wo dein Meshtastic-Board ist, um per Funk zu senden, wenn nichts anderes durchkommt."
 }

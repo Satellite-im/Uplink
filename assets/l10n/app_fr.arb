@@ -2035,5 +2035,8 @@
   "w91c2474b": "Demandés dans",
   "wf3c418d8": "Les correctifs sont demandés dans",
   "wfbf596eb": "Code d'Uplink",
-  "wfc15e37f": "Le dossier de votre copie locale d'Uplink sur cet ordinateur. Chaque correctif est un nouveau worktree dans son dossier .claude/worktrees."
+  "wfc15e37f": "Le dossier de votre copie locale d'Uplink sur cet ordinateur. Chaque correctif est un nouveau worktree dans son dossier .claude/worktrees.",
+  "w07edc400": "Cet appareil ne peut pas atteindre de carte à cet endroit.",
+  "w1b07cf29": "Carte LoRa",
+  "wa65d3e75": "Aucune. Indique où se trouve ta carte Meshtastic pour envoyer par radio quand rien d'autre ne passe."
 }
