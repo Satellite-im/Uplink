@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.12.79+207
+version: 0.12.80+208
 
 environment:
   sdk: ^3.11.0
@@ -53,6 +53,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: false
+  # GPU shaders (FragmentProgram): the Ion Thruster name effect (lib/ui/ion_name.dart).
+  shaders:
+    - shaders/ion_name.frag
   assets:
     # Ghost.md's stylesheets, read by the token engine over Glacier's own (lib/main.dart).
     - assets/css/ink.css
@@ -82,6 +85,9 @@ flutter:
     - assets/cosmetics/banners/
     - assets/cosmetics/names/
     - assets/cosmetics/effects/
+    - assets/cosmetics/frames/
+    # The packs' pictures, shown as one is given (lib/ui/pack_gift.dart).
+    - assets/cosmetics/packs/
     # Every emoji with its names, keywords and skin tones, for the app's own picker (lib/emoji_data.dart; emojibase,
     # MIT, assets/emoji/LICENSE-emojibase).
     - assets/emoji/emoji.tsv

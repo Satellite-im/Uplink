@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/ui/nav_style.dart';
+import 'package:ghost_messaging/ui/pack_gift.dart' show packGiftSeenKey;
 import 'package:ghost_messaging/ui/profile.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 
@@ -33,6 +37,25 @@ void main() {
     final sheet = await loadSheet(tester);
     await pumpScreen(tester, sheet, const AppShell(), state, size: size);
   }
+
+  // Matt, 2026-11-30: the Space Station set: "the profile frame", then "the profile popup decoration".
+  testWidgets('wearing the Space Station set: the frame round your face and the frame round the card', (tester) async {
+    const station = Cosmetics(decoration: 'space-station', frame: 'space-station');
+    CosmeticArt.instance.reset({for (final k in [CosmeticKind.decoration, CosmeticKind.frame]) CosmeticCatalog.find(k, 'space-station')!.asset});
+    addTearDown(() => CosmeticArt.instance.reset());
+    await frame(tester, more: {'me_cosmetics': jsonEncode(station.toJson())});
+    await tester.tap(_key('rail-profile'));
+    // The frame's art is read off the main thread.
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_key('decoration-space-station'), findsOneWidget);
+    expect(_key('frame-space-station'), findsOneWidget);
+    if (autoUpdateGoldenFiles) await expectLater(find.byType(WidgetsApp), matchesGoldenFile('../build/space-station-look/profile-popup.png'));
+    await tester.tap(_key('rail-profile'));
+    await settle(tester);
+  });
 
   testWidgets('it stands just above Settings and wears how you are shown', (tester) async {
     await frame(tester);
@@ -120,6 +143,8 @@ void main() {
   });
 
   testWidgets('the badge beside your name is chosen from a list hung from it, and the card stays open', (tester) async {
+    // An alpha tester, already told of the Alpha pack (lib/ui/pack_gift.dart), so its gift doesn't open over the card.
+    state.setFlag(packGiftSeenKey(CosmeticPack.alpha), true);
     await frame(tester, more: {'me_special': 'founder,alpha'});
     await tester.tap(_key('rail-profile'));
     await settle(tester);

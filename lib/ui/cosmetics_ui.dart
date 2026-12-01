@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../kit/picture_decode.dart';
 import '../me/cosmetics.dart';
+import 'ion_name.dart';
 
 /// How a profile's cosmetics are drawn (lib/me/cosmetics.dart; GMFB-34). Each piece is its art where the build has it
 /// (assets/cosmetics/…), else a stand-in drawn here from its colours, so a profile dressed in a piece whose file is not
@@ -253,6 +254,8 @@ class _NameEffectTextState extends State<NameEffectText> with SingleTickerProvid
     final p = _piece;
     final plain = Text(widget.text, maxLines: widget.maxLines, overflow: TextOverflow.ellipsis, style: widget.style);
     if (p == null) return plain;
+    // The Ion Thruster draws itself (lib/ui/ion_name.dart).
+    if (p.style == NameStyle.thruster) return IonNameText(widget.text, key: ValueKey('name-${p.id}'), style: widget.style, maxLines: widget.maxLines);
     final a = p.accent, b = p.second ?? p.accent;
     if (p.style == NameStyle.glow) {
       return Text(
@@ -370,4 +373,115 @@ class _MotesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MotesPainter old) => old.v != v || old.piece != piece;
+}
+
+/// A frame round a profile card ([child]) (Matt, 2026-11-30: "the profile popup decoration"): the art
+/// (assets/cosmetics/frames/<id>.png) drawn over the card's edges and out past them, its rails along the card's
+/// edges. The art keeps its width's scale and its header, footer and fittings (a dish, a solar panel, frayed ends) are
+/// drawn as they are: only the runs of bare rail between them grow or shrink to the card's height. Draws nothing over a card where
+/// there is no piece, or no art yet.
+class CardFrame extends StatefulWidget {
+  const CardFrame({super.key, required this.id, required this.child});
+  final String id;
+  final Widget child;
+
+  // The art's own measures, in its 1024×1536 (the Space Station frame, profile_popup_frame.png): the card's inside
+  // (where no rail is), each rail's thickness, how far the fittings reach, and the runs of rows where both sides are
+  // bare rail (or none: the left rail begins a third of the way down, frayed, and the top one ends short, frayed too).
+  static const artW = 1024.0, inL = 165.0, inT = 183.0, inR = 830.0, inB = 1350.0;
+  static const railL = 37.0, railT = 34.0, railR = 37.0, railB = 38.0;
+  static const outL = 76.0, outT = 128.0, outR = 1015.0, outB = 1422.0;
+  static const bare = [(330.0, 490.0), (578.0, 625.0), (890.0, 1087.0), (1213.0, 1295.0)];
+
+  // The art's x and y of the card's edges: half a rail out from its inside.
+  static const cardL = inL - railL / 2, cardT = inT - railT / 2, cardR = inR + railR / 2, cardB = inB + railB / 2;
+
+  /// How far the frame reaches past the card on each side, for a card [width] wide: left, top, right, bottom.
+  static EdgeInsets reach(double width) {
+    final s = width / (cardR - cardL);
+    return EdgeInsets.fromLTRB((cardL - outL) * s, (cardT - outT) * s, (outR - cardR) * s, (outB - cardB) * s);
+  }
+
+  @override
+  State<CardFrame> createState() => _CardFrameState();
+}
+
+class _CardFrameState extends State<CardFrame> {
+  ui.Image? _image;
+  String? _for;
+
+  void _load(String asset) {
+    if (_for == asset) return;
+    _for = asset;
+    rootBundle.load(asset).then((data) => ui.instantiateImageCodec(data.buffer.asUint8List())).then((codec) => codec.getNextFrame()).then((f) {
+      if (mounted && _for == asset) setState(() => _image = f.image);
+    }, onError: (Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final piece = CosmeticCatalog.find(CosmeticKind.frame, widget.id);
+    if (piece == null) return widget.child;
+    return ListenableBuilder(
+      listenable: CosmeticArt.instance,
+      builder: (context, _) {
+        if (!CosmeticArt.instance.has(piece)) return widget.child;
+        _load(piece.asset);
+        final image = _image;
+        return Stack(clipBehavior: Clip.none, children: [
+          widget.child,
+          if (image != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(key: ValueKey('frame-${piece.id}'), painter: _FramePainter(image)))),
+        ]);
+      },
+    );
+  }
+}
+
+class _FramePainter extends CustomPainter {
+  _FramePainter(this.image);
+  final ui.Image image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const f = CardFrame.artW;
+    final k = image.width / f; // the asset's pixels to the art's
+    final s = size.width / (CardFrame.cardR - CardFrame.cardL);
+    final artH = image.height / k;
+    final x0 = -CardFrame.cardL * s, w = f * s;
+    // The art's rows as runs, each drawn at the width's scale but the bare ones, which share what the card's height
+    // asks beyond (or short of) the art's own between the card's top and bottom edges.
+    final runs = <(double, double, bool)>[];
+    var y = 0.0;
+    for (final (a, b) in CardFrame.bare) {
+      if (a > y) runs.add((y, a, false));
+      runs.add((a, b, true));
+      y = b;
+    }
+    runs.add((y, artH, false));
+    final bareH = CardFrame.bare.fold(0.0, (n, r) => n + r.$2 - r.$1);
+    final natural = (CardFrame.cardB - CardFrame.cardT) * s;
+    // How much each bare row is drawn: the card's extra height spread over them; where the card is so short that
+    // they would go below nothing, everything between the top and bottom is squeezed alike instead.
+    var bareScale = (bareH * s + size.height - natural) / (bareH * s);
+    var squeeze = 1.0;
+    if (bareScale < 0.15) {
+      bareScale = 0.15;
+      final fixedInside = natural - bareH * s;
+      squeeze = (size.height - bareH * s * bareScale) / fixedInside;
+    }
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..isAntiAlias = true;
+    // Placed so the card's top edge in the art lands on the card's top.
+    double dy = -CardFrame.cardT * s;
+    for (final (a, b, isBare) in runs) {
+      final inside = a >= CardFrame.cardT && b <= CardFrame.cardB;
+      final h = (b - a) * s * (isBare ? bareScale : (inside ? squeeze : 1));
+      canvas.drawImageRect(image, Rect.fromLTRB(0, a * k, image.width.toDouble(), b * k), Rect.fromLTWH(x0, dy, w, h), paint);
+      dy += h;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter old) => old.image != image;
 }

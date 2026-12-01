@@ -534,8 +534,9 @@ class _ProfileCardState extends State<_ProfileCard> {
       ),
     ]);
     // Their profile effect drifting over the whole card, never in the way of a touch.
-    if (dress.effect.isEmpty) return body;
-    return Stack(children: [body, Positioned.fill(child: ProfileEffectLayer(key: const ValueKey('profile-effect'), id: dress.effect))]);
+    // Their frame round the card (lib/ui/cosmetics_ui.dart), where they wear one.
+    if (dress.effect.isEmpty) return CardFrame(id: dress.frame, child: body);
+    return CardFrame(id: dress.frame, child: Stack(children: [body, Positioned.fill(child: ProfileEffectLayer(key: const ValueKey('profile-effect'), id: dress.effect))]));
   }
 }
 

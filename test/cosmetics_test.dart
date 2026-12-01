@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -59,10 +60,14 @@ void main() {
       const c = Cosmetics(banner: 'aurora', name: 'flame');
       expect(c.toJson(), {'bn': 'aurora', 'ne': 'flame'});
       expect(Cosmetics.fromJson(c.toJson()), c);
-      // The decoration, the border and the profile effect are not worn any more (Matt, 2026-11-25: "remove the profile
-      // decoration, the profile border and the profile effect"): not sent, and not read from a build that sends them.
-      expect(const Cosmetics(decoration: 'cat-ears', border: 'neon-tube', effect: 'embers', banner: 'aurora').toJson(), {'bn': 'aurora'});
-      expect(Cosmetics.fromJson({'d': 'cat-ears', 'r': 'neon-tube', 'pe': 'embers', 'ne': 'flame'}), const Cosmetics(name: 'flame'));
+      // The border and the profile effect are not worn any more (Matt, 2026-11-25: "remove the profile decoration, the
+      // profile border and the profile effect"): not sent, and not read from a build that sends them. The decoration is
+      // worn again since the Space Station set (2026-11-30), with its frame round the card.
+      expect(const Cosmetics(decoration: 'space-station', border: 'neon-tube', effect: 'embers', banner: 'aurora').toJson(), {'d': 'space-station', 'bn': 'aurora'});
+      expect(Cosmetics.fromJson({'d': 'space-station', 'r': 'neon-tube', 'pe': 'embers', 'ne': 'flame'}), const Cosmetics(decoration: 'space-station', name: 'flame'));
+      const station = Cosmetics(decoration: 'space-station', frame: 'space-station');
+      expect(station.toJson(), {'d': 'space-station', 'fr': 'space-station'});
+      expect(Cosmetics.fromJson(station.toJson()), station);
       expect(Cosmetics.none.toJson(), isEmpty);
       expect(Cosmetics.fromJson(null), isNull, reason: 'a build from before says nothing');
     });
@@ -84,24 +89,27 @@ void main() {
       expect(Buddy(username: 'maya', id: _maya, key: 'k').toJson().containsKey('cx'), isFalse, reason: 'nothing worn, nothing kept');
     });
 
-    test('the catalog has the forty pieces asked of Lovart and the Uplink pack, each with its file name, and the app\'s own name effects', () {
-      expect(CosmeticCatalog.all.where((c) => !c.coded), hasLength(42));
+    test('the catalog has the Space Station set, the pieces asked of Lovart, each with its file name, and the app\'s own name effects', () {
+      expect(CosmeticCatalog.all.where((c) => !c.coded), hasLength(31));
       expect({for (final k in CosmeticKind.values) k: CosmeticCatalog.of(k).where((c) => !c.coded).length},
-          {CosmeticKind.decoration: 13, CosmeticKind.border: 8, CosmeticKind.banner: 10, CosmeticKind.name: 6, CosmeticKind.effect: 5});
-      expect(CosmeticCatalog.of(CosmeticKind.decoration).first.id, 'ghost-ring', reason: 'the Uplink pack first');
+          {CosmeticKind.decoration: 1, CosmeticKind.border: 8, CosmeticKind.banner: 10, CosmeticKind.name: 6, CosmeticKind.effect: 5, CosmeticKind.frame: 1});
+      for (final k in [CosmeticKind.decoration, CosmeticKind.frame]) {
+        expect(CosmeticCatalog.of(k).single.id, 'space-station');
+        expect(File(CosmeticCatalog.of(k).single.asset).existsSync(), isTrue, reason: '$k\'s art is in the build');
+      }
       expect(CosmeticCatalog.of(CosmeticKind.effect).first.id, 'haunted');
-      expect(CosmeticCatalog.find(CosmeticKind.decoration, 'wisp-halo')!.asset, 'assets/cosmetics/decorations/wisp-halo.png');
+      expect(CosmeticCatalog.find(CosmeticKind.frame, 'space-station')!.asset, 'assets/cosmetics/frames/space-station.png');
       expect(CosmeticCatalog.all.where((c) => c.coded).map((c) => c.id), containsAll(['shimmer', 'rainbow', 'spectral-glow']));
       expect(CosmeticCatalog.all.map((c) => '${c.kind}/${c.id}').toSet(), hasLength(CosmeticCatalog.all.length), reason: 'no id twice in a kind');
     });
   });
 
   test('a piece that moves is drawn from its animation, and from its still where motion is off', () {
-    final ring = CosmeticCatalog.find(CosmeticKind.decoration, 'ghost-ring')!;
+    final ring = CosmeticCatalog.find(CosmeticKind.decoration, 'space-station')!;
     final art = CosmeticArt.instance;
     art.reset({ring.asset, ring.animated});
-    expect(art.artOf(ring, moving: true), 'assets/cosmetics/decorations/ghost-ring.webp');
-    expect(art.artOf(ring, moving: false), 'assets/cosmetics/decorations/ghost-ring.png');
+    expect(art.artOf(ring, moving: true), 'assets/cosmetics/decorations/space-station.webp');
+    expect(art.artOf(ring, moving: false), 'assets/cosmetics/decorations/space-station.png');
     art.reset({ring.animated});
     expect(art.artOf(ring, moving: false), ring.animated, reason: 'no still: the animation, which Flutter draws still');
     art.reset(const {});
@@ -158,7 +166,10 @@ void main() {
         expect(find.byKey(const ValueKey('decoration-frost-crystals')), findsNothing);
         expect(find.byKey(const ValueKey('look-banner')), findsOneWidget);
         expect(find.byKey(const ValueKey('look-name')), findsOneWidget);
-        for (final gone in ['look-decoration', 'look-border', 'look-effect']) {
+        for (final kind in ['look-decoration', 'look-frame']) {
+          expect(find.byKey(ValueKey(kind)), findsOneWidget, reason: kind);
+        }
+        for (final gone in ['look-border', 'look-effect']) {
           expect(find.byKey(ValueKey(gone)), findsNothing, reason: gone);
         }
         expect(find.byType(BadgeSection), findsOneWidget, reason: 'the badge is chosen on the profile page');

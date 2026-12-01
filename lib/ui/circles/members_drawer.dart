@@ -357,7 +357,9 @@ class CircleMembersAside extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Members'.t,
-      child: bevel ? Bevel(child: body) : ColoredBox(key: const ValueKey('circle-members-aside'), color: t.color('app-paper-2'), child: body),
+      // On a dark look, the page's own black rather than a grey (Matt, 2026-11-30: "keep the members aside with the black
+      // background on dark mode instead of the gray background"); on a light one, the paper a shade off the page.
+      child: bevel ? Bevel(child: body) : ColoredBox(key: const ValueKey('circle-members-aside'), color: t.color(t.isDark ? 'glacier-bg' : 'app-paper-2'), child: body),
     );
   }
 }

@@ -61,7 +61,8 @@ void main() {
     final h = await SpaceHarness.load(tester);
     final typing = Typing();
     const chat = 'room:friday';
-    const writingAs = SizedBox(key: ValueKey('writing-as'), width: 120, height: 20);
+    // As "Writing as" is drawn (lib/ui/circles/blend_ui.dart): a row aligned to the start of all the width it is given.
+    const writingAs = Align(alignment: AlignmentDirectional.centerStart, child: SizedBox(key: ValueKey('writing-as'), width: 120, height: 20));
     await h.shoot(
       tester,
       GhostPage(
@@ -81,6 +82,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Maya is typing…'), findsOneWidget);
     expect(endGap(find.byKey(const ValueKey('writing-as'))), lessThan(10), reason: 'slid to the end');
+    // The words and the chip side by side, never over each other.
+    expect(tester.getRect(find.byKey(const ValueKey('typing-words'))).right, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('writing-as'))).left));
 
     typing.heard(chat, 's', on: true);
     await tester.pump();

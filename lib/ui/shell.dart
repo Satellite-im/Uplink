@@ -7,6 +7,7 @@ import 'add_me.dart' show askToAdd;
 import '../circles/invite_word.dart';
 import '../invites/invite_relay.dart' show InviteRelayError;
 import 'whats_new.dart' show showWhatsNewIfUpdated;
+import 'pack_gift.dart' show showPackGiftsIfDue;
 import 'circles/blend_invite.dart' show openBlendInvite;
 import 'circles/alpha_invite.dart' show AlphaInviteBanner;
 import 'username_prompt.dart' show maybePromptUsername;
@@ -66,6 +67,7 @@ import 'nav_style.dart';
 import 'settings.dart';
 import 'settings_shortcuts.dart' show KeyRecorder;
 import 'settings_panes.dart' show settingsGroupLabel, settingsSections;
+import 'swipe_back.dart';
 import 'thread.dart';
 import '../keys.dart';
 import '../inbox/inbox.dart';
@@ -391,9 +393,15 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     });
     // What's new, once after an update (Matt, 2026-11-19: "Implement a changelog that pops up ever time a new update is
     // released with release notes"): a moment after the frame is up, over it.
-    Future<void>.delayed(const Duration(milliseconds: 600), () {
-      if (mounted) unawaited(showWhatsNewIfUpdated(context));
+    // Then a cosmetic pack given to this person, once (lib/ui/pack_gift.dart; Matt, 2026-11-30: the Alpha pack for the
+    // alpha testers), and again whenever the badges that give one arrive later from the relay.
+    Future<void>.delayed(const Duration(milliseconds: 600), () async {
+      if (!mounted) return;
+      await showWhatsNewIfUpdated(context);
+      _packsReady = true;
+      _packGifts();
     });
+    Me.instance.addListener(_packGifts);
     // The circles' invite words this device may change, claimed again so the relay keeps them (it lets one go a year
     // after it was last set; lib/circles/invite_word.dart): once the hub is likely reached.
     _renewWords = Timer(const Duration(seconds: 30), () {
@@ -677,6 +685,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   @override
   void dispose() {
+    Me.instance.removeListener(_packGifts);
     FriendCalls.instance.ended.removeListener(_callEnded);
     _ringActions?.cancel();
     unawaited(_names?.cancel());
@@ -701,25 +710,50 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   }
 
   /// The pane's route for [page], arriving as [_arrive] says.
-  PageRouteBuilder<void> _route(Widget page) => PageRouteBuilder<void>(
+  /// Over the list it can be swiped back off it (lib/ui/swipe_back.dart).
+  PageRouteBuilder<void> _route(Widget page) => SwipeBackRoute<void>(
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (context, _, _) => _PanePage(child: page),
         transitionsBuilder: _arrive,
+        swipeable: _overList,
+      );
+
+  /// Whether a page is over the list, where a finger can pull it off (SwipeBackRoute), rather than beside it.
+  static bool _overList(BuildContext context) => !AppShell.wideOf(context);
+
+  /// [a] on its curves as a page comes and goes; straight while a finger is pulling it, so it stays under the finger,
+  /// and on until it settles (SwipeBackRoute.swiping).
+  static Animation<double> _slid(BuildContext context, Animation<double> a) {
+    final route = ModalRoute.of(context);
+    if (route is SwipeBackRoute && route.swiping) return a;
+    return CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+  }
+
+  /// A page slid in from the window's end, as a phone's pages are.
+  static Widget _slide(BuildContext context, Animation<double> a, Animation<double> _, Widget child) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(_slid(context, a)),
+        child: child,
       );
 
   /// How a page arrives. Beside the list a page takes the place of the last one, so it fades in; over the list it
   /// slides across it, as a phone's pages do.
-  static Widget _arrive(BuildContext context, Animation<double> a, Animation<double> _, Widget child) => AppShell.wideOf(context)
+  static Widget _arrive(BuildContext context, Animation<double> a, Animation<double> b, Widget child) => AppShell.wideOf(context)
       ? FadeTransition(opacity: CurvedAnimation(parent: a, curve: const Interval(0, 0.55)), child: child)
-      : SlideTransition(
-          position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
-          child: child,
-        );
+      : _slide(context, a, b, child);
 
   /// Opens [page] in the pane, in place of whatever was there. [thread] is the conversation it is, for the list to
   /// mark; [showing] is the pill's ring it is ('new', 'contacts', 'settings'), for the pill to fill; [section] is
   /// the section of Settings it is, for Settings' list to mark.
+  /// Whether what's new has been shown (or wasn't due), so a pack's gift never opens over it.
+  bool _packsReady = false;
+
+  /// Says a cosmetic pack this person has and hasn't been told of: Customize opens Profile, where Look puts it on.
+  void _packGifts() {
+    if (!mounted || !_packsReady) return;
+    unawaited(showPackGiftsIfDue(context, customize: () => show(const ProfileScreen(), showing: 'profile')));
+  }
+
   void show(Widget page, {int? thread, String? showing, String? section}) {
     final nav = _pane.currentState;
     if (nav == null) {
@@ -804,7 +838,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       return;
     }
     if (!settingsOpen) {
-      final route = PageRouteBuilder<void>(
+      final route = SwipeBackRoute<void>(
+        swipeable: _overList,
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (context, _, _) => const SettingsScreen(key: ValueKey('settings')),
@@ -871,14 +906,12 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     // them. A phone coming from its conversations keeps the slide, as its other pages have.
     final atOnce = _wide || _circle != null;
     side.popUntil((r) => r.isFirst);
-    final route = PageRouteBuilder<void>(
+    final route = SwipeBackRoute<void>(
+      swipeable: _overList,
       transitionDuration: atOnce ? Duration.zero : const Duration(milliseconds: 200),
       reverseTransitionDuration: _wide ? Duration.zero : const Duration(milliseconds: 160),
       pageBuilder: (context, _, _) => CircleScreen(key: ValueKey('circle-${circle.seed}'), seed: circle.seed),
-      transitionsBuilder: (context, a, _, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
-        child: child,
-      ),
+      transitionsBuilder: _slide,
     );
     setState(() {
       _circle = route;
@@ -1021,7 +1054,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     }
     if (settingsOpen) closeSettings();
     if (!marketOpen) {
-      final route = PageRouteBuilder<void>(
+      final route = SwipeBackRoute<void>(
+        swipeable: _overList,
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (context, _, _) => const MarketplaceScreen(key: ValueKey('marketplace')),
@@ -1119,17 +1153,15 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         if (id == 'archive' && _archivedOpen && !settingsOpen && !selectAll) return;
         side.popUntil((r) => r.isFirst);
         if (id != 'archive') return;
-        final route = PageRouteBuilder<void>(
+        final route = SwipeBackRoute<void>(
+          swipeable: _overList,
           transitionDuration: const Duration(milliseconds: 200),
           reverseTransitionDuration: const Duration(milliseconds: 160),
           pageBuilder: (context, _, _) => ConversationsScreen(archived: true, selectAll: selectAll),
           // Slid in, not faded: a fading page is drawn apart and laid over the list under it on every frame (an
           // emulator's pass over every page, 2026-11-17: 11 to 17 ms a frame opening an empty Archive, where every
           // other page drew in 2 to 3).
-          transitionsBuilder: (context, a, _, child) => SlideTransition(
-            position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
-            child: child,
-          ),
+          transitionsBuilder: _slide,
         );
         setState(() => _archive = route);
         side.push(route);

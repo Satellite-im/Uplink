@@ -132,7 +132,8 @@ class _ProfileBubbleState extends State<ProfileBubble> {
             ),
           ),
           child: _open
-              ? ConstrainedBox(
+              // Your frame round the card (lib/ui/cosmetics_ui.dart), where you wear one: out past it, never cut.
+              ? CardFrame(id: me.cosmetics.frame, child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: math.max(t.lenOf('12rem'), screen.height - t.space(8))),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(t.radius('lg')),
@@ -148,7 +149,7 @@ class _ProfileBubbleState extends State<ProfileBubble> {
                       ),
                     ),
                   ),
-                )
+                ))
               : const SizedBox.shrink(),
         );
       },
@@ -272,8 +273,9 @@ class _PeekState extends State<_Peek> {
                 ),
               ),
               PositionedDirectional(
-                end: t.space(2),
-                top: t.space(2),
+                // Clear of a frame's corner piece where one is worn (its header's plate sits over the top right).
+                end: dress.frame.isEmpty ? t.space(2) : t.space(10),
+                top: dress.frame.isEmpty ? t.space(2) : t.space(4),
                 child: GlacierPressable(
                   key: const ValueKey('profile-peek-banner-change'),
                   onPressed: () => setState(() => _banners = !_banners),

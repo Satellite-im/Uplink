@@ -194,14 +194,21 @@ class TypingLine extends StatelessWidget {
                   padding: EdgeInsetsDirectional.only(start: t.space(1), end: t.space(1), bottom: trailing == null ? t.space(1) : 0),
                   child: Stack(alignment: AlignmentDirectional.centerStart, children: [
                     // Nothing in the words' place while nobody types, so a [trailing] that draws nothing takes no room.
-                    AnimatedOpacity(duration: move, opacity: on ? 1 : 0, child: on ? line : const SizedBox.shrink()),
+                    AnimatedOpacity(
+                      duration: move,
+                      opacity: on ? 1 : 0,
+                      // Beside [trailing], the words keep to the line's first half or so, so the two never overlap.
+                      child: on ? (trailing == null ? line : FractionallySizedBox(widthFactor: 0.55, alignment: AlignmentDirectional.centerStart, child: Align(alignment: AlignmentDirectional.centerStart, child: line))) : const SizedBox.shrink(),
+                    ),
                     if (trailing != null)
                       AnimatedAlign(
                         key: const ValueKey('typing-trailing'),
                         duration: move,
                         curve: Curves.easeOutCubic,
                         alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-                        child: trailing,
+                        // As wide as what it draws: a [trailing] that fills the width (a row aligned within it, as
+                        // "Writing as" is) would otherwise have nowhere to slide.
+                        child: IntrinsicWidth(child: trailing),
                       ),
                   ]),
                 ),

@@ -33,6 +33,8 @@ class CosmeticsSection extends StatelessWidget {
           description: const Tr('Dress your profile. Friends and people in your spaces see it on your profile card.'),
           children: [
             SettingRowBox(child: _Preview(cosmetics: c, name: me.shownName, picture: me.pictureOwn, banner: me.banner)),
+            // Every kind a profile wears, always: one whose pieces are all in packs this person hasn't been given shows
+            // them locked, so a pack can add frames, borders and name effects that everyone sees.
             for (final kind in CosmeticKind.worn)
               SettingRow(
                 key: ValueKey('look-${kind.name}'),
@@ -63,6 +65,7 @@ LucideIcon _iconOf(CosmeticKind kind) => switch (kind) {
       CosmeticKind.banner => Lucide.image,
       CosmeticKind.name => Lucide.type,
       CosmeticKind.effect => Lucide.flame,
+      CosmeticKind.frame => Lucide.squareDashed,
     };
 
 /// Puts [c] on: kept, told to friends and said again in every space.
@@ -153,7 +156,9 @@ class CosmeticPickerScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: me,
         builder: (context, _) {
-          final pieces = CosmeticCatalog.of(kind);
+          // Every piece anyone may wear and those of the packs this person has been given, the packs' first; then the
+          // pieces of packs they haven't, locked.
+          final pieces = CosmeticCatalog.listed(kind, me.special);
           final wide = kind == CosmeticKind.banner || kind == CosmeticKind.name;
           // A banner can be a picture of your own (GMFB-34), its tile after None; not in a browser, which can't choose
           // a picture yet. While one is worn no ready-made banner is ringed: pressing one takes its place.
@@ -183,12 +188,16 @@ class CosmeticPickerScreen extends StatelessWidget {
               }
               final piece = i == 0 ? null : pieces[i - 1 - own];
               final id = piece?.id ?? '';
+              final locked = piece?.pack != null && !piece!.pack!.heldBy(me.special);
               return _Tile(
                 key: ValueKey('piece-${id.isEmpty ? 'none' : id}'),
                 kind: kind,
                 piece: piece,
                 worn: worn == id,
-                onPick: () => kind == CosmeticKind.banner ? wearBanner(id) : wear(me.cosmetics.withKind(kind, id)),
+                locked: locked ? piece.pack : null,
+                onPick: locked
+                    ? () => toast(context, 'Part of the {pack}. It isn\'t yours yet.'.tf({'pack': piece.pack!.label}))
+                    : () => kind == CosmeticKind.banner ? wearBanner(id) : wear(me.cosmetics.withKind(kind, id)),
               );
             },
           );
@@ -200,9 +209,12 @@ class CosmeticPickerScreen extends StatelessWidget {
 
 /// One tile: the piece as it would look worn alone on your own face, name or card (None: a ban sign), its name under.
 class _Tile extends StatelessWidget {
-  const _Tile({super.key, required this.kind, required this.piece, required this.worn, required this.onPick, this.label, this.show});
+  const _Tile({super.key, required this.kind, required this.piece, required this.worn, required this.onPick, this.label, this.show, this.locked});
   final CosmeticKind kind;
   final Cosmetic? piece;
+
+  /// The pack it is in, where this person hasn't been given it: drawn faded, with a lock and the pack's name.
+  final CosmeticPack? locked;
 
   /// For a tile that is not a piece (a banner picture of your own): what it is called and what it shows.
   final String? label;
@@ -227,15 +239,24 @@ class _Tile extends StatelessWidget {
         CosmeticKind.decoration || CosmeticKind.border => Center(child: DressedFace(size: face, cosmetics: just, face: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: face))),
         CosmeticKind.banner => ClipRRect(borderRadius: BorderRadius.circular(t.radius('md')), child: CosmeticBanner(id: p.id, fallback: const SizedBox.shrink())),
         CosmeticKind.name => Center(child: NameEffectText(me.shownName.isEmpty ? p.label : me.shownName, id: p.id, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: t.color('app-ink')))),
+        // A small card in the frame, the whole of it shown in the tile.
+        CosmeticKind.frame => Center(child: FittedBox(child: _FramedCard(id: p.id))),
         CosmeticKind.effect => ClipRRect(
             borderRadius: BorderRadius.circular(t.radius('md')),
             child: Stack(children: [Positioned.fill(child: ColoredBox(color: t.color('app-paper-3'))), Positioned.fill(child: ProfileEffectLayer(id: p.id))]),
           ),
       };
     }
+    final lock = locked;
+    if (lock != null) {
+      show = Stack(children: [
+        Positioned.fill(child: Opacity(opacity: 0.4, child: show)),
+        PositionedDirectional(top: 0, end: 0, child: AppIcon(Lucide.lock, size: 14, color: t.color('app-ink-2'))),
+      ]);
+    }
     return GlacierPressable(
       onPressed: onPick,
-      semanticLabel: '${label ?? p?.label ?? 'None'}${worn ? ', worn' : ''}',
+      semanticLabel: '${label ?? p?.label ?? 'None'}${worn ? ', worn' : ''}${lock != null ? ', ${lock.label}' : ''}',
       builder: (context, state) => Container(
         padding: EdgeInsets.all(t.space(2)),
         decoration: BoxDecoration(
@@ -247,7 +268,27 @@ class _Tile extends StatelessWidget {
           Expanded(child: show),
           SizedBox(height: t.space(1)),
           Text(label ?? p?.label ?? 'None', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: worn ? 'bold' : 'medium', color: t.color('app-ink-2'))),
+          if (lock != null) Text(lock.short, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
         ]),
+      ),
+    );
+  }
+}
+
+/// A plain card [CardFrame] puts frame [id] round, with room for all of it, for a tile.
+class _FramedCard extends StatelessWidget {
+  const _FramedCard({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    const w = 160.0, h = 200.0;
+    return Padding(
+      padding: CardFrame.reach(w),
+      child: CardFrame(
+        id: id,
+        child: Container(width: w, height: h, decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('lg')))),
       ),
     );
   }

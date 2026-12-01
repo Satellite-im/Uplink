@@ -1,0 +1,140 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/me/cosmetics.dart';
+import 'package:ghost_messaging/me/me.dart';
+import 'package:ghost_messaging/ui/common.dart' show GhostPage;
+import 'package:ghost_messaging/ui/cosmetics_ui.dart';
+import 'package:ghost_messaging/ui/ion_name.dart';
+import 'package:ghost_messaging/ui/pack_gift.dart';
+
+import 'support/space_call_harness.dart';
+
+// The Ion Thruster name effect and the Alpha cosmetic pack it comes in (lib/ui/ion_name.dart, lib/ui/pack_gift.dart;
+// Matt, 2026-11-30: "build ion bare into the app it will be given to the users that have the alpha cosmetic pack make
+// sure they're performant as well since they'll be rendered quite a bit", then "users ... see a popup when they update
+// if they're an alpha user that states that they've been gifted the alpha cosmetic pack ... with a "customize" button").
+
+Finder _key(String k) => find.byKey(ValueKey(k));
+
+void main() {
+  tearDown(() {
+    Me.instance.seedSouls(0);
+    ionRastersClear();
+  });
+
+  test('the Alpha pack: its pieces are offered to alpha testers alone, first; anyone else is offered the rest', () {
+    final alphaNames = CosmeticCatalog.offered(CosmeticKind.name, const ['alpha']);
+    expect(alphaNames.first.id, 'ion-thruster', reason: 'the pack\'s first');
+    expect(alphaNames.length, CosmeticCatalog.of(CosmeticKind.name).length);
+    final others = CosmeticCatalog.offered(CosmeticKind.name, const ['bughunter']);
+    expect(others.map((c) => c.id), isNot(contains('ion-thruster')));
+    expect(others, hasLength(CosmeticCatalog.of(CosmeticKind.name).length - 1));
+    for (final k in [CosmeticKind.decoration, CosmeticKind.frame]) {
+      expect(CosmeticCatalog.offered(k, const []), isEmpty, reason: '$k is the pack\'s alone');
+      expect(CosmeticCatalog.offered(k, const ['alpha']).single.id, 'space-station');
+    }
+    // The picker lists the pack's pieces to everyone, locked where the pack isn't theirs: last, never first.
+    expect(CosmeticCatalog.listed(CosmeticKind.name, const []).last.id, 'ion-thruster');
+    expect(CosmeticCatalog.listed(CosmeticKind.frame, const []).single.id, 'space-station');
+    expect(CosmeticCatalog.listed(CosmeticKind.name, const ['alpha']).first.id, 'ion-thruster');
+    expect(CosmeticKind.decoration.label, 'Profile picture border');
+    expect(CosmeticPack.of(const ['alpha', 'team']), [CosmeticPack.alpha]);
+    expect(CosmeticPack.of(const ['team']), isEmpty);
+    final ion = CosmeticCatalog.find(CosmeticKind.name, 'ion-thruster')!;
+    expect((ion.style, ion.coded, ion.pack), (NameStyle.thruster, true, CosmeticPack.alpha), reason: 'drawn by the app, no art to load');
+    // Worn and sent like any name effect.
+    expect(Cosmetics.fromJson(const Cosmetics(name: 'ion-thruster').toJson())!.name, 'ion-thruster');
+  });
+
+  testWidgets('the name with its plume: room kept for it, read as the name, one picture of a name however often it shows', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    const style = TextStyle(fontSize: 20, fontWeight: FontWeight.w800);
+    await h.shoot(
+      tester,
+      GhostPage(
+        title: 'Messages',
+        body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < 6; i++) const NameEffectText('Watney', id: 'ion-thruster', style: style),
+          const NameEffectText('Lewis', id: 'ion-thruster', style: style),
+        ]),
+      ),
+      'ion-name',
+    );
+    expect(_key('name-ion-thruster'), findsNWidgets(7));
+    expect(find.byKey(const ValueKey('ion-name')), findsNWidgets(7));
+    // Read as the name, and as wide as it and the room kept for its plume.
+    expect(find.text('Watney'), findsNWidgets(6));
+    final text = tester.getSize(find.text('Watney').first), whole = tester.getSize(_key('name-ion-thruster').first);
+    expect(whole.width, closeTo(text.width + IonNameText.roomOf(style, TextScaler.noScaling), 0.5));
+    expect(IonNameText.plumeOf(style, TextScaler.noScaling), greaterThan(IonNameText.roomOf(style, TextScaler.noScaling)), reason: 'its tail runs over what follows');
+    // Six of one name and one of another: two pictures drawn, not seven.
+    expect(ionRastersKept(), 2);
+    // One clock for all of them, running while they show and stopped once they go.
+    expect(IonClock.instance.users, 7);
+    final before = IonClock.instance.seconds;
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(IonClock.instance.seconds, greaterThan(before));
+    await tester.pumpWidget(const SizedBox());
+    expect(IonClock.instance.users, 0);
+  });
+
+  testWidgets('where motion is turned down it stands still: no clock runs for it', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    await h.shoot(
+      tester,
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: GhostPage(title: 'Messages', body: Center(child: NameEffectText('Watney', id: 'ion-thruster', style: TextStyle(fontSize: 20)))),
+      ),
+      'ion-name-still',
+    );
+    expect(find.byKey(const ValueKey('ion-name')), findsOneWidget);
+    expect(IonClock.instance.users, 0);
+  });
+
+  testWidgets('an alpha tester is told of the pack once, with its picture; Customize opens where it is put on', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    var customized = 0;
+    late BuildContext ctx;
+    await h.shoot(tester, GhostPage(title: 'Messages', body: Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox.expand();
+    })), 'pack-gift-none');
+    final app = AppState.of(ctx);
+    // Not an alpha tester: nothing.
+    Me.instance.seedSouls(0, ['bughunter']);
+    await showPackGiftsIfDue(ctx, customize: () => customized++);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_key('pack-gift-alpha'), findsNothing);
+    expect(app.flag(packGiftSeenKey(CosmeticPack.alpha), fallback: false), isFalse);
+    // An alpha tester: the gift, its picture and Customize.
+    Me.instance.seedSouls(0, ['alpha']);
+    final shown = showPackGiftsIfDue(ctx, customize: () => customized++);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_key('pack-gift-alpha'), findsOneWidget);
+    expect(find.text('You\'ve been gifted the Alpha cosmetic pack'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == CosmeticPack.alpha.picture), findsOneWidget);
+    expect(app.flag(packGiftSeenKey(CosmeticPack.alpha), fallback: false), isTrue, reason: 'kept as said');
+    if (autoUpdateGoldenFiles) {
+      // Pictures decode off the test's clock: the pack's, read before the picture is taken.
+      final img = tester.widget<Image>(find.byWidgetPredicate((w) => w is Image && w.image is AssetImage));
+      await tester.runAsync(() => precacheImage(img.image, tester.element(find.byWidget(img))));
+      await tester.pump(const Duration(milliseconds: 50));
+      await expectLater(find.byType(WidgetsApp), matchesGoldenFile('../build/space-station-look/pack-gift.png'));
+    }
+    await tester.tap(find.text('Customize'));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await shown;
+    expect(customized, 1);
+    // Once only.
+    await showPackGiftsIfDue(ctx, customize: () => customized++);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_key('pack-gift-alpha'), findsNothing);
+    app.setFlag(packGiftSeenKey(CosmeticPack.alpha), false);
+  });
+}

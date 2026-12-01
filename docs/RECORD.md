@@ -33,6 +33,35 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The Alpha cosmetic pack and the Ion Thruster** (0.12.80, 2026-11-30; Matt: "build ion bare into the app it will be
+  given to the users that have the alpha cosmetic pack make sure they're performant as well since they'll be rendered
+  quite a bit", then "users ... see a popup when they update if they're an alpha user that states that they've been
+  gifted the alpha cosmetic pack ... with a "customize" button", and "make sure all the customization options are
+  available ... and name effects can be extended with gift packs").
+  - **Packs** (`lib/me/cosmetics.dart`, `CosmeticPack`): a piece may belong to a pack, given by a special badge
+    (`alpha`: the Alpha tester badge). `CosmeticCatalog.offered` is what someone may put on (their packs' pieces first);
+    `listed` adds the pieces of packs they lack, shown locked in the picker with the pack's name. Profile › Look always
+    shows every worn kind: Profile picture border (the decoration, renamed), Profile frame, Banner, Name effect. A piece
+    worn is drawn for everyone, pack or not; the gate is the picker's. A new pack is a new `CosmeticPack` value and
+    pieces naming it.
+  - **The Alpha pack**: the Space Station profile picture border and profile frame, and the Ion Thruster name effect.
+  - **The gift** (`lib/ui/pack_gift.dart`): once per pack per device (`pack_gift_<badge>`), after what's new or as the
+    badge arrives later (`AppShell._packGifts`, on Me's changes), a sheet with the pack's picture
+    (`assets/cosmetics/packs/alpha.jpg`, from ~/Desktop/Alpha Cosmetic Pack · 宣传图 v4.png), what it holds, Customize
+    (Profile) and Later.
+  - **Ion Thruster** (`lib/ui/ion_name.dart`, `shaders/ion_name.frag`, `NameStyle.thruster`): a blue ion plume off the
+    last letter from a white-hot point, shock diamonds, pale blue sparks, the name lit from ink to the flame's blue
+    towards its end, and a heat haze faint over the name and strongest by the flame. Prototyped on a preview page
+    (claude.ai artifact "Station Name Effects") among fourteen effects and six thruster versions; Matt chose the bare
+    one. For speed: the app's first GPU shader draws all of it in one pass from the time alone (nothing kept between
+    frames, plume and sparks skipped left of the flame); the lit name is drawn once into a picture and kept (96 most
+    recent, shared by every place a name shows at a size); one `IonClock` at 30 frames a second runs only while a name
+    is shown; each name repaints in its own RepaintBoundary; still where motion is turned down; a plain canvas plume
+    where the shader can't load. The name keeps 1.4 font sizes of room for a plume that reaches 3.3, so its tail runs a
+    little under what follows (a message's time).
+  - Tests: ion_name_test (the pack's offer and listing, the name's room and pictures shared, the clock, reduced motion,
+    the gift once with its picture and Customize).
+
 - **Typing indicators** (0.12.79, 2026-11-30; Matt: "Add typing indicators next for all chats that show above the
   compose bar (if people are typing scoot the "writing as" over to the right then release").
   - **Where** (`lib/typing.dart`): a friend's chat and a group of friends' (`lib/ui/thread.dart`), a space's chat and

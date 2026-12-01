@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart' show Color;
 /// lib/ui/cosmetics_ui.dart from its [Cosmetic.accent] instead, so an id is never lost and never shown broken.
 @immutable
 class Cosmetics {
-  const Cosmetics({this.decoration = '', this.border = '', this.banner = '', this.name = '', this.effect = ''});
+  const Cosmetics({this.decoration = '', this.border = '', this.banner = '', this.name = '', this.effect = '', this.frame = ''});
 
   /// Ids, '' for none.
   final String decoration;
@@ -22,9 +22,12 @@ class Cosmetics {
   final String name;
   final String effect;
 
+  /// The frame round the profile card (Matt, 2026-11-30, the Space Station set).
+  final String frame;
+
   static const none = Cosmetics();
 
-  bool get isEmpty => decoration.isEmpty && border.isEmpty && banner.isEmpty && name.isEmpty && effect.isEmpty;
+  bool get isEmpty => decoration.isEmpty && border.isEmpty && banner.isEmpty && name.isEmpty && effect.isEmpty && frame.isEmpty;
 
   /// The id worn of [kind]; '' for none.
   String of(CosmeticKind kind) => switch (kind) {
@@ -33,6 +36,7 @@ class Cosmetics {
         CosmeticKind.banner => banner,
         CosmeticKind.name => name,
         CosmeticKind.effect => effect,
+        CosmeticKind.frame => frame,
       };
 
   /// These, with [id] worn of [kind] ('' takes it off) and the rest as they are.
@@ -42,6 +46,7 @@ class Cosmetics {
         banner: kind == CosmeticKind.banner ? id : banner,
         name: kind == CosmeticKind.name ? id : name,
         effect: kind == CosmeticKind.effect ? id : effect,
+        frame: kind == CosmeticKind.frame ? id : frame,
       );
 
   /// As sent and kept: the ids worn, by kind's short name. Empty ones are left out, and so are the kinds no longer
@@ -68,6 +73,7 @@ class Cosmetics {
       banner: id(CosmeticKind.banner),
       name: id(CosmeticKind.name),
       effect: id(CosmeticKind.effect),
+      frame: id(CosmeticKind.frame),
     );
   }
 
@@ -75,27 +81,29 @@ class Cosmetics {
 
   @override
   bool operator ==(Object other) =>
-      other is Cosmetics && other.decoration == decoration && other.border == border && other.banner == banner && other.name == name && other.effect == effect;
+      other is Cosmetics && other.decoration == decoration && other.border == border && other.banner == banner && other.name == name && other.effect == effect && other.frame == frame;
 
   @override
-  int get hashCode => Object.hash(decoration, border, banner, name, effect);
+  int get hashCode => Object.hash(decoration, border, banner, name, effect, frame);
 }
 
 /// The kinds of piece a profile can wear, one of each at most.
 enum CosmeticKind {
-  decoration('d', 'decorations', 'Avatar decoration'),
+  decoration('d', 'decorations', 'Profile picture border'),
   border('r', 'borders', 'Picture border'),
   banner('bn', 'banners', 'Banner'),
   name('ne', 'names', 'Name effect'),
-  effect('pe', 'effects', 'Profile effect');
+  effect('pe', 'effects', 'Profile effect'),
+  frame('fr', 'frames', 'Profile frame');
 
   const CosmeticKind(this.wire, this.folder, this.label);
 
-  /// The kinds a profile wears now: a banner and a name effect. The decoration around the picture, the border on it
+  /// The kinds a profile wears now: the decoration round the picture (back on 2026-11-30 for the Space Station set,
+  /// whose frame is one), a banner, a name effect and a frame round the card. The border on the picture
   /// and the effect over the card were taken away (Matt, 2026-11-25: "remove the profile decoration, the profile
   /// border and the profile effect"): not offered, not sent, and not read from anyone, so none is drawn anywhere.
   /// Their names stay for the builds that still send them.
-  static const worn = [banner, name];
+  static const worn = [decoration, frame, banner, name];
 
   /// Its key in `cx`.
   final String wire;
@@ -106,16 +114,19 @@ enum CosmeticKind {
 }
 
 /// How a name effect is drawn: a texture from the art ([texture]), or the app's own ([gradient], a slow
-/// [shimmer] across it, a [glow], or a [rainbow] that turns).
-enum NameStyle { texture, gradient, shimmer, glow, rainbow }
+/// [shimmer] across it, a [glow], a [rainbow] that turns, or a [thruster] firing off its end: lib/ui/ion_name.dart).
+enum NameStyle { texture, gradient, shimmer, glow, rainbow, thruster }
 
 /// One piece in the catalog: its kind, the id it is sent as, and what it is called.
 @immutable
 class Cosmetic {
-  const Cosmetic(this.kind, this.id, this.label, this.accent, {this.second, this.style = NameStyle.texture});
+  const Cosmetic(this.kind, this.id, this.label, this.accent, {this.second, this.style = NameStyle.texture, this.pack});
   final CosmeticKind kind;
   final String id;
   final String label;
+
+  /// The pack it comes in, given to some people only ([CosmeticPack]); null for a piece anyone may wear.
+  final CosmeticPack? pack;
 
   /// Its colour: what the stand-in is drawn in until its art is in the build, and a name effect's own.
   final Color accent;
@@ -135,32 +146,50 @@ class Cosmetic {
   bool get coded => kind == CosmeticKind.name && style != NameStyle.texture;
 }
 
-/// Every piece this build knows: the forty made with Lovart and the name effects the app draws itself.
+/// A pack of pieces given to some people only, by a special badge they hold (lib/ui/special_badges.dart). Matt,
+/// 2026-11-30: "it will be given to the users that have the alpha cosmetic pack". Only offered to someone with the
+/// badge; anyone who wears one is drawn in it for everyone, as with any piece.
+enum CosmeticPack {
+  alpha('alpha', 'Alpha cosmetic pack', 'Alpha pack', 'assets/cosmetics/packs/alpha.jpg');
+
+  const CosmeticPack(this.badge, this.label, this.short, this.picture);
+
+  /// The special badge that gives it.
+  final String badge;
+  final String label;
+
+  /// Its name on a locked piece in the picker.
+  final String short;
+
+  /// What is shown as it is given (lib/ui/pack_gift.dart).
+  final String picture;
+
+  /// Whether someone holding [special] (badge ids) has it.
+  bool heldBy(Iterable<String> special) => special.contains(badge);
+
+  /// The packs someone holding [special] has.
+  static List<CosmeticPack> of(Iterable<String> special) => [for (final p in values) if (p.heldBy(special)) p];
+}
+
+/// Every piece this build knows: the Space Station set, the pieces made with Lovart and the name effects the app draws
+/// itself.
 class CosmeticCatalog {
   CosmeticCatalog._();
 
-  static const _ice = Color(0xFF7FD3FF), _amber = Color(0xFFFFB347), _pink = Color(0xFFFF8FC8), _crimson = Color(0xFFE5334B);
-  static const _gold = Color(0xFFF2C94C), _green = Color(0xFF5CFF8A), _lavender = Color(0xFFB9A5FF), _violet = Color(0xFF9B5CFF);
-  static const _cyan = Color(0xFF4FE3F0), _orange = Color(0xFFFF8A3D), _lime = Color(0xFFB8FF3D), _silver = Color(0xFFD9DEE6);
+  static const _ice = Color(0xFF7FD3FF), _pink = Color(0xFFFF8FC8), _gold = Color(0xFFF2C94C);
+  static const _cyan = Color(0xFF4FE3F0), _silver = Color(0xFFD9DEE6);
   static const _magenta = Color(0xFFFF3DCB), _sand = Color(0xFFE2C79A), _blue = Color(0xFF3D8BFF), _smoke = Color(0xFF8D96A3);
 
   static const all = <Cosmetic>[
-    // The Uplink pack (Matt, 2026-11-22: "Let's work on just nailing one good profile decoration pack focused around
-    // the ghosts"): the app's own ghosts, animated, from ~/Desktop/ghost-pack-lovart-prompts.md.
-    Cosmetic(CosmeticKind.decoration, 'ghost-ring', 'Ghost Ring', Color(0xFFE8F4FF), second: _ice),
-    // Avatar decorations: around the picture, spilling a little past it.
-    Cosmetic(CosmeticKind.decoration, 'wisp-halo', 'Wisp halo', _ice),
-    Cosmetic(CosmeticKind.decoration, 'candle-ring', 'Candle ring', _amber),
-    Cosmetic(CosmeticKind.decoration, 'cat-ears', 'Cat ears', _pink),
-    Cosmetic(CosmeticKind.decoration, 'devil-horns', 'Devil horns', _crimson),
-    Cosmetic(CosmeticKind.decoration, 'angel-wings', 'Angel wings', _gold),
-    Cosmetic(CosmeticKind.decoration, 'crt-scanlines', 'CRT', _green),
-    Cosmetic(CosmeticKind.decoration, 'crown-of-moths', 'Crown of moths', _lavender),
-    Cosmetic(CosmeticKind.decoration, 'static-storm', 'Static storm', _violet),
-    Cosmetic(CosmeticKind.decoration, 'sakura-drift', 'Sakura drift', _pink),
-    Cosmetic(CosmeticKind.decoration, 'frost-crystals', 'Frost', _cyan),
-    Cosmetic(CosmeticKind.decoration, 'headphones', 'Headphones', _orange),
-    Cosmetic(CosmeticKind.decoration, 'haunted-vines', 'Haunted vines', _lime),
+    // The Space Station set (Matt, 2026-11-30: "the space station looks great! let's get the rest of the static images
+    // generated ... and the profile frame"): grimy station panels, foil, docking stripes and cables, an
+    // alpha on a docking target. Made from ~/Desktop/space_station_cosmetics. The decorations from before it (the ghost
+    // pack and the rest) never had art in the build and were not worn after 2026-11-25, so they are gone.
+    // All three are the Alpha cosmetic pack, given to the alpha testers (their α is the badge's).
+    Cosmetic(CosmeticKind.decoration, 'space-station', 'Space Station', Color(0xFFC9CDD3), second: Color(0xFFF2C230), pack: CosmeticPack.alpha),
+    Cosmetic(CosmeticKind.frame, 'space-station', 'Space Station', Color(0xFFC9CDD3), second: Color(0xFFF2C230), pack: CosmeticPack.alpha),
+    // The Ion Thruster, a blue ion plume off the end of the name (lib/ui/ion_name.dart).
+    Cosmetic(CosmeticKind.name, 'ion-thruster', 'Ion Thruster', Color(0xFF46AAFF), second: Color(0xFF8CCFFF), style: NameStyle.thruster, pack: CosmeticPack.alpha),
     // Picture borders: a ring on the picture's edge.
     Cosmetic(CosmeticKind.border, 'silver-filigree', 'Silver filigree', _silver),
     Cosmetic(CosmeticKind.border, 'neon-tube', 'Neon', _magenta),
@@ -203,6 +232,21 @@ class CosmeticCatalog {
 
   /// The pieces of [kind], in the catalog's order.
   static List<Cosmetic> of(CosmeticKind kind) => [for (final c in all) if (c.kind == kind) c];
+
+  /// Every piece of [kind] as the picker lists it for someone holding [special]: what they may put on first (their
+  /// packs' pieces, then everyone's), then the pieces of packs they don't have, to be seen and not worn.
+  static List<Cosmetic> listed(CosmeticKind kind, Iterable<String> special) => [
+        ...offered(kind, special),
+        for (final c in of(kind))
+          if (c.pack != null && !c.pack!.heldBy(special)) c,
+      ];
+
+  /// The pieces of [kind] someone holding the badges [special] may put on: every piece in no pack, and those of the
+  /// packs they have, the packs' first.
+  static List<Cosmetic> offered(CosmeticKind kind, Iterable<String> special) {
+    final mine = of(kind).where((c) => c.pack == null || c.pack!.heldBy(special)).toList();
+    return [...mine.where((c) => c.pack != null), ...mine.where((c) => c.pack == null)];
+  }
 
   /// The piece [id] of [kind]; null for none, or one this build does not know (a newer build's).
   static Cosmetic? find(CosmeticKind kind, String id) {

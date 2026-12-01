@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.80', '2026-11-30', [
+    'Alpha cosmetic pack: alpha testers are given a Space Station frame for their profile picture and their profile card, and the Ion Thruster name effect, a blue plume off the end of their name. Put them on in Profile › Look.',
+    'Profile › Look always offers the profile picture border, the profile frame, the banner and the name effect; pieces from a pack you don\'t have show locked.',
+    'Typing in a blend: Writing as moves to the end of the line while someone types, instead of sitting under the words.',
+    'On a phone, swipe right anywhere on a page over the list to go back: a space, a circle, Settings, the Marketplace and Archived.',
+    'The members list of a circle has the page\'s own black behind it on a dark look.',
+  ]),
   ReleaseNotes('0.12.79', '2026-11-30', [
     'Typing: see when a friend, a group of friends or someone in a space is typing, just above where you write. In a blend, Writing as moves aside while they do.',
     'Stardust has a star of its own beside your count, in gold with a soft glow, that twinkles now and then and as you get more.',
