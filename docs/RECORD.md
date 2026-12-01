@@ -61,6 +61,14 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
     little under what follows (a message's time).
   - Tests: ion_name_test (the pack's offer and listing, the name's room and pictures shared, the clock, reduced motion,
     the gift once with its picture and Customize).
+  - **0.12.82, given by the relay, without an update** (Matt: "Distribute the alpha gift to every user we have so far
+    and all new users until we turn it off", then "make it so gifts can be given async without updating too"): the
+    relay says each person's packs with their souls and badges (`packs`: `HandlesConfig.giftPacks`, from
+    GHOST_GIFT_PACKS, default `alpha`, then their own from the admin page's `admin-pack`, kept in handles.json). The
+    app keeps every pack it is told (Me.packs: badges and `me_packs`), never dropping one, so emptying
+    GHOST_GIFT_PACKS stops giving it to anyone new and takes it from nobody; the gift popup shows as a pack arrives.
+    Admin page: a Cosmetic packs switch per person. A new pack still needs an app release to define its pieces; giving
+    it out never does.
   - **0.12.81, on phones**: 0.12.80 drew a white block over the end of the name and no plume on a Galaxy Fold. Its
     GPU takes the shader's `mediump` as real half precision, where the sparks' `fract(sin(n) * 43758.5)` hash
     overflowed into an invalid number. The shader is now `highp`, with a hash that stays in small numbers (Dave

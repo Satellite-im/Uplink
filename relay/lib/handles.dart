@@ -230,6 +230,15 @@ class Handles {
   /// The most souls one grant gives or takes.
   static const soulsAtOnce = 100000;
 
+  /// The cosmetic packs given to one person at a time from the admin page, by install (Matt, 2026-11-30: "make it so
+  /// gifts can be given async without updating too"): on top of [HandlesConfig.giftPacks], which everyone has.
+  final Map<String, List<String>> _packs = {};
+
+  /// The cosmetic packs [id] is given: everyone's, then their own. The app keeps a pack once told it.
+  List<String> packsOf(String id) => [...config.giftPacks, for (final p in _packs[id] ?? const <String>[]) if (!config.giftPacks.contains(p)) p];
+
+  static final _packShape = RegExp(r'^[a-z0-9-]{1,32}$');
+
   /// How many souls [id] has, and the special badges it was given.
   int soulsOf(String id) => _souls[id] ?? 0;
 
@@ -407,6 +416,7 @@ class Handles {
         'dir': 'souls',
         'n': soulsOf(id),
         'special': specialOf(id),
+        'packs': packsOf(id),
         'show': ?showcaseOf(id),
         'got': ?got,
         'why': ?why,
@@ -455,6 +465,7 @@ class Handles {
         'links': [for (final n in (_links[id] ?? const <String, Map<String, String>>{}).keys) if (n != 'phone') n],
         'souls': soulsOf(id),
         'special': specialOf(id),
+        'packs': _packs[id] ?? const <String>[],
         'here': _here.containsKey(id),
         'account': ?accountOf?.call(id),
         if (_was[id]?.isNotEmpty ?? false) 'was': _was[id],
@@ -616,6 +627,7 @@ class Handles {
         (all['souls'] as Map? ?? const {}).forEach((id, n) => _souls[id as String] = (n as num).toInt());
         (all['special'] as Map? ?? const {}).forEach((id, list) => _special[id as String] = (list as List).cast<String>().toList());
         (all['showcase'] as Map? ?? const {}).forEach((id, b) => _showcase[id as String] = b as String);
+        (all['packs'] as Map? ?? const {}).forEach((id, list) => _packs[id as String] = [for (final p in list as List) if (p is String && _packShape.hasMatch(p)) p]);
         _grants.addAll([for (final g in (all['grants'] as List? ?? const [])) (g as Map).cast<String, Object?>()]);
         (all['unseen'] as Map? ?? const {}).forEach((id, list) => _unseen[id as String] = [for (final g in list as List) (g as Map).cast<String, Object?>()]);
         final welcomed = all['welcomed'];
@@ -680,6 +692,7 @@ class Handles {
         'souls': _souls,
         'special': _special,
         'showcase': _showcase,
+        'packs': _packs,
         'grants': _grants,
         'unseen': _unseen,
         'sent': _sent,
@@ -792,6 +805,7 @@ class Handles {
             'watching': _watch[id]?.length ?? 0,
             'souls': soulsOf(id),
             'special': specialOf(id),
+            'packs': packsOf(id),
           });
           // Its own username, said so the admin's list can name it: kept only where it hashes to the one it holds.
           final mine = said['name'];
@@ -962,7 +976,7 @@ class Handles {
           (_adminConns[id] ??= {})[tell] = now;
           _say('${id.substring(0, 6)} signed in to the admin page');
           tell({'dir': 'admin', 'ok': true});
-        case 'admin-users' || 'admin-give' || 'admin-badge' || 'admin-log':
+        case 'admin-users' || 'admin-give' || 'admin-badge' || 'admin-log' || 'admin-pack':
           // The admin page itself, for a connection signed in to it: everyone known here, the log of what was given,
           // giving or taking souls, and giving or taking a special badge (the person is told at once where connected).
           if (!_adminHere(id, tell)) return tell({'dir': said['dir'], 'ok': false, 'err': 'Sign in to the admin page first.'});
@@ -995,6 +1009,20 @@ class Handles {
               _changed();
               _here[to]?.call(_soulsMessage(to, badge: on ? badge : null, gift: gift));
               tell({'dir': 'admin-badge', 'ok': true, 'to': to, 'special': specialOf(to)});
+            case 'admin-pack':
+              // A cosmetic pack given to them or taken back, told to them at once where they are connected and at their
+              // next hello otherwise. Their app keeps a pack once told it, so taking one back stops it being told, no
+              // more.
+              final to = said['to'], pack = said['pack'], on = said['on'] == true;
+              if (to is! String || to.isEmpty || pack is! String || !_packShape.hasMatch(pack)) return tell({'dir': 'admin-pack', 'ok': false, 'err': 'No such pack.'});
+              final list = _packs[to] ??= [];
+              if (on && !list.contains(pack)) list.add(pack);
+              if (!on) list.remove(pack);
+              if (list.isEmpty) _packs.remove(to);
+              _grant(to, {'pack': pack, 'on': on});
+              _changed();
+              _here[to]?.call(_soulsMessage(to));
+              tell({'dir': 'admin-pack', 'ok': true, 'to': to, 'packs': packsOf(to), 'own': _packs[to] ?? const <String>[]});
           }
         case 'link':
           // Starts a sign-in: answers the address for the app to open in a browser, good for [stateLife]. The state in
@@ -1556,6 +1584,7 @@ class HandlesConfig {
     this.adminUser = '',
     this.adminHash = '',
     this.adminNames = const ['matt'],
+    this.giftPacks = const ['alpha'],
   });
 
   factory HandlesConfig.fromEnvironment(Map<String, String> env) => HandlesConfig(
@@ -1580,7 +1609,14 @@ class HandlesConfig {
         adminUser: env['GHOST_ADMIN_USER'] ?? '',
         adminHash: env['GHOST_ADMIN_HASH'] ?? '',
         adminNames: [for (final n in (env['GHOST_ADMIN_NAMES'] ?? 'matt').split(',')) if (n.trim().isNotEmpty) n.trim()],
+        giftPacks: [for (final p in (env['GHOST_GIFT_PACKS'] ?? 'alpha').split(',')) if (RegExp(r'^[a-z0-9-]{1,32}$').hasMatch(p.trim())) p.trim()],
       );
+
+  /// The cosmetic packs given to everyone who connects (the app's CosmeticPack ids), said with their souls and badges
+  /// (Matt, 2026-11-30: "Distribute the alpha gift to every user we have so far and all new users until we turn it
+  /// off"). The app keeps a pack once it has heard it, so emptying this (GHOST_GIFT_PACKS= in the relay's environment)
+  /// stops giving it to anyone new and takes it from nobody.
+  final List<String> giftPacks;
 
   /// The admin page's sign-in (Matt, 2026-11-19: "a simple admin page for me to login to ... with a pre generated
   /// username and password"): the username, and the password as `salt:hash` (Handles.adminHashOf). Either empty and

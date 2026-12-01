@@ -112,6 +112,38 @@ void main() {
     expect(IonClock.instance.users, 0);
   });
 
+  testWidgets('a pack the relay gives (to everyone, or to one person) is kept for good, and told like a badge\'s', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    late BuildContext ctx;
+    await h.shoot(tester, GhostPage(title: 'Messages', body: Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox.expand();
+    })), 'pack-gift-relay');
+    final app = AppState.of(ctx);
+    app.setFlag(packGiftSeenKey(CosmeticPack.alpha), false);
+    // No badge at all; the relay says the Alpha pack is theirs.
+    Me.instance.hear({'dir': 'souls', 'n': 0, 'special': const <String>[], 'packs': const ['alpha']});
+    expect(Me.instance.packs, contains('alpha'));
+    expect(CosmeticCatalog.offered(CosmeticKind.name, Me.instance.packs).first.id, 'ion-thruster');
+    // The relay stops giving it to everyone: it stays theirs.
+    Me.instance.hear({'dir': 'souls', 'n': 0, 'special': const <String>[], 'packs': const <String>[]});
+    expect(Me.instance.packs, contains('alpha'));
+    var customized = 0;
+    final shown = showPackGiftsIfDue(ctx, customize: () => customized++);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_key('pack-gift-alpha'), findsOneWidget);
+    await tester.tap(find.text('Later'));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await shown;
+    expect(customized, 0);
+    Me.instance.forgetPacks();
+    app.setFlag(packGiftSeenKey(CosmeticPack.alpha), false);
+  });
+
   testWidgets('an alpha tester is told of the pack once, with its picture; Customize opens where it is put on', (tester) async {
     final h = await SpaceHarness.load(tester);
     var customized = 0;

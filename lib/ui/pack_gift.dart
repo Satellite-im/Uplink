@@ -28,7 +28,7 @@ bool _showing = false;
 Future<void> showPackGiftsIfDue(BuildContext context, {required VoidCallback customize}) async {
   if (_showing) return;
   final app = AppState.of(context);
-  final due = [for (final p in CosmeticPack.of(Me.instance.special)) if (!app.flag(packGiftSeenKey(p), fallback: false)) p];
+  final due = [for (final p in CosmeticPack.of(Me.instance.packs)) if (!app.flag(packGiftSeenKey(p), fallback: false)) p];
   if (due.isEmpty) return;
   _showing = true;
   try {
@@ -51,14 +51,14 @@ Future<void> showPackGift(BuildContext context, CosmeticPack pack, {required Voi
     context,
     header: Padding(
       key: ValueKey('pack-gift-${pack.badge}'),
-      padding: EdgeInsets.fromLTRB(t.space(4), 0, t.space(4), t.space(2)),
+      padding: EdgeInsets.fromLTRB(t.space(2), 0, t.space(2), t.space(2)),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // The picture as wide as the sheet allows, no taller than 60% of the screen, with as much above it as there is
-        // beside it.
+        // The picture as wide as the sheet allows (a small margin, the same above as beside it), no taller than 65% of
+        // the screen.
         LayoutBuilder(builder: (context, box) {
-          final w = math.min(box.maxWidth, screen.height * 0.6 * 3 / 4);
+          final w = math.min(box.maxWidth, screen.height * 0.65 * 3 / 4);
           return Padding(
-            padding: EdgeInsets.only(top: t.space(4) + (box.maxWidth - w) / 2),
+            padding: EdgeInsets.only(top: t.space(2) + (box.maxWidth - w) / 2),
             child: Center(
               child: SizedBox(
                 width: w,

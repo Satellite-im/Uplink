@@ -319,6 +319,39 @@ void main() {
     expect([a.soulsOf(alice), a.soulsOf(carol)], [0, 1000]);
   });
 
+  // Matt, 2026-11-30: "Distribute the alpha gift to every user we have so far and all new users until we turn it off",
+  // then "make it so gifts can be given async without updating too".
+  test('cosmetic packs: everyone is told the ones given to all; the admin gives one to someone at any time, told at once and kept', () async {
+    const salt = '0123456789abcdef0123456789abcdef';
+    final adminConfig = HandlesConfig(adminUser: 'wisp-keeper-1a2b', adminHash: '$salt:${Handles.adminHashOf(salt, 'open sesame')}', giftPacks: const ['alpha']);
+    var a = Handles(dataDir: dir, config: adminConfig, fetch: net.fetch)..load();
+    for (final id in [alice, bob]) {
+      come(a, id);
+    }
+    await a.said(bob, {'dir': 'souls?'});
+    expect(last(bob, 'souls')!['packs'], ['alpha'], reason: 'everyone\'s');
+    await a.said(alice, {'dir': 'claim', 'name': 'matt'});
+    await a.said(alice, {'dir': 'admin-login', 'user': 'wisp-keeper-1a2b', 'pass': 'open sesame'});
+    await a.said(alice, {'dir': 'admin-pack', 'to': bob, 'pack': 'nebula', 'on': true});
+    expect(last(alice, 'admin-pack'), containsPair('ok', true));
+    expect(last(bob, 'souls')!['packs'], ['alpha', 'nebula'], reason: 'told at once');
+    await a.said(alice, {'dir': 'admin-pack', 'to': bob, 'pack': '<script>', 'on': true});
+    expect(last(alice, 'admin-pack'), containsPair('ok', false));
+    // Bob alone may be given it, and only the admin may give it.
+    await a.said(bob, {'dir': 'admin-pack', 'to': bob, 'pack': 'other', 'on': true});
+    expect(last(bob, 'admin-pack'), containsPair('ok', false));
+    expect(a.packsOf(alice), ['alpha']);
+    // Kept across a restart.
+    a.save();
+    a = Handles(dataDir: dir, config: adminConfig, fetch: net.fetch)..load();
+    expect(a.packsOf(bob), ['alpha', 'nebula']);
+    // Given to nobody new once the relay gives none to all: Bob's own stays his.
+    final off = Handles(dataDir: dir, config: HandlesConfig.fromEnvironment(const {'GHOST_GIFT_PACKS': ''}), fetch: net.fetch)..load();
+    expect(off.packsOf(alice), isEmpty);
+    expect(off.packsOf(bob), ['nebula']);
+    expect(HandlesConfig.fromEnvironment(const {}).giftPacks, ['alpha'], reason: 'on until turned off');
+  });
+
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {
     const salt = '0123456789abcdef0123456789abcdef';
     final adminConfig = HandlesConfig(adminUser: 'wisp-keeper-1a2b', adminHash: '$salt:${Handles.adminHashOf(salt, 'open sesame')}');
@@ -329,7 +362,7 @@ void main() {
     await a.said(alice, {'dir': 'claim', 'name': 'matt'});
     await a.said(bob, {'dir': 'claim', 'name': 'bob_builder'});
     await a.said(bob, {'dir': 'souls?'});
-    expect(last(bob, 'souls'), {'dir': 'souls', 'n': 0, 'special': <String>[]});
+    expect(last(bob, 'souls'), {'dir': 'souls', 'n': 0, 'special': <String>[], 'packs': ['alpha']});
 
     // Someone else with the right password, or @matt with the wrong one: refused, and nothing admin is answered.
     await a.said(bob, {'dir': 'admin-login', 'user': 'wisp-keeper-1a2b', 'pass': 'open sesame'});

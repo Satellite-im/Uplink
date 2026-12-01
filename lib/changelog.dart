@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.82', '2026-11-30', [
+    'Alpha cosmetic pack: now a gift to everyone. Open Profile › Look to put on the Space Station frames and the Ion Thruster name effect.',
+  ]),
   ReleaseNotes('0.12.81', '2026-11-30', [
     'Ion Thruster name effect: fixed on phones, where the end of the name showed as a white block with no flame. The name is now white turning to the flame\'s blue, whatever your role\'s colour.',
   ]),

@@ -146,15 +146,17 @@ class Cosmetic {
   bool get coded => kind == CosmeticKind.name && style != NameStyle.texture;
 }
 
-/// A pack of pieces given to some people only, by a special badge they hold (lib/ui/special_badges.dart). Matt,
-/// 2026-11-30: "it will be given to the users that have the alpha cosmetic pack". Only offered to someone with the
-/// badge; anyone who wears one is drawn in it for everyone, as with any piece.
+/// A pack of pieces given to some people only: by a special badge they hold (lib/ui/special_badges.dart), or by the
+/// relay, to everyone or to one person from the admin page, at any time (Me.packs). Matt, 2026-11-30: "it will be given
+/// to the users that have the alpha cosmetic pack", then "Distribute the alpha gift to every user we have so far and
+/// all new users until we turn it off" and "make it so gifts can be given async without updating too". Only offered to
+/// someone who has it; anyone who wears one is drawn in it for everyone, as with any piece.
 enum CosmeticPack {
   alpha('alpha', 'Alpha cosmetic pack', 'Alpha pack', 'assets/cosmetics/packs/alpha.jpg');
 
   const CosmeticPack(this.badge, this.label, this.short, this.picture);
 
-  /// The special badge that gives it.
+  /// Its id: the special badge that gives it, and what the relay calls it when it gives it.
   final String badge;
   final String label;
 
@@ -164,11 +166,11 @@ enum CosmeticPack {
   /// What is shown as it is given (lib/ui/pack_gift.dart).
   final String picture;
 
-  /// Whether someone holding [special] (badge ids) has it.
-  bool heldBy(Iterable<String> special) => special.contains(badge);
+  /// Whether someone with [packs] (Me.packs: their badges and the packs the relay gave them) has it.
+  bool heldBy(Iterable<String> packs) => packs.contains(badge);
 
-  /// The packs someone holding [special] has.
-  static List<CosmeticPack> of(Iterable<String> special) => [for (final p in values) if (p.heldBy(special)) p];
+  /// The packs someone with [packs] has.
+  static List<CosmeticPack> of(Iterable<String> packs) => [for (final p in values) if (p.heldBy(packs)) p];
 }
 
 /// Every piece this build knows: the Space Station set, the pieces made with Lovart and the name effects the app draws

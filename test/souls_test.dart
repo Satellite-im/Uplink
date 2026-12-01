@@ -180,6 +180,15 @@ void main() {
   });
 
   testWidgets('the admin page: a wrong sign-in says so; signed in, everyone listed; souls and a badge given', (tester) async {
+    // Brought into view clear of the page's header: scrolled to its very top edge, a row sits under the header.
+    Future<void> inView(Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pump();
+      if (tester.getRect(f).top < 200) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 220));
+        await tester.pump();
+      }
+    }
     final h = await SpaceHarness.load(tester);
     final said = <Map<String, Object?>>[];
     final users = [
@@ -246,16 +255,19 @@ void main() {
     await tester.pump();
     await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-amount')), matching: find.byType(EditableText)), '25');
     await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-why')), matching: find.byType(EditableText)), 'Found the crash');
-    await tester.ensureVisible(find.byKey(const ValueKey('admin-give')));
-    await tester.pump();
+    await inView(find.byKey(const ValueKey('admin-give')));
     await tester.tap(find.byKey(const ValueKey('admin-give')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(said.where((w) => w['dir'] == 'admin-give').single, {'dir': 'admin-give', 'to': 'b2b2b2b2b2b2b2b2', 'souls': 25, 'why': 'Found the crash'});
-    await tester.ensureVisible(find.byKey(const ValueKey('admin-badge-bughunter')));
-    await tester.pump();
+    await inView(find.byKey(const ValueKey('admin-badge-bughunter')));
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('admin-badge-bughunter')), matching: find.byType(GlacierSwitch)));
     await tester.pump(const Duration(milliseconds: 100));
     expect(said.where((w) => w['dir'] == 'admin-badge').single, {'dir': 'admin-badge', 'to': 'b2b2b2b2b2b2b2b2', 'badge': 'bughunter', 'on': true});
+    // A cosmetic pack given from here (Matt, 2026-11-30: "make it so gifts can be given async without updating too").
+    await inView(find.byKey(const ValueKey('admin-pack-alpha')));
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('admin-pack-alpha')), matching: find.byType(GlacierSwitch)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(said.where((w) => w['dir'] == 'admin-pack').single, {'dir': 'admin-pack', 'to': 'b2b2b2b2b2b2b2b2', 'pack': 'alpha', 'on': true});
     await h.again(tester, 'admin-person');
     await tester.pump(const Duration(seconds: 5));
   });

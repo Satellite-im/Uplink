@@ -19,6 +19,7 @@ import 'package:glacier/glacier.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
+import '../art/lucide_more.dart';
 import '../kit/semantic_colors.dart';
 import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
@@ -33,6 +34,7 @@ import 'market/people_reports_page.dart';
 import 'market/review_queue.dart';
 import 'settings.dart';
 import 'souls.dart';
+import '../me/cosmetics.dart' show CosmeticPack;
 import 'plugins_page/plugin_art.dart' show PluginHues;
 import 'special_badges.dart';
 import '../l10n/words.dart';
@@ -60,6 +62,7 @@ class AdminUser {
         links = [for (final l in (j['links'] as List? ?? const [])) '$l'],
         souls = j['souls'] is int ? j['souls'] as int : 0,
         special = [for (final b in (j['special'] as List? ?? const [])) '$b'],
+        packs = [for (final p in (j['packs'] as List? ?? const [])) '$p'],
         here = j['here'] == true,
         account = j['account'] is String ? j['account'] as String : null,
         was = [for (final n in (j['was'] as List? ?? const [])) '$n'];
@@ -71,6 +74,9 @@ class AdminUser {
   final List<String> links;
   int souls;
   List<String> special;
+
+  /// The cosmetic packs given to them alone from here (not those the relay gives everyone).
+  List<String> packs;
   final bool here;
 
   /// The Uplink account they signed up or signed back in with (0x…), the same on every device and after a reinstall
@@ -463,6 +469,22 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
     }
   }
 
+  /// Gives them a cosmetic pack, or takes it back: told to them at once, or as they next connect (their app keeps a pack
+  /// once told it, so taking it back only stops it being told).
+  Future<void> _pack(CosmeticPack p, bool on) async {
+    setState(() => _busy = true);
+    try {
+      final got = await widget.ask({'dir': 'admin-pack', 'to': widget.user.id, 'pack': p.badge, 'on': on});
+      if (got['ok'] != true) throw MeError('${got['err'] ?? 'The relay said no.'}');
+      setState(() => widget.user.packs = [for (final x in (got['own'] as List? ?? const [])) '$x']);
+      if (mounted) toast(context, on ? 'Gave {name} the {pack}'.tf({'name': widget.user.shown, 'pack': p.label}) : 'Took the {pack} back from {name}'.tf({'name': widget.user.shown, 'pack': p.label}));
+    } catch (e) {
+      if (mounted) toast(context, e is MeError ? e.message : '$e', tone: GlacierToastTone.danger);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Switches one special badge on or off for them; the relay answers with the badges they now hold.
   Future<void> _badge(SpecialBadge b, bool on) async {
     setState(() => _busy = true);
@@ -553,6 +575,20 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
                     label: b.name,
                     hint: Text(b.about),
                     control: GlacierSwitch(checked: u.special.contains(b.id), ariaLabel: b.name, onCheckedChange: _busy ? null : (on) => _badge(b, on)),
+                  ),
+              ],
+            ),
+            SizedBox(height: t.space(6)),
+            PaneSection(
+              title: 'Cosmetic packs',
+              description: const Tr('Given to them now, without an update: they\'re told the next time they connect, or at once if they\'re here, and keep it.'),
+              children: [
+                for (final p in CosmeticPack.values)
+                  SettingRow(
+                    key: ValueKey('admin-pack-${p.badge}'),
+                    icon: AppIcon(LucideMore.package, size: 18),
+                    label: p.label,
+                    control: GlacierSwitch(checked: u.packs.contains(p.badge), ariaLabel: p.label, onCheckedChange: _busy ? null : (on) => _pack(p, on)),
                   ),
               ],
             ),

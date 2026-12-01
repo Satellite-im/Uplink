@@ -158,7 +158,7 @@ class CosmeticPickerScreen extends StatelessWidget {
         builder: (context, _) {
           // Every piece anyone may wear and those of the packs this person has been given, the packs' first; then the
           // pieces of packs they haven't, locked.
-          final pieces = CosmeticCatalog.listed(kind, me.special);
+          final pieces = CosmeticCatalog.listed(kind, me.packs);
           final wide = kind == CosmeticKind.banner || kind == CosmeticKind.name;
           // A banner can be a picture of your own (GMFB-34), its tile after None; not in a browser, which can't choose
           // a picture yet. While one is worn no ready-made banner is ringed: pressing one takes its place.
@@ -188,7 +188,7 @@ class CosmeticPickerScreen extends StatelessWidget {
               }
               final piece = i == 0 ? null : pieces[i - 1 - own];
               final id = piece?.id ?? '';
-              final locked = piece?.pack != null && !piece!.pack!.heldBy(me.special);
+              final locked = piece?.pack != null && !piece!.pack!.heldBy(me.packs);
               return _Tile(
                 key: ValueKey('piece-${id.isEmpty ? 'none' : id}'),
                 kind: kind,

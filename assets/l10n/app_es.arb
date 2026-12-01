@@ -1947,5 +1947,9 @@
   "w34bdb0b8": "Personalizar",
   "wb5df9dea": "Te han regalado el paquete cosmético Alpha",
   "w5d64282b": "Gracias por probar Uplink antes que nadie. Un marco para tu foto, un marco para tu tarjeta de perfil y el efecto de nombre Ion Thruster son tuyos.",
-  "wbc88b359": "Parte del {pack}. Aún no es tuyo."
+  "wbc88b359": "Parte del {pack}. Aún no es tuyo.",
+  "w4d5e732e": "Se retiró el {pack} a {name}",
+  "wa7b817d1": "Se le dio a {name} el {pack}",
+  "wc4318518": "Paquetes cosméticos",
+  "wd335f43e": "Se les da ahora, sin actualizar: se enteran la próxima vez que se conecten, o al momento si están aquí, y se lo quedan."
 }

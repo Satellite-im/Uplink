@@ -1370,6 +1370,20 @@ class Me extends ChangeNotifier {
   /// This person's souls, and the special badges given them, as the relay last said (kept, so they show at once).
   int get souls => _soulsHeard ?? int.tryParse(_app?.choice('me_souls', '0') ?? '0') ?? 0;
   List<String> get special => _specialHeard ?? [for (final b in (_app?.choice('me_special', '') ?? '').split(',')) if (b.isNotEmpty) b];
+
+  /// The cosmetic packs this person has (lib/me/cosmetics.dart, CosmeticPack): those their special badges give, and
+  /// every pack the relay has ever said is theirs (given to everyone, or to them from the admin page), kept for good
+  /// once heard, so a pack the relay stops giving stays with whoever had it.
+  List<String> get packs => {...special, ..._gifted}.toList();
+  List<String> get _gifted => _giftedHeard ?? [for (final p in (_app?.choice('me_packs', '') ?? '').split(',')) if (p.isNotEmpty) p];
+  List<String>? _giftedHeard;
+
+  /// Forgets the packs the relay gave, for a test.
+  @visibleForTesting
+  void forgetPacks() {
+    _giftedHeard = null;
+    _app?.set('me_packs', '');
+  }
   int? _soulsHeard;
   List<String>? _specialHeard;
 
@@ -1429,6 +1443,17 @@ class Me extends ChangeNotifier {
       _soulsHeard = n;
       _app?.set('me_souls', '$n');
       changed = true;
+    }
+    // Packs the relay says are theirs: added to those kept, never taken away.
+    final packs = m['packs'];
+    if (packs is List) {
+      final had = _gifted;
+      final more = [for (final p in packs) if (p is String && RegExp(r'^[a-z0-9-]{1,32}$').hasMatch(p) && !had.contains(p)) p];
+      if (more.isNotEmpty) {
+        _giftedHeard = [...had, ...more];
+        _app?.set('me_packs', _giftedHeard!.join(','));
+        changed = true;
+      }
     }
     if (list is List) {
       final now = [for (final b in list) if (b is String) b];
