@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.81', '2026-11-30', [
+    'Ion Thruster name effect: fixed on phones, where the end of the name showed as a white block with no flame. The name is now white turning to the flame\'s blue, whatever your role\'s colour.',
+  ]),
   ReleaseNotes('0.12.80', '2026-11-30', [
     'Alpha cosmetic pack: alpha testers are given a Space Station frame for their profile picture and their profile card, and the Ion Thruster name effect, a blue plume off the end of their name. Put them on in Profile › Look.',
     'Profile › Look always offers the profile picture border, the profile frame, the banner and the name effect; pieces from a pack you don\'t have show locked.',

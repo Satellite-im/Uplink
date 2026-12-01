@@ -8,7 +8,10 @@
 // resolution and on any size of name (it was tuned on a 46-point one). Output is premultiplied.
 #include <flutter/runtime_effect.glsl>
 
-precision mediump float;
+// Full precision: on a phone's GPU "medium" is half precision, about three digits, which turned the time, the
+// pixel positions and the sparks' hashes to noise (a white block where the end of the name was, and no plume:
+// 0.12.80 on a Galaxy Fold). The desktop and the tests treat medium as full, which hid it.
+precision highp float;
 
 uniform vec2 uSize;     // the box, in pixels
 uniform float uTime;    // seconds
@@ -19,7 +22,14 @@ uniform sampler2D uTex; // the name, lit, premultiplied
 
 out vec4 fragColor;
 
-float hash(float n) { return fract(sin(n) * 43758.5453123); }
+// A hash that stays in small numbers (Dave Hoskins' hash11): the usual fract(sin(n) * 43758.5) overflows half
+// precision into an invalid number, which drew a solid white block on a phone.
+float hash(float n) {
+  n = fract(n * 0.1031);
+  n *= n + 33.33;
+  n *= n + n;
+  return fract(n);
+}
 
 // One layer of the plume: [len] long and [w] wide at its widest, from a point at [ex], in colour [c] at [al].
 vec4 layer(vec2 q, float len, float w, vec3 c, float al) {
@@ -93,7 +103,7 @@ void main() {
     vec2 a0 = vec2(ex + hash(s) * len * 0.4, cy) + v * phase * life;
     vec2 a1 = a0 - v / 60.0;
     vec2 pa = p - a1, ba = a0 - a1;
-    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
     float dist = length(pa - ba * h);
     float a = (1.0 - phase) * (1.0 - smoothstep(0.4, 1.2, dist / max(1.0, unit))) * uMotion;
     f += vec4(vec3(0.73, 0.88, 1.0) * a, a);

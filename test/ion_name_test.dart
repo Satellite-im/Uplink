@@ -79,6 +79,25 @@ void main() {
     expect(IonClock.instance.users, 0);
   });
 
+  testWidgets('a role\'s colour is not used: the name is white turning to the flame\'s blue, whatever its colour', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    await h.shoot(
+      tester,
+      const GhostPage(
+        title: 'Messages',
+        body: Column(children: [
+          NameEffectText('Watney', id: 'ion-thruster', style: TextStyle(fontSize: 20, color: Color(0xFFE91E63))),
+          NameEffectText('Watney', id: 'ion-thruster', style: TextStyle(fontSize: 20, color: Color(0xFF2ECC71))),
+          NameEffectText('Watney', id: 'ion-thruster', style: TextStyle(fontSize: 20)),
+        ]),
+      ),
+      'ion-name-roles',
+      dark: true,
+    );
+    expect(ionRastersKept(), 1, reason: 'one picture: the same white name whatever the role');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('where motion is turned down it stands still: no clock runs for it', (tester) async {
     final h = await SpaceHarness.load(tester);
     await h.shoot(

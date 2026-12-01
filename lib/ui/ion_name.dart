@@ -221,7 +221,10 @@ class _IonNameTextState extends State<IonNameText> {
     final t = context.tokens;
     final style = widget.style;
     final room = IonNameText.roomOf(style, MediaQuery.textScalerOf(context));
-    final ink = style.color ?? (t.isDark ? const Color(0xFFEEF3F8) : const Color(0xFF0F1720));
+    // White, turning to the flame's blue: never a role's colour, which the flame's light would fight (Matt, 2026-11-30:
+    // "The ion thruster should make the name white and ignore the role color"). On a light look, the page's ink in its
+    // place, since white would not show.
+    final ink = t.isDark ? const Color(0xFFFFFFFF) : t.color('app-ink');
     final lit = t.isDark ? const Color(0xFF8CCFFF) : const Color(0xFF1F6FD6);
     return Stack(children: [
       Padding(
@@ -281,7 +284,8 @@ class _IonPainter extends CustomPainter {
     final name = _NameRasters.of(text: text, style: style, maxLines: maxLines, maxWidth: size.width - room, ink: ink, lit: lit, dpr: dpr, scaler: scaler);
     final top = (size.height - name.size.height) / 2;
     final box = Rect.fromLTWH(0, top, name.size.width, name.size.height);
-    final t = moving ? IonClock.instance.seconds : 0.0;
+    // Kept small (it wraps every 1000 s, never noticed in a flicker): a GPU's floats lose digits on big numbers.
+    final t = moving ? IonClock.instance.seconds % 1000 : 0.0;
     final s = shader;
     if (s != null) {
       // Drawn past the box by what the plume reaches beyond the room kept for it.

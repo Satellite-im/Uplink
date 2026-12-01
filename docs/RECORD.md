@@ -61,6 +61,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
     little under what follows (a message's time).
   - Tests: ion_name_test (the pack's offer and listing, the name's room and pictures shared, the clock, reduced motion,
     the gift once with its picture and Customize).
+  - **0.12.81, on phones**: 0.12.80 drew a white block over the end of the name and no plume on a Galaxy Fold. Its
+    GPU takes the shader's `mediump` as real half precision, where the sparks' `fract(sin(n) * 43758.5)` hash
+    overflowed into an invalid number. The shader is now `highp`, with a hash that stays in small numbers (Dave
+    Hoskins' hash11), a guarded division, and the time wrapped every 1000 s. Desktops, the web, the test renderer and
+    the Android emulator treat `mediump` as full precision, which hid it; the emulator confirmed the fix draws, but
+    could not reproduce the fault. The name is white (the page's ink on a light look) turning to the flame's blue,
+    never a role's colour (Matt: "The ion thruster should make the name white and ignore the role color").
 
 - **Typing indicators** (0.12.79, 2026-11-30; Matt: "Add typing indicators next for all chats that show above the
   compose bar (if people are typing scoot the "writing as" over to the right then release").
