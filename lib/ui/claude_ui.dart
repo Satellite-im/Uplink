@@ -112,7 +112,8 @@ class ClaudeCircleSection extends StatelessWidget {
     return ListenableBuilder(
       listenable: host,
       builder: (context, _) => FutureBuilder<String?>(
-        future: host.keyFor(circle.seed),
+        // This device's own id read first, so it can be told apart from the account's other devices.
+        future: host.deviceId().then((_) => host.keyFor(circle.seed)),
         builder: (context, snap) => _build(context, snap.data),
       ),
     );
@@ -122,7 +123,8 @@ class ClaudeCircleSection extends StatelessWidget {
     final c = Circles.instance.bySeed(circle.seed) ?? circle;
     final me = Circles.instance.signer?.id;
     final answerer = ClaudeCircle.hostOf(c);
-    final here = answerer != null && answerer == me && key != null;
+    final device = ClaudeCircle.deviceOf(c);
+    final here = answerer != null && answerer == me && (device == null || device == ClaudeHost.instance.deviceNow) && key != null;
     final where = ClaudeCircle.hostNameOf(c);
     final model = ClaudeCircle.modelOf(c);
     final everyone = c.manifest.everyone.contains(CirclePerm.claude);

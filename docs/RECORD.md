@@ -33,6 +33,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Claude answers from one device, not one account** (0.12.93, 2026-12-01; Matt, of both his Macs answering every
+  question after he moved the key: "I did that and it still didn't work"). An account is one identity on all its
+  devices, so the answerer the circle named (`h`) was both Macs. `ClaudeHost.deviceId` (lib/circles/claude.dart) is
+  an id each device makes and keeps in its own keychain; Answer from this device writes it as `hd`, Take Claude out
+  clears it, and only the device it names answers, fixes and writes Claude's id (`isAnswerer`). A circle set up
+  before names no device and answers from any of the account's devices, as before. Tests: claude_circle_test.
+
 - **The Mac's dock badge, and Claude as Claude alone** (0.12.92, 2026-12-01; Matt asked in Uplink's general chat
   "@claude fix the notifications pill not showing up on the dock icon in mac showing the total amount of notifications
   in the app", then "Merge and release").

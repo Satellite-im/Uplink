@@ -33,6 +33,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
@@ -134,6 +135,15 @@ abstract final class ClaudeCircle {
   static String? hostOf(Circle c) {
     final h = _of(c)['h'];
     return on(c) && h is String && h.isNotEmpty ? h : null;
+  }
+
+  /// The answering device itself (`hd`): an id that device made for itself and keeps alone. An account is one
+  /// identity on all its devices, so [hostOf] names the account, and both of Matt's Macs took it for themselves and
+  /// answered every question (Matt, 2026-12-01: "I did that and it still didn't work"). Null where the circle names
+  /// none (set up before it was said), where any device of the answering account answers, as before.
+  static String? deviceOf(Circle c) {
+    final d = _of(c)['hd'];
+    return on(c) && d is String && d.isNotEmpty ? d : null;
   }
 
   /// What the answering device is called: "Maya's Mac"; empty where it said nothing.
@@ -249,11 +259,40 @@ class ClaudeHost extends ChangeNotifier {
     return _keys[seed] = k == null || k.trim().isEmpty ? null : k.trim();
   }
 
-  /// Whether this device answers for [c]: the install the circle names, holding a key.
-  Future<bool> answersFor(Circle c) async {
-    final me = Circles.instance.signer?.id;
-    return me != null && ClaudeCircle.hostOf(c) == me && await keyFor(c.seed) != null;
+  /// This device's own id ([ClaudeCircle.deviceOf]): made the first time it is asked for, and kept in this device's
+  /// secrets, which no other device of the account holds.
+  Future<String> deviceId() async {
+    final had = _device;
+    if (had != null) return had;
+    String? d;
+    try {
+      d = await secrets.read('claude_device');
+    } catch (_) {}
+    if (d == null || d.trim().isEmpty) {
+      final r = Random.secure();
+      d = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      try {
+        await secrets.write('claude_device', d);
+      } catch (_) {}
+    }
+    return _device = d.trim();
   }
+
+  String? _device;
+
+  /// This device's own id where it has been read already ([deviceId]); null before.
+  String? get deviceNow => _device;
+
+  /// Whether this is the device [c] names to answer: the account it names, and the device itself where it names one.
+  Future<bool> isAnswerer(Circle c) async {
+    final me = Circles.instance.signer?.id;
+    if (me == null || ClaudeCircle.hostOf(c) != me) return false;
+    final d = ClaudeCircle.deviceOf(c);
+    return d == null || d == await deviceId();
+  }
+
+  /// Whether this device answers for [c]: the install and device the circle names, holding a key.
+  Future<bool> answersFor(Circle c) async => await isAnswerer(c) && await keyFor(c.seed) != null;
 
   /// The end of a key, for a row that says which one is kept without showing it.
   static String endOf(String key) => key.length <= 4 ? key : key.substring(key.length - 4);
@@ -290,6 +329,7 @@ class ClaudeHost extends ChangeNotifier {
     final who = Me.instance.shownName.trim();
     final ok = await circles.setPlugin(c, ClaudeCircle.pluginId, on: true, choices: {
       'h': me,
+      'hd': await deviceId(),
       'ci': await speaker.id(),
       'hn': who.isEmpty ? 'A ${thisDeviceWord()}' : '$who\'s ${thisDeviceWord()}',
       'm': model ?? ClaudeCircle.modelOf(c).id,
@@ -311,7 +351,7 @@ class ClaudeHost extends ChangeNotifier {
 
   /// Turns Claude off in [c], and forgets the key this device held for it.
   Future<bool> stop(Circle c) async {
-    final ok = await Circles.instance.setPlugin(c, ClaudeCircle.pluginId, on: false, choices: {'h': '', 'hn': ''});
+    final ok = await Circles.instance.setPlugin(c, ClaudeCircle.pluginId, on: false, choices: {'h': '', 'hd': '', 'hn': ''});
     final s = _speaker;
     if (s is ClaudeVoice) await s.stop();
     await forget(c.seed);
@@ -355,6 +395,8 @@ class ClaudeHost extends ChangeNotifier {
   }
 
   Future<void> _answer(HangoutRoom room, Circle c, HangoutMessage m) async {
+    // Another device of the same account is the one named to answer: it answers, not this one.
+    if (!await isAnswerer(Circles.instance.bySeed(c.seed) ?? c)) return;
     final key = await keyFor(c.seed);
     if (key == null) return;
     final circle = Circles.instance.bySeed(c.seed) ?? c;
@@ -382,7 +424,7 @@ class ClaudeHost extends ChangeNotifier {
       // Claude's id written into the circle only by the computer it names to answer, as the circle stands now: one
       // that was the answerer once, holding an older copy, no longer takes Claude back from the one answering now
       // (Matt, 2026-12-01: two computers both answered one "@Claude fix", each naming its own Claude).
-      if (ClaudeCircle.idOf(now) != id && ClaudeCircle.hostOf(now) == Circles.instance.signer?.id) {
+      if (ClaudeCircle.idOf(now) != id && await isAnswerer(now)) {
         await Circles.instance.setPlugin(now, ClaudeCircle.pluginId, on: true, choices: {'ci': id});
       }
       as = await speaker.roomFor(room.channel);

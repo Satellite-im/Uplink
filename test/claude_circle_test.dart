@@ -246,6 +246,7 @@ void main() {
     await host.setUp(c, key, model: 'claude-haiku-5-5');
     final now = Circles.instance.bySeed(c.seed)!;
     expect(ClaudeCircle.hostOf(now), owner.id);
+    expect(ClaudeCircle.deviceOf(now), await host.deviceId(), reason: 'this device itself, not just the account');
     expect(ClaudeCircle.modelOf(now).id, 'claude-haiku-5-5');
     expect(kept.kept['claude_key_${c.seed}'], key);
     expect(jsonEncode(now.manifest.toJson()), isNot(contains(key)), reason: 'never in the circle\'s page');
@@ -253,6 +254,7 @@ void main() {
 
     await host.stop(now);
     expect(ClaudeCircle.hostOf(Circles.instance.bySeed(c.seed)!), isNull);
+    expect(ClaudeCircle.deviceOf(Circles.instance.bySeed(c.seed)!), isNull);
     expect(await host.keyFor(c.seed), isNull);
   });
 
@@ -367,6 +369,36 @@ void main() {
     // A mention of Claude by its own id asks it too; Claude's own messages never do.
     expect(ClaudeCircle.asks(HangoutMessage(id: 'm', from: member.id, name: 'Maya', text: '@Claude hi', at: now0(), mentions: [Mention(0, 7, claudeKeys.id)]), id: claudeKeys.id), isTrue);
     expect(ClaudeCircle.asks(HangoutMessage(id: 'n', from: claudeKeys.id, name: 'Claude', text: 'ask @claude', at: now0()), id: claudeKeys.id), isFalse);
+  });
+
+  // Matt, 2026-12-01, both of his Macs (one identity, two devices) answering every question: "I did that and it still
+  // didn't work".
+  test('of an account\'s devices, only the one the circle names answers; one set up before devices were named answers as before', () async {
+    final c = await circle(host: owner.id);
+    await Circles.instance.setPlugin(c, ClaudeCircle.pluginId, on: true, choices: {'hd': 'aaaa1111'});
+    final named = Circles.instance.bySeed(c.seed)!;
+    expect(ClaudeCircle.deviceOf(named), 'aaaa1111');
+    final q = said('@claude what is 2 + 2?');
+    // The same account on two devices, each with its own id kept on it alone.
+    final here = hostWith(answer: 'Four.'), there = hostWith(answer: 'Four, from the other one.');
+    await here.host.secrets.write('claude_device', 'aaaa1111');
+    await there.host.secrets.write('claude_device', 'bbbb2222');
+    expect(await here.host.isAnswerer(named), isTrue);
+    expect(await there.host.isAnswerer(named), isFalse);
+    final roomHere = roomOf(named, owner, [q]), roomThere = roomOf(named, owner, [q]);
+    here.host.heard(roomHere, [q]);
+    there.host.heard(roomThere, [q]);
+    await settle();
+    expect(here.asked, hasLength(1), reason: 'the device named answers');
+    expect(there.asked, isEmpty, reason: 'the account\'s other device asks Anthropic nothing');
+    // A device makes its own id once and keeps it.
+    final fresh = hostWith();
+    final made = await fresh.host.deviceId();
+    expect(made, matches(RegExp(r'^[0-9a-f]{32}$')));
+    expect(await fresh.host.secrets.read('claude_device'), made);
+    // Set up before devices were named: any device of the account answers, as before.
+    await Circles.instance.setPlugin(named, ClaudeCircle.pluginId, on: true, choices: {'hd': ''});
+    expect(await there.host.isAnswerer(Circles.instance.bySeed(c.seed)!), isTrue);
   });
 
   // Matt, 2026-12-01: two computers both answered one "@Claude fix", each writing its own Claude into the circle.
