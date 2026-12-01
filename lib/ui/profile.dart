@@ -22,6 +22,7 @@ import 'own_links_ui.dart';
 import 'vouches_ui.dart';
 import 'common.dart';
 import 'cosmetics_picker.dart';
+import 'shop_page.dart' show ShopCta;
 import 'profile_card.dart' show ProfileFace;
 import 'sign_up_from.dart';
 import 'special_badges.dart';
@@ -202,6 +203,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               SizedBox(height: t.space(6)),
+              // The shop, where Stardust buys name effects (lib/ui/shop_page.dart; Matt, 2026-11-30: "a shop area in the
+              // app that can be accessed from the profile page via a CTA button").
+              const ShopCta(),
+              SizedBox(height: t.space(4)),
               // What the profile wears (GMFB-34): a banner, ready-made or a picture of your own, and a name effect.
               const CosmeticsSection(),
               SizedBox(height: t.space(6)),

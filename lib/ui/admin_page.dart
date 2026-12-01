@@ -34,7 +34,7 @@ import 'market/people_reports_page.dart';
 import 'market/review_queue.dart';
 import 'settings.dart';
 import 'souls.dart';
-import '../me/cosmetics.dart' show CosmeticPack;
+import '../me/cosmetics.dart' show Cosmetic, CosmeticCatalog, CosmeticPack;
 import 'plugins_page/plugin_art.dart' show PluginHues;
 import 'special_badges.dart';
 import '../l10n/words.dart';
@@ -63,6 +63,7 @@ class AdminUser {
         souls = j['souls'] is int ? j['souls'] as int : 0,
         special = [for (final b in (j['special'] as List? ?? const [])) '$b'],
         packs = [for (final p in (j['packs'] as List? ?? const [])) '$p'],
+        owned = [for (final o in (j['owned'] as List? ?? const [])) '$o'],
         here = j['here'] == true,
         account = j['account'] is String ? j['account'] as String : null,
         was = [for (final n in (j['was'] as List? ?? const [])) '$n'];
@@ -77,6 +78,9 @@ class AdminUser {
 
   /// The cosmetic packs given to them alone from here (not those the relay gives everyone).
   List<String> packs;
+
+  /// The shop items they own, bought or given from here ('<kind>:<id>').
+  List<String> owned;
   final bool here;
 
   /// The Uplink account they signed up or signed back in with (0x…), the same on every device and after a reinstall
@@ -485,6 +489,22 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
     }
   }
 
+  /// Gives them a shop item for nothing, or takes it back (a name effect: Matt, 2026-11-30, the gift effects "can be
+  /// gifted from the admin page, locked until given"): told to them at once, or as they next connect.
+  Future<void> _own(Cosmetic c, bool on) async {
+    setState(() => _busy = true);
+    try {
+      final got = await widget.ask({'dir': 'admin-own', 'to': widget.user.id, 'item': c.shopId, 'on': on});
+      if (got['ok'] != true) throw MeError('${got['err'] ?? 'The relay said no.'}');
+      setState(() => widget.user.owned = [for (final x in (got['owned'] as List? ?? const [])) '$x']);
+      if (mounted) toast(context, on ? 'Gave {name} the {pack}'.tf({'name': widget.user.shown, 'pack': c.label}) : 'Took the {pack} back from {name}'.tf({'name': widget.user.shown, 'pack': c.label}));
+    } catch (e) {
+      if (mounted) toast(context, e is MeError ? e.message : '$e', tone: GlacierToastTone.danger);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Switches one special badge on or off for them; the relay answers with the badges they now hold.
   Future<void> _badge(SpecialBadge b, bool on) async {
     setState(() => _busy = true);
@@ -580,6 +600,7 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
             ),
             SizedBox(height: t.space(6)),
             PaneSection(
+              key: const ValueKey('admin-packs'),
               title: 'Cosmetic packs',
               description: const Tr('Given to them now, without an update: they\'re told the next time they connect, or at once if they\'re here, and keep it.'),
               children: [
@@ -589,6 +610,20 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
                     icon: AppIcon(LucideMore.package, size: 18),
                     label: p.label,
                     control: GlacierSwitch(checked: u.packs.contains(p.badge), ariaLabel: p.label, onCheckedChange: _busy ? null : (on) => _pack(p, on)),
+                  ),
+              ],
+            ),
+            SizedBox(height: t.space(6)),
+            PaneSection(
+              title: 'Name effects',
+              description: const Tr('From the shop, given for nothing: theirs at once, without an update.'),
+              children: [
+                for (final c in CosmeticCatalog.forSale)
+                  SettingRow(
+                    key: ValueKey('admin-own-${c.id}'),
+                    icon: AppIcon(Lucide.sparkles, size: 18),
+                    label: c.label,
+                    control: GlacierSwitch(checked: u.owned.contains(c.shopId), ariaLabel: c.label, onCheckedChange: _busy ? null : (on) => _own(c, on)),
                   ),
               ],
             ),

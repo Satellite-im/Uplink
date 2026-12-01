@@ -6,6 +6,7 @@ import 'package:ghost_messaging/art/lucide.g.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/kit/settings_kit.dart';
 import 'package:ghost_messaging/market/market_api.dart';
+import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
@@ -94,6 +95,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('You got 25 stardust: Found the crash'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+    // The shop, from the sheet (Matt, 2026-11-30: "also show the CTA for the shop where stardust is rendered"): the
+    // sheet goes and the shop opens.
+    expect(find.byKey(const ValueKey('profile-shop')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-shop')));
+    await tester.tap(find.byKey(const ValueKey('profile-shop')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const ValueKey('shop-page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('souls-sheet')), findsNothing);
     Me.instance.seedSouls(0);
   });
 
@@ -268,6 +279,12 @@ void main() {
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('admin-pack-alpha')), matching: find.byType(GlacierSwitch)));
     await tester.pump(const Duration(milliseconds: 100));
     expect(said.where((w) => w['dir'] == 'admin-pack').single, {'dir': 'admin-pack', 'to': 'b2b2b2b2b2b2b2b2', 'pack': 'alpha', 'on': true});
+    // A shop name effect given for nothing (the gift effects, Matt, 2026-11-30).
+    final effect = CosmeticCatalog.forSale.first;
+    await inView(find.byKey(ValueKey('admin-own-${effect.id}')));
+    await tester.tap(find.descendant(of: find.byKey(ValueKey('admin-own-${effect.id}')), matching: find.byType(GlacierSwitch)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(said.where((w) => w['dir'] == 'admin-own').single, {'dir': 'admin-own', 'to': 'b2b2b2b2b2b2b2b2', 'item': effect.shopId, 'on': true});
     await h.again(tester, 'admin-person');
     await tester.pump(const Duration(seconds: 5));
   });

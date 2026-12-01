@@ -26,16 +26,18 @@ void main() {
   test('the Alpha pack: its pieces are offered to alpha testers alone, first; anyone else is offered the rest', () {
     final alphaNames = CosmeticCatalog.offered(CosmeticKind.name, const ['alpha']);
     expect(alphaNames.first.id, 'ion-thruster', reason: 'the pack\'s first');
-    expect(alphaNames.length, CosmeticCatalog.of(CosmeticKind.name).length);
+    final free = CosmeticCatalog.of(CosmeticKind.name).where((c) => c.price == null).length;
+    expect(alphaNames.length, free, reason: 'every name effect but those sold in the shop');
     final others = CosmeticCatalog.offered(CosmeticKind.name, const ['bughunter']);
     expect(others.map((c) => c.id), isNot(contains('ion-thruster')));
-    expect(others, hasLength(CosmeticCatalog.of(CosmeticKind.name).length - 1));
+    expect(others, hasLength(free - 1));
     for (final k in [CosmeticKind.decoration, CosmeticKind.frame]) {
       expect(CosmeticCatalog.offered(k, const []), isEmpty, reason: '$k is the pack\'s alone');
       expect(CosmeticCatalog.offered(k, const ['alpha']).single.id, 'space-station');
     }
     // The picker lists the pack's pieces to everyone, locked where the pack isn't theirs: last, never first.
-    expect(CosmeticCatalog.listed(CosmeticKind.name, const []).last.id, 'ion-thruster');
+    final listed = CosmeticCatalog.listed(CosmeticKind.name, const []).map((c) => c.id).toList();
+    expect(listed.indexOf('ion-thruster'), greaterThanOrEqualTo(CosmeticCatalog.offered(CosmeticKind.name, const []).length), reason: 'listed among the locked, after what may be worn');
     expect(CosmeticCatalog.listed(CosmeticKind.frame, const []).single.id, 'space-station');
     expect(CosmeticCatalog.listed(CosmeticKind.name, const ['alpha']).first.id, 'ion-thruster');
     expect(CosmeticKind.decoration.label, 'Profile picture border');

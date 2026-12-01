@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.12.82+210
+version: 0.12.83+211
 
 environment:
   sdk: ^3.11.0
@@ -56,6 +56,30 @@ flutter:
   # GPU shaders (FragmentProgram): the Ion Thruster name effect (lib/ui/ion_name.dart).
   shaders:
     - shaders/ion_name.frag
+    # The gift name effects (lib/ui/shader_name.dart), one each.
+    - shaders/names/prism.frag
+    - shaders/names/embers.frag
+    - shaders/names/nebula.frag
+    - shaders/names/quantum.frag
+    - shaders/names/ghost-trail.frag
+    - shaders/names/gold-drip.frag
+    - shaders/names/kaleidoscope.frag
+    - shaders/names/holo-card.frag
+    - shaders/names/shadow-clones.frag
+    - shaders/names/spotlight.frag
+    - shaders/names/hearts.frag
+    - shaders/names/shards.frag
+    - shaders/names/blue-flame.frag
+    - shaders/names/god-rays.frag
+    - shaders/names/rainbow-flame.frag
+    - shaders/names/one-bit.frag
+    - shaders/names/chroma-pulse.frag
+    - shaders/names/moonlight.frag
+    - shaders/names/sakura.frag
+    - shaders/names/crystal.frag
+    - shaders/names/velvet.frag
+    - shaders/names/scanner.frag
+    - shaders/names/demo-plasma.frag
   assets:
     # Ghost.md's stylesheets, read by the token engine over Glacier's own (lib/main.dart).
     - assets/css/ink.css

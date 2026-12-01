@@ -22,6 +22,7 @@ import '../net/net.dart' show Net;
 import 'common.dart';
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'nav_bar.dart' show HoverTip;
+import 'shop_page.dart' show ShopCta, ShopPage;
 import 'special_badges.dart';
 
 /// Stardust's colour: a warm star-gold, pale and glowing on a dark look, deeper on a light one so it reads on white.
@@ -366,7 +367,15 @@ class SoulsSheet extends StatelessWidget {
                   ),
                   SizedBox(height: t.space(2)),
                   // Since GMFB-39 some can be sent to a friend (lib/ui/souls_send.dart).
-                  Text('Send some to a friend to say thanks: press + in a chat with them. There\'s nothing else to use them on yet.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'), height: 1.4)),
+                  Text('Send some to a friend to say thanks: press + in a chat with them. Or spend it in the shop, on name effects.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'), height: 1.4)),
+                  SizedBox(height: t.space(3)),
+                  // The shop, where Stardust is spent (Matt, 2026-11-30: "also show the CTA for the shop where stardust is
+                  // rendered"): this sheet is what the top bar's count and the profile card's Stardust open.
+                  ShopCta(onOpen: () {
+                    final nav = Navigator.of(context);
+                    nav.pop();
+                    unawaited(pushOn<void>(nav, context, (_) => const ShopPage()));
+                  }),
                   // On a relay of one's own: whose count this is (GMFB-25).
                   if (soulsRelayWords(Net.instance.hubUrl) case final words?) ...[
                     SizedBox(height: t.space(2)),

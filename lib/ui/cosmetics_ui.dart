@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../kit/picture_decode.dart';
 import '../me/cosmetics.dart';
 import 'ion_name.dart';
+import 'shader_name.dart';
 
 /// How a profile's cosmetics are drawn (lib/me/cosmetics.dart; GMFB-34). Each piece is its art where the build has it
 /// (assets/cosmetics/…), else a stand-in drawn here from its colours, so a profile dressed in a piece whose file is not
@@ -256,6 +257,8 @@ class _NameEffectTextState extends State<NameEffectText> with SingleTickerProvid
     if (p == null) return plain;
     // The Ion Thruster draws itself (lib/ui/ion_name.dart).
     if (p.style == NameStyle.thruster) return IonNameText(widget.text, key: ValueKey('name-${p.id}'), style: widget.style, maxLines: widget.maxLines);
+    // A gift name effect's own shader (lib/ui/shader_name.dart).
+    if (p.style == NameStyle.shader) return ShaderNameText(widget.text, key: ValueKey('name-${p.id}'), effect: p.id, style: widget.style, maxLines: widget.maxLines);
     final a = p.accent, b = p.second ?? p.accent;
     if (p.style == NameStyle.glow) {
       return Text(

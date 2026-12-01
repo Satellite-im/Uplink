@@ -114,19 +114,30 @@ enum CosmeticKind {
 }
 
 /// How a name effect is drawn: a texture from the art ([texture]), or the app's own ([gradient], a slow
-/// [shimmer] across it, a [glow], a [rainbow] that turns, or a [thruster] firing off its end: lib/ui/ion_name.dart).
-enum NameStyle { texture, gradient, shimmer, glow, rainbow, thruster }
+/// [shimmer] across it, a [glow], a [rainbow] that turns, a [thruster] firing off its end (lib/ui/ion_name.dart), or a
+/// GPU [shader] of its own, shaders/names/<id>.frag (lib/ui/shader_name.dart).
+enum NameStyle { texture, gradient, shimmer, glow, rainbow, thruster, shader }
 
 /// One piece in the catalog: its kind, the id it is sent as, and what it is called.
 @immutable
 class Cosmetic {
-  const Cosmetic(this.kind, this.id, this.label, this.accent, {this.second, this.style = NameStyle.texture, this.pack});
+  const Cosmetic(this.kind, this.id, this.label, this.accent, {this.second, this.style = NameStyle.texture, this.pack, this.price});
   final CosmeticKind kind;
   final String id;
   final String label;
 
   /// The pack it comes in, given to some people only ([CosmeticPack]); null for a piece anyone may wear.
   final CosmeticPack? pack;
+
+  /// Its price in the shop, in Stardust (lib/ui/shop_page.dart; the relay charges its own, Handles.shopPrices); null for
+  /// a piece not sold. A piece with a price is worn only by someone who bought it.
+  final int? price;
+
+  /// What it is bought as, and kept as bought: '<kind>:<id>'.
+  String get shopId => '${kind.wire}:$id';
+
+  /// Whether someone holding [held] (Me.held: their packs and what they bought) may put it on.
+  bool openTo(Iterable<String> held) => (pack == null || pack!.heldBy(held)) && (price == null || held.contains(shopId));
 
   /// Its colour: what the stand-in is drawn in until its art is in the build, and a name effect's own.
   final Color accent;
@@ -192,6 +203,32 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.frame, 'space-station', 'Space Station', Color(0xFFC9CDD3), second: Color(0xFFF2C230), pack: CosmeticPack.alpha),
     // The Ion Thruster, a blue ion plume off the end of the name (lib/ui/ion_name.dart).
     Cosmetic(CosmeticKind.name, 'ion-thruster', 'Ion Thruster', Color(0xFF46AAFF), second: Color(0xFF8CCFFF), style: NameStyle.thruster, pack: CosmeticPack.alpha),
+    // The gift name effects (Matt, 2026-11-30: "come up with 5 new name effects I can give out to people that show up
+    // as locked but can be gifted through the admin panel", then his picks from the "Gift Name Effects" preview page):
+    // each a GPU shader (lib/ui/shader_name.dart), sold in the shop for 500 Stardust or given from the admin page.
+    Cosmetic(CosmeticKind.name, 'prism', 'Prism', Color(0xFFFFFFFF), second: Color(0xFF9AF0FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'embers', 'Embers', Color(0xFFFF7A1A), second: Color(0xFFFFD23F), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'nebula', 'Nebula', Color(0xFF8A4DFF), second: Color(0xFF4FD8FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'quantum', 'Quantum', Color(0xFF66E6FF), second: Color(0xFFEEF3F8), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'ghost-trail', 'Ghost Trail', Color(0xFFEEF3F8), second: Color(0xFF99BFFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'gold-drip', 'Gold Drip', Color(0xFFCC8C1A), second: Color(0xFFFFE680), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'kaleidoscope', 'Kaleidoscope', Color(0xFFFF6AD5), second: Color(0xFF6AE3FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'holo-card', 'Holo Card', Color(0xFFFF9AE6), second: Color(0xFF9AF0FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'shadow-clones', 'Shadow Clones', Color(0xFFEEF3F8), second: Color(0xFFFF6AD5), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'spotlight', 'Spotlight', Color(0xFFFFF2CC), second: Color(0xFF8A8A8A), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'hearts', 'Hearts', Color(0xFFFF6699), second: Color(0xFFFFB3C8), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'shards', 'Shards', Color(0xFF6AE3FF), second: Color(0xFFFFC34D), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'blue-flame', 'Blue Flame', Color(0xFF3366FF), second: Color(0xFFB3E0FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'god-rays', 'God Rays', Color(0xFFFFD980), second: Color(0xFFFFFFFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'rainbow-flame', 'Rainbow Flame', Color(0xFFFF4D4D), second: Color(0xFF4D7BFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'one-bit', '1-Bit', Color(0xFFFFD966), second: Color(0xFF473880), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'chroma-pulse', 'Chroma Pulse', Color(0xFFFF3355), second: Color(0xFF33CCFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'moonlight', 'Moonlight', Color(0xFFE5EBFF), second: Color(0xFF8C99BF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'sakura', 'Sakura', Color(0xFFFF8CB3), second: Color(0xFFFFD9E6), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'crystal', 'Crystal', Color(0xFFB3E6FF), second: Color(0xFFFFB3F0), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'velvet', 'Velvet', Color(0xFF5A1473), second: Color(0xFFD98CF2), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'scanner', 'Scanner', Color(0xFFFF2626), second: Color(0xFFEEF3F8), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.name, 'demo-plasma', 'Demo Plasma', Color(0xFF33FF99), second: Color(0xFFFF33CC), style: NameStyle.shader, price: 500),
     // Picture borders: a ring on the picture's edge.
     Cosmetic(CosmeticKind.border, 'silver-filigree', 'Silver filigree', _silver),
     Cosmetic(CosmeticKind.border, 'neon-tube', 'Neon', _magenta),
@@ -233,27 +270,34 @@ class CosmeticCatalog {
   ];
 
   /// The pieces of [kind], in the catalog's order.
-  static List<Cosmetic> of(CosmeticKind kind) => [for (final c in all) if (c.kind == kind) c];
+  static List<Cosmetic> of(CosmeticKind kind) => [for (final c in [...all, ...testPieces]) if (c.kind == kind) c];
 
-  /// Every piece of [kind] as the picker lists it for someone holding [special]: what they may put on first (their
-  /// packs' pieces, then everyone's), then the pieces of packs they don't have, to be seen and not worn.
-  static List<Cosmetic> listed(CosmeticKind kind, Iterable<String> special) => [
-        ...offered(kind, special),
+  /// Every piece of [kind] as the picker lists it for someone holding [held]: what they may put on first, then the pieces
+  /// of packs they don't have and those in the shop they haven't bought, to be seen and not worn.
+  static List<Cosmetic> listed(CosmeticKind kind, Iterable<String> held) => [
+        ...offered(kind, held),
         for (final c in of(kind))
-          if (c.pack != null && !c.pack!.heldBy(special)) c,
+          if (!c.openTo(held)) c,
       ];
 
-  /// The pieces of [kind] someone holding the badges [special] may put on: every piece in no pack, and those of the
-  /// packs they have, the packs' first.
-  static List<Cosmetic> offered(CosmeticKind kind, Iterable<String> special) {
-    final mine = of(kind).where((c) => c.pack == null || c.pack!.heldBy(special)).toList();
-    return [...mine.where((c) => c.pack != null), ...mine.where((c) => c.pack == null)];
+  /// The pieces of [kind] someone holding [held] (Me.held) may put on: every piece in no pack and not sold, those of
+  /// the packs they have and those they bought, theirs first.
+  static List<Cosmetic> offered(CosmeticKind kind, Iterable<String> held) {
+    final mine = of(kind).where((c) => c.openTo(held)).toList();
+    return [...mine.where((c) => c.pack != null || c.price != null), ...mine.where((c) => c.pack == null && c.price == null)];
   }
+
+  /// Every piece sold in the shop, in the catalog's order.
+  static List<Cosmetic> get forSale => [for (final c in [...all, ...testPieces]) if (c.price != null) c];
+
+  /// Pieces a test adds to the catalog (one for sale, before any is).
+  @visibleForTesting
+  static List<Cosmetic> testPieces = [];
 
   /// The piece [id] of [kind]; null for none, or one this build does not know (a newer build's).
   static Cosmetic? find(CosmeticKind kind, String id) {
     if (id.isEmpty) return null;
-    for (final c in all) {
+    for (final c in [...all, ...testPieces]) {
       if (c.kind == kind && c.id == id) return c;
     }
     return null;

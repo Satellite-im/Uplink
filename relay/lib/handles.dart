@@ -239,6 +239,39 @@ class Handles {
 
   static final _packShape = RegExp(r'^[a-z0-9-]{1,32}$');
 
+  // --- the shop (Matt, 2026-11-30: "a shop area in the app that can be accessed from the profile page ... name effects
+  // ... for sale via stardust names should be about 500 stardust"): Stardust spent here, on pieces of the app's cosmetics,
+  // each bought once and kept. The price is this server's, never the app's word. ------------------------------------
+
+  /// What each install has bought, by item: '<kind>:<id>' as the app's catalog names a piece (`ne:` a name effect).
+  final Map<String, List<String>> _owned = {};
+
+  /// The price of each kind of piece, in Stardust.
+  static const shopPrices = {'ne': 500};
+  static final _itemShape = RegExp(r'^([a-z]{1,3}):[a-z0-9][a-z0-9-]{0,39}$');
+
+  /// What [id] has bought.
+  List<String> ownedOf(String id) => List.unmodifiable(_owned[id] ?? const <String>[]);
+
+  /// Buys [item] for [id]: its price taken from their Stardust, and the item theirs. Answers the item, their Stardust
+  /// after and what they own, or an error code: `item` (not a thing sold here), `not_enough`.
+  ({String? error, bool again}) buy(String id, String item) {
+    final m = _itemShape.firstMatch(item);
+    final price = m == null ? null : shopPrices[m.group(1)];
+    if (price == null) return (error: 'item', again: false);
+    final mine = _owned[id] ??= [];
+    if (mine.contains(item)) return (error: null, again: true);
+    if (soulsOf(id) < price) {
+      if (mine.isEmpty) _owned.remove(id);
+      return (error: 'not_enough', again: false);
+    }
+    _souls[id] = soulsOf(id) - price;
+    mine.add(item);
+    _grant(id, {'souls': -price, 'why': 'Shop: $item', 'by': 'shop'});
+    _changed();
+    return (error: null, again: false);
+  }
+
   /// How many souls [id] has, and the special badges it was given.
   int soulsOf(String id) => _souls[id] ?? 0;
 
@@ -417,6 +450,7 @@ class Handles {
         'n': soulsOf(id),
         'special': specialOf(id),
         'packs': packsOf(id),
+        'owned': ownedOf(id),
         'show': ?showcaseOf(id),
         'got': ?got,
         'why': ?why,
@@ -466,6 +500,7 @@ class Handles {
         'souls': soulsOf(id),
         'special': specialOf(id),
         'packs': _packs[id] ?? const <String>[],
+        'owned': ownedOf(id),
         'here': _here.containsKey(id),
         'account': ?accountOf?.call(id),
         if (_was[id]?.isNotEmpty ?? false) 'was': _was[id],
@@ -628,6 +663,7 @@ class Handles {
         (all['special'] as Map? ?? const {}).forEach((id, list) => _special[id as String] = (list as List).cast<String>().toList());
         (all['showcase'] as Map? ?? const {}).forEach((id, b) => _showcase[id as String] = b as String);
         (all['packs'] as Map? ?? const {}).forEach((id, list) => _packs[id as String] = [for (final p in list as List) if (p is String && _packShape.hasMatch(p)) p]);
+        (all['owned'] as Map? ?? const {}).forEach((id, list) => _owned[id as String] = [for (final p in list as List) if (p is String && _itemShape.hasMatch(p)) p]);
         _grants.addAll([for (final g in (all['grants'] as List? ?? const [])) (g as Map).cast<String, Object?>()]);
         (all['unseen'] as Map? ?? const {}).forEach((id, list) => _unseen[id as String] = [for (final g in list as List) (g as Map).cast<String, Object?>()]);
         final welcomed = all['welcomed'];
@@ -693,6 +729,7 @@ class Handles {
         'special': _special,
         'showcase': _showcase,
         'packs': _packs,
+        'owned': _owned,
         'grants': _grants,
         'unseen': _unseen,
         'sent': _sent,
@@ -806,6 +843,7 @@ class Handles {
             'souls': soulsOf(id),
             'special': specialOf(id),
             'packs': packsOf(id),
+            'owned': ownedOf(id),
           });
           // Its own username, said so the admin's list can name it: kept only where it hashes to the one it holds.
           final mine = said['name'];
@@ -939,6 +977,15 @@ class Handles {
         case 'souls?':
           // This install's own souls and badges.
           tell(_soulsMessage(id));
+        case 'shop-buy':
+          // Buys a piece with Stardust (the shop, above): answered to the asker, and its new count and what it owns said
+          // to every device of it that is here.
+          final item = said['item'];
+          if (item is! String) return tell({'dir': 'shop-buy', 'ok': false, 'err': 'item'});
+          final got = buy(id, item);
+          if (got.error != null) return tell({'dir': 'shop-buy', 'ok': false, 'err': got.error, 'item': item, 'n': soulsOf(id)});
+          tell({'dir': 'shop-buy', 'ok': true, 'item': item, 'again': got.again, 'n': soulsOf(id), 'owned': ownedOf(id)});
+          _here[id]?.call(_soulsMessage(id));
         case 'souls-seen':
           // The gifts the app has shown: kept no longer.
           final ids = said['ids'];
@@ -976,7 +1023,7 @@ class Handles {
           (_adminConns[id] ??= {})[tell] = now;
           _say('${id.substring(0, 6)} signed in to the admin page');
           tell({'dir': 'admin', 'ok': true});
-        case 'admin-users' || 'admin-give' || 'admin-badge' || 'admin-log' || 'admin-pack':
+        case 'admin-users' || 'admin-give' || 'admin-badge' || 'admin-log' || 'admin-pack' || 'admin-own':
           // The admin page itself, for a connection signed in to it: everyone known here, the log of what was given,
           // giving or taking souls, and giving or taking a special badge (the person is told at once where connected).
           if (!_adminHere(id, tell)) return tell({'dir': said['dir'], 'ok': false, 'err': 'Sign in to the admin page first.'});
@@ -1009,6 +1056,19 @@ class Handles {
               _changed();
               _here[to]?.call(_soulsMessage(to, badge: on ? badge : null, gift: gift));
               tell({'dir': 'admin-badge', 'ok': true, 'to': to, 'special': specialOf(to)});
+            case 'admin-own':
+              // A shop item given to them for nothing (a name effect, say: 'ne:<id>'), or taken back: what they own,
+              // as if bought, told at once where they are connected and at their next hello otherwise.
+              final to = said['to'], item = said['item'], on = said['on'] == true;
+              if (to is! String || to.isEmpty || item is! String || !_itemShape.hasMatch(item)) return tell({'dir': 'admin-own', 'ok': false, 'err': 'No such item.'});
+              final mine = _owned[to] ??= [];
+              if (on && !mine.contains(item)) mine.add(item);
+              if (!on) mine.remove(item);
+              if (mine.isEmpty) _owned.remove(to);
+              _grant(to, {'item': item, 'on': on});
+              _changed();
+              _here[to]?.call(_soulsMessage(to));
+              tell({'dir': 'admin-own', 'ok': true, 'to': to, 'owned': ownedOf(to)});
             case 'admin-pack':
               // A cosmetic pack given to them or taken back, told to them at once where they are connected and at their
               // next hello otherwise. Their app keeps a pack once told it, so taking one back stops it being told, no

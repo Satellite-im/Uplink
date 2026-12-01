@@ -341,6 +341,17 @@ void main() {
     await a.said(bob, {'dir': 'admin-pack', 'to': bob, 'pack': 'other', 'on': true});
     expect(last(bob, 'admin-pack'), containsPair('ok', false));
     expect(a.packsOf(alice), ['alpha']);
+    // A shop item given for nothing: owned as if bought, told at once, and taken back again.
+    await a.said(alice, {'dir': 'admin-own', 'to': bob, 'item': 'ne:prism', 'on': true});
+    expect(last(alice, 'admin-own'), containsPair('owned', ['ne:prism']));
+    expect(last(bob, 'souls')!['owned'], ['ne:prism']);
+    expect(a.soulsOf(bob), 0, reason: 'nothing taken for a gift');
+    await a.said(alice, {'dir': 'admin-own', 'to': bob, 'item': 'nope', 'on': true});
+    expect(last(alice, 'admin-own'), containsPair('ok', false));
+    await a.said(bob, {'dir': 'admin-own', 'to': bob, 'item': 'ne:embers', 'on': true});
+    expect(last(bob, 'admin-own'), containsPair('ok', false), reason: 'the admin alone');
+    await a.said(alice, {'dir': 'admin-own', 'to': bob, 'item': 'ne:prism', 'on': false});
+    expect(a.ownedOf(bob), isEmpty);
     // Kept across a restart.
     a.save();
     a = Handles(dataDir: dir, config: adminConfig, fetch: net.fetch)..load();
@@ -350,6 +361,30 @@ void main() {
     expect(off.packsOf(alice), isEmpty);
     expect(off.packsOf(bob), ['nebula']);
     expect(HandlesConfig.fromEnvironment(const {}).giftPacks, ['alpha'], reason: 'on until turned off');
+  });
+
+  // Matt, 2026-11-30: "a shop area in the app ... name effects ... for sale via stardust names should be about 500 stardust".
+  test('the shop: a name effect bought for 500 Stardust, the price the relay\'s, once, kept, and refused without the Stardust', () async {
+    var a = Handles(dataDir: dir, config: config, fetch: net.fetch)..load();
+    come(a, alice);
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'ne:aurora'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', false), containsPair('err', 'not_enough')));
+    a.giveBounty(alice, 700, 'test');
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'ne:aurora'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 200)));
+    expect(last(alice, 'souls')!['owned'], ['ne:aurora'], reason: 'told to its devices');
+    // Asked again (an answer lost): nothing more taken.
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'ne:aurora'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('again', true), containsPair('n', 200)));
+    // Not sold here: a kind with no price, or a shape that isn't an item.
+    for (final item in ['zz:aurora', 'ne:<x>', 'aurora']) {
+      await a.said(alice, {'dir': 'shop-buy', 'item': item});
+      expect(last(alice, 'shop-buy'), containsPair('err', 'item'), reason: item);
+    }
+    a.save();
+    a = Handles(dataDir: dir, config: config, fetch: net.fetch)..load();
+    expect(a.ownedOf(alice), ['ne:aurora']);
+    expect(a.soulsOf(alice), 200);
   });
 
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {
@@ -362,7 +397,7 @@ void main() {
     await a.said(alice, {'dir': 'claim', 'name': 'matt'});
     await a.said(bob, {'dir': 'claim', 'name': 'bob_builder'});
     await a.said(bob, {'dir': 'souls?'});
-    expect(last(bob, 'souls'), {'dir': 'souls', 'n': 0, 'special': <String>[], 'packs': ['alpha']});
+    expect(last(bob, 'souls'), {'dir': 'souls', 'n': 0, 'special': <String>[], 'packs': ['alpha'], 'owned': <String>[]});
 
     // Someone else with the right password, or @matt with the wrong one: refused, and nothing admin is answered.
     await a.said(bob, {'dir': 'admin-login', 'user': 'wisp-keeper-1a2b', 'pass': 'open sesame'});

@@ -33,6 +33,26 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The shop and the gift name effects** (0.12.83, 2026-11-30; Matt: "work on a shop area in the app that can be
+  accessed from the profile page via a CTA button, include the upcoming name effects ... for sale via stardust names
+  should be about 500 stardust", "also show the CTA for the shop where stardust is rendered", and of the effects "all
+  for 500 stardust for now each").
+  - **The shop** (`lib/ui/shop_page.dart`): a button (`ShopCta`) on the profile page above Look and in the Stardust
+    sheet (which the top bar's count and the profile card's Stardust open); a page of every piece with a price
+    (`Cosmetic.price`), each drawn on your own name, Buy (asked first) or Put on or Worn. The relay sells
+    (`Handles.buy`, `shop-buy`): its own price by kind (`shopPrices`, `ne` 500), each item once, kept in handles.json
+    (`owned`), said with souls (`owned`). Me.owned and Me.held (packs and owned) unlock pieces (`Cosmetic.openTo`);
+    Profile › Look lists unbought ones locked, In the shop, a press opening the shop.
+  - **Gifting from the admin page**: `admin-own` gives an item for nothing or takes it back; a Name effects switch per
+    piece for each person.
+  - **Twenty-three gift name effects**, chosen by Matt from preview pages in the General (fork) session (its own
+    record): each its own GPU shader (`shaders/names/`, `lib/ui/shader_name.dart`, `NameStyle.shader`), full
+    precision and small time values like the Ion Thruster's, on its clock, still where motion is turned down.
+  - Tests: shop_test, shader_name_test, relay handles_test (selling, admin-own), souls_test (the admin switch, the
+    sheet's button).
+  - 0.12.82 went out on Android and the web only; Mac, Windows and Linux went from 0.12.81 to 0.12.83 (Matt: "skip
+    0.12.82 go straight to .83").
+
 - **The Alpha cosmetic pack and the Ion Thruster** (0.12.80, 2026-11-30; Matt: "build ion bare into the app it will be
   given to the users that have the alpha cosmetic pack make sure they're performant as well since they'll be rendered
   quite a bit", then "users ... see a popup when they update if they're an alpha user that states that they've been

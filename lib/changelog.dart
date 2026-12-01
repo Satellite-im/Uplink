@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.83', '2026-11-30', [
+    'Shop: spend your Stardust on name effects. Open it from your profile, or by tapping your Stardust at the top.',
+    'Twenty-three new name effects in the shop, 500 Stardust each: Prism, Embers, Nebula, Quantum, Ghost Trail, Gold Drip, Kaleidoscope, Holo Card, Shadow Clones, Spotlight, Hearts, Shards, Blue Flame, God Rays, Rainbow Flame, 1-Bit, Chroma Pulse, Moonlight, Sakura, Crystal, Velvet, Scanner and Demo Plasma.',
+  ]),
   ReleaseNotes('0.12.82', '2026-11-30', [
     'Alpha cosmetic pack: now a gift to everyone. Open Profile › Look to put on the Space Station frames and the Ion Thruster name effect.',
   ]),

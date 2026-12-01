@@ -14,6 +14,7 @@ import 'common.dart';
 import 'circles/circle_picture.dart' show pickBannerPicture;
 import 'cosmetics_ui.dart';
 import 'profile_card.dart' show ProfileFace;
+import 'shop_page.dart';
 import '../l10n/words.dart';
 
 /// Profile › Look (GMFB-34): what your profile wears, each kind a row opening its pieces, with how you look now at the
@@ -158,7 +159,7 @@ class CosmeticPickerScreen extends StatelessWidget {
         builder: (context, _) {
           // Every piece anyone may wear and those of the packs this person has been given, the packs' first; then the
           // pieces of packs they haven't, locked.
-          final pieces = CosmeticCatalog.listed(kind, me.packs);
+          final pieces = CosmeticCatalog.listed(kind, me.held);
           final wide = kind == CosmeticKind.banner || kind == CosmeticKind.name;
           // A banner can be a picture of your own (GMFB-34), its tile after None; not in a browser, which can't choose
           // a picture yet. While one is worn no ready-made banner is ringed: pressing one takes its place.
@@ -188,16 +189,21 @@ class CosmeticPickerScreen extends StatelessWidget {
               }
               final piece = i == 0 ? null : pieces[i - 1 - own];
               final id = piece?.id ?? '';
-              final locked = piece?.pack != null && !piece!.pack!.heldBy(me.packs);
+              // Not theirs yet: a pack they haven't been given, or a piece in the shop they haven't bought (a press opens
+              // the shop).
+              final locked = piece != null && !piece.openTo(me.held);
+              final inShop = locked && piece.price != null && (piece.pack == null || piece.pack!.heldBy(me.held));
               return _Tile(
                 key: ValueKey('piece-${id.isEmpty ? 'none' : id}'),
                 kind: kind,
                 piece: piece,
                 worn: worn == id,
-                locked: locked ? piece.pack : null,
-                onPick: locked
-                    ? () => toast(context, 'Part of the {pack}. It isn\'t yours yet.'.tf({'pack': piece.pack!.label}))
-                    : () => kind == CosmeticKind.banner ? wearBanner(id) : wear(me.cosmetics.withKind(kind, id)),
+                locked: !locked ? null : (inShop ? 'In the shop'.t : piece.pack!.short),
+                onPick: !locked
+                    ? () => kind == CosmeticKind.banner ? wearBanner(id) : wear(me.cosmetics.withKind(kind, id))
+                    : inShop
+                        ? () => push<void>(context, (_) => const ShopPage())
+                        : () => toast(context, 'Part of the {pack}. It isn\'t yours yet.'.tf({'pack': piece.pack!.label})),
               );
             },
           );
@@ -213,8 +219,8 @@ class _Tile extends StatelessWidget {
   final CosmeticKind kind;
   final Cosmetic? piece;
 
-  /// The pack it is in, where this person hasn't been given it: drawn faded, with a lock and the pack's name.
-  final CosmeticPack? locked;
+  /// Not theirs yet: drawn faded, with a lock and this under its name (the pack's, or "In the shop").
+  final String? locked;
 
   /// For a tile that is not a piece (a banner picture of your own): what it is called and what it shows.
   final String? label;
@@ -256,7 +262,7 @@ class _Tile extends StatelessWidget {
     }
     return GlacierPressable(
       onPressed: onPick,
-      semanticLabel: '${label ?? p?.label ?? 'None'}${worn ? ', worn' : ''}${lock != null ? ', ${lock.label}' : ''}',
+      semanticLabel: '${label ?? p?.label ?? 'None'}${worn ? ', worn' : ''}${lock != null ? ', $lock' : ''}',
       builder: (context, state) => Container(
         padding: EdgeInsets.all(t.space(2)),
         decoration: BoxDecoration(
@@ -268,7 +274,7 @@ class _Tile extends StatelessWidget {
           Expanded(child: show),
           SizedBox(height: t.space(1)),
           Text(label ?? p?.label ?? 'None', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: worn ? 'bold' : 'medium', color: t.color('app-ink-2'))),
-          if (lock != null) Text(lock.short, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+          if (lock != null) Text(lock, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
         ]),
       ),
     );

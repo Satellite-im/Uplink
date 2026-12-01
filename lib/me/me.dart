@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/words.dart';
 import '../platform_info.dart';
 import '../names.dart';
 export '../names.dart';
@@ -434,6 +435,8 @@ class Me extends ChangeNotifier {
             if (g is Map && g['g'] is String && (g['souls'] is int && g['souls'] != 0 || g['badge'] is String))
               SoulsGift(g['souls'] is int ? g['souls'] as int : 0, '${g['why'] ?? ''}'.trim(), badge: g['badge'] as String?, id: g['g'] as String, away: true),
         ]);
+      case 'shop-buy':
+        _waiting.remove('shop-buy:')?.complete(m);
       case 'admin':
       case 'admin-users':
       case 'admin-give':
@@ -1378,6 +1381,35 @@ class Me extends ChangeNotifier {
   List<String> get _gifted => _giftedHeard ?? [for (final p in (_app?.choice('me_packs', '') ?? '').split(',')) if (p.isNotEmpty) p];
   List<String>? _giftedHeard;
 
+  /// What this person has bought in the shop (lib/ui/shop_page.dart): '<kind>:<id>' each, as the relay last said.
+  List<String> get owned => _ownedHeard ?? [for (final p in (_app?.choice('me_owned', '') ?? '').split(',')) if (p.isNotEmpty) p];
+  List<String>? _ownedHeard;
+
+  /// Everything that unlocks a piece for this person: their packs and what they bought (CosmeticCatalog.offered).
+  List<String> get held => {...packs, ...owned}.toList();
+
+  /// Buys [item] ('<kind>:<id>') with Stardust: the relay takes its own price and says what is now theirs. Throws a
+  /// [MeError] saying why where it couldn't (not enough Stardust, not sold, the relay away).
+  Future<void> buy(String item) async {
+    final got = await _ask({'dir': 'shop-buy', 'item': item}, 'shop-buy', key: 'shop-buy:');
+    if (got['ok'] != true) {
+      _takeSouls({'n': got['n']});
+      throw MeError(switch (got['err']) {
+        'not_enough' => 'You don\'t have enough Stardust for that yet.'.t,
+        'item' => 'That isn\'t sold in the shop.'.t,
+        _ => 'The shop couldn\'t sell that just now.'.t,
+      });
+    }
+    _takeSouls({'n': got['n'], 'owned': got['owned']});
+  }
+
+  /// Forgets what was bought, for a test.
+  @visibleForTesting
+  void forgetOwned() {
+    _ownedHeard = null;
+    _app?.set('me_owned', '');
+  }
+
   /// Forgets the packs the relay gave, for a test.
   @visibleForTesting
   void forgetPacks() {
@@ -1443,6 +1475,16 @@ class Me extends ChangeNotifier {
       _soulsHeard = n;
       _app?.set('me_souls', '$n');
       changed = true;
+    }
+    // What they own from the shop: the relay's word, whole.
+    final bought = m['owned'];
+    if (bought is List) {
+      final now = [for (final b in bought) if (b is String) b];
+      if (now.join(',') != owned.join(',')) {
+        _ownedHeard = now;
+        _app?.set('me_owned', now.join(','));
+        changed = true;
+      }
     }
     // Packs the relay says are theirs: added to those kept, never taken away.
     final packs = m['packs'];
