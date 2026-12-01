@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.90', '2026-12-01', [
+    'Claude in circles: Claude now writes as a member of its own, not as the person whose computer answers for it.',
+    'Claude fixes: the circle\'s owner can write @Claude fix and what\'s wrong in any space, and Claude changes Uplink\'s code on their computer, on a branch of its own, and says what it did.',
+    'LoRa on a Mac: when the board\'s port won\'t take its settings, Settings says to unplug the board and plug it back in, so messages go by radio again.',
+  ]),
   ReleaseNotes('0.12.89', '2026-12-01', [
     'Settings › Routes is now on a Mac, Windows or Linux computer that runs its own account: switch the relay server, Direct, the local network and LoRa there, and choose your LoRa board.',
   ]),

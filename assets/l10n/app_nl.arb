@@ -2035,8 +2035,11 @@
   "w91c2474b": "Gevraagd in",
   "wf3c418d8": "Fixes worden gevraagd in",
   "wfbf596eb": "Code van Uplink",
-  "wfc15e37f": "De map van je lokale kopie (checkout) van Uplink op deze computer. Elke fix is een nieuwe worktree in de map .claude/worktrees daarvan.",
   "w07edc400": "Dit apparaat kan daar geen board bereiken.",
   "w1b07cf29": "LoRa-board",
-  "wa65d3e75": "Geen. Geef aan waar je Meshtastic-board is om via radio te versturen als niets anders aankomt."
+  "wa65d3e75": "Geen. Geef aan waar je Meshtastic-board is om via radio te versturen als niets anders aankomt.",
+  "w10544a2a": "Apparaten die mogen vragen",
+  "w54932dec": "Naast deze computer en de eigenaar van de kring. Sta alleen je eigen apparaten toe: wat Claude hier doet, draait op deze computer.",
+  "w8f16da49": "Als dit leeg is, vindt Claude zelf je lokale kopie (checkout) van Uplink, of haalt het de code van Uplink van GitHub. Elke fix is een nieuwe worktree in de bijbehorende map .claude/worktrees.",
+  "wa54d41f3": "Elke ruimte"
 }

@@ -31,39 +31,51 @@ import 'claude.dart';
 /// What fixing from chat is set to for one circle, on this computer.
 @immutable
 class ClaudeFixSetup {
-  const ClaudeFixSetup({this.on = false, this.repo = '', this.space = '', this.budget = 10});
+  const ClaudeFixSetup({this.on = true, this.repo = '', this.space = '', this.budget = 10, this.allowed = const [], this.asked = const {}});
 
-  /// Whether "@Claude fix …" is taken up at all.
+  /// Whether "@Claude fix …" is taken up at all: on until the owner turns it off (Matt, 2026-12-01: "if I tell it to fix
+  /// a bug in general chat it doesn't actually clone the repo and fix the bug and commit").
   final bool on;
 
-  /// The folder of Uplink's code: a git checkout.
+  /// The folder of Uplink's code: a git checkout. Empty: found by itself, or fetched (ClaudeFixer.repoFor).
   final String repo;
 
-  /// The seed of the one space fixes are asked for in.
+  /// The seed of the one space fixes are asked for in; empty for any of the circle's spaces.
   final String space;
+
+  /// Installs besides the owner's and this computer that may ask: the owner's own other devices, allowed by hand.
+  final List<String> allowed;
+
+  /// Those refused lately, by id, with the name they wrote under: offered on the settings page to be allowed.
+  final Map<String, String> asked;
 
   /// The most one fix may spend, in US dollars (claude --max-budget-usd).
   final double budget;
 
   static const budgets = [5.0, 10.0, 25.0, 50.0];
 
-  ClaudeFixSetup copyWith({bool? on, String? repo, String? space, double? budget}) =>
-      ClaudeFixSetup(on: on ?? this.on, repo: repo ?? this.repo, space: space ?? this.space, budget: budget ?? this.budget);
+  ClaudeFixSetup copyWith({bool? on, String? repo, String? space, double? budget, List<String>? allowed, Map<String, String>? asked}) => ClaudeFixSetup(
+        on: on ?? this.on,
+        repo: repo ?? this.repo,
+        space: space ?? this.space,
+        budget: budget ?? this.budget,
+        allowed: allowed ?? this.allowed,
+        asked: asked ?? this.asked,
+      );
 
-  Map<String, Object> toJson() => {'on': on, 'repo': repo, 'space': space, 'budget': budget};
+  Map<String, Object> toJson() => {'on': on, 'repo': repo, 'space': space, 'budget': budget, 'allowed': allowed, 'asked': asked};
 
   static ClaudeFixSetup fromJson(Object? j) {
     if (j is! Map) return const ClaudeFixSetup();
     return ClaudeFixSetup(
-      on: j['on'] == true,
+      on: j['on'] != false,
       repo: j['repo'] is String ? j['repo'] as String : '',
       space: j['space'] is String ? j['space'] as String : '',
       budget: j['budget'] is num ? (j['budget'] as num).toDouble() : 10,
+      allowed: j['allowed'] is List ? [for (final x in j['allowed'] as List) if (x is String) x] : const [],
+      asked: j['asked'] is Map ? {for (final e in (j['asked'] as Map).entries) if (e.value is String) '${e.key}': e.value as String} : const {},
     );
   }
-
-  /// Ready to take a fix: on, with a folder and a space.
-  bool get ready => on && repo.isNotEmpty && space.isNotEmpty;
 }
 
 /// A program run to its end: how it ended and what it wrote.
@@ -77,10 +89,15 @@ class ClaudeFixer extends ChangeNotifier {
   static ClaudeFixer instance = ClaudeFixer._();
 
   @visibleForTesting
-  factory ClaudeFixer.forTest({required FsStore store, required ClaudeRun run, String claude = 'claude'}) => ClaudeFixer._()
-    .._store = store
-    ..run = run
-    .._claude = claude;
+  factory ClaudeFixer.forTest({required FsStore store, required ClaudeRun run, String claude = 'claude', bool computer = true, Future<String?> Function(String path)? read}) {
+    final f = ClaudeFixer._()
+      .._store = store
+      ..run = run
+      .._claude = claude
+      ..computer = computer;
+    if (read != null) f.readFile = read;
+    return f;
+  }
 
   FsStore? _store;
   FsStore get store => _store ?? ClaudeHost.instance.secrets;
@@ -129,10 +146,11 @@ class ClaudeFixer extends ChangeNotifier {
 
   /// What is wrong with [repo] as Uplink's code; null where it is a git checkout with a pubspec.
   Future<String?> checkRepo(String repo) async {
-    final dir = Directory(repo.trim());
-    if (repo.trim().isEmpty || !await dir.exists()) return 'There is no folder there.';
-    if (!await File('${dir.path}/pubspec.yaml').exists()) return 'That folder has no pubspec.yaml: it isn\'t Uplink\'s code.';
-    final r = await run('git', ['-C', dir.path, 'rev-parse', '--is-inside-work-tree'], dir.path).done;
+    final dir = repo.trim();
+    if (dir.isEmpty) return 'There is no folder there.';
+    final pub = await readFile('$dir/pubspec.yaml');
+    if (pub == null) return 'That folder has no pubspec.yaml: it isn\'t Uplink\'s code.';
+    final r = await run('git', ['-C', dir, 'rev-parse', '--is-inside-work-tree'], dir).done;
     return r.code == 0 ? null : 'That folder isn\'t a git checkout.';
   }
 
@@ -141,8 +159,8 @@ class ClaudeFixer extends ChangeNotifier {
   static final _fix = RegExp(r'^fix\b[:,]?\s*', caseSensitive: false);
 
   /// What [m] asks to be fixed: its words after "@Claude fix"; null where it asks nothing of the kind.
-  static String? fixOf(HangoutMessage m) {
-    final q = ClaudeCircle.question(m);
+  static String? fixOf(HangoutMessage m, {String? id}) {
+    final q = ClaudeCircle.question(m, id: id);
     final f = _fix.firstMatch(q);
     if (f == null) return null;
     final rest = q.substring(f.end).trim();
@@ -150,7 +168,7 @@ class ClaudeFixer extends ChangeNotifier {
   }
 
   /// Whether [m] says to stop the fix under way.
-  static bool stops(HangoutMessage m) => RegExp(r'^stop\b', caseSensitive: false).hasMatch(ClaudeCircle.question(m));
+  static bool stops(HangoutMessage m, {String? id}) => RegExp(r'^stop\b', caseSensitive: false).hasMatch(ClaudeCircle.question(m, id: id));
 
   /// The fix under way: what it is for, and how to stop it.
   ({String what, String branch, void Function() kill})? _now;
@@ -158,48 +176,130 @@ class ClaudeFixer extends ChangeNotifier {
   /// What is being fixed now; null where nothing is.
   String? get working => _now?.what;
 
-  /// Takes [m] up where it asks for a fix (or to stop one) in the space set for it: true where it was, so it is not
-  /// answered as a question too.
-  Future<bool> take(HangoutRoom room, Circle c, HangoutMessage m, {required String me}) async {
-    if (!canHere && _store == null) return false;
-    final s = await setupFor(c.seed);
-    if (!s.ready || room.channel.seed != s.space) return false;
-    final stop = stops(m);
-    final what = stop ? null : fixOf(m);
+  /// Whether this computer can change code: a test's own answer, or the platform's.
+  bool? computer;
+
+  /// Takes [m] up where it asks for a fix (or to stop one): true where it was, so it is not answered as a question too.
+  /// Every "@Claude fix" gets an answer: the fix, or why not here (a phone answering, fixes off, another space, someone
+  /// not allowed). [say] writes Claude's words in the chat as Claude (ClaudeHost.say).
+  Future<bool> take(HangoutRoom room, Circle c, HangoutMessage m, {required String me, required Future<void> Function(String words) say}) async {
+    final id = ClaudeCircle.idOf(c);
+    final stop = stops(m, id: id);
+    final what = stop ? null : fixOf(m, id: id);
     if (!stop && what == null) return false;
-    void say(String words, {bool reply = true}) => room.sendWith(
-          text: words,
-          note: PluginChatNote(ClaudeCircle.pluginId, 'answer', {'q': m.id}),
-          reply: reply ? SpaceReply.of(m) : null,
-          thread: m.thread,
-          byName: claudeName,
-        );
-    if (m.from != me && m.from != c.manifest.ownerId) {
-      say('Only the circle\'s owner can ask me to change Uplink\'s code.');
+    final where = ClaudeCircle.hostNameOf(c).isEmpty ? 'the device I answer from' : ClaudeCircle.hostNameOf(c);
+    if (!(computer ?? canHere)) {
+      await say('I can only change Uplink\'s code from a computer, and I answer from $where. Set Claude up from a Mac, Windows or Linux computer that the circle\'s owner uses, and ask me there.');
+      return true;
+    }
+    final s = await setupFor(c.seed);
+    if (!s.on) {
+      await say('Fixes from chat are off on $where. Its owner can turn them on there, in Circle settings › Plugins › Claude › Fixes from chat.');
+      return true;
+    }
+    if (s.space.isNotEmpty && room.channel.seed != s.space) {
+      final named = c.spaces.where((x) => x.seed == s.space).firstOrNull?.name;
+      await say('I take fixes in ${named == null ? 'another space' : '#$named'} only.');
+      return true;
+    }
+    if (m.from != me && m.from != c.manifest.ownerId && !s.allowed.contains(m.from)) {
+      final name = m.name.trim().isEmpty ? 'Someone' : m.name.trim();
+      final asked = {...s.asked}..remove(m.from);
+      asked[m.from] = name;
+      while (asked.length > 10) {
+        asked.remove(asked.keys.first);
+      }
+      await keep(c.seed, s.copyWith(asked: asked));
+      await say('Only the circle\'s owner can ask me to change Uplink\'s code. If this is one of your own devices, allow it on $where, in Circle settings › Plugins › Claude › Fixes from chat.');
       return true;
     }
     if (stop) {
       final now = _now;
       if (now == null) {
-        say('I\'m not working on anything.');
+        await say('I\'m not working on anything.');
       } else {
         now.kill();
-        say('Stopping. What I did so far is on `${now.branch}`.');
+        await say('Stopping. What I did so far is on `${now.branch}`.');
       }
       return true;
     }
     if (_now != null) {
-      say('I\'m still on "${_now!.what}". Ask again when it\'s done, or say @Claude stop.');
+      await say('I\'m still on "${_now!.what}". Ask again when it\'s done, or say @Claude stop.');
       return true;
     }
     unawaited(_fixIt(room, c, m, s, what!, say));
     return true;
   }
 
-  Future<void> _fixIt(HangoutRoom room, Circle c, HangoutMessage m, ClaudeFixSetup s, String what, void Function(String, {bool reply}) say) async {
+  /// Lets [id] ask for fixes in the circle [seed], and takes it off the refused.
+  Future<void> allow(String seed, String id, {bool on = true}) async {
+    final s = await setupFor(seed);
+    await keep(seed, s.copyWith(allowed: on ? {...s.allowed, id}.toList() : ([...s.allowed]..remove(id))));
+  }
+
+  // --- where Uplink's code is ------------------------------------------------------------------------------------
+
+  /// Reads a file's words; a test's own.
+  Future<String?> Function(String path) readFile = _read;
+  static Future<String?> _read(String path) async {
+    try {
+      final f = File(path);
+      return await f.exists() ? await f.readAsString() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Where Uplink's code is looked for first: the usual places for a checkout, under the person's home.
+  static List<String> places(String home) => [
+        for (final p in ['Development/Apps/Uplink', 'Development/Uplink', 'Developer/Uplink', 'Projects/Uplink', 'code/Uplink', 'src/Uplink', 'Uplink']) '$home/$p',
+      ];
+
+  /// Where the code is fetched to where no checkout is found.
+  static String fetchedTo(String home) => '$home/.uplink/claude/Uplink';
+
+  /// Where Uplink's public code is fetched from.
+  static const source = 'https://github.com/Satellite-im/Uplink.git';
+
+  /// The folder of Uplink's code for a fix: the one set, else a checkout in one of [places] (kept as the one set), else
+  /// [source] fetched to [fetchedTo] (or brought up to date there). Null, with [say] told why, where there is none.
+  Future<String?> repoFor(String seed, ClaudeFixSetup s, Future<void> Function(String words) say) async {
+    if (s.repo.isNotEmpty) {
+      final why = await checkRepo(s.repo);
+      if (why == null) return s.repo;
+      await say('I couldn\'t use ${s.repo} for Uplink\'s code: $why');
+      return null;
+    }
+    final home = PlatformInfo.environment['HOME'] ?? PlatformInfo.environment['USERPROFILE'] ?? '';
+    for (final p in places(home)) {
+      final pub = await readFile('$p/pubspec.yaml');
+      if (pub == null || !pub.contains('name: ghost_messaging')) continue;
+      final git = await run('git', ['-C', p, 'rev-parse', '--is-inside-work-tree'], p).done;
+      if (git.code != 0) continue;
+      await keep(seed, s.copyWith(repo: p));
+      return p;
+    }
+    final to = fetchedTo(home);
+    if (await readFile('$to/pubspec.yaml') != null) {
+      await run('git', ['-C', to, 'pull', '--ff-only', '-q'], to).done;
+      return to;
+    }
+    await say('I don\'t have Uplink\'s code on this computer yet, so I\'m getting it from github.com/Satellite-im/Uplink first.');
+    final parent = to.substring(0, to.lastIndexOf('/'));
+    try {
+      await Directory(parent).create(recursive: true);
+    } catch (_) {}
+    final r = await run('git', ['clone', '-q', source, to], parent).done;
+    if (r.code != 0) {
+      await say('I couldn\'t get Uplink\'s code: ${_firstLine(r.err)}');
+      return null;
+    }
+    return to;
+  }
+
+  Future<void> _fixIt(HangoutRoom room, Circle c, HangoutMessage m, ClaudeFixSetup s, String what, Future<void> Function(String words) say) async {
     final id = m.id.replaceAll(RegExp(r'[^0-9A-Za-z]'), '').padRight(6, '0').substring(0, 6).toLowerCase();
     final branch = 'claude/fix-$id';
-    final dir = '${s.repo}/.claude/worktrees/claude-fix-$id';
     final title = what.isEmpty ? (m.reply?.text ?? 'the message above') : what;
     final short = title.length > 60 ? '${title.substring(0, 59)}…' : title;
     var killed = false;
@@ -207,14 +307,17 @@ class ClaudeFixer extends ChangeNotifier {
     _now = (what: short, branch: branch, kill: () => stop());
     notifyListeners();
     try {
-      final base = await run('git', ['-C', s.repo, 'rev-parse', 'HEAD'], s.repo).done;
-      final add = await run('git', ['-C', s.repo, 'worktree', 'add', '-b', branch, dir, 'HEAD'], s.repo).done;
+      final repo = await repoFor(c.seed, s, say);
+      if (repo == null || killed) return;
+      final dir = '$repo/.claude/worktrees/claude-fix-$id';
+      final base = await run('git', ['-C', repo, 'rev-parse', 'HEAD'], repo).done;
+      final add = await run('git', ['-C', repo, 'worktree', 'add', '-b', branch, dir, 'HEAD'], repo).done;
       if (base.code != 0 || add.code != 0) {
-        say('I couldn\'t make a worktree for it: ${_firstLine(add.err.isEmpty ? base.err : add.err)}');
+        await say('I couldn\'t make a worktree for it: ${_firstLine(add.err.isEmpty ? base.err : add.err)}');
         return;
       }
       final from = base.out.trim();
-      say('On it, on branch `$branch`. I\'ll write here when it\'s done.');
+      await say('On it, on branch `$branch` in $repo. I\'ll write here when it\'s done.');
       if (killed) return;
       final exe = _claude ?? await _findClaude();
       Future<ClaudeRunResult> launch({Map<String, String>? env}) {
@@ -246,15 +349,15 @@ class ClaudeFixer extends ChangeNotifier {
         final key = await (keyOf ?? ClaudeHost.instance.keyFor)(c.seed);
         if (key != null) r = await launch(env: {'ANTHROPIC_API_KEY': key});
         if (notSignedIn(r)) {
-          say('Claude Code isn\'t signed in on this computer, and the circle\'s key didn\'t work for it. Run claude in a terminal there and sign in with /login, then ask again.');
+          await say('Claude Code isn\'t signed in on this computer, and the circle\'s key didn\'t work for it. Run claude in a terminal there and sign in with /login, then ask again.');
           return;
         }
       }
       final log = await run('git', ['-C', dir, 'log', '--oneline', '$from..HEAD'], dir).done;
       final stat = await run('git', ['-C', dir, 'diff', '--shortstat', '$from..HEAD'], dir).done;
-      say(reportFor(branch: branch, dir: dir, result: r, commits: log.out.trim(), stat: stat.out.trim(), stopped: killed), reply: true);
+      await say(reportFor(branch: branch, dir: dir, result: r, commits: log.out.trim(), stat: stat.out.trim(), stopped: killed));
     } catch (e) {
-      say('The fix stopped: $e');
+      await say('The fix stopped: $e');
     } finally {
       _now = null;
       notifyListeners();
@@ -276,7 +379,17 @@ class ClaudeFixer extends ChangeNotifier {
       'You are fixing Uplink, asked for in Uplink\'s own chat by the circle\'s owner. Work only in this worktree, on the branch $branch, which is already checked out. '
       'Never push, release, deploy, publish, or change main; those are for the owner alone. '
       'Commit your work on this branch in the repository\'s commit style, with no Co-Authored-By or "Generated with" lines. '
-      'Your final message goes into the chat as it is: keep it short.';
+      'Your final message goes into the chat as it is: keep it short.\n\n$project';
+
+  /// Uplink as a project, for Claude Code working in it (Matt: "it doesn't have an understanding of Uplink as a project").
+  static const project = 'About Uplink, the project you are in: a private messenger built with Flutter (the Dart package is ghost_messaging) for Android, Mac, Windows, Linux and the browser. '
+      'lib/ holds the app (lib/ui the screens, lib/net the routes and the relay link, lib/voice spaces and calls, lib/circles circles, lib/plugins the plugins, lib/me the profile and shop); '
+      'test/ holds its tests (flutter test test/<file>_test.dart; pictures of screens under test/shots, redrawn with flutter test --update-goldens <file>); '
+      'relay/ is the relay server in Dart with its own tests (cd relay && dart test); docs/RECORD.md says what each release did, and docs/ has the designs. '
+      'Code comments explain why, often quoting Matt with the date, and cite feedback tickets as GMFB-n. '
+      'Words shown in the app must be translated: after changing them run dart run tool/l10n.dart, and add the new keys to every assets/l10n/app_<lang>.arb (test/l10n_test.dart checks). '
+      'A commit message is one sentence or two saying what changed for the person using the app, in the style of git log. '
+      'Never run anything in tool/ that releases or deploys (release, deploy, publish).';
 
   /// What Claude Code is asked: the owner's words, the message they answered where they did, and how to finish.
   static String promptFor(String what, HangoutMessage m, Circle c) {

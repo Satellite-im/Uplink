@@ -443,7 +443,7 @@ class _ClaudeFixScreenState extends State<ClaudeFixScreen> {
               child: ListView(padding: pad, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
                 SettingsCallout(
                   icon: AppIcon(Lucide.info, size: 18),
-                  child: Text('Write @Claude fix and what\'s wrong in ${space == null ? 'the space chosen below' : '#${space.name}'}, or answer a bug report with it. Claude Code works on this computer, in a worktree of its own on a new branch, and says in the chat what it changed. It can edit files, run flutter, dart and git, and commit; it can\'t push. Only you, as ${c.name}\'s owner, can ask, and only while the app is open here. It uses Claude Code as it is signed in on this computer.'),
+                  child: Text('Write @Claude fix and what\'s wrong in ${space == null ? 'any of ${c.name}\'s spaces' : '#${space.name}'}, or answer a bug report with it. Claude Code works on this computer, in a worktree of Uplink\'s code of its own on a new branch, and says in the chat what it changed. It can edit files, run flutter, dart and git, and commit; it can\'t push. Only you, as ${c.name}\'s owner, and the devices you allow below can ask, and only while the app is open here. It uses Claude Code as it is signed in on this computer.'),
                 ),
                 SizedBox(height: t.space(4)),
                 PaneSection(title: 'Fixes', children: [
@@ -457,8 +457,9 @@ class _ClaudeFixScreenState extends State<ClaudeFixScreen> {
                     key: const ValueKey('claude-fix-space'),
                     icon: AppIcon(Lucide.hash, size: 18),
                     label: 'Asked for in',
-                    value: Text(space == null ? 'Choose' : '#${space.name}'),
+                    value: Text(space == null ? 'Any space'.t : '#${space.name}'),
                     onPress: () => showChoices(context, title: 'Fixes are asked for in', choices: [
+                      Choice('Any space', s.space.isEmpty ? Lucide.check : Lucide.hash, () => _keep(s.copyWith(space: ''))),
                       for (final x in spaces) Choice('#${x.name}', x.seed == s.space ? Lucide.check : Lucide.hash, () => _keep(s.copyWith(space: x.seed))),
                     ]),
                   ),
@@ -472,10 +473,36 @@ class _ClaudeFixScreenState extends State<ClaudeFixScreen> {
                     ]),
                   ),
                 ]),
+                // Your own other devices, allowed by hand: whoever asked and was refused is offered here.
+                if (s.allowed.isNotEmpty || s.asked.keys.any((id) => !s.allowed.contains(id))) ...[
+                  SizedBox(height: t.space(5)),
+                  PaneSection(
+                    title: 'Devices that can ask',
+                    description: const Tr('Besides this computer and the circle\'s owner. Allow only your own devices: what Claude does here runs on this computer.'),
+                    children: [
+                      for (final id in {...s.allowed, ...s.asked.keys})
+                        SettingRow(
+                          key: ValueKey('claude-fix-device-$id'),
+                          icon: AppIcon(Lucide.users, size: 18),
+                          label: s.asked[id] ?? 'A device',
+                          hint: Text(id.length > 12 ? '${id.substring(0, 12)}…' : id),
+                          control: GlacierSwitch(
+                            checked: s.allowed.contains(id),
+                            ariaLabel: 'Let ${s.asked[id] ?? 'this device'} ask for fixes',
+                            onCheckedChange: (v) async {
+                              await ClaudeFixer.instance.allow(widget.seed, id, on: v);
+                              final now = await ClaudeFixer.instance.setupFor(widget.seed);
+                              if (mounted) setState(() => _s = now);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 SizedBox(height: t.space(5)),
                 PaneSection(
                   title: 'Uplink\'s code',
-                  description: const Tr('The folder of your checkout of Uplink on this computer. Each fix is a new worktree under its .claude/worktrees folder.'),
+                  description: const Tr('Empty, Claude finds your checkout of Uplink by itself, or gets Uplink\'s code from GitHub. Each fix is a new worktree under its .claude/worktrees folder.'),
                   children: [
                     SettingRowBox(
                       child: GlacierInput(

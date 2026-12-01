@@ -49,6 +49,7 @@ import '../voice/remote_call.dart' show thisDeviceWord;
 import '../voice/voice.dart' show VoiceChannel;
 import 'circles.dart';
 import 'claude_fix.dart';
+import 'claude_voice.dart';
 import 'claude_notion.dart';
 import '../plugins/notion.dart' show NotionCircle;
 
@@ -159,22 +160,34 @@ abstract final class ClaudeCircle {
     return c != null && hostOf(c) != null ? c : null;
   }
 
-  /// Whether [m], in [space], is Claude's: an answer's note, from the install [space]'s circle names.
+  /// Claude's own id on the relay (`ci`; lib/circles/claude_voice.dart), as the circle's manifest names it; null where
+  /// it names none (set up before Claude had one).
+  static String? idOf(Circle c) {
+    final i = _of(c)['ci'];
+    return on(c) && i is String && i.isNotEmpty ? i : null;
+  }
+
+  /// Whether [m], in [space], is Claude's: from Claude's own id, as the circle's manifest names it; or, from before
+  /// Claude had one, an answer's note from the install the circle names.
   static bool isAnswer(HangoutMessage m, VoiceChannel space) {
-    if (m.note?.plugin != pluginId) return false;
     final c = Circles.instance.circleOf(space);
-    return c != null && m.from == hostOf(c);
+    if (c == null) return false;
+    final id = idOf(c);
+    if (id != null && m.from == id) return true;
+    return m.note?.plugin == pluginId && m.from == hostOf(c);
   }
 
   static final _typed = RegExp(r'(^|[^\w@.])@claude\b', caseSensitive: false);
 
-  /// Whether [m] asks Claude something: it mentions Claude, picked or typed.
-  static bool asks(HangoutMessage m) => m.note == null && (m.mentions.any((x) => x.id == claudeMentionId) || _typed.hasMatch(m.text));
+  /// Whether [m] asks Claude something: it mentions Claude (by [claudeMentionId], or by Claude's own [id] where it has
+  /// one), picked or typed. Never one of Claude's own.
+  static bool asks(HangoutMessage m, {String? id}) =>
+      m.note == null && (id == null || m.from != id) && (m.mentions.any((x) => x.id == claudeMentionId || (id != null && x.id == id)) || _typed.hasMatch(m.text));
 
   /// [m]'s words without the "@Claude" in them.
-  static String question(HangoutMessage m) {
+  static String question(HangoutMessage m, {String? id}) {
     var text = m.text;
-    for (final x in [...m.mentions.where((x) => x.id == claudeMentionId)]..sort((a, b) => b.start.compareTo(a.start))) {
+    for (final x in [...m.mentions.where((x) => x.id == claudeMentionId || (id != null && x.id == id))]..sort((a, b) => b.start.compareTo(a.start))) {
       if (x.end <= text.length) text = text.replaceRange(x.start, x.end, '');
     }
     return text.replaceAllMapped(_typed, (g) => g.group(1)!).replaceAll(RegExp(r'[ \t]+'), ' ').trim();
@@ -200,9 +213,10 @@ class ClaudeHost extends ChangeNotifier {
 
   /// A fresh one, for a test: keys kept in [secrets], Anthropic asked by [send].
   @visibleForTesting
-  factory ClaudeHost.forTest({required FsStore secrets, required ClaudeSend send}) => ClaudeHost._()
+  factory ClaudeHost.forTest({required FsStore secrets, required ClaudeSend send, ClaudeSpeaker? speaker}) => ClaudeHost._()
     ..secrets = secrets
-    ..send = send;
+    ..send = send
+    ..speaker = speaker ?? ClaudeQuietSpeaker();
 
   FsStore secrets = _ClaudeSecrets();
   ClaudeSend send = _http;
@@ -276,6 +290,7 @@ class ClaudeHost extends ChangeNotifier {
     final who = Me.instance.shownName.trim();
     final ok = await circles.setPlugin(c, ClaudeCircle.pluginId, on: true, choices: {
       'h': me,
+      'ci': await speaker.id(),
       'hn': who.isEmpty ? 'A ${thisDeviceWord()}' : '$who\'s ${thisDeviceWord()}',
       'm': model ?? ClaudeCircle.modelOf(c).id,
     });
@@ -297,6 +312,8 @@ class ClaudeHost extends ChangeNotifier {
   /// Turns Claude off in [c], and forgets the key this device held for it.
   Future<bool> stop(Circle c) async {
     final ok = await Circles.instance.setPlugin(c, ClaudeCircle.pluginId, on: false, choices: {'h': '', 'hn': ''});
+    final s = _speaker;
+    if (s is ClaudeVoice) await s.stop();
     await forget(c.seed);
     return ok;
   }
@@ -316,11 +333,12 @@ class ClaudeHost extends ChangeNotifier {
     final me = Circles.instance.signer?.id;
     if (c == null || me == null || ClaudeCircle.hostOf(c) != me) return;
     final at = now().millisecondsSinceEpoch;
+    final claude = ClaudeCircle.idOf(c);
     for (final m in fresh) {
-      if (!ClaudeCircle.asks(m) || _answered.contains(m.id)) continue;
+      if (!ClaudeCircle.asks(m, id: claude) || _answered.contains(m.id)) continue;
       if (at - m.at > freshFor.inMilliseconds) continue;
       // Answered already, by this install before it was started again.
-      if (room.messages.any((x) => x.reply?.id == m.id && x.note?.plugin == ClaudeCircle.pluginId && x.from == me)) continue;
+      if (room.messages.any((x) => x.reply?.id == m.id && ClaudeCircle.isAnswer(x, room.channel))) continue;
       _answered.add(m.id);
       unawaited(_answer(room, c, m));
     }
@@ -341,7 +359,7 @@ class ClaudeHost extends ChangeNotifier {
     if (key == null) return;
     final circle = Circles.instance.bySeed(c.seed) ?? c;
     // "@Claude fix …" from the owner in the space set for it: Uplink's code changed on this computer (claude_fix.dart).
-    if (await (fixer ?? ClaudeFixer.instance).take(room, circle, m, me: Circles.instance.signer?.id ?? '')) return;
+    if (await (fixer ?? ClaudeFixer.instance).take(room, circle, m, me: Circles.instance.signer?.id ?? '', say: (words) => say(room, circle, m, words))) return;
     final String words;
     if (!circle.manifest.permsIn(m.from, room.channel.seed).contains(CirclePerm.claude)) {
       words = 'Sorry, only people whose role has Ask Claude can ask me things in ${room.channel.name}.';
@@ -350,8 +368,22 @@ class ClaudeHost extends ChangeNotifier {
     } else {
       words = await ask(room, circle, m, key);
     }
+    await say(room, circle, m, words);
+  }
+
+  /// Writes [words] into [room]'s space as Claude's answer to [m]: from Claude's own identity (claude_voice.dart), the
+  /// circle's manifest first told Claude's id where it doesn't name it yet; from this install with Claude's note where
+  /// Claude's connection can't be had in time.
+  Future<void> say(HangoutRoom room, Circle c, HangoutMessage m, String words) async {
+    HangoutRoom? as;
+    try {
+      final id = await speaker.id();
+      final now = Circles.instance.bySeed(c.seed) ?? c;
+      if (ClaudeCircle.idOf(now) != id) await Circles.instance.setPlugin(now, ClaudeCircle.pluginId, on: true, choices: {'ci': id});
+      as = await speaker.roomFor(room.channel);
+    } catch (_) {}
     for (final (i, part) in pieces(words).indexed) {
-      room.sendWith(
+      (as ?? room).sendWith(
         text: part,
         note: PluginChatNote(ClaudeCircle.pluginId, 'answer', {'q': m.id}),
         reply: i == 0 ? SpaceReply.of(m) : null,
@@ -361,13 +393,18 @@ class ClaudeHost extends ChangeNotifier {
     }
   }
 
+  /// Claude's own identity and its connection to the relay; a test's own.
+  ClaudeSpeaker? _speaker;
+  ClaudeSpeaker get speaker => _speaker ??= ClaudeVoice(secrets: secrets);
+  set speaker(ClaudeSpeaker s) => _speaker = s;
+
   /// What Claude says to [m], asked in [room] of circle [c] with [key]; a line saying why where it couldn't answer.
   @visibleForTesting
   Future<String> ask(HangoutRoom room, Circle c, HangoutMessage m, String key) async {
     final model = ClaudeCircle.modelOf(c);
     final asker = m.name.trim().isEmpty ? 'Someone' : m.name.trim();
     final lines = historyFor(room, m);
-    final question = ClaudeCircle.question(m);
+    final question = ClaudeCircle.question(m, id: ClaudeCircle.idOf(c));
     final tools = (toolsFor ?? _notionTools)(room, c, m);
     final messages = <Map<String, Object?>>[
       {
@@ -375,7 +412,7 @@ class ClaudeHost extends ChangeNotifier {
         'content': '${lines.isEmpty ? '' : '<chat>\n${lines.join('\n')}\n</chat>\n\n'}$asker asks you: ${question.isEmpty ? '(only "@Claude", nothing more)' : _cut(question, 4000)}',
       },
     ];
-    final system = 'You are Claude, an AI assistant made by Anthropic, taking part in a group chat in Uplink, a private messaging app. '
+    final system = 'You are Claude, an AI assistant made by Anthropic, taking part in a group chat in Uplink. $uplinkAbout '
         'You are in the circle "${c.name}", in its space "${room.channel.name}". People write @Claude to ask you something. '
         'The chat\'s history before the question is given, oldest first, each line with when it was written and who wrote it; use it to understand what people are talking about and what was said earlier. '
         'Answer the newest question directly, in a reply that suits a chat: usually a few sentences, longer only when the question needs it. '
@@ -431,6 +468,15 @@ class ClaudeHost extends ChangeNotifier {
     }
     return 'That took more looking up than I can do for one question. Try asking something narrower.';
   }
+
+  /// What Claude knows of Uplink, the app it is in, for any question (and for fixes, claude_fix.dart's own).
+  static const uplinkAbout = 'Uplink is the app this chat is in: a private messenger for Android, Mac, Windows, Linux and the browser, in alpha and released often, '
+      'by Matt (InfamousVague) and the Satellite team; its source is at github.com/Satellite-im/Uplink and its site is satellite.im. '
+      'It starts as a texting app (SMS and MMS) and adds chats and calls with friends sealed end to end, circles (groups, like a Discord server) with spaces '
+      '(chat, voice, open and files spaces) and roles, other apps\' chats (WhatsApp, Telegram, Signal, Discord and more) in the same list, plugins and a Marketplace, '
+      'a Stardust shop of name effects and decorations, and its own relay servers. It is built with Flutter. '
+      'Bugs and ideas go on the "Uplink Feedback & Bugs" board in Notion (tickets GMFB-n). '
+      'The circle\'s owner can write "@Claude fix" and what is wrong, and you change Uplink\'s code on the computer you answer from, on a branch of its own, and say what you did.';
 
   /// How many times Claude may use its tools for one question.
   static const rounds = 8;

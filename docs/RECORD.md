@@ -33,6 +33,22 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Claude as its own user, and fixes from any space** (0.12.90, 2026-12-01; Matt: "the claude plugin is not talking as
+  it's own user it's talking as me, secondly it doesn't have an understanding of Uplink as a project so if I tell it to
+  fix a bug in general chat it doesn't actually clone the repo and fix the bug and commit").
+  - **Claude's identity** (`lib/circles/claude_voice.dart`): the answering device makes Claude a key pair of its own,
+    kept in its keychain, names its id in the circle's manifest (`ci`), connects to the relay a second time as Claude
+    and joins a space's chat as Claude to answer. A message is Claude's where it is from that id (or, from before, an
+    answer's note from the install `h` names). Where Claude's connection can't be had in 15 s, the answer goes the old
+    way.
+  - **Fixes** (`lib/circles/claude_fix.dart`): on by default for the circle's owner on a computer, in any space; the
+    code is the folder set, else a checkout found in the usual places (`ClaudeFixer.places`), else
+    github.com/Satellite-im/Uplink fetched to `~/.uplink/claude/Uplink`. Every "@Claude fix" is answered: the fix, or
+    why not (a phone answering, fixes off, another space, a device not allowed; refused devices are offered on the
+    settings page to be allowed). Claude knows Uplink as the app it is in (`ClaudeHost.uplinkAbout`), and Claude Code is
+    told the project's layout, tests and translations (`ClaudeFixer.project`).
+  - Tests: claude_circle_test (Claude's own id, fixes from any space, a device allowed, the code found or fetched).
+
 - **Settings › Routes on a computer of its own** (0.12.89, 2026-12-01; Matt: "routes doesn't show up on desktop").
   The section was `SettingsWhere.phone`, so a computer that runs its own network could neither see nor switch its
   routes (Direct on by default since 0.12.87, LoRa by USB since 0.12.88). Now shown wherever `Sms.ownNetwork`, never in

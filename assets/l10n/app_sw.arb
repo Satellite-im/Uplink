@@ -2035,8 +2035,11 @@
   "w91c2474b": "Huombwa katika",
   "wf3c418d8": "Marekebisho huombwa katika",
   "wfbf596eb": "Msimbo wa Uplink",
-  "wfc15e37f": "Folda ya nakala yako ya ndani (checkout) ya Uplink kwenye kompyuta hii. Kila rekebisho ni worktree mpya ndani ya folda yake ya .claude/worktrees.",
   "w07edc400": "Kifaa hiki hakiwezi kufikia bodi hapo.",
   "w1b07cf29": "Bodi ya LoRa",
-  "wa65d3e75": "Hakuna. Taja bodi yako ya Meshtastic ilipo ili kutuma kwa redio wakati njia nyingine haifiki."
+  "wa65d3e75": "Hakuna. Taja bodi yako ya Meshtastic ilipo ili kutuma kwa redio wakati njia nyingine haifiki.",
+  "w10544a2a": "Vifaa vinavyoweza kuomba",
+  "w54932dec": "Mbali na kompyuta hii na mmiliki wa duara. Ruhusu vifaa vyako mwenyewe pekee: anachofanya Claude hapa kinaendeshwa kwenye kompyuta hii.",
+  "w8f16da49": "Ikiachwa tupu, Claude anapata mwenyewe nakala yako ya ndani (checkout) ya Uplink, au anapata msimbo wa Uplink kutoka GitHub. Kila marekebisho ni worktree mpya ndani ya folda yake ya .claude/worktrees.",
+  "wa54d41f3": "Chumba chochote"
 }

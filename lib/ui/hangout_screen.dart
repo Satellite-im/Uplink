@@ -1022,8 +1022,12 @@ class _HangoutChatState extends State<HangoutChat> {
       }
     }
     // Claude, where the circle has it and this install may ask it (lib/circles/claude.dart).
-    if (ClaudeCircle.answeringIn(room.channel) != null && Circles.instance.allows(room.channel, CirclePerm.claude)) {
-      people.add(const MentionPerson(id: claudeMentionId, name: claudeName, username: 'claude'));
+    final claudeIn = ClaudeCircle.answeringIn(room.channel);
+    if (claudeIn != null && Circles.instance.allows(room.channel, CirclePerm.claude)) {
+      // By Claude's own id where the circle names one (lib/circles/claude_voice.dart), offered once.
+      final id = ClaudeCircle.idOf(claudeIn) ?? claudeMentionId;
+      people.removeWhere((p) => p.id == id);
+      people.add(MentionPerson(id: id, name: claudeName, username: 'claude'));
     }
     return people;
   }

@@ -2035,8 +2035,11 @@
   "w91c2474b": "Angefragt in",
   "wf3c418d8": "Fixes werden angefragt in",
   "wfbf596eb": "Code von Uplink",
-  "wfc15e37f": "Der Ordner deines Checkouts von Uplink auf diesem Computer. Jeder Fix ist ein neuer Worktree in dessen Ordner .claude/worktrees.",
   "w07edc400": "Dieses Gerät erreicht dort kein Board.",
   "w1b07cf29": "LoRa-Board",
-  "wa65d3e75": "Keins. Gib an, wo dein Meshtastic-Board ist, um per Funk zu senden, wenn nichts anderes durchkommt."
+  "wa65d3e75": "Keins. Gib an, wo dein Meshtastic-Board ist, um per Funk zu senden, wenn nichts anderes durchkommt.",
+  "w10544a2a": "Geräte, die anfragen dürfen",
+  "w54932dec": "Neben diesem Computer und der Inhaberin oder dem Inhaber des Kreises. Erlaube nur deine eigenen Geräte: Was Claude hier tut, läuft auf diesem Computer.",
+  "w8f16da49": "Leer findet Claude deine lokale Kopie (Checkout) von Uplink selbst oder holt den Code von Uplink von GitHub. Jeder Fix ist ein neuer worktree in ihrem Ordner .claude/worktrees.",
+  "wa54d41f3": "Beliebiger Raum"
 }

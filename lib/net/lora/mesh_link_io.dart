@@ -102,7 +102,7 @@ class SerialMeshLink implements MeshLink {
 
   static const _script = r'''
 exec 3<>"$1" || exit 2
-stty -f "$1" 115200 raw -echo clocal cs8 -cstopb -parenb -crtscts 2>/dev/null || stty -F "$1" 115200 raw -echo clocal cs8 -cstopb -parenb -crtscts || exit 3
+stty 115200 raw -echo clocal cs8 -cstopb -parenb -crtscts <&3 || exit 3
 cat <&3 &
 reader=$!
 trap 'kill $reader 2>/dev/null' EXIT INT TERM HUP
@@ -126,6 +126,10 @@ cat >&3
     final ended = await p.exitCode.timeout(const Duration(milliseconds: 400), onTimeout: () => -1);
     if (ended != -1) {
       _process = null;
+      // 3: the port opened but refused its settings, every one of them. Seen on a Mac on 2026-12-01 with a CP2102 the
+      // system's driver had got stuck on ("tcsetattr: Invalid argument" for any setting, even 9600 baud); unplugging the
+      // board and plugging it back in cleared it.
+      if (ended == 3) throw StateError('$port opened but would not take its settings. Unplug the board, plug it back in, and try again');
       throw StateError('$port could not be opened${err.isEmpty ? '' : ': ${err.toString().trim()}'}');
     }
   }

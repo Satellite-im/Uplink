@@ -2035,8 +2035,11 @@
   "w91c2474b": "Demandés dans",
   "wf3c418d8": "Les correctifs sont demandés dans",
   "wfbf596eb": "Code d'Uplink",
-  "wfc15e37f": "Le dossier de votre copie locale d'Uplink sur cet ordinateur. Chaque correctif est un nouveau worktree dans son dossier .claude/worktrees.",
   "w07edc400": "Cet appareil ne peut pas atteindre de carte à cet endroit.",
   "w1b07cf29": "Carte LoRa",
-  "wa65d3e75": "Aucune. Indique où se trouve ta carte Meshtastic pour envoyer par radio quand rien d'autre ne passe."
+  "wa65d3e75": "Aucune. Indique où se trouve ta carte Meshtastic pour envoyer par radio quand rien d'autre ne passe.",
+  "w10544a2a": "Appareils autorisés à demander",
+  "w54932dec": "En plus de cet ordinateur et du propriétaire du cercle. N'autorisez que vos propres appareils : ce que Claude fait ici s'exécute sur cet ordinateur.",
+  "w8f16da49": "Si ce champ est vide, Claude trouve lui-même votre copie locale (checkout) d'Uplink, ou récupère le code d'Uplink sur GitHub. Chaque correctif est un nouveau worktree dans son dossier .claude/worktrees.",
+  "wa54d41f3": "N'importe quel espace"
 }

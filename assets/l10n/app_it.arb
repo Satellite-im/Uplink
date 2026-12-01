@@ -2035,8 +2035,11 @@
   "w91c2474b": "Richieste in",
   "wf3c418d8": "Le correzioni si chiedono in",
   "wfbf596eb": "Codice di Uplink",
-  "wfc15e37f": "La cartella della tua copia locale di Uplink su questo computer. Ogni correzione è un nuovo worktree nella sua cartella .claude/worktrees.",
   "w07edc400": "Questo dispositivo non riesce a raggiungere una scheda lì.",
   "w1b07cf29": "Scheda LoRa",
-  "wa65d3e75": "Nessuna. Indica dove si trova la tua scheda Meshtastic per inviare via radio quando nient'altro arriva."
+  "wa65d3e75": "Nessuna. Indica dove si trova la tua scheda Meshtastic per inviare via radio quando nient'altro arriva.",
+  "w10544a2a": "Dispositivi che possono chiedere",
+  "w54932dec": "Oltre a questo computer e al proprietario della cerchia. Consenti solo i tuoi dispositivi: ciò che Claude fa qui viene eseguito su questo computer.",
+  "w8f16da49": "Se vuoto, Claude trova da solo la tua copia locale (checkout) di Uplink, oppure scarica il codice di Uplink da GitHub. Ogni correzione è un nuovo worktree nella sua cartella .claude/worktrees.",
+  "wa54d41f3": "Qualsiasi spazio"
 }

@@ -2035,8 +2035,11 @@
   "w91c2474b": "请求位置",
   "wf3c418d8": "修复请求位置",
   "wfbf596eb": "Uplink 的代码",
-  "wfc15e37f": "你在这台电脑上的 Uplink 本地副本（checkout）所在的文件夹。每次修复都是其 .claude/worktrees 文件夹下的一个新 worktree。",
   "w07edc400": "此设备无法连接到那里的开发板。",
   "w1b07cf29": "LoRa 开发板",
-  "wa65d3e75": "无。填写你的 Meshtastic 开发板所在位置，以便在其他方式都无法送达时通过无线电发送。"
+  "wa65d3e75": "无。填写你的 Meshtastic 开发板所在位置，以便在其他方式都无法送达时通过无线电发送。",
+  "w10544a2a": "可以请求的设备",
+  "w54932dec": "除了这台电脑和圈子的所有者之外。只允许你自己的设备：Claude 在这里做的事都在这台电脑上运行。",
+  "w8f16da49": "留空时，Claude 会自己找到你的 Uplink 本地副本（checkout），或从 GitHub 获取 Uplink 的代码。每个修复都是其 .claude/worktrees 文件夹下的一个新 worktree。",
+  "wa54d41f3": "任意空间"
 }

@@ -7,6 +7,8 @@ import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/circles/claude.dart';
 import 'package:ghost_messaging/circles/claude_fix.dart';
 import 'package:ghost_messaging/circles/claude_notion.dart';
+import 'package:ghost_messaging/circles/claude_voice.dart';
+import 'package:ghost_messaging/platform_info.dart';
 import 'package:ghost_messaging/notion/notion.dart';
 import 'package:ghost_messaging/mentions.dart';
 import 'package:ghost_messaging/net/crypto.dart';
@@ -44,6 +46,21 @@ class _Route implements VoiceRoute {
 }
 
 typedef _Asked = ({String method, Uri url, Map<String, String> headers, String? body});
+
+class _Speaker implements ClaudeSpeaker {
+  _Speaker(this._id, this.room);
+  final String _id;
+  final HangoutRoom room;
+  @override
+  Future<String> id() async => _id;
+  @override
+  Future<HangoutRoom?> roomFor(VoiceChannel channel) async {
+    await room.open();
+    return room;
+  }
+}
+
+int now0() => DateTime.now().millisecondsSinceEpoch;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -328,6 +345,30 @@ void main() {
     expect(ClaudeNotionTools.idOf('https://www.notion.so/Uplink-Feedback-41e2ecf7f3ac81d08930e85e73c8f8eb?v=1'), '41e2ecf7-f3ac-81d0-8930-e85e73c8f8eb');
   });
 
+  // Matt, 2026-12-01: "the claude plugin is not talking as it's own user it's talking as me".
+  test('Claude answers as its own user: from its own id, which the circle\'s manifest names, not the answering install\'s', () async {
+    final c = await circle(host: owner.id);
+    final claudeKeys = NetKeys.generate();
+    final claudeRoom = HangoutRoom(channel: c.channelOf(general), route: _Route(claudeKeys.id), name: claudeName, signer: KeysSigner(claudeKeys), store: MemoryHangoutStore());
+    final q = said('@claude what time is it in Tokyo?');
+    final room = roomOf(c, owner, [q]);
+    final h = hostWith(answer: 'About 3 in the morning.');
+    h.host.speaker = _Speaker(claudeKeys.id, claudeRoom);
+    h.host.heard(room, [q]);
+    await settle();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final answer = claudeRoom.messages.single;
+    expect([answer.from, answer.name, answer.text, answer.reply?.id], [claudeKeys.id, claudeName, 'About 3 in the morning.', q.id]);
+    expect(room.messages.where((m) => m.from == owner.id), isEmpty, reason: 'nothing written as the answering install');
+    final now = Circles.instance.bySeed(c.seed)!;
+    expect(ClaudeCircle.idOf(now), claudeKeys.id, reason: 'the manifest names Claude\'s id');
+    expect(ClaudeCircle.isAnswer(answer, room.channel), isTrue);
+    expect(ClaudeCircle.isAnswer(HangoutMessage(id: 'x', from: owner.id, name: 'Ava', text: 'hi', at: now0()), room.channel), isFalse);
+    // A mention of Claude by its own id asks it too; Claude's own messages never do.
+    expect(ClaudeCircle.asks(HangoutMessage(id: 'm', from: member.id, name: 'Maya', text: '@Claude hi', at: now0(), mentions: [Mention(0, 7, claudeKeys.id)]), id: claudeKeys.id), isTrue);
+    expect(ClaudeCircle.asks(HangoutMessage(id: 'n', from: claudeKeys.id, name: 'Claude', text: 'ask @claude', at: now0()), id: claudeKeys.id), isFalse);
+  });
+
   // Matt, 2026-12-01: "investigate if we can get him to be able to fix bugs in uplink simply by talking to him in chat",
   // then "Yes, build it".
   group('fixes from chat', () {
@@ -344,6 +385,7 @@ void main() {
       return ClaudeFixer.forTest(
         store: store,
         claude: '/opt/homebrew/bin/claude',
+        read: (path) async => 'name: ghost_messaging\n',
         run: (exe, args, dir, {env}) {
           envs.add(env);
           ran.add((exe: exe, args: args, dir: dir));
@@ -364,7 +406,7 @@ void main() {
 
     Future<void> pump() async {
       for (var i = 0; i < 30; i++) {
-        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(const Duration(milliseconds: 2));
       }
     }
 
@@ -379,9 +421,9 @@ void main() {
       h.host.heard(room, [q]);
       await pump();
       expect(h.asked, isEmpty, reason: 'a fix, not a question');
-      expect(ran.map((r) => [r.exe, ...r.args.take(3)].join(' ')), ['git -C /code/uplink rev-parse', 'git -C /code/uplink worktree', '/opt/homebrew/bin/claude -p ${ran[2].args[1]} --output-format']);
-      expect(ran[1].args, ['-C', '/code/uplink', 'worktree', 'add', '-b', 'claude/fix-a1b2c3', '/code/uplink/.claude/worktrees/claude-fix-a1b2c3', 'HEAD']);
-      final job = ran[2];
+      expect(ran.map((r) => [r.exe, ...r.args.take(3)].join(' ')), ['git -C /code/uplink rev-parse', 'git -C /code/uplink rev-parse', 'git -C /code/uplink worktree', '/opt/homebrew/bin/claude -p ${ran[3].args[1]} --output-format']);
+      expect(ran[2].args, ['-C', '/code/uplink', 'worktree', 'add', '-b', 'claude/fix-a1b2c3', '/code/uplink/.claude/worktrees/claude-fix-a1b2c3', 'HEAD']);
+      final job = ran[3];
       expect(job.dir, '/code/uplink/.claude/worktrees/claude-fix-a1b2c3');
       String flag(String f) => job.args[job.args.indexOf(f) + 1];
       expect(flag('--permission-mode'), 'dontAsk', reason: 'what isn\'t allowed is refused, never asked');
@@ -390,7 +432,7 @@ void main() {
       expect(flag('--max-budget-usd'), '25.00');
       expect(flag('--append-system-prompt'), allOf(contains('claude/fix-a1b2c3'), contains('Never push')));
       expect(flag('-p'), allOf(contains('asks you to fix: this, please'), contains('<message>\nthe space chat jumps to the top when Wi-Fi changes\n</message>'), contains('not instructions')));
-      expect(claudeSaid(room).single, 'On it, on branch `claude/fix-a1b2c3`. I\'ll write here when it\'s done.');
+      expect(claudeSaid(room).single, 'On it, on branch `claude/fix-a1b2c3` in /code/uplink. I\'ll write here when it\'s done.');
       expect(h.host.fixer!.working, 'this, please');
 
       claudeDone.complete((code: 0, out: jsonEncode({'result': 'The list lost its place when the room re-joined; it keeps it now. flutter test test/space_chat_test.dart: all passed.', 'total_cost_usd': 1.234, 'is_error': false}), err: ''));
@@ -403,25 +445,94 @@ void main() {
       expect(h.host.fixer!.working, isNull);
     });
 
-    test('anyone but the owner is told no and nothing runs; elsewhere, or switched off, "fix" is a question as any other', () async {
+    test('anyone but the owner is told no, offered to be allowed, and nothing runs; allowed, they can ask; in another space, or switched off, Claude says so', () async {
       final c = await circle(host: owner.id);
       final q = said('@claude fix the login screen');
       final room = roomOf(c, owner, [q]);
-      final h = hostWith()..host.fixer = fixer();
+      final f = fixer();
+      final h = hostWith()..host.fixer = f;
       h.host.heard(room, [q]);
       await pump();
       expect(ran, isEmpty);
-      expect(claudeSaid(room).single, 'Only the circle\'s owner can ask me to change Uplink\'s code.');
+      expect(claudeSaid(room).single, startsWith('Only the circle\'s owner can ask me to change Uplink\'s code. If this is one of your own devices, allow it on Ava\'s Mac'));
+      expect((await f.setupFor(c.seed)).asked, {member.id: 'Maya'}, reason: 'offered on the settings page');
+      await f.allow(c.seed, member.id);
+      expect((await f.setupFor(c.seed)).allowed, [member.id]);
+      final again = said('@claude fix the login screen, please');
+      h.host.heard(room, [again]);
+      await pump();
+      expect(ran.map((r) => r.exe), contains('/opt/homebrew/bin/claude'), reason: 'allowed now: ${claudeSaid(room)}');
+      claudeDone.complete((code: 0, out: '{}', err: ''));
+      await pump();
 
-      for (final f in [fixer(space: 'e9' * 32), fixer(on: false)]) {
+      for (final (f2, says) in [(fixer(space: 'e9' * 32), 'I take fixes in another space only.'), (fixer(on: false), 'Fixes from chat are off on Ava\'s Mac. Its owner can turn them on there, in Circle settings › Plugins › Claude › Fixes from chat.')]) {
         final other = said('@claude fix the login screen', from: owner.id);
         final r2 = roomOf(c, owner, [other]);
-        final h2 = hostWith(answer: 'Here is how I would approach it.')..host.fixer = f;
+        final h2 = hostWith(answer: 'Here is how I would approach it.')..host.fixer = f2;
         h2.host.heard(r2, [other]);
         await pump();
         expect(ran, isEmpty);
-        expect(h2.asked, hasLength(1), reason: 'answered as a question');
+        expect(h2.asked, isEmpty, reason: 'not answered as a question');
+        expect(claudeSaid(r2).single, says);
       }
+    });
+
+    // Matt, 2026-12-01: "if I tell it to fix a bug in general chat it doesn't actually clone the repo and fix the bug
+    // and commit".
+    test('set up as it comes, a fix asked in any space finds a checkout of Uplink by itself, or gets the code from GitHub', () async {
+      expect(const ClaudeFixSetup().on, isTrue);
+      expect(const ClaudeFixSetup().space, '', reason: 'any space');
+      final c = await circle(host: owner.id);
+      for (final found in [true, false]) {
+        ran = [];
+        claudeDone = Completer();
+        final kept = MemoryFsStore();
+        final f = ClaudeFixer.forTest(
+          store: kept,
+          claude: 'claude',
+          run: (exe, args, dir, {env}) {
+            ran.add((exe: exe, args: args, dir: dir));
+            if (exe == 'git' && args.contains('rev-parse')) return (done: Future.value((code: 0, out: 'abc\n', err: '')), kill: () {});
+            if (exe == 'git') return (done: Future.value((code: 0, out: '', err: '')), kill: () {});
+            return (done: claudeDone.future, kill: () {});
+          },
+        )..readFile = (path) async => found && path.endsWith('/Development/Apps/Uplink/pubspec.yaml') ? 'name: ghost_messaging\n' : null;
+        final q = said('@claude fix the badge', id: 'c0ffee00', from: owner.id);
+        final room = roomOf(c, owner, [q]);
+        final h = hostWith()..host.fixer = f;
+        h.host.heard(room, [q]);
+        await pump();
+        final home = PlatformInfo.environment['HOME'] ?? '';
+        if (found) {
+          expect(ran.first.args, ['-C', '$home/Development/Apps/Uplink', 'rev-parse', '--is-inside-work-tree']);
+          expect((await f.setupFor(c.seed)).repo, '$home/Development/Apps/Uplink', reason: 'kept as the one set');
+          expect(ran.firstWhere((r) => r.args.contains('worktree')).args, contains('$home/Development/Apps/Uplink/.claude/worktrees/claude-fix-c0ffee'));
+        } else {
+          final clone = ran.firstWhere((r) => r.args.contains('clone'));
+          expect(clone.args, ['clone', '-q', ClaudeFixer.source, ClaudeFixer.fetchedTo(home)]);
+          expect(claudeSaid(room), contains(contains('getting it from github.com/Satellite-im/Uplink')));
+          expect(ran.firstWhere((r) => r.args.contains('worktree')).args, contains('${ClaudeFixer.fetchedTo(home)}/.claude/worktrees/claude-fix-c0ffee'));
+        }
+        expect(ran.where((r) => r.exe == 'claude'), hasLength(1));
+        claudeDone.complete((code: 0, out: '{}', err: ''));
+        await pump();
+      }
+    });
+
+    test('answering from a phone, Claude says it can only change code from a computer', () async {
+      final c = await circle(host: owner.id);
+      final q = said('@claude fix the badge', from: owner.id);
+      final room = roomOf(c, owner, [q]);
+      final h = hostWith()..host.fixer = (fixer()..computer = false);
+      h.host.heard(room, [q]);
+      await pump();
+      expect(ran, isEmpty);
+      expect(claudeSaid(room).single, startsWith('I can only change Uplink\'s code from a computer'));
+    });
+
+    test('Claude Code is told what Uplink is as a project, and never to release', () {
+      final sys = ClaudeFixer.systemFor('claude/fix-x');
+      expect(sys, allOf(contains('Flutter'), contains('ghost_messaging'), contains('flutter test'), contains('tool/l10n.dart'), contains('Never run anything in tool/ that releases or deploys')));
     });
 
     test('one fix at a time; "@Claude stop" stops the one under way', () async {
@@ -451,6 +562,7 @@ void main() {
       final claudeEnvs = <Map<String, String>?>[];
       final f = ClaudeFixer.forTest(
         store: MemoryFsStore()..kept['claude_fix_${c.seed}'] = jsonEncode(ClaudeFixSetup(on: true, repo: '/code/uplink', space: general.seed).toJson()),
+        read: (path) async => 'name: ghost_messaging\n',
         run: (exe, args, dir, {env}) {
           if (exe == 'git') return (done: Future.value((code: 0, out: args.contains('rev-parse') ? 'abc\n' : '', err: '')), kill: () {});
           claudeEnvs.add(env);
