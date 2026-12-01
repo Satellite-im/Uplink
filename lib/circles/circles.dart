@@ -528,6 +528,16 @@ class Circles extends ChangeNotifier {
     return _publish(c, (m) => m.next(spaces: [for (final s in m.spaces) s.seed == seed ? s.copyWith(extra: {...s.extra}..remove('adm')..addAll({if (on) 'adm': true})) : s]));
   }
 
+  /// What [space]'s admins-only call is joined with on the relay (VoiceSession.adminsOnly): the room's base, the owner's
+  /// key and the circle's signed admin list; null for any other call.
+  Map<String, Object?>? adminsOnlyJoinFor(VoiceChannel space) {
+    final by = space.adminsOnlyBy;
+    final c = circleOf(space);
+    if (by == null || c == null) return null;
+    final m = c.manifest;
+    return {'base': space.adminsOnlyBase, 'owner': by, 'only': true, 'gv': m.grantsVersion, 'g': m.adminGrants, 'gs': ?m.grantsSig};
+  }
+
   /// Whether [space]'s call is its circle's admins' alone.
   bool isAdminsOnly(VoiceChannel space) => !space.blend && (circleOf(space)?.space(space.seed)?.adminsOnly ?? false);
 

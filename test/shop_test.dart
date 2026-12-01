@@ -14,6 +14,14 @@ Finder _key(String k) => find.byKey(ValueKey(k));
 
 const _aurora = Cosmetic(CosmeticKind.name, 'test-aurora', 'Test Aurora', Color(0xFF46AAFF), second: Color(0xFF8CCFFF), style: NameStyle.gradient, price: 500);
 
+/// Scrolls the shop until [k] is built and on screen (its grids build only what shows; its chips scroll sideways).
+Future<void> _reveal(WidgetTester tester, String k) async {
+  final page = find.descendant(of: _key('shop-page'), matching: find.byType(Scrollable)).first;
+  if (_key(k).evaluate().isEmpty) await tester.scrollUntilVisible(_key(k), 300, scrollable: page);
+  await tester.ensureVisible(_key(k));
+  await tester.pump();
+}
+
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 50));
@@ -52,8 +60,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // Matt, 2026-12-01: the shader decorations and profile effects, "please upload these to the store".
-  testWidgets('the shop sells the shader decorations and profile effects too, each shown as it would look, and bought by kind', (tester) async {
+  // Matt, 2026-12-01: the shader decorations and profile effects, "please upload these to the store", then "rework the
+  // store to be more like a marketplace".
+  testWidgets('a marketplace: a featured piece, chips for each kind and for yours, cards that play, a press opening one large', (tester) async {
     final h = await SpaceHarness.load(tester);
     Me.instance.seedSouls(1250);
     final asked = <Map<String, Object?>>[];
@@ -61,23 +70,45 @@ void main() {
       asked.add(what);
       return {'dir': 'shop-buy', 'ok': true, 'item': what['item'], 'n': 750, 'owned': [what['item']]};
     };
-    await h.shoot(tester, const ShopPage(), 'shop-page-looks', size: const Size(412, 5200), dark: true);
+    await h.shoot(tester, const ShopPage(), 'shop-market', size: const Size(412, 1400), dark: true);
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
       await tester.pump(const Duration(milliseconds: 40));
     }
+    expect(_key('shop-featured'), findsOneWidget);
+    expect(_key('shop-names'), findsOneWidget, reason: 'every kind, name effects first');
+    expect(_key('shop-item-prism'), findsOneWidget);
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-market-loaded', dark: true);
+    // One kind at a time.
+    await _reveal(tester, 'shop-filter-decorations');
+    await tester.tap(_key('shop-filter-decorations'));
+    await _settle(tester);
+    expect(_key('shop-names'), findsNothing);
     expect(_key('shop-decorations'), findsOneWidget);
+    expect(_key('shop-item-d-fire-crown'), findsOneWidget);
+    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsWidgets, reason: 'shown round your picture');
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-market-borders', dark: true);
+    await _reveal(tester, 'shop-filter-effects');
+    await tester.tap(_key('shop-filter-effects'));
+    await _settle(tester);
     expect(_key('shop-effects'), findsOneWidget);
     // A Nebula name effect and a Nebula profile effect, each its own.
-    expect(_key('shop-item-nebula'), findsOneWidget);
     expect(_key('shop-item-pe-nebula'), findsOneWidget);
-    expect(_key('shop-item-d-fire-crown'), findsOneWidget);
-    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsOneWidget, reason: 'shown round your picture');
-    expect(find.byKey(const ValueKey('effect-love')), findsOneWidget, reason: 'shown over a small card');
-    expect(tester.widget<Text>(_key('shop-price-pe-love')).data, '500');
-    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-page-looks-loaded', dark: true);
-    await tester.ensureVisible(_key('shop-action-d-saturn'));
-    await tester.pump();
+    expect(find.byKey(const ValueKey('effect-aurora')), findsWidgets, reason: 'shown over a small card');
+    expect(tester.widget<Text>(_key('shop-price-pe-aurora')).data, '500');
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-market-effects', dark: true);
+    // A card pressed: it large, and Buy from there.
+    await tester.tap(_key('shop-item-pe-aurora'));
+    await _settle(tester);
+    expect(_key('shop-open-pe-aurora'), findsOneWidget);
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-market-open', dark: true);
+    await tester.tap(find.text('Not now').last);
+    await _settle(tester);
+    // Bought from a card's button: asked first, then the relay's answer taken, by kind.
+    await _reveal(tester, 'shop-filter-decorations');
+    await tester.tap(_key('shop-filter-decorations'));
+    await _settle(tester);
+    await _reveal(tester, 'shop-action-d-saturn');
     await tester.tap(_key('shop-action-d-saturn'));
     await _settle(tester);
     expect(find.text('Buy Saturn for 500 Stardust?'), findsOneWidget);
@@ -86,6 +117,14 @@ void main() {
     expect(asked.single, {'dir': 'shop-buy', 'item': 'd:saturn'});
     expect(Me.instance.owned, ['d:saturn']);
     expect(CosmeticCatalog.offered(CosmeticKind.decoration, Me.instance.held).first.id, 'saturn', reason: 'yours to put on');
+    // What is yours, together.
+    await _reveal(tester, 'shop-filter-yours');
+    await tester.tap(_key('shop-filter-yours'));
+    await _settle(tester);
+    expect(_key('shop-yours'), findsOneWidget);
+    expect(_key('shop-item-d-saturn'), findsOneWidget);
+    expect(_key('shop-item-prism'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -99,11 +138,11 @@ void main() {
       return {'dir': 'shop-buy', 'ok': true, 'item': what['item'], 'n': 200, 'owned': ['ne:test-aurora']};
     };
     await h.shoot(tester, const ShopPage(), 'shop-page');
+    await _reveal(tester, 'shop-item-test-aurora');
     expect(_key('shop-item-test-aurora'), findsOneWidget);
     expect(_key('shop-price-test-aurora'), findsOneWidget);
     expect(tester.widget<Text>(_key('shop-price-test-aurora')).data, '500');
-    await tester.ensureVisible(_key('shop-action-test-aurora'));
-    await tester.pump();
+    await _reveal(tester, 'shop-action-test-aurora');
     await tester.tap(_key('shop-action-test-aurora'));
     await _settle(tester);
     expect(find.text('Buy Test Aurora for 500 Stardust?'), findsOneWidget);
@@ -126,8 +165,7 @@ void main() {
       return const {'ok': false};
     };
     await h.shoot(tester, const ShopPage(), 'shop-page-short');
-    await tester.ensureVisible(_key('shop-action-test-aurora'));
-    await tester.pump();
+    await _reveal(tester, 'shop-action-test-aurora');
     await tester.tap(_key('shop-action-test-aurora'));
     await _settle(tester);
     expect(find.text('You need 380 more Stardust for that.'), findsOneWidget);

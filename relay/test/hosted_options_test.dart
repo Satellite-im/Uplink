@@ -67,7 +67,7 @@ void main() {
       final hub = Hub();
       final s = _Signing(hub);
       final h = await s.hello.future;
-      expect(h.keys.toSet(), {'hello', 'peek', 'react'}, reason: 'a hub with no options says what it always said');
+      expect(h.keys.toSet(), {'hello', 'peek', 'react', 'adm'}, reason: 'a hub with no options says what it always said');
       expect(await s.signIn(Install()), {'ok': true, 'held': 0});
       expect([hub.asksPass, hub.hosted, hub.roomKeepBytes], [false, false, 256 * 1024 * 1024]);
       // A "pass" said to a hub that asks none is passed over, as anything it doesn't know is.
@@ -285,7 +285,7 @@ void main() {
       final h2 = Completer<Map>();
       m2.incoming.listen((d) => h2.isCompleted ? null : h2.complete(jsonDecode(d as String) as Map));
       plain.attach(t2, reachedAs: node);
-      expect((await h2.future).keys.toSet(), {'hello', 'peek', 'react'}, reason: 'gogho.st\'s hello as it was');
+      expect((await h2.future).keys.toSet(), {'hello', 'peek', 'react', 'adm'}, reason: 'gogho.st\'s hello as it was');
     });
 
     test('says so in its hello, and only where it is', () async {

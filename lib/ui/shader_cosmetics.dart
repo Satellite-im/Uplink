@@ -2,16 +2,18 @@
 /// `shaders/effects/<id>.frag`; Matt, 2026-12-01, chosen from the "Decorations and Profile Effects" preview page and sold in
 /// the shop).
 ///
-/// Each one plays when a profile is looked at, then winds down, rests, and comes back (Matt: "the effects should play
-/// and then fade out when looking at a profile picture then after some time fade back in and animate again, make the
-/// fade dynamic to the animations instead of making them simply opacity filters in and out"). The wind-down is the
-/// effect's own, in its shader: flames die down to the rim, Saturn's rings tip edge-on, meteors stop setting out while
-/// those already falling finish. The widget only says how far into its [ShaderCycle] it is (`uC`).
+/// A profile effect plays when a profile is looked at, then winds down, rests, and comes back (Matt: "the effects should
+/// play and then fade out when looking at a profile picture then after some time fade back in and animate again, make
+/// the fade dynamic to the animations instead of making them simply opacity filters in and out"). The wind-down is the
+/// effect's own, in its shader: the aurora lifts off the top, meteors stop setting out while those already falling
+/// finish. The widget only says how far into its [ShaderCycle] it is (`uC`). A decoration round a picture plays on for
+/// as long as it shows, never winding down (Matt, 2026-12-01: "the profile picture effect should remain indefinitely,
+/// also show it on chats"): it is drawn at its fullest, its shader's own wind-down left unused.
 ///
 /// Made to be cheap, as the name effects are (lib/ui/shader_name.dart): one shader per piece, loaded once and kept;
 /// every one on the Ion Thruster's one clock ([IonClock], 30 frames a second, only while one shows), each in its own
-/// [RepaintBoundary]; a decoration at rest isn't drawn at all. Where motion is turned down it stands still at its
-/// fullest; where the shader can't run (or before it has loaded), nothing.
+/// [RepaintBoundary]; an effect at rest still draws (its last meteors and hearts finish then). Where motion is turned
+/// down it stands still at its fullest; where the shader can't run (or before it has loaded), nothing.
 library;
 
 import 'dart:ui' as ui;
@@ -23,22 +25,15 @@ import 'package:glacier/glacier.dart';
 import '../me/cosmetics.dart';
 import 'ion_name.dart' show IonClock;
 
-/// The cycle every piece runs, in seconds, as the shaders have it (life() in each): played at its fullest, wound down,
-/// at rest, wound back up.
+/// The cycle a profile effect runs, in seconds, as the shaders have it (life() in each): played at its fullest, wound
+/// down, at rest, wound back up. A decoration doesn't run it.
 class ShaderCycle {
   ShaderCycle._();
   static const play = 7.0, down = 2.2, rest = 7.0, up = 1.8;
   static const period = play + down + rest + up;
 
-  /// Where a piece begins when it first shows: just into its play, so it is seen whole at once.
+  /// Where an effect begins when it first shows: just into its play, so it is seen whole at once.
   static const start = 0.5;
-
-  /// Whether a decoration is fully at rest [c] seconds into its cycle, with nothing of it drawn (a little after its
-  /// wind-down ends, since its parts go down one after another, and before its wind-up begins).
-  static bool quiet(double c) {
-    final k = c % period;
-    return k > play + down + 1.2 && k < play + down + rest - 0.05;
-  }
 }
 
 /// The shaders, loaded once each, by asset.
@@ -176,9 +171,9 @@ class _ShaderCosmeticPainter extends CustomPainter {
     final s = shader;
     if (s == null || size.isEmpty) return;
     final now = IonClock.instance.seconds;
-    // Seconds into its cycle (below 0: held at its fullest, where motion is turned down).
-    final c = ShaderCosmetic.holdAt ?? (moving ? (now - began + ShaderCycle.start) % ShaderCycle.period : -1.0);
-    if (moving && decoration && ShaderCycle.quiet(c)) return;
+    // Seconds into its cycle; below 0, held at its fullest: a decoration always, and anything where motion is turned
+    // down (its time standing still).
+    final c = decoration ? -1.0 : (ShaderCosmetic.holdAt ?? (moving ? (now - began + ShaderCycle.start) % ShaderCycle.period : -1.0));
     s
       ..setFloat(0, size.width)
       ..setFloat(1, size.height)

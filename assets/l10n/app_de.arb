@@ -1955,7 +1955,6 @@
   "w28742cc9": "Shop",
   "w319d6d40": "Dafür hast du noch nicht genug Sternenstaub.",
   "w39ca7823": "Anlegen",
-  "w5c5ed51c": "Neue Namenseffekte sind unterwegs. Schau bald wieder vorbei.",
   "w64fcdaa1": "Das gibt es im Shop nicht.",
   "w65c9c829": "Dafür brauchst du noch {n} Sternenstaub.",
   "w663001e6": "Verdient mit Bug-Bounties und geschenkt von Freunden. Gib ihn hier aus.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Aus dem Shop, geschenkt: sofort ihres, ohne Update.",
   "w49b12d67": "Profilbild-Rahmen",
   "w94c5268c": "Profileffekte",
-  "we3230b27": "Rund um dein Bild auf deiner Profilkarte. Jeder spielt eine Weile, kommt zur Ruhe und kehrt zurück.",
-  "w87f77774": "Über deiner ganzen Profilkarte. Jeder spielt eine Weile, kommt zur Ruhe und kehrt zurück."
+  "w87f77774": "Über deiner ganzen Profilkarte. Jeder spielt eine Weile, kommt zur Ruhe und kehrt zurück.",
+  "w9ff4adc1": "Nur Admins",
+  "w1bec123e": "Rund um dein Bild auf deiner Profilkarte und neben deinen Nachrichten in Chats.",
+  "w23aef586": "Neue Stücke sind unterwegs. Schau bald wieder vorbei.",
+  "w2641f967": "Für {price} Sternenstaub kaufen",
+  "w2ecc1574": "Noch gehört dir hier nichts. Was du kaufst, erscheint hier.",
+  "w6ffbaada": "Bildrahmen",
+  "wa7ac0303": "{n} Stück",
+  "wd20452b2": "Leg sie hier an oder unter Profil › Aussehen.",
+  "wf3a3cf08": "Ansehen"
 }

@@ -1955,7 +1955,6 @@
   "w28742cc9": "Negozio",
   "w319d6d40": "Non hai ancora abbastanza polvere di stelle per questo.",
   "w39ca7823": "Indossa",
-  "w5c5ed51c": "Nuovi effetti nome in arrivo. Torna presto.",
   "w64fcdaa1": "Non è in vendita nel negozio.",
   "w65c9c829": "Ti servono altri {n} di polvere di stelle.",
   "w663001e6": "Guadagnata con le ricompense per i bug e regalata dagli amici. Spendila qui.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Dal negozio, regalato: loro subito, senza aggiornamenti.",
   "w49b12d67": "Cornici della foto profilo",
   "w94c5268c": "Effetti profilo",
-  "we3230b27": "Intorno alla tua foto sulla scheda del profilo. Ognuna si anima per un po', si calma e ritorna.",
-  "w87f77774": "Su tutta la scheda del tuo profilo. Ognuno si anima per un po', si calma e ritorna."
+  "w87f77774": "Su tutta la scheda del tuo profilo. Ognuno si anima per un po', si calma e ritorna.",
+  "w9ff4adc1": "Solo amministratori",
+  "w1bec123e": "Intorno alla tua foto sulla scheda del profilo e accanto ai tuoi messaggi nelle chat.",
+  "w23aef586": "Nuovi pezzi in arrivo. Torna presto.",
+  "w2641f967": "Compra per {price} di polvere di stelle",
+  "w2ecc1574": "Qui non c'è ancora niente di tuo. Ciò che compri compare qui.",
+  "w6ffbaada": "Cornici della foto",
+  "wa7ac0303": "{n} articoli",
+  "wd20452b2": "Indossali qui o in Profilo › Aspetto.",
+  "wf3a3cf08": "Dai un'occhiata"
 }

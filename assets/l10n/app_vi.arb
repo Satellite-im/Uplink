@@ -1955,7 +1955,6 @@
   "w28742cc9": "Cửa hàng",
   "w319d6d40": "Bạn chưa đủ bụi sao cho món này.",
   "w39ca7823": "Đeo",
-  "w5c5ed51c": "Hiệu ứng tên mới đang đến. Quay lại sớm nhé.",
   "w64fcdaa1": "Món này không bán trong cửa hàng.",
   "w65c9c829": "Bạn cần thêm {n} bụi sao.",
   "w663001e6": "Kiếm được từ thưởng báo lỗi và được bạn bè tặng. Tiêu tại đây.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Từ cửa hàng, tặng miễn phí: của họ ngay, không cần cập nhật.",
   "w49b12d67": "Viền ảnh hồ sơ",
   "w94c5268c": "Hiệu ứng hồ sơ",
-  "we3230b27": "Quanh ảnh của bạn trên thẻ hồ sơ. Mỗi cái chạy một lúc, lắng xuống rồi quay lại.",
-  "w87f77774": "Trên toàn bộ thẻ hồ sơ của bạn. Mỗi cái chạy một lúc, lắng xuống rồi quay lại."
+  "w87f77774": "Trên toàn bộ thẻ hồ sơ của bạn. Mỗi cái chạy một lúc, lắng xuống rồi quay lại.",
+  "w9ff4adc1": "Chỉ quản trị viên",
+  "w1bec123e": "Quanh ảnh của bạn trên thẻ hồ sơ và bên cạnh tin nhắn của bạn trong các cuộc trò chuyện.",
+  "w23aef586": "Món mới sắp có. Hãy quay lại sớm.",
+  "w2641f967": "Mua với {price} bụi sao",
+  "w2ecc1574": "Chưa có gì ở đây là của bạn. Những gì bạn mua sẽ hiện ở đây.",
+  "w6ffbaada": "Viền ảnh",
+  "wa7ac0303": "{n} món",
+  "wd20452b2": "Đeo bất kỳ món nào tại đây hoặc ở Hồ sơ › Diện mạo.",
+  "wf3a3cf08": "Xem thử"
 }

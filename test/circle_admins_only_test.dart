@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:ghost_messaging/ui/circles/circle_settings.dart';
 import 'package:ghost_messaging/ui/circles/circle_view.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 import 'package:ghost_messaging/voice/channels.dart';
+import 'package:ghost_messaging/voice/rtc.dart' show VoiceMedia, VoicePeer;
 import 'package:ghost_messaging/voice/voice.dart';
 import 'package:glacier/glacier.dart';
 
@@ -53,6 +55,66 @@ class _Route implements VoiceRoute {
   Stream<({String room, String from, Uint8List bytes})> get packets => const Stream.empty();
   @override
   Stream<({String room, List<String> members})> get looks => const Stream.empty();
+}
+
+/// A relay the test speaks for, that may know admins-only rooms: what each call was joined with.
+class _Relay implements VoiceRoute, ReadOnlyRoute, AdminsOnlyRoute {
+  _Relay(this.me, {required this.takesAdminsOnly});
+  @override
+  final String me;
+  @override
+  final bool takesAdminsOnly;
+  final joins = <({String room, Map<String, Object?>? ro})>[];
+  final said = StreamController<RoomEvent>.broadcast();
+  @override
+  Future<List<String>> join(String room, String token) async {
+    joins.add((room: room, ro: null));
+    return const [];
+  }
+
+  @override
+  Future<List<String>> joinReadOnly(String room, String token, Map<String, Object?> ro) async {
+    joins.add((room: room, ro: ro));
+    return const [];
+  }
+
+  @override
+  void anchor(String room, Map<String, Object?> grants) {}
+  @override
+  void leave(String room) {}
+  @override
+  void send(String room, Uint8List bytes) {}
+  @override
+  void look(String room, String token) {}
+  @override
+  void unlook(String room) {}
+  @override
+  Stream<RoomEvent> get events => said.stream;
+  @override
+  Stream<({String room, String from, Uint8List bytes})> get packets => const Stream.empty();
+  @override
+  Stream<({String room, List<String> members})> get looks => const Stream.empty();
+}
+
+class _Media implements VoiceMedia {
+  @override
+  final ValueNotifier<Map<String, double>> levels = ValueNotifier(const {});
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  set muted(bool on) {}
+  @override
+  set deafened(bool on) {}
+  @override
+  Future<void> setVideo(bool on) async {}
+  @override
+  VoicePeer peer(String id, {required void Function(Map<String, dynamic> candidate) onCandidate}) => throw UnimplementedError();
+  @override
+  void setPeerVolume(String id, double volume) {}
+  @override
+  void setPeerMuted(String id, bool muted) {}
 }
 
 void main() {
@@ -111,6 +173,40 @@ void main() {
     final back = CircleManifest.fromJson(jsonDecode(jsonEncode(m.toJson())))!;
     expect(back.trustedFor(m.owner), isTrue);
     expect(back.spaces.firstWhere((s) => s.seed == stage.seed).adminsOnly, isTrue);
+  });
+
+  testWidgets('its call is a room bound to the owner\'s key, joined with the owner\'s signed admin list where the relay keeps such rooms', (tester) async {
+    keys();
+    await SpaceHarness.load(tester);
+    final c = await join(tester, admin);
+    final call = c.channelOf(stage), open = c.channelOf(lounge);
+    expect(call.adminsOnlyBy, c.manifest.owner);
+    expect(open.adminsOnlyBy, isNull);
+    final plain = VoiceChannel(seed: stage.seed, name: stage.name);
+    expect(call.room, isNot(plain.room), reason: 'not the room an older build, or one without the owner\'s list, would ask for');
+    expect(call.room, NetCrypto.hex(NetCrypto.sha256([...utf8.encode('ghost-adm|'), ...NetCrypto.unhex(call.adminsOnlyBase), ...NetCrypto.unhex(c.manifest.owner)]).sublist(0, 16)), reason: 'as the relay makes it (Hub.adminsOnlyName)');
+    expect(call.chatRoom, plain.chatRoom, reason: 'its chat is everyone\'s');
+    final ro = Circles.instance.adminsOnlyJoinFor(call)!;
+    expect(ro, {'base': call.adminsOnlyBase, 'owner': c.manifest.owner, 'only': true, 'gv': 1, 'g': c.manifest.adminGrants, 'gs': c.manifest.grantsSig});
+    expect(Circles.instance.adminsOnlyJoinFor(open), isNull);
+
+    // A relay that keeps them: joined with the list. One from before: joined as any call.
+    for (final keeps in [true, false]) {
+      final relay = _Relay(admin.id, takesAdminsOnly: keeps);
+      final s = VoiceSession(channel: call, route: relay, media: _Media(), name: 'Maya', adminsOnly: ro);
+      await tester.runAsync(() => s.join());
+      expect(relay.joins.single.room, call.room);
+      expect(relay.joins.single.ro, keeps ? ro : null);
+      if (keeps) {
+        // Put out by the relay (no longer an admin): the call is left.
+        var out = 0;
+        s.onPutOut = () => out++;
+        relay.said.add(RoomEvent(call.room, putOut: true));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        expect(out, 1);
+      }
+      await tester.runAsync(s.leave);
+    }
   });
 
   testWidgets('a member sees the space with a lock, and is kept out of its call; an admin goes in', (tester) async {

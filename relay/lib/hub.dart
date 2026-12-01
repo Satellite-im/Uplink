@@ -827,6 +827,14 @@ class Hub {
   /// The name of the read-only room made from [base] for the circle owner [owner].
   static String anchoredName(List<int> base, List<int> owner) => hexOf(sha256([...utf8.encode(anchorWords), ...base, ...owner]).sublist(0, 16));
 
+  /// What an admins-only room's name is made from instead (Matt, 2026-12-01: "make the relay enforce it too", of a
+  /// circle's voice space only its admins may come into): the same, under words of its own, so no room's name is both.
+  static const adminWords = 'ghost-adm|';
+
+  /// The name of the admins-only room made from [base] for the circle owner [owner]: only the owner and the admins they
+  /// signed come into it ([_join]).
+  static String adminsOnlyName(List<int> base, List<int> owner) => hexOf(sha256([...utf8.encode(adminWords), ...base, ...owner]).sublist(0, 16));
+
   /// What the circle's owner signs for generation [gv] of its admin list (CircleManifest.grantsMessage in the app).
   static List<int> grantsMessage(String owner, int gv, Map<String, String> grants) =>
       utf8.encode('ghost-circle grants|$owner|$gv|${jsonEncode(Map.fromEntries(grants.entries.toList()..sort((a, b) => a.key.compareTo(b.key))))}');
@@ -846,6 +854,25 @@ class Hub {
 
   /// Who may post in a read-only room, for a test.
   Set<String>? writersIn(String name) => _rooms['ro:$name']?.writers;
+
+  /// Who is in an admins-only room, for a test.
+  Set<String>? membersOfAdminsOnly(String name) => _rooms['ro:$name']?.only == true ? _rooms['ro:$name']!.members.keys.toSet() : null;
+
+  /// The room a look at [name] is told of: the ordinary one of that name, or an admins-only one (whose call everyone in
+  /// the circle may see from outside, as they may see who is in any other).
+  _Room? _looked(String name) => _rooms[name] ?? (_rooms['ro:$name']?.only == true ? _rooms['ro:$name'] : null);
+
+  /// Puts out of admins-only [room] (kept under [key]) everyone its admin list no longer names: an admin taken away.
+  void _onlyAdmins(String key, _Room room) {
+    if (!room.only) return;
+    for (final id in room.members.keys.toList()) {
+      if (room.writers.contains(id)) continue;
+      for (final d in [...?room.members[id]]) {
+        _tell(d.ws, {'room': _nameOf(key), 'out': 'admins only'});
+        _leave(d, key);
+      }
+    }
+  }
 
   /// Takes the admin list [ro] carries for [room]: a newer generation signed by the owner replaces what is kept; a
   /// circle from before generations (0) adds each grant that checks out. Anything that doesn't check out is passed over.
@@ -958,7 +985,7 @@ class Hub {
     // `hosted` and `pass`: this hub runs in someone's app ([hosted]), and asks for a pass phrase ([asksPass]); each said
     // only where it is so, and an app from before passes over both.
     final reachedSig = reachedAs == null ? null : federation?.signReached(nonce, reachedAs);
-    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
+    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
 
     // Another relay's link, once its hello has come in place of an app's: what it says from then on is federation's.
     FedEnd? link;
@@ -1256,7 +1283,10 @@ class Hub {
         // A read-only room's admin list, newer than the one it was joined with (an admin made or taken away).
         final name = said['anchor'];
         final room = name is String && e.rooms.contains('ro:$name') ? _rooms['ro:$name'] : null;
-        if (room != null) _takeGrants(room, said);
+        if (room != null) {
+          _takeGrants(room, said);
+          _onlyAdmins('ro:$name', room);
+        }
       } else if (said.containsKey('leave')) {
         final room = said['leave'];
         if (room is String) {
@@ -1418,7 +1448,7 @@ class Hub {
   void _showLookers(String name) {
     final lookers = _lookers[name];
     if (lookers == null) return;
-    final room = _rooms[name];
+    final room = _looked(name);
     for (final l in lookers.entries.toList()) {
       if (room != null && room.hash != l.value) continue;
       _tell(l.key.ws, {'room': name, 'look': [...?room?.members.keys]});
@@ -1433,7 +1463,7 @@ class Hub {
     final hash = hexOf(sha256(utf8.encode(token as String)));
     (_lookers[name as String] ??= {})[e] = hash;
     e.looks.add(name);
-    final room = _rooms[name];
+    final room = _looked(name);
     if (room == null || room.hash == hash) _tell(e.ws, {'room': name, 'look': [...?room?.members.keys]});
   }
 
@@ -1448,7 +1478,8 @@ class Hub {
   /// `{join: room, token, ro?}`: puts [e] in the room, making it where it is new (its token is then this one). Answered
   /// `{room, ok: true, members, ro?}` and handed what the room kept, or `{room, ok: false, err}`: `bad room`,
   /// `bad anchor` (a read-only room whose name is not made from the owner's key), `refused` (wrong token, or already in
-  /// the other room of this name) or `full`. The others in it are told `{room, came}`.
+  /// the other room of this name), `admins only` (an admins-only room, `ro.only`, that its admin list doesn't let this
+  /// one into) or `full`. The others in it are told `{room, came}`.
   void _join(_End e, Object? name, Object? token, [Map? ro]) {
     if (!_hex(name, 32) || !_hex(token, 64)) {
       _tell(e.ws, {'room': name, 'ok': false, 'err': 'bad room'});
@@ -1456,9 +1487,10 @@ class Hub {
     }
     // A read-only room: its name must be the one made from the owner's key it is joined with.
     String? owner;
+    final only = ro != null && ro['only'] == true;
     if (ro != null) {
       final base = ro['base'], key = ro['owner'];
-      if (!_hex(base, 32) || !_hex(key, 66) || !(key as String).startsWith(RegExp('0[23]')) || anchoredName(_unhex(base as String), _unhex(key)) != name) {
+      if (!_hex(base, 32) || !_hex(key, 66) || !(key as String).startsWith(RegExp('0[23]')) || (only ? adminsOnlyName : anchoredName)(_unhex(base as String), _unhex(key)) != name) {
         _tell(e.ws, {'room': name, 'ok': false, 'err': 'bad anchor'});
         return;
       }
@@ -1477,11 +1509,25 @@ class Hub {
         _tell(e.ws, {'room': name, 'ok': false, 'err': 'full'});
         return;
       }
-      room = _rooms[at] = _Room(hash, owner: owner);
+      room = _rooms[at] = _Room(hash, owner: owner, only: only);
     }
-    if (room.hash != hash || (room.members.length >= maxRoom && !room.members.containsKey(e.id))) {
-      _tell(e.ws, {'room': name, 'ok': false, 'err': room.hash != hash ? 'refused' : 'full'});
+    if (room.hash != hash || room.only != only || (room.members.length >= maxRoom && !room.members.containsKey(e.id))) {
+      _tell(e.ws, {'room': name, 'ok': false, 'err': room.hash != hash || room.only != only ? 'refused' : 'full'});
+      if (room.members.isEmpty) _rooms.remove(at);
       return;
+    }
+    // An admins-only room: the owner and the admins the owner signed, by the list this join carries where it is newer
+    // than the room's, and no one else.
+    if (only) {
+      _takeGrants(room, ro);
+      if (!room.writers.contains(e.id)) {
+        _tell(e.ws, {'room': name, 'ok': false, 'err': 'admins only'});
+        if (room.members.isEmpty) _rooms.remove(at);
+        return;
+      }
+      _onlyAdmins(at, room);
+      // Emptied by that (only those taken away were in it): still the room this one comes into.
+      _rooms[at] = room;
     }
     final others = room.members.keys.where((id) => id != e.id).toList();
     // Every device of a member is in the room, each handed what is sent there (Matt, 2026-11-18: his phone stopped
@@ -1506,8 +1552,8 @@ class Hub {
         }
       }
     }
-    if (owner == null) _showLookers(name);
-    _say('${e.id.substring(0, 6)} joined ${owner == null ? '' : 'read-only '}room ${name.substring(0, 6)} (${room.members.length} in it)');
+    if (owner == null || only) _showLookers(name);
+    _say('${e.id.substring(0, 6)} joined ${only ? 'admins-only ' : owner == null ? '' : 'read-only '}room ${name.substring(0, 6)} (${room.members.length} in it)');
   }
 
   /// [e] out of the room kept under [key] (a read-only room's is `ro:` and its name).
@@ -1528,7 +1574,7 @@ class Hub {
         _tell(m.ws, {'room': name, 'went': e.id});
       }
     }
-    if (key == name) _showLookers(name);
+    if (key == name || (room.only)) _showLookers(name);
     _say('${e.id.substring(0, 6)} left room ${name.substring(0, 6)}');
   }
 
@@ -1730,7 +1776,7 @@ class _Held {
 
 /// A room while someone is in it: who, and for a read-only room whose it is and who may post.
 class _Room {
-  _Room(this.hash, {this.owner}) : ownerId = owner == null ? '' : Hub.nameOf(Hub._unhex(owner)) {
+  _Room(this.hash, {this.owner, this.only = false}) : ownerId = owner == null ? '' : Hub.nameOf(Hub._unhex(owner)) {
     if (owner != null) writers.add(ownerId);
   }
 
@@ -1741,8 +1787,12 @@ class _Room {
   final String? owner;
   final String ownerId;
 
-  /// Who may post in a read-only room: the owner and the admins they signed.
+  /// Who may post in a read-only room: the owner and the admins they signed. In an admins-only room ([only]), who may
+  /// be in it at all.
   final Set<String> writers = {};
+
+  /// An admins-only room: only [writers] come into it.
+  final bool only;
 
   /// The generation of the admin list [writers] came from; -1 before any.
   int gv = -1;

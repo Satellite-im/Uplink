@@ -84,7 +84,7 @@ class HubRelay {
 
 /// Something that happened in a room: who is in it on joining, then who came and went.
 class RoomEvent {
-  const RoomEvent(this.room, {this.members, this.came, this.went, this.closed = false, this.replaced = false});
+  const RoomEvent(this.room, {this.members, this.came, this.went, this.closed = false, this.replaced = false, this.putOut = false});
   final String room;
 
   /// Who is in the room, said on joining it; or who came; or who went. One of them at a time.
@@ -98,6 +98,10 @@ class RoomEvent {
   /// With [closed]: the route was not lost but taken, by another connection of this same device (the hub's 4409: a
   /// second window of the app, GMFB-47). A call is left for it, not mended (VoiceSession).
   final bool replaced;
+
+  /// Put out of the room by the relay: an admins-only room whose admin list no longer names this install. It is not
+  /// joined again.
+  final bool putOut;
 }
 
 /// The route through a server's hub (relay/lib/hub.dart): this install dials out to it and is found there by its
@@ -208,6 +212,9 @@ class HubCarrier implements Carrier {
   /// Whether the relay server connected to takes reactions as a packet of their own ([sendReaction]); a server from
   /// before keeps them as an ordinary kept packet instead.
   bool takesReactions = false;
+
+  /// The relay keeps admins-only rooms (relay/lib/hub.dart `ro.only`), as its hello says (`adm`).
+  bool takesAdminsOnly = false;
 
   /// Sends a reaction to a room this install is in, kept for whoever comes later (relay/lib/hub.dart toRoomReaction).
   void sendReaction(String room, Uint8List packet) {
@@ -544,6 +551,7 @@ class HubCarrier implements Carrier {
     }
     if (m['hello'] is String && !_ready) {
       takesReactions = m['react'] == true;
+      takesAdminsOnly = m['adm'] == true;
       relay = HubRelay.from(m['relay']);
       hosted = m['hosted'] == true;
       asksPass = m['pass'] == true;
@@ -681,12 +689,20 @@ class HubCarrier implements Carrier {
           _rooms.add(RoomEvent(room, members: members));
         } else {
           _joined.remove(room);
-          c?.completeError(CarrierError(m['err'] == 'full' ? 'that room is full' : 'the room would not let this app in'));
+          c?.completeError(CarrierError(switch (m['err']) {
+            'full' => 'that room is full',
+            'admins only' => 'only the circle\'s admins can join this call',
+            _ => 'the room would not let this app in',
+          }));
         }
       } else if (m['came'] is String) {
         _rooms.add(RoomEvent(room, came: m['came'] as String));
       } else if (m['went'] is String) {
         _rooms.add(RoomEvent(room, went: m['went'] as String));
+      } else if (m['out'] is String) {
+        _joined.remove(room);
+        _readOnly.remove(room);
+        _rooms.add(RoomEvent(room, putOut: true));
       }
     } else if (m['here'] is List) {
       // Who, of those asked about, is connected now; then each as they come and go. (A room's coming and going

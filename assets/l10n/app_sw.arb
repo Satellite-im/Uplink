@@ -1955,7 +1955,6 @@
   "w28742cc9": "Duka",
   "w319d6d40": "Bado huna vumbi la nyota la kutosha kwa hilo.",
   "w39ca7823": "Vaa",
-  "w5c5ed51c": "Madoido mapya ya jina yanakuja. Rudi hivi karibuni.",
   "w64fcdaa1": "Hicho hakiuzwi dukani.",
   "w65c9c829": "Unahitaji vumbi la nyota {n} zaidi kwa hilo.",
   "w663001e6": "Linapatikana kwa zawadi za hitilafu na kutolewa na marafiki. Litumie hapa.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Kutoka dukani, bure: chao mara moja, bila kusasisha.",
   "w49b12d67": "Fremu za picha ya wasifu",
   "w94c5268c": "Madoido ya wasifu",
-  "we3230b27": "Kuzunguka picha yako kwenye kadi ya wasifu wako. Kila moja hucheza kwa muda, hutulia, kisha hurudi.",
-  "w87f77774": "Juu ya kadi yako yote ya wasifu. Kila moja hucheza kwa muda, hutulia, kisha hurudi."
+  "w87f77774": "Juu ya kadi yako yote ya wasifu. Kila moja hucheza kwa muda, hutulia, kisha hurudi.",
+  "w9ff4adc1": "Wasimamizi pekee",
+  "w1bec123e": "Kuzunguka picha yako kwenye kadi ya wasifu wako na kando ya ujumbe wako kwenye gumzo.",
+  "w23aef586": "Vitu vipya vinakuja. Rudi hivi karibuni.",
+  "w2641f967": "Nunua kwa vumbi la nyota {price}",
+  "w2ecc1574": "Hakuna kitu chako hapa bado. Unachonunua kitaonekana hapa.",
+  "w6ffbaada": "Fremu za picha",
+  "wa7ac0303": "Vitu {n}",
+  "wd20452b2": "Vaa chochote hapa au kwenye Wasifu › Mwonekano.",
+  "wf3a3cf08": "Tazama"
 }

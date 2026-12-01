@@ -860,7 +860,10 @@ class Circle {
   /// A blend (lib/circles/blend.dart) is owned by its host circle's owner in every circle it is in.
   VoiceChannel channelOf(CircleSpace space) {
     final guest = space.blendGuest;
-    return VoiceChannel(seed: space.seed, name: space.name, kind: space.kind, owner: guest?.hostOwner ?? owner, circle: seed, blend: guest != null || space.blendHost != null);
+    final blend = guest != null || space.blendHost != null;
+    // An admins-only space's call is bound to the owner's key, for the relay to keep all but the admins out of it.
+    final only = space.adminsOnly && !blend && RegExp(r'^0[23][0-9a-f]{64}$').hasMatch(manifest.owner);
+    return VoiceChannel(seed: space.seed, name: space.name, kind: space.kind, owner: guest?.hostOwner ?? owner, circle: seed, blend: blend, adminsOnlyBy: only ? manifest.owner : null);
   }
 
   /// Every space of the circle, as spaces.

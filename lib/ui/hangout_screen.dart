@@ -81,8 +81,10 @@ import '../files/file_platform.dart';
 import '../files/files_store.dart' show FilesStore;
 import '../stickers.dart' show stickerName;
 import '../mentions.dart';
+import '../me/cosmetics.dart' show Cosmetics;
 import '../me/me.dart' show Me;
 import '../me/pictures.dart';
+import 'cosmetics_ui.dart' show DressedFace;
 import 'mention_field.dart';
 import 'poll_card.dart';
 import 'verified_badge.dart';
@@ -2161,7 +2163,7 @@ class _Message extends StatelessWidget {
           Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             // Their face by the run's last bubble, as in a group of texts.
             if (!mine) ...[
-              SizedBox(width: faceSize, child: last ? _toPerson(SpaceFace(room: room, id: m.from, name: name, size: faceSize)) : null),
+              SizedBox(width: faceSize, child: last ? _toPerson(ChatFace(room: room, id: m.from, name: name, size: faceSize)) : null),
               SizedBox(width: t.space(2)),
             ],
             // The words as they came, dimmed, in a card over a translated bubble.
@@ -2218,7 +2220,7 @@ extension on _Message {
       nameEffect: mine ? Me.instance.cosmetics.name : (room.present[m.from]?.cosmetics.name ?? ''),
       at: DateTime.fromMillisecondsSinceEpoch(m.at),
       first: first,
-      face: (size) => SpaceFace(room: room, id: m.from, name: name, size: size),
+      face: (size) => ChatFace(room: room, id: m.from, name: name, size: size),
       nameInk: spaceNameInk(t, room, m.from),
       badge: (size) => Row(mainAxisSize: MainAxisSize.min, children: [
         VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: size),
@@ -3000,6 +3002,26 @@ class _HangoutSettingsScreenState extends State<HangoutSettingsScreen> {
       return GhostPage(title: widget.channel.name, body: Padding(padding: EdgeInsets.all(context.tokens.space(4)), child: SettingsCallout(child: const Tr('The relay server isn\'t connected, so this space\'s settings can\'t be reached right now.'))));
     }
     return RolesScreen(room: room, settings: true);
+  }
+}
+
+/// Someone's face by their messages in a space's chat: [SpaceFace], in the decoration they wear round their picture
+/// (Matt, 2026-12-01, of the shader decorations: "the profile picture effect should remain indefinitely, also show it on
+/// chats"). Yours from your own look; anyone else's from their greeting (HangoutPerson.cosmetics). It reaches past the
+/// face a little, over the gutter round it, as it does on the profile card.
+class ChatFace extends StatelessWidget {
+  const ChatFace({super.key, required this.room, required this.id, required this.name, required this.size});
+  final HangoutRoom room;
+  final String id;
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final face = SpaceFace(room: room, id: id, name: name, size: size);
+    final worn = id == room.me ? Me.instance.cosmetics.decoration : (room.present[id]?.cosmetics.decoration ?? '');
+    if (worn.isEmpty) return face;
+    return DressedFace(key: ValueKey('chat-face-dressed-$id'), size: size, cosmetics: Cosmetics(decoration: worn), face: face);
   }
 }
 

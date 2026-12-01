@@ -1955,7 +1955,6 @@
   "w28742cc9": "Boutique",
   "w319d6d40": "Vous n'avez pas encore assez de poussière d'étoiles pour cela.",
   "w39ca7823": "Porter",
-  "w5c5ed51c": "De nouveaux effets de nom arrivent. Revenez bientôt.",
   "w64fcdaa1": "Ce n'est pas vendu dans la boutique.",
   "w65c9c829": "Il vous manque {n} de poussière d'étoiles pour cela.",
   "w663001e6": "Gagnée grâce aux primes de bugs et offerte par des amis. Dépensez-la ici.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "De la boutique, offert : à eux tout de suite, sans mise à jour.",
   "w49b12d67": "Contours de photo de profil",
   "w94c5268c": "Effets de profil",
-  "we3230b27": "Autour de ta photo sur ta carte de profil. Chacun joue un moment, se calme, puis revient.",
-  "w87f77774": "Sur toute ta carte de profil. Chacun joue un moment, se calme, puis revient."
+  "w87f77774": "Sur toute votre carte de profil. Chacun joue un moment, se calme, puis revient.",
+  "w9ff4adc1": "Administrateurs uniquement",
+  "w1bec123e": "Autour de votre photo sur votre carte de profil et à côté de vos messages dans les discussions.",
+  "w23aef586": "De nouvelles pièces arrivent. Revenez bientôt.",
+  "w2641f967": "Acheter pour {price} de poussière d'étoiles",
+  "w2ecc1574": "Rien ici n'est encore à vous. Ce que vous achetez apparaît ici.",
+  "w6ffbaada": "Contours de photo",
+  "wa7ac0303": "{n} articles",
+  "wd20452b2": "Portez-les ici ou dans Profil › Apparence.",
+  "wf3a3cf08": "Voir"
 }

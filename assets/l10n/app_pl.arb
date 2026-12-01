@@ -1955,7 +1955,6 @@
   "w28742cc9": "Sklep",
   "w319d6d40": "Nie masz jeszcze dość gwiezdnego pyłu.",
   "w39ca7823": "Załóż",
-  "w5c5ed51c": "Nowe efekty nazwy są w drodze. Zajrzyj wkrótce.",
   "w64fcdaa1": "Tego nie ma w sklepie.",
   "w65c9c829": "Potrzebujesz jeszcze {n} gwiezdnego pyłu.",
   "w663001e6": "Zdobywany za nagrody za błędy i dawany przez znajomych. Wydaj go tutaj.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Ze sklepu, za darmo: od razu ich, bez aktualizacji.",
   "w49b12d67": "Ramki zdjęcia profilowego",
   "w94c5268c": "Efekty profilu",
-  "we3230b27": "Wokół twojego zdjęcia na karcie profilu. Każda gra przez chwilę, cichnie i wraca.",
-  "w87f77774": "Na całej karcie twojego profilu. Każdy gra przez chwilę, cichnie i wraca."
+  "w87f77774": "Na całej karcie twojego profilu. Każdy gra przez chwilę, cichnie i wraca.",
+  "w9ff4adc1": "Tylko administratorzy",
+  "w1bec123e": "Wokół twojego zdjęcia na karcie profilu i obok twoich wiadomości na czatach.",
+  "w23aef586": "Nowe rzeczy w drodze. Zajrzyj wkrótce.",
+  "w2641f967": "Kup za {price} gwiezdnego pyłu",
+  "w2ecc1574": "Nic tu jeszcze nie jest twoje. To, co kupisz, pojawi się tutaj.",
+  "w6ffbaada": "Ramki zdjęcia",
+  "wa7ac0303": "Pozycje: {n}",
+  "wd20452b2": "Załóż dowolną tutaj lub w Profil › Wygląd.",
+  "wf3a3cf08": "Zobacz"
 }

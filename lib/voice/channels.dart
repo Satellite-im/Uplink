@@ -1085,7 +1085,11 @@ class Voice extends ChangeNotifier {
       m.setPeerMuted(id, true);
     }
     final name = _deskName != null ? bareName(_deskName!) : Me.instance.shownName;
-    final s = session = VoiceSession(channel: c, route: route, media: m, name: name, username: _deskName == null ? Me.instance.username : _deskUsername, kbps: settings.sendKbps, stereo: settings.sendStereo);
+    final s = session = VoiceSession(channel: c, route: route, media: m, name: name, username: _deskName == null ? Me.instance.username : _deskUsername, kbps: settings.sendKbps, stereo: settings.sendStereo, adminsOnly: Circles.instance.adminsOnlyJoinFor(c));
+    // Put out by the relay: no longer one of the circle's admins.
+    s.onPutOut = () {
+      if (identical(session, s)) unawaited(leave());
+    };
     if (moving) s.joinSound = UiSound.userMoved;
     // Taken over by another device of this identity coming into the call (VoiceSession.join): this one leaves it, as
     // Leave does, and says so until the person answers (GMFB-50: "a "would you like to reconnect" notification could

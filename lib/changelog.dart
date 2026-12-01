@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.85', '2026-12-01', [
+    'Shop: a featured piece at the top, a chip for each kind and one for what is yours, and every piece playing as it would on you. Spend your Stardust there.',
+    'Profile picture borders now play for good, and show round your picture by your messages in a space\'s chat.',
+    'Uplink on Linux: no extra title bar on tiling Wayland desktops such as Hyprland and Sway, thanks to iltumio.',
+  ]),
   ReleaseNotes('0.12.84', '2026-12-01', [
     'Shop: eight profile picture borders and nine profile effects, 500 Stardust each. Each one plays for a while, settles down in its own way, and comes back.',
     'Voice spaces in a circle can be set to Admins only in its settings: everyone sees it with a lock, and only the owner and admins can join its call.',

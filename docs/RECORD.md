@@ -33,6 +33,23 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The shop as a marketplace, decorations for good and in chats, and a Linux fix from iltumio** (0.12.85, 2026-12-01;
+  Matt: "the profile picture effect should remain indefinitely, also show it on chats. Lastly please rework the store to
+  be more like a marketplace", then "merge the pull request from iltumio and roll it into this release and give him 170
+  stardust for it").
+  - **The shop** (`lib/ui/shop_page.dart`): your Stardust, a featured piece (a decoration or effect, a different one a
+    day, one not yet yours where there is), chips for All, each kind and Yours, and each kind a lazily built grid of
+    cards (`_ShopCard`: the piece playing on your name, picture or a small card, its price or Yours/Worn, Buy or Put
+    on); a press opens it large in a sheet (`_open`) with Buy for its price.
+  - **Decorations play on for good** (`ShaderCosmetic`: a decoration is drawn at its fullest, `uC` below 0, never
+    winding down); profile effects keep their cycle. **In chats**: `ChatFace` (lib/ui/hangout_screen.dart) wears the
+    sender's decoration by their messages in a space, lines and bubbles alike, from their greeting.
+  - **iltumio's pull request** ([Satellite-im/Uplink#1999](https://github.com/Satellite-im/Uplink/pull/1999), merged
+    on GitHub and cherry-picked with his authorship): on Wayland, under a tiling compositor (Hyprland, Sway, niri,
+    river, dwl, qtile), the window has no GTK header bar and no client-side decorations
+    (`linux/runner/my_application.cc`).
+  - Tests: shop_test (the marketplace), shader_cosmetics_test (chat faces, decorations at their fullest).
+
 - **Shader decorations and profile effects in the shop** (0.12.84, 2026-12-01; Matt chose them from the "Decorations
   and Profile Effects" preview pages, then: "please upload these to the store, the effects should play and then fade out
   when looking at a profile picture then after some time fade back in and animate again, make the fade dynamic to the

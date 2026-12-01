@@ -1955,7 +1955,6 @@
   "w28742cc9": "Loja",
   "w319d6d40": "Você ainda não tem poeira estelar suficiente para isso.",
   "w39ca7823": "Usar",
-  "w5c5ed51c": "Novos efeitos de nome estão chegando. Volte em breve.",
   "w64fcdaa1": "Isso não é vendido na loja.",
   "w65c9c829": "Faltam {n} de poeira estelar para isso.",
   "w663001e6": "Ganha com recompensas por bugs e dada por amigos. Gaste aqui.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Da loja, de graça: deles na hora, sem atualização.",
   "w49b12d67": "Molduras da foto de perfil",
   "w94c5268c": "Efeitos de perfil",
-  "we3230b27": "À volta da tua foto no cartão de perfil. Cada uma toca por um tempo, acalma e volta.",
-  "w87f77774": "Sobre todo o teu cartão de perfil. Cada um toca por um tempo, acalma e volta."
+  "w87f77774": "Sobre todo o seu cartão de perfil. Cada um toca por um tempo, se acalma e volta.",
+  "w9ff4adc1": "Só administradores",
+  "w1bec123e": "Em volta da sua foto no seu cartão de perfil e ao lado das suas mensagens nos chats.",
+  "w23aef586": "Novas peças estão a caminho. Volte em breve.",
+  "w2641f967": "Comprar por {price} de poeira estelar",
+  "w2ecc1574": "Nada aqui é seu ainda. O que você comprar aparece aqui.",
+  "w6ffbaada": "Molduras da foto",
+  "wa7ac0303": "{n} itens",
+  "wd20452b2": "Use qualquer uma aqui ou em Perfil › Aparência.",
+  "wf3a3cf08": "Dar uma olhada"
 }

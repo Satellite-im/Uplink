@@ -71,7 +71,7 @@ enum SpaceKind {
 /// from the source, and no browser or phone engine sends uncompressed sound or picture.
 @immutable
 class VoiceChannel {
-  const VoiceChannel({required this.seed, required this.name, this.group, this.mine = false, this.owner = '', this.discord, this.kind = SpaceKind.voice, this.circle, this.blend = false});
+  const VoiceChannel({required this.seed, required this.name, this.group, this.mine = false, this.owner = '', this.discord, this.kind = SpaceKind.voice, this.circle, this.blend = false, this.adminsOnlyBy});
 
   /// 32 bytes in hex: everything else comes from it.
   final String seed;
@@ -104,6 +104,12 @@ class VoiceChannel {
   /// host circle's owner in every circle, so everyone believes the same roster. Not kept in the space's JSON either.
   final bool blend;
 
+  /// A circle's admins-only space (CircleSpace.adminsOnly): the circle owner's public key (33 bytes in hex), whose
+  /// signed admin list the relay lets into its call; null for any other. Its call's [room] is then bound to that key
+  /// (relay/lib/hub.dart Hub.adminsOnlyName), so the relay keeps everyone else out (Matt, 2026-12-01: "make the relay
+  /// enforce it too"). Not kept in the space's JSON: the circle's list says it.
+  final String? adminsOnlyBy;
+
   /// Whether it has a call: a [SpaceKind.voice] space, or a group's channel.
   bool get hasVoice => kind.hasVoice;
 
@@ -119,7 +125,15 @@ class VoiceChannel {
   static final Map<String, String> _derivedHex = {};
   Uint8List _derive(String label) => _derived['$label|$seed'] ??= NetCrypto.derive(_seed, label);
   String _hexOf(String label, {int? first}) => _derivedHex['$label|$seed'] ??= NetCrypto.hex(first == null ? _derive(label) : _derive(label).sublist(0, first));
-  String get room => _hexOf('voice room', first: 16);
+  String get room {
+    final by = adminsOnlyBy;
+    if (by == null) return _hexOf('voice room', first: 16);
+    return _derivedHex['admins-only room|$seed|$by'] ??= NetCrypto.hex(NetCrypto.sha256([...utf8.encode('ghost-adm|'), ...NetCrypto.unhex(adminsOnlyBase), ...NetCrypto.unhex(by)]).sublist(0, 16));
+  }
+
+  /// What an admins-only call's [room] is made from besides the owner's key (16 bytes in hex), said to the relay with
+  /// each join so it can check the room is that owner's.
+  String get adminsOnlyBase => _hexOf('admins-only room', first: 16);
   String get token => _hexOf('voice token');
 
   /// A copy each time: whoever asks may keep or change theirs.
@@ -141,7 +155,7 @@ class VoiceChannel {
   bool get hangout => group == null;
 
   VoiceChannel copyWith({bool? mine, String? name, SpaceKind? kind}) =>
-      VoiceChannel(seed: seed, name: name ?? this.name, group: group, mine: mine ?? this.mine, owner: owner, discord: discord, kind: kind ?? this.kind, circle: circle, blend: blend);
+      VoiceChannel(seed: seed, name: name ?? this.name, group: group, mine: mine ?? this.mine, owner: owner, discord: discord, kind: kind ?? this.kind, circle: circle, blend: blend, adminsOnlyBy: adminsOnlyBy);
 
   /// As kept and shared: the seed, the name, and `m`, `o` and `k` only where they aren't the usual. The group, the
   /// Discord bridge and the circle are not carried.
@@ -211,6 +225,12 @@ abstract class ReadOnlyRoute {
   void anchor(String room, Map<String, Object?> grants);
 }
 
+/// A route whose relay keeps admins-only rooms (relay/lib/hub.dart: a circle's admins-only call, which only the owner
+/// and the admins they signed come into). Where it doesn't (a relay from before), such a call is joined as any other.
+abstract class AdminsOnlyRoute {
+  bool get takesAdminsOnly;
+}
+
 /// A route with reactions as packets of their own (relay/lib/hub.dart toRoomReaction): anyone in a room may send one,
 /// even where only some may post (a read-only space), and nothing but a reaction is taken from one.
 abstract class ReactionRoute {
@@ -221,7 +241,7 @@ abstract class ReactionRoute {
 }
 
 /// The app's route: every call passed straight to the relay's hub through its carrier.
-class HubVoiceRoute implements VoiceRoute, ReadOnlyRoute, ReactionRoute {
+class HubVoiceRoute implements VoiceRoute, ReadOnlyRoute, ReactionRoute, AdminsOnlyRoute {
   HubVoiceRoute(this.hub);
   final HubCarrier hub;
   @override
@@ -234,6 +254,8 @@ class HubVoiceRoute implements VoiceRoute, ReadOnlyRoute, ReactionRoute {
   void anchor(String room, Map<String, Object?> grants) => hub.anchorRoom(room, grants);
   @override
   bool get takesReactions => hub.takesReactions;
+  @override
+  bool get takesAdminsOnly => hub.takesAdminsOnly;
   @override
   void sendReaction(String room, Uint8List bytes) => hub.sendReaction(room, bytes);
   @override
@@ -533,7 +555,14 @@ class MendTimes {
 /// - What one member says is acted on in the order it was said, so a way to connect never overtakes its offer.
 /// Nothing new is said on the wire: a fresh offer is marked `a`, which every build since the relay fallback takes.
 class VoiceSession extends ChangeNotifier {
-  VoiceSession({required this.channel, required this.route, required this.media, required this.name, this.username, this.kbps = 510, this.stereo = true, this.mend = const MendTimes()});
+  VoiceSession({required this.channel, required this.route, required this.media, required this.name, this.username, this.kbps = 510, this.stereo = true, this.mend = const MendTimes(), this.adminsOnly});
+
+  /// What an admins-only call is joined with ([VoiceChannel.adminsOnlyBy]): its base, the owner's key, `only` and the
+  /// circle's signed admin list, for the relay to check this device is one of them. Null for any other call.
+  final Map<String, Object?>? adminsOnly;
+
+  /// Put out of an admins-only call by the relay (an admin taken away): the call is left.
+  VoidCallback? onPutOut;
 
   /// How patiently connections are mended.
   final MendTimes mend;
@@ -869,7 +898,9 @@ class VoiceSession extends ChangeNotifier {
     _subs.add(blendKeys.taken.where((seed) => seed == channel.seed).listen((_) => _keyCame()));
     // A call is joined now or said to have failed: a room asked for before the relay server is up waits for it
     // (HubCarrier.join), and a call should not.
-    final there = await route.join(channel.room, channel.token).timeout(const Duration(seconds: 15), onTimeout: () => throw StateError('the relay server did not answer'));
+    final r = route, only = adminsOnly;
+    final asked = only != null && r is ReadOnlyRoute && r is AdminsOnlyRoute && (r as AdminsOnlyRoute).takesAdminsOnly ? (r as ReadOnlyRoute).joinReadOnly(channel.room, channel.token, only) : route.join(channel.room, channel.token);
+    final there = await asked.timeout(const Duration(seconds: 15), onTimeout: () => throw StateError('the relay server did not answer'));
     // Left while the relay server was answering: out of the room it has just been let into, and nothing kept.
     if (_gone) {
       route.leave(channel.room);
@@ -1037,6 +1068,10 @@ class VoiceSession extends ChangeNotifier {
   void _event(RoomEvent e) {
     // The relay was lost: nothing can be said or heard in the room until it is back, which the carrier sees to by
     // itself, joining the room again and saying who is in it then.
+    if (e.putOut) {
+      if (joined) onPutOut?.call();
+      return;
+    }
     if (e.closed) {
       // Not lost but taken: this device's place on the relay went to another connection of the same device, a second
       // window of the app (GMFB-47). The two take each other's place turn about, so mending would bring this one back

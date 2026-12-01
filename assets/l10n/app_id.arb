@@ -1955,7 +1955,6 @@
   "w28742cc9": "Toko",
   "w319d6d40": "Debu bintangmu belum cukup untuk itu.",
   "w39ca7823": "Pakai",
-  "w5c5ed51c": "Efek nama baru sedang dalam perjalanan. Kembali lagi nanti.",
   "w64fcdaa1": "Itu tidak dijual di toko.",
   "w65c9c829": "Kamu butuh {n} debu bintang lagi untuk itu.",
   "w663001e6": "Didapat dari hadiah bug dan diberikan teman. Belanjakan di sini.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Dari toko, gratis: langsung milik mereka, tanpa pembaruan.",
   "w49b12d67": "Bingkai foto profil",
   "w94c5268c": "Efek profil",
-  "we3230b27": "Di sekeliling fotomu di kartu profilmu. Masing-masing berputar sebentar, mereda, lalu kembali.",
-  "w87f77774": "Di atas seluruh kartu profilmu. Masing-masing berputar sebentar, mereda, lalu kembali."
+  "w87f77774": "Di atas seluruh kartu profilmu. Masing-masing berputar sebentar, mereda, lalu kembali.",
+  "w9ff4adc1": "Hanya admin",
+  "w1bec123e": "Di sekeliling fotomu di kartu profilmu dan di samping pesanmu di chat.",
+  "w23aef586": "Barang baru segera hadir. Kembali lagi nanti.",
+  "w2641f967": "Beli seharga {price} debu bintang",
+  "w2ecc1574": "Belum ada yang jadi milikmu di sini. Yang kamu beli muncul di sini.",
+  "w6ffbaada": "Bingkai foto",
+  "wa7ac0303": "{n} barang",
+  "wd20452b2": "Pakai yang mana saja di sini atau di Profil › Tampilan.",
+  "wf3a3cf08": "Lihat"
 }

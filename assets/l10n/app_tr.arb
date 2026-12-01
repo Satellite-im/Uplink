@@ -1955,7 +1955,6 @@
   "w28742cc9": "Mağaza",
   "w319d6d40": "Bunun için henüz yeterli yıldız tozun yok.",
   "w39ca7823": "Kullan",
-  "w5c5ed51c": "Yeni isim efektleri yolda. Yakında tekrar bak.",
   "w64fcdaa1": "Bu mağazada satılmıyor.",
   "w65c9c829": "Bunun için {n} yıldız tozu daha gerekiyor.",
   "w663001e6": "Hata ödüllerinden kazanılır ve arkadaşlar hediye eder. Burada harca.",
@@ -1971,6 +1970,14 @@
   "wa9b8379e": "Mağazadan, ücretsiz: güncelleme olmadan hemen onların.",
   "w49b12d67": "Profil fotoğrafı çerçeveleri",
   "w94c5268c": "Profil efektleri",
-  "we3230b27": "Profil kartında fotoğrafının çevresinde. Her biri bir süre oynar, durulur ve geri gelir.",
-  "w87f77774": "Profil kartının tamamının üzerinde. Her biri bir süre oynar, durulur ve geri gelir."
+  "w87f77774": "Profil kartının tamamının üzerinde. Her biri bir süre oynar, durulur ve geri gelir.",
+  "w9ff4adc1": "Yalnızca yöneticiler",
+  "w1bec123e": "Profil kartında fotoğrafının çevresinde ve sohbetlerde mesajlarının yanında.",
+  "w23aef586": "Yeni parçalar yolda. Yakında tekrar bak.",
+  "w2641f967": "{price} yıldız tozuna satın al",
+  "w2ecc1574": "Burada henüz senin olan bir şey yok. Satın aldıkların burada görünür.",
+  "w6ffbaada": "Fotoğraf çerçeveleri",
+  "wa7ac0303": "{n} parça",
+  "wd20452b2": "İstediğini burada ya da Profil › Görünüm'de kullan.",
+  "wf3a3cf08": "Göz at"
 }

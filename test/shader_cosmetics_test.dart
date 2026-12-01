@@ -2,8 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/kit/settings_type.dart';
 import 'package:ghost_messaging/me/cosmetics.dart';
+import 'package:ghost_messaging/voice/hangout.dart' show HangoutPerson;
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 import 'package:ghost_messaging/ui/cosmetics_ui.dart';
+import 'package:ghost_messaging/ui/hangout_screen.dart' show HangoutChat;
 import 'package:ghost_messaging/ui/ion_name.dart' show IonClock;
 import 'package:ghost_messaging/ui/profile_card.dart' show ProfileFace;
 import 'package:ghost_messaging/ui/shader_cosmetics.dart';
@@ -56,13 +58,10 @@ Widget _sheet() => GhostPage(
     );
 
 void main() {
-  test('the cycle: played, wound down, at rest, wound up; a decoration is not drawn while wholly at rest', () {
+  test('the cycle a profile effect runs: played, wound down, at rest, wound up', () {
+    expect(ShaderCycle.period, ShaderCycle.play + ShaderCycle.down + ShaderCycle.rest + ShaderCycle.up);
     expect(ShaderCycle.period, 18);
-    expect(ShaderCycle.quiet(ShaderCycle.start), isFalse, reason: 'it begins playing');
-    expect(ShaderCycle.quiet(ShaderCycle.play + ShaderCycle.down * 0.5), isFalse, reason: 'winding down is drawn');
-    expect(ShaderCycle.quiet(ShaderCycle.play + ShaderCycle.down + 3), isTrue);
-    expect(ShaderCycle.quiet(ShaderCycle.period - ShaderCycle.up * 0.5), isFalse, reason: 'winding up is drawn');
-    expect(ShaderCycle.quiet(ShaderCycle.period * 3 + ShaderCycle.play + ShaderCycle.down + 3), isTrue, reason: 'and so on, every cycle');
+    expect(ShaderCycle.start, lessThan(ShaderCycle.play), reason: 'it begins playing');
   });
 
   test('every piece has its shader among the app\'s assets', () {
@@ -76,7 +75,7 @@ void main() {
     }
   });
 
-  testWidgets('every decoration and effect loads its shader and plays, winds down, rests and comes back, on the one clock', (tester) async {
+  testWidgets('every decoration plays on, and every effect plays, winds down, rests and comes back, all on the one clock', (tester) async {
     final h = await SpaceHarness.load(tester);
     await h.shoot(tester, _sheet(), 'shader-cosmetics', size: const Size(412, 900), dark: true, dir: '../build/shader-cosmetics');
     // The shaders load off the test's clock.
@@ -110,6 +109,25 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     expect(IonClock.instance.users, 0);
+  });
+
+  // Matt, 2026-12-01: "the profile picture effect should remain indefinitely, also show it on chats".
+  testWidgets('in a space\'s chat, a face by someone\'s messages wears their decoration; someone wearing none is as before', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    final room = h.room();
+    room.present['a'] = const HangoutPerson('a', name: 'Maya Chen', cosmetics: Cosmetics(decoration: 'fire-crown'));
+    room.present['c'] = const HangoutPerson('c', name: 'Riley');
+    await room.open();
+    await h.shoot(tester, GhostPage(title: '# Friday hang', body: HangoutChat(room: room)), 'shader-cosmetics-chat', dark: true, dir: '../build/shader-cosmetics');
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(find.byKey(const ValueKey('chat-face-dressed-a')), findsOneWidget, reason: 'by her run\'s last message');
+    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-face-dressed-c')), findsNothing);
+    if (autoUpdateGoldenFiles) await expectLater(find.byType(WidgetsApp), matchesGoldenFile('../build/shader-cosmetics/chat.png'));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('where motion is turned down they stand still at their fullest: no clock runs for them', (tester) async {
