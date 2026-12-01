@@ -85,7 +85,11 @@ class HangoutRoom extends ChangeNotifier {
     notifyListeners();
   }
 
-  HangoutRoom({required this.channel, required this.route, required this.name, this.username, this.signer, HangoutStore? store})
+  /// Speaks for nobody's profile: its greeting carries [name] alone, and it hands out no picture (Claude's own room,
+  /// lib/circles/claude_voice.dart), never the device owner's.
+  final bool bare;
+
+  HangoutRoom({required this.channel, required this.route, required this.name, this.username, this.signer, HangoutStore? store, this.bare = false})
       : store = store ?? MemoryHangoutStore() {
     roster = this.store.roster(channel.chatRoom) ?? Roster.first(channel.owner, kind: channel.kind);
     // A kept roster for another owner is not this space's: start from the first.
@@ -449,6 +453,10 @@ class HangoutRoom extends ChangeNotifier {
   /// with their first device, so a person's second device (one identity on a phone and its computer) was greeted by
   /// nobody and saw those here without their names until they spoke.
   void _hi({bool ask = false}) {
+    // One that speaks for nobody's profile (Claude's own, lib/circles/claude_voice.dart): its name alone, never the
+    // picture, look, status or game of whoever's device it runs on (Matt, 2026-12-01: Claude's lines showed his face
+    // and name effect).
+    if (bare) return _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': false, if (ask) 'q': true, if (channel.blend) 'cb': ?blendTag?.call()?.toJson()});
     final me = Me.instance;
     _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': _inVoice, if (_inVoice && _music.isNotEmpty) 'mp': _music, if (_inVoice && _picture.isNotEmpty) 'pv': _picture, if (ask) 'q': true, if (me.status.isNotEmpty) 'st': me.status, if (me.picture.isNotEmpty) 'ph': ProfilePictures.hashOf(me.picture), if (GamePresence.instance.forSpaces != null) 'ga': GamePresence.instance.forSpaces!.toJson(), if (!me.cosmetics.isEmpty) 'cx': me.cosmetics.toJson(), if (channel.blend) 'cb': ?blendTag?.call()?.toJson()});
   }
@@ -1402,7 +1410,7 @@ class HangoutRoom extends ChangeNotifier {
       case 'pic?':
         // Someone looking at this person's profile (it came to them alone: `to` above).
         // `p` the small one, for builds from before 0.10.4; `pp` the sharp one shown, for the rest.
-        final mine = Me.instance.picture, sharp = Me.instance.pictureSharp;
+        final mine = bare ? '' : Me.instance.picture, sharp = Me.instance.pictureSharp;
         if (mine.isNotEmpty) _say({'t': 'pic', 'to': from, 'p': mine, if (sharp != mine) 'pp': sharp});
       case 'pic':
         final p = m['p'], pp = m['pp'];

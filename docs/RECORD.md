@@ -33,6 +33,18 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The Mac's dock badge, and Claude as Claude alone** (0.12.92, 2026-12-01; Matt asked in Uplink's general chat
+  "@claude fix the notifications pill not showing up on the dock icon in mac showing the total amount of notifications
+  in the app", then "Merge and release").
+  - **The dock badge** (0301c01a, made by Claude from chat on branch claude/fix-53a2b9 and reviewed before merging):
+    `MacPlatform.setBadge` (lib/desktop/platform.dart, `badge` on ghost_desktop/system in DeskChannels.swift) puts
+    unread messages, circles and the archive on NSApp.dockTile, kept up from the shell (`_updateBadge`), sent only when
+    the number changes.
+  - **Claude as Claude alone** (d8723a3a): its own room is `bare` (lib/voice/hangout.dart), greeting with its name and
+    no picture, look, status or game of the device owner's; and only the install the circle names to answer writes
+    its Claude id (`ci`) into the manifest, so an install holding an older copy no longer takes Claude back and both
+    answer. Tests: hangout_test, claude_circle_test.
+
 - **Claude's fixes paid with the circle's key first, and Claude's own mark** (0.12.91, 2026-12-01; Matt, of a fix from
   chat stopped by "OAuth access token is invalid": "I have the anthropic key set and plenty of credits", then "Also
   make Claude use the right icon"). `ClaudeFixer` (lib/circles/claude_fix.dart) runs Claude Code on the circle's key

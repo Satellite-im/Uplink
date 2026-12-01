@@ -49,6 +49,13 @@ class MacPlatform {
   MacPlatform._();
   static const _system = MethodChannel('ghost_desktop/system');
 
+  /// The number on the Mac's dock icon: how many things are unread, or nothing where all are read.
+  static Future<void> setBadge(int count) async {
+    try {
+      await _system.invokeMethod('badge', {'count': count});
+    } catch (_) {}
+  }
+
   /// "Matt's MacBook Pro", or the host's name where macOS will not say.
   static Future<String> computerName() async {
     try {

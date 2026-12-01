@@ -3,6 +3,7 @@ import '../analytics/analytics.dart' show AnalyticsWatch;
 import '../circles/circles.dart';
 import '../circles/pending_link.dart';
 import '../desktop/links.dart' show DeskLinks;
+import '../desktop/platform.dart' show MacPlatform;
 import 'add_me.dart' show askToAdd;
 import '../circles/invite_word.dart';
 import '../invites/invite_relay.dart' show InviteRelayError;
@@ -329,6 +330,19 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// The number on the Archive ring: archived conversations with something unread, texts and networks' alike.
   int get _archiveBadge => archivedUnread.value + Inbox.instance.ready.fold<int>(0, (n, net) => n + net.archivedChats.where((c) => c.unread > 0).length);
 
+  /// The Mac's dock icon badge: how many things are unread across messages, circles and the archive. Sent only when
+  /// the number changes: what it listens to (calls among them) tells of far more than unread counts.
+  void _updateBadge() {
+    if (!PlatformInfo.isMacOS) return;
+    final n = messagesUnread.value + _archiveBadge + Circles.instance.all.fold<int>(0, (n, c) => n + Circles.instance.unread(c));
+    if (n == _badgeShown) return;
+    _badgeShown = n;
+    unawaited(MacPlatform.setBadge(n));
+  }
+
+  /// The number last put on the dock icon; null before the first.
+  int? _badgeShown;
+
   bool _wide = false;
 
   /// Whether Android's back has something to close in the pane, and something to go back from in the list.
@@ -416,7 +430,15 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     // The name watch's word on this person's own username, the moment it comes (lib/net/name_watch.dart): the relay gave
     // it to another key, by its own answer or as a friend's app saw.
     _names = NameWatch.notices.listen(_nameNotice);
+    // The Mac's dock icon badge: kept up with the same things the navigation's counts listen to.
+    if (PlatformInfo.isMacOS) {
+      _badgeListenable = Listenable.merge([Voice.instance, Circles.instance, Inbox.instance.changes, messagesUnread, archivedUnread]);
+      _badgeListenable!.addListener(_updateBadge);
+      _updateBadge();
+    }
   }
+
+  Listenable? _badgeListenable;
 
   StreamSubscription<NameChange>? _names;
 
@@ -702,6 +724,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     _small.dispose();
     closed.dispose();
     archived.dispose();
+    _badgeListenable?.removeListener(_updateBadge);
+    if (PlatformInfo.isMacOS) unawaited(MacPlatform.setBadge(0));
     archivedUnread.dispose();
     messagesUnread.dispose();
     settingsSection.dispose();

@@ -379,7 +379,12 @@ class ClaudeHost extends ChangeNotifier {
     try {
       final id = await speaker.id();
       final now = Circles.instance.bySeed(c.seed) ?? c;
-      if (ClaudeCircle.idOf(now) != id) await Circles.instance.setPlugin(now, ClaudeCircle.pluginId, on: true, choices: {'ci': id});
+      // Claude's id written into the circle only by the computer it names to answer, as the circle stands now: one
+      // that was the answerer once, holding an older copy, no longer takes Claude back from the one answering now
+      // (Matt, 2026-12-01: two computers both answered one "@Claude fix", each naming its own Claude).
+      if (ClaudeCircle.idOf(now) != id && ClaudeCircle.hostOf(now) == Circles.instance.signer?.id) {
+        await Circles.instance.setPlugin(now, ClaudeCircle.pluginId, on: true, choices: {'ci': id});
+      }
       as = await speaker.roomFor(room.channel);
     } catch (_) {}
     for (final (i, part) in pieces(words).indexed) {

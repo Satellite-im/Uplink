@@ -75,7 +75,7 @@ class ClaudeVoice implements ClaudeSpeaker {
     final signer = KeysSigner(k);
     final hub = _hub ??= _hubFor(signer);
     unawaited(hub.start());
-    final room = _rooms[channel.seed] ??= HangoutRoom(channel: channel, route: HubVoiceRoute(hub), name: claudeName, signer: signer, store: MemoryHangoutStore());
+    final room = _rooms[channel.seed] ??= HangoutRoom(channel: channel, route: HubVoiceRoute(hub), name: claudeName, signer: signer, store: MemoryHangoutStore(), bare: true);
     if (!room.reached) {
       unawaited(room.open());
       final until = DateTime.now().add(joinWithin);

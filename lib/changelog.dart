@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.92', '2026-12-01', [
+    'Uplink on a Mac: the dock icon shows how many messages are unread. Fixed by Claude, asked for in Uplink\'s own chat.',
+    'Claude in a circle: it shows as Claude alone, never with the picture or name effect of the computer answering for it, and only that one computer answers.',
+  ]),
   ReleaseNotes('0.12.91', '2026-12-01', [
     'Claude in a circle: fixes asked for in chat use the circle\'s Anthropic key first, so an old Claude Code sign-in on the answering computer no longer stops them. Claude also wears its own mark now.',
   ]),

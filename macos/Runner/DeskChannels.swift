@@ -108,6 +108,10 @@ final class DeskChannels: NSObject, FlutterStreamHandler, NetServiceBrowserDeleg
           let made = DeskVideo.preview(data: bytes, id: id, ext: ext)
           DispatchQueue.main.async { result(made) }
         }
+      case "badge":
+        let count = args["count"] as? Int ?? 0
+        NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
+        result(nil)
       case "browse":
         self?.browse()
         result(nil)

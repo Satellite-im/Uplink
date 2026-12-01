@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/me/cosmetics.dart';
+import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/typing.dart';
 import 'package:ghost_messaging/files/file_kinds.dart';
 import 'package:ghost_messaging/files/files_api.dart' show FilesError;
@@ -105,7 +108,7 @@ class _Install {
   String get id => keys.id;
   String get key => NetCrypto.hex(keys.public);
 
-  HangoutRoom room(VoiceChannel c) => HangoutRoom(channel: c, route: route, name: name, signer: KeysSigner(keys), store: store);
+  HangoutRoom room(VoiceChannel c, {bool bare = false}) => HangoutRoom(channel: c, route: route, name: name, signer: KeysSigner(keys), store: store, bare: bare);
 }
 
 Future<void> _settle() async {
@@ -192,6 +195,24 @@ void main() {
   });
 
   group('chat', () {
+    // Matt, 2026-12-01: Claude's lines in a circle showed his own face and name effect.
+    test('a room that speaks for nobody\'s profile (Claude\'s) greets with its name alone, never the device owner\'s look', () async {
+      final store = MemoryMeStore()..set('me_cosmetics', jsonEncode(const Cosmetics(name: 'ion-thruster').toJson()));
+      await Me.instance.start(store, ValueNotifier(0), () => null);
+      addTearDown(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null));
+      expect(Me.instance.cosmetics.name, 'ion-thruster');
+      final claude = _Install(hub, 'Claude');
+      final o = owner.room(channel), c = claude.room(channel, bare: true), a = ann.room(channel);
+      await o.open();
+      await c.open();
+      await a.open();
+      await _settle();
+      expect(a.present[owner.id]?.cosmetics.name, 'ion-thruster', reason: 'a person\'s room says their look');
+      expect(a.present[claude.id]?.name, 'Claude');
+      expect(a.present[claude.id]?.cosmetics, Cosmetics.none, reason: 'not the look of the device it runs on');
+      expect(a.present[claude.id]?.pictureHash, isEmpty);
+    });
+
     test('the whole hangout sees what is written, and someone coming in later gets what they missed', () async {
       final o = owner.room(channel), a = ann.room(channel);
       await o.open();

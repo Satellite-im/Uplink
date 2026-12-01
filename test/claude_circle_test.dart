@@ -369,6 +369,28 @@ void main() {
     expect(ClaudeCircle.asks(HangoutMessage(id: 'n', from: claudeKeys.id, name: 'Claude', text: 'ask @claude', at: now0()), id: claudeKeys.id), isFalse);
   });
 
+  // Matt, 2026-12-01: two computers both answered one "@Claude fix", each writing its own Claude into the circle.
+  test('a computer the circle no longer names to answer doesn\'t write its Claude into the circle; the one it names does', () async {
+    // The circle names another install to answer; this one, the owner's, speaks once (an answer begun before it heard).
+    final elsewhere = NetKeys.generate();
+    final c = await circle(host: elsewhere.id);
+    final claudeKeys = NetKeys.generate();
+    final claudeRoom = HangoutRoom(channel: c.channelOf(general), route: _Route(claudeKeys.id), name: claudeName, signer: KeysSigner(claudeKeys), store: MemoryHangoutStore(), bare: true);
+    final q = said('@claude fix the dock badge', from: owner.id);
+    final room = roomOf(c, owner, [q]);
+    final h = hostWith();
+    h.host.speaker = _Speaker(claudeKeys.id, claudeRoom);
+    await h.host.say(room, c, q, 'On it.');
+    await settle();
+    expect(ClaudeCircle.idOf(Circles.instance.bySeed(c.seed)!), isNull, reason: 'not the answering computer: the circle\'s Claude left alone');
+    expect(ClaudeCircle.hostOf(Circles.instance.bySeed(c.seed)!), elsewhere.id, reason: 'and the answerer as it was');
+    // Named to answer now: it writes its Claude in.
+    await Circles.instance.setPlugin(Circles.instance.bySeed(c.seed)!, ClaudeCircle.pluginId, on: true, choices: {'h': owner.id});
+    await h.host.say(room, Circles.instance.bySeed(c.seed)!, q, 'On it.');
+    await settle();
+    expect(ClaudeCircle.idOf(Circles.instance.bySeed(c.seed)!), claudeKeys.id);
+  });
+
   // Matt, 2026-12-01: "investigate if we can get him to be able to fix bugs in uplink simply by talking to him in chat",
   // then "Yes, build it".
   group('fixes from chat', () {
