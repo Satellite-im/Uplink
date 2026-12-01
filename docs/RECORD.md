@@ -33,6 +33,24 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Shader decorations and profile effects in the shop** (0.12.84, 2026-12-01; Matt chose them from the "Decorations
+  and Profile Effects" preview pages, then: "please upload these to the store, the effects should play and then fade out
+  when looking at a profile picture then after some time fade back in and animate again, make the fade dynamic to the
+  animations instead of making them simply opacity filters in and out").
+  - Eight decorations round the picture (Aurora Ring, Fire Crown, Galaxy Swirl, Glitch, Corona, Saturn, Nebula Ring,
+    Diamond Ring) and nine profile effects over the card (Aurora, Nebula, Thunderstorm, God Rays, Meteor Shower, Ink
+    Drift, Solar Wind, Fireworks, Love), each its own GPU shader (`shaders/decorations/`, `shaders/effects/`,
+    `lib/ui/shader_cosmetics.dart`, `NameStyle.shader`), 500 Stardust each (the relay's `shopPrices` now `d` and `pe`
+    too). The shop and the admin page list both kinds; the profile effect is worn again (the five art-less ones gone).
+  - The cycle (`ShaderCycle`: 7 s played, 2.2 s down, 7 s at rest, 1.8 s up) is told to each shader as `uC`; each winds
+    down in its own way in `life()`: flames die to the rim, Saturn's rings tip edge-on, the glitch ring tears away by
+    rows, meteors, fireworks and hearts stop setting out while those already going finish (life at their start). A
+    decoration wholly at rest isn't drawn; still at its fullest where motion is turned down.
+  - Tests: shader_cosmetics_test (the cycle, every shader loads, the moments of a wind-down drawn), shop_test, cosmetics_test,
+    relay handles_test.
+- **Admins-only voice spaces** (0.12.84; the General (fork) session's, its own record): set in a circle's settings,
+  listed for everyone with a lock, its call shut to all but the owner and admins in the app.
+
 - **The shop and the gift name effects** (0.12.83, 2026-11-30; Matt: "work on a shop area in the app that can be
   accessed from the profile page via a CTA button, include the upcoming name effects ... for sale via stardust names
   should be about 500 stardust", "also show the CTA for the shop where stardust is rendered", and of the effects "all

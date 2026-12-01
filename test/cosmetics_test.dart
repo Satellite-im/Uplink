@@ -11,6 +11,7 @@ import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/packet.dart' show Envelope;
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 import 'package:ghost_messaging/ui/cosmetics_picker.dart';
+import 'package:ghost_messaging/ui/shader_cosmetics.dart';
 import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/profile.dart';
 import 'package:ghost_messaging/net/net.dart';
@@ -60,11 +61,13 @@ void main() {
       const c = Cosmetics(banner: 'aurora', name: 'flame');
       expect(c.toJson(), {'bn': 'aurora', 'ne': 'flame'});
       expect(Cosmetics.fromJson(c.toJson()), c);
-      // The border and the profile effect are not worn any more (Matt, 2026-11-25: "remove the profile decoration, the
-      // profile border and the profile effect"): not sent, and not read from a build that sends them. The decoration is
-      // worn again since the Space Station set (2026-11-30), with its frame round the card.
-      expect(const Cosmetics(decoration: 'space-station', border: 'neon-tube', effect: 'embers', banner: 'aurora').toJson(), {'d': 'space-station', 'bn': 'aurora'});
-      expect(Cosmetics.fromJson({'d': 'space-station', 'r': 'neon-tube', 'pe': 'embers', 'ne': 'flame'}), const Cosmetics(decoration: 'space-station', name: 'flame'));
+      // The border is not worn any more (Matt, 2026-11-25: "remove the profile decoration, the profile border and the
+      // profile effect"): not sent, and not read from a build that sends it. The decoration is worn again since the
+      // Space Station set (2026-11-30), with its frame round the card, and the profile effect since the shader ones
+      // (2026-12-01); an old effect this build no longer has is passed on and drawn as nothing.
+      expect(const Cosmetics(decoration: 'space-station', border: 'neon-tube', effect: 'aurora', banner: 'aurora').toJson(), {'d': 'space-station', 'bn': 'aurora', 'pe': 'aurora'});
+      expect(Cosmetics.fromJson({'d': 'space-station', 'r': 'neon-tube', 'pe': 'embers', 'ne': 'flame'}), const Cosmetics(decoration: 'space-station', name: 'flame', effect: 'embers'));
+      expect(CosmeticCatalog.find(CosmeticKind.effect, 'embers'), isNull);
       const station = Cosmetics(decoration: 'space-station', frame: 'space-station');
       expect(station.toJson(), {'d': 'space-station', 'fr': 'space-station'});
       expect(Cosmetics.fromJson(station.toJson()), station);
@@ -90,14 +93,31 @@ void main() {
     });
 
     test('the catalog has the Space Station set, the pieces asked of Lovart, each with its file name, and the app\'s own name effects', () {
-      expect(CosmeticCatalog.all.where((c) => !c.coded), hasLength(31));
+      expect(CosmeticCatalog.all.where((c) => !c.coded), hasLength(26));
       expect({for (final k in CosmeticKind.values) k: CosmeticCatalog.of(k).where((c) => !c.coded).length},
-          {CosmeticKind.decoration: 1, CosmeticKind.border: 8, CosmeticKind.banner: 10, CosmeticKind.name: 6, CosmeticKind.effect: 5, CosmeticKind.frame: 1});
+          {CosmeticKind.decoration: 1, CosmeticKind.border: 8, CosmeticKind.banner: 10, CosmeticKind.name: 6, CosmeticKind.effect: 0, CosmeticKind.frame: 1});
       for (final k in [CosmeticKind.decoration, CosmeticKind.frame]) {
-        expect(CosmeticCatalog.of(k).single.id, 'space-station');
-        expect(File(CosmeticCatalog.of(k).single.asset).existsSync(), isTrue, reason: '$k\'s art is in the build');
+        final art = CosmeticCatalog.of(k).where((c) => !c.coded).single;
+        expect(art.id, 'space-station');
+        expect(File(art.asset).existsSync(), isTrue, reason: '$k\'s art is in the build');
       }
-      expect(CosmeticCatalog.of(CosmeticKind.effect).first.id, 'haunted');
+      // The shader decorations and profile effects (lib/ui/shader_cosmetics.dart): each its own shader, in the build and
+      // listed for it, sold in the shop.
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final shaded = {
+        CosmeticKind.decoration: ['aurora-ring', 'fire-crown', 'galaxy-swirl', 'glitch', 'corona', 'saturn', 'nebula-ring', 'diamond-ring'],
+        CosmeticKind.effect: ['aurora', 'nebula', 'thunderstorm', 'god-rays', 'meteor-shower', 'ink-drift', 'solar-wind', 'fireworks', 'love'],
+      };
+      for (final MapEntry(key: k, value: ids) in shaded.entries) {
+        final pieces = CosmeticCatalog.of(k).where((c) => c.style == NameStyle.shader).toList();
+        expect(pieces.map((c) => c.id), ids);
+        for (final c in pieces) {
+          expect((c.coded, c.price, c.pack), (true, 500, null), reason: c.id);
+          final asset = ShaderCosmetic.assetOf(k, c.id);
+          expect(File(asset).existsSync(), isTrue, reason: asset);
+          expect(pubspec, contains('- $asset'), reason: asset);
+        }
+      }
       expect(CosmeticCatalog.find(CosmeticKind.frame, 'space-station')!.asset, 'assets/cosmetics/frames/space-station.png');
       expect(CosmeticCatalog.all.where((c) => c.coded).map((c) => c.id), containsAll(['shimmer', 'rainbow', 'spectral-glow']));
       expect(CosmeticCatalog.all.map((c) => '${c.kind}/${c.id}').toSet(), hasLength(CosmeticCatalog.all.length), reason: 'no id twice in a kind');
@@ -166,10 +186,10 @@ void main() {
         expect(find.byKey(const ValueKey('decoration-frost-crystals')), findsNothing);
         expect(find.byKey(const ValueKey('look-banner')), findsOneWidget);
         expect(find.byKey(const ValueKey('look-name')), findsOneWidget);
-        for (final kind in ['look-decoration', 'look-frame']) {
+        for (final kind in ['look-decoration', 'look-frame', 'look-effect']) {
           expect(find.byKey(ValueKey(kind)), findsOneWidget, reason: kind);
         }
-        for (final gone in ['look-border', 'look-effect']) {
+        for (final gone in ['look-border']) {
           expect(find.byKey(ValueKey(gone)), findsNothing, reason: gone);
         }
         expect(find.byType(BadgeSection), findsOneWidget, reason: 'the badge is chosen on the profile page');

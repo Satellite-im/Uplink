@@ -1222,6 +1222,24 @@ class _SpacePermissionsState extends State<_SpacePermissions> {
               },
             ),
           ),
+        // Only the owner and admins come into its call (Matt, 2026-12-01: "a voice channel in the public server that only
+        // admins can get in"); everyone else sees it with a lock by its name.
+        if (s.kind.hasVoice && !s.isBlend)
+          SettingRow(
+            key: const ValueKey('space-admins-only'),
+            icon: AppIcon(Lucide.shieldCheck, size: 18),
+            label: 'Admins only',
+            hint: const Text('Only the owner and admins can join the call. Everyone else sees it with a lock.'),
+            control: GlacierSwitch(
+              checked: s.adminsOnly,
+              disabled: !edit,
+              ariaLabel: 'Admins only',
+              onCheckedChange: (on) async {
+                final ok = await circles.setAdminsOnly(circles.bySeed(c.seed) ?? c, s.seed, on);
+                if (!ok && context.mounted) toast(context, 'Couldn\'t change ${s.name}', tone: GlacierToastTone.danger);
+              },
+            ),
+          ),
       ]),
       gap,
       // Shared with other circles, or to be (Matt, 2026-11-29: blends; lib/circles/blend.dart).

@@ -34,7 +34,7 @@ import 'market/people_reports_page.dart';
 import 'market/review_queue.dart';
 import 'settings.dart';
 import 'souls.dart';
-import '../me/cosmetics.dart' show Cosmetic, CosmeticCatalog, CosmeticPack;
+import '../me/cosmetics.dart' show Cosmetic, CosmeticCatalog, CosmeticKind, CosmeticPack;
 import 'plugins_page/plugin_art.dart' show PluginHues;
 import 'special_badges.dart';
 import '../l10n/words.dart';
@@ -614,19 +614,26 @@ class _AdminPersonScreenState extends State<AdminPersonScreen> {
               ],
             ),
             SizedBox(height: t.space(6)),
-            PaneSection(
-              title: 'Name effects',
-              description: const Tr('From the shop, given for nothing: theirs at once, without an update.'),
-              children: [
-                for (final c in CosmeticCatalog.forSale)
-                  SettingRow(
-                    key: ValueKey('admin-own-${c.id}'),
-                    icon: AppIcon(Lucide.sparkles, size: 18),
-                    label: c.label,
-                    control: GlacierSwitch(checked: u.owned.contains(c.shopId), ariaLabel: c.label, onCheckedChange: _busy ? null : (on) => _own(c, on)),
-                  ),
-              ],
-            ),
+            // The shop's pieces, by kind, given for nothing.
+            for (final (kind, title) in const [(CosmeticKind.name, 'Name effects'), (CosmeticKind.decoration, 'Profile picture borders'), (CosmeticKind.effect, 'Profile effects')]) ...[
+              if (kind != CosmeticKind.name) SizedBox(height: t.space(6)),
+              PaneSection(
+                key: ValueKey('admin-own-${kind.name}'),
+                title: title,
+                description: const Tr('From the shop, given for nothing: theirs at once, without an update.'),
+                children: [
+                  for (final c in CosmeticCatalog.forSale)
+                    if (c.kind == kind)
+                      SettingRow(
+                        // A name effect's by its id, as before; the other kinds' by kind too, since ids are shared.
+                        key: ValueKey(kind == CosmeticKind.name ? 'admin-own-${c.id}' : 'admin-own-${c.shopId}'),
+                        icon: AppIcon(Lucide.sparkles, size: 18),
+                        label: c.label,
+                        control: GlacierSwitch(checked: u.owned.contains(c.shopId), ariaLabel: c.label, onCheckedChange: _busy ? null : (on) => _own(c, on)),
+                      ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

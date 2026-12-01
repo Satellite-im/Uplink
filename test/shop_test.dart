@@ -52,6 +52,43 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  // Matt, 2026-12-01: the shader decorations and profile effects, "please upload these to the store".
+  testWidgets('the shop sells the shader decorations and profile effects too, each shown as it would look, and bought by kind', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    Me.instance.seedSouls(1250);
+    final asked = <Map<String, Object?>>[];
+    Me.instance.asking = (what) async {
+      asked.add(what);
+      return {'dir': 'shop-buy', 'ok': true, 'item': what['item'], 'n': 750, 'owned': [what['item']]};
+    };
+    await h.shoot(tester, const ShopPage(), 'shop-page-looks', size: const Size(412, 5200), dark: true);
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(_key('shop-decorations'), findsOneWidget);
+    expect(_key('shop-effects'), findsOneWidget);
+    // A Nebula name effect and a Nebula profile effect, each its own.
+    expect(_key('shop-item-nebula'), findsOneWidget);
+    expect(_key('shop-item-pe-nebula'), findsOneWidget);
+    expect(_key('shop-item-d-fire-crown'), findsOneWidget);
+    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsOneWidget, reason: 'shown round your picture');
+    expect(find.byKey(const ValueKey('effect-love')), findsOneWidget, reason: 'shown over a small card');
+    expect(tester.widget<Text>(_key('shop-price-pe-love')).data, '500');
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-page-looks-loaded', dark: true);
+    await tester.ensureVisible(_key('shop-action-d-saturn'));
+    await tester.pump();
+    await tester.tap(_key('shop-action-d-saturn'));
+    await _settle(tester);
+    expect(find.text('Buy Saturn for 500 Stardust?'), findsOneWidget);
+    await tester.tap(find.text('Buy').last);
+    await _settle(tester);
+    expect(asked.single, {'dir': 'shop-buy', 'item': 'd:saturn'});
+    expect(Me.instance.owned, ['d:saturn']);
+    expect(CosmeticCatalog.offered(CosmeticKind.decoration, Me.instance.held).first.id, 'saturn', reason: 'yours to put on');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('buying: asked first, the relay\'s answer taken (Stardust and what is owned), then Put on', (tester) async {
     final h = await SpaceHarness.load(tester);
     CosmeticCatalog.testPieces = [_aurora];

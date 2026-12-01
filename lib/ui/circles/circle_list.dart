@@ -577,7 +577,7 @@ class CircleSpaceTile extends StatelessWidget {
       key: ValueKey('circle-space-${space.seed}'),
       onPressed: onPress,
       onLongPress: onLongPress,
-      semanticLabel: [space.name, spaceKindTitle(space.kind), if (space.blend) 'blend', if (space.unread > 0) '${space.unread} unread', ?sub].join(', '),
+      semanticLabel: [space.name, spaceKindTitle(space.kind), if (space.blend) 'blend', if (space.space.adminsOnly && !space.blend) 'admins only', if (space.unread > 0) '${space.unread} unread', ?sub].join(', '),
       builder: (context, state) => Container(
         // A size nearer the conversations' rows (Matt, 2026-11-18: "The spaces should be a bit larger in the sidebar they
         // feel small compared to the rest of the app"): a larger mark, name and line, and more room round them.
@@ -593,7 +593,14 @@ class CircleSpaceTile extends StatelessWidget {
           SizedBox(width: t.space(3) + 2),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(space.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: bold ? 'semibold' : 'medium', color: ink)),
+              Row(children: [
+                Flexible(child: Text(space.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: bold ? 'semibold' : 'medium', color: ink))),
+                // Its call is the admins' alone (CircleSpace.adminsOnly): shown to everyone, locked.
+                if (space.space.adminsOnly && !space.blend) ...[
+                  SizedBox(width: t.space(1) + 2),
+                  AppIcon(Lucide.lock, key: ValueKey('circle-space-locked-${space.seed}'), size: 13, color: highlit ? d.onHighlight : t.color('app-ink-3'), wash: false),
+                ],
+              ]),
               if (sub != null && sub.isNotEmpty)
                 Row(children: [
                   if (space.live) ...[

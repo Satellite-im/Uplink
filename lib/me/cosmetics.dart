@@ -99,11 +99,11 @@ enum CosmeticKind {
   const CosmeticKind(this.wire, this.folder, this.label);
 
   /// The kinds a profile wears now: the decoration round the picture (back on 2026-11-30 for the Space Station set,
-  /// whose frame is one), a banner, a name effect and a frame round the card. The border on the picture
-  /// and the effect over the card were taken away (Matt, 2026-11-25: "remove the profile decoration, the profile
-  /// border and the profile effect"): not offered, not sent, and not read from anyone, so none is drawn anywhere.
-  /// Their names stay for the builds that still send them.
-  static const worn = [decoration, frame, banner, name];
+  /// whose frame is one), a banner, a name effect, a frame round the card and the effect over it (back on 2026-12-01 as
+  /// GPU shaders sold in the shop). The border on the picture was taken away (Matt, 2026-11-25: "remove the profile
+  /// decoration, the profile border and the profile effect"): not offered, not sent, and not read from anyone, so none
+  /// is drawn anywhere. Its name stays for the builds that still send it.
+  static const worn = [decoration, frame, banner, name, effect];
 
   /// Its key in `cx`.
   final String wire;
@@ -115,7 +115,8 @@ enum CosmeticKind {
 
 /// How a name effect is drawn: a texture from the art ([texture]), or the app's own ([gradient], a slow
 /// [shimmer] across it, a [glow], a [rainbow] that turns, a [thruster] firing off its end (lib/ui/ion_name.dart), or a
-/// GPU [shader] of its own, shaders/names/<id>.frag (lib/ui/shader_name.dart).
+/// GPU [shader] of its own, shaders/names/<id>.frag (lib/ui/shader_name.dart). A decoration or a profile effect is its
+/// art ([texture]) or a [shader] of its own, shaders/<kind's folder>/<id>.frag (lib/ui/shader_cosmetics.dart).
 enum NameStyle { texture, gradient, shimmer, glow, rainbow, thruster, shader }
 
 /// One piece in the catalog: its kind, the id it is sent as, and what it is called.
@@ -145,7 +146,7 @@ class Cosmetic {
   /// A second colour, for gradients and stand-ins.
   final Color? second;
 
-  /// For a name effect: how it is drawn.
+  /// For a name effect: how it is drawn. For a decoration or a profile effect: its art, or its [NameStyle.shader].
   final NameStyle style;
 
   /// Where its art is, in the app's assets: a still, and (for a piece that moves) an animated WebP beside it, which is
@@ -154,7 +155,7 @@ class Cosmetic {
   String get animated => 'assets/cosmetics/${kind.folder}/$id.webp';
 
   /// Whether it is drawn from code alone, needing no art.
-  bool get coded => kind == CosmeticKind.name && style != NameStyle.texture;
+  bool get coded => style == NameStyle.shader || (kind == CosmeticKind.name && style != NameStyle.texture);
 }
 
 /// A pack of pieces given to some people only: by a special badge they hold (lib/ui/special_badges.dart), or by the
@@ -229,6 +230,26 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.name, 'velvet', 'Velvet', Color(0xFF5A1473), second: Color(0xFFD98CF2), style: NameStyle.shader, price: 500),
     Cosmetic(CosmeticKind.name, 'scanner', 'Scanner', Color(0xFFFF2626), second: Color(0xFFEEF3F8), style: NameStyle.shader, price: 500),
     Cosmetic(CosmeticKind.name, 'demo-plasma', 'Demo Plasma', Color(0xFF33FF99), second: Color(0xFFFF33CC), style: NameStyle.shader, price: 500),
+    // The shader decorations round the picture and profile effects over the card (Matt, 2026-12-01: his picks from the
+    // "Decorations and Profile Effects" page, "please upload these to the store"): each a GPU shader that plays, winds
+    // down in its own way and comes back (lib/ui/shader_cosmetics.dart), sold in the shop for 500 Stardust.
+    Cosmetic(CosmeticKind.decoration, 'aurora-ring', 'Aurora Ring', Color(0xFF1AFF99), second: Color(0xFFB34DFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.decoration, 'fire-crown', 'Fire Crown', Color(0xFFFF4D0A), second: Color(0xFFFFD94D), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.decoration, 'galaxy-swirl', 'Galaxy Swirl', Color(0xFF401A99), second: Color(0xFFF2B3FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.decoration, 'glitch', 'Glitch', Color(0xFFFF334D), second: Color(0xFF33FFFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.decoration, 'corona', 'Corona', Color(0xFFFFBF59), second: Color(0xFFFFFAE6), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.decoration, 'saturn', 'Saturn', Color(0xFFD9B380), second: Color(0xFFFFF2D9), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.decoration, 'nebula-ring', 'Nebula Ring', Color(0xFFFF4D99), second: Color(0xFF4D99FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.decoration, 'diamond-ring', 'Diamond Ring', Color(0xFFFFFFFF), second: Color(0xFFFFD999), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'aurora', 'Aurora', Color(0xFF1AFF8C), second: Color(0xFFA64DFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'nebula', 'Nebula', Color(0xFF4D1A8C), second: Color(0xFF1AB3BF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'thunderstorm', 'Thunderstorm', Color(0xFF6B738C), second: Color(0xFFB3CCFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'god-rays', 'God Rays', Color(0xFFFFEBB3), second: Color(0xFFFFFFFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'meteor-shower', 'Meteor Shower', Color(0xFFFF8026), second: Color(0xFFFFF2CC), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'ink-drift', 'Ink Drift', Color(0xFF05050A), second: Color(0xFF994DFF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'solar-wind', 'Solar Wind', Color(0xFFFF4DB3), second: Color(0xFF4DB3FF), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'fireworks', 'Fireworks', Color(0xFFFF66CC), second: Color(0xFFFFD94D), style: NameStyle.shader, price: 500),
+    Cosmetic(CosmeticKind.effect, 'love', 'Love', Color(0xFFFF4D80), second: Color(0xFFFFB3C8), style: NameStyle.shader, price: 500),
     // Picture borders: a ring on the picture's edge.
     Cosmetic(CosmeticKind.border, 'silver-filigree', 'Silver filigree', _silver),
     Cosmetic(CosmeticKind.border, 'neon-tube', 'Neon', _magenta),
@@ -261,12 +282,9 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.name, 'shimmer', 'Shimmer', Color(0xFFC9D2DE), second: Color(0xFFFFFFFF), style: NameStyle.shimmer),
     Cosmetic(CosmeticKind.name, 'spectral-glow', 'Spectral glow', Color(0xFFE8F4FF), second: Color(0xFF7FD3FF), style: NameStyle.glow),
     Cosmetic(CosmeticKind.name, 'rainbow', 'Rainbow', Color(0xFFFF4D4D), second: Color(0xFF4D7BFF), style: NameStyle.rainbow),
-    // Profile effects: over the whole card, from its edges. The Uplink pack's first.
-    Cosmetic(CosmeticKind.effect, 'haunted', 'Haunted', Color(0xFFFFFFFF), second: _ice),
-    Cosmetic(CosmeticKind.effect, 'falling-ghosts', 'Falling ghosts', Color(0xFFFFFFFF)),
-    Cosmetic(CosmeticKind.effect, 'embers', 'Embers', Color(0xFFFF7A1A), second: Color(0xFFFFD23F)),
-    Cosmetic(CosmeticKind.effect, 'snowfall', 'Snowfall', Color(0xFFEFF6FF)),
-    Cosmetic(CosmeticKind.effect, 'starfield-corners', 'Starfield', Color(0xFFFFF3B0), second: Color(0xFFB9A5FF)),
+    // The profile effects from before the shader ones (Haunted, Falling ghosts, Embers, Snowfall, Starfield) never had
+    // art in the build and were not worn after 2026-11-25, so they are gone: one an older build still sends is drawn as
+    // nothing.
   ];
 
   /// The pieces of [kind], in the catalog's order.

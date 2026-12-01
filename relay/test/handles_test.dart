@@ -385,6 +385,13 @@ void main() {
     a = Handles(dataDir: dir, config: config, fetch: net.fetch)..load();
     expect(a.ownedOf(alice), ['ne:aurora']);
     expect(a.soulsOf(alice), 200);
+    // A decoration round the picture and a profile effect (Matt, 2026-12-01), 500 each too.
+    come(a, alice);
+    a.giveBounty(alice, 1000, 'test');
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'd:saturn'});
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'pe:love'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 200)));
+    expect(a.ownedOf(alice), ['ne:aurora', 'd:saturn', 'pe:love']);
   });
 
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {

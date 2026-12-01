@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../kit/picture_decode.dart';
 import '../me/cosmetics.dart';
 import 'ion_name.dart';
+import 'shader_cosmetics.dart';
 import 'shader_name.dart';
 
 /// How a profile's cosmetics are drawn (lib/me/cosmetics.dart; GMFB-34). Each piece is its art where the build has it
@@ -44,7 +45,10 @@ class DressedFace extends StatelessWidget {
               ? Image.asset(b.asset, width: side, height: side, key: ValueKey('border-${b.id}'))
               : CustomPaint(key: ValueKey('border-${b.id}'), size: Size.square(size), painter: _RingStandIn(b));
         }
-        if (d != null) {
+        if (d != null && d.style == NameStyle.shader) {
+          // Drawn by its own shader (lib/ui/shader_cosmetics.dart), playing and winding down as it is looked at.
+          around = ShaderCosmetic(key: ValueKey('decoration-${d.id}'), kind: CosmeticKind.decoration, id: d.id, face: size);
+        } else if (d != null) {
           final side = size * 512 / 360;
           final file = art.artOf(d, moving: !MediaQuery.disableAnimationsOf(context));
           around = file != null
@@ -334,6 +338,8 @@ class _ProfileEffectLayerState extends State<ProfileEffectLayer> with SingleTick
   Widget build(BuildContext context) {
     final piece = CosmeticCatalog.find(CosmeticKind.effect, widget.id);
     if (piece == null) return const SizedBox.shrink();
+    // Drawn by its own shader (lib/ui/shader_cosmetics.dart), playing and winding down as the profile is looked at.
+    if (piece.style == NameStyle.shader) return ShaderCosmetic(key: ValueKey('effect-${piece.id}'), kind: CosmeticKind.effect, id: piece.id);
     return IgnorePointer(
       child: ListenableBuilder(
         listenable: CosmeticArt.instance,

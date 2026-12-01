@@ -240,6 +240,12 @@ class CircleSpace {
         extra: extra ?? this.extra,
       );
 
+  /// Only the circle's admins may come into its call (`extra['adm']`; Matt, 2026-12-01: "a voice channel in the public
+  /// server that only admins can get in, it should show up for everyone but show a locked badge next to the name").
+  /// Everyone still sees it listed, with a lock by its name ([CircleManifest.permsIn] keeps the rest out of the call).
+  /// A build from before passes over the key, and lets anyone in.
+  bool get adminsOnly => extra['adm'] == true && kind.hasVoice;
+
   /// The keys this build reads; whatever else a space carries is kept in [extra].
   static const _known = {'s', 'n', 'k', 'o', 'g'};
 
@@ -683,7 +689,13 @@ class CircleManifest {
     final base = permsOf(id);
     if (id.isEmpty || canSign(id)) return base;
     final space = spaces.where((s) => s.seed == spaceSeed).firstOrNull;
-    final per = overrides[spaceSeed];
+    final out = _overridden(id, space, base);
+    // An admins-only space's call is for those who may sign the manifest, whatever a role or override says of it.
+    return space != null && space.adminsOnly ? ({...out}..remove(CirclePerm.voice)) : out;
+  }
+
+  Set<CirclePerm> _overridden(String id, CircleSpace? space, Set<CirclePerm> base) {
+    final per = space == null ? null : overrides[space.seed];
     if (space == null || per == null) return base;
     final open = CirclePerm.inSpace(space.kind).toSet();
     final out = {...base};

@@ -950,6 +950,10 @@ class Voice extends ChangeNotifier {
   @visibleForTesting
   void clearHangouts() => _hangouts.clear();
 
+  /// For a test: the way to the relay that joining asks ([join]), as if connected; null for none.
+  @visibleForTesting
+  set testRoute(VoiceRoute? route) => _route = route;
+
   /// For a picture or a test: who the relay says is in [room], as a look would ([members] empty clears it).
   @visibleForTesting
   void putLook(String room, List<String> members) {
@@ -1022,7 +1026,9 @@ class Voice extends ChangeNotifier {
     // A texting or Files space has no call (SpaceKind).
     if (!c.hasVoice) throw StateError('${c.name} is a ${c.kind.label.toLowerCase()} space, with no voice.');
     // In a circle, as its roles say (lib/circles: CirclePerm.voice).
-    if (!Circles.instance.allows(c, CirclePerm.voice)) throw StateError('Your role in this circle can\'t talk in voice spaces.');
+    if (!Circles.instance.allows(c, CirclePerm.voice)) {
+      throw StateError(Circles.instance.isAdminsOnly(c) ? 'Only the circle\'s admins can join ${c.name}.' : 'Your role in this circle can\'t talk in voice spaces.');
+    }
     // A blend this device's circle was taken out of: its call is sealed under a key it no longer has, so it would
     // come in to silence (lib/circles/blends.dart outOf).
     if (c.blend && Circles.instance.blends.outOf(c.seed)) throw StateError('Your circle is no longer in this blend.');

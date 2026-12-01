@@ -2,7 +2,8 @@
 /// button, include the upcoming name effects we're working on ... for sale via stardust names should be about 500
 /// stardust"): every piece of the catalog with a price (lib/me/cosmetics.dart, Cosmetic.price), shown as it would look
 /// on you, bought with Stardust (Me.buy: the relay takes its own price and keeps what you own), then put on from here
-/// or from Profile › Look.
+/// or from Profile › Look. Name effects first, then the decorations round your picture and the effects over your card
+/// (Matt, 2026-12-01, the shader ones: lib/ui/shader_cosmetics.dart).
 library;
 
 import 'dart:async';
@@ -20,6 +21,8 @@ import '../me/me.dart';
 import 'common.dart';
 import 'cosmetics_picker.dart' show wear;
 import 'cosmetics_ui.dart';
+import 'profile_card.dart' show ProfileFace;
+import 'shader_cosmetics.dart' show ShaderCosmetic;
 import 'souls.dart' show SoulFlame, soulsCount;
 
 /// The call to the shop on the profile page: your Stardust, and a press into the shop.
@@ -77,8 +80,9 @@ class ShopPage extends StatelessWidget {
         listenable: Me.instance,
         builder: (context, _) {
           final me = Me.instance;
-          // What's sold to this person: a piece of a pack they lack is not, though it has a price.
-          final names = [for (final c in CosmeticCatalog.forSale) if (c.kind == CosmeticKind.name && (c.pack == null || c.pack!.heldBy(me.held))) c];
+          // What's sold to this person, by kind: a piece of a pack they lack is not, though it has a price.
+          List<Cosmetic> sold(CosmeticKind kind) => [for (final c in CosmeticCatalog.forSale) if (c.kind == kind && (c.pack == null || c.pack!.heldBy(me.held))) c];
+          final names = sold(CosmeticKind.name), decorations = sold(CosmeticKind.decoration), effects = sold(CosmeticKind.effect);
           return ListView(
             key: const ValueKey('shop-page'),
             padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), t.space(8) + MediaQuery.paddingOf(context).bottom),
@@ -119,6 +123,24 @@ class ShopPage extends StatelessWidget {
                   for (final c in names) _ShopItem(piece: c),
                 ],
               ),
+              if (decorations.isNotEmpty) ...[
+                SizedBox(height: t.space(6)),
+                PaneSection(
+                  key: const ValueKey('shop-decorations'),
+                  title: 'Profile picture borders',
+                  description: const Tr('Round your picture on your profile card. Each plays for a while, settles, and comes back.'),
+                  children: [for (final c in decorations) _ShopItem(piece: c)],
+                ),
+              ],
+              if (effects.isNotEmpty) ...[
+                SizedBox(height: t.space(6)),
+                PaneSection(
+                  key: const ValueKey('shop-effects'),
+                  title: 'Profile effects',
+                  description: const Tr('Over your whole profile card. Each plays for a while, settles, and comes back.'),
+                  children: [for (final c in effects) _ShopItem(piece: c)],
+                ),
+              ],
             ],
           );
         },
@@ -183,30 +205,51 @@ class _ShopItemState extends State<_ShopItem> {
         : mine
             ? ('Put on'.t, () => wear(me.cosmetics.withKind(c.kind, c.id)))
             : ('Buy'.t, _busy ? null : _buy);
+    // Keys by kind past name effects, whose ids another kind may share (a Nebula name and a Nebula effect).
+    final key = c.kind == CosmeticKind.name ? c.id : '${c.kind.wire}-${c.id}';
+    // As it would look on you: a picture dressed in it, or a small card with it playing over it.
+    final face = t.lenOf('3rem');
+    final Widget? look = switch (c.kind) {
+      CosmeticKind.decoration => SizedBox.square(
+          dimension: face + 2 * ShaderCosmetic.reachOf(face),
+          child: Center(child: DressedFace(size: face, cosmetics: Cosmetics.none.withKind(c.kind, c.id), face: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: face))),
+        ),
+      CosmeticKind.effect => ClipRRect(
+          borderRadius: BorderRadius.circular(t.radius('md')),
+          child: SizedBox(
+            width: t.lenOf('4.5rem'),
+            height: t.lenOf('6rem'),
+            child: Stack(children: [Positioned.fill(child: ColoredBox(color: t.color('app-paper-3'))), Positioned.fill(child: ProfileEffectLayer(id: c.id))]),
+          ),
+        ),
+      _ => null,
+    };
     return SettingRowBox(
-      key: ValueKey('shop-item-${c.id}'),
+      key: ValueKey('shop-item-$key'),
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: t.space(2)),
         child: Row(children: [
+          if (look != null) ...[look, SizedBox(width: t.space(3))],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              // As it would look on you.
-              NameEffectText(name, id: c.id, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: t.color('app-ink'))),
-              SizedBox(height: t.space(1)),
+              if (look == null) ...[
+                NameEffectText(name, id: c.id, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: t.color('app-ink'))),
+                SizedBox(height: t.space(1)),
+              ],
               Row(children: [
-                Text(c.label, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
+                Flexible(child: Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: look == null ? pageText(t, t.fontSize('sm'), color: t.color('app-ink-2')) : pageText(t, t.fontSize('md'), weight: 'bold', color: t.color('app-ink')))),
                 if (!mine && c.price != null) ...[
                   SizedBox(width: t.space(2)),
                   const SoulFlame(size: 13),
                   SizedBox(width: 3),
-                  Text(soulsCount(c.price!), key: ValueKey('shop-price-${c.id}'), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
+                  Text(soulsCount(c.price!), key: ValueKey('shop-price-$key'), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
                 ],
               ]),
             ]),
           ),
           SizedBox(width: t.space(3)),
           GlacierPressable(
-            key: ValueKey('shop-action-${c.id}'),
+            key: ValueKey('shop-action-$key'),
             onPressed: action,
             semanticLabel: '$label ${c.label}',
             builder: (context, state) => Container(

@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.84', '2026-12-01', [
+    'Shop: eight profile picture borders and nine profile effects, 500 Stardust each. Each one plays for a while, settles down in its own way, and comes back.',
+    'Voice spaces in a circle can be set to Admins only in its settings: everyone sees it with a lock, and only the owner and admins can join its call.',
+  ]),
   ReleaseNotes('0.12.83', '2026-11-30', [
     'Shop: spend your Stardust on name effects. Open it from your profile, or by tapping your Stardust at the top.',
     'Twenty-three new name effects in the shop, 500 Stardust each: Prism, Embers, Nebula, Quantum, Ghost Trail, Gold Drip, Kaleidoscope, Holo Card, Shadow Clones, Spotlight, Hearts, Shards, Blue Flame, God Rays, Rainbow Flame, 1-Bit, Chroma Pulse, Moonlight, Sakura, Crystal, Velvet, Scanner and Demo Plasma.',

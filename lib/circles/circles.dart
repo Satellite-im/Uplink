@@ -520,6 +520,17 @@ class Circles extends ChangeNotifier {
     return [for (final n in _notes[c.seed] ?? const <CircleSystemNote>[]) if (n.kind == SystemNoteKind.joined && n.at > since) n];
   }
 
+  /// Makes [seed] in [c] a space whose call only the owner and admins may come into ([on]), or open to everyone again.
+  /// Everyone still sees it, locked (CircleSpace.adminsOnly).
+  Future<bool> setAdminsOnly(Circle c, String seed, bool on) {
+    final space = c.space(seed);
+    if (space == null || !can(c, CirclePerm.spaces)) return Future.value(false);
+    return _publish(c, (m) => m.next(spaces: [for (final s in m.spaces) s.seed == seed ? s.copyWith(extra: {...s.extra}..remove('adm')..addAll({if (on) 'adm': true})) : s]));
+  }
+
+  /// Whether [space]'s call is its circle's admins' alone.
+  bool isAdminsOnly(VoiceChannel space) => !space.blend && (circleOf(space)?.space(space.seed)?.adminsOnly ?? false);
+
   /// Whether [space] is a read-only space of its circle.
   bool isReadOnly(VoiceChannel space) {
     final s = circleOf(space)?.space(space.seed);
