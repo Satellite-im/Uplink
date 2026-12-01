@@ -2078,7 +2078,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
               // Who is typing here (lib/typing.dart): a friend, or members of a group of friends.
               if (_typingChat case final chat? when !editing) TypingLine(chat: chat, nameOf: _typistName),
               if (!editing) ScheduledStrip(to: _scheduleTarget),
-              ComposerBox(field: field, typing: typing, plus: buttons.plus, ends: buttons.ends, below: buttons.below),
+              ComposerBox(carriesUpdate: true, field: field, typing: typing, plus: buttons.plus, ends: buttons.ends, below: buttons.below),
             ]);
           }),
           if (!isMms && !editing && parts > 1)

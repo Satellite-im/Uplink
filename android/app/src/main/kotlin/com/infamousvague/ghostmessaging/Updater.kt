@@ -237,7 +237,11 @@ object Updater {
             Release(o.getString("version"), o.getLong("code"), o.getString("sha256"), o.getLong("bytes"), o.getString("url"))
         }.getOrNull() ?: return
         if (release.code <= currentCode(app)) { forget(app); return }
-        set(State(phase = if (whole(app, release)) "ready" else "available", available = release))
+        val whole = whole(app, release)
+        set(State(phase = if (whole) "ready" else "available", available = release))
+        // Not all of it is here yet: fetched again by itself where automatic updates are on, so the banner has only
+        // Relaunch now to say (Matt, 2026-12-01: "download the update automatically so the banner just says relaunch now").
+        if (!whole && auto(app)) check(app, install = true, silentOnly = true)
     }
 
     /** A check or a download that did not finish. */

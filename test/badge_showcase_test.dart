@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/art/svg_path.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/crypto.dart' show NetKeys, NetCrypto;
 import 'package:ghost_messaging/net/hub_carrier.dart' show KeysSigner, RoomEvent;
@@ -55,6 +56,19 @@ void main() {
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (_) async => null);
     SpecialBadges.instance.reset();
+  });
+
+  // GMFB-81: the team's badge is Uplink's logo, not the ghost of the app's old name.
+  test('the Uplink team badge wears Uplink\'s logo, drawn within the icon grid', () {
+    final team = specialBadge('team')!;
+    expect(team.name, 'Uplink team');
+    expect(team.icon, same(uplinkLogoIcon));
+    final bounds = svgPath(uplinkLogoIcon.outline!).getBounds();
+    expect(bounds.left, greaterThanOrEqualTo(0));
+    expect(bounds.top, greaterThanOrEqualTo(0));
+    expect(bounds.right, lessThanOrEqualTo(256));
+    expect(bounds.bottom, lessThanOrEqualTo(256));
+    expect(bounds.width, greaterThan(200), reason: 'it fills the grid, as the other badges do');
   });
 
   test('the one shown: the chosen of one\'s own, else the highest', () {

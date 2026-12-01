@@ -210,7 +210,7 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 // Who is typing in the space's chat (lib/typing.dart).
                 TypingLine(chat: room.typingChat, nameOf: (id) => room.present[id]?.name ?? Voice.instance.nameOf(id)),
-                ComposerBox(
+                ComposerBox(carriesUpdate: true, 
                   typing: _typing,
                   field: ComposerField(controller: _text, focusNode: _focus, hint: 'Reply in thread', onSubmitted: _send, enterSends: true),
                   below: [

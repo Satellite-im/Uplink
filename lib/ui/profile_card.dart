@@ -325,7 +325,7 @@ class _ProfileCardState extends State<_ProfileCard> {
     final who = widget.who, g = widget.ghost, n = _network;
     final name = n?.name.isNotEmpty == true ? n!.name : (g?.name.isNotEmpty == true ? g!.name : (who.name.isNotEmpty ? who.name : who.username));
     final username = n?.username.isNotEmpty == true ? n!.username : (g?.username ?? who.username);
-    final status = n?.status.isNotEmpty == true ? n!.status : (g?.status ?? '');
+    final status = (n?.status.isNotEmpty == true ? n!.status : (g?.status ?? '')).trim();
     final bio = n?.bio.isNotEmpty == true ? n!.bio : (g?.me == true ? Me.instance.bio : (g?.buddy?.bio ?? ''));
     final where = who.network?.name ?? 'Uplink';
     final sub = [if (username.isNotEmpty) '@$username', where, if (n != null && n.seen.isNotEmpty) n.seen, if (n != null && n.bot) 'bot'].join(' · ');
@@ -361,12 +361,6 @@ class _ProfileCardState extends State<_ProfileCard> {
             child,
           ]),
         );
-    final badgeList = known
-        ? ListenableBuilder(
-            listenable: Listenable.merge([SpecialBadges.instance, Me.instance]),
-            builder: (context, _) => _BadgeSection(badges: SpecialBadges.instance.of(g.id, username: g.username, me: g.me), section: section),
-          )
-        : const SizedBox.shrink();
     // The relay a friend is on, where it isn't this app's (docs/OPEN_NETWORK.md, section 4).
     final theirRelay = g?.buddy == null ? '' : Buddies.instance.relayOf(g!.buddy!);
     // The name watch (lib/net/name_watch.dart): the relay now gives this friend's username to another key. They are
@@ -375,13 +369,16 @@ class _ProfileCardState extends State<_ProfileCard> {
     // Their account key as a did:key (GMFB-33; lib/me/identity.dart), with Copy and Share: a friend's from the key held
     // for them, this account's own as the routes know it.
     final did = g == null ? null : (g.me ? _myDid : _didOf(g.buddy));
-    final panel = <Widget>[
+    // The panel's sections, with their badges as the relay has them now: a section is in it only where it has
+    // something to say, so the panel goes where none has (GMFB-82: an Uplink member with no about, badges or key here
+    // had the panel's padding alone, a thin empty bar under the name).
+    List<Widget> panelWith(List<SpecialBadge> badges) => <Widget>[
       // In the card's own ink: the usual reason is an ordinary one (they changed or gave up the name, and someone took it).
       if (renamed != null)
         section('Their username', Text(friendNameChangedWords(renamed.username, name.isEmpty ? '@${renamed.username}' : name), key: const ValueKey('profile-name-watch'), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink'), height: 1.4))),
       if (bio.isNotEmpty) section('About me', Text(bio, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink'), height: 1.4))),
       if (theirRelay.isNotEmpty) section('Relay', Text(friendRelayWords(theirRelay, talks: Buddies.instance.relayTalks), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink'), height: 1.4)), key: const ValueKey('profile-relay')),
-      badgeList,
+      if (badges.isNotEmpty) _BadgeSection(badges: badges, section: section),
       if (did != null)
         section(
           'Account key',
@@ -492,16 +489,22 @@ class _ProfileCardState extends State<_ProfileCard> {
               ]),
             ),
           ],
-          if (panel.isNotEmpty || known)
-            Container(
-              key: const ValueKey('profile-panel'),
-              margin: EdgeInsets.only(top: t.space(3)),
-              padding: EdgeInsetsDirectional.fromSTEB(t.space(3), 0, t.space(3), t.space(3)),
-              decoration: BoxDecoration(color: t.color('app-paper'), borderRadius: BorderRadius.circular(t.radius('lg'))),
+          ListenableBuilder(
+            listenable: Listenable.merge([SpecialBadges.instance, Me.instance]),
+            builder: (context, _) {
+              final panel = panelWith(known ? SpecialBadges.instance.of(g.id, username: g.username, me: g.me) : const []);
               // Empty where nothing is known beyond the name: the panel's own padding then is all there is, which
               // reads as a thin rule; so it is left out unless it has something.
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: panel),
-            ),
+              if (panel.isEmpty) return const SizedBox.shrink();
+              return Container(
+                key: const ValueKey('profile-panel'),
+                margin: EdgeInsets.only(top: t.space(3)),
+                padding: EdgeInsetsDirectional.fromSTEB(t.space(3), 0, t.space(3), t.space(3)),
+                decoration: BoxDecoration(color: t.color('app-paper'), borderRadius: BorderRadius.circular(t.radius('lg'))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: panel),
+              );
+            },
+          ),
           if (g != null && g.friend && !g.me) ...[
             SizedBox(height: t.space(3)),
             EmojiSuggestions(suggester: _shortcodes),

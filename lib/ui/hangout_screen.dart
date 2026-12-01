@@ -1655,7 +1655,7 @@ class _HangoutChatState extends State<HangoutChat> {
                         if (readOnly && _editing == null) const ReadOnlyAdminLine(),
                         if (_picked.isNotEmpty) SpacePickedStrip(files: _picked, onRemove: (p) => setState(() => _picked.remove(p))),
                         if (_editing == null) ScheduledStrip(to: schedule),
-                        ComposerBox(
+                        ComposerBox(carriesUpdate: true, 
                           typing: _typing,
                           plus: buttons.plus,
                           ends: buttons.ends,

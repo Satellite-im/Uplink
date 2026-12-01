@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/me/pictures.dart' show ProfilePictures;
 import 'package:ghost_messaging/ui/circles/members_drawer.dart';
 import 'package:ghost_messaging/ui/circles/new_circle.dart' show CirclePerson;
 import 'package:ghost_messaging/ui/drawer_head.dart';
@@ -70,5 +71,25 @@ void main() {
     expect(find.byKey(const ValueKey('circle-member-dot-a1')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('circle-member-t2')));
     expect(pressed, ['t2']);
+  });
+
+  testWidgets('a member whose picture this device has is drawn with it, not their initial (GMFB-80)', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    // A 1x1 PNG.
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    ProfilePictures.instance.keep('m1', png);
+    addTearDown(() => ProfilePictures.instance.keep('m1', ''));
+    await h.shoot(
+      tester,
+      Builder(builder: (context) => Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final p in const [CirclePerson(id: 'm1', name: 'Ben Ortiz', here: true), CirclePerson(id: 'm2', name: 'Kevin Wu')])
+              CircleMemberRow(key: ValueKey('circle-member-${p.id}'), person: p, onPress: () {}),
+          ])),
+      'circle-members-pictures',
+    );
+    Finder imageIn(String id) => find.descendant(of: find.byKey(ValueKey('circle-member-$id')), matching: find.byType(Image));
+    expect(imageIn('m1'), findsOneWidget, reason: 'Ben\'s kept picture is his face');
+    expect(imageIn('m2'), findsNothing, reason: 'Kevin has none here: his initial');
+    expect(find.descendant(of: find.byKey(const ValueKey('circle-member-m2')), matching: find.text('K')), findsOneWidget);
   });
 }

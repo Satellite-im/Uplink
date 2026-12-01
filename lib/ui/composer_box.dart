@@ -11,7 +11,8 @@ import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
 import 'common.dart' show IconTap;
 import 'nav_bar.dart' show NavPill;
-import 'shell.dart' show pillScrolledScale;
+import 'shell.dart' show AppShell, pillScrolledScale;
+import 'update_banner.dart' show UpdateTab, updatesOverComposer;
 import '../sms.dart' show Sms;
 import '../platform_info.dart';
 
@@ -29,8 +30,12 @@ import '../platform_info.dart';
 /// first"); the words' room widens to the box's edges as they go. [field] keeps its place in the tree throughout,
 /// so the keyboard stays up.
 class ComposerBox extends StatefulWidget {
-  const ComposerBox({super.key, required this.field, required this.typing, this.plus, this.ends = const [], this.below = const [], this.ground, this.flush = false});
+  const ComposerBox({super.key, required this.field, required this.typing, this.plus, this.ends = const [], this.below = const [], this.ground, this.flush = false, this.carriesUpdate = false});
   final Widget field;
+
+  /// The box of a conversation's or a space's own page: on a computer, a newer Uplink is told on a tab over it
+  /// ([UpdateTab]). Not a box set in a card or a drawer (a profile's).
+  final bool carriesUpdate;
 
   /// The box's colour where it stands on something already the composer's grey (a profile card's drawer); the
   /// look's composer colour where null.
@@ -68,6 +73,13 @@ class _ComposerBoxState extends State<ComposerBox> {
 
   @override
   Widget build(BuildContext context) {
+    final box = _box(context);
+    // On a computer's wide window only: a narrow one has the list's card, as a phone has (its page keeps all its room).
+    final wide = AppShell.maybeOf(context) != null ? AppShell.wideOf(context) : MediaQuery.sizeOf(context).width >= AppShell.wideAt;
+    return widget.carriesUpdate && updatesOverComposer && wide ? UpdateTab(child: box) : box;
+  }
+
+  Widget _box(BuildContext context) {
     final t = context.tokens;
     if (isBevelChrome(t)) return _dialup(context, t);
     final typing = widget.typing;

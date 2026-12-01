@@ -6,6 +6,7 @@
 // default look), with the setup of the feature's own test, made-up people only. A picture is at most 1600 px on its
 // long side and under 600 KB.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -16,20 +17,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/accent.dart';
 import 'package:ghost_messaging/account/account_crypto.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/art/app_icon.dart';
 import 'package:ghost_messaging/files/drive.dart';
 import 'package:ghost_messaging/files/files_store.dart';
 import 'package:ghost_messaging/files/folder_sync.dart';
 import 'package:ghost_messaging/friends/buddies.dart';
 import 'package:ghost_messaging/kit/settings_css.dart';
+import 'package:ghost_messaging/kit/settings_type.dart';
 import 'package:ghost_messaging/looks.dart';
 import 'package:ghost_messaging/main.dart' show InkOverrides, ghostTypography;
 import 'package:ghost_messaging/me/me.dart';
+import 'package:ghost_messaging/me/pictures.dart' show ProfilePictures;
 import 'package:ghost_messaging/me/own_links.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/net/packet.dart' show Envelope;
 import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/chat_rail.dart';
+import 'package:ghost_messaging/ui/circles/members_drawer.dart';
+import 'package:ghost_messaging/ui/circles/new_circle.dart' show CirclePerson;
+import 'package:ghost_messaging/ui/drawer_head.dart' show DrawerHeading;
 import 'package:ghost_messaging/ui/custom_css_editor.dart';
 import 'package:ghost_messaging/ui/export_ui.dart';
 import 'package:ghost_messaging/ui/files_space/files_screen.dart';
@@ -38,14 +45,17 @@ import 'package:ghost_messaging/ui/files_space/my_files.dart';
 import 'package:ghost_messaging/ui/files_space/send_to_chat.dart';
 import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/profile.dart';
+import 'package:ghost_messaging/ui/remote_call_ui.dart';
 import 'package:ghost_messaging/ui/profile_card.dart';
 import 'package:ghost_messaging/ui/screen_share.dart';
 import 'package:ghost_messaging/ui/settings.dart';
 import 'package:ghost_messaging/ui/settings_panes.dart';
 import 'package:ghost_messaging/ui/space_designs/space_design.dart';
+import 'package:ghost_messaging/ui/special_badges.dart';
 import 'package:ghost_messaging/ui/space_designs/telegram.dart';
 import 'package:ghost_messaging/ui/text_scale.dart';
 import 'package:ghost_messaging/ui/thread.dart';
+import 'package:ghost_messaging/voice/remote_call.dart';
 import 'package:ghost_messaging/voice/voice.dart';
 import 'package:glacier/glacier.dart';
 
@@ -456,6 +466,210 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  // GMFB-82: someone on Uplink with nothing known beyond their name, their card with no empty bar under the name.
+  testWidgets('profile-card-plain', (tester) async {
+    _quietPhone();
+    final accents = await _sheets(tester);
+    await _pump(tester, accents, Builder(builder: (context) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => showProfile(context, ProfileSubject.ghost(id: 'b' * 32, name: 'Sam Rivera')), child: const ColoredBox(color: Color(0xFF0B0B0C), child: SizedBox.expand()))), _dark(), key: 'plain');
+    await tester.tapAt(const Offset(100, 300));
+    await _settle(tester, 20);
+    expect(find.byKey(const ValueKey('profile-panel')), findsNothing);
+    await _snap(tester, 'profile-card-plain');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  // GMFB-80: a circle's members with their pictures, made-up people whose pictures are an emoji on a colour.
+  testWidgets('circle-members-pictures', (tester) async {
+    _quietPhone();
+    final accents = await _sheets(tester);
+    Future<String> picture(String emoji, Color a, Color b) async {
+      const side = 192.0;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawRect(const Rect.fromLTWH(0, 0, side, side), Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(side, side), [a, b]));
+      final para = (ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: TextAlign.center, fontFamily: 'Ghost Emoji Noto', fontSize: 120))..addText(emoji)).build()
+        ..layout(const ui.ParagraphConstraints(width: side));
+      canvas.drawParagraph(para, Offset(0, (side - para.height) / 2));
+      final image = await recorder.endRecording().toImage(side.toInt(), side.toInt());
+      final png = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+      image.dispose();
+      return base64Encode(png);
+    }
+
+    final faces = (await tester.runAsync(() async => {
+          'o': await picture('🦊', const Color(0xFFFFB86B), const Color(0xFFE8590C)),
+          'a1': await picture('🐼', const Color(0xFF9AD0F5), const Color(0xFF3B82F6)),
+          't1': await picture('🌵', const Color(0xFFB6F0C2), const Color(0xFF2F9E44)),
+          't2': await picture('🐙', const Color(0xFFF5B8E6), const Color(0xFFC2255C)),
+          'm1': await picture('🚀', const Color(0xFFD0BFFF), const Color(0xFF6741D9)),
+        }))!;
+    for (final e in faces.entries) {
+      ProfilePictures.instance.keep(e.key, e.value);
+    }
+    addTearDown(() {
+      for (final id in faces.keys) {
+        ProfilePictures.instance.keep(id, '');
+      }
+    });
+    const people = [
+      CirclePerson(id: 'o', name: 'Rowan Hale', owner: true, here: true, hue: 'orange', status: 'Shipping the next build'),
+      CirclePerson(id: 'a1', name: 'Maya Chen', admin: true, here: true, hue: 'indigo', status: 'Playing Hades II'),
+      CirclePerson(id: 't1', name: 'Sam Rivera', here: true, hue: 'green', roleName: 'Testers'),
+      CirclePerson(id: 't2', name: 'Jo Tan', here: true, hue: 'green', roleName: 'Testers', status: 'Out climbing'),
+      CirclePerson(id: 'm1', name: 'Ben Ortiz', here: true),
+      CirclePerson(id: 'm2', name: 'Kai Wu'),
+    ];
+    await _pump(
+      tester,
+      accents,
+      ColoredBox(color: const Color(0xFF0B0B0C), child: MembersDrawer(
+        title: 'Members',
+        subtitle: 'Alpha testers',
+        list: (context) => SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final g in circleMemberGroups(people)) ...[
+                Padding(padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 0), child: DrawerHeading('${g.title} — ${g.people.length}')),
+                for (final p in g.people) CircleMemberRow(person: p, onPress: () {}),
+              ],
+            ]),
+          ),
+        ),
+      )),
+      _dark(),
+      key: 'members',
+    );
+    await _snap(tester, 'circle-members-pictures');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  // GMFB-78: a computer's call with its chat under it, the ⋮ menu open and drawn over the chat.
+  testWidgets('call-menu-over-chat', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final h = await SpaceHarness.load(tester);
+    final accents = await _sheets(tester);
+    Widget bar(double w, Color c) => Container(width: w, height: 34, margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(17)));
+    await _pump(
+      tester,
+      accents,
+      Builder(builder: (context) {
+        final t = context.tokens;
+        return Column(children: [
+          SizedBox(height: 250, child: ClipRect(child: TelegramCall(call: h.call(people: 3, withChat: false)))),
+          Container(height: 1, color: t.color('app-rule')),
+          Expanded(
+            child: ColoredBox(
+              color: t.color('app-paper'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  bar(320, t.color('app-paper-3')),
+                  bar(220, t.color('app-paper-3')),
+                  Align(alignment: Alignment.centerRight, child: bar(280, t.color('app-paper-3'))),
+                  bar(380, t.color('app-paper-3')),
+                  Align(alignment: Alignment.centerRight, child: bar(180, t.color('app-paper-3'))),
+                ]),
+              ),
+            ),
+          ),
+        ]);
+      }),
+      _dark(),
+      computer: true,
+      key: 'call-menu',
+    );
+    await tester.tap(find.bySemanticsLabel('More: invite, devices, settings, leave').first);
+    await _settle(tester, 10);
+    await _snap(tester, 'call-menu-over-chat');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+    semantics.dispose();
+  });
+
+  // GMFB-81: the Uplink team's badge is Uplink's logo: large, then as the badges are drawn on a profile.
+  testWidgets('team-badge', (tester) async {
+    _quietPhone();
+    final accents = await _sheets(tester);
+    await _pump(
+      tester,
+      accents,
+      Builder(builder: (context) {
+        final t = context.tokens;
+        final team = specialBadge('team')!;
+        return ColoredBox(
+          color: t.color('app-paper'),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 132,
+                  height: 132,
+                  decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(32)),
+                  child: Center(child: AppIcon(team.icon, size: 96, color: t.color('app-ink'))),
+                ),
+                const SizedBox(height: 28),
+                Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [for (final b in specialBadges) SpecialBadgeChip(badge: b)]),
+              ]),
+            ),
+          ),
+        );
+      }),
+      _dark(),
+      key: 'team-badge',
+    );
+    await _snap(tester, 'team-badge');
+  });
+
+  // GMFB-67: a call on the Mac worked from the phone: the pill over the conversations, then the remote control open.
+  testWidgets('remote-call', (tester) async {
+    _quietPhone();
+    final accents = await _sheets(tester);
+    final remote = RemoteCall(port: _RemotePort(), here: _RemoteHere());
+    addTearDown(remote.dispose);
+    remote.received({'t': 'rcs', 'd': 'mac-1', 'n': 'Mac', 'c': {'s': 'f' * 64, 'n': 'Friday hang'}, 'm': 0, 'f': 0, 'o': 100}, mine: true);
+    Widget conversations(BuildContext context) {
+      final t = context.tokens;
+      Widget row(String name, String line, Color c) => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+            child: Row(children: [
+              Container(width: 48, height: 48, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink'))),
+                  const SizedBox(height: 2),
+                  Text(line, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+                ]),
+              ),
+            ]),
+          );
+      return ColoredBox(
+        color: t.color('app-paper'),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 110),
+          child: Column(children: [
+            row('Maya Chen', 'See you in the hang', const Color(0xFF6C7BFF)),
+            row('Sam Rivera', 'Pushed the fix', const Color(0xFF2F9E44)),
+            row('Jo Tan', 'Out climbing till six', const Color(0xFFC2255C)),
+            row('Ben Ortiz', 'Haha yes', const Color(0xFFE8590C)),
+          ]),
+        ),
+      );
+    }
+
+    await _pump(tester, accents, RemoteCallNote(remote: remote, child: Builder(builder: conversations)), _dark(), key: 'remote-call');
+    await _snap(tester, 'remote-call-pill');
+    await tester.tap(find.byKey(const ValueKey('remote-call-pill')));
+    await _settle(tester, 16);
+    await _snap(tester, 'remote-call-panel');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   group('files', () {
     final drive = Drive.channelOf(Me.mineKeyOf(AccountCrypto.newWords()));
     late Directory dir;
@@ -505,4 +719,31 @@ void main() {
       await _snap(tester, 'space-folder-sync');
     });
   });
+}
+
+/// The phone's side of a remote control picture: it sends nowhere and is in no call itself.
+class _RemotePort implements RemoteCallPort {
+  @override
+  String get device => 'phone-1';
+  @override
+  String get deviceName => 'Android phone';
+  @override
+  Future<void> sendMine(Envelope envelope) async {}
+}
+
+class _RemoteHere extends ChangeNotifier implements RemoteCallHere {
+  @override
+  ({VoiceChannel channel, bool muted, bool deafened, bool locked, int volume})? get now => null;
+  @override
+  Listenable get changes => this;
+  @override
+  void setMuted(bool on) {}
+  @override
+  void setDeafened(bool on) {}
+  @override
+  void setVolume(int percent) {}
+  @override
+  Future<void> leave() async {}
+  @override
+  Future<void> join(VoiceChannel channel) async {}
 }

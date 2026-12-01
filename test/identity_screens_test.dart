@@ -145,4 +145,15 @@ void main() {
     expect(copied, [did]);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('a stranger\'s card with nothing known beyond the name has no empty panel under it (GMFB-82)', (tester) async {
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, Builder(builder: (context) => GestureDetector(onTap: () => showProfile(context, ProfileSubject.ghost(id: 'b' * 32, name: 'Sam')), child: const Text('open'))), AppState());
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('profile-name')), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-panel')), findsNothing, reason: 'no about, badges, key or links: no panel at all');
+    expect(find.byKey(const ValueKey('profile-status')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

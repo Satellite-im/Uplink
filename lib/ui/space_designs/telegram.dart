@@ -181,27 +181,48 @@ class _VoicePanel extends StatefulWidget {
 class _VoicePanelState extends State<_VoicePanel> {
   bool _menu = false;
 
+  /// The menu is laid over the whole window, not inside the panel (GMFB-78: with the chat under the call, the panel's
+  /// edge cut the menu off at the bottom), at the panel's top right corner as before.
+  final _portal = OverlayPortalController();
+  final _corner = LayerLink();
+
+  void _toggle(bool open) {
+    setState(() => _menu = open);
+    open ? _portal.show() : _portal.hide();
+  }
+
   @override
   Widget build(BuildContext context) {
     final call = widget.call;
+    final t = context.tokens;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     Widget narrow(Widget child) => widget.maxWidth == null ? child : Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: widget.maxWidth!), child: child));
-    return Stack(children: [
-      Column(children: [
-        _Header(call: call, onMenu: () => setState(() => _menu = !_menu), menuOpen: _menu),
-        // The people keep to the middle; with video on, the videos take the panel's whole width (GMFB-58), so the
-        // people narrow themselves (_People).
-        Expanded(child: _People(call: call, compact: widget.compact, maxWidth: widget.maxWidth)),
-        narrow(_Controls(call: call, chatOpen: widget.chatOpen, onChat: widget.onChat, bottom: widget.bottom)),
-      ]),
-      if (_menu) ...[
-        Positioned.fill(child: GestureDetector(onTap: () => setState(() => _menu = false), child: const ColoredBox(color: Color(0x00000000)))),
-        PositionedDirectional(
-          top: 58,
-          end: context.tokens.space(3),
-          child: _Menu(call: call, close: () => setState(() => _menu = false)),
+    return OverlayPortal(
+      controller: _portal,
+      overlayLocation: OverlayChildLocation.rootOverlay,
+      overlayChildBuilder: (context) => Stack(children: [
+        // A press anywhere else puts it away.
+        Positioned.fill(child: GestureDetector(key: const ValueKey('tg-menu-away'), behavior: HitTestBehavior.opaque, onTap: () => _toggle(false), child: const ColoredBox(color: Color(0x00000000)))),
+        CompositedTransformFollower(
+          link: _corner,
+          showWhenUnlinked: false,
+          targetAnchor: rtl ? Alignment.topLeft : Alignment.topRight,
+          followerAnchor: rtl ? Alignment.topLeft : Alignment.topRight,
+          offset: Offset(rtl ? t.space(3) : -t.space(3), 58),
+          child: Align(alignment: rtl ? Alignment.topLeft : Alignment.topRight, widthFactor: 1, heightFactor: 1, child: _Menu(call: call, close: () => _toggle(false))),
         ),
-      ],
-    ]);
+      ]),
+      child: CompositedTransformTarget(
+        link: _corner,
+        child: Column(children: [
+          _Header(call: call, onMenu: () => _toggle(!_menu), menuOpen: _menu),
+          // The people keep to the middle; with video on, the videos take the panel's whole width (GMFB-58), so the
+          // people narrow themselves (_People).
+          Expanded(child: _People(call: call, compact: widget.compact, maxWidth: widget.maxWidth)),
+          narrow(_Controls(call: call, chatOpen: widget.chatOpen, onChat: widget.onChat, bottom: widget.bottom)),
+        ]),
+      ),
+    );
   }
 }
 

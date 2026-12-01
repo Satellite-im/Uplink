@@ -453,12 +453,12 @@ void main() {
 
       await shoot('6-waiting', paired(null), dark: dark);
       expect(find.textContaining('Waiting for your phone'), findsOneWidget);
-      expect(find.textContaining('is ready to install'), findsNothing);
+      expect(find.text('Relaunch now'), findsNothing);
       // The pane with nothing open, as a picture (build/themes/pane-logo): the logo over its words.
       await filmShown(tester, find.descendant(of: find.byKey(const ValueKey('shell-pane')), matching: find.byType(RawImage)));
       (await Drawn.of(tester, find.byType(DesktopApp).evaluate().single)).keep('build/themes/pane-logo/mac-${dark ? 'dark' : 'light'}.png');
 
-      // A newer version is in place beside this one: the banner the phone has says so over the page, and Update now
+      // A newer version is in place beside this one: the banner the phone has says so over the page, and Relaunch now
       // swaps it in and opens it (Matt: "bring the same update banner we have on mobile to the desktop app").
       final mac = _Mac();
       final ready = MacUpdates.standing(
@@ -471,15 +471,15 @@ void main() {
       // In the sidebar, above its title and search field, as wide as the list and no wider (Matt, 2026-11-14: "the
       // banner shows up in the middle of the page instead of in the sidebar", then "move the update banner ... to show
       // at the top of the sidebar above where it says messages"); in a column that narrow the app's name is left out.
-      expect(find.text('0.7.0 is ready to install'), findsOneWidget);
-      expect(tester.getRect(find.text('Update now')).right, lessThan(390), reason: 'in the sidebar, at most 380 wide');
-      expect(tester.getRect(find.text('0.7.0 is ready to install')).bottom, lessThan(tester.getRect(find.byType(GlacierSearchField).first).top));
-      await tester.tap(find.text('Update now'));
+      expect(find.text('0.7.0 is ready'), findsOneWidget);
+      expect(tester.getRect(find.text('Relaunch now')).right, lessThan(390), reason: 'in the sidebar, at most 380 wide');
+      expect(tester.getRect(find.text('0.7.0 is ready')).bottom, lessThan(tester.getRect(find.byType(GlacierSearchField).first).top));
+      await tester.tap(find.text('Relaunch now'));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       expect(mac.restarts, 1);
       expect(find.text('Installing 0.7.0…'), findsOneWidget);
-      expect(find.text('Update now'), findsNothing);
+      expect(find.text('Relaunch now'), findsNothing);
       // And in Settings: where the updates stand, and a look for one when asked.
       final idle = MacUpdates.standing(installed: const InstalledMac(version: '0.6.2', build: 456601, dir: '/tmp/none'), phase: MacUpdatePhase.idle, host: mac);
       await shoot('8-settings-updates', paired('local'), dark: dark, updates: idle, then: () async {

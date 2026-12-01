@@ -78,6 +78,35 @@ void main() {
     semantics.dispose();
   });
 
+  // GMFB-78: the call in a short box over the chat (a computer's call with the chat under it): its menu draws past the
+  // call's own edge, over what is under it, and every row of it is there to press.
+  testWidgets('the header menu is not cut off by a short call: it lies over what is under the call', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    final log = <String>[];
+    const callHeight = 250.0;
+    await h.shoot(
+      tester,
+      Column(children: [
+        SizedBox(height: callHeight, child: ClipRect(child: TelegramCall(call: h.call(log: log, withChat: false)))),
+        const Expanded(child: ColoredBox(color: Color(0xFF223344), child: SizedBox.expand())),
+      ]),
+      'space-telegram-menu-short',
+      size: SpaceHarness.computer,
+    );
+    await tester.tap(find.bySemanticsLabel('More: invite, devices, settings, leave').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    // The menu's own Leave, its last row, is wholly under the call's edge: the call's Leave button comes first.
+    final leave = find.bySemanticsLabel(RegExp('^Leave')).last;
+    expect(tester.getRect(leave).top, greaterThan(callHeight), reason: 'the menu reaches past the call');
+    await tester.tap(leave);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(log, ['leave']);
+    await tester.pumpWidget(const SizedBox());
+    semantics.dispose();
+  });
+
   // GMFB-49 (Kevin: "muting should be split in communities"): which mute it is, on each person's row.
   testWidgets('muted for everyone, muted for you and muted are told apart; a locked microphone says why when pressed', (tester) async {
     final h = await SpaceHarness.load(tester);

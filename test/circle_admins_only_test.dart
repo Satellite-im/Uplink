@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:ghost_messaging/main.dart' show InkOverrides, ghostTypography;
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/ui/circles/circle_list.dart';
+import 'package:ghost_messaging/ui/circles/circle_screen.dart' show showCircleSpaceMenu;
 import 'package:ghost_messaging/ui/circles/circle_settings.dart';
 import 'package:ghost_messaging/ui/circles/circle_view.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
@@ -307,6 +309,73 @@ void main() {
       await until(tester, () => !on());
       expect(on(), isFalse);
       expect(tester.takeException(), isNull);
+    });
+
+    // Matt, 2026-12-01: "how do i make a voice chat private? add a small settings page available for each kind of space
+    // make it accessable via the press and hold / right click menu".
+    testWidgets('a space\'s menu, by press and hold or a right click, opens its own settings; a voice space\'s has its call made private there', (tester) async {
+      keys();
+      final h = await SpaceHarness.load(tester);
+      sheet = (await tester.runAsync(() => loadTokenSheet(more: const ['assets/css/ink.css', 'assets/css/app.css'])))!;
+      installSettingsStyles(sheet);
+      final c = await join(tester, owner);
+      final list = Builder(
+        builder: (context) => Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final s in [general, lounge])
+            CircleSpaceTile(
+              space: CircleSpaceView(space: c.space(s.seed)!, channel: c.channelOf(s)),
+              onPress: () {},
+              onLongPress: () => showCircleSpaceMenu(context, Circles.instance.bySeed(c.seed)!, CircleSpaceView(space: Circles.instance.bySeed(c.seed)!.space(s.seed)!, channel: c.channelOf(s))),
+            ),
+        ]),
+      );
+      await pump(tester, GhostPage(title: 'Public', body: list), size: const Size(412, 860), key: 'menu');
+      // A right click opens the menu as a press and hold does.
+      await tester.tap(find.byKey(ValueKey('circle-space-${lounge.seed}')), buttons: kSecondaryButton);
+      await settle(tester);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Make the call private, and more'), findsOneWidget);
+      await tap(tester, find.text('Settings'));
+      expect(find.byKey(const ValueKey('space-settings-head')), findsOneWidget);
+      expect(find.byKey(const ValueKey('space-settings-call')), findsOneWidget);
+      expect(find.byKey(const ValueKey('space-admins-only')), findsOneWidget);
+      expect(find.byKey(const ValueKey('space-settings-chat')), findsOneWidget);
+      if (autoUpdateGoldenFiles) await h.again(tester, 'space-settings-voice');
+      bool on() => Circles.instance.bySeed(c.seed)!.space(lounge.seed)!.adminsOnly;
+      await tap(tester, find.descendant(of: find.byKey(const ValueKey('space-admins-only')), matching: find.byType(GlacierSwitch)));
+      await until(tester, on);
+      expect(on(), isTrue, reason: 'made private from its own page');
+      expect(find.byKey(const ValueKey('space-settings-locked')), findsOneWidget, reason: 'its lock shown by its name');
+      if (autoUpdateGoldenFiles) await h.again(tester, 'space-settings-voice-private');
+      // Its permissions by role, a page of their own.
+      await tap(tester, find.byKey(const ValueKey('space-settings-perms')));
+      expect(find.byKey(const ValueKey('space-perm-role-@')), findsOneWidget);
+      expect(find.byKey(const ValueKey('space-rename')), findsNothing, reason: 'its permissions alone there');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a text space\'s own settings have its chat and no call; press and hold opens them too', (tester) async {
+      keys();
+      await SpaceHarness.load(tester);
+      sheet = (await tester.runAsync(() => loadTokenSheet(more: const ['assets/css/ink.css', 'assets/css/app.css'])))!;
+      installSettingsStyles(sheet);
+      final c = await join(tester, owner);
+      final tile = Builder(
+        builder: (context) => CircleSpaceTile(
+          space: CircleSpaceView(space: c.space(general.seed)!, channel: c.channelOf(general)),
+          onPress: () {},
+          onLongPress: () => showCircleSpaceMenu(context, c, CircleSpaceView(space: c.space(general.seed)!, channel: c.channelOf(general))),
+        ),
+      );
+      await pump(tester, GhostPage(title: 'Public', body: tile), size: const Size(412, 860), key: 'text');
+      await tester.longPress(find.byKey(ValueKey('circle-space-${general.seed}')));
+      await settle(tester);
+      await tap(tester, find.text('Settings'));
+      expect(find.byKey(const ValueKey('space-settings-head')), findsOneWidget);
+      expect(find.byKey(const ValueKey('space-settings-call')), findsNothing);
+      expect(find.byKey(const ValueKey('space-admins-only')), findsNothing);
+      expect(find.byKey(const ValueKey('space-read-only')), findsOneWidget);
+      expect(find.byKey(const ValueKey('space-slow')), findsOneWidget);
     });
 
     testWidgets('a text space has no such switch', (tester) async {

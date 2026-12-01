@@ -6,7 +6,7 @@ library;
 
 import 'dart:async';
 
-import 'circle_settings.dart' show openCircleSettingsFull;
+import 'circle_settings.dart' show SpaceSettingsPage, openCircleSettingsFull;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -279,13 +279,18 @@ void showCircleMenu(BuildContext context, Circle c) {
   ]);
 }
 
-/// A space's menu in a circle: open, and for whoever may change the circle, rename, heading, kind, arrange and delete.
+/// A space's menu in a circle: open, and for whoever may change the circle, its settings, rename, heading, kind,
+/// arrange and delete.
 void showCircleSpaceMenu(BuildContext context, Circle c, CircleSpaceView s) {
   final circles = Circles.instance;
   final canEdit = circles.can(c, CirclePerm.spaces);
   final host = s.space.blendHost;
   showChoices(context, title: '${s.name} · ${s.blend ? 'Blend' : spaceKindTitle(s.kind)}', choices: [
     Choice('Open', spaceKindIcon(s.kind), () => openCircleSpace(context, s.channel)),
+    // Its own settings page (Matt, 2026-12-01: "add a small settings page available for each kind of space make it
+    // accessable via the press and hold / right click menu"): Admins only, to make a call private, is there.
+    if (canEdit && (!s.space.isBlend || host != null))
+      Choice('Settings', Lucide.settings, () => push<void>(context, (_) => SpaceSettingsPage(seed: c.seed, spaceSeed: s.seed)), hint: s.kind.hasVoice ? 'Make the call private, and more' : null),
     // A space this circle has opened to blend: one more circle invited (lib/ui/circles/blend_invite.dart), by a press
     // on one of this device's other circles, to a friend, or as a link.
     if (canEdit && host != null && host.roomForMore)

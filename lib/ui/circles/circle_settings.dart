@@ -1130,14 +1130,196 @@ String _rankWords(CircleManifest m, String roleId) {
 
 // --- a space's permissions ------------------------------------------------------------------------------------------
 
+/// A space's own settings (Matt, 2026-12-01: "how do i make a voice chat private? add a small settings page available
+/// for each kind of space make it accessable via the press and hold / right click menu"): opened from its menu in the
+/// circle's list (showCircleSpaceMenu), for whoever may manage the circle's spaces. What it is (name, kind, heading),
+/// then what fits its kind: Call for a voice or open space, where Admins only makes it private (only the owner and admins
+/// join, everyone else sees it locked), and Chat (slow mode, read-only) for every kind, files' without read-only.
+/// Then its permissions by role, and Delete.
+class SpaceSettingsPage extends StatelessWidget {
+  const SpaceSettingsPage({super.key, required this.seed, required this.spaceSeed});
+
+  /// The circle's seed and the space's.
+  final String seed;
+  final String spaceSeed;
+
+  @override
+  Widget build(BuildContext context) {
+    final circles = Circles.instance;
+    return ListenableBuilder(
+      listenable: circles,
+      builder: (context, _) {
+        final c = circles.bySeed(seed);
+        final s = c?.space(spaceSeed);
+        if (c == null || s == null) return GhostPage(title: 'Space settings', body: const Center(child: Tr('This space is gone.')));
+        final t = context.tokens;
+        final rows = _spaceRows(context, c, s);
+        final edit = circles.can(c, CirclePerm.spaces);
+        final gap = SizedBox(height: t.space(6));
+        return GhostPage(
+          title: 'Space settings',
+          body: _Scroll(hue: 'amber', children: [
+            // Which space, and what kind of space it is.
+            Container(
+              key: const ValueKey('space-settings-head'),
+              padding: EdgeInsets.all(t.space(4)),
+              decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.radius('xl'))),
+              child: Row(children: [
+                Container(
+                  width: t.lenOf('2.75rem'),
+                  height: t.lenOf('2.75rem'),
+                  decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('lg'))),
+                  child: Center(child: AppIcon(spaceKindIcon(s.kind), size: 22)),
+                ),
+                SizedBox(width: t.space(3)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: t.color('app-ink')))),
+                      if (s.adminsOnly) ...[SizedBox(width: t.space(1) + 2), AppIcon(Lucide.lock, key: const ValueKey('space-settings-locked'), size: 15, color: t.color('app-ink-3'))],
+                    ]),
+                    Text('${spaceKindTitle(s.kind)} · ${spaceKindBlurb(s.kind)}', maxLines: 2, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'), height: 1.35)),
+                  ]),
+                ),
+              ]),
+            ),
+            gap,
+            PaneSection(title: 'Space', children: [rows.name, rows.kind, rows.heading]),
+            if (rows.adminsOnly != null) ...[
+              gap,
+              PaneSection(
+                key: const ValueKey('space-settings-call'),
+                title: 'Call',
+                description: const Tr('Make the call private: with Admins only on, only the circle\'s owner and admins can join it.'),
+                children: [rows.adminsOnly!],
+              ),
+            ],
+            gap,
+            PaneSection(key: const ValueKey('space-settings-chat'), title: 'Chat', children: [rows.slow, ?rows.readOnly]),
+            gap,
+            PaneSection(children: [
+              SettingRow(
+                key: const ValueKey('space-settings-perms'),
+                icon: AppIcon(Lucide.shieldCheck, size: 18),
+                label: 'Permissions',
+                hint: const Tr('What each role may do in this space'),
+                onPress: () => push<void>(
+                  context,
+                  (_) => GhostPage(
+                    title: 'Permissions',
+                    body: _SpacePermissions(key: ValueKey('space-perms-$spaceSeed'), circle: c, spaceSeed: spaceSeed, full: false, onGone: () => Navigator.of(context).maybePop()),
+                  ),
+                ),
+              ),
+              if (edit) SettingRow(key: const ValueKey('space-settings-delete'), icon: AppIcon(Lucide.trash2, size: 18), label: 'Delete space', onPress: () => confirmRemoveCircleSpace(context, c, s)),
+            ]),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// The rows that say what a space is and how it behaves, each where it fits the space's kind (null where it doesn't):
+/// its name, kind and heading; slow mode and read-only for its chat; and Admins only for its call. The circle's settings
+/// list them together on a space's page; a space's own settings (SpaceSettingsPage) group them by what they're for.
+({Widget name, Widget kind, Widget heading, Widget slow, Widget? readOnly, Widget? adminsOnly}) _spaceRows(BuildContext context, Circle c, CircleSpace s) {
+  final circles = Circles.instance;
+  final m = c.manifest;
+  final edit = circles.can(c, CirclePerm.spaces);
+  return (
+    name:
+        SettingRow(key: const ValueKey('space-rename'), icon: AppIcon(Lucide.pencil, size: 18), label: 'Name', value: Text(s.name), onPress: edit ? () => askCircleWords(context, title: 'Rename ${s.name}', initial: s.name, then: (n) => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, name: n)) : null),
+    kind:
+        SettingRow(
+          key: const ValueKey('space-kind'),
+          icon: AppIcon(spaceKindIcon(s.kind), size: 18),
+          label: 'Kind',
+          value: Text(spaceKindTitle(s.kind)),
+          onPress: edit
+              ? () => showChoices(context, title: 'What kind of space is ${s.name}?', choices: [
+                    for (final k in spaceKindsOffered)
+                      if (k != s.kind) Choice('Make it ${spaceKindTitle(k).toLowerCase()}', spaceKindIcon(k), () => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, kind: k), hint: spaceKindBlurb(k)),
+                  ])
+              : null,
+        ),
+    heading:
+        SettingRow(
+          key: const ValueKey('space-heading'),
+          icon: AppIcon(Lucide.listTree, size: 18),
+          label: 'Heading',
+          value: Text(s.section ?? 'None'),
+          onPress: edit ? () => askCircleWords(context, title: 'Heading for ${s.name}', initial: s.section ?? '', hint: 'Spaces with the same heading are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty)) : null,
+        ),
+    slow:
+        // Each person may write once in so long (Matt, 2026-11-19: "add ... slow mode"); not those who manage spaces.
+        SettingRow(
+          key: const ValueKey('space-slow'),
+          icon: AppIcon(Lucide.hourglass, size: 18),
+          label: 'Slow mode',
+          hint: const Tr('How long each person waits between messages here. Those who manage spaces don\'t wait.'),
+          value: Text(slowModeLabel(slowModeOf(s))),
+          onPress: edit
+              ? () => showChoices(context, title: 'Slow mode in ${s.name}', choices: [
+                    for (final secs in slowModeChoices)
+                      Choice(secs == 0 ? 'Off' : 'One message every ${slowModeLabel(secs)}', secs == slowModeOf(s) ? Lucide.check : Lucide.hourglass, () => circles.setSlowMode(circles.bySeed(c.seed) ?? c, s.seed, secs)),
+                  ])
+              : null,
+        ),
+        // Only the owner and admins write here (Matt, 2026-11-20: "read only channels for system messages and admin /
+        // moderation announcements"); the relay holds everyone else to it too (lib/circles/welcome.dart).
+    readOnly: !(s.kind != SpaceKind.files && !s.isBlend)
+        ? null
+        :
+          SettingRow(
+            key: const ValueKey('space-read-only'),
+            icon: AppIcon(Lucide.lock, size: 18),
+            label: 'Read-only',
+            hint: Text(m.systemSpace == s.seed ? 'The circle\'s system messages are written here. Only the owner and admins can post.' : 'Only the owner and admins can post here: announcements, rules. Everyone else reads.'),
+            control: GlacierSwitch(
+              checked: readOnlyOf(s),
+              disabled: !edit,
+              ariaLabel: 'Read-only',
+              onCheckedChange: (on) async {
+                final ok = await circles.setReadOnly(circles.bySeed(c.seed) ?? c, s.seed, on);
+                if (!ok && context.mounted) toast(context, 'Couldn\'t change ${s.name}', tone: GlacierToastTone.danger);
+              },
+            ),
+          ),
+        // Only the owner and admins come into its call (Matt, 2026-12-01: "a voice channel in the public server that only
+        // admins can get in"); everyone else sees it with a lock by its name.
+    adminsOnly: !(s.kind.hasVoice && !s.isBlend)
+        ? null
+        :
+          SettingRow(
+            key: const ValueKey('space-admins-only'),
+            icon: AppIcon(Lucide.shieldCheck, size: 18),
+            label: 'Admins only',
+            hint: const Text('Only the owner and admins can join the call. Everyone else sees it with a lock.'),
+            control: GlacierSwitch(
+              checked: s.adminsOnly,
+              disabled: !edit,
+              ariaLabel: 'Admins only',
+              onCheckedChange: (on) async {
+                final ok = await circles.setAdminsOnly(circles.bySeed(c.seed) ?? c, s.seed, on);
+                if (!ok && context.mounted) toast(context, 'Couldn\'t change ${s.name}', tone: GlacierToastTone.danger);
+              },
+            ),
+          ),
+  );
+}
+
 /// A space: its name, kind and heading, and its Permissions, as Discord's channel overrides (Matt, 2026-11-18: "tri
 /// toggles for permissions"): pick everyone or a role, then for each permission a space of its kind has, Deny, As the
 /// circle says, or Allow. A role at or above this install's own highest is shown, not changed.
 class _SpacePermissions extends StatefulWidget {
-  const _SpacePermissions({super.key, required this.circle, required this.spaceSeed, required this.onGone});
+  const _SpacePermissions({super.key, required this.circle, required this.spaceSeed, required this.onGone, this.full = true});
   final Circle circle;
   final String spaceSeed;
   final VoidCallback onGone;
+
+  /// The whole of a space's page; false for its permissions alone (opened from SpaceSettingsPage, which has the rest).
+  final bool full;
 
   @override
   State<_SpacePermissions> createState() => _SpacePermissionsState();
@@ -1168,83 +1350,22 @@ class _SpacePermissionsState extends State<_SpacePermissions> {
     // What the circle alone gives, before this space says anything: everyone's for @everyone, and with the role's too.
     final circleGives = everyone ? m.everyone : {...m.everyone, ...role!.perms};
 
+    final rows = _spaceRows(context, c, s);
     return _Scroll(hue: 'amber', children: [
+      if (widget.full) ...[
       PaneSection(title: 'Space', children: [
-        SettingRow(key: const ValueKey('space-rename'), icon: AppIcon(Lucide.pencil, size: 18), label: 'Name', value: Text(s.name), onPress: edit ? () => askCircleWords(context, title: 'Rename ${s.name}', initial: s.name, then: (n) => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, name: n)) : null),
-        SettingRow(
-          key: const ValueKey('space-kind'),
-          icon: AppIcon(spaceKindIcon(s.kind), size: 18),
-          label: 'Kind',
-          value: Text(spaceKindTitle(s.kind)),
-          onPress: edit
-              ? () => showChoices(context, title: 'What kind of space is ${s.name}?', choices: [
-                    for (final k in spaceKindsOffered)
-                      if (k != s.kind) Choice('Make it ${spaceKindTitle(k).toLowerCase()}', spaceKindIcon(k), () => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, kind: k), hint: spaceKindBlurb(k)),
-                  ])
-              : null,
-        ),
-        SettingRow(
-          key: const ValueKey('space-heading'),
-          icon: AppIcon(Lucide.listTree, size: 18),
-          label: 'Heading',
-          value: Text(s.section ?? 'None'),
-          onPress: edit ? () => askCircleWords(context, title: 'Heading for ${s.name}', initial: s.section ?? '', hint: 'Spaces with the same heading are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty)) : null,
-        ),
-        // Each person may write once in so long (Matt, 2026-11-19: "add ... slow mode"); not those who manage spaces.
-        SettingRow(
-          key: const ValueKey('space-slow'),
-          icon: AppIcon(Lucide.hourglass, size: 18),
-          label: 'Slow mode',
-          hint: const Tr('How long each person waits between messages here. Those who manage spaces don\'t wait.'),
-          value: Text(slowModeLabel(slowModeOf(s))),
-          onPress: edit
-              ? () => showChoices(context, title: 'Slow mode in ${s.name}', choices: [
-                    for (final secs in slowModeChoices)
-                      Choice(secs == 0 ? 'Off' : 'One message every ${slowModeLabel(secs)}', secs == slowModeOf(s) ? Lucide.check : Lucide.hourglass, () => circles.setSlowMode(circles.bySeed(c.seed) ?? c, s.seed, secs)),
-                  ])
-              : null,
-        ),
-        // Only the owner and admins write here (Matt, 2026-11-20: "read only channels for system messages and admin /
-        // moderation announcements"); the relay holds everyone else to it too (lib/circles/welcome.dart).
-        if (s.kind != SpaceKind.files && !s.isBlend)
-          SettingRow(
-            key: const ValueKey('space-read-only'),
-            icon: AppIcon(Lucide.lock, size: 18),
-            label: 'Read-only',
-            hint: Text(m.systemSpace == s.seed ? 'The circle\'s system messages are written here. Only the owner and admins can post.' : 'Only the owner and admins can post here: announcements, rules. Everyone else reads.'),
-            control: GlacierSwitch(
-              checked: readOnlyOf(s),
-              disabled: !edit,
-              ariaLabel: 'Read-only',
-              onCheckedChange: (on) async {
-                final ok = await circles.setReadOnly(circles.bySeed(c.seed) ?? c, s.seed, on);
-                if (!ok && context.mounted) toast(context, 'Couldn\'t change ${s.name}', tone: GlacierToastTone.danger);
-              },
-            ),
-          ),
-        // Only the owner and admins come into its call (Matt, 2026-12-01: "a voice channel in the public server that only
-        // admins can get in"); everyone else sees it with a lock by its name.
-        if (s.kind.hasVoice && !s.isBlend)
-          SettingRow(
-            key: const ValueKey('space-admins-only'),
-            icon: AppIcon(Lucide.shieldCheck, size: 18),
-            label: 'Admins only',
-            hint: const Text('Only the owner and admins can join the call. Everyone else sees it with a lock.'),
-            control: GlacierSwitch(
-              checked: s.adminsOnly,
-              disabled: !edit,
-              ariaLabel: 'Admins only',
-              onCheckedChange: (on) async {
-                final ok = await circles.setAdminsOnly(circles.bySeed(c.seed) ?? c, s.seed, on);
-                if (!ok && context.mounted) toast(context, 'Couldn\'t change ${s.name}', tone: GlacierToastTone.danger);
-              },
-            ),
-          ),
+        rows.name,
+        rows.kind,
+        rows.heading,
+        rows.slow,
+        ?rows.readOnly,
+        ?rows.adminsOnly,
       ]),
       gap,
       // Shared with other circles, or to be (Matt, 2026-11-29: blends; lib/circles/blend.dart).
       BlendSection(circle: c, space: s),
       gap,
+      ],
       PaneSection(
         title: 'Permissions',
         description: const Tr('What each role may do in this space: the cross takes a permission away here, the slash leaves it as the circle says, and the tick gives it. A role\'s word outweighs everyone\'s.'),
@@ -1282,7 +1403,7 @@ class _SpacePermissionsState extends State<_SpacePermissions> {
         ],
       ),
       if (why != null) ...[SizedBox(height: t.space(2)), SettingsFootnote(child: Text(why))],
-      if (edit) ...[
+      if (edit && widget.full) ...[
         gap,
         PaneSection(children: [
           SettingRow(key: const ValueKey('space-delete'), icon: AppIcon(Lucide.trash2, size: 18), label: 'Delete space', onPress: () => confirmRemoveCircleSpace(context, c, s)),

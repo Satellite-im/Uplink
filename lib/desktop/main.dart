@@ -28,6 +28,7 @@ import '../sms.dart';
 import '../ui/app_lock_ui.dart' show AppLockGate;
 import '../ui/call_mini.dart' show CallMiniFrame;
 import '../ui/call_moved_note.dart';
+import '../ui/remote_call_ui.dart';
 import '../ui/files_space/share_in.dart';
 import '../ui/performance_row.dart';
 import '../ui/window_chrome.dart';
@@ -384,7 +385,7 @@ class _DesktopAppState extends State<DesktopApp> {
   /// [pages] as they are: a call being recorded shows in its banner over the call, whose Mixer opens the tracks full
   /// screen (lib/ui/recording_float.dart); nothing floats over the pages but the note that a call moved to another
   /// of the person's devices (lib/ui/call_moved_note.dart, GMFB-50).
-  Widget _recorded(Widget pages) => CallMovedNote(child: pages);
+  Widget _recorded(Widget pages) => CallMovedNote(child: RemoteCallNote(navigator: _navigator, child: pages));
 
   @override
   void initState() {

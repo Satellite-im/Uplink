@@ -482,7 +482,7 @@ class _OpenSpaceViewState extends State<OpenSpaceView> with SingleTickerProvider
 
                         final has = _saying.text.trim().isNotEmpty;
                         final buttons = composerButtons(t, hasSomething: has, onAttach: null, onSticker: null, onRecord: null, onSend: has ? say : null);
-                        return ComposerBox(
+                        return ComposerBox(carriesUpdate: true, 
                           key: const ValueKey('open-say'),
                           flush: true,
                           typing: has,

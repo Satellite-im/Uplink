@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.86', '2026-12-01', [
+    'Space settings: press and hold a space in a circle, or right-click it, for its own settings. Turn on Admins only there to make a voice space\'s call private.',
+    'Remote control: in a call on one of your devices, the others show which device it\'s on and can mute, deafen, set its volume, leave, or switch the call to themselves.',
+    'Updates: Uplink fetches new versions by itself and says when one is ready, with Relaunch now. On a computer it shows over the box you write in.',
+  ]),
   ReleaseNotes('0.12.85', '2026-12-01', [
     'Shop: a featured piece at the top, a chip for each kind and one for what is yours, and every piece playing as it would on you. Spend your Stardust there.',
     'Profile picture borders now play for good, and show round your picture by your messages in a space\'s chat.',

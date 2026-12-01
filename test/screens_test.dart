@@ -344,7 +344,8 @@ void _answerChannel() {
         ];
       case 'update':
         return _updateWaiting
-            ? {'phase': 'available', 'current': '0.6.1', 'available': '0.6.2', 'auto': true, 'canInstall': true, 'source': 'https://gogho.st'}
+            // Automatic updates off, so the card says it is out (with them on, nothing shows until it is down).
+            ? {'phase': 'available', 'current': '0.6.1', 'available': '0.6.2', 'auto': false, 'canInstall': true, 'source': 'https://gogho.st'}
             : {'phase': 'idle', 'current': '0.6.1', 'auto': true, 'canInstall': true, 'source': 'https://gogho.st'};
       case 'ownNumber':
         return '+15551239999';

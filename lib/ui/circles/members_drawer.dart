@@ -16,6 +16,9 @@ import 'package:glacier/glacier.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../circles/circles.dart';
+import '../../friends/buddies.dart';
+import '../../me/me.dart';
+import '../../me/pictures.dart' show ProfilePictures;
 import '../../kit/semantic_colors.dart';
 import '../../kit/settings_type.dart';
 import '../../l10n/words.dart';
@@ -23,6 +26,8 @@ import '../../voice/channels.dart' show Voice;
 import '../dialup/bevel.dart';
 import '../verified_badge.dart';
 import '../drawer_head.dart';
+import '../flat_line.dart' show pictureOfSpace;
+import '../hangout_screen.dart' show SpacePicture;
 import '../ripple_avatar.dart';
 import 'circle_face.dart';
 import 'circle_invite.dart';
@@ -273,8 +278,9 @@ class CircleMemberRow extends StatelessWidget {
               width: face,
               height: face,
               child: Stack(clipBehavior: Clip.none, children: [
-                // Your face from your own name, as a space's members list draws it.
-                ExcludeSemantics(child: RippleAvatar(name: p.me ? youFaceName() : p.name, level: 0, size: face)),
+                // Their picture where this device has it or a space they are in can give it, else their initial; your
+                // face from your own name, as a space's members list draws it.
+                ExcludeSemantics(child: CircleMemberFace(person: p, size: face)),
                 PositionedDirectional(
                   end: -2,
                   bottom: -2,
@@ -360,6 +366,32 @@ class CircleMembersAside extends StatelessWidget {
       // On a dark look, the page's own black rather than a grey (Matt, 2026-11-30: "keep the members aside with the black
       // background on dark mode instead of the gray background"); on a light one, the paper a shade off the page.
       child: bevel ? Bevel(child: body) : ColoredBox(key: const ValueKey('circle-members-aside'), color: t.color(t.isDark ? 'glacier-bg' : 'app-paper-2'), child: body),
+    );
+  }
+}
+
+/// A member's face in the list (GMFB-80: everyone was their initial): your own picture for you, a friend's as they
+/// sent it, else theirs as this device keeps it, a space they are in now asked for it where they say they have one
+/// (SpacePicture, as their messages there draw it); their initial where none is had.
+class CircleMemberFace extends StatelessWidget {
+  const CircleMemberFace({super.key, required this.person, required this.size});
+  final CirclePerson person;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = person;
+    Widget face(String? picture) => RippleAvatar(name: p.me ? youFaceName() : p.name, level: 0, size: size, child: pictureOfSpace(context, picture, size));
+    return ListenableBuilder(
+      listenable: Listenable.merge([Me.instance, ProfilePictures.instance, Buddies.instance]),
+      builder: (context, _) {
+        if (p.me) return face(Me.instance.pictureSharp);
+        final friend = Buddies.instance.byId(p.id)?.picture ?? '';
+        if (friend.isNotEmpty) return face(friend);
+        final room = p.room;
+        if (room != null) return SpacePicture(room: room, id: p.id, builder: (context, picture) => face(picture));
+        return face(ProfilePictures.instance.of(p.id));
+      },
     );
   }
 }

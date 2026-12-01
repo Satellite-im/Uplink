@@ -33,6 +33,21 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A space's own settings** (0.12.86, 2026-12-01; Matt: "how do i make a voice chat private? add a small settings page
+  available for each kind of space make it accessable via the press and hold / right click menu").
+  `SpaceSettingsPage` (lib/ui/circles/circle_settings.dart), opened by Settings in a space's menu
+  (`showCircleSpaceMenu`, press and hold or right click) for whoever may manage spaces: the space and its kind, then
+  Space (name, kind, heading), Call for a voice or open space (Admins only: the call private), Chat (slow mode,
+  read-only but in Files), its permissions by role on a page of their own (`_SpacePermissions(full: false)`), and
+  Delete. The rows are shared with the circle settings' space page (`_spaceRows`). Tests: circle_admins_only_test.
+- **Updates told once they are down** (0.12.86; Matt: "also download the update automatically so the banner just says
+  \"relaunch now\""). Both apps already fetched updates by themselves where automatic updates are on; `updateWords`
+  (lib/ui/update_banner.dart) now says nothing while they do, then "is ready" with Relaunch now (the list's card too);
+  "is out" with Update now only where it won't fetch itself. Android: an update found before a restart and not yet
+  whole is fetched again as the app starts (Updater.restore). Tests: update_tab_test, screens_test, desk_screens_test.
+- **Remote control of a call** (GMFB-67) and **the update tab over the compose box** (0.12.86; the Android session's,
+  its own record).
+
 - **The shop as a marketplace, decorations for good and in chats, and a Linux fix from iltumio** (0.12.85, 2026-12-01;
   Matt: "the profile picture effect should remain indefinitely, also show it on chats. Lastly please rework the store to
   be more like a marketplace", then "merge the pull request from iltumio and roll it into this release and give him 170

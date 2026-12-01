@@ -608,7 +608,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                   EmojiSuggestions(suggester: _shortcodes),
                   if (_files.isNotEmpty) _FilesStrip(files: _files, onRemove: (f) => setState(() => _files.remove(f))),
                   ScheduledStrip(to: schedule),
-                  ComposerBox(
+                  ComposerBox(carriesUpdate: true, 
                   typing: _text.text.isNotEmpty,
                   plus: buttons.plus,
                   ends: buttons.ends,
