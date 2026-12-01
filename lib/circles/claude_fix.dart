@@ -107,8 +107,13 @@ class ClaudeFixer extends ChangeNotifier {
   /// The circle's Anthropic key on this computer; a test's own, or what ClaudeHost holds.
   Future<String?> Function(String seed)? keyOf;
 
-  /// Whether Claude Code said it isn't signed in.
-  static bool notSignedIn(ClaudeRunResult r) => r.out.contains('Not logged in') || r.err.contains('Not logged in');
+  /// Whether Claude Code couldn't sign in: not signed in at all, or its sign-in refused (an expired or revoked Claude
+  /// Code sign-in, "OAuth access token is invalid"; a key the API turned down). Matt, 2026-12-01, of a fix that stopped
+  /// on a stale sign-in although the circle's key was set: "I have the anthropic key set and plenty of credits".
+  static bool notSignedIn(ClaudeRunResult r) {
+    final said = '${r.out}\n${r.err}';
+    return said.contains('Not logged in') || said.contains('authentication_error') || said.contains('OAuth access token') || said.contains('Invalid API key') || said.contains('API Error: 401');
+  }
 
   /// How long one fix may run before it is stopped.
   static const most = Duration(minutes: 60);
@@ -342,16 +347,17 @@ class ClaudeFixer extends ChangeNotifier {
         });
       }
 
-      var r = await launch();
-      // Claude Code not signed in on this computer: once more, paid with the circle's Anthropic key, which this
-      // computer holds as the one answering for the circle.
+      // Paid with the circle's Anthropic key where it has one, which this computer holds as the one answering for the
+      // circle; Claude Code's own sign-in on this computer where it hasn't, or where the key is refused. (It was the
+      // other way round, and a stale Claude Code sign-in stopped a fix with the key set.)
+      final key = await (keyOf ?? ClaudeHost.instance.keyFor)(c.seed);
+      var r = await launch(env: key == null ? null : {'ANTHROPIC_API_KEY': key});
+      if (!killed && key != null && notSignedIn(r)) r = await launch();
       if (!killed && notSignedIn(r)) {
-        final key = await (keyOf ?? ClaudeHost.instance.keyFor)(c.seed);
-        if (key != null) r = await launch(env: {'ANTHROPIC_API_KEY': key});
-        if (notSignedIn(r)) {
-          await say('Claude Code isn\'t signed in on this computer, and the circle\'s key didn\'t work for it. Run claude in a terminal there and sign in with /login, then ask again.');
-          return;
-        }
+        await say(key == null
+            ? 'Claude Code couldn\'t sign in on this computer, and the circle has no Anthropic key here. Set one in Circle settings › Plugins › Claude, or run claude in a terminal and sign in with /login, then ask again.'
+            : 'The circle\'s Anthropic key was refused, and so was Claude Code\'s own sign-in on this computer. Check the key in Circle settings › Plugins › Claude, or run claude in a terminal and sign in with /login, then ask again.');
+        return;
       }
       final log = await run('git', ['-C', dir, 'log', '--oneline', '$from..HEAD'], dir).done;
       final stat = await run('git', ['-C', dir, 'diff', '--shortstat', '$from..HEAD'], dir).done;

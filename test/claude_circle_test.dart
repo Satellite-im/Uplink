@@ -555,7 +555,52 @@ void main() {
       expect(h.host.fixer!.working, isNull);
     });
 
-    test('where Claude Code isn\'t signed in on the computer, it runs again paid with the circle\'s key', () async {
+    // Matt, 2026-12-01, of a fix stopped by "OAuth access token is invalid": "I have the anthropic key set and plenty of
+    // credits".
+    test('paid with the circle\'s key first; Claude Code\'s own sign-in where the key is refused; told plainly where both are', () async {
+      final c = await circle(host: owner.id);
+      final setup = jsonEncode(ClaudeFixSetup(on: true, repo: '/code/uplink', space: general.seed).toJson());
+      Future<(List<Map<String, String>?>, Iterable<String>)> ask(Map<String, Object?> Function(Map<String, String>? env) answer, {String? withKey}) async {
+        final q = said('@claude fix the dock badge', id: 'd0d0d0d0', from: owner.id);
+        final room = roomOf(c, owner, [q]);
+        final envs = <Map<String, String>?>[];
+        final f = ClaudeFixer.forTest(
+          store: MemoryFsStore()..kept['claude_fix_${c.seed}'] = setup,
+          read: (path) async => 'name: ghost_messaging\n',
+          run: (exe, args, dir, {env}) {
+            if (exe == 'git') return (done: Future.value((code: 0, out: args.contains('rev-parse') ? 'abc\n' : '', err: '')), kill: () {});
+            envs.add(env);
+            final out = answer(env);
+            return (done: Future.value((code: out['is_error'] == true ? 1 : 0, out: jsonEncode(out), err: '')), kill: () {});
+          },
+        )..keyOf = (seed) async => withKey;
+        final h = hostWith()..host.fixer = f;
+        h.host.heard(room, [q]);
+        await pump();
+        return (envs, claudeSaid(room));
+      }
+
+      const stale = {'is_error': true, 'result': 'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth access token is invalid."}}'};
+      const fixed = {'is_error': false, 'result': 'Fixed the dock badge.', 'total_cost_usd': 0.4};
+      // A stale Claude Code sign-in and the key set: the key is used, and the sign-in never tried.
+      var (envs, words) = await ask((env) => env == null ? stale : fixed, withKey: key);
+      expect(envs, [{'ANTHROPIC_API_KEY': key}]);
+      expect(words, contains(contains('Fixed the dock badge.')));
+      // The key refused: Claude Code's own sign-in, which works.
+      (envs, words) = await ask((env) => env == null ? fixed : {'is_error': true, 'result': 'Invalid API key · Fix external API key'}, withKey: key);
+      expect(envs, [{'ANTHROPIC_API_KEY': key}, null]);
+      expect(words, contains(contains('Fixed the dock badge.')));
+      // Both refused: said so, and nothing reported as a fix.
+      (envs, words) = await ask((env) => env == null ? stale : {'is_error': true, 'result': 'Invalid API key · Fix external API key'}, withKey: key);
+      expect(envs, hasLength(2));
+      expect(words, contains(startsWith('The circle\'s Anthropic key was refused, and so was Claude Code\'s own sign-in')));
+      // No key: Claude Code's own sign-in alone, and where that is stale, what to do.
+      (envs, words) = await ask((env) => stale);
+      expect(envs, [null]);
+      expect(words, contains(startsWith('Claude Code couldn\'t sign in on this computer, and the circle has no Anthropic key here.')));
+    });
+
+    test('where Claude Code isn\'t signed in on the computer, it runs paid with the circle\'s key', () async {
       final c = await circle(host: owner.id);
       final q = said('@claude fix the badge colour', id: 'b0b0b0b0', from: owner.id);
       final room = roomOf(c, owner, [q]);
@@ -573,7 +618,7 @@ void main() {
       final h = hostWith()..host.fixer = f;
       h.host.heard(room, [q]);
       await pump();
-      expect(claudeEnvs, [null, {'ANTHROPIC_API_KEY': key}]);
+      expect(claudeEnvs, [{'ANTHROPIC_API_KEY': key}], reason: 'the key first, where there is one');
       expect(claudeSaid(room), contains(contains('Fixed the colour.')));
     });
 

@@ -33,6 +33,14 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Claude's fixes paid with the circle's key first, and Claude's own mark** (0.12.91, 2026-12-01; Matt, of a fix from
+  chat stopped by "OAuth access token is invalid": "I have the anthropic key set and plenty of credits", then "Also
+  make Claude use the right icon"). `ClaudeFixer` (lib/circles/claude_fix.dart) runs Claude Code on the circle's key
+  where it has one, and on Claude Code's own sign-in only with no key or a refused key; a refused sign-in (expired,
+  revoked, a key turned down) counts as not being signed in. Claude's face (lib/ui/claude_ui.dart, `ClaudeMark`) is
+  its spark from Simple Icons, clay on ivory, also in Circle settings › Plugins and wherever a plugin's symbol is drawn.
+  Tests: claude_circle_test, claude_circle_screens_test.
+
 - **Claude as its own user, and fixes from any space** (0.12.90, 2026-12-01; Matt: "the claude plugin is not talking as
   it's own user it's talking as me, secondly it doesn't have an understanding of Uplink as a project so if I tell it to
   fix a bug in general chat it doesn't actually clone the repo and fix the bug and commit").

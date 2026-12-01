@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.91', '2026-12-01', [
+    'Claude in a circle: fixes asked for in chat use the circle\'s Anthropic key first, so an old Claude Code sign-in on the answering computer no longer stops them. Claude also wears its own mark now.',
+  ]),
   ReleaseNotes('0.12.90', '2026-12-01', [
     'Claude in circles: Claude now writes as a member of its own, not as the person whose computer answers for it.',
     'Claude fixes: the circle\'s owner can write @Claude fix and what\'s wrong in any space, and Claude changes Uplink\'s code on their computer, on a branch of its own, and says what it did.',

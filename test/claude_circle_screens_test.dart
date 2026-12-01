@@ -96,6 +96,7 @@ void main() {
     for (final dark in [false, true]) {
       await h.shoot(tester, GhostPage(title: '# general', body: HangoutChat(room: room)), 'claude-chat', dark: dark);
       expect(find.byKey(const ValueKey('claude-face')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('claude-face')), matching: find.byKey(const ValueKey('claude-mark'))), findsOneWidget, reason: 'its own spark, not a sparkle (Matt, 2026-12-01: "make Claude use the right icon")');
       expect(find.byKey(const ValueKey('claude-tag')), findsOneWidget);
     }
     await tester.pumpWidget(const SizedBox());

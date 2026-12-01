@@ -37,7 +37,7 @@ import '../../plugins/soundboard.dart' show SoundboardPlugin;
 import '../../voice/soundboard.dart' show circleSounds, boardCircleMost;
 import '../../plugins/notion.dart';
 import '../notion_settings.dart';
-import '../claude_ui.dart' show ClaudeCircleSection;
+import '../claude_ui.dart' show ClaudeCircleSection, ClaudeMark;
 import '../../circles/claude.dart' show ClaudeCircle;
 import '../soundboard_screen.dart';
 import '../../plugins/registry.dart' show PluginRegistry;
@@ -448,7 +448,7 @@ class _SectionBody extends StatelessWidget {
           for (final p in list)
             SettingRow(
               key: ValueKey('circle-plugin-${p.id}'),
-              icon: AppIcon(p.icon, size: 18),
+              icon: p.id == ClaudeCircle.pluginId ? const ClaudeMark(size: 18) : AppIcon(p.icon, size: 18),
               label: p.name,
               hint: Text(p.scopes.contains(PluginScope.server) ? '${p.description} ${PluginScope.server.hint}.' : p.description),
               control: GlacierSwitch(

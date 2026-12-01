@@ -6,6 +6,8 @@
 /// are the page's own paper or ink, whichever reads better on it.
 library;
 
+import '../../circles/claude.dart' show ClaudeCircle;
+import '../claude_ui.dart' show ClaudeMark;
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -123,6 +125,8 @@ Widget pluginSymbol(GhostPlugin plugin, double size, Color color, {double stroke
     final known = me.networks.where((n) => n.id == plugin.network).firstOrNull ?? me.Network(plugin.network, plugin.name, 'blue', plugin.name[0], signIn: false);
     return NetworkMark(known, size: size * 0.92, tint: color);
   }
+  // Claude's own spark, in the colour asked (Matt, 2026-12-01: "make Claude use the right icon").
+  if (plugin.id == ClaudeCircle.pluginId) return ClaudeMark(size: size, color: color);
   return AppIcon(plugin.icon, size: size, strokeWidth: strokeWidth, color: color, wash: false);
 }
 
