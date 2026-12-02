@@ -2163,7 +2163,7 @@ class _Message extends StatelessWidget {
       body = notion.isEmpty ? words : Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [words, ...notion]);
     }
     // Stuck on the bubble as stickers, as in a conversation of texts (lib/ui/reaction_stickers.dart).
-    final stuck = reacted.isEmpty ? body : ReactionStickers(key: ValueKey('reactions-${m.id}'), bubble: body, seed: m.id, kinds: [for (final r in reacted) (emoji: r.emoji, count: r.count)], onTap: menu);
+    final stuck = reacted.isEmpty ? body : ReactionStickers(key: ValueKey('reactions-${m.id}'), bubble: body, seed: m.id, kinds: [for (final r in reacted) (emoji: r.emoji, count: r.count)], onTap: menu, who: _whoReacted(reacted));
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -2234,6 +2234,16 @@ extension on _Message {
 
   /// The message as a channel's line ([flat]): the face in a gutter by a run's first message, the name in its role's
   /// colour and the time beside it, and the words, files or sticker under them on the page (lib/ui/flat_line.dart).
+  /// Who gave each of [reacted], by name, "You" first where it's yours: for the popover a reaction rested on opens.
+  Map<String, List<String>> _whoReacted(List<ReactionTally> reacted) => {
+        for (final r in reacted)
+          r.emoji: [
+            if (r.mine) 'You',
+            for (final id in r.who)
+              if (id != room.me && !HangoutRoom.samePerson(id, room.me)) _nameOf(room, id),
+          ],
+      };
+
   Widget _flat(BuildContext context, ShownView? shown, VoidCallback menu, List<ReactionTally> reacted, ValueChanged<String> react) {
     final t = context.tokens;
     final m = message;
@@ -2259,6 +2269,7 @@ extension on _Message {
       onPerson: onPerson == null || _claude ? null : () => onPerson!(m.from),
       reactions: [for (final r in reacted) (emoji: r.emoji, count: r.count, mine: r.mine)],
       reactionsKey: ValueKey('reactions-${m.id}'),
+      reactionWho: _whoReacted(reacted),
       onReact: room.mayReact ? react : null,
       onAddReaction: room.mayReact ? menu : null,
       body: (context, maxWidth) => _flatBody(context, shown, maxWidth),

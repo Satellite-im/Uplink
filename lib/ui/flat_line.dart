@@ -43,6 +43,7 @@ class FlatLine extends StatelessWidget {
     this.onPerson,
     this.reactions = const [],
     this.reactionsKey,
+    this.reactionWho = const {},
     this.onReact,
     this.onAddReaction,
     this.foot,
@@ -84,6 +85,9 @@ class FlatLine extends StatelessWidget {
   /// plus at their end puts another on ([onAddReaction]).
   final List<({String emoji, int count, bool mine})> reactions;
   final Key? reactionsKey;
+
+  /// Who gave each emoji, by name, shown as a pill is rested on.
+  final Map<String, List<String>> reactionWho;
   final ValueChanged<String>? onReact;
   final VoidCallback? onAddReaction;
 
@@ -147,7 +151,7 @@ class FlatLine extends StatelessWidget {
                   ]),
                 ),
               Align(alignment: AlignmentDirectional.centerStart, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: body(context, maxWidth))),
-              if (reactions.isNotEmpty) ReactionChips(key: reactionsKey, kinds: reactions, onToggle: onReact, onAdd: onAddReaction),
+              if (reactions.isNotEmpty) ReactionChips(key: reactionsKey, kinds: reactions, onToggle: onReact, onAdd: onAddReaction, who: reactionWho),
               ?foot,
             ]),
           ),

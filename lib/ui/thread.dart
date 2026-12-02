@@ -109,6 +109,14 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   List<Message>? _messages;
   late List<Person> _people = widget.people;
   final Map<String, Person> _senders = {};
+
+  /// Who gave a reaction, by name: you, the person it came from as the conversation knows them, or their number; null
+  /// for one the network keeps without saying who ('?').
+  String? _reactorName(String by) {
+    if (by == '?') return null;
+    if (by.isEmpty) return 'You';
+    return _senders[by]?.label ?? _people.where((p) => _same(p.address, by)).firstOrNull?.label ?? (_people.length == 1 ? _people.first.label : by);
+  }
   StreamSubscription<int>? _changes;
   // Its formatting markers dimmed as they are typed to a friend or a group of them; a text shows them as written
   // (GMFB-35, lib/ui/markdown_field.dart).
@@ -1607,6 +1615,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
             : null,
         onTapFailed: failed && _canRetry(m) ? () => _retry(m) : null,
         reactions: _folded.reactions[m.key] ?? const [],
+        reactorName: _reactorName,
         onReactionsTap: () => _showReactions(_folded.reactions[m.key] ?? const []),
         edited: m.edited ? (_corrected.contains(m.key) ? 'Edited · correction sent' : 'Edited') : null,
         onEditedTap: m.edited ? () => _showOriginal(m) : null,
@@ -2280,6 +2289,7 @@ class _Bubble extends StatelessWidget {
     this.status,
     this.onTapFailed,
     this.reactions = const [],
+    this.reactorName,
     this.onReactionsTap,
     this.edited,
     this.onEditedTap,
@@ -2313,6 +2323,10 @@ class _Bubble extends StatelessWidget {
   final VoidCallback? onRetryDownload;
   final List<Reaction> reactions;
   final VoidCallback? onReactionsTap;
+
+  /// The name of who gave a reaction ([Reaction.by]), for the popover a reaction rested on opens; null where it isn't
+  /// known (one the network keeps without saying who).
+  final String? Function(String by)? reactorName;
 
   /// "Edited" or "Edited · correction sent", under the bubble.
   final String? edited;
@@ -2489,10 +2503,12 @@ class _Bubble extends StatelessWidget {
       // Stickers on its lower edge and corners, each kind its own, a little askew (lib/ui/reaction_stickers.dart; Matt,
       // 2026-11-17: "Make reactions pin at randomish places slightly askue so multiple reactions look like stickers").
       final kinds = <String, int>{};
+      final who = <String, List<String>>{};
       for (final r in reactions) {
         kinds[r.emoji] = (kinds[r.emoji] ?? 0) + 1;
+        if (reactorName?.call(r.by) case final name?) (who[r.emoji] ??= []).add(name);
       }
-      bubble = ReactionStickers(bubble: bubble, seed: message.key, kinds: [for (final e in kinds.entries) (emoji: e.key, count: e.value)], onTap: onReactionsTap);
+      bubble = ReactionStickers(bubble: bubble, seed: message.key, kinds: [for (final e in kinds.entries) (emoji: e.key, count: e.value)], onTap: onReactionsTap, who: who);
     }
     final faceGap = group && !out ? faceSize + t.space(2) : 0.0;
 

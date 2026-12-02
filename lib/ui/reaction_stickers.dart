@@ -5,8 +5,10 @@
 /// comes from the message and the emoji, so a sticker stays where it landed however often the list is drawn.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerEnterEvent, PointerExitEvent;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -44,11 +46,15 @@ typedef StickerKind = ({String emoji, int count});
 /// [bubble] with [kinds] stuck on it. [seed] names the message (its key), so each sticker keeps its place; [onTap] is a
 /// press on any of them.
 class ReactionStickers extends StatelessWidget {
-  const ReactionStickers({super.key, required this.bubble, required this.kinds, required this.seed, this.onTap});
+  const ReactionStickers({super.key, required this.bubble, required this.kinds, required this.seed, this.onTap, this.who = const {}});
   final Widget bubble;
   final List<StickerKind> kinds;
   final String seed;
   final VoidCallback? onTap;
+
+  /// Who gave each emoji, by name, for [ReactionWhoHover]; nothing opens where it is empty (another app's chat, which
+  /// doesn't say).
+  final Map<String, List<String>> who;
 
   @override
   Widget build(BuildContext context) {
@@ -83,15 +89,18 @@ class ReactionStickers extends StatelessWidget {
                   alignment: Alignment(p.x, p.y),
                   child: FractionalTranslation(
                     translation: Offset(p.out, p.down),
-                    child: GlacierPressable(
-                      onPressed: onTap,
-                      excludeSemantics: true,
-                      builder: (context, state) => AnimatedScale(
-                        scale: state.pressed ? 1.15 : 1,
-                        duration: const Duration(milliseconds: 120),
-                        child: Transform.rotate(
-                          angle: p.turn,
-                          child: Transform.scale(scale: p.scale, child: _Sticker(emoji: k.emoji, count: k.count)),
+                    child: ReactionWhoHover(
+                      who: [for (final k in kinds) (emoji: k.emoji, names: who[k.emoji] ?? const <String>[])],
+                      child: GlacierPressable(
+                        onPressed: onTap,
+                        excludeSemantics: true,
+                        builder: (context, state) => AnimatedScale(
+                          scale: state.pressed ? 1.15 : 1,
+                          duration: const Duration(milliseconds: 120),
+                          child: Transform.rotate(
+                            angle: p.turn,
+                            child: Transform.scale(scale: p.scale, child: _Sticker(emoji: k.emoji, count: k.count)),
+                          ),
                         ),
                       ),
                     ),
@@ -186,9 +195,12 @@ class ReactionPickRow extends StatelessWidget {
 /// A message's reactions as small pills under it, each its emoji and how many gave it, this person's ringed: pressed,
 /// this person's is put on or taken off ([onToggle]). How a circle's channel shows them, as Discord and Slack do.
 class ReactionChips extends StatelessWidget {
-  const ReactionChips({super.key, required this.kinds, required this.onToggle, this.onAdd});
+  const ReactionChips({super.key, required this.kinds, required this.onToggle, this.onAdd, this.who = const {}});
   final List<({String emoji, int count, bool mine})> kinds;
   final ValueChanged<String>? onToggle;
+
+  /// Who gave each emoji, by name: a pill rested on shows its own ([ReactionWhoHover]).
+  final Map<String, List<String>> who;
 
   /// The pill with a plus at the end, for another emoji; none where null.
   final VoidCallback? onAdd;
@@ -218,16 +230,19 @@ class ReactionChips extends StatelessWidget {
       padding: EdgeInsets.only(top: t.space(1)),
       child: Wrap(spacing: t.space(1), runSpacing: t.space(1), children: [
         for (final k in kinds)
-          pill(
-            key: ValueKey('reaction-chip-${k.emoji}'),
-            mine: k.mine,
-            onPressed: onToggle == null ? null : () => onToggle!(k.emoji),
-            label: '${k.emoji} ${k.count}${k.mine ? ', yours' : ''}',
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(k.emoji, style: pageText(t, t.fontSize('sm'), height: 1.1)),
-              SizedBox(width: t.space(1)),
-              Text('${k.count}', style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: k.mine ? t.chosen : t.color('app-ink-2'))),
-            ]),
+          ReactionWhoHover(
+            who: [(emoji: k.emoji, names: who[k.emoji] ?? const <String>[])],
+            child: pill(
+              key: ValueKey('reaction-chip-${k.emoji}'),
+              mine: k.mine,
+              onPressed: onToggle == null ? null : () => onToggle!(k.emoji),
+              label: '${k.emoji} ${k.count}${k.mine ? ', yours' : ''}',
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(k.emoji, style: pageText(t, t.fontSize('sm'), height: 1.1)),
+                SizedBox(width: t.space(1)),
+                Text('${k.count}', style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: k.mine ? t.chosen : t.color('app-ink-2'))),
+              ]),
+            ),
           ),
         if (onAdd != null)
           pill(
@@ -238,6 +253,133 @@ class ReactionChips extends StatelessWidget {
             child: Text('+', style: pageText(t, t.fontSize('sm'), weight: 'semibold', color: t.color('app-ink-3'))),
           ),
       ]),
+    );
+  }
+}
+
+/// Who reacted, over [child] once the pointer has rested on it for [wait] (Matt, 2026-12-02: "hovering reactions for a
+/// half second should open a popover that shows who reacted"): each emoji in [who] and the names of those who gave it,
+/// "You" among them where it's yours. Gone as the pointer leaves. A pointer's alone: a touch presses the reaction as
+/// before. Nothing where no names are known.
+class ReactionWhoHover extends StatefulWidget {
+  const ReactionWhoHover({super.key, required this.who, required this.child});
+  final List<({String emoji, List<String> names})> who;
+  final Widget child;
+
+  /// How long the pointer rests before it opens.
+  static const wait = Duration(milliseconds: 500);
+
+  /// The most names shown for one emoji; past it, how many more.
+  static const most = 12;
+
+  @override
+  State<ReactionWhoHover> createState() => _ReactionWhoHoverState();
+}
+
+class _ReactionWhoHoverState extends State<ReactionWhoHover> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  Timer? _timer;
+
+  bool get _known => widget.who.any((w) => w.names.isNotEmpty);
+
+  void _enter(PointerEnterEvent _) {
+    _timer?.cancel();
+    if (_known) _timer = Timer(ReactionWhoHover.wait, () => mounted ? _portal.show() : null);
+  }
+
+  void _exit(PointerExitEvent _) {
+    _timer?.cancel();
+    if (_portal.isShowing) _portal.hide();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_known) return widget.child;
+    return MouseRegion(
+      onEnter: _enter,
+      onExit: _exit,
+      child: CompositedTransformTarget(
+        link: _link,
+        child: OverlayPortal(
+          controller: _portal,
+          overlayChildBuilder: (context) => Positioned(
+            left: 0,
+            top: 0,
+            child: CompositedTransformFollower(
+              link: _link,
+              targetAnchor: Alignment.topCenter,
+              followerAnchor: Alignment.bottomCenter,
+              offset: Offset(0, -context.tokens.space(1)),
+              child: IgnorePointer(
+                child: _WhoCard(
+                  who: [
+                    for (final w in widget.who)
+                      if (w.names.isNotEmpty) w,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// The popover's card: a line for each emoji, then who gave it.
+class _WhoCard extends StatelessWidget {
+  const _WhoCard({required this.who});
+  final List<({String emoji, List<String> names})> who;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      key: const ValueKey('reaction-who'),
+      constraints: BoxConstraints(maxWidth: t.lenOf('16rem')),
+      padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(2)),
+      // As the message's own popover is drawn (lib/ui/message_popover.dart).
+      decoration: BoxDecoration(
+        color: t.color('app-paper-2'),
+        borderRadius: BorderRadius.circular(t.radius('md')),
+        border: Border.all(color: t.color('app-rule')),
+        boxShadow: t.shadowOf('0 8px 28px rgba(0,0,0,0.22)'),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, w) in who.indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : t.space(1)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(w.emoji, style: pageText(t, t.fontSize('md'), height: 1.2)),
+                  SizedBox(width: t.space(2)),
+                  Flexible(
+                    child: Text(
+                      [
+                        ...w.names.take(ReactionWhoHover.most),
+                        if (w.names.length > ReactionWhoHover.most) '+${w.names.length - ReactionWhoHover.most}',
+                      ].join(', '),
+                      style: pageText(t, t.fontSize('sm'), height: 1.35, color: t.color('app-ink')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

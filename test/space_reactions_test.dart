@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -208,6 +209,23 @@ void main() {
       expect(find.byKey(const ValueKey('reactions-g1')), findsOneWidget);
       expect(find.byKey(const ValueKey('reactions-g3')), findsNothing);
 
+      // Matt, 2026-12-02: "hovering reactions for a half second should open a popover that shows who reacted".
+      final who = find.byKey(const ValueKey('reaction-who'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.descendant(of: find.byKey(const ValueKey('reactions-g1')), matching: find.text('🎉')).first));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(who, findsNothing, reason: 'not while the pointer is only passing');
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(who, findsOneWidget);
+      expect(find.descendant(of: who, matching: find.text('You, Theo Park')), findsOneWidget, reason: 'yours first, then by name');
+      expect(find.descendant(of: who, matching: find.text('Theo Park')), findsOneWidget, reason: 'every kind on the message, the ❤️ too');
+      await h.again(tester, 'space-reactions-who-computer', dark: true);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(who, findsNothing, reason: 'gone as the pointer leaves');
+
       // Pressed and held: the row over the menu; a press puts 👍 on Theo's message.
       await h.shoot(tester, GhostPage(title: '# Friday games', body: HangoutChat(room: r)), 'space-reactions-menu-phone');
       await tester.longPress(find.text('Count me in too'));
@@ -244,6 +262,20 @@ void main() {
       }
       expect(find.byKey(const ValueKey('read-only-foot')), findsOneWidget, reason: 'no posting');
       expect(find.byKey(const ValueKey('reaction-chip-👍')), findsOneWidget);
+      // A pill rested on: who gave that one.
+      final who = find.byKey(const ValueKey('reaction-who'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('reaction-chip-📚'))));
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(find.descendant(of: who, matching: find.text('Maya Chen')), findsOneWidget);
+      expect(find.descendant(of: who, matching: find.text('📚')), findsOneWidget);
+      expect(find.descendant(of: who, matching: find.text('👍')), findsNothing, reason: 'that pill\'s alone');
+      await h.again(tester, 'space-reactions-who-circle-computer', dark: true);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(who, findsNothing);
       // Theo's ❤️ on n2: a press adds this person's.
       await tester.tap(find.byKey(const ValueKey('reaction-chip-❤️')));
       await tester.pump();

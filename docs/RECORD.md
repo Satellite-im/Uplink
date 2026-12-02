@@ -33,6 +33,14 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Who reacted, on hover** (0.12.97, 2026-12-02; Matt: "hovering reactions for a half second should open a popover
+  that shows who reacted"). `ReactionWhoHover` (lib/ui/reaction_stickers.dart) opens an `OverlayPortal` card above
+  the reaction once the pointer has rested on it for 500 ms, and closes it when the pointer leaves. A bubble's stickers
+  list every kind on the message; a channel's pill lists only its own. "You" comes first. Space chats name people with
+  `_nameOf` (hangout_screen.dart), and texts with `_reactorName` (thread.dart: the contact, else the number). Another
+  app's chat and the reactions Google Messages keeps don't say who, so nothing opens there. Test:
+  space_reactions_test.
+
 - **The list of conversations and what is read, reworked** (0.12.96, 2026-12-02; Matt: "Please rework the
   sidebar with recent messages and how messages are marked as read and sorted in the sidebar, on some devices read
   messages that were sent days ago remain on the top among other issues, do deep testing on this and get it enterprise

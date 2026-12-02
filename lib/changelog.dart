@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.97', '2026-12-02', [
+    'Reactions in a chat: rest your pointer on one for half a second to see who reacted.',
+  ]),
   ReleaseNotes('0.12.96', '2026-12-02', [
     'Unread messages: what you read on one device is read on all your devices, conversations you have read no longer stay at the top of the list, and a chat is marked read only while Uplink is in front.',
     'Security fixes: Uplink on Windows and Linux installs an update only when it is signed with Uplink\'s own key, and the keys a computer keeps in files can be read by your account alone.',
