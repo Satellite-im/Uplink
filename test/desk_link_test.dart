@@ -583,6 +583,138 @@ void main() {
     second.dispose();
   });
 
+  // Matt, 2026-12-02: "on some devices read messages that were sent days ago remain on the top". A computer paired with
+  // a phone dropped a "read" it could not tell the phone: the conversation stayed unread here, at the top of the list,
+  // until it was opened again with the phone back. Now it is read here at once, kept so across the app closing, and
+  // the phone is told when it is back, unless something newer has come there meanwhile.
+  group('read on the computer with the phone away', () {
+    /// The computer's list, read until [done] holds of the conversation [thread] (the list is read again behind a
+    /// reconnect, a moment after it).
+    Future<Conversation> listed(int thread, bool Function(Conversation c) done) async {
+      late Conversation c;
+      for (var i = 0; i < 600; i++) {
+        c = (await Sms.instance.conversations()).firstWhere((c) => c.id == thread);
+        if (done(c)) break;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      return c;
+    }
+
+    test('it is read here at once, still read when the app opens again, and the phone is told when it is back', () async {
+      final store = MemoryStore();
+      final link = mac(store);
+      await pair(link, 'local');
+      final dir = Directory.systemTemp.createTempSync('ghost-desk-test');
+      final bridge = LinkCalls(link, DeskStore(dir, keychain: false));
+      await bridge.init();
+      Sms.calls = bridge;
+      expect((await Sms.instance.conversations()).firstWhere((c) => c.id == 7).unread, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await bridge.cache.settled();
+
+      await phone.leaveLocal();
+      await until(() => !link.online);
+      final changes = <int>[];
+      final sub = Sms.instance.changes.stream.listen(changes.add);
+      await Sms.instance.markRead(7);
+      expect((await Sms.instance.conversations()).firstWhere((c) => c.id == 7).unread, isFalse, reason: 'read here, whatever the phone can be told');
+      await until(() => changes.contains(-1), what: 'the list was never told to draw again');
+      await sub.cancel();
+      expect(phone.read, isEmpty);
+      // Read again, and again: one thing waits for the phone, not three.
+      await Sms.instance.markRead(7);
+      await Sms.instance.markRead(7);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await bridge.cache.settled();
+
+      // The app is closed and opened, the phone still away: read.
+      bridge.dispose();
+      links.removeLast().dispose();
+      final again = mac(store, local: false);
+      await again.start();
+      expect(again.online, isFalse);
+      final second = LinkCalls(again, DeskStore(dir, keychain: false));
+      await second.init();
+      Sms.calls = second;
+      expect((await Sms.instance.conversations()).firstWhere((c) => c.id == 7).unread, isFalse, reason: 'read before the app closed');
+
+      // The phone is back, where the conversation is unread still: it is told, once, and the list read from it then
+      // is read too.
+      await phone.rejoinLocal();
+      await until(() => again.online, what: 'never reconnected');
+      await until(() => phone.read.isNotEmpty, what: 'the phone was never told');
+      expect(phone.conversations.firstWhere((c) => c['id'] == 7)['unread'], isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(phone.read, [7]);
+      expect((await Sms.instance.conversations()).firstWhere((c) => c.id == 7).unread, isFalse);
+      second.dispose();
+    });
+
+    test('something newer came to the phone meanwhile: that is news, the phone is told nothing and it is unread here again', () async {
+      final link = mac(MemoryStore());
+      await pair(link, 'local');
+      final bridge = LinkCalls(link, DeskStore(Directory.systemTemp.createTempSync('ghost-desk-test'), keychain: false));
+      await bridge.init();
+      Sms.calls = bridge;
+      expect((await Sms.instance.conversations()).firstWhere((c) => c.id == 7).unread, isTrue);
+      await phone.leaveLocal();
+      await until(() => !link.online);
+      await Sms.instance.markRead(7);
+      expect((await Sms.instance.conversations()).firstWhere((c) => c.id == 7).unread, isFalse);
+
+      // Maya writes again, to a phone the computer cannot see.
+      phone.conversations.firstWhere((c) => c['id'] == 7)
+        ..['date'] = DateTime.now().millisecondsSinceEpoch
+        ..['snippet'] = 'Are you there?'
+        ..['unread'] = true;
+      await phone.rejoinLocal();
+      await until(() => link.online, what: 'never reconnected');
+      final c = await listed(7, (c) => c.snippet == 'Are you there?');
+      expect(c.snippet, 'Are you there?');
+      expect(c.unread, isTrue, reason: 'what came after it was read here has been read nowhere');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(phone.read, isEmpty);
+      // Read now, with the phone here: it is told at once.
+      await Sms.instance.markRead(7);
+      expect(phone.read, [7]);
+      bridge.dispose();
+    });
+
+    test('read on the phone itself meanwhile: nothing is left to tell it', () async {
+      final link = mac(MemoryStore());
+      await pair(link, 'local');
+      final bridge = LinkCalls(link, DeskStore(Directory.systemTemp.createTempSync('ghost-desk-test'), keychain: false));
+      await bridge.init();
+      Sms.calls = bridge;
+      await Sms.instance.conversations();
+      await phone.leaveLocal();
+      await until(() => !link.online);
+      await Sms.instance.markRead(7);
+      phone.conversations.firstWhere((c) => c['id'] == 7)['unread'] = false;
+      // And a conversation that was read already is nothing to tell the phone of at all.
+      await Sms.instance.markRead(9);
+      await phone.rejoinLocal();
+      await until(() => link.online, what: 'never reconnected');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(phone.read, isEmpty);
+      expect((await Sms.instance.conversations()).every((c) => !c.unread), isTrue);
+      bridge.dispose();
+    });
+
+    test('with the phone here, it is told as the conversation is read', () async {
+      final link = mac(MemoryStore());
+      await pair(link, 'local');
+      final bridge = LinkCalls(link, DeskStore(Directory.systemTemp.createTempSync('ghost-desk-test'), keychain: false));
+      await bridge.init();
+      Sms.calls = bridge;
+      await Sms.instance.conversations();
+      await Sms.instance.markRead(7);
+      expect(phone.read, [7]);
+      expect((await Sms.instance.conversations()).firstWhere((c) => c.id == 7).unread, isFalse);
+      bridge.dispose();
+    });
+  });
+
   test('a conversation\'s newest are joined to what is kept', () {
     Map<String, dynamic> m(int id) => {'id': id, 'kind': 'sms', 'date': 1000 + id};
     List<int> ids(List<dynamic>? l) => [for (final x in l!) (x as Map)['id'] as int];

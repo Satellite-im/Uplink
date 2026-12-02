@@ -59,14 +59,21 @@ class DeskStore implements LinkStore {
   }
 
   /// The app's folder is the person's alone (`chmod 700`), asked once a run: nothing in it can be read by another
-  /// account whatever each file's own mode. Windows has no chmod; its AppData is the person's already.
+  /// account whatever each file's own mode. Windows has no chmod; its AppData is the person's already. Made first
+  /// where it isn't yet, so a first run's is closed too.
   Future<void>? _closed;
   Future<void> _private() => _closed ??= () async {
         if (PlatformInfo.isWindows) return;
         try {
+          await dir.create(recursive: true);
           await Process.run('/bin/chmod', ['700', dir.path]);
         } catch (_) {}
       }();
+
+  /// Closes the app's folder to every other account ([_private]) as the app opens, before anything is written in it:
+  /// a computer of its own keeps its identity and account secrets under it on Linux and Windows, and those were left
+  /// as open as the folder until the first pairing or choice was written (the Stage 1 security baseline, 2026-12-01).
+  Future<void> closeFolder() => _private();
 
   /// The choices are written at most once in [_prefsEvery]: several changed together (a screen's worth, a store's
   /// bookkeeping) are one write of the newest, where each was the whole file written and a program started

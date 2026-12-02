@@ -64,6 +64,11 @@ app.*.map.json
 /sidecar/messenger/messengersidecar
 /sidecar/instagram/instagramsidecar
 /sidecar/linkedin/linkedinsidecar
+# The same for Discord, Slack and X: three Mac builds of these were committed once by mistake (0.12.51) and shipped in
+# nothing, since every release builds the helpers from source into build/<name>-sidecar (tool/build-accountsidecar.sh).
+/sidecar/discord/discordsidecar
+/sidecar/slack/slacksidecar
+/sidecar/twitter/twittersidecar
 # The Matrix helper (tool/build-matrixsidecar.sh android --ship), built for each release; its other builds are in build/.
 /android/app/src/main/jniLibs/*/libmatrixsidecar.so
 # The direct network's core (native/p2p, tool/build-p2p.sh): cargo's output, and the libraries built from it for each

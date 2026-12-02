@@ -11,6 +11,7 @@ import '../standalone/chats.dart';
 import '../standalone/overlay.dart';
 import 'desk.dart' show restartApp;
 import 'platform.dart';
+import 'private_files.dart';
 import 'remote.dart';
 
 /// A computer paired with a phone, with friends and circles of its own (Matt, 2026-11-18: "I want desktop to be able to
@@ -101,7 +102,7 @@ class DeskOwnCalls extends UsernameOverlay implements CapableCalls, OwnNetworkCa
   /// back to being the same you as its phone rather than someone new beside it.
   Future<void> _forgetIdentity() async {
     if (keychain) await MacPlatform.keyDelete(_account);
-    for (final f in [_keyFile, File('${dir.path}/adopted.json')]) {
+    for (final f in [_keyFile, File('${_keyFile.path}.new'), File('${dir.path}/adopted.json')]) {
       if (f.existsSync()) f.deleteSync();
     }
     _keys = null;
@@ -135,7 +136,7 @@ class DeskOwnCalls extends UsernameOverlay implements CapableCalls, OwnNetworkCa
     dir.createSync(recursive: true);
     final scalar = '${handover['scalar'] ?? ''}';
     final keys = NetKeys.fromScalar(NetCrypto.unhex(scalar));
-    if (!keychain || !await MacPlatform.keyWrite(_account, scalar)) File('${dir.path}/identity.key').writeAsStringSync(scalar);
+    if (!keychain || !await MacPlatform.keyWrite(_account, scalar)) PrivateFiles.writeSync(File('${dir.path}/identity.key'), scalar);
     keepPhoneAccount(dir, handover['account']);
     File('${dir.path}/buddies.json').writeAsStringSync('${handover['buddies'] ?? '[]'}');
     final chats = handover['chats'];
@@ -200,7 +201,7 @@ class DeskOwnCalls extends UsernameOverlay implements CapableCalls, OwnNetworkCa
         final made = NetKeys.fromScalar((a['scalar'] as List).cast<int>());
         final hex = NetCrypto.hex(made.scalar);
         if (!keychain || !await MacPlatform.keyWrite(_account, hex)) {
-          _keyFile.writeAsStringSync(hex, flush: true);
+          PrivateFiles.writeSync(_keyFile, hex);
         } else if (_keyFile.existsSync()) {
           // The Keychain took it: a key left in the folder from before would be read in its place by a build without it.
           _keyFile.deleteSync();
@@ -218,7 +219,7 @@ class DeskOwnCalls extends UsernameOverlay implements CapableCalls, OwnNetworkCa
           if (file.existsSync()) file.deleteSync();
           return null;
         }
-        if (!keychain || !await MacPlatform.keyWrite('desk-own-secret-$name', value)) file.writeAsStringSync(value, flush: true);
+        if (!keychain || !await MacPlatform.keyWrite('desk-own-secret-$name', value)) PrivateFiles.writeSync(file, value);
         return null;
       case 'secretRead':
         final name = '${a['name']}';

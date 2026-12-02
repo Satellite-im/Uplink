@@ -2,6 +2,7 @@ import '../circles/circles.dart' show Circles, CirclePerm, CircleSystemNote, Cir
 import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:async';
 import 'dart:math' as math;
+import '../app_seen.dart';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback, HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey, TextCapitalization;
 import 'package:flutter/widgets.dart';
@@ -797,8 +798,18 @@ class _HangoutChatState extends State<HangoutChat> {
   void _read() {
     MentionAlerts.showing = widget.room.channel.seed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Voice.instance.markRead(widget.room.channel);
+      // Only in front of the person (lib/app_seen.dart): left open behind another window, what comes is unread until
+      // they are back ([_frontChanged]).
+      if (mounted && AppSeen.inFront) Voice.instance.markRead(widget.room.channel);
     });
+  }
+
+  /// Back in front with the chat still open: what came meanwhile is read now. At once, not after the next frame as
+  /// [_read] does from a build: nothing may draw as the app comes back, and it would wait for whatever next did.
+  void _frontChanged() {
+    if (!mounted || !AppSeen.front.value) return;
+    MentionAlerts.showing = widget.room.channel.seed;
+    Voice.instance.markRead(widget.room.channel);
   }
 
   /// The room changed: what shows is read, the names people gave are kept, and who came and who left since the last
@@ -875,6 +886,8 @@ class _HangoutChatState extends State<HangoutChat> {
     super.initState();
     widget.room.addListener(_roomChanged);
     Voice.instance.addListener(_voiceChanged);
+    AppSeen.follow();
+    AppSeen.front.addListener(_frontChanged);
     _roomChanged(first: true);
     // Opened from a snoozed message's notification (lib/main.dart): that message, once the chat is drawn.
     final show = Snoozed.instance.takeShow(_snoozeKey);
@@ -896,6 +909,7 @@ class _HangoutChatState extends State<HangoutChat> {
   @override
   void dispose() {
     _typingOut.dispose();
+    AppSeen.front.removeListener(_frontChanged);
     if (MentionAlerts.showing == widget.room.channel.seed) MentionAlerts.showing = null;
     widget.room.removeListener(_roomChanged);
     Voice.instance.removeListener(_voiceChanged);

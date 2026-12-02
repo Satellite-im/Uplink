@@ -15,7 +15,9 @@
  * app is developed in, which has them (its .github/workflows/messaging-windows.yml, at its main): the installer is
  * signed either way, and an unsigned one never takes a signed one's place. This says which, and why.
  *
- * One login to the box (the same box code as tool/release-mac.mjs, from Ghost.md's checkout).
+ * One login to the box (the same box code as tool/release-mac.mjs, from Ghost.md's checkout). windows.json is signed
+ * here with the release key before it goes up (tool/lib/update_sign.mjs; `node tool/update-key.mjs` makes it once):
+ * an installed copy takes an update only as that key vouches for it.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -25,6 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { requireNotes } from './lib/notes.mjs';
 import { GLYPH, RUNS_IN, UPLINK, finished, runnerFor, signingLacks, started } from './lib/runners.mjs';
+import { WINDOWS, updateSigner } from './lib/update_sign.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The site's address since 2026-11-15 (tool/deploy-site.mjs); /opt/ghost-sms-* keep their names on the box.
@@ -57,6 +60,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pubspec = readFileSync(join(ROOT, 'pubspec.yaml'), 'utf8');
 const [, versionName, versionCode] = pubspec.match(/^version:\s*([0-9.]+)\+(\d+)/m) ?? fail('No version in pubspec.yaml.');
 requireNotes(ROOT, versionName, args, fail);
+// windows.json is signed with the release key, which the app believes and nothing else (tool/lib/update_sign.mjs,
+// lib/desktop/updates.dart UpdateSignature): looked for before anything is built, so no release stops after its build.
+const signer = updateSigner(ROOT, fail);
 
 // What the site says is out now (windows.json), or null where there is nothing or it cannot be read.
 async function liveRelease() {
@@ -120,6 +126,7 @@ const found = (function find(dir) {
 if (!found) fail(`No ${EXE} in run ${run}'s artifacts.`);
 const bytes = readFileSync(found);
 const info = { version: versionName, versionCode: Number(versionCode), sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, url: EXE, build: new Date().toISOString(), run: Number(run) };
+info.sig = signer.sign(WINDOWS, info);
 writeFileSync(join(OUT, FEED), JSON.stringify(info, null, 2) + '\n');
 say(`ok ${EXE}: ${(info.bytes / 1e6).toFixed(1)} MB, sha256 ${info.sha256.slice(0, 16)}…`);
 

@@ -33,6 +33,63 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The list of conversations and what is read, reworked** (0.12.96, 2026-12-02; Matt: "Please rework the
+  sidebar with recent messages and how messages are marked as read and sorted in the sidebar, on some devices read
+  messages that were sent days ago remain on the top among other issues, do deep testing on this and get it enterprise
+  ready"). The order is as it was (pinned, then unread, then newest: lib/ui/list_order.dart); what kept read
+  conversations at the top is gone. Builds from before pass the marks over, so what is read is shared once every
+  device has this one; Android's own store of texts and the other networks' own read state are as they were.
+  - **A row is held only where it was read by pressing it in the list**, and let go two minutes after the list was
+    last touched, never under a finger (`ListHold.readHere`, `due`, `down`). Every conversation that went from unread
+    to read was held, one read on another device too, for as long as the app stayed in front: a Mac left open held
+    them for days. The conversation open in front of the person is ordered as read, as it is drawn. Tests:
+    list_order_test (with 2,300 rounds of made-up lists), list_stays_put_test.
+  - **Read on one device is read on all**, for friends by username and for spaces. A conversation has a read mark,
+    the time of the newest message read, that only moves forward (`ChatThread.readAt`, lib/standalone/chats.dart;
+    `Voice.readUpTo`, lib/voice/channels.dart): marks in any order, any number of times, end the same on every device,
+    and a conversation is unread exactly where something from the friend is newer than its mark. Devices tell each
+    other as a mark moves (`Friends.readKind`, `mine-read`, gathered for 400 ms so Mark all read is one envelope),
+    again when a route is back, and after the app was closed with one untold (`read_out`); a device catching up is
+    told every mark, and each part of what it is handed says its conversation's (`ra`), so what was read nowhere is
+    unread on it too. An answer sent from any device reads what came before it. A copy passed on between devices is
+    unread only past the mark; what has just come from the friend is news, kept just after the mark where their clock
+    runs behind (`_newsAt`). Tests: read_marks_test, read_sync_test.
+  - **A device back within ten minutes of its last catching up asks again when its time comes** (`_askSince`,
+    lib/friends/friends.dart). The asking was passed over, and a computer that slept for a moment and then stayed open
+    never asked for what it had missed.
+  - **A paired computer marks read with its phone away** (`LinkCalls`, lib/desktop/remote.dart): read at once, still
+    read when the app opens again (`read_waiting`), and the phone told when it is back unless something newer came
+    there meanwhile. It dropped the reading, and the conversation stood unread at the top. Test: desk_link_test.
+  - **What is open is read only in front of the person** (`AppSeen.inFront`, lib/app_seen.dart): a conversation, a
+    network's chat or a space left open behind another window, or on a phone put away, no longer marks what comes
+    read, on this device and now every other; it is read on coming back. Test: read_in_front_test.
+
+- **Security fixes from the Stage 1 baseline** (0.12.96, 2026-12-02; Matt, of the baseline's findings: "address
+  any of these that you think are real or ugent"). Each was checked against this source first (the baseline read
+  commit 4e2ade56, 154 commits back).
+  - **Windows and Linux updates are signed.** They took any installer or .deb whose SHA-256 matched windows.json or
+    linux.json from the same server, so whoever could change gogho.st's files could have every copy run their program,
+    the .deb's as root. Now each file's version, build, SHA-256 and size are signed on the Mac that publishes them,
+    with a release key that never leaves it (`~/.config/uplink/update-signing-key.pem`, made once by
+    `node tool/update-key.mjs`), and the app believes only the public halves in `lib/desktop/update_keys.dart`
+    (`UpdateSignature`, lib/desktop/updates.dart). An unsigned update is never brought down: the copy says to download
+    it from the site. tool/release-windows.mjs and release-linux.mjs sign, and stop before building where the key is
+    missing, open to other accounts, or not one the app lists. The Mac's Developer ID check and Android's own are
+    unchanged. Tests: desk_update_signature_test (a signature made by the release scripts' Node code, checked by the
+    app), desk_updates_linux_test.
+  - **The extension keeps no sign-in on disk** (keys 0.2.3, `extension/src/ghost/held.ts`). Discord's and Slack's
+    tokens were kept in chrome.storage.local for good, read even while signed out, and neither Sign out nor Forget let
+    go of them; and to notice a change it wrote every synced service's cookie values to disk as they were. Now tokens
+    are read only while signed in and kept in chrome.storage.session (memory), Sign out and Forget let go of them, a
+    SHA-256 of the cookies stands in for them, and what 0.2.2 left is removed as the worker starts. Forget also stops
+    the automatic re-sync, which used to sync a forgotten service again at its next cookie change. Test: held.test.ts.
+  - **Secrets a computer keeps in files are its account's alone.** Where the Keychain doesn't hold them (Linux,
+    Windows, a build for one Mac), the identity's key, the account's secrets and the app lock's record are written
+    `0600` (`PrivateFiles.writeSync`, lib/desktop/private_files.dart), and the app's folder is closed (`chmod 700`)
+    as the app opens (`DeskStore.closeFolder`), not at the first pairing or choice written. Test: private_files_test.
+  - **Three helpers built by mistake are out of git**: Mac builds of the Discord, Slack and X helpers, committed in
+    0.12.51 and shipped in nothing (releases build them from source); `.gitignore` names them.
+
 - **Claude lands and releases its fixes** (0.12.95, 2026-12-02; Matt: "he doesn't ever commit the code to main so also
   have a command for him to go through all the worktrees and commit them to main"). In lib/circles/claude_fix.dart,
   "@Claude land" (`landAll`) commits what each `claude/fix-…` worktree left uncommitted, cherry-picks each branch's
@@ -2535,6 +2592,12 @@ this repository the scripts need `--glyph ~/Development/Apps/glyph`: the box's `
 
 - **The release key** is made by the first `tool/release.mjs` in `~/.config/ghostmessaging/` (back it up) and its
   certificate is pinned there; `android/app/build.gradle.kts` signs release builds with it when it is present.
+- **The update-signing key** (Windows and Linux): `node tool/update-key.mjs` makes it once, in
+  `~/.config/uplink/update-signing-key.pem` (readable by this account only), and lists its public half in
+  `lib/desktop/update_keys.dart`, to be committed and released. `tool/release-windows.mjs` and
+  `tool/release-linux.mjs` sign windows.json and linux.json with it and refuse to start without it. Back it up: an
+  installed copy updates itself only to what it signed. To replace it, list the new key beside the old, release, and
+  then take the old one out. `--show` says the key and whether the app lists it.
 - **A build made without the key** (every APK so far: they were built in a cloud session and are signed with that
   machine's debug key) can't be updated to the release, since Android wants the same certificate. Such a copy says so
   in Settings › Updates. It is uninstalled and the release installed from ghost-sms.com once; no messages are lost,

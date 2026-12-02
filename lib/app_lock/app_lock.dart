@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../account/account_crypto.dart';
 import '../app_state.dart';
 import '../desktop/platform.dart' show MacPlatform;
+import '../desktop/private_files.dart';
 import '../platform_info.dart';
 import '../sms.dart';
 import '../standalone/standalone.dart' show StandaloneCalls;
@@ -491,7 +492,8 @@ class FolderLockStore implements AppLockStore {
     }
     dir.createSync(recursive: true);
     final kept = keychain && await MacPlatform.keyWrite(_account, value);
-    _file.writeAsStringSync(kept ? _inKeychain : value, flush: true);
+    // Only this account can read the record where it is in the file itself (Windows, Linux).
+    PrivateFiles.writeSync(_file, kept ? _inKeychain : value);
   }
 }
 

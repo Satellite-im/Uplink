@@ -3,12 +3,17 @@
 // this also re-syncs on its own a few seconds after a service's cookies change, so a fresh sign-in in the browser
 // reaches the other devices without another click.
 import { GhostAccount, NeedsCode, type CaptureEntry } from './ghost/account.ts';
-import { capture, heldTokens } from './ghost/cookies.ts';
+import { capture } from './ghost/cookies.ts';
 import { hex, randomIdentity, unhex } from './ghost/crypto.ts';
+import { dropAll, dropOld, dropTokens, fingerprint, forgetSynced, keepToken, rememberSynced, resume, stop, stopped, syncedPrints } from './ghost/held.ts';
 import { Keeper } from './ghost/keeper.ts';
 import { GOOGLE, GOOGLE_KEEP, SERVICES, serviceById } from './ghost/services.ts';
 
 type Reply = Record<string, unknown>;
+
+// What versions up to 0.2.2 left on disk (the tokens, and the synced cookies themselves) is removed as the worker starts
+// (ghost/held.ts).
+void dropOld().catch(() => undefined);
 
 /** The identity a password sign-in asks for a texted code under and then signs in with (the relay keeps a code for
  *  whoever asked: GhostAccount.textCode). Kept for the browser session, so a worker restart between the two keeps it. */
@@ -66,6 +71,8 @@ async function captureAndSync(only?: string): Promise<Reply> {
   try {
     await acct.sync(entries);
     await rememberSynced(entries);
+    // Asked for by a press: what the person had stopped syncing syncs again from now on.
+    await resume(Object.keys(entries));
   } catch (e) {
     return { ...(await status()), error: (e as Error).message };
   }
@@ -83,24 +90,15 @@ function domainWatched(domain: string): boolean {
   return false;
 }
 
-/** A per-service fingerprint of the cookies last synced, so we don't re-seal an unchanged login. */
-async function rememberSynced(entries: Record<string, CaptureEntry>): Promise<void> {
-  const prints: Record<string, string> = {};
-  for (const [id, e] of Object.entries(entries)) prints[id] = fingerprint(e.cookies);
-  const had = ((await chrome.storage.local.get('synced-prints'))['synced-prints'] as Record<string, string>) ?? {};
-  await chrome.storage.local.set({ 'synced-prints': { ...had, ...prints } });
-}
-
-function fingerprint(cookies: Record<string, string>): string {
-  return Object.keys(cookies).sort().map((k) => `${k}=${cookies[k]}`).join(';');
-}
-
+/** What changed since it was last synced, synced: never a service the person stopped syncing (Forget). */
 async function autoSync(): Promise<void> {
   const acct = await current();
   if (!acct) return;
-  const prints = ((await chrome.storage.local.get('synced-prints'))['synced-prints'] as Record<string, string>) ?? {};
+  const prints = await syncedPrints();
+  const off = await stopped();
   const entries: Record<string, CaptureEntry> = {};
   for (const s of SERVICES) {
+    if (off.has(s.id)) continue;
     const cap = await capture(s);
     if (cap.ready && fingerprint(cap.cookies) !== prints[s.id]) entries[s.id] = { cookies: cap.cookies, at: Date.now(), from: FROM };
   }
@@ -121,12 +119,12 @@ chrome.cookies.onChanged.addListener((info) => {
 
 // --- tokens: Discord's and Slack's, from their own requests ---------------------------------------------------------
 // Only the Authorization header of discord.com/api requests and the `token` field of slack.com/api requests are read:
-// nothing else of a request, and no page. Kept by service id; a new one (signed in again, another workspace) replaces it.
+// nothing else of a request, and no page. Kept by service id, in memory only (ghost/held.ts), and only while an Uplink
+// account is signed in here; a new one (signed in again, another workspace) replaces it.
 
-async function keepToken(id: string, token: string): Promise<void> {
-  const held = await heldTokens();
-  if (held[id] === token) return;
-  await chrome.storage.local.set({ tokens: { ...held, [id]: token } });
+async function heardToken(id: string, token: string): Promise<void> {
+  if (!(await current())) return;
+  if (!(await keepToken(id, token))) return;
   clearTimeout(timer);
   timer = setTimeout(() => void autoSync(), 4000);
 }
@@ -139,7 +137,7 @@ for (const s of SERVICES) {
       (d) => {
         const value = d.requestHeaders?.find((h) => h.name.toLowerCase() === 'authorization')?.value?.trim();
         // A user token is one word; "Bearer …" and "Bot …" are an app's, not the person's.
-        if (value && !value.includes(' ') && value.length > 30) void keepToken(s.id, value);
+        if (value && !value.includes(' ') && value.length > 30) void heardToken(s.id, value);
         return undefined;
       },
       { urls: t.urls },
@@ -150,7 +148,7 @@ for (const s of SERVICES) {
       (d) => {
         const field = d.requestBody?.formData?.token?.[0];
         const value = (typeof field === 'string' ? field : undefined) ?? new URL(d.url).searchParams.get('token') ?? undefined;
-        if (value && /^xox[cp]-/.test(value)) void keepToken(s.id, value);
+        if (value && /^xox[cp]-/.test(value)) void heardToken(s.id, value);
         return undefined;
       },
       { urls: t.urls },
@@ -194,6 +192,7 @@ async function googleCapture(): Promise<void> {
   for (const name of GOOGLE_KEEP) if (cap.cookies[name]) cookies[name] = cap.cookies[name];
   try {
     await acct.sync({ [GOOGLE.id]: { cookies, at: Date.now(), from: FROM } });
+    await resume([GOOGLE.id]);
     google_ = null;
     await chrome.windows.remove(g.windowId).catch(() => undefined);
     await chrome.storage.local.set({ 'google-note': 'Google Messages is ready to set up in Uplink: open Settings › Google Messages on a device and choose "Use the Google sign-in from your browser".' });
@@ -248,7 +247,8 @@ chrome.runtime.onMessage.addListener((msg: { type: string; [k: string]: unknown 
         await Keeper.clear();
         account = null;
         loaded = true;
-        await chrome.storage.local.remove('synced-prints');
+        // Nothing of the services is kept for nobody: the tokens, what was synced, and what was stopped.
+        await dropAll();
         return { signedIn: false };
       case 'sync':
         return captureAndSync(msg.serviceId as string | undefined);
@@ -261,11 +261,14 @@ chrome.runtime.onMessage.addListener((msg: { type: string; [k: string]: unknown 
       }
       case 'forget': {
         const acct = await current();
-        if (acct && serviceById(msg.serviceId as string)) {
-          await acct.forget(msg.serviceId as string).catch(() => undefined);
-          const prints = ((await chrome.storage.local.get('synced-prints'))['synced-prints'] as Record<string, string>) ?? {};
-          delete prints[msg.serviceId as string];
-          await chrome.storage.local.set({ 'synced-prints': prints });
+        const id = msg.serviceId as string;
+        if (acct && serviceById(id)) {
+          await acct.forget(id).catch(() => undefined);
+          // Stopped for good, not until its cookies next change: no print to compare, its token let go of, and marked
+          // so the automatic sync passes it by until a press of Sync.
+          await forgetSynced(id);
+          await dropTokens(id);
+          await stop(id);
         }
         return status();
       }

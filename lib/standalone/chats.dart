@@ -15,7 +15,7 @@ import '../sms.dart';
 /// as it does for a phone-number friend, and keeps it here (`netTextOut`, `netTextIn`). Ids are made from [base] up,
 /// so a phone's own conversations and rows, numbered from 1, never meet them.
 class UsernameChats {
-  UsernameChats({this.base = 0, required this.save, required this.buddies});
+  UsernameChats({this.base = 0, required this.save, required this.buddies, this.onRead});
 
   /// Where this store's conversation and row ids start: 0 on an iPhone, which has no others; high on a phone.
   final int base;
@@ -32,7 +32,12 @@ class UsernameChats {
   /// The id the next row gets: one counter for every thread, so a row's id alone finds it.
   late int _nextRow = base + 1;
 
-  /// The thread open on the screen: what comes into it is not unread.
+  /// Told when a conversation is read on this device, with what it is now read up to ([ChatThread.readAt]): the
+  /// account's other devices are told in turn (Friends.noteRead). Never for a mark that came from one of them.
+  final void Function(String address, int at)? onRead;
+
+  /// The thread open on the screen in front of the person (the conversation's page sets it only while the app is in
+  /// front: lib/ui/thread.dart): what comes into it is read as it comes.
   int open = -1;
 
   /// A friend's address here is their username with an @ before it, which no phone number has.
@@ -45,6 +50,8 @@ class UsernameChats {
     _nextRow = (j['next'] as num?)?.toInt() ?? base + 1;
     for (final t in (j['threads'] as List?) ?? const []) {
       final thread = ChatThread.fromJson(t as Map);
+      // Kept by a build from before read marks: a conversation that is read is read up to its newest message.
+      if (!thread.unread && thread.readAt == 0) thread.readAt = thread.newest;
       threads[thread.id] = thread;
     }
   }
@@ -165,9 +172,13 @@ class UsernameChats {
   /// A thread as a row of the conversation list, in the shape the phone's own conversations have.
   Map<String, Object?> conversation(ChatThread t) {
     final last = t.rows.isEmpty ? null : t.rows.last;
+    // Never later than now: a friend whose clock runs ahead wrote "tomorrow", and their conversation would stand over
+    // everything that is said until then.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final at = last?.at ?? t.made;
     return {
       'id': t.id,
-      'date': (last?.at ?? t.made),
+      'date': at > now ? now : at,
       'people': [person(t.address)],
       'snippet': last == null ? '' : (last.out ? 'You: ${last.body}' : last.body),
       'unread': t.unread,
@@ -217,6 +228,9 @@ class UsernameChats {
       t.rows.insert(before, row);
     }
     t.draft = null;
+    // Answered, here or on another device of the account (a copy, [at]): what came before the answer has been read.
+    // A conversation answered on the phone used to stay unread on the computer for good.
+    t.readTo(row.at);
     _changed(t.id);
     return row.id;
   }
@@ -239,13 +253,19 @@ class UsernameChats {
   /// A line about a call with [address] (GMFB-28: a missed call, a declined one, no answer). A missed call is unread.
   void callNote(String address, String body, int at, {required bool out}) {
     final t = threadWith(address);
+    if (!out) at = _newsAt(t, at);
     t.rows.add(ChatRow(id: _nextRow++, body: body, at: at, out: out, state: out ? 'sent' : 'received', notice: 'call'));
-    if (!out && t.id != open) t.unread = true;
+    if (!out) _came(t, at);
     _changed(t.id);
   }
 
-  void textIn(String address, String body, int at) {
+  /// Words from [address], written at [at]. [fresh]: they have just come from the friend, so they are news whatever
+  /// their time says ([_newsAt]). Not fresh: a copy passed on by another device of the account (GMFB-21), which is
+  /// unread only where it is newer than what the account has read ([ChatThread.readAt]); a copy of something read days
+  /// ago on the phone used to arrive on a computer as unread.
+  void textIn(String address, String body, int at, {bool fresh = true}) {
     final t = threadWith(address);
+    if (fresh) at = _newsAt(t, at);
     // In its place by when it was written: a copy from another device of the account may come late (GMFB-21).
     final row = ChatRow(id: _nextRow++, body: body, at: at, out: false, state: 'received');
     final before = t.rows.indexWhere((r) => r.at > at);
@@ -254,8 +274,50 @@ class UsernameChats {
     } else {
       t.rows.insert(before, row);
     }
-    if (t.id != open) t.unread = true;
+    _came(t, at);
     _changed(t.id);
+  }
+
+  /// When something that has just come from the friend is kept as written: at [at], as they stamped it, or just after
+  /// what the account has read where their clock runs behind it. News is never at or before the read mark: said a
+  /// minute "before" one's own last message, a friend's answer would arrive read (and unnotified), and stand above the
+  /// message it answers. So a conversation is unread exactly where something from the friend is newer than its mark,
+  /// on every device, and a mark that comes again or late ([readUpTo]) reads nothing it did not read the first time.
+  int _newsAt(ChatThread t, int at) => at <= t.readAt ? t.readAt + 1 : at;
+
+  /// Something from the friend came into [t], written at [at]: read as it comes where the conversation is open in
+  /// front of the person (and the account's other devices are told), unread where it is newer than the mark.
+  void _came(ChatThread t, int at) {
+    if (t.id == open) {
+      if (t.readTo(at)) onRead?.call(t.address, t.readAt);
+      return;
+    }
+    if (at > t.readAt) t.unread = true;
+  }
+
+  // --- read marks ---------------------------------------------------------------------------------------------------
+
+  /// What each conversation is read up to: for this account's other devices (Friends.readKind, and with what a
+  /// device catching up is handed). One never read is not among them.
+  Map<String, int> readMarks() => {
+        for (final t in threads.values)
+          if (isUsername(t.address) && t.readAt > 0) t.address: t.readAt,
+      };
+
+  /// Another device of the account has read the conversation with [address] up to [at]: the mark here moves forward
+  /// to it, never back, and the conversation is read where nothing from the friend is newer. True where anything
+  /// changed. Only for a conversation held here or a friend of this account: no conversation is made for anyone else.
+  bool readUpTo(String address, int at) {
+    if (!isUsername(address) || at <= 0) return false;
+    ChatThread? t;
+    for (final x in threads.values) {
+      if (x.address.toLowerCase() == address.toLowerCase()) t = x;
+    }
+    if (t == null && buddyAt(address) == null) return false;
+    t ??= threadWith(address);
+    if (!t.readTo(at)) return false;
+    _changed(t.id);
+    return true;
   }
 
   // --- a new device's history (GMFB-53) -----------------------------------------------------------------------------
@@ -293,8 +355,18 @@ class UsernameChats {
   /// [sameMessageWithin]) is passed over, so two devices answering, or a copy that came live meanwhile, keep nothing
   /// twice. Only with a friend of this account (no conversation is made for anyone else), and [most] at most. Past
   /// messages, so nothing is made unread. How many were new.
-  int keepHistory(String address, List<PastRow> rows, {int most = 300}) {
-    if (!isUsername(address) || rows.isEmpty || buddyAt(address) == null) return 0;
+  ///
+  /// [readAt], where the device that hands them over says it (a build with read marks): what it has read the
+  /// conversation up to, 0 where it never has. The mark here moves forward to it, and what is new here from the
+  /// friend is unread where it is newer than the mark: a message that came while this device was closed and has been
+  /// read nowhere is unread here too, where it used to arrive read. From a build that says none, nothing is made
+  /// unread, as before.
+  int keepHistory(String address, List<PastRow> rows, {int most = 300, int? readAt}) {
+    if (!isUsername(address) || buddyAt(address) == null) return 0;
+    if (rows.isEmpty) {
+      if (readAt != null) readUpTo(address, readAt);
+      return 0;
+    }
     final t = threadWith(address);
     // What is here, by its words and way, each with its times: looked up, not searched for every row.
     final had = <String, List<int>>{};
@@ -309,7 +381,11 @@ class UsernameChats {
       times.add(p.at);
       fresh.add(ChatRow(id: _nextRow++, body: p.t, at: p.at, out: p.o, state: p.o ? 'sent' : 'received'));
     }
-    if (fresh.isEmpty) return 0;
+    final marked = readAt != null && t.readTo(readAt);
+    if (fresh.isEmpty) {
+      if (marked) _changed(t.id);
+      return 0;
+    }
     // In their places, once: put together and sorted by time (a stable sort keeps what was here before what came).
     final all = [...t.rows, ...fresh];
     final order = {for (var i = 0; i < all.length; i++) all[i]: i};
@@ -317,6 +393,11 @@ class UsernameChats {
     t.rows
       ..clear()
       ..addAll(all);
+    // Said by a build with read marks: what is new from the friend is unread where the account has not read that far.
+    // Open in front of the person, it is read as it comes.
+    if (readAt != null && fresh.any((r) => !r.out)) {
+      _came(t, fresh.where((r) => !r.out).map((r) => r.at).reduce((a, b) => a > b ? a : b));
+    }
     _changed(t.id);
     return fresh.length;
   }
@@ -334,11 +415,17 @@ class UsernameChats {
     return t.id;
   }
 
+  /// The conversation is read on this device, up to its newest message: its mark moves there, and the account's other
+  /// devices are told ([onRead]). Nothing where it is read that far already.
   void markRead(int thread) {
     final t = threads[thread];
-    if (t == null || !t.unread) return;
-    t.unread = false;
+    if (t == null) return;
+    final was = t.unread;
+    final moved = t.readTo(t.newest);
+    if (was) t.unread = false;
+    if (!was && !moved) return;
     _changed(t.id);
+    onRead?.call(t.address, t.readAt);
   }
 
   void delete(Iterable<int> ids) {
@@ -405,7 +492,37 @@ class ChatThread {
 
   /// What was written, oldest first.
   final List<ChatRow> rows = [];
+
+  /// Something from the friend is here that has not been read, on this device or (as far as it has been told) any
+  /// other of the account.
   bool unread = false;
+
+  /// The read mark: everything written at or before this (ms, as the messages are stamped) has been read, on this
+  /// device or another of the account. It only ever moves forward, so marks from several devices arrive in any order,
+  /// any number of times, and every device ends at the same one.
+  int readAt = 0;
+
+  /// When the newest thing in it was written; when it was made, where nothing is.
+  int get newest => rows.isEmpty ? made : rows.fold(rows.last.at, (n, r) => r.at > n ? r.at : n);
+
+  /// When the newest thing from the friend was written; 0 where nothing is.
+  int get newestIn {
+    var at = 0;
+    for (final r in rows) {
+      if (!r.out && r.at > at) at = r.at;
+    }
+    return at;
+  }
+
+  /// Read up to [at]: the mark moves forward to it (never back), and the conversation is read where nothing from the
+  /// friend is newer than the mark. True where the mark moved; one that comes again, or late, changes nothing.
+  bool readTo(int at) {
+    if (at <= readAt) return false;
+    readAt = at;
+    if (unread && newestIn <= readAt) unread = false;
+    return true;
+  }
+
   bool archived = false;
   bool pinned = false;
   bool muted = false;
@@ -416,6 +533,7 @@ class ChatThread {
         'a': address,
         'm': made,
         'u': unread,
+        'ra': readAt,
         'ar': archived,
         'p': pinned,
         'mu': muted,
@@ -426,6 +544,7 @@ class ChatThread {
   factory ChatThread.fromJson(Map j) {
     final t = ChatThread(id: (j['id'] as num).toInt(), address: '${j['a']}', made: (j['m'] as num?)?.toInt());
     t.unread = j['u'] == true;
+    t.readAt = (j['ra'] as num?)?.toInt() ?? 0;
     t.archived = j['ar'] == true;
     t.pinned = j['p'] == true;
     t.muted = j['mu'] == true;

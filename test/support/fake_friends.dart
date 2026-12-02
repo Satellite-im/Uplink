@@ -144,7 +144,29 @@ class FakePort implements FriendsPort {
   Future<List<({String address, List<PastRow> rows})>> history() async => [for (final e in pastHeld.entries) (address: e.key, rows: e.value)];
 
   @override
-  Future<int> keepHistory(String address, List<PastRow> rows) async {
+  Future<Map<String, int>?> readMarks() async => keepsMarks ? Map.of(readAt) : null;
+
+  /// What each conversation is read up to here, as lib/standalone/chats.dart keeps it; [keepsMarks] false for a
+  /// device that keeps none. [marksKept] is every mark another device of the account sent that moved the one here.
+  final Map<String, int> readAt = {};
+  bool keepsMarks = true;
+  final List<({String address, int at})> marksKept = [];
+
+  /// What came with the past messages kept ([keepHistory]): each conversation's mark on the device that held them,
+  /// null where it said none.
+  final Map<String, int?> pastMarks = {};
+
+  @override
+  Future<bool> keepRead(String address, int at) async {
+    if ((readAt[address] ?? 0) >= at) return false;
+    readAt[address] = at;
+    marksKept.add((address: address, at: at));
+    return true;
+  }
+
+  @override
+  Future<int> keepHistory(String address, List<PastRow> rows, {int? readAt}) async {
+    pastMarks[address] = readAt;
     final kept = pastKept.putIfAbsent(address, () => []);
     var added = 0;
     for (final r in rows) {
@@ -248,7 +270,13 @@ class FakePort implements FriendsPort {
   }
 
   @override
-  Future<void> storeIn(String address, String words, int at) async => came.add((address: address, words: words));
+  Future<void> storeIn(String address, String words, int at, {bool fresh = true}) async {
+    came.add((address: address, words: words));
+    cameFresh.add(fresh);
+  }
+
+  /// Whether each of [came] was said to be news (from the friend) or a copy passed on by a device of the account.
+  final List<bool> cameFresh = [];
   @override
   Listenable get changed => _changed;
   @override

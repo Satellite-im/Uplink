@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../desktop/platform.dart';
+import '../desktop/private_files.dart';
 import 'store.dart';
 
 /// [StandaloneStore] on a computer and an iPhone: a folder of this app's, and the Keychain where the build has it.
@@ -89,12 +90,12 @@ class StandaloneFiles implements StandaloneStore {
   @override
   Future<void> writeIdentity(String hex, {bool imported = false}) async {
     if (!imported) {
-      // The Keychain where it takes it; else the app's own folder, which iOS keeps to this app alone.
-      if (!keychain || !await MacPlatform.keyWrite(_account, hex)) _keyFile.writeAsStringSync(hex);
+      // The Keychain where it takes it; else the app's own folder, in a file only this account can read.
+      if (!keychain || !await MacPlatform.keyWrite(_account, hex)) PrivateFiles.writeSync(_keyFile, hex);
       return;
     }
     if (!keychain || !await MacPlatform.keyWrite(_account, hex)) {
-      _keyFile.writeAsStringSync(hex, flush: true);
+      PrivateFiles.writeSync(_keyFile, hex);
     } else if (_keyFile.existsSync()) {
       // The Keychain took it: a key left in the folder from before would be read first on a build without it.
       _keyFile.deleteSync();
@@ -118,7 +119,7 @@ class StandaloneFiles implements StandaloneStore {
       } catch (_) {}
     }
     // The Keychain where it takes it; else the app's own folder, as the identity's key itself is kept then.
-    if (!keychain || !await MacPlatform.keyWrite('standalone-secret-$name', value)) _secretFile(name).writeAsStringSync(value, flush: true);
+    if (!keychain || !await MacPlatform.keyWrite('standalone-secret-$name', value)) PrivateFiles.writeSync(_secretFile(name), value);
   }
 
   @override
@@ -141,7 +142,8 @@ class StandaloneFiles implements StandaloneStore {
     _names = {};
     // The folder's own files, by name: on an iPhone the folder is the app's Application Support, which keeps more
     // than this. A copy kept aside because it couldn't be read ([unreadableState]) is the person's too.
-    final ours = RegExp(r'^(standalone\.json(\.new|\.unreadable-[0-9]+)?|identity\.key|secret-names\.json|secret-[a-z0-9_]+\.key)$');
+    // A secret's `.new` is one whose write was cut short (PrivateFiles.writeSync).
+    final ours = RegExp(r'^(standalone\.json(\.new|\.unreadable-[0-9]+)?|identity\.key(\.new)?|secret-names\.json|secret-[a-z0-9_]+\.key(\.new)?)$');
     if (dir.existsSync()) {
       for (final f in dir.listSync().whereType<File>()) {
         if (ours.hasMatch(f.uri.pathSegments.last)) f.deleteSync();

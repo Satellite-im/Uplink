@@ -432,9 +432,11 @@ class LinkCalls implements SmsCalls, CapableCalls {
       if (e.name == 'changed') unawaited(_changedOnPhone((e.args['thread'] as num?)?.toInt() ?? -1));
     });
     if (link.online) unawaited(_askCaps());
+    _loadReadWaiting();
     _connected = link.connected.stream.listen((_) async {
       await _askCaps();
       await _flush();
+      await _flushRead();
       // Whatever changed while the phone was away is read again: nothing kept is taken for current. The screens
       // read what is kept, and what is new comes in behind them.
       _allChanged++;
@@ -688,19 +690,28 @@ class LinkCalls implements SmsCalls, CapableCalls {
         }
       case 'markRead':
         final thread = (a['thread'] as num).toInt();
-        try {
-          await link.request('markRead', {'thread': thread});
-        } on LinkDown {
-          return null;
-        }
-        final c = _cached(thread);
-        if (c != null && c['unread'] == true) {
+        final c = _cachedRow(thread);
+        // Read here at once, whatever the phone can be told just now: the row was left unread while the phone was
+        // away, so a conversation read on the computer stood at the top of its list, unread, until it was opened
+        // again with the phone back (Matt, 2026-12-02: "read messages that were sent days ago remain on the top").
+        final was = c != null && c['unread'] == true;
+        if (was) {
           c['unread'] = false;
           // On the disk too: the phone says nothing back of what a computer did, so nothing else writes it, and the
           // app opened again with the conversation unread.
           _saveListSoon();
-          Sms.instance.changes.add(-1);
         }
+        try {
+          await link.request('markRead', {'thread': thread});
+          if (_readWaiting.remove(thread) != null) _saveReadWaiting();
+        } on LinkDown {
+          // The phone is told when it is back ([_flushRead]), unless something newer has come there by then.
+          if (was || c == null) {
+            _readWaiting[thread] = ((c?['date'] as num?) ?? DateTime.now().millisecondsSinceEpoch).toInt();
+            _saveReadWaiting();
+          }
+        }
+        if (was) Sms.instance.changes.add(-1);
         return null;
       case 'threadFor':
       case 'searchContacts':
@@ -880,8 +891,61 @@ class LinkCalls implements SmsCalls, CapableCalls {
 
   /// Keeps [items] among the conversations read last, each in place of the one held under its id, newest first.
   void _remember(List<dynamic> items) {
+    // One read here while the phone was away is read here still, until the phone has been told ([_readWaiting]).
+    for (final c in items) {
+      final thread = ((c as Map)['id'] as num?)?.toInt();
+      final upTo = thread == null ? null : _readWaiting[thread];
+      if (upTo != null && c['unread'] == true && (((c['date'] as num?) ?? 0).toInt()) <= upTo) c['unread'] = false;
+    }
     final byId = <Object?, dynamic>{for (final c in _conversations ?? const []) (c as Map)['id']: c, for (final c in items) (c as Map)['id']: c};
     _conversations = byId.values.toList()..sort((x, y) => (((y as Map)['date'] as num?) ?? 0).compareTo(((x as Map)['date'] as num?) ?? 0));
+  }
+
+  /// The conversations read here while the phone could not be told, each with the date of the newest message it had
+  /// then: told once the phone is back ([_flushRead]). Kept with this computer's choices, so one read just before the
+  /// app closed is not unread again when it opens.
+  final Map<int, int> _readWaiting = {};
+
+  void _loadReadWaiting() {
+    try {
+      final kept = jsonDecode(_prefs['read_waiting'] ?? '{}') as Map;
+      for (final e in kept.entries) {
+        final thread = int.tryParse('${e.key}');
+        if (thread != null && e.value is num) _readWaiting[thread] = (e.value as num).toInt();
+      }
+    } catch (_) {}
+  }
+
+  void _saveReadWaiting() {
+    _prefs['read_waiting'] = jsonEncode({for (final e in _readWaiting.entries) '${e.key}': e.value});
+    unawaited(store.savePrefs(_prefs).catchError((_) {}));
+  }
+
+  /// The phone is back: each conversation read here while it was away is marked read there, unless something newer
+  /// has come in it since, which is news and stays unread.
+  Future<void> _flushRead() async {
+    if (_readWaiting.isEmpty) return;
+    for (final e in Map<int, int>.of(_readWaiting).entries) {
+      try {
+        final c = await link.request('conversation', {'thread': e.key});
+        if (c is Map && c['unread'] == true && (((c['date'] as num?) ?? 0).toInt()) <= e.value) await link.request('markRead', {'thread': e.key});
+        _readWaiting.remove(e.key);
+      } on LinkDown {
+        break;
+      } catch (_) {
+        // The phone would not have it: asked no more.
+        _readWaiting.remove(e.key);
+      }
+    }
+    _saveReadWaiting();
+  }
+
+  /// The line held for [thread] itself (not a copy), to change in place; null where it is not among those read.
+  Map? _cachedRow(int thread) {
+    for (final c in _conversations ?? const []) {
+      if (((c as Map)['id'] as num?)?.toInt() == thread) return c;
+    }
+    return null;
   }
 
   /// A conversation's line in the list as it is held, or null where it is not among those read.

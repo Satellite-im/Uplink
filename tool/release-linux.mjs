@@ -14,8 +14,10 @@
  * ghost-messaging-linux-x64.tar.gz (any distribution), with linux.json saying the version, sizes and SHA-256s. The
  * site's Linux buttons read linux.json; the site's Caddy block names all three (tool/deploy-site.mjs --caddy).
  *
- * One login to the box (the same box code as tool/release-mac.mjs, from Ghost.md's checkout). Not signed: Linux asks
- * nothing of a package's signature for a download.
+ * One login to the box (the same box code as tool/release-mac.mjs, from Ghost.md's checkout). The packages themselves
+ * are not signed (Linux asks nothing of a package's signature for a download), but linux.json is, here, with the
+ * release key (tool/lib/update_sign.mjs; `node tool/update-key.mjs` makes it once): an installed copy updates itself
+ * only to a package that key vouches for, the .deb's put in place as root.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -25,6 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { requireNotes } from './lib/notes.mjs';
 import { RUNS_IN, finished, runnerFor, started } from './lib/runners.mjs';
+import { LINUX_DEB, LINUX_TAR, updateSigner } from './lib/update_sign.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The site's address since 2026-11-15 (tool/deploy-site.mjs); /opt/ghost-sms-* keep their names on the box.
@@ -58,6 +61,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pubspec = readFileSync(join(ROOT, 'pubspec.yaml'), 'utf8');
 const [, versionName, versionCode] = pubspec.match(/^version:\s*([0-9.]+)\+(\d+)/m) ?? fail('No version in pubspec.yaml.');
 requireNotes(ROOT, versionName, args, fail);
+// linux.json's two files are signed with the release key, which the app believes and nothing else
+// (tool/lib/update_sign.mjs, lib/desktop/updates.dart UpdateSignature): looked for before anything is built.
+const signer = updateSigner(ROOT, fail);
 
 // What the site says is out now (linux.json), or null where there is nothing or it cannot be read.
 async function liveRelease() {
@@ -114,6 +120,8 @@ const described = (path, url) => {
 };
 const deb = described(debFound, DEB);
 const tar = described(tarFound, TAR);
+deb.sig = signer.sign(LINUX_DEB, { version: versionName, versionCode: Number(versionCode), ...deb });
+tar.sig = signer.sign(LINUX_TAR, { version: versionName, versionCode: Number(versionCode), ...tar });
 const info = { version: versionName, versionCode: Number(versionCode), ...deb, tar, build: new Date().toISOString(), run: Number(run) };
 writeFileSync(join(OUT, FEED), JSON.stringify(info, null, 2) + '\n');
 say(`ok ${DEB}: ${(deb.bytes / 1e6).toFixed(1)} MB; ${TAR}: ${(tar.bytes / 1e6).toFixed(1)} MB`);

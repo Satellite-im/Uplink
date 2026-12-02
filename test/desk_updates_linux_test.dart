@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/desktop/ui/launch_splash.dart';
 import 'package:ghost_messaging/desktop/updates.dart';
+import 'package:ghost_messaging/net/crypto.dart';
 
 /// Linux's own updates (GMFB-32, lib/desktop/updates.dart LinuxUpdateHost): linux.json read for the file this copy
 /// takes, the folder's archive unpacked beside it and swapped in, and the .deb's command given.
@@ -138,9 +139,14 @@ void main() {
     });
     final feed = Uri.parse('http://127.0.0.1:${server.port}/linux.json');
     final host = LinuxUpdateHost(env: {'XDG_CACHE_HOME': '${dir.path}/my cache'}, exe: '/opt/ghost-messaging/ghost-messaging', build: 141, version: '0.12.13');
+    // Signed as tool/release-linux.mjs signs it, with a release key of this test's own (desk_update_signature_test).
+    final key = NetKeys.generate();
+    Map<String, Object?> signed(Map<String, Object?> d) =>
+        d..['sig'] = NetCrypto.hex(NetCrypto.sign(key, UpdateSignature.statement(UpdateSignature.linuxDeb, MacRelease.parse(jsonEncode(d), feed)!)));
+    final keys = [NetCrypto.hex(key.public)];
 
     // The same build: nothing fetched.
-    var u = MacUpdates(feed: feed, host: host, part: host.part, every: const Duration(days: 1));
+    var u = MacUpdates(feed: feed, host: host, part: host.part, every: const Duration(days: 1), keys: keys);
     await u.start();
     await pumpUntil(() => u.phase != MacUpdatePhase.checking);
     expect(u.phase, MacUpdatePhase.idle);
@@ -148,8 +154,8 @@ void main() {
     u.dispose();
 
     // A newer one.
-    said = linuxJson(build: 142, debBytes: deb.length)..['sha256'] = sha(file);
-    u = MacUpdates(feed: feed, host: host, part: host.part, every: const Duration(days: 1));
+    said = signed(linuxJson(build: 142, debBytes: deb.length)..['sha256'] = sha(file));
+    u = MacUpdates(feed: feed, host: host, part: host.part, every: const Duration(days: 1), keys: keys);
     addTearDown(u.dispose);
     await u.startChecking();
     expect(u.phase, MacUpdatePhase.manual);

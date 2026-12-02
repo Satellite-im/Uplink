@@ -4,6 +4,7 @@ import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/plugins/registry.dart';
 import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/conversations.dart';
+import 'package:ghost_messaging/ui/list_order.dart';
 import 'package:ghost_messaging/ui/thread.dart';
 import 'package:glacier/glacier.dart' show GlacierSearchField;
 
@@ -44,19 +45,32 @@ void main() {
   });
   tearDown(() => PluginRegistry.instance = shipped);
 
-  testWidgets('read, an old conversation stays where it is; the app left, the list is put straight', (tester) async {
+  /// What the old conversation holds, so opening it reads it (lib/ui/thread.dart marks what came as read).
+  void parcel(ListPhone phone) => phone.messages[4] = [
+        {'id': 1, 'kind': 'sms', 'address': '+15551230004', 'body': 'Your parcel is at the depot', 'date': 1, 'outgoing': false, 'state': 'received', 'read': false, 'thread': 4},
+      ];
+
+  /// Presses [name]'s row, which opens and reads it, and comes back to the list.
+  Future<void> readByPressing(WidgetTester tester, String name) async {
+    await tester.tap(find.text(name));
+    await settle(tester);
+    expect(find.byType(ThreadScreen), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await settle(tester);
+  }
+
+  testWidgets('read here, an old conversation stays where it is; the app left, the list is put straight', (tester) async {
     addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     final phone = ListPhone(_phone())..install();
+    parcel(phone);
     final sheet = await loadSheet(tester);
     await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
     // Unread first, the newest of them at the top; then what is read, the newest first.
     expect(_drawn(tester), ['Dad', 'Parcel Desk', 'Maya Chen', 'Priya Natarajan', 'Jo Park']);
 
-    // The old one is read (as its conversation does on being opened).
-    await tester.runAsync(() => Sms.instance.markRead(4));
-    await settle(tester);
-    expect(phone.asked, ['markRead 4']);
-    expect([phone.alone, phone.lots], [[4], [0]], reason: 'its row alone is read again, not the list');
+    // The old one is pressed and read.
+    await readByPressing(tester, 'Parcel Desk');
+    expect(phone.asked, contains('markRead 4'));
     expect(tester.widget<ConversationRow>(find.widgetWithText(ConversationRow, 'Parcel Desk')).conversation.unread, isFalse);
     expect(_drawn(tester), ['Dad', 'Parcel Desk', 'Maya Chen', 'Priya Natarajan', 'Jo Park'], reason: 'nothing moved');
     // The keys that step through conversations go by the order drawn.
@@ -86,6 +100,62 @@ void main() {
       await _lifecycle(tester, s);
     }
     expect(_drawn(tester), ['Priya Natarajan', 'Maya Chen', 'Dad', 'Parcel Desk', 'Jo Park']);
+  });
+
+  // Matt, 2026-12-02: "on some devices read messages that were sent days ago remain on the top". A conversation read
+  // on the phone was held at the top of the computer's list for as long as its window was in front, and a Mac left in
+  // front with its screen locked is in front for days.
+  testWidgets('read on another device with the list in front, a conversation goes straight to its place', (tester) async {
+    final phone = ListPhone(_phone())..install();
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
+    expect(_drawn(tester), ['Dad', 'Parcel Desk', 'Maya Chen', 'Priya Natarajan', 'Jo Park']);
+    // The phone says it is read: nothing was done to it here.
+    phone.conversations[3]['unread'] = false;
+    Sms.instance.changes.add(4);
+    await settle(tester);
+    expect(tester.widget<ConversationRow>(find.widgetWithText(ConversationRow, 'Parcel Desk')).conversation.unread, isFalse);
+    expect(_drawn(tester), ['Dad', 'Maya Chen', 'Priya Natarajan', 'Parcel Desk', 'Jo Park']);
+    // And the other one, read there too.
+    phone.conversations[1]['unread'] = false;
+    Sms.instance.changes.add(2);
+    await settle(tester);
+    expect(_drawn(tester), ['Maya Chen', 'Dad', 'Priya Natarajan', 'Parcel Desk', 'Jo Park']);
+  });
+
+  testWidgets('left alone, what was held goes to its place by itself; a finger on the list puts that off', (tester) async {
+    var now = DateTime(2026, 12, 2, 9);
+    ListHold.clock = () => now;
+    addTearDown(() => ListHold.clock = DateTime.now);
+    final phone = ListPhone(_phone())..install();
+    parcel(phone);
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
+    await readByPressing(tester, 'Parcel Desk');
+    const held = ['Dad', 'Parcel Desk', 'Maya Chen', 'Priya Natarajan', 'Jo Park'];
+    expect(_drawn(tester), held);
+
+    // A minute on, with nothing done: still where it was.
+    now = now.add(const Duration(minutes: 1));
+    await tester.pump(const Duration(minutes: 1));
+    expect(_drawn(tester), held);
+
+    // A finger comes down on the list and stays: its time comes and goes, and nothing moves under it.
+    final finger = await tester.startGesture(tester.getCenter(find.text('Maya Chen')));
+    now = now.add(const Duration(minutes: 3));
+    await tester.pump(const Duration(minutes: 3));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_drawn(tester), held, reason: 'never under a hand');
+    await finger.cancel();
+    await tester.pump();
+
+    // Left alone for the whole time after that: put straight, with nothing else asked of the phone.
+    final asked = phone.lots.length;
+    now = now.add(const Duration(minutes: 2, seconds: 1));
+    await tester.pump(const Duration(minutes: 2, seconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_drawn(tester), ['Dad', 'Maya Chen', 'Priya Natarajan', 'Parcel Desk', 'Jo Park']);
+    expect(phone.lots.length, asked);
   });
 
   testWidgets('pressed and come back from, the conversation is where it was, read', (tester) async {
@@ -123,11 +193,10 @@ void main() {
 
   testWidgets('a search begun and ended lets go of what was held: the list is as its dates have it', (tester) async {
     final phone = ListPhone(_phone())..install();
+    parcel(phone);
     final sheet = await loadSheet(tester);
     await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
-    phone.conversations[3]['unread'] = false;
-    Sms.instance.changes.add(4);
-    await settle(tester);
+    await readByPressing(tester, 'Parcel Desk');
     expect(_drawn(tester), ['Dad', 'Parcel Desk', 'Maya Chen', 'Priya Natarajan', 'Jo Park']);
     tester.widget<GlacierSearchField>(find.byType(GlacierSearchField)).onValueChange!('par');
     await settle(tester);

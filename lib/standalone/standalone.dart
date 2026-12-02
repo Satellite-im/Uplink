@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../desktop/desk_voice.dart';
 import '../desktop/platform.dart';
 import '../friends/buddies.dart';
+import '../friends/friends.dart' show Friends;
 import '../net/crypto.dart';
 import '../sms.dart';
 import 'chats.dart';
@@ -41,7 +42,7 @@ class StandaloneCalls implements SmsCalls {
 
   /// Kept wherever [store] keeps things: a browser's own store (lib/web), which has no folder.
   StandaloneCalls.on(this.store) {
-    chats = UsernameChats(save: _save, buddies: () => _buddyList);
+    chats = UsernameChats(save: _save, buddies: () => _buddyList, onRead: (address, at) => Friends.ifStarted?.noteRead(address, at));
   }
 
   /// Where the JSON, the identity's key and the secrets are kept (store.dart).
@@ -276,14 +277,20 @@ class StandaloneCalls implements SmsCalls {
         chats.callNote('${a['address']}', '${a['body']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, out: a['out'] == true);
         return null;
       case 'netTextIn':
-        chats.textIn('${a['address']}', '${a['body']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch);
+        chats.textIn('${a['address']}', '${a['body']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false);
         return null;
+
+      // Read marks, to and from this account's other devices (Friends.readKind).
+      case 'netReadMarks':
+        return chats.readMarks();
+      case 'netReadKeep':
+        return chats.readUpTo('${a['address']}', (a['at'] as num?)?.toInt() ?? 0);
 
       // A new device's history (GMFB-53): what is held here for it, and what another device held, taken.
       case 'netHistory':
         return [for (final c in chats.history()) {'a': c.address, 'r': [for (final r in c.rows) [r.t, r.at, r.o ? 1 : 0]]}];
       case 'netHistoryKeep':
-        return chats.keepHistory('${a['address']}', UsernameChats.pastRows(a['rows']));
+        return chats.keepHistory('${a['address']}', UsernameChats.pastRows(a['rows']), readAt: (a['readAt'] as num?)?.toInt());
 
       // The list and a conversation.
       case 'conversations':

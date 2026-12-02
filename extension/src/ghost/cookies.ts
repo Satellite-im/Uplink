@@ -1,6 +1,7 @@
 // Reading a signed-in browser's cookies for a service, through chrome.cookies (the `cookies` permission plus host
 // access to the service's domains). chrome.cookies returns httpOnly cookies — xs, sessionid, li_at and the rest that
 // document.cookie cannot see — which is exactly why the capture has to happen in the extension, not a page script.
+import { heldTokens } from './held.ts';
 import type { Service } from './services.ts';
 
 export interface Capture {
@@ -26,19 +27,10 @@ export async function readCookies(service: Service, storeId?: string): Promise<R
   return out;
 }
 
-/** The tokens seen in the services' own requests (background.ts, webRequest), by service id. */
-export async function heldTokens(): Promise<Record<string, string>> {
-  try {
-    return ((await chrome.storage.local.get('tokens'))['tokens'] as Record<string, string>) ?? {};
-  } catch {
-    return {};
-  }
-}
-
 /** What a capture of `service` holds now; from the cookie store [storeId] (a private window's) where given. */
 export async function capture(service: Service, storeId?: string): Promise<Capture> {
   const cookies = await readCookies(service, storeId);
-  // Discord's and Slack's token, seen in their own requests, rides with the cookies as `token`.
+  // Discord's and Slack's token, seen in their own requests (held.ts, in memory), rides with the cookies as `token`.
   if (service.token && !storeId) {
     const token = (await heldTokens())[service.id];
     if (token) cookies.token = token;

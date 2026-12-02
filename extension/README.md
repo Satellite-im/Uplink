@@ -17,6 +17,8 @@ Re-capture is automatic: a few seconds after a service's cookies change in the b
 
 - The relay sees only **sealed blobs**. The seal key never leaves your devices and the extension; it's derived from your account seed, which the relay never holds.
 - The extension holds your account's **identity key** and the **cURL-seal key** while signed in. By default these live in `chrome.storage.session` — in memory, wiped when the browser closes. Tick **"Stay signed in"** to keep them in `chrome.storage.local` (on disk, in the extension's own area; no page or page-script can read it). Neither ever holds your password — those are used the moment they're typed and discarded.
+- **Discord's and Slack's tokens** are read only while you're signed in to Uplink here, and kept only in `chrome.storage.session` (in memory, wiped when the browser closes); **Sign out** lets go of them all, and a service's **Forget** of its own (`src/ghost/held.ts`). To notice a changed sign-in, the extension keeps a **SHA-256 of each service's cookies**, never the cookies themselves. Up to 0.2.2 the tokens and the synced cookies' values were kept in `chrome.storage.local`, on disk; 0.2.3 removes them as it starts.
+- **Forget** stops a service syncing until you press its **Sync** again: the automatic re-sync on a cookie change passes it by (up to 0.2.2 the next change synced it again).
 - These are the same session cookies the app already accepts; they are **your** logins to those services, as unofficial-client access that each service may restrict. Nothing new is exposed to the services that a normal browser sign-in doesn't.
 
 ## Build

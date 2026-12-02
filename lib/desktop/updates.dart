@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:pointycastle/digests/sha256.dart';
 
+import '../net/crypto.dart';
 import 'linux_voice.dart' show findProgram;
+import 'update_keys.dart';
 
 /// The Mac app's own updates, so a copy that is installed is never installed again by hand (Matt, 2026-11-13:
 /// "install the app on my mac and make sure it has OTA updates so we don't need to reinstall again").
@@ -24,8 +26,14 @@ import 'linux_voice.dart' show findProgram;
 ///   and so does quitting the app, so the next launch is the new version either way.
 /// - **Looked for** as the app opens and every six hours after, and from Settings when asked.
 ///
+/// Windows and Linux have no Developer ID to ask of what came down, so there the description itself must be signed with
+/// one of [updateKeys], over the file's SHA-256 and size ([UpdateSignature]); one that isn't is never brought down, and
+/// the copy says to download it from the site instead (the Stage 1 security baseline, 2026-12-01: "the client trusts a
+/// co-hosted artifact and hash").
+///
 /// `GHOST_DESK_UPDATES` names another address to read (a local server, to walk an update through: the Mac's half
-/// believes only what this app's team signed, wherever it came from), and `off` looks nowhere. With
+/// believes only what this app's team signed, and Windows and Linux only what [updateKeys] signed, wherever it came
+/// from), and `off` looks nowhere. With
 /// `GHOST_DESK_UPDATE_RESTART=now` the app restarts into an update as soon as one is in place, so the whole of it
 /// can be walked through with no hand on the app (docs/desktop.md, "Updating itself").
 
@@ -47,7 +55,7 @@ const linuxFeed = 'https://gogho.st/linux.json';
 
 /// A release, as its description gives it.
 class MacRelease {
-  const MacRelease({required this.version, required this.build, required this.sha256, required this.bytes, required this.url});
+  const MacRelease({required this.version, required this.build, required this.sha256, required this.bytes, required this.url, this.signature});
   final String version;
 
   /// The app's `CFBundleVersion`: what newer is asked of.
@@ -57,6 +65,10 @@ class MacRelease {
   final String sha256;
   final int bytes;
   final Uri url;
+
+  /// The release key's signature over this file ([UpdateSignature]), 64 bytes in hex; null where the description
+  /// carries none (mac.json, whose zip the Mac's half checks for Matt's Developer ID instead).
+  final String? signature;
 
   /// The least and the most a zip of this app could be: a description outside them is not one.
   static const smallest = 1 << 20;
@@ -75,7 +87,7 @@ class MacRelease {
     if (said is! Map) return null;
     final file = part == null ? said : said[part];
     if (file is! Map) return null;
-    final version = said['version'], build = said['versionCode'], sha256 = file['sha256'], bytes = file['bytes'], url = file['url'];
+    final version = said['version'], build = said['versionCode'], sha256 = file['sha256'], bytes = file['bytes'], url = file['url'], sig = file['sig'];
     if (version is! String || !RegExp(r'^\d+(\.\d+){1,3}$').hasMatch(version)) return null;
     if (build is! int || build <= 0) return null;
     if (sha256 is! String || !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(sha256)) return null;
@@ -89,7 +101,36 @@ class MacRelease {
     }
     // The zip is beside its description: the same server, spoken to the same way.
     if (at.scheme != feed.scheme || at.host != feed.host || at.port != feed.port) return null;
-    return MacRelease(version: version, build: build, sha256: sha256.toLowerCase(), bytes: bytes, url: at);
+    final signature = sig is String && RegExp(r'^[0-9a-fA-F]{128}$').hasMatch(sig) ? sig.toLowerCase() : null;
+    return MacRelease(version: version, build: build, sha256: sha256.toLowerCase(), bytes: bytes, url: at, signature: signature);
+  }
+}
+
+/// The release key's signature on a Windows or Linux update (the Stage 1 security baseline, 2026-12-01: Windows and
+/// Linux took whatever installer matched a SHA-256 the same server gave beside it, so whoever could change the server's
+/// files could have every copy install their program, the .deb's as root). tool/release-windows.mjs and
+/// tool/release-linux.mjs sign each file's [statement] on the Mac that publishes them, with a key that never leaves it
+/// (`node tool/update-key.mjs`), and the app holds the key's public half ([updateKeys]): what the server says is
+/// believed only as far as that key vouches for it.
+class UpdateSignature {
+  /// Which file of a release each is: Windows' installer, Linux's .deb, and Linux's .tar.gz. Signed with it, so one
+  /// can't be passed off as another.
+  static const windows = 'windows', linuxDeb = 'linux-deb', linuxTar = 'linux-tar';
+
+  /// What is signed for [release] as the file [what]: its version and build, and the SHA-256 and size the download is
+  /// held to, a line each (tool/lib/update_sign.mjs makes the same bytes). A build above this copy's is all that is
+  /// taken, so an older release signed in its day is never put back.
+  static List<int> statement(String what, MacRelease release) => utf8.encode('uplink-update v1\n$what\n${release.version}\n${release.build}\n${release.sha256}\n${release.bytes}\n');
+
+  /// Whether [release] carries a signature on [what] by one of [keys].
+  static bool holds(String what, MacRelease release, {List<String> keys = updateKeys}) {
+    final sig = release.signature;
+    if (sig == null) return false;
+    final message = statement(what, release), signature = NetCrypto.unhex(sig);
+    for (final key in keys) {
+      if (NetCrypto.verify(NetCrypto.unhex(key), message, signature)) return true;
+    }
+    return false;
   }
 }
 
@@ -182,7 +223,7 @@ enum MacUpdatePhase {
 
 /// Looks for a newer Mac app, brings it down and has it put in place (the header).
 class MacUpdates extends ChangeNotifier {
-  MacUpdates({Uri? feed, UpdateHost? host, HttpClient Function()? client, this.every = const Duration(hours: 6), this.restartWhenReady = false, this.part})
+  MacUpdates({Uri? feed, UpdateHost? host, HttpClient Function()? client, this.every = const Duration(hours: 6), this.restartWhenReady = false, this.part, this.keys = updateKeys})
       : feed = feed ?? Uri.parse(macFeed),
         _host = host ?? const ChannelUpdateHost(),
         _client = client ?? HttpClient.new;
@@ -194,6 +235,7 @@ class MacUpdates extends ChangeNotifier {
         every = const Duration(hours: 6),
         restartWhenReady = false,
         part = null,
+        keys = updateKeys,
         _host = host ?? const ChannelUpdateHost(),
         _client = HttpClient.new {
     _installed = installed;
@@ -236,6 +278,18 @@ class MacUpdates extends ChangeNotifier {
   /// Which file of the description this copy takes, where it describes more than one (linux.json's `tar`); null for
   /// the one at its top.
   final String? part;
+
+  /// The release keys a Windows or Linux update must be signed with ([updateKeys]; a test gives its own).
+  final List<String> keys;
+
+  /// What the release's signature must name for this copy to take it ([UpdateSignature]): Windows' installer, or
+  /// Linux's .deb or archive. Null on a Mac, whose half believes only what this app's team signed, whatever the
+  /// description says.
+  String? get _signedAs => switch (_host) {
+        WindowsUpdateHost() => UpdateSignature.windows,
+        LinuxUpdateHost(:final kind) => kind == LinuxInstall.deb ? UpdateSignature.linuxDeb : UpdateSignature.linuxTar,
+        _ => null,
+      };
 
   /// The command that installs the update this copy brought down and can't put in place itself (a .deb, which
   /// needs root), for Settings to offer to copy; null otherwise.
@@ -325,6 +379,12 @@ class MacUpdates extends ChangeNotifier {
         return;
       }
       _release = found;
+      // Not signed with the release key (or not for this file): nothing is brought down, and the site is pointed to.
+      final what = _signedAs;
+      if (what != null && !UpdateSignature.holds(what, found, keys: keys)) {
+        _set(MacUpdatePhase.manual, problem: 'Its release isn\'t signed with Uplink\'s key, so download it from ${feed.host}.');
+        return;
+      }
       _progress = 0;
       _set(MacUpdatePhase.downloading);
       final zip = await _fetch(found, here);
@@ -447,8 +507,8 @@ class MacUpdates extends ChangeNotifier {
 /// Windows' half, in Dart alone: the installer is held to the size and SHA-256 its description gives, and Restart to
 /// update runs it silently with /RELAUNCH (windows/installer.iss reopens the app then) and quits this copy.
 ///
-/// The installer is not signed yet, so what makes it believed is weaker than the Mac's Developer ID check: it came
-/// over HTTPS from gogho.st, beside a description from the same server, and matches that description.
+/// What makes it believed is the release key's signature on that description ([UpdateSignature], checked by
+/// [MacUpdates] before anything is brought down): the server's word alone, or the network's, is not enough.
 ///
 /// Only a copy the installer put in place updates itself: one in the person's Programs folder, built with a build
 /// number ([windowsBuild]). Any other (a build run from its folder) is never looked for.
@@ -549,9 +609,9 @@ enum LinuxInstall {
   readOnly,
 }
 
-/// Linux's half, in Dart alone (GMFB-32, from the Uplink gap review: "Linux auto-update"). The packages are not
-/// signed, so what makes one believed is as on Windows: it came over HTTPS from gogho.st, beside a description from the
-/// same server, and matches that description's size and SHA-256.
+/// Linux's half, in Dart alone (GMFB-32, from the Uplink gap review: "Linux auto-update"). What makes a package
+/// believed is as on Windows: the release key's signature on its description ([UpdateSignature]), whose size and
+/// SHA-256 it must then match.
 ///
 /// - **A folder** ([LinuxInstall.folder], the .tar.gz): the archive is unpacked beside the app's folder
 ///   (`.ghost-messaging-update`), checked to hold the app, and on Restart to update the running folder is moved aside

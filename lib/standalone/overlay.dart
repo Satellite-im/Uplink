@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../friends/file_card.dart';
 import '../friends/buddies.dart';
+import '../friends/friends.dart' show Friends;
 import '../sms.dart';
 import '../wallet/pay_card.dart' show walletPreview;
 import 'chats.dart';
@@ -35,7 +36,7 @@ class OverlayCalls extends UsernameOverlay implements PhoneSide {
 /// what the one built on this keeps itself.
 abstract class UsernameOverlay implements SmsCalls {
   UsernameOverlay(this.inner, this.file) {
-    chats = UsernameChats(base: base, save: _save, buddies: () => _buddies);
+    chats = UsernameChats(base: base, save: _save, buddies: () => _buddies, onRead: (address, at) => Friends.ifStarted?.noteRead(address, at));
   }
 
   // 2^40, written out: `1 << 40` is 0 in a browser, where a shift keeps 32 bits (test/source_guards_test.dart).
@@ -125,13 +126,26 @@ abstract class UsernameOverlay implements SmsCalls {
       case 'netHistory':
         return [for (final c in chats.history()) {'a': c.address, 'r': [for (final r in c.rows) [r.t, r.at, r.o ? 1 : 0]]}];
       case 'netHistoryKeep' when _isName(a['address']):
-        return chats.keepHistory(a['address'] as String, UsernameChats.pastRows(a['rows']));
+        return chats.keepHistory(a['address'] as String, UsernameChats.pastRows(a['rows']), readAt: (a['readAt'] as num?)?.toInt());
+      // Read marks, to and from this account's other devices (Friends.readKind): these conversations' alone, and
+      // answered here whoever is asked about, so nothing of them goes on to a store that has no such call.
+      case 'netReadMarks':
+        return chats.readMarks();
+      case 'netReadKeep':
+        final moved = _isName(a['address']) && chats.readUpTo(a['address'] as String, (a['at'] as num?)?.toInt() ?? 0);
+        // Read on another device: its notification here goes, as it does when it is read here.
+        if (moved) {
+          final t = chats.threadWith(a['address'] as String);
+          if (!t.unread) unawaited(inner.invokeMethod('cancelChat', {'thread': t.id}).catchError((_) => null));
+        }
+        return moved;
       case 'netTextIn' when _isName(a['address']):
         final address = a['address'] as String, body = '${a['body']}';
-        chats.textIn(address, body, (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch);
-        // Android's notifications see only its own store: told of this one (android Notifier.chat).
+        chats.textIn(address, body, (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false);
+        // Android's notifications see only its own store: told of this one (android Notifier.chat). Not of a copy
+        // the account has read already on another device.
         final t = chats.threadWith(address);
-        if (!t.muted) {
+        if (!t.muted && t.unread) {
           final name = chats.person(address)['name'] as String? ?? address;
           unawaited(inner.invokeMethod('notifyChat', {'thread': t.id, 'who': name, 'body': FileCard.preview(walletPreview(body))}).catchError((_) => null));
         }

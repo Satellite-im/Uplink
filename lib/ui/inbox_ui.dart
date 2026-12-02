@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'blocking.dart';
+import '../app_seen.dart';
 import 'dart:io';
 import '../platform_info.dart';
 
@@ -217,7 +218,13 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
     InboxAlerts.showing = '${_n.id}:${widget.chatId}';
     // How many were unread as it was opened, before they are marked read: where the New messages divider goes.
     _unreadAtOpen = (_n.chats.where((c) => c.id == widget.chatId).firstOrNull ?? widget.fallback)?.unread ?? 0;
-    _n.load(widget.chatId).then((_) => _n.markRead(widget.chatId)).whenComplete(() {
+    // Read as it opens where the app is in front of the person; opened behind another window (the app brought back
+    // to a chat by the system, not by a press), it is read on coming back ([didChangeAppLifecycleState]).
+    _n.load(widget.chatId).then((_) async {
+      if (!AppSeen.inFront) return;
+      _seen = _n.messagesOf(widget.chatId).length;
+      await _n.markRead(widget.chatId);
+    }).whenComplete(() {
       if (mounted) setState(() => _asked = true);
     });
     _n.addListener(_changed);
@@ -242,8 +249,10 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
   /// convo so the keyboard can't be toggled open").
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _focus.hasFocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _field.currentState?.requestKeyboard());
+    if (state == AppLifecycleState.resumed) {
+      // Back in front with the chat open: what came meanwhile is read now.
+      if (mounted) _changed();
+      if (_focus.hasFocus) WidgetsBinding.instance.addPostFrameCallback((_) => _field.currentState?.requestKeyboard());
     }
   }
 
@@ -392,7 +401,8 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
   void _changed() {
     // Read as it arrives, while the chat is open.
     final count = _n.messagesOf(widget.chatId).length;
-    if (count != _seen) {
+    // Only in front of the person (lib/app_seen.dart): what comes with the app behind another is read on coming back.
+    if (count != _seen && AppSeen.inFront) {
       _seen = count;
       _n.markRead(widget.chatId);
     }

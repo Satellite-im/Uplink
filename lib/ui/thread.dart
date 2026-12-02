@@ -1,5 +1,6 @@
 import 'blocking.dart';
 import 'dart:async';
+import '../app_seen.dart';
 import 'dart:convert' show utf8;
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -274,10 +275,12 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Sms.instance.setOpenThread(widget.thread);
+    // Open in front of the person, what comes into it is read as it comes; behind another window or with the phone
+    // put away it is not (lib/app_seen.dart), and is read on coming back ([didChangeAppLifecycleState]).
+    Sms.instance.setOpenThread(AppSeen.inFront ? widget.thread : null);
     // Opened from a snoozed message's notification (lib/main.dart): that message, once the messages are read.
     _showOnLoad = Snoozed.instance.takeShow(Snoozed.text(widget.thread));
-    _load(markRead: true);
+    _load(markRead: AppSeen.inFront);
     _loadMms();
     if (_people.isEmpty) {
       Sms.instance.people(widget.thread).then((p) {
@@ -287,7 +290,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       });
     }
     _changes = Sms.instance.changes.stream.listen((t) {
-      if (t == widget.thread || t < 0) _load(markRead: true);
+      if (t == widget.thread || t < 0) _load(markRead: AppSeen.inFront);
     });
     // Friends (lib/friends/friends.dart): a request that came or was answered, or a relay server found to answer.
     Friends.instance.addListener(_friendsChanged);
@@ -341,6 +344,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       _loadMms();
       // Back in the app with the cursor still in the field: the keys come back with it.
       if (_focus.hasFocus) WidgetsBinding.instance.addPostFrameCallback((_) => _field.currentState?.requestKeyboard());
+    } else {
+      // No longer in front: what comes now is unread until the person is back, on this device and the others.
+      Sms.instance.setOpenThread(null);
     }
   }
 

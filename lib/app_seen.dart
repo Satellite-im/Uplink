@@ -18,6 +18,27 @@ class AppSeen {
   /// Whether the app can be seen now. Told when that changes.
   static final ValueNotifier<bool> now = ValueNotifier(true);
 
+  /// Whether the app is in front of the person now: on the screen and the one being used (a computer's window with
+  /// the keyboard's attention, a phone's app open with nothing pulled over it). Told when that changes.
+  ///
+  /// What is shown is **read** only while this is so (Matt, 2026-12-02: "rework ... how messages are marked as read"):
+  /// a conversation left open in a window behind others, or on a phone in a pocket, used to mark everything that came
+  /// into it read as it came, with nobody looking, and now that a read is told to every device of the account
+  /// (Friends.readKind) it would be read everywhere. Stricter than [now], which a window behind another still is.
+  static final ValueNotifier<bool> front = ValueNotifier(true);
+
+  /// Whether the app is in front in [state]. Where nothing says (a test with no app to follow), it is.
+  static bool frontIn(AppLifecycleState? state) => state == null || state == AppLifecycleState.resumed;
+
+  /// Whether the app is in front now, asked of the app's state itself where there is one.
+  static bool get inFront {
+    try {
+      return frontIn(WidgetsBinding.instance.lifecycleState);
+    } catch (_) {
+      return front.value;
+    }
+  }
+
   static AppLifecycleListener? _listener;
 
   /// Whether the app can be seen in [state]: in front, or still on the screen without the keyboard's attention (a
@@ -29,7 +50,11 @@ class AppSeen {
     if (_listener != null) return;
     try {
       now.value = seenIn(WidgetsBinding.instance.lifecycleState);
-      _listener = AppLifecycleListener(onStateChange: (state) => now.value = seenIn(state));
+      front.value = frontIn(WidgetsBinding.instance.lifecycleState);
+      _listener = AppLifecycleListener(onStateChange: (state) {
+        now.value = seenIn(state);
+        front.value = frontIn(state);
+      });
     } catch (_) {
       // No binding (a plain test): nothing to follow, and everything stays as if seen.
     }

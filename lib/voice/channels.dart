@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
 import '../friends/buddies.dart';
+import '../friends/friends.dart' show Friends;
 import '../friends/groups.dart';
 import '../me/me.dart';
 import '../net/crypto.dart';
@@ -626,6 +627,9 @@ class Voice extends ChangeNotifier {
       if (c.hasVoice) route.look(c.room, c.token);
     }
     _listenAll();
+    // Spaces' read marks, from and for this account's other devices (Friends.readKind).
+    Friends.spaceRead = readUpTo;
+    Friends.spaceMarks = () => readMarks;
     notifyListeners();
   }
 
@@ -689,15 +693,33 @@ class Voice extends ChangeNotifier {
     return room.messages.where((m) => m.at > since && m.from != room.me && room.mentionsMe(m)).length;
   }
 
-  /// [c]'s chat is read to its newest message.
+  /// [c]'s chat is read to its newest message, and this account's other devices are told (Friends.readKind): a
+  /// space read on the phone was unread on the computer until it was opened there too.
   void markRead(VoiceChannel c) {
     final at = lastMessage(c)?.at ?? DateTime.now().millisecondsSinceEpoch;
     if ((_readAt[c.seed] ?? 0) >= at) return;
     _readAt[c.seed] = at;
     _app?.keep('voice_read', jsonEncode(_readAt));
     MentionAlerts.instance?.read(c);
+    Friends.ifStarted?.noteRead('s:${c.seed}', at);
     notifyListeners();
   }
+
+  /// Another device of the account has read the space with [seed] up to [at]: the mark here moves forward to it,
+  /// never back. True where it moved. Only for a space this device holds.
+  bool readUpTo(String seed, int at) {
+    final c = channels.where((c) => c.seed == seed).firstOrNull;
+    if (c == null || (_readAt[seed] ?? 0) >= at) return false;
+    _readAt[seed] = at;
+    _app?.keep('voice_read', jsonEncode(_readAt));
+    // A mention it notified here is read with it, where nothing newer is unread.
+    if (unreadIn(c) == 0) MentionAlerts.instance?.read(c);
+    notifyListeners();
+    return true;
+  }
+
+  /// Every space's read mark, by its seed: for a device of the account catching up.
+  Map<String, int> get readMarks => Map.unmodifiable(_readAt);
 
   /// Saves [own] and looks again at what is held.
   Future<void> _keep() async {

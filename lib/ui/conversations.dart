@@ -135,11 +135,12 @@ bool isUnreadRow(Object row) => switch (row) {
     };
 
 /// [row] as the list's order sees it (lib/ui/list_order.dart): its own name, when its newest message was written
-/// ([at], for a space, whose time is its newest message's or its call's), and whether it is brought up.
-ListEntry listEntry(Object row, {bool pinned = false, DateTime? at}) => switch (row) {
-      Conversation c => ListEntry(row: c, key: ListEntry.textKey(c.id), at: at ?? c.date, unread: isUnreadRow(c), pinned: pinned),
-      InboxChat c => ListEntry(row: c, key: ListEntry.chatKey(c.network, c.id), at: at ?? c.date, unread: isUnreadRow(c), pinned: pinned),
-      VoiceChannel v => ListEntry(row: v, key: ListEntry.spaceKey(v.room), at: at ?? DateTime.fromMillisecondsSinceEpoch(0), unread: isUnreadRow(v), pinned: pinned),
+/// ([at], for a space, whose time is its newest message's or its call's), and whether it is brought up ([unread],
+/// where the list knows better than the row: the conversation open in front of the person is being read).
+ListEntry listEntry(Object row, {bool pinned = false, DateTime? at, bool? unread}) => switch (row) {
+      Conversation c => ListEntry(row: c, key: ListEntry.textKey(c.id), at: at ?? c.date, unread: unread ?? isUnreadRow(c), pinned: pinned),
+      InboxChat c => ListEntry(row: c, key: ListEntry.chatKey(c.network, c.id), at: at ?? c.date, unread: unread ?? isUnreadRow(c), pinned: pinned),
+      VoiceChannel v => ListEntry(row: v, key: ListEntry.spaceKey(v.room), at: at ?? DateTime.fromMillisecondsSinceEpoch(0), unread: unread ?? isUnreadRow(v), pinned: pinned),
       _ => throw ArgumentError('not a row of the list: $row'),
     };
 
@@ -162,7 +163,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
   List<Conversation>? get _all => _feed.items;
   String _query = '';
   StreamSubscription<int>? _changes;
-  StreamSubscription<int>? _readHere;
+  StreamSubscription<int>? _readsHere;
 
   /// Why the last read failed, in Android's words; null when it did not.
   String? get _error => _feed.error;
@@ -186,6 +187,49 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
   final ListHold _hold = ListHold();
   String? _view;
   List<Object> _drawn = const [];
+
+  /// Lets the rows held go once the list has been left alone ([ListHold.due]); never while a finger is on it.
+  Timer? _letGo;
+
+  /// The list was touched: what is held stays a while longer.
+  void _touched() => _hold.touch();
+
+  /// Sets [_letGo] for when the rows held are due to go; nothing while none is held.
+  void _armLetGo() {
+    final due = _hold.due;
+    if (due == null) {
+      _letGo?.cancel();
+      _letGo = null;
+      return;
+    }
+    final wait = due.difference(ListHold.clock());
+    _letGo?.cancel();
+    _letGo = Timer(wait.isNegative ? Duration.zero : wait + const Duration(milliseconds: 20), () {
+      _letGo = null;
+      if (!mounted) return;
+      // A finger is on the list: once it is off, and the list has been left alone again.
+      if (_hold.touching) {
+        _hold.touch();
+        return _armLetGo();
+      }
+      setState(() {});
+    });
+  }
+
+  /// [list] with every touch of it noted: a finger down or up, a wheel turned, the pointer moved over it.
+  Widget _watched(Widget list) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _hold.down(),
+        onPointerUp: (_) => _hold.up(),
+        onPointerCancel: (_) => _hold.up(),
+        onPointerHover: (_) => _touched(),
+        onPointerSignal: (_) => _touched(),
+        child: list,
+      );
+
+  /// [row] is being read by something done to it here: held where it is once it comes back read
+  /// (lib/ui/list_order.dart).
+  void _readHere(Object row) => _hold.readHere(listEntry(row).key);
 
   /// The conversation open in the frame's pane as the list last knew: its row is read again as it gives way.
   int? _openWas;
@@ -300,7 +344,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     // is not among them.
     _changes = Sms.instance.changes.stream.listen(_feed.changed);
     // A conversation was marked read from here: its row alone.
-    _readHere = Sms.instance.reads.stream.listen(_feed.refresh);
+    _readsHere = Sms.instance.reads.stream.listen(_feed.refresh);
   }
 
   final Listenable _inbox = Inbox.instance.changes;
@@ -342,8 +386,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     _shell?.closed.removeListener(_back);
     WidgetsBinding.instance.removeObserver(this);
     _plugins.dispose();
+    _letGo?.cancel();
     _changes?.cancel();
-    _readHere?.cancel();
+    _readsHere?.cancel();
     _feed
       ..removeListener(_fed)
       ..dispose();
@@ -431,12 +476,19 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     // The date everything newer than which is held, while older texts are still being read.
     final floor = main ? _feed.floor : null;
     bool here(ListEntry e) => floor == null || e.pinned || e.unread || !e.at.isBefore(floor);
+    // The conversation open in the pane with the app in front is being read: it is ordered as read, as its row is
+    // drawn, whatever the phone still says of it. It was ordered as unread and drawn as read, so a conversation that
+    // could not be marked read (a paired computer whose phone is away) stood at the top looking read.
+    final open = _hold.watching ? _shell?.thread : null;
     final entries = <ListEntry>[
-      for (final c in shown) listEntry(c, pinned: main && c.pinned),
+      for (final c in shown) listEntry(c, pinned: main && c.pinned, unread: c.id == open ? false : null),
       for (final e in [for (final c in chats) listEntry(c, pinned: pinnedChat(c)), for (final v in spaces) listEntry(v.$2, at: v.$1)])
         if (here(e)) e,
     ];
-    return [for (final e in arranged(entries, held: _hold.follow(entries))) e.row];
+    final held = _hold.follow(entries);
+    // What is held is let go once the list has been left alone (ListHold.due).
+    _armLetGo();
+    return [for (final e in arranged(entries, held: held)) e.row];
   }
 
   /// Snoozed conversations out of the list until their time, and those back from a snooze at its top until opened
@@ -651,6 +703,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
 
   /// Hops into [c] and shows it.
   Future<void> _openVoice(VoiceChannel c) async {
+    _readHere(c);
     Snoozed.instance.opened(Snoozed.space(c.room));
     // A group of friends' space is its conversation (Matt, 2026-11-17: "each group should come with a space"; he chose
     // one chat for both): it opens there, where its call is joined from the top.
@@ -881,6 +934,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     // A space's chat is one of the list's chats here: counted and read with them.
     final spaces = _unreadSpaces(section);
     final chats = [..._unreadChats(section), ...spaces];
+    // Read by this button: each stays where it is (lib/ui/list_order.dart).
+    for (final row in [...unread, ...chats]) {
+      _readHere(row);
+    }
     for (final c in chats) {
       if (c is InboxChat) unawaited(Inbox.instance.named(c.network)?.markRead(c.id));
     }
@@ -979,6 +1036,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
 
   /// Opens a conversation: in the frame's pane, or as a page over the list, which is read again on coming back.
   Future<void> _open(Conversation c) async {
+    _readHere(c);
     Snoozed.instance.opened(Snoozed.text(c.id));
     final shell = _shell;
     if (shell != null) {
@@ -1006,7 +1064,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
       // Plugins: where a tap on the row is a section's own (a code's tap copies it), opening it is offered here.
       if (_section != null && _plugins.look(context, c)?.$1.tap != null) Choice('Open conversation', Lucide.messageSquare, () => _open(c)),
       Choice('Select', Lucide.circleCheck, () => _toggle(c)),
-      if (c.unread) Choice('Mark as read', Lucide.checkCheck, () async { await Sms.instance.markRead(c.id); _load(); }),
+      if (c.unread)
+        Choice('Mark as read', Lucide.checkCheck, () async {
+          _readHere(c);
+          // Shown at once, and read again where the phone would not have it.
+          _feed.patch(c.id, (x) => x.copyWith(unread: false));
+          try {
+            await Sms.instance.markRead(c.id);
+          } catch (_) {
+            _feed.refresh(c.id);
+          }
+        }),
       // Plugins: their own lines for this conversation ("Not spam").
       if (!widget.archived) ..._plugins.menu(context, c),
       Choice(c.pinned ? 'Unpin' : 'Pin to top', c.pinned ? Lucide.pinOff : Lucide.pin, () => _pin(c)),
@@ -1368,13 +1436,23 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                       key: ValueKey('inbox-${chat.network}-${chat.id}'),
                       chat: chat,
                       selected: besideChat == 'inbox:${chat.network}:${chat.id}',
-                      onPress: () => openInboxChat(context, network, chat),
+                      onPress: () {
+                        _readHere(chat);
+                        openInboxChat(context, network, chat);
+                      },
                       // A mouse can't slide the row as a finger does: its other button has what the slides do, and
                       // the chat's own menu besides. A finger's hold still opens the chat (Matt, 2026-11-15: "Don't
                       // use a press and hold menu on telegram chats"; 2026-11-29: "Yes, right-click only").
                       onMenu: () => showChoices(context, title: chat.title, choices: [
-                        Choice('Open', LucideMore.messageCircle, () => openInboxChat(context, network, chat)),
-                        if (chat.unread > 0) Choice('Mark as read', Lucide.checkCheck, () => network.markRead(chat.id)),
+                        Choice('Open', LucideMore.messageCircle, () {
+                          _readHere(chat);
+                          openInboxChat(context, network, chat);
+                        }),
+                        if (chat.unread > 0)
+                          Choice('Mark as read', Lucide.checkCheck, () {
+                            _readHere(chat);
+                            network.markRead(chat.id);
+                          }),
                         Choice(pinned ? 'Unpin' : 'Pin', pinned ? Lucide.pinOff : Lucide.pin, () => network.pin(chat.id, !pinned)),
                         Choice(widget.archived ? 'Unarchive' : 'Archive', widget.archived ? Lucide.archiveRestore : Lucide.archive, () => network.archive(chat.id, !widget.archived)),
                         if (chat.group) Choice('Group details', Lucide.users, () => showGroupDrawer(context, network, chat.id)),
@@ -1588,12 +1666,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                 ),
               Expanded(
                 child: !dialup
-                    ? body
+                    ? _watched(body)
                     // The rows in a white well sunk into the window, which ends above the taskbar (or the screen's
                     // foot where there is none).
                     : Padding(
                         padding: EdgeInsetsDirectional.fromSTEB(t.space(1), 0, t.space(1), t.space(1) + (framed ? AppShell.pillRoom(context) + MediaQuery.paddingOf(context).bottom : MediaQuery.paddingOf(context).bottom)),
-                        child: Sunken(child: body),
+                        child: Sunken(child: _watched(body)),
                       ),
               ),
             ],

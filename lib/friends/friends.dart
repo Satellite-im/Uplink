@@ -72,7 +72,16 @@ abstract class FriendsPort {
   Future<List<({String address, List<PastRow> rows})>> history();
 
   /// Messages of [address]'s conversation that another device of the account held, kept here once each: how many new.
-  Future<int> keepHistory(String address, List<PastRow> rows);
+  /// [readAt] where that device said what it has read the conversation up to (a build with read marks; 0 where it
+  /// never has).
+  Future<int> keepHistory(String address, List<PastRow> rows, {int? readAt});
+
+  /// What each conversation with a friend by username is read up to here ([Friends.readKind]), one never read not
+  /// among them. Null where this device keeps no such marks.
+  Future<Map<String, int>?> readMarks();
+
+  /// Another device of the account has read [address]'s conversation up to [at]: true where the mark here moved.
+  Future<bool> keepRead(String address, int at);
 
   /// This device's number on the account's list and its name; null where it is in no account.
   ({String device, String name})? get thisDevice;
@@ -86,7 +95,10 @@ abstract class FriendsPort {
   Future<List<String>?> listedDevices();
   Future<void> rowState(int id, String state);
   Future<void> dropRow(int id);
-  Future<void> storeIn(String address, String words, int at);
+
+  /// [fresh] false for a copy another device of the account passed on: unread only where the account has not read
+  /// that far.
+  Future<void> storeIn(String address, String words, int at, {bool fresh = true});
 
   /// Tells when the people or the routes change.
   Listenable get changed;
@@ -144,6 +156,10 @@ class Friends extends ChangeNotifier {
   /// A stand-in for the app's own, for a test of a screen; null puts the app's own back.
   @visibleForTesting
   static set instance(Friends? f) => _instance = f;
+
+  /// The one the app runs, where it has been started; null before then, and where nothing has asked for one (a test
+  /// of something else). For what only has something to tell it ([noteRead]) and should not be what makes it.
+  static Friends? get ifStarted => (_instance?._started ?? false) ? _instance : null;
 
   final FriendsPort _port;
   AppState? _app;
@@ -212,10 +228,13 @@ class Friends extends ChangeNotifier {
     _subs.add(_port.acked.listen(_acked));
     _port.changed.addListener(_changed);
     _loadOut();
+    _loadReadOut();
     _watchOut();
     await refresh();
     unawaited(_askHistory());
     unawaited(_askSince());
+    // What was read and not told before the app closed, or before this started.
+    if (_readOut.isNotEmpty) _readSoon = Timer(readSettle, () => unawaited(_sendRead()));
     // A request that never got an answer is said again, by a route that costs nothing: either was lost.
     for (final s in _by.values.where((s) => s.on && s.friend == 'asked' && _actsOn(s))) {
       _say(s.address, 'ask');
@@ -232,6 +251,12 @@ class Friends extends ChangeNotifier {
     _subs.clear();
     _soon?.cancel();
     _again?.cancel();
+    _readSoon?.cancel();
+    _readSoon = null;
+    _readOut.clear();
+    _sinceLater?.cancel();
+    _sinceLater = null;
+    _wasAway = false;
     if (_started) _port.changed.removeListener(_changed);
     _started = false;
     _by.clear();
@@ -257,6 +282,11 @@ class Friends extends ChangeNotifier {
       await refresh();
       // A route that has just come up: what is waiting for an answer goes now, not at its next turn.
       if (_port.internet) _resend(all: true);
+      // And what was read while no route would take it ([noteRead]).
+      if (_port.internet && _readOut.isNotEmpty) unawaited(_sendRead());
+      // Away from the relay, whatever the account's other devices said or read was handed to them alone
+      // ([_askSince] asks for it, even where it has only just asked).
+      if (!_port.internet) _wasAway = true;
       unawaited(_askHistory());
       unawaited(_askSince());
     });
@@ -450,6 +480,8 @@ class Friends extends ChangeNotifier {
   Future<void> _received(Received r) async {
     // A copy from another device of this account (GMFB-21).
     if (r.envelope.kind == copyKind && r.sealed && _port.isMine(r.peer)) return _mine(r.envelope);
+    // What another device of this account has read ([readKind]).
+    if (r.envelope.kind == readKind && r.sealed && _port.isMine(r.peer)) return _takeRead(r.envelope);
     // A new device of this account asking for what is held here, and the answer to this device's own asking (GMFB-53).
     if (r.envelope.kind == historyAsk && r.sealed && _port.isMine(r.peer)) return _answerHistory(r.envelope, r.device);
     if (r.envelope.kind == historyKind && r.sealed && _port.isMine(r.peer)) return _takeHistory(r.envelope);
@@ -597,8 +629,9 @@ class Friends extends ChangeNotifier {
       await _say(address, 'end');
     }
     await _port.storeIn(address, words, e.at);
-    // And for this account's other devices: one closed when it came, or whose copy the relay gave to another.
-    unawaited(_copy(address, e.id, words, e.at, out: false));
+    // And for this account's other devices: one closed when it came, or whose copy the relay gave to another. Said to
+    // be news (`n`): it has just come, so it is unread there whatever its time says.
+    unawaited(_copy(address, e.id, words, e.at, out: false, fresh: true));
   }
 
   // --- this account's other devices -------------------------------------------------------------------------------------
@@ -616,10 +649,10 @@ class Friends extends ChangeNotifier {
 
   /// Sends a message with [address] (to them where [out], from them otherwise) to this account's other devices. Only
   /// friends by username: a phone-number friend's messages are the phone's, and its computer shows the phone's.
-  Future<void> _copy(String address, String id, String words, int at, {required bool out}) async {
+  Future<void> _copy(String address, String id, String words, int at, {required bool out, bool fresh = false}) async {
     if (!address.startsWith('@')) return;
     try {
-      await _port.sendMine(Envelope(kind: copyKind, body: {'a': address, 't': words, 'i': id, 'at': at, 'o': out}));
+      await _port.sendMine(Envelope(kind: copyKind, body: {'a': address, 't': words, 'i': id, 'at': at, 'o': out, if (fresh) 'n': 1}));
     } catch (_) {}
   }
 
@@ -637,9 +670,150 @@ class Friends extends ChangeNotifier {
       final row = await _port.storeOut(address, words, at: at.toInt());
       await _port.rowState(row, 'sent');
     } else {
-      await _port.storeIn(address, words, at.toInt());
+      // News where the device that had it from the friend says so (`n`) and it has only just been sent on. Passed on
+      // from there, from a build that says nothing, or kept by the relay for this device until long after, it is
+      // unread only where the account has not read that far ([readKind]): read on the other device meanwhile, a
+      // copy that came after its mark would be unread here with nothing left to read it.
+      final news = b['n'] == 1 && (DateTime.now().millisecondsSinceEpoch - e.at).abs() <= newsFor.inMilliseconds;
+      await _port.storeIn(address, words, at.toInt(), fresh: news);
     }
     unawaited(_copy(address, id, words, at.toInt(), out: out));
+  }
+
+  // --- what has been read, on every device of the account (Matt, 2026-12-02) ---------------------------------------------
+
+  /// What a device tells its account's other devices when a conversation is read on it (Matt, 2026-12-02: "on some
+  /// devices read messages that were sent days ago remain on the top"). Read was each device's own: a friend's
+  /// message came to the phone and the computer, was read (and answered) on the phone, and stayed unread on the
+  /// computer, at the top of its list, until it was opened there too.
+  ///
+  /// `{r: {key: read up to, …}}`: for a conversation with a friend by username its address (`@maya`), for a space
+  /// `s:` and its seed; each with the time of the newest message read, as the messages are stamped. A mark only ever
+  /// moves forward ([FriendsPort.keepRead]), so marks arrive in any order, any number of times, from any device, and
+  /// every device ends at the same one. Sealed with the account's key as a copy is; a device that a mark moved passes
+  /// it on once, so one that was closed hears of it from whichever device the relay gave it to. A device coming back
+  /// is also sent every mark with its catching up ([_answerSince]). Builds from before pass it over.
+  static const readKind = 'mine-read';
+
+  /// The most marks in one envelope, and how long marks are gathered before they go: every conversation marked read
+  /// at once (Mark all read) is one envelope, not one each.
+  static const readMost = 400;
+  static const readSettle = Duration(milliseconds: 400);
+
+  /// Spaces' read marks, which Voice keeps (lib/voice/channels.dart): a mark that came for the space with this seed,
+  /// answering whether it moved the one here; and every mark held, for a device catching up. Set as Voice starts.
+  static bool Function(String seed, int at)? spaceRead;
+  static Map<String, int> Function()? spaceMarks;
+
+  final Map<String, int> _readOut = {};
+  Timer? _readSoon;
+
+  /// The conversation [key] (a friend's address, or `s:` and a space's seed) has been read on this device up to [at]:
+  /// this account's other devices are told, a moment from now, with whatever else is read meanwhile.
+  void noteRead(String key, int at) {
+    if (at <= 0 || !(key.startsWith('@') || key.startsWith('s:'))) return;
+    if ((_readOut[key] ?? 0) >= at) return;
+    _readOut[key] = at;
+    _keepReadOut();
+    if (!_started) return;
+    _readSoon?.cancel();
+    _readSoon = Timer(readSettle, () => unawaited(_sendRead()));
+  }
+
+  /// The marks not yet told are kept with the app's choices: read with no route (on a train, in a lift) and the app
+  /// closed before one came back, a conversation stayed unread on every other device until it was read again there.
+  void _keepReadOut() => _app?.keep('read_out', _readOut.isEmpty ? '' : jsonEncode(_readOut));
+
+  /// What was read and never told before the app last closed, with whatever was noted before this started.
+  void _loadReadOut() {
+    try {
+      final kept = jsonDecode(_app?.choice('read_out', '') ?? '');
+      if (kept is! Map) return;
+      for (final m in kept.entries.take(readMost)) {
+        final key = m.key, at = m.value;
+        if (key is String && at is num && at > (_readOut[key] ?? 0)) _readOut[key] = at.toInt();
+      }
+    } catch (_) {}
+  }
+
+  /// Sends the marks gathered ([noteRead]) to this account's other devices; what no route took waits for the next.
+  Future<void> _sendRead() async {
+    _readSoon?.cancel();
+    _readSoon = null;
+    if (_readOut.isEmpty) return;
+    final going = Map<String, int>.of(_readOut);
+    _readOut.clear();
+    if (!await _sendMarks(going)) {
+      // Kept for the next mark, or the routes changing ([_changed]); never over a newer one noted meanwhile.
+      for (final e in going.entries) {
+        if ((_readOut[e.key] ?? 0) < e.value) _readOut[e.key] = e.value;
+      }
+    }
+    // Only now is what went forgotten: closed while it was going, the app says it again the next time.
+    if (_started) _keepReadOut();
+  }
+
+  /// [marks] to this account's other devices, [readMost] an envelope; false where any was not taken.
+  Future<bool> _sendMarks(Map<String, int> marks) async {
+    final entries = marks.entries.toList();
+    for (var i = 0; i < entries.length; i += readMost) {
+      try {
+        final d = await _port.sendMine(Envelope(kind: readKind, body: {'r': Map<String, int>.fromEntries(entries.skip(i).take(readMost))}));
+        if (!d.sent) return false;
+      } catch (_) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Marks from another device of this account: each moves the mark here forward where it is ahead, and one that did
+  /// is passed on once.
+  Future<void> _takeRead(Envelope e) async {
+    final marks = e.body['r'];
+    if (marks is! Map) return;
+    var taken = 0;
+    for (final m in marks.entries) {
+      if (++taken > readMost) break;
+      final key = m.key, at = m.value;
+      // Never later than now (with a little room for clocks that differ): a mark far ahead would read everything
+      // that is said until then.
+      if (key is! String || at is! num || at <= 0 || at > DateTime.now().millisecondsSinceEpoch + readAhead.inMilliseconds) continue;
+      var moved = false;
+      try {
+        if (key.startsWith('@')) {
+          moved = await _port.keepRead(key, at.toInt());
+        } else if (key.startsWith('s:')) {
+          moved = spaceRead?.call(key.substring(2), at.toInt()) ?? false;
+        }
+      } catch (_) {}
+      if (moved) noteRead(key, at.toInt());
+    }
+  }
+
+  /// How far ahead of this device's clock a mark from another device may be and still be taken. A mark is the time a
+  /// friend's device stamped their message with, and a friend's clock may be hours out (a wrong time zone): dropped
+  /// for that, their conversation was never read on any device but the one it was read on. Past this it is no clock.
+  static const readAhead = Duration(days: 2);
+
+  /// How long after it was sent on a first-hand copy ([copyKind], `n`) is still news ([_mine]).
+  static const newsFor = Duration(minutes: 10);
+
+  /// Every mark held here, the newest first and [readMost] at most: for a device of the account catching up.
+  Future<Map<String, int>> _allMarks() async {
+    final all = <String, int>{};
+    try {
+      for (final m in (await _port.readMarks() ?? const <String, int>{}).entries) {
+        if (m.value > 0) all[m.key] = m.value;
+      }
+    } catch (_) {}
+    try {
+      for (final m in (spaceMarks?.call() ?? const <String, int>{}).entries) {
+        if (m.value > 0) all['s:${m.key}'] = m.value;
+      }
+    } catch (_) {}
+    final newest = all.entries.toList()..sort((x, y) => y.value.compareTo(x.value));
+    return Map.fromEntries(newest.take(readMost));
   }
 
   // --- a new device's history (GMFB-53) -----------------------------------------------------------------------------------
@@ -778,6 +952,9 @@ class Friends extends ChangeNotifier {
       }
       // The newest conversations first: an answer cut at [historyParts] has what was said last.
       held.sort((x, y) => (y.rows.isEmpty ? 0 : y.rows.last.at).compareTo(x.rows.isEmpty ? 0 : x.rows.last.at));
+      // What has been read here goes with it ([readKind]): each part says its conversation's mark, so what was never
+      // read is unread on the new device too.
+      final marks = await _marksHere();
       final parts = <Map<String, Object?>>[];
       for (final c in held) {
         final rows = c.rows.length > historyMost ? c.rows.sublist(c.rows.length - historyMost) : c.rows;
@@ -787,14 +964,14 @@ class Friends extends ChangeNotifier {
           final row = _rowFitting(r);
           final bytes = utf8.encode(jsonEncode(row)).length + 1;
           if (size + bytes > historyBytes - 512 && part.isNotEmpty) {
-            parts.add({'n': n, 'a': c.address, 'r': part});
+            parts.add({'n': n, 'a': c.address, 'r': part, ..._markOf(marks, c.address)});
             part = [];
             size = 0;
           }
           part.add(row);
           size += bytes;
         }
-        if (part.isNotEmpty) parts.add({'n': n, 'a': c.address, 'r': part});
+        if (part.isNotEmpty) parts.add({'n': n, 'a': c.address, 'r': part, ..._markOf(marks, c.address)});
       }
       final going = parts.take(historyParts).toList();
       final end = {'n': n, 'e': parts.length > historyParts ? 2 : 1, 'c': going.length, 'd': me.device};
@@ -888,7 +1065,7 @@ class Friends extends ChangeNotifier {
     if (past.isEmpty) return;
     _takenRows[address] = (_takenRows[address] ?? 0) + past.length;
     try {
-      await _port.keepHistory(address, past);
+      await _port.keepHistory(address, past, readAt: _readAtOf(b));
     } catch (_) {}
   }
 
@@ -908,7 +1085,7 @@ class Friends extends ChangeNotifier {
   /// catching up it asks from (clocks differ a little, and an answer takes a moment), and how soon one device is
   /// answered again.
   static const sinceBack = Duration(days: 14);
-  static const sinceEvery = Duration(minutes: 10);
+  static Duration sinceEvery = const Duration(minutes: 10);
   static const sinceMargin = Duration(minutes: 2);
   static const sinceAnswerEvery = Duration(minutes: 2);
 
@@ -918,6 +1095,10 @@ class Friends extends ChangeNotifier {
   int _catchUpParts = 0;
   final Map<String, int> _catchUpRows = {};
   final Map<String, int> _sinceAnswered = {};
+
+  /// Whether the routes have been down since this device last asked, and the asking put off for it ([_askSince]).
+  bool _wasAway = false;
+  Timer? _sinceLater;
 
   /// Catches up from the start again, now: friends were just taken in from the account's kept copy
   /// (lib/account/account.dart takeIn), and what they said was passed over while they were nobody here.
@@ -933,7 +1114,19 @@ class Friends extends ChangeNotifier {
     final me = _port.thisDevice;
     if (me == null) return;
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _catchUpAt < sinceEvery.inMilliseconds) return;
+    if (now - _catchUpAt < sinceEvery.inMilliseconds) {
+      // Too soon after the last asking. Where the routes have been down since, it is put off and not passed over:
+      // what was said or read on another device meanwhile was handed only to the devices connected then, and a
+      // computer that slept for five minutes and then stayed open for days never asked again (Matt, 2026-12-02: "on
+      // some devices read messages that were sent days ago remain on the top").
+      if (_wasAway) {
+        _sinceLater ??= Timer(Duration(milliseconds: sinceEvery.inMilliseconds - (now - _catchUpAt) + 1), () {
+          _sinceLater = null;
+          unawaited(_askSince());
+        });
+      }
+      return;
+    }
     final last = int.tryParse(_app?.choice('since_last', '') ?? '') ?? 0;
     final from = last > 0 ? max(last - sinceMargin.inMilliseconds, now - sinceBack.inMilliseconds) : now - sinceBack.inMilliseconds;
     final n = base64Url.encode(List<int>.generate(12, (_) => _rand.nextInt(256)));
@@ -945,6 +1138,9 @@ class Friends extends ChangeNotifier {
         _catchUp = n;
         _catchUpParts = 0;
         _catchUpRows.clear();
+        _wasAway = false;
+        _sinceLater?.cancel();
+        _sinceLater = null;
         // In step up to now, as far as this device can tell: the next asking is from here.
         _app?.set('since_last', '$now');
         return;
@@ -974,6 +1170,10 @@ class Friends extends ChangeNotifier {
       } catch (_) {
         return;
       }
+      // What has been read here, first and whatever was said since: a conversation read on this device while the
+      // other was away has nothing new in it, and was unread there until it was opened ([readKind]).
+      final marks = await _marksHere();
+      unawaited(_allMarks().then(_sendMarks).then((_) {}, onError: (_) {}));
       final recent = [
         for (final c in held) (address: c.address, rows: [for (final r in c.rows) if (r.at >= since) r]),
       ]..removeWhere((c) => c.rows.isEmpty);
@@ -987,14 +1187,14 @@ class Friends extends ChangeNotifier {
           final row = _rowFitting(r);
           final bytes = utf8.encode(jsonEncode(row)).length + 1;
           if (size + bytes > historyBytes - 512 && part.isNotEmpty) {
-            parts.add({'n': n, 'a': c.address, 'r': part});
+            parts.add({'n': n, 'a': c.address, 'r': part, ..._markOf(marks, c.address)});
             part = [];
             size = 0;
           }
           part.add(row);
           size += bytes;
         }
-        if (part.isNotEmpty) parts.add({'n': n, 'a': c.address, 'r': part});
+        if (part.isNotEmpty) parts.add({'n': n, 'a': c.address, 'r': part, ..._markOf(marks, c.address)});
       }
       for (final body in parts.take(historyParts)) {
         if (!await _sendPart(body)) return;
@@ -1020,9 +1220,27 @@ class Friends extends ChangeNotifier {
     if (past.isEmpty) return;
     _catchUpRows[address] = (_catchUpRows[address] ?? 0) + past.length;
     try {
-      await _port.keepHistory(address, past);
+      await _port.keepHistory(address, past, readAt: _readAtOf(b));
     } catch (_) {}
   }
+
+  /// What is held here of the conversations' read marks, for an answer's parts; null where this device keeps none or
+  /// they can't be read.
+  Future<Map<String, int>?> _marksHere() async {
+    try {
+      return await _port.readMarks();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What a part of an answer says of its conversation's mark: `ra`, what it is read up to here, 0 where it never has
+  /// been (so what is in it is unread on the device taking it, too). Nothing where this device keeps no marks: taken
+  /// as from a build before them, which makes nothing unread. Builds from before pass it over.
+  static Map<String, Object?> _markOf(Map<String, int>? marks, String address) => marks == null ? const {} : {'ra': marks[address] ?? 0};
+
+  /// The mark a part of an answer carries ([_markOf]); null from a build that says none.
+  static int? _readAtOf(Map<String, Object?> b) => b['ra'] is num && (b['ra'] as num) >= 0 ? (b['ra'] as num).toInt() : null;
 
   /// A device of the account says it had this device's answer whole: taken only for the asking this device answered it
   /// and only from that device, as the hub vouches (the review of GMFB-53, B2); then it is never answered again.
@@ -1339,7 +1557,14 @@ class _AppPort implements FriendsPort {
   }
 
   @override
-  Future<int> keepHistory(String address, List<PastRow> rows) => Sms.instance.netHistoryKeep(address, [for (final r in rows) [r.t, r.at, r.o ? 1 : 0]]);
+  Future<int> keepHistory(String address, List<PastRow> rows, {int? readAt}) =>
+      Sms.instance.netHistoryKeep(address, [for (final r in rows) [r.t, r.at, r.o ? 1 : 0]], readAt: readAt);
+
+  @override
+  Future<Map<String, int>?> readMarks() => Sms.instance.netReadMarks();
+
+  @override
+  Future<bool> keepRead(String address, int at) => Sms.instance.netReadKeep(address, at);
 
   @override
   Future<void> rowState(int id, String state) => Sms.instance.netTextState(id, state);
@@ -1348,7 +1573,7 @@ class _AppPort implements FriendsPort {
   Future<void> dropRow(int id) => Sms.instance.netTextDrop(id);
 
   @override
-  Future<void> storeIn(String address, String words, int at) => Sms.instance.netTextIn(address, words, at);
+  Future<void> storeIn(String address, String words, int at, {bool fresh = true}) => Sms.instance.netTextIn(address, words, at, fresh: fresh);
 
   @override
   Listenable get changed => Net.instance;
