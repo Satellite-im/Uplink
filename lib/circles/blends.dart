@@ -589,7 +589,10 @@ class CircleBlends {
         fresh.add(CircleSystemNote(kind: SystemNoteKind.blendIn, id: m.id, name: m.name, at: r.at));
       }
     }
-    if (was != null) {
+    // A circle out of the list only where the key changed with it: a circle that goes, or is taken out, always makes a
+    // new key (the epoch goes up). One missing from a list of the same key was left out by a device that hadn't heard of
+    // it coming in yet, and noting it gone had it join and leave over and over (GMFB-84).
+    if (was != null && r.epoch > was.epoch) {
       for (final m in was.members.skip(1)) {
         if (r.member(m.id) == null && last(m.id) != SystemNoteKind.blendOut) fresh.add(CircleSystemNote(kind: SystemNoteKind.blendOut, id: m.id, name: m.name, at: r.at));
       }
@@ -705,6 +708,10 @@ class CircleBlends {
     final mods = _modsOf(c.manifest);
     final mark = jsonEncode([host.toJson(), c.name, c.hue, mods]);
     if (_said['r:${s.seed}'] == mark) return;
+    // A list held already, of the same key, made from a newer manifest than this device holds (another device of the
+    // host, ahead of this one): this device's would be older, so it says nothing until it catches up (GMFB-84).
+    final held = _rosters[s.seed];
+    if (held != null && held.epoch == host.epoch && held.version > c.manifest.version) return;
     // The room as it is held: never one made or turned to this circle for the asking (a device in two of the blend's
     // circles keeps speaking from the one it came in by).
     final room = Voice.instance.heldHangout(c.channelOf(s));
@@ -718,6 +725,7 @@ class CircleBlends {
       publicKey: signer.publicKey,
       sign: signer.sign,
       grant: signer.id == c.manifest.ownerId ? null : c.manifest.adminGrants[signer.id],
+      version: c.manifest.version,
     );
     _hold(r);
     _said['r:${s.seed}'] = mark;
@@ -759,7 +767,7 @@ class CircleBlends {
   Future<BlendRoster?> rosterFor(Circle c, String seed) async {
     final h = c.space(seed)?.blendHost, signer = _c.signer;
     if (h == null || signer == null) return null;
-    return BlendRoster.make(seed: seed, host: h, hostTag: BlendTag(id: blendHostId, name: c.name, hue: c.hue), hostMods: _modsOf(c.manifest), signerId: signer.id, publicKey: signer.publicKey, sign: signer.sign);
+    return BlendRoster.make(seed: seed, host: h, hostTag: BlendTag(id: blendHostId, name: c.name, hue: c.hue), hostMods: _modsOf(c.manifest), signerId: signer.id, publicKey: signer.publicKey, sign: signer.sign, version: c.manifest.version);
   }
 
   /// [room], a blend's chat, wired to what this does: its words, its key, its tag and its moderators.

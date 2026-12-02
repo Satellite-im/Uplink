@@ -426,11 +426,18 @@ class BlendMember {
 /// the owner's grant (`g`), so a guest's device believes it on the host owner's key alone.
 @immutable
 class BlendRoster {
-  const BlendRoster({required this.seed, required this.epoch, required this.at, required this.members, required this.boxes, required this.raw, this.by, this.byKey, this.grant, this.sig});
+  const BlendRoster({required this.seed, required this.epoch, required this.at, required this.members, required this.boxes, required this.raw, this.by, this.byKey, this.grant, this.sig, this.version = 0});
 
   final String seed;
   final int epoch;
   final int at;
+
+  /// The version of the host circle's manifest it was made from (`v`); 0 from a build before it was said. Two devices
+  /// that may sign the host (one account's two Macs, or two admins) each say the list from the manifest they hold: one
+  /// that hadn't yet heard of a circle coming in said it without it, later, and the circle was noted joining and leaving
+  /// over and over (GMFB-84; Matt, 2026-12-01: "my other circle joins and leaves the blend over and over (up to 6
+  /// times)"). Ordered by this before the time, the list from the older manifest loses.
+  final int version;
 
   /// The host first, then each guest that has accepted.
   final List<BlendMember> members;
@@ -444,10 +451,11 @@ class BlendRoster {
   BlendMember get host => members.first;
 
   /// What it says, written out: the same list is the same words on every device.
-  static String body({required String seed, required int epoch, required int at, required List<BlendMember> members, required Map<String, String> boxes}) => jsonEncode({
+  static String body({required String seed, required int epoch, required int at, required List<BlendMember> members, required Map<String, String> boxes, int version = 0}) => jsonEncode({
         's': seed,
         'e': epoch,
         'at': at,
+        if (version > 0) 'v': version,
         'c': [for (final m in members) m.toJson()],
         'x': Map.fromEntries(boxes.entries.toList()..sort((a, b) => a.key.compareTo(b.key))),
       });
@@ -467,6 +475,7 @@ class BlendRoster {
     required Future<Uint8List> Function(List<int>) sign,
     String? grant,
     int? at,
+    int version = 0,
   }) async {
     final when = at ?? DateTime.now().millisecondsSinceEpoch;
     final members = [
@@ -475,10 +484,10 @@ class BlendRoster {
     ];
     final key = NetCrypto.unhex(host.key);
     final boxes = {for (final c in host.circles) c.id: box(seed, host.epoch, c.secret, key)};
-    final raw = body(seed: seed, epoch: host.epoch, at: when, members: members, boxes: boxes);
-    final unsigned = BlendRoster(seed: seed, epoch: host.epoch, at: when, members: members, boxes: boxes, raw: raw, by: signerId, byKey: NetCrypto.hex(publicKey), grant: grant);
+    final raw = body(seed: seed, epoch: host.epoch, at: when, members: members, boxes: boxes, version: version);
+    final unsigned = BlendRoster(seed: seed, epoch: host.epoch, at: when, members: members, boxes: boxes, raw: raw, by: signerId, byKey: NetCrypto.hex(publicKey), grant: grant, version: version);
     final s = await sign(unsigned.signed);
-    return BlendRoster(seed: seed, epoch: host.epoch, at: when, members: members, boxes: boxes, raw: raw, by: signerId, byKey: NetCrypto.hex(publicKey), grant: grant, sig: NetCrypto.hex(s));
+    return BlendRoster(seed: seed, epoch: host.epoch, at: when, members: members, boxes: boxes, raw: raw, by: signerId, byKey: NetCrypto.hex(publicKey), grant: grant, sig: NetCrypto.hex(s), version: version);
   }
 
   /// Whether it is the host's, for a host circle whose owner key is [hostOwner]: signed by the key it names, which is
@@ -549,11 +558,17 @@ class BlendRoster {
       byKey: j['k'] as String?,
       grant: j['g'] as String?,
       sig: j['s'] as String?,
+      version: b['v'] is int && (b['v'] as int) > 0 ? b['v'] as int : 0,
     );
   }
 
-  /// Whether [other] is newer than this: a higher epoch, or the same with a later time.
-  bool olderThan(BlendRoster other) => other.epoch != epoch ? other.epoch > epoch : other.at > at;
+  /// Whether [other] is newer than this: a higher epoch; or the same, made from a newer manifest where both say which;
+  /// or the same again, with a later time.
+  bool olderThan(BlendRoster other) {
+    if (other.epoch != epoch) return other.epoch > epoch;
+    if (version > 0 && other.version > 0 && other.version != version) return other.version > version;
+    return other.at > at;
+  }
 }
 
 /// The keys this device holds for each blend it is in, by the space's seed and the key's number: what a blend's chat

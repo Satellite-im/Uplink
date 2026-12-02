@@ -435,6 +435,56 @@ void main() {
       host.blends.onCame = null;
     });
 
+    // GMFB-84; Matt, 2026-12-01: "When I start a blend, within a minute or two my other circle joins and leaves the blend
+    // over and over (up to 6 times)".
+    test('a list said late by a host device that hadn\'t heard a circle come in neither takes its place nor has it leave', () async {
+      final seed = owls.spaces.first.seed;
+      await host.blends.enable(owls, seed);
+      final inv = (await host.blends.invite(host.bySeed(owls.seed)!, seed))!;
+      await guest.blends.accept(rockets, inv);
+      final gr = guest.bySeed(rockets.seed)!;
+      // What a second device of the host holds before the guest's hi reaches it: the circle invited, not yet in.
+      final behind = host.bySeed(owls.seed)!;
+      final staleHost = host.blends.hostOf(seed)!.host;
+      final hostRoom = HangoutRoom(channel: behind.channelOf(behind.space(seed)!), route: _Route(_Hub(), ownerKeys.id), name: 'Ava');
+      host.blends.heard(hostRoom, guestKeys.id, jsonDecode(jsonEncode((await guest.blends.hiFor(gr, seed))!)) as Map<String, dynamic>);
+      await _settle();
+      final current = host.bySeed(owls.seed)!;
+      final r1 = (await host.blends.rosterFor(current, seed))!;
+      expect(r1.member(inv.id), isNotNull);
+      expect(r1.version, current.manifest.version, reason: 'says which manifest it was made from');
+      // The lagging device's list: the same key, said a moment later, from the older manifest, without the circle.
+      final stale = await BlendRoster.make(
+        seed: seed,
+        host: staleHost,
+        hostTag: const BlendTag(id: blendHostId, name: 'Owls'),
+        hostMods: [ownerKeys.id],
+        signerId: ownerKeys.id,
+        publicKey: ownerKeys.public,
+        sign: (m) async => KeysSigner(ownerKeys).sign(m),
+        at: r1.at + 5000,
+        version: behind.manifest.version,
+      );
+      expect(stale.epoch, r1.epoch);
+      expect(stale.member(inv.id), isNull);
+      expect(r1.olderThan(stale), isFalse, reason: 'from an older manifest: older, whatever its time');
+      final hub = _Hub();
+      final room = HangoutRoom(channel: gr.channelOf(gr.space(seed)!), route: _Route(hub, guestKeys.id), name: 'Ben', signer: KeysSigner(guestKeys));
+      guest.blends.wire(room);
+      await room.open();
+      for (final r in [r1, stale, r1, stale]) {
+        guest.blends.heard(room, ownerKeys.id, {'t': 'blend', 'r': jsonDecode(jsonEncode(r.toJson()))});
+      }
+      expect(guest.blends.notesIn(seed).map((n) => n.line), ['Rockets joined the blend'], reason: 'joined once, never left');
+      expect(guest.blends.outOf(seed), isFalse);
+      // A list from a build before the version was said, later in time: taken, but a circle missing from a list of the
+      // same key is still not noted gone.
+      final oldBuild = await BlendRoster.make(seed: seed, host: staleHost, hostTag: const BlendTag(id: blendHostId, name: 'Owls'), hostMods: [ownerKeys.id], signerId: ownerKeys.id, publicKey: ownerKeys.public, sign: (m) async => KeysSigner(ownerKeys).sign(m), at: r1.at + 9000);
+      guest.blends.heard(room, ownerKeys.id, {'t': 'blend', 'r': jsonDecode(jsonEncode(oldBuild.toJson()))});
+      expect(guest.blends.notesIn(seed).map((n) => n.line), ['Rockets joined the blend']);
+      await room.close();
+    });
+
     test('a circle\'s system space is told of a blend added to it, and of leaving one', () async {
       final seed = owls.spaces.first.seed;
       await host.blends.enable(owls, seed);

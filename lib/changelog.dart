@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.94', '2026-12-02', [
+    'Profile picture borders in a chat show only while your pointer is over someone\'s picture.',
+    'Blend fixes: another circle no longer looks like it joins and leaves a blend over and over.',
+    'Uplink on Android: the app icon counts your unread messages, on launchers that show numbers.',
+  ]),
   ReleaseNotes('0.12.93', '2026-12-01', [
     'Claude in a circle: it answers from the one device that pressed Answer from this device, not from every device on that account. Press it once again on the device you want answering.',
   ]),

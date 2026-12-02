@@ -33,6 +33,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Three from the feedback board** (0.12.94, 2026-12-02; Matt: "work through any user feedback messages").
+  - **GMFB-83, rings only on hover in a chat**: `ChatFace` (lib/ui/hangout_screen.dart) lays the sender's decoration
+    over the face only while the pointer is over it; none on a phone in a chat. Test: shader_cosmetics_test.
+  - **GMFB-84, a blend's circle joining and leaving over and over**: two host devices (one account's two Macs) each
+    said the blend's list from the manifest they held, stamped with their own clock, and one behind the other left a
+    circle out. `BlendRoster.version` (lib/circles/blend.dart) says the host manifest's version, which orders lists
+    before their time; a device behind a held list says none (`_sayRoster`); a circle is noted gone only when the epoch
+    rises (`_hold`). Test: blend_test.
+  - **GMFB-85, unread on the app icon**: the Mac's dock badge came in 0.12.92; on Android each conversation's
+    notification carries its unread count (`setNumber`, Notifier.kt), which numbering launchers add up.
+
 - **Claude answers from one device, not one account** (0.12.93, 2026-12-01; Matt, of both his Macs answering every
   question after he moved the key: "I did that and it still didn't work"). An account is one identity on all its
   devices, so the answerer the circle named (`h`) was both Macs. `ClaudeHost.deviceId` (lib/circles/claude.dart) is

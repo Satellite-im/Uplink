@@ -254,6 +254,10 @@ object Notifier {
             // Notifications › Bubbles is on and Android lets this conversation bubble.
             .setBubbleMetadata(Bubbles.metadata(context, thread, avatar, quiet = inBubble))
             .setOnlyAlertOnce(inBubble)
+            // How many of its messages are unread, not only the few it shows: a launcher that puts a number on the app's
+            // icon adds these up (GMFB-85; Matt, 2026-12-01: "Show the unread message count on the app icon for uplink on
+            // mac and android with the notification api"). Read, it goes, and the number with it.
+            .setNumber(store.messages(thread, 300).count { !(it["outgoing"] as Boolean) && !(it["read"] as Boolean) }.coerceAtLeast(unread.size))
         if (code != null) {
             builder.addAction(Notification.Action.Builder(
                 Icon.createWithResource(context, android.R.drawable.ic_menu_save), "Copy $code",

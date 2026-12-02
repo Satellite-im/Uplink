@@ -3022,7 +3022,12 @@ class _HangoutSettingsScreenState extends State<HangoutSettingsScreen> {
 /// (Matt, 2026-12-01, of the shader decorations: "the profile picture effect should remain indefinitely, also show it on
 /// chats"). Yours from your own look; anyone else's from their greeting (HangoutPerson.cosmetics). It reaches past the
 /// face a little, over the gutter round it, as it does on the profile card.
-class ChatFace extends StatelessWidget {
+///
+/// Shown only while the pointer is over the face (GMFB-83; Matt, 2026-12-01: "When in a chat specifically, showing all
+/// of the profile picture frames is a bit overwhelming, only show them when a user hovers a profile picture in chat"):
+/// laid over the face, which is drawn as it is either way, so nothing of a busy chat's rings runs until one is hovered.
+/// A phone, with nothing to hover, shows none in a chat; they show on the profile card as before.
+class ChatFace extends StatefulWidget {
   const ChatFace({super.key, required this.room, required this.id, required this.name, required this.size});
   final HangoutRoom room;
   final String id;
@@ -3030,11 +3035,34 @@ class ChatFace extends StatelessWidget {
   final double size;
 
   @override
+  State<ChatFace> createState() => _ChatFaceState();
+}
+
+class _ChatFaceState extends State<ChatFace> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final face = SpaceFace(room: room, id: id, name: name, size: size);
-    final worn = id == room.me ? Me.instance.cosmetics.decoration : (room.present[id]?.cosmetics.decoration ?? '');
+    final w = widget;
+    final face = SpaceFace(room: w.room, id: w.id, name: w.name, size: w.size);
+    final worn = w.id == w.room.me ? Me.instance.cosmetics.decoration : (w.room.present[w.id]?.cosmetics.decoration ?? '');
     if (worn.isEmpty) return face;
-    return DressedFace(key: ValueKey('chat-face-dressed-$id'), size: size, cosmetics: Cosmetics(decoration: worn), face: face);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: SizedBox.square(
+        dimension: w.size,
+        child: Stack(clipBehavior: Clip.none, children: [
+          face,
+          if (_hovered)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DressedFace(key: ValueKey('chat-face-dressed-${w.id}'), size: w.size, cosmetics: Cosmetics(decoration: worn), face: SizedBox.square(dimension: w.size)),
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 }
 
