@@ -149,6 +149,14 @@ class GoogleChat extends InboxNetwork {
 
   @override
   bool get canReply => true;
+
+  /// Google Chat keeps a thread's replies under the message that began it ([_withReplies]).
+  @override
+  bool get hasThreads => true;
+
+  /// A thread is begun in a group chat or a space; with one person a reply quotes, as it did.
+  @override
+  bool threadsIn(String chatId) => chats.where((c) => c.id == chatId).firstOrNull?.group ?? false;
   @override
   bool get canReact => true;
 
@@ -598,6 +606,9 @@ class GoogleChat extends InboxNetwork {
           InboxMessage(
             id: m.id, text: m.text, date: m.date, mine: m.mine, sender: m.sender, senderId: m.senderId, state: m.state, reactions: m.reactions,
             replyTo: roots[t]!.id, replyText: roots[t]!.text, replySender: roots[t]!.mine ? 'You' : roots[t]!.sender,
+            media: m.media, edited: m.edited, versions: m.versions, mentions: m.mentions, event: m.event,
+            // In its thread, off the chat (lib/inbox/threads.dart), under the message that began it.
+            thread: roots[t]!.id,
           )
         else
           m,

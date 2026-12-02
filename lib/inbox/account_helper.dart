@@ -38,7 +38,13 @@ class HelperService {
     this.also = '',
     this.passcode = false,
     this.people = false,
+    this.threads = false,
   });
+
+  /// The service keeps threads, and its helper says a reply in one as a message that quotes the thread's first message
+  /// and nothing else as a quote (Slack's: sidecar/slack/README.md, Threads). So here a message's quote is the thread
+  /// it is in ([InboxMessage.thread]), and a reply that quotes a message goes into that message's thread.
+  final bool threads;
 
   /// Its helper lists the service's people (`people`) and opens a chat with one where there is none (`open`;
   /// sidecar/ACCOUNT_HELPERS.md): Slack's, a workspace's members (GMFB-61). Elsewhere the people to start a chat with
@@ -158,6 +164,7 @@ const slackService = HelperService(
   copyFrom: 'any request to your workspace\'s slack.com/api (one with a token in it)',
   also: 'One workspace is signed in at a time, and its admins may sign the session out.',
   people: true,
+  threads: true,
 );
 
 /// A network reached by an account helper: Messenger, Instagram or LinkedIn. The helper (sidecar/messenger,
@@ -927,8 +934,26 @@ class AccountHelper extends InboxNetwork {
             replyText: _quoted(chatId, m['quote'])?.text,
             replySender: _quoted(chatId, m['quote'])?.sender,
             edited: m['edited'] == true,
+            // Where the service keeps threads, what a message quotes is the thread it is in (HelperService.threads).
+            thread: service.threads ? _threadOf(m) : null,
           ),
       ];
+
+  /// The message [m]'s thread hangs from, by its id, where its quote names one other than itself.
+  static String? _threadOf(Map<String, Object?> m) {
+    final root = (m['quote'] as Map?)?['id']?.toString() ?? '';
+    return root.isEmpty || root == '${m['id']}' ? null : root;
+  }
+
+  @override
+  bool get hasThreads => service.threads;
+
+  /// Into the thread under [rootId]: a reply that quotes it, which is how a helper is told the thread
+  /// (HelperService.threads). Its id alone where the message is not held here (the thread began before what has been
+  /// brought down): quoting nothing would put the words in the chat, not the thread.
+  @override
+  Future<void> replyInThread(String chatId, String rootId, String text) =>
+      _find(chatId, rootId) != null ? reply(chatId, rootId, text) : _send(chatId, text, quote: {'id': rootId});
 
   /// What a reply shows of the message it answers ([quote], a message's `quote`): its words and who wrote it
   /// (GMFB-44, "They simply say "a message" and you can't tell what message was actually being replied to": a reply

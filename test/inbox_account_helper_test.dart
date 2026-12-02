@@ -367,6 +367,51 @@ void main() {
       n.dispose();
     });
 
+    test('Slack: what a message quotes is the thread it is in, and a reply in a thread goes out quoting it; Discord\'s quote is only a quote', () async {
+      final (n, helper) = await started(linked: true, service: slackService);
+      expect((n.hasThreads, n.threadsIn('T1-C1')), (true, true));
+      helper.event({'ev': 'chat', 'id': 'T1-C1', 'title': '#general', 'group': true, 'members': const [], 'unread': 0, 'last': 1});
+      helper.event({...msg('T1-C1', '1700000001.000000', 'lunch?', from: 'ann-1', name: 'Ann Lee', ts: 1000), 'group': true});
+      helper.event({...msg('T1-C1', '1700000002.000000', 'yes', ts: 2000), 'group': true, 'quote': {'id': '1700000001.000000', 'text': 'lunch?'}});
+      helper.event({...msg('T1-C1', '1700000003.000000', 'unrelated', ts: 3000), 'group': true});
+      // A reply in a thread begun before what is held here: still named as that thread's.
+      helper.event({...msg('T1-C1', '1700000004.000000', 'late to this', ts: 4000), 'group': true, 'quote': {'id': '1600000000.000000', 'text': 'an old one'}});
+      // A message that names itself (a thread's first message said with its own thread) is the chat's own.
+      helper.event({...msg('T1-C1', '1700000005.000000', 'root', ts: 5000), 'group': true, 'quote': {'id': '1700000005.000000'}});
+      await settle();
+      final ms = {for (final m in n.messagesOf('T1-C1')) m.id: m};
+      expect(ms['1700000001.000000']!.thread, isNull);
+      expect((ms['1700000002.000000']!.thread, ms['1700000002.000000']!.replyTo, ms['1700000002.000000']!.replySender), ('1700000001.000000', '1700000001.000000', 'Ann Lee'));
+      expect(ms['1700000003.000000']!.thread, isNull);
+      expect((ms['1700000004.000000']!.thread, ms['1700000004.000000']!.replyText), ('1600000000.000000', 'an old one'));
+      expect(ms['1700000005.000000']!.thread, isNull);
+      // Replying in the thread: sent with the quote that puts it there, and shown in the thread at once while it goes.
+      var sends = 0;
+      helper.answer = (r) => r['op'] == 'send' ? {'id': '170000001${sends++}.000000', 'ts': 9000 + sends} : null;
+      final sent = n.replyInThread('T1-C1', '1700000001.000000', 'on my way');
+      expect(n.messagesOf('T1-C1').where((m) => m.text == 'on my way').single.thread, '1700000001.000000', reason: 'in its thread while it is still going');
+      await sent;
+      final send = helper.asked.lastWhere((r) => r['op'] == 'send');
+      expect((send['to'], send['text'], (send['quote'] as Map)['id']), ('T1-C1', 'on my way', '1700000001.000000'));
+      expect(n.messagesOf('T1-C1').where((m) => m.text == 'on my way').single.thread, '1700000001.000000');
+      // Into a thread whose first message is not held here: still into that thread, by its id alone, never the chat.
+      await n.replyInThread('T1-C1', '1600000000.000000', 'me too');
+      final older = helper.asked.lastWhere((r) => r['op'] == 'send');
+      expect(older['text'], 'me too');
+      expect(older['quote'], {'id': '1600000000.000000'});
+      expect(n.messagesOf('T1-C1').where((m) => m.text == 'me too').single.thread, '1600000000.000000');
+      n.dispose();
+
+      // A service with no threads: a quote is a reply in the chat, as it was.
+      final (d, dh) = await started(linked: true, service: discordService);
+      expect((d.hasThreads, d.threadsIn('t1')), (false, false));
+      dh.event(msg('t1', 'm1', 'hello', ts: 1000));
+      dh.event({...msg('t1', 'm2', 'hi', ts: 2000), 'quote': {'id': 'm1'}});
+      await settle();
+      expect(d.messagesOf('t1').map((m) => (m.id, m.thread, m.replyTo)), [('m1', null, null), ('m2', null, 'm1')]);
+      d.dispose();
+    });
+
     test('a reply says who and what it answers: from the message kept here, else from what the helper sent (GMFB-44)', () async {
       final (n, helper) = await started(linked: true, service: discordService);
       helper.event({'ev': 'chat', 'id': 't1', 'title': 'Jo Park', 'group': false, 'members': [{'id': 'jo-1', 'name': 'Jo Park'}], 'unread': 0, 'last': 1});

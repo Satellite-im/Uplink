@@ -26,6 +26,7 @@ import 'dart:math' as math;
 import '../platform_info.dart';
 
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, KeyRepeatEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
@@ -147,6 +148,10 @@ class AppShell extends StatefulWidget {
 
   /// Whether the list and the pane are side by side. The page asking is built again when that changes.
   static bool wideOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_ShellScope>()?.wide ?? false;
+
+  /// What is in the aside at the window's end, by its [ShellAside.id] (a thread's: lib/ui/thread_aside.dart); null
+  /// with nothing there or no shell. The page asking is built again when that changes.
+  static String? asideOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_ShellScope>()?.aside;
 
   /// Whether the pill stands up at the window's right, not along the list's foot: a wide phone's window, tall
   /// enough for it. The page asking is built again when that changes.
@@ -437,11 +442,64 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   String? _membersOf;
 
   /// Opens [c]'s members in the aside, or puts the aside away where it is theirs already.
-  void toggleCircleMembers(Circle c) => setState(() => _membersOf = _membersOf == c.seed ? null : c.seed);
+  void toggleCircleMembers(Circle c) => setState(() {
+        _membersOf = _membersOf == c.seed ? null : c.seed;
+        // The aside holds one thing: a thread there gives way.
+        if (_membersOf != null) {
+          _aside = null;
+          _asideFor = null;
+        }
+      });
 
   /// Puts the members aside away.
   void closeCircleMembers() {
     if (_membersOf != null) setState(() => _membersOf = null);
+  }
+
+  /// What else is in the aside at the window's end, beside what the pane shows: a thread (lib/ui/thread_aside.dart;
+  /// Matt, 2026-12-02: "make threads have an aside when clicking on them to view them"). One thing at a time is there:
+  /// it takes the members' place and they take its. It belongs to the page the pane showed as it was opened
+  /// ([_asideFor]) and goes with that page.
+  ShellAside? _aside;
+  Route<void>? _asideFor;
+
+  /// The aside as it stands: null with none, or once the page it was opened beside has gone.
+  ShellAside? get _asideNow => _aside != null && _open != null && identical(_asideFor, _open) ? _aside : null;
+
+  /// What is in the aside by its [ShellAside.id]; null with nothing there.
+  String? get asideOpen => _asideNow?.id;
+
+  /// Puts [aside] in the aside at the window's end, in place of whatever is there. False, and nothing done, where the
+  /// pane is empty: an aside is beside something, and whoever asked shows it some other way.
+  bool openAside(ShellAside aside) {
+    if (_open == null) return false;
+    setState(() {
+      _aside = aside;
+      _asideFor = _open;
+      _membersOf = null;
+    });
+    return true;
+  }
+
+  /// Puts the aside away: whatever is there, or only [id]'s. Safe to ask while the frame is being built (a page that
+  /// opened one, going): it goes once the frame is drawn.
+  void closeAside([String? id]) {
+    bool there() => mounted && _aside != null && (id == null || _aside!.id == id);
+    if (!there()) return;
+    void put() {
+      if (there()) {
+        setState(() {
+          _aside = null;
+          _asideFor = null;
+        });
+      }
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => put());
+    } else {
+      put();
+    }
   }
 
   /// The section of Settings whose page is in the pane, or null: the row Settings' list marks.
@@ -951,6 +1009,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       _showing = showing;
       _page = page;
       _section = section;
+      // What was beside the page before goes with it.
+      _aside = null;
+      _asideFor = null;
     });
     settingsSection.value = showing == 'settings' ? section : null;
     marketSection.value = showing == 'marketplace' ? section : null;
@@ -976,6 +1037,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         _page = null;
         _section = null;
         _sideHidden = false;
+        _aside = null;
+        _asideFor = null;
       });
       settingsSection.value = null;
       marketSection.value = null;
@@ -1429,7 +1492,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         const NavItem(id: 'new', icon: Lucide.plus, label: 'New'),
         NavItem(id: 'messages', icon: Lucide.messageSquare, label: 'Messages', count: messagesUnread.value),
         // Contacts with how many friend requests wait for an answer there (lib/ui/username_friends.dart).
-        NavItem(id: 'contacts', icon: Lucide.contactRound, label: 'Contacts', count: Sms.paired ? 0 : Buddies.instance.requests.length),
+        NavItem(id: 'contacts', icon: Lucide.users, label: 'Contacts', count: Sms.paired ? 0 : Buddies.instance.requests.length),
         NavItem(id: 'archive', icon: Lucide.archive, label: 'Archive', count: archivedCount, menu: _archiveRows),
         // The Marketplace, with how many updates wait (Matt, 2026-11-20: "Move plugins out of settings into a marketplace
         // button on the navigation rail with a marketplace icon"): "Market" on Dial-Up's taskbar, where six words share it.
@@ -1621,7 +1684,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // The circle whose members are in the aside, while it is still one of this device's.
       final membersOf = _membersOf == null ? null : Circles.instance.bySeed(_membersOf!);
       // Beside the chat on a wide window, which gives it its width; over the page's end on a phone.
-      final asideW = membersOf == null ? 0.0 : (wide ? CircleMembersAside.widthOf(t) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86));
       _dragged ??= PaneWidth.of(AppState.of(context), 'list');
       // The navigation chosen (Settings › Developer): the rail is a column of its own at the window's left, the list
       // and the pane to its right; on a phone a page opened over the list covers it too.
@@ -1633,6 +1695,19 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // so the window is never empty.
       final hidden = wide && _sideHidden && _open != null;
       final side = hidden ? 0.0 : wide ? AppShell.sideWidthAt(room, _dragged) : room;
+      // Where the pane starts and how much room it has: all the window on a phone.
+      final paneStart = wide ? railW + side + (isBevelChrome(t) || hidden ? 0 : 1) : 0.0;
+      final paneRoom = box.maxWidth - paneStart;
+      // A thread in the aside (never with the members: one at a time). Beside the page where the pane has room for
+      // both; in the page's place where it has not (a narrow window, a phone's), put away by its cross or by back.
+      final aside = membersOf == null ? _asideNow : null;
+      final asideBeside = aside != null && wide && paneRoom >= ShellAside.besideAt;
+      final asideOver = aside != null && !asideBeside;
+      final asideW = membersOf != null
+          ? (wide ? CircleMembersAside.widthOf(t) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86))
+          : aside == null
+              ? 0.0
+              : (asideBeside ? ShellAside.widthIn(paneRoom) : paneRoom);
       // A wide phone has the pill stood up at its right, where the window is tall enough for it (not a small phone
       // on its side). The strip is as wide as the pill and its room, and clear of anything cut into the screen's edge.
       final edges = MediaQuery.paddingOf(context);
@@ -1655,13 +1730,16 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         docked: docked,
         thread: _open == null ? null : _thread,
         showing: _open == null ? null : _showing,
+        aside: aside?.id,
         rings: _dockRings,
         child: PopScope(
-          canPop: !(_paneBack || _sideBack || (!wide && membersOf != null)),
+          canPop: !(_paneBack || _sideBack || (!wide && membersOf != null) || asideOver),
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
             // Over a phone's page the members aside is what back puts away first.
             if (!wide && membersOf != null) return closeCircleMembers();
+            // A thread standing in its page's place likewise.
+            if (asideOver) return closeAside();
             // Beside Settings' list its page is all there is to go back from: back leaves Settings whole.
             if (wide && settingsOpen && _showing == 'settings' && (_open?.isCurrent ?? false)) return go('messages');
             // The Marketplace beside its page likewise.
@@ -1821,7 +1899,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                 start: wide ? railW + side + (dialup || hidden ? 0 : 1) : 0,
                 top: 0,
                 bottom: 0,
-                end: wide && membersOf != null ? asideW + 1 : 0,
+                end: (wide && membersOf != null) || asideBeside ? asideW + 1 : 0,
                 // With nothing open on a narrow screen the pane is empty air over the list: touches go through.
                 // Over all of a narrow window, a page is at the window's left too.
                 // With the list put away the pane is at the window's left, and leaves the Mac's three buttons room.
@@ -1870,6 +1948,18 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                       if (c != null) unawaited(showCircleInvite(_side.currentContext ?? context, c));
                     },
                   ),
+                ),
+              // A thread in the aside (lib/ui/thread_aside.dart): at the window's end beside the page, a line between
+              // them, or in the page's place where the pane has no room for both. Told its own size, as the pane is.
+              if (asideBeside) PositionedDirectional(end: asideW, top: 0, bottom: 0, width: 1, child: ColoredBox(color: t.color('app-rule'))),
+              if (aside != null)
+                PositionedDirectional(
+                  key: const ValueKey('shell-aside'),
+                  end: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: asideW,
+                  child: _sized(KeyedSubtree(key: ValueKey('aside-${aside.id}'), child: aside.builder(context, closeAside))),
                 ),
               // The line between the list and the pane, dragged to make the list wider or narrower; double clicked,
               // as it was made. Over both, so the pointer finds it on either side of the line.
@@ -1928,10 +2018,33 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   }
 }
 
+/// Something shown in the aside at the window's end beside what the pane shows (AppShellState.openAside): a thread
+/// (lib/ui/thread_aside.dart; Matt, 2026-12-02: "make threads have an aside when clicking on them to view them"), in
+/// the place a circle's members have. [builder] is given what puts it away, for its own cross.
+@immutable
+class ShellAside {
+  const ShellAside({required this.id, required this.builder});
+
+  /// What it is, told apart from any other: asking for the same again changes nothing, and [AppShell.asideOf] says it.
+  final String id;
+  final Widget Function(BuildContext context, VoidCallback close) builder;
+
+  /// How wide the pane must be for the aside to stand beside what it shows. In a narrower one (a small window, the
+  /// pane of a folding phone opened out) it stands in the page's place, with its cross back to it.
+  static const besideAt = 600.0;
+
+  /// How wide it is beside a page in a pane [pane] wide.
+  static double widthIn(double pane) => (pane * 0.4).clamp(300.0, 420.0);
+}
+
 /// What the frame tells the pages under it, and tells again only when one of these changes: found by [AppShell]'s
 /// static lookups.
 class _ShellScope extends InheritedWidget {
-  const _ShellScope({required this.shell, required this.wide, required this.rail, required this.docked, required this.thread, this.showing, this.rings = 5, required super.child});
+  const _ShellScope({required this.shell, required this.wide, required this.rail, required this.docked, required this.thread, this.showing, this.aside, this.rings = 5, required super.child});
+
+  /// What is in the aside at the window's end, by its [ShellAside.id]; null with nothing there (the members are not
+  /// said here).
+  final String? aside;
 
   /// How many rings the pill stood up has, its circle's face among them: what a list leaves room for under it.
   final int rings;
@@ -1946,7 +2059,7 @@ class _ShellScope extends InheritedWidget {
   final int? thread;
 
   @override
-  bool updateShouldNotify(_ShellScope old) => old.wide != wide || old.rail != rail || old.docked != docked || old.thread != thread || old.showing != showing || old.rings != rings;
+  bool updateShouldNotify(_ShellScope old) => old.wide != wide || old.rail != rail || old.docked != docked || old.thread != thread || old.showing != showing || old.aside != aside || old.rings != rings;
 }
 
 /// A page open in the pane: it draws its way back only while the list is not beside it.

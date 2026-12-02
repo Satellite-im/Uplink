@@ -361,11 +361,12 @@ class Matrix extends InboxNetwork {
     if (known >= 0) {
       // A message that could not be read before, decrypted now: its words in its place.
       final was = list[known];
-      list[known] = {...m, 'state': was['state'] ?? 'sent', 'reactions': was['reactions'] ?? const {}};
+      list[known] = {...m, 'state': was['state'] ?? 'sent', 'reactions': was['reactions'] ?? const {}, 'thread': ?(m['thread'] ?? was['thread'])};
     } else {
       final echo = m['mine'] == true ? list.indexWhere((x) => x['state'] == 'sending' && x['text'] == m['text'] && '${x['id']}'.startsWith('local-')) : -1;
       if (echo >= 0) {
-        list[echo] = {...m, 'state': 'sent', 'reactions': list[echo]['reactions'] ?? const {}};
+        // The thread it was sent into stays with it, should the echo not name one.
+        list[echo] = {...m, 'state': 'sent', 'reactions': list[echo]['reactions'] ?? const {}, 'thread': ?(m['thread'] ?? list[echo]['thread'])};
       } else {
         list.add({...m, 'state': m['mine'] == true ? 'sent' : 'received'});
       }
@@ -487,8 +488,16 @@ class Matrix extends InboxNetwork {
           replyTo: m['reply_to'] as String?,
           replyText: m['reply_to'] == null ? null : (byId[m['reply_to']]?['text'] as String?),
           replySender: m['reply_to'] == null || byId[m['reply_to']] == null ? null : (byId[m['reply_to']]!['mine'] == true ? 'You' : _nameOf(byId[m['reply_to']]!)),
+          thread: _threadOf(m),
         ),
     ];
+  }
+
+  /// The message whose thread [m] is in (the helper's `thread`: the event an m.thread relation names), or null for a
+  /// message of the room's own.
+  static String? _threadOf(Map m) {
+    final root = '${m['thread'] ?? ''}';
+    return root.isEmpty || root == '${m['id']}' ? null : root;
   }
 
   /// A sender's name as the room has it, else their user id's name part.
@@ -551,8 +560,18 @@ class Matrix extends InboxNetwork {
   @override
   Future<void> reply(String chatId, String messageId, String text) => _send(chatId, text, messageId);
 
-  /// Sends [text], as a reply to [replyTo] where given.
-  Future<void> _send(String chatId, String text, String? replyTo) async {
+  /// Matrix keeps threads (m.thread) in any room, beside its replies: a reply quotes in the room, a thread is apart.
+  @override
+  bool get hasThreads => true;
+
+  @override
+  bool get replyIsThread => false;
+
+  @override
+  Future<void> replyInThread(String chatId, String rootId, String text) => _send(chatId, text, null, thread: rootId);
+
+  /// Sends [text], as a reply to [replyTo] where given, or into the thread that hangs from [thread].
+  Future<void> _send(String chatId, String text, String? replyTo, {String? thread}) async {
     text = text.trim();
     if (text.isEmpty || _state != InboxState.ready) return;
     // Answering an invite accepts it.
@@ -566,11 +585,13 @@ class Matrix extends InboxNetwork {
       }
     }
     final now = DateTime.now().millisecondsSinceEpoch;
-    final local = <String, Object?>{'id': 'local-$now', 'room': chatId, 'from': _me ?? '', 'mine': true, 'ts': now, 'text': text, 'media': const [], 'state': 'sending', 'reply_to': ?replyTo};
+    // In a thread the helper is told its newest message too: what a client that shows no threads hangs this one from.
+    final newest = thread == null ? null : (_messages[chatId] ?? const <Map<String, Object?>>[]).lastWhere((x) => x['thread'] == thread && !'${x['id']}'.startsWith('local-'), orElse: () => const {})['id'] as String?;
+    final local = <String, Object?>{'id': 'local-$now', 'room': chatId, 'from': _me ?? '', 'mine': true, 'ts': now, 'text': text, 'media': const [], 'state': 'sending', 'reply_to': ?replyTo, 'thread': ?thread};
     _messages.putIfAbsent(chatId, () => []).add(local);
     notifyListeners();
     try {
-      final r = (await _ask('send', {'room': chatId, 'text': text, 'reply_to': ?replyTo}) as Map?) ?? const {};
+      final r = (await _ask('send', {'room': chatId, 'text': text, 'reply_to': ?(replyTo ?? newest), 'thread': ?thread}) as Map?) ?? const {};
       final eventId = r['id'] as String?;
       final list = _messages[chatId] ?? [];
       // The sync may have brought it back already, as itself.

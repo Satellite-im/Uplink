@@ -211,6 +211,12 @@ func messageOf(evt *event.Event, me id.UserID, senderName string) map[string]any
 		if r := c.RelatesTo.GetNonFallbackReplyTo(); r != "" {
 			m["reply_to"] = string(r)
 		}
+		// In a thread: the message the thread hangs from. The reply a thread message carries for a client that shows
+		// no threads (is_falling_back) is no reply of its writer's, and is not said as one above. An edit's own
+		// relation is the message it replaces: the app keeps the thread of that one.
+		if t := c.RelatesTo.GetThreadParent(); t != "" {
+			m["thread"] = string(t)
+		}
 	}
 	return m
 }

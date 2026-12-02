@@ -33,6 +33,53 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Four fixes Claude made from the chat, landed** (0.12.99, 2026-12-02; Matt: "Make sure all sessions work is
+  committed and released"). They sat on `claude/fix-…` branches, never on main.
+  - **Larger emoji-only messages**: `_Bubble` in lib/ui/thread.dart draws them at 5rem and 4rem.
+  - **A friends group's typing line names the person**: `_typistName` there uses the member's own name, not
+    `GroupMember.label`, which is "You" for this person's other devices.
+  - **In a space you don't see yourself typing**: `TypingLine.me` (lib/typing.dart) leaves out this device's id; given
+    once, in the shared `SpaceComposer`, after the thread work moved the composer there.
+  - **The contacts button shows a pair of people**: lib/ui/shell.dart.
+  - **Not landed**: `claude/fix-4546ec`'s threads in a space. The thread work below covers it, all but its "Also
+    send to #channel" toggle.
+
+- **Threads beside the chat, written in the chat's own composer, and Slack's, Google Chat's and Matrix's carried**
+  (0.12.99, 2026-12-02; Matt: "I'd like you to look into bettering threads in the app,
+  make threads have an aside when clicking on them to view them, and support threads from other app integrations
+  like slack", and of the first cut's reply box: "the threads compose should use the same one as the main chat not
+  this custom one").
+  - **Where a thread opens** (`threadPlaceOf`, lib/ui/thread_aside.dart). In a wide window, the frame's aside at the
+    window's end, the whole height of the window, where a circle's members are shown (`AppShellState.openAside`,
+    `ShellAside`, lib/ui/shell.dart): one thing at a time, so the members and a thread take each other's place; it
+    belongs to the page in the pane and goes with it; beside the page where the pane is 600 wide, in the page's place
+    where it is narrower, put away by its cross or Back. On a phone a thread is a page of its own. With no frame
+    round the chat (the web's own, a test of one screen), a panel beside the chat (`BesideThread`). The line of the
+    thread that is open is drawn held down (`ThreadLine.open`).
+  - **A space's thread** (lib/ui/space_thread.dart). Its replies are drawn as the chat draws a message (`SpaceLine`):
+    files, reactions, mentions and edits with them, and your own reply changed or deleted there. The message the
+    thread hangs from is not changed or deleted from its thread.
+  - **One composer for a chat and its threads.** `SpaceComposer` (lib/ui/hangout_screen.dart) is the space chat's
+    composer taken out of its page, and what its thread is written in (`thread:`): files, stickers and voice messages
+    go into the thread (`HangoutRoom.sendFiles(thread:)`, `OutgoingMessage.thread`; one on its way is drawn in its
+    thread, `SpaceGoing`), with emoji, mentions, editing and slow mode as in the chat. A poll and a message for later
+    stay the chat's own. `InboxComposer` (lib/ui/inbox_ui.dart) is a network chat's and its thread's: a network's
+    thread takes words alone from here, so +, stickers and the microphone are greyed out there.
+  - **Other networks' threads** (`InboxThreads`, lib/inbox/threads.dart; `InboxMessage.thread`, and on
+    `InboxNetwork`: `hasThreads`, `threadsIn`, `replyInThread`, `replyIsThread`). A thread's replies are kept off the
+    chat, under an "N replies" line that opens the same aside (lib/ui/inbox_thread.dart), and Reply in thread sends
+    into the thread on the network. A reply whose first message is not held stays in the chat; a reply to a reply
+    joins the thread above it; no message is shown twice or lost. **Slack:** its helper says a thread's reply as a
+    quote of the thread's first message, read back here as the thread (`HelperService.threads`); a reply also sent to
+    the channel shows in its thread alone. **Google Chat:** threads in spaces and groups. **Matrix:** m.thread,
+    through its helper (sidecar/matrix: `thread` on a message and on `send`, the thread's newest message going with
+    it for clients that show no threads); a reply and a thread are two things there, and both are offered.
+  - **Not yet:** Discord's threads (channels of their own) and Telegram's topics; files into a network's thread;
+    Dial-Up's transcript, which shows a thread's replies in line. Nothing was tried against a real Slack workspace
+    or Matrix server: the tests are against stand-ins.
+  - Tests: inbox_threads_test, inbox_thread_ui_test, space_thread_test, inbox_matrix_test, inbox_account_helper_test,
+    inbox_google_chat_test, hangout_test; sidecar/matrix/main_test.go (`go test -tags goolm`).
+
 - **Back and Forward in the window** (0.12.98, 2026-12-02; Matt: "add forward and back arrows to the titlebar
   section on the app and fully wire the navigation functionality"). `NavHistory` (lib/ui/nav_history.dart) keeps the
   places the frame has shown, the newest 100, as a browser keeps its pages: the list's place (the conversations, the

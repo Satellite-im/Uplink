@@ -121,6 +121,63 @@ func parsed(t *testing.T, raw string) *event.Event {
 	return &evt
 }
 
+// A message in a thread says the message the thread hangs from, and the reply it carries only for clients that show
+// no threads is not said as a reply; a reply to one message of the thread is both. Sent, the two are told apart the
+// same way.
+func TestThreads(t *testing.T) {
+	me := id.UserID("@me:s")
+	in := parsed(t, `{"type":"m.room.message","event_id":"$3","room_id":"!r:s","sender":"@jo:s","origin_server_ts":7,
+		"content":{"msgtype":"m.text","body":"> <@sam:s> at eight\n\nI'll bring the tent",
+		"m.relates_to":{"rel_type":"m.thread","event_id":"$1","is_falling_back":true,"m.in_reply_to":{"event_id":"$2"}}}}`)
+	m := messageOf(in, me, "Jo")
+	if _, reply := m["reply_to"]; m["thread"] != "$1" || reply || m["text"] != "I'll bring the tent" {
+		t.Fatalf("in a thread: %v", m)
+	}
+	answer := parsed(t, `{"type":"m.room.message","event_id":"$4","room_id":"!r:s","sender":"@jo:s","origin_server_ts":8,
+		"content":{"msgtype":"m.text","body":"which one?","m.relates_to":{"rel_type":"m.thread","event_id":"$1","m.in_reply_to":{"event_id":"$3"}}}}`)
+	if m := messageOf(answer, me, "Jo"); m["thread"] != "$1" || m["reply_to"] != "$3" {
+		t.Fatalf("a reply in a thread: %v", m)
+	}
+	plain := parsed(t, `{"type":"m.room.message","event_id":"$5","room_id":"!r:s","sender":"@jo:s","origin_server_ts":9,
+		"content":{"msgtype":"m.text","body":"ok","m.relates_to":{"m.in_reply_to":{"event_id":"$1"}}}}`)
+	if _, thread := messageOf(plain, me, "Jo")["thread"]; thread {
+		t.Fatal("a reply is no thread")
+	}
+	edit := parsed(t, `{"type":"m.room.message","event_id":"$6","room_id":"!r:s","sender":"@jo:s","origin_server_ts":10,
+		"content":{"msgtype":"m.text","body":"* the big tent","m.new_content":{"msgtype":"m.text","body":"the big tent"},
+		"m.relates_to":{"rel_type":"m.replace","event_id":"$3"}}}`)
+	if m := messageOf(edit, me, "Jo"); m["replaces"] != "$3" || m["text"] != "the big tent" || m["thread"] != nil {
+		t.Fatalf("an edit in a thread: %v", m)
+	}
+
+	said := func(r request) string {
+		b, err := json.Marshal(&event.MessageEventContent{MsgType: event.MsgText, Body: r.Text, RelatesTo: relationOf(r)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c map[string]any
+		_ = json.Unmarshal(b, &c)
+		rel, _ := json.Marshal(c["m.relates_to"])
+		return string(rel)
+	}
+	r, err := parseRequest([]byte(`{"id":8,"op":"send","room":"!r:s","text":"me too","thread":"$1","reply_to":"$4"}`))
+	if err != nil || r.Thread != "$1" || r.ReplyTo != "$4" {
+		t.Fatalf("request: %+v %v", r, err)
+	}
+	if got := said(r); got != `{"event_id":"$1","is_falling_back":true,"m.in_reply_to":{"event_id":"$4"},"rel_type":"m.thread"}` {
+		t.Fatalf("sent in a thread: %s", got)
+	}
+	if got := said(request{Text: "first", Thread: "$1"}); got != `{"event_id":"$1","is_falling_back":true,"m.in_reply_to":{"event_id":"$1"},"rel_type":"m.thread"}` {
+		t.Fatalf("a thread's first reply: %s", got)
+	}
+	if got := said(request{Text: "yes", ReplyTo: "$1"}); got != `{"m.in_reply_to":{"event_id":"$1"}}` {
+		t.Fatalf("a reply: %s", got)
+	}
+	if got := said(request{Text: "hello"}); got != "null" {
+		t.Fatalf("a message of the room's own: %s", got)
+	}
+}
+
 func TestMessageOf(t *testing.T) {
 	me := id.UserID("@me:s")
 	text := parsed(t, `{"type":"m.room.message","event_id":"$1","room_id":"!r:s","sender":"@jo:s","origin_server_ts":1763200000000,

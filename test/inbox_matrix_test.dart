@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
 import 'package:ghost_messaging/inbox/matrix.dart';
+import 'package:ghost_messaging/inbox/threads.dart';
 import 'package:ghost_messaging/ui/inbox_signin_matrix.dart';
 
 import 'support/list_harness.dart' show loadSheet, pumpScreen;
@@ -66,9 +67,9 @@ Map<String, Object?> group({int ts = 1763200000000}) => {
       'last': {'id': r'$g1', 'from': '@sam:matrix.org', 'text': '', 'ts': ts, 'mine': false, 'media': true, 'undecryptable': false},
     };
 
-Map<String, Object?> msg(String room, String id, {String from = '@jo:matrix.org', String name = 'Jo Park', String text = 'hi', int ts = 1763300000000, String? replyTo, bool undecryptable = false, List media = const []}) => {
+Map<String, Object?> msg(String room, String id, {String from = '@jo:matrix.org', String name = 'Jo Park', String text = 'hi', int ts = 1763300000000, String? replyTo, String? thread, bool undecryptable = false, List media = const []}) => {
       'ev': 'message', 'room': room, 'id': id, 'from': from, 'name': name, 'mine': from == me, 'ts': ts, 'text': text, 'kind': 'm.text', 'media': media,
-      'reply_to': ?replyTo, if (undecryptable) 'undecryptable': true,
+      'reply_to': ?replyTo, 'thread': ?thread, if (undecryptable) 'undecryptable': true,
     };
 
 /// Matrix through mautrix-go (lib/inbox/matrix.dart; Matt, 2026-11-17: "Let's add support for matrix, microsoft teams
@@ -171,6 +172,57 @@ void main() {
     expect(helper.all('logout'), hasLength(1));
     expect(m.state, InboxState.signedOut);
     expect(m.chats, isEmpty);
+    m.dispose();
+  });
+
+  // Matt, 2026-12-02: "support threads from other app integrations like slack". Matrix has threads beside its replies.
+  test('a thread: its replies kept off the room, a reply sent into it with its newest message for other clients, a reply still a reply', () async {
+    final helper = FakeHelper()..status = signedIn;
+    var sent = 0;
+    helper.answer = (r) => switch (r['op']) {
+          'rooms' => [group()],
+          'messages' => {'messages': [], 'reactions': [], 'end': null},
+          'send' => {'id': '\$sent${++sent}'},
+          _ => null,
+        };
+    final m = Matrix(link: () async => helper, folder: dir.path);
+    await m.start(AppState());
+    await settle();
+    expect(m.state, InboxState.ready);
+    const room = '!crew:matrix.org';
+    expect((m.hasThreads, m.threadsIn(room), m.replyIsThread, m.canReply), (true, true, false, true), reason: 'a thread and a reply are two things here, both offered');
+
+    helper.event(msg(room, r'$root', from: '@sam:matrix.org', name: 'Sam', text: 'who brings the tent?', ts: 1763300000000));
+    helper.event(msg(room, r'$t1', text: 'I can', ts: 1763300001000, thread: r'$root'));
+    helper.event(msg(room, r'$t2', from: '@sam:matrix.org', name: 'Sam', text: 'the big one?', ts: 1763300002000, thread: r'$root', replyTo: r'$t1'));
+    helper.event(msg(room, r'$quote', text: 'and I bring the stove', ts: 1763300003000, replyTo: r'$root'));
+    await settle();
+    final all = m.messagesOf(room);
+    expect([for (final x in all) (x.id, x.thread, x.replyTo)], [(r'$root', null, null), (r'$t1', r'$root', null), (r'$t2', r'$root', r'$t1'), (r'$quote', null, r'$root')]);
+    final threads = InboxThreads.of(all);
+    expect([for (final x in threads.timeline) x.id], [r'$root', r'$quote'], reason: 'the thread is beside the room; a reply that quotes stays in it');
+    expect([for (final x in threads.repliesOf(r'$root')) x.text], ['I can', 'the big one?']);
+    expect(threads.lineOf(r'$root')?.count, 2);
+
+    // A reply into the thread: said with the thread's first message and its newest, shown in the thread at once.
+    final sending = m.replyInThread(room, r'$root', 'yes, the big one');
+    expect((m.messagesOf(room).last.state, m.messagesOf(room).last.thread, m.messagesOf(room).last.replyTo), ('sending', r'$root', null));
+    await sending;
+    expect((helper.last('send')['thread'], helper.last('send')['reply_to'], helper.last('send')['text']), (r'$root', r'$t2', 'yes, the big one'));
+    // The sync's echo of it is the same message, in the thread still (even from a helper that names no thread).
+    helper.event(msg(room, r'$sent1', from: me, name: 'Matt', text: 'yes, the big one', ts: 1763300004000));
+    await settle();
+    final after = InboxThreads.of(m.messagesOf(room));
+    expect([for (final x in after.repliesOf(r'$root')) (x.id, x.text, x.mine)], [(r'$t1', 'I can', false), (r'$t2', 'the big one?', false), (r'$sent1', 'yes, the big one', true)]);
+    expect([for (final x in after.timeline) x.id], [r'$root', r'$quote']);
+
+    // A thread begun on a message that has none: its first message stands for its newest too.
+    await m.replyInThread(room, r'$quote', 'gas or wood?');
+    expect((helper.last('send')['thread'], helper.last('send')['reply_to']), (r'$quote', null), reason: 'the helper falls back to the thread\'s first');
+    // And a plain reply is a reply, in no thread.
+    await m.reply(room, r'$root', 'count me in');
+    expect((helper.last('send')['thread'], helper.last('send')['reply_to']), (null, r'$root'));
+    expect((m.messagesOf(room).last.thread, m.messagesOf(room).last.replyTo), (null, r'$root'));
     m.dispose();
   });
 

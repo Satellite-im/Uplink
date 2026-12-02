@@ -73,6 +73,7 @@ import '../voice/recorder.dart' show CallRecorder;
 import 'space_invite.dart';
 import 'snooze_ui.dart';
 import 'space_thread.dart';
+import 'thread_aside.dart';
 import 'export_ui.dart';
 import 'flat_line.dart';
 import 'voice_screen.dart';
@@ -711,21 +712,9 @@ class HangoutChat extends StatefulWidget {
 }
 
 class _HangoutChatState extends State<HangoutChat> {
-  /// The words being written, and who the "@Name"s in them mean (lib/ui/mention_field.dart).
-  final _text = MentionController();
-  late final _focus = FocusNode(onKeyEvent: _mentionKeys);
-
-  /// The emoji a ":jo" being written finds, over the box, and a whole ":joy:" put in as 😂 (lib/ui/emoji_suggestions.dart;
-  /// GMFB-22, Matt, Mac 0.12.6: "typing :joy: or something should expand the emoji to the joy emoji and auto suggest
-  /// with a popup").
-  late final EmojiShortcodeSuggester _shortcodes;
-
-  /// The "@…" being written and the people it finds, while the list over the composer is open; which of them is
-  /// chosen for Enter; and the query Escape closed it on, which keeps it closed until the query changes.
-  MentionQuery? _query;
-  List<MentionPerson> _found = const [];
-  int _chosen = 0;
-  MentionQuery? _closedOn;
+  /// The box this chat is written in (its words, files, the message being changed or answered): [SpaceComposer],
+  /// which a thread's replies are written in too.
+  final _composer = GlobalKey<SpaceComposerState>();
 
   /// Where this space's chat was left, and its list's controller, which starts there (lib/ui/jump_to_latest.dart; Matt,
   /// 2026-11-17: "remember the scroll position when switching between chats"). The page can stay as the room changes
@@ -737,7 +726,6 @@ class _HangoutChatState extends State<HangoutChat> {
 
   /// What others wrote, newest first, for the arrow to count while the person reads back.
   Iterable<Object> _incoming(HangoutRoom room) => room.timeline.reversed.where((m) => m.from != room.me).map((m) => m.id);
-  bool _typing = false;
 
   /// Messages going in a puff, deleted once it has gone off (lib/ui/poof.dart).
   final Set<String> _poofing = {};
@@ -763,20 +751,53 @@ class _HangoutChatState extends State<HangoutChat> {
   /// This chat's key among snoozes (lib/snooze.dart): a space's chat in Messages is snoozed under the same.
   String get _snoozeKey => Snoozed.space(widget.room.channel.room);
 
-  /// Whether a thread opens beside the chat: in a wide window, the list and the pane side by side (AppShell.wideAt),
-  /// or one as wide where there is no shell (the web's own frame, a test). On a phone it opens as its page.
-  bool get _threadsBeside {
-    if (AppShell.maybeOf(context) != null) return AppShell.wideOf(context);
-    return MediaQuery.sizeOf(context).width >= AppShell.wideAt;
+  /// The shell whose aside holds a thread this chat opened (lib/ui/thread_aside.dart), kept to put it away as the
+  /// chat goes or shows another room: the shell cannot be looked for by then.
+  AppShellState? _asideShell;
+
+  /// A thread of this room in the shell's aside, by the message it hangs from.
+  String _asideId(String root) => spaceThreadAsideId(widget.room, root);
+
+  /// Opens [m]'s thread (lib/ui/thread_aside.dart): in the aside at the window's end in a wide window (Matt,
+  /// 2026-12-02: "make threads have an aside when clicking on them to view them"), in a panel beside the chat where
+  /// there is no shell to hold one, as its page on a phone. [write]: asked for to reply in, so its box has the keys.
+  void _openThread(HangoutMessage m, {bool write = false}) {
+    final room = widget.room;
+    switch (threadPlaceOf(context)) {
+      case ThreadPlace.aside:
+        final shell = _asideShell = AppShell.maybeOf(context);
+        final taken = shell?.openAside(ShellAside(
+              id: _asideId(m.id),
+              builder: (context, close) => ThreadAside(
+                key: const ValueKey('thread-panel'),
+                chat: room.channel.name,
+                onClose: close,
+                child: SpaceThreadView(key: ValueKey('thread-${m.id}'), room: room, root: m, write: write, uploads: widget.uploads, circles: widget.circles),
+              ),
+            )) ??
+            false;
+        // The shell has nothing to put it beside: in this chat's own panel.
+        if (!taken) _besideThread(m, write);
+      case ThreadPlace.beside:
+        _besideThread(m, write);
+      case ThreadPlace.page:
+        openThread(context, room, m, write: write, uploads: widget.uploads, circles: widget.circles);
+    }
   }
 
-  /// Opens [m]'s thread: beside the chat in a wide window, as its page on a phone.
-  void _openThread(HangoutMessage m) {
-    if (_threadsBeside) {
-      setState(() => _threadRoot = m);
-    } else {
-      openThread(context, widget.room, m);
-    }
+  void _besideThread(HangoutMessage m, bool write) => setState(() {
+        _threadRoot = m;
+        _threadWrite = write;
+      });
+
+  /// Whether the thread beside the chat (with no shell) was opened to reply in.
+  bool _threadWrite = false;
+
+  /// Puts away the thread this chat opened in the shell's aside: any of [room]'s.
+  void _closeAside(HangoutRoom room) {
+    final shell = _asideShell;
+    final open = shell?.asideOpen;
+    if (shell != null && open != null && open.startsWith(spaceThreadAsideId(room, ''))) shell.closeAside(open);
   }
 
   /// Shows message [id], a snooze's reminder pressed: a reply in a thread opens its thread; any other is scrolled to.
@@ -879,6 +900,8 @@ class _HangoutChatState extends State<HangoutChat> {
       _comings.clear();
       _here = null;
       _threadRoot = null;
+      // The room left's thread in the aside goes with it.
+      _closeAside(old.room);
       _shownId = null;
       widget.room.addListener(_roomChanged);
       _roomChanged(first: true);
@@ -896,225 +919,31 @@ class _HangoutChatState extends State<HangoutChat> {
     // Opened from a snoozed message's notification (lib/main.dart): that message, once the chat is drawn.
     final show = Snoozed.instance.takeShow(_snoozeKey);
     if (show != null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _showMessage(show) : null);
-    _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
-    // The composer lays itself out by whether there are words (lib/ui/composer_box.dart).
-    _text.addListener(() {
-      final typing = _text.text.isNotEmpty;
-      if (typing != _typing && mounted) setState(() => _typing = typing);
-      _findMentions();
-      // Told to the room as typing (lib/typing.dart), but not while a message already sent is being changed.
-      _typingOut.changed(_editing == null ? _text.text : '');
-    });
   }
-
-  /// This device's typing, told to the room.
-  late final _typingOut = TypingOut((on) => widget.room.sayTyping(on));
 
   @override
   void dispose() {
-    _typingOut.dispose();
     AppSeen.front.removeListener(_frontChanged);
     if (MentionAlerts.showing == widget.room.channel.seed) MentionAlerts.showing = null;
     widget.room.removeListener(_roomChanged);
     Voice.instance.removeListener(_voiceChanged);
-    _slowTimer?.cancel();
-    _shortcodes.dispose();
-    _text.dispose();
-    _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Files chosen to go with the next message, and a voice message being recorded: its most seconds (Matt,
-  /// 2026-11-18: "I also want full support for uploading attachements gifs stickers etc like we support in other chats").
-  final List<({String path, bool owned})> _picked = [];
-  int? _recording;
-
   ChatUploads get _uploads => widget.uploads ?? FilesStore.instance;
-  bool get _mayAttach => spaceMayAttach(widget.room, circles: widget.circles);
 
-  /// The message whose words are in the box to be changed, or null (Matt, 2026-11-20: "I'd like to be able to edit
-  /// messages sent in circles from any computer or phone connected to the account that sent it").
-  HangoutMessage? _editing;
-
-  /// The message the next one answers, shown over the box (GMFB-13), or null.
-  SpaceReply? _replying;
-
-  /// Makes the next message an answer to [m], in place of any edit under way, and puts the cursor in the box.
-  void _startReply(HangoutMessage m) {
-    if (!widget.room.mayWrite) return;
-    setState(() {
-      _replying = SpaceReply.of(m);
-      _editing = null;
-    });
-    _focus.requestFocus();
-  }
-
-  void _stopReplying() => setState(() => _replying = null);
-
-  void _startEdit(HangoutMessage m) {
-    if (!widget.room.canEdit(m)) return;
-    setState(() {
-      _editing = m;
-      _replying = null;
-      _picked.clear();
-    });
-    _text.load(m.text, m.mentions);
-    _focus.requestFocus();
-  }
-
-  void _stopEditing() {
-    setState(() => _editing = null);
-    _text.clear();
-  }
+  /// Makes the next message an answer to [m], or puts [m]'s words in the box to be changed.
+  void _startReply(HangoutMessage m) => _composer.currentState?.reply(m);
+  void _startEdit(HangoutMessage m) => _composer.currentState?.edit(m);
 
   /// Whom this person has waved to here, by id, since the chat was opened: Wave is offered once for each.
   final Set<String> _waved = {};
 
   /// Wave beside a newcomer's line in the circle's greeting space: sends them a welcome (circle_welcome.dart).
   void _wave(CircleSystemNote note) {
-    if (_slowLeft > Duration.zero) return;
+    if (spaceSlowLeft(widget.room, circles: widget.circles) > Duration.zero) return;
     if (widget.room.send(waveWords(note))) setState(() => _waved.add(note.id));
-  }
-
-  /// Send: saves the message being edited, else sends the files picked with the words, else the words alone. Nothing
-  /// goes while slow mode's wait is still running; the box is cleared only once the room has taken it.
-  void _send() {
-    final room = widget.room;
-    final editing = _editing;
-    if (editing != null) {
-      // Saved; unchanged words just stop the editing.
-      room.edit(editing, _text.text, mentions: _text.mentions);
-      _stopEditing();
-      return;
-    }
-    if (_slowLeft > Duration.zero) return;
-    if (_picked.isNotEmpty) {
-      if (!_mayAttach) {
-        toast(context, 'Your role here can\'t send files.', tone: GlacierToastTone.danger);
-        return;
-      }
-      if (room.sendFiles(List.of(_picked), _uploads, text: _text.text, mentions: _text.mentions, reply: _replying) != null) {
-        setState(() {
-          _picked.clear();
-          _replying = null;
-        });
-        _text.clear();
-      }
-      return;
-    }
-    if (room.send(_text.text, mentions: _text.mentions, reply: _replying)) {
-      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'space', 'reply': _replying != null});
-      _text.clear();
-      if (_replying != null) setState(() => _replying = null);
-    }
-  }
-
-  // --- mentions (Matt, 2026-11-19: "Add mentions support to spaces and circles with the @user prefix") ------------
-
-  /// Who can be mentioned here: everyone the space knows (its members list's people), whoever has written in it, and
-  /// in a circle its members; not you, not the banned.
-  List<MentionPerson> _mentionable() {
-    final room = widget.room;
-    final last = <String, int>{};
-    for (final m in room.messages) {
-      last[m.from] = m.at;
-    }
-    final ids = <String>{...spacePeopleByRole(room).values.expand((l) => l), ...last.keys, ...spaceCircleMembers(room)}
-      ..remove(room.me)
-      ..removeWhere((id) => id.isEmpty || room.roster.banned.contains(id));
-    // One person's phone and computer are two installs here: offered once, as the one here now (else the one that
-    // wrote last). Your own other install is not offered at all.
-    final people = <MentionPerson>[];
-    final byUser = <String, int>{};
-    for (final id in ids) {
-      final user = room.present[id]?.username ?? room.usernames[id];
-      if (user != null && user.isNotEmpty && user == room.username) continue;
-      final p = MentionPerson(id: id, name: spaceNameOf(room, id), username: user, here: room.present.containsKey(id), last: last[id] ?? 0, role: room.roster.roleOf(id));
-      final had = user == null || user.isEmpty ? null : byUser[user];
-      if (had == null) {
-        if (user != null && user.isNotEmpty) byUser[user] = people.length;
-        people.add(p);
-      } else if ((p.here && !people[had].here) || (p.here == people[had].here && p.last > people[had].last)) {
-        people[had] = p;
-      }
-    }
-    // Claude, where the circle has it and this install may ask it (lib/circles/claude.dart).
-    final claudeIn = ClaudeCircle.answeringIn(room.channel);
-    if (claudeIn != null && Circles.instance.allows(room.channel, CirclePerm.claude)) {
-      // By Claude's own id where the circle names one (lib/circles/claude_voice.dart), offered once.
-      final id = ClaudeCircle.idOf(claudeIn) ?? claudeMentionId;
-      people.removeWhere((p) => p.id == id);
-      people.add(MentionPerson(id: id, name: claudeName, username: 'claude'));
-    }
-    return people;
-  }
-
-  /// The list over the composer, as the words and the cursor are now.
-  void _findMentions() {
-    final q = _text.query;
-    final found = q == null || q == _closedOn ? const <MentionPerson>[] : matchMentions(q.text, _mentionable());
-    if (q != _closedOn) _closedOn = null;
-    if (q == _query && listEquals(found.map((p) => p.id).toList(), _found.map((p) => p.id).toList())) return;
-    if (!mounted) return;
-    setState(() {
-      _query = found.isEmpty ? null : q;
-      _found = found;
-      if (_chosen >= found.length || q?.start != _query?.start) _chosen = 0;
-    });
-  }
-
-  /// Someone chosen from the list over the composer: their mention takes the place of the "@…" being written.
-  void _pickMention(MentionPerson p) {
-    final q = _query;
-    if (q == null) return;
-    _text.pick(q, p);
-    _focus.requestFocus();
-  }
-
-  /// The app's own emoji picker (lib/ui/emoji_picker.dart; Matt, 2026-11-19: "roll an in house emoji picker"): each
-  /// emoji picked goes in where the cursor is, and the box has the typing again once it is put away. Before it, the
-  /// computer's own panel, which opened on nothing where the box had no focus yet.
-  Future<void> _emoji() async {
-    await showEmojiPicker(context, onPick: (e) => insertEmoji(_text, e));
-    if (mounted) _focus.requestFocus();
-  }
-
-  /// The box's keys: Escape out of editing, the mention list's own keys while it is open, and Enter otherwise.
-  KeyEventResult _mentionKeys(FocusNode node, KeyEvent e) {
-    // Escape stops editing a message, its words given back.
-    if (_editing != null && _query == null && !_shortcodes.open && e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
-      _stopEditing();
-      return KeyEventResult.handled;
-    }
-    // The emoji list over the box has the keys while it is open: Enter there picks, it does not send.
-    if (_query == null) return _shortcodes.key(e) ?? _enterKey(e);
-    return mentionKey(
-          e,
-          count: _found.length,
-          chosen: _chosen,
-          choose: (i) => setState(() => _chosen = i),
-          pick: () => _pickMention(_found[_chosen]),
-          close: () {
-            _closedOn = _text.query;
-            setState(() {
-              _query = null;
-              _found = const [];
-            });
-          },
-        ) ??
-        _enterKey(e);
-  }
-
-  /// Enter sends on a keyboard where Settings › Messages › Enter sends is on, Shift+Enter starting a new line (Matt,
-  /// 2026-11-19: "Pressing enter isn't sending messages on desktop in circles"). Taken here rather than left to the
-  /// platform's text input, which turned Enter into a new line in a space's box on a computer. Not while a word is
-  /// still being composed (an input method's Enter chooses it).
-  KeyEventResult _enterKey(KeyEvent e) {
-    if (e is! KeyDownEvent || (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter)) return KeyEventResult.ignored;
-    if (HardwareKeyboard.instance.isShiftPressed || !AppState.of(context).enterSends || _text.value.composing.isValid) return KeyEventResult.ignored;
-    _send();
-    return KeyEventResult.handled;
   }
 
   /// A mention pressed in a message: who it is, with a way to mention them back and the space's members.
@@ -1136,141 +965,10 @@ class _HangoutChatState extends State<HangoutChat> {
         onMention: id == room.me || !room.mayWrite
             ? null
             : () {
-                _text.mention(MentionPerson(id: id, name: spaceNameOf(room, id)));
-                _focus.requestFocus();
+                _composer.currentState?.mention(MentionPerson(id: id, name: spaceNameOf(room, id)));
               },
       ),
       more: [Choice('Members', Lucide.users, () => showSpaceMembers(context, room))],
-    );
-  }
-
-  // --- slow mode (Matt, 2026-11-19: "add ... slow mode"; lib/circles/slow_mode.dart) ----------------------------------
-
-  /// This space's wait between this person's messages, in seconds; 0 where there is none for them.
-  int get _slowSeconds => (widget.circles ?? Circles.instance).slowModeFor(widget.room.channel);
-
-  /// How long until this person may write here again: none where slow mode is off or they wrote long enough ago.
-  Duration get _slowLeft {
-    final secs = _slowSeconds;
-    if (secs == 0) return Duration.zero;
-    final room = widget.room;
-    final last = room.messages.lastWhere((m) => m.from == room.me, orElse: () => const HangoutMessage(id: '', from: '', name: '', text: '', at: 0)).at;
-    final left = last + secs * 1000 - DateTime.now().millisecondsSinceEpoch;
-    return left > 0 ? Duration(milliseconds: left) : Duration.zero;
-  }
-
-  /// Redraws the countdown each second while there is one.
-  Timer? _slowTimer;
-  void _tickSlowMode() {
-    _slowTimer ??= Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return timer.cancel();
-      setState(() {});
-      if (_slowLeft <= Duration.zero) {
-        timer.cancel();
-        _slowTimer = null;
-      }
-    });
-  }
-
-  /// The +: files and pictures where they may go, and a poll (Matt, 2026-11-19: "add Polls as a default feature")
-  /// where this device may write; a choice between them where both may. Null where neither.
-  VoidCallback? _plusAction(bool files, {bool polls = true}) {
-    polls = polls && widget.room.mayWrite && _picked.isEmpty;
-    if (!files && !polls) return null;
-    if (!polls) return _attach;
-    return () => showChoices(context, choices: [
-          if (files) Choice('Photos and files', Lucide.imagePlus, () => unawaited(_attach())),
-          Choice('Poll', LucideMore.chartColumn, () => push(context, (_) => NewPollScreen(room: widget.room))),
-        ]);
-  }
-
-  /// The +'s files: any files, pictures, videos and GIFs among them, chosen with the device's own picker (a phone's
-  /// copied into the app's folder first, as a Files space's are). They wait over the box to go with the next message,
-  /// up to the most one takes ([HangoutMessage.mostFiles]).
-  Future<void> _attach() async {
-    if (!FilePlatform.canPick) {
-      toast(context, 'Files can\'t be chosen on this device yet.');
-      return;
-    }
-    try {
-      final picked = await FilePlatform.pick();
-      if (!mounted || picked.isEmpty) return;
-      setState(() => _picked.addAll(picked.take(HangoutMessage.mostFiles - _picked.length)));
-      if (picked.length + _picked.length > HangoutMessage.mostFiles) toast(context, 'Up to ${HangoutMessage.mostFiles} files go with one message.');
-    } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t add that: $e', tone: GlacierToastTone.danger);
-    }
-  }
-
-  /// The stickers' sheet; the one tapped is sent straight away, by its name: every app carries the stickers, so nothing
-  /// goes up, and it is sealed as any message here is.
-  Future<void> _sticker() async {
-    if (_slowLeft > Duration.zero) return;
-    final asset = await pickSticker(context);
-    if (asset == null || !mounted) return;
-    HapticFeedback.lightImpact();
-    if (!widget.room.sendWith(sticker: stickerName(asset))) toast(context, 'Couldn\'t send the sticker.', tone: GlacierToastTone.danger);
-  }
-
-  /// The microphone, on the phone (android/.../Voice.kt, as a Telegram chat records) or a computer's own
-  /// (lib/desktop/desk_voice.dart, GMFB-32): recorded, then sent up as a file and its message, as any other file here.
-  Future<void> _record() async {
-    try {
-      final limit = await Sms.instance.startVoice(file: true);
-      if (!mounted) {
-        if (limit != null) Sms.instance.cancelVoice().catchError((_) {});
-        return;
-      }
-      if (limit == null) {
-        toast(context, micRefusedWords(), tone: GlacierToastTone.danger);
-        return;
-      }
-      HapticFeedback.lightImpact();
-      setState(() => _recording = limit);
-    } catch (e) {
-      if (mounted) toast(context, voiceProblem(e), tone: GlacierToastTone.danger);
-    }
-  }
-
-  /// Stops the recording and sends it as a voice message.
-  Future<void> _sendVoice() async {
-    setState(() => _recording = null);
-    try {
-      // In another voice, where Voice changer is on (lib/voice/voice_changer.dart): never as it was, should that fail.
-      final changing = VoiceChanger.instance.active;
-      if (changing && mounted) toast(context, 'Changing your voice…');
-      final path = await VoiceChanger.instance.forSending(await Sms.instance.finishVoice());
-      if (widget.room.sendFiles([(path: path, owned: true)], _uploads, voice: true) == null && mounted) toast(context, 'Couldn\'t send the voice message.', tone: GlacierToastTone.danger);
-    } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t send the voice message: ${voiceProblem(e)}', tone: GlacierToastTone.danger);
-    }
-  }
-
-  void _discardVoice() {
-    Sms.instance.cancelVoice().catchError((_) {});
-    setState(() => _recording = null);
-  }
-
-  /// A message with files on its way, at the right as your own are ([SpaceOutgoing]); in a circle's channel on the left
-  /// under the messages' column, as everyone's are there ([_Message.flat]).
-  Widget _outgoing(HangoutRoom room, OutgoingMessage o, Color mineBg, Color mineInk) {
-    final t = context.tokens;
-    final flat = room.channel.circle != null;
-    return Padding(
-      key: ValueKey('going-${o.id}'),
-      padding: EdgeInsetsDirectional.only(top: t.space(2), start: flat ? FlatLine.wordsLeft(t) : 0),
-      child: Align(
-        alignment: flat ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-        child: SpaceOutgoing(
-          message: o,
-          maxWidth: MediaQuery.sizeOf(context).width * 0.72,
-          ground: flat ? theirBubble(t, onBackground: false) : mineBg,
-          ink: flat ? t.color('app-ink') : mineInk,
-          rim: flat ? theirRim(t) : bubbleNeedsRim(mineBg, t.color('glacier-bg')) ? Border.all(color: t.color('app-ink-4'), width: 1) : null,
-          onRetry: () => room.retry(o, _uploads),
-          onDiscard: () => room.discard(o, _uploads),
-        ),
-      ),
     );
   }
 
@@ -1279,7 +977,7 @@ class _HangoutChatState extends State<HangoutChat> {
     HapticFeedback.mediumImpact();
     showChoices(context, choices: [
       if (widget.room.mayWrite) Choice('Reply', LucideMore.reply, () => _startReply(m)),
-      if (m.thread == null) Choice('Reply in thread', Lucide.messageSquare, () => _openThread(m)),
+      if (m.thread == null) Choice('Reply in thread', Lucide.messageSquare, () => _openThread(m, write: true)),
       if (widget.room.canEdit(m)) Choice('Edit', Lucide.penLine, () => _startEdit(m)),
       if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
       // Snooze one message (GMFB-36): back pinned at the top of this chat at its time.
@@ -1332,7 +1030,7 @@ class _HangoutChatState extends State<HangoutChat> {
         for (final n in (widget.circles ?? Circles.instance).greetingsIn(greetIn)) (at: n.at, m: null, e: null, n: n),
     ]..sort((a, b) => a.at.compareTo(b.at));
     final list = entries.reversed.toList();
-    final going = room.outgoing.reversed.toList();
+    final going = room.outgoing.reversed.where((o) => o.thread == null).toList();
     bool sameDay(int a, int b) {
       final x = DateTime.fromMillisecondsSinceEpoch(a), y = DateTime.fromMillisecondsSinceEpoch(b);
       return x.year == y.year && x.month == y.month && x.day == y.day;
@@ -1467,6 +1165,10 @@ class _HangoutChatState extends State<HangoutChat> {
         final greet = circle != null && circle.manifest.greetSpace == room.channel.seed;
         // A thread's replies are in its page, not here (GMFB-36).
         final threads = room.threads;
+        // The thread open beside the chat, by the message it hangs from: in the shell's aside, or in this chat's own
+        // panel where there is no shell.
+        final inAside = AppShell.asideOf(this.context);
+        final openThreadId = inAside != null && inAside.startsWith(_asideId('')) ? inAside.substring(_asideId('').length) : _threadRoot?.id;
         // A blend's chat is told of its circles coming and going the same way (lib/circles/blends.dart notesIn).
         final blendNotes = room.channel.blend ? circles.blends.notesIn(room.channel.seed) : const <CircleSystemNote>[];
         final list = <Object>[
@@ -1477,10 +1179,9 @@ class _HangoutChatState extends State<HangoutChat> {
         if (system || greet || blendNotes.isNotEmpty) list.sort((a, b) => _atOf(a).compareTo(_atOf(b)));
         final rows = [...list.reversed, if (welcome) _welcomeRow];
         // Messages with files on their way, newest at the foot, under everything sent.
-        final going = room.outgoing.reversed.toList();
+        final going = room.outgoing.reversed.where((o) => o.thread == null).toList();
         // The space's own roles, and in a circle its roles too (lib/circles: CirclePerm.write; spaceMayWrite).
         final mayWrite = spaceMayWrite(room, circles: widget.circles);
-        final readOnly = circles.isReadOnly(room.channel);
         final (mineBg, mineInk) = myBubble(t, AppState.of(context));
         final chat = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // Messages back from a snooze, pinned at the top until shown (GMFB-36).
@@ -1532,7 +1233,7 @@ class _HangoutChatState extends State<HangoutChat> {
                     },
                     itemCount: going.length + rows.length,
                     itemBuilder: (context, i) {
-                      if (i < going.length) return _outgoing(room, going[i], mineBg, mineInk);
+                      if (i < going.length) return SpaceGoing(key: ValueKey('going-${going[i].id}'), room: room, message: going[i], uploads: _uploads);
                       i -= going.length;
                       final row = rows[i];
                       if (identical(row, _welcomeRow)) return CircleWelcomeCard(circle: circle!, name: room.name);
@@ -1583,7 +1284,7 @@ class _HangoutChatState extends State<HangoutChat> {
                           _poofing.remove(m.id);
                           room.delete(m);
                         },
-                        child: _Message(key: ValueKey(m.id), room: room, message: m, first: first, last: last, mineBg: mineBg, mineInk: mineInk, flat: flat, onDelete: () => setState(() => _poofing.add(m.id)), onEdit: () => _startEdit(m), onReply: () => _startReply(m), onThread: () => _openThread(m), onMention: _mentionPressed, onPerson: _openPerson),
+                        child: _Message(key: ValueKey(m.id), room: room, message: m, first: first, last: last, mineBg: mineBg, mineInk: mineInk, flat: flat, onDelete: () => setState(() => _poofing.add(m.id)), onEdit: () => _startEdit(m), onReply: () => _startReply(m), onThread: () => _openThread(m, write: true), onMention: _mentionPressed, onPerson: _openPerson),
                       );
                       // Its thread's line under it, where it has one (GMFB-36): on the left under the words.
                       final thread = threads[m.id];
@@ -1591,7 +1292,15 @@ class _HangoutChatState extends State<HangoutChat> {
                           ? message
                           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                               message,
-                              ThreadLine(count: thread.count, last: thread.last, indent: t.lenOf('1.75rem') + t.space(2) + t.space(3), onOpen: () => _openThread(m)),
+                              ThreadLine(
+                                count: thread.count,
+                                who: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name,
+                                at: DateTime.fromMillisecondsSinceEpoch(thread.last.at),
+                                indent: t.lenOf('1.75rem') + t.space(2) + t.space(3),
+                                // The thread open beside the chat: its line held down.
+                                open: openThreadId == m.id,
+                                onOpen: () => _openThread(m),
+                              ),
                             ]);
                       // A snooze's reminder asked for it: its row is found under this key (scrollToShown).
                       final found = m.id == _shownId ? KeyedSubtree(key: _shownKey, child: shown) : shown;
@@ -1614,109 +1323,19 @@ class _HangoutChatState extends State<HangoutChat> {
               // typing in a space the chat and chatbar don't slide up above the keyboard"): the list above, being the rest
               // of the column, shrinks to make room and keeps its newest messages in view.
               padding: composerFootPadding(t, bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? MediaQuery.viewInsetsOf(context).bottom : widget.bottom + MediaQuery.paddingOf(context).bottom),
-              child: room.outOfBlend
-                  // Its circle taken out of the blend: said in the box's place (lib/ui/circles/blend_ui.dart).
-                  ? BlendOutFoot(channel: room.channel, circles: widget.circles)
-                  : mayWrite
-                  ? Builder(builder: (context) {
-                      if (_recording != null) return VoiceRecorder(limit: _recording!, onDiscard: _discardVoice, onSend: _sendVoice, note: VoiceChanger.instance.note, carrier: false);
-                      // The same buttons in the same places as every other conversation (lib/ui/composer_box.dart): files,
-                      // stickers and, on the phone itself, voice messages, as in other chats (Matt, 2026-11-18). Files
-                      // only where the circle's roles let this person share them (spaceMayAttach).
-                      final attach = _mayAttach;
-                      // Slow mode: how long until this person may write again here (Matt, 2026-11-19).
-                      final slow = _slowSeconds;
-                      final left = _slowLeft;
-                      final waiting = left > Duration.zero;
-                      if (waiting) _tickSlowMode();
-                      final ScheduleTarget schedule = (kind: 'space', target: room.channel.seed, who: room.channel.name);
-                      final buttons = composerButtons(
-                        t,
-                        hasSomething: _text.text.isNotEmpty || _picked.isNotEmpty,
-                        onAttach: _editing != null ? null : _plusAction(attach && FilePlatform.canPick && _picked.length < HangoutMessage.mostFiles, polls: !waiting),
-                        onSticker: _picked.isEmpty && !waiting && _editing == null ? _sticker : null,
-                        onRecord: attach && Sms.canRecordVoice && _picked.isEmpty && !waiting && _editing == null ? _record : null,
-                        // An edit is saved whenever, slow mode or not: it is no new message.
-                        onSend: _editing != null
-                            ? (_text.text.trim().isEmpty && _editing!.files.isEmpty ? null : _send)
-                            : (_text.text.trim().isEmpty && _picked.isEmpty) || waiting
-                                ? null
-                                : _send,
-                        emoji: Sms.remote,
-                        onEmoji: _emoji,
-                        // Send later (lib/ui/schedule_ui.dart): words alone; mentions go as plain words then.
-                        onSendMenu: _editing != null
-                            ? null
-                            : () {
-                                if (_picked.isNotEmpty) {
-                                  toast(context, 'Files can\'t be scheduled yet. Send them now, or schedule the words alone.');
-                                  return;
-                                }
-                                openSendMenu(context, to: room.mayWrite ? schedule : null, text: _text.text, onScheduled: _text.clear);
-                              },
-                        // Saving an edit: a tick, as a text being edited has (lib/ui/thread.dart).
-                        send: _editing == null
-                            ? null
-                            : IconTap(
-                                key: const ValueKey('composer-send'),
-                                icon: Lucide.check,
-                                label: 'Save edit',
-                                filled: true,
-                                size: 16,
-                                box: t.lenOf('2.25rem'),
-                                onPressed: _text.text.trim().isEmpty && _editing!.files.isEmpty ? null : _send,
-                              ),
-                      );
-                      _text.style = mentionStyle(t);
-                      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        // Who an "@…" being written finds, over the box (Matt, 2026-11-19: "Add mentions support to spaces
-                        // and circles with the @user prefix").
-                        if (_query != null && _found.isNotEmpty)
-                          MentionSuggestions(people: _found, chosen: _chosen, onPick: _pickMention, inkOf: (p) => spaceNameInk(t, widget.room, p.id)),
-                        EmojiSuggestions(suggester: _shortcodes),
-                        if (_editing != null) _EditingBar(words: _editing!.text, onClose: _stopEditing),
-                        if (_replying != null && _editing == null) _ReplyBar(reply: _replying!, me: widget.room.me, onClose: _stopReplying),
-                        // Who is typing (lib/typing.dart); and in more than one of a blend's circles, which is written as
-                        // and a press to change it, slid to the line's end while someone types and back after.
-                        if (_editing == null) TypingLine(chat: room.typingChat, nameOf: _nameOf, trailing: room.channel.blend ? BlendWritingAs(room: room, circles: widget.circles) : null),
-                        if (slow > 0 && _editing == null) _SlowModeLine(seconds: slow, left: left),
-                        if (readOnly && _editing == null) const ReadOnlyAdminLine(),
-                        if (_picked.isNotEmpty) SpacePickedStrip(files: _picked, onRemove: (p) => setState(() => _picked.remove(p))),
-                        if (_editing == null) ScheduledStrip(to: schedule),
-                        ComposerBox(carriesUpdate: true, 
-                          typing: _typing,
-                          plus: buttons.plus,
-                          ends: buttons.ends,
-                          below: buttons.below,
-                          // A picture pasted on a computer goes with the message (lib/ui/paste_images.dart).
-                          field: PasteImages(
-                            focusNode: _focus,
-                            enabled: attach && _editing == null && _picked.length < HangoutMessage.mostFiles,
-                            onImage: (path) => setState(() => _picked.add((path: path, owned: false))),
-                            child: ComposerField(controller: _text, focusNode: _focus, hint: 'Message ${room.channel.name}', onSubmitted: _send, enterSends: AppState.of(context).enterSends),
-                          ),
-                        ),
-                      ]);
-                    })
-                  : readOnly
-                      ? ReadOnlyFoot(space: room.channel, system: system)
-                      : Text('Your role can\'t send messages here.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+              child: SpaceComposer(key: _composer, room: room, uploads: widget.uploads, circles: widget.circles, nameOf: _nameOf),
             ),
           ),
         ]);
-        // A thread open beside the chat (GMFB-36): its panel at the right, or in the chat's place where the chat is
-        // too narrow for both, with its cross back. Not on a phone, where threads open as their page.
+        // A thread open beside the chat where there is no shell to hold it in its aside (GMFB-36; the web's own frame,
+        // a test): its panel at the right, or in the chat's place where the chat is too narrow for both, with its
+        // cross back. Not on a phone, where threads open as their page.
         final root = _threadRoot;
-        if (root == null || !_threadsBeside) return chat;
-        return LayoutBuilder(builder: (context, box) {
-          final panel = SpaceThreadPanel(key: const ValueKey('thread-panel'), room: room, root: root, onClose: () => setState(() => _threadRoot = null));
-          if (box.maxWidth < SpaceThreadPanel.besideAt) return panel;
-          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: chat),
-            Container(width: t.len('glacier-hairline'), color: t.color('app-rule')),
-            SizedBox(width: SpaceThreadPanel.widthIn(box.maxWidth), child: panel),
-          ]);
-        });
+        if (root == null || threadPlaceOf(this.context) == ThreadPlace.page) return chat;
+        return BesideThread(
+          chat: chat,
+          panel: SpaceThreadPanel(key: const ValueKey('thread-panel'), room: room, root: root, write: _threadWrite, uploads: widget.uploads, circles: widget.circles, onClose: () => setState(() => _threadRoot = null)),
+        );
       },
     );
   }
@@ -2016,11 +1635,50 @@ class _Speaker extends CustomPainter {
 MessageFacts? spaceFacts(HangoutMessage m, {required bool mine}) =>
     mine || m.text.trim().isEmpty ? null : MessageFacts(thread: -1, senders: [m.from], text: m.text, contact: false, outgoing: false, date: DateTime.fromMillisecondsSinceEpoch(m.at), id: 'space:${m.id}', network: 'space');
 
-/// One message of a space's chat: a bubble, as in a conversation, or a channel's line ([flat]) in a circle.
-class _Message extends StatelessWidget {
-  const _Message({super.key, required this.room, required this.message, required this.first, required this.last, required this.mineBg, required this.mineInk, this.onDelete, this.onEdit, this.onReply, this.onThread, this.flat = false, this.onMention, this.onPerson});
+/// One message of [room] as a channel's line, for a thread's view (lib/ui/space_thread.dart): drawn as the chat
+/// draws it (its files, sticker, poll, reactions, mentions and edit mark), so a reply in a thread is everything it
+/// would be in the chat (Matt, 2026-12-02: "look into bettering threads in the app"). The thread's view drew only a
+/// message's words. [onDelete] and [onEdit] where the view offers them; a face or a mention pressed opens their card.
+class SpaceLine extends StatelessWidget {
+  const SpaceLine({super.key, required this.room, required this.message, this.first = true, this.onDelete, this.onEdit});
   final HangoutRoom room;
   final HangoutMessage message;
+
+  /// The first of a run from one person: with the face, the name and the time over it.
+  final bool first;
+  final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final (mineBg, mineInk) = myBubble(context.tokens, AppState.of(context));
+    void person(String id) => showProfile(context, ProfileSubject.ghost(id: id, name: spaceNameOf(room, id), room: room));
+    return _Message(
+      room: room,
+      message: message,
+      first: first,
+      last: true,
+      mineBg: mineBg,
+      mineInk: mineInk,
+      flat: true,
+      inThread: true,
+      onDelete: onDelete,
+      onEdit: onEdit,
+      onMention: (m) => person(m.id),
+      onPerson: person,
+    );
+  }
+}
+
+/// One message of a space's chat: a bubble, as in a conversation, or a channel's line ([flat]) in a circle.
+class _Message extends StatelessWidget {
+  const _Message({super.key, required this.room, required this.message, required this.first, required this.last, required this.mineBg, required this.mineInk, this.onDelete, this.onEdit, this.onReply, this.onThread, this.flat = false, this.onMention, this.onPerson, this.inThread = false});
+  final HangoutRoom room;
+  final HangoutMessage message;
+
+  /// Drawn in its thread's own view ([SpaceLine]): the quote of the message the thread hangs from, which every reply
+  /// in a thread carries for a build that knows no threads, is left out, the message being at the view's top.
+  final bool inThread;
 
   /// Drawn as Slack and Discord draw a channel (Matt, 2026-11-18: "Id like the chats in circles to be more like discord
   /// or slack and keep the bubbles for dms and small groups"): everyone on the left, yourself too, a run's first message
@@ -2098,7 +1756,8 @@ class _Message extends StatelessWidget {
         react(emoji);
       }) : null, choices: [
         if (room.mayWrite && onReply != null) Choice('Reply', LucideMore.reply, () => onReply!.call()),
-        if (m.thread == null) Choice('Reply in thread', Lucide.messageSquare, () => onThread != null ? onThread!() : openThread(context, room, m)),
+        // Not in the thread's own view, where the message it hangs from is at the top and the box below is the reply.
+        if (m.thread == null && !inThread) Choice('Reply in thread', Lucide.messageSquare, () => onThread != null ? onThread!() : openThread(context, room, m)),
         if (room.canEdit(m) && onEdit != null) Choice('Edit', Lucide.penLine, () => onEdit!.call()),
         if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
         // Snooze one message (GMFB-36): back pinned at the top of this chat at its time.
@@ -2106,7 +1765,8 @@ class _Message extends StatelessWidget {
         ...translateChoices(context, spaceFacts(m, mine: mine)),
         // Report (GMFB-40): someone else's message.
         if (!mine) Choice('Report', Lucide.flag, () => reportSpaceMessage(context, room, m)),
-        if (room.canDelete(m)) Choice('Delete for everyone', Lucide.trash2, () => onDelete?.call(), danger: true),
+        // In a thread's view only where the view deletes it: not the message the thread hangs from.
+        if (room.canDelete(m) && !(inThread && onDelete == null)) Choice('Delete for everyone', Lucide.trash2, () => onDelete?.call(), danger: true),
       ]);
     }
 
@@ -2291,7 +1951,7 @@ extension on _Message {
     if (m.poll != null) return PollCard(room: room, message: m, maxWidth: maxWidth);
     if (m.sticker != null) return SpaceSticker(name: m.sticker!, side: math.min(t.lenOf('8rem'), maxWidth));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      if (m.reply != null) Padding(padding: EdgeInsets.only(bottom: t.space(1)), child: SpaceQuote(reply: m.reply!, me: room.me, ink: ink)),
+      if (m.reply != null && !(inThread && m.reply!.id == m.thread)) Padding(padding: EdgeInsets.only(bottom: t.space(1)), child: SpaceQuote(reply: m.reply!, me: room.me, ink: ink)),
       if (m.files.isNotEmpty) ...[
         SpaceChatFiles(channel: room.channel, message: m, mine: false, maxWidth: maxWidth, ground: theirBubble(t, onBackground: false), ink: ink, rim: theirRim(t)),
         if (m.text.isNotEmpty) SizedBox(height: t.space(1)),
@@ -3204,3 +2864,544 @@ class _SlowModeLine extends StatelessWidget {
   }
 }
 
+/// A space's composer: the box its chat is written in, with every conversation's buttons in their places
+/// (lib/ui/composer_box.dart): files, stickers, emoji, voice messages, mentions, a message being changed or answered,
+/// slow mode's wait. A thread's replies are written in the same one ([thread]; lib/ui/space_thread.dart; Matt,
+/// 2026-12-02: "the threads compose should use the same one as the main chat not this custom one"): what is sent
+/// there goes into the thread, and what is the space's alone (a poll, a message for later) is not offered.
+///
+/// In the box's place where this person may not write: why not (a read-only space, a role, a circle out of its blend).
+class SpaceComposer extends StatefulWidget {
+  const SpaceComposer({super.key, required this.room, this.thread, this.uploads, this.circles, this.nameOf, this.write = false});
+  final HangoutRoom room;
+
+  /// The message whose thread this writes in, by its id; null for the space's own chat.
+  final String? thread;
+
+  /// What sends its files up, and the circles whose roles say who may: the app's, or a test's own ([HangoutChat]).
+  final ChatUploads? uploads;
+  final Circles? circles;
+
+  /// A person's name for "… is typing", where the page keeps names of its own; the room's and Voice's otherwise.
+  final String Function(String id)? nameOf;
+
+  /// Opened to write in: the box takes the typing at once.
+  final bool write;
+
+  @override
+  State<SpaceComposer> createState() => SpaceComposerState();
+}
+
+class SpaceComposerState extends State<SpaceComposer> {
+  /// The words being written, and who the "@Name"s in them mean (lib/ui/mention_field.dart).
+  final _text = MentionController();
+  late final _focus = FocusNode(onKeyEvent: _mentionKeys);
+
+  /// The emoji a ":jo" being written finds, over the box, and a whole ":joy:" put in as 😂 (lib/ui/emoji_suggestions.dart;
+  /// GMFB-22, Matt, Mac 0.12.6: "typing :joy: or something should expand the emoji to the joy emoji and auto suggest
+  /// with a popup").
+  late final EmojiShortcodeSuggester _shortcodes;
+
+  /// The "@…" being written and the people it finds, while the list over the composer is open; which of them is
+  /// chosen for Enter; and the query Escape closed it on, which keeps it closed until the query changes.
+  MentionQuery? _query;
+  List<MentionPerson> _found = const [];
+  int _chosen = 0;
+  MentionQuery? _closedOn;
+
+  bool _typing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
+    // The composer lays itself out by whether there are words (lib/ui/composer_box.dart).
+    _text.addListener(() {
+      final typing = _text.text.isNotEmpty;
+      if (typing != _typing && mounted) setState(() => _typing = typing);
+      _findMentions();
+      // Told to the room as typing (lib/typing.dart), but not while a message already sent is being changed.
+      _typingOut.changed(_editing == null ? _text.text : '');
+    });
+    if (widget.write) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && spaceMayWrite(widget.room, circles: widget.circles)) _focus.requestFocus();
+      });
+    }
+  }
+
+  /// This device's typing, told to the room.
+  late final _typingOut = TypingOut((on) => widget.room.sayTyping(on));
+
+  @override
+  void dispose() {
+    _typingOut.dispose();
+    _slowTimer?.cancel();
+    _shortcodes.dispose();
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  // --- what the page around it asks of it ---------------------------------------------------------------------------
+
+  /// Makes the next message an answer to [m], shown over the box.
+  void reply(HangoutMessage m) => _startReply(m);
+
+  /// Puts [m]'s words in the box to be changed.
+  void edit(HangoutMessage m) => _startEdit(m);
+
+  /// The message whose words are in the box to be changed, or null; and the box given back to a new message.
+  HangoutMessage? get editing => _editing;
+  void stopEditing() {
+    if (_editing != null) _stopEditing();
+  }
+
+  /// Mentions [p] where the cursor is, and takes the typing.
+  void mention(MentionPerson p) {
+    _text.mention(p);
+    _focus.requestFocus();
+  }
+
+  String _nameOf(String id) {
+    final said = widget.nameOf?.call(id) ?? widget.room.present[id]?.name ?? '';
+    return said.isNotEmpty ? said : Voice.instance.nameOf(id);
+  }
+
+  /// Files chosen to go with the next message, and a voice message being recorded: its most seconds (Matt,
+  /// 2026-11-18: "I also want full support for uploading attachements gifs stickers etc like we support in other chats").
+  final List<({String path, bool owned})> _picked = [];
+  int? _recording;
+
+  ChatUploads get _uploads => widget.uploads ?? FilesStore.instance;
+  bool get _mayAttach => spaceMayAttach(widget.room, circles: widget.circles);
+
+  /// The message whose words are in the box to be changed, or null (Matt, 2026-11-20: "I'd like to be able to edit
+  /// messages sent in circles from any computer or phone connected to the account that sent it").
+  HangoutMessage? _editing;
+
+  /// The message the next one answers, shown over the box (GMFB-13), or null.
+  SpaceReply? _replying;
+
+  /// Makes the next message an answer to [m], in place of any edit under way, and puts the cursor in the box.
+  void _startReply(HangoutMessage m) {
+    if (!widget.room.mayWrite) return;
+    setState(() {
+      _replying = SpaceReply.of(m);
+      _editing = null;
+    });
+    _focus.requestFocus();
+  }
+
+  void _stopReplying() => setState(() => _replying = null);
+
+  void _startEdit(HangoutMessage m) {
+    if (!widget.room.canEdit(m)) return;
+    setState(() {
+      _editing = m;
+      _replying = null;
+      _picked.clear();
+    });
+    _text.load(m.text, m.mentions);
+    _focus.requestFocus();
+  }
+
+  void _stopEditing() {
+    setState(() => _editing = null);
+    _text.clear();
+  }
+
+  /// Send: saves the message being edited, else sends the files picked with the words, else the words alone. Nothing
+  /// goes while slow mode's wait is still running; the box is cleared only once the room has taken it.
+  void _send() {
+    final room = widget.room;
+    final editing = _editing;
+    if (editing != null) {
+      // Saved; unchanged words just stop the editing.
+      room.edit(editing, _text.text, mentions: _text.mentions);
+      _stopEditing();
+      return;
+    }
+    if (_slowLeft > Duration.zero) return;
+    if (_picked.isNotEmpty) {
+      if (!_mayAttach) {
+        toast(context, 'Your role here can\'t send files.', tone: GlacierToastTone.danger);
+        return;
+      }
+      if (room.sendFiles(List.of(_picked), _uploads, text: _text.text, mentions: _text.mentions, reply: _replying, thread: widget.thread) != null) {
+        setState(() {
+          _picked.clear();
+          _replying = null;
+        });
+        _text.clear();
+      }
+      return;
+    }
+    if (room.send(_text.text, mentions: _text.mentions, reply: _replying, thread: widget.thread)) {
+      Analytics.instance.capture(UsageEvent.messageSent, widget.thread != null ? {'chat': 'space_thread'} : {'chat': 'space', 'reply': _replying != null});
+      _text.clear();
+      if (_replying != null) setState(() => _replying = null);
+    }
+  }
+
+  // --- mentions (Matt, 2026-11-19: "Add mentions support to spaces and circles with the @user prefix") ------------
+
+  /// Who can be mentioned here: everyone the space knows (its members list's people), whoever has written in it, and
+  /// in a circle its members; not you, not the banned.
+  List<MentionPerson> _mentionable() {
+    final room = widget.room;
+    final last = <String, int>{};
+    for (final m in room.messages) {
+      last[m.from] = m.at;
+    }
+    final ids = <String>{...spacePeopleByRole(room).values.expand((l) => l), ...last.keys, ...spaceCircleMembers(room)}
+      ..remove(room.me)
+      ..removeWhere((id) => id.isEmpty || room.roster.banned.contains(id));
+    // One person's phone and computer are two installs here: offered once, as the one here now (else the one that
+    // wrote last). Your own other install is not offered at all.
+    final people = <MentionPerson>[];
+    final byUser = <String, int>{};
+    for (final id in ids) {
+      final user = room.present[id]?.username ?? room.usernames[id];
+      if (user != null && user.isNotEmpty && user == room.username) continue;
+      final p = MentionPerson(id: id, name: spaceNameOf(room, id), username: user, here: room.present.containsKey(id), last: last[id] ?? 0, role: room.roster.roleOf(id));
+      final had = user == null || user.isEmpty ? null : byUser[user];
+      if (had == null) {
+        if (user != null && user.isNotEmpty) byUser[user] = people.length;
+        people.add(p);
+      } else if ((p.here && !people[had].here) || (p.here == people[had].here && p.last > people[had].last)) {
+        people[had] = p;
+      }
+    }
+    // Claude, where the circle has it and this install may ask it (lib/circles/claude.dart).
+    final claudeIn = ClaudeCircle.answeringIn(room.channel);
+    if (claudeIn != null && Circles.instance.allows(room.channel, CirclePerm.claude)) {
+      // By Claude's own id where the circle names one (lib/circles/claude_voice.dart), offered once.
+      final id = ClaudeCircle.idOf(claudeIn) ?? claudeMentionId;
+      people.removeWhere((p) => p.id == id);
+      people.add(MentionPerson(id: id, name: claudeName, username: 'claude'));
+    }
+    return people;
+  }
+
+  /// The list over the composer, as the words and the cursor are now.
+  void _findMentions() {
+    final q = _text.query;
+    final found = q == null || q == _closedOn ? const <MentionPerson>[] : matchMentions(q.text, _mentionable());
+    if (q != _closedOn) _closedOn = null;
+    if (q == _query && listEquals(found.map((p) => p.id).toList(), _found.map((p) => p.id).toList())) return;
+    if (!mounted) return;
+    setState(() {
+      _query = found.isEmpty ? null : q;
+      _found = found;
+      if (_chosen >= found.length || q?.start != _query?.start) _chosen = 0;
+    });
+  }
+
+  /// Someone chosen from the list over the composer: their mention takes the place of the "@…" being written.
+  void _pickMention(MentionPerson p) {
+    final q = _query;
+    if (q == null) return;
+    _text.pick(q, p);
+    _focus.requestFocus();
+  }
+
+  /// The app's own emoji picker (lib/ui/emoji_picker.dart; Matt, 2026-11-19: "roll an in house emoji picker"): each
+  /// emoji picked goes in where the cursor is, and the box has the typing again once it is put away. Before it, the
+  /// computer's own panel, which opened on nothing where the box had no focus yet.
+  Future<void> _emoji() async {
+    await showEmojiPicker(context, onPick: (e) => insertEmoji(_text, e));
+    if (mounted) _focus.requestFocus();
+  }
+
+  /// The box's keys: Escape out of editing, the mention list's own keys while it is open, and Enter otherwise.
+  KeyEventResult _mentionKeys(FocusNode node, KeyEvent e) {
+    // Escape stops editing a message, its words given back.
+    if (_editing != null && _query == null && !_shortcodes.open && e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+      _stopEditing();
+      return KeyEventResult.handled;
+    }
+    // The emoji list over the box has the keys while it is open: Enter there picks, it does not send.
+    if (_query == null) return _shortcodes.key(e) ?? _enterKey(e);
+    return mentionKey(
+          e,
+          count: _found.length,
+          chosen: _chosen,
+          choose: (i) => setState(() => _chosen = i),
+          pick: () => _pickMention(_found[_chosen]),
+          close: () {
+            _closedOn = _text.query;
+            setState(() {
+              _query = null;
+              _found = const [];
+            });
+          },
+        ) ??
+        _enterKey(e);
+  }
+
+  /// Enter sends on a keyboard where Settings › Messages › Enter sends is on, Shift+Enter starting a new line (Matt,
+  /// 2026-11-19: "Pressing enter isn't sending messages on desktop in circles"). Taken here rather than left to the
+  /// platform's text input, which turned Enter into a new line in a space's box on a computer. Not while a word is
+  /// still being composed (an input method's Enter chooses it).
+  KeyEventResult _enterKey(KeyEvent e) {
+    if (e is! KeyDownEvent || (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter)) return KeyEventResult.ignored;
+    if (HardwareKeyboard.instance.isShiftPressed || !AppState.of(context).enterSends || _text.value.composing.isValid) return KeyEventResult.ignored;
+    _send();
+    return KeyEventResult.handled;
+  }
+
+  // --- slow mode (Matt, 2026-11-19: "add ... slow mode"; lib/circles/slow_mode.dart) ----------------------------------
+
+  /// This space's wait between this person's messages, in seconds; 0 where there is none for them.
+  int get _slowSeconds => spaceSlowSeconds(widget.room, circles: widget.circles);
+
+  /// How long until this person may write here again ([spaceSlowLeft]).
+  Duration get _slowLeft => spaceSlowLeft(widget.room, circles: widget.circles);
+
+  /// Redraws the countdown each second while there is one.
+  Timer? _slowTimer;
+  void _tickSlowMode() {
+    _slowTimer ??= Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      setState(() {});
+      if (_slowLeft <= Duration.zero) {
+        timer.cancel();
+        _slowTimer = null;
+      }
+    });
+  }
+
+  /// The +: files and pictures where they may go, and a poll (Matt, 2026-11-19: "add Polls as a default feature")
+  /// where this device may write; a choice between them where both may. Null where neither.
+  VoidCallback? _plusAction(bool files, {bool polls = true}) {
+    polls = polls && widget.room.mayWrite && _picked.isEmpty;
+    if (!files && !polls) return null;
+    if (!polls) return _attach;
+    return () => showChoices(context, choices: [
+          if (files) Choice('Photos and files', Lucide.imagePlus, () => unawaited(_attach())),
+          Choice('Poll', LucideMore.chartColumn, () => push(context, (_) => NewPollScreen(room: widget.room))),
+        ]);
+  }
+
+  /// The +'s files: any files, pictures, videos and GIFs among them, chosen with the device's own picker (a phone's
+  /// copied into the app's folder first, as a Files space's are). They wait over the box to go with the next message,
+  /// up to the most one takes ([HangoutMessage.mostFiles]).
+  Future<void> _attach() async {
+    if (!FilePlatform.canPick) {
+      toast(context, 'Files can\'t be chosen on this device yet.');
+      return;
+    }
+    try {
+      final picked = await FilePlatform.pick();
+      if (!mounted || picked.isEmpty) return;
+      setState(() => _picked.addAll(picked.take(HangoutMessage.mostFiles - _picked.length)));
+      if (picked.length + _picked.length > HangoutMessage.mostFiles) toast(context, 'Up to ${HangoutMessage.mostFiles} files go with one message.');
+    } catch (e) {
+      if (mounted) toast(context, 'Couldn\'t add that: $e', tone: GlacierToastTone.danger);
+    }
+  }
+
+  /// The stickers' sheet; the one tapped is sent straight away, by its name: every app carries the stickers, so nothing
+  /// goes up, and it is sealed as any message here is.
+  Future<void> _sticker() async {
+    if (_slowLeft > Duration.zero) return;
+    final asset = await pickSticker(context);
+    if (asset == null || !mounted) return;
+    HapticFeedback.lightImpact();
+    if (!widget.room.sendWith(sticker: stickerName(asset), thread: widget.thread)) toast(context, 'Couldn\'t send the sticker.', tone: GlacierToastTone.danger);
+  }
+
+  /// The microphone, on the phone (android/.../Voice.kt, as a Telegram chat records) or a computer's own
+  /// (lib/desktop/desk_voice.dart, GMFB-32): recorded, then sent up as a file and its message, as any other file here.
+  Future<void> _record() async {
+    try {
+      final limit = await Sms.instance.startVoice(file: true);
+      if (!mounted) {
+        if (limit != null) Sms.instance.cancelVoice().catchError((_) {});
+        return;
+      }
+      if (limit == null) {
+        toast(context, micRefusedWords(), tone: GlacierToastTone.danger);
+        return;
+      }
+      HapticFeedback.lightImpact();
+      setState(() => _recording = limit);
+    } catch (e) {
+      if (mounted) toast(context, voiceProblem(e), tone: GlacierToastTone.danger);
+    }
+  }
+
+  /// Stops the recording and sends it as a voice message.
+  Future<void> _sendVoice() async {
+    setState(() => _recording = null);
+    try {
+      // In another voice, where Voice changer is on (lib/voice/voice_changer.dart): never as it was, should that fail.
+      final changing = VoiceChanger.instance.active;
+      if (changing && mounted) toast(context, 'Changing your voice…');
+      final path = await VoiceChanger.instance.forSending(await Sms.instance.finishVoice());
+      if (widget.room.sendFiles([(path: path, owned: true)], _uploads, voice: true, thread: widget.thread) == null && mounted) toast(context, 'Couldn\'t send the voice message.', tone: GlacierToastTone.danger);
+    } catch (e) {
+      if (mounted) toast(context, 'Couldn\'t send the voice message: ${voiceProblem(e)}', tone: GlacierToastTone.danger);
+    }
+  }
+
+  void _discardVoice() {
+    Sms.instance.cancelVoice().catchError((_) {});
+    setState(() => _recording = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final room = widget.room;
+    final circles = widget.circles ?? Circles.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([room, Circles.instance, if (widget.circles != null) widget.circles!]),
+      builder: (context, _) {
+        // Its circle taken out of the blend: said in the box's place (lib/ui/circles/blend_ui.dart).
+        if (room.outOfBlend) return BlendOutFoot(channel: room.channel, circles: widget.circles);
+        // The space's own roles, and in a circle its roles too (lib/circles: CirclePerm.write; spaceMayWrite).
+        final readOnly = circles.isReadOnly(room.channel);
+        if (!spaceMayWrite(room, circles: widget.circles)) {
+          final circle = circles.circleOf(room.channel);
+          return readOnly
+              ? ReadOnlyFoot(space: room.channel, system: circle != null && circle.manifest.systemSpace == room.channel.seed)
+              : Text('Your role can\'t send messages here.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')));
+        }
+        if (_recording != null) return VoiceRecorder(limit: _recording!, onDiscard: _discardVoice, onSend: _sendVoice, note: VoiceChanger.instance.note, carrier: false);
+        // The same buttons in the same places as every other conversation (lib/ui/composer_box.dart): files,
+        // stickers and, on the phone itself, voice messages, as in other chats (Matt, 2026-11-18). Files
+        // only where the circle's roles let this person share them (spaceMayAttach).
+        final attach = _mayAttach;
+        // Slow mode: how long until this person may write again here (Matt, 2026-11-19).
+        final slow = _slowSeconds;
+        final left = _slowLeft;
+        final waiting = left > Duration.zero;
+        if (waiting) _tickSlowMode();
+        final ScheduleTarget schedule = (kind: 'space', target: room.channel.seed, who: room.channel.name);
+        final buttons = composerButtons(
+          t,
+          hasSomething: _text.text.isNotEmpty || _picked.isNotEmpty,
+          onAttach: _editing != null ? null : _plusAction(attach && FilePlatform.canPick && _picked.length < HangoutMessage.mostFiles, polls: !waiting && widget.thread == null),
+          onSticker: _picked.isEmpty && !waiting && _editing == null ? _sticker : null,
+          onRecord: attach && Sms.canRecordVoice && _picked.isEmpty && !waiting && _editing == null ? _record : null,
+          // An edit is saved whenever, slow mode or not: it is no new message.
+          onSend: _editing != null
+              ? (_text.text.trim().isEmpty && _editing!.files.isEmpty ? null : _send)
+              : (_text.text.trim().isEmpty && _picked.isEmpty) || waiting
+                  ? null
+                  : _send,
+          emoji: Sms.remote,
+          onEmoji: _emoji,
+          // Send later (lib/ui/schedule_ui.dart): words alone; mentions go as plain words then. To the space's own
+          // chat only: a message kept for later is sent as one of the space's, in no thread.
+          onSendMenu: _editing != null || widget.thread != null
+              ? null
+              : () {
+                  if (_picked.isNotEmpty) {
+                    toast(context, 'Files can\'t be scheduled yet. Send them now, or schedule the words alone.');
+                    return;
+                  }
+                  openSendMenu(context, to: room.mayWrite ? schedule : null, text: _text.text, onScheduled: _text.clear);
+                },
+          // Saving an edit: a tick, as a text being edited has (lib/ui/thread.dart).
+          send: _editing == null
+              ? null
+              : IconTap(
+                  key: const ValueKey('composer-send'),
+                  icon: Lucide.check,
+                  label: 'Save edit',
+                  filled: true,
+                  size: 16,
+                  box: t.lenOf('2.25rem'),
+                  onPressed: _text.text.trim().isEmpty && _editing!.files.isEmpty ? null : _send,
+                ),
+        );
+        _text.style = mentionStyle(t);
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Who an "@…" being written finds, over the box (Matt, 2026-11-19: "Add mentions support to spaces
+          // and circles with the @user prefix").
+          if (_query != null && _found.isNotEmpty)
+            MentionSuggestions(people: _found, chosen: _chosen, onPick: _pickMention, inkOf: (p) => spaceNameInk(t, widget.room, p.id)),
+          EmojiSuggestions(suggester: _shortcodes),
+          if (_editing != null) _EditingBar(words: _editing!.text, onClose: _stopEditing),
+          if (_replying != null && _editing == null) _ReplyBar(reply: _replying!, me: widget.room.me, onClose: _stopReplying),
+          // Who is typing (lib/typing.dart); and in more than one of a blend's circles, which is written as
+          // and a press to change it, slid to the line's end while someone types and back after.
+          if (_editing == null) TypingLine(chat: room.typingChat, nameOf: _nameOf, me: room.me, trailing: room.channel.blend ? BlendWritingAs(room: room, circles: widget.circles) : null),
+          if (slow > 0 && _editing == null) _SlowModeLine(seconds: slow, left: left),
+          if (readOnly && _editing == null) const ReadOnlyAdminLine(),
+          if (_picked.isNotEmpty) SpacePickedStrip(files: _picked, onRemove: (p) => setState(() => _picked.remove(p))),
+          if (_editing == null && widget.thread == null) ScheduledStrip(to: schedule),
+          ComposerBox(
+            // A newer Uplink is told over the chat's own box, once (UpdateTab), not over its thread's beside it.
+            carriesUpdate: widget.thread == null,
+            typing: _typing,
+            plus: buttons.plus,
+            ends: buttons.ends,
+            below: buttons.below,
+            // A picture pasted on a computer goes with the message (lib/ui/paste_images.dart).
+            field: PasteImages(
+              focusNode: _focus,
+              enabled: attach && _editing == null && _picked.length < HangoutMessage.mostFiles,
+              onImage: (path) => setState(() => _picked.add((path: path, owned: false))),
+              child: ComposerField(controller: _text, focusNode: _focus, hint: widget.thread != null ? 'Reply in thread' : 'Message ${room.channel.name}', onSubmitted: _send, enterSends: AppState.of(context).enterSends),
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// A space's wait between this person's messages, in seconds (slow mode; lib/circles/slow_mode.dart): 0 where there
+/// is none for them.
+int spaceSlowSeconds(HangoutRoom room, {Circles? circles}) => (circles ?? Circles.instance).slowModeFor(room.channel);
+
+/// How long until this person may write in [room] again: none where slow mode is off or they wrote long enough ago.
+Duration spaceSlowLeft(HangoutRoom room, {Circles? circles}) {
+  final secs = spaceSlowSeconds(room, circles: circles);
+  if (secs == 0) return Duration.zero;
+  final last = room.messages.lastWhere((m) => m.from == room.me, orElse: () => const HangoutMessage(id: '', from: '', name: '', text: '', at: 0)).at;
+  final left = last + secs * 1000 - DateTime.now().millisecondsSinceEpoch;
+  return left > 0 ? Duration(milliseconds: left) : Duration.zero;
+}
+
+/// A message with files on its way ([SpaceOutgoing]): at the right as your own are, or on the left under the
+/// messages' column where everyone's are there ([flat]: a circle's channel, and any thread).
+class SpaceGoing extends StatelessWidget {
+  const SpaceGoing({super.key, required this.room, required this.message, required this.uploads, this.flat});
+  final HangoutRoom room;
+  final OutgoingMessage message;
+  final ChatUploads uploads;
+
+  /// On the left, as a channel's lines are; the room's own way where null.
+  final bool? flat;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final flat = this.flat ?? room.channel.circle != null;
+    final (mineBg, mineInk) = myBubble(t, AppState.of(context));
+    final start = flat ? FlatLine.wordsLeft(t) : 0.0;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(top: t.space(2), start: start),
+      child: Align(
+        alignment: flat ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+        child: LayoutBuilder(
+          // No wider than there is room for: beside a chat a thread's column is a narrow one.
+          builder: (context, box) => SpaceOutgoing(
+            message: message,
+            maxWidth: math.min(MediaQuery.sizeOf(context).width * 0.72, box.maxWidth),
+            ground: flat ? theirBubble(t, onBackground: false) : mineBg,
+            ink: flat ? t.color('app-ink') : mineInk,
+            rim: flat ? theirRim(t) : bubbleNeedsRim(mineBg, t.color('glacier-bg')) ? Border.all(color: t.color('app-ink-4'), width: 1) : null,
+            onRetry: () => room.retry(message, uploads),
+            onDiscard: () => room.discard(message, uploads),
+          ),
+        ),
+      ),
+    );
+  }
+}

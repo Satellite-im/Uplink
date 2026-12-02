@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.99', '2026-12-02', [
+    'Threads: press a thread\'s replies line to open it beside the chat, at the window\'s end, and reply in it with the chat\'s own message box. In a space, files, stickers and voice messages go into the thread too.',
+    'Threads from Slack, Google Chat and Matrix: a thread\'s replies are kept under their message as they are there, and Reply in thread sends your message into the thread.',
+    'Emoji-only messages: one to three emoji on their own show much larger.',
+    'Typing in a chat: a friends group names whoever is typing, never "You", and in a space you no longer see yourself typing.',
+    'Contacts: the Contacts button\'s icon is a pair of people.',
+  ]),
   ReleaseNotes('0.12.98', '2026-12-02', [
     'Back and Forward: arrows in the top bar of the Mac window step through the places you have been, as a browser\'s do. On any computer, Cmd or Ctrl with [ and ], or a mouse\'s side buttons, do the same.',
     'Share usage fixes: where you have left Settings › Share usage on, what Uplink sends is no longer lost when the app closes early or is offline, and it now says which page was open and which of the app\'s own buttons was pressed. It still never holds what you write, your files, or anyone else\'s name or number.',

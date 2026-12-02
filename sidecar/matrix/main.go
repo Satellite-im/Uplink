@@ -12,6 +12,7 @@
 //	{"id":6,"op":"rooms"}                                                 → [room…]
 //	{"id":7,"op":"messages","room":"!r:s","from":"<token>","limit":30}    → {"messages":[…],"reactions":[…],"end":"<token>"}
 //	{"id":8,"op":"send","room":"!r:s","text":"…","reply_to":"$e"}         → {"id":"$event"}
+//	{"id":8,"op":"send","room":"!r:s","text":"…","thread":"$root"}        → {"id":"$event"}, in that message's thread
 //	{"id":9,"op":"send_media","room":"!r:s","path":"…","mime":"…","name":"…","text":"…"} → {"id","media"}
 //	{"id":10,"op":"read","room":"!r:s","event":"$e"}                       → null
 //	{"id":11,"op":"react","room":"!r:s","event":"$e","emoji":"👍"}          → {"id":"$reaction"}
@@ -51,6 +52,7 @@ type request struct {
 	Limit      int             `json:"limit"`
 	Text       string          `json:"text"`
 	ReplyTo    string          `json:"reply_to"`
+	Thread     string          `json:"thread"`
 	Event      string          `json:"event"`
 	Emoji      string          `json:"emoji"`
 	Path       string          `json:"path"`

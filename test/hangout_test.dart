@@ -581,6 +581,40 @@ void main() {
       expect(a.sendFiles([(path: one.path, owned: false)], up), isNull);
       expect(a.sendWith(sticker: 'love-03'), isFalse);
     });
+
+    // Matt, 2026-12-02: "the threads compose should use the same one as the main chat": a thread takes what the chat
+    // does, so files, a voice message and a sticker go into it as words do.
+    test('files, a voice message and a sticker go into a thread: on their way as its own, and there for everyone once sent', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      expect(o.send('Who has the map?'), isTrue);
+      await _settle();
+      final root = a.messages.single.id;
+      final dir = await Directory.systemTemp.createTemp('space-thread-files');
+      addTearDown(() => dir.delete(recursive: true));
+      final map = File('${dir.path}/map.png')..writeAsBytesSync(List.filled(4000, 1));
+      final note = File('${dir.path}/voice.m4a')..writeAsBytesSync(List.filled(900, 2));
+      final up = _Uploads()..failing.add('map.png');
+      final going = a.sendFiles([(path: map.path, owned: false)], up, text: 'Here', thread: root);
+      await _settle();
+      expect((going!.thread, going.failed, a.outgoing.single.thread), (root, true, root), reason: 'held up, it is the thread\'s own');
+      expect(a.threadOf(root), isEmpty);
+      up.failing.clear();
+      a.retry(going, up);
+      await _settle();
+      expect(a.outgoing, isEmpty);
+      expect(a.sendFiles([(path: note.path, owned: false)], up, voice: true, thread: root), isNotNull);
+      await _settle();
+      expect(a.sendWith(sticker: 'love-03', thread: root), isTrue);
+      await _settle();
+      for (final r in [a, o]) {
+        final replies = r.threadOf(root);
+        expect([for (final m in replies) (m.text, m.thread, m.reply?.id, m.files.length, m.voice, m.sticker)], [('Here', root, root, 1, false, null), ('', root, root, 1, true, null), ('', root, root, 0, false, 'love-03')]);
+        expect(r.timeline.map((m) => m.id), [root], reason: 'none of them is in the chat');
+      }
+    });
   });
 
   group('moderation', () {

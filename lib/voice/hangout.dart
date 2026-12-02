@@ -794,8 +794,9 @@ class HangoutRoom extends ChangeNotifier {
   final List<OutgoingMessage> outgoing = [];
 
   /// Sends [picked] (files on this device) up, sealed, with [text], and the message once they are all there; null where
-  /// this device may not write here or nothing could be read. [voice]: the one file is a voice message.
-  OutgoingMessage? sendFiles(List<({String path, bool owned})> picked, ChatUploads uploads, {String text = '', bool voice = false, List<Mention> mentions = const [], SpaceReply? reply}) {
+  /// this device may not write here or nothing could be read. [voice]: the one file is a voice message. [thread]: the
+  /// message whose thread it goes in ([sendWith]).
+  OutgoingMessage? sendFiles(List<({String path, bool owned})> picked, ChatUploads uploads, {String text = '', bool voice = false, List<Mention> mentions = const [], SpaceReply? reply, String? thread}) {
     if (!mayWrite) return null;
     final files = <OutgoingFile>[];
     for (final p in picked.take(HangoutMessage.mostFiles)) {
@@ -812,7 +813,7 @@ class HangoutRoom extends ChangeNotifier {
     if (files.isEmpty) return null;
     var words = text.trim();
     if (words.length > HangoutMessage.mostWordsWith) words = words.substring(0, HangoutMessage.mostWordsWith);
-    final o = OutgoingMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), text: words, files: files, at: DateTime.now().millisecondsSinceEpoch, voice: voice && files.length == 1, mentions: Mention.trimmed(mentions, text), reply: reply);
+    final o = OutgoingMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), text: words, files: files, at: DateTime.now().millisecondsSinceEpoch, voice: voice && files.length == 1, mentions: Mention.trimmed(mentions, text), reply: reply, thread: thread);
     outgoing.add(o);
     notifyListeners();
     unawaited(_push(o, uploads));
@@ -860,7 +861,7 @@ class HangoutRoom extends ChangeNotifier {
           }(),
     ]);
     if (!outgoing.contains(o) || o.files.any((f) => f.file == null)) return;
-    if (sendWith(id: o.id, text: o.text, files: [for (final f in o.files) f.file!], voice: o.voice, mentions: o.mentions, reply: o.reply)) {
+    if (sendWith(id: o.id, text: o.text, files: [for (final f in o.files) f.file!], voice: o.voice, mentions: o.mentions, reply: o.reply, thread: o.thread)) {
       outgoing.remove(o);
     } else {
       o.error = putOut ?? 'Your role can\'t send messages here.';
@@ -1767,8 +1768,12 @@ class OutgoingFile {
 /// A message with files, shown in the chat while they go up (Matt, 2026-11-18): sent once all of them are there, kept
 /// with a try again where one fails. Only on this device, and only while the app is open.
 class OutgoingMessage {
-  OutgoingMessage({required this.id, required this.text, required this.files, required this.at, this.voice = false, this.mentions = const [], this.reply});
+  OutgoingMessage({required this.id, required this.text, required this.files, required this.at, this.voice = false, this.mentions = const [], this.reply, this.thread});
   final String id;
+
+  /// The message whose thread it goes in (GMFB-36), or null for one of the space's own: shown in that thread while it
+  /// is on its way, not in the chat.
+  final String? thread;
 
   /// The message it answers, where it does (GMFB-13).
   final SpaceReply? reply;

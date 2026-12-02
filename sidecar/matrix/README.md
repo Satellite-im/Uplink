@@ -3,7 +3,8 @@
 A small program Uplink runs beside itself (on the phone and on a computer) to reach the person's Matrix
 account as a device of its own, as Element does: signed in with the browser (single sign-on, which is how matrix.org
 signs people in since it moved to Matrix Authentication Service) or with a password where the server takes one, then
-direct messages and group rooms, replies, reactions, deletes, read receipts, pictures and files, and invites.
+direct messages and group rooms, replies, threads (m.thread), reactions, deletes, read receipts, pictures and files,
+and invites.
 
 Most Matrix direct messages are end-to-end encrypted. The helper is a full encryption device: it keeps its own keys,
 decrypts what arrives and encrypts what it sends. New messages decrypt once the person's other devices share their keys

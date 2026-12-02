@@ -246,8 +246,15 @@ class InboxMessage {
     this.versions = const [],
     this.mentions = const [],
     this.senderId = '',
+    this.thread,
   });
   final String id;
+
+  /// The message whose thread this is in, by its [id], where the network keeps a thread's replies apart from the chat
+  /// (Slack, Google Chat; Matt, 2026-12-02: "support threads from other app integrations like slack"); null for one in
+  /// the chat itself, the message a thread hangs from among them. Shown in that thread, with a line under the message
+  /// it hangs from saying how many (lib/inbox/threads.dart).
+  final String? thread;
 
   /// The people its words @mention, in order ([InboxMention]).
   final List<InboxMention> mentions;
@@ -745,6 +752,20 @@ abstract class InboxNetwork extends ChangeNotifier {
 
   /// Sends [text] to [chatId] as a reply to the message [messageId].
   Future<void> reply(String chatId, String messageId, String text) => send(chatId, text);
+
+  /// Whether the network keeps threads: replies to one message apart from the chat ([InboxMessage.thread]).
+  bool get hasThreads => false;
+
+  /// Whether a thread can be begun or answered in [chatId]: everywhere the network has threads, unless it says which.
+  bool threadsIn(String chatId) => hasThreads;
+
+  /// Whether a reply here is a reply in the message's thread and nothing else (Slack, a Google Chat space): such a chat
+  /// offers "Reply in thread" in place of "Reply". False where the two are apart (Matrix: a reply quotes in the room,
+  /// a thread is beside it), and both are offered.
+  bool get replyIsThread => true;
+
+  /// Sends [text] into the thread of [chatId] that hangs from the message [rootId], begun where it has none yet.
+  Future<void> replyInThread(String chatId, String rootId, String text) => reply(chatId, rootId, text);
 
   /// Someone's presence on this network, by the network's id for them or for a chat with them alone; null where it
   /// keeps none, or knows none of them.

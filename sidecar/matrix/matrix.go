@@ -1223,8 +1223,26 @@ func ensureMembers(ctx context.Context, c *mautrix.Client, rid id.RoomID) {
 	}
 }
 
-// send sends [r.Text] to a room, as a reply when [r.ReplyTo] names an event, and keeps it as the room's last message.
-// mautrix encrypts it where the room is encrypted.
+// relationOf is what a message sent with [r] is tied to: nothing, the message it answers ([r.ReplyTo]), or the thread
+// it is in ([r.Thread]: the message the thread hangs from). In a thread, [r.ReplyTo] names the thread's newest message
+// (its first where none is given): what a client that shows no threads draws the message as a reply to, marked as
+// that and not as a reply of the writer's (is_falling_back), as the specification asks.
+func relationOf(r request) *event.RelatesTo {
+	switch {
+	case r.Thread != "":
+		last := r.ReplyTo
+		if last == "" {
+			last = r.Thread
+		}
+		return (&event.RelatesTo{}).SetThread(id.EventID(r.Thread), id.EventID(last))
+	case r.ReplyTo != "":
+		return (&event.RelatesTo{}).SetReplyTo(id.EventID(r.ReplyTo))
+	}
+	return nil
+}
+
+// send sends [r.Text] to a room, as a reply when [r.ReplyTo] names an event or into the thread [r.Thread] names
+// ([relationOf]), and keeps it as the room's last message. mautrix encrypts it where the room is encrypted.
 func send(ctx context.Context, r request) (map[string]any, error) {
 	c, _, err := client()
 	if err != nil {
@@ -1232,10 +1250,7 @@ func send(ctx context.Context, r request) (map[string]any, error) {
 	}
 	rid := id.RoomID(r.Room)
 	ensureMembers(ctx, c, rid)
-	content := &event.MessageEventContent{MsgType: event.MsgText, Body: r.Text}
-	if r.ReplyTo != "" {
-		content.RelatesTo = (&event.RelatesTo{}).SetReplyTo(id.EventID(r.ReplyTo))
-	}
+	content := &event.MessageEventContent{MsgType: event.MsgText, Body: r.Text, RelatesTo: relationOf(r)}
 	resp, err := c.SendMessageEvent(ctx, rid, event.EventMessage, content)
 	if err != nil {
 		return nil, err

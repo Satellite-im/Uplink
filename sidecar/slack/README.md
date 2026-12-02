@@ -39,6 +39,11 @@ Slack keeps a thread's replies apart from its channel; the protocol has no threa
 the chat like any message, with a `quote` of the thread's first message (its id, and its words where the helper has
 seen it). Sending with a `quote` posts into the quoted message's thread: the thread it is in, or a new one under it.
 
+Uplink reads it back the same way: for Slack a message's `quote` is the thread it is in, so the app keeps a thread's
+replies off the channel and shows them beside it, under the message they hang from (`lib/inbox/threads.dart`,
+`HelperService.threads`). That holds only while a quote here means nothing else. A reply also sent to the channel is
+not told apart from one that was not, so the app shows it in its thread alone.
+
 - `history` gives a page of the channel's own messages and, beside them, the replies of up to 10 threads begun on that
   page (the first 100 replies of each), all oldest first. A reply can be newer than the page it came with.
 - Live, a reply arrives as a `message` with its quote. A reply also sent to the channel ("Also send to #channel") is

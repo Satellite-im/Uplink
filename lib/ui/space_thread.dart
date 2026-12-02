@@ -1,181 +1,147 @@
 /// A thread in a space's chat (GMFB-36, from the Uplink gap review: forums and threads were promised in Uplink #1434):
-/// replies to one message kept off the chat, in a page of their own on a phone and in a panel beside the chat in a
-/// wide window, with a line under the message saying how many and who wrote last.
+/// replies to one message kept off the chat, with a line under the message saying how many and who wrote last. It opens
+/// in the aside at the window's end in a wide window and as a page of its own on a phone (lib/ui/thread_aside.dart;
+/// Matt, 2026-12-02: "make threads have an aside when clicking on them to view them").
 ///
 /// A reply in a thread is a message like any other, with `th` naming the message it hangs from (lib/voice/hangout.dart)
-/// and that message quoted, so a build from before shows it in the chat as a reply.
+/// and that message quoted, so a build from before shows it in the chat as a reply. In the thread it is drawn as the
+/// chat draws a message (SpaceLine, lib/ui/hangout_screen.dart): its files, reactions, mentions and edits with it.
 library;
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
-import '../art/app_icon.dart';
-import '../art/lucide.g.dart';
-import '../kit/settings_type.dart';
-import '../snooze.dart';
-import '../voice/channels.dart';
+import '../analytics/analytics.dart';
+import '../circles/circles.dart' show Circles;
+import '../files/files_store.dart' show FilesStore;
 import '../voice/hangout.dart';
 import 'common.dart';
-import 'composer_box.dart';
-import 'mention_field.dart' show mentionStyle;
-import 'plugin_note_card.dart';
-import 'ripple_avatar.dart';
-import 'snooze_ui.dart';
-import 'thread.dart' show LinkedText;
-import '../analytics/analytics.dart';
-import '../typing.dart';
+import 'composer_box.dart' show composerFootPadding;
+import 'hangout_screen.dart' show SpaceComposer, SpaceComposerState, SpaceGoing, SpaceLine;
+import 'shell.dart' show ShellAside;
+import 'thread_aside.dart';
 
-/// Opens [root]'s thread in [room].
-Future<void> openThread(BuildContext context, HangoutRoom room, HangoutMessage root) => push(context, (_) => SpaceThreadScreen(room: room, root: root));
+export 'thread_aside.dart' show ThreadLine, ago;
 
-/// "3 replies · Sam, 2m": under a message whose thread has any, pressed to open it.
-class ThreadLine extends StatelessWidget {
-  const ThreadLine({super.key, required this.count, required this.last, required this.onOpen, this.indent = 0});
-  final int count;
-  final HangoutMessage last;
-  final VoidCallback onOpen;
+/// Opens [root]'s thread in [room] as a page of its own. [write]: opened to reply in, so its box has the keys.
+/// [uploads], [circles]: the chat's own where it was given any (a test's), the app's otherwise.
+Future<void> openThread(BuildContext context, HangoutRoom room, HangoutMessage root, {bool write = false, ChatUploads? uploads, Circles? circles}) =>
+    push(context, (_) => SpaceThreadScreen(room: room, root: root, write: write, uploads: uploads, circles: circles));
 
-  /// Where it starts, to line up with the message's words.
-  final double indent;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final who = last.name.isEmpty ? Voice.instance.nameOf(last.from) : last.name;
-    return Padding(
-      padding: EdgeInsetsDirectional.only(start: indent, top: t.space(1), bottom: t.space(1)),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: GlacierPressable(
-          onPressed: onOpen,
-          semanticLabel: 'Open the thread, ${count == 1 ? '1 reply' : '$count replies'}',
-          builder: (context, state) => Container(
-            padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.space(1)),
-            decoration: BoxDecoration(
-              color: t.color(state.pressed || state.hovered ? 'app-paper-3' : 'app-paper-2'),
-              borderRadius: BorderRadius.circular(t.radius('md')),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              AppIcon(Lucide.messageSquare, size: 14, color: t.color('app-accent')),
-              SizedBox(width: t.space(1)),
-              Text(count == 1 ? '1 reply' : '$count replies', style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-accent'))),
-              SizedBox(width: t.space(2)),
-              Flexible(child: Text('$who · ${ago(DateTime.fromMillisecondsSinceEpoch(last.at))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3')))),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// How long ago [d] was, shortly: "now", "5m", "3h", "2d", or the day.
-String ago(DateTime d, [DateTime? now]) {
-  final n = now ?? DateTime.now();
-  final s = n.difference(d);
-  if (s.inMinutes < 1) return 'now';
-  if (s.inHours < 1) return '${s.inMinutes}m';
-  if (s.inDays < 1) return '${s.inHours}h';
-  if (s.inDays < 7) return '${s.inDays}d';
-  return dayHeading(d, n);
-}
+/// What the thread of [room] that hangs from [root] is called in the shell's aside (ShellAside.id). With '' for
+/// [root], what every thread of the room's starts with.
+String spaceThreadAsideId(HangoutRoom room, String root) => 'space:${room.channel.seed}:$root';
 
 /// A thread's page, on a phone: the message it hangs from, its replies, and a box to reply in ([SpaceThreadView]).
 class SpaceThreadScreen extends StatelessWidget implements UsagePage {
-  const SpaceThreadScreen({super.key, required this.room, required this.root});
+  const SpaceThreadScreen({super.key, required this.room, required this.root, this.write = false, this.uploads, this.circles});
   final HangoutRoom room;
   final HangoutMessage root;
+  final bool write;
+  final ChatUploads? uploads;
+  final Circles? circles;
 
   /// What usage events call this page (lib/analytics).
   @override
   String get usagePage => 'space/thread';
 
   @override
-  Widget build(BuildContext context) => GhostPage(title: 'Thread', subtitle: room.channel.name, body: SpaceThreadView(room: room, root: root));
+  Widget build(BuildContext context) =>
+      GhostPage(title: 'Thread', subtitle: room.channel.name, body: SpaceThreadView(room: room, root: root, write: write, uploads: uploads, circles: circles));
 }
 
-/// A thread beside its chat, in a wide window (GMFB-36: "threads show as a side panel with a reply count on the
-/// message"): a head with its name and a cross that closes it, over what its page has ([SpaceThreadView]).
+/// A thread beside its chat where there is no shell to hold it in its aside (GMFB-36: "threads show as a side panel
+/// with a reply count on the message"): the thread's frame ([ThreadAside]) over what its page has ([SpaceThreadView]).
 class SpaceThreadPanel extends StatelessWidget {
-  const SpaceThreadPanel({super.key, required this.room, required this.root, required this.onClose});
+  const SpaceThreadPanel({super.key, required this.room, required this.root, required this.onClose, this.write = false, this.uploads, this.circles});
   final HangoutRoom room;
   final HangoutMessage root;
   final VoidCallback onClose;
+  final bool write;
+  final ChatUploads? uploads;
+  final Circles? circles;
 
-  /// How wide a chat must be for the panel to stand beside it; in a narrower one (the pane of a folding phone
-  /// opened out) it takes the chat's place, with the same cross back to it.
-  static const besideAt = 600.0;
-
-  /// How wide it is beside a chat [width] wide.
-  static double widthIn(double width) => (width * 0.4).clamp(300.0, 420.0);
+  /// How wide a chat must be for the panel to stand beside it, and how wide it is there: the aside's own.
+  static const besideAt = ShellAside.besideAt;
+  static double widthIn(double width) => ShellAside.widthIn(width);
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return ColoredBox(
-      color: t.color('glacier-bg'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(1), t.space(2)),
-          child: Row(children: [
-            AppIcon(Lucide.messageSquare, size: 16, color: t.color('app-ink-3')),
-            SizedBox(width: t.space(2)),
-            Text('Thread', style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink'))),
-            SizedBox(width: t.space(2)),
-            Expanded(child: Text(room.channel.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')))),
-            IconTap(key: const ValueKey('thread-panel-close'), icon: Lucide.x, label: 'Close the thread', onPressed: onClose),
-          ]),
-        ),
-        Container(height: t.len('glacier-hairline'), color: t.color('app-rule')),
-        Expanded(child: SpaceThreadView(key: ValueKey('thread-${root.id}'), room: room, root: root)),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => ThreadAside(
+        chat: room.channel.name,
+        onClose: onClose,
+        child: SpaceThreadView(key: ValueKey('thread-${root.id}'), room: room, root: root, write: write, uploads: uploads, circles: circles),
+      );
 }
 
-/// What a thread shows, on its page or in its panel: the message it hangs from, its replies, and a box to reply in.
+/// What a thread shows, in the aside or on its page: the message it hangs from, its replies, and the space's own
+/// composer to reply in ([SpaceComposer]; Matt, 2026-12-02: "the threads compose should use the same one as the main
+/// chat not this custom one"): files, stickers, voice messages, emoji and mentions go into the thread as words do.
 class SpaceThreadView extends StatefulWidget {
-  const SpaceThreadView({super.key, required this.room, required this.root});
+  const SpaceThreadView({super.key, required this.room, required this.root, this.write = false, this.uploads, this.circles});
   final HangoutRoom room;
   final HangoutMessage root;
+
+  /// Opened to reply in ("Reply in thread"): the box has the keys at once. Opened to read (its line pressed), it has
+  /// them once it is pressed, so no keyboard comes up over a thread someone only meant to read.
+  final bool write;
+
+  /// What sends the thread's files up, and the circles whose roles say who may write: the chat's own ([HangoutChat]).
+  final ChatUploads? uploads;
+  final Circles? circles;
 
   @override
   State<SpaceThreadView> createState() => _SpaceThreadViewState();
 }
 
 class _SpaceThreadViewState extends State<SpaceThreadView> {
-  final _text = TextEditingController();
-  final _focus = FocusNode();
-  bool _typing = false;
+  /// The box the thread is replied in, the space's own.
+  final _composer = GlobalKey<SpaceComposerState>();
+  final _scroll = ScrollController();
+
+  /// How many replies were here at the last look, those still on their way among them: one more, and the list follows
+  /// it where it was at its foot.
+  int _had = 0;
+
+  ChatUploads get _uploads => widget.uploads ?? FilesStore.instance;
+
+  /// The thread's replies with files still on their way up, oldest first.
+  List<OutgoingMessage> get _going => [for (final o in widget.room.outgoing) if (o.thread == widget.root.id) o];
 
   @override
   void initState() {
     super.initState();
-    _text.addListener(() {
-      final typing = _text.text.trim().isNotEmpty;
-      if (typing != _typing) setState(() => _typing = typing);
-      _typingOut.changed(_text.text);
+    _had = widget.room.threadOf(widget.root.id).length + _going.length;
+    widget.room.addListener(_roomChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Its newest reply first: a thread is opened for what was said last.
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
     });
   }
 
-  /// This device's typing, told to the room (lib/typing.dart).
-  late final _typingOut = TypingOut((on) => widget.room.sayTyping(on));
-
   @override
   void dispose() {
-    _typingOut.dispose();
-    _text.dispose();
-    _focus.dispose();
+    widget.room.removeListener(_roomChanged);
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// Sends the box's words as a reply in this thread. The box is emptied only where the room took them.
-  void _send() {
-    if (widget.room.send(_text.text, thread: widget.root.id)) {
-      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'space_thread'});
-      _text.clear();
-    }
+  /// A reply came (or went): the list goes to its foot where it was there already, or where the reply is this
+  /// person's own. Read further up, it stays where it is.
+  void _roomChanged() {
+    final replies = widget.room.threadOf(widget.root.id);
+    final going = _going.length;
+    final more = replies.length + going > _had;
+    final mine = more && (going > 0 || replies.last.from == widget.room.me);
+    _had = replies.length + going;
+    // The reply being changed has gone: the box is its own again.
+    final editing = _composer.currentState?.editing;
+    if (editing != null && !replies.any((m) => m.id == editing.id)) _composer.currentState?.stopEditing();
+    if (!more || !_scroll.hasClients) return;
+    final atFoot = _scroll.position.maxScrollExtent - _scroll.position.pixels < 80;
+    if (!atFoot && !mine) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+    });
   }
 
   @override
@@ -188,108 +154,41 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
         // The message as it is now (edited since), or as it was opened where it has gone.
         final root = room.messages.where((m) => m.id == widget.root.id).firstOrNull ?? widget.root;
         final replies = room.threadOf(root.id);
-        final pad = MediaQuery.paddingOf(context);
+        final going = _going;
+        final inset = MediaQuery.viewInsetsOf(context).bottom;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: ListView(
-              padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), t.space(3)),
+              controller: _scroll,
+              padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(3), t.space(3), t.space(3)),
               children: [
-                _ThreadMessage(room: room, message: root, big: true),
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: t.space(3)),
-                  child: Row(children: [
-                    Text(replies.isEmpty ? 'No replies yet' : (replies.length == 1 ? '1 reply' : '${replies.length} replies'),
-                        style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-ink-3'))),
-                    SizedBox(width: t.space(2)),
-                    Expanded(child: Container(height: t.len('glacier-hairline'), color: t.color('app-rule'))),
-                  ]),
-                ),
-                for (final m in replies) _ThreadMessage(key: ValueKey(m.id), room: room, message: m),
+                // The message the thread hangs from: never deleted or changed from here, where it would take the
+                // thread's place in the chat with it.
+                SpaceLine(key: ValueKey('thread-root-${root.id}'), room: room, message: root),
+                ThreadCount(replies.length),
+                for (final (i, m) in replies.indexed)
+                  SpaceLine(
+                    key: ValueKey(m.id),
+                    room: room,
+                    message: m,
+                    // A run from one person within five minutes is under one face and name, as in the chat.
+                    first: i == 0 || replies[i - 1].from != m.from || m.at - replies[i - 1].at > 5 * 60 * 1000,
+                    onDelete: () => room.delete(m),
+                    onEdit: () => _composer.currentState?.edit(m),
+                  ),
+                // Replies with files still on their way up, under the rest as in the chat.
+                for (final o in going) SpaceGoing(key: ValueKey('going-${o.id}'), room: room, message: o, uploads: _uploads, flat: true),
               ],
             ),
           ),
-          if (room.mayWrite)
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), pad.bottom + t.space(3)),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                // Who is typing in the space's chat (lib/typing.dart).
-                TypingLine(chat: room.typingChat, nameOf: (id) => room.present[id]?.name ?? Voice.instance.nameOf(id)),
-                ComposerBox(carriesUpdate: true, 
-                  typing: _typing,
-                  field: ComposerField(controller: _text, focusNode: _focus, hint: 'Reply in thread', onSubmitted: _send, enterSends: true),
-                  below: [
-                    GlacierPressable(
-                      onPressed: _send,
-                      semanticLabel: 'Send',
-                      builder: (context, state) => AppIcon(Lucide.send, size: 22, color: t.color('app-accent')),
-                    ),
-                  ],
-                ),
-              ]),
-            ),
+          Padding(
+            // The chat's own foot (composerFootPadding), over the keyboard while it is up: on a phone the thread is a
+            // page's body, which the page leaves under the keyboard.
+            padding: composerFootPadding(t, bottom: inset > 0 ? inset : MediaQuery.paddingOf(context).bottom),
+            child: SpaceComposer(key: _composer, room: room, thread: root.id, uploads: widget.uploads, circles: widget.circles, write: widget.write),
+          ),
         ]);
       },
     );
-  }
-}
-
-/// One message in a thread: the face, the name and when, and the words.
-class _ThreadMessage extends StatelessWidget {
-  const _ThreadMessage({super.key, required this.room, required this.message, this.big = false});
-  final HangoutRoom room;
-  final HangoutMessage message;
-
-  /// The message the thread hangs from, its words a little larger.
-  final bool big;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final m = message;
-    final name = m.name.isEmpty ? Voice.instance.nameOf(m.from) : m.name;
-    final at = DateTime.fromMillisecondsSinceEpoch(m.at);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onLongPress: () => _menu(context),
-      onSecondaryTap: () => _menu(context),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: t.space(3)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          RippleAvatar(name: name, level: 0, size: big ? 36 : 28),
-          SizedBox(width: t.space(2)),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text(m.from == room.me ? 'You' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink')))),
-                SizedBox(width: t.space(2)),
-                Text('${dayHeading(at)} ${clock(at)}${m.edited != null ? ' · edited' : ''}', style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-              ]),
-              SizedBox(height: t.space(1) / 2),
-              // Formatted as in the space's chat (GMFB-35).
-              // A plugin's note is its card here too, as in the chat (GMFB-43: Record call's start and stop showed
-              // their emoji in a thread).
-              if (pluginCardOf(m, mine: m.from == room.me) case final pc?)
-                PluginChatCardView(card: pc.card, plugin: pc.plugin)
-              else if (m.text.isEmpty)
-                Text(m.what, style: pageText(t, t.fontSize(big ? 'md' : 'sm'), color: t.color('app-ink'), height: 1.4))
-              else
-                LinkedText(m.text, ink: t.color('app-ink'), style: pageText(t, t.fontSize(big ? 'md' : 'sm'), color: t.color('app-ink'), height: 1.4), mentions: m.mentions, mentionStyle: mentionStyle(t)),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  /// Press and hold, or a right click: copy the words; a reply, never the message the thread hangs from, can be
-  /// deleted here by whoever may.
-  void _menu(BuildContext context) {
-    final m = message;
-    showChoices(context, choices: [
-      if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
-      // Snoozed as a message in the chat is (GMFB-36): its reminder, back in the chat, opens this thread.
-      snoozeMessageChoice(context, chat: Snoozed.space(room.channel.room), id: m.id, title: room.channel.name, words: m.text.isEmpty ? m.what : m.text),
-      if (m.thread != null && room.canDelete(m)) Choice('Delete for everyone', Lucide.trash2, () => room.delete(m), danger: true),
-    ]);
   }
 }

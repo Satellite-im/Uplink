@@ -29,6 +29,7 @@ import '../inbox/whatsapp.dart';
 import '../inbox/matrix.dart';
 import '../net/pair_room.dart';
 import '../inbox/telegram.dart';
+import '../inbox/threads.dart';
 import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart' as me;
@@ -63,6 +64,8 @@ import 'thread.dart' show LinkedText;
 import 'me.dart' show NetworkMark;
 import '../inbox/account_helper.dart';
 import 'inbox_signin_helper.dart';
+import 'inbox_thread.dart';
+import 'thread_aside.dart';
 import 'settings.dart';
 import 'shell.dart';
 import '../kit/semantic_colors.dart';
@@ -189,7 +192,10 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
   /// The network has answered for this chat's messages once: until then an empty chat is not known to be empty.
   bool _asked = false;
 
-  final _text = TextEditingController();
+  /// The box this chat is written in (its words, files, the message being answered): [InboxComposer], which a
+  /// thread's replies are written in too.
+  final _composer = GlobalKey<InboxComposerState>();
+
   /// The chat's list, starting where the chat was left (lib/ui/jump_to_latest.dart; Matt, 2026-11-17: "remember the
   /// scroll position when switching between chats").
   String get _spot => 'inbox:${widget.network.id}:${widget.chatId}';
@@ -234,170 +240,33 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
     });
     _n.addListener(_changed);
     _scroll.addListener(_nearTop);
-    // The composer lays itself out by whether there are words (lib/ui/composer_box.dart).
-    _text.addListener(_typed);
-    _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
     WidgetsBinding.instance.addObserver(this);
   }
 
-  /// The emoji a ":jo" being written finds, over the box, and a whole ":joy:" put in as 😂 (lib/ui/emoji_suggestions.dart;
-  /// GMFB-22, Matt, Mac 0.12.6: "typing :joy: or something should expand the emoji to the joy emoji and auto suggest
-  /// with a popup"). Its list has the keys first while it is open, so Enter there picks rather than sends.
-  late final EmojiShortcodeSuggester _shortcodes;
-  late final _focus = FocusNode(onKeyEvent: (node, e) => _shortcodes.key(e) ?? KeyEventResult.ignored);
-  final _field = GlobalKey<EditableTextState>();
-  Offset? _fieldDown;
-
-  /// Back in the app with the cursor still in the field: the keys come back with it, as a conversation of texts does
-  /// (lib/ui/thread.dart). Android hides the keyboard on leaving but the field keeps its focus, and asking for focus it
-  /// already has does nothing (Matt, 2026-11-16: "Tabbing out and into thr app doesnt clear the focus on the signal
-  /// convo so the keyboard can't be toggled open").
+  /// Back in the app with the chat open: what came meanwhile is read now.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      // Back in front with the chat open: what came meanwhile is read now.
-      if (mounted) _changed();
-      if (_focus.hasFocus) WidgetsBinding.instance.addPostFrameCallback((_) => _field.currentState?.requestKeyboard());
-    }
+    if (state == AppLifecycleState.resumed && mounted) _changed();
   }
 
-  /// A press on the field: focus, and the keyboard asked for even where the field has focus already.
-  void _keys() {
-    _focus.requestFocus();
-    _field.currentState?.requestKeyboard();
-  }
-  bool _wasTyping = false;
 
-  /// Files to go with the next message, by their paths on this device (Matt, 2026-11-15: "Is it possible to send and
-  /// receive attachments through telegram too?"), and the voice message being recorded: its most seconds.
-  final List<String> _files = [];
-  int? _recording;
-  bool _sendingFiles = false;
-
-  /// A sticker, sent as the picture it is (Matt, 2026-11-17: "Make sure we support the same functionality for each of
-  /// them as well"): the app's own sticker, copied out and sent as a file, as Telegram and Signal take any picture.
-  Future<void> _sticker() async {
-    final asset = await pickSticker(context);
-    if (asset == null || !mounted) return;
-    HapticFeedback.lightImpact();
-    try {
-      final data = await rootBundle.load(asset);
-      final dir = await Directory.systemTemp.createTemp('ghost-sticker');
-      final file = File('${dir.path}/${asset.split('/').last}');
-      await file.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-      await _n.sendFiles(widget.chatId, [file.path], sticker: true);
-    } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t send the sticker: $e', tone: GlacierToastTone.danger);
-    }
-  }
-
-  /// A picture pasted into the field (PasteImages), kept as one added with + is.
-  Future<void> _pasted(String path) async {
-    try {
-      final kept = await Sms.instance.cacheCopy(path);
-      if (mounted && _files.length < 10) setState(() => _files.add(kept));
-    } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t add that picture: $e', tone: GlacierToastTone.danger);
-    }
-  }
-
-  /// Files picked with +: each copied into the app's cache, ten waiting at most.
-  Future<void> _attach() async {
-    final picked = await Sms.instance.pickFiles();
-    for (final p in picked.take(10 - _files.length)) {
-      try {
-        final path = await Sms.instance.cacheCopy(p);
-        if (mounted) setState(() => _files.add(path));
-      } catch (e) {
-        if (mounted) toast(context, 'Couldn\'t add that file: $e', tone: GlacierToastTone.danger);
-      }
-    }
-  }
-
-  /// Starts a voice message; [_recording] then holds the most seconds it may run.
-  Future<void> _record() async {
-    try {
-      final limit = await Sms.instance.startVoice(file: true);
-      if (!mounted) return;
-      if (limit == null) {
-        toast(context, micRefusedWords(), tone: GlacierToastTone.danger);
-        return;
-      }
-      HapticFeedback.lightImpact();
-      setState(() => _recording = limit);
-    } catch (e) {
-      if (mounted) toast(context, voiceProblem(e), tone: GlacierToastTone.danger);
-    }
-  }
-
-  Future<void> _sendVoice() async {
-    setState(() => _recording = null);
-    try {
-      // In another voice, where Voice changer is on (lib/voice/voice_changer.dart): never as it was, should that fail.
-      final changing = VoiceChanger.instance.active;
-      if (changing && mounted) toast(context, 'Changing your voice…');
-      final path = await VoiceChanger.instance.forSending(await Sms.instance.finishVoice());
-      await _n.sendFiles(widget.chatId, [path], voice: true);
-    } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t send the voice message: ${voiceProblem(e)}', tone: GlacierToastTone.danger);
-    }
-  }
-
-  void _discardVoice() {
-    Sms.instance.cancelVoice().catchError((_) {});
-    setState(() => _recording = null);
-  }
-  void _typed() {
-    final typing = _text.text.isNotEmpty;
-    if (typing != _wasTyping && mounted) setState(() => _wasTyping = typing);
-  }
-
-  /// What an edited message said before: the original, and any wording between it and now, each copied with a press.
-  /// Edited before this device saw it, there is nothing to show: the network keeps no earlier words.
-  void _showOriginal(InboxMessage m) {
-    if (m.versions.isEmpty) {
-      showChoices(context, title: 'Edited before Uplink saw it. ${_n.name} doesn\'t keep what it said first.', choices: const []);
-      return;
-    }
-    void copy(String text) {
-      Clipboard.setData(ClipboardData(text: text));
-      toast(context, 'Copied');
-    }
-
-    showChoices(context, title: 'First sent as:\n${m.original}', choices: [
-      Choice('Copy original', Lucide.copy, () => copy(m.original!)),
-      // Edited more than once: each wording on the way, oldest first.
-      for (final (i, v) in m.versions.skip(1).indexed) Choice(v, Lucide.clock, () => copy(v), hint: 'Edit ${i + 1} · press to copy'),
-    ]);
-  }
+  void _showOriginal(InboxMessage m) => showInboxOriginal(context, _n, m);
 
   /// A message pressed and held: react, reply, copy, see what it said before, translate, or delete it, for this
   /// account or, where the network allows, for everyone (Matt, 2026-11-15: "if possible proxy the archive and delete
-  /// messages too").
-  void _messageMenu(InboxMessage m) {
-    HapticFeedback.mediumImpact();
-    // Deleted at once, nothing asked, with a puff (Matt, 2026-11-15: "Don't ask for confirmation when deleting a message
-    // and show a poof animation when one is deleted").
-    final mine = {for (final r in m.reactions) if (r.mine) r.emoji};
-    showChoices(context, header: _n.canReact && m.state != 'sending'
-        ? InboxReactionRow(
-            choices: _n.reactionChoices,
-            mine: mine,
-            onPick: (emoji) {
-              Navigator.of(context, rootNavigator: true).pop();
-              _react(m, emoji);
-            },
-          )
-        : null, choices: [
-      if (_n.canReply && m.state != 'sending') Choice('Reply', LucideMore.reply, () => _startReply(m)),
-      if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
-      if (m.edited) Choice('Show original', Lucide.clock, () => _showOriginal(m)),
-      // The Translate plugin's lines, while it is on (lib/ui/translated_card.dart).
-      ...translateChoices(context, inboxFacts(_n, widget.chatId, m)),
-      if (_n.canDeleteForEveryone(widget.chatId, m)) Choice('Delete for everyone', Lucide.trash2, () => setState(() => _poofing[m.id] = true), danger: true),
-      Choice(m.mine && _n.canDeleteForEveryone(widget.chatId, m) ? 'Delete for me' : 'Delete', Lucide.trash2, () => setState(() => _poofing[m.id] = false), danger: true),
-    ]);
-  }
+  /// messages too"). Deleted at once, nothing asked, with a puff (Matt, 2026-11-15: "Don't ask for confirmation when
+  /// deleting a message and show a poof animation when one is deleted").
+  void _messageMenu(InboxMessage m) => showInboxMessageMenu(
+        context,
+        _n,
+        widget.chatId,
+        m,
+        // Where the chat has threads a reply goes into the message's thread, opened beside the chat to write it in;
+        // a reply already in one (shown here because its thread's first message is not held) into the thread it is in.
+        onThread: _n.threadsIn(widget.chatId) ? () => _openThread(_rootOf(m), write: true) : null,
+        onReply: () => _startReply(m),
+        onDelete: (forEveryone) => setState(() => _poofing[m.id] = forEveryone),
+      );
 
   /// Messages going in a puff, each with whether it goes for everyone; deleted once it has gone off.
   final Map<String, bool> _poofing = {};
@@ -429,64 +298,61 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
     _n.removeListener(_changed);
     _n.watching = null;
     if (InboxAlerts.showing == '${_n.id}:${widget.chatId}') InboxAlerts.showing = null;
-    _text.removeListener(_typed);
-    _shortcodes.dispose();
-    _text.dispose();
-    _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  /// The message being answered, while a reply is being written (Matt, 2026-11-17: "Id like to be able to reply to
-  /// messages as well as react to telegram and signal messages").
-  InboxMessage? _replying;
 
   /// Puts [emoji] on [m], or takes it off where it is mine already.
-  Future<void> _react(InboxMessage m, String emoji) async {
-    final remove = m.reactions.any((r) => r.mine && r.emoji == emoji);
-    try {
-      await _n.react(widget.chatId, m.id, emoji, remove: remove);
-    } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t react: ${'$e'.replaceFirst(RegExp(r'^(Bad state|StateError|Unsupported operation): '), '')}', tone: GlacierToastTone.danger);
-    }
-  }
+  Future<void> _react(InboxMessage m, String emoji) => inboxReact(context, _n, widget.chatId, m, emoji);
 
-  void _startReply(InboxMessage m) {
-    setState(() => _replying = m);
-    _focus.requestFocus();
-  }
+  // --- threads (lib/inbox/threads.dart; Matt, 2026-12-02: "support threads from other app integrations like slack") ---
 
-  /// Sends what is waiting: the files with the words as their caption, else the words, as a reply where one is being
-  /// written.
-  Future<void> _send() async {
-    final text = _text.text;
-    final replying = _replying;
-    if (_files.isNotEmpty) {
-      if (_sendingFiles) return;
-      final files = List<String>.of(_files);
-      setState(() {
-        _files.clear();
-        _sendingFiles = true;
+  /// The thread open in a panel beside the chat where there is no shell to hold it in its aside, by the message it
+  /// hangs from; and whether it was opened to reply in.
+  InboxMessage? _threadRoot;
+  bool _threadWrite = false;
+
+  /// A thread of this chat in the shell's aside, by the message it hangs from ('' for what they all start with).
+  String _asideId(String root) => inboxThreadAsideId(_n, widget.chatId, root);
+
+  void _besideThread(InboxMessage root, bool write) => setState(() {
+        _threadRoot = root;
+        _threadWrite = write;
       });
-      _text.clear();
-      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network', 'network': _n.id, 'files': files.length});
-      try {
-        await _n.sendFiles(widget.chatId, files, caption: text);
-      } finally {
-        if (mounted) setState(() => _sendingFiles = false);
-      }
-      return;
-    }
-    if (text.trim().isEmpty) return;
-    _text.clear();
-    Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network', 'network': _n.id, 'reply': replying != null});
-    if (replying != null) {
-      setState(() => _replying = null);
-      await _n.reply(widget.chatId, replying.id, text);
-      return;
-    }
-    await _n.send(widget.chatId, text);
+
+  /// The message [m]'s thread hangs from: itself, or for a reply the message it names, as it is held, else as much
+  /// of it as the reply says (its words and who wrote them).
+  InboxMessage _rootOf(InboxMessage m) {
+    final id = m.thread;
+    if (id == null || id.isEmpty || id == m.id) return m;
+    return _n.messagesOf(widget.chatId).where((x) => x.id == id).firstOrNull ??
+        InboxMessage(id: id, text: m.replyText ?? '', date: m.date, mine: false, sender: m.replySender ?? '');
   }
+
+  /// Opens the thread that hangs from [root] (lib/ui/thread_aside.dart): in the aside at the window's end in a wide
+  /// window, in a panel beside the chat where there is no shell, as its page on a phone. [write]: to reply in.
+  void _openThread(InboxMessage root, {bool write = false}) {
+    final title = (_n.chats.where((c) => c.id == widget.chatId).firstOrNull ?? widget.fallback)?.title ?? _n.name;
+    switch (threadPlaceOf(context)) {
+      case ThreadPlace.aside:
+        final taken = AppShell.maybeOf(context)?.openAside(ShellAside(
+              id: _asideId(root.id),
+              builder: (context, close) => InboxThreadPanel(key: const ValueKey('thread-panel'), network: _n, chatId: widget.chatId, root: root, chat: title, write: write, onClose: close),
+            )) ??
+            false;
+        // The shell has nothing to put it beside: in this chat's own panel.
+        if (!taken) _besideThread(root, write);
+      case ThreadPlace.beside:
+        _besideThread(root, write);
+      case ThreadPlace.page:
+        openInboxThread(context, _n, widget.chatId, root, chat: title, write: write);
+    }
+  }
+
+  /// Makes the next message an answer to [m].
+  void _startReply(InboxMessage m) => _composer.currentState?.reply(m);
+
 
   @override
   Widget build(BuildContext context) {
@@ -496,7 +362,14 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
       listenable: _n,
       builder: (context, _) {
         final chat = _n.chats.where((c) => c.id == widget.chatId).firstOrNull ?? widget.fallback;
-        final list = _n.shownMessages(widget.chatId).reversed.toList();
+        // The chat's own messages, newest first: a thread's replies are in its thread, with a line under the message
+        // it hangs from (lib/inbox/threads.dart). Every message, where the network keeps no threads.
+        final threads = InboxThreads.of(_n.shownMessages(widget.chatId));
+        final list = threads.timeline.reversed.toList();
+        // The thread open beside the chat, by the message it hangs from: in the shell's aside, or in the chat's own
+        // panel where there is no shell.
+        final inAside = AppShell.asideOf(this.context);
+        final openThreadId = inAside != null && inAside.startsWith(_asideId('')) ? inAside.substring(_asideId('').length) : _threadRoot?.id;
         if (!_newFound && list.isNotEmpty) {
           _newFound = true;
           _firstNewId = _findFirstNew(list);
@@ -520,7 +393,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                     showPersonBlock(context, BlockTarget.network(_n, widget.chatId, chat.title));
                   }
                 : null;
-        return WindowTitle(name: chat?.title ?? _n.name, child: GhostPage(
+        final page = WindowTitle(name: chat?.title ?? _n.name, child: GhostPage(
           title: chat?.title ?? _n.name,
           // Laid out as a conversation of texts' header is (lib/ui/thread.dart): the face, the name, a line under it;
           // the network's logo on the face's corner is the one difference (Matt, 2026-11-15: "Use the same header
@@ -573,114 +446,8 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                   child: Text(_n.error!, style: pageText(t, t.fontSize('xs'), color: t.danger)),
                 ),
               // The same box as a conversation of texts (lib/ui/composer_box.dart; Matt, 2026-11-15: "Also use the same
-              // composer for telegram"): words alone here, so no + or microphone, and Send at its end.
-              Builder(builder: (context) {
-                final style = composerTextStyle(t);
-                final strut = composerStrutStyle(t);
-                final enterSends = app.enterSends;
-                // Laid out as a conversation of texts is (Matt, 2026-11-15: "The compose window should also use the exact same
-                // layout as messages"): + at its start, the microphone while it is empty, Send once there is something.
-                final files = _n.canSendFiles;
-                final canSend = (_text.text.trim().isNotEmpty || _files.isNotEmpty) && !_sendingFiles;
-                // The phone's microphone, or a computer's own (GMFB-32).
-                final voice = files && Sms.canRecordVoice;
-                if (_recording != null) {
-                  return VoiceRecorder(limit: _recording!, onDiscard: _discardVoice, onSend: _sendVoice, note: VoiceChanger.instance.note, carrier: false);
-                }
-                // The same buttons in the same places as every other conversation (lib/ui/composer_box.dart), each
-                // greyed out where this network can't do it.
-                final ScheduleTarget schedule = (kind: 'inbox', target: '${_n.id}:${widget.chatId}', who: chat?.title ?? _n.name);
-                final buttons = composerButtons(
-                  t,
-                  hasSomething: _text.text.isNotEmpty || _files.isNotEmpty,
-                  onAttach: files && _files.length < 10 ? _attach : null,
-                  onSticker: files && _files.isEmpty && !_sendingFiles ? _sticker : null,
-                  onRecord: voice && _files.isEmpty ? _record : null,
-                  onSend: canSend ? _send : null,
-                  emoji: Sms.remote,
-                  // The app's own picker (lib/ui/emoji_picker.dart), into the box where the cursor is.
-                  onEmoji: () async {
-                    await showEmojiPicker(context, onPick: (e) => insertEmoji(_text, e));
-                    if (mounted) _focus.requestFocus();
-                  },
-                  // Send later (lib/ui/schedule_ui.dart): words alone, as a new message in this chat.
-                  onSendMenu: () {
-                    if (_files.isNotEmpty) {
-                      toast(context, 'Files can\'t be scheduled yet. Send them now, or schedule the words alone.');
-                      return;
-                    }
-                    openSendMenu(context, to: schedule, text: _text.text, onScheduled: () {
-                      _text.clear();
-                      setState(() => _replying = null);
-                    });
-                  },
-                );
-                return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (_replying != null)
-                    InboxReplyBar(
-                      to: _replying!.mine ? 'yourself' : (_replying!.sender.isNotEmpty ? _replying!.sender : (chat?.title ?? _n.name)),
-                      text: _replying!.text.isNotEmpty ? _replying!.text : (_replying!.media.isNotEmpty ? 'A picture or file' : ''),
-                      onClose: () => setState(() => _replying = null),
-                    ),
-                  EmojiSuggestions(suggester: _shortcodes),
-                  if (_files.isNotEmpty) _FilesStrip(files: _files, onRemove: (f) => setState(() => _files.remove(f))),
-                  ScheduledStrip(to: schedule),
-                  ComposerBox(carriesUpdate: true, 
-                  typing: _text.text.isNotEmpty,
-                  plus: buttons.plus,
-                  ends: buttons.ends,
-                  below: buttons.below,
-                  // A finger down and up close by, as a conversation of texts reads it (lib/ui/thread.dart): a tap
-                  // gesture here loses to the field's own, so a press on a field with focus would ask for nothing.
-                  field: Listener(
-                    behavior: HitTestBehavior.translucent,
-                    onPointerDown: (e) => _fieldDown = e.position,
-                    onPointerUp: (e) {
-                      final down = _fieldDown;
-                      _fieldDown = null;
-                      if (down != null && (e.position - down).distance < 18) _keys();
-                    },
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: t.lenOf('2.25rem')),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: t.lenOf('0.3rem')),
-                          child: Stack(children: [
-                            if (_text.text.isEmpty)
-                              IgnorePointer(child: Text('Message on ${_n.name}', style: style.copyWith(color: composerTokens(t).color('app-ink-3')), strutStyle: strut, textHeightBehavior: composerLeading)),
-                            // A picture pasted on a computer goes with the message, as one added with + does
-                            // (lib/ui/paste_images.dart; Matt, 2026-11-20: "pasting a screenshot into the compose bar
-                            // isn't adding attachements").
-                            PasteImages(
-                              focusNode: _focus,
-                              enabled: files && _files.length < 10,
-                              onImage: _pasted,
-                              child: EditableText(
-                              key: _field,
-                              controller: _text,
-                              focusNode: _focus,
-                              style: style,
-                              strutStyle: strut,
-                              textHeightBehavior: composerLeading,
-                              cursorColor: composerTokens(t).color('app-ink'),
-                              backgroundCursorColor: composerTokens(t).color('app-ink-3'),
-                              minLines: 1,
-                              maxLines: 6,
-                              keyboardType: enterSends ? TextInputType.text : TextInputType.multiline,
-                              textInputAction: enterSends ? TextInputAction.send : TextInputAction.newline,
-                              onSubmitted: (_) => _send(),
-                              onEditingComplete: enterSends ? () {} : null,
-                              textCapitalization: TextCapitalization.sentences,
-                            )),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                ]);
-              }),
+              // composer for telegram"), and a thread's too ([InboxComposer]).
+              InboxComposer(key: _composer, network: _n, chatId: widget.chatId, title: chat?.title ?? _n.name),
             ]),
           ),
           body: list.isEmpty && !_asked && _n.state == InboxState.ready
@@ -700,7 +467,9 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                   // map's foot and took the presses meant for its lowest lines.
                   inset: isDialup(context) ? const EdgeInsets.only(right: 14, bottom: 12) : EdgeInsets.only(right: ChatRail.gutter, bottom: t.space(3)),
                   child: isDialup(context)
-              ? _transcript(chat, list)
+              // Dial-Up's transcript has no thread lines yet: every message is written in it, a thread's replies
+              // among them quoting what they answer, so nothing said is out of sight.
+              ? _transcript(chat, threads.any ? _n.shownMessages(widget.chatId).reversed.toList() : list)
               // The chat's map in the gutter at its right (lib/ui/chat_rail.dart).
               : ChatRail(
                   controller: _scroll,
@@ -754,25 +523,45 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                           padding: EdgeInsets.symmetric(horizontal: t.space(6), vertical: t.space(1) + 2),
                           child: Text(m.text, textAlign: TextAlign.center, style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink-3'))),
                         )
-                      else
+                      else ...[
                       Poof(
                         key: ValueKey('poof-${m.id}'),
                         gone: _poofing.containsKey(m.id),
                         side: m.mine && !group ? AxisDirection.right : AxisDirection.left,
                         onDone: () => _n.deleteMessage(widget.chatId, m.id, forEveryone: _poofing.remove(m.id) ?? false),
                         child: group
-                            ? _InboxLine(key: ValueKey(m.id), network: _n, chatId: widget.chatId, message: m, first: newRun, myId: myId, onMenu: () => _messageMenu(m), onReact: (emoji) => _react(m, emoji), onEditedTap: () => _showOriginal(m))
+                            ? InboxLine(key: ValueKey(m.id), network: _n, chatId: widget.chatId, message: m, first: newRun, myId: myId, onMenu: () => _messageMenu(m), onReact: (emoji) => _react(m, emoji), onEditedTap: () => _showOriginal(m))
                             : GestureDetector(
                         onLongPress: () => _messageMenu(m),
                         onSecondaryTap: () => _messageMenu(m),
                         child: _InboxBubble(key: ValueKey(m.id), network: _n, chatId: widget.chatId, message: m, first: firstOfRun, last: lastOfRun, mineBg: mineBg, mineInk: mineInk, onReactionsTap: () => _messageMenu(m), onEditedTap: () => _showOriginal(m)),
                       )),
+                      // Its thread's line under it, where it has one: under a line's words, or at a bubble's side.
+                      if (threads.lineOf(m.id) case final thread?)
+                        ThreadLine(
+                          key: ValueKey('thread-line-${m.id}'),
+                          count: thread.count,
+                          who: _nameIn(thread.last, unnamed: group ? null : chat?.title),
+                          at: thread.last.date,
+                          indent: group ? t.lenOf('1.75rem') + t.space(2) + t.space(3) : 0,
+                          end: !group && m.mine,
+                          open: openThreadId == m.id,
+                          onOpen: () => _openThread(m),
+                        ),
+                      ],
                     ]);
                   },
                 ),
                 ),
                 ),
         ));
+        // A thread open beside the chat where there is no shell to hold it in its aside (a test of this screen).
+        final root = _threadRoot;
+        if (root == null || threadPlaceOf(this.context) == ThreadPlace.page) return page;
+        return BesideThread(
+          chat: page,
+          panel: InboxThreadPanel(key: const ValueKey('thread-panel'), network: _n, chatId: widget.chatId, root: root, chat: chat?.title ?? _n.name, write: _threadWrite, onClose: () => setState(() => _threadRoot = null)),
+        );
       },
     );
   }
@@ -844,6 +633,73 @@ extension on _InboxChatScreenState {
   }
 }
 
+/// What an edited message said before: the original, and any wording between it and now, each copied with a press.
+/// Edited before this device saw it, there is nothing to show: the network keeps no earlier words.
+void showInboxOriginal(BuildContext context, InboxNetwork network, InboxMessage m) {
+  if (m.versions.isEmpty) {
+    showChoices(context, title: 'Edited before Uplink saw it. ${network.name} doesn\'t keep what it said first.', choices: const []);
+    return;
+  }
+  void copy(String text) {
+    Clipboard.setData(ClipboardData(text: text));
+    toast(context, 'Copied');
+  }
+
+  showChoices(context, title: 'First sent as:\n${m.original}', choices: [
+    Choice('Copy original', Lucide.copy, () => copy(m.original!)),
+    // Edited more than once: each wording on the way, oldest first.
+    for (final (i, v) in m.versions.skip(1).indexed) Choice(v, Lucide.clock, () => copy(v), hint: 'Edit ${i + 1} · press to copy'),
+  ]);
+}
+
+/// Puts [emoji] on [m], or takes it off where it is this account's already; says why where the network refuses.
+Future<void> inboxReact(BuildContext context, InboxNetwork network, String chatId, InboxMessage m, String emoji) async {
+  final remove = m.reactions.any((r) => r.mine && r.emoji == emoji);
+  try {
+    await network.react(chatId, m.id, emoji, remove: remove);
+  } catch (e) {
+    if (context.mounted) toast(context, 'Couldn\'t react: ${'$e'.replaceFirst(RegExp(r'^(Bad state|StateError|Unsupported operation): '), '')}', tone: GlacierToastTone.danger);
+  }
+}
+
+/// A message of a chat on another network pressed and held, in the chat or in a thread's view: react, reply, copy,
+/// see what it said before, translate, or delete it. [onThread] where a reply goes into the message's thread (the
+/// chat has threads: Slack's, Google Chat's), in place of [onReply], a reply that quotes; neither where the network
+/// takes no replies. [onDelete] is told whether it goes for everyone.
+void showInboxMessageMenu(
+  BuildContext context,
+  InboxNetwork network,
+  String chatId,
+  InboxMessage m, {
+  VoidCallback? onThread,
+  VoidCallback? onReply,
+  required ValueChanged<bool> onDelete,
+}) {
+  HapticFeedback.mediumImpact();
+  final mine = {for (final r in m.reactions) if (r.mine) r.emoji};
+  final sent = m.state != 'sending';
+  showChoices(context, header: network.canReact && sent
+      ? InboxReactionRow(
+          choices: network.reactionChoices,
+          mine: mine,
+          onPick: (emoji) {
+            Navigator.of(context, rootNavigator: true).pop();
+            inboxReact(context, network, chatId, m, emoji);
+          },
+        )
+      : null, choices: [
+    // A reply and a thread are one thing on some networks (Slack), which then offer the thread alone.
+    if (network.canReply && sent && onReply != null && (onThread == null || !network.replyIsThread)) Choice('Reply', LucideMore.reply, onReply),
+    if (onThread != null && sent) Choice('Reply in thread', Lucide.messageSquare, onThread),
+    if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
+    if (m.edited) Choice('Show original', Lucide.clock, () => showInboxOriginal(context, network, m)),
+    // The Translate plugin's lines, while it is on (lib/ui/translated_card.dart).
+    ...translateChoices(context, inboxFacts(network, chatId, m)),
+    if (network.canDeleteForEveryone(chatId, m)) Choice('Delete for everyone', Lucide.trash2, () => onDelete(true), danger: true),
+    Choice(m.mine && network.canDeleteForEveryone(chatId, m) ? 'Delete for me' : 'Delete', Lucide.trash2, () => onDelete(false), danger: true),
+  ]);
+}
+
 /// The Link previews plugin's cards for the links in [text] (lib/plugins/embeds.dart), while it is on: two at most.
 List<Widget> _linkCards(BuildContext context, String text) {
   if (text.isEmpty) return const [];
@@ -870,7 +726,7 @@ MessageFacts? inboxFacts(InboxNetwork network, String chatId, InboxMessage m) {
 String _whoOf(InboxMessage m) => m.mine ? 'me' : (m.senderId.isNotEmpty ? m.senderId : m.sender);
 
 /// Who wrote [m] in a group, as its line says it: "You" for yourself, as in a circle.
-String _nameIn(InboxMessage m) => m.mine ? 'You' : (m.sender.isEmpty ? 'Someone' : m.sender);
+String _nameIn(InboxMessage m, {String? unnamed}) => m.mine ? 'You' : (m.sender.isEmpty ? (unnamed ?? 'Someone') : m.sender);
 
 /// Someone's face in a group on another network: the picture the network has of them, else their initials on their
 /// colour. Your own is the network's picture of you where it is held, else your profile's, as in a circle.
@@ -933,8 +789,16 @@ List<Mention> _mentionsIn(InboxMessage m, String text) => text == m.text && m.me
 
 /// One message of a group on another network, as a channel's line: the same line a circle's chat is drawn with
 /// (lib/ui/flat_line.dart), with what a network's message has in it.
-class _InboxLine extends StatelessWidget {
-  const _InboxLine({super.key, required this.network, required this.chatId, required this.message, required this.first, required this.myId, required this.onMenu, required this.onReact, required this.onEditedTap});
+class InboxLine extends StatelessWidget {
+  const InboxLine({super.key, required this.network, required this.chatId, required this.message, required this.first, required this.myId, required this.onMenu, required this.onReact, required this.onEditedTap, this.inThread = false, this.unnamed});
+
+  /// What someone the network gives no name is called: the chat's name, in a chat with one person (a thread's view
+  /// draws lines there too); "Someone" where not given.
+  final String? unnamed;
+
+  /// Drawn in its thread's own view (lib/ui/inbox_thread.dart): the quote of the message the thread hangs from is left
+  /// out, the message being at the view's top.
+  final bool inThread;
   final InboxNetwork network;
   final String chatId;
   final InboxMessage message;
@@ -970,7 +834,7 @@ class _InboxLine extends StatelessWidget {
     final m = message;
     final going = m.state == 'sending', failed = m.state == 'failed';
     final react = network.canReact && !going && !failed;
-    final name = _nameIn(m);
+    final name = _nameIn(m, unnamed: unnamed);
     // A card where the network says something of its people (InboxNetwork.hasProfiles); elsewhere a press does nothing.
     final who = m.mine || m.senderId.isEmpty || !network.hasProfiles ? null : ProfileSubject.on(network, id: m.senderId, name: m.sender);
     return FlatLine(
@@ -1005,7 +869,7 @@ class _InboxLine extends StatelessWidget {
     final edited = m.edited ? editedMark(style, ink, key: ValueKey('edited-${m.id}'), onTap: onEditedTap) : null;
     final quoted = (m.replyText ?? '').trim();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      if (m.replyTo != null)
+      if (m.replyTo != null && !(inThread && m.replyTo == m.thread))
         Padding(
           padding: EdgeInsets.only(bottom: t.space(1)),
           child: FlatQuote(key: ValueKey('inbox-quote-${m.id}'), who: m.replySender ?? '', text: quoted.isEmpty ? 'A message' : quoted, ink: ink),
@@ -2020,6 +1884,351 @@ class InboxReplyBar extends StatelessWidget {
         ),
         IconTap(icon: Lucide.x, label: 'Stop replying', size: 18, onPressed: onClose),
       ]),
+    );
+  }
+}
+
+/// A network chat's composer: the box it is written in, with every conversation's buttons in their places
+/// (lib/ui/composer_box.dart), each greyed out where the network can't do it: files, stickers, emoji, a voice message,
+/// the message being answered. A thread's replies are written in the same one ([thread]; lib/ui/inbox_thread.dart;
+/// Matt, 2026-12-02: "the threads compose should use the same one as the main chat not this custom one"): its words
+/// go into the thread on the network, and what a network sends only to the chat itself (files, a sticker, a voice
+/// message, a message for later) is greyed out or left off there.
+class InboxComposer extends StatefulWidget {
+  const InboxComposer({super.key, required this.network, required this.chatId, required this.title, this.thread, this.write = false});
+  final InboxNetwork network;
+  final String chatId;
+
+  /// The chat's name: who a reply to a nameless message is to, and who a message kept for later is for.
+  final String title;
+
+  /// The message whose thread this writes in, by its id; null for the chat's own.
+  final String? thread;
+
+  /// Opened to write in: the box takes the typing at once.
+  final bool write;
+
+  @override
+  State<InboxComposer> createState() => InboxComposerState();
+}
+
+class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserver {
+  final _text = TextEditingController();
+  InboxNetwork get _n => widget.network;
+
+  /// The emoji a ":jo" being written finds, over the box, and a whole ":joy:" put in as 😂 (lib/ui/emoji_suggestions.dart;
+  /// GMFB-22, Matt, Mac 0.12.6: "typing :joy: or something should expand the emoji to the joy emoji and auto suggest
+  /// with a popup"). Its list has the keys first while it is open, so Enter there picks rather than sends.
+  late final EmojiShortcodeSuggester _shortcodes;
+  late final _focus = FocusNode(onKeyEvent: (node, e) => _shortcodes.key(e) ?? KeyEventResult.ignored);
+  final _field = GlobalKey<EditableTextState>();
+  Offset? _fieldDown;
+
+  @override
+  void initState() {
+    super.initState();
+    // The composer lays itself out by whether there are words (lib/ui/composer_box.dart).
+    _text.addListener(_typed);
+    _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.write) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _text.removeListener(_typed);
+    _shortcodes.dispose();
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Back in the app with the cursor still in the field: the keys come back with it, as a conversation of texts does
+  /// (lib/ui/thread.dart). Android hides the keyboard on leaving but the field keeps its focus, and asking for focus it
+  /// already has does nothing (Matt, 2026-11-16: "Tabbing out and into thr app doesnt clear the focus on the signal
+  /// convo so the keyboard can't be toggled open").
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _focus.hasFocus) WidgetsBinding.instance.addPostFrameCallback((_) => _field.currentState?.requestKeyboard());
+  }
+
+  /// Makes the next message an answer to [m], shown over the box (the chat's menu, or a slide on the message).
+  void reply(InboxMessage m) => _startReply(m);
+
+  /// A press on the field: focus, and the keyboard asked for even where the field has focus already.
+  void _keys() {
+    _focus.requestFocus();
+    _field.currentState?.requestKeyboard();
+  }
+  bool _wasTyping = false;
+
+  /// Files to go with the next message, by their paths on this device (Matt, 2026-11-15: "Is it possible to send and
+  /// receive attachments through telegram too?"), and the voice message being recorded: its most seconds.
+  final List<String> _files = [];
+  int? _recording;
+  bool _sendingFiles = false;
+
+  /// A sticker, sent as the picture it is (Matt, 2026-11-17: "Make sure we support the same functionality for each of
+  /// them as well"): the app's own sticker, copied out and sent as a file, as Telegram and Signal take any picture.
+  Future<void> _sticker() async {
+    final asset = await pickSticker(context);
+    if (asset == null || !mounted) return;
+    HapticFeedback.lightImpact();
+    try {
+      final data = await rootBundle.load(asset);
+      final dir = await Directory.systemTemp.createTemp('ghost-sticker');
+      final file = File('${dir.path}/${asset.split('/').last}');
+      await file.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      await _n.sendFiles(widget.chatId, [file.path], sticker: true);
+    } catch (e) {
+      if (mounted) toast(context, 'Couldn\'t send the sticker: $e', tone: GlacierToastTone.danger);
+    }
+  }
+
+  /// A picture pasted into the field (PasteImages), kept as one added with + is.
+  Future<void> _pasted(String path) async {
+    try {
+      final kept = await Sms.instance.cacheCopy(path);
+      if (mounted && _files.length < 10) setState(() => _files.add(kept));
+    } catch (e) {
+      if (mounted) toast(context, 'Couldn\'t add that picture: $e', tone: GlacierToastTone.danger);
+    }
+  }
+
+  /// Files picked with +: each copied into the app's cache, ten waiting at most.
+  Future<void> _attach() async {
+    final picked = await Sms.instance.pickFiles();
+    for (final p in picked.take(10 - _files.length)) {
+      try {
+        final path = await Sms.instance.cacheCopy(p);
+        if (mounted) setState(() => _files.add(path));
+      } catch (e) {
+        if (mounted) toast(context, 'Couldn\'t add that file: $e', tone: GlacierToastTone.danger);
+      }
+    }
+  }
+
+  /// Starts a voice message; [_recording] then holds the most seconds it may run.
+  Future<void> _record() async {
+    try {
+      final limit = await Sms.instance.startVoice(file: true);
+      if (!mounted) return;
+      if (limit == null) {
+        toast(context, micRefusedWords(), tone: GlacierToastTone.danger);
+        return;
+      }
+      HapticFeedback.lightImpact();
+      setState(() => _recording = limit);
+    } catch (e) {
+      if (mounted) toast(context, voiceProblem(e), tone: GlacierToastTone.danger);
+    }
+  }
+
+  Future<void> _sendVoice() async {
+    setState(() => _recording = null);
+    try {
+      // In another voice, where Voice changer is on (lib/voice/voice_changer.dart): never as it was, should that fail.
+      final changing = VoiceChanger.instance.active;
+      if (changing && mounted) toast(context, 'Changing your voice…');
+      final path = await VoiceChanger.instance.forSending(await Sms.instance.finishVoice());
+      await _n.sendFiles(widget.chatId, [path], voice: true);
+    } catch (e) {
+      if (mounted) toast(context, 'Couldn\'t send the voice message: ${voiceProblem(e)}', tone: GlacierToastTone.danger);
+    }
+  }
+
+  void _discardVoice() {
+    Sms.instance.cancelVoice().catchError((_) {});
+    setState(() => _recording = null);
+  }
+  void _typed() {
+    final typing = _text.text.isNotEmpty;
+    if (typing != _wasTyping && mounted) setState(() => _wasTyping = typing);
+  }
+
+  /// The message being answered, while a reply is being written (Matt, 2026-11-17: "Id like to be able to reply to
+  /// messages as well as react to telegram and signal messages").
+  InboxMessage? _replying;
+
+  void _startReply(InboxMessage m) {
+    setState(() => _replying = m);
+    _focus.requestFocus();
+  }
+
+  /// Sends what is waiting: the files with the words as their caption, else the words, as a reply where one is being
+  /// written.
+  Future<void> _send() async {
+    final text = _text.text;
+    final replying = _replying;
+    if (_files.isNotEmpty) {
+      if (_sendingFiles) return;
+      final files = List<String>.of(_files);
+      setState(() {
+        _files.clear();
+        _sendingFiles = true;
+      });
+      _text.clear();
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network', 'network': _n.id, 'files': files.length});
+      try {
+        await _n.sendFiles(widget.chatId, files, caption: text);
+      } finally {
+        if (mounted) setState(() => _sendingFiles = false);
+      }
+      return;
+    }
+    if (text.trim().isEmpty) return;
+    final thread = widget.thread;
+    if (thread != null) {
+      // Into the thread, on the network itself. Kept in the box where the network refuses them, with its reason said.
+      if (_sendingFiles) return;
+      _text.clear();
+      setState(() => _sendingFiles = true);
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network_thread', 'network': _n.id});
+      try {
+        await _n.replyInThread(widget.chatId, thread, text);
+      } catch (e) {
+        if (mounted) {
+          if (_text.text.isEmpty) _text.text = text;
+          toast(context, 'Couldn\'t send: ${'$e'.replaceFirst(RegExp(r'^(Bad state|StateError|Unsupported operation|Exception): '), '')}', tone: GlacierToastTone.danger);
+        }
+      } finally {
+        if (mounted) setState(() => _sendingFiles = false);
+      }
+      return;
+    }
+    _text.clear();
+    Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network', 'network': _n.id, 'reply': replying != null});
+    if (replying != null) {
+      setState(() => _replying = null);
+      await _n.reply(widget.chatId, replying.id, text);
+      return;
+    }
+    await _n.send(widget.chatId, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final app = AppState.of(context);
+    return ListenableBuilder(
+      listenable: _n,
+      builder: (context, _) {
+        final style = composerTextStyle(t);
+        final strut = composerStrutStyle(t);
+        final enterSends = app.enterSends;
+        // Laid out as a conversation of texts is (Matt, 2026-11-15: "The compose window should also use the exact same
+        // layout as messages"): + at its start, the microphone while it is empty, Send once there is something.
+        // Into a thread a network takes words alone here (InboxNetwork.replyInThread): its files, stickers and voice
+        // messages are greyed out there, as they are wherever a network can't send them.
+        final files = _n.canSendFiles && widget.thread == null;
+        final canSend = (_text.text.trim().isNotEmpty || _files.isNotEmpty) && !_sendingFiles;
+        // The phone's microphone, or a computer's own (GMFB-32).
+        final voice = files && Sms.canRecordVoice;
+        if (_recording != null) {
+          return VoiceRecorder(limit: _recording!, onDiscard: _discardVoice, onSend: _sendVoice, note: VoiceChanger.instance.note, carrier: false);
+        }
+        // The same buttons in the same places as every other conversation (lib/ui/composer_box.dart), each
+        // greyed out where this network can't do it.
+        final ScheduleTarget schedule = (kind: 'inbox', target: '${_n.id}:${widget.chatId}', who: widget.title);
+        final buttons = composerButtons(
+          t,
+          hasSomething: _text.text.isNotEmpty || _files.isNotEmpty,
+          onAttach: files && _files.length < 10 ? _attach : null,
+          onSticker: files && _files.isEmpty && !_sendingFiles ? _sticker : null,
+          onRecord: voice && _files.isEmpty ? _record : null,
+          onSend: canSend ? _send : null,
+          emoji: Sms.remote,
+          // The app's own picker (lib/ui/emoji_picker.dart), into the box where the cursor is.
+          onEmoji: () async {
+            await showEmojiPicker(context, onPick: (e) => insertEmoji(_text, e));
+            if (mounted) _focus.requestFocus();
+          },
+          // Send later (lib/ui/schedule_ui.dart): words alone, as a new message in this chat.
+          // To the chat itself only: a message kept for later is sent as one of the chat's, in no thread.
+          onSendMenu: widget.thread != null ? null : () {
+            if (_files.isNotEmpty) {
+              toast(context, 'Files can\'t be scheduled yet. Send them now, or schedule the words alone.');
+              return;
+            }
+            openSendMenu(context, to: schedule, text: _text.text, onScheduled: () {
+              _text.clear();
+              setState(() => _replying = null);
+            });
+          },
+        );
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_replying != null)
+            InboxReplyBar(
+              to: _replying!.mine ? 'yourself' : (_replying!.sender.isNotEmpty ? _replying!.sender : (widget.title)),
+              text: _replying!.text.isNotEmpty ? _replying!.text : (_replying!.media.isNotEmpty ? 'A picture or file' : ''),
+              onClose: () => setState(() => _replying = null),
+            ),
+          EmojiSuggestions(suggester: _shortcodes),
+          if (_files.isNotEmpty) _FilesStrip(files: _files, onRemove: (f) => setState(() => _files.remove(f))),
+          if (widget.thread == null) ScheduledStrip(to: schedule),
+          ComposerBox(
+          // A newer Uplink is told over the chat's own box, once (UpdateTab), not over its thread's beside it.
+          carriesUpdate: widget.thread == null,
+          typing: _text.text.isNotEmpty,
+          plus: buttons.plus,
+          ends: buttons.ends,
+          below: buttons.below,
+          // A finger down and up close by, as a conversation of texts reads it (lib/ui/thread.dart): a tap
+          // gesture here loses to the field's own, so a press on a field with focus would ask for nothing.
+          field: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (e) => _fieldDown = e.position,
+            onPointerUp: (e) {
+              final down = _fieldDown;
+              _fieldDown = null;
+              if (down != null && (e.position - down).distance < 18) _keys();
+            },
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: t.lenOf('2.25rem')),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: t.lenOf('0.3rem')),
+                  child: Stack(children: [
+                    if (_text.text.isEmpty)
+                      IgnorePointer(child: Text(widget.thread != null ? 'Reply in thread' : 'Message on ${_n.name}', style: style.copyWith(color: composerTokens(t).color('app-ink-3')), strutStyle: strut, textHeightBehavior: composerLeading)),
+                    // A picture pasted on a computer goes with the message, as one added with + does
+                    // (lib/ui/paste_images.dart; Matt, 2026-11-20: "pasting a screenshot into the compose bar
+                    // isn't adding attachements").
+                    PasteImages(
+                      focusNode: _focus,
+                      enabled: files && _files.length < 10,
+                      onImage: _pasted,
+                      child: EditableText(
+                      key: _field,
+                      controller: _text,
+                      focusNode: _focus,
+                      style: style,
+                      strutStyle: strut,
+                      textHeightBehavior: composerLeading,
+                      cursorColor: composerTokens(t).color('app-ink'),
+                      backgroundCursorColor: composerTokens(t).color('app-ink-3'),
+                      minLines: 1,
+                      maxLines: 6,
+                      keyboardType: enterSends ? TextInputType.text : TextInputType.multiline,
+                      textInputAction: enterSends ? TextInputAction.send : TextInputAction.newline,
+                      onSubmitted: (_) => _send(),
+                      onEditingComplete: enterSends ? () {} : null,
+                      textCapitalization: TextCapitalization.sentences,
+                    )),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+        ]);
+      },
     );
   }
 }

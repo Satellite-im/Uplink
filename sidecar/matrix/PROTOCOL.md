@@ -23,7 +23,7 @@ Every request has `id` (a number the app picks) and `op`. Each is answered by on
 | `verify_recovery_key` | `key` (the recovery key, Element's Security Key: "EsT… …") | `{"verified": true, "backup_version": "<version>" or null, "backup_error": "<words>" (where the backup could not be had)}`. Unlocks secret storage, signs this device with the account's cross-signing keys, and restores the server-side key backup |
 | `rooms` | | `[room, …]`, the newest first (a room is below) |
 | `messages` | `room`, optional `from` (the `end` an earlier answer gave, for older ones), `limit` (default 30, at most 100) | `{"messages": [message, …] (newest first), "reactions": [reaction, …], "end": "<token for older>"}`; each encrypted one decrypted where this device has its key |
-| `send` | `room`, `text`, optional `reply_to` (an event id) | `{"id": "$event"}` |
+| `send` | `room`, `text`, optional `reply_to` (an event id), optional `thread` (the event a thread hangs from: the message goes in that thread, and `reply_to` then names the thread's newest message, for a client that shows no threads; the thread's first where it is left out) | `{"id": "$event"}` |
 | `send_media` | `room`, `path`, `mime`, `name`, optional `text` (the caption) | `{"id": "$event", "media": media}`; encrypted before upload in an encrypted room |
 | `read` | `room`, `event` (the last event read) | `null`: the read receipt and read marker sent, and the room's unread count cleared |
 | `react` | `room`, `event`, `emoji` | `{"id": "$reaction"}`. Taking a reaction off is `redact` on that id |
@@ -40,8 +40,11 @@ message>}`. The title is the room's name, else its alias, else the other person'
 
 A **message**: `{"room", "id": "$event", "from": "@user:server", "name": "<their display name in the room>", "mine":
 bool, "ts": <ms>, "text": "…", "kind": "m.text" | "m.emote" | "m.notice" | "m.image" | …, "media": [media, …],
-"reply_to": "$event" (optional), "replaces": "$event" (optional: an edit, whose `text` is the message's new words),
-"undecryptable": true (optional: encrypted, and no key here yet)}`. Reply fallbacks ("> <@who> …") are taken out.
+"reply_to": "$event" (optional), "thread": "$event" (optional: the message whose thread this one is in),
+"replaces": "$event" (optional: an edit, whose `text` is the message's new words),
+"undecryptable": true (optional: encrypted, and no key here yet)}`. Reply fallbacks ("> <@who> …") are taken out, and
+so is the `reply_to` a thread message carries only for clients that show no threads (`is_falling_back`); an edit says
+no `thread` of its own (it is the replaced message's).
 
 A **media**: `{"mxc": "mxc://…", "file": {…} or null (the key, in an encrypted room), "mime", "name", "size",
 "width", "height", "duration"}`.

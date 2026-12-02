@@ -146,13 +146,14 @@ String typingWords(List<String> names) => switch (names.length) {
 
 /// The line above a chat's compose bar: who is typing in [chat], with three dots that rise in turn, at its start;
 /// and [trailing] (a space's "Writing as") at its start while nobody is, sliding to its end while someone is and back
-/// once they stop. Takes no room where there is neither.
+/// once they stop. Takes no room where there is neither. [me], where given, is left out: seeing oneself typing is not.
 class TypingLine extends StatelessWidget {
-  const TypingLine({super.key, required this.chat, required this.nameOf, this.trailing, this.typing});
+  const TypingLine({super.key, required this.chat, required this.nameOf, this.trailing, this.typing, this.me});
 
   final String chat;
   final String Function(String id) nameOf;
   final Widget? trailing;
+  final String? me;
 
   /// Who is typing, for a test; [Typing.instance] otherwise.
   final Typing? typing;
@@ -166,7 +167,7 @@ class TypingLine extends StatelessWidget {
     return ListenableBuilder(
       listenable: source,
       builder: (context, _) {
-        final ids = source.inChat(chat);
+        final ids = [for (final id in source.inChat(chat)) if (id != me) id];
         final on = ids.isNotEmpty;
         final words = typingWords([for (final id in ids) nameOf(id)]);
         final style = pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'));

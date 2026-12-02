@@ -99,6 +99,24 @@ void main() {
     typing.clear();
   });
 
+  testWidgets('the line leaves out your own id, so you never see yourself typing', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    final typing = Typing();
+    const chat = 'room:dss';
+    const me = 'my-id';
+    await h.shoot(tester, GhostPage(title: 'Ship', body: Align(alignment: Alignment.bottomCenter, child: TypingLine(chat: chat, typing: typing, me: me, nameOf: (id) => id == me ? 'You' : 'Maya'))), 'typing-me');
+    typing.heard(chat, me, on: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('You is typing…'), findsNothing, reason: 'your own typing is not shown');
+    expect(tester.getSize(find.byType(TypingLine)).height, 0);
+    typing.heard(chat, 'other', on: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Maya is typing…'), findsOneWidget, reason: 'someone else still shows');
+    typing.clear();
+  });
+
   testWidgets('with nothing beside it and nobody typing, the line takes no room', (tester) async {
     final h = await SpaceHarness.load(tester);
     // The test's own clock, which its pumps move on.
