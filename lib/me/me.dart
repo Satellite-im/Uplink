@@ -1015,8 +1015,18 @@ class Me extends ChangeNotifier {
 
   /// Claims [name] for this install. Throws [MeError] where it is taken or the server cannot be reached.
   Future<void> claimUsername(String name) async {
-    final got = await _ask({'dir': 'claim', 'name': tidyHandle(name)}, 'claim');
-    if (got['ok'] != true) throw MeError(got['err'] == 'taken' ? '@${tidyHandle(name)} is taken.' : 'That username can\'t be used.');
+    final Map<String, dynamic> got;
+    try {
+      got = await _ask({'dir': 'claim', 'name': tidyHandle(name)}, 'claim');
+    } catch (_) {
+      // Why a username was not had is said (never the name): taken, refused, or the server not reached.
+      Analytics.instance.capture(UsageEvent.usernameRefused, {'reason': 'unreachable'});
+      rethrow;
+    }
+    if (got['ok'] != true) {
+      Analytics.instance.capture(UsageEvent.usernameRefused, {'reason': got['err'] == 'taken' ? 'taken' : 'refused'});
+      throw MeError(got['err'] == 'taken' ? '@${tidyHandle(name)} is taken.' : 'That username can\'t be used.');
+    }
     _app?.set('me_username', tidyHandle(name));
     Analytics.instance.capture(UsageEvent.usernameClaimed);
     // It has a username on this relay now, whatever was said of one it couldn't have there, or of having given one up.

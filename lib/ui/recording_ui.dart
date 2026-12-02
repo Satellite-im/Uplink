@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -169,8 +170,12 @@ String _clock(Duration d) {
 
 /// The recordings kept on this device: played in the app's player (each voice a track to choose), shared, saved, sent
 /// to the space they were made in, or deleted.
-class RecordingsScreen extends StatelessWidget {
+class RecordingsScreen extends StatelessWidget implements UsagePage {
   const RecordingsScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'recordings';
 
   @override
   Widget build(BuildContext context) {
@@ -259,9 +264,13 @@ class RecordingsScreen extends StatelessWidget {
 }
 
 /// A recording's words: a line each, who and when, and the line summing it up where there is one.
-class TranscriptScreen extends StatelessWidget {
+class TranscriptScreen extends StatelessWidget implements UsagePage {
   const TranscriptScreen({super.key, required this.recording});
   final Recording recording;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'recordings/transcript';
 
   @override
   Widget build(BuildContext context) {

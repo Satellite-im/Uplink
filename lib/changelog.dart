@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.98', '2026-12-02', [
+    'Back and Forward: arrows in the top bar of the Mac window step through the places you have been, as a browser\'s do. On any computer, Cmd or Ctrl with [ and ], or a mouse\'s side buttons, do the same.',
+    'Share usage fixes: where you have left Settings › Share usage on, what Uplink sends is no longer lost when the app closes early or is offline, and it now says which page was open and which of the app\'s own buttons was pressed. It still never holds what you write, your files, or anyone else\'s name or number.',
+  ]),
   ReleaseNotes('0.12.97', '2026-12-02', [
     'Reactions in a chat: rest your pointer on one for half a second to see who reacted.',
   ]),

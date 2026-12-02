@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../kit/settings_type.dart';
@@ -84,8 +85,12 @@ enum _Filter { all, names, decorations, effects, yours }
 String _keyOf(Cosmetic c) => c.kind == CosmeticKind.name ? c.id : '${c.kind.wire}-${c.id}';
 
 /// The shop itself.
-class ShopPage extends StatefulWidget {
+class ShopPage extends StatefulWidget implements UsagePage {
   const ShopPage({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'shop';
 
   @override
   State<ShopPage> createState() => _ShopPageState();

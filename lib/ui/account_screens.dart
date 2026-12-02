@@ -16,6 +16,7 @@ import 'package:glacier/glacier.dart';
 import '../account/account.dart';
 import '../app_state.dart';
 import '../account/account_crypto.dart';
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
@@ -450,8 +451,11 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     }
   }
 
+  /// Each step is a page of its own to usage events (lib/analytics): `account/create/words`, `…/confirm`.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UsageScreen('account/create/${_step.name}', child: _stepPage(context));
+
+  Widget _stepPage(BuildContext context) {
     final t = context.tokens;
     final words = _draft.words;
     switch (_step) {
@@ -612,7 +616,7 @@ String noAccountWords(String hubUrl) => hubUrl == Net.defaultHub
 /// which one, and that the account may be on another.
 String noBackupHereWords(String hubUrl) => hubUrl == Net.defaultHub ? '' : ' (${_relayHost(hubUrl)}; if your account was made on another relay, go back and change the relay in Settings › Routes first, or it is made anew here without its friends and circles)';
 
-class SignInScreen extends StatefulWidget {
+class SignInScreen extends StatefulWidget implements UsagePage {
   const SignInScreen({super.key, this.words = false, this.phone = false, this.needsCode = false, this.needsPassword = false, this.username = ''});
 
   /// Starting on the tab that shows a code for a phone to scan (GMFB-45).
@@ -625,6 +629,10 @@ class SignInScreen extends StatefulWidget {
   final bool words;
   final bool needsCode;
   final bool needsPassword;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'account/sign-in';
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -846,11 +854,18 @@ class _SignInScreenState extends State<SignInScreen> {
 
 /// Shown where the app cannot start itself again (an iPhone, a computer that can't open itself again): the person
 /// closes it and opens it again.
-class RestartScreen extends StatelessWidget {
+class RestartScreen extends StatelessWidget implements UsagePage {
   const RestartScreen({super.key});
 
+  /// What usage events call this page (lib/analytics).
   @override
-  Widget build(BuildContext context) {
+  String get usagePage => 'account/restart';
+
+  // Drawn in place of the app as well as opened over it: named either way.
+  @override
+  Widget build(BuildContext context) => UsageScreen(usagePage, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final t = context.tokens;
     final how = PlatformInfo.isIOS || PlatformInfo.isAndroid ? 'Swipe it away from the app switcher and open it again to finish.' : 'Quit Uplink and open it again to finish.';
     // Everything of the account here was deleted (signed out with everything, or removed from another device).
@@ -882,9 +897,13 @@ class RestartScreen extends StatelessWidget {
 // --- on a signed-in device -----------------------------------------------------------------------------------------------
 
 /// The recovery words again, after the password.
-class ShowWordsScreen extends StatefulWidget {
+class ShowWordsScreen extends StatefulWidget implements UsagePage {
   const ShowWordsScreen({super.key, this.words});
   final List<String>? words;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'account/words';
 
   @override
   State<ShowWordsScreen> createState() => _ShowWordsScreenState();
@@ -959,8 +978,12 @@ class _ShowWordsScreenState extends State<ShowWordsScreen> {
 }
 
 /// A new password, after the one now: the backup is sealed again with it and the recovery words stay as they are.
-class ChangePasswordScreen extends StatefulWidget {
+class ChangePasswordScreen extends StatefulWidget implements UsagePage {
   const ChangePasswordScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'account/password';
 
   @override
   State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
@@ -1032,7 +1055,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 /// The devices signed in to the account, this one first; any other can be removed. In a browser, which keeps nothing
 /// that can change the account (Account.keepsWords), the password comes first, and the account it opens is held by
 /// this page while it is open, never kept.
-class DevicesScreen extends StatefulWidget {
+class DevicesScreen extends StatefulWidget implements UsagePage {
   const DevicesScreen({super.key, this.devices});
 
   /// The list to start from, for the pictures; otherwise it is asked of the relay.
@@ -1057,6 +1080,10 @@ class DevicesScreen extends StatefulWidget {
     final seen = 'Last seen ${dayOf(d.seen, now: now)}';
     return d.platform == 'web' && d.since.isNotEmpty ? 'A browser. $seen, signed in ${dayOf(d.since, now: now)}' : seen;
   }
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'account/devices';
 
   @override
   State<DevicesScreen> createState() => _DevicesScreenState();
@@ -1166,8 +1193,12 @@ class _DevicesScreenState extends State<DevicesScreen> {
 /// Where the relay doesn't hold the account (Account.unknownHere): the account put on it from this device and the device
 /// listed under it (Account.listHereAgain), without signing in again, which would put the backup's friends and circles
 /// in place of this device's. A browser asks the password first.
-class ListHereAgainScreen extends StatefulWidget {
+class ListHereAgainScreen extends StatefulWidget implements UsagePage {
   const ListHereAgainScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'account/list-here';
 
   @override
   State<ListHereAgainScreen> createState() => _ListHereAgainScreenState();
@@ -1226,8 +1257,12 @@ class _ListHereAgainScreenState extends State<ListHereAgainScreen> {
 /// The backup brought up to date from a browser, after the password (Account.refreshWith): the profile, friends and
 /// circles as they are here, put together with what the backup has, and sealed again both ways. Every other device
 /// does this by itself once a day; a browser keeps nothing that could.
-class UpdateBackupScreen extends StatefulWidget {
+class UpdateBackupScreen extends StatefulWidget implements UsagePage {
   const UpdateBackupScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'account/backup';
 
   @override
   State<UpdateBackupScreen> createState() => _UpdateBackupScreenState();

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextCap
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../art/lucide_more.dart';
@@ -24,7 +25,7 @@ import '../common.dart';
 import 'coin_icon.dart';
 import 'wallet_screen.dart';
 
-class RequestCoinsScreen extends StatefulWidget {
+class RequestCoinsScreen extends StatefulWidget implements UsagePage {
   const RequestCoinsScreen({super.key, required this.name, required this.write, this.wallet});
 
   /// What the friend is called here, and how words are sent into the chat with them.
@@ -33,6 +34,10 @@ class RequestCoinsScreen extends StatefulWidget {
 
   /// For a test; the app's own otherwise.
   final Wallet? wallet;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'wallet/request';
 
   @override
   State<RequestCoinsScreen> createState() => _RequestCoinsScreenState();

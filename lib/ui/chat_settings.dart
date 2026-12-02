@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/ghost_icons.dart';
@@ -23,10 +24,14 @@ import '../l10n/words.dart';
 /// One conversation's own settings, from the cog at its top (Matt, 2026-11-13: "we should have chat backgrounds be on
 /// a per chat setting, each chat should get it's own settings cog"): who is in it, its background and the colour of
 /// your bubbles in it, its encryption, and whether it is muted or pinned.
-class ChatSettingsScreen extends StatefulWidget {
+class ChatSettingsScreen extends StatefulWidget implements UsagePage {
   const ChatSettingsScreen({super.key, required this.thread, required this.people});
   final int thread;
   final List<Person> people;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'conversation/settings';
 
   @override
   State<ChatSettingsScreen> createState() => _ChatSettingsScreenState();

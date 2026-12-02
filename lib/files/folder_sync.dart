@@ -46,6 +46,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 
 import '../desktop/store.dart' show DeskStore;
+import '../analytics/analytics.dart';
 import '../net/file_seal.dart';
 import '../platform_info.dart';
 import '../voice/channels.dart' show Voice;
@@ -1111,6 +1112,8 @@ class FolderSync extends ChangeNotifier {
     _clearHeld();
     _save();
     notifyListeners();
+    // That a folder is synced, and with what: never which folder.
+    Analytics.instance.capture(UsageEvent.folderSynced, {'with': space == null ? 'own_files' : 'space'});
     unawaited(pass());
     return null;
   }

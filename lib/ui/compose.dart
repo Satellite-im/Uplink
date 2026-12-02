@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../inbox/inbox.dart';
@@ -24,10 +25,14 @@ import 'thread.dart';
 /// phone's own, named with its network and its mark, and a press opens the chat with them there
 /// ([InboxNetwork.findPeople], [InboxNetwork.chatWith]). Only while nobody is chosen: a text to several people has no
 /// place for someone on another network.
-class ComposeScreen extends StatefulWidget {
+class ComposeScreen extends StatefulWidget implements UsagePage {
   const ComposeScreen({super.key, this.addresses = const [], this.body});
   final List<String> addresses;
   final String? body;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'new/message';
 
   @override
   State<ComposeScreen> createState() => _ComposeScreenState();

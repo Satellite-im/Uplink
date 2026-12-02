@@ -447,6 +447,7 @@ class Circles extends ChangeNotifier {
     final last = c.manifest.spaces.fold(-1, (n, s) => s.order > n ? s.order : n);
     final space = CircleSpace.make(words.isEmpty ? kind.label : words, kind: kind, order: last + 1, section: heading == null || heading.isEmpty ? null : heading, extra: extra);
     final ok = await _publish(c, (m) => m.next(spaces: [...m.spaces, space]));
+    if (ok) Analytics.instance.capture(UsageEvent.spaceCreated, {'kind': kind.name});
     return ok ? space : null;
   }
 

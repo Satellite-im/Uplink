@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -212,13 +213,17 @@ enum _Part {
 /// Making a look, or changing one ([replacing]); [start] is where it begins: the colours on the screen now for a new
 /// one, a code's or a file's for one [pasted]. [css]: the custom CSS a file brought, taken with the look when it is
 /// kept.
-class CustomThemeEditor extends StatefulWidget {
+class CustomThemeEditor extends StatefulWidget implements UsagePage {
   const CustomThemeEditor({super.key, required this.app, this.start, this.replacing, this.pasted = false, this.css});
   final AppState app;
   final CustomTheme? start;
   final CustomTheme? replacing;
   final bool pasted;
   final String? css;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'settings/theme-editor';
 
   @override
   State<CustomThemeEditor> createState() => _CustomThemeEditorState();

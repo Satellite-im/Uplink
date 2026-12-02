@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import '../../analytics/analytics.dart';
 import '../../platform_info.dart';
 import 'dart:math' as math;
 
@@ -289,13 +290,17 @@ class _Draft {
 
 /// A new circle: its name, colour, icon or picture, previewed; its first spaces (a texting space and a voice space to
 /// start, each to rename, retype or drop); and friends to bring, sent it the moment it is made.
-class NewCircleScreen extends StatefulWidget {
+class NewCircleScreen extends StatefulWidget implements UsagePage {
   const NewCircleScreen({super.key, this.buddies, this.make, this.share});
 
   /// For a test: friends, and what makes and shares the circle (Circles' own otherwise).
   final Buddies? buddies;
   final Future<Circle?> Function({required String name, String? hue, String icon, String? picture, List<CircleSpace>? spaces})? make;
   final Future<List<Buddy>> Function(Circle circle, List<Buddy> friends)? share;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'new/circle';
 
   @override
   State<NewCircleScreen> createState() => _NewCircleScreenState();
@@ -467,10 +472,14 @@ class _NewCircleScreenState extends State<NewCircleScreen> {
 }
 
 /// A new space in [circle]: its kind as three cards, its name, and a heading (those the circle has offered to tap).
-class NewCircleSpaceScreen extends StatefulWidget {
+class NewCircleSpaceScreen extends StatefulWidget implements UsagePage {
   const NewCircleSpaceScreen({super.key, required this.circle, this.section});
   final Circle circle;
   final String? section;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'circle/new-space';
 
   @override
   State<NewCircleSpaceScreen> createState() => _NewCircleSpaceScreenState();
@@ -825,12 +834,16 @@ void askCircleWords(BuildContext context, {required String title, String initial
 }
 
 /// The page [askCircleWords] opens: one field and Done. With a [hint], leaving it empty is an answer too.
-class _WordsPage extends StatefulWidget {
+class _WordsPage extends StatefulWidget implements UsagePage {
   const _WordsPage({required this.title, required this.initial, required this.then, this.hint});
   final String title;
   final String initial;
   final String? hint;
   final void Function(String words) then;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'new/circle/words';
 
   @override
   State<_WordsPage> createState() => _WordsPageState();

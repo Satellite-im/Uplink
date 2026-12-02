@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, TextCapita
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
@@ -264,8 +265,12 @@ class _Badge extends StatelessWidget {
 }
 
 /// Links a Discord server: add the bot to it, type /ghost link there, enter the code here.
-class AddDiscordScreen extends StatefulWidget {
+class AddDiscordScreen extends StatefulWidget implements UsagePage {
   const AddDiscordScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'new/discord';
 
   @override
   State<AddDiscordScreen> createState() => _AddDiscordScreenState();

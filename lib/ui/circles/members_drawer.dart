@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../circles/circles.dart';
@@ -72,7 +73,7 @@ Future<void> showCircleMembers(BuildContext context, Circle c) => showMembersDra
     );
 
 /// The drawer itself.
-class MembersDrawer extends StatelessWidget {
+class MembersDrawer extends StatelessWidget implements UsagePage {
   const MembersDrawer({super.key, required this.title, this.subtitle, this.face, required this.list, this.onAddPeople, this.mayAdd = true});
   final String title;
   final String? subtitle;
@@ -82,6 +83,10 @@ class MembersDrawer extends StatelessWidget {
   final WidgetBuilder list;
   final VoidCallback? onAddPeople;
   final bool mayAdd;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => Analytics.instance.named('drawer', title);
 
   @override
   Widget build(BuildContext context) {

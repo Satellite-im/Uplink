@@ -19,6 +19,7 @@ import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -75,11 +76,15 @@ Future<void> showUsernamePrompt(BuildContext context, {Me? me}) async {
 }
 
 /// The drawer itself: a mark, what a username is for in three lines with an icon each, the field, Save and Not now.
-class UsernamePromptDrawer extends StatefulWidget {
+class UsernamePromptDrawer extends StatefulWidget implements UsagePage {
   const UsernamePromptDrawer({super.key, this.me});
 
   /// For a test or a picture; the app's own otherwise.
   final Me? me;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/username';
 
   @override
   State<UsernamePromptDrawer> createState() => _UsernamePromptDrawerState();
@@ -95,6 +100,7 @@ class _UsernamePromptDrawerState extends State<UsernamePromptDrawer> {
   @override
   void initState() {
     super.initState();
+    Analytics.instance.capture(UsageEvent.usernamePrompted);
     // What is typed shows as the username it would be, and takes away what was said of the last one tried.
     _field.addListener(() {
       if (mounted) setState(() => _problem = null);
@@ -110,6 +116,7 @@ class _UsernamePromptDrawerState extends State<UsernamePromptDrawer> {
   Future<void> _save() async {
     final want = tidyHandle(_field.text);
     if (!Me.goodUsername(want)) {
+      Analytics.instance.capture(UsageEvent.signupStopped, {'at': 'username_prompt', 'reason': 'not_a_username'});
       setState(() => _problem = '3 to 20 letters, digits or _, starting with a letter.'.t);
       return;
     }
@@ -188,7 +195,10 @@ class _UsernamePromptDrawerState extends State<UsernamePromptDrawer> {
                   ),
                   SizedBox(height: t.space(4)),
                   Row(children: [
-                    Expanded(child: _Button(key: const ValueKey('username-prompt-later'), label: 'Not now'.t, onPress: () => Navigator.of(context).maybePop())),
+                    Expanded(child: _Button(key: const ValueKey('username-prompt-later'), label: 'Not now'.t, onPress: () {
+                      Analytics.instance.capture(UsageEvent.usernamePutOff);
+                      Navigator.of(context).maybePop();
+                    })),
                     SizedBox(width: t.space(2)),
                     Expanded(child: _Button(key: const ValueKey('username-prompt-save'), label: _busy ? 'Saving…'.t : 'Save'.t, icon: Lucide.check, filled: true, onPress: _busy ? null : _save)),
                   ]),

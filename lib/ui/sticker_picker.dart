@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../kit/settings_type.dart';
 import '../stickers.dart';
@@ -28,12 +29,16 @@ Future<String?> pickSticker(BuildContext context, {bool encrypted = false}) {
 }
 
 /// The stickers as a sheet from the foot of the screen: a tab for each pack over the pack chosen.
-class StickerSheet extends StatefulWidget {
+class StickerSheet extends StatefulWidget implements UsagePage {
   const StickerSheet({super.key, this.encrypted = false, this.packs});
   final bool encrypted;
 
   /// The packs to show, where they are already in hand (the screen pictures test); else read from what is bundled.
   final List<StickerPack>? packs;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'picker/sticker';
 
   @override
   State<StickerSheet> createState() => _StickerSheetState();

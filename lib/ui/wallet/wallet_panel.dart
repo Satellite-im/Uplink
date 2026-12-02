@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../app_state.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
@@ -95,7 +96,7 @@ abstract final class _ActionColors {
   static const wallet = Color(0xFFE39B2F);
 }
 
-class WalletPanelScreen extends StatefulWidget {
+class WalletPanelScreen extends StatefulWidget implements UsagePage {
   const WalletPanelScreen({super.key, required this.friend, this.payments = const [], this.requests = const [], this.wallet, this.ledger});
 
   final WalletFriend friend;
@@ -107,6 +108,10 @@ class WalletPanelScreen extends StatefulWidget {
   /// For a test; the app's own otherwise.
   final Wallet? wallet;
   final Payments? ledger;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'wallet/friend';
 
   @override
   State<WalletPanelScreen> createState() => _WalletPanelScreenState();

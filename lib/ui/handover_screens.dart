@@ -13,6 +13,7 @@ import 'package:glacier/glacier.dart';
 import '../account/account.dart';
 import '../account/handover.dart';
 import '../account/handover_hub.dart';
+import '../analytics/analytics.dart';
 import '../app_lock/app_lock.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -189,7 +190,7 @@ bool _isPairingCode(String text) => text.trim().startsWith('GHOSTPAIR1:') || tex
 /// - with no app lock, the phone's fingerprint or face where it has one;
 /// - with neither, or where the fingerprint was put away, the account's password, which opens the words as "Show
 ///   recovery words" does. Nothing is handed over by a phone that could ask nothing.
-class HandoverApproveScreen extends StatefulWidget {
+class HandoverApproveScreen extends StatefulWidget implements UsagePage {
   const HandoverApproveScreen({super.key, this.code, this.room, this.lock, this.account, this.relay, this.scan, this.now});
 
   /// A code already read (the scanner in Settings › Computers read a sign-in code); null to scan one now.
@@ -202,6 +203,10 @@ class HandoverApproveScreen extends StatefulWidget {
   final String? relay;
   final Future<({String? text, bool denied})> Function()? scan;
   final DateTime Function()? now;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'account/handover-approve';
 
   @override
   State<HandoverApproveScreen> createState() => _HandoverApproveScreenState();

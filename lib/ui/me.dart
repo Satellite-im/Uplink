@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/svg_path.dart';
@@ -290,9 +291,13 @@ class _NumberRow extends StatelessWidget implements PaneRow {
 
 /// Showing a number is this phone's: the number, a code texted to it by the relay server's texting service, and
 /// the code back. The code is read from the text as it arrives, so most of the time nothing is typed.
-class NumberScreen extends StatefulWidget {
+class NumberScreen extends StatefulWidget implements UsagePage {
   const NumberScreen({super.key, this.own});
   final String? own;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'me/number';
 
   @override
   State<NumberScreen> createState() => _NumberScreenState();
@@ -767,8 +772,12 @@ class _ImportRowState extends State<_ImportRow> {
 }
 
 /// Adding handles to watch for: a network, and as many handles as are typed or pasted.
-class AddWatchScreen extends StatefulWidget {
+class AddWatchScreen extends StatefulWidget implements UsagePage {
   const AddWatchScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'me/watch-add';
 
   @override
   State<AddWatchScreen> createState() => _AddWatchScreenState();
@@ -885,9 +894,13 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
 }
 
 /// The handles watched for on one network, each taken off by a press.
-class WatchListScreen extends StatelessWidget {
+class WatchListScreen extends StatelessWidget implements UsagePage {
   const WatchListScreen({super.key, required this.network});
   final Network network;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'me/watch-list';
 
   @override
   Widget build(BuildContext context) {

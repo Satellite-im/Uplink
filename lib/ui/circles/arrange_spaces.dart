@@ -6,6 +6,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../circles/circles.dart';
@@ -18,9 +19,13 @@ import 'new_circle.dart';
 import '../../l10n/words.dart';
 
 /// The page: the circle with [seed]'s spaces in their order, read again each time the circle changes.
-class ArrangeCircleSpacesScreen extends StatelessWidget {
+class ArrangeCircleSpacesScreen extends StatelessWidget implements UsagePage {
   const ArrangeCircleSpacesScreen({super.key, required this.seed});
   final String seed;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'circle/arrange-spaces';
 
   @override
   Widget build(BuildContext context) {

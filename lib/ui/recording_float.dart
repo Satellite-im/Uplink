@@ -27,6 +27,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -88,7 +89,7 @@ Future<void> showRecordingPlayback(BuildContext context, Recording recording, {V
 }
 
 /// The drawer [showRecordingPlayback] opens: the recording's voices decoded (with how far), then its timeline.
-class RecordingPlaybackDrawer extends StatefulWidget {
+class RecordingPlaybackDrawer extends StatefulWidget implements UsagePage {
   const RecordingPlaybackDrawer({super.key, required this.recording, this.playback, this.plain, this.passing = false});
   final Recording recording;
 
@@ -101,6 +102,10 @@ class RecordingPlaybackDrawer extends StatefulWidget {
 
   /// Given already open, for a test or a picture.
   final RecordingPlayback? playback;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/recording';
 
   @override
   State<RecordingPlaybackDrawer> createState() => _RecordingPlaybackDrawerState();
@@ -176,12 +181,16 @@ class _RecordingPlaybackDrawerState extends State<RecordingPlaybackDrawer> {
 }
 
 /// The drawer [showRecordingMixer] opens: the timeline and the mixer, the whole window.
-class RecordingMixerDrawer extends StatefulWidget {
+class RecordingMixerDrawer extends StatefulWidget implements UsagePage {
   const RecordingMixerDrawer({super.key, required this.recorder, this.navigator});
   final CallRecorder recorder;
 
   /// The app's own navigator, for the page a saved recording opens once this is closed.
   final NavigatorState? navigator;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/recording-mixer';
 
   @override
   State<RecordingMixerDrawer> createState() => _RecordingMixerDrawerState();

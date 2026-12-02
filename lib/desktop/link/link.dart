@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../analytics/analytics.dart';
 import 'crypto.dart';
 import 'relay_socket.dart';
 import 'session.dart';
@@ -526,6 +527,7 @@ class PhoneLink extends ChangeNotifier {
     phone = p;
     a.phase = 'done';
     store.save(p);
+    Analytics.instance.capture(UsageEvent.devicePaired, {'mode': p.mode, 'via': session.transport.via});
     if (session.transport.via == 'local' && p.mode != 'relay') {
       // Made over the local network: the connection goes on as the paired phone's, as the phone takes it to.
       connected.add(null);

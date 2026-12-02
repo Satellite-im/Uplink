@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../circles/circle.dart';
@@ -68,9 +69,13 @@ class NotionCircleSection extends StatelessWidget {
 
 /// The page a circle's Notion token is given on: what it means first, then the field. Notion is asked who the token
 /// is before it is kept, so a wrong one is said here and never reaches the circle.
-class NotionTokenScreen extends StatefulWidget {
+class NotionTokenScreen extends StatefulWidget implements UsagePage {
   const NotionTokenScreen({super.key, required this.seed});
   final String seed;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'settings/notion-token';
 
   @override
   State<NotionTokenScreen> createState() => _NotionTokenScreenState();

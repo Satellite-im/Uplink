@@ -240,6 +240,7 @@ class Account extends ChangeNotifier {
     await _keepKeys(draft.words, pk);
     _keepHere(address: keys.address, mode: backup.mode, sealed: sealed);
     if (fresh) await port.identityImport(identity.scalar, identity.public);
+    Analytics.instance.capture(UsageEvent.accountCreated, {'password': store.choice('acct_pw_auto', '') != 'yes'});
     return fresh;
   }
 

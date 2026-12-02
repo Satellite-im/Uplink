@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, TextCapita
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../inbox/inbox.dart';
@@ -40,10 +41,14 @@ Future<void> showGroupDrawer(BuildContext context, InboxNetwork network, String 
 String timerWords(int seconds) => disappearingTimers.where((t) => t.$1 == seconds).firstOrNull?.$2 ?? (seconds == 0 ? 'Off' : '$seconds seconds');
 
 /// The drawer itself: the group as the network last gave it, read as it opens and again after each change.
-class GroupDrawer extends StatefulWidget {
+class GroupDrawer extends StatefulWidget implements UsagePage {
   const GroupDrawer({super.key, required this.network, required this.chatId});
   final InboxNetwork network;
   final String chatId;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/group';
 
   @override
   State<GroupDrawer> createState() => _GroupDrawerState();

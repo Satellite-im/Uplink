@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../analytics/analytics.dart';
 import '../platform_info.dart';
 
 import 'package:flutter/services.dart' show TextCapitalization;
@@ -25,7 +26,7 @@ import '../l10n/words.dart';
 ///
 /// Opened from a call ([space]: the call's space) or from Circle settings › Plugins ([circle]), where the pads are
 /// only tried.
-class SoundboardScreen extends StatelessWidget {
+class SoundboardScreen extends StatelessWidget implements UsagePage {
   const SoundboardScreen({super.key, this.space, this.circle, this.pickClip});
   final VoiceChannel? space;
   final Circle? circle;
@@ -39,6 +40,10 @@ class SoundboardScreen extends StatelessWidget {
     final c = circle ?? (space == null ? null : Circles.instance.circleOf(space!));
     return c == null ? null : Circles.instance.bySeed(c.seed) ?? c;
   }
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'soundboard';
 
   @override
   Widget build(BuildContext context) {

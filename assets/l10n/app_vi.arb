@@ -2041,5 +2041,6 @@
   "w10544a2a": "Thiết bị có thể yêu cầu",
   "w54932dec": "Ngoài máy tính này và chủ vòng kết nối. Chỉ cho phép thiết bị của chính bạn: những gì Claude làm ở đây đều chạy trên máy tính này.",
   "w8f16da49": "Nếu để trống, Claude tự tìm bản sao cục bộ (checkout) Uplink của bạn, hoặc lấy mã của Uplink từ GitHub. Mỗi bản sửa là một worktree mới trong thư mục .claude/worktrees của nó.",
-  "wa54d41f3": "Không gian bất kỳ"
+  "wa54d41f3": "Không gian bất kỳ",
+  "we50883ba": "Đi tiếp"
 }

@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../../analytics/analytics.dart';
 import '../../platform_info.dart';
 import 'dart:typed_data';
 
@@ -104,7 +105,7 @@ void openRecordingFile(BuildContext context, Recording r, String path, SpaceFile
 }
 
 /// The preview page of one file of a space: its name at the head, and under it the file as its kind is shown.
-class FilePreviewScreen extends StatefulWidget {
+class FilePreviewScreen extends StatefulWidget implements UsagePage {
   const FilePreviewScreen({super.key, required this.channel, required this.file, this.store, this.chat = false, this.mixer = false});
 
   /// A video named as a call's recording is, not on this device yet ([openSpaceFile]): once it has come down and is
@@ -117,6 +118,10 @@ class FilePreviewScreen extends StatefulWidget {
   /// A file sent in a space's chat (lib/ui/space_chat_files.dart): in no list, so never "removed from the space", and
   /// nothing to rename, move or delete; Save and Share in the … menu's place.
   final bool chat;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'files/preview';
 
   @override
   State<FilePreviewScreen> createState() => _FilePreviewScreenState();

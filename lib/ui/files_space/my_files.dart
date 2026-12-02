@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../files/drive.dart';
 import '../../files/files_store.dart';
 import '../../files/folder_sync.dart';
@@ -30,7 +31,7 @@ void openMyFiles(BuildContext context) {
 }
 
 /// The account's drive, once it is made from the account's key; else why there is none here.
-class MyFilesScreen extends StatefulWidget {
+class MyFilesScreen extends StatefulWidget implements UsagePage {
   const MyFilesScreen({super.key, this.drive, this.store, this.sync, this.pickFolder});
 
   /// The folder kept in step with the drive on a computer (GMFB-38): the app's where null and the store is the app's
@@ -43,6 +44,10 @@ class MyFilesScreen extends StatefulWidget {
 
   /// The files store to show, the app's where null (a test gives its own).
   final FilesStore? store;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'files/mine';
 
   @override
   State<MyFilesScreen> createState() => _MyFilesScreenState();

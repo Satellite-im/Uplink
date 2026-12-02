@@ -1,5 +1,6 @@
 import 'group_drawer.dart' show showGroupDrawer;
 import 'blocking.dart';
+import '../analytics/analytics.dart';
 import '../friends/file_card.dart';
 import '../snooze.dart';
 import 'dart:async';
@@ -1210,8 +1211,23 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     _load();
   }
 
+  /// What usage events call the list as it stands (lib/analytics): `home` for Messages, and each tab by a name of
+  /// the app's own. A network's id is the app's; a section's is said only where its label is one of the app's words.
+  String get _usagePage {
+    if (widget.archived) return 'home/archived';
+    final tab = _section;
+    if (tab == null) return 'home';
+    if (tab == circlesTab) return 'home/circles';
+    if (tab == ListPlugins.hiddenView) return 'home/hidden';
+    if (tab.startsWith('*inbox-')) return 'home/${Analytics.slug(tab.substring(7))}';
+    final own = Analytics.instance.named('home', _plugins.tabName(tab), bare: false);
+    return own.isEmpty ? 'home/section' : own;
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UsageScreen(_usagePage, child: _listPage(context));
+
+  Widget _listPage(BuildContext context) {
     final t = context.tokens;
     final app = AppState.of(context);
     // What a tab holds is worked out again for each build (the filters may have changed), once ([_of]).
@@ -1623,7 +1639,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                     focusNode: widget.archived ? null : Keys.searchFocus,
                     placeholder: widget.archived ? 'Search archived' : 'Search messages',
                     size: GlacierFieldSize.md,
-                    onValueChange: (v) => setState(() => _query = v),
+                    onValueChange: (v) {
+                      // That the list was searched, once for each search begun: never what was typed.
+                      if (_query.trim().isEmpty && v.trim().isNotEmpty) Analytics.instance.capture(UsageEvent.searched, {'where': widget.archived ? 'archived' : 'conversations'});
+                      setState(() => _query = v);
+                    },
                   );
                   final search = dialup ? DialupWell(child: field) : field;
                   // On the Mac it is in the window's title strip instead (lib/desktop/ui/desk_title_bar.dart).

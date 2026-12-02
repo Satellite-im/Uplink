@@ -16,6 +16,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter, HapticF
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../app_state.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
@@ -31,7 +32,7 @@ import '../common.dart';
 import 'coin_icon.dart';
 import 'wallet_screen.dart';
 
-class SendCoinsScreen extends StatefulWidget {
+class SendCoinsScreen extends StatefulWidget implements UsagePage {
   const SendCoinsScreen({super.key, required this.friend, required this.name, required this.address, required this.write, this.wallet, this.book, this.paying});
 
   /// The friend's Uplink id, which their address is kept under, what they are called here, and the conversation with
@@ -50,6 +51,10 @@ class SendCoinsScreen extends StatefulWidget {
   /// The friend's request this pays, where it pays one: what, how much and where are its own, and only the note is
   /// left to choose. Its address is the friend's word in the chat, as an address card's is.
   final WalletRequest? paying;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'wallet/send';
 
   @override
   State<SendCoinsScreen> createState() => _SendCoinsScreenState();

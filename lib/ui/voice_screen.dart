@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
@@ -46,8 +47,12 @@ import '../l10n/words.dart';
 /// see who's connected and also toggle video on and off"): each channel with who is in it, a press to hop in, and,
 /// while in one, everyone in it (their picture where their video is on) and the buttons for the microphone, the
 /// sound, the camera and leaving.
-class VoiceScreen extends StatelessWidget {
+class VoiceScreen extends StatelessWidget implements UsagePage {
   const VoiceScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'voice';
 
   @override
   Widget build(BuildContext context) {
@@ -791,8 +796,12 @@ class _StreamViewState extends State<StreamView> {
 }
 
 /// A new channel: its name, and the friends it is shared with.
-class NewChannelScreen extends StatefulWidget {
+class NewChannelScreen extends StatefulWidget implements UsagePage {
   const NewChannelScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'new/space';
 
   @override
   State<NewChannelScreen> createState() => _NewChannelScreenState();
@@ -1232,11 +1241,15 @@ void showPerson(BuildContext context, VoiceSession session, String id, String na
 }
 
 /// The sheet [showPerson] slides up from the foot: a tap outside it closes it, and it follows the call as it changes.
-class _PersonSheet extends StatelessWidget {
+class _PersonSheet extends StatelessWidget implements UsagePage {
   const _PersonSheet({required this.session, required this.id, required this.name});
   final VoiceSession session;
   final String id;
   final String name;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/call-person';
 
   @override
   Widget build(BuildContext context) {

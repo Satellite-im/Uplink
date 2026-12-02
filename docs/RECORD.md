@@ -33,6 +33,54 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Back and Forward in the window** (0.12.98, 2026-12-02; Matt: "add forward and back arrows to the titlebar
+  section on the app and fully wire the navigation functionality"). `NavHistory` (lib/ui/nav_history.dart) keeps the
+  places the frame has shown, the newest 100, as a browser keeps its pages: the list's place (the conversations, the
+  Archive, a circle, Settings or the Marketplace at a section) with the page open in the pane, and going somewhere
+  new from the middle forgets what was ahead. The frame (lib/ui/shell.dart) writes it as its two Navigators change
+  and goes where it says. Back first closes whatever is open over the place (a drawer, a page over the whole
+  window: `DeskTitleBar.watch`). The arrows are in the Mac's title strip after the window's three buttons
+  (lib/desktop/ui/desk_title_bar.dart), each lit only while it has somewhere to go; on every computer the same is
+  on Cmd or Ctrl with [ and ] (`KeyCommand.back`, `forward`, in Settings › Keyboard shortcuts) and a mouse's side
+  buttons. Test: nav_history_test.
+
+- **Usage events, reworked: nothing lost, new installs known, every page named** (0.12.98, 2026-12-02; Matt: "revamp
+  the posthog analytics to be more detailed and reliable right now it's hard to tell which page people are going to
+  and it seems flakey with it picking up new users, do a deep audit of what we have and try to have way more detailed
+  tracking and also update the dashboards"). All of it is lib/analytics/analytics.dart; what is sent and what never
+  is, is at its top and on the docs' Privacy page. The switch is still Settings › Share usage. What the audit found,
+  each fixed:
+  - **Events were held only in memory**, for up to fifteen seconds: an app closed sooner, or offline, sent nothing,
+    and a lost `$identify` left an install and its username two people for good. They are kept on the device now
+    (`analytics_queue`, the newest 500) until PostHog has them, each with an id of its own so one sent twice counts
+    once, and with when the batch left so a device's wrong clock is corrected. A batch PostHog refuses is dropped
+    (it was sent again for ever, with everything behind it); any other failure is tried again, 15 seconds doubling
+    to ten minutes. Who someone is and that they came go within two seconds, and the tie from an install to its
+    username is sent again at the next start until it has gone once.
+  - **A new install says so** (`app_installed`, once, with its first version and platform), and an update
+    (`app_updated`). Before, a new person was only ever inferred.
+  - **Every page opened in the frame's pane was `_PanePage`**, since 0.12.51 wrapped them in one: a conversation, a
+    circle's space and each section of Settings alike (1,041 of the 4,476 page views PostHog had). Pages name
+    themselves (`UsagePage`: `conversation/friend`, `circle/space/voice`, `settings/privacy`; 87 of them), the
+    frame's two Navigators are layers of their own (`UsageLayer`), and what stands in the app's place with no route
+    coming or going names itself too (`UsageScreen`: the welcome, each step of the walkthrough and of making an
+    account, the list's tabs). A browser's build keeps no class names, so nothing leans on them any more.
+  - **A menu or sheet was a page**, and once it closed every press was filed under the frame. It is its own event
+    (`sheet_opened`), the page under it stays the page, and a press says which sheet it was in.
+  - **A press says which control**, not only which widget held it: the control's own name where that is one of the
+    app's own words (`control: "_ComposerBar: Send"`), in English whatever language the app is in
+    (`Words.englishOf`), checked against the app's phrase list so nothing anyone wrote can be sent. Wrappers that
+    said nothing (`IconTap`, scrollbars) are passed by.
+  - **Sign-up is a funnel**: `signup_tried`, `signup_stopped` (where and why), `username_refused` (taken, refused,
+    unreachable), `account_created`, `signup_done`, `onboarding_done`, the username prompt shown and put off.
+  - **More of what is done**: a call's length, screens shared, recordings finished, spaces made, invites, a folder
+    synced, a phone paired, a search begun, messages on other networks by network, restart to update; sessions (a
+    new one after half an hour), time on a page, the app put away and brought back; and errors on every platform as
+    their kind and the line of the app's code, never their words (only the phone watched for them).
+  - **A browser has never sent anything**: gogho.st/app's own content policy did not allow PostHog's address. The
+    policy in tool/lib/web_site.mjs has it; the site's server takes it with its next deploy.
+  - Tests: analytics_test (20), analytics_pages_test (the real frame). PostHog: two new dashboards (New users &
+    sign-up, Health & sessions) and 21 insights added to the others.
 - **Who reacted, on hover** (0.12.97, 2026-12-02; Matt: "hovering reactions for a half second should open a popover
   that shows who reacted"). `ReactionWhoHover` (lib/ui/reaction_stickers.dart) opens an `OverlayPortal` card above
   the reaction once the pointer has rested on it for 500 ms, and closes it when the pointer leaves. A bubble's stickers

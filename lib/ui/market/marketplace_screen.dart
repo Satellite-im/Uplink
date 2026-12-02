@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../app_state.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
@@ -118,8 +119,12 @@ List<MarketSection> marketSectionsNow(AppState app, {String? current}) => [for (
 }
 
 /// The Marketplace's list of sections: its ring's page, in the list's place.
-class MarketplaceScreen extends StatefulWidget {
+class MarketplaceScreen extends StatefulWidget implements UsagePage {
   const MarketplaceScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'marketplace';
 
   @override
   State<MarketplaceScreen> createState() => _MarketplaceScreenState();
@@ -276,12 +281,16 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 /// Submit, a submission's for My submissions; for Discover, 'listing' where [plugin] names a listing's page, else the
 /// words its search starts with: a tag pressed on Added's or In development's page). A section not offered now draws
 /// nothing, and the page goes.
-class MarketSectionScreen extends StatefulWidget {
+class MarketSectionScreen extends StatefulWidget implements UsagePage {
   const MarketSectionScreen(this.id, {super.key, this.plugin, this.seek, this.arg});
   final String id;
   final String? plugin;
   final String? seek;
   final String? arg;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => plugin != null ? 'marketplace/plugin' : 'marketplace/$id';
 
   @override
   State<MarketSectionScreen> createState() => _MarketSectionScreenState();

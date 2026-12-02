@@ -1,5 +1,5 @@
 import '../kit/semantic_colors.dart';
-import '../analytics/analytics.dart' show AnalyticsWatch;
+import '../analytics/analytics.dart' show AnalyticsWatch, UsageLayer;
 import '../circles/circles.dart';
 import '../circles/pending_link.dart';
 import '../desktop/links.dart' show DeskLinks;
@@ -19,6 +19,8 @@ import 'circles/members_drawer.dart' show CircleMembersAside;
 import 'circles/new_circle.dart';
 import 'split_handle.dart';
 import 'window_chrome.dart';
+import 'nav_history.dart';
+import 'package:flutter/gestures.dart' show kBackMouseButton, kForwardMouseButton;
 import 'dart:async';
 import 'dart:math' as math;
 import '../platform_info.dart';
@@ -247,9 +249,150 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// Which page is open, for usage events (lib/analytics): the list's and the pane's Navigators are the frame's own,
   /// so the app's watch on its root Navigator never saw a conversation, a circle or Settings open (found 2026-11-30:
   /// every page on a phone was `_Home`). The pane with nothing in it is the list under it.
-  final _sideWatch = AnalyticsWatch();
-  late final _paneWatch = AnalyticsWatch(under: _sideWatch);
-  late final List<NavigatorObserver> _paneObservers = [...widget.paneObservers, _paneWatch];
+  final _sideWatch = AnalyticsWatch(layer: UsageLayer.list);
+  final _paneWatch = AnalyticsWatch(layer: UsageLayer.pane);
+  late final List<NavigatorObserver> _paneObservers = [...widget.paneObservers, _paneWatch, NavTold(_placeSoon)];
+  late final List<NavigatorObserver> _sideObservers = [_sideWatch, NavTold(_placeSoon)];
+
+  /// Where the window has been, for Back and Forward (lib/ui/nav_history.dart): the title strip's arrows, the keys
+  /// (KeyCommand.back, KeyCommand.forward) and a mouse's side buttons.
+  late final history = NavHistory(goBack: back, goForward: forward);
+
+  /// The pane's page as [show] was given it, and the section it was said to be: what a step back to it opens again.
+  Widget? _page;
+  String? _section;
+
+  /// A step is being made: the place the frame comes to rest on is the one stepped to, not a new one.
+  bool _stepping = false;
+
+  /// The place last seen, not yet written: it is written once the frame has shown it twice running, so what is passed
+  /// through on the way somewhere (a circle's list before its first space opens beside it) is no place of its own.
+  NavPlace? _seen;
+  bool _placeDue = false;
+
+  /// What is in the list's place and the pane now.
+  NavPlace get _place => NavPlace(
+        side: settingsOpen ? 'settings' : marketOpen ? 'marketplace' : circleOpen && _circleSeed != null ? '${NavPlace.circlePrefix}$_circleSeed' : _archivedOpen ? 'archive' : 'messages',
+        page: _open == null ? null : _page,
+        thread: _open == null ? null : _thread,
+        showing: _open == null ? null : _showing,
+        section: _open == null ? null : _section,
+        space: _open != null && _showing == 'circle' ? openCircleSpaceSeed.value : null,
+      );
+
+  /// The page on top of [nav], or null.
+  static Route<dynamic>? _top(NavigatorState? nav) {
+    Route<dynamic>? top;
+    nav?.popUntil((r) {
+      top ??= r;
+      return true;
+    });
+    return top;
+  }
+
+  /// Whether something stands over the place shown: a page opened over the pane's (a conversation's details), or one
+  /// over the list that is none of the frame's own.
+  bool get _somethingOver {
+    final open = _open;
+    if (open != null && open.isActive && !open.isCurrent) return true;
+    final top = _top(_side.currentState);
+    return top != null && !top.isFirst && top != _archive && top != _settings && top != _market && top != _circle;
+  }
+
+  /// A page came or went: the place is looked at once this frame is drawn.
+  void _placeSoon() {
+    if (_placeDue) return;
+    _placeDue = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _placeDue = false;
+      if (mounted) _placeLook();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _placeLook() {
+    history.over = _somethingOver;
+    final place = _place;
+    final seen = _seen;
+    if (seen == null || !seen.same(place)) {
+      // New since the last look: written if it is still the place a frame on.
+      _seen = place;
+      _placeSoon();
+      return;
+    }
+    _seen = place;
+    if (_stepping) {
+      _stepping = false;
+      history.settle(place);
+    } else {
+      history.visit(place);
+    }
+  }
+
+  /// Back: what is open over the place shown is closed, else the window goes to the place before this one. False
+  /// where there is nothing to go back to.
+  bool back() {
+    if (_somethingOver) {
+      final open = _open;
+      final pane = open != null && open.isActive && !open.isCurrent;
+      (pane ? _pane : _side).currentState?.maybePop();
+      return true;
+    }
+    return _step(-1);
+  }
+
+  /// Forward: to the place Back was pressed on. False where there is none.
+  bool forward() => !_somethingOver && _step(1);
+
+  bool _step(int by) {
+    // A place seen and not yet written is written first, so it is the one stepped from.
+    if (!_stepping && _seen != null) history.visit(_place);
+    while (true) {
+      final to = history.step(by);
+      if (to == null) return false;
+      // A circle left since is nowhere to go: the next place is tried.
+      final seed = to.circle;
+      final circle = seed == null ? null : Circles.instance.bySeed(seed);
+      if (seed != null && circle == null) {
+        history.drop(by: by);
+        continue;
+      }
+      _goTo(to, circle);
+      return true;
+    }
+  }
+
+  /// Makes the window [to] again: the list's place first, then the pane's page as it was opened.
+  void _goTo(NavPlace to, Circle? circle) {
+    _stepping = true;
+    if (to.side != 'marketplace' && marketOpen) closeMarketplace();
+    if (to.side != 'settings' && settingsOpen) closeSettings();
+    switch (to.side) {
+      case 'archive':
+        // Under a circle opened over it, it is there already; else opened as its ring opens it.
+        if (_archivedOpen && circleOpen) {
+          _side.currentState?.popUntil((r) => r == _archive || r.isFirst);
+        } else {
+          go('archive');
+        }
+      case 'settings':
+        _settingsList();
+      case 'marketplace':
+        _marketList();
+      case 'messages':
+        home();
+      default:
+        if (circle != null && (_circleSeed != circle.seed || !circleOpen)) openCircle(circle, bare: true);
+    }
+    final page = to.page;
+    if (page == null) {
+      close();
+    } else {
+      if (to.space != null) openCircleSpaceSeed.value = to.space;
+      show(page, thread: to.thread, showing: to.showing, section: to.section);
+    }
+    _placeSoon();
+  }
 
   /// The page open in the pane, and the conversation it is where it is one. Null: nothing is open.
   PageRouteBuilder<void>? _open;
@@ -379,6 +522,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   void initState() {
     super.initState();
     live = this;
+    // Told once this frame is drawn: the title strip, which listens, is being built with it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) NavHistory.live.value = history;
+    });
     // The keyboard's commands and push to talk, heard on every page (lib/keys.dart).
     HardwareKeyboard.instance.addHandler(_key);
     Voice.instance.addListener(_voiceChanged);
@@ -525,6 +672,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         }
       case KeyCommand.shortcuts:
         settings('shortcuts');
+      case KeyCommand.back:
+        return back();
+      case KeyCommand.forward:
+        return forward();
       case KeyCommand.toggleSidebar:
         // Only where the list stands beside the pane: on a phone the list is the page.
         if (!_wide || _open == null) return false;
@@ -713,6 +864,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     unawaited(_names?.cancel());
     HardwareKeyboard.instance.removeHandler(_key);
     if (identical(live, this)) live = null;
+    // After the frame, as above: nothing may be told to build again while the frame is being taken down.
+    final was = history;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(NavHistory.live.value, was)) NavHistory.live.value = null;
+    });
     Voice.instance.removeListener(_voiceChanged);
     Circles.instance.removedFrom.removeListener(_removed);
     Circles.instance.removeListener(_landIfReady);
@@ -793,6 +949,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       _open = route;
       _thread = thread;
       _showing = showing;
+      _page = page;
+      _section = section;
     });
     settingsSection.value = showing == 'settings' ? section : null;
     marketSection.value = showing == 'marketplace' ? section : null;
@@ -815,6 +973,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         _open = null;
         _thread = null;
         _showing = null;
+        _page = null;
+        _section = null;
         _sideHidden = false;
       });
       settingsSection.value = null;
@@ -861,23 +1021,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       });
       return;
     }
-    if (!settingsOpen) {
-      final route = SwipeBackRoute<void>(
-        swipeable: _overList,
-        transitionDuration: const Duration(milliseconds: 260),
-        reverseTransitionDuration: const Duration(milliseconds: 220),
-        pageBuilder: (context, _, _) => const SettingsScreen(key: ValueKey('settings')),
-        transitionsBuilder: _arrive,
-      );
-      setState(() => _settings = route);
-      side.push(route);
-      route.popped.then((_) {
-        if (!mounted || _settings != route) return;
-        setState(() => _settings = null);
-        // Its page goes with it.
-        if (_showing == 'settings') close();
-      });
-    }
+    _settingsList();
     // Beside the list there is always a section's page: the first listed, where none is named and none is open (the
     // unlisted Plugins section, a plugin's own, would open with no row marked).
     if (section == null && _wide && settingsSection.value == null) section = settingsSections.where((s) => s.listed && s.when == null).firstOrNull?.id;
@@ -887,6 +1031,28 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // On a phone, Settings asked for from one of its pages is its list.
       close();
     }
+  }
+
+  /// Puts Settings' list of sections in the list's place, where it is not there already; its page is [settings]'s
+  /// to open, or a step back's ([_goTo]).
+  void _settingsList() {
+    final side = _side.currentState;
+    if (side == null || settingsOpen) return;
+    final route = SwipeBackRoute<void>(
+      swipeable: _overList,
+      transitionDuration: const Duration(milliseconds: 260),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (context, _, _) => const SettingsScreen(key: ValueKey('settings')),
+      transitionsBuilder: _arrive,
+    );
+    setState(() => _settings = route);
+    side.push(route);
+    route.popped.then((_) {
+      if (!mounted || _settings != route) return;
+      setState(() => _settings = null);
+      // Its page goes with it.
+      if (_showing == 'settings') close();
+    });
   }
 
   /// Opens [circle] in the list's place, with a way back at its top (lib/ui/circles/circle_screen.dart); beside it in
@@ -913,12 +1079,14 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// [land]: just joined, so it opens on its welcome space (Matt, 2026-11-20: "allow setting a "welcome" channel";
   /// lib/circles/welcome.dart), on a phone as well, as soon as its manifest says which that is (a link's circle has only
   /// its name until then).
-  void openCircle(Circle circle, {bool land = false}) {
+  ///
+  /// [bare]: its list alone, with no space opened beside it: a step back or forward opens the page that was there.
+  void openCircle(Circle circle, {bool land = false, bool bare = false}) {
     final side = _side.currentState;
     if (side == null) {
       // Asked for before the first frame: once there is a list.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _side.currentState != null) openCircle(circle, land: land);
+        if (mounted && _side.currentState != null) openCircle(circle, land: land, bare: bare);
       });
       return;
     }
@@ -954,7 +1122,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       if (_circlePage) close();
     });
     if (land && _landIfReady()) return;
-    if (_wide) {
+    if (_wide && !bare) {
       // Its welcome space where it has one, else its first.
       final first = Circles.instance.landingOf(Circles.instance.bySeed(circle.seed) ?? circle) ?? circle.channels.firstOrNull;
       if (first != null) {
@@ -1077,23 +1245,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       return;
     }
     if (settingsOpen) closeSettings();
-    if (!marketOpen) {
-      final route = SwipeBackRoute<void>(
-        swipeable: _overList,
-        transitionDuration: const Duration(milliseconds: 260),
-        reverseTransitionDuration: const Duration(milliseconds: 220),
-        pageBuilder: (context, _, _) => const MarketplaceScreen(key: ValueKey('marketplace')),
-        transitionsBuilder: _arrive,
-      );
-      setState(() => _market = route);
-      side.push(route);
-      route.popped.then((_) {
-        if (!mounted || _market != route) return;
-        setState(() => _market = null);
-        // Its page goes with it.
-        if (_showing == 'marketplace') close();
-      });
-    }
+    _marketList();
     // Which section: the one named; Discover for a plugin or a setting; beside the list, Discover where nothing is in
     // the pane yet; and Discover for one not offered now (developer mode off, an admin signed out).
     var id = section;
@@ -1106,6 +1258,27 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // On a phone, the Marketplace asked for from one of its pages is its list.
       close();
     }
+  }
+
+  /// Puts the Marketplace's list of sections in the list's place, where it is not there already.
+  void _marketList() {
+    final side = _side.currentState;
+    if (side == null || marketOpen || Sms.browser) return;
+    final route = SwipeBackRoute<void>(
+      swipeable: _overList,
+      transitionDuration: const Duration(milliseconds: 260),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (context, _, _) => const MarketplaceScreen(key: ValueKey('marketplace')),
+      transitionsBuilder: _arrive,
+    );
+    setState(() => _market = route);
+    side.push(route);
+    route.popped.then((_) {
+      if (!mounted || _market != route) return;
+      setState(() => _market = null);
+      // Its page goes with it.
+      if (_showing == 'marketplace') close();
+    });
   }
 
   /// Takes the Marketplace away, back to what it was opened over, its page going with it: at once, as a pop's future
@@ -1496,7 +1669,16 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
             // What is open closes first; then the list goes back from Archived or Settings, or stops choosing.
             (_paneBack ? _pane : _side).currentState?.maybePop();
           },
-          child: ColoredBox(
+          // A mouse's side buttons go back and forward, as they do in a browser.
+          child: Listener(
+            onPointerDown: (e) {
+              if (e.buttons & kBackMouseButton != 0) {
+                back();
+              } else if (e.buttons & kForwardMouseButton != 0) {
+                forward();
+              }
+            },
+            child: ColoredBox(
             color: t.color('glacier-bg'),
             child: Stack(children: [
               if (railed)
@@ -1540,7 +1722,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                               onNotification: _pillHeard,
                               child: AppShell._apart(Navigator(
                               key: _side,
-                              observers: [_sideWatch],
+                              observers: _sideObservers,
                               onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (context, _, _) => const ConversationsScreen()),
                             )),
                             ),
@@ -1738,6 +1920,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                 ),
               ),
             ]),
+          ),
           ),
         ),
       );

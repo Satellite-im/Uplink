@@ -23,6 +23,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../circles/circles.dart';
@@ -98,11 +99,15 @@ void openCircleSettingsFull(BuildContext context, String seed, {CircleSettingsSe
 typedef _Open = ({String kind, String id});
 
 /// The settings of the circle with [seed], opened on [section]; [qr] opens Invites with the QR code showing.
-class CircleSettingsPage extends StatefulWidget {
+class CircleSettingsPage extends StatefulWidget implements UsagePage {
   const CircleSettingsPage({super.key, required this.seed, this.section = CircleSettingsSection.overview, this.qr = false});
   final String seed;
   final CircleSettingsSection section;
   final bool qr;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'circle/settings/${section.name}';
 
   @override
   State<CircleSettingsPage> createState() => _CircleSettingsPageState();
@@ -274,10 +279,14 @@ class _SidebarRow extends StatelessWidget {
 }
 
 /// A section as a page of its own: a phone's, over the sidebar.
-class _SectionPage extends StatefulWidget {
+class _SectionPage extends StatefulWidget implements UsagePage {
   const _SectionPage({required this.seed, required this.section});
   final String seed;
   final CircleSettingsSection section;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'circle/settings/${section.name}';
 
   @override
   State<_SectionPage> createState() => _SectionPageState();
@@ -1143,12 +1152,16 @@ String _rankWords(CircleManifest m, String roleId) {
 /// then what fits its kind: Call for a voice or open space, where Admins only makes it private (only the owner and admins
 /// join, everyone else sees it locked), and Chat (slow mode, read-only) for every kind, files' without read-only.
 /// Then its permissions by role, and Delete.
-class SpaceSettingsPage extends StatelessWidget {
+class SpaceSettingsPage extends StatelessWidget implements UsagePage {
   const SpaceSettingsPage({super.key, required this.seed, required this.spaceSeed});
 
   /// The circle's seed and the space's.
   final String seed;
   final String spaceSeed;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'circle/space-settings';
 
   @override
   Widget build(BuildContext context) {

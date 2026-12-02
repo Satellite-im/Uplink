@@ -12,6 +12,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
@@ -89,11 +90,15 @@ class CleanerPlugin extends GhostPlugin {
 enum CleanerStep { choose, confirm, deleting, done }
 
 /// The Cleaner's sheet. [delete] deletes one conversation; [reload] reads the list again as it goes and at the end.
-class CleanerSheet extends StatefulWidget {
+class CleanerSheet extends StatefulWidget implements UsagePage {
   const CleanerSheet({super.key, required this.groups, required this.delete, required this.reload});
   final List<ListGroup> groups;
   final Future<void> Function(int thread) delete;
   final Future<void> Function() reload;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/cleaner';
 
   @override
   State<CleanerSheet> createState() => CleanerSheetState();

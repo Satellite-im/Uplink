@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../kit/settings_kit.dart';
@@ -19,7 +20,7 @@ import '../kit/picture_decode.dart';
 import '../l10n/words.dart';
 
 /// The page under every screen: the ground, a bar with the way back (or a big title), its actions, and the body.
-class GhostPage extends StatelessWidget {
+class GhostPage extends StatelessWidget implements UsagePage {
   const GhostPage({super.key, required this.title, required this.body, this.back = true, this.actions = const [], this.titleWidget, this.footer, this.top, this.subtitle, this.onTitle, this.titleLeading, this.onBack, this.bigTitle, this.headerBackground, this.headerExtra = 0, this.headerInk, this.noBar = false});
 
   final String title;
@@ -63,6 +64,10 @@ class GhostPage extends StatelessWidget {
   /// nothing to mark read and no plugin's button; Matt, 2026-11-19: "if there is no mark as read or cleaner icons
   /// rendered at the top remove the extra space above the searchbar too").
   final bool noBar;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => Analytics.instance.named('page', title, bare: false);
 
   @override
   Widget build(BuildContext context) {
@@ -582,7 +587,7 @@ class GhostLogo extends StatelessWidget {
 
 /// A round icon button with the kit's press and focus ring; [label] is what a screen reader says. Under Dial-Up it
 /// is that look's own button instead.
-class IconTap extends StatelessWidget {
+class IconTap extends StatelessWidget implements UsageLabeled {
   const IconTap({super.key, required this.icon, required this.label, required this.onPressed, this.size = 20, this.color, this.filled = false, this.box});
 
   final LucideIcon icon;
@@ -596,6 +601,10 @@ class IconTap extends StatelessWidget {
 
   /// The button's side; 2.75rem (a full touch target) by default.
   final double? box;
+
+  /// What a press on it is called in usage events, where these are the app's own words (lib/analytics).
+  @override
+  String? get usageLabel => label;
 
   @override
   Widget build(BuildContext context) {
@@ -891,11 +900,15 @@ class Choice {
 
 /// The sheet [showChoices] raises: a title or a header of its own, then the choices; a window of its own under
 /// Dial-Up.
-class _ChoiceSheet extends StatelessWidget {
+class _ChoiceSheet extends StatelessWidget implements UsagePage {
   const _ChoiceSheet({this.title, this.header, required this.choices});
   final String? title;
   final Widget? header;
   final List<Choice> choices;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => Analytics.instance.named('menu', title);
 
   @override
   Widget build(BuildContext context) {
@@ -924,7 +937,7 @@ class _ChoiceSheet extends StatelessWidget {
                   ),
                 ?header,
                 for (final c in choices)
-                  GlacierPressable(
+                  UsageName(c.label, child: GlacierPressable(
                     onPressed: () {
                       Navigator.of(context).pop();
                       c.onPress();
@@ -951,7 +964,7 @@ class _ChoiceSheet extends StatelessWidget {
                         ),
                       );
                     },
-                  ),
+                  )),
                 SizedBox(height: t.space(2)),
               ],
             )),
@@ -983,7 +996,7 @@ class _ChoiceSheet extends StatelessWidget {
                 if (title != null) _etch(c),
                 ?header,
                 for (final choice in choices)
-                  GlacierPressable(
+                  UsageName(choice.label, child: GlacierPressable(
                     onPressed: () {
                       Navigator.of(context).pop();
                       choice.onPress();
@@ -1010,7 +1023,7 @@ class _ChoiceSheet extends StatelessWidget {
                         ),
                       );
                     },
-                  ),
+                  )),
               ]),
             ),
           ),

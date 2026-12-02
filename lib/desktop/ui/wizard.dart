@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../analytics/analytics.dart';
 import '../platform.dart';
 import 'package:glacier/glacier.dart';
 
@@ -96,7 +97,9 @@ class _PairWizardState extends State<PairWizard> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UsageScreen('pair/wizard', child: _page(context));
+
+  Widget _page(BuildContext context) {
     final t = context.tokens;
     final link = _link;
     return ColoredBox(

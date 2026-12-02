@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -209,6 +210,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
   bool get _textsSkipped => AppState.of(context).flag(textsSkippedKey, fallback: false);
 
   void _skipTexts() {
+    Analytics.instance.capture(UsageEvent.onboardingStep, {'step': 'texts', 'choice': 'skipped'});
     AppState.of(context).setFlag(textsSkippedKey, true);
     setState(() {});
     _next();
@@ -226,6 +228,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
   /// and password next, and has seen every note of what's new up to this version.
   void _finish() {
     widget.voice.stop();
+    Analytics.instance.capture(UsageEvent.onboardingDone, {'replay': widget.replay, if (!widget.replay) 'texts': _usable ? 'on' : 'skipped'});
     startedFresh(AppState.of(context), replay: widget.replay);
     if (widget.onDone != null) {
       widget.onDone!();
@@ -235,7 +238,9 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UsageScreen('onboarding/${guidePages[_page].$1}', child: _shown(context));
+
+  Widget _shown(BuildContext context) {
     final t = context.tokens;
     final pad = MediaQuery.paddingOf(context);
     final look = guidePages[_page].$3;

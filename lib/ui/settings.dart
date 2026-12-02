@@ -11,6 +11,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../me/me.dart';
 import '../app_state.dart';
 import '../effects.dart';
@@ -313,8 +314,12 @@ class EffectsHost extends InheritedWidget {
 /// settings page like the ghost markdown app ... instead of the one small settings panel we have now"; "when the
 /// settings is open on desktop replace the normal sidebar so it's only a two pane layout not a three pane").
 /// With no frame round it (a test of the one screen) a section's page opens over it.
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatefulWidget implements UsagePage {
   const SettingsScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'settings';
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -503,10 +508,14 @@ class _SectionPageState extends State<SectionPage> {
 
 /// One section's page by its [id]: what the frame puts in its pane for a row of Settings' list, and the way in
 /// from outside Settings. [seek] is a setting on it to scroll to and light (a search found it).
-class SettingsSectionScreen extends StatefulWidget {
+class SettingsSectionScreen extends StatefulWidget implements UsagePage {
   const SettingsSectionScreen(this.id, {super.key, this.seek});
   final String id;
   final String? seek;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'settings/$id';
 
   @override
   State<SettingsSectionScreen> createState() => _SettingsSectionScreenState();

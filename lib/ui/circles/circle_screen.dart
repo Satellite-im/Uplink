@@ -10,6 +10,7 @@ import 'circle_settings.dart' show SpaceSettingsPage, openCircleSettingsFull;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../circles/circles.dart';
@@ -54,9 +55,13 @@ final openCircleSpaceSeed = ValueNotifier<String?>(null);
 Widget circleSpacePage(VoiceChannel c, {Key? key}) => c.kind == SpaceKind.files ? (!Sms.filesHere ? FilesNotHere(key: key, channel: c) : FilesSpaceScreen(key: key, channel: c)) : HangoutScreen(key: key, channel: c);
 
 /// A Files space, in a browser: where it can be opened, in its page's place.
-class FilesNotHere extends StatelessWidget {
+class FilesNotHere extends StatelessWidget implements UsagePage {
   const FilesNotHere({super.key, required this.channel});
   final VoiceChannel channel;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'space/files-unavailable';
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +143,7 @@ void openCircleNewSpace(BuildContext context, Circle c, {String? section}) {
 
 /// A circle's own page: its list of spaces, drawn again whenever the circle, a call, the space open or a Files
 /// space's list changes; a line saying so where the circle was left meanwhile.
-class CircleScreen extends StatelessWidget {
+class CircleScreen extends StatelessWidget implements UsagePage {
   const CircleScreen({super.key, required this.seed, this.onBack});
 
   /// The circle's seed: it is read from Circles each time it changes.
@@ -146,6 +151,10 @@ class CircleScreen extends StatelessWidget {
 
   /// Back to the conversations; the list's own navigator's pop where not given.
   final VoidCallback? onBack;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'circle';
 
   @override
   Widget build(BuildContext context) {

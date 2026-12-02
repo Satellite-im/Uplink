@@ -18,6 +18,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
@@ -195,7 +196,7 @@ Future<void> showCircleInvitePeople(
 
 /// The sheet itself ([showInvitePeople] raises it): the link, its QR code and Share at the top, a search, then everyone
 /// who could be asked, each with a check, and Send.
-class InvitePeopleSheet extends StatefulWidget {
+class InvitePeopleSheet extends StatefulWidget implements UsagePage {
   const InvitePeopleSheet({super.key, required this.target, this.buddies, this.contacts, this.texts, this.share, this.compose, this.me, this.canText, this.buddyOf, this.chosen, this.asking = false, this.qr = false, this.query});
   final InviteTarget target;
 
@@ -224,6 +225,10 @@ class InvitePeopleSheet extends StatefulWidget {
   final bool asking;
   final bool qr;
   final String? query;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/invite';
 
   @override
   State<InvitePeopleSheet> createState() => _InvitePeopleSheetState();
@@ -335,6 +340,8 @@ class _InvitePeopleSheetState extends State<InvitePeopleSheet> {
     if (friends.isEmpty && byText.isEmpty) return;
     if (byText.isNotEmpty && !_asking) return setState(() => _asking = true);
     _went = true;
+    // How many were invited and how, to what kind of thing: never who.
+    Analytics.instance.capture(UsageEvent.inviteMade, {'to': widget.target.kind, 'friends': friends.length, 'by_text': byText.length});
     setState(() => _sending = true);
     final nav = Navigator.of(context);
     final shown = context;
@@ -587,6 +594,7 @@ class _Ways extends StatelessWidget {
             final root = Navigator.of(context, rootNavigator: true).context;
             Navigator.of(context).pop();
             Clipboard.setData(ClipboardData(text: target.link));
+            Analytics.instance.capture(UsageEvent.inviteMade, {'to': target.kind, 'by': 'link'});
             toast(root, target.copied ?? 'Invite link copied.');
           },
         ),

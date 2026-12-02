@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import '../analytics/analytics.dart';
 import '../names.dart';
 import 'dart:convert';
 
@@ -1060,6 +1061,7 @@ class VoiceSession extends ChangeNotifier {
     screen = on && started;
     screenSound = screen && withSound?.screenSound != null;
     if (screen != was) Sounds.instance.play(screen ? UiSound.streamStarted : UiSound.streamEnded);
+    if (screen && !was) Analytics.instance.capture(UsageEvent.screenShared, {'sound': screenSound});
     _sayState();
     notifyListeners();
     return started;

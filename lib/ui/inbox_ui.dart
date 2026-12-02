@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'blocking.dart';
+import '../analytics/analytics.dart';
 import '../app_seen.dart';
 import 'dart:io';
 import '../platform_info.dart';
@@ -167,7 +168,7 @@ void openInboxChat(BuildContext context, InboxNetwork network, InboxChat chat) {
 /// app would send it. With one person its messages are bubbles; a group's (a Slack channel, a Telegram group) are lines
 /// on the page as a circle's are (lib/ui/flat_line.dart; Matt, 2026-11-25: "For channels on slack and other groups please
 /// use the same chat UI without the bubbles we use with text channels on circles").
-class InboxChatScreen extends StatefulWidget {
+class InboxChatScreen extends StatefulWidget implements UsagePage {
   const InboxChatScreen({super.key, required this.network, required this.chatId, this.fallback});
   final InboxNetwork network;
   final String chatId;
@@ -175,6 +176,10 @@ class InboxChatScreen extends StatefulWidget {
   /// The chat as it was opened: its name and face until the network lists it (a chat begun from Contacts with
   /// someone never written to before is in the network's list only from its first message).
   final InboxChat? fallback;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'conversation/${network.id}';
 
   @override
   State<InboxChatScreen> createState() => _InboxChatScreenState();
@@ -464,6 +469,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
         _sendingFiles = true;
       });
       _text.clear();
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network', 'network': _n.id, 'files': files.length});
       try {
         await _n.sendFiles(widget.chatId, files, caption: text);
       } finally {
@@ -473,6 +479,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
     }
     if (text.trim().isEmpty) return;
     _text.clear();
+    Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network', 'network': _n.id, 'reply': replying != null});
     if (replying != null) {
       setState(() => _replying = null);
       await _n.reply(widget.chatId, replying.id, text);
@@ -1211,9 +1218,13 @@ class _BlueskySignInScreenState extends State<BlueskySignInScreen> {
 /// Linking Signal: the QR code Signal on the person's phone scans (Settings › Linked devices › Link new device). On a
 /// computer it is drawn here; on the phone, which cannot scan its own screen, it is drawn on another screen too, by
 /// the link to Uplink's pairing page (the same sealed room the Google Messages QR code uses), or the address copied.
-class SignalLinkScreen extends StatefulWidget {
+class SignalLinkScreen extends StatefulWidget implements UsagePage {
   const SignalLinkScreen({super.key, required this.network});
   final Signal network;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'network/signal-link';
 
   @override
   State<SignalLinkScreen> createState() => _SignalLinkScreenState();
@@ -1395,9 +1406,13 @@ class _MastodonSignInScreenState extends State<MastodonSignInScreen> {
 }
 
 /// Signing in to Telegram: the phone number, the code Telegram sends, and the two-step password where there is one.
-class TelegramSignInScreen extends StatefulWidget {
+class TelegramSignInScreen extends StatefulWidget implements UsagePage {
   const TelegramSignInScreen({super.key, required this.network});
   final Telegram network;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'network/telegram-sign-in';
 
   @override
   State<TelegramSignInScreen> createState() => _TelegramSignInScreenState();

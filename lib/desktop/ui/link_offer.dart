@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../art/lucide_more.dart';
@@ -21,7 +22,9 @@ class AccountOffer extends StatelessWidget {
   final String? phoneUsername;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UsageScreen('welcome/account-offer', child: _page(context));
+
+  Widget _page(BuildContext context) {
     final t = context.tokens;
     final named = phoneUsername != null && phoneUsername!.isNotEmpty;
     return ColoredBox(
@@ -120,7 +123,9 @@ class LinkRestarting extends StatelessWidget {
   final String phone;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UsageScreen('pair/restarting', child: _page(context));
+
+  Widget _page(BuildContext context) {
     final t = context.tokens;
     return ColoredBox(
       color: t.color('glacier-bg'),

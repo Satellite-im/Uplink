@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../art/lucide_more.dart';
@@ -617,13 +618,17 @@ class _ShotsState extends State<_Shots> {
 }
 
 /// A plugin's page on a phone: the page over the shelves, with its name on the bar and the way back.
-class PluginDetailPage extends StatelessWidget {
+class PluginDetailPage extends StatelessWidget implements UsagePage {
   const PluginDetailPage({super.key, required this.title, required this.body});
 
   final String title;
 
   /// The page's body, built afresh as the person's choices change (it is under the app's own scope, not the shelves').
   final Widget Function(BuildContext context) body;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'marketplace/plugin';
 
   @override
   Widget build(BuildContext context) {

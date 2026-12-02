@@ -82,10 +82,14 @@ String ago(DateTime d, [DateTime? now]) {
 }
 
 /// A thread's page, on a phone: the message it hangs from, its replies, and a box to reply in ([SpaceThreadView]).
-class SpaceThreadScreen extends StatelessWidget {
+class SpaceThreadScreen extends StatelessWidget implements UsagePage {
   const SpaceThreadScreen({super.key, required this.room, required this.root});
   final HangoutRoom room;
   final HangoutMessage root;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'space/thread';
 
   @override
   Widget build(BuildContext context) => GhostPage(title: 'Thread', subtitle: room.channel.name, body: SpaceThreadView(room: room, root: root));

@@ -2041,5 +2041,6 @@
   "w10544a2a": "Apparaten die mogen vragen",
   "w54932dec": "Naast deze computer en de eigenaar van de kring. Sta alleen je eigen apparaten toe: wat Claude hier doet, draait op deze computer.",
   "w8f16da49": "Als dit leeg is, vindt Claude zelf je lokale kopie (checkout) van Uplink, of haalt het de code van Uplink van GitHub. Elke fix is een nieuwe worktree in de bijbehorende map .claude/worktrees.",
-  "wa54d41f3": "Elke ruimte"
+  "wa54d41f3": "Elke ruimte",
+  "we50883ba": "Vooruit"
 }

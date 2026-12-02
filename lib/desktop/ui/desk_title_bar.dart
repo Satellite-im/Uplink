@@ -2,7 +2,11 @@ import '../../ui/souls.dart' show SoulsChip, showSouls;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../art/app_icon.dart';
+import '../../art/lucide.g.dart';
 import '../../kit/settings_type.dart';
+import '../../l10n/words.dart';
+import '../../ui/nav_history.dart';
 import '../../ui/dialup/bevel.dart' show DialupColors, isBevelChrome;
 import '../../ui/feedback_screen.dart';
 import '../../ui/window_chrome.dart';
@@ -13,8 +17,11 @@ import '../../ui/window_title.dart';
 /// whole window above every page, in the look's colours, the three window buttons centred at its left
 /// (macos/Runner/MainFlutterWindow.swift places them by the height said here), in the middle the name of what is open
 /// (the circle, the conversation, or the app's own with neither: lib/ui/window_title.dart), and the
-/// app's own buttons at its right: Share feedback, and whatever else is put in [extras]. Pressed and dragged anywhere
-/// else it moves the window; a double click zooms it, as a title bar does ([WindowDragArea]).
+/// app's own buttons at its right: Share feedback, and whatever else is put in [extras]. After the window's buttons,
+/// Back and Forward (Matt, 2026-12-02: "add forward and back arrows to the titlebar section on the app and fully wire
+/// the navigation functionality"): through the places the window has shown, as a browser's are
+/// (lib/ui/nav_history.dart). Pressed and dragged anywhere else it moves the window; a double click zooms it, as a
+/// title bar does ([WindowDragArea]).
 class DeskTitleBar extends StatelessWidget {
   const DeskTitleBar({super.key, required this.navigator});
 
@@ -24,6 +31,13 @@ class DeskTitleBar extends StatelessWidget {
   /// How tall the strip is: a little more than the Mac's own, to fit buttons.
   static const double height = 40;
 
+  /// Counted up after a page comes to or goes from the app's navigator ([watch]): Back closes what is open on it (a
+  /// drawer, a page over the whole window) before the window goes anywhere.
+  static final ValueNotifier<int> rootChanged = ValueNotifier<int>(0);
+
+  /// What the app's navigator is watched with, for [rootChanged].
+  static NavigatorObserver watch() => NavTold(() => WidgetsBinding.instance.addPostFrameCallback((_) => rootChanged.value++));
+
   /// More buttons for the strip's right end, before Share feedback, each made with the app's navigator.
   static final List<Widget Function(BuildContext context, GlobalKey<NavigatorState> navigator)> extras = [];
 
@@ -32,6 +46,33 @@ class DeskTitleBar extends StatelessWidget {
         valueListenable: MacChrome.covered,
         // Nothing of it under a video at full screen, which is drawn over the pages below this strip alone.
         builder: (context, covered, _) => covered ? const SizedBox.shrink() : _strip(context),
+      );
+
+  /// Back and Forward: each lit only while it has somewhere to go.
+  Widget _arrows(BuildContext context) => ValueListenableBuilder<NavHistory?>(
+        valueListenable: NavHistory.live,
+        builder: (context, history, _) => ListenableBuilder(
+          listenable: Listenable.merge([history, rootChanged]),
+          builder: (context, _) {
+            final nav = navigator.currentState;
+            // Something on the app's navigator over the frame: Back closes it, and Forward waits.
+            final over = history != null && (nav?.canPop() ?? false);
+            return Row(mainAxisSize: MainAxisSize.min, children: [
+              _Arrow(
+                key: const ValueKey('desk-back'),
+                icon: Lucide.chevronLeft,
+                label: 'Back',
+                onPressed: over ? () => nav?.maybePop() : (history?.canBack ?? false) ? () => history?.goBack?.call() : null,
+              ),
+              _Arrow(
+                key: const ValueKey('desk-forward'),
+                icon: Lucide.chevronRight,
+                label: 'Forward',
+                onPressed: !over && (history?.canForward ?? false) ? () => history?.goForward?.call() : null,
+              ),
+            ]);
+          },
+        ),
       );
 
   Widget _strip(BuildContext context) {
@@ -47,6 +88,7 @@ class DeskTitleBar extends StatelessWidget {
         decoration: BoxDecoration(color: ground, border: Border(bottom: BorderSide(color: t.color('app-rule')))),
         padding: EdgeInsetsDirectional.only(start: MacChrome.lightsRoom, end: t.space(2)),
         child: Row(children: [
+          _arrows(context),
           Expanded(
             child: Center(
               // The circle or conversation that is open, where one is, and the app's name otherwise (Matt,
@@ -86,6 +128,42 @@ class DeskTitleBar extends StatelessWidget {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// One of the strip's arrows: its sign alone, a disc under it while pressed or pointed at, faint with nowhere to go.
+class _Arrow extends StatelessWidget {
+  const _Arrow({super.key, required this.icon, required this.label, required this.onPressed});
+  final LucideIcon icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  static const double side = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dialup = isBevelChrome(t);
+    final off = onPressed == null;
+    return GlacierPressable(
+      onPressed: onPressed,
+      semanticLabel: label.t,
+      builder: (context, state) {
+        final ink = dialup ? DialupColors.of(t).onChrome : t.color('app-ink-2');
+        final lit = !off && (state.pressed || state.hovered);
+        return GlacierFocusRing(
+          visible: state.focused,
+          radius: side,
+          child: Container(
+            width: side,
+            height: side,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: lit && !dialup ? t.color(state.pressed ? 'app-paper-3' : 'app-paper-2') : const Color(0x00000000)),
+            alignment: Alignment.center,
+            child: Opacity(opacity: off ? 0.35 : 1, child: AppIcon(icon, size: 18, color: ink)),
+          ),
+        );
+      },
     );
   }
 }

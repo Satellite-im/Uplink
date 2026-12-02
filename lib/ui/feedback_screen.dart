@@ -127,7 +127,7 @@ Future<void> showFeedbackDrawer(BuildContext context, {FeedbackSend? send, Strin
 /// The feedback page: what it is (a select of [FeedbackType]), a short title, what happened, up to three
 /// screenshots, and whether to say the username, for a bug bounty. [drawer]: the form alone, for the drawer
 /// ([showFeedbackDrawer]), as tall as what it holds.
-class FeedbackScreen extends StatefulWidget {
+class FeedbackScreen extends StatefulWidget implements UsagePage {
   const FeedbackScreen({super.key, this.send, this.username, this.pickPictures, this.drawer = false});
 
   final bool drawer;
@@ -140,6 +140,10 @@ class FeedbackScreen extends StatefulWidget {
 
   /// Chooses pictures: their bytes and names. The device's own picker where null.
   final Future<List<({String name, Uint8List bytes})>> Function()? pickPictures;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'feedback';
 
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();

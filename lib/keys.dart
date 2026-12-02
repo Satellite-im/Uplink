@@ -36,6 +36,9 @@ enum KeyCommand {
   closePage('Close the page', 'The conversation or page open beside the list', group: 'Go to'),
   toggleSidebar('Show or hide the list', 'Beside a conversation, on a wide window', group: 'Go to'),
   shortcuts('Keyboard shortcuts', 'This list', group: 'Go to'),
+  // The title strip's arrows (Matt, 2026-12-02; lib/ui/nav_history.dart).
+  back('Back', 'To where you were before', group: 'Go to'),
+  forward('Forward', 'To where you came back from', group: 'Go to'),
   // GMFB-41 (from the Uplink gap review: "Customization: ... keybinds"): moving between conversations and formatting
   // what is written.
   quickSwitch('Jump to a conversation', 'Type a name to go straight there', group: 'Conversations'),
@@ -196,6 +199,9 @@ class Keys extends ChangeNotifier {
     KeyCommand.closePage: KeyBinding(LogicalKeyboardKey.keyW, primary: true),
     KeyCommand.shortcuts: KeyBinding(LogicalKeyboardKey.slash, primary: true),
     KeyCommand.toggleSidebar: KeyBinding(LogicalKeyboardKey.backslash, primary: true),
+    // As a browser's and the Finder's.
+    KeyCommand.back: KeyBinding(LogicalKeyboardKey.bracketLeft, primary: true),
+    KeyCommand.forward: KeyBinding(LogicalKeyboardKey.bracketRight, primary: true),
     KeyCommand.quickSwitch: KeyBinding(LogicalKeyboardKey.keyK, primary: true),
     KeyCommand.nextChat: KeyBinding(LogicalKeyboardKey.arrowDown, alt: true),
     KeyCommand.previousChat: KeyBinding(LogicalKeyboardKey.arrowUp, alt: true),

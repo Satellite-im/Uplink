@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -20,8 +21,12 @@ import '../l10n/words.dart';
 /// (android GmBridge.kt): texts read from Android, RCS chats from Google Messages' notifications, which Uplink hides and
 /// shows its own in their place. Once Google Messages is the default, Android takes Uplink's SMS permissions back and
 /// the app opens on its first screen; that screen carries on with these same steps (lib/ui/setup.dart, `rcs_setup`).
-class RcsSetupScreen extends StatelessWidget {
+class RcsSetupScreen extends StatelessWidget implements UsagePage {
   const RcsSetupScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'settings/rcs-setup';
 
   @override
   Widget build(BuildContext context) => GhostPage(

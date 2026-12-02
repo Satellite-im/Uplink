@@ -2041,5 +2041,6 @@
   "w10544a2a": "Dispositivos que pueden pedir",
   "w54932dec": "Además de este ordenador y del propietario del círculo. Permite solo tus propios dispositivos: lo que Claude hace aquí se ejecuta en este ordenador.",
   "w8f16da49": "Si lo dejas vacío, Claude encuentra por sí mismo tu copia local (checkout) de Uplink, o descarga el código de Uplink de GitHub. Cada arreglo es un worktree nuevo dentro de su carpeta .claude/worktrees.",
-  "wa54d41f3": "Cualquier espacio"
+  "wa54d41f3": "Cualquier espacio",
+  "we50883ba": "Adelante"
 }

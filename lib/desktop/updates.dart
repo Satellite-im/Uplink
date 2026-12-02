@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../analytics/analytics.dart';
 import '../platform_info.dart';
 
 import 'package:flutter/foundation.dart';
@@ -409,6 +410,8 @@ class MacUpdates extends ChangeNotifier {
   Future<void> restart() async {
     if (_phase != MacUpdatePhase.ready) return;
     _set(MacUpdatePhase.restarting);
+    // Kept at once: the app is about to close, and the next launch sends it with what it was updated to.
+    Analytics.instance.capture(UsageEvent.updateRestarted);
     final answer = await _host.restart();
     if (answer == 'restarting') return;
     // Linux from the .deb, where the password wasn't given or there was nothing to ask for it: the command instead.

@@ -2041,5 +2041,6 @@
   "w10544a2a": "可以请求的设备",
   "w54932dec": "除了这台电脑和圈子的所有者之外。只允许你自己的设备：Claude 在这里做的事都在这台电脑上运行。",
   "w8f16da49": "留空时，Claude 会自己找到你的 Uplink 本地副本（checkout），或从 GitHub 获取 Uplink 的代码。每个修复都是其 .claude/worktrees 文件夹下的一个新 worktree。",
-  "wa54d41f3": "任意空间"
+  "wa54d41f3": "任意空间",
+  "we50883ba": "前进"
 }

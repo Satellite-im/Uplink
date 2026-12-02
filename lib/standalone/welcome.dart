@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
 import '../account/account.dart';
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -91,8 +92,15 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
   Future<void> _go() async {
     final want = tidyHandle(_username.text);
     final password = _password.text;
-    if (!Me.goodUsername(want)) return setState(() => _problem = 'A username is 3 to 20 letters, numbers, dots or underscores.');
-    if (askPassword && password.length < minPassword) return setState(() => _problem = 'A password is at least $minPassword characters.');
+    if (!Me.goodUsername(want)) {
+      Analytics.instance.capture(UsageEvent.signupStopped, {'at': 'username', 'reason': 'not_a_username'});
+      return setState(() => _problem = 'A username is 3 to 20 letters, numbers, dots or underscores.');
+    }
+    if (askPassword && password.length < minPassword) {
+      Analytics.instance.capture(UsageEvent.signupStopped, {'at': 'password', 'reason': 'too_short'});
+      return setState(() => _problem = 'A password is at least $minPassword characters.');
+    }
+    Analytics.instance.capture(UsageEvent.signupTried);
     setState(() {
       _busy = 'Checking…';
       _problem = null;
@@ -108,6 +116,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
       if (mounted) setState(() => _busy = null);
       return;
     }
+    var made = true;
     try {
       if (mounted) setState(() => _busy = 'Creating your account…');
       final draft = Account.instance.draft();
@@ -120,13 +129,18 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
     } catch (e) {
       // The username is this device's already. The account is made from Settings › Me; or, where it was made and this
       // device couldn't be added to it (Account.create says so), signed in to there.
+      made = false;
+      Analytics.instance.capture(UsageEvent.signupStopped, {'at': 'account', 'reason': e is AccountError ? 'refused' : 'failed'});
       if (mounted) toast(context, e is AccountError ? e.message : 'Your account couldn\'t be made just now. Make it from Settings › Me.');
     }
+    Analytics.instance.capture(UsageEvent.signupDone, {'account': made});
     widget.onDone();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UsageScreen('welcome', child: _page(context));
+
+  Widget _page(BuildContext context) {
     final t = context.tokens;
     final me = Me.instance;
     final pad = MediaQuery.paddingOf(context);

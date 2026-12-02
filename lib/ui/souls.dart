@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../kit/semantic_colors.dart';
@@ -330,8 +331,12 @@ Future<void> showSouls(BuildContext context) {
 }
 
 /// The sheet [showSouls] slides up from the foot of the screen.
-class SoulsSheet extends StatelessWidget {
+class SoulsSheet extends StatelessWidget implements UsagePage {
   const SoulsSheet({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/souls';
 
   @override
   Widget build(BuildContext context) {

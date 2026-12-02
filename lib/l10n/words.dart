@@ -89,6 +89,21 @@ class Words extends ChangeNotifier {
   /// The words for [english] in the language drawn now; [english] itself where there are none.
   String say(String english) => _now[english] ?? english;
 
+  /// The English [shown] was translated from, where it is this language's words for some; [shown] itself otherwise
+  /// (and always in English). For usage events, which name a control by the app's own English whatever language it
+  /// is drawn in (lib/analytics).
+  String englishOf(String shown) {
+    if (_now.isEmpty) return shown;
+    if (!identical(_backOf, _now)) {
+      _back = {for (final e in _now.entries) e.value: e.key};
+      _backOf = _now;
+    }
+    return _back[shown] ?? shown;
+  }
+
+  Map<String, String> _back = const {};
+  Map<String, String>? _backOf;
+
   /// The language [choice] means on this device: its own where it is automatic and the device's is one there is.
   static String meant(String choice, {String? device}) {
     if (languages.containsKey(choice) && choice != automatic) return choice;

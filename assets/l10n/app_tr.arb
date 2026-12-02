@@ -2041,5 +2041,6 @@
   "w10544a2a": "İsteyebilen cihazlar",
   "w54932dec": "Bu bilgisayar ve çevrenin sahibi dışında. Yalnızca kendi cihazlarınıza izin verin: Claude'un burada yaptığı her şey bu bilgisayarda çalışır.",
   "w8f16da49": "Boş bırakılırsa Claude, Uplink'in sizdeki yerel kopyasını (checkout) kendisi bulur ya da Uplink'in kodunu GitHub'dan alır. Her düzeltme, onun .claude/worktrees klasörü altında yeni bir worktree'dir.",
-  "wa54d41f3": "Herhangi bir alan"
+  "wa54d41f3": "Herhangi bir alan",
+  "we50883ba": "İleri"
 }

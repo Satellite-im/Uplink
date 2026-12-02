@@ -384,6 +384,9 @@ class _DesktopAppState extends State<DesktopApp> {
   /// every copy (a static one) carried one copy's pages, with the link they were made with, into the next mounted.
   final _navigator = GlobalKey<NavigatorState>(debugLabel: 'desk');
 
+  /// Tells the title strip when a page comes to or goes from this navigator: its Back arrow closes it.
+  final _rootWatch = DeskTitleBar.watch();
+
   /// [pages] as they are: a call being recorded shows in its banner over the call, whose Mixer opens the tracks full
   /// screen (lib/ui/recording_float.dart); nothing floats over the pages but the note that a call moved to another
   /// of the person's devices (lib/ui/call_moved_note.dart, GMFB-50).
@@ -416,7 +419,7 @@ class _DesktopAppState extends State<DesktopApp> {
             navigatorKey: _navigator,
             pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) => PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
             // Each page that opens asks for a look for a newer version, as on the phone.
-            navigatorObservers: [UpdateWatch(), AnalyticsWatch()],
+            navigatorObservers: [UpdateWatch(), AnalyticsWatch(), _rootWatch],
             builder: (context, child) => Directionality(textDirection: Words.instance.direction, child: GlacierTheme(
               sheet: accents?.of(state) ?? sheet,
               attrs: ghostAttrs(state, 'desktop'),

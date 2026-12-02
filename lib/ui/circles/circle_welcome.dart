@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter, Te
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../circles/circles.dart';
@@ -126,10 +127,14 @@ List<Widget> circleWelcomeSection(BuildContext context, Circle c, {required Valu
 }
 
 /// Writing a circle's welcome: a few lines, with {name} for the newcomer's.
-class CircleWelcomeWords extends StatefulWidget {
+class CircleWelcomeWords extends StatefulWidget implements UsagePage {
   const CircleWelcomeWords({super.key, required this.initial, required this.then});
   final String initial;
   final void Function(String words) then;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'circle/welcome';
 
   @override
   State<CircleWelcomeWords> createState() => _CircleWelcomeWordsState();

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../friends/buddies.dart';
@@ -33,8 +34,12 @@ import '../l10n/words.dart';
 /// Your profile on Uplink (Matt, 2026-11-14: "create a profile and username under "me" to register a
 /// username and add friends on the platform"): a username people find you by, held on the relay server's directory
 /// (only its scrambled form is kept there), and a name and a line about you, which go to your friends alone.
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends StatefulWidget implements UsagePage {
   const ProfileScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'profile';
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -278,8 +283,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 /// Friends by username: add someone, answer who asked, and the friends you have.
-class BuddiesScreen extends StatefulWidget {
+class BuddiesScreen extends StatefulWidget implements UsagePage {
   const BuddiesScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'friends';
 
   @override
   State<BuddiesScreen> createState() => _BuddiesScreenState();

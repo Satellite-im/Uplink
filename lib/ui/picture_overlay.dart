@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/lucide.g.dart';
 import '../kit/settings_type.dart';
 import 'common.dart';
@@ -30,7 +31,7 @@ Future<void> showPictureOverlay(BuildContext context, {Uint8List? bytes, String?
 }
 
 /// The overlay's page ([showPictureOverlay] raises it): the picture from [bytes], or the file at [path] once there.
-class PictureOverlay extends StatefulWidget {
+class PictureOverlay extends StatefulWidget implements UsagePage {
   const PictureOverlay({super.key, this.bytes, this.path, this.coming, this.thumb, this.title, this.more});
   final Uint8List? bytes;
   final String? path;
@@ -38,6 +39,10 @@ class PictureOverlay extends StatefulWidget {
   final Uint8List? thumb;
   final String? title;
   final VoidCallback? more;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'picture';
 
   @override
   State<PictureOverlay> createState() => _PictureOverlayState();

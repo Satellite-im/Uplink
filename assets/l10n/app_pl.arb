@@ -2041,5 +2041,6 @@
   "w10544a2a": "Urządzenia, które mogą zlecać",
   "w54932dec": "Oprócz tego komputera i właściciela kręgu. Zezwalaj tylko na własne urządzenia: to, co Claude tu robi, działa na tym komputerze.",
   "w8f16da49": "Gdy pole jest puste, Claude sam znajduje Twoją lokalną kopię (checkout) Uplink albo pobiera kod Uplink z GitHub. Każda poprawka to nowy worktree w jej folderze .claude/worktrees.",
-  "wa54d41f3": "Dowolna przestrzeń"
+  "wa54d41f3": "Dowolna przestrzeń",
+  "we50883ba": "Dalej"
 }

@@ -92,7 +92,7 @@ import '../analytics/analytics.dart';
 import '../typing.dart';
 
 /// One conversation: its messages oldest at the top, newest by the composer.
-class ThreadScreen extends StatefulWidget {
+class ThreadScreen extends StatefulWidget implements UsagePage {
   const ThreadScreen({super.key, required this.thread, required this.people, this.draft, this.onExpand});
   final int thread;
   final List<Person> people;
@@ -100,6 +100,10 @@ class ThreadScreen extends StatefulWidget {
 
   /// In a conversation's bubble (lib/bubble.dart): the header's way into the whole app, on this conversation.
   final VoidCallback? onExpand;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => people.length > 1 ? 'conversation/group' : (people.isNotEmpty && UsernameChats.isUsername(people.first.address) ? 'conversation/friend' : 'conversation/text');
 
   @override
   State<ThreadScreen> createState() => _ThreadScreenState();
@@ -641,7 +645,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     final to = _people.map((p) => p.address).toList();
     if (to.isEmpty) return;
     final files = List<String>.of(_attachments);
-    Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'thread', 'files': files.length});
+    Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'thread', 'kind': widget.usagePage.split('/').last, 'files': files.length});
     final pending = body.isEmpty && files.isEmpty ? null : _showPending(body, files: files);
     setState(() => _sending = true);
     HapticFeedback.lightImpact();
@@ -2817,9 +2821,13 @@ class _Sticker extends StatelessWidget {
 }
 
 /// A picture over the whole screen; a tap anywhere closes it.
-class _Viewer extends StatelessWidget {
+class _Viewer extends StatelessWidget implements UsagePage {
   const _Viewer({required this.bytes});
   final Uint8List bytes;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'picture';
 
   @override
   Widget build(BuildContext context) {

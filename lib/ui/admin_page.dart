@@ -16,6 +16,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, TextCapita
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -433,10 +434,14 @@ extension on String {
 }
 
 /// One person on the admin page: their souls given or taken, with why, and their badges switched on and off.
-class AdminPersonScreen extends StatefulWidget {
+class AdminPersonScreen extends StatefulWidget implements UsagePage {
   const AdminPersonScreen({super.key, required this.user, required this.ask});
   final AdminUser user;
   final Future<Map<String, dynamic>> Function(Map<String, Object?> what) ask;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'admin/person';
 
   @override
   State<AdminPersonScreen> createState() => _AdminPersonScreenState();

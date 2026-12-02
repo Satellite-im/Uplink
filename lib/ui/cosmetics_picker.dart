@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../friends/buddies.dart';
@@ -144,9 +145,13 @@ class _Preview extends StatelessWidget {
 }
 
 /// The pieces of one kind, as tiles: None first, then each piece drawn as it would be worn. The one worn is ringed.
-class CosmeticPickerScreen extends StatelessWidget {
+class CosmeticPickerScreen extends StatelessWidget implements UsagePage {
   const CosmeticPickerScreen({super.key, required this.kind});
   final CosmeticKind kind;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'cosmetics';
 
   @override
   Widget build(BuildContext context) {

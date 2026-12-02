@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../effects.dart';
@@ -47,7 +48,7 @@ Future<void> showMessagePopover(
 }
 
 /// The popover's page: the scrim, then the reactions and the menu placed beside [bubble], coming in with [animation].
-class _Popover extends StatelessWidget {
+class _Popover extends StatelessWidget implements UsagePage {
   const _Popover({required this.animation, required this.bubble, required this.outgoing, required this.reactions, required this.mine, required this.onReact, required this.effects, required this.onEffect, required this.choices});
   final Animation<double> animation;
   final Rect bubble;
@@ -58,6 +59,10 @@ class _Popover extends StatelessWidget {
   final List<ScreenEffect> effects;
   final ValueChanged<ScreenEffect>? onEffect;
   final List<Choice> choices;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'menu/message';
 
   @override
   Widget build(BuildContext context) {

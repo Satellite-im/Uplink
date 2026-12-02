@@ -26,6 +26,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../analytics/analytics.dart';
 import '../platform_info.dart';
 import '../aside.dart';
 import 'dart:math' as math;
@@ -748,6 +749,7 @@ class CallRecorder extends ChangeNotifier implements RecordingDesk {
     notifyListeners();
     // What the "stopped" card says (lib/plugins/record_call.dart): how long, how many voices, where it went.
     var seconds = DateTime.now().difference(t.started).inSeconds;
+    Analytics.instance.capture(UsageEvent.recordingStopped, {'seconds': seconds, 'video': t.video});
     var voices = 0;
     var pictured = false;
     try {

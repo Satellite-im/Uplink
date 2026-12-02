@@ -2041,5 +2041,6 @@
   "w10544a2a": "Appareils autorisés à demander",
   "w54932dec": "En plus de cet ordinateur et du propriétaire du cercle. N'autorisez que vos propres appareils : ce que Claude fait ici s'exécute sur cet ordinateur.",
   "w8f16da49": "Si ce champ est vide, Claude trouve lui-même votre copie locale (checkout) d'Uplink, ou récupère le code d'Uplink sur GitHub. Chaque correctif est un nouveau worktree dans son dossier .claude/worktrees.",
-  "wa54d41f3": "N'importe quel espace"
+  "wa54d41f3": "N'importe quel espace",
+  "we50883ba": "Suivant"
 }

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/svg_path.dart' show svgPath;
 import '../art/lucide.g.dart';
@@ -222,9 +223,13 @@ class ClaudeCircleSection extends StatelessWidget {
 
 /// The page Claude's Anthropic key is given on. Anthropic is asked whether the key is good before it is kept, so a
 /// wrong one is said here; kept, it makes this device the one that answers for the circle.
-class ClaudeKeyScreen extends StatefulWidget {
+class ClaudeKeyScreen extends StatefulWidget implements UsagePage {
   const ClaudeKeyScreen({super.key, required this.seed});
   final String seed;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'claude/key';
 
   @override
   State<ClaudeKeyScreen> createState() => _ClaudeKeyScreenState();
@@ -327,9 +332,13 @@ class _ClaudeKeyScreenState extends State<ClaudeKeyScreen> {
 }
 
 /// The page Claude's feedback board is named on: a Notion database's link, shared with the circle's integration.
-class ClaudeBoardScreen extends StatefulWidget {
+class ClaudeBoardScreen extends StatefulWidget implements UsagePage {
   const ClaudeBoardScreen({super.key, required this.seed});
   final String seed;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'claude/board';
 
   @override
   State<ClaudeBoardScreen> createState() => _ClaudeBoardScreenState();
@@ -415,9 +424,13 @@ class _ClaudeBoardScreenState extends State<ClaudeBoardScreen> {
 
 /// Fixes from chat, for one circle, on this computer: on or off, the folder of Uplink's code, the space fixes are asked
 /// for in, and what one may spend.
-class ClaudeFixScreen extends StatefulWidget {
+class ClaudeFixScreen extends StatefulWidget implements UsagePage {
   const ClaudeFixScreen({super.key, required this.seed});
   final String seed;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'claude/fix';
 
   @override
   State<ClaudeFixScreen> createState() => _ClaudeFixScreenState();

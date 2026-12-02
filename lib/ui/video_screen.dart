@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import '../analytics/analytics.dart';
 import '../platform_info.dart';
 
 import 'package:flutter/foundation.dart';
@@ -35,7 +36,7 @@ import 'video_tracks.dart';
 /// AVFoundation on an iPhone, libmpv on a computer), and these controls drive whichever it is. On a computer they also
 /// answer the keyboard (space, the arrows, F for full screen, Esc to leave it or go back), show a volume slider, and come back as
 /// the mouse moves. A file that can't be played says so and offers the app the device would open it with.
-class VideoScreen extends StatefulWidget {
+class VideoScreen extends StatefulWidget implements UsagePage {
   const VideoScreen({super.key, required String this.path, this.title, this.poster, this.desk, this.dropFile = false, this.sync})
       : file = null,
         stream = null;
@@ -78,6 +79,10 @@ class VideoScreen extends StatefulWidget {
   /// The file is a copy made only to be played here (a computer's copy of a video on the phone, lib/desktop/remote.dart):
   /// removed once the screen has gone, so nothing of a conversation stays on the computer's disk (docs/desktop.md).
   final bool dropFile;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'video';
 
   @override
   State<VideoScreen> createState() => _VideoScreenState();

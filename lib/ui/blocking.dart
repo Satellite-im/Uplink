@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/lucide.g.dart';
 import '../friends/buddies.dart';
 import '../inbox/inbox.dart';
@@ -221,12 +222,16 @@ class _BlockedListState extends State<BlockedList> {
 }
 
 /// Contacts › Blocked, and wherever else the list is a page of its own.
-class BlockedScreen extends StatelessWidget {
+class BlockedScreen extends StatelessWidget implements UsagePage {
   const BlockedScreen({super.key, this.onBack});
 
   /// Where its back arrow goes, where it took Contacts' place in the pane (Matt, 2026-11-17: "include a back arrow when
   /// clicking blocked to go back to the main contacts page").
   final VoidCallback? onBack;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'contacts/blocked';
 
   @override
   Widget build(BuildContext context) {

@@ -23,6 +23,7 @@ import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../app_state.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
@@ -61,7 +62,7 @@ import '../../l10n/words.dart';
 ///
 /// An account's own drive (My files; lib/files/drive.dart, GMFB-37) is shown by this same page: it has no room, so no
 /// chat, invite or roles, and its words say whose it is.
-class FilesSpaceScreen extends StatefulWidget {
+class FilesSpaceScreen extends StatefulWidget implements UsagePage {
   const FilesSpaceScreen({super.key, required this.channel, this.store, this.above});
   final VoiceChannel channel;
 
@@ -70,6 +71,10 @@ class FilesSpaceScreen extends StatefulWidget {
 
   /// The files store to show, the app's where null (a test gives its own).
   final FilesStore? store;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => '${channel.circle == null ? '' : 'circle/'}space/files';
 
   @override
   State<FilesSpaceScreen> createState() => _FilesSpaceScreenState();

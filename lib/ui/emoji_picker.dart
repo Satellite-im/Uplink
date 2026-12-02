@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -45,12 +46,16 @@ Future<void> showEmojiPicker(BuildContext context, {required ValueChanged<String
 }
 
 /// The picker's sheet: the search, the groups' tabs, the skin tone, and the emoji under their headings.
-class EmojiSheet extends StatefulWidget {
+class EmojiSheet extends StatefulWidget implements UsagePage {
   const EmojiSheet({super.key, required this.onPick, this.data});
   final ValueChanged<String> onPick;
 
   /// The list, where it is in hand already (a test); read from the app's assets otherwise.
   final EmojiData? data;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'picker/emoji';
 
   @override
   State<EmojiSheet> createState() => _EmojiSheetState();

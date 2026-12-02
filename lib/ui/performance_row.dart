@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -192,9 +193,13 @@ class _Graph extends CustomPainter {
 }
 
 /// The log as a page: every line, newest at the foot, with Copy and Clear in its header.
-class PerformanceLogPage extends StatelessWidget {
+class PerformanceLogPage extends StatelessWidget implements UsagePage {
   const PerformanceLogPage({super.key, required this.usage});
   final AppUsage usage;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'settings/performance-log';
 
   @override
   Widget build(BuildContext context) {

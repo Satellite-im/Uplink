@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../kit/settings_kit.dart';
@@ -33,8 +34,12 @@ import '../l10n/words.dart';
 /// platforms as which you like to use when stating a conversation"): one row a person however many places they are
 /// (lib/inbox/people.dart), each place's mark at the row's end, filters for each, and a press on someone reachable more
 /// than one way asks which to write on.
-class ContactsScreen extends StatefulWidget {
+class ContactsScreen extends StatefulWidget implements UsagePage {
   const ContactsScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'contacts';
 
   @override
   State<ContactsScreen> createState() => _ContactsScreenState();

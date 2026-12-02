@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../art/lucide_more.dart';
@@ -545,7 +546,7 @@ abstract final class SpaceWords {
 }
 
 /// A space's call as a page: built again from the call as it changes, and closed when the call ends.
-class SpaceCallPage extends StatefulWidget {
+class SpaceCallPage extends StatefulWidget implements UsagePage {
   const SpaceCallPage({super.key, this.inline = false, this.chatBelow = false, this.chatShown = true, this.onChatBelow});
 
   /// With [chatBelow]: whether the chat under the call is shown, and what shows and hides it ([SpaceCall.onChatBelow]).
@@ -559,6 +560,10 @@ class SpaceCallPage extends StatefulWidget {
   /// Drawn as the call page itself (a narrow phone's), not pushed over everything: when the call ends the page under
   /// it shows what is there then, and nothing is popped.
   final bool inline;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'call';
 
   @override
   State<SpaceCallPage> createState() => _SpaceCallPageState();

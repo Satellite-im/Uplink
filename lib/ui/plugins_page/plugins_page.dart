@@ -13,6 +13,7 @@
 /// Adding a built-in is the registry's switch; adding a listing asks first (lib/ui/market/market_flows.dart).
 library;
 
+import '../../analytics/analytics.dart';
 import '../split_handle.dart';
 import 'dart:async';
 import '../../platform_info.dart';
@@ -74,7 +75,7 @@ const String _dev = 'dev';
 bool get marketOnIphone => !InstalledPlugins.instance.storeAllowed;
 
 /// The page itself: the Marketplace's Discover as it stands, or Added or In development with [shelf] and no [head].
-class PluginsPage extends StatefulWidget {
+class PluginsPage extends StatefulWidget implements UsagePage {
   const PluginsPage({super.key, this.registry, this.open, this.openListing = false, this.settingsOf, this.summaryOf, this.title = 'Plugins', this.market, this.shelf, this.head = true, this.lead, this.search});
 
   /// The plugins: the app's own where not given.
@@ -111,6 +112,10 @@ class PluginsPage extends StatefulWidget {
 
   /// Something above the shelves: In development's way to Settings › Developer.
   final Widget? lead;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'marketplace/search';
 
   @override
   State<PluginsPage> createState() => _PluginsPageState();

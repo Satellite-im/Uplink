@@ -105,7 +105,7 @@ import '../typing.dart';
 ///
 /// Out of the call it is the chat, with who is here and a way into voice at its top. In the call, a toggle chooses the
 /// people or the chat, with the call's dock over either. The shield opens its roles (RolesScreen).
-class HangoutScreen extends StatefulWidget {
+class HangoutScreen extends StatefulWidget implements UsagePage {
   const HangoutScreen({super.key, required this.channel, this.onClose, this.inSidebar = false});
   final VoiceChannel channel;
 
@@ -116,6 +116,10 @@ class HangoutScreen extends StatefulWidget {
 
   /// Leaves the page where it is not a pushed route (the Voice tab showing it): back to the list.
   final VoidCallback? onClose;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => '${channel.circle == null ? '' : 'circle/'}space/${channel.kind.name}';
 
   @override
   State<HangoutScreen> createState() => _HangoutScreenState();
@@ -2508,9 +2512,13 @@ void editSpaceAbout(BuildContext context, HangoutRoom room) {
 }
 
 /// The page a space's description is written on.
-class _AboutPage extends StatefulWidget {
+class _AboutPage extends StatefulWidget implements UsagePage {
   const _AboutPage({required this.room});
   final HangoutRoom room;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'space/about';
 
   @override
   State<_AboutPage> createState() => _AboutPageState();

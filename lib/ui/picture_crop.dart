@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/lucide.g.dart';
 import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
@@ -54,13 +55,17 @@ Future<Rect?> showPictureCrop(BuildContext context, Uint8List bytes, {double sha
 
 /// The card [showPictureCrop] shows: [image], which is [size] in its own pixels, under the window. Pops with the square
 /// chosen.
-class PictureCrop extends StatefulWidget {
+class PictureCrop extends StatefulWidget implements UsagePage {
   const PictureCrop({super.key, required this.image, required this.size, this.shape = 1});
   final ImageProvider image;
   final Size size;
 
   /// The window's width over its height: 1 for a profile picture's round one, 3 for a banner's band.
   final double shape;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'picture/crop';
 
   @override
   State<PictureCrop> createState() => _PictureCropState();

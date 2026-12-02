@@ -1273,7 +1273,10 @@ class Voice extends ChangeNotifier {
   /// and lets go of the hangout's chat held for the call.
   Future<void> leave() async {
     final s = session;
-    if (s != null) Analytics.instance.capture(UsageEvent.callLeft);
+    if (s != null) {
+      final since = s.since;
+      Analytics.instance.capture(UsageEvent.callLeft, {if (since != null) 'seconds': DateTime.now().difference(since).inSeconds, 'screen': s.screen, 'video': s.video});
+    }
     session = null;
     CallCaptions.instance.follow();
     WatchTogether.instance.follow();

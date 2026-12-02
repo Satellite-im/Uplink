@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../friends/buddies.dart';
@@ -60,12 +61,16 @@ class AddFriendButton extends StatelessWidget {
 }
 
 /// The drawer itself: choosing a username where you have none, and otherwise the search and what it found.
-class AddFriendDrawer extends StatefulWidget {
+class AddFriendDrawer extends StatefulWidget implements UsagePage {
   const AddFriendDrawer({super.key, this.buddies, this.me});
 
   /// For a test or a picture; the app's own otherwise.
   final Buddies? buddies;
   final Me? me;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'drawer/add-friend';
 
   @override
   State<AddFriendDrawer> createState() => _AddFriendDrawerState();

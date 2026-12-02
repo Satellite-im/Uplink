@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
 import '../account/handover.dart' show HandoverCode;
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
@@ -197,13 +198,17 @@ List<Widget> computersPane(BuildContext context, SettingsModel m) {
 
 /// Pairing with a computer, start to end: scan its code (or paste it), choose how the two connect, compare the six
 /// digits, done.
-class PairComputerScreen extends StatefulWidget {
+class PairComputerScreen extends StatefulWidget implements UsagePage {
   const PairComputerScreen({super.key, this.offered});
 
   /// A pairing code that came from outside the app: the phone's camera opened the link in a computer's QR code, or
   /// something else did. It is not acted on until the person says so here, since anything can open a link: a page
   /// that wanted this phone's texts could offer a code of its own.
   final String? offered;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'computers/pair';
 
   @override
   State<PairComputerScreen> createState() => _PairComputerScreenState();

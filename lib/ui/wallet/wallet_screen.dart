@@ -14,6 +14,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../analytics/analytics.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../art/lucide_more.dart';
@@ -62,11 +63,15 @@ mixin WalletAttending<T extends StatefulWidget> on State<T> implements WidgetsBi
   }
 }
 
-class WalletScreen extends StatefulWidget {
+class WalletScreen extends StatefulWidget implements UsagePage {
   const WalletScreen({super.key, this.wallet});
 
   /// For a test; the app's own otherwise.
   final Wallet? wallet;
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'wallet';
 
   @override
   State<WalletScreen> createState() => _WalletScreenState();

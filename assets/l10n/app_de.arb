@@ -2041,5 +2041,6 @@
   "w10544a2a": "Geräte, die anfragen dürfen",
   "w54932dec": "Neben diesem Computer und der Inhaberin oder dem Inhaber des Kreises. Erlaube nur deine eigenen Geräte: Was Claude hier tut, läuft auf diesem Computer.",
   "w8f16da49": "Leer findet Claude deine lokale Kopie (Checkout) von Uplink selbst oder holt den Code von Uplink von GitHub. Jeder Fix ist ein neuer worktree in ihrem Ordner .claude/worktrees.",
-  "wa54d41f3": "Beliebiger Raum"
+  "wa54d41f3": "Beliebiger Raum",
+  "we50883ba": "Vorwärts"
 }

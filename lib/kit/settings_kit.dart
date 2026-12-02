@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart' show UsageLabeled;
 import '../l10n/words.dart';
 import 'fold.dart';
 import 'settings_icons.dart';
@@ -489,7 +490,7 @@ class SettingRowBox extends StatelessWidget implements PaneRow {
 /// - A pressable row shows the kit's focus ring inside its edge, where the page left the browser's own.
 /// - What else the page put in a label (a member's role after their handle, OrganizationSheet.tsx) is [labelAfter],
 ///   set in the label's line after its words.
-class SettingRow extends StatelessWidget implements PaneRow {
+class SettingRow extends StatelessWidget implements PaneRow, UsageLabeled {
   const SettingRow({
     super.key,
     this.icon,
@@ -545,6 +546,10 @@ class SettingRow extends StatelessWidget implements PaneRow {
   final String? disabledReason;
 
   bool get _off => disabled || (disabledReason != null && disabledReason!.isNotEmpty);
+
+  /// What a press on it is called in usage events, where these are the app's own words (lib/analytics).
+  @override
+  String? get usageLabel => label;
 
   @override
   Widget build(BuildContext context) {
@@ -1059,11 +1064,15 @@ class RowAction extends StatelessWidget {
 /// Settings, it is the word alone.
 ///
 /// Put it in a sentence as a `WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic)`.
-class GoWord extends StatelessWidget {
+class GoWord extends StatelessWidget implements UsageLabeled {
   const GoWord(this.word, {super.key, this.onPress});
 
   final String word;
   final VoidCallback? onPress;
+
+  /// What a press on it is called in usage events, where these are the app's own words (lib/analytics).
+  @override
+  String? get usageLabel => word;
 
   @override
   Widget build(BuildContext context) {
@@ -1094,7 +1103,7 @@ class GoWord extends StatelessWidget {
 
 /// Port of `Pick` (settingsKit.tsx; `.setk-pick`): a radio drawn as a ring with an ink dot when chosen; the row's
 /// control.
-class Pick extends StatelessWidget {
+class Pick extends StatelessWidget implements UsageLabeled {
   const Pick({super.key, required this.checked, required this.label, required this.onPress, this.disabled = false});
 
   final bool checked;
@@ -1103,6 +1112,10 @@ class Pick extends StatelessWidget {
   final String label;
   final VoidCallback onPress;
   final bool disabled;
+
+  /// What a press on it is called in usage events, where these are the app's own words (lib/analytics).
+  @override
+  String? get usageLabel => label;
 
   @override
   Widget build(BuildContext context) {

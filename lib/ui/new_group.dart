@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../friends/friends.dart';
@@ -14,8 +15,12 @@ import '../l10n/words.dart';
 /// A new group of friends (Matt, 2026-11-14: "expand on the ability to create, name and manage groups like
 /// telegram"): its name, and which friends are in it. Made, it opens as its own conversation, with whoever made it
 /// as its admin (lib/friends/groups.dart). Reached from the address book, where there is a friend to put in one.
-class NewGroupScreen extends StatefulWidget {
+class NewGroupScreen extends StatefulWidget implements UsagePage {
   const NewGroupScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'new/group';
 
   @override
   State<NewGroupScreen> createState() => _NewGroupState();

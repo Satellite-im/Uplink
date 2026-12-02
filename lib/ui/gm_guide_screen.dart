@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
@@ -14,8 +15,12 @@ import 'common.dart';
 /// The helper is in Uplink for Mac and for Windows (sidecar/gmessages): nothing to install apart from the app.
 /// Google Messages keeps one web session at a time, so where the phone runs its own connection (lib/ui/gm_web_screen.dart)
 /// it holds the session and the computer shows the same conversations through the phone.
-class GmGuideScreen extends StatelessWidget {
+class GmGuideScreen extends StatelessWidget implements UsagePage {
   const GmGuideScreen({super.key});
+
+  /// What usage events call this page (lib/analytics).
+  @override
+  String get usagePage => 'guide/gm';
 
   @override
   Widget build(BuildContext context) {
