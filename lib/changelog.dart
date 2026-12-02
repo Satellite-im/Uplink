@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.12.95', '2026-12-02', [
+    'Claude fixes: the circle\'s owner can write @Claude land to put every fix Claude made onto main, and @Claude release to put out a new version of Uplink from their computer.',
+  ]),
   ReleaseNotes('0.12.94', '2026-12-02', [
     'Profile picture borders in a chat show only while your pointer is over someone\'s picture.',
     'Blend fixes: another circle no longer looks like it joins and leaves a blend over and over.',

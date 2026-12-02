@@ -523,7 +523,7 @@ class ClaudeHost extends ChangeNotifier {
       '(chat, voice, open and files spaces) and roles, other apps\' chats (WhatsApp, Telegram, Signal, Discord and more) in the same list, plugins and a Marketplace, '
       'a Stardust shop of name effects and decorations, and its own relay servers. It is built with Flutter. '
       'Bugs and ideas go on the "Uplink Feedback & Bugs" board in Notion (tickets GMFB-n). '
-      'The circle\'s owner can write "@Claude fix" and what is wrong, and you change Uplink\'s code on the computer you answer from, on a branch of its own, and say what you did.';
+      'The circle\'s owner can write "@Claude fix" and what is wrong, and you change Uplink\'s code on the computer you answer from, on a branch of its own, and say what you did; "@Claude land" puts every such fix onto main, and "@Claude release" (with a version, or the next one) lands them and puts out a new release of Uplink from that computer.';
 
   /// How many times Claude may use its tools for one question.
   static const rounds = 8;

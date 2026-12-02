@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -475,7 +476,8 @@ void main() {
       h.host.heard(room, [q]);
       await pump();
       expect(h.asked, isEmpty, reason: 'a fix, not a question');
-      expect(ran.map((r) => [r.exe, ...r.args.take(3)].join(' ')), ['git -C /code/uplink rev-parse', 'git -C /code/uplink rev-parse', 'git -C /code/uplink worktree', '/opt/homebrew/bin/claude -p ${ran[3].args[1]} --output-format']);
+      expect(ran.map((r) => [r.exe, ...r.args.take(r.exe == 'git' ? 3 : 2)].join(' ')), ['git -C /code/uplink rev-parse', 'git -C /code/uplink rev-parse', 'git -C /code/uplink worktree', '/opt/homebrew/bin/claude -p ${ran[3].args[1]}']);
+      expect(ran[3].args, containsAllInOrder(['--output-format', 'json', '--permission-mode', 'dontAsk']));
       expect(ran[2].args, ['-C', '/code/uplink', 'worktree', 'add', '-b', 'claude/fix-a1b2c3', '/code/uplink/.claude/worktrees/claude-fix-a1b2c3', 'HEAD']);
       final job = ran[3];
       expect(job.dir, '/code/uplink/.claude/worktrees/claude-fix-a1b2c3');
@@ -674,6 +676,160 @@ void main() {
       await pump();
       expect(claudeEnvs, [{'ANTHROPIC_API_KEY': key}], reason: 'the key first, where there is one');
       expect(claudeSaid(room), contains(contains('Fixed the colour.')));
+    });
+
+    // Matt, 2026-12-02: "add the ability for claude to release the fixes he does from general chats he doesn't ever commit
+    // the code to main so also have a command for him to go through all the worktrees and commit them to main".
+    test('"@Claude land", "merge" and "release" are told apart from questions that only begin so', () {
+      for (final yes in ['@claude land', '@claude merge the fixes', '@claude commit them to main', '@claude land everything onto main.', '@claude merge all worktrees']) {
+        expect(ClaudeFixer.lands(said(yes)), isTrue, reason: yes);
+      }
+      for (final no in ['@claude merge conflicts in blends, why?', '@claude commit messages: what style?', '@claude landing page copy', '@claude land the plane']) {
+        expect(ClaudeFixer.lands(said(no)), isFalse, reason: no);
+      }
+      expect(ClaudeFixer.releaseOf(said('@claude release')), '');
+      expect(ClaudeFixer.releaseOf(said('@claude release now!')), '');
+      expect(ClaudeFixer.releaseOf(said('@claude release 0.12.95')), '0.12.95');
+      expect(ClaudeFixer.releaseOf(said('@claude ship v1.0.0')), '1.0.0');
+      expect(ClaudeFixer.releaseOf(said('@claude release notes for 0.12.94?')), isNull);
+      expect(ClaudeFixer.nextVersion('name: ghost_messaging\nversion: 0.12.94+1203\n'), '0.12.95');
+    });
+
+    test('landing, in a real git repository: every fix branch onto main, what a fix left uncommitted with it, a fix that no longer applies left alone, and the checkout\'s own uncommitted work untouched', () async {
+      final root = await Directory.systemTemp.createTemp('claude-land');
+      addTearDown(() => root.delete(recursive: true));
+      final repo = '${root.path}/uplink';
+      Future<String> git(List<String> a, [String? dir]) async {
+        final r = await Process.run('git', ['-C', dir ?? repo, ...a]);
+        if (r.exitCode != 0) fail('git ${a.join(' ')}: ${r.stderr}');
+        return '${r.stdout}'.trim();
+      }
+
+      Future<void> write(String dir, String name, String words) => File('$dir/$name').writeAsString(words);
+      await Directory(repo).create();
+      await git(['init', '-q', '-b', 'main']);
+      await git(['config', 'user.email', 'test@example.com']);
+      await git(['config', 'user.name', 'Test']);
+      await write(repo, 'a.txt', 'one\n');
+      await git(['add', '-A']);
+      await git(['commit', '-q', '-m', 'First']);
+      Future<String> fix(String id) async {
+        final w = '$repo/.claude/worktrees/claude-fix-$id';
+        await git(['worktree', 'add', '-q', '-b', 'claude/fix-$id', w, 'HEAD']);
+        return w;
+      }
+
+      // A fix committed, one left uncommitted, and one that changes the line main changes after it.
+      final a = await fix('aaaaaa');
+      await write(a, 'b.txt', 'badge\n');
+      await git(['add', '-A'], a);
+      await git(['commit', '-q', '-m', 'The badge counts'], a);
+      final b = await fix('bbbbbb');
+      await write(b, 'c.txt', 'colour\n');
+      final x = await fix('cccccc');
+      await write(x, 'a.txt', 'theirs\n');
+      await git(['commit', '-q', '-am', 'A line changed'], x);
+      await write(repo, 'a.txt', 'ours\n');
+      await git(['commit', '-q', '-am', 'Main changes the line']);
+      // Another session's uncommitted work in the shared checkout.
+      await write(repo, 'd.txt', 'mid-work\n');
+
+      final f = ClaudeFixer.forTest(
+        store: MemoryFsStore(),
+        run: (exe, args, dir, {env}) => (
+          done: Process.run(exe, args, workingDirectory: dir).then((r) => (code: r.exitCode, out: '${r.stdout}', err: '${r.stderr}')),
+          kill: () {},
+        ),
+      );
+      final l = await f.landAll(repo);
+      expect(l.error, isNull);
+      expect(l.landed, ['claude/fix-aaaaaa', 'claude/fix-bbbbbb']);
+      expect(l.held, ['claude/fix-cccccc']);
+      expect(await git(['log', '--format=%s', 'main']), 'What Claude left uncommitted on claude/fix-bbbbbb\nThe badge counts\nMain changes the line\nFirst');
+      expect(File('$repo/b.txt').readAsStringSync(), 'badge\n', reason: 'main moved where it is checked out');
+      expect(File('$repo/c.txt').readAsStringSync(), 'colour\n');
+      expect(File('$repo/a.txt').readAsStringSync(), 'ours\n');
+      expect(await git(['status', '--porcelain']), '?? .claude/\n?? d.txt', reason: 'the other session\'s file as it was');
+      expect(await git(['branch', '--format=%(refname:short)']), 'claude/fix-cccccc\nmain');
+      expect(Directory(a).existsSync() || Directory(b).existsSync(), isFalse, reason: 'landed worktrees removed');
+      expect(Directory(x).existsSync(), isTrue);
+      expect((await git(['worktree', 'list'])).split('\n'), hasLength(2), reason: 'no landing copy left behind');
+      final said = ClaudeFixer.landReportFor(l);
+      expect(said, startsWith('On main now, from 2 fixes:\n- '));
+      expect(said, contains('The badge counts'));
+      expect(said, contains('Left `claude/fix-cccccc` as it is: it doesn\'t apply to main cleanly any more.'));
+      expect(said, endsWith('Nothing is pushed; it goes out with the next release.'));
+      // Again: nothing new.
+      final again = await f.landAll(repo);
+      expect(again.landed, isEmpty);
+      expect(again.held, ['claude/fix-cccccc']);
+    });
+
+    test('the owner\'s "@Claude release" lands the fixes, then runs Claude Code through the release in a clean copy of main, allowed the release scripts and never a push from the checkout', () async {
+      final c = await circle(host: owner.id);
+      final f = fixer();
+      final store = MemoryFsStore()..kept['claude_fix_${c.seed}'] = jsonEncode(ClaudeFixSetup(on: true, repo: '/code/uplink', space: general.seed, budget: 10).toJson());
+      final rel = ClaudeFixer.forTest(
+        store: store,
+        claude: '/opt/homebrew/bin/claude',
+        read: (path) async => 'name: ghost_messaging\n',
+        run: (exe, args, dir, {env}) {
+          ran.add((exe: exe, args: args, dir: dir));
+          ClaudeRunResult said(String out) => (code: 0, out: out, err: '');
+          if (exe == 'git' && args.contains('for-each-ref')) return (done: Future.value(said('')), kill: () {});
+          if (exe == 'git' && args.contains('worktree') && args.contains('list')) return (done: Future.value(said('worktree /code/uplink\nHEAD abc\nbranch refs/heads/main\n')), kill: () {});
+          if (exe == 'git' && args.contains('rev-parse')) return (done: Future.value(said('abcdef1234\n')), kill: () {});
+          if (exe == 'git' && args.contains('show')) return (done: Future.value(said('name: ghost_messaging\nversion: 0.12.94+1203\n')), kill: () {});
+          if (exe == 'git') return (done: Future.value(said('')), kill: () {});
+          return f.run(exe, args, dir, env: env);
+        },
+      );
+      final q = said('@claude release', from: owner.id);
+      final room = roomOf(c, owner, [q]);
+      final h = hostWith()..host.fixer = rel;
+      h.host.heard(room, [q]);
+      await pump();
+      expect(h.asked, isEmpty, reason: 'a release, not a question');
+      expect(ran.any((r) => r.args.contains('for-each-ref')), isTrue, reason: 'landed first');
+      expect(ran.firstWhere((r) => r.args.contains('add')).args, ['-C', '/code/uplink', 'worktree', 'add', '-q', '--detach', '/code/uplink/.claude/worktrees/claude-release-0.12.95', 'abcdef1234']);
+      final job = ran.firstWhere((r) => r.exe == '/opt/homebrew/bin/claude');
+      expect(job.dir, '/code/uplink/.claude/worktrees/claude-release-0.12.95');
+      String flag(String f) => job.args[job.args.indexOf(f) + 1];
+      expect(flag('--allowedTools'), allOf(contains('Bash(node tool/release.mjs:*)'), contains('Bash(node tool/release-mac.mjs:*)'), contains('Bash(gh workflow run:*)')));
+      expect(flag('--disallowedTools'), allOf(contains('Bash(git push:*)'), contains('Bash(node tool/deploy-:*)')));
+      expect(flag('--max-budget-usd'), '50.00', reason: 'a release costs more than a fix');
+      expect(flag('--append-system-prompt'), allOf(contains('Never push to the checkout\'s origin'), isNot(contains('Never run anything in tool/ that releases'))));
+      expect(flag('-p'), allOf(contains('Release Uplink 0.12.95'), contains('--notarize --publish'), contains('git -C /code/uplink merge --ff-only <version commit>'), contains('InfamousVague/glyph')));
+      expect(claudeSaid(room).single, 'Releasing Uplink 0.12.95 from main (abcdef12), in /code/uplink/.claude/worktrees/claude-release-0.12.95. It takes an hour or two; I\'ll write here when it\'s out, or say @Claude stop.');
+      expect(rel.working, 'the release');
+      // A fix asked meanwhile waits.
+      final fixAsk = said('@claude fix the badge', from: owner.id);
+      h.host.heard(room, [fixAsk]);
+      await pump();
+      expect(claudeSaid(room).last, 'I\'m still on "the release". Ask again when it\'s done, or say @Claude stop.');
+      claudeDone.complete((code: 0, out: jsonEncode({'result': 'Uplink 0.12.95 is out on Android, the web, Mac, Windows and Linux.', 'total_cost_usd': 18.5, 'is_error': false}), err: ''));
+      await pump();
+      expect(claudeSaid(room).last, 'Uplink 0.12.95 is out on Android, the web, Mac, Windows and Linux.\n\n\$18.50');
+      expect(ran.last.args, ['-C', '/code/uplink', 'worktree', 'remove', '--force', '/code/uplink/.claude/worktrees/claude-release-0.12.95'], reason: 'the clean copy cleared once it is out');
+      expect(rel.working, isNull);
+      // From anyone but the owner: no.
+      final notOwner = said('@claude release');
+      h.host.heard(room, [notOwner]);
+      await pump();
+      expect(claudeSaid(room).last, startsWith('Only the circle\'s owner can ask me to change Uplink\'s code.'));
+    });
+
+    test('the owner\'s "@Claude land" says what landed; with nothing to land, says so', () async {
+      final c = await circle(host: owner.id);
+      final h = hostWith()..host.fixer = fixer();
+      final q = said('@claude land', from: owner.id);
+      final room = roomOf(c, owner, [q]);
+      h.host.heard(room, [q]);
+      await pump();
+      expect(h.asked, isEmpty);
+      expect(ran.map((r) => r.args.join(' ')), contains('-C /code/uplink for-each-ref --format=%(refname:short) refs/heads/claude/fix-*'));
+      expect(claudeSaid(room).single, 'There are no fixes of mine to land.');
+      expect(ran.where((r) => r.exe != 'git'), isEmpty, reason: 'no Claude Code for a landing');
     });
 
     test('a run that fails says so, with what it committed', () {

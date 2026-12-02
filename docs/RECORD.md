@@ -33,6 +33,16 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Claude lands and releases its fixes** (0.12.95, 2026-12-02; Matt: "he doesn't ever commit the code to main so also
+  have a command for him to go through all the worktrees and commit them to main"). In lib/circles/claude_fix.dart,
+  "@Claude land" (`landAll`) commits what each `claude/fix-…` worktree left uncommitted, cherry-picks each branch's
+  new changes (`git cherry`) onto main in a landing worktree of its own, and moves main with `merge --ff-only` where it
+  is checked out, so the shared checkout's uncommitted files are never touched. Then it removes what landed; a branch
+  that no longer applies is left alone and named. "@Claude release [version]" lands first, then runs Claude Code in a
+  clean copy of main through the release recipe (`releasePromptFor`). It may run the release scripts and GitHub runs,
+  but not push from the checkout; it has at least $50 and 3 hours. Tests: claude_circle_test (landing in a real git
+  repository).
+
 - **Three from the feedback board** (0.12.94, 2026-12-02; Matt: "work through any user feedback messages").
   - **GMFB-83, rings only on hover in a chat**: `ChatFace` (lib/ui/hangout_screen.dart) lays the sender's decoration
     over the face only while the pointer is over it; none on a phone in a chat. Test: shader_cosmetics_test.
