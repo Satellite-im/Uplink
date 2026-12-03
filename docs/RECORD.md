@@ -33,6 +33,14 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The chat's nameplate, smaller and nearer the face** (0.13.2, 2026-12-03; Matt: "shrink the nameplate just a bit
+  and also add a bit more padding justify it to the left more so the wings can almost cut into the profile picture").
+  In `FlatLine` (lib/ui/flat_line.dart) a plate that stands out (`NameTag.standsOutOf`: a signature plate, one with
+  effects, or a metal, flat, neon, block or sticker look) is drawn at 0.88 of the name's size with room above and below,
+  and the header is moved left by the plate's wing room (`NameTag.leftRoomOf`), kept clear of the face; left to right
+  only. Light plates (Brackets, Squiggle) keep the name's size and place. The bubble header in
+  lib/ui/hangout_screen.dart gets the same room. test/flat_line_name_test.dart measures the wings against the face.
+
 - **The Galaxy nameplate, with levels** (0.13.1, 2026-12-02; Matt: "Also we should only have the bracket squiggle and
   this new nameplate not 60 of them", "The plate should also show in spaces chats"). Designed in the Nameplate Builder
   artifact (tool/nameplates/site, frames by tool/nameplates/render_test.dart). `galaxyNameplateOf` in

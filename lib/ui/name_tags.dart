@@ -469,6 +469,26 @@ class NameTag extends StatelessWidget {
   /// How tall the plate's body is for a name of [fontSize].
   static double plateFor(double fontSize) => fontSize * 2.15;
 
+  /// How much of the plate [id]'s box, at its left, is room for its effect (wings, an orbit) and not the plate, for a
+  /// name of [fontSize]: what a chat may let hang out past the name's column (lib/ui/flat_line.dart). 0 for no plate.
+  static double leftRoomOf(String id, double fontSize) {
+    final s = nameplateStyle(id);
+    if (s == null) return 0;
+    return s.inline ? inlinePlateGeometry(s, fontSize).left : _room(s).left * plateFor(fontSize);
+  }
+
+  /// Whether the plate [id] draws well past its box above and below it (a framed or filled plate, an effect round it),
+  /// so a chat leaves room round it; the light ones (a line under the name, brackets, a wash) keep to the name's line.
+  static bool standsOutOf(String id) {
+    final s = nameplateStyle(id);
+    if (s == null) return false;
+    if (!s.inline || s.fx.isNotEmpty) return true;
+    return switch (s.look) {
+      PlateLook.metal || PlateLook.flat || PlateLook.neon || PlateLook.block || PlateLook.sticker => true,
+      _ => false,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = plate ?? nameplateStyle(id);

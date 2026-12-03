@@ -1841,7 +1841,10 @@ class _Message extends StatelessWidget {
           // by their role's colour alone (Matt, 2026-11-18: "Remove the crown icon just use role colors").
           if (first && !mine)
             Padding(
-              padding: EdgeInsetsDirectional.only(start: faceGap + t.space(3), bottom: 2),
+              // Room above and below a plate that draws past its box, so it keeps off the bubble (as lib/ui/flat_line.dart).
+              padding: _claude || !NameTag.standsOutOf(room.present[m.from]?.cosmetics.nameplate ?? '')
+                  ? EdgeInsetsDirectional.only(start: faceGap + t.space(3), bottom: 2)
+                  : EdgeInsetsDirectional.only(start: faceGap + t.space(3), top: t.space(1), bottom: t.space(2)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 // On their nameplate where they wear one, as in the members list (Matt, 2026-12-02: "The plate should
                 // also show in spaces chats").

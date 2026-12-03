@@ -127,6 +127,15 @@ class FlatLine extends StatelessWidget {
     final size = faceSize(t);
     final gutter = size + t.space(3);
     final maxWidth = math.min(MediaQuery.sizeOf(context).width - gutter - t.space(6), t.lenOf('34rem'));
+    // A nameplate a little smaller than the name would be, with room round it for what it draws above and below its
+    // box, and its wings out in the gap by the face, short of the face itself (Matt, 2026-12-03: "shrink the nameplate
+    // just a bit and also add a bit more padding justify it to the left more so the wings can almost cut into the
+    // profile picture"). The wings are at a plate's left in every script, by the face only where the face is at the left.
+    final plated = first && nameplate.isNotEmpty && nameplateStyle(nameplate) != null;
+    final roomy = plated && NameTag.standsOutOf(nameplate);
+    // The light plates (a line under the name, brackets) at the name's own size, as other names in the chat are.
+    final plateSize = t.fontSize('md') * (roomy ? 0.88 : 1);
+    final pull = plated && Directionality.of(context) == TextDirection.ltr ? math.min(NameTag.leftRoomOf(nameplate, plateSize), gutter - size - 2) : 0.0;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: onMenu,
@@ -148,17 +157,21 @@ class FlatLine extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               if (first)
                 Padding(
-                  padding: EdgeInsets.only(bottom: 2),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                    Flexible(
-                      child: _toPerson(nameplate.isNotEmpty && nameplateStyle(nameplate) != null
-                          ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, key: const ValueKey('flat-line-plate'), id: nameplate, style: pageText(t, t.fontSize('md'), weight: 'semibold')))
-                          : NameEffectText(name, key: const ValueKey('flat-line-name'), id: nameEffect, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: nameInk ?? t.color('app-ink')))),
-                    ),
-                    if (badge != null) Baseline(baseline: 18, baselineType: TextBaseline.alphabetic, child: badge!(15)),
-                    SizedBox(width: t.space(2)),
-                    Text(clock(at), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-                  ]),
+                  padding: EdgeInsets.only(top: roomy ? t.space(1) : 0, bottom: roomy ? t.space(2) : 2),
+                  child: Transform.translate(
+                    key: const ValueKey('flat-line-head'),
+                    offset: Offset(-pull, 0),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Flexible(
+                        child: _toPerson(plated
+                            ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, key: const ValueKey('flat-line-plate'), id: nameplate, style: pageText(t, plateSize, weight: 'semibold')))
+                            : NameEffectText(name, key: const ValueKey('flat-line-name'), id: nameEffect, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: nameInk ?? t.color('app-ink')))),
+                      ),
+                      if (badge != null) Baseline(baseline: 18, baselineType: TextBaseline.alphabetic, child: badge!(15)),
+                      SizedBox(width: t.space(2)),
+                      Text(clock(at), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+                    ]),
+                  ),
                 ),
               Align(alignment: AlignmentDirectional.centerStart, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: body(context, maxWidth))),
               if (reactions.isNotEmpty) ReactionChips(key: reactionsKey, kinds: reactions, onToggle: onReact, onAdd: onAddReaction, who: reactionWho),

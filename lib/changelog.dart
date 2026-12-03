@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.2', '2026-12-03', [
+    'Nameplates in a space\'s chat: the Galaxy plate is drawn a little smaller, with more room above and below it, so its wings no longer cover the message. They reach toward the sender\'s picture instead.',
+  ]),
   ReleaseNotes('0.13.1', '2026-12-02', [
     'The Galaxy nameplate: a galaxy turning behind your name, in the Uplink or Filigree frame, for 5,000 Stardust. Level it up four times, each level adding a piece: silver rails, an orb, wings and sparkling stars. Choose its wings and its frame in Profile › Look.',
     'Nameplates in a space\'s chat: the plate someone wears is drawn behind their name over their messages, as it is in the members list.',
