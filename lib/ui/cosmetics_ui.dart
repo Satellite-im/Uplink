@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../kit/picture_decode.dart';
 import '../me/cosmetics.dart';
 import 'ion_name.dart';
+import 'name_tags.dart' show LotusDecoration;
 import 'shader_cosmetics.dart';
 import 'shader_name.dart';
 
@@ -38,14 +39,18 @@ class DressedFace extends StatelessWidget {
         final art = CosmeticArt.instance;
         final b = border, d = decoration;
         // The art is 512 square: the face's circle is 440 across in a border's, 360 in a decoration's.
-        Widget? ring, around;
+        Widget? ring, around, behind;
         if (b != null) {
           final side = size * 512 / 440;
           ring = art.has(b)
               ? Image.asset(b.asset, width: side, height: side, key: ValueKey('border-${b.id}'))
               : CustomPaint(key: ValueKey('border-${b.id}'), size: Size.square(size), painter: _RingStandIn(b));
         }
-        if (d != null && d.style == NameStyle.shader) {
+        if (d != null && d.style == NameStyle.frame) {
+          // Drawn from code (lib/ui/name_tag_avatar_frames.dart), its wings and cradle partly behind the face.
+          behind = LotusDecoration(key: ValueKey('decoration-behind-${d.id}'), id: cosmetics.decoration, face: size, behind: true);
+          around = LotusDecoration(key: ValueKey('decoration-${d.id}'), id: cosmetics.decoration, face: size, behind: false);
+        } else if (d != null && d.style == NameStyle.shader) {
           // Drawn by its own shader (lib/ui/shader_cosmetics.dart), playing and winding down as it is looked at.
           around = ShaderCosmetic(key: ValueKey('decoration-${d.id}'), kind: CosmeticKind.decoration, id: d.id, face: size);
         } else if (d != null) {
@@ -58,6 +63,7 @@ class DressedFace extends StatelessWidget {
         return SizedBox.square(
           dimension: size,
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            if (behind != null) Positioned.fill(child: OverflowBox(maxWidth: double.infinity, maxHeight: double.infinity, child: IgnorePointer(child: behind))),
             face,
             if (ring != null) Positioned.fill(child: OverflowBox(maxWidth: double.infinity, maxHeight: double.infinity, child: IgnorePointer(child: ring))),
             if (around != null) Positioned.fill(child: OverflowBox(maxWidth: double.infinity, maxHeight: double.infinity, child: IgnorePointer(child: around))),

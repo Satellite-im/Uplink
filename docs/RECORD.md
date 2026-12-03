@@ -33,6 +33,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The Lotus frame: a profile picture border that levels up** (0.13.5, 2026-12-03; Matt: "spend some time making a few
+  avatar frames that match the style of the new galaxy name tag with the wings", then, from the candidates, "finish the
+  lotus animations for both wing types and deploy with the same pricing as the nametag"). Lotus Bloom, built from the
+  Galaxy plate's own parts round the picture (lib/ui/name_tag_avatar_frames.dart: `lotusFrameOf`, `LotusDecoration`),
+  is sold as a decoration (the catalog's `lotus`, `NameStyle.frame`) for 5,000 Stardust, then 1,000, 2,000, 3,000 and
+  5,000 a level, the relay charging the same (`Handles.itemPrices`, `d:lotus` to `d:lotus-5`, in order). Level 1 is a
+  galaxy cradle under the chin, 2 adds its silver rail, 3 the core (Moonfae's orb or Prismatic's hub, the wings chosen
+  from here), 4 two pairs of wings opening from under the chin, 5 the stars. It is worn as `lotus-<level>-<wings>`;
+  `DressedFace` draws its wings and cradle behind the face and the rest over it, on the app's clock where motion is
+  welcome. The shop draws each level round your face (`_Levels`), and a decoration's preview shows it as you wear it.
+  The other candidates (141 of them) and their picker page are in tool/avatar_frames.
 - **A profile's look: on its card, round all of it, and on every device** (0.13.4, 2026-12-03; Matt: "The nametag doesn't
   show up when looking at a profile also when switching devices I have to re apply cosmetics to the profile it should
   save to the relay, lastly the alpha frame doesn't cover the whole user profile frame", then "also always show avatar

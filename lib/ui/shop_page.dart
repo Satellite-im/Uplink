@@ -266,7 +266,7 @@ class _Look extends StatelessWidget {
       switch (c.kind) {
         case CosmeticKind.decoration:
           final face = side * 0.56;
-          return Center(child: DressedFace(size: face, cosmetics: Cosmetics.none.withKind(c.kind, c.id), face: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: face)));
+          return Center(child: DressedFace(size: face, cosmetics: Cosmetics.none.withKind(c.kind, idOf(c)), face: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: face)));
         case CosmeticKind.effect:
           // A small profile card: a face and lines for its words, the effect over all of it.
           final w = math.min(box.maxWidth, box.maxHeight * 0.78), h = w / 0.78;
@@ -328,16 +328,25 @@ class _Look extends StatelessWidget {
 }
 
 /// What level [n] of [c] adds to it, for whoever levels it up; null where nothing is said of it.
-String? levelAdds(Cosmetic c, int n) => c.id != 'galaxy'
-    ? null
-    : switch (n) {
-        1 => 'The galaxy plate in its frame.'.t,
-        2 => 'Adds silver rails along its top and foot.'.t,
-        3 => 'Adds the orb at its end.'.t,
-        4 => 'Adds the wings.'.t,
-        5 => 'Adds stars sparkling round it.'.t,
-        _ => null,
-      };
+String? levelAdds(Cosmetic c, int n) => switch ((c.kind, c.id)) {
+      (CosmeticKind.nameplate, 'galaxy') => switch (n) {
+          1 => 'The galaxy plate in its frame.'.t,
+          2 => 'Adds silver rails along its top and foot.'.t,
+          3 => 'Adds the orb at its end.'.t,
+          4 => 'Adds the wings.'.t,
+          5 => 'Adds stars sparkling round it.'.t,
+          _ => null,
+        },
+      (CosmeticKind.decoration, 'lotus') => switch (n) {
+          1 => 'A galaxy cradle under the chin.'.t,
+          2 => 'Adds a silver rail along the cradle.'.t,
+          3 => 'Adds the core at its heart.'.t,
+          4 => 'Adds the wings.'.t,
+          5 => 'Adds stars sparkling round it.'.t,
+          _ => null,
+        },
+      _ => null,
+    };
 
 /// Takes [c], which is theirs, up a level (asked first where [ask]): the relay takes that level's price and keeps it as
 /// theirs. Worn, it is worn at the new level at once. Says how it went.
@@ -631,8 +640,11 @@ class _Levels extends StatelessWidget {
           child: Row(children: [
             SizedBox(
               width: t.lenOf('7rem'),
-              height: t.lenOf('2.25rem'),
-              child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, id: c.wornId(level: n, picked: picked), style: pageText(t, t.fontSize('sm'), weight: 'bold'))),
+              height: c.kind == CosmeticKind.decoration ? t.lenOf('4rem') : t.lenOf('2.25rem'),
+              child: c.kind == CosmeticKind.decoration
+                  // The frame round your face as it would be at that level.
+                  ? Center(child: DressedFace(size: t.lenOf('2.75rem'), cosmetics: Cosmetics.none.withKind(c.kind, c.wornId(level: n, picked: picked)), face: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: t.lenOf('2.75rem'))))
+                  : FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, id: c.wornId(level: n, picked: picked), style: pageText(t, t.fontSize('sm'), weight: 'bold'))),
             ),
             SizedBox(width: t.space(3)),
             Expanded(

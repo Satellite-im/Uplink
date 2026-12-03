@@ -431,7 +431,7 @@ class _Tile extends StatelessWidget {
     } else if (p == null) {
       show = Center(child: AppIcon(Lucide.ban, size: 22, color: t.color('app-ink-3')));
     } else {
-      final just = Cosmetics.none.withKind(kind, p.id);
+      final just = Cosmetics.none.withKind(kind, p.openTo(me.held) ? me.wornIdOf(p) : p.shownId);
       show = switch (kind) {
         CosmeticKind.decoration || CosmeticKind.border => Center(child: DressedFace(size: face, cosmetics: just, face: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: face))),
         CosmeticKind.banner => ClipRRect(borderRadius: BorderRadius.circular(t.radius('md')), child: CosmeticBanner(id: p.id, fallback: const SizedBox.shrink())),

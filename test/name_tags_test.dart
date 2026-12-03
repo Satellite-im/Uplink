@@ -147,6 +147,57 @@ void main() {
     }
   });
 
+  // Matt, 2026-12-03: the Lotus frame "for both wing types ... with the same pricing as the nametag".
+  test('the Lotus frame: a decoration priced and levelled as the Galaxy plate, its wings chosen from level 3, worn as lotus-<level>-<wings>', () {
+    final lotus = CosmeticCatalog.find(CosmeticKind.decoration, 'lotus')!;
+    final galaxy = CosmeticCatalog.find(CosmeticKind.nameplate, 'galaxy')!;
+    expect((lotus.price, lotus.levels, lotus.style, lotus.coded), (galaxy.price, galaxy.levels, NameStyle.frame, true));
+    expect([for (var n = 1; n <= 5; n++) lotus.levelItem(n)], ['d:lotus', 'd:lotus-2', 'd:lotus-3', 'd:lotus-4', 'd:lotus-5']);
+    expect(lotus.choices.single.from, 3);
+    expect(lotus.shownId, 'lotus-5-prismatic');
+    expect(CosmeticCatalog.find(CosmeticKind.decoration, 'lotus-2-moonfae')?.id, 'lotus');
+    for (var level = 1; level <= 5; level++) {
+      for (final moonfae in [false, true]) {
+        final f = lotusFrameOf(lotus.wornId(level: level, picked: [moonfae ? 'moonfae' : 'prismatic']));
+        expect(f.id, 'lotus-$level-${moonfae ? 'moonfae' : 'prismatic'}');
+        expect(f.moonfae, moonfae);
+      }
+    }
+    expect(lotusFrameOf('lotus').id, 'lotus-5-prismatic', reason: 'shown whole before it is bought');
+  });
+
+  testWidgets('the Lotus frame at each of its levels, with either wings, round a face', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    Widget dressed(String id) => SizedBox.square(
+          dimension: 150,
+          child: Center(
+            child: SizedBox.square(
+              dimension: 100,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                OverflowBox(maxWidth: 200, maxHeight: 200, child: LotusDecoration(id: id, face: 100, behind: true)),
+                Container(decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF6A5ACD))),
+                OverflowBox(maxWidth: 200, maxHeight: 200, child: LotusDecoration(id: id, face: 100, behind: false)),
+              ]),
+            ),
+          ),
+        );
+    for (final dark in [false, true]) {
+      await h.shoot(
+        tester,
+        Builder(builder: (context) => ColoredBox(
+              color: context.tokens.color('app-paper'),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final wings in ['prismatic', 'moonfae']) Row(mainAxisSize: MainAxisSize.min, children: [for (var lv = 1; lv <= 5; lv++) dressed('lotus-$lv-$wings')]),
+              ]),
+            )),
+        'lotus-frames',
+        size: const Size(750, 300),
+        dark: dark,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets(
     'every tag fits a short name and a long one: the plate grows with the name',
     (tester) async {

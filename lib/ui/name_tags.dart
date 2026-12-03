@@ -36,6 +36,7 @@ part 'name_tag_art_game.dart';
 part 'name_tag_frames.dart';
 part 'name_tag_galaxy.dart';
 part 'name_tag_fx.dart';
+part 'name_tag_avatar_frames.dart';
 
 /// One layer of an emblem: a path on the 64 grid, filled (one colour, or [fill] to [fill2] from [begin] to [end] over
 /// the path's bounds) and or stroked, at [opacity], moved by [matrix] (a, b, c, d, e, f) where given.

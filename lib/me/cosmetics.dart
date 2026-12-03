@@ -123,8 +123,10 @@ enum CosmeticKind {
 /// How a name effect is drawn: a texture from the art ([texture]), or the app's own ([gradient], a slow
 /// [shimmer] across it, a [glow], a [rainbow] that turns, a [thruster] firing off its end (lib/ui/ion_name.dart), or a
 /// GPU [shader] of its own, shaders/names/<id>.frag (lib/ui/shader_name.dart). A decoration or a profile effect is its
-/// art ([texture]) or a [shader] of its own, shaders/<kind's folder>/<id>.frag (lib/ui/shader_cosmetics.dart).
-enum NameStyle { texture, gradient, shimmer, glow, rainbow, thruster, shader }
+/// art ([texture]) or a [shader] of its own, shaders/<kind's folder>/<id>.frag (lib/ui/shader_cosmetics.dart); a
+/// decoration may also be a [frame] drawn from the Galaxy plate's parts round the picture, partly behind it
+/// (lib/ui/name_tag_avatar_frames.dart).
+enum NameStyle { texture, gradient, shimmer, glow, rainbow, thruster, shader, frame }
 
 /// One piece in the catalog: its kind, the id it is sent as, and what it is called.
 @immutable
@@ -205,7 +207,7 @@ class Cosmetic {
   String get animated => 'assets/cosmetics/${kind.folder}/$id.webp';
 
   /// Whether it is drawn from code alone, needing no art.
-  bool get coded => style == NameStyle.shader || kind == CosmeticKind.nameplate || (kind == CosmeticKind.name && style != NameStyle.texture);
+  bool get coded => style == NameStyle.shader || style == NameStyle.frame || kind == CosmeticKind.nameplate || (kind == CosmeticKind.name && style != NameStyle.texture);
 }
 
 /// One thing a piece's wearer chooses about it: its [key], what it is called, and its options (each an id and a name),
@@ -319,6 +321,13 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.nameplate, 'galaxy', 'Galaxy', Color(0xFF3A4A80), second: Color(0xFFB8C6FF), price: 5000, levels: [1000, 2000, 3000, 5000], choices: [
       PieceChoice('wings', 'Wings', [('prismatic', 'Prismatic'), ('moonfae', 'Moonfae')], from: 3),
       PieceChoice('frame', 'Frame', [('uplink', 'Uplink'), ('filigree', 'Filigree')]),
+    ]),
+    // The Lotus frame (Matt, 2026-12-03: "finish the lotus animations for both wing types and deploy with the same
+    // pricing as the nametag"): the Galaxy plate's parts round the picture, its two pairs of wings opening from under
+    // the chin; priced and levelled as the Galaxy plate, its wings chosen from its core, at level 3
+    // (lib/ui/name_tag_avatar_frames.dart).
+    Cosmetic(CosmeticKind.decoration, 'lotus', 'Lotus', Color(0xFF3A4A80), second: Color(0xFFB8C6FF), style: NameStyle.frame, price: 5000, levels: [1000, 2000, 3000, 5000], choices: [
+      PieceChoice('wings', 'Wings', [('prismatic', 'Prismatic'), ('moonfae', 'Moonfae')], from: 3),
     ]),
     // The nameplates (Matt, 2026-12-02: "create 20 name tags we can use ... make nameplates like these examples"): a
     // sculpted plate behind the name, a medallion at its left, an effect round it, all drawn from code

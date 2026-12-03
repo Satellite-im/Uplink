@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.5', '2026-12-03', [
+    'The Lotus frame: a new profile picture border in the shop for 5,000 Stardust, built from the Galaxy plate\'s parts. Level it up to add its silver rail, its core, two pairs of wings opening from under your chin, and stars.',
+    'Prismatic or Moonfae: choose the wings the Lotus frame spreads round your picture from level 3, as with the Galaxy plate.',
+  ]),
   ReleaseNotes('0.13.4', '2026-12-03', [
     'Nameplates on profiles: the nameplate someone wears is drawn behind their name on their profile card, and their profile frame now goes round the whole card.',
     'Your look on every device: what your profile wears is kept for your account, so a device you sign in to later, or one that was off, wears it too.',

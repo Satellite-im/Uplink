@@ -17,7 +17,14 @@ const _aurora = Cosmetic(CosmeticKind.name, 'test-aurora', 'Test Aurora', Color(
 /// Scrolls the shop until [k] is built and on screen (its grids build only what shows; its chips scroll sideways).
 Future<void> _reveal(WidgetTester tester, String k) async {
   final page = find.descendant(of: _key('shop-page'), matching: find.byType(Scrollable)).first;
-  if (_key(k).evaluate().isEmpty) await tester.scrollUntilVisible(_key(k), 300, scrollable: page);
+  // Down first, then back up where it is above what shows.
+  if (_key(k).evaluate().isEmpty) {
+    try {
+      await tester.scrollUntilVisible(_key(k), 300, scrollable: page, maxScrolls: 20);
+    } on StateError {
+      await tester.scrollUntilVisible(_key(k), -300, scrollable: page);
+    }
+  }
   await tester.ensureVisible(_key(k));
   await tester.pump();
 }
@@ -210,6 +217,54 @@ void main() {
     expect(asked, ['np:galaxy', 'np:galaxy-2', 'np:galaxy-3']);
     expect(Me.instance.cosmetics.nameplate, 'galaxy-3-prismatic-uplink');
     expect(Me.instance.souls, 12000);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // Matt, 2026-12-03: the Lotus frame "for both wing types ... with the same pricing as the nametag".
+  testWidgets('the Lotus frame: a decoration bought for 5,000 and levelled up as the Galaxy plate, every level drawn round your face', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    await tester.runAsync(() => Me.instance.start(MemoryMeStore()..set('me_username', 'me'), ValueNotifier(0), () => null));
+    addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
+    var souls = 20000;
+    Me.instance.seedSouls(souls);
+    final owned = <String>[];
+    final asked = <Object?>[];
+    Me.instance.asking = (what) async {
+      final item = what['item'] as String;
+      asked.add(item);
+      souls -= switch (item) { 'd:lotus' => 5000, 'd:lotus-2' => 1000, _ => 0 };
+      owned.add(item);
+      return {'dir': 'shop-buy', 'ok': true, 'item': item, 'n': souls, 'owned': [...owned]};
+    };
+    await h.shoot(tester, const ShopPage(), 'shop-lotus', size: const Size(412, 1400));
+    await _reveal(tester, 'shop-filter-decorations');
+    await tester.tap(_key('shop-filter-decorations'));
+    await _settle(tester);
+    await _reveal(tester, 'shop-action-d-lotus');
+    expect(tester.widget<Text>(_key('shop-price-d-lotus')).data, '5,000');
+    await tester.tap(_key('shop-action-d-lotus'));
+    await _settle(tester);
+    await tester.tap(find.text('Buy').last);
+    await _settle(tester);
+    expect(asked, ['d:lotus']);
+    await tester.tap(_key('shop-action-d-lotus'));
+    await _settle(tester);
+    expect(Me.instance.cosmetics.decoration, 'lotus-1-prismatic');
+    expect(tester.widget<Text>(_key('shop-price-d-lotus')).data, '1,000', reason: 'worn, the next level\'s price');
+    await tester.tap(_key('shop-action-d-lotus'));
+    await _settle(tester);
+    await tester.tap(find.text('Level up').last);
+    await _settle(tester);
+    expect(asked, ['d:lotus', 'd:lotus-2']);
+    expect(Me.instance.cosmetics.decoration, 'lotus-2-prismatic');
+    await tester.pump(const Duration(seconds: 5));
+    await _reveal(tester, 'shop-item-d-lotus');
+    await tester.tap(_key('shop-item-d-lotus'));
+    await _settle(tester);
+    expect(_key('shop-levels-lotus'), findsOneWidget);
+    expect(find.text('Adds the core at its heart.'), findsOneWidget);
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-lotus-open');
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpWidget(const SizedBox());
   });

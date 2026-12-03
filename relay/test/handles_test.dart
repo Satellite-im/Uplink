@@ -427,6 +427,22 @@ void main() {
     expect(a.ownedOf(bob), isEmpty);
   });
 
+  // Matt, 2026-12-03: the Lotus frame "with the same pricing as the nametag".
+  test('the shop: the Lotus decoration priced and levelled as the Galaxy nameplate', () async {
+    final a = Handles(dataDir: dir, config: config, fetch: net.fetch)..load();
+    come(a, alice);
+    a.giveBounty(alice, 20000, 'test');
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'd:lotus-2'});
+    expect(last(alice, 'shop-buy'), containsPair('err', 'needs'));
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'd:lotus'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 15000)));
+    for (final (level, left) in [(2, 14000), (3, 12000), (4, 9000), (5, 4000)]) {
+      await a.said(alice, {'dir': 'shop-buy', 'item': 'd:lotus-$level'});
+      expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', left)), reason: 'level $level');
+    }
+    expect(a.ownedOf(alice), ['d:lotus', 'd:lotus-2', 'd:lotus-3', 'd:lotus-4', 'd:lotus-5']);
+  });
+
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {
     const salt = '0123456789abcdef0123456789abcdef';
     final adminConfig = HandlesConfig(adminUser: 'wisp-keeper-1a2b', adminHash: '$salt:${Handles.adminHashOf(salt, 'open sesame')}');
