@@ -33,6 +33,22 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Your look, beside the profile** (0.13.0, 2026-12-02; Matt: "update the profile page editing to include an aside
+  to change things like the frames and nameplates and other profile decorations without having to go to the store").
+  `LookAside` in lib/ui/cosmetics_picker.dart, opened by `ProfileScreen` as it opens (`openLookAside`) in the shell's
+  aside where the window is wide (`threadPlaceOf` is `aside`). A section per worn kind in `LookAside.order`, each a
+  grid of None, the banner picture of your own, and the pieces `openTo` what you hold; a press wears it (`wear`,
+  `wearBanner`). A kind's row on the page scrolls the aside to its section instead of pushing the picker; on a phone
+  the rows push `CosmeticPickerScreen` as before. "More in the shop" when any piece is still locked. The aside goes
+  with the page, as every shell aside does.
+
+- **Nameplates** (0.13.0, 2026-12-02; Matt's direction: game-signature plates, distinctly Uplink's). A new
+  `CosmeticKind.nameplate` (`np` on the wire, priced by the relay): a plate drawn from code behind the name
+  (lib/ui/name_tags.dart), so it fits any name. Twenty with a medallion fused to the left end bearing an emblem
+  (vector art from tool/name_tags/generate.py), twenty slim ones with a narrow fin, tab or rank chip instead, and
+  twenty bare ones; a frame, a glossed panel (carbon fibre, circuit traces, candy stripes among them) and an effect
+  round it. 500 Stardust each; worn from Profile › Look and drawn in a circle's members list.
+
 - **Four fixes Claude made from the chat, landed** (0.12.99, 2026-12-02; Matt: "Make sure all sessions work is
   committed and released"). They sat on `claude/fix-…` branches, never on main.
   - **Larger emoji-only messages**: `_Bubble` in lib/ui/thread.dart draws them at 5rem and 4rem.

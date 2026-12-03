@@ -24,6 +24,7 @@ import '../me/me.dart';
 import 'common.dart';
 import 'cosmetics_picker.dart' show wear;
 import 'cosmetics_ui.dart';
+import 'name_tags.dart' show NameTag;
 import 'profile_card.dart' show ProfileFace;
 import 'souls.dart' show SoulFlame, soulsCount;
 
@@ -75,10 +76,11 @@ List<(CosmeticKind, String, String, String)> get _kinds => [
       (CosmeticKind.name, 'shop-names', 'Name effects'.t, 'Your name, moving, wherever people see it: in chats, on your profile and in members lists.'.t),
       (CosmeticKind.decoration, 'shop-decorations', 'Profile picture borders'.t, 'Round your picture on your profile card and by your messages in chats.'.t),
       (CosmeticKind.effect, 'shop-effects', 'Profile effects'.t, 'Over your whole profile card. Each plays for a while, settles, and comes back.'.t),
+      (CosmeticKind.nameplate, 'shop-nameplates', 'Nameplates'.t, 'A plate behind your name in members lists, with a badge of its own and an effect round it.'.t),
     ];
 
 /// What the shop is showing: every kind, one kind, or what is yours.
-enum _Filter { all, names, decorations, effects, yours }
+enum _Filter { all, names, decorations, effects, nameplates, yours }
 
 /// A piece's key in the shop: a name effect's by its id, the other kinds' by kind too, since ids are shared (a Nebula
 /// name and a Nebula effect).
@@ -153,7 +155,7 @@ class _ShopPageState extends State<ShopPage> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(children: [
-                        for (final (f, label) in [(_Filter.all, 'All'.t), (_Filter.names, 'Name effects'.t), (_Filter.decorations, 'Picture borders'.t), (_Filter.effects, 'Profile effects'.t), (_Filter.yours, 'Yours'.t)])
+                        for (final (f, label) in [(_Filter.all, 'All'.t), (_Filter.names, 'Name effects'.t), (_Filter.decorations, 'Picture borders'.t), (_Filter.effects, 'Profile effects'.t), (_Filter.nameplates, 'Nameplates'.t), (_Filter.yours, 'Yours'.t)])
                           Padding(
                             padding: EdgeInsetsDirectional.only(end: t.space(2)),
                             child: _Chip(key: ValueKey('shop-filter-${f.name}'), label: label, on: _filter == f, onPressed: () => setState(() => _filter = f)),
@@ -183,7 +185,7 @@ class _ShopPageState extends State<ShopPage> {
                     : section('shop-yours', 'Yours'.t, 'Put any of them on here or in Profile › Look.'.t, yours)
               else
                 for (final (kind, key, title, about) in _kinds)
-                  if ((_filter == _Filter.all || _filter == {CosmeticKind.name: _Filter.names, CosmeticKind.decoration: _Filter.decorations, CosmeticKind.effect: _Filter.effects}[kind]) && of(kind).isNotEmpty)
+                  if ((_filter == _Filter.all || _filter == {CosmeticKind.name: _Filter.names, CosmeticKind.decoration: _Filter.decorations, CosmeticKind.effect: _Filter.effects, CosmeticKind.nameplate: _Filter.nameplates}[kind]) && of(kind).isNotEmpty)
                     section(key, title, about, of(kind)),
               SliverToBoxAdapter(child: SizedBox(height: t.space(8) + MediaQuery.paddingOf(context).bottom)),
             ],
@@ -284,6 +286,15 @@ class _Look extends StatelessWidget {
                   Positioned.fill(child: ProfileEffectLayer(id: c.id)),
                 ]),
               ),
+            ),
+          );
+        case CosmeticKind.nameplate:
+          // Your own name on the plate, as wide as the card lets it be.
+          final name = me.shownName.isEmpty ? c.label : me.shownName;
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space(1)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: NameTag(name, id: c.id, style: pageText(t, large ? t.fontSize('xl') : t.fontSize('md'), weight: 'bold'))),
             ),
           );
         default:

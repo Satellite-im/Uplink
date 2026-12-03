@@ -2042,5 +2042,9 @@
   "w54932dec": "Oltre a questo computer e al proprietario della cerchia. Consenti solo i tuoi dispositivi: ciò che Claude fa qui viene eseguito su questo computer.",
   "w8f16da49": "Se vuoto, Claude trova da solo la tua copia locale (checkout) di Uplink, oppure scarica il codice di Uplink da GitHub. Ogni correzione è un nuovo worktree nella sua cartella .claude/worktrees.",
   "wa54d41f3": "Qualsiasi spazio",
-  "we50883ba": "Avanti"
+  "we50883ba": "Avanti",
+  "w9b048767": "Targhette",
+  "wc7cc4132": "Una targhetta dietro il tuo nome negli elenchi dei membri, con un suo stemma e un effetto intorno.",
+  "w6a2e9955": "Il tuo aspetto",
+  "wc7a24bc0": "Altro nel negozio"
 }

@@ -5,6 +5,7 @@ import 'package:ghost_messaging/me/pictures.dart' show ProfilePictures;
 import 'package:ghost_messaging/ui/circles/members_drawer.dart';
 import 'package:ghost_messaging/ui/circles/new_circle.dart' show CirclePerson;
 import 'package:ghost_messaging/ui/drawer_head.dart';
+import 'package:ghost_messaging/ui/name_tags.dart' show NameTag;
 import 'package:glacier/glacier.dart';
 
 import 'support/space_call_harness.dart';
@@ -91,5 +92,39 @@ void main() {
     expect(imageIn('m1'), findsOneWidget, reason: 'Ben\'s kept picture is his face');
     expect(imageIn('m2'), findsNothing, reason: 'Kevin has none here: his initial');
     expect(find.descendant(of: find.byKey(const ValueKey('circle-member-m2')), matching: find.text('K')), findsOneWidget);
+  });
+
+  testWidgets('a member wearing a nameplate is shown on it; one without, by their name in their role\'s colour', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    const people = [
+      CirclePerson(id: 'a1', name: 'Maya Chen', admin: true, here: true, hue: 'indigo', status: 'Playing Hades II', nameplate: 'bolt'),
+      CirclePerson(id: 't1', name: 'Sam Rivera', here: true, nameplate: 'controller'),
+      CirclePerson(id: 'm1', name: 'Ben Ortiz', here: true),
+      CirclePerson(id: 'm2', name: 'Kai Wu', nameplate: 'from-a-newer-build'),
+    ];
+    for (final dark in [false, true]) {
+      await h.shoot(
+        tester,
+        Builder(builder: (context) => Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                margin: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(12),
+                color: context.tokens.color('app-paper-2'),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [for (final p in people) CircleMemberRow(key: ValueKey('circle-member-${p.id}'), person: p, onPress: () {})]),
+              ),
+            )),
+        'circle-members-nameplates',
+        dark: dark,
+      );
+    }
+    expect(find.byKey(const ValueKey('circle-member-plate-a1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('circle-member-plate-t1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('circle-member-plate-m1')), findsNothing);
+    expect(find.byKey(const ValueKey('circle-member-plate-m2')), findsNothing, reason: 'a plate this build hasn\'t got: the name alone');
+    expect(find.text('Kai Wu'), findsOneWidget);
+    expect(find.byType(NameTag), findsNWidgets(2));
+    expect(find.text('Playing Hades II'), findsOneWidget, reason: 'what they say stays under the plate');
   });
 }

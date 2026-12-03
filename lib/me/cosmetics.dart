@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart' show Color;
 /// lib/ui/cosmetics_ui.dart from its [Cosmetic.accent] instead, so an id is never lost and never shown broken.
 @immutable
 class Cosmetics {
-  const Cosmetics({this.decoration = '', this.border = '', this.banner = '', this.name = '', this.effect = '', this.frame = ''});
+  const Cosmetics({this.decoration = '', this.border = '', this.banner = '', this.name = '', this.effect = '', this.frame = '', this.nameplate = ''});
 
   /// Ids, '' for none.
   final String decoration;
@@ -25,9 +25,12 @@ class Cosmetics {
   /// The frame round the profile card (Matt, 2026-11-30, the Space Station set).
   final String frame;
 
+  /// The nameplate behind the name (lib/ui/name_tags.dart; Matt, 2026-12-02).
+  final String nameplate;
+
   static const none = Cosmetics();
 
-  bool get isEmpty => decoration.isEmpty && border.isEmpty && banner.isEmpty && name.isEmpty && effect.isEmpty && frame.isEmpty;
+  bool get isEmpty => decoration.isEmpty && border.isEmpty && banner.isEmpty && name.isEmpty && effect.isEmpty && frame.isEmpty && nameplate.isEmpty;
 
   /// The id worn of [kind]; '' for none.
   String of(CosmeticKind kind) => switch (kind) {
@@ -37,6 +40,7 @@ class Cosmetics {
         CosmeticKind.name => name,
         CosmeticKind.effect => effect,
         CosmeticKind.frame => frame,
+        CosmeticKind.nameplate => nameplate,
       };
 
   /// These, with [id] worn of [kind] ('' takes it off) and the rest as they are.
@@ -47,6 +51,7 @@ class Cosmetics {
         name: kind == CosmeticKind.name ? id : name,
         effect: kind == CosmeticKind.effect ? id : effect,
         frame: kind == CosmeticKind.frame ? id : frame,
+        nameplate: kind == CosmeticKind.nameplate ? id : nameplate,
       );
 
   /// As sent and kept: the ids worn, by kind's short name. Empty ones are left out, and so are the kinds no longer
@@ -74,6 +79,7 @@ class Cosmetics {
       name: id(CosmeticKind.name),
       effect: id(CosmeticKind.effect),
       frame: id(CosmeticKind.frame),
+      nameplate: id(CosmeticKind.nameplate),
     );
   }
 
@@ -81,10 +87,10 @@ class Cosmetics {
 
   @override
   bool operator ==(Object other) =>
-      other is Cosmetics && other.decoration == decoration && other.border == border && other.banner == banner && other.name == name && other.effect == effect && other.frame == frame;
+      other is Cosmetics && other.decoration == decoration && other.border == border && other.banner == banner && other.name == name && other.effect == effect && other.frame == frame && other.nameplate == nameplate;
 
   @override
-  int get hashCode => Object.hash(decoration, border, banner, name, effect, frame);
+  int get hashCode => Object.hash(decoration, border, banner, name, effect, frame, nameplate);
 }
 
 /// The kinds of piece a profile can wear, one of each at most.
@@ -94,16 +100,17 @@ enum CosmeticKind {
   banner('bn', 'banners', 'Banner'),
   name('ne', 'names', 'Name effect'),
   effect('pe', 'effects', 'Profile effect'),
-  frame('fr', 'frames', 'Profile frame');
+  frame('fr', 'frames', 'Profile frame'),
+  nameplate('np', 'nameplates', 'Nameplate');
 
   const CosmeticKind(this.wire, this.folder, this.label);
 
   /// The kinds a profile wears now: the decoration round the picture (back on 2026-11-30 for the Space Station set,
   /// whose frame is one), a banner, a name effect, a frame round the card and the effect over it (back on 2026-12-01 as
-  /// GPU shaders sold in the shop). The border on the picture was taken away (Matt, 2026-11-25: "remove the profile
+  /// GPU shaders sold in the shop) and a nameplate behind the name (2026-12-02). The border on the picture was taken away (Matt, 2026-11-25: "remove the profile
   /// decoration, the profile border and the profile effect"): not offered, not sent, and not read from anyone, so none
   /// is drawn anywhere. Its name stays for the builds that still send it.
-  static const worn = [decoration, frame, banner, name, effect];
+  static const worn = [decoration, frame, banner, name, effect, nameplate];
 
   /// Its key in `cx`.
   final String wire;
@@ -155,7 +162,7 @@ class Cosmetic {
   String get animated => 'assets/cosmetics/${kind.folder}/$id.webp';
 
   /// Whether it is drawn from code alone, needing no art.
-  bool get coded => style == NameStyle.shader || (kind == CosmeticKind.name && style != NameStyle.texture);
+  bool get coded => style == NameStyle.shader || kind == CosmeticKind.nameplate || (kind == CosmeticKind.name && style != NameStyle.texture);
 }
 
 /// A pack of pieces given to some people only: by a special badge they hold (lib/ui/special_badges.dart), or by the
@@ -250,6 +257,71 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.effect, 'solar-wind', 'Solar Wind', Color(0xFFFF4DB3), second: Color(0xFF4DB3FF), style: NameStyle.shader, price: 500),
     Cosmetic(CosmeticKind.effect, 'fireworks', 'Fireworks', Color(0xFFFF66CC), second: Color(0xFFFFD94D), style: NameStyle.shader, price: 500),
     Cosmetic(CosmeticKind.effect, 'love', 'Love', Color(0xFFFF4D80), second: Color(0xFFFFB3C8), style: NameStyle.shader, price: 500),
+    // The nameplates (Matt, 2026-12-02: "create 20 name tags we can use ... make nameplates like these examples"): a
+    // sculpted plate behind the name, a medallion at its left, an effect round it, all drawn from code
+    // (lib/ui/name_tags.dart), sold in the shop for 500 Stardust.
+    Cosmetic(CosmeticKind.nameplate, 'uplink', 'Uplink', Color(0xFF8B5CF6), second: Color(0xFF5FE3FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'rocket', 'Liftoff', Color(0xFF3A2A9C), second: Color(0xFFFFA23D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'crown', 'Royalty', Color(0xFF8E2BA8), second: Color(0xFFFFE08A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'flame', 'Hot Streak', Color(0xFFFF4A12), second: Color(0xFFFFE066), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'ghost', 'Ghost Mode', Color(0xFFD6DCFF), second: Color(0xFF9AA6E8), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'heart', 'Smitten', Color(0xFFFF6B9D), second: Color(0xFFFFA3C4), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'bolt', 'Overcharged', Color(0xFFE0245E), second: Color(0xFFFF6AD5), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'moon', 'Night Owl', Color(0xFF1C2E66), second: Color(0xFFFFF1C4), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'sakura', 'Sakura', Color(0xFFFF9CBF), second: Color(0xFFFFE0EC), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'gem', 'Cut Glass', Color(0xFF1E9CE0), second: Color(0xFFE0F7FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'controller', 'Player One', Color(0xFF5A2BA8), second: Color(0xFFFFE34D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'planet', 'Ringworld', Color(0xFFC94BFF), second: Color(0xFFFF7A3D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'ufo', 'Abducted', Color(0xFF15702F), second: Color(0xFF7DFF5A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'mushroom', 'Toadstool', Color(0xFF3A7A33), second: Color(0xFFE8392D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'wave', 'Swell', Color(0xFF1E7CFF), second: Color(0xFF2EE0F0), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'skull', 'Bone Zone', Color(0xFF1E1E26), second: Color(0xFF7DFF5A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'note', 'Beat Drop', Color(0xFF8A1C9E), second: Color(0xFF2FE3FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'coffee', 'Coffee Break', Color(0xFF8C5A2E), second: Color(0xFFF3E6CF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'satellite', 'Ground Control', Color(0xFF34507E), second: Color(0xFFFF4D6D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'terminal', 'Root Access', Color(0xFF0A1A10), second: Color(0xFF39FF88), price: 500),
+    // Forty more (Matt, 2026-12-02: "make some that have slimmer emblems on the left and have some that are just shapes
+    // without emblems"): twenty with a slim piece at the left, twenty bare.
+    Cosmetic(CosmeticKind.nameplate, 'rank-bronze', 'Bronze Rank', Color(0xFF9C5A2A), second: Color(0xFFFFC28A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'rank-silver', 'Silver Rank', Color(0xFF8A93A6), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'rank-gold', 'Gold Rank', Color(0xFFD9952A), second: Color(0xFFFFF3C4), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'rank-diamond', 'Diamond Rank', Color(0xFF2EA8F0), second: Color(0xFFCFF6FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'rank-master', 'Grandmaster', Color(0xFF4A1E8C), second: Color(0xFFD9B3FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'neon-fin', 'Neon Fin', Color(0xFF6A0F8C), second: Color(0xFF2FF3FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'racer', 'Pole Position', Color(0xFFE0242E), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'tidepool', 'Tidepool', Color(0xFF13A3A8), second: Color(0xFFCFFFF8), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'campfire', 'Campfire', Color(0xFF7A2A08), second: Color(0xFFFF7A1A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'medic', 'Medic', Color(0xFFFFFFFF), second: Color(0xFFE0242E), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'sweetheart', 'Sweetheart', Color(0xFFFF4D9A), second: Color(0xFFFFB3D1), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'voltage', 'Voltage', Color(0xFF2E2E3A), second: Color(0xFFFFE34D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'reaper', 'Reaper', Color(0xFF3A0A12), second: Color(0xFFFF2E4D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'moonlit', 'Moonlit', Color(0xFF6A7FB8), second: Color(0xFFFFF6D6), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'superstar', 'Superstar', Color(0xFFE8B84A), second: Color(0xFFFFE34D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'evergreen', 'Evergreen', Color(0xFF1E6B33), second: Color(0xFF9DFF7A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'carbon', 'Carbon', Color(0xFF262A33), second: Color(0xFFFF3D3D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'encore', 'Encore', Color(0xFFB0156E), second: Color(0xFF2FE3FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'afterburner', 'Afterburner', Color(0xFF1E2E73), second: Color(0xFFFF7A1A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'mainframe', 'Mainframe', Color(0xFF07332A), second: Color(0xFF39FFD6), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'ink', 'Ink', Color(0xFF2A2A33), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'snowdrift', 'Snowdrift', Color(0xFFF4FAFF), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'sunset-strip', 'Sunset Strip', Color(0xFFFF3D7A), second: Color(0xFFFF7A9C), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'vaporwave', 'Vaporwave', Color(0xFFC774E8), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'laurel', 'Laurel', Color(0xFF16663A), second: Color(0xFFFFE08A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'arcade', 'Arcade', Color(0xFF2B1B8C), second: Color(0xFFFF4FD8), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'party-time', 'Party Time', Color(0xFF8A4DFF), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'thunderhead', 'Thunderhead', Color(0xFF4A5470), second: Color(0xFF7FB8FF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'magma', 'Magma', Color(0xFF5A0E0A), second: Color(0xFFFF5A1A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'permafrost', 'Permafrost', Color(0xFFCFEFFF), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'canopy', 'Canopy', Color(0xFF2E7A33), second: Color(0xFF9DFF7A), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'chrome', 'Chrome', Color(0xFF8A93A6), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'bullion', 'Bullion', Color(0xFFB8781A), second: Color(0xFFFFF3C4), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'starfield', 'Starfield', Color(0xFF1E0E4A), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'candy-stripe', 'Candy Stripe', Color(0xFFFF7AA8), second: Color(0xFFFFFFFF), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'stealth', 'Stealth', Color(0xFF1E2028), second: Color(0xFF5A6070), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'northern-lights', 'Northern Lights', Color(0xFF0E6B5A), second: Color(0xFF3DFFB0), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'blood-moon', 'Blood Moon', Color(0xFF5A0A12), second: Color(0xFFFF2E4D), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'hanami', 'Hanami', Color(0xFFFFEEF4), second: Color(0xFFFF8CB3), price: 500),
+    Cosmetic(CosmeticKind.nameplate, 'overclock', 'Overclock', Color(0xFF07333A), second: Color(0xFF2FE3FF), price: 500),
     // Picture borders: a ring on the picture's edge.
     Cosmetic(CosmeticKind.border, 'silver-filigree', 'Silver filigree', _silver),
     Cosmetic(CosmeticKind.border, 'neon-tube', 'Neon', _magenta),

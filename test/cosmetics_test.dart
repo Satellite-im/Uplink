@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/ui/nav_style.dart';
+import 'package:ghost_messaging/ui/shell.dart';
 import 'package:ghost_messaging/friends/buddies.dart';
 import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
@@ -16,6 +18,7 @@ import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/profile.dart';
 import 'package:ghost_messaging/net/net.dart';
 
+import 'support/list_harness.dart';
 import 'support/space_call_harness.dart';
 
 /// Profile cosmetics (GMFB-34; Matt, 2026-11-22: "get ready for supporting profile decorations, profile picture
@@ -95,7 +98,7 @@ void main() {
     test('the catalog has the Space Station set, the pieces asked of Lovart, each with its file name, and the app\'s own name effects', () {
       expect(CosmeticCatalog.all.where((c) => !c.coded), hasLength(26));
       expect({for (final k in CosmeticKind.values) k: CosmeticCatalog.of(k).where((c) => !c.coded).length},
-          {CosmeticKind.decoration: 1, CosmeticKind.border: 8, CosmeticKind.banner: 10, CosmeticKind.name: 6, CosmeticKind.effect: 0, CosmeticKind.frame: 1});
+          {CosmeticKind.decoration: 1, CosmeticKind.border: 8, CosmeticKind.banner: 10, CosmeticKind.name: 6, CosmeticKind.effect: 0, CosmeticKind.frame: 1, CosmeticKind.nameplate: 0});
       for (final k in [CosmeticKind.decoration, CosmeticKind.frame]) {
         final art = CosmeticCatalog.of(k).where((c) => !c.coded).single;
         expect(art.id, 'space-station');
@@ -208,6 +211,71 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       });
     }
+
+    // Matt, 2026-12-02: "update the profile page editing to include an aside to change things like the frames and
+    // nameplates and other profile decorations without having to go to the store".
+    testWidgets('in a wide window the profile opens Your look beside it: every kind with the pieces you have, worn with a press', (tester) async {
+      final h = await SpaceHarness.load(tester);
+      final store = MemoryMeStore()..set('me_username', 'matt')..set('me_display', 'Matt');
+      await tester.runAsync(() => Me.instance.start(store, ValueNotifier(0), () => null));
+      addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
+      ListPhone(const []).install();
+      await pumpScreen(tester, h.sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name), size: const Size(1280, 832));
+      await settle(tester);
+      final shell = AppShellState.live!;
+      shell.show(const ProfileScreen(), showing: 'profile');
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(shell.asideOpen, LookAside.id, reason: 'opened as the page opens');
+      final aside = find.byKey(const ValueKey('look-aside'));
+      expect(find.descendant(of: find.byKey(const ValueKey('shell-aside')), matching: aside), findsOneWidget);
+      // Every kind a profile wears has its pieces there, None first; none of another's pack or still in the shop.
+      final listed = find.descendant(of: aside, matching: find.byType(Text));
+      for (final kind in LookAside.order.where(CosmeticKind.worn.contains)) {
+        expect(find.descendant(of: aside, matching: find.text(kind.label)), findsWidgets, reason: kind.label);
+        expect(find.byKey(ValueKey('look-${kind.name}-none'), skipOffstage: false), findsOneWidget, reason: kind.label);
+        for (final p in CosmeticCatalog.listed(kind, Me.instance.held).where((p) => !p.openTo(Me.instance.held))) {
+          expect(find.byKey(ValueKey('look-${kind.name}-${p.id}'), skipOffstage: false), findsNothing, reason: '${p.id} isn\'t theirs');
+        }
+      }
+      expect(listed, findsWidgets);
+      if (autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('shots/look-aside-light.png'));
+      // A banner of theirs, worn with a press; None takes it off.
+      await tester.ensureVisible(find.byKey(const ValueKey('look-banner-aurora')));
+      await tester.tap(find.byKey(const ValueKey('look-banner-aurora')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Me.instance.cosmetics.banner, 'aurora');
+      expect(store.kept['me_cosmetics'], contains('aurora'), reason: 'kept');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      expect(friends.sent.where((e) => (e.body['cx'] as Map?)?['bn'] == 'aurora'), isNotEmpty, reason: 'friends told');
+      await tester.ensureVisible(find.byKey(const ValueKey('look-banner-none')));
+      await tester.tap(find.byKey(const ValueKey('look-banner-none')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Me.instance.cosmetics.banner, '');
+      // A kind's row on the page brings the aside to that kind, not a page over the profile.
+      final page = find.descendant(of: find.byType(ProfileScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('look-nameplate')), 200, scrollable: page);
+      await tester.ensureVisible(find.byKey(const ValueKey('look-nameplate')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('look-nameplate')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('look-nameplate-none')).hitTestable(), findsOneWidget, reason: 'scrolled back to the top');
+      expect(find.byKey(const ValueKey('look-effect-none')).hitTestable(), findsNothing, reason: 'below the fold');
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('look-effect')), 200, scrollable: page);
+      await tester.ensureVisible(find.byKey(const ValueKey('look-effect')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('look-effect')));
+      await settle(tester);
+      expect(find.byType(CosmeticPickerScreen), findsNothing);
+      expect(shell.asideOpen, LookAside.id);
+      expect(find.byKey(const ValueKey('look-effect-none')).hitTestable(), findsOneWidget, reason: 'scrolled to');
+      // Its cross puts it away.
+      await tester.tap(find.byKey(const ValueKey('look-aside-close')));
+      await settle(tester);
+      expect(shell.asideOpen, isNull);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
 
     testWidgets('the picker puts a piece on, tells friends, and None takes it off', (tester) async {
       final h = await SpaceHarness.load(tester);

@@ -246,9 +246,10 @@ class Handles {
   /// What each install has bought, by item: '<kind>:<id>' as the app's catalog names a piece (`ne:` a name effect).
   final Map<String, List<String>> _owned = {};
 
-  /// The price of each kind of piece, in Stardust: a name effect (`ne`), a decoration round the picture (`d`) and a
-  /// profile effect (`pe`) (Matt, 2026-12-01: the shader decorations and effects "upload these to the store").
-  static const shopPrices = {'ne': 500, 'd': 500, 'pe': 500};
+  /// The price of each kind of piece, in Stardust: a name effect (`ne`), a decoration round the picture (`d`), a
+  /// profile effect (`pe`) (Matt, 2026-12-01: the shader decorations and effects "upload these to the store") and a
+  /// nameplate (`np`, 2026-12-02).
+  static const shopPrices = {'ne': 500, 'd': 500, 'pe': 500, 'np': 500};
   static final _itemShape = RegExp(r'^([a-z]{1,3}):[a-z0-9][a-z0-9-]{0,39}$');
 
   /// What [id] has bought.

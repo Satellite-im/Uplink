@@ -392,6 +392,11 @@ void main() {
     await a.said(alice, {'dir': 'shop-buy', 'item': 'pe:love'});
     expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 200)));
     expect(a.ownedOf(alice), ['ne:aurora', 'd:saturn', 'pe:love']);
+    // A nameplate (2026-12-02), 500 too.
+    a.giveBounty(alice, 500, 'test');
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'np:bolt'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 200)));
+    expect(a.ownedOf(alice), ['ne:aurora', 'd:saturn', 'pe:love', 'np:bolt']);
   });
 
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {

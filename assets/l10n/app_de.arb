@@ -2042,5 +2042,9 @@
   "w54932dec": "Neben diesem Computer und der Inhaberin oder dem Inhaber des Kreises. Erlaube nur deine eigenen Geräte: Was Claude hier tut, läuft auf diesem Computer.",
   "w8f16da49": "Leer findet Claude deine lokale Kopie (Checkout) von Uplink selbst oder holt den Code von Uplink von GitHub. Jeder Fix ist ein neuer worktree in ihrem Ordner .claude/worktrees.",
   "wa54d41f3": "Beliebiger Raum",
-  "we50883ba": "Vorwärts"
+  "we50883ba": "Vorwärts",
+  "w9b048767": "Namensschilder",
+  "wc7cc4132": "Ein Schild hinter deinem Namen in Mitgliederlisten, mit eigenem Abzeichen und einem Effekt drumherum.",
+  "w6a2e9955": "Dein Look",
+  "wc7a24bc0": "Mehr im Shop"
 }

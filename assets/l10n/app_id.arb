@@ -2042,5 +2042,9 @@
   "w54932dec": "Selain komputer ini dan pemilik lingkaran. Izinkan hanya perangkat Anda sendiri: apa yang dilakukan Claude di sini berjalan di komputer ini.",
   "w8f16da49": "Jika kosong, Claude menemukan sendiri salinan lokal (checkout) Uplink Anda, atau mengambil kode Uplink dari GitHub. Setiap perbaikan adalah worktree baru di folder .claude/worktrees-nya.",
   "wa54d41f3": "Ruang mana pun",
-  "we50883ba": "Maju"
+  "we50883ba": "Maju",
+  "w9b048767": "Pelat nama",
+  "wc7cc4132": "Pelat di belakang namamu di daftar anggota, dengan lencana sendiri dan efek di sekelilingnya.",
+  "w6a2e9955": "Tampilanmu",
+  "wc7a24bc0": "Lainnya di toko"
 }

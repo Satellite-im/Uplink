@@ -2042,5 +2042,9 @@
   "w54932dec": "Além deste computador e do dono do círculo. Permita só os seus próprios dispositivos: o que o Claude faz aqui roda neste computador.",
   "w8f16da49": "Se ficar vazio, o Claude encontra sozinho a sua cópia local (checkout) do Uplink, ou baixa o código do Uplink do GitHub. Cada correção é um novo worktree dentro da pasta .claude/worktrees dela.",
   "wa54d41f3": "Qualquer espaço",
-  "we50883ba": "Avançar"
+  "we50883ba": "Avançar",
+  "w9b048767": "Placas de nome",
+  "wc7cc4132": "Uma placa atrás do teu nome nas listas de membros, com um emblema próprio e um efeito à volta.",
+  "w6a2e9955": "Seu visual",
+  "wc7a24bc0": "Mais na loja"
 }

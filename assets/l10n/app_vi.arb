@@ -2042,5 +2042,9 @@
   "w54932dec": "Ngoài máy tính này và chủ vòng kết nối. Chỉ cho phép thiết bị của chính bạn: những gì Claude làm ở đây đều chạy trên máy tính này.",
   "w8f16da49": "Nếu để trống, Claude tự tìm bản sao cục bộ (checkout) Uplink của bạn, hoặc lấy mã của Uplink từ GitHub. Mỗi bản sửa là một worktree mới trong thư mục .claude/worktrees của nó.",
   "wa54d41f3": "Không gian bất kỳ",
-  "we50883ba": "Đi tiếp"
+  "we50883ba": "Đi tiếp",
+  "w9b048767": "Bảng tên",
+  "wc7cc4132": "Một tấm bảng sau tên bạn trong danh sách thành viên, có huy hiệu riêng và hiệu ứng xung quanh.",
+  "w6a2e9955": "Giao diện của bạn",
+  "wc7a24bc0": "Thêm trong cửa hàng"
 }

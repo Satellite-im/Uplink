@@ -14,8 +14,11 @@ import '../voice/channels.dart';
 import 'common.dart';
 import 'circles/circle_picture.dart' show pickBannerPicture;
 import 'cosmetics_ui.dart';
+import 'name_tags.dart' show NameTag;
 import 'profile_card.dart' show ProfileFace;
+import 'shell.dart' show AppShell, ShellAside;
 import 'shop_page.dart';
+import 'thread_aside.dart' show ThreadPlace, threadPlaceOf;
 import '../l10n/words.dart';
 
 /// Profile › Look (GMFB-34): what your profile wears, each kind a row opening its pieces, with how you look now at the
@@ -43,7 +46,7 @@ class CosmeticsSection extends StatelessWidget {
                 icon: AppIcon(_iconOf(kind), size: 18),
                 label: kind.label,
                 value: Text(kind == CosmeticKind.banner && me.banner.isNotEmpty ? 'Your picture' : (CosmeticCatalog.find(kind, c.of(kind))?.label ?? 'None')),
-                onPress: () => push(context, (_) => CosmeticPickerScreen(kind: kind)),
+                onPress: () => openLookAside(context, kind: kind) || _pushPicker(context, kind),
               ),
             if (!c.isEmpty || me.banner.isNotEmpty)
               SettingRow(
@@ -61,6 +64,20 @@ class CosmeticsSection extends StatelessWidget {
   }
 }
 
+bool _pushPicker(BuildContext context, CosmeticKind kind) {
+  push(context, (_) => CosmeticPickerScreen(kind: kind));
+  return true;
+}
+
+/// Opens [LookAside] in the aside at the window's end beside the page at [context], at [kind]'s pieces where given.
+/// False, and nothing opened, where there is no aside to open it in (a phone, a page with no shell round it): each
+/// kind's own page is for there.
+bool openLookAside(BuildContext context, {CosmeticKind? kind}) {
+  final shell = AppShell.maybeOf(context);
+  if (shell == null || threadPlaceOf(context) != ThreadPlace.aside) return false;
+  return shell.openAside(ShellAside(id: LookAside.id, builder: (context, close) => LookAside(onClose: close, at: kind)));
+}
+
 LucideIcon _iconOf(CosmeticKind kind) => switch (kind) {
       CosmeticKind.decoration => Lucide.sparkles,
       CosmeticKind.border => Lucide.circleUser,
@@ -68,6 +85,7 @@ LucideIcon _iconOf(CosmeticKind kind) => switch (kind) {
       CosmeticKind.name => Lucide.type,
       CosmeticKind.effect => Lucide.flame,
       CosmeticKind.frame => Lucide.squareDashed,
+      CosmeticKind.nameplate => Lucide.tag,
     };
 
 /// Puts [c] on: kept, told to friends and said again in every space.
@@ -165,7 +183,7 @@ class CosmeticPickerScreen extends StatelessWidget implements UsagePage {
           // Every piece anyone may wear and those of the packs this person has been given, the packs' first; then the
           // pieces of packs they haven't, locked.
           final pieces = CosmeticCatalog.listed(kind, me.held);
-          final wide = kind == CosmeticKind.banner || kind == CosmeticKind.name;
+          final wide = kind == CosmeticKind.banner || kind == CosmeticKind.name || kind == CosmeticKind.nameplate;
           // A banner can be a picture of your own (GMFB-34), its tile after None; not in a browser, which can't choose
           // a picture yet. While one is worn no ready-made banner is ringed: pressing one takes its place.
           final own = kind == CosmeticKind.banner && !Sms.browser ? 1 : 0;
@@ -218,6 +236,146 @@ class CosmeticPickerScreen extends StatelessWidget implements UsagePage {
   }
 }
 
+/// Your look, changed beside your profile (Matt, 2026-12-02: "update the profile page editing to include an aside to
+/// change things like the frames and nameplates and other profile decorations without having to go to the store"): in
+/// the aside at the window's end, where a thread opens, every kind a profile wears with the pieces that are yours,
+/// None first, each worn with one press while the profile beside it shows the change. Pieces not yours yet stay in
+/// the shop, a row at the end going there where there are any.
+class LookAside extends StatefulWidget {
+  const LookAside({super.key, required this.onClose, this.at});
+  final VoidCallback onClose;
+
+  /// The kind to show first, scrolled to; the top where null.
+  final CosmeticKind? at;
+
+  /// The aside's [ShellAside.id].
+  static const id = 'look';
+
+  /// The kinds in the order shown: what sits by the name first, as the profile editor's of other apps have them.
+  static const order = [CosmeticKind.nameplate, CosmeticKind.decoration, CosmeticKind.name, CosmeticKind.banner, CosmeticKind.effect, CosmeticKind.frame];
+
+  @override
+  State<LookAside> createState() => _LookAsideState();
+}
+
+class _LookAsideState extends State<LookAside> {
+  final _keys = {for (final k in CosmeticKind.values) k: GlobalKey()};
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll();
+  }
+
+  @override
+  void didUpdateWidget(LookAside old) {
+    super.didUpdateWidget(old);
+    if (old.at != widget.at) _scroll();
+  }
+
+  void _scroll() {
+    final at = widget.at;
+    if (at == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _keys[at]?.currentContext;
+      if (c != null && c.mounted) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final me = Me.instance;
+    return Semantics(
+      container: true,
+      label: 'Your look',
+      child: ColoredBox(
+        key: const ValueKey('look-aside'),
+        color: t.color('glacier-bg'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(t.space(4), MediaQuery.paddingOf(context).top + t.space(2), t.space(1), t.space(2)),
+            child: Row(children: [
+              AppIcon(Lucide.sparkles, size: 16, color: t.color('app-ink-3')),
+              SizedBox(width: t.space(2)),
+              Expanded(child: Text('Your look', style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink')))),
+              IconTap(key: const ValueKey('look-aside-close'), icon: Lucide.x, label: 'Close', onPressed: widget.onClose),
+            ]),
+          ),
+          Container(height: t.len('glacier-hairline'), color: t.color('app-rule')),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: me,
+              builder: (context, _) {
+                var more = false;
+                final sections = <Widget>[];
+                for (final kind in LookAside.order) {
+                  if (!CosmeticKind.worn.contains(kind)) continue;
+                  final listed = CosmeticCatalog.listed(kind, me.held);
+                  final pieces = [for (final p in listed) if (p.openTo(me.held)) p];
+                  if (pieces.length < listed.length) more = true;
+                  final own = kind == CosmeticKind.banner && !Sms.browser;
+                  final mine = kind == CosmeticKind.banner ? me.banner : '';
+                  final worn = mine.isNotEmpty ? null : me.cosmetics.of(kind);
+                  final wide = kind == CosmeticKind.banner || kind == CosmeticKind.name || kind == CosmeticKind.nameplate;
+                  final tiles = <Widget>[
+                    _Tile(key: ValueKey('look-${kind.name}-none'), kind: kind, piece: null, worn: worn == '', onPick: () => kind == CosmeticKind.banner ? wearBanner('') : wear(me.cosmetics.withKind(kind, ''))),
+                    if (own)
+                      _Tile(
+                        key: ValueKey('look-${kind.name}-own'),
+                        kind: kind,
+                        piece: null,
+                        label: mine.isEmpty ? 'Your picture' : 'Change your picture',
+                        show: mine.isEmpty ? Center(child: AppIcon(Lucide.image, size: 22, color: t.color('app-ink-3'))) : ClipRRect(borderRadius: BorderRadius.circular(t.radius('md')), child: CosmeticBanner(id: '', picture: mine, fallback: const SizedBox.shrink())),
+                        worn: mine.isNotEmpty,
+                        onPick: () => chooseBannerPicture(context),
+                      ),
+                    for (final p in pieces)
+                      _Tile(key: ValueKey('look-${kind.name}-${p.id}'), kind: kind, piece: p, worn: worn == p.id, onPick: () => kind == CosmeticKind.banner ? wearBanner(p.id) : wear(me.cosmetics.withKind(kind, p.id))),
+                  ];
+                  sections.add(Padding(
+                    key: _keys[kind],
+                    padding: EdgeInsets.only(bottom: t.space(5)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Padding(
+                        padding: EdgeInsets.only(bottom: t.space(2)),
+                        child: Text(kind.label, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
+                      ),
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: wide ? 2 : 3,
+                        mainAxisSpacing: t.space(2),
+                        crossAxisSpacing: t.space(2),
+                        childAspectRatio: wide ? 2.0 : 0.85,
+                        children: tiles,
+                      ),
+                    ]),
+                  ));
+                }
+                // Every section built, not only those in view: a kind's row on the page scrolls to its section.
+                return SingleChildScrollView(
+                  padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), t.space(6) + MediaQuery.paddingOf(context).bottom),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ...sections,
+                    if (more)
+                      SettingRow(
+                        key: const ValueKey('look-aside-shop'),
+                        icon: AppIcon(Lucide.store, size: 18),
+                        label: 'More in the shop',
+                        onPress: () => push<void>(context, (_) => const ShopPage()),
+                      ),
+                  ]),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// One tile: the piece as it would look worn alone on your own face, name or card (None: a ban sign), its name under.
 class _Tile extends StatelessWidget {
   const _Tile({super.key, required this.kind, required this.piece, required this.worn, required this.onPick, this.label, this.show, this.locked});
@@ -256,6 +414,8 @@ class _Tile extends StatelessWidget {
             borderRadius: BorderRadius.circular(t.radius('md')),
             child: Stack(children: [Positioned.fill(child: ColoredBox(color: t.color('app-paper-3'))), Positioned.fill(child: ProfileEffectLayer(id: p.id))]),
           ),
+        // Your own name on the plate, the whole plate shown in the tile.
+        CosmeticKind.nameplate => Center(child: FittedBox(fit: BoxFit.scaleDown, child: NameTag(me.shownName.isEmpty ? p.label : me.shownName, id: p.id, style: pageText(t, t.fontSize('md'), weight: 'bold')))),
       };
     }
     final lock = locked;

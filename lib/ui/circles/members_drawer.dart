@@ -27,6 +27,7 @@ import '../../voice/channels.dart' show Voice;
 import '../dialup/bevel.dart';
 import '../verified_badge.dart';
 import '../drawer_head.dart';
+import '../name_tags.dart' show NameTag, nameplateStyle;
 import '../flat_line.dart' show pictureOfSpace;
 import '../hangout_screen.dart' show SpacePicture;
 import '../ripple_avatar.dart';
@@ -308,7 +309,12 @@ class CircleMemberRow extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Row(children: [
-                    Flexible(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: ink))),
+                    // On their nameplate where they wear one (lib/ui/name_tags.dart), else in their role's colour.
+                    Flexible(
+                      child: p.nameplate.isNotEmpty && nameplateStyle(p.nameplate) != null
+                          ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(p.name, key: ValueKey('circle-member-plate-${p.id}'), id: p.nameplate, style: pageText(t, t.fontSize('sm'), weight: 'semibold')))
+                          : Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: ink)),
+                    ),
                     // The verified-number badge where they verified a number (Matt, 2026-11-19).
                     VerifiedBadge(id: p.id, me: p.me, size: 14),
                   ]),

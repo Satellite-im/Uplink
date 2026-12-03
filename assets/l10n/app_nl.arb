@@ -2042,5 +2042,9 @@
   "w54932dec": "Naast deze computer en de eigenaar van de kring. Sta alleen je eigen apparaten toe: wat Claude hier doet, draait op deze computer.",
   "w8f16da49": "Als dit leeg is, vindt Claude zelf je lokale kopie (checkout) van Uplink, of haalt het de code van Uplink van GitHub. Elke fix is een nieuwe worktree in de bijbehorende map .claude/worktrees.",
   "wa54d41f3": "Elke ruimte",
-  "we50883ba": "Vooruit"
+  "we50883ba": "Vooruit",
+  "w9b048767": "Naambordjes",
+  "wc7cc4132": "Een bordje achter je naam in ledenlijsten, met een eigen badge en een effect eromheen.",
+  "w6a2e9955": "Jouw uiterlijk",
+  "wc7a24bc0": "Meer in de winkel"
 }

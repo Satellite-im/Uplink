@@ -54,6 +54,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Your look beside the page, where the window has room for it (Matt, 2026-12-02: "update the profile page editing
+    // to include an aside to change things like the frames and nameplates"): changed there while this page shows it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) openLookAside(context);
+    });
+  }
+
+  @override
   void dispose() {
     _username.dispose();
     _name.dispose();

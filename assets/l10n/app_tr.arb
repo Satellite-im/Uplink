@@ -2042,5 +2042,9 @@
   "w54932dec": "Bu bilgisayar ve çevrenin sahibi dışında. Yalnızca kendi cihazlarınıza izin verin: Claude'un burada yaptığı her şey bu bilgisayarda çalışır.",
   "w8f16da49": "Boş bırakılırsa Claude, Uplink'in sizdeki yerel kopyasını (checkout) kendisi bulur ya da Uplink'in kodunu GitHub'dan alır. Her düzeltme, onun .claude/worktrees klasörü altında yeni bir worktree'dir.",
   "wa54d41f3": "Herhangi bir alan",
-  "we50883ba": "İleri"
+  "we50883ba": "İleri",
+  "w9b048767": "İsim plakaları",
+  "wc7cc4132": "Üye listelerinde adının arkasında, kendi rozeti ve etrafında bir efektle bir plaka.",
+  "w6a2e9955": "Görünümün",
+  "wc7a24bc0": "Mağazada daha fazlası"
 }
