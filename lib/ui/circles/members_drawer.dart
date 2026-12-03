@@ -266,7 +266,9 @@ class CircleMemberRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final p = person;
-    const face = 34.0, dot = 12.0;
+    // A little larger than they were at 34 (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces and the
+    // sidebar user list").
+    const face = 38.0, dot = 12.0;
     final ground = t.color('app-paper-2');
     final bevel = isBevelChrome(t);
     final ink = circleRoleInk(t, p) ?? (bevel ? DialupColors.of(t).ink : t.color('app-ink'));
@@ -316,7 +318,9 @@ class CircleMemberRow extends StatelessWidget {
                           : Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: ink)),
                     ),
                     // The verified-number badge where they verified a number (Matt, 2026-11-19).
-                    VerifiedBadge(id: p.id, me: p.me, size: 14),
+                    // A little larger than the 14 it was (Matt, 2026-12-03: "increase the size of the badges like team
+                    // uplink next to nametags").
+                    VerifiedBadge(id: p.id, me: p.me, size: 17),
                   ]),
                   if (p.status.isNotEmpty) Text(p.status, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: bevel ? DialupColors.of(t).inkSoft : t.color('app-ink-3'))),
                 ]),

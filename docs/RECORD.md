@@ -33,6 +33,21 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A profile's look: on its card, round all of it, and on every device** (0.13.4, 2026-12-03; Matt: "The nametag doesn't
+  show up when looking at a profile also when switching devices I have to re apply cosmetics to the profile it should
+  save to the relay, lastly the alpha frame doesn't cover the whole user profile frame", then "also always show avatar
+  frames unless disabled in apperance", "bump the size of profile pictures a bit in spaces and the sidebar user list",
+  "increase the size of the badges like team uplink next to nametags"). The profile card (lib/ui/profile_card.dart)
+  draws the worn nameplate in the name effect's place, and `showChoices(frame:)` (lib/ui/common.dart) puts the card's
+  frame round the whole sheet, outside its rounded clip. `Me.syncOwnWords` keeps the profile's words part (what it wears
+  among them, and `ch`, what was chosen about a piece) with its time in the account's sealed slot on the relay (the
+  `curl-keep` blob, beside the sign-ins and plugins, under `profile`), read and written by Buddies a little after
+  starting, every five minutes and after a change; newer there is taken (`takeOwn`), newer here is written. `ChatFace`
+  (lib/ui/hangout_screen.dart) draws the decoration always unless `chat_picture_frames` is off (Settings › Appearance ›
+  Profile picture borders in chats), then on hover as GMFB-83 had it. The chat's plate is 0.72 of the name's size;
+  faces in a space's chat (FlatLine 2.5rem, bubbles 2rem), its members lists and the sidebar's people are a few points
+  larger, and the badge by a name 19 in a channel's lines.
+
 - **The chat's nameplate, smaller and nearer the face** (0.13.2, 2026-12-03; Matt: "shrink the nameplate just a bit
   and also add a bit more padding justify it to the left more so the wings can almost cut into the profile picture").
   In `FlatLine` (lib/ui/flat_line.dart) a plate that stands out (`NameTag.standsOutOf`: a signature plate, one with

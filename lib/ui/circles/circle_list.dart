@@ -433,8 +433,9 @@ class CircleVoicePeople extends StatelessWidget {
     final shown = space.people.take(most).toList();
     final rest = space.people.length - shown.length;
     // A bit larger than they were at 22 (Matt, 2026-11-27: "make the uers in the sidebar a bit larger"), and their names
-    // with them.
-    const face = 28.0;
+    // with them; larger again than 28 (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces and the
+    // sidebar user list").
+    const face = 32.0;
     // Square in Dial-Up, a squircle in a resource pack's frame, round elsewhere: as a face in the call itself is.
     final corner = voiceCorner(t, face);
     // Rings out from a face while they talk, as everywhere else in the app (Matt, 2026-11-25: "make sure everywhere voice

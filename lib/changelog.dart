@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.4', '2026-12-03', [
+    'Nameplates on profiles: the nameplate someone wears is drawn behind their name on their profile card, and their profile frame now goes round the whole card.',
+    'Your look on every device: what your profile wears is kept for your account, so a device you sign in to later, or one that was off, wears it too.',
+    'Nameplates in a space\'s chat: drawn a little smaller again, with the pictures and badges by each name a little larger.',
+    'Profile picture borders: shown by messages in a space all the time. Turn them off in Settings › Appearance to see one only while you point at its picture.',
+  ]),
   ReleaseNotes('0.13.3', '2026-12-03', [
     'Nameplates in a space\'s chat: the Galaxy plate is drawn smaller again, so it sits more lightly over the message, its wings still reaching toward the sender\'s picture.',
   ]),

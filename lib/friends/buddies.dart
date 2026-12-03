@@ -495,14 +495,17 @@ class Buddies extends ChangeNotifier {
       unawaited(askAgain().then((_) => checkRequests()));
       // The account's other devices are asked what they vouched for, and told what this one did (GMFB-33).
       unawaited(syncVouches(ask: true));
-      // And what they have of the profile that is newer than this one's (a picture changed while this was closed).
+      // And what they have of the profile that is newer than this one's (a picture changed while this was closed);
+      // and the words as the relay keeps them, for a change made while every other device was away (Me.syncOwnWords).
       unawaited(askOwnProfile());
+      if (!_remote) unawaited(Me.instance.syncOwnWords());
     });
     _again = Timer.periodic(askEvery, (_) {
       unawaited(askAgain().then((_) => checkRequests()));
       // Asked again until the routes took it once.
       if (!_ownAsked) unawaited(syncVouches(ask: true));
       if (!_profileAsked) unawaited(askOwnProfile());
+      if (!_remote) unawaited(Me.instance.syncOwnWords());
       // And whoever has not heard this account's home record yet (the relay was away when they were to be told).
       _tellSoon();
     });
@@ -965,6 +968,8 @@ class Buddies extends ChangeNotifier {
     _profileTimers[part] = Timer(const Duration(seconds: 2), () {
       _profileTimers.remove(part);
       unawaited(tellOwnProfile(part));
+      // The words kept on the relay as well, for a device that isn't on now (Me.syncOwnWords).
+      if (part == 'words' && !_remote) unawaited(Me.instance.syncOwnWords());
     });
   }
 

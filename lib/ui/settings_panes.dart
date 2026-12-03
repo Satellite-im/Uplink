@@ -2,6 +2,7 @@
 /// cards and rows, handed over plain, so the search can read every setting's name off it.
 library;
 
+import 'hangout_screen.dart' show ChatFace;
 import 'whats_new.dart' show showWhatsNew;
 import '../api/remote.dart';
 import '../api/server.dart';
@@ -465,7 +466,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.3';
+const appVersion = '0.13.4';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -673,6 +674,13 @@ List<Widget> _emoji(BuildContext context, SettingsModel m) {
         label: 'Large emoji',
         hint: const Tr('A message of one to three emoji and nothing else is drawn large, with no bubble.'),
         control: GlacierSwitch(checked: app.bigEmoji, onCheckedChange: (v) => app.setFlag('big_emoji', v), ariaLabel: 'Large emoji'),
+      ),
+      // Matt, 2026-12-03: "always show avatar frames unless disabled in apperance".
+      SettingRow(
+        icon: _icon(Lucide.circleUser),
+        label: 'Profile picture borders in chats',
+        hint: const Tr('The border someone wears round their profile picture, by their messages in a space. Off, it shows only while you point at their picture.'),
+        control: GlacierSwitch(key: const ValueKey('chat-picture-frames'), checked: app.flag(ChatFace.framesKey), onCheckedChange: (v) => app.setFlag(ChatFace.framesKey, v), ariaLabel: 'Profile picture borders in chats'),
       ),
     ]),
   ];

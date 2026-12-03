@@ -106,7 +106,8 @@ class FlatLine extends StatelessWidget {
   /// Whether two messages are too far apart in time to be of one run.
   static bool apart(DateTime a, DateTime b) => a.difference(b).abs() > pause;
 
-  static double faceSize(Tokens t) => t.lenOf('2.25rem');
+  // A little larger than it was at 2.25rem (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces").
+  static double faceSize(Tokens t) => t.lenOf('2.5rem');
 
   /// Where the words start, from the line's left edge.
   static double wordsLeft(Tokens t) => faceSize(t) + t.space(4);
@@ -130,12 +131,13 @@ class FlatLine extends StatelessWidget {
     // A nameplate a little smaller than the name would be, with room round it for what it draws above and below its
     // box, and its wings out in the gap by the face, short of the face itself (Matt, 2026-12-03: "shrink the nameplate
     // just a bit and also add a bit more padding justify it to the left more so the wings can almost cut into the
-    // profile picture"; then, seeing 0.88 of the name's size in 0.13.2: "let's draw it a bit smaller still"). The wings
-    // are at a plate's left in every script, by the face only where the face is at the left.
+    // profile picture"; then, seeing 0.88 of the name's size in 0.13.2: "let's draw it a bit smaller still", and 0.8 in
+    // 0.13.3: "also make the nameplate in chat just a bit smaller"). The wings are at a plate's left in every script, by
+    // the face only where the face is at the left.
     final plated = first && nameplate.isNotEmpty && nameplateStyle(nameplate) != null;
     final roomy = plated && NameTag.standsOutOf(nameplate);
     // The light plates (a line under the name, brackets) at the name's own size, as other names in the chat are.
-    final plateSize = t.fontSize('md') * (roomy ? 0.8 : 1);
+    final plateSize = t.fontSize('md') * (roomy ? 0.72 : 1);
     final pull = plated && Directionality.of(context) == TextDirection.ltr ? math.min(NameTag.leftRoomOf(nameplate, plateSize), gutter - size - 2) : 0.0;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -168,7 +170,9 @@ class FlatLine extends StatelessWidget {
                             ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, key: const ValueKey('flat-line-plate'), id: nameplate, style: pageText(t, plateSize, weight: 'semibold')))
                             : NameEffectText(name, key: const ValueKey('flat-line-name'), id: nameEffect, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: nameInk ?? t.color('app-ink')))),
                       ),
-                      if (badge != null) Baseline(baseline: 18, baselineType: TextBaseline.alphabetic, child: badge!(15)),
+                      // A little larger than the 15 it was (Matt, 2026-12-03: "increase the size of the badges like team
+                      // uplink next to nametags"), its middle where it was against the name.
+                      if (badge != null) Baseline(baseline: 20, baselineType: TextBaseline.alphabetic, child: badge!(19)),
                       SizedBox(width: t.space(2)),
                       Text(clock(at), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
                     ]),

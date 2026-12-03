@@ -862,8 +862,10 @@ void toast(BuildContext context, String message, {GlacierToastTone tone = Glacie
   GlacierToast.of(context).toast(message: Text(message), tone: tone, action: action);
 }
 
-/// A sheet rising from the foot of the screen with a list of choices: a long press's menu.
-Future<void> showChoices(BuildContext context, {String? title, Widget? header, required List<Choice> choices}) {
+/// A sheet rising from the foot of the screen with a list of choices: a long press's menu. [frame] is drawn round the
+/// whole sheet, its header and its choices both (a profile card's frame: Matt, 2026-12-03, "the alpha frame doesn't cover
+/// the whole user profile frame").
+Future<void> showChoices(BuildContext context, {String? title, Widget? header, required List<Choice> choices, Widget Function(Widget sheet)? frame}) {
   // On the app's outermost navigator, over everything: asked for from the list, whose own navigator stands under the
   // navigation pill, the sheet's last choices were behind the pill and could not be pressed (Matt, 2026-11-14: "the
   // context menu ... opens behind the navbar so you can't click delete").
@@ -874,7 +876,7 @@ Future<void> showChoices(BuildContext context, {String? title, Widget? header, r
     barrierColor: context.tokens.sheetScrim,
     transitionDuration: still ? Duration.zero : const Duration(milliseconds: 220),
     reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 180),
-    pageBuilder: (context, _, _) => _ChoiceSheet(title: title, header: header, choices: choices),
+    pageBuilder: (context, _, _) => _ChoiceSheet(title: title, header: header, choices: choices, frame: frame),
     transitionsBuilder: (context, a, _, child) => SlideTransition(
       position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
       child: child,
@@ -901,10 +903,13 @@ class Choice {
 /// The sheet [showChoices] raises: a title or a header of its own, then the choices; a window of its own under
 /// Dial-Up.
 class _ChoiceSheet extends StatelessWidget implements UsagePage {
-  const _ChoiceSheet({this.title, this.header, required this.choices});
+  const _ChoiceSheet({this.title, this.header, required this.choices, this.frame});
   final String? title;
   final Widget? header;
   final List<Choice> choices;
+
+  /// Round the whole sheet, outside its rounded edge, so what it draws past the edge is seen ([showChoices]).
+  final Widget Function(Widget sheet)? frame;
 
   /// What usage events call this page (lib/analytics).
   @override
@@ -921,7 +926,7 @@ class _ChoiceSheet extends StatelessWidget implements UsagePage {
         padding: EdgeInsetsDirectional.fromSTEB(t.space(3), 0, t.space(3), pad.bottom + t.space(3)),
         // A sheet's width, where the window is wider than a phone: not a band across the whole of it.
         // And no taller than the screen: a long list of choices scrolls inside the sheet.
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: t.lenOf('30rem'), maxHeight: MediaQuery.sizeOf(context).height - pad.top - pad.bottom - t.space(8)), child: ClipRRect(
+        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: t.lenOf('30rem'), maxHeight: MediaQuery.sizeOf(context).height - pad.top - pad.bottom - t.space(8)), child: (frame ?? (sheet) => sheet)(ClipRRect(
           borderRadius: BorderRadius.circular(t.radius('xl')),
           child: ColoredBox(
             color: t.color('app-paper-2'),
@@ -965,11 +970,12 @@ class _ChoiceSheet extends StatelessWidget implements UsagePage {
                       );
                     },
                   )),
-                SizedBox(height: t.space(2)),
+                // Room at the foot for a frame's fittings there, clear of the last choice.
+                SizedBox(height: frame == null ? t.space(2) : t.space(5)),
               ],
             )),
           ),
-        )),
+        ))),
       ),
     );
   }
@@ -984,7 +990,7 @@ class _ChoiceSheet extends StatelessWidget implements UsagePage {
         padding: EdgeInsetsDirectional.fromSTEB(t.space(3), 0, t.space(3), pad.bottom + t.space(3)),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: t.lenOf('30rem'), maxHeight: MediaQuery.sizeOf(context).height - pad.top - pad.bottom - t.space(8)),
-          child: Bevel(
+          child: (frame ?? (sheet) => sheet)(Bevel(
             padding: const EdgeInsets.all(2),
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1026,7 +1032,7 @@ class _ChoiceSheet extends StatelessWidget implements UsagePage {
                   )),
               ]),
             ),
-          ),
+          )),
         ),
       ),
     );

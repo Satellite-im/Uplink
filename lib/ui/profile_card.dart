@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert' show base64Decode;
 import 'composer_box.dart' show ComposerBox, ComposerField;
 import 'cosmetics_ui.dart';
+import 'name_tags.dart' show NameTag, nameplateStyle;
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -89,7 +90,10 @@ Future<void> showProfile(BuildContext context, ProfileSubject who, {List<Choice>
     ..._actions(context, who, ghost),
     ...more,
   ];
-  return showChoices(context, header: _ProfileCard(who: who, ghost: ghost), choices: choices);
+  // Their frame round the whole sheet, the card and what can be done under it (Matt, 2026-12-03: "the alpha frame
+  // doesn't cover the whole user profile frame"); it was round the card alone, ending part way down.
+  final frame = ghost?.cosmetics.frame ?? '';
+  return showChoices(context, header: _ProfileCard(who: who, ghost: ghost), choices: choices, frame: frame.isEmpty ? null : (sheet) => CardFrame(id: frame, child: sheet));
 }
 
 /// What is known here of someone on Uplink: a friend's own profile, else what they said in the space, else their
@@ -454,7 +458,15 @@ class _ProfileCardState extends State<_ProfileCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Flexible(
-              child: NameEffectText(name.isEmpty ? 'Someone' : name, key: const ValueKey('profile-name'), id: dress.name, style: pageText(t, t.fontSize('xl'), weight: 'bold', color: t.color('app-ink'))),
+              // On their nameplate where they wear one (lib/ui/name_tags.dart; Matt, 2026-12-03: "The nametag doesn't
+              // show up when looking at a profile"), with room above and below for what it draws past its box; else in
+              // their name effect.
+              child: nameplateStyle(dress.nameplate) != null
+                  ? Padding(
+                      padding: EdgeInsets.only(top: t.space(1), bottom: t.space(3)),
+                      child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name.isEmpty ? 'Someone' : name, key: const ValueKey('profile-plate'), id: dress.nameplate, style: pageText(t, t.fontSize('lg'), weight: 'bold'))),
+                    )
+                  : NameEffectText(name.isEmpty ? 'Someone' : name, key: const ValueKey('profile-name'), id: dress.name, style: pageText(t, t.fontSize('xl'), weight: 'bold', color: t.color('app-ink'))),
             ),
             // The verified-number mark beside the name, as Discord's verified badge is (Matt, 2026-11-19); the special
             // badges are in the tray and the panel, not here twice.
@@ -536,10 +548,10 @@ class _ProfileCardState extends State<_ProfileCard> {
         ]),
       ),
     ]);
-    // Their profile effect drifting over the whole card, never in the way of a touch.
-    // Their frame round the card (lib/ui/cosmetics_ui.dart), where they wear one.
-    if (dress.effect.isEmpty) return CardFrame(id: dress.frame, child: body);
-    return CardFrame(id: dress.frame, child: Stack(children: [body, Positioned.fill(child: ProfileEffectLayer(key: const ValueKey('profile-effect'), id: dress.effect))]));
+    // Their profile effect drifting over the whole card, never in the way of a touch. Their frame is round the whole
+    // sheet ([showProfile]).
+    if (dress.effect.isEmpty) return body;
+    return Stack(children: [body, Positioned.fill(child: ProfileEffectLayer(key: const ValueKey('profile-effect'), id: dress.effect))]);
   }
 }
 

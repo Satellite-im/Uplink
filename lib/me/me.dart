@@ -907,11 +907,21 @@ class Me extends ChangeNotifier {
     ];
   }
 
-  /// Keeps [picked] as what this person chose about [piece] ([choicesFor]).
+  /// Keeps [picked] as what this person chose about [piece] ([choicesFor]); the account's other devices are told, as
+  /// what the profile wears is.
   void setChoicesFor(Cosmetic piece, List<String> picked) {
+    final was = _app?.choice('me_choice_${piece.id}', '') ?? '';
     _app?.set('me_choice_${piece.id}', picked.join(','));
+    if (was != picked.join(',')) _changedHere('words');
     notifyListeners();
   }
+
+  /// What was chosen about each piece that has choices ([choicesFor]), as kept: `{id: "wings,frame"}`, none where
+  /// nothing was chosen.
+  Map<String, String> get _choicesKept => {
+        for (final piece in CosmeticCatalog.all)
+          if (piece.choices.isNotEmpty && (_app?.choice('me_choice_${piece.id}', '') ?? '').isNotEmpty) piece.id: _app!.choice('me_choice_${piece.id}', ''),
+      };
 
   /// The id [piece] is worn as by this person: at the highest level of it they have, as they chose it ([choicesFor]);
   /// a piece with neither levels nor choices is worn as its own id.
@@ -978,6 +988,7 @@ class Me extends ChangeNotifier {
         'sl': shareLinks,
         'ol': [for (final l in ownLinks) l.toJson()],
         'cx': cosmetics.toJson(),
+        'ch': _choicesKept,
       };
 
   /// [part] as it goes to the account's other devices, in pieces that each fit a packet: the picture's small and sharp
@@ -1010,6 +1021,14 @@ class Me extends ChangeNotifier {
           final c = Cosmetics.fromJson(said['cx']) ?? Cosmetics.none;
           app.set('me_cosmetics', c.isEmpty ? '' : jsonEncode(c.toJson()));
         }
+        // What was chosen about a piece (the Galaxy nameplate's wings and frame), by a build that says so.
+        final ch = said['ch'];
+        if (ch is Map) {
+          for (final piece in CosmeticCatalog.all) {
+            final picked = ch[piece.id];
+            if (piece.choices.isNotEmpty && picked is String && picked.length < 200) app.set('me_choice_${piece.id}', picked);
+          }
+        }
       case 'picture':
         final p = said['p'], pp = said['pp'];
         if (p is! String || p.length > ProfilePictures.oldMost) return false;
@@ -1029,6 +1048,43 @@ class Me extends ChangeNotifier {
     app.set('me_at_$part', '$at');
     notifyListeners();
     return true;
+  }
+
+  /// The profile's words (its name, line, status, links, what it wears and what was chosen about it) kept on the relay
+  /// too, in the account's sealed slot beside the synced sign-ins and plugins (Matt, 2026-12-03: "when switching devices
+  /// I have to re apply cosmetics to the profile it should save to the relay"). The account's devices tell each other a
+  /// change (Buddies.profileKind), but only one that is on at that moment hears it; this is what a device that was
+  /// away, or signed in later, finds. Newer there is taken here ([takeOwn]); newer here is written there. Nothing where
+  /// no account is signed in to here or the relay can't be reached; a slot that can't be opened is never written over.
+  Future<void> syncOwnWords() async {
+    try {
+      if (!await curlReady()) return;
+      int atOf(Map<String, Object?>? whole) {
+        final p = whole?['profile'];
+        final w = p is Map ? p['words'] : null;
+        return w is Map && w['t'] is int ? w['t'] as int : 0;
+      }
+
+      final kept = await curlKept(strict: true);
+      final thereAt = atOf(kept);
+      if (thereAt > ownAt('words')) takeOwn('words', thereAt, ((kept!['profile'] as Map)['words'] as Map));
+      final at = ownAt('words');
+      if (at <= thereAt) return;
+      // Read again just before writing, as the sign-ins' sync does: what another device kept meanwhile stays.
+      final fresh = await curlKept(strict: true);
+      if (atOf(fresh) >= at) return;
+      await curlKeep({
+        ...?fresh,
+        // The sign-ins' sync writes nothing into a slot without its version, so a first one here says it.
+        'v': fresh?['v'] ?? 1,
+        'entries': fresh?['entries'] ?? const <String, Object?>{},
+        'profile': {
+          'words': {'t': at, ..._ownWords()},
+        },
+      });
+    } catch (_) {
+      // The relay away, the slot unreadable: nothing written; the next sync tries again.
+    }
   }
 
   /// Three to twenty letters, numbers, dots or underscores (the server's `Handles.goodName`).

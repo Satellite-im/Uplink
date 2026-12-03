@@ -16,6 +16,7 @@ import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent, KeysSigner
 import 'package:ghost_messaging/net/name_watch.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 import 'package:ghost_messaging/ui/hangout_screen.dart';
+import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
 import 'package:ghost_messaging/voice/voice.dart';
@@ -195,6 +196,33 @@ void main() {
 
   // Shaped as Discord's (Matt, 2026-11-20: "display badges on the users profile popup and redesign the profile popup to
   // be more like discords"): a banner, the face over its edge, the badges' marks in a tray and by name in the panel.
+
+  // Matt, 2026-12-03: "The nametag doesn't show up when looking at a profile ... the alpha frame doesn't cover the whole
+  // user profile frame".
+  testWidgets('the card shows their nameplate behind the name, and their frame goes round the whole sheet, what can be done under the card too', (tester) async {
+    CosmeticArt.instance.reset({CosmeticCatalog.find(CosmeticKind.frame, 'space-station')!.asset});
+    addTearDown(() => CosmeticArt.instance.reset());
+    final h = await SpaceHarness.load(tester);
+    final (:room, route: _) = _room();
+    room.present[_maya] = const HangoutPerson(_maya, name: 'Maya Chen', cosmetics: Cosmetics(nameplate: 'galaxy-5-prismatic-uplink', frame: 'space-station'));
+    await room.open();
+    await h.shoot(tester, GhostPage(title: '# general', body: HangoutChat(room: room)), 'profile-plate', dark: true, dir: '../build/profile-plate');
+    await tester.tap(find.byKey(const ValueKey('flat-line-plate')).first);
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.byKey(const ValueKey('profile-plate')), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-name')), findsNothing, reason: 'the plate in the name effect\'s place');
+    final frame = tester.getRect(find.byKey(const ValueKey('frame-space-station')));
+    final report = tester.getRect(find.textContaining('Report'));
+    final banner = tester.getRect(find.byKey(const ValueKey('profile-banner')));
+    expect(frame.top, lessThanOrEqualTo(banner.top));
+    expect(frame.bottom, greaterThan(report.bottom), reason: 'the frame reaches past the last thing to do');
+    await h.again(tester, 'profile-plate-card', dark: true, dir: '../build/profile-plate');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   for (final dark in [false, true]) {
   testWidgets('the card has a banner, the face over its edge, and the badges in a tray and by name (${dark ? 'dark' : 'light'})', (tester) async {
     SpecialBadges.instance.reset();

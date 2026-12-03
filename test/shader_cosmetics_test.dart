@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/kit/settings_type.dart';
 import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/voice/hangout.dart' show HangoutPerson;
@@ -113,8 +114,9 @@ void main() {
   });
 
   // Matt, 2026-12-01: "the profile picture effect should remain indefinitely, also show it on chats", then GMFB-83: "only
-  // show them when a user hovers a profile picture in chat".
-  testWidgets('in a space\'s chat, a face by someone\'s messages wears their decoration while it is hovered; someone wearing none is as before', (tester) async {
+  // show them when a user hovers a profile picture in chat", then 2026-12-03: "always show avatar frames unless disabled
+  // in apperance".
+  testWidgets('in a space\'s chat, a face by someone\'s messages wears their decoration; with the switch off, only while it is hovered; someone wearing none is as before', (tester) async {
     final h = await SpaceHarness.load(tester);
     final room = h.room();
     room.present['a'] = const HangoutPerson('a', name: 'Maya Chen', cosmetics: Cosmetics(decoration: 'fire-crown'));
@@ -125,21 +127,26 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
       await tester.pump(const Duration(milliseconds: 40));
     }
-    // Not hovered: the face alone, nothing of the ring running.
-    expect(find.byKey(const ValueKey('chat-face-dressed-a')), findsNothing, reason: 'a chat full of rings was overwhelming');
-    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsNothing);
+    // Shown as it is: her ring round her face, nobody hovering.
     final maya = find.byWidgetPredicate((w) => w is ChatFace && w.id == 'a');
     expect(maya, findsOneWidget, reason: 'by her run\'s last message');
-    // The pointer over her face: her ring, laid over it.
+    expect(find.byKey(const ValueKey('chat-face-dressed-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-face-dressed-c')), findsNothing);
+    if (autoUpdateGoldenFiles) await expectLater(find.byType(WidgetsApp), matchesGoldenFile('../build/shader-cosmetics/chat.png'));
+
+    // Settings › Appearance › Profile picture borders in chats off: the face alone until it is hovered.
+    AppState.maybeOf(tester.element(maya))!.setFlag(ChatFace.framesKey, false);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.byKey(const ValueKey('chat-face-dressed-a')), findsNothing);
+    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsNothing);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(maya));
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.byKey(const ValueKey('chat-face-dressed-a')), findsOneWidget);
-    expect(find.byKey(const ValueKey('decoration-fire-crown')), findsOneWidget);
     expect(find.byKey(const ValueKey('chat-face-dressed-c')), findsNothing);
-    if (autoUpdateGoldenFiles) await expectLater(find.byType(WidgetsApp), matchesGoldenFile('../build/shader-cosmetics/chat.png'));
     // And away: gone.
     await mouse.moveTo(Offset.zero);
     await tester.pump(const Duration(milliseconds: 40));

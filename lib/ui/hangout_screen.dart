@@ -1297,7 +1297,7 @@ class _HangoutChatState extends State<HangoutChat> {
                                 count: thread.count,
                                 who: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name,
                                 at: DateTime.fromMillisecondsSinceEpoch(thread.last.at),
-                                indent: t.lenOf('1.75rem') + t.space(2) + t.space(3),
+                                indent: t.lenOf('2rem') + t.space(2) + t.space(3),
                                 // The thread open beside the chat: its line held down.
                                 open: openThreadId == m.id,
                                 onOpen: () => _openThread(m),
@@ -1737,7 +1737,8 @@ class _Message extends StatelessWidget {
     final name = m.name.isEmpty ? Voice.instance.nameOf(m.from) : m.name;
     final round = Radius.circular(lookCorner(t, '1.125rem', most: 1));
     final tight = Radius.circular(lookCorner(t, '0.375rem', most: 1));
-    final faceSize = t.lenOf('1.75rem');
+    // A little larger than it was at 1.75rem (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces").
+    final faceSize = t.lenOf('2rem');
     final faceGap = mine ? 0.0 : faceSize + t.space(2);
     // Pressed and held: copy it, or delete it at once with a puff (Matt, 2026-11-15: "Don't ask for confirmation when
     // deleting a message and show a poof animation when one is deleted").
@@ -1855,7 +1856,7 @@ class _Message extends StatelessWidget {
                     _ => Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: _claude ? claudeClay : (spaceNameInk(t, room, m.from) ?? t.color('app-accent')))),
                   }),
                 ),
-                if (_claude) const ClaudeTag(small: true) else VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: 12),
+                if (_claude) const ClaudeTag(small: true) else VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: 15),
                 // In a blend, the circle they write from (lib/circles/blend.dart).
                 if (_tag case final tag?) ...[SizedBox(width: t.space(1)), CircleTagChip(tag: tag, small: true)],
               ]),
@@ -2091,13 +2092,14 @@ class SpaceMembers extends StatelessWidget {
                 children: [
                   for (final id in ids)
                     SettingRow(
-                      // Your face from your own name, as a circle's members list draws it.
+                      // Your face from your own name, as a circle's members list draws it; a little larger than the 30 it
+                      // was (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces").
                       icon: Opacity(
                         opacity: order(id) == 2 ? 0.5 : 1,
                         // Their picture where they have one; in the call, the ring that says so round their initials.
                         child: inVoice.contains(id)
-                            ? _LiveFace(channel: room.channel, id: id == room.me ? 'me' : id, name: id == room.me ? youFaceName() : _nameOf(room, id), size: 30)
-                            : SpaceFace(room: room, id: id, name: id == room.me ? youFaceName() : _nameOf(room, id), size: 30),
+                            ? _LiveFace(channel: room.channel, id: id == room.me ? 'me' : id, name: id == room.me ? youFaceName() : _nameOf(room, id), size: 34)
+                            : SpaceFace(room: room, id: id, name: id == room.me ? youFaceName() : _nameOf(room, id), size: 34),
                       ),
                       label: id == room.me ? 'You' : _nameOf(room, id),
                       labelAfter: VerifiedBadge(id: id, username: room.usernames[id], me: id == room.me, size: 14),
@@ -2729,12 +2731,17 @@ class _HangoutSettingsScreenState extends State<HangoutSettingsScreen> {
 /// chats"). Yours from your own look; anyone else's from their greeting (HangoutPerson.cosmetics). It reaches past the
 /// face a little, over the gutter round it, as it does on the profile card.
 ///
-/// Shown only while the pointer is over the face (GMFB-83; Matt, 2026-12-01: "When in a chat specifically, showing all
-/// of the profile picture frames is a bit overwhelming, only show them when a user hovers a profile picture in chat"):
-/// laid over the face, which is drawn as it is either way, so nothing of a busy chat's rings runs until one is hovered.
-/// A phone, with nothing to hover, shows none in a chat; they show on the profile card as before.
+/// Shown always (Matt, 2026-12-03: "always show avatar frames unless disabled in apperance"), unless Settings ›
+/// Appearance › Profile picture borders in chats is off ([framesKey]); then only while the pointer
+/// is over the face, as GMFB-83 had it (Matt, 2026-12-01: "When in a chat specifically, showing all of the profile
+/// picture frames is a bit overwhelming, only show them when a user hovers a profile picture in chat"): laid over the
+/// face, which is drawn as it is either way, so nothing of a busy chat's rings runs until one is hovered.
 class ChatFace extends StatefulWidget {
   const ChatFace({super.key, required this.room, required this.id, required this.name, required this.size});
+
+  /// The app's choice that shows frames round faces in a chat all the time (on where never chosen).
+  static const framesKey = 'chat_picture_frames';
+
   final HangoutRoom room;
   final String id;
   final String name;
@@ -2752,6 +2759,10 @@ class _ChatFaceState extends State<ChatFace> {
     final w = widget;
     final face = SpaceFace(room: w.room, id: w.id, name: w.name, size: w.size);
     final worn = w.id == w.room.me ? Me.instance.cosmetics.decoration : (w.room.present[w.id]?.cosmetics.decoration ?? '');
+    if (AppState.maybeOf(context)?.flag(ChatFace.framesKey) ?? true) {
+      if (worn.isEmpty) return face;
+      return DressedFace(key: ValueKey('chat-face-dressed-${w.id}'), size: w.size, cosmetics: Cosmetics(decoration: worn), face: face);
+    }
     if (worn.isEmpty) return face;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),

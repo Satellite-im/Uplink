@@ -9,6 +9,7 @@ import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/inbox/account_helper.dart';
 import 'package:ghost_messaging/inbox/curl_sync.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
+import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/carrier.dart';
 import 'package:ghost_messaging/net/crypto.dart';
@@ -112,6 +113,62 @@ void main() {
     // the sign-ins' sync, waited out its 25 seconds for nothing.
     final both = await Future.wait([phone.curlKept(), phone.curlKept(strict: true)]).timeout(const Duration(seconds: 5));
     expect(both, [blob, blob]);
+  });
+
+  // Matt, 2026-12-03: "when switching devices I have to re apply cosmetics to the profile it should save to the relay".
+  test('what the profile wears, chosen on one device, is found by another that comes later, through the relay; the sign-ins kept there stay', () async {
+    final keys = NetKeys.generate();
+    // Each with a way back on: both connect with no device name, so the relay takes the second for the first come back
+    // and lets the first go.
+    Future<(Me, Future<void> Function())> device() async {
+      late HubCarrier hub;
+      Future<void> connect() async {
+        hub = HubCarrier(url: 'ws://127.0.0.1:$port/hub', signer: KeysSigner(keys));
+        await hub.start();
+        await _until(() => hub.state.value == CarrierState.up, reason: hub.problem);
+      }
+
+      await connect();
+      final routes = ValueNotifier(0);
+      final me = Me.forTest();
+      await me.start(MemoryMeStore(), routes, () => hub);
+      return (me, () async {
+        await connect();
+        routes.value++;
+        await _until(() => me.reachable);
+      });
+    }
+
+    final galaxy = CosmeticCatalog.find(CosmeticKind.nameplate, 'galaxy')!;
+    final (mac, macBack) = await device();
+    final signIns = {
+      'discord': {'cookies': {'token': 'x' * 40}, 'at': 1, 'from': 'Chrome'},
+    };
+    await mac.curlKeep({'v': 1, 'entries': signIns}).timeout(const Duration(seconds: 5));
+    mac.setCosmetics(const Cosmetics(nameplate: 'galaxy-5-moonfae-filigree', frame: 'space-station'));
+    mac.setChoicesFor(galaxy, ['moonfae', 'filigree']);
+    await mac.syncOwnWords().timeout(const Duration(seconds: 10));
+
+    // The phone, signed in after and with nothing worn, finds it with no other device on.
+    final (phone, phoneBack) = await device();
+    expect(phone.cosmetics.isEmpty, isTrue);
+    await phone.syncOwnWords().timeout(const Duration(seconds: 10));
+    expect((phone.cosmetics.nameplate, phone.cosmetics.frame), ('galaxy-5-moonfae-filigree', 'space-station'));
+    expect(phone.choicesFor(galaxy), ['moonfae', 'filigree']);
+    final kept = await phone.curlKept(strict: true).timeout(const Duration(seconds: 5));
+    expect(kept!['entries'], signIns, reason: 'the sign-ins kept beside it are as they were');
+
+    // A change on the phone after goes back the other way; the Mac's older words don't undo it.
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    phone.setCosmetics(const Cosmetics(nameplate: 'brackets'));
+    await phone.syncOwnWords().timeout(const Duration(seconds: 10));
+    await macBack();
+    await mac.syncOwnWords().timeout(const Duration(seconds: 10));
+    expect(mac.cosmetics.nameplate, 'brackets');
+    expect(mac.cosmetics.frame, isEmpty);
+    await phoneBack();
+    await phone.syncOwnWords().timeout(const Duration(seconds: 10));
+    expect(phone.cosmetics.nameplate, 'brackets');
   });
 
   test('a sign-in a device already holds is kept for the account at the next pull, and another device signs in with it; a newer one kept from elsewhere is left alone', () async {
