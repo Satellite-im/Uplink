@@ -61,7 +61,7 @@ void main() {
     expect(find.byKey(const ValueKey('name-spectral-glow')), findsOneWidget, reason: 'Ben\'s plate is unknown here: his name effect');
 
     // Matt, 2026-12-03: "shrink the nameplate just a bit and also add a bit more padding justify it to the left more so
-    // the wings can almost cut into the profile picture".
+    // the wings can almost cut into the profile picture"; then "let's draw it a bit smaller still").
     Rect plateOf(String name) => tester.getRect(find.descendant(of: find.ancestor(of: find.byKey(ValueKey('face-$name')), matching: find.byType(FlatLine)), matching: find.byKey(const ValueKey('flat-line-plate'))));
     Rect faceOf(String name) => tester.getRect(find.byKey(ValueKey('face-$name')));
     Rect saysOf(String says) => tester.getRect(find.text(says));

@@ -40,6 +40,8 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   and the header is moved left by the plate's wing room (`NameTag.leftRoomOf`), kept clear of the face; left to right
   only. Light plates (Brackets, Squiggle) keep the name's size and place. The bubble header in
   lib/ui/hangout_screen.dart gets the same room. test/flat_line_name_test.dart measures the wings against the face.
+  0.13.3 drew it at 0.8 in place of 0.88 (Matt, seeing 0.13.2: "This is almost perfect let's draw it a bit smaller
+  still").
 
 - **The Galaxy nameplate, with levels** (0.13.1, 2026-12-02; Matt: "Also we should only have the bracket squiggle and
   this new nameplate not 60 of them", "The plate should also show in spaces chats"). Designed in the Nameplate Builder

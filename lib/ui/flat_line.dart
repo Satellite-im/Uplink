@@ -130,11 +130,12 @@ class FlatLine extends StatelessWidget {
     // A nameplate a little smaller than the name would be, with room round it for what it draws above and below its
     // box, and its wings out in the gap by the face, short of the face itself (Matt, 2026-12-03: "shrink the nameplate
     // just a bit and also add a bit more padding justify it to the left more so the wings can almost cut into the
-    // profile picture"). The wings are at a plate's left in every script, by the face only where the face is at the left.
+    // profile picture"; then, seeing 0.88 of the name's size in 0.13.2: "let's draw it a bit smaller still"). The wings
+    // are at a plate's left in every script, by the face only where the face is at the left.
     final plated = first && nameplate.isNotEmpty && nameplateStyle(nameplate) != null;
     final roomy = plated && NameTag.standsOutOf(nameplate);
     // The light plates (a line under the name, brackets) at the name's own size, as other names in the chat are.
-    final plateSize = t.fontSize('md') * (roomy ? 0.88 : 1);
+    final plateSize = t.fontSize('md') * (roomy ? 0.8 : 1);
     final pull = plated && Directionality.of(context) == TextDirection.ltr ? math.min(NameTag.leftRoomOf(nameplate, plateSize), gutter - size - 2) : 0.0;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

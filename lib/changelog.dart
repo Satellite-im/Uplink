@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.3', '2026-12-03', [
+    'Nameplates in a space\'s chat: the Galaxy plate is drawn smaller again, so it sits more lightly over the message, its wings still reaching toward the sender\'s picture.',
+  ]),
   ReleaseNotes('0.13.2', '2026-12-03', [
     'Nameplates in a space\'s chat: the Galaxy plate is drawn a little smaller, with more room above and below it, so its wings no longer cover the message. They reach toward the sender\'s picture instead.',
   ]),
