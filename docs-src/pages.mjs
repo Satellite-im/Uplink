@@ -93,6 +93,8 @@ export const sections = [
     title: 'Privacy and settings',
     pages: [
       { slug: 'privacy', icon: 'eye', title: 'Privacy and safety', summary: 'What is sealed, what the server sees, blocking, reporting, and signing out.' },
+      // Agreed to by making an account in the App Store build (lib/standalone/welcome.dart; docs/app-store.md).
+      { slug: 'terms', icon: 'file-text', title: 'Terms of use', summary: 'No objectionable content and no abuse, what happens to reports, your account, and reaching us.' },
       { slug: 'settings', icon: 'settings', title: 'Settings, at a glance', summary: 'Every section of Settings, and what it holds.' },
       { slug: 'appearance', icon: 'palette', title: 'Looks, colours and fonts', summary: 'The app\'s looks, making and sharing your own, and the Readable font.' },
       { slug: 'keyboard-shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', summary: 'Jump to a conversation, format what you write, mute a call, and change any shortcut\'s keys.' },

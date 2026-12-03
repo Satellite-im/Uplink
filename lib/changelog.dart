@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.8', '2026-12-03', [
+    'Share feedback: once you have sent five messages, a small strip over the compose box asks you to help improve Uplink. Press Share feedback or the cross and it goes for good.',
+    'Block in one step: block an Uplink friend from their card, from your conversation\'s settings or from Contacts, and unblock them from Settings › Blocked.',
+    'Hide the list of chats: on a computer, a toggle in the title strip beside Back and Forward puts the list away beside what is open and brings it back, as Cmd+\\ or Ctrl+\\ does.',
+    'Human check: a chat from someone new now stays held until they answer, even when your other device sent the question, where it could slip into your messages and notifications.',
+    'The Star Spine profile frame: from level 3 its spine starts at the core\'s middle, its top end hidden behind the Prismatic or Moonfae core.',
+  ]),
   ReleaseNotes('0.13.7', '2026-12-03', [
     'The Orbit set: an Orbit frame round your picture and an Orbit plate behind your name, sold apart in the shop for 2,500 Stardust each, half the Galaxy plate\'s price. Level each up to add silver rails, a core, the orbit circling it and stars.',
     'One profile editor: edit your profile in a window over the app on a computer, or on the whole screen on a phone, with the look picker beside it when there is room.',

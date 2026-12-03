@@ -13,6 +13,7 @@ import '../art/lucide_more.dart';
 import 'common.dart' show IconTap;
 import 'nav_bar.dart' show NavPill;
 import 'shell.dart' show AppShell, pillScrolledScale;
+import 'feedback_tab.dart' show FeedbackTab;
 import 'update_banner.dart' show UpdateTab, updatesOverComposer;
 import '../sms.dart' show Sms;
 import '../platform_info.dart';
@@ -77,7 +78,9 @@ class _ComposerBoxState extends State<ComposerBox> {
     final box = _box(context);
     // On a computer's wide window only: a narrow one has the list's card, as a phone has (its page keeps all its room).
     final wide = AppShell.maybeOf(context) != null ? AppShell.wideOf(context) : MediaQuery.sizeOf(context).width >= AppShell.wideAt;
-    return widget.carriesUpdate && updatesOverComposer && wide ? UpdateTab(child: box) : box;
+    final updating = widget.carriesUpdate && updatesOverComposer && wide;
+    // A conversation's or a space's own box asks for feedback once a few messages have been sent (lib/ui/feedback_tab.dart).
+    return widget.carriesUpdate ? FeedbackTab(updating: updating, child: updating ? UpdateTab(child: box) : box) : box;
   }
 
   Widget _box(BuildContext context) {

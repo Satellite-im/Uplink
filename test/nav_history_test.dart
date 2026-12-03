@@ -305,6 +305,39 @@ void main() {
       expect(shell.thread, 2);
       expect(arrow('desk-forward').enabled, isFalse);
     });
+
+    // Matt, 2026-12-03: "add a sidebar toggle in the titlebar to the right of the arrows".
+    testWidgets('the list\'s toggle stands right of the arrows, and puts the list away beside something open and brings it back', (tester) async {
+      final shell = await open(tester, strip: true);
+      final toggle = GlacierPressableProbe(tester, find.byKey(const ValueKey('desk-sidebar')));
+      final forward = tester.getRect(find.byKey(const ValueKey('desk-forward')));
+      final at = tester.getRect(find.byKey(const ValueKey('desk-sidebar')));
+      expect(at.left, greaterThanOrEqualTo(forward.right), reason: 'to the arrows\' right');
+      expect(at.center.dy, closeTo(DeskTitleBar.height / 2, 1));
+      expect(toggle.enabled, isFalse, reason: 'nothing open beside the list');
+
+      shell.openThread(1, const []);
+      await settle(tester);
+      expect(toggle.enabled, isTrue);
+      final paneAt = tester.getRect(find.byType(ThreadScreen)).left;
+      await tester.tap(find.byKey(const ValueKey('desk-sidebar')));
+      await settle(tester);
+      expect(shell.history.sideHidden, isTrue);
+      expect(tester.getRect(find.byType(ThreadScreen)).left, lessThan(paneAt), reason: 'the conversation takes the list\'s room');
+
+      if (Platform.environment['KEEP_SHOT'] == '1') {
+        await tester.runAsync(() async {
+          final image = await captureImage(find.byType(Column).first.evaluate().single);
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('build/desk-title-sidebar.png').writeAsBytesSync(png!.buffer.asUint8List());
+        });
+      }
+
+      await tester.tap(find.byKey(const ValueKey('desk-sidebar')));
+      await settle(tester);
+      expect(shell.history.sideHidden, isFalse);
+      expect(tester.getRect(find.byType(ThreadScreen)).left, paneAt);
+    });
   });
 }
 

@@ -832,6 +832,12 @@ class Buddies extends ChangeNotifier {
     return onePerUsername(friends).where((b) => b.username.toLowerCase() == name).firstOrNull;
   }
 
+  /// The person blocked under username [username], if any: what a conversation with `@username` offers to unblock.
+  Buddy? blockedFor(String username) {
+    final name = tidyHandle(username);
+    return blocked.where((b) => b.username.toLowerCase() == name).firstOrNull;
+  }
+
   /// Sends each request still unanswered, newer than [askFor], again.
   @visibleForTesting
   Future<int> askAgain() async {

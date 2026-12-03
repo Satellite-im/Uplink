@@ -29,6 +29,7 @@ import 'nav_bar.dart';
 import 'nav_style.dart';
 import 'settings_panes.dart';
 import 'shell.dart';
+import '../store_build.dart';
 
 /// What Settings shows that is not a choice of the person's: what Android has allowed, this phone's number, where
 /// the app's update stands, who encryption is on with, the blocked numbers. Asked for as Settings opens and again
@@ -232,7 +233,7 @@ abstract final class SettingsSources {
     bool plugin(SettingsSection s) => s.group == 'plugins';
     return [
       for (final s in [...all.where(plugin), ...all.where((s) => !plugin(s))])
-        if (s.where == SettingsWhere.everywhere || s.where == here) s,
+        if ((s.where == SettingsWhere.everywhere || s.where == here) && !StoreBuild.leavesOutSection(s.id)) s,
     ];
   }
 }

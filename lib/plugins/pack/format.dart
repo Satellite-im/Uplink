@@ -19,13 +19,14 @@ import '../codes.dart' show signInCode;
 import '../plugin.dart';
 import '../registry.dart' show shippedPlugins;
 import 'manifest.dart';
+import '../../store_build.dart' show appStoreBuild;
 
 const String packFormat = 'ghost-plugin/1';
 const String packExtension = '.ghostplugin';
 
-/// An App Store build (`--dart-define=GHOST_STORE=appstore`): no plugins in development and no API to load them, since a
+/// An App Store build (`--dart-define=GHOST_STORE=appstore`, lib/store_build.dart): no plugins in development and no API to load them, since a
 /// storefront of other developers' features reads against the App Store's rules however its packs are made.
-const bool packAppStoreBuild = String.fromEnvironment('GHOST_STORE') == 'appstore';
+const bool packAppStoreBuild = appStoreBuild;
 
 /// Every size and count the format caps, in one place: bytes for files, pixels for a picture's side, UTF-16 units for
 /// text, and how many of each thing a pack, or a device, may hold.

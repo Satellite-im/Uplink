@@ -48,7 +48,7 @@ class DeskTitleBar extends StatelessWidget {
         builder: (context, covered, _) => covered ? const SizedBox.shrink() : _strip(context),
       );
 
-  /// Back and Forward: each lit only while it has somewhere to go.
+  /// Back and Forward: each lit only while it has somewhere to go; then the list's toggle.
   Widget _arrows(BuildContext context) => ValueListenableBuilder<NavHistory?>(
         valueListenable: NavHistory.live,
         builder: (context, history, _) => ListenableBuilder(
@@ -69,6 +69,19 @@ class DeskTitleBar extends StatelessWidget {
                 icon: Lucide.chevronRight,
                 label: 'Forward',
                 onPressed: !over && (history?.canForward ?? false) ? () => history?.goForward?.call() : null,
+              ),
+              // Show or hide the list, to the arrows' right (Matt, 2026-12-03: "add a sidebar toggle in the titlebar
+              // to the right of the arrows"): as the keys do (KeyCommand.toggleSidebar), so only beside something
+              // open on a wide window; lit while the list is put away.
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 4),
+                child: _Arrow(
+                  key: const ValueKey('desk-sidebar'),
+                  icon: Lucide.panelLeft,
+                  label: 'Show or hide the list',
+                  on: history?.sideHidden ?? false,
+                  onPressed: !over && (history?.canToggleSide ?? false) ? () => history?.toggleSide?.call() : null,
+                ),
               ),
             ]);
           },
@@ -132,12 +145,14 @@ class DeskTitleBar extends StatelessWidget {
   }
 }
 
-/// One of the strip's arrows: its sign alone, a disc under it while pressed or pointed at, faint with nowhere to go.
+/// One of the strip's arrows (or the list's toggle): its sign alone, a disc under it while pressed or pointed at, or
+/// while [on], faint with nowhere to go.
 class _Arrow extends StatelessWidget {
-  const _Arrow({super.key, required this.icon, required this.label, required this.onPressed});
+  const _Arrow({super.key, required this.icon, required this.label, required this.onPressed, this.on = false});
   final LucideIcon icon;
   final String label;
   final VoidCallback? onPressed;
+  final bool on;
 
   static const double side = 28;
 
@@ -158,7 +173,7 @@ class _Arrow extends StatelessWidget {
           child: Container(
             width: side,
             height: side,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: lit && !dialup ? t.color(state.pressed ? 'app-paper-3' : 'app-paper-2') : const Color(0x00000000)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: (lit || (on && !off)) && !dialup ? t.color(state.pressed ? 'app-paper-3' : 'app-paper-2') : const Color(0x00000000)),
             alignment: Alignment.center,
             child: Opacity(opacity: off ? 0.35 : 1, child: AppIcon(icon, size: 18, color: ink)),
           ),

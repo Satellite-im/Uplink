@@ -109,8 +109,10 @@ class Net extends ChangeNotifier implements PeerBook {
 
   /// The relay server an install uses where the person has chosen none: ours ([defaultHub]) on every phone and
   /// computer. A page in a browser may speak only to the address it came from, so there it is that address's own hub,
-  /// put here before the routes start (lib/web/app.dart).
-  static String homeHub = defaultHub;
+  /// put here before the routes start (lib/web/app.dart). A build for trying the app against a relay on the developer's
+  /// own machine names that one (`--dart-define=GHOST_HUB=ws://127.0.0.1:8787/hub`, as tool/build-ios-store.sh's
+  /// `sim-local` does); no build for anyone else is given one.
+  static String homeHub = const String.fromEnvironment('GHOST_HUB', defaultValue: defaultHub);
 
   AppState? _app;
   Switchboard? _board;

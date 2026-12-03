@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show TextCapitalization;
 import 'package:flutter/widgets.dart';
@@ -13,8 +14,9 @@ import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart';
 import '../sms.dart' show Sms;
+import '../store_build.dart';
 import '../ui/account_screens.dart';
-import '../ui/common.dart' show push, toast;
+import '../ui/common.dart' show openDocs, push, toast;
 import '../ui/computers.dart' show PairButton;
 import '../kit/semantic_colors.dart';
 import 'standalone.dart' show StandaloneCalls;
@@ -55,6 +57,8 @@ String? welcomeNote(String note) {
   return switch (note) {
     'removed' => 'This $here was removed from your account from another device, so everything of the account on it was deleted. Sign in again, or start afresh.',
     'signed-out' => 'You\'re signed out, and everything of your account was deleted from this $here.',
+    // Settings › Me › Delete your account (Account.deleteAccount).
+    'deleted' => 'Your account was deleted, from Uplink\'s server and from this $here.',
     'lost' => 'What this browser kept for Uplink couldn\'t be opened, so it was cleared. Sign in again with your username and password.',
     _ => null,
   };
@@ -145,6 +149,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
     final me = Me.instance;
     final pad = MediaQuery.paddingOf(context);
     final busy = _busy;
+    final side = math.max(t.space(6), (MediaQuery.sizeOf(context).width - t.lenOf('36rem')) / 2);
     return ColoredBox(
       color: t.color('glacier-bg'),
       child: SettingsPaneScope(
@@ -152,7 +157,8 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
         child: ListenableBuilder(
           listenable: me,
           builder: (context, _) => ListView(
-            padding: EdgeInsetsDirectional.fromSTEB(t.space(6), pad.top + t.space(8), t.space(6), pad.bottom + t.space(8)),
+            // A column of a readable width on an iPad or a wide window, centred.
+            padding: EdgeInsetsDirectional.fromSTEB(side, pad.top + t.space(8), side, pad.bottom + t.space(8)),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               // The app's mark on black, as the computer's first page has it (lib/desktop/ui/wizard.dart).
@@ -215,6 +221,17 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
                 icon: Lucide.arrowRight,
                 onPressed: busy != null || !me.ready ? null : _go,
               ),
+              // What is agreed to by making an account, in the App Store build (App Review 1.2: an app where people
+              // write to each other has terms that allow nothing objectionable and no abuse, agreed to before joining).
+              if (StoreBuild.on) ...[
+                SizedBox(height: t.space(4)),
+                Text('By continuing you agree to Uplink\'s terms of use, which allow no objectionable content and no abuse of anyone, and to its privacy policy.'.t, key: const ValueKey('welcome-terms'), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'), height: 1.45)),
+                SizedBox(height: t.space(2)),
+                Wrap(spacing: t.space(4), children: [
+                  _DocLink('Terms of use', () => openDocs('terms')),
+                  _DocLink('Privacy policy', () => openDocs('privacy')),
+                ]),
+              ],
               // Someone with an account becomes it instead (Matt, 2026-11-17: "We need to have a way to login to
               // existing accounts"), from a section of its own on this same page (Matt, 2026-11-20: "it should have an
               // 'already have an account' section on the first page").
@@ -236,6 +253,31 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A page of the docs, opened in the browser: the welcome's terms and privacy policy.
+class _DocLink extends StatelessWidget {
+  const _DocLink(this.label, this.onTap);
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      link: true,
+      label: label.t,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: t.space(1)),
+          child: Text(label.t, style: pageText(t, t.fontSize('sm'), weight: 'semibold', color: t.color('app-accent'), height: 1.3)),
         ),
       ),
     );

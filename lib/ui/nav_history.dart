@@ -52,12 +52,30 @@ class NavHistory extends ChangeNotifier {
   /// The most places kept: the oldest are forgotten past it.
   static const most = 100;
 
-  NavHistory({this.goBack, this.goForward});
+  NavHistory({this.goBack, this.goForward, this.toggleSide});
 
   /// The frame's own Back and Forward (AppShellState.back, forward), for what stands outside it: each false where
   /// there was nowhere to go.
   final bool Function()? goBack;
   final bool Function()? goForward;
+
+  /// The frame's Show or hide the list (KeyCommand.toggleSidebar), for the title strip's toggle beside the arrows
+  /// (Matt, 2026-12-03: "add a sidebar toggle in the titlebar to the right of the arrows"); false where it could not.
+  final bool Function()? toggleSide;
+
+  /// Whether the list is put away now, and whether it can be: only on a wide window with something open beside it.
+  bool get sideHidden => _sideHidden;
+  bool get canToggleSide => _canToggleSide;
+  bool _sideHidden = false;
+  bool _canToggleSide = false;
+
+  /// The frame says how its list stands; listeners are told only when that changes.
+  void sideIs({required bool hidden, required bool can}) {
+    if (hidden == _sideHidden && can == _canToggleSide) return;
+    _sideHidden = hidden;
+    _canToggleSide = can;
+    notifyListeners();
+  }
 
   final List<NavPlace> _places = [];
   int _at = -1;

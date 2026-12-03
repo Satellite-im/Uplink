@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
 import 'voice.dart';
+import '../store_build.dart';
 
 /// Discord servers linked into the Spaces tab (Matt, 2026-11-16: "get the ability to join discord voice channels and
 /// have spaces emulated as voice chat channels from a discord server ... group all of a servers spaces under one group
@@ -129,7 +130,8 @@ class DiscordServers extends ChangeNotifier {
 
   /// Loads the links kept in [app]'s choices and begins reading their servers. Only the first call does anything.
   void start(AppState app) {
-    if (_app != null) return;
+    // Never in the App Store build (lib/store_build.dart; the New menu has no Add a Discord server there).
+    if (_app != null || StoreBuild.on) return;
     _app = app;
     try {
       _links = [for (final j in jsonDecode(app.choice('discord_links', '[]')) as List) ?DiscordLink.fromJson(j)];

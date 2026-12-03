@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'looks.dart';
 import 'sms.dart';
+import 'store_build.dart';
 
 /// What the app remembers of the person's choices: Android's SharedPreferences ("ui"), read once and written through
 /// the channel. The native side reads the same file where a choice is its to act on (delivery and read reports as a
@@ -39,7 +40,12 @@ class AppState extends ChangeNotifier {
   Map<String, String> withPrefix(String prefix) => {for (final e in _prefs.entries) if (e.key.startsWith(prefix)) e.key: e.value};
 
   /// A switch: on unless it was switched off ([fallback] false: off unless switched on).
-  bool flag(String key, {bool fallback = true}) => _prefs[key] == null ? fallback : _prefs[key] == 'on';
+  bool flag(String key, {bool fallback = true}) {
+    // Developer mode is never on in the App Store build (lib/store_build.dart): App Review reads twelve taps on the
+    // version as a hidden feature (guideline 2.3.1), and what it opens (the API, plugins in development) isn't there.
+    if (StoreBuild.on && key == 'dev_mode') return false;
+    return _prefs[key] == null ? fallback : _prefs[key] == 'on';
+  }
 
   /// A choice changed: kept, and everything drawn from the choices drawn again. One set to what it already is changes
   /// nothing and draws nothing (docs/performance-audit.md: every write used to rebuild the whole app).

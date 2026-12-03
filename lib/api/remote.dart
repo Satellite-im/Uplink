@@ -18,6 +18,7 @@ import '../app_state.dart';
 import '../net/net.dart';
 import 'api.dart';
 import 'seal.dart';
+import '../store_build.dart';
 
 /// The phone's end of the link: one connection to the relay, kept up and made again while the choice is on.
 class ApiRemote {
@@ -34,7 +35,8 @@ class ApiRemote {
   /// off, connecting, waiting (for a client), connected (a client is there), or a problem in words.
   final ValueNotifier<String> state = ValueNotifier('off');
 
-  static bool on(AppState app) => app.flag('api_remote', fallback: false);
+  /// Never in the App Store build (lib/store_build.dart), whatever was chosen before.
+  static bool on(AppState app) => !StoreBuild.on && app.flag('api_remote', fallback: false);
 
   /// The connection string a client needs, made the first time it is asked for.
   static String connection(AppState app) {

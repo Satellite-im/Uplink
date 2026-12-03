@@ -422,8 +422,17 @@ class HumanCheck extends ChangeNotifier {
     for (final c in n.chats) {
       final r = st.chats[c.id];
       if (r == null) {
-        if (st.known.contains(c.id) || gone.contains(c.id)) continue;
-        if (c.lastFromMe || !c.date.isAfter(since)) {
+        if (gone.contains(c.id)) continue;
+        // Its newest message a check this account sent, from another device most often (the phone asked while the
+        // Mac was away): no sign of a conversation, so it is held and looked at, where the check is taken as this
+        // device's own ([_look]). Matt, 2026-12-03: "check messages are making it through to the sidebar and message
+        // notifications yet it's counting the messages the bot sends as verified".
+        final asked = c.lastFromMe && _checkText(c.snippet);
+        if (st.known.contains(c.id)) {
+          // Taken as a conversation for that check before this was seen to: held again, where it may be.
+          if (!asked || !c.date.isAfter(since) || !candidate(n, c, choice, contacts: contacts)) continue;
+          st.known.remove(c.id);
+        } else if ((c.lastFromMe && !asked) || !c.date.isAfter(since)) {
           // Written in by this account, or older than the guard: a conversation already.
           st.known.add(c.id);
           changed = true;
@@ -443,7 +452,7 @@ class HumanCheck extends ChangeNotifier {
         case HoldState.unsent:
           if (c.lastFromMe) {
             // The person wrote in it themselves: let in. A check of this app's own is not that.
-            if (!c.snippet.trimLeft().startsWith(HumanChallenge.marker)) {
+            if (!_checkText(c.snippet)) {
               st.chats[c.id] = r.copyWith(state: HoldState.released);
               changed = true;
             }
@@ -474,7 +483,10 @@ class HumanCheck extends ChangeNotifier {
   }
 
   /// Whether [m] is a check this account sent (from this device or another of its own).
-  static bool _isCheck(InboxMessage m) => m.mine && m.text.trimLeft().startsWith(HumanChallenge.marker);
+  static bool _isCheck(InboxMessage m) => m.mine && _checkText(m.text);
+
+  /// Whether [text] is a check's: what a check begins with.
+  static bool _checkText(String text) => text.trimLeft().startsWith(HumanChallenge.marker);
 
   /// A held chat's messages looked at: a conversation already lets it in; else the check is sent, or one already sent
   /// (by another device of this account) is taken as this one's.

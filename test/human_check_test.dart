@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -265,6 +266,44 @@ void main() {
       expect(net.sent, isEmpty);
       expect(check.recordOf('signal', 'twice')!.state, HoldState.asked);
       expect(check.recordOf('signal', 'twice')!.challenge!.question, q.question);
+    });
+
+    test('a chat whose newest message is a check sent from another device stays held, and its answer is judged here', () async {
+      // Matt, 2026-12-03: "check messages are making it through to the sidebar and message notifications yet it's
+      // counting the messages the bot sends as verified".
+      watch(GateNet('signal'), const []);
+      final q = HumanChallenge.forChat('signal', 'elsewhere', 0);
+      net.messages['elsewhere'] = [
+        InboxMessage(id: '1', text: 'WHat are you doing tonight?', date: began.add(const Duration(minutes: 4)), mine: false),
+        InboxMessage(id: '2', text: q.message(), date: began.add(const Duration(minutes: 5)), mine: true),
+      ];
+      net.set([chat('elsewhere', mine: true, text: q.message())]);
+      expect(net.shownChats, isEmpty);
+      await pumpEventQueue();
+      expect(net.sent, isEmpty, reason: 'asked already');
+      expect(check.recordOf('signal', 'elsewhere')!.state, HoldState.asked);
+      net.hear('elsewhere', 'hey cutie', began.add(const Duration(minutes: 6)));
+      await pumpEventQueue();
+      expect(net.shownChats, isEmpty);
+      expect(net.unreadChats, 0);
+      expect(told, isEmpty);
+    });
+
+    test('a chat taken for a conversation for a check sent elsewhere is held again', () async {
+      watch(GateNet('signal'), const []);
+      final q = HumanChallenge.forChat('signal', 'leaked', 0);
+      net.messages['leaked'] = [InboxMessage(id: '1', text: q.message(), date: began.add(const Duration(minutes: 5)), mine: true)];
+      final key = HumanCheck.keyOf('signal');
+      final st = Map<String, Object?>.from(jsonDecode(kept[key]!) as Map);
+      kept[key] = jsonEncode({...st, 'known': ['leaked']});
+      check = HumanCheck(choices: () => choices, read: (k) => kept[k] ?? '', write: (k, v) => kept[k] = v, now: () => began);
+      HumanCheck.instance = check;
+      check.watch(Inbox.of([net]));
+      net.set([chat('leaked', mine: true, text: q.message())]);
+      expect(net.shownChats, isEmpty);
+      await pumpEventQueue();
+      expect(check.recordOf('signal', 'leaked')!.state, HoldState.asked);
+      expect(net.sent, isEmpty);
     });
 
     test('let in by hand: in the list without a notification; blocked by hand: blocked on the network', () async {

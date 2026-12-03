@@ -2083,5 +2083,21 @@
   "wef5fc147": "Resminin çevresinde bir galaksi halkası.",
   "w539461e4": "Karışım sohbeti:",
   "wbde06ffc": "{n} tane daha",
-  "w11994a41": "Bu karışımdaki diğer çevreler"
+  "w11994a41": "Bu karışımdaki diğer çevreler",
+  "w0498d7af": "Hesabımı sil",
+  "w190e562e": "Hesabınızı silin",
+  "w318e6b7c": "Uplink'in sunucusundan ve bu cihazdan, kalıcı olarak",
+  "w37cb16ff": "Gizlilik politikası",
+  "w3b54c1c8": "Devam ederek, uygunsuz içeriğe ve kimseye kötü muameleye izin vermeyen Uplink kullanım koşullarını ve gizlilik politikasını kabul etmiş olursunuz.",
+  "w953dc886": "Kullanım koşulları",
+  "w9c58b842": "Hesabınız silinsin mi? Kullanıcı adınızdan vazgeçilir, hesabınız ve yedeği Uplink'in sunucusundan silinir ve ona ait her şey bu cihazdan kalkar: konuşmalarınız, arkadaşlarınız, çevreleriniz ve anahtarlarınız. Gönderdiğiniz mesajlar gönderdiğiniz kişilerde kalır. Bu geri alınamaz.",
+  "wabd408c0": "Nelerin mühürlü olduğu, sunucunun ne gördüğü ve nasıl bildirip engelleneceği gogho.st/docs/privacy adresinde.",
+  "wbdb45ab5": "{name} engellensin mi? Artık arkadaş olmazsınız, size gönderdikleri arkadaşlık istekleri ve mesajlar yok sayılır. Engeli Ayarlar › Engellendi bölümünden kaldırabilirsiniz.",
+  "wfc9ac87d": "Uplink'i kullanarak neyi kabul ettiğiniz gogho.st/docs/terms adresinde.",
+  "w3fedc0d3": "{name} ile arkadaşlık bitsin mi?",
+  "w58c1d936": "{name} kişisine yazdıklarınız internet üzerinden, uçtan uca mühürlü gider. Arkadaşlığı bitirmek için dokunun.",
+  "w0e845dca": "Engellediğiniz Uplink kişileri: arkadaş değilsiniz ve size gönderdikleri arkadaşlık istekleri ile mesajlar atılır. Birini onunla olan sohbetinizin ayarlarından ya da kartından engelleyin.",
+  "w8c2463d6": "{name} kişisini engellediniz: size gönderdiği arkadaşlık istekleri ve mesajlar yok sayılır.",
+  "wae404507": "Uplink'i geliştirmemize yardım et",
+  "wea028008": "Listeyi göster veya gizle"
 }

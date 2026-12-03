@@ -864,6 +864,26 @@ class Account extends ChangeNotifier {
     return restart();
   }
 
+  /// The account deleted for good (App Review 5.1.1(v): an app that makes accounts deletes them in the app too): its
+  /// username given up, its record and both its backups deleted from the relay (`acct-delete`, signed with the
+  /// account's key: relay/lib/accounts.dart), then everything of it on this device ([_wipe]), and the app started again
+  /// with nothing. Only where the words are kept here, which sign it; null, and nothing deleted, where the relay can't
+  /// be reached or refuses, so the person can try again. Otherwise whether the app started again by itself, as
+  /// [signOut] says.
+  Future<bool?> deleteAccount() async {
+    final words = address == null ? null : await _keptWords();
+    if (words == null) return null;
+    try {
+      // Given up first: anyone may have it once the account is gone, and the relay forgets which install held it.
+      if (Me.instance.username != null) await Me.instance.releaseUsername();
+      final m = await relay.ask(_signed('acct-delete', 'delete', _keysOf(words), const {}));
+      if (m['ok'] != true) return null;
+    } catch (_) {
+      return null;
+    }
+    return _wipe('deleted');
+  }
+
   /// This device taken off the account's list: signed with the account's key where the words are kept here, or, where
   /// they are not (a browser), asked by this device's own number alone (`acct-leave`, relay/lib/accounts.dart), which
   /// only it and the account's devices know. A relay from before that has no answer to it is given a few seconds; the

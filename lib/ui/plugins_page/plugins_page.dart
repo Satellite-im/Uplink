@@ -48,9 +48,11 @@ import 'plugin_cards.dart';
 import 'plugin_detail.dart';
 import 'plugin_sync_row.dart';
 import 'plugins_band.dart';
+import '../../store_build.dart';
 
-/// The plugins featured at the head of the page, in this order, those the app has.
-const List<String> featuredPlugins = ['translate', 'codes', 'spam'];
+/// The plugins featured at the head of the page, in this order, those the app has. The App Store build has no texts
+/// for Codes and Spam to read (lib/store_build.dart), so it features what calls and circles have.
+List<String> get featuredPlugins => StoreBuild.on ? const ['translate', 'watch', 'recordcall'] : const ['translate', 'codes', 'spam'];
 
 /// From this wide, a plugin's page stands beside the shelves rather than over them.
 const double pluginsWide = 720;

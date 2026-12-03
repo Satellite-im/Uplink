@@ -2083,5 +2083,21 @@
   "wef5fc147": "Un anello di galassia intorno alla tua foto.",
   "w539461e4": "Chat mix con:",
   "wbde06ffc": "altre {n}",
-  "w11994a41": "Le altre cerchie in questo mix"
+  "w11994a41": "Le altre cerchie in questo mix",
+  "w0498d7af": "Elimina il mio account",
+  "w190e562e": "Elimina il tuo account",
+  "w318e6b7c": "Dal server di Uplink e da questo dispositivo, per sempre",
+  "w37cb16ff": "Informativa sulla privacy",
+  "w3b54c1c8": "Continuando accetti i termini d'uso di Uplink, che non ammettono contenuti inappropriati né abusi nei confronti di nessuno, e la sua informativa sulla privacy.",
+  "w953dc886": "Termini d'uso",
+  "w9c58b842": "Eliminare il tuo account? Il tuo nome utente viene lasciato, il tuo account e il suo backup vengono eliminati dal server di Uplink e tutto ciò che lo riguarda su questo dispositivo sparisce: le tue conversazioni, gli amici, le cerchie e le chiavi. I messaggi che hai inviato restano a chi li ha ricevuti. Non si può annullare.",
+  "wabd408c0": "Cosa è sigillato, cosa vede il server e come segnalare e bloccare, su gogho.st/docs/privacy.",
+  "wbdb45ab5": "Bloccare {name}? Non siete più amici e le richieste di amicizia e i messaggi che ti invia vengono scartati. Sbloccalo in Impostazioni › Bloccato.",
+  "wfc9ac87d": "Cosa accetti usando Uplink, su gogho.st/docs/terms.",
+  "w3fedc0d3": "Smettere di essere amici di {name}?",
+  "w58c1d936": "Ciò che scrivi a {name} passa per internet, sigillato da un capo all'altro. Tocca per smettere di essere amici.",
+  "w0e845dca": "Persone di Uplink che hai bloccato: non siete amici, e le loro richieste di amicizia e i messaggi che ti inviano vengono scartati. Blocca qualcuno dalle impostazioni della vostra conversazione o dalla sua scheda.",
+  "w8c2463d6": "Hai bloccato {name}: le richieste di amicizia e i messaggi che ti invia vengono scartati.",
+  "wae404507": "Aiutaci a migliorare Uplink",
+  "wea028008": "Mostra o nascondi l'elenco"
 }

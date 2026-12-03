@@ -66,6 +66,7 @@ import 'souls.dart' show SoulsChip;
 import 'window_chrome.dart' show MacChrome;
 import '../kit/semantic_colors.dart';
 import '../l10n/words.dart';
+import '../store_build.dart';
 
 /// Home: every conversation, the newest first, with a search over names, numbers and the last message.
 ///
@@ -1647,7 +1648,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                   );
                   final search = dialup ? DialupWell(child: field) : field;
                   // On the Mac it is in the window's title strip instead (lib/desktop/ui/desk_title_bar.dart).
-                  if (widget.archived || MacChrome.stripEnabled) return search;
+                  // No Stardust in the App Store build (lib/store_build.dart): the search alone.
+                  if (widget.archived || MacChrome.stripEnabled || StoreBuild.on) return search;
                   // Share feedback is a row under the search now (_quickRows).
                   // Share feedback beside the search, at the top of the list on a phone and beside a pane, there
                   // whether or not the page has a bar over it (Matt, 2026-11-19: "add a "share feedback" button

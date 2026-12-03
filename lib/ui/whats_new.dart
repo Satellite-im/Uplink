@@ -12,6 +12,7 @@ import 'circles/members_drawer.dart' show showMembersDrawer;
 import 'common.dart' show GhostLogo;
 import 'drawer_head.dart' show DrawerHead, DrawerHeading;
 import 'settings_panes.dart' show appVersion;
+import '../store_build.dart';
 
 /// What's new: the release notes (lib/changelog.dart) in the app's drawer, once after each update and again from
 /// Settings › About (Matt, 2026-11-19: "Implement a changelog that pops up ever time a new update is released with
@@ -24,6 +25,9 @@ const changelogSeenKey = 'changelog_seen';
 /// install shows nothing (its walkthrough says what the app does) and starts from the version it is. Notes are marked
 /// seen as they are shown, so they come up once.
 Future<void> showWhatsNewIfUpdated(BuildContext context, {String current = appVersion}) async {
+  // Never in the App Store build (lib/store_build.dart): the App Store says what an update brings, and these notes are
+  // every build's, Android's texts and the shop's included.
+  if (StoreBuild.on) return;
   final app = AppState.of(context);
   final seen = app.choice(changelogSeenKey, '');
   if (seen == current) return;

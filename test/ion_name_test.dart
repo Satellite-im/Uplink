@@ -38,7 +38,8 @@ void main() {
     // The picker lists the pack's pieces to everyone, locked where the pack isn't theirs: last, never first.
     final listed = CosmeticCatalog.listed(CosmeticKind.name, const []).map((c) => c.id).toList();
     expect(listed.indexOf('ion-thruster'), greaterThanOrEqualTo(CosmeticCatalog.offered(CosmeticKind.name, const []).length), reason: 'listed among the locked, after what may be worn');
-    expect(CosmeticCatalog.listed(CosmeticKind.frame, const []).single.id, 'space-station');
+    // The frames listed to everyone: the pack's Space Station, locked, beside those sold in the shop (Star Spine).
+    expect(CosmeticCatalog.listed(CosmeticKind.frame, const []).where((c) => c.pack == CosmeticPack.alpha).single.id, 'space-station');
     expect(CosmeticCatalog.listed(CosmeticKind.name, const ['alpha']).first.id, 'ion-thruster');
     expect(CosmeticKind.decoration.label, 'Profile picture border');
     expect(CosmeticPack.of(const ['alpha', 'team']), [CosmeticPack.alpha]);

@@ -178,6 +178,21 @@ void main() {
     expect(starSpineOf('star-spine').id, 'star-spine-5-prismatic');
   });
 
+  // Matt, 2026-12-03: "make the profile border frame for the wing variants spine end hidden behind the hexagon shape at
+  // the top of the spine".
+  test('the Star Spine\'s spine starts square at the core\'s middle where there is a core, slanted above the card where not', () {
+    const card = Rect.fromLTWH(100, 100, 300, 500);
+    final slanted = starSpineShape(card, 100);
+    expect(slanted.body.getBounds().top, closeTo(92, 0.01), reason: 'from the band\'s top');
+    final hidden = starSpineShape(card, 100, topAt: 110);
+    expect(hidden.body.getBounds().top, closeTo(110, 0.01));
+    expect(hidden.edge.getBounds().top, closeTo(110, 0.01));
+    // The core's hexagon (0.32 units high, its sides 0.36 × cos 30° of that from its middle) covers the square top.
+    final hub = 0.32 * 100 * 0.36 * 0.866, middle = card.left - 0.18 * 100 * 0.6;
+    expect(hidden.body.getBounds().left, greaterThan(middle - hub));
+    expect(hidden.body.getBounds().right, lessThan(middle + hub));
+  });
+
   // Matt, 2026-12-03: the Orbit set "at half the price of the current galaxy / wing frames", then "list the orbit set
   // in the next update".
   test('the Orbit frame and the Orbit plate: half the Galaxy price, levelled apart, each worn as orbit-<level>-<wings>', () {

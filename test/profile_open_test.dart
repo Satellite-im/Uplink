@@ -226,7 +226,7 @@ void main() {
   // Matt, 2026-12-03: "the profile popup effects don't stretch to fit the full frame, also on the spine profile frame
   // the wings should be behind the hexagon not the spine, also make the top and bottom of the spine angular instead of
   // rounded and make it stop short of the bottom by 33%".
-  for (final (worn, effect) in [('star-spine-5-prismatic', 'aurora'), ('star-spine-2-moonfae', '')]) {
+  for (final (worn, effect) in [('star-spine-5-prismatic', 'aurora'), ('star-spine-2-moonfae', ''), ('star-spine-5-moonfae', '')]) {
     testWidgets('their profile effect covers the whole sheet, the choices under the card too, inside the frame ($worn${effect.isEmpty ? '' : ', $effect'})', (tester) async {
       final h = await SpaceHarness.load(tester);
       final (:room, route: _) = _room();

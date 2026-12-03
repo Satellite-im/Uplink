@@ -87,6 +87,7 @@ import 'analytics/analytics.dart';
 import 'ui/shell.dart';
 import 'ui/update_banner.dart';
 import 'l10n/words.dart';
+import 'store_build.dart';
 
 /// What goes wrong on the screens' side goes in the app's own log (Settings › Developer; Matt, 2026-11-13: "a
 /// developer setting with copying errors and reporting"): what it was and where, never what a message said.
@@ -140,7 +141,9 @@ Future<void> main() async {
   // Uplink of its own: friends by username, groups and calls over the internet (lib/standalone; Matt,
   // 2026-11-15: "roll a version of the app that works without sms"). One already paired with an Android phone as a
   // computer is (lib/desktop) stays that phone's companion.
-  if (PlatformInfo.isIOS && File('${DeskStore.defaultDir().path}/pairing.json').existsSync()) return desktopMain();
+  // Never in the App Store build (lib/store_build.dart), which is Uplink of its own and pairs with no phone: App Review
+  // turns down an app that needs another phone platform (2.3.10), and couldn't try it.
+  if (PlatformInfo.isIOS && !StoreBuild.on && File('${DeskStore.defaultDir().path}/pairing.json').existsSync()) return desktopMain();
   // The loading splash (lib/ui/launch_gate.dart; Matt, 2026-11-27: "on the phone add a loading splash screen using
   // the same logo"): the logo turning, up as the first frame and before anything below is read; the app goes under
   // it at the end of this, and the splash comes off it once the logo has been seen for a moment.

@@ -12,10 +12,12 @@ import '../art/lucide.g.dart';
 import '../backgrounds.dart';
 import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
+import '../friends/buddies.dart' show Buddies;
 import '../friends/friends.dart';
 import '../friends/groups.dart';
 import '../sms.dart';
 import 'background_picker.dart';
+import 'blocking.dart' show askBlockGhost, askUnblockGhost;
 import 'common.dart';
 import 'encryption.dart';
 import 'export_ui.dart';
@@ -56,7 +58,9 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
         if (mounted) toast(context, 'You and ${who.label} are friends');
       default:
         final friend = _e2e.isFriend;
-        showChoices(context, title: friend ? 'Stop being friends with ${who.label}? What you write to them goes as a text again.' : 'Take back the friend request to ${who.label}?', choices: [
+        // An iPhone or a computer of its own sends no texts: nothing goes "as a text again" there.
+        final stop = Sms.standalone ? 'Stop being friends with {name}?'.tf({'name': who.label}) : 'Stop being friends with ${who.label}? What you write to them goes as a text again.';
+        showChoices(context, title: friend ? stop : 'Take back the friend request to ${who.label}?', choices: [
           Choice(friend ? 'Remove friend' : 'Take back', Lucide.userRound, () async {
             await friends.remove(who.address);
             _load();
@@ -74,6 +78,12 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
 
   void _groupsChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// A friend by username was added, removed or blocked (from this page's Block, say): where friendship stands is read
+  /// again.
+  void _buddiesChanged() {
+    if (mounted) _load();
   }
 
   /// A member's row was pressed, by an admin: make them one too (or no longer), or take them out.
@@ -119,11 +129,13 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
     _load();
     _changes = Sms.instance.changes.stream.listen((_) => _load());
     Groups.instance.addListener(_groupsChanged);
+    Buddies.instance.addListener(_buddiesChanged);
   }
 
   @override
   void dispose() {
     Groups.instance.removeListener(_groupsChanged);
+    Buddies.instance.removeListener(_buddiesChanged);
     _changes?.cancel();
     super.dispose();
   }
@@ -163,6 +175,16 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
     final own = ChatBackground.own(app, thread);
     final ghost = _ghost;
     final title = ghost != null ? ghost.title : (people.isEmpty ? (c?.name ?? 'Conversation') : (c?.name ?? Conversation.peopleTitle(people)));
+    // The Uplink friend a one-to-one conversation is with (an `@username` one): blocked from here as from their card.
+    final withGhost = !_group && people.isNotEmpty && people.first.address.startsWith('@');
+    final buddy = withGhost ? Buddies.instance.standingFor(people.first.address) : null;
+    final blockedGhost = withGhost && buddy == null ? Buddies.instance.blockedFor(people.first.address) : null;
+    // Friends (lib/friends/friends.dart): offered where both have the app and a relay server answers; where the two
+    // already stand somewhere it is always said. Asked and answered on the phone, which holds the keys and the routes.
+    final offersFriend = blockedGhost == null && !Sms.paired && (_e2e.friend.isNotEmpty || (Friends.instance.available && (_e2e.on || _e2e.offerable)));
+    // Keys for texts are the phone's: a device of its own has none to show, and its friends' messages are always sealed
+    // (the Friends row says so). With nothing left to show, no Privacy heading over nothing.
+    final privacy = !_group && people.isNotEmpty && (!Sms.standalone || offersFriend || buddy != null || blockedGhost != null);
     return GlacierScope(
       attrs: const {'hue': 'indigo'},
       child: Builder(builder: (context) {
@@ -255,7 +277,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                       onPress: Sms.remote
                           ? () async {
                               await Clipboard.setData(ClipboardData(text: p.address));
-                              if (context.mounted) toast(context, 'Number copied');
+                              if (context.mounted) toast(context, p.address.startsWith('@') ? 'Copied' : 'Number copied');
                             }
                           : () => const MethodChannel('ghost_messaging/sms').invokeMethod('dial', {'address': p.address}),
                     ),
@@ -263,7 +285,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                 SizedBox(height: t.space(5)),
                 PaneSection(
                   title: 'Look',
-                  footer: Text(Sms.remote
+                  footer: Text(Sms.paired
                       ? 'For this conversation alone, on this computer. The phone keeps what it wears there.'
                       : 'For this conversation alone. Every other conversation keeps what it wears.'),
                   children: [
@@ -282,10 +304,10 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                     SettingRowBox(child: BackgroundPreview(background: ChatBackground.of(app, thread), thread: thread)),
                   ],
                 ),
-                if (!_group && people.isNotEmpty) ...[
+                if (privacy) ...[
                   SizedBox(height: t.space(5)),
                   PaneSection(title: 'Privacy', children: [
-                    SettingRow(
+                    if (!Sms.standalone) SettingRow(
                       icon: AppIcon(_e2e.on ? (_e2e.verified ? Lucide.shieldCheck : Lucide.lock) : Lucide.keyRound, size: 18),
                       label: 'Encryption',
                       hint: Text(switch (_e2e.state) {
@@ -301,20 +323,35 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                       // where it stands where its phone's app is from before it could.
                       onPress: Sms.can('e2eOffer') ? () => showEncryptionChoices(context, people.first, _e2e, _load) : null,
                     ),
-                    // Friends (lib/friends/friends.dart): offered where both have the app and a relay server
-                    // answers; where the two already stand somewhere it is always said. Asked and answered on the
-                    // phone, which holds the keys and the routes.
-                    if (!Sms.paired && (_e2e.friend.isNotEmpty || (Friends.instance.available && (_e2e.on || _e2e.offerable))))
+                    if (offersFriend)
                       SettingRow(
                         icon: AppIcon(_e2e.isFriend ? Lucide.userCheck : Lucide.userPlus, size: 18),
                         label: switch (_e2e.friend) { 'yes' => 'Friends', 'invited' => 'Accept friend request', 'want' || 'asked' => 'Friend request sent', _ => 'Add friend' },
                         hint: Text(switch (_e2e.friend) {
+                          'yes' when Sms.standalone => 'What you write to {name} goes over the internet, sealed end to end. Tap to stop being friends.'.tf({'name': people.first.label}),
                           'yes' => 'What you write to ${people.first.label} goes over the internet, encrypted, and as a text only where it can\'t. Tap to stop being friends.',
                           'invited' => '${people.first.label} asked. Friends chat over the internet, encrypted, not by text.',
                           'want' || 'asked' => 'Waiting for ${people.first.label} to accept. Tap to take it back.',
                           _ => '${people.first.label} has Uplink too. Friends chat over the internet, encrypted, not by text.',
                         }),
                         onPress: () => _friend(people.first),
+                      ),
+                    // Block (App Review 1.2): the friend this conversation is with, in one step, as from their card.
+                    if (buddy != null)
+                      SettingRow(
+                        key: const ValueKey('chat-block'),
+                        icon: const AppIcon(Lucide.ban, size: 18),
+                        label: 'Block',
+                        onPress: () => askBlockGhost(context, id: buddy.id, username: buddy.username, name: buddy.name, key: buddy.key),
+                      ),
+                    // Blocked from here or anywhere else: undone where it shows, as from Settings › Blocked.
+                    if (blockedGhost != null)
+                      SettingRow(
+                        key: const ValueKey('chat-unblock'),
+                        icon: const AppIcon(Lucide.ban, size: 18),
+                        label: 'Unblock',
+                        hint: Text('You blocked {name}: their friend requests and messages to you are dropped.'.tf({'name': people.first.label})),
+                        onPress: () => askUnblockGhost(context, blockedGhost),
                       ),
                   ]),
                 ],
@@ -323,7 +360,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                   SettingRow(
                     icon: const AppIcon(GhostIcons.bellOff, size: 18),
                     label: 'Mute notifications',
-                    hint: Text(Sms.remote ? 'On the phone: messages still arrive, quietly.' : 'Messages still arrive, quietly.'),
+                    hint: Text(Sms.paired ? 'On the phone: messages still arrive, quietly.' : 'Messages still arrive, quietly.'),
                     control: GlacierSwitch(checked: c?.muted ?? false, onCheckedChange: (on) => _flag('muted', on), ariaLabel: 'Mute notifications'),
                   ),
                   SettingRow(

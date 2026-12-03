@@ -27,6 +27,7 @@ import 'cosmetics_ui.dart';
 import 'name_tags.dart' show NameTag;
 import 'profile_card.dart' show ProfileFace;
 import 'souls.dart' show SoulFlame, soulsCount;
+import '../store_build.dart';
 
 /// The call to the shop on the profile page: your Stardust, and a press into the shop.
 class ShopCta extends StatelessWidget {
@@ -38,6 +39,8 @@ class ShopCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No shop in the App Store build (lib/store_build.dart).
+    if (StoreBuild.on) return const SizedBox.shrink();
     final t = context.tokens;
     return ListenableBuilder(
       listenable: Me.instance,

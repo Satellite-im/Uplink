@@ -2083,5 +2083,21 @@
   "wef5fc147": "Ein Galaxie-Ring um dein Bild.",
   "w539461e4": "Mischungs-Chat mit:",
   "wbde06ffc": "{n} weitere",
-  "w11994a41": "Die anderen Kreise in dieser Mischung"
+  "w11994a41": "Die anderen Kreise in dieser Mischung",
+  "w0498d7af": "Mein Konto löschen",
+  "w190e562e": "Konto löschen",
+  "w318e6b7c": "Vom Server von Uplink und von diesem Gerät, für immer",
+  "w37cb16ff": "Datenschutzerklärung",
+  "w3b54c1c8": "Wenn du fortfährst, stimmst du den Nutzungsbedingungen von Uplink zu, die keine anstößigen Inhalte und keinen Missbrauch gegenüber anderen erlauben, und der Datenschutzerklärung.",
+  "w953dc886": "Nutzungsbedingungen",
+  "w9c58b842": "Konto löschen? Dein Benutzername wird freigegeben, dein Konto und sein Backup werden vom Server von Uplink gelöscht, und alles davon auf diesem Gerät verschwindet: deine Unterhaltungen, Freunde, Kreise und Schlüssel. Nachrichten, die du gesendet hast, bleiben bei den Personen, an die du sie gesendet hast. Das kann nicht rückgängig gemacht werden.",
+  "wabd408c0": "Was verschlüsselt ist, was der Server sieht und wie du meldest und blockierst, unter gogho.st/docs/privacy.",
+  "wbdb45ab5": "{name} blockieren? Ihr seid keine Freunde mehr, und Freundschaftsanfragen und Nachrichten an dich werden verworfen. Hebe die Blockierung unter Einstellungen › Blockiert auf.",
+  "wfc9ac87d": "Wozu du dich mit der Nutzung von Uplink verpflichtest, unter gogho.st/docs/terms.",
+  "w3fedc0d3": "Mit {name} nicht mehr befreundet sein?",
+  "w58c1d936": "Was du {name} schreibst, geht über das Internet, Ende-zu-Ende versiegelt. Tippe, um nicht mehr befreundet zu sein.",
+  "w0e845dca": "Uplink-Leute, die du blockiert hast: Ihr seid keine Freunde, und ihre Freundschaftsanfragen und Nachrichten an dich werden verworfen. Blockiere jemanden in den Einstellungen eurer Unterhaltung oder auf seiner Karte.",
+  "w8c2463d6": "Du hast {name} blockiert: Freundschaftsanfragen und Nachrichten an dich werden verworfen.",
+  "wae404507": "Hilf uns, Uplink besser zu machen",
+  "wea028008": "Liste ein- oder ausblenden"
 }

@@ -48,6 +48,7 @@ import 'nav_bar.dart' show HoverTip;
 import 'plugins_page/plugin_art.dart' show PluginHues;
 import '../me/verified_numbers.dart';
 import '../kit/picture_decode.dart';
+import 'blocking.dart' show askBlockGhost;
 
 /// Who a profile card is about (Matt, 2026-11-19: "when clicking on a @mention anywhere including signal and telegram
 /// chats show this profile popup with actions available for the user in context of where it's placed"): someone on
@@ -194,6 +195,11 @@ List<Choice> _actions(BuildContext context, ProfileSubject who, _Ghost? g) {
     // Report (GMFB-40): the person, from their card, with Block offered on the sheet.
     if (ghost.id.isNotEmpty || ghost.username.isNotEmpty)
       Choice('Report ${ghost.username.isNotEmpty ? '@${ghost.username}' : ghost.name}', Lucide.flag, () => unawaited(showReportSheet(context, ReportTarget(id: ghost.id, username: ghost.username, name: ghost.name, place: who.room != null ? 'space' : 'profile', placeName: who.room?.channel.name ?? '')))),
+    // Block on its own, without a report first (App Review 1.2: blocking abusive people is one step), and Unblock.
+    if (ghost.buddy?.state == 'blocked')
+      Choice('Unblock', Lucide.ban, () => unawaited(Buddies.instance.unblock(ghost.buddy!)))
+    else if (ghost.id.isNotEmpty)
+      Choice('Block', Lucide.ban, () => unawaited(askBlockGhost(context, id: ghost.id, username: ghost.username, name: ghost.name, key: ghost.buddy?.key ?? '')), danger: true),
   ];
 }
 

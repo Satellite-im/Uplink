@@ -39,6 +39,7 @@ import 'translate_host.dart';
 import 'voice_changer.dart';
 import 'wallet.dart';
 import 'watch_together.dart';
+import '../store_build.dart';
 
 /// The plugins the app ships with, in the order Settings › Plugins lists them and their sections are asked: a text
 /// that is a sign-in code is in Codes whatever the spam filter makes of it.
@@ -252,7 +253,8 @@ class PluginRegistry with ChangeNotifier {
   /// The app's own: the plugins it ships with. A test puts its own here; the app never puts another here once it has
   /// started (screens and the API hold this one), and adds packs to it with [install]. Its errors go to the Developer
   /// log from the start, not only once a list of conversations exists to say where they go.
-  static PluginRegistry instance = PluginRegistry(shippedPlugins, onError: logPluginError);
+  /// The App Store build ships fewer (lib/store_build.dart, [StoreBuild.leavesOutPlugin]).
+  static PluginRegistry instance = PluginRegistry([for (final p in shippedPlugins) if (!StoreBuild.leavesOutPlugin(p.id)) p], onError: logPluginError);
 
   /// The ids and section ids of the plugins the app ships with: never replaced or uninstalled, and never a pack's
   /// (a pack's start with x: lib/plugins/pack/format.dart).

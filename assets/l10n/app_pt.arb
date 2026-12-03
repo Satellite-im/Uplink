@@ -2083,5 +2083,21 @@
   "wef5fc147": "Um anel de galáxia ao redor da sua foto.",
   "w539461e4": "Chat de mistura com:",
   "wbde06ffc": "mais {n}",
-  "w11994a41": "Os outros círculos nesta mistura"
+  "w11994a41": "Os outros círculos nesta mistura",
+  "w0498d7af": "Excluir minha conta",
+  "w190e562e": "Excluir sua conta",
+  "w318e6b7c": "Do servidor do Uplink e deste dispositivo, para sempre",
+  "w37cb16ff": "Política de privacidade",
+  "w3b54c1c8": "Ao continuar, você concorda com os termos de uso do Uplink, que não permitem conteúdo impróprio nem abuso contra ninguém, e com a política de privacidade.",
+  "w953dc886": "Termos de uso",
+  "w9c58b842": "Excluir sua conta? Seu nome de usuário é liberado, sua conta e o backup dela são excluídos do servidor do Uplink, e tudo dela neste dispositivo some: suas conversas, amigos, círculos e chaves. As mensagens que você enviou ficam com as pessoas para quem as enviou. Isso não pode ser desfeito.",
+  "wabd408c0": "O que é selado, o que o servidor vê e como denunciar e bloquear, em gogho.st/docs/privacy.",
+  "wbdb45ab5": "Bloquear {name}? Vocês deixam de ser amigos, e os pedidos de amizade e mensagens dessa pessoa para você são descartados. Desbloqueie em Configurações › Bloqueado.",
+  "wfc9ac87d": "O que você aceita ao usar o Uplink, em gogho.st/docs/terms.",
+  "w3fedc0d3": "Deixar de ser amigos de {name}?",
+  "w58c1d936": "O que você escreve para {name} vai pela internet, selado de ponta a ponta. Toque para deixar de ser amigos.",
+  "w0e845dca": "Pessoas do Uplink que você bloqueou: vocês não são amigos, e os pedidos de amizade e mensagens delas para você são descartados. Bloqueie alguém nas configurações da conversa com essa pessoa, ou no cartão dela.",
+  "w8c2463d6": "Você bloqueou {name}: os pedidos de amizade e mensagens dessa pessoa para você são descartados.",
+  "wae404507": "Ajude-nos a melhorar o Uplink",
+  "wea028008": "Mostrar ou ocultar a lista"
 }

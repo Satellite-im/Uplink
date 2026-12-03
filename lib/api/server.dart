@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import '../app_state.dart';
 import '../desktop/link/crypto.dart' show DeskCrypto;
 import 'api.dart';
+import '../store_build.dart';
 
 /// The HTTP server itself: started and stopped by [apply], as the choices in Settings › API change.
 class ApiServer {
@@ -38,7 +39,8 @@ class ApiServer {
   final ValueNotifier<String?> problem = ValueNotifier(null);
 
   // The person's choices: served at all (`api_local`), on the network too (`api_lan`), and on which port.
-  static bool on(AppState app) => app.flag('api_local', fallback: false);
+  /// Never in the App Store build (lib/store_build.dart), whatever was chosen before.
+  static bool on(AppState app) => !StoreBuild.on && app.flag('api_local', fallback: false);
   static bool lan(AppState app) => app.flag('api_lan', fallback: false);
   static int port(AppState app) => int.tryParse(app.choice('api_port', '')) ?? defaultPort;
 

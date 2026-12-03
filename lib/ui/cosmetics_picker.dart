@@ -21,6 +21,7 @@ import 'shop_page.dart';
 import 'souls.dart' show SoulFlame, soulsCount;
 import 'thread_aside.dart' show ThreadPlace, threadPlaceOf;
 import '../l10n/words.dart';
+import '../store_build.dart';
 
 /// Profile › Look (GMFB-34): what your profile wears, each kind a row opening its pieces, with how you look now at the
 /// top: your face dressed, your name in its effect, over your banner.
@@ -204,7 +205,8 @@ class CosmeticPickerScreen extends StatelessWidget implements UsagePage {
         builder: (context, _) {
           // Every piece anyone may wear and those of the packs this person has been given, the packs' first; then the
           // pieces of packs they haven't, locked.
-          final pieces = CosmeticCatalog.listed(kind, me.held);
+          // In the App Store build only what is yours or a pack's: nothing in the shop it hasn't (lib/store_build.dart).
+          final pieces = [for (final p in CosmeticCatalog.listed(kind, me.held)) if (!StoreBuild.on || p.openTo(me.held) || p.price == null) p];
           final wide = kind == CosmeticKind.banner || kind == CosmeticKind.name || kind == CosmeticKind.nameplate;
           // A banner can be a picture of your own (GMFB-34), its tile after None; not in a browser, which can't choose
           // a picture yet. While one is worn no ready-made banner is ringed: pressing one takes its place.
@@ -408,7 +410,7 @@ class _LookAsideState extends State<LookAside> {
                   padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), t.space(6) + MediaQuery.paddingOf(context).bottom),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     ...sections,
-                    if (more)
+                    if (more && !StoreBuild.on)
                       SettingRow(
                         key: const ValueKey('look-aside-shop'),
                         icon: AppIcon(Lucide.store, size: 18),
@@ -566,8 +568,9 @@ class LevelPanel extends StatelessWidget {
                 child: Text(adds == null ? 'Level {n} is next.'.tf({'n': '${level + 1}'}) : '{level}: {adds}'.tf({'level': 'Level {n}'.tf({'n': '${level + 1}'}), 'adds': adds}),
                     style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-2'), height: 1.35)),
               ),
-              SizedBox(width: t.space(2)),
-              GlacierPressable(
+              // No level-ups in the App Store build, which has no shop (lib/store_build.dart).
+              if (!StoreBuild.on) SizedBox(width: t.space(2)),
+              if (!StoreBuild.on) GlacierPressable(
                 key: ValueKey('level-up-${p.id}'),
                 onPressed: () => levelUp(context, p),
                 semanticLabel: 'Level up to {n} for {price} Stardust'.tf({'n': '${level + 1}', 'price': soulsCount(price)}),

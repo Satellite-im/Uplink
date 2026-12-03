@@ -9,6 +9,7 @@ import '../app_state.dart';
 import '../me/me.dart';
 import '../plugins/plugin_sync.dart';
 import '../sms.dart';
+import '../store_build.dart';
 import 'account_helper.dart';
 import 'inbox.dart';
 
@@ -81,7 +82,9 @@ class CurlSync {
   /// Safe to call on every reconnect: one runs at a time.
   Future<void> pull() async {
     final app = this.app;
-    if (app == null || _busy) return;
+    // Never in the App Store build, which has none of the networks these sign-ins are for (lib/store_build.dart): what
+    // the account keeps is neither read nor written from there, and is left as it is for the account's other devices.
+    if (app == null || _busy || StoreBuild.on) return;
     _busy = true;
     try {
       Map<String, Object?>? kept;
@@ -235,7 +238,7 @@ class CurlSync {
   /// device doesn't sign in with it again.
   Future<void> share(String serviceId, Map<String, String> cookies) async {
     final app = this.app;
-    if (app == null || cookies.isEmpty) return;
+    if (app == null || cookies.isEmpty || StoreBuild.on) return;
     try {
       final kept = await _me().curlKept(strict: true) ?? {'v': _version};
       if (kept['v'] != _version) return;

@@ -36,6 +36,7 @@ import 'coin_icon.dart';
 import 'wallet_screen.dart';
 import 'wallet_request.dart';
 import 'wallet_send.dart';
+import '../../store_build.dart';
 
 /// Whether the Wallet plugin is added on this device.
 bool walletOn(BuildContext context) {
@@ -104,7 +105,8 @@ void shareWalletAddress(BuildContext context, WalletFriend friend, {Wallet? wall
 /// [i] where [m] is in it, so a payment card repeated further down the page says it is a repeat. [line] draws it as
 /// one line of words instead (Dial-Up's transcript).
 Widget? walletCardFor(BuildContext context, Message m, WalletFriend friend, List<Message> msgs, int i, {double maxWidth = 320, VoidCallback? onLongPress, Widget Function(String words)? line}) {
-  if (m.notice != null || m.attachments.isNotEmpty || !walletCardLike(m.body)) return null;
+  // No wallet in the App Store build (lib/store_build.dart): a card a friend sent elsewhere is its words.
+  if (StoreBuild.on || m.notice != null || m.attachments.isNotEmpty || !walletCardLike(m.body)) return null;
   final on = walletOn(context);
   final paid = WalletPayment.of(m.body);
   if (paid != null) {

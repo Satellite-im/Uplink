@@ -29,6 +29,7 @@ import 'dialup/bevel.dart' show isBevelChrome;
 import 'settings_panes.dart' show appVersion;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
+import '../store_build.dart';
 
 /// Share feedback (Matt, 2026-11-19: "add a "share feedback" button hovering in the topbar of the app it should be a
 /// simple form which allows the user to upload screenshots and explain a bug, suggest a feature or a few other options
@@ -421,7 +422,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 PaneSection(children: [
                   SettingRow(
                     label: 'Include my username (@$name)',
-                    hint: const Tr('For bug bounties'),
+                    // No bounties in the App Store build (lib/store_build.dart): App Review reads a reward for a
+                    // report as pay for an action (3.2.2).
+                    hint: StoreBuild.on ? null : const Tr('For bug bounties'),
                     control: GlacierSwitch(
                       key: const ValueKey('feedback-username'),
                       checked: _withName,

@@ -2083,5 +2083,21 @@
   "wef5fc147": "Un anneau de galaxie autour de ta photo.",
   "w539461e4": "Discussion mélangée avec :",
   "wbde06ffc": "{n} de plus",
-  "w11994a41": "Les autres cercles de ce mélange"
+  "w11994a41": "Les autres cercles de ce mélange",
+  "w0498d7af": "Supprimer mon compte",
+  "w190e562e": "Supprimez votre compte",
+  "w318e6b7c": "Du serveur d'Uplink et de cet appareil, définitivement",
+  "w37cb16ff": "Politique de confidentialité",
+  "w3b54c1c8": "En continuant, vous acceptez les conditions d'utilisation d'Uplink, qui n'autorisent aucun contenu répréhensible ni aucun abus envers quiconque, et sa politique de confidentialité.",
+  "w953dc886": "Conditions d'utilisation",
+  "w9c58b842": "Supprimer votre compte ? Votre nom d'utilisateur est abandonné, votre compte et sa sauvegarde sont supprimés du serveur d'Uplink, et tout ce qui le concerne sur cet appareil disparaît : vos conversations, amis, cercles et clés. Les messages que vous avez envoyés restent chez ceux à qui vous les avez envoyés. Action irréversible.",
+  "wabd408c0": "Ce qui est scellé, ce que voit le serveur, et comment signaler et bloquer, sur gogho.st/docs/privacy.",
+  "wbdb45ab5": "Bloquer {name} ? Vous cessez d'être amis, et ses demandes d'ami et ses messages pour vous sont ignorés. Débloquez-le dans Réglages › Bloqué.",
+  "wfc9ac87d": "Ce que vous acceptez en utilisant Uplink, sur gogho.st/docs/terms.",
+  "w3fedc0d3": "Cesser d'être amis avec {name} ?",
+  "w58c1d936": "Ce que vous écrivez à {name} passe par Internet, scellé de bout en bout. Touchez pour cesser d'être amis.",
+  "w0e845dca": "Les personnes Uplink que vous avez bloquées : vous n'êtes pas amis, et leurs demandes d'ami et leurs messages pour vous sont ignorés. Bloquez quelqu'un depuis les réglages de votre conversation avec lui, ou depuis sa carte.",
+  "w8c2463d6": "Vous avez bloqué {name} : ses demandes d'ami et ses messages pour vous sont ignorés.",
+  "wae404507": "Aidez-nous à améliorer Uplink",
+  "wea028008": "Afficher ou masquer la liste"
 }

@@ -90,6 +90,7 @@ import 'translated_card.dart';
 import 'paste_images.dart';
 import '../analytics/analytics.dart';
 import '../typing.dart';
+import '../store_build.dart';
 
 /// One conversation: its messages oldest at the top, newest by the composer.
 class ThreadScreen extends StatefulWidget implements UsagePage {
@@ -1086,7 +1087,8 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     showChoices(context, choices: [
       if (room && Sms.can('sendPictures')) Choice('Photos', Lucide.image, _attach),
       if (room && FilePlatform.canPick) Choice('Files', Lucide.file, _attachFiles, hint: 'Sealed, as your messages are'),
-      Choice('Send stardust', Lucide.sparkles, _sendSouls, hint: 'A little stardust to say thanks'),
+      // No Stardust in the App Store build (lib/store_build.dart).
+      if (!StoreBuild.on) Choice('Send stardust', Lucide.sparkles, _sendSouls, hint: 'A little stardust to say thanks'),
       // With the Wallet plugin added: coins from the person's own wallet, and their address for a friend to send to.
       if (_walletFriend case final friend?) ...walletChoices(context, friend),
     ]);
@@ -2010,7 +2012,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
           // laid out, so the keyboard stays up as it changes.
           Builder(builder: (context) {
             final typing = _text.text.isNotEmpty || editing;
-            final hint = _isGhost ? 'Message' : isMms ? 'Picture message' : (sealed ? 'Encrypted message' : 'Text message');
+            // An iPhone or a computer of its own sends no texts: a conversation not (or no longer) sealed there is a
+            // plain "Message", never "Text message".
+            final hint = _isGhost || (Sms.standalone && !sealed) ? 'Message' : isMms ? 'Picture message' : (sealed ? 'Encrypted message' : 'Text message');
             final field = Listener(
                       behavior: HitTestBehavior.translucent,
                       onPointerDown: (e) => _fieldDown = e.position,

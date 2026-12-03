@@ -11,6 +11,7 @@ import '../app_state.dart';
 import '../desktop/store.dart' show DeskStore;
 import '../looks.dart';
 import '../platform_info.dart';
+import '../store_build.dart';
 
 /// Resource packs for the look Runestone (lib/looks.dart; Matt, 2026-11-27: "see how we can get the dark vanilla
 /// texture pack", then "let's try the duckscape theme instead and bring in the pixelated looks").
@@ -337,7 +338,9 @@ class ResourcePacks extends ChangeNotifier {
   static String pageOf(PackEntry e) => 'https://github.com/melkypie/resource-packs/tree/${e.id}';
 
   /// Whether this device can have packs: everywhere but a browser, which may speak to its own address alone.
-  static bool get here => !PlatformInfo.isWeb;
+  /// Never in the App Store build either (lib/store_build.dart): the packs are drawn from the game's own pictures, which
+  /// App Review reads as someone else's work in the app (5.2.1). The look is drawn in plain stone there.
+  static bool get here => !PlatformInfo.isWeb && !StoreBuild.on;
 
   Directory? _root;
   final HttpClient Function() _http;

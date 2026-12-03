@@ -33,6 +33,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Share feedback over the compose box, Block in one step, a sidebar toggle, and a Human check fix** (0.13.8,
+  2026-12-03). After five messages sent, a strip tucked behind the top of the compose box says Help us improve Uplink,
+  with Share feedback and a cross, gone for good once pressed either way. An App Store build for the iPhone and iPad
+  (lib/store_build.dart, tool/build-ios-store.sh, docs/app-store.md) leaves out what App Review turns down; on every
+  build, Block is one step on an Uplink person's card, in a friend's conversation settings and in Contacts, with
+  Unblock in Settings › Blocked. On a computer, a sidebar toggle in the title strip puts the list away beside what is
+  open, as Cmd/Ctrl+\ does. The Human check (lib/inbox/human_check.dart) holds a chat whose newest message is a check
+  sent from another device, where it was taken for a conversation the person began and let into Messages and its
+  notifications (Matt: "check messages are making it through to the sidebar and message notifications yet it's
+  counting the messages the bot sends as verified"); chats let in that way are held again. The Star Spine's spine
+  starts square at the core's middle from level 3.
 - **Profile effects over the whole card, and the Star Spine's spine cut angular** (0.13.7, 2026-12-03; Matt: "the
   profile popup effects don't stretch to fit the full frame, also on the spine profile frame the wings should be behind
   the hexagon not the spine, also make the top and bottom of the spine angular instead of rounded and make it stop

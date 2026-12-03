@@ -53,6 +53,7 @@ import 'claude_fix.dart';
 import 'claude_voice.dart';
 import 'claude_notion.dart';
 import '../plugins/notion.dart' show NotionCircle;
+import '../store_build.dart';
 
 /// The id a mention of Claude names (Mention.id): no install's id looks like it.
 const claudeMentionId = 'claude';
@@ -369,6 +370,8 @@ class ClaudeHost extends ChangeNotifier {
 
   /// Told of what a circle space's chat took in (HangoutRoom.onFresh): each question to Claude this device answers.
   void heard(HangoutRoom room, List<HangoutMessage> fresh) {
+    // The App Store build never answers for Claude (lib/store_build.dart), even where its account answers elsewhere.
+    if (StoreBuild.on) return;
     final c = Circles.instance.circleOf(room.channel);
     final me = Circles.instance.signer?.id;
     if (c == null || me == null || ClaudeCircle.hostOf(c) != me) return;

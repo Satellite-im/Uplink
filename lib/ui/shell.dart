@@ -76,6 +76,7 @@ import 'thread.dart';
 import '../keys.dart';
 import '../inbox/inbox.dart';
 import '../l10n/words.dart';
+import '../store_build.dart';
 
 /// The app's one frame, on the phone and on a computer alike (Matt, 2026-11-14: "Unify the UI experience to match on
 /// desktop and mac as well the desktop app should get all featues its missing from mobile and thr mobile app should
@@ -261,7 +262,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   /// Where the window has been, for Back and Forward (lib/ui/nav_history.dart): the title strip's arrows, the keys
   /// (KeyCommand.back, KeyCommand.forward) and a mouse's side buttons.
-  late final history = NavHistory(goBack: back, goForward: forward);
+  late final history = NavHistory(goBack: back, goForward: forward, toggleSide: toggleSide);
 
   /// The pane's page as [show] was given it, and the section it was said to be: what a step back to it opens again.
   Widget? _page;
@@ -735,9 +736,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       case KeyCommand.forward:
         return forward();
       case KeyCommand.toggleSidebar:
-        // Only where the list stands beside the pane: on a phone the list is the page.
-        if (!_wide || _open == null) return false;
-        setState(() => _sideHidden = !_sideHidden);
+        return toggleSide();
       case KeyCommand.quickSwitch:
         quickSwitch();
       case KeyCommand.nextChat:
@@ -762,6 +761,14 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// The list put away beside a conversation (KeyCommand.toggleSidebar), the pane the whole window; back with the same
   /// keys. Only on a wide window.
   bool _sideHidden = false;
+
+  /// Puts the list away or brings it back (KeyCommand.toggleSidebar, the title strip's toggle). Only where the list
+  /// stands beside the pane with something open in it: on a phone the list is the page. False where it did nothing.
+  bool toggleSide() {
+    if (!_wide || _open == null) return false;
+    setState(() => _sideHidden = !_sideHidden);
+    return true;
+  }
 
   /// The quick switcher is up (KeyCommand.quickSwitch).
   bool _switcher = false;
@@ -1391,7 +1398,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
           Choice('Join a circle by link', Lucide.link2, _joinByLink),
           // A Discord server's voice channels as a group of spaces (lib/ui/space_groups_ui.dart): voice, so not in a
           // browser, which has no calls yet (Sms.callsHere).
-          if (Sms.callsHere) Choice('Add a Discord server', Lucide.link, () => show(const AddDiscordScreen(key: ValueKey('add-discord')), showing: 'new')),
+          // Not in the App Store build (lib/store_build.dart): it carries Discord people's voices and words to people outside
+          // Discord, which Discord's rules for bots ask more of than this build says.
+          if (Sms.callsHere && !StoreBuild.on) Choice('Add a Discord server', Lucide.link, () => show(const AddDiscordScreen(key: ValueKey('add-discord')), showing: 'new')),
         ]);
       case 'contacts':
         contacts();
@@ -1694,6 +1703,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // The list put away (KeyCommand.toggleSidebar): the pane takes its room. With nothing open the list comes back,
       // so the window is never empty.
       final hidden = wide && _sideHidden && _open != null;
+      // The title strip's toggle is told how the list stands, after this frame (it is built beside the frame).
+      final canHide = wide && _open != null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => history.sideIs(hidden: hidden, can: canHide));
       final side = hidden ? 0.0 : wide ? AppShell.sideWidthAt(room, _dragged) : room;
       // Where the pane starts and how much room it has: all the window on a phone.
       final paneStart = wide ? railW + side + (isBevelChrome(t) || hidden ? 0 : 1) : 0.0;

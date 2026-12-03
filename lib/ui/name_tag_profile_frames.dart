@@ -905,33 +905,49 @@ ProfileFrame starSpine(int level, {required bool moonfae}) {
     // The spine: straight down the card's left edge from the band's top, its ends cut on a slant, stopping a third of
     // the card short of its foot (Matt, 2026-12-03: "make the top and bottom of the spine angular instead of rounded
     // and make it stop short of the bottom by 33%"); it was the band round the card's corners, ending at its foot.
-    final spine = starSpineShape(k.card, k.r, w: w);
+    // Where the core sits (from level 3, the wings chosen there), the spine starts at its middle, its top end hidden
+    // behind the hexagon (Matt, 2026-12-03: "make the … spine end hidden behind the hexagon shape at the top of the
+    // spine"); without the core it rises to the band's top, cut on a slant.
+    final core = k.pt(0, 0.02) + Offset(-k.r * w * 0.6, 0);
+    final spine = starSpineShape(k.card, k.r, w: w, topAt: lv >= 3 ? core.dy : null);
     k.panel(spine.body);
     k.silverLine(spine.edge, 0.02);
     // The wings over the spine and under the core (Matt: "the wings should be behind the hexagon not the spine"); still
     // behind the card itself.
     if (lv >= 4) k.outsideCard(() => k.wingsAt(moonfae ? PlateSig.fairy : PlateSig.holo, k.pt(0, 0.02), deg: 210, h: 0.5, tilt: 10, mirror: false, back: false));
-    if (lv >= 3) k.coreAt(k.pt(0, 0.02) + Offset(-k.r * w * 0.6, 0), h: 0.32);
+    if (lv >= 3) k.coreAt(core, h: 0.32);
     if (lv >= 5) k.starsAbout(18, inner: 0.22, outer: 0.75);
   }, moonfae: moonfae);
 }
 
 /// The Star Spine's spine beside [card], in a frame's unit [r]: its galaxy [body] from the band's top (0.08 units over
 /// the card) down to two thirds of the card's height, [w] units out from the card's edge, both outer corners cut off
-/// at 45°; and its outer [edge], for the silver line.
-({Path body, Path edge}) starSpineShape(Rect card, double r, {double w = 0.18}) {
+/// at 45°; and its outer [edge], for the silver line. Given [topAt], it starts there instead, square across, for a core
+/// drawn over it to hide that end.
+({Path body, Path edge}) starSpineShape(Rect card, double r, {double w = 0.18, double? topAt}) {
   final inner = card.left - 0.02 * r, outer = card.left - w * r;
   final top = card.top - 0.08 * r, foot = card.top + card.height * 0.67;
   final cut = inner - outer;
-  final body = Path()
-    ..moveTo(inner, top)
-    ..lineTo(outer, top + cut)
+  final body = Path();
+  final edge = Path();
+  if (topAt != null) {
+    body
+      ..moveTo(inner, topAt)
+      ..lineTo(outer, topAt);
+    edge.moveTo(outer, topAt);
+  } else {
+    body
+      ..moveTo(inner, top)
+      ..lineTo(outer, top + cut);
+    edge
+      ..moveTo(inner, top)
+      ..lineTo(outer, top + cut);
+  }
+  body
     ..lineTo(outer, foot - cut)
     ..lineTo(inner, foot)
     ..close();
-  final edge = Path()
-    ..moveTo(inner, top)
-    ..lineTo(outer, top + cut)
+  edge
     ..lineTo(outer, foot - cut)
     ..lineTo(inner, foot);
   return (body: body, edge: edge);

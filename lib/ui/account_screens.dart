@@ -34,6 +34,7 @@ import 'common.dart';
 import 'computers.dart' show PairButton;
 import 'handover_screens.dart';
 import '../l10n/words.dart';
+import '../store_build.dart';
 
 Widget _icon(LucideIcon icon) => AppIcon(icon, size: 18);
 
@@ -107,12 +108,14 @@ Widget _accountSection(BuildContext context) {
             hint: Text(Account.keepsWords ? 'Your account put on this relay from here, your friends and circles as they are' : 'After your password: your account put back on this relay from here'),
             onPress: () => push(context, (_) => const ListHereAgainScreen()),
           ),
-        SettingRow(
-          icon: _icon(Lucide.shieldCheck),
-          label: 'Address',
-          hint: Text(shortAddress(address)),
-          control: _CopyButton(text: address),
-        ),
+        // Not in the App Store build, as after sign-up: an 0x address reads as a crypto wallet's there (3.1.5).
+        if (!StoreBuild.on)
+          SettingRow(
+            icon: _icon(Lucide.shieldCheck),
+            label: 'Address',
+            hint: Text(shortAddress(address)),
+            control: _CopyButton(text: address),
+          ),
         // Made at sign-up with no password typed (Account.createWithoutPassword): a first one is set, and the words are
         // shown without one.
         SettingRow(
@@ -154,9 +157,36 @@ Widget _accountSection(BuildContext context) {
           label: Sms.browser ? 'Sign out of this browser' : 'Sign out of this device',
           onPress: () => askSignOut(context),
         ),
+        // The account deleted for good, from the relay too (Account.deleteAccount): on an iPhone or iPad, where App
+        // Review asks for it (5.1.1(v)); with the words kept here, which sign it.
+        if (PlatformInfo.isIOS && Account.keepsWords && !Sms.paired)
+          SettingRow(
+            key: const ValueKey('account-delete'),
+            icon: _icon(Lucide.trash2),
+            label: 'Delete your account',
+            hint: const Tr('From Uplink\'s server and this device, for good'),
+            onPress: () => askDeleteAccount(context),
+          ),
       ],
     );
 }
+
+/// What deleting the account does, said before it is done, and the one choice that does it (Account.deleteAccount).
+Future<void> askDeleteAccount(BuildContext context) => showChoices(
+      context,
+      title: 'Delete your account? Your username is given up, your account and its backup are deleted from Uplink\'s server, and everything of it on this device goes: your conversations, friends, circles and keys. Messages you sent stay with the people you sent them to. This can\'t be undone.',
+      choices: [
+        Choice('Delete my account', Lucide.trash2, () async {
+          final again = await Account.instance.deleteAccount();
+          if (!context.mounted) return;
+          if (again == null) {
+            toast(context, 'Your account couldn\'t be deleted. Check your connection and try again.', tone: GlacierToastTone.danger);
+          } else if (!again) {
+            await push<void>(context, (_) => const RestartScreen());
+          }
+        }, danger: true),
+      ],
+    );
 
 /// What signing out does here, said plainly, and the choices it comes with (Account.signOut).
 ///
@@ -564,6 +594,11 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         ]);
       case CreateStep.done:
         return _AccountPage(title: 'Your account', children: [
+          // Not its address in the App Store build (lib/store_build.dart): "the same in any wallet" reads to App Review as a
+          // crypto wallet (3.1.5), and nothing in that build needs the address.
+          if (StoreBuild.on)
+            const PaneSection(title: 'Your account is ready', children: [])
+          else
           PaneSection(
             title: 'Your account is ready',
             description: const Tr('This is its address. It is yours alone, and it is the same in any wallet that takes your recovery words.'),

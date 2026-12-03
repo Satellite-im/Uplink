@@ -63,6 +63,7 @@ import '../keep_running.dart';
 import '../net/net.dart' show Net;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
+import '../store_build.dart';
 
 /// A row's icon at the size every settings row uses.
 Widget _icon(LucideIcon icon) => AppIcon(icon, size: 18);
@@ -444,8 +445,9 @@ List<SettingsSection> _ownSections() => [
   ),
   SettingsSection(
     id: 'about',
-    // The phone app's; a computer's is under "This Mac".
-    where: SettingsWhere.phone,
+    // The phone app's; a computer's is under "This Mac". The App Store build's iPhone has it too (lib/store_build.dart):
+    // where its privacy policy and terms are.
+    where: StoreBuild.on ? SettingsWhere.everywhere : SettingsWhere.phone,
     label: 'About',
     icon: _icon(Lucide.info),
     hue: 'graphite',
@@ -460,13 +462,16 @@ List<SettingsSection> _ownSections() => [
 String sealedWords(String hubUrl) {
   final u = Uri.tryParse(hubUrl);
   final host = hubUrl == Net.defaultHub || u == null || u.host.isEmpty ? 'gogho.st' : u.host;
-  return 'Your texts stay on this phone. Friends, circles and spaces go through ${hubUrl == Net.defaultHub ? 'gogho.st\'s relay' : 'the relay you chose ($host)'}, sealed so it can\'t read them.';
+  final through = hubUrl == Net.defaultHub ? 'gogho.st\'s relay' : 'the relay you chose ($host)';
+  // The App Store build has no texts (lib/store_build.dart).
+  if (StoreBuild.on) return 'Friends, circles and spaces go through $through, sealed so it can\'t read them.';
+  return 'Your texts stay on this phone. Friends, circles and spaces go through $through, sealed so it can\'t read them.';
 }
 
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.7';
+const appVersion = '0.13.8';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -1582,6 +1587,8 @@ DateTime _lastVersionTap = DateTime.fromMillisecondsSinceEpoch(0);
 /// A tap on Settings › About › Version. Taps more than two seconds apart start the count again; from the eighth on
 /// a toast says how many are left, and the twelfth turns developer mode on, which shows Settings › Developer.
 void versionTapped(BuildContext context, AppState app, {DateTime? now}) {
+  // No developer mode in the App Store build (lib/store_build.dart): the version is only the version.
+  if (StoreBuild.on) return;
   final at = now ?? DateTime.now();
   if (at.difference(_lastVersionTap) > const Duration(seconds: 2)) _versionTaps = 0;
   _lastVersionTap = at;
@@ -1607,16 +1614,24 @@ List<Widget> _about(BuildContext context, SettingsModel m) {
   return [
     PaneSection(
       title: 'Uplink',
-      footer: const Tr('Your messages stay in Android\'s own message store, so they\'re all still there if you switch back to another app.'),
+      // Nothing of Android's or of texts in the App Store build (lib/store_build.dart), which has neither.
+      footer: StoreBuild.on ? null : const Tr('Your messages stay in Android\'s own message store, so they\'re all still there if you switch back to another app.'),
       children: [
         SettingRow(icon: _icon(Lucide.ghost), label: 'Version', value: Text(m.update.current.isEmpty ? appVersion : m.update.current), onPress: () => versionTapped(context, m.app)),
         // The release notes again (lib/ui/whats_new.dart).
-        SettingRow(icon: _icon(Lucide.sparkles), label: 'What\'s new', hint: const Tr('What the last update brought.'), onPress: () => showWhatsNew(context)),
+        if (!StoreBuild.on) SettingRow(icon: _icon(Lucide.sparkles), label: 'What\'s new', hint: const Tr('What the last update brought.'), onPress: () => showWhatsNew(context)),
         // No "Watch the walkthrough again": its one page asked to be the phone's texting app, which the app no longer
         // opens on (Matt, 2026-11-29: "i don't want to show the text messaging section in the onboarding"). Texts are
         // turned on in Settings › Texts.
         // gogho.st/docs, in the browser.
         SettingRow(icon: _icon(Lucide.bookOpen), label: 'Help and docs', hint: const Tr('How everything works, step by step, at gogho.st/docs.'), onPress: openDocs),
+        // The privacy policy and the terms, which App Review asks an app with accounts and people's own words to show
+        // (5.1.1, 1.2): in the App Store build, where About is the iPhone's too.
+        if (StoreBuild.on) ...[
+          SettingRow(icon: _icon(Lucide.shieldCheck), label: 'Privacy policy', hint: const Tr('What is sealed, what the server sees, and how to report and block, at gogho.st/docs/privacy.'), onPress: () => openDocs('privacy')),
+          SettingRow(icon: _icon(Lucide.fileText), label: 'Terms of use', hint: const Tr('What you agree to by using Uplink, at gogho.st/docs/terms.'), onPress: () => openDocs('terms')),
+        ],
+        if (!StoreBuild.on)
         SettingRow(
           icon: _icon(Lucide.info),
           label: 'Texts and picture messages',

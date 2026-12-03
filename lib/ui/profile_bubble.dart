@@ -35,6 +35,7 @@ import 'profile_card.dart' show ProfileFace;
 import 'souls.dart' show SoulFlame, showSouls;
 import 'verified_badge.dart';
 import '../l10n/words.dart';
+import '../store_build.dart';
 
 /// What each way of being shown is called, in the order they are offered.
 const profileModes = [('online', 'Online'), ('away', 'Away'), ('busy', 'Busy'), ('invisible', 'Invisible')];
@@ -363,6 +364,8 @@ class _PeekState extends State<_Peek> {
                     label: me.picture.isEmpty ? 'Choose a picture' : 'Change your picture',
                     onPress: () => unawaited(_choosePicture()),
                   ),
+                // No Stardust in the App Store build (lib/store_build.dart).
+                if (!StoreBuild.on)
                 _PeekRow(
                   key: const ValueKey('profile-peek-souls'),
                   icon: const SoulFlame(size: 16),

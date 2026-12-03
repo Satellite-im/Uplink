@@ -253,7 +253,12 @@ class Analytics {
   // --- capturing --------------------------------------------------------------------------------------------------
 
   /// Records [event], with [props] beside it: kept to send with the next batch.
+  /// Told of every event captured, whether or not usage is shared: what the app counts for itself (the feedback strip
+  /// over the compose box counts messages sent, lib/ui/feedback_tab.dart). Nothing told here leaves the device.
+  static void Function(String event)? heard;
+
   void capture(String event, [Map<String, Object?> props = const {}]) {
+    heard?.call(event);
     if (!enabled) return;
     final at = now();
     final sheet = _sheet;

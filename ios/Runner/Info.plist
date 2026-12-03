@@ -25,9 +25,9 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>For voice messages and calls.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>For video in calls, and to scan your phone's pairing code.</string>
+	<string>For video in calls.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To find your Android phone on this network and talk to it directly.</string>
+	<string>To reach friends and your own devices on the same Wi-Fi directly, without going through the internet.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_ghostmsg._tcp</string>

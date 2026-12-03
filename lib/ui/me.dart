@@ -27,6 +27,7 @@ import 'profile.dart';
 import 'settings.dart';
 import '../kit/semantic_colors.dart';
 import '../l10n/words.dart';
+import '../store_build.dart';
 
 Widget _icon(LucideIcon icon) => AppIcon(icon, size: 18);
 
@@ -150,7 +151,10 @@ class _WakeState extends State<_Wake> {
 String meSummary(SettingsModel m) {
   final me = Me.instance;
   final have = [if (me.number != null) 'Number verified', for (final n in networks) if (me.links.containsKey(n.id)) n.name];
-  return have.isEmpty ? 'Link your accounts' : have.join(', ');
+  if (have.isNotEmpty) return have.join(', ');
+  // Where nothing can be linked (the App Store build, with a relay that signs in to none), the username.
+  final username = me.username;
+  return _linkable.isEmpty && username != null ? '@$username' : 'Link your accounts';
 }
 
 /// The line under Friends joining in Settings' list: who is new, else how many handles are watched and how many came.
@@ -200,19 +204,20 @@ List<Widget> mePane(BuildContext context, SettingsModel m) {
       title: 'You',
       children: [
         _NumberRow(own: m.ownNumber),
-        SettingRow(icon: _icon(Lucide.keyRound), label: 'Encryption key', value: Text(m.myKey ?? 'Made when first used')),
+        // Encrypted texts' key, which the App Store build has no texts for (lib/store_build.dart).
+        if (!StoreBuild.on) SettingRow(icon: _icon(Lucide.keyRound), label: 'Encryption key', value: Text(m.myKey ?? 'Made when first used')),
       ],
     ),
     if (Sms.followsPhone)
       SettingsCallout(child: Text(me.ready ? 'Accounts are linked on your phone. Your number can be verified from here: the code is texted to your phone.' : me.phoneSaid ?? 'Asking your phone…'))
     else if (!me.ready)
       SettingsCallout(child: Text(me.reachable ? 'Asking the relay server…' : 'Linking an account needs the relay server, which isn\'t connected right now (Settings › Routes).')),
-    PaneSection(
+    if (_linkable.isNotEmpty) PaneSection(
       title: 'Linked accounts',
       description: const Tr('Show that an account is yours. Friends who asked to hear about that account are then told you\'re on Uplink, if you turn that on below.'),
-      children: [for (final n in networks) _LinkRow(network: n)],
+      children: [for (final n in _linkable) _LinkRow(network: n)],
     ),
-    PaneSection(
+    if (_linkable.isNotEmpty) PaneSection(
       title: 'Being found',
       footer: const Tr(
           'Off, nobody is told anything. On, someone who already knows one of your linked handles, and asked to hear about it, is told that it is on Uplink. They are not given your number, your name or your other accounts, and nobody is told about your number, verified or not. The relay server keeps a scrambled form of each linked handle, never the handle itself.'),
@@ -491,6 +496,13 @@ class _NumberScreenState extends State<NumberScreen> {
     );
   }
 }
+
+/// The networks listed under Linked accounts. The App Store build lists only what can be linked now, or is linked: no
+/// "Coming soon" and none the relay can't sign in to yet, which App Review reads as features that don't work (2.1).
+List<Network> get _linkable => [
+      for (final n in networks)
+        if (!StoreBuild.on || Me.instance.links[n.id] != null || (!n.soon && (!n.signIn || Me.instance.ways[n.id] == 'signin'))) n,
+    ];
 
 /// One network on the Me page: linked with its handle, or how it is linked.
 class _LinkRow extends StatelessWidget implements PaneRow {

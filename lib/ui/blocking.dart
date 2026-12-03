@@ -56,6 +56,33 @@ class BlockTarget {
 Choice blockChoice(BuildContext context, BlockTarget who, {required bool blocked, VoidCallback? done}) =>
     Choice(blocked ? 'Unblock' : 'Block', Lucide.ban, () => blocked ? confirmUnblock(context, who, done: done) : confirmBlock(context, who, done: done), danger: !blocked);
 
+/// Asks, then blocks the Uplink person [id] (Buddies.block): no longer friends, and their requests and messages to this
+/// person dropped. From their card and from the conversation with them (App Review 1.2: blocking someone abusive is
+/// one step, with no report first).
+Future<void> askBlockGhost(BuildContext context, {required String id, String username = '', String name = '', String key = ''}) => showChoices(
+      context,
+      title: 'Block {name}? You stop being friends, and their friend requests and messages to you are dropped. Unblock them in Settings › Blocked.'.tf({'name': username.isNotEmpty ? '@$username' : name}),
+      choices: [
+        Choice('Block', Lucide.ban, () async {
+          await Buddies.instance.block(id, username: username, key: key);
+          if (context.mounted) toast(context, 'Blocked');
+        }, danger: true),
+      ],
+    );
+
+/// Asks, then unblocks the Uplink person [b] (Buddies.unblock): from Settings › Blocked, and from the conversation
+/// with them.
+Future<void> askUnblockGhost(BuildContext context, Buddy b) => showChoices(context, title: 'Unblock ${b.username.isEmpty ? b.shown : '@${b.username}'}? They can ask to be friends again.', choices: [
+      Choice('Unblock', Lucide.check, () async {
+        try {
+          await Buddies.instance.unblock(b);
+          if (context.mounted) toast(context, 'Unblocked');
+        } catch (e) {
+          if (context.mounted) toast(context, 'Couldn\'t unblock: $e', tone: GlacierToastTone.danger);
+        }
+      }),
+    ]);
+
 /// Asks, then blocks [who] and archives the chat with them.
 void confirmBlock(BuildContext context, BlockTarget who, {VoidCallback? done}) {
   showChoices(context, title: 'Block ${who.name}? ${who.does}', choices: [
@@ -141,16 +168,7 @@ class _BlockedListState extends State<BlockedList> {
                     icon: Avatar(people: [Person(address: '@${b.username}', name: b.shown)], size: 30),
                     label: b.username.isEmpty ? b.shown : '@${b.username}',
                     pressIsMenu: true,
-                    onPress: () => showChoices(context, title: 'Unblock ${b.username.isEmpty ? b.shown : '@${b.username}'}? They can ask to be friends again.', choices: [
-                      Choice('Unblock', Lucide.check, () async {
-                        try {
-                          await Buddies.instance.unblock(b);
-                          if (context.mounted) toast(context, 'Unblocked');
-                        } catch (e) {
-                          if (context.mounted) toast(context, 'Couldn\'t unblock: $e', tone: GlacierToastTone.danger);
-                        }
-                      }),
-                    ]),
+                    onPress: () => askUnblockGhost(context, b),
                   ),
               ],
               null,
@@ -175,7 +193,11 @@ class _BlockedListState extends State<BlockedList> {
                 null,
               ),
         ];
-        const intro = Tr('Blocked where they are: a number on your phone, a Telegram or Signal person on that network itself, so it holds in their apps too. Block someone with a long press on their name in a chat; an Uplink person when you report them.');
+        // With no texts and no other networks here (an iPhone or a computer of its own, the App Store build), only Uplink
+        // people can be blocked: the intro says so, and where.
+        final intro = Sms.standalone && Inbox.instance.networks.isEmpty
+            ? const Tr('Uplink people you\'ve blocked: you aren\'t friends, and their friend requests and messages to you are dropped. Block someone from the settings of your conversation with them, or from their card.')
+            : const Tr('Blocked where they are: a number on your phone, a Telegram or Signal person on that network itself, so it holds in their apps too. Block someone with a long press on their name in a chat; an Uplink person when you report them.');
         if (groups.isEmpty) {
           return PaneSection(
             title: 'Blocked',

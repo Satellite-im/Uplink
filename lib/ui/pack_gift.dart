@@ -17,6 +17,7 @@ import '../l10n/words.dart';
 import '../me/cosmetics.dart';
 import '../me/me.dart';
 import 'common.dart';
+import '../store_build.dart';
 
 /// The choice kept once a pack's gift was said, so it is said once on each device.
 String packGiftSeenKey(CosmeticPack pack) => 'pack_gift_${pack.badge}';
@@ -26,7 +27,9 @@ bool _showing = false;
 /// Says each pack this person holds and hasn't been told of yet, one after another; [customize] opens where the pack
 /// is put on (Profile › Look). Nothing where they hold none, or were told of all of them.
 Future<void> showPackGiftsIfDue(BuildContext context, {required VoidCallback customize}) async {
-  if (_showing) return;
+  // Not in the App Store build (lib/store_build.dart): the Alpha pack's thanks "for testing Uplink early" reads as a
+  // test version there (App Review 2.2). What the pack gives is worn all the same.
+  if (_showing || StoreBuild.on) return;
   final app = AppState.of(context);
   final due = [for (final p in CosmeticPack.of(Me.instance.packs)) if (!app.flag(packGiftSeenKey(p), fallback: false)) p];
   if (due.isEmpty) return;

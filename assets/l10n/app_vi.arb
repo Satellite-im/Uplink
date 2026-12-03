@@ -2083,5 +2083,21 @@
   "wef5fc147": "Một vòng thiên hà quanh ảnh của bạn.",
   "w539461e4": "Trò chuyện hòa trộn với:",
   "wbde06ffc": "{n} vòng kết nối khác",
-  "w11994a41": "Các vòng kết nối khác trong lần hòa trộn này"
+  "w11994a41": "Các vòng kết nối khác trong lần hòa trộn này",
+  "w0498d7af": "Xóa tài khoản của tôi",
+  "w190e562e": "Xóa tài khoản của bạn",
+  "w318e6b7c": "Khỏi máy chủ của Uplink và thiết bị này, vĩnh viễn",
+  "w37cb16ff": "Chính sách quyền riêng tư",
+  "w3b54c1c8": "Khi tiếp tục, bạn đồng ý với điều khoản sử dụng của Uplink, không cho phép nội dung phản cảm hay lạm dụng bất kỳ ai, và với chính sách quyền riêng tư của Uplink.",
+  "w953dc886": "Điều khoản sử dụng",
+  "w9c58b842": "Xóa tài khoản của bạn? Tên người dùng của bạn sẽ được từ bỏ, tài khoản và bản sao lưu của bạn sẽ bị xóa khỏi máy chủ của Uplink, và mọi thứ của tài khoản trên thiết bị này sẽ mất: các cuộc trò chuyện, bạn bè, vòng kết nối và khóa của bạn. Tin nhắn bạn đã gửi vẫn ở lại với những người nhận. Không thể hoàn tác.",
+  "wabd408c0": "Những gì được niêm phong, những gì máy chủ thấy, và cách báo cáo và chặn, tại gogho.st/docs/privacy.",
+  "wbdb45ab5": "Chặn {name}? Hai bạn không còn là bạn bè, và lời mời kết bạn cùng tin nhắn của họ gửi bạn sẽ bị bỏ. Bỏ chặn trong Cài đặt › Đã chặn.",
+  "wfc9ac87d": "Những gì bạn đồng ý khi dùng Uplink, tại gogho.st/docs/terms.",
+  "w3fedc0d3": "Thôi làm bạn với {name}?",
+  "w58c1d936": "Những gì bạn viết cho {name} đi qua internet, được niêm phong đầu cuối. Chạm để thôi làm bạn.",
+  "w0e845dca": "Những người trên Uplink bạn đã chặn: các bạn không còn là bạn bè, và lời mời kết bạn cùng tin nhắn họ gửi cho bạn bị bỏ đi. Chặn ai đó từ phần cài đặt cuộc trò chuyện với họ, hoặc từ thẻ của họ.",
+  "w8c2463d6": "Bạn đã chặn {name}: lời mời kết bạn cùng tin nhắn của họ gửi bạn sẽ bị bỏ.",
+  "wae404507": "Giúp chúng tôi cải thiện Uplink",
+  "wea028008": "Hiện hoặc ẩn danh sách"
 }

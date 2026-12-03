@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
 import '../kept_lists.dart';
+import '../store_build.dart';
 import 'account_helper.dart';
 import 'bluesky.dart';
 import 'google_chat.dart';
@@ -849,7 +850,10 @@ class Inbox {
   // device as the networks start ([start]); its source stays in sidecar/linkedin, carried by no build.
   // None in a browser (lib/web): each needs a helper program, a library in C or sockets of its own, which a page
   // hasn't, and four of them could not even be made there (dart:io's HttpClient throws as it is constructed).
-  static Inbox get instance => _instance ??= Inbox._(kIsWeb ? const [] : [
+  // None in the App Store build either (lib/store_build.dart; docs/app-store.md): most sign in as the network's own
+  // website or app does, which those networks forbid, and the rest need a helper program or a library the iPhone
+  // build doesn't carry. Uplink's own chats, groups, circles and calls are the App Store app.
+  static Inbox get instance => _instance ??= Inbox._(kIsWeb || StoreBuild.on ? const [] : [
         Telegram(),
         Bluesky(soon: true),
         Mastodon(soon: true),

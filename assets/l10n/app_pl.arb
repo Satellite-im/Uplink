@@ -2083,5 +2083,21 @@
   "wef5fc147": "Galaktyczny pierścień wokół twojego zdjęcia.",
   "w539461e4": "Czat mieszanki z:",
   "wbde06ffc": "jeszcze {n}",
-  "w11994a41": "Pozostałe kręgi w tej mieszance"
+  "w11994a41": "Pozostałe kręgi w tej mieszance",
+  "w0498d7af": "Usuń moje konto",
+  "w190e562e": "Usuń swoje konto",
+  "w318e6b7c": "Z serwera Uplink i tego urządzenia, na dobre",
+  "w37cb16ff": "Polityka prywatności",
+  "w3b54c1c8": "Kontynuując, akceptujesz warunki korzystania z Uplink, które nie dopuszczają niestosownych treści ani znęcania się nad nikim, oraz jego politykę prywatności.",
+  "w953dc886": "Warunki korzystania",
+  "w9c58b842": "Usunąć swoje konto? Twoja nazwa użytkownika zostanie zwolniona, konto i jego kopia zapasowa zostaną usunięte z serwera Uplink, a wszystko z nim związane na tym urządzeniu zniknie: Twoje rozmowy, znajomi, kręgi i klucze. Wysłane przez Ciebie wiadomości zostają u osób, do których je wysłano. Tego nie można cofnąć.",
+  "wabd408c0": "Co jest zapieczętowane, co widzi serwer i jak zgłaszać i blokować, na gogho.st/docs/privacy.",
+  "wbdb45ab5": "Zablokować {name}? Przestajecie być znajomymi, a zaproszenia i wiadomości od tej osoby do Ciebie są odrzucane. Możesz ją odblokować w Ustawienia › Zablokowany.",
+  "wfc9ac87d": "Na co się zgadzasz, korzystając z Uplink, na gogho.st/docs/terms.",
+  "w3fedc0d3": "Przestać być znajomymi z {name}?",
+  "w58c1d936": "To, co piszesz do {name}, idzie przez internet, zapieczętowane od końca do końca. Stuknij, aby przestać być znajomymi.",
+  "w0e845dca": "Osoby z Uplink, które zablokowano: nie jesteście znajomymi, a ich zaproszenia i wiadomości do Ciebie są odrzucane. Zablokuj kogoś w ustawieniach rozmowy z tą osobą albo na jej karcie.",
+  "w8c2463d6": "Zablokowano {name}: zaproszenia i wiadomości od tej osoby do Ciebie są odrzucane.",
+  "wae404507": "Pomóż nam ulepszyć Uplink",
+  "wea028008": "Pokaż lub ukryj listę"
 }
