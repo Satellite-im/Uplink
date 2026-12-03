@@ -253,6 +253,9 @@ class _Look extends StatelessWidget {
   final Cosmetic piece;
   final bool large;
 
+  /// The id [piece] is drawn as: as you wear it once it's yours ([Me.wornIdOf]), whole ([Cosmetic.shownId]) till then.
+  static String idOf(Cosmetic piece) => piece.openTo(Me.instance.held) ? Me.instance.wornIdOf(piece) : piece.shownId;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -294,7 +297,7 @@ class _Look extends StatelessWidget {
           return Center(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: t.space(1)),
-              child: FittedBox(fit: BoxFit.scaleDown, child: NameTag(name, id: c.id, style: pageText(t, large ? t.fontSize('xl') : t.fontSize('md'), weight: 'bold'))),
+              child: FittedBox(fit: BoxFit.scaleDown, child: NameTag(name, id: idOf(c), style: pageText(t, large ? t.fontSize('xl') : t.fontSize('md'), weight: 'bold'))),
             ),
           );
         default:
@@ -313,12 +316,61 @@ class _Look extends StatelessWidget {
   }
 }
 
-/// What a piece's button says and does for this person: Buy, Put on once it's theirs, or Worn.
-({String label, bool worn, bool mine}) _stateOf(Cosmetic c) {
+/// What a piece's button says and does for this person: Buy, Put on once it's theirs, Level up while it's worn and
+/// has a level they haven't bought, or Worn; with the level they have of it (0 for none) and the next one's.
+({String label, bool worn, bool mine, int level, int? next}) _stateOf(Cosmetic c) {
   final me = Me.instance;
   final mine = c.openTo(me.held);
-  final worn = me.cosmetics.of(c.kind) == c.id;
-  return (label: worn ? 'Worn'.t : (mine ? 'Put on'.t : 'Buy'.t), worn: worn, mine: mine);
+  final worn = c.isWorn(me.cosmetics.of(c.kind));
+  final level = c.levelIn(me.held);
+  final next = mine && c.levels.isNotEmpty && level < c.topLevel ? level + 1 : null;
+  return (label: worn ? (next != null ? 'Level up'.t : 'Worn'.t) : (mine ? 'Put on'.t : 'Buy'.t), worn: worn, mine: mine, level: level, next: next);
+}
+
+/// What level [n] of [c] adds to it, for whoever levels it up; null where nothing is said of it.
+String? levelAdds(Cosmetic c, int n) => c.id != 'galaxy'
+    ? null
+    : switch (n) {
+        1 => 'The galaxy plate in its frame.'.t,
+        2 => 'Adds silver rails along its top and foot.'.t,
+        3 => 'Adds the orb at its end.'.t,
+        4 => 'Adds the wings.'.t,
+        5 => 'Adds stars sparkling round it.'.t,
+        _ => null,
+      };
+
+/// Takes [c], which is theirs, up a level (asked first where [ask]): the relay takes that level's price and keeps it as
+/// theirs. Worn, it is worn at the new level at once. Says how it went.
+Future<void> levelUp(BuildContext context, Cosmetic c, {bool ask = true}) async {
+  final me = Me.instance;
+  final level = c.levelIn(me.held);
+  final price = c.priceOfLevel(level);
+  if (level < 1 || price == null) return;
+  if (me.souls < price) {
+    toast(context, 'You need {n} more Stardust for that.'.tf({'n': soulsCount(price - me.souls)}));
+    return;
+  }
+  if (ask) {
+    var sure = false;
+    await showChoices(
+      context,
+      title: 'Take {name} to level {n} for {price} Stardust?'.tf({'name': c.label, 'n': '${level + 1}', 'price': soulsCount(price)}),
+      choices: [
+        Choice('Level up'.t, Lucide.sparkles, () => sure = true),
+        Choice('Not now'.t, Lucide.x, () {}),
+      ],
+    );
+    if (!sure || !context.mounted) return;
+  }
+  try {
+    await me.buy(c.levelItem(level + 1));
+    if (c.isWorn(me.cosmetics.of(c.kind))) wear(me.cosmetics.withKind(c.kind, me.wornIdOf(c)));
+    if (context.mounted) toast(context, '{name} is level {n} now.'.tf({'name': c.label, 'n': '${level + 1}'}));
+  } on MeError catch (e) {
+    if (context.mounted) toast(context, e.message, tone: GlacierToastTone.danger);
+  } catch (_) {
+    if (context.mounted) toast(context, 'The shop couldn\'t sell that just now.'.t, tone: GlacierToastTone.danger);
+  }
 }
 
 /// Buys [c] (asked first where [ask]): the relay takes its price and keeps it as theirs. Says how it went.
@@ -371,11 +423,17 @@ Future<void> _open(BuildContext context, Cosmetic c) {
         Text(c.label, style: pageText(t, t.fontSize('xl'), weight: 'bold', color: t.color('app-ink'))),
         SizedBox(height: t.space(1)),
         Text(kind.$4, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'), height: 1.4)),
+        if (c.levels.isNotEmpty) ...[
+          SizedBox(height: t.space(3)),
+          _Levels(piece: c),
+        ],
       ]),
     ),
     choices: [
       if (!s.mine) Choice('Buy for {price} Stardust'.tf({'price': soulsCount(c.price ?? 0)}), Lucide.sparkles, () => _buy(context, c, ask: false)),
-      if (s.mine && !s.worn) Choice('Put on'.t, Lucide.check, () => wear(Me.instance.cosmetics.withKind(c.kind, c.id))),
+      if (s.mine && !s.worn) Choice('Put on'.t, Lucide.check, () => wear(Me.instance.cosmetics.withKind(c.kind, Me.instance.wornIdOf(c)))),
+      if (s.next case final n?)
+        Choice('Level up to {n} for {price} Stardust'.tf({'n': '$n', 'price': soulsCount(c.priceOfLevel(s.level) ?? 0)}), Lucide.chevronsUp, () => levelUp(context, c, ask: false)),
       Choice(s.worn ? 'Close'.t : 'Not now'.t, Lucide.x, () {}),
     ],
   );
@@ -397,11 +455,11 @@ class _ShopCardState extends State<_ShopCard> {
   Future<void> _press() async {
     final c = widget.piece;
     final s = _stateOf(c);
-    if (s.worn) return;
-    if (s.mine) return wear(Me.instance.cosmetics.withKind(c.kind, c.id));
+    if (s.worn && s.next == null) return;
+    if (s.mine && !s.worn) return wear(Me.instance.cosmetics.withKind(c.kind, Me.instance.wornIdOf(c)));
     setState(() => _busy = true);
     try {
-      await _buy(context, c);
+      await (s.mine ? levelUp(context, c) : _buy(context, c));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -413,11 +471,13 @@ class _ShopCardState extends State<_ShopCard> {
     final c = widget.piece;
     final key = _keyOf(c);
     final s = _stateOf(c);
-    final action = s.worn || _busy ? null : _press;
+    final action = (s.worn && s.next == null) || _busy ? null : _press;
+    // The price shown: the piece's till it's theirs, then while worn the next level's.
+    final price = !s.mine ? c.price : (s.worn && s.next != null ? c.priceOfLevel(s.level) : null);
     return GlacierPressable(
       key: ValueKey('shop-item-$key'),
       onPressed: () => _open(context, c),
-      semanticLabel: '${c.label}, ${s.mine ? 'Yours'.t : '${soulsCount(c.price ?? 0)} ${'Stardust'.t}'}',
+      semanticLabel: '${c.label}, ${s.mine ? 'Yours'.t : '${soulsCount(c.price ?? 0)} ${'Stardust'.t}'}${s.mine && c.levels.isNotEmpty ? ', ${'Level {n}'.tf({'n': '${s.level}'})}' : ''}',
       builder: (context, state) => Container(
         padding: EdgeInsets.all(t.space(2)),
         decoration: BoxDecoration(
@@ -441,6 +501,17 @@ class _ShopCardState extends State<_ShopCard> {
                       child: Text((s.worn ? 'Worn' : 'Yours').t, style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-paper'))),
                     ),
                   ),
+                if (s.mine && c.levels.isNotEmpty)
+                  PositionedDirectional(
+                    key: ValueKey('shop-level-$key'),
+                    top: t.space(1),
+                    start: t.space(1),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: 2),
+                      decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('full'))),
+                      child: Text('Level {n}'.tf({'n': '${s.level}'}), style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-ink'))),
+                    ),
+                  ),
               ]),
             ),
           ),
@@ -453,10 +524,10 @@ class _ShopCardState extends State<_ShopCard> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: t.space(1)),
             child: Row(children: [
-              if (!s.mine && c.price != null) ...[
+              if (price != null) ...[
                 const SoulFlame(size: 13),
                 const SizedBox(width: 3),
-                Text(soulsCount(c.price!), key: ValueKey('shop-price-$key'), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
+                Text(soulsCount(price), key: ValueKey('shop-price-$key'), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
               ],
               const Spacer(),
               GlacierPressable(
@@ -534,5 +605,51 @@ class _Featured extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// A piece's levels, one under another (Matt, 2026-12-02: "have them start at level 1 where it's just the galaxy
+/// frame, then level 2 gets the top and bottom silver bits, level 3 gets the dot and level 4 gets the wings, level 5
+/// gets the additional star sparkles, have the badge cost additional stardust to level up"): each drawn with your name
+/// as it would be at that level, what it adds, and its price, or a tick where it's yours.
+class _Levels extends StatelessWidget {
+  const _Levels({required this.piece});
+  final Cosmetic piece;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final me = Me.instance;
+    final c = piece;
+    final level = c.levelIn(me.held);
+    final picked = level > 0 ? me.choicesFor(c) : [for (final ch in c.choices) ch.options.first.$1];
+    final name = me.shownName.isEmpty ? c.label : me.shownName;
+    return Column(key: ValueKey('shop-levels-${c.id}'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var n = 1; n <= c.topLevel; n++)
+        Padding(
+          padding: EdgeInsets.only(bottom: t.space(2)),
+          child: Row(children: [
+            SizedBox(
+              width: t.lenOf('7rem'),
+              height: t.lenOf('2.25rem'),
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, id: c.wornId(level: n, picked: picked), style: pageText(t, t.fontSize('sm'), weight: 'bold'))),
+            ),
+            SizedBox(width: t.space(3)),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Level {n}'.tf({'n': '$n'}), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
+                if (levelAdds(c, n) case final adds?) Text(adds, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-2'))),
+              ]),
+            ),
+            if (n <= level)
+              AppIcon(Lucide.check, size: 16, color: t.color('app-ink-2'))
+            else ...[
+              const SoulFlame(size: 13),
+              const SizedBox(width: 3),
+              Text(soulsCount((n == 1 ? c.price : c.priceOfLevel(n - 1)) ?? 0), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
+            ],
+          ]),
+        ),
+    ]);
   }
 }

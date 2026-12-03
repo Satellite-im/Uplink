@@ -33,6 +33,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The Galaxy nameplate, with levels** (0.13.1, 2026-12-02; Matt: "Also we should only have the bracket squiggle and
+  this new nameplate not 60 of them", "The plate should also show in spaces chats"). Designed in the Nameplate Builder
+  artifact (tool/nameplates/site, frames by tool/nameplates/render_test.dart). `galaxyNameplateOf` in
+  lib/ui/name_tag_galaxy.dart reads a worn id `galaxy-<level>-<wings>-<frame>`; the panel is shaders/plates/plate.frag.
+  A `Cosmetic` may have `levels` (each bought in turn as `np:galaxy-<n>`, the relay's `_before` refusing one out of
+  order) and `choices` (wings from level 3, frame), kept per piece by `Me.choicesFor`; `Me.wornIdOf` is the id worn.
+  `LevelPanel` in lib/ui/cosmetics_picker.dart and `_Levels` in lib/ui/shop_page.dart show and buy the levels. The
+  other sixty plates are `retired`: not in the shop, not priced by the relay's `itemPrices`, still drawn for those who
+  hold them. `FlatLine.nameplate` and the bubble header in lib/ui/hangout_screen.dart draw the sender's plate (from
+  `room.present`) over their messages. Every plate's motion repeats in `plateLoop` (10 s).
+
 - **Your look, beside the profile** (0.13.0, 2026-12-02; Matt: "update the profile page editing to include an aside
   to change things like the frames and nameplates and other profile decorations without having to go to the store").
   `LookAside` in lib/ui/cosmetics_picker.dart, opened by `ProfileScreen` as it opens (`openLookAside`) in the shell's

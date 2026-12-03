@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.0+228
+version: 0.13.1+229
 
 environment:
   sdk: ^3.11.0
@@ -56,6 +56,8 @@ flutter:
   # GPU shaders (FragmentProgram): the Ion Thruster name effect (lib/ui/ion_name.dart).
   shaders:
     - shaders/ion_name.frag
+    # The nameplates' moving panels (lib/ui/name_tag_inline.dart), every effect in one.
+    - shaders/plates/plate.frag
     # The gift name effects (lib/ui/shader_name.dart), one each.
     - shaders/names/prism.frag
     - shaders/names/embers.frag

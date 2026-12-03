@@ -89,6 +89,7 @@ import '../me/cosmetics.dart' show Cosmetics;
 import '../me/me.dart' show Me;
 import '../me/pictures.dart';
 import 'cosmetics_ui.dart' show DressedFace;
+import 'name_tags.dart' show NameTag, nameplateStyle;
 import 'mention_field.dart';
 import 'poll_card.dart';
 import 'verified_badge.dart';
@@ -1842,7 +1843,15 @@ class _Message extends StatelessWidget {
             Padding(
               padding: EdgeInsetsDirectional.only(start: faceGap + t.space(3), bottom: 2),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(child: _toPerson(Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: _claude ? claudeClay : (spaceNameInk(t, room, m.from) ?? t.color('app-accent')))))),
+                // On their nameplate where they wear one, as in the members list (Matt, 2026-12-02: "The plate should
+                // also show in spaces chats").
+                Flexible(
+                  child: _toPerson(switch (_claude ? '' : (room.present[m.from]?.cosmetics.nameplate ?? '')) {
+                    final plate when plate.isNotEmpty && nameplateStyle(plate) != null =>
+                      FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, key: ValueKey('space-plate-${m.id}'), id: plate, style: pageText(t, t.fontSize('sm'), weight: 'semibold'))),
+                    _ => Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: _claude ? claudeClay : (spaceNameInk(t, room, m.from) ?? t.color('app-accent')))),
+                  }),
+                ),
                 if (_claude) const ClaudeTag(small: true) else VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: 12),
                 // In a blend, the circle they write from (lib/circles/blend.dart).
                 if (_tag case final tag?) ...[SizedBox(width: t.space(1)), CircleTagChip(tag: tag, small: true)],
@@ -1919,6 +1928,7 @@ extension on _Message {
     return FlatLine(
       name: name,
       nameEffect: mine ? Me.instance.cosmetics.name : (room.present[m.from]?.cosmetics.name ?? ''),
+      nameplate: _claude ? '' : (mine ? Me.instance.cosmetics.nameplate : (room.present[m.from]?.cosmetics.nameplate ?? '')),
       at: DateTime.fromMillisecondsSinceEpoch(m.at),
       first: first,
       face: (size) => _claude ? ClaudeFace(size: size) : ChatFace(room: room, id: m.from, name: name, size: size),

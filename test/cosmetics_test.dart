@@ -297,5 +297,38 @@ void main() {
       await h.shoot(tester, const CosmeticPickerScreen(kind: CosmeticKind.name), 'cosmetics-picker-name');
       await tester.pump(const Duration(seconds: 1));
     });
+
+    // Matt, 2026-12-02: the Galaxy plate's wings and frame chosen by whoever wears it, its parts coming level by level.
+    testWidgets('the Galaxy plate worn: its level, Level up, and its wings (from level 3) and frame chosen and worn at once', (tester) async {
+      final h = await SpaceHarness.load(tester);
+      final store = MemoryMeStore()..set('me_username', 'me')..set('me_display', 'Matt');
+      await tester.runAsync(() => Me.instance.start(store, ValueNotifier(0), () => null));
+      addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
+      addTearDown(() => Me.instance.asking = null);
+      var owned = <String>['np:galaxy', 'np:galaxy-2'];
+      Me.instance.asking = (what) async => {'dir': 'shop-buy', 'ok': true, 'item': what['item'], 'n': 0, 'owned': owned};
+      await Me.instance.buy('np:galaxy-2');
+      await h.shoot(tester, const CosmeticPickerScreen(kind: CosmeticKind.nameplate), 'cosmetics-picker-galaxy');
+      expect(find.byKey(const ValueKey('level-panel-galaxy')), findsNothing, reason: 'not worn yet');
+      await tester.tap(find.byKey(const ValueKey('piece-galaxy')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Me.instance.cosmetics.nameplate, 'galaxy-2-prismatic-uplink', reason: 'worn at the level it has');
+      expect(find.byKey(const ValueKey('level-panel-galaxy')), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('level-of-galaxy'))).data, 'Level 2 of 5');
+      expect(find.byKey(const ValueKey('choice-galaxy-wings-moonfae')), findsNothing, reason: 'no wings to choose before level 3');
+      await tester.tap(find.byKey(const ValueKey('choice-galaxy-frame-filigree')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Me.instance.cosmetics.nameplate, 'galaxy-2-prismatic-filigree');
+      expect(store.kept['me_choice_galaxy'], 'prismatic,filigree', reason: 'kept');
+      // Level 3: the wings to choose too.
+      owned = ['np:galaxy', 'np:galaxy-2', 'np:galaxy-3'];
+      await Me.instance.buy('np:galaxy-3');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('choice-galaxy-wings-moonfae')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Me.instance.cosmetics.nameplate, 'galaxy-3-moonfae-filigree');
+      await h.again(tester, 'cosmetics-picker-galaxy-worn');
+      await tester.pump(const Duration(seconds: 1));
+    });
   });
 }

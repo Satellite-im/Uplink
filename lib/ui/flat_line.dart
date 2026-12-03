@@ -21,6 +21,7 @@ import 'common.dart' show clock;
 import 'cosmetics_ui.dart' show NameEffectText;
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'dialup/parts.dart' show DialupFace;
+import 'name_tags.dart' show NameTag, nameplateStyle;
 import 'plugin_note_card.dart' show NoteWords;
 import 'reaction_stickers.dart' show ReactionChips;
 import '../l10n/words.dart';
@@ -37,6 +38,7 @@ class FlatLine extends StatelessWidget {
     required this.body,
     this.nameInk,
     this.nameEffect = '',
+    this.nameplate = '',
     this.badge,
     this.mentionsMe = false,
     this.onMenu,
@@ -67,6 +69,10 @@ class FlatLine extends StatelessWidget {
 
   /// The name effect its sender wears (lib/me/cosmetics.dart), drawn in the name's letters; none where empty.
   final String nameEffect;
+
+  /// The nameplate its sender wears (lib/ui/name_tags.dart), drawn behind the name in place of its name effect, as in
+  /// the members list (Matt, 2026-12-02: "The plate should also show in spaces chats"); none where empty or unknown.
+  final String nameplate;
 
   /// A mark after the name, at a size that stands on the name's line.
   final Widget Function(double size)? badge;
@@ -144,7 +150,11 @@ class FlatLine extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(bottom: 2),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                    Flexible(child: _toPerson(NameEffectText(name, key: const ValueKey('flat-line-name'), id: nameEffect, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: nameInk ?? t.color('app-ink'))))),
+                    Flexible(
+                      child: _toPerson(nameplate.isNotEmpty && nameplateStyle(nameplate) != null
+                          ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, key: const ValueKey('flat-line-plate'), id: nameplate, style: pageText(t, t.fontSize('md'), weight: 'semibold')))
+                          : NameEffectText(name, key: const ValueKey('flat-line-name'), id: nameEffect, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: nameInk ?? t.color('app-ink')))),
+                    ),
                     if (badge != null) Baseline(baseline: 18, baselineType: TextBaseline.alphabetic, child: badge!(15)),
                     SizedBox(width: t.space(2)),
                     Text(clock(at), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),

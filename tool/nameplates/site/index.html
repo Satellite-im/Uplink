@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nameplate Picker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: a builder (the parts to choose, the plate they make drawn large and in a chat), then every plate the parts
+   make in a grid; each picture is the app's own drawing. */
+:root {
+  --bg: #f3f2f8;
+  --surface: #ffffff;
+  --ink: #17151f;
+  --muted: #68657c;
+  --line: #e2dfee;
+  --accent: #6442e8;
+  --accent-ink: #ffffff;
+  --picked: #e9e3ff;
+  --display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f0e15;
+    --surface: #1a1823;
+    --ink: #f2f0f9;
+    --muted: #a39fb8;
+    --line: #2c2939;
+    --accent: #a78fff;
+    --accent-ink: #14101f;
+    --picked: #2a2248;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f0e15;
+  --surface: #1a1823;
+  --ink: #f2f0f9;
+  --muted: #a39fb8;
+  --line: #2c2939;
+  --accent: #a78fff;
+  --accent-ink: #14101f;
+  --picked: #2a2248;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45; }
+header.top { padding: 28px 20px 8px; max-width: 1180px; margin: 0 auto; }
+h1 { font-family: var(--display); font-size: clamp(26px, 4vw, 38px); line-height: 1.05; margin: 0 0 8px; letter-spacing: -0.02em; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 62ch; }
+.status { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.status .live { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 500; }
+.pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.pulse.on { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .pulse.on { animation: none; } }
+.bar { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.bar-in { max-width: 1180px; margin: 0 auto; padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > span { color: var(--muted); font-size: 13px; margin-right: 2px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chip:focus-visible, .pick input:focus-visible + span, .name-chip:focus-visible, .copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note { max-width: 1180px; margin: 10px auto 0; padding: 0 20px; color: var(--muted); font-size: 13.5px; min-height: 1px; }
+.picked-row { max-width: 1180px; margin: 0 auto; padding: 12px 20px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.picked-row[hidden] { display: none; }
+.picked-row b { margin-right: 4px; }
+.name-chip { border: 0; background: var(--picked); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+.copy { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 16px 20px 64px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 372px)); gap: 16px; justify-content: center; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; scroll-margin-top: 90px; }
+.card.is-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.shot { overflow: hidden; border-radius: 10px; aspect-ratio: var(--w) / var(--h); background: #000; }
+.shot img { display: block; width: 100%; height: auto; max-width: 100%; }
+.close-up { display: block; width: 100%; height: auto; border-radius: 10px; background: #0c0c12; }
+body[data-view="dark"] .shot, body[data-view="light"] .shot { aspect-ratio: var(--w) / var(--half); }
+body[data-view="light"] .shot img { transform: translateY(-50%); }
+.meta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.meta h2 { font-family: var(--display); font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+.tier { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.new { font-size: 11.5px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 6px; padding: 1px 6px; }
+.fit { color: var(--muted); font-size: 13px; margin: 0; font-variant-numeric: tabular-nums; }
+.pick { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-weight: 600; cursor: pointer; margin-top: auto; }
+.pick input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.card.is-picked .pick { background: var(--picked); border-color: transparent; }
+.pick.busy { opacity: 0.6; }
+.empty { color: var(--muted); padding: 40px 0; text-align: center; }
+.builder { max-width: 1180px; margin: 0 auto; padding: 16px 20px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .builder { grid-template-columns: 1fr; } }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage.is-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.stage h2 { font-family: var(--display); font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+.stage .shot { max-width: 520px; }
+.options { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
+.opt h3 { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 7px; }
+.opt .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.section { max-width: 1180px; margin: 28px auto 0; padding: 0 20px; }
+.section h2 { font-family: var(--display); font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+.card .open { border: 0; padding: 0; background: none; display: block; width: 100%; border-radius: 10px; }
+.card .open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.is-current { border-color: var(--ink); }
+.chip:disabled { cursor: default; }
+.locked { color: var(--muted); font-size: 13px; align-self: center; }
+.levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.level-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px; text-align: left; color: var(--ink); font: inherit; display: flex; flex-direction: column; gap: 3px; }
+.level-btn[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.level-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.level-btn img { width: 100%; height: 46px; object-fit: contain; border-radius: 6px; background: #0c0c12; }
+.level-btn b { font-size: 13px; }
+.level-btn .price { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.level-btn .adds { font-size: 12px; color: var(--muted); line-height: 1.3; }
+@media (max-width: 720px) { .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body data-view="both">
+<header class="top">
+  <h1>Nameplate Builder</h1>
+  <p class="lede">The Galaxy plate, as the app sells it: 5,000 Stardust for level 1, the galaxy in its frame, then a level at a time for more Stardust, the silver rails at level 2, the orb at 3, the wings at 4 and the sparkling stars at 5. Whoever wears it picks the wings, Prismatic or Moonfae, and the frame, the Uplink frame or the filigree. At level 5 it moves: the wings beat and catch the light, the galaxy turns and the stars twinkle, in a ten-second loop that comes round without a jump. Every plate here is drawn by the app itself, large and then in a chat on the dark theme and the light.</p>
+  <div class="status">
+    <span id="count">Loading the plates</span>
+  </div>
+</header>
+<p class="note" id="note" role="status"></p>
+<section class="builder" aria-label="Build a plate">
+  <div class="stage" id="stage">
+    <h2 id="stage-name">Loading</h2>
+    <img class="close-up" id="stage-big" alt="" hidden>
+    <div class="shot" id="stage-shot" hidden><img id="stage-img" alt=""></div>
+    <label class="pick"><input type="checkbox" id="stage-pick" disabled><span>Save this one</span></label>
+    <div class="levels" id="levels" role="group" aria-label="Level"></div>
+  </div>
+  <div class="options" id="options"></div>
+</section>
+<div class="picked-row" id="picked-row" hidden></div>
+<div class="section"><h2>Every plate the choices make, at level 5</h2></div>
+<div class="bar">
+  <div class="bar-in">
+    <div class="group" role="group" aria-label="Show">
+      <span>Show</span>
+      <button class="chip" data-filter="all" aria-pressed="true" id="f-all">All</button>
+      <button class="chip" data-filter="picked" aria-pressed="false" id="f-picked">Saved</button>
+    </div>
+    <div class="group" role="group" aria-label="Theme shown">
+      <span>Theme</span>
+      <button class="chip" data-view="both" aria-pressed="true" id="v-both">Both</button>
+      <button class="chip" data-view="dark" aria-pressed="false" id="v-dark">Dark</button>
+      <button class="chip" data-view="light" aria-pressed="false" id="v-light">Light</button>
+    </div>
+  </div>
+</div>
+<main>
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>Nothing saved yet.</p>
+</main>
+<script>
+(function () {
+  var TOTAL = 4;
+  var STORE = 'builds';
+  // The parts, in the order they are offered; their keys are what plates.json gives each plate.
+  var PARTS = [
+    { key: 'wings', label: 'Wings', options: [['prismatic', 'Prismatic'], ['moonfae', 'Moonfae']] },
+    { key: 'background', label: 'Background', locked: true, options: [['galaxy', 'Galaxy']] },
+    { key: 'frame', label: 'Frame', options: [['uplink', 'Uplink'], ['filigree', 'Filigree']] }
+  ];
+  // The levels, as the app sells them (lib/me/cosmetics.dart, the catalog's galaxy): the price of each and what it adds.
+  var LEVELS = [
+    ['1', '5,000', 'The galaxy plate in its frame'],
+    ['2', '+1,000', 'Adds the silver rails'],
+    ['3', '+2,000', 'Adds the orb'],
+    ['4', '+3,000', 'Adds the wings'],
+    ['5', '+5,000', 'Adds the sparkling stars']
+  ];
+  var TOP = '5';
+  var sel = { wings: 'prismatic', background: 'galaxy', frame: 'uplink', level: TOP };
+  var plates = [], byParts = {}, known = {};
+  var picks = new Set(), busy = new Set();
+  var mode = 'loading', db = null, filter = 'all';
+  var grid = document.getElementById('grid');
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function note(text) { document.getElementById('note').textContent = text || ''; }
+  function keyOf(parts) { return parts.wings + '|' + parts.background + '|' + parts.frame + '|' + parts.level; }
+  function valid(parts) {
+    return parts && typeof parts === 'object' && PARTS.every(function (g) {
+      return g.options.some(function (o) { return o[0] === parts[g.key]; });
+    }) && LEVELS.some(function (l) { return l[0] === parts.level; });
+  }
+  function partsOf(q) { return { wings: q.parts.wings, background: q.parts.background, frame: q.parts.frame, level: q.parts.level }; }
+  function bigOf(p) { return typeof p.big === 'string' && /^img\/[a-z0-9.-]+\.(png|webp)$/.test(p.big) ? p.big : null; }
+
+  function buildLevels() {
+    var box = document.getElementById('levels');
+    LEVELS.forEach(function (l) {
+      var b = el('button', 'level-btn');
+      b.dataset.level = l[0];
+      b.setAttribute('aria-label', 'Level ' + l[0] + ', ' + l[1] + ' Stardust: ' + l[2]);
+      var img = el('img');
+      img.alt = '';
+      b.appendChild(img);
+      b.appendChild(el('b', null, 'Level ' + l[0]));
+      b.appendChild(el('span', 'price', l[1] + ' Stardust'));
+      b.appendChild(el('span', 'adds', l[2]));
+      b.addEventListener('click', function () { choose('level', l[0]); });
+      box.appendChild(b);
+    });
+  }
+  function current() { return byParts[keyOf(sel)] || null; }
+
+  function shotFor(p, holder, img) {
+    holder.style.setProperty('--w', p.w);
+    holder.style.setProperty('--h', p.h);
+    holder.style.setProperty('--half', p.h / 2);
+    img.src = p.img;
+    img.alt = p.name + ' nameplate on the dark theme and the light';
+    img.width = p.w; img.height = p.h;
+  }
+
+  function buildOptions() {
+    var box = document.getElementById('options');
+    PARTS.forEach(function (g) {
+      var opt = el('div', 'opt');
+      var h = el('h3', null, g.label);
+      h.id = 'opt-' + g.key;
+      opt.appendChild(h);
+      var row = el('div', 'row');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-labelledby', h.id);
+      g.options.forEach(function (o) {
+        var b = el('button', 'chip', o[1]);
+        b.dataset.part = g.key;
+        b.dataset.value = o[0];
+        if (g.locked) b.disabled = true;
+        else b.addEventListener('click', function () { choose(g.key, o[0]); });
+        row.appendChild(b);
+      });
+      if (g.locked) row.appendChild(el('span', 'locked', 'Locked'));
+      opt.appendChild(row);
+      box.appendChild(opt);
+    });
+  }
+
+  function choose(part, value) {
+    sel[part] = value;
+    try { localStorage.setItem('nameplate-build-choice', JSON.stringify(sel)); } catch (e) {}
+    sync();
+  }
+
+  function card(p) {
+    var c = el('article', 'card');
+    c.id = 'plate-' + p.id;
+    var open = el('button', 'open');
+    open.setAttribute('aria-label', 'Build ' + p.name);
+    open.addEventListener('click', function () {
+      sel = partsOf(p);
+      try { localStorage.setItem('nameplate-build-choice', JSON.stringify(sel)); } catch (e) {}
+      sync();
+      document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    if (bigOf(p)) {
+      var big = el('img', 'close-up');
+      big.src = p.big;
+      big.alt = p.name + ' nameplate, large';
+      big.loading = 'lazy';
+      big.width = p.bw; big.height = p.bh;
+      open.appendChild(big);
+    }
+    c.appendChild(open);
+    var shot = el('div', 'shot');
+    var img = el('img');
+    img.loading = 'lazy';
+    shotFor(p, shot, img);
+    shot.appendChild(img);
+    c.appendChild(shot);
+    var meta = el('div', 'meta');
+    meta.appendChild(el('h2', null, p.name));
+    if (p.id === 'galaxy-5-prismatic-uplink') meta.appendChild(el('span', 'tier', 'Yours'));
+    c.appendChild(meta);
+    var label = el('label', 'pick');
+    var box = el('input');
+    box.type = 'checkbox';
+    box.addEventListener('change', function () { toggle(p, box.checked); });
+    label.appendChild(box);
+    label.appendChild(el('span', null, 'Save this one'));
+    c.appendChild(label);
+    return c;
+  }
+
+  function sync() {
+    document.querySelectorAll('#options button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(sel[b.dataset.part] === b.dataset.value));
+    });
+    // Each level's picture with the wings and frame chosen; an image is changed only when it is another picture, so
+    // the moving one keeps playing.
+    document.querySelectorAll('#levels .level-btn').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(sel.level === b.dataset.level));
+      var q = byParts[keyOf({ wings: sel.wings, background: sel.background, frame: sel.frame, level: b.dataset.level })];
+      var img = b.querySelector('img'), src = q && bigOf(q);
+      if (src && img.getAttribute('src') !== src) img.src = src;
+      img.hidden = !src;
+    });
+    var p = current();
+    var stage = document.getElementById('stage'), stageBox = document.getElementById('stage-pick');
+    if (p) {
+      document.getElementById('stage-name').textContent = p.name;
+      var big = document.getElementById('stage-big');
+      if (bigOf(p)) {
+        if (big.getAttribute('src') !== p.big) big.src = p.big;
+        big.alt = p.name + ' nameplate, large'; big.width = p.bw; big.height = p.bh; big.hidden = false;
+      } else { big.hidden = true; }
+      var holder = document.getElementById('stage-shot');
+      shotFor(p, holder, document.getElementById('stage-img'));
+      holder.hidden = false;
+      stageBox.checked = picks.has(p.id);
+      stageBox.disabled = mode === 'loading' || busy.has(p.id);
+      stage.classList.toggle('is-picked', picks.has(p.id));
+    } else {
+      document.getElementById('stage-name').textContent = plates.length ? 'This one is still being drawn' : 'Loading';
+      stageBox.disabled = true;
+      stageBox.checked = false;
+      stage.classList.remove('is-picked');
+    }
+    var shown = 0;
+    plates.forEach(function (q) {
+      var c = document.getElementById('plate-' + q.id);
+      if (!c) return;
+      var on = picks.has(q.id);
+      var box = c.querySelector('input');
+      box.checked = on;
+      box.disabled = mode === 'loading' || busy.has(q.id);
+      c.querySelector('.pick').classList.toggle('busy', busy.has(q.id));
+      c.classList.toggle('is-picked', on);
+      c.classList.toggle('is-current', p === q);
+      var show = filter === 'all' || on;
+      c.hidden = !show;
+      if (show) shown++;
+    });
+    document.getElementById('empty').hidden = shown > 0 || plates.length === 0;
+    var chosen = plates.filter(function (q) { return picks.has(q.id); });
+    var tops = plates.filter(function (q) { return q.parts.level === TOP; }).length;
+    document.getElementById('count').textContent = tops + ' of ' + TOTAL + ' plates, each at five levels · ' + chosen.length + ' saved';
+    document.getElementById('f-all').textContent = 'All ' + tops;
+    document.getElementById('f-picked').textContent = 'Saved ' + chosen.length;
+    var row = document.getElementById('picked-row');
+    row.textContent = '';
+    row.hidden = chosen.length === 0;
+    if (chosen.length) {
+      row.appendChild(el('b', null, 'Saved'));
+      chosen.forEach(function (q) {
+        var b = el('button', 'name-chip', q.name);
+        b.addEventListener('click', function () {
+          sel = partsOf(q);
+          sync();
+          document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        row.appendChild(b);
+      });
+      var copy = el('button', 'copy', 'Copy the list');
+      copy.addEventListener('click', function () {
+        var text = chosen.map(function (q) { return q.name + ' (' + q.id + ')'; }).join('\n');
+        navigator.clipboard.writeText(text).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Copy failed'; });
+      });
+      row.appendChild(copy);
+    }
+  }
+
+  function saveLocal() { try { localStorage.setItem('nameplate-' + STORE, JSON.stringify(Array.from(picks))); } catch (e) {} }
+  function loadLocal() { try { return new Set(JSON.parse(localStorage.getItem('nameplate-' + STORE) || '[]')); } catch (e) { return new Set(); } }
+
+  function toggle(p, on) {
+    if (mode === 'db' && db) {
+      busy.add(p.id);
+      sync();
+      var ref = db.doc(STORE + '/' + p.id);
+      var write = on ? ref.set({ picked: true, name: p.name, wings: p.parts.wings, background: p.parts.background, frame: p.parts.frame, level: p.parts.level, at: new Date().toISOString() }) : ref.delete();
+      write.then(function () { note(''); }, function () { note('That one was not saved. Try it again.'); })
+        .then(function () { busy.delete(p.id); sync(); });
+    } else {
+      if (on) picks.add(p.id); else picks.delete(p.id);
+      saveLocal();
+      sync();
+    }
+  }
+
+  function useLocal(why) {
+    mode = 'local'; db = null; picks = loadLocal();
+    note(why);
+    sync();
+  }
+
+  function startPicks() {
+    var ready = window.claude && typeof window.claude.use === 'function' ? window.claude.use('db') : Promise.resolve(null);
+    ready.then(function (d) {
+      if (!d) { useLocal('What you save is kept in this browser only, so tell Claude which ones you saved.'); return; }
+      db = d;
+      var slow = setTimeout(function () { note('Your saved plates cannot be reached yet. Still trying.'); }, 10000);
+      db.collection(STORE).onSnapshot(function (snap) {
+        if (!snap.metadata.fromCache) { clearTimeout(slow); note(''); }
+        var next = new Set();
+        snap.docs.forEach(function (doc) { if (doc.exists) next.add(doc.id); });
+        picks = next;
+        mode = 'db';
+        sync();
+      }, function () {
+        clearTimeout(slow);
+        useLocal('Saving is not available here, so what you save is kept in this browser only.');
+      });
+    }, function () { useLocal('What you save is kept in this browser only, so tell Claude which ones you saved.'); });
+  }
+
+  function load() {
+    return fetch('plates.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (list) {
+      if (!Array.isArray(list)) return;
+      list.forEach(function (p) {
+        if (!p || typeof p.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(p.id) || typeof p.img !== 'string' || !/^img\/[a-z0-9.-]+\.(png|webp)$/.test(p.img) || !valid(p.parts)) return;
+        var had = known[p.id];
+        // The grid holds the plates at their top level; the levels below show on the stage.
+        var top = p.parts.level === TOP;
+        if (!had) {
+          known[p.id] = p;
+          plates.push(p);
+          if (top) grid.appendChild(card(p));
+        } else if (had.img !== p.img || had.big !== p.big) {
+          known[p.id] = p;
+          plates[plates.indexOf(had)] = p;
+          if (top) grid.replaceChild(card(p), document.getElementById('plate-' + p.id));
+        }
+        byParts[keyOf(p.parts)] = p;
+      });
+      sync();
+    }).catch(function () { note('The plates could not be loaded.'); });
+  }
+
+  document.querySelectorAll('[data-filter]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      filter = b.dataset.filter;
+      document.querySelectorAll('[data-filter]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      sync();
+    });
+  });
+  document.querySelectorAll('button[data-view]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.body.dataset.view = b.dataset.view;
+      document.querySelectorAll('button[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      try { localStorage.setItem('nameplate-view', b.dataset.view); } catch (e) {}
+    });
+  });
+  try {
+    var v = localStorage.getItem('nameplate-view');
+    if (v === 'dark' || v === 'light' || v === 'both') {
+      document.body.dataset.view = v;
+      document.querySelectorAll('button[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.view === v)); });
+    }
+    var saved = JSON.parse(localStorage.getItem('nameplate-build-choice') || 'null');
+    if (saved && typeof saved === 'object' && saved.level == null) saved.level = TOP;
+    if (valid(saved)) sel = { wings: saved.wings, background: saved.background, frame: saved.frame, level: saved.level };
+  } catch (e) {}
+
+  document.getElementById('stage-pick').addEventListener('change', function (e) {
+    var p = current();
+    if (p) toggle(p, e.target.checked);
+  });
+  buildOptions();
+  buildLevels();
+  sync();
+  load().then(startPicks);
+})();
+</script>
+</body>
+</html>

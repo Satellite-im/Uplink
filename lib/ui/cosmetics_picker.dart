@@ -18,6 +18,7 @@ import 'name_tags.dart' show NameTag;
 import 'profile_card.dart' show ProfileFace;
 import 'shell.dart' show AppShell, ShellAside;
 import 'shop_page.dart';
+import 'souls.dart' show SoulFlame, soulsCount;
 import 'thread_aside.dart' show ThreadPlace, threadPlaceOf;
 import '../l10n/words.dart';
 
@@ -45,7 +46,7 @@ class CosmeticsSection extends StatelessWidget {
                 key: ValueKey('look-${kind.name}'),
                 icon: AppIcon(_iconOf(kind), size: 18),
                 label: kind.label,
-                value: Text(kind == CosmeticKind.banner && me.banner.isNotEmpty ? 'Your picture' : (CosmeticCatalog.find(kind, c.of(kind))?.label ?? 'None')),
+                value: Text(kind == CosmeticKind.banner && me.banner.isNotEmpty ? 'Your picture' : _wornLabel(kind, c.of(kind))),
                 onPress: () => openLookAside(context, kind: kind) || _pushPicker(context, kind),
               ),
             if (!c.isEmpty || me.banner.isNotEmpty)
@@ -62,6 +63,20 @@ class CosmeticsSection extends StatelessWidget {
       },
     );
   }
+}
+
+/// What the piece worn as [id] is called, with its level where it has levels; None for nothing worn.
+String _wornLabel(CosmeticKind kind, String id) {
+  final piece = CosmeticCatalog.find(kind, id);
+  if (piece == null) return 'None'.t;
+  if (piece.levels.isEmpty) return piece.label;
+  return '{name}, level {n}'.tf({'name': piece.label, 'n': '${piece.levelIn(Me.instance.held)}'});
+}
+
+/// The piece of [kind] worn now, where it levels up or is chosen about: what [LevelPanel] is shown for.
+Cosmetic? _levelledWorn(CosmeticKind kind) {
+  final piece = CosmeticCatalog.find(kind, Me.instance.cosmetics.of(kind));
+  return piece != null && (piece.levels.isNotEmpty || piece.choices.isNotEmpty) && piece.openTo(Me.instance.held) ? piece : null;
 }
 
 bool _pushPicker(BuildContext context, CosmeticKind kind) {
@@ -189,47 +204,57 @@ class CosmeticPickerScreen extends StatelessWidget implements UsagePage {
           final own = kind == CosmeticKind.banner && !Sms.browser ? 1 : 0;
           final mine = kind == CosmeticKind.banner ? me.banner : '';
           final worn = mine.isNotEmpty ? null : me.cosmetics.of(kind);
-          return GridView.builder(
-            padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), t.space(8) + MediaQuery.paddingOf(context).bottom),
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: wide ? t.lenOf('14rem') : t.lenOf('8rem'),
-              mainAxisSpacing: t.space(3),
-              crossAxisSpacing: t.space(3),
-              childAspectRatio: wide ? 2.4 : 0.85,
+          final levelled = _levelledWorn(kind);
+          return CustomScrollView(slivers: [
+            if (levelled != null)
+              SliverPadding(
+                padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), 0),
+                sliver: SliverToBoxAdapter(child: LevelPanel(piece: levelled)),
+              ),
+            SliverPadding(
+              padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), t.space(8) + MediaQuery.paddingOf(context).bottom),
+              sliver: SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: wide ? t.lenOf('14rem') : t.lenOf('8rem'),
+                  mainAxisSpacing: t.space(3),
+                  crossAxisSpacing: t.space(3),
+                  childAspectRatio: wide ? 2.4 : 0.85,
+                ),
+                itemCount: pieces.length + 1 + own,
+                itemBuilder: (context, i) {
+                  if (own == 1 && i == 1) {
+                    return _Tile(
+                      key: const ValueKey('piece-own'),
+                      kind: kind,
+                      piece: null,
+                      label: mine.isEmpty ? 'Your picture' : 'Change your picture',
+                      show: mine.isEmpty ? Center(child: AppIcon(Lucide.image, size: 22, color: context.tokens.color('app-ink-3'))) : ClipRRect(borderRadius: BorderRadius.circular(context.tokens.radius('md')), child: CosmeticBanner(id: '', picture: mine, fallback: const SizedBox.shrink())),
+                      worn: mine.isNotEmpty,
+                      onPick: () => chooseBannerPicture(context),
+                    );
+                  }
+                  final piece = i == 0 ? null : pieces[i - 1 - own];
+                  final id = piece?.id ?? '';
+                  // Not theirs yet: a pack they haven't been given, or a piece in the shop they haven't bought (a press opens
+                  // the shop).
+                  final locked = piece != null && !piece.openTo(me.held);
+                  final inShop = locked && piece.price != null && (piece.pack == null || piece.pack!.heldBy(me.held));
+                  return _Tile(
+                    key: ValueKey('piece-${id.isEmpty ? 'none' : id}'),
+                    kind: kind,
+                    piece: piece,
+                    worn: piece == null ? worn == '' : worn != null && piece.isWorn(worn),
+                    locked: !locked ? null : (inShop ? 'In the shop'.t : piece.pack!.short),
+                    onPick: !locked
+                        ? () => kind == CosmeticKind.banner ? wearBanner(id) : wear(me.cosmetics.withKind(kind, piece == null ? '' : me.wornIdOf(piece)))
+                        : inShop
+                            ? () => push<void>(context, (_) => const ShopPage())
+                            : () => toast(context, 'Part of the {pack}. It isn\'t yours yet.'.tf({'pack': piece.pack!.label})),
+                  );
+                },
+              ),
             ),
-            itemCount: pieces.length + 1 + own,
-            itemBuilder: (context, i) {
-              if (own == 1 && i == 1) {
-                return _Tile(
-                  key: const ValueKey('piece-own'),
-                  kind: kind,
-                  piece: null,
-                  label: mine.isEmpty ? 'Your picture' : 'Change your picture',
-                  show: mine.isEmpty ? Center(child: AppIcon(Lucide.image, size: 22, color: context.tokens.color('app-ink-3'))) : ClipRRect(borderRadius: BorderRadius.circular(context.tokens.radius('md')), child: CosmeticBanner(id: '', picture: mine, fallback: const SizedBox.shrink())),
-                  worn: mine.isNotEmpty,
-                  onPick: () => chooseBannerPicture(context),
-                );
-              }
-              final piece = i == 0 ? null : pieces[i - 1 - own];
-              final id = piece?.id ?? '';
-              // Not theirs yet: a pack they haven't been given, or a piece in the shop they haven't bought (a press opens
-              // the shop).
-              final locked = piece != null && !piece.openTo(me.held);
-              final inShop = locked && piece.price != null && (piece.pack == null || piece.pack!.heldBy(me.held));
-              return _Tile(
-                key: ValueKey('piece-${id.isEmpty ? 'none' : id}'),
-                kind: kind,
-                piece: piece,
-                worn: worn == id,
-                locked: !locked ? null : (inShop ? 'In the shop'.t : piece.pack!.short),
-                onPick: !locked
-                    ? () => kind == CosmeticKind.banner ? wearBanner(id) : wear(me.cosmetics.withKind(kind, id))
-                    : inShop
-                        ? () => push<void>(context, (_) => const ShopPage())
-                        : () => toast(context, 'Part of the {pack}. It isn\'t yours yet.'.tf({'pack': piece.pack!.label})),
-              );
-            },
-          );
+          ]);
         },
       ),
     );
@@ -331,8 +356,9 @@ class _LookAsideState extends State<LookAside> {
                         onPick: () => chooseBannerPicture(context),
                       ),
                     for (final p in pieces)
-                      _Tile(key: ValueKey('look-${kind.name}-${p.id}'), kind: kind, piece: p, worn: worn == p.id, onPick: () => kind == CosmeticKind.banner ? wearBanner(p.id) : wear(me.cosmetics.withKind(kind, p.id))),
+                      _Tile(key: ValueKey('look-${kind.name}-${p.id}'), kind: kind, piece: p, worn: worn != null && p.isWorn(worn), onPick: () => kind == CosmeticKind.banner ? wearBanner(p.id) : wear(me.cosmetics.withKind(kind, me.wornIdOf(p)))),
                   ];
+                  final levelled = _levelledWorn(kind);
                   sections.add(Padding(
                     key: _keys[kind],
                     padding: EdgeInsets.only(bottom: t.space(5)),
@@ -341,6 +367,8 @@ class _LookAsideState extends State<LookAside> {
                         padding: EdgeInsets.only(bottom: t.space(2)),
                         child: Text(kind.label, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
                       ),
+                      if (levelled != null)
+                        Padding(padding: EdgeInsets.only(bottom: t.space(2)), child: LevelPanel(piece: levelled)),
                       GridView.count(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -415,7 +443,7 @@ class _Tile extends StatelessWidget {
             child: Stack(children: [Positioned.fill(child: ColoredBox(color: t.color('app-paper-3'))), Positioned.fill(child: ProfileEffectLayer(id: p.id))]),
           ),
         // Your own name on the plate, the whole plate shown in the tile.
-        CosmeticKind.nameplate => Center(child: FittedBox(fit: BoxFit.scaleDown, child: NameTag(me.shownName.isEmpty ? p.label : me.shownName, id: p.id, style: pageText(t, t.fontSize('md'), weight: 'bold')))),
+        CosmeticKind.nameplate => Center(child: FittedBox(fit: BoxFit.scaleDown, child: NameTag(me.shownName.isEmpty ? p.label : me.shownName, id: p.openTo(me.held) ? me.wornIdOf(p) : p.shownId, style: pageText(t, t.fontSize('md'), weight: 'bold')))),
       };
     }
     final lock = locked;
@@ -464,3 +492,115 @@ class _FramedCard extends StatelessWidget {
     );
   }
 }
+
+/// The piece worn, where it levels up or is chosen about (the Galaxy nameplate; Matt, 2026-12-02): the level it is at
+/// and Level up with the next one's price and what it adds, then each of its choices (the wings, the frame) as chips,
+/// a choice shown from the level it first shows on the piece. A change is worn at once.
+class LevelPanel extends StatelessWidget {
+  const LevelPanel({super.key, required this.piece});
+  final Cosmetic piece;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final me = Me.instance;
+    final p = piece;
+    final level = p.levelIn(me.held);
+    final price = p.priceOfLevel(level);
+    final picked = me.choicesFor(p);
+    final adds = levelAdds(p, level + 1);
+    void choose(int i, String option) {
+      me.setChoicesFor(p, [for (var j = 0; j < picked.length; j++) j == i ? option : picked[j]]);
+      if (p.isWorn(me.cosmetics.of(p.kind))) wear(me.cosmetics.withKind(p.kind, me.wornIdOf(p)));
+    }
+
+    return Container(
+      key: ValueKey('level-panel-${p.id}'),
+      padding: EdgeInsets.all(t.space(3)),
+      decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.radius('lg')), border: Border.all(color: t.color('app-rule'))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (p.levels.isNotEmpty) ...[
+          Row(children: [
+            Expanded(child: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink')))),
+            Text('Level {n} of {max}'.tf({'n': '$level', 'max': '${p.topLevel}'}), key: ValueKey('level-of-${p.id}'), style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink-2'))),
+          ]),
+          SizedBox(height: t.space(2)),
+          Row(children: [
+            for (var n = 1; n <= p.topLevel; n++)
+              Expanded(
+                child: Container(
+                  height: 4,
+                  margin: EdgeInsetsDirectional.only(end: n < p.topLevel ? 3 : 0),
+                  decoration: BoxDecoration(color: n <= level ? t.color('app-ink') : t.color('app-paper-3'), borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+          ]),
+          SizedBox(height: t.space(2)),
+          if (price == null)
+            Text('Every level is yours.'.t, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-2')))
+          else
+            Row(children: [
+              Expanded(
+                child: Text(adds == null ? 'Level {n} is next.'.tf({'n': '${level + 1}'}) : '{level}: {adds}'.tf({'level': 'Level {n}'.tf({'n': '${level + 1}'}), 'adds': adds}),
+                    style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-2'), height: 1.35)),
+              ),
+              SizedBox(width: t.space(2)),
+              GlacierPressable(
+                key: ValueKey('level-up-${p.id}'),
+                onPressed: () => levelUp(context, p),
+                semanticLabel: 'Level up to {n} for {price} Stardust'.tf({'n': '${level + 1}', 'price': soulsCount(price)}),
+                builder: (context, state) => Container(
+                  padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(1)),
+                  decoration: BoxDecoration(color: t.color(state.pressed ? 'app-ink-2' : 'app-ink'), borderRadius: BorderRadius.circular(t.radius('full'))),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const SoulFlame(size: 12),
+                    const SizedBox(width: 3),
+                    Text(soulsCount(price), style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-paper'))),
+                    SizedBox(width: t.space(2)),
+                    Text('Level up'.t, style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-paper'))),
+                  ]),
+                ),
+              ),
+            ]),
+        ],
+        for (var i = 0; i < p.choices.length; i++)
+          if (level >= p.choices[i].from)
+            Padding(
+              padding: EdgeInsets.only(top: t.space(3)),
+              child: Row(children: [
+                SizedBox(width: t.lenOf('4rem'), child: Text(_choiceLabel(p.choices[i]), style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-ink-2')))),
+                Expanded(
+                  child: Wrap(spacing: t.space(2), runSpacing: t.space(2), children: [
+                    for (final (option, label) in p.choices[i].options)
+                      GlacierPressable(
+                        key: ValueKey('choice-${p.id}-${p.choices[i].key}-$option'),
+                        onPressed: () => choose(i, option),
+                        semanticLabel: '${_choiceLabel(p.choices[i])}: $label${picked[i] == option ? ', ${'chosen'.t}' : ''}',
+                        builder: (context, state) {
+                          final on = picked[i] == option;
+                          return Container(
+                            padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(1)),
+                            decoration: BoxDecoration(
+                              color: on ? t.color('app-ink') : t.color(state.pressed || state.hovered ? 'app-paper-3' : 'app-paper'),
+                              borderRadius: BorderRadius.circular(t.radius('full')),
+                              border: Border.all(color: on ? t.color('app-ink') : t.color('app-rule')),
+                            ),
+                            child: Text(label, style: pageText(t, t.fontSize('xs'), weight: on ? 'bold' : 'medium', color: on ? t.color('app-paper') : t.color('app-ink'))),
+                          );
+                        },
+                      ),
+                  ]),
+                ),
+              ]),
+            ),
+      ]),
+    );
+  }
+}
+
+/// What a piece's choice is called, in the reader's language where it is one the app knows.
+String _choiceLabel(PieceChoice c) => switch (c.key) {
+      'wings' => 'Wings'.t,
+      'frame' => 'Frame'.t,
+      _ => c.label,
+    };

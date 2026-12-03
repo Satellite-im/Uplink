@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.1', '2026-12-02', [
+    'The Galaxy nameplate: a galaxy turning behind your name, in the Uplink or Filigree frame, for 5,000 Stardust. Level it up four times, each level adding a piece: silver rails, an orb, wings and sparkling stars. Choose its wings and its frame in Profile › Look.',
+    'Nameplates in a space\'s chat: the plate someone wears is drawn behind their name over their messages, as it is in the members list.',
+    'Nameplates for Stardust: the shop sells three now, Galaxy, Brackets and Squiggle. Any of the others you bought stays yours to wear.',
+  ]),
   ReleaseNotes('0.13.0', '2026-12-02', [
     'Nameplates: a plate behind your name in a circle\'s members list, with a badge of its own and an effect round it. Sixty of them are in the shop for 500 Stardust each.',
     'Your look: on a computer, your profile opens a panel beside it where you wear or take off the nameplates, picture borders, name effects, banners, profile effects and frames you have, without going to the shop.',

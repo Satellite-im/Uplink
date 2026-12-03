@@ -155,6 +155,65 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  // Matt, 2026-12-02: "add them into the app for 5,000 stardust", "have the badge cost additional stardust to level up".
+  testWidgets('the Galaxy plate: bought for 5,000, put on at level 1, then levelled up a level at a time, each at its own price', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    await tester.runAsync(() => Me.instance.start(MemoryMeStore()..set('me_username', 'me'), ValueNotifier(0), () => null));
+    addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
+    var souls = 20000;
+    Me.instance.seedSouls(souls);
+    final owned = <String>[];
+    final asked = <Object?>[];
+    Me.instance.asking = (what) async {
+      final item = what['item'] as String;
+      asked.add(item);
+      souls -= switch (item) { 'np:galaxy' => 5000, 'np:galaxy-2' => 1000, 'np:galaxy-3' => 2000, _ => 0 };
+      owned.add(item);
+      return {'dir': 'shop-buy', 'ok': true, 'item': item, 'n': souls, 'owned': [...owned]};
+    };
+    await h.shoot(tester, const ShopPage(), 'shop-galaxy', size: const Size(412, 1400));
+    await _reveal(tester, 'shop-filter-nameplates');
+    await tester.tap(_key('shop-filter-nameplates'));
+    await _settle(tester);
+    await _reveal(tester, 'shop-action-np-galaxy');
+    expect(tester.widget<Text>(_key('shop-price-np-galaxy')).data, '5,000');
+    await tester.tap(_key('shop-action-np-galaxy'));
+    await _settle(tester);
+    expect(find.text('Buy Galaxy for 5,000 Stardust?'), findsOneWidget);
+    await tester.tap(find.text('Buy').last);
+    await _settle(tester);
+    expect(asked, ['np:galaxy']);
+    // Put on: at level 1, with the first wings and frame.
+    await tester.tap(_key('shop-action-np-galaxy'));
+    await _settle(tester);
+    expect(Me.instance.cosmetics.nameplate, 'galaxy-1-prismatic-uplink');
+    expect(tester.widget<Text>(find.descendant(of: _key('shop-level-np-galaxy'), matching: find.byType(Text))).data, 'Level 1');
+    expect(tester.widget<Text>(_key('shop-price-np-galaxy')).data, '1,000', reason: 'worn, the next level\'s price');
+    // Level up from the card: asked first, then worn at the new level.
+    await tester.tap(_key('shop-action-np-galaxy'));
+    await _settle(tester);
+    expect(find.text('Take Galaxy to level 2 for 1,000 Stardust?'), findsOneWidget);
+    await tester.tap(find.text('Level up').last);
+    await _settle(tester);
+    expect(asked, ['np:galaxy', 'np:galaxy-2']);
+    expect(Me.instance.cosmetics.nameplate, 'galaxy-2-prismatic-uplink');
+    // Opened large: every level, what each adds, and Level up to the next.
+    await tester.pump(const Duration(seconds: 5));
+    await _reveal(tester, 'shop-item-np-galaxy');
+    await tester.tap(_key('shop-item-np-galaxy'));
+    await _settle(tester);
+    expect(_key('shop-levels-galaxy'), findsOneWidget);
+    expect(find.text('Adds the wings.'), findsOneWidget);
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-galaxy-open');
+    await tester.tap(find.text('Level up to 3 for 2,000 Stardust'));
+    await _settle(tester);
+    expect(asked, ['np:galaxy', 'np:galaxy-2', 'np:galaxy-3']);
+    expect(Me.instance.cosmetics.nameplate, 'galaxy-3-prismatic-uplink');
+    expect(Me.instance.souls, 12000);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('without the Stardust it says how much more, and asks the relay nothing', (tester) async {
     final h = await SpaceHarness.load(tester);
     CosmeticCatalog.testPieces = [_aurora];

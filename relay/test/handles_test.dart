@@ -392,11 +392,39 @@ void main() {
     await a.said(alice, {'dir': 'shop-buy', 'item': 'pe:love'});
     expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 200)));
     expect(a.ownedOf(alice), ['ne:aurora', 'd:saturn', 'pe:love']);
-    // A nameplate (2026-12-02), 500 too.
+    // A nameplate (2026-12-02), 500 too: Brackets or Squiggle, the only ones sold at that price. The sixty sold in
+    // 0.13.0 aren't any more ("we should only have the bracket squiggle and this new nameplate").
     a.giveBounty(alice, 500, 'test');
     await a.said(alice, {'dir': 'shop-buy', 'item': 'np:bolt'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', false), containsPair('err', 'item')));
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'np:brackets'});
     expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 200)));
-    expect(a.ownedOf(alice), ['ne:aurora', 'd:saturn', 'pe:love', 'np:bolt']);
+    expect(a.ownedOf(alice), ['ne:aurora', 'd:saturn', 'pe:love', 'np:brackets']);
+  });
+
+  // Matt, 2026-12-02: the Galaxy nameplate "for 5,000 stardust ... have the badge cost additional stardust to level up".
+  test('the shop: the Galaxy nameplate for 5,000 Stardust, each level after at its own price, one only after the one before', () async {
+    final a = Handles(dataDir: dir, config: config, fetch: net.fetch)..load();
+    come(a, alice);
+    a.giveBounty(alice, 20000, 'test');
+    // Not a level before the plate itself, nor one level past the next.
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'np:galaxy-2'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', false), containsPair('err', 'needs'), containsPair('n', 20000)));
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'np:galaxy'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 15000)));
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'np:galaxy-3'});
+    expect(last(alice, 'shop-buy'), containsPair('err', 'needs'));
+    for (final (level, left) in [(2, 14000), (3, 12000), (4, 9000), (5, 4000)]) {
+      await a.said(alice, {'dir': 'shop-buy', 'item': 'np:galaxy-$level'});
+      expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', left)), reason: 'level $level');
+    }
+    expect(a.ownedOf(alice), ['np:galaxy', 'np:galaxy-2', 'np:galaxy-3', 'np:galaxy-4', 'np:galaxy-5']);
+    // Without the Stardust for it: refused, nothing taken.
+    come(a, bob);
+    a.giveBounty(bob, 4999, 'test');
+    await a.said(bob, {'dir': 'shop-buy', 'item': 'np:galaxy'});
+    expect(last(bob, 'shop-buy'), allOf(containsPair('err', 'not_enough'), containsPair('n', 4999)));
+    expect(a.ownedOf(bob), isEmpty);
   });
 
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {

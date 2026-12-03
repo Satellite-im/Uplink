@@ -897,6 +897,30 @@ class Me extends ChangeNotifier {
     }
   }
 
+  /// What this person chose about [piece] (the Galaxy nameplate's wings and frame): an option for each of its choices,
+  /// kept as `me_choice_<id>` while it is worn or not; each choice's first where nothing it still offers was kept.
+  List<String> choicesFor(Cosmetic piece) {
+    final kept = (_app?.choice('me_choice_${piece.id}', '') ?? '').split(',');
+    return [
+      for (var i = 0; i < piece.choices.length; i++)
+        i < kept.length && piece.choices[i].options.any((o) => o.$1 == kept[i]) ? kept[i] : piece.choices[i].options.first.$1,
+    ];
+  }
+
+  /// Keeps [picked] as what this person chose about [piece] ([choicesFor]).
+  void setChoicesFor(Cosmetic piece, List<String> picked) {
+    _app?.set('me_choice_${piece.id}', picked.join(','));
+    notifyListeners();
+  }
+
+  /// The id [piece] is worn as by this person: at the highest level of it they have, as they chose it ([choicesFor]);
+  /// a piece with neither levels nor choices is worn as its own id.
+  String wornIdOf(Cosmetic piece) {
+    if (piece.levels.isEmpty && piece.choices.isEmpty) return piece.id;
+    final level = piece.levelIn(held);
+    return piece.wornId(level: level < 1 ? 1 : level, picked: choicesFor(piece));
+  }
+
   /// Keeps what the profile wears (`me_cosmetics`; nothing kept for none).
   void setCosmetics(Cosmetics c) {
     final was = _app?.choice('me_cosmetics', '') ?? '';
@@ -1407,6 +1431,7 @@ class Me extends ChangeNotifier {
       throw MeError(switch (got['err']) {
         'not_enough' => 'You don\'t have enough Stardust for that yet.'.t,
         'item' => 'That isn\'t sold in the shop.'.t,
+        'needs' => 'Level it up one level at a time.'.t,
         _ => 'The shop couldn\'t sell that just now.'.t,
       });
     }

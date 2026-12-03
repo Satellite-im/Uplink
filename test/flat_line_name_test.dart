@@ -1,20 +1,25 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glacier/glacier.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/kit/settings_type.dart' show pageText;
 import 'package:ghost_messaging/ui/flat_line.dart';
+import 'package:ghost_messaging/ui/name_tags.dart' show NameTag;
 
 import 'support/list_harness.dart';
+import 'support/space_call_harness.dart';
 
 /// The name over a channel's line wears its sender's name effect (Matt, 2026-11-25: "the "you" should say my username
 /// and show my selected text effect").
 void main() {
-  Widget line(String effect) => FlatLine(
-        name: 'matt',
+  Widget line(String effect, {String name = 'matt', String plate = '', String says = 'And we need you to QA'}) => FlatLine(
+        name: name,
         at: DateTime(2026, 11, 25, 14, 30),
         first: true,
         face: (size) => SizedBox.square(dimension: size),
         nameEffect: effect,
-        body: (context, maxWidth) => const Text('And we need you to QA'),
+        nameplate: plate,
+        body: (context, maxWidth) => Text(says, style: pageText(context.tokens, context.tokens.fontSize('md'), color: context.tokens.color('app-ink'))),
       );
 
   testWidgets('a name effect is drawn in the name\'s letters; none leaves the name plain', (tester) async {
@@ -27,5 +32,33 @@ void main() {
     await pumpScreen(tester, sheet, line(''), state);
     expect(find.text('matt'), findsOneWidget);
     expect(find.byKey(const ValueKey('name-spectral-glow')), findsNothing);
+  });
+
+  // Matt, 2026-12-02: "The plate should also show in spaces chats".
+  testWidgets('a nameplate is drawn behind the name in place of its name effect; one this build hasn\'t got leaves the name effect', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    for (final dark in [false, true]) {
+      await h.shoot(
+        tester,
+        Builder(
+          builder: (context) => ColoredBox(
+            color: context.tokens.color('glacier-bg'),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              line('spectral-glow', name: 'Maya Chen', plate: 'galaxy-5-prismatic-uplink', says: 'Anyone up for a round tonight?'),
+              line('', name: 'Sam Rivera', plate: 'galaxy-3-moonfae-filigree', says: 'I\'m in after dinner.'),
+              line('', name: 'Jo', plate: 'squiggle', says: 'Same'),
+              line('', name: 'Kai Wu', plate: 'brackets', says: 'Count me in.'),
+              line('spectral-glow', name: 'Ben Ortiz', plate: 'from-a-newer-build', says: 'Late but coming'),
+            ]),
+          ),
+        ),
+        'space-chat-nameplates',
+        dark: dark,
+      );
+    }
+    expect(find.byType(NameTag), findsNWidgets(4));
+    expect(find.byKey(const ValueKey('flat-line-plate')), findsNWidgets(4));
+    expect(find.byKey(const ValueKey('name-spectral-glow')), findsOneWidget, reason: 'Ben\'s plate is unknown here: his name effect');
+    await tester.pumpWidget(const SizedBox());
   });
 }

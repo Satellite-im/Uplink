@@ -249,20 +249,53 @@ class Handles {
   /// The price of each kind of piece, in Stardust: a name effect (`ne`), a decoration round the picture (`d`), a
   /// profile effect (`pe`) (Matt, 2026-12-01: the shader decorations and effects "upload these to the store") and a
   /// nameplate (`np`, 2026-12-02).
-  static const shopPrices = {'ne': 500, 'd': 500, 'pe': 500, 'np': 500};
+  static const shopPrices = {'ne': 500, 'd': 500, 'pe': 500};
   static final _itemShape = RegExp(r'^([a-z]{1,3}):[a-z0-9][a-z0-9-]{0,39}$');
+
+  /// The pieces priced apart from their kind, and the only nameplates sold (Matt, 2026-12-02: "we should only have the
+  /// bracket squiggle and this new nameplate not 60 of them"; the sixty sold in 0.13.0 stay with whoever bought them):
+  /// Brackets and Squiggle, 500 each, and the Galaxy nameplate ("add them into the app for 5,000 stardust ... have the
+  /// badge cost additional stardust to level up"), 5,000, then each of its levels after the first, '<item>-<level>', at
+  /// its own price (1,000, 2,000, 3,000 and 5,000). A level is sold only to someone who holds the one before it
+  /// ([_before]).
+  static const itemPrices = {
+    'np:brackets': 500,
+    'np:squiggle': 500,
+    'np:galaxy': 5000,
+    'np:galaxy-2': 1000,
+    'np:galaxy-3': 2000,
+    'np:galaxy-4': 3000,
+    'np:galaxy-5': 5000,
+  };
+  static final _levelShape = RegExp(r'^(.+)-([2-9])$');
+
+  /// What must be held before [item] is sold: a level's the level before it (the piece itself before its second); null
+  /// for an item that is no level.
+  static String? _before(String item) {
+    if (!itemPrices.containsKey(item)) return null;
+    final m = _levelShape.firstMatch(item);
+    if (m == null) return null;
+    final n = int.parse(m.group(2)!);
+    return n == 2 ? m.group(1)! : '${m.group(1)}-${n - 1}';
+  }
 
   /// What [id] has bought.
   List<String> ownedOf(String id) => List.unmodifiable(_owned[id] ?? const <String>[]);
 
   /// Buys [item] for [id]: its price taken from their Stardust, and the item theirs. Answers the item, their Stardust
-  /// after and what they own, or an error code: `item` (not a thing sold here), `not_enough`.
+  /// after and what they own, or an error code: `item` (not a thing sold here), `not_enough`, `needs` (a level whose
+  /// level before isn't theirs yet).
   ({String? error, bool again}) buy(String id, String item) {
     final m = _itemShape.firstMatch(item);
-    final price = m == null ? null : shopPrices[m.group(1)];
+    final price = m == null ? null : (itemPrices[item] ?? shopPrices[m.group(1)]);
     if (price == null) return (error: 'item', again: false);
     final mine = _owned[id] ??= [];
     if (mine.contains(item)) return (error: null, again: true);
+    final before = _before(item);
+    if (before != null && !mine.contains(before)) {
+      if (mine.isEmpty) _owned.remove(id);
+      return (error: 'needs', again: false);
+    }
     if (soulsOf(id) < price) {
       if (mine.isEmpty) _owned.remove(id);
       return (error: 'not_enough', again: false);

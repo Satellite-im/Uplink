@@ -64,14 +64,18 @@ void main() {
   );
 
   test(
-    'sixty plates: twenty with a medallion and an emblem, twenty slim, twenty bare',
+    'sixty-two plates: twenty with a medallion and an emblem, twenty slim, twenty bare, two on the name\'s own line',
     () {
-      expect(nameplateStyles, hasLength(60));
-      expect({for (final s in nameplateStyles) s.id}, hasLength(60));
+      expect(nameplateStyles, hasLength(62));
+      expect({for (final s in nameplateStyles) s.id}, hasLength(62));
       expect(nameplateStyles.where((s) => s.cap.slim), hasLength(20));
       expect(
-        nameplateStyles.where((s) => s.cap == PlateCap.none),
+        nameplateStyles.where((s) => s.cap == PlateCap.none && !s.inline),
         hasLength(20),
+      );
+      expect(
+        [for (final s in nameplateStyles.where((s) => s.inline)) s.id],
+        ['brackets', 'squiggle'],
       );
       for (final s in nameplateStyles) {
         if (s.cap != PlateCap.none && s.glyph == PlateGlyph.emblem)
@@ -87,12 +91,61 @@ void main() {
         );
       }
       expect(
-        CosmeticCatalog.of(CosmeticKind.nameplate),
-        hasLength(60),
-        reason: 'the catalog has each, and only these',
+        [for (final c in CosmeticCatalog.of(CosmeticKind.nameplate)) if (c.id != 'galaxy') c.id],
+        unorderedEquals([for (final s in nameplateStyles) s.id]),
+        reason: 'the catalog has each, and only these and the Galaxy plate',
       );
     },
   );
+
+  // Matt, 2026-12-02: "we should only have the bracket squiggle and this new nameplate not 60 of them".
+  test('only Galaxy, Brackets and Squiggle are sold; the sixty sold before stay with whoever bought one', () {
+    expect([for (final c in CosmeticCatalog.forSale) if (c.kind == CosmeticKind.nameplate) c.id], ['galaxy', 'brackets', 'squiggle']);
+    expect([for (final c in CosmeticCatalog.listed(CosmeticKind.nameplate, const [])) c.id], ['galaxy', 'brackets', 'squiggle'], reason: 'nothing retired is listed to someone without it');
+    expect(CosmeticCatalog.of(CosmeticKind.nameplate).where((c) => c.retired), hasLength(60));
+    final bolt = CosmeticCatalog.find(CosmeticKind.nameplate, 'bolt')!;
+    expect(bolt.retired, isTrue);
+    expect(CosmeticCatalog.offered(CosmeticKind.nameplate, const ['np:bolt']).map((c) => c.id), ['bolt'], reason: 'bought in 0.13.0: still theirs to wear');
+    expect(CosmeticCatalog.listed(CosmeticKind.nameplate, const ['np:bolt']).map((c) => c.id), ['bolt', 'galaxy', 'brackets', 'squiggle']);
+    expect(nameplateStyle('bolt'), isNotNull, reason: 'still drawn on whoever wears it');
+  });
+
+  test('the Galaxy plate: 5,000 Stardust, four levels after it bought in order, its wings and frame chosen, worn as galaxy-<level>-<wings>-<frame>', () {
+    final galaxy = CosmeticCatalog.find(CosmeticKind.nameplate, 'galaxy')!;
+    expect(galaxy.price, 5000);
+    expect(galaxy.levels, [1000, 2000, 3000, 5000]);
+    expect(galaxy.topLevel, 5);
+    expect([for (var n = 1; n <= 5; n++) galaxy.levelItem(n)], ['np:galaxy', 'np:galaxy-2', 'np:galaxy-3', 'np:galaxy-4', 'np:galaxy-5']);
+    expect(galaxy.levelIn(const []), 0);
+    expect(galaxy.levelIn(const ['np:galaxy']), 1);
+    expect(galaxy.levelIn(const ['np:galaxy', 'np:galaxy-2', 'np:galaxy-3']), 3);
+    expect(galaxy.levelIn(const ['np:galaxy', 'np:galaxy-3']), 1, reason: 'a level counts only with the ones before it');
+    expect(galaxy.priceOfLevel(1), 1000, reason: 'from level 1 to 2');
+    expect(galaxy.priceOfLevel(4), 5000, reason: 'from level 4 to 5');
+    expect(galaxy.priceOfLevel(5), isNull);
+    expect(galaxy.wornId(level: 3, picked: ['moonfae', 'filigree']), 'galaxy-3-moonfae-filigree');
+    expect(galaxy.shownId, 'galaxy-5-prismatic-uplink');
+    expect(galaxy.isWorn('galaxy-3-moonfae-filigree'), isTrue);
+    expect(galaxy.isWorn('wings'), isFalse);
+    expect(CosmeticCatalog.find(CosmeticKind.nameplate, 'galaxy-2-prismatic-filigree')?.id, 'galaxy');
+    // Every way it can be worn draws its plate, at its level; nothing else that looks like it does.
+    for (var level = 1; level <= 5; level++) {
+      for (final wings in GalaxyWings.values) {
+        for (final frame in GalaxyFrame.values) {
+          final id = galaxy.wornId(level: level, picked: [wings.name, frame.name]);
+          final s = nameplateStyle(id);
+          expect(s, isNotNull, reason: id);
+          expect(s!.level, level, reason: id);
+          expect(s.sig, wings == GalaxyWings.prismatic ? PlateSig.holo : PlateSig.fairy, reason: id);
+          expect(s.trim, frame == GalaxyFrame.uplink ? PlateTrim.uplink : PlateTrim.filigree, reason: id);
+          expect(s.fx.contains(PlateFx.stars), level == 5, reason: '$id: the sparkles come at level 5');
+        }
+      }
+    }
+    for (final id in ['galaxy', 'galaxy-0-prismatic-uplink', 'galaxy-6-prismatic-uplink', 'galaxy-3-glasswing-uplink', 'galaxy-3-moonfae-segments']) {
+      expect(nameplateStyle(id), isNull, reason: id);
+    }
+  });
 
   testWidgets(
     'every tag fits a short name and a long one: the plate grows with the name',
@@ -105,8 +158,9 @@ void main() {
             .toList(),
         'name-tags-slim': nameplateStyles.where((s) => s.cap.slim).toList(),
         'name-tags-bare': nameplateStyles
-            .where((s) => s.cap == PlateCap.none)
+            .where((s) => s.cap == PlateCap.none && !s.inline)
             .toList(),
+        'name-tags-inline': nameplateStyles.where((s) => s.inline).toList(),
       };
       for (final MapEntry(key: name, value: plates) in groups.entries) {
         for (final dark in [false, true]) {
