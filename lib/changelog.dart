@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.7', '2026-12-03', [
+    'The Orbit set: an Orbit frame round your picture and an Orbit plate behind your name, sold apart in the shop for 2,500 Stardust each, half the Galaxy plate\'s price. Level each up to add silver rails, a core, the orbit circling it and stars.',
+    'One profile editor: edit your profile in a window over the app on a computer, or on the whole screen on a phone, with the look picker beside it when there is room.',
+    'Profile effects over the whole profile card, down past what you can do under it. The Star Spine frame\'s spine is cut angular at both ends and stops a third short of the card\'s foot, its wings over it and under its core.',
+    'Fixes from your feedback: the blend strip says "Blend chat with:", your own circle first; a computer that can\'t read a HEIC picture asks your phone for a JPEG; messages can be selected by dragging on a computer; Shift+Enter starts a new line in every composer; reactions in groups, circles and spaces are drawn as stickers.',
+  ]),
   ReleaseNotes('0.13.6', '2026-12-03', [
     'The Star Spine frame: a new frame round your whole profile card in the shop for 5,000 Stardust, the galaxy running down its edge. Level it up to add the galaxy round the card, a core, wings and stars.',
     'Profile frames in the marketplace: a section of their own, each level shown on a small card, with Prismatic or Moonfae wings to choose from level 3.',

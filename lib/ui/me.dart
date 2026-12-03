@@ -176,7 +176,7 @@ List<Widget> mePane(BuildContext context, SettingsModel m) {
             icon: _icon(Lucide.atSign),
             label: me.username == null ? 'Choose a username' : '@${me.username}',
             hint: Text(me.username == null ? 'So friends can find and add you' : (me.displayName.isEmpty ? 'Add your name and a line about you' : me.displayName)),
-            onPress: () => push(context, (_) => const ProfileScreen()),
+            onPress: () => unawaited(openProfileEditor(context)),
           ),
           SettingRow(
             icon: _icon(Lucide.users),

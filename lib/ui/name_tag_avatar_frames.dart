@@ -2171,7 +2171,7 @@ AvatarFrame lotusFrame(int level, {required bool moonfae}) {
   }, moonfae: moonfae);
 }
 
-/// The Lotus frame [id] names (lotusFrameOf) round a face [face] across, drawn [behind] it or over it: a DressedFace
+/// The Lotus frame [id] names (lotusFrameOf), or the Orbit frame (orbitFrameOf), round a face [face] across, drawn [behind] it or over it: a DressedFace
 /// lays one of each, the face between them. It plays on the app's clock where motion is welcome, still otherwise.
 class LotusDecoration extends StatefulWidget {
   const LotusDecoration({super.key, required this.id, required this.face, required this.behind});
@@ -2229,7 +2229,7 @@ class _LotusDecorationState extends State<LotusDecoration> {
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.square(side),
-        painter: _LotusPainter(lotusFrameOf(widget.id), behind: widget.behind, shader: _shader, moving: _moving),
+        painter: _LotusPainter(isOrbitFrame(widget.id) ? orbitFrameOf(widget.id) : lotusFrameOf(widget.id), behind: widget.behind, shader: _shader, moving: _moving),
       ),
     );
   }

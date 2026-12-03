@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
@@ -32,6 +33,35 @@ class _Box extends StatelessWidget {
 /// (Matt, 2026-11-15: "The animation on the compose is a bit weird thr buttons don't slide straight down they move out
 /// first").
 void main() {
+  // GMFB-90 (Matt, Mac 0.13.4): "Right now shift enter sends a message but it should newline the text".
+  testWidgets('Shift+Enter in a composer puts a new line where the caret is, and never sends', (tester) async {
+    final c = TextEditingController(text: 'onetwo');
+    final focus = FocusNode();
+    var sent = 0;
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: ComposerNewLine(
+        controller: c,
+        child: EditableText(controller: c, focusNode: focus, style: const TextStyle(), cursorColor: const Color(0xFF000000), backgroundCursorColor: const Color(0xFF888888), maxLines: 6, onSubmitted: (_) => sent++),
+      ),
+    ));
+    focus.requestFocus();
+    await tester.pump();
+    c.selection = const TextSelection.collapsed(offset: 3);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(c.text, 'one\ntwo');
+    expect(c.selection, const TextSelection.collapsed(offset: 4));
+    expect(sent, 0);
+    // Enter alone is left to the field.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(c.text, 'one\ntwo');
+    focus.dispose();
+  });
+
   testWidgets('as typing starts the + only goes down: its left edge stays where it was every frame', (tester) async {
     final sheet = await loadSheet(tester);
     Future<void> show(bool typing) => pumpScreen(tester, sheet, _Box(typing: typing), AppState());

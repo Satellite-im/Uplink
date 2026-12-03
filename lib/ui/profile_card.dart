@@ -29,6 +29,7 @@ import '../sms.dart';
 import '../standalone/chats.dart' show UsernameChats;
 import '../voice/hangout.dart';
 import 'common.dart';
+import 'dialup/bevel.dart' show isBevelChrome;
 import 'dialup/parts.dart' show PackOrb;
 import 'report_sheet.dart' show ReportTarget, showReportSheet;
 import 'emoji_suggestions.dart';
@@ -92,8 +93,23 @@ Future<void> showProfile(BuildContext context, ProfileSubject who, {List<Choice>
   ];
   // Their frame round the whole sheet, the card and what can be done under it (Matt, 2026-12-03: "the alpha frame
   // doesn't cover the whole user profile frame"); it was round the card alone, ending part way down.
-  final frame = ghost?.cosmetics.frame ?? '';
-  return showChoices(context, header: _ProfileCard(who: who, ghost: ghost), choices: choices, frame: frame.isEmpty ? null : (sheet) => CardFrame(id: frame, child: sheet));
+  // Their profile effect over the whole sheet too, inside its edge, never in the way of a touch (Matt, 2026-12-03: "the
+  // profile popup effects don't stretch to fit the full frame"): it was over the card alone, stopping above the choices.
+  final dress = ghost?.cosmetics ?? Cosmetics.none;
+  Widget dressed(Widget sheet) {
+    var s = sheet;
+    if (dress.effect.isNotEmpty) {
+      final t = context.tokens;
+      final effect = ProfileEffectLayer(key: const ValueKey('profile-effect'), id: dress.effect);
+      s = Stack(children: [
+        s,
+        Positioned.fill(child: IgnorePointer(child: isBevelChrome(t) ? Padding(padding: const EdgeInsets.all(2), child: effect) : ClipRRect(borderRadius: BorderRadius.circular(t.radius('xl')), child: effect))),
+      ]);
+    }
+    return dress.frame.isEmpty ? s : CardFrame(id: dress.frame, child: s);
+  }
+
+  return showChoices(context, header: _ProfileCard(who: who, ghost: ghost), choices: choices, frame: dress.effect.isEmpty && dress.frame.isEmpty ? null : dressed);
 }
 
 /// What is known here of someone on Uplink: a friend's own profile, else what they said in the space, else their
@@ -159,7 +175,7 @@ List<Choice> _actions(BuildContext context, ProfileSubject who, _Ghost? g) {
   }
   final ghost = g!;
   if (ghost.me) {
-    return [Choice('Edit your profile', Lucide.pencil, () => push<void>(context, (_) => const ProfileScreen()))];
+    return [Choice('Edit your profile', Lucide.pencil, () => unawaited(openProfileEditor(context)))];
   }
   final links = ghost.buddy?.links ?? const <String, String>{};
   final phone = links['phone'];
@@ -548,10 +564,8 @@ class _ProfileCardState extends State<_ProfileCard> {
         ]),
       ),
     ]);
-    // Their profile effect drifting over the whole card, never in the way of a touch. Their frame is round the whole
-    // sheet ([showProfile]).
-    if (dress.effect.isEmpty) return body;
-    return Stack(children: [body, Positioned.fill(child: ProfileEffectLayer(key: const ValueKey('profile-effect'), id: dress.effect))]);
+    // Their profile effect and their frame are over and round the whole sheet ([showProfile]).
+    return body;
   }
 }
 

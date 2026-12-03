@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Bạn bè trên Uplink",
   "w3d6cfccf": "{n} ngày trước",
   "w3d82b6f8": "Người quản lý không gian của vòng kết nối bạn có thể mở nó",
-  "w3f7789e7": "Hòa trộn: {circles}",
   "w3fbb5810": "Bất kỳ ai khác",
   "w44a3d2e7": "Đang chờ · {n}",
   "w4821fb02": "Lời mời này đã hết hạn. Hãy xin {host} lời mời mới.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Thêm lõi ở đỉnh.",
   "w5903aa74": "Dải thiên hà dọc theo mép thẻ của bạn.",
   "w8c31da8a": "Thêm thiên hà bao quanh cả thẻ.",
-  "wa09b59d6": "Bao quanh cả thẻ hồ sơ của bạn, dù ai mở nó ở đâu."
+  "wa09b59d6": "Bao quanh cả thẻ hồ sơ của bạn, dù ai mở nó ở đâu.",
+  "w5744ef1d": "Thêm lõi ở đầu.",
+  "w6356f70e": "Thêm một quỹ đạo xoay quanh.",
+  "w7ebad26a": "Bảng tên thiên hà.",
+  "wa8e59bda": "Thêm lõi ở phía dưới.",
+  "we4d5b055": "Thêm thanh ray bạc dọc theo vòng.",
+  "wef5fc147": "Một vòng thiên hà quanh ảnh của bạn.",
+  "w539461e4": "Trò chuyện hòa trộn với:",
+  "wbde06ffc": "{n} vòng kết nối khác",
+  "w11994a41": "Các vòng kết nối khác trong lần hòa trộn này"
 }

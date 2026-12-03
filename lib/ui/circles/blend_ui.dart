@@ -293,13 +293,22 @@ class BlendStrip extends StatelessWidget {
           says = 'Open to blend. No other circle yet: invite one'.t;
           what = Text(says, maxLines: 1, overflow: TextOverflow.ellipsis, style: ink3);
         } else {
-          says = 'Blend: {circles}'.tf({'circles': members.map((m) => m.name).join(', ')});
-          what = SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final (i, m) in members.indexed) ...[if (i > 0) SizedBox(width: t.space(1) + 2), CircleTagChip(tag: m.tag, small: true)],
-            ]),
-          );
+          // Said in words, your own circle first, one more beside it, the rest behind "more" (GMFB-86, @jerbo, Windows
+          // 0.12.97: "Have the blends be more comprehensible ... have it say "Blend chat with: *two options* then have a
+          // drop down menu with the rest of the chats its blended with. Ideally the first option in the options shown is
+          // the server you are on").
+          final mine = blends.tagFor(channel)?.id;
+          final ordered = [...members.where((m) => m.id == mine), ...members.where((m) => m.id != mine)];
+          final shown = ordered.take(2).toList();
+          final rest = ordered.skip(2).toList();
+          says = '${'Blend chat with:'.t} ${ordered.map((m) => m.name).join(', ')}';
+          what = Row(children: [
+            Text('Blend chat with:'.t, key: const ValueKey('blend-strip-says'), style: ink3),
+            SizedBox(width: t.space(1) + 2),
+            // Each tag given room by its name's length, so a short one leaves none unused while a long one is cut.
+            for (final (i, m) in shown.indexed) ...[if (i > 0) SizedBox(width: t.space(1)), Flexible(flex: m.name.length.clamp(1, 40) + 4, child: CircleTagChip(tag: m.tag, small: true))],
+            if (rest.isNotEmpty) ...[SizedBox(width: t.space(1)), BlendMoreCircles(circles: [for (final m in rest) m.tag])],
+          ]);
         }
         return GlacierPressable(
           key: const ValueKey('blend-strip'),
@@ -328,6 +337,44 @@ class BlendStrip extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The circles of a blend past the two its strip names (GMFB-86): "2 more" with a down arrow, pressed for a list of
+/// them, each its tag.
+class BlendMoreCircles extends StatelessWidget {
+  const BlendMoreCircles({super.key, required this.circles});
+  final List<BlendTag> circles;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final words = '{n} more'.tf({'n': '${circles.length}'});
+    return GlacierPopover(
+      placement: Placement.bottomStart,
+      ariaLabel: 'The other circles in this blend'.t,
+      padding: EdgeInsets.all(t.space(2)),
+      trigger: (context, trigger) => GlacierPressable(
+        key: const ValueKey('blend-strip-more'),
+        onPressed: trigger.toggle,
+        semanticLabel: words,
+        builder: (context, state) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: state.hovered || state.pressed ? t.color('app-paper-3') : t.color('app-paper-2'),
+            borderRadius: BorderRadius.circular(isBevelChrome(t) ? 0 : 999),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(words, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-ink-2'))),
+            SizedBox(width: t.space(1)),
+            AppIcon(Lucide.chevronDown, size: 12, color: t.color('app-ink-3')),
+          ]),
+        ),
+      ),
+      child: Column(key: const ValueKey('blend-strip-more-list'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (i, c) in circles.indexed) ...[if (i > 0) SizedBox(height: t.space(1)), CircleTagChip(tag: c)],
+      ]),
     );
   }
 }

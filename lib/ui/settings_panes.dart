@@ -466,7 +466,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.6';
+const appVersion = '0.13.7';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 

@@ -36,7 +36,7 @@
   --app-online: #2fb35a;
   --app-warn: #c27c00;
   --app-pinned: #d38b00;
-  --app-text-selection: color-mix(in srgb, var(--app-chosen) 30%, transparent);
+  --app-text-selection: color-mix(in srgb, var(--app-chosen) 40%, transparent);
   --app-sheet-scrim: #00000066;
   --app-menu-scrim: #00000073;
   /* Your bubbles while they are the look's own ('theme', lib/backgrounds.dart): white, Uplink's default, until a look

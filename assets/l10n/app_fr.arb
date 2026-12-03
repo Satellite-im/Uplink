@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Amis sur Uplink",
   "w3d6cfccf": "il y a {n} jours",
   "w3d82b6f8": "Une personne qui gère les espaces de votre cercle peut l'ouvrir",
-  "w3f7789e7": "Mélange : {circles}",
   "w3fbb5810": "Tous les autres",
   "w44a3d2e7": "En attente · {n}",
   "w4821fb02": "Cette invitation a expiré. Demandez-en une nouvelle à {host}.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Ajoute le cœur à son sommet.",
   "w5903aa74": "La galaxie le long du bord de votre carte.",
   "w8c31da8a": "Ajoute la galaxie tout autour de la carte.",
-  "wa09b59d6": "Autour de toute votre carte de profil, partout où quelqu'un l'ouvre."
+  "wa09b59d6": "Autour de toute votre carte de profil, partout où quelqu'un l'ouvre.",
+  "w5744ef1d": "Ajoute le cœur à son extrémité.",
+  "w6356f70e": "Ajoute une orbite qui tourne autour.",
+  "w7ebad26a": "La plaque galaxie.",
+  "wa8e59bda": "Ajoute le cœur à sa base.",
+  "we4d5b055": "Ajoute des rails argentés le long de l'anneau.",
+  "wef5fc147": "Un anneau de galaxie autour de ta photo.",
+  "w539461e4": "Discussion mélangée avec :",
+  "wbde06ffc": "{n} de plus",
+  "w11994a41": "Les autres cercles de ce mélange"
 }

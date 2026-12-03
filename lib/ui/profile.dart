@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/services.dart' show TextCapitalization;
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey, TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -17,12 +17,15 @@ import '../me/picture_make.dart';
 import '../me/pictures.dart';
 import '../sms.dart' show Sms;
 import 'circles/circle_picture.dart' show pickProfilePicture;
+import 'dialup/bevel.dart' show isBevelChrome;
 import 'add_me.dart';
 import 'identity_ui.dart';
 import 'own_links_ui.dart';
 import 'vouches_ui.dart';
 import 'common.dart';
 import 'cosmetics_picker.dart';
+import 'shell.dart' show AppShell;
+import '../me/cosmetics.dart' show CosmeticKind;
 import 'shop_page.dart' show ShopCta;
 import 'profile_card.dart' show ProfileFace;
 import 'sign_up_from.dart';
@@ -31,11 +34,161 @@ import 'username_friends.dart' show acceptRequest, requestLine;
 import '../kit/semantic_colors.dart';
 import '../l10n/words.dart';
 
+/// Whether your profile is open to edit (openProfileEditor): the rail's bubble is lit while it is.
+final profileEditorOpen = ValueNotifier<bool>(false);
+
+/// Opens your profile to edit: the one way there, from the rail's bubble, Settings › Me, your own card and a pack's
+/// Customize alike (Matt, 2026-12-03: "Unify the edit profile right now there are two different pages that open,
+/// additionally make it a modal on desktop and fullscreen on mobile"). In a wide window it is a window of its own over
+/// the app, with Your look beside it where there is room (ProfileModal); on a phone, or a window as narrow as one, a
+/// page over the whole screen, risen from its foot. Over everything either way, never in the list's column. Already
+/// open, nothing more is opened.
+Future<void> openProfileEditor(BuildContext context) async {
+  if (profileEditorOpen.value) return;
+  final nav = Navigator.of(context, rootNavigator: true);
+  final wide = MediaQuery.sizeOf(context).width >= AppShell.wideAt;
+  final still = isBevelChrome(context.tokens);
+  profileEditorOpen.value = true;
+  try {
+    if (wide) {
+      await nav.push<void>(PageRouteBuilder<void>(
+        opaque: false,
+        barrierDismissible: true,
+        barrierColor: context.tokens.sheetScrim,
+        barrierLabel: 'Close',
+        transitionDuration: still ? Duration.zero : const Duration(milliseconds: 200),
+        reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 150),
+        pageBuilder: (context, _, _) => const ProfileModal(),
+        transitionsBuilder: (context, a, _, child) {
+          final eased = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+          return FadeTransition(opacity: eased, child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(eased), child: child));
+        },
+      ));
+    } else {
+      await nav.push<void>(PageRouteBuilder<void>(
+        transitionDuration: still ? Duration.zero : const Duration(milliseconds: 260),
+        reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 220),
+        pageBuilder: (context, _, _) => ProfileScreen(onClose: () => Navigator.of(context).maybePop()),
+        transitionsBuilder: (context, a, _, child) => SlideTransition(
+          position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+          child: child,
+        ),
+      ));
+    }
+  } finally {
+    profileEditorOpen.value = false;
+  }
+}
+
+/// Your profile in a window of its own over the app (openProfileEditor, in a wide window): the page on one side, Your
+/// look beside it where the window has room, a cross to close it, and a press outside or Escape closing it too. What
+/// the page opens (the shop, a kind's pieces) opens in its place in the window, with the way back to it.
+class ProfileModal extends StatefulWidget {
+  const ProfileModal({super.key});
+
+  /// How wide the window must be to have Your look beside the page.
+  static const lookFrom = 900.0;
+
+  @override
+  State<ProfileModal> createState() => _ProfileModalState();
+}
+
+class _ProfileModalState extends State<ProfileModal> {
+  final _look = ValueNotifier<(CosmeticKind?, int)>((null, 0));
+  final _pages = GlobalKey<NavigatorState>();
+
+  @override
+  void dispose() {
+    _look.dispose();
+    super.dispose();
+  }
+
+  void _close() => Navigator.of(context).maybePop();
+
+  /// Back a page in the window, or closed where the profile is the page shown.
+  Future<void> _back() async {
+    final pages = _pages.currentState;
+    if (pages != null && await pages.maybePop()) return;
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final look = MediaQuery.sizeOf(context).width >= ProfileModal.lookFrom;
+    final radius = BorderRadius.circular(t.radius('xl'));
+    final page = PopScope(
+      // A page opened over the profile in the window goes back to it first.
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) unawaited(_back());
+      },
+      child: Navigator(
+        key: _pages,
+        onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (context, _, _) => ProfileScreen(onClose: _close)),
+      ),
+    );
+    final window = Container(
+      key: const ValueKey('profile-modal'),
+      decoration: BoxDecoration(
+        color: t.color('glacier-bg'),
+        borderRadius: radius,
+        border: Border.all(color: t.color('glacier-border-subtle'), width: t.len('glacier-hairline')),
+        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 40, offset: Offset(0, 16))],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        // The window's own edges, not the screen's: no room kept for a status bar or the window's buttons.
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          removeBottom: true,
+          removeLeft: true,
+          removeRight: true,
+          child: LookHost(
+            at: _look,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: page),
+              if (look) ...[
+                Container(width: t.len('glacier-hairline'), color: t.color('app-rule')),
+                SizedBox(
+                  width: t.lenOf('22rem'),
+                  child: ValueListenableBuilder(valueListenable: _look, builder: (context, at, _) => LookAside(at: at.$1, asked: at.$2)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+    // Escape goes back a page in the window, or closes it, wherever the keyboard is in it.
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, e) {
+        if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+        unawaited(_back());
+        return KeyEventResult.handled;
+      },
+      child: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(t.space(6)),
+            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: t.lenOf(look ? '60rem' : '38rem'), maxHeight: t.lenOf('56rem')), child: window),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Your profile on Uplink (Matt, 2026-11-14: "create a profile and username under "me" to register a
 /// username and add friends on the platform"): a username people find you by, held on the relay server's directory
 /// (only its scrambled form is kept there), and a name and a line about you, which go to your friends alone.
 class ProfileScreen extends StatefulWidget implements UsagePage {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.onClose});
+
+  /// Closes it, from a cross in its bar, where it was opened to edit (openProfileEditor); the way back otherwise.
+  final VoidCallback? onClose;
 
   /// What usage events call this page (lib/analytics).
   @override
@@ -146,6 +299,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
     return GhostPage(
       title: 'Profile',
+      back: widget.onClose == null,
+      bigTitle: widget.onClose == null ? null : false,
+      actions: [if (widget.onClose != null) IconTap(key: const ValueKey('profile-close'), icon: Lucide.x, label: 'Close', onPressed: widget.onClose)],
       body: SettingsPaneScope(
         finder: SettingsFinder(),
         child: ListenableBuilder(

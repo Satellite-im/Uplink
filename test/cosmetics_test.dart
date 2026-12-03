@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
@@ -16,6 +17,7 @@ import 'package:ghost_messaging/ui/cosmetics_picker.dart';
 import 'package:ghost_messaging/ui/shader_cosmetics.dart';
 import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/profile.dart';
+import 'package:ghost_messaging/ui/shop_page.dart' show ShopCta, ShopPage;
 import 'package:ghost_messaging/net/net.dart';
 
 import 'support/list_harness.dart';
@@ -214,7 +216,7 @@ void main() {
 
     // Matt, 2026-12-02: "update the profile page editing to include an aside to change things like the frames and
     // nameplates and other profile decorations without having to go to the store".
-    testWidgets('in a wide window the profile opens Your look beside it: every kind with the pieces you have, worn with a press', (tester) async {
+    testWidgets('in a wide window the profile opens in a window of its own with Your look beside it: every kind with the pieces you have, worn with a press', (tester) async {
       final h = await SpaceHarness.load(tester);
       final store = MemoryMeStore()..set('me_username', 'matt')..set('me_display', 'Matt');
       await tester.runAsync(() => Me.instance.start(store, ValueNotifier(0), () => null));
@@ -223,12 +225,13 @@ void main() {
       await pumpScreen(tester, h.sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name), size: const Size(1280, 832));
       await settle(tester);
       final shell = AppShellState.live!;
-      shell.show(const ProfileScreen(), showing: 'profile');
+      unawaited(openProfileEditor(shell.context));
       await settle(tester);
       expect(tester.takeException(), isNull);
-      expect(shell.asideOpen, LookAside.id, reason: 'opened as the page opens');
       final aside = find.byKey(const ValueKey('look-aside'));
-      expect(find.descendant(of: find.byKey(const ValueKey('shell-aside')), matching: aside), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('profile-modal')), matching: aside), findsOneWidget, reason: 'beside the page in its window');
+      expect(shell.asideOpen, isNull, reason: 'not the shell\'s aside');
+      expect(find.byKey(const ValueKey('look-aside-close')), findsNothing, reason: 'the window has its own cross');
       // Every kind a profile wears has its pieces there, None first; none of another's pack or still in the shop.
       final listed = find.descendant(of: aside, matching: find.byType(Text));
       for (final kind in LookAside.order.where(CosmeticKind.worn.contains)) {
@@ -239,7 +242,8 @@ void main() {
         }
       }
       expect(listed, findsWidgets);
-      if (autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('shots/look-aside-light.png'));
+      // The whole screen, the window over the app: the root navigator's overlay.
+      if (autoUpdateGoldenFiles) await expectLater(find.byType(Overlay).first, matchesGoldenFile('shots/look-aside-light.png'));
       // A banner of theirs, worn with a press; None takes it off.
       await tester.ensureVisible(find.byKey(const ValueKey('look-banner-aurora')));
       await tester.tap(find.byKey(const ValueKey('look-banner-aurora')));
@@ -267,12 +271,20 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('look-effect')));
       await settle(tester);
       expect(find.byType(CosmeticPickerScreen), findsNothing);
-      expect(shell.asideOpen, LookAside.id);
       expect(find.byKey(const ValueKey('look-effect-none')).hitTestable(), findsOneWidget, reason: 'scrolled to');
-      // Its cross puts it away.
-      await tester.tap(find.byKey(const ValueKey('look-aside-close')));
+      // The shop opens in the window, and Escape goes back to the profile, then closes it.
+      await tester.scrollUntilVisible(find.byType(ShopCta), -200, scrollable: page);
+      await tester.tap(find.byType(ShopCta));
       await settle(tester);
-      expect(shell.asideOpen, isNull);
+      expect(find.descendant(of: find.byKey(const ValueKey('profile-modal')), matching: find.byType(ShopPage)), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(find.byType(ShopPage), findsNothing);
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      // Its cross closes it.
+      await tester.tap(find.byKey(const ValueKey('profile-close')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('profile-modal')), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 1));
     });

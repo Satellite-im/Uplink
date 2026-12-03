@@ -1,8 +1,10 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/mentions.dart';
 import 'package:ghost_messaging/ui/markdown_field.dart';
+import 'package:ghost_messaging/ui/chat_rows.dart' show ChatListView, ChatSelection;
 import 'package:ghost_messaging/ui/thread.dart' show LinkedText;
 
 /// A message's formatting as LinkedText draws it (GMFB-35): markers not drawn, links and mentions still pressable
@@ -148,5 +150,59 @@ void main() {
       expect(c.text, '``make **this** bold');
       expect(c.selection, const TextSelection.collapsed(offset: 1));
     });
+  });
+
+  // GMFB-89 (Matt, Mac 0.13.4): "You can't select and highlight text inside a conversation".
+  Future<int Function()> chat(WidgetTester tester) async {
+    var menus = 0;
+    // A region needs a screen and an overlay round it, as the app has.
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(size: Size(800, 600)),
+      child: _host(Overlay(initialEntries: [
+        OverlayEntry(
+          builder: (_) => ChatListView.builder(
+            itemCount: 2,
+            itemBuilder: (context, i) => GestureDetector(
+              onSecondaryTap: () => menus++,
+              onLongPress: () => menus++,
+              child: LinkedText(i == 0 ? 'hello there https://x.com friend' : 'an older one', ink: _ink, style: const TextStyle(fontSize: 14, color: _ink)),
+            ),
+          ),
+        ),
+      ])),
+    ));
+    return () => menus;
+  }
+
+  testWidgets('on a computer a conversation\'s words are chosen by dragging across them; a right click is still the message\'s menu', (tester) async {
+    ChatSelection.selectable = true;
+    addTearDown(() => ChatSelection.selectable = null);
+    final menus = await chat(tester);
+    expect(find.byType(SelectableRegion), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final words = find.descendant(of: find.byType(LinkedText).first, matching: find.byType(RichText)).first;
+    final box = tester.getRect(words);
+    final g = await tester.startGesture(box.centerLeft + const Offset(1, 0), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await g.moveTo(box.center);
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    final selections = tester.renderObject<RenderParagraph>(words).selections;
+    expect(selections, isNotEmpty, reason: 'words chosen');
+    expect(selections.first.start, 0);
+    // A right click and a long press are still the message's own.
+    await tester.tap(words, buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(menus(), 1);
+    await tester.longPress(words);
+    expect(menus(), 2);
+  });
+
+  testWidgets('on a phone the words are not made choosable', (tester) async {
+    ChatSelection.selectable = false;
+    addTearDown(() => ChatSelection.selectable = null);
+    await chat(tester);
+    expect(find.byType(SelectableRegion), findsNothing);
   });
 }

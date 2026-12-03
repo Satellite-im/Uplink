@@ -166,7 +166,32 @@ void main() {
     expect(find.byKey(const ValueKey('circle-tag-h')), findsOneWidget);
     expect(find.text('Night Owls'), findsOneWidget);
     expect(find.text('Comets'), findsOneWidget);
+    // GMFB-86 (@jerbo): said in words, the circle this device speaks from first.
+    expect(find.text('Blend chat with:'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const ValueKey('circle-tag-h'))).left, lessThan(tester.getRect(find.text('Comets')).left), reason: 'your own circle first');
+    expect(find.byKey(const ValueKey('blend-strip-more')), findsNothing, reason: 'two circles: both named');
     await shoot(tester, 'strip');
+
+    // Two more circles: two are named, the rest behind "2 more", pressed for their list.
+    for (final name in ['Larks', 'Moths']) {
+      await tester.runAsync(() async {
+        final other = (await circles.make(name: name, hue: 'orange'))!;
+        await circles.blends.bringIn(circles.bySeed(w.owls.seed)!, w.seed, other);
+      });
+      await work(tester);
+    }
+    expect(find.byKey(const ValueKey('blend-strip-more')), findsOneWidget);
+    expect(find.text('2 more'), findsOneWidget);
+    expect(find.text('Larks'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('blend-strip-more')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final list = find.byKey(const ValueKey('blend-strip-more-list'));
+    expect(find.descendant(of: list, matching: find.text('Larks')), findsOneWidget);
+    expect(find.descendant(of: list, matching: find.text('Moths')), findsOneWidget);
+    expect(find.byType(BlendDrawerList), findsNothing, reason: 'the list, not the drawer');
+    await shoot(tester, 'strip-more');
+    await tester.tapAt(const Offset(5, 400));
+    await tester.pump(const Duration(milliseconds: 300));
 
     await tester.tap(find.byKey(const ValueKey('blend-strip')));
     await work(tester, 20);

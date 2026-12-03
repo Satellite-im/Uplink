@@ -29,6 +29,10 @@ import 'package:flutter/foundation.dart' show ChangeNotifier, Listenable, precis
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/widgets.dart';
+import 'package:glacier/glacier.dart' show GlacierTheme;
+
+import '../kit/semantic_colors.dart';
+import '../sms.dart' show Sms;
 
 /// How tall each of a list's rows is: as measured where the row has been laid out, and taken as the mean of those
 /// measured where it has not. Asked where a row starts (the heights before it, summed) and which row is at an offset,
@@ -312,6 +316,10 @@ class ChatListView extends ListView {
   /// on the screen stays where it is (a plain list shows everything a row further up). Near the newest, where the new
   /// message itself is to be seen, it comes in as it always did. None, and rows are taken to come in at the end.
   final Object? Function(int index)? idOf;
+
+  /// The messages' words chosen with the mouse on a computer ([ChatSelection]).
+  @override
+  Widget build(BuildContext context) => ChatSelection(child: super.build(context));
 
   @override
   Widget buildChildLayout(BuildContext context) {
@@ -1040,4 +1048,25 @@ class RenderChatRows extends RenderSliverList {
 
 class _Told extends ChangeNotifier {
   void tell() => notifyListeners();
+}
+
+/// A conversation's messages, their words chosen by dragging across them with the mouse and copied, on a computer
+/// (GMFB-89, Matt, Mac 0.13.4: "You can't select and highlight text inside a conversation"), in the look's own
+/// highlight. Round the whole list, so a drag runs on from one message to the next as in other apps, and so a click, a
+/// right click and a long press on a message are still its own (they are nearer the press than the list). Not on a
+/// phone, where a long press is the message's menu. [selectable] for a test; on a computer (Sms.computer) otherwise.
+class ChatSelection extends StatelessWidget {
+  const ChatSelection({super.key, required this.child});
+  final Widget child;
+
+  static bool? selectable;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!(selectable ?? Sms.computer)) return child;
+    return DefaultSelectionStyle(
+      selectionColor: GlacierTheme.maybeOf(context)?.textSelection ?? const Color(0x664F5BD5),
+      child: SelectableRegion(selectionControls: emptyTextSelectionControls, child: child),
+    );
+  }
 }

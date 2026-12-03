@@ -5,6 +5,7 @@ import '../platform_info.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../files/file_kinds.dart' show readsHeic;
 import '../files/file_platform.dart';
 import '../plugins/shown_store.dart';
 import '../sounds.dart';
@@ -1007,7 +1008,8 @@ class LinkCalls implements SmsCalls, CapableCalls {
         Object? piece;
         for (var tries = 0;; tries++) {
           try {
-            piece = await link.request('part', {'id': id, 'offset': whole.length}, const Duration(seconds: 40));
+            // A computer that reads no HEIC (Windows, Linux) asks for one as a JPEG, which the phone makes (GMFB-87).
+            piece = await link.request('part', {'id': id, 'offset': whole.length, if (!readsHeic()) 'jpeg': true}, const Duration(seconds: 40));
             break;
           } on LinkDown {
             return null;

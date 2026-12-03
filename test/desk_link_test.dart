@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/files/file_kinds.dart' show readsHeic;
 import 'package:ghost_messaging/desktop/link/crypto.dart';
 import 'package:ghost_messaging/desktop/link/link.dart';
 import 'package:ghost_messaging/desktop/link/session.dart';
@@ -145,8 +146,17 @@ void main() {
     expect(phone.sent.single.body, 'Got it');
     // A picture, in pieces, each smaller than a frame.
     final bridge = LinkCalls(link, DeskStore(Directory.systemTemp.createTempSync('ghost-desk-test'), keychain: false));
+    final had = readsHeic;
+    addTearDown(() => readsHeic = had);
+    readsHeic = () => true;
     final picture = await bridge.invokeMethod<Object>('part', {'id': 5});
     expect(picture, phone.picture);
+    expect(phone.partsAsJpeg, everyElement(isFalse), reason: 'a Mac reads a HEIC itself');
+    // GMFB-87: a computer that reads no HEIC (Windows, Linux) asks the phone for each picture as a JPEG.
+    readsHeic = () => false;
+    phone.partsAsJpeg.clear();
+    expect(await bridge.invokeMethod<Object>('part', {'id': 6}), phone.picture);
+    expect(phone.partsAsJpeg, allOf(isNotEmpty, everyElement(isTrue)));
   });
 
   test('with both, the local network is used first, the relay when it goes, and the local network again when it is back', () async {

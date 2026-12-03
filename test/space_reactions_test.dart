@@ -11,6 +11,7 @@ import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 import 'package:ghost_messaging/ui/hangout_screen.dart';
+import 'package:ghost_messaging/ui/reaction_stickers.dart' show ReactionStickers;
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
 import 'package:ghost_messaging/voice/voice.dart';
@@ -239,7 +240,9 @@ void main() {
       await tester.runAsync(r.close);
     });
 
-    testWidgets('pills under a circle channel\'s lines, a press putting yours on or taking it off; in a read-only space too', (tester) async {
+    // GMFB-91 (Matt, Mac 0.13.5): "Emoji reactions should show up like the do in DMs where they're randomly pasted on
+    // messages when in slack grounps, circles and spaces".
+    testWidgets('stickers on a circle channel\'s lines, as in a friend\'s chat; a press opens the menu, where yours goes on or off; in a read-only space too', (tester) async {
       final h = await SpaceHarness.load(tester);
       final owner = NetKeys.generate(), admin = NetKeys.generate(), me = NetKeys.generate(), theo = NetKeys.generate();
       final ownerKey = NetCrypto.hex(owner.public);
@@ -261,27 +264,37 @@ void main() {
         }
       }
       expect(find.byKey(const ValueKey('read-only-foot')), findsOneWidget, reason: 'no posting');
-      expect(find.byKey(const ValueKey('reaction-chip-👍')), findsOneWidget);
-      // A pill rested on: who gave that one.
+      final first = find.byKey(const ValueKey('reactions-n1'));
+      expect(tester.widget(first), isA<ReactionStickers>(), reason: 'stuck on, not pills');
+      expect(find.descendant(of: first, matching: find.text('👍')), findsNWidgets(2), reason: 'one sticker a reaction');
+      // A sticker rested on: who gave each.
       final who = find.byKey(const ValueKey('reaction-who'));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('reaction-chip-📚'))));
+      await mouse.moveTo(tester.getCenter(find.descendant(of: first, matching: find.text('📚'))));
       await tester.pump(const Duration(milliseconds: 550));
       expect(find.descendant(of: who, matching: find.text('Maya Chen')), findsOneWidget);
       expect(find.descendant(of: who, matching: find.text('📚')), findsOneWidget);
-      expect(find.descendant(of: who, matching: find.text('👍')), findsNothing, reason: 'that pill\'s alone');
       await h.again(tester, 'space-reactions-who-circle-computer', dark: true);
       await mouse.moveTo(Offset.zero);
       await tester.pump();
       expect(who, findsNothing);
-      // Theo's ❤️ on n2: a press adds this person's.
-      await tester.tap(find.byKey(const ValueKey('reaction-chip-❤️')));
+      // A sticker pressed opens the message's menu, its row of emoji over it: ❤️ there adds this person's.
+      final second = find.byKey(const ValueKey('reactions-n2'));
+      await tester.tap(find.descendant(of: second, matching: find.text('❤️')).first);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('reaction-pick-row')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('react-❤️')));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(r.reactionsOn(r.messages.last).firstWhere((t) => t.emoji == '❤️').count, 3);
-      await tester.tap(find.byKey(const ValueKey('reaction-chip-👍')));
+      // And 👍 there again takes yours off.
+      await tester.tap(find.descendant(of: first, matching: find.text('👍')).first);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('react-👍')));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(r.reactionsOn(r.messages.first).firstWhere((t) => t.emoji == '👍').mine, isFalse, reason: 'taken off');
       await tester.runAsync(r.close);
     });

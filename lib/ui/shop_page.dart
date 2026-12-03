@@ -365,6 +365,22 @@ String? levelAdds(Cosmetic c, int n) => switch ((c.kind, c.id)) {
           5 => 'Adds stars sparkling round it.'.t,
           _ => null,
         },
+      (CosmeticKind.decoration, 'orbit') => switch (n) {
+          1 => 'A galaxy ring round your picture.'.t,
+          2 => 'Adds silver rails along the ring.'.t,
+          3 => 'Adds the core at its foot.'.t,
+          4 => 'Adds an orbit circling it.'.t,
+          5 => 'Adds stars sparkling round it.'.t,
+          _ => null,
+        },
+      (CosmeticKind.nameplate, 'orbit') => switch (n) {
+          1 => 'The galaxy plate.'.t,
+          2 => 'Adds silver rails along its top and foot.'.t,
+          3 => 'Adds the core at its end.'.t,
+          4 => 'Adds an orbit circling it.'.t,
+          5 => 'Adds stars sparkling round it.'.t,
+          _ => null,
+        },
       (CosmeticKind.frame, 'star-spine') => switch (n) {
           1 => 'The galaxy down your card\'s edge.'.t,
           2 => 'Adds the galaxy round the whole card.'.t,

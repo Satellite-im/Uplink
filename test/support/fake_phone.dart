@@ -65,6 +65,9 @@ class FakePhone {
     7: [{'id': 1, 'kind': 'sms', 'address': '+15550100', 'body': 'See you at 7', 'date': 1700000000000, 'outgoing': false, 'state': 'received', 'parts': const []}],
   };
   Uint8List picture = Uint8List.fromList(List.generate(900000, (i) => i % 251));
+
+  /// Whether each piece of a picture was asked for as a JPEG (a computer that reads no HEIC; GMFB-87).
+  final partsAsJpeg = <bool>[];
   int _nextMessage = 100;
 
   ServerSocket? _server;
@@ -273,6 +276,7 @@ class FakePhone {
         conversations.firstWhere((c) => c['id'] == a['thread'])['unread'] = false;
         return null;
       case 'part':
+        partsAsJpeg.add(a['jpeg'] == true);
         final offset = (a['offset'] as num?)?.toInt() ?? 0;
         final end = (offset + 384 * 1024).clamp(0, picture.length);
         return {'data': base64.encode(picture.sublist(offset, end)), 'total': picture.length};

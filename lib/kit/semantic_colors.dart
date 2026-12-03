@@ -31,7 +31,7 @@ extension AppColors on Tokens {
   Color get pinned => colorOf('var(--app-pinned, #d38b00)');
 
   /// Selected words in a message or a field.
-  Color get textSelection => colorOf('var(--app-text-selection, color-mix(in srgb, #4f5bd5 30%, transparent))');
+  Color get textSelection => colorOf('var(--app-text-selection, color-mix(in srgb, #4f5bd5 40%, transparent))');
 
   /// The dimmed page behind a sheet.
   Color get sheetScrim => colorOf('var(--app-sheet-scrim, #00000066)');

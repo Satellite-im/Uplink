@@ -192,7 +192,8 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is InboxFace && w.mine), findsOneWidget);
     // The name and the time share a line, the time after it.
     expect(tester.getRect(find.text(clock(_at(2)))).left, greaterThan(tester.getRect(find.text('Kevin Moss')).right));
-    expect(find.byType(ReactionStickers), findsNothing);
+    // Its reactions stuck on the words, as in a chat with one person (GMFB-91).
+    expect(find.byType(ReactionStickers), findsOneWidget);
   });
 
   testWidgets('a chat with one person keeps its bubbles: yours on the right', (tester) async {
@@ -250,18 +251,17 @@ void main() {
     expect(tester.getRect(quote).bottom, lessThan(tester.getRect(find.text('On my way, grabbing coffee first')).top));
   });
 
-  testWidgets('reactions are pills under it: pressed, yours comes off or goes on, and the plus opens the menu', (tester) async {
+  // GMFB-91 (Matt, Mac 0.13.5): "Emoji reactions should show up like the do in DMs where they're randomly pasted on
+  // messages when in slack grounps, circles and spaces".
+  testWidgets('reactions are stickers on it, as in a friend\'s chat: pressed, the menu opens, where one goes on', (tester) async {
     await load(tester);
     final net = _slack(said: _mixed().take(5).toList());
     await _show(tester, InboxChatScreen(network: net, chatId: 'c'));
-    expect(find.byType(ReactionChips), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('reaction-chip-👍')));
-    await tester.pump();
-    expect(net.reacted.last, ('1', '👍', true), reason: 'mine: off');
-    await tester.tap(find.byKey(const ValueKey('reaction-chip-🎉')));
-    await tester.pump();
-    expect(net.reacted.last, ('1', '🎉', false));
-    await tester.tap(find.byKey(const ValueKey('reaction-chip-add')));
+    final stuck = find.byKey(const ValueKey('reactions-1'));
+    expect(tester.widget(stuck), isA<ReactionStickers>());
+    expect(find.byType(ReactionChips), findsNothing);
+    expect(find.descendant(of: stuck, matching: find.text('👍')), findsNWidgets(2), reason: 'one sticker a reaction');
+    await tester.tap(find.descendant(of: stuck, matching: find.text('🎉')));
     await _settle(tester);
     expect(find.byType(InboxReactionRow), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(InboxReactionRow), matching: find.text('😂')));
@@ -320,7 +320,7 @@ void main() {
     final faint = find.ancestor(of: find.text('Trying that again'), matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0.6));
     expect(faint, findsOneWidget);
     await _show(tester, InboxChatScreen(network: _slack(said: [InboxMessage(id: 'x', text: 'no', date: _at(0), mine: true, state: 'failed', reactions: const [InboxReaction(emoji: '👍')])]), chatId: 'c'));
-    expect(find.byKey(const ValueKey('reaction-chip-add')), findsNothing);
+    expect(find.byKey(const ValueKey('reactions-x')), findsOneWidget, reason: 'its reactions still drawn');
   });
 
   testWidgets('a message that mentions you is marked, by your id or your username; another\'s is not', (tester) async {

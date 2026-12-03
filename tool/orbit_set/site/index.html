@@ -1,0 +1,242 @@
+<title>Orbit Set</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@1,600;1,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: the eight orbit frames each beside the nameplate drawn to match it, then the proposed listing as two
+   five-level ladders with the price of each step, then the price sheet. */
+:root {
+  --bg: #0e0d13;
+  --surface: #17151f;
+  --raise: #201d2b;
+  --ink: #f1eff8;
+  --muted: #a29eb6;
+  --line: #2b2838;
+  --accent: #b8c6ff;
+  --nebula: #c85a9e;
+  --kept: #2a2246;
+  --ground: #0e0d13;
+  --display: "Chakra Petch", "Figtree", system-ui, sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f4f3f8; --surface: #ffffff; --raise: #eceaf4; --ink: #17151f; --muted: #625e78; --line: #dedbea;
+    --accent: #4a3fd0; --nebula: #a0206e; --kept: #e7e1ff; --ground: #f4f3f8; color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f4f3f8; --surface: #ffffff; --raise: #eceaf4; --ink: #17151f; --muted: #625e78; --line: #dedbea;
+  --accent: #4a3fd0; --nebula: #a0206e; --kept: #e7e1ff; --ground: #f4f3f8; color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45; margin: 0; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-family: var(--display); font-style: italic; font-weight: 700; text-transform: uppercase; font-size: clamp(28px, 5vw, 44px); line-height: 1; margin: 0 0 10px; letter-spacing: 0.01em; text-wrap: balance; }
+h1 span { background: linear-gradient(90deg, #4a1a9e, var(--nebula) 60%, #e6ebf2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lede { margin: 0; color: var(--muted); max-width: 68ch; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-block: 14px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 600 13px/1 var(--body); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chip:focus-visible, .card:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; margin-left: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-top: 18px; }
+.card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; min-width: 0; }
+.card.kept { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.card .pic { background: var(--ground); aspect-ratio: 324 / 414; display: grid; place-items: center; }
+.card .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.card .meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 8px; }
+.no { font: 600 12px/1 var(--body); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2ch; }
+.name { font-family: var(--display); font-style: italic; font-weight: 700; text-transform: uppercase; font-size: 17px; letter-spacing: 0.02em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { font: 600 11px/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.approach { color: var(--muted); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.keep { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--muted); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.keep svg { width: 16px; height: 16px; }
+.keep[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+h2.sec { font-family: var(--display); font-style: italic; font-weight: 700; text-transform: uppercase; font-size: 24px; letter-spacing: 0.02em; margin: 40px 0 6px; }
+.sub { color: var(--muted); margin: 0 0 16px; max-width: 72ch; }
+.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 14px; }
+.pair { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.pair .pics { display: grid; grid-template-columns: 1fr 2.1fr; background: var(--ground); align-items: center; }
+.pair .pics img { width: 100%; display: block; }
+.pair.kept, .card.kept { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.steps { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+.steps.plates { grid-template-columns: repeat(5, minmax(220px, 1fr)); }
+.card .pic.face { aspect-ratio: 1; }
+.card .pic.plate { aspect-ratio: auto; }
+.ladder { margin-top: 18px; }
+.ladder h3 { margin: 0 0 10px; font-family: var(--display); font-style: italic; font-weight: 700; text-transform: uppercase; font-size: 19px; }
+.lv { font: 700 11px/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.price { font: 700 15px/1 var(--body); font-variant-numeric: tabular-nums; }
+.approach.full { -webkit-line-clamp: unset; display: block; }
+table { border-collapse: collapse; width: 100%; max-width: 760px; font-variant-numeric: tabular-nums; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px/1.2 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+td.n, th.n { text-align: right; }
+tr:last-child td { border-bottom: 0; }
+.scroll { overflow-x: auto; }
+.chips { margin-top: 14px; }
+.note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.empty { color: var(--muted); }
+@media (max-width: 560px) { .pair .pics { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1><span>Orbit</span> Set</h1>
+    <p class="lede">The orbit frames pulled out of the Galaxy frame sets, each beside a nameplate drawn to match it: the same ring laid flat round the plate, with the frame's studs, caps or second ring carried over. Then a proposed listing as two pieces, the Orbit frame and the Orbit plate, each at half the Galaxy, Lotus and Star Spine price. Every picture is the app drawing it, looping. Star the pairs worth listing.</p>
+    <div class="chips" role="toolbar" aria-label="Ground">
+      <button class="chip" data-g="auto" aria-pressed="true">Page ground</button>
+      <button class="chip" data-g="dark" aria-pressed="false">Dark</button>
+      <button class="chip" data-g="light" aria-pressed="false">Light</button>
+    </div>
+  </header>
+
+  <h2 class="sec">Frames and the plates to match</h2>
+  <p class="sub" id="pairs-count">Loading…</p>
+  <div class="pairs" id="pairs" aria-live="polite"></div>
+
+  <h2 class="sec">Proposed listing</h2>
+  <p class="sub">Two pieces, sold apart, each built up level by level the way the Galaxy plate is: the galaxy band first, then the silver rails, the core from level 3 (where the Prismatic or Moonfae choice opens), the orbit itself at 4 and the stars at 5. Shown here with the Orbit ring; any starred pair above can take its place.</p>
+  <div id="ladders"></div>
+
+  <h2 class="sec">Prices</h2>
+  <p class="sub">Half of what the Galaxy plate, the Lotus and Star Spine cost (5,000, then 1,000, 2,000, 3,000 and 5,000 a level, 16,000 in all).</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Step</th><th>Adds</th><th class="n">Orbit frame</th><th class="n">Orbit plate</th><th class="n">Galaxy pieces</th></tr></thead>
+    <tbody>
+      <tr><td>Level 1</td><td>Galaxy band, nebula line</td><td class="n">2,500</td><td class="n">2,500</td><td class="n">5,000</td></tr>
+      <tr><td>Level 2</td><td>Silver rails</td><td class="n">500</td><td class="n">500</td><td class="n">1,000</td></tr>
+      <tr><td>Level 3</td><td>Core; Prismatic or Moonfae opens</td><td class="n">1,000</td><td class="n">1,000</td><td class="n">2,000</td></tr>
+      <tr><td>Level 4</td><td>The orbit ring</td><td class="n">1,500</td><td class="n">1,500</td><td class="n">3,000</td></tr>
+      <tr><td>Level 5</td><td>Stars</td><td class="n">2,500</td><td class="n">2,500</td><td class="n">5,000</td></tr>
+      <tr><th>In all</th><th></th><th class="n">8,000</th><th class="n">8,000</th><th class="n">16,000</th></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Listed in the shop: the frame as a picture border, <code>d:orbit</code> to <code>d:orbit-5</code>; the plate as a nameplate, <code>np:orbit</code> to <code>np:orbit-5</code>; each worn as <code>orbit-&lt;level&gt;-&lt;wings&gt;</code>.</p>
+  <p class="note" id="store-note" hidden>Stars are kept for everyone who opens this page.</p>
+</div>
+
+<script>
+(function () {
+  var STORE = 'picks';
+  var items = [], kept = {}, db = null, ground = 'auto';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var star = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+  var steps = [2500, 500, 1000, 1500, 2500];
+  function g() {
+    if (ground !== 'auto') return ground;
+    var t = document.documentElement.getAttribute('data-theme');
+    if (t) return t;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  function src(f) { var k = g(); return reduce ? f['still_' + k] : f['img_' + k]; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function keepBtn(id, label) {
+    var b = el('button', 'keep');
+    b.setAttribute('aria-pressed', kept[id] ? 'true' : 'false');
+    b.setAttribute('aria-label', (kept[id] ? 'Kept: ' : 'Keep ') + label);
+    b.innerHTML = star;
+    b.addEventListener('click', function () { toggle(id); });
+    return b;
+  }
+  function img(f, alt) { var i = el('img'); i.loading = 'lazy'; i.decoding = 'async'; i.alt = alt; i.src = src(f); return i; }
+  function render() {
+    document.querySelectorAll('.pic, .pics').forEach(function (p) { p.style.background = g() === 'light' ? '#f4f3f8' : '#0e0d13'; });
+    var pairs = document.getElementById('pairs');
+    pairs.textContent = '';
+    var frames = items.filter(function (f) { return f.group === 'frame'; });
+    var n = 0;
+    frames.forEach(function (f, i) {
+      var p = items[items.indexOf(f) + 1];
+      var card = el('article', 'pair' + (kept[f.id] ? ' kept' : ''));
+      if (kept[f.id]) n++;
+      var pics = el('div', 'pics');
+      pics.style.background = g() === 'light' ? '#f4f3f8' : '#0e0d13';
+      pics.appendChild(img(f, f.name + ' round a face'));
+      pics.appendChild(img(p, p.name + ' round a name'));
+      var meta = el('div', 'meta');
+      var row = el('div', 'row');
+      row.appendChild(el('span', 'no', String(i + 1)));
+      row.appendChild(el('span', 'name', f.name + ' + ' + p.name));
+      row.appendChild(keepBtn(f.id, f.name + ' and its plate'));
+      meta.appendChild(row);
+      meta.appendChild(el('span', 'approach full', p.approach));
+      card.appendChild(pics); card.appendChild(meta);
+      pairs.appendChild(card);
+    });
+    document.getElementById('pairs-count').textContent = frames.length + ' pairs · ' + n + ' starred. The frame is the one already drawn in the frame sets; the plate is new.';
+    var lad = document.getElementById('ladders');
+    lad.textContent = '';
+    var groups = [];
+    items.filter(function (f) { return f.group === 'listing'; }).forEach(function (f) {
+      var m = /^lv-(.+)-(\d)$/.exec(f.id);
+      var last = groups[groups.length - 1];
+      if (!last || last.key !== m[1]) groups.push(last = { key: m[1], title: f.name.replace(/ · Level \d$/, ''), plate: f.shape === 'plate', items: [] });
+      last.items.push(f);
+    });
+    groups.forEach(function (gr) {
+      var sec = el('section', 'ladder');
+      sec.appendChild(el('h3', null, gr.title));
+      var row = el('div', 'steps' + (gr.plate ? ' plates' : ''));
+      gr.items.forEach(function (f, i) {
+        var c = el('article', 'card');
+        var pic = el('div', 'pic ' + (gr.plate ? 'plate' : 'face'));
+        pic.style.background = g() === 'light' ? '#f4f3f8' : '#0e0d13';
+        pic.appendChild(img(f, f.name));
+        var meta = el('div', 'meta');
+        var r = el('div', 'row');
+        r.appendChild(el('span', 'lv', 'Level ' + (i + 1)));
+        r.appendChild(el('span', 'spacer'));
+        r.appendChild(el('span', 'price', steps[i].toLocaleString('en-US')));
+        r.querySelector('.spacer').style.flex = '1';
+        meta.appendChild(r);
+        meta.appendChild(el('span', 'approach', f.approach));
+        c.appendChild(pic); c.appendChild(meta);
+        row.appendChild(c);
+      });
+      sec.appendChild(row);
+      lad.appendChild(sec);
+    });
+  }
+  function toggle(id) {
+    var on = !kept[id];
+    kept[id] = on;
+    render();
+    if (!db) return;
+    var ref = db.doc(STORE + '/' + id);
+    (on ? ref.set({ kept: true, at: Date.now() }) : ref.delete()).catch(function () {
+      kept[id] = !on; render();
+      document.getElementById('pairs-count').textContent = 'That star could not be saved. Try again.';
+    });
+  }
+  document.querySelector('.chips').addEventListener('click', function (ev) {
+    var b = ev.target.closest('.chip'); if (!b) return;
+    ground = b.getAttribute('data-g');
+    document.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+    render();
+  });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', render);
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  fetch('frames.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (l) { items = l; render(); })
+    .catch(function () { document.getElementById('pairs-count').textContent = 'The pictures could not be loaded. Reload the page.'; });
+  var ready = window.claude && typeof window.claude.use === 'function' ? window.claude.use('db') : Promise.resolve(null);
+  ready.then(function (d) {
+    if (!d) return;
+    db = d;
+    document.getElementById('store-note').hidden = false;
+    db.collection(STORE).onSnapshot(function (snap) {
+      var next = {};
+      (snap.docs || []).forEach(function (doc) { var v = doc.data ? doc.data() : doc; if (v && v.kept) next[doc.id] = true; });
+      kept = next; render();
+    }, function () {});
+  }).catch(function () {});
+})();
+</script>

@@ -33,6 +33,27 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Profile effects over the whole card, and the Star Spine's spine cut angular** (0.13.7, 2026-12-03; Matt: "the
+  profile popup effects don't stretch to fit the full frame, also on the spine profile frame the wings should be behind
+  the hexagon not the spine, also make the top and bottom of the spine angular instead of rounded and make it stop
+  short of the bottom by 33%"). `showProfile` (lib/ui/profile_card.dart) lays the profile effect over the whole sheet,
+  inside its edge and under the frame, where it was over the card alone and stopped above the choices. Star Spine
+  (lib/ui/name_tag_profile_frames.dart) draws its spine as `starSpineShape`: straight down the card's left edge from the
+  band's top to two thirds of the card's height, both outer corners cut at 45°; its wings are drawn in the front pass
+  over the spine and under the core, clipped off the card (`CardKit.outsideCard`) so they still sit behind it.
+- **The Orbit set in the shop** (0.13.7, 2026-12-03). The Orbit frame round the picture and the Orbit plate behind the
+  name (lib/ui/name_tag_profile_frames.dart, worn as `orbit-<level>-<wings>`, each in its own slot), sold apart for
+  2,500 Stardust and then 500, 1,000, 1,500 and 2,500 a level, half the Galaxy plate's; the relay charges the same
+  (`d:orbit` and `np:orbit` to their fifth levels, relay/lib/handles.dart): the galaxy ring or plate, its silver rails,
+  the core (Prismatic or Moonfae, from level 3), the orbit circling it and the stars. The eight orbit avatar frames,
+  each with a plate drawn to match, are on the picker page in tool/orbit_set.
+- **One profile editor, and five fixes from the feedback board** (0.13.7, 2026-12-03). Editing your profile opens one
+  editor (lib/ui/profile.dart, `openProfileEditor`): a window over the app on a computer and the whole screen on a
+  phone, with the look picker beside it when wide enough. The blend strip says "Blend chat with:", your own circle
+  first and the rest in a "{n} more" list (GMFB-86, lib/ui/circles/blend_ui.dart); a computer that reads no HEIC asks
+  the phone for a JPEG over SMS (GMFB-87, HeicPicture.kt); messages are selectable by dragging on a computer, the
+  highlight stronger (GMFB-89); Shift+Enter is a new line in every composer (GMFB-90, lib/ui/composer_box.dart); and
+  reactions in groups, circles and spaces are drawn as the stickers direct messages have (GMFB-91).
 - **The Star Spine profile frame, and frames drawn from code round the card** (0.13.6, 2026-12-03; Matt: "make profile
   frames based on these designs make 50 different iterations", "mix spine with starfield", then "Let's go with version
   54 and add it to the profile frames" and "commit and release it for the same prices as the others"). Profile frames

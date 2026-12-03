@@ -223,6 +223,40 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  // Matt, 2026-12-03: "the profile popup effects don't stretch to fit the full frame, also on the spine profile frame
+  // the wings should be behind the hexagon not the spine, also make the top and bottom of the spine angular instead of
+  // rounded and make it stop short of the bottom by 33%".
+  for (final (worn, effect) in [('star-spine-5-prismatic', 'aurora'), ('star-spine-2-moonfae', '')]) {
+    testWidgets('their profile effect covers the whole sheet, the choices under the card too, inside the frame ($worn${effect.isEmpty ? '' : ', $effect'})', (tester) async {
+      final h = await SpaceHarness.load(tester);
+      final (:room, route: _) = _room();
+      room.present[_maya] = HangoutPerson(_maya, name: 'Maya Chen', cosmetics: Cosmetics(frame: worn, effect: effect));
+      await room.open();
+      await h.shoot(tester, GhostPage(title: '# general', body: HangoutChat(room: room)), 'profile-spine', size: SpaceHarness.computer, dark: true, dir: '../build/profile-plate');
+      await tester.tap(find.text('Maya Chen').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+      final report = tester.getRect(find.textContaining('Report'));
+      final banner = tester.getRect(find.byKey(const ValueKey('profile-banner')));
+      final frame = tester.getRect(find.byKey(ValueKey('frame-${CosmeticCatalog.find(CosmeticKind.frame, worn)!.id}')));
+      expect(frame.top, lessThanOrEqualTo(banner.top));
+      expect(frame.bottom, greaterThan(report.bottom));
+      if (effect.isNotEmpty) {
+        final over = tester.getRect(find.byKey(const ValueKey('profile-effect')));
+        expect(over.top, lessThanOrEqualTo(banner.top), reason: 'the effect from the sheet\'s top');
+        expect(over.bottom, greaterThan(report.bottom), reason: 'the effect down past the last thing to do');
+        expect(over.left, lessThanOrEqualTo(banner.left));
+        expect(over.right, greaterThanOrEqualTo(banner.right));
+      } else {
+        expect(find.byKey(const ValueKey('profile-effect')), findsNothing);
+      }
+      await h.again(tester, 'profile-spine-$worn', dark: true, dir: '../build/profile-plate');
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
   for (final dark in [false, true]) {
   testWidgets('the card has a banner, the face over its edge, and the badges in a tray and by name (${dark ? 'dark' : 'light'})', (tester) async {
     SpecialBadges.instance.reset();

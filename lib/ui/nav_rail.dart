@@ -115,7 +115,7 @@ class NavRail extends StatelessWidget {
                     shown: false,
                     onPressed: onFeedback!,
                   ),
-                if (item.id == 'settings' && onProfile != null) ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onProfile!, shown: active == 'profile'),
+                if (item.id == 'settings' && onProfile != null) ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onProfile!),
                 NavRing(key: ValueKey('rail-${item.id}'), item: item, shown: item.id == active, onPressed: () => onSelect(item.id)),
               ],
             ]),

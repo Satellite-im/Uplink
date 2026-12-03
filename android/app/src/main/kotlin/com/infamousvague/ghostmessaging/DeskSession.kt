@@ -340,7 +340,7 @@ class DeskCalls(private val phone: DeskPhone, private val now: () -> Long = Syst
         "searchContacts" -> phone.searchContacts(a.optString("query"))
         "contact" -> phone.contact(a.getString("address"))
         "photo" -> phone.photo(a.getString("uri"))?.takeIf { it.size <= PIECE }
-        "part" -> piece(a.getLong("id"), a.optInt("offset", 0), a.optInt("max", PIECE))
+        "part" -> piece(a.getLong("id"), a.optInt("offset", 0), a.optInt("max", PIECE), jpeg = a.optBoolean("jpeg", false))
         "send" -> send(a.getString("key"), strings(a.getJSONArray("addresses")), a.optString("body"))
         "markRead" -> { phone.markRead(a.getLong("thread")); null }
         "threadFlag" -> {
@@ -492,8 +492,10 @@ class DeskCalls(private val phone: DeskPhone, private val now: () -> Long = Syst
 
     /** A picture crosses in pieces: [max] bytes from [offset], and how long the whole is. */
     @Synchronized
-    private fun piece(id: Long, offset: Int, max: Int): Map<String, Any?>? {
-        val bytes = synchronized(parts) { parts[id] } ?: (phone.part(id) ?: return null).also { keepPart(id, it) }
+    /** A piece of the picture or video [id]: from [offset], at most [max] bytes. [jpeg]: asked by a computer that reads
+     *  no HEIC (Windows, Linux), which is given a HEIC picture as a JPEG ([HeicPicture]; GMFB-87). */
+    private fun piece(id: Long, offset: Int, max: Int, jpeg: Boolean = false): Map<String, Any?>? {
+        val bytes = synchronized(parts) { parts[id] } ?: (phone.part(id) ?: return null).let { if (jpeg) HeicPicture.asJpeg(it) else it }.also { keepPart(id, it) }
         val from = offset.coerceIn(0, bytes.size)
         val to = (from + max.coerceIn(1, PIECE)).coerceAtMost(bytes.size)
         if (to >= bytes.size) synchronized(parts) { parts.remove(id) }

@@ -53,8 +53,7 @@ class ProfileFramePainter extends CustomPainter {
 
 /// The avatar frames' parts laid along a card: its edges, its corners and the band round it.
 class CardKit extends AvatarFrameKit {
-  CardKit._(Canvas c, this.card, double r, double? t, bool behind, ui.FragmentShader? shader, AvatarFrame f, {required this.corner})
-      : super._(c, card.center, r, t, behind, shader, f);
+  CardKit._(Canvas c, this.card, double r, double? t, bool behind, ui.FragmentShader? shader, AvatarFrame f, {required this.corner}) : super._(c, card.center, r, t, behind, shader, f);
 
   /// The card, and the radius of its corners, in pixels.
   final Rect card;
@@ -70,8 +69,7 @@ class CardKit extends AvatarFrameKit {
   Path edge2(double inner, double outer) => ring(rr(outer), rr(inner));
 
   /// [p] where it lies within the card's share [x0]..[x1] across and [y0]..[y1] down (unbounded where not given).
-  Path only(Path p, {double x0 = -9, double x1 = 9, double y0 = -9, double y1 = 9}) =>
-      Path.combine(PathOperation.intersect, p, Path()..addRect(Rect.fromPoints(pt(x0, y0), pt(x1, y1))));
+  Path only(Path p, {double x0 = -9, double x1 = 9, double y0 = -9, double y1 = 9}) => Path.combine(PathOperation.intersect, p, Path()..addRect(Rect.fromPoints(pt(x0, y0), pt(x1, y1))));
 
   /// Draws [draw] as it is and mirrored left to right across the card.
   void pairX(void Function() draw) {
@@ -84,6 +82,14 @@ class CardKit extends AvatarFrameKit {
   void clipTo(void Function() draw, {double x0 = -9, double x1 = 9, double y0 = -9, double y1 = 9}) {
     c.save();
     c.clipRect(Rect.fromPoints(pt(x0, y0), pt(x1, y1)));
+    draw();
+    c.restore();
+  }
+
+  /// Draws [draw] everywhere but over the card: for what lies over the frame's parts yet behind the card.
+  void outsideCard(void Function() draw) {
+    c.save();
+    c.clipPath(Path.combine(PathOperation.difference, Path()..addRect(card.inflate(card.width * 4)), rr()));
     draw();
     c.restore();
   }
@@ -141,23 +147,32 @@ class CardKit extends AvatarFrameKit {
       AvatarFrameKit.rose.withValues(alpha: 0.15),
     ];
     final dx = box.width * (t == null ? 0 : shift % 1);
-    c.drawPath(p, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * r
-      ..strokeCap = StrokeCap.round
-      ..shader = LinearGradient(colors: [...cols, ...cols.reversed], tileMode: TileMode.repeated).createShader(Rect.fromLTWH(box.left - dx, box.top, box.width, box.height)));
+    c.drawPath(
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * r
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(colors: [...cols, ...cols.reversed], tileMode: TileMode.repeated).createShader(Rect.fromLTWH(box.left - dx, box.top, box.width, box.height)),
+    );
   }
 
   /// [p] as a fine glowing line in the accent.
   void glowLine(Path p, double w, {bool back = false, double strength = 0.7}) {
     if (!_here(back)) return;
-    c.drawPath(p, glow(a.withValues(alpha: strength), w * r * 1.5)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * r);
-    c.drawPath(p, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(0.6, w * r * 0.35)
-      ..color = Color.lerp(a, AvatarFrameKit._white, 0.6)!.withValues(alpha: strength));
+    c.drawPath(
+      p,
+      glow(a.withValues(alpha: strength), w * r * 1.5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * r,
+    );
+    c.drawPath(
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.6, w * r * 0.35)
+        ..color = Color.lerp(a, AvatarFrameKit._white, 0.6)!.withValues(alpha: strength),
+    );
   }
 
   /// The Galaxy plate's wings at [p], spreading toward [deg] (180 to the left) tilted [tilt], at a plate height of [h];
@@ -290,14 +305,20 @@ class CardKit extends AvatarFrameKit {
       }
       final f = 1 - i / steps;
       final col = nebula ? Color.lerp(AvatarFrameKit.violet, AvatarFrameKit.rose, f)! : a;
-      c.drawPath(seg, glow(col.withValues(alpha: 0.5 * f), w * r)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * r * (0.4 + f));
-      c.drawPath(seg, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * r * 0.35 * (0.3 + f)
-        ..strokeCap = StrokeCap.round
-        ..color = Color.lerp(col, AvatarFrameKit._white, 0.5)!.withValues(alpha: f));
+      c.drawPath(
+        seg,
+        glow(col.withValues(alpha: 0.5 * f), w * r)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * r * (0.4 + f),
+      );
+      c.drawPath(
+        seg,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * r * 0.35 * (0.3 + f)
+          ..strokeCap = StrokeCap.round
+          ..color = Color.lerp(col, AvatarFrameKit._white, 0.5)!.withValues(alpha: f),
+      );
     }
     final tan = m.getTangentForOffset(head.clamp(0, len));
     if (tan == null) return;
@@ -323,20 +344,26 @@ class CardKit extends AvatarFrameKit {
     c.drawRect(box, Paint()..color = a.withValues(alpha: 0.45));
     hex.hexes(box, k * r, a2.withValues(alpha: 0.95));
     final p = -0.2 + 1.4 * u;
-    c.drawRect(box, Paint()
-      ..blendMode = BlendMode.dstIn
-      ..shader = LinearGradient(
-        begin: across ? Alignment.centerLeft : Alignment.topCenter,
-        end: across ? Alignment.centerRight : Alignment.bottomCenter,
-        colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-        stops: [(p - 0.12).clamp(0.0, 1.0), p.clamp(0.0, 1.0), (p + 0.05).clamp(0.0, 1.0)],
-      ).createShader(box));
+    c.drawRect(
+      box,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = LinearGradient(
+          begin: across ? Alignment.centerLeft : Alignment.topCenter,
+          end: across ? Alignment.centerRight : Alignment.bottomCenter,
+          colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+          stops: [(p - 0.12).clamp(0.0, 1.0), p.clamp(0.0, 1.0), (p + 0.05).clamp(0.0, 1.0)],
+        ).createShader(box),
+    );
     c.restore();
     c.restore();
-    c.drawPath(band, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(0.7, r * 0.016)
-      ..color = Color.lerp(a2, AvatarFrameKit._white, 0.5)!.withValues(alpha: 0.7));
+    c.drawPath(
+      band,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.7, r * 0.016)
+        ..color = Color.lerp(a2, AvatarFrameKit._white, 0.5)!.withValues(alpha: 0.7),
+    );
   }
 
   /// A glint of white sweeping across [band] once a loop, as light catches polished metal.
@@ -347,10 +374,16 @@ class CardKit extends AvatarFrameKit {
     final x = box.left - box.width * 0.4 + box.width * 1.8 * u;
     c.save();
     c.clipPath(band);
-    c.drawRect(box, Paint()
-      ..blendMode = BlendMode.plus
-      ..shader = LinearGradient(colors: const [Color(0x00FFFFFF), Color(0x66FFFFFF), Color(0x00FFFFFF)], stops: const [0, 0.5, 1], transform: GradientRotation(0.5))
-          .createShader(Rect.fromLTWH(x - box.width * 0.15, box.top, box.width * 0.3, box.height)));
+    c.drawRect(
+      box,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = LinearGradient(
+          colors: const [Color(0x00FFFFFF), Color(0x66FFFFFF), Color(0x00FFFFFF)],
+          stops: const [0, 0.5, 1],
+          transform: GradientRotation(0.5),
+        ).createShader(Rect.fromLTWH(x - box.width * 0.15, box.top, box.width * 0.3, box.height)),
+    );
     c.restore();
   }
 
@@ -418,9 +451,12 @@ class CardKit extends AvatarFrameKit {
   void aura(double w, {int beats = 1, double strength = 0.55}) {
     if (!_here(true)) return;
     final s = strength * (t == null ? 1 : 0.7 + 0.3 * (0.5 + 0.5 * wave(beats)));
-    c.drawPath(rr(0.02), glow(a.withValues(alpha: s), w * r)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * r);
+    c.drawPath(
+      rr(0.02),
+      glow(a.withValues(alpha: s), w * r)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * r,
+    );
   }
 }
 
@@ -474,7 +510,10 @@ List<ProfileFrame> _profileFrames() {
     ProfileFrame('plates', 'Top and Foot', 'A Galaxy plate across the top and another across the foot, joined by silver down the sides.', (k) {
       k.frameRail(0.02, 0.06, clip: k.only(k.rr(1), y0: 0.05, y1: 0.95));
       k.plateIn(Rect.fromCenter(center: k.pt(0.5, 0), width: k.card.width * 0.7, height: k.r * 0.3));
-      k.plateIn(Rect.fromCenter(center: k.pt(0.5, 1), width: k.card.width * 0.5, height: k.r * 0.24), body: PlateBody.crescent);
+      k.plateIn(
+        Rect.fromCenter(center: k.pt(0.5, 1), width: k.card.width * 0.5, height: k.r * 0.24),
+        body: PlateBody.crescent,
+      );
     }),
     ProfileFrame('brackets', 'Brackets', 'The galaxy panel in brackets at the four corners, silver edged, the sides between them bare.', (k) {
       final b = k.only(k.edge2(0.02, 0.14), x1: 0.3, y1: 0.22);
@@ -534,18 +573,22 @@ List<ProfileFrame> _profileFrames() {
     }),
     ProfileFrame('gate', 'Gate', 'Silver pillars and an arch of the galaxy over the card\'s top, the core at its keystone.', (k) {
       final arch = Path()..addArc(Rect.fromLTRB(k.card.left - k.r * 0.12, k.card.top - k.card.width * 0.32, k.card.right + k.r * 0.12, k.card.top + k.card.width * 0.32), math.pi, math.pi);
-      final band = Path.combine(PathOperation.difference,
-          Path()..addOval(Rect.fromLTRB(k.card.left - k.r * 0.2, k.card.top - k.card.width * 0.36, k.card.right + k.r * 0.2, k.card.top + k.card.width * 0.36)),
-          Path()..addOval(Rect.fromLTRB(k.card.left - k.r * 0.06, k.card.top - k.card.width * 0.28, k.card.right + k.r * 0.06, k.card.top + k.card.width * 0.28)));
+      final band = Path.combine(
+        PathOperation.difference,
+        Path()..addOval(Rect.fromLTRB(k.card.left - k.r * 0.2, k.card.top - k.card.width * 0.36, k.card.right + k.r * 0.2, k.card.top + k.card.width * 0.36)),
+        Path()..addOval(Rect.fromLTRB(k.card.left - k.r * 0.06, k.card.top - k.card.width * 0.28, k.card.right + k.r * 0.06, k.card.top + k.card.width * 0.28)),
+      );
       k.panel(k.only(band, y1: 0.0), back: true);
       k.silverLine(arch, 0.02, back: true);
       k.pairX(() => k.barAt(k.pt(0, 0) + Offset(-k.r * 0.13, 0), k.pt(0, 1) + Offset(-k.r * 0.13, 0), 0.09));
       k.coreAt(Offset(k.o.dx, k.card.top - k.card.width * 0.32), h: 0.36);
     }),
     ProfileFrame('arch-wings', 'Arch', 'An arch of the galaxy over the card, Prismatic\'s wings spreading from its feet.', (k) {
-      final band = Path.combine(PathOperation.difference,
-          Path()..addOval(Rect.fromLTRB(k.card.left - k.r * 0.12, k.card.top - k.card.width * 0.3, k.card.right + k.r * 0.12, k.card.top + k.card.width * 0.3)),
-          Path()..addOval(Rect.fromLTRB(k.card.left + k.r * 0.0, k.card.top - k.card.width * 0.22, k.card.right - k.r * 0.0, k.card.top + k.card.width * 0.22)));
+      final band = Path.combine(
+        PathOperation.difference,
+        Path()..addOval(Rect.fromLTRB(k.card.left - k.r * 0.12, k.card.top - k.card.width * 0.3, k.card.right + k.r * 0.12, k.card.top + k.card.width * 0.3)),
+        Path()..addOval(Rect.fromLTRB(k.card.left + k.r * 0.0, k.card.top - k.card.width * 0.22, k.card.right - k.r * 0.0, k.card.top + k.card.width * 0.22)),
+      );
       k.wingsAt(holo, k.pt(0, 0.04), deg: 180, h: 0.42, tilt: 30);
       k.panel(k.only(band, y1: 0.0), back: true);
       k.hexScan(k.only(band, y1: 0.0), across: true, back: true);
@@ -614,9 +657,15 @@ List<ProfileFrame> _profileFrames() {
       for (var i = 0; i < 4; i++) {
         final u = ((k.loopAt * 2) + i / 4) % 1;
         final rad = k.r * (0.15 + 0.55 * u);
-        k.c.drawArc(Rect.fromCircle(center: p, radius: rad), -math.pi * 0.62, math.pi * 0.74, false, k.glow(k.a.withValues(alpha: 0.9 * (1 - u)), k.r * 0.02)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = k.r * 0.035);
+        k.c.drawArc(
+          Rect.fromCircle(center: p, radius: rad),
+          -math.pi * 0.62,
+          math.pi * 0.74,
+          false,
+          k.glow(k.a.withValues(alpha: 0.9 * (1 - u)), k.r * 0.02)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = k.r * 0.035,
+        );
       }
       k.coreAt(p, h: 0.34);
     }),
@@ -677,7 +726,12 @@ List<ProfileFrame> _profileFrames() {
       final path = Path()..addPolygon(pts, true);
       k.silverLine(path, 0.014);
       for (final (i, p) in pts.indexed) {
-        k.starsAbout(1, area: Path()..addOval(Rect.fromCircle(center: p, radius: 2)), size: i.isEven ? 0.12 : 0.08, salt: i + 5);
+        k.starsAbout(
+          1,
+          area: Path()..addOval(Rect.fromCircle(center: p, radius: 2)),
+          size: i.isEven ? 0.12 : 0.08,
+          salt: i + 5,
+        );
       }
     }),
     ProfileFrame('gems', 'Gem Rails', 'Silver rails on top and foot set with gems, the galaxy between the gems.', (k) {
@@ -738,10 +792,13 @@ List<ProfileFrame> _profileFrames() {
         final box = k.card.inflate(k.r * 0.35);
         k.c.saveLayer(box.inflate(k.r * 0.2), Paint());
         k.c.drawPath(k.rr(0.35), k.galaxy(box));
-        k.c.drawPath(k.rr(0.35), Paint()
-          ..blendMode = BlendMode.dstOut
-          ..color = const Color(0xFF000000)
-          ..maskFilter = MaskFilter.blur(BlurStyle.inner, k.r * 0.18));
+        k.c.drawPath(
+          k.rr(0.35),
+          Paint()
+            ..blendMode = BlendMode.dstOut
+            ..color = const Color(0xFF000000)
+            ..maskFilter = MaskFilter.blur(BlurStyle.inner, k.r * 0.18),
+        );
         k.c.restore();
       }
       k.starsAbout(16, inner: 0.05, outer: 0.32, back: true);
@@ -753,7 +810,10 @@ List<ProfileFrame> _profileFrames() {
       k.frameRail(0.02, 0.05);
       k.frameRail(0.13, 0.16);
       k.hubAt(k.pt(0.5, 0) + Offset(0, -k.r * 0.09), h: 0.4);
-      k.plateIn(Rect.fromCenter(center: k.pt(0.5, 1) + Offset(0, k.r * 0.09), width: k.card.width * 0.44, height: k.r * 0.24), body: PlateBody.crescent);
+      k.plateIn(
+        Rect.fromCenter(center: k.pt(0.5, 1) + Offset(0, k.r * 0.09), width: k.card.width * 0.44, height: k.r * 0.24),
+        body: PlateBody.crescent,
+      );
       k.starsAbout(14, inner: 0.22, outer: 0.7);
     }),
   ];
@@ -771,11 +831,19 @@ List<ProfileFrame> _spineStars() {
   }
 
   return [
-    ProfileFrame('spine-starfield', 'Spine · Starfield', 'Spine as it was, the galaxy down the left edge and Moonfae\'s wings rising from its top, with Starfield\'s stars twinkling all round the card.', (k) {
-      spine(k);
-      k.starsAbout(20, inner: 0.18, outer: 0.75);
-    }, moonfae: true),
-    ProfileFrame('spine-starfield-band', 'Spine · Starfield Band', 'Starfield\'s galaxy band round the whole card, thickening into Spine down its left edge, the wings at its top and stars about.', (k) {
+    ProfileFrame(
+      'spine-starfield',
+      'Spine · Starfield',
+      'Spine as it was, the galaxy down the left edge and Moonfae\'s wings rising from its top, with Starfield\'s stars twinkling all round the card.',
+      (k) {
+        spine(k);
+        k.starsAbout(20, inner: 0.18, outer: 0.75);
+      },
+      moonfae: true,
+    ),
+    ProfileFrame('spine-starfield-band', 'Spine · Starfield Band', 'Starfield\'s galaxy band round the whole card, thickening into Spine down its left edge, the wings at its top and stars about.', (
+      k,
+    ) {
       k.galaxyBand(0.02, 0.1);
       spine(k, w: 0.2);
       k.starsAbout(18, inner: 0.24, outer: 0.75);
@@ -796,7 +864,9 @@ List<ProfileFrame> _spineStars() {
       k.galaxyBand(0.02, 0.07, clip: k.only(k.rr(1), y1: 0.0));
       k.starsAbout(20, inner: 0.2, outer: 0.75, salt: 11);
     }, moonfae: true),
-    ProfileFrame('spine-starfield-crown', 'Spine · Starfield Crown', 'Spine running down the left edge and along the top, the wings at the corner where they meet, a crown of stars over the card.', (k) {
+    ProfileFrame('spine-starfield-crown', 'Spine · Starfield Crown', 'Spine running down the left edge and along the top, the wings at the corner where they meet, a crown of stars over the card.', (
+      k,
+    ) {
       spine(k, w: 0.16);
       k.galaxyBand(0.02, 0.16, clip: k.only(k.rr(1), y1: 0.0));
       k.clipTo(() => k.silverLine(k.rr(0.16), 0.02), y1: 0.0);
@@ -831,13 +901,40 @@ ProfileFrame starSpine(int level, {required bool moonfae}) {
   final id = 'star-spine-$lv-${moonfae ? 'moonfae' : 'prismatic'}';
   return _starSpineMade[id] ??= ProfileFrame(id, 'Star Spine · Level $lv', 'Spine · Starfield at level $lv of $starSpineTop.', (k) {
     const w = 0.18;
-    if (lv >= 4) k.wingsAt(moonfae ? PlateSig.fairy : PlateSig.holo, k.pt(0, 0.02), deg: 210, h: 0.5, tilt: 10, mirror: false);
     if (lv >= 2) k.galaxyBand(0.02, 0.08);
-    k.galaxyBand(0.02, w, clip: k.only(k.rr(1), x1: 0.0));
-    k.clipTo(() => k.silverLine(k.rr(w), 0.02), x1: 0.0);
+    // The spine: straight down the card's left edge from the band's top, its ends cut on a slant, stopping a third of
+    // the card short of its foot (Matt, 2026-12-03: "make the top and bottom of the spine angular instead of rounded
+    // and make it stop short of the bottom by 33%"); it was the band round the card's corners, ending at its foot.
+    final spine = starSpineShape(k.card, k.r, w: w);
+    k.panel(spine.body);
+    k.silverLine(spine.edge, 0.02);
+    // The wings over the spine and under the core (Matt: "the wings should be behind the hexagon not the spine"); still
+    // behind the card itself.
+    if (lv >= 4) k.outsideCard(() => k.wingsAt(moonfae ? PlateSig.fairy : PlateSig.holo, k.pt(0, 0.02), deg: 210, h: 0.5, tilt: 10, mirror: false, back: false));
     if (lv >= 3) k.coreAt(k.pt(0, 0.02) + Offset(-k.r * w * 0.6, 0), h: 0.32);
     if (lv >= 5) k.starsAbout(18, inner: 0.22, outer: 0.75);
   }, moonfae: moonfae);
+}
+
+/// The Star Spine's spine beside [card], in a frame's unit [r]: its galaxy [body] from the band's top (0.08 units over
+/// the card) down to two thirds of the card's height, [w] units out from the card's edge, both outer corners cut off
+/// at 45°; and its outer [edge], for the silver line.
+({Path body, Path edge}) starSpineShape(Rect card, double r, {double w = 0.18}) {
+  final inner = card.left - 0.02 * r, outer = card.left - w * r;
+  final top = card.top - 0.08 * r, foot = card.top + card.height * 0.67;
+  final cut = inner - outer;
+  final body = Path()
+    ..moveTo(inner, top)
+    ..lineTo(outer, top + cut)
+    ..lineTo(outer, foot - cut)
+    ..lineTo(inner, foot)
+    ..close();
+  final edge = Path()
+    ..moveTo(inner, top)
+    ..lineTo(outer, top + cut)
+    ..lineTo(outer, foot - cut)
+    ..lineTo(inner, foot);
+  return (body: body, edge: edge);
 }
 
 /// The coded profile frame [id] names round a card filling this widget, drawn [behind] it or over it, out past its
@@ -893,14 +990,16 @@ class _CodedCardFrameState extends State<CodedCardFrame> {
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: CustomPaint(painter: _CardFramePainter(starSpineOf(widget.id), behind: widget.behind, shader: _shader, moving: _moving)),
-      );
+    child: CustomPaint(
+      painter: _CardFramePainter(starSpineOf(widget.id), behind: widget.behind, shader: _shader, moving: _moving),
+    ),
+  );
 }
 
 /// [ProfileFramePainter] round a card the canvas's own size, on the app's clock.
 class _CardFramePainter extends CustomPainter {
   _CardFramePainter(this.frame, {required this.behind, required this.shader, required this.moving})
-      : super(repaint: moving ? IonClock.instance : (NameTag.debugTime != null ? NameTag.debugTicks : null));
+    : super(repaint: moving ? IonClock.instance : (NameTag.debugTime != null ? NameTag.debugTicks : null));
   final ProfileFrame frame;
   final bool behind, moving;
   final ui.FragmentShader? shader;
@@ -915,4 +1014,310 @@ class _CardFramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CardFramePainter old) => old.frame != frame || old.behind != behind || old.shader != shader || old.moving != moving || NameTag.debugTime != null;
+}
+
+// The Orbit set (Matt, 2026-12-03: "In each of the versions we also have an orbit, i'd like you to pull those out into
+// a sheet and theorycraft a nameplate to match, i'd like to prepare them for listing at half the price of the current
+// galaxy / wing frames"): nameplates to go with the Orbit avatar frames, each the Galaxy plate with no wings, a fine
+// silver orbit circling it and its core riding the orbit, and both pieces as five levels, for the tool page
+// tool/orbit_set. A plate here is drawn with [CardKit] round the plate's own rect in place of a card's.
+
+/// Nameplates to match each Orbit avatar frame: the frame's id it goes with, and the plate.
+final List<(String, ProfileFrame)> orbitPlates = _orbitPlates();
+
+List<(String, ProfileFrame)> _orbitPlates() {
+  void plate(CardKit k, {bool rails = true}) => k.plateIn(k.card, rails: rails);
+  double rx(CardKit k, [double f = 1.12]) => k.card.width / 2 * f / k.r;
+  double ry(CardKit k, [double f = 1.0]) => k.card.height * 0.95 * f / k.r;
+  return [
+    (
+      'orbit',
+      ProfileFrame('orbit-plate', 'Orbit Plate', 'The Galaxy plate with its rails, a silver orbit circling it and the hub riding round, the hub again at its end, a few stars over it.', (k) {
+        k.orbit(rx(k), ry(k), turn: -6, h: 0.22);
+        plate(k);
+        k.hubAt(k.pt(1, 0.5), h: 0.3);
+        k.starsAbout(5, area: k.only(k.edge2(0.1, 0.6), y1: 0.0), size: 0.06);
+      }),
+    ),
+    (
+      'orbit-crown',
+      ProfileFrame('orbit-plate-crown', 'Orbit Plate · Crown', 'The hub set at the middle of the plate\'s top, the orbit tipped the other way, stars rising off it.', (k) {
+        k.orbit(rx(k), ry(k), turn: 6, h: 0.2, phase: 180);
+        plate(k);
+        k.hubAt(k.pt(0.5, 0), h: 0.3);
+        k.starsAbout(7, area: k.only(k.edge2(0.15, 0.7), x0: 0.25, x1: 0.75, y1: 0.0), size: 0.06, salt: 31);
+      }),
+    ),
+    (
+      'orbit-slim',
+      ProfileFrame('orbit-plate-slim', 'Orbit Plate · Slim', 'A finer plate and a finer orbit with no glow, a small hub at each end.', (k) {
+        k.orbit(rx(k), ry(k, 0.8), turn: -4, h: 0.16, nebulaLine: false);
+        k.plateIn(Rect.fromCenter(center: k.o, width: k.card.width, height: k.card.height * 0.72));
+        k.hubAt(k.pt(0, 0.5), h: 0.22);
+        k.hubAt(k.pt(1, 0.5), h: 0.22);
+      }),
+    ),
+    (
+      'orbit-deep',
+      ProfileFrame('orbit-plate-deep', 'Orbit Plate · Deep', 'A deep plate with the nebula glowing under it, a wide orbit and a large hub.', (k) {
+        k.aura(0.12, strength: 0.4);
+        k.orbit(rx(k, 1.2), ry(k, 1.15), turn: -8, h: 0.26);
+        plate(k);
+        k.hubAt(k.pt(1, 0.5), h: 0.36);
+        k.starsAbout(5, inner: 0.1, outer: 0.4, size: 0.05, salt: 32);
+      }),
+    ),
+    (
+      'orbit-quarters',
+      ProfileFrame('orbit-plate-quarters', 'Orbit Plate · Quarters', 'The orbit set with gems at its quarters, the hub at the plate\'s end.', (k) {
+        k.orbit(rx(k), ry(k), turn: -6, h: 0.2, orbs: 0);
+        plate(k);
+        if (!k.behind) {
+          final rad = -6 * math.pi / 180;
+          for (final th in [0.0, 0.5, 1.0, 1.5]) {
+            final x = rx(k) * k.r * math.cos(th * math.pi), y = ry(k) * k.r * math.sin(th * math.pi);
+            k.gem(k.o + Offset(x * math.cos(rad) - y * math.sin(rad), x * math.sin(rad) + y * math.cos(rad)), 0.045);
+          }
+        }
+        k.hubAt(k.pt(1, 0.5), h: 0.28);
+      }),
+    ),
+    (
+      'orbit-turning',
+      ProfileFrame('orbit-plate-turning', 'Orbit Plate · Turning', 'The orbit itself rocking slowly round the plate as two hubs ride it.', (k) {
+        k.orbit(rx(k), ry(k), turn: -10 + 14 * k.wave(1), h: 0.2, orbs: 2, speed: 1);
+        plate(k);
+      }),
+    ),
+    (
+      'orbit-five',
+      ProfileFrame('orbit-plate-five', 'Orbit Plate · Level Five', 'The plate at its fifth level: the glow round it, the orbit and its hub, stars right round.', (k) {
+        k.aura(0.1, strength: 0.35);
+        k.orbit(rx(k), ry(k), turn: -6, h: 0.22);
+        plate(k);
+        k.hubAt(k.pt(1, 0.5), h: 0.3);
+        k.starsAbout(12, inner: 0.15, outer: 0.65, size: 0.06, salt: 33);
+      }),
+    ),
+    (
+      'double-ring',
+      ProfileFrame('orbit-plate-twin', 'Twin Orbit Plate', 'Two orbits crossing round the plate, a hub on each, stars caught between.', (k) {
+        k.orbit(rx(k), ry(k), turn: -12, h: 0.18, phase: 0);
+        k.orbit(rx(k), ry(k), turn: 12, h: 0.18, phase: 180, nebulaLine: false);
+        plate(k);
+        k.starsAbout(8, inner: 0.05, outer: 0.5, size: 0.05, salt: 4);
+      }),
+    ),
+  ];
+}
+
+/// The Orbit frame and the Orbit plate as they would be sold, each at its five levels: the galaxy (a ring or the plate),
+/// its silver rails, the core (Prismatic's hub or Moonfae's orb, chosen from here), the orbit with the core riding it,
+/// and the stars. Ids are 'lv-<line>-<level>'.
+List<AvatarFrame> orbitFrameLadder() => [
+  for (final moonfae in [false, true])
+    for (var lv = 1; lv <= 5; lv++)
+      AvatarFrame(
+        'lv-orbit-frame-${moonfae ? 'moonfae' : 'prismatic'}-$lv',
+        'Orbit${moonfae ? ' · Moonfae' : ''} · Level $lv',
+        'The Orbit frame at level $lv of 5.',
+        (k) => _orbitFrameAt(k, lv),
+        moonfae: moonfae,
+      ),
+];
+
+List<ProfileFrame> orbitPlateLadder() => [
+  for (final moonfae in [false, true])
+    for (var lv = 1; lv <= 5; lv++)
+      ProfileFrame(
+        'lv-orbit-plate-${moonfae ? 'moonfae' : 'prismatic'}-$lv',
+        'Orbit Plate${moonfae ? ' · Moonfae' : ''} · Level $lv',
+        'The Orbit plate at level $lv of 5.',
+        (k) => _orbitPlateAt(k, lv),
+        moonfae: moonfae,
+      ),
+];
+
+void _orbitFrameAt(AvatarFrameKit k, int lv) {
+  k.band(AvShape.circle, 0.98, 1.16);
+  k.nebula(1.13, 0.05, 200, 140);
+  if (lv >= 2) k.rails(1.1, 1.22, sweep: 96);
+  if (lv >= 3) k.core(deg: 90, dist: 1.1, h: 0.3);
+  if (lv >= 4) k.orbit(1.42, 0.42, turn: -16, h: 0.18, nebulaLine: true);
+  if (lv >= 5) k.stars(9, 1.2, 1.41, from: 190, sweep: 160, salt: 2);
+}
+
+void _orbitPlateAt(CardKit k, int lv) {
+  // The orbit tipped as on the sheet's plate (250 by 54), less on a longer one, so its ends rise and fall as far.
+  final tip = -6 * (k.card.height / k.card.width * 250 / 54).clamp(0.25, 1.6);
+  if (lv >= 4) k.orbit(k.card.width / 2 * 1.12 / k.r, k.card.height * 0.95 / k.r, turn: tip, h: 0.22);
+  k.plateIn(k.card, rails: lv >= 2);
+  if (lv >= 3) k.coreAt(k.pt(1, 0.5), h: 0.3);
+  if (lv >= 5) k.starsAbout(10, inner: 0.15, outer: 0.65, size: 0.06, salt: 3);
+}
+
+// The Orbit set in the shop (Matt, 2026-12-03: "list the orbit set in the next update"): the Orbit frame round the
+// picture (a decoration, drawn by LotusDecoration as the Lotus is) and the Orbit plate behind the name (a nameplate,
+// [OrbitTag]), each 2,500 Stardust and then 500, 1,000, 1,500 and 2,500 a level, half the Galaxy plate's; the core's
+// wings chosen from level 3. Both are worn as 'orbit-<level>-<wings>', each in its own slot.
+
+/// How many levels the Orbit frame and the Orbit plate have.
+const orbitTop = 5;
+
+final _orbitShape = RegExp(r'^orbit-([1-5])-(prismatic|moonfae)$');
+final _orbitFramesMade = <String, AvatarFrame>{};
+final _orbitPlatesMade = <String, ProfileFrame>{};
+
+({int level, bool moonfae}) _orbitWorn(String worn) {
+  final m = _orbitShape.firstMatch(worn);
+  return (level: m == null ? orbitTop : int.parse(m.group(1)!), moonfae: m?.group(2) == 'moonfae');
+}
+
+/// Whether [id] is the Orbit plate as worn ('orbit-<level>-<wings>').
+bool isOrbitPlate(String id) => _orbitShape.hasMatch(id);
+
+/// Whether [id] is the Orbit frame, as worn or as it is shown before it is bought ('orbit').
+bool isOrbitFrame(String id) => id == 'orbit' || _orbitShape.hasMatch(id);
+
+/// The Orbit frame [worn] names; its top level with Prismatic's core where [worn] says no level.
+AvatarFrame orbitFrameOf(String worn) {
+  final w = _orbitWorn(worn);
+  final id = 'orbit-${w.level}-${w.moonfae ? 'moonfae' : 'prismatic'}';
+  return _orbitFramesMade[id] ??= AvatarFrame(id, 'Orbit · Level ${w.level}', 'The Orbit frame at level ${w.level} of $orbitTop.', (k) => _orbitFrameAt(k, w.level), moonfae: w.moonfae);
+}
+
+/// The Orbit plate [worn] names; its top level with Prismatic's core where [worn] says no level.
+ProfileFrame orbitPlateOf(String worn) {
+  final w = _orbitWorn(worn);
+  final id = 'orbit-${w.level}-${w.moonfae ? 'moonfae' : 'prismatic'}';
+  return _orbitPlatesMade[id] ??= ProfileFrame(id, 'Orbit · Level ${w.level}', 'The Orbit plate at level ${w.level} of $orbitTop.', (k) => _orbitPlateAt(k, w.level), moonfae: w.moonfae);
+}
+
+/// The Orbit plate's stand-in among [nameplateStyles]: what says a plate is worn (nameplateStyle) for whoever asks;
+/// [NameTag] draws it as an [OrbitTag].
+NameplateStyle _orbitStyle(String id) =>
+    NameplateStyle.inline(id: id, look: PlateLook.metal, body: PlateBody.blade, frame: _silver, ink: const Color(0xFFFFFFFF), inkEdge: const Color(0xB3120A1E), caps: true, italic: true, heavy: true);
+
+/// Where the Orbit plate's parts are for a name of size [f]: the plate's height, the room at each end the orbit reaches
+/// into, and how far the name stands in from each end.
+({double h, double side, double start, double end}) orbitTagGeometry(String id, double f) {
+  final h = f * 1.5, side = h * 0.18;
+  return (h: h, side: side, start: side + h * 0.75, end: side + h * (_orbitWorn(id).level >= 3 ? 0.95 : 0.75));
+}
+
+/// [name] on the Orbit plate [id] (orbitPlateOf), in [style]: the galaxy plate as long as the name, the orbit round
+/// it, on the app's clock where motion is welcome.
+class OrbitTag extends StatefulWidget {
+  const OrbitTag(this.name, this.id, this.style, {super.key});
+  final String name, id;
+  final TextStyle style;
+
+  @override
+  State<OrbitTag> createState() => _OrbitTagState();
+}
+
+class _OrbitTagState extends State<OrbitTag> {
+  ui.FragmentShader? _shader;
+  bool _moving = false, _attached = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _PlateProgram.changed.addListener(_loaded);
+    _loaded();
+  }
+
+  void _loaded() {
+    if (_shader != null) return;
+    final p = _PlateProgram.program;
+    if (p == null) return;
+    _shader = p.fragmentShader();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _moving = NameTag.debugTime == null && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) && !context.tokens.reducedMotion;
+    if (_moving && !_attached) {
+      IonClock.instance.attach();
+      _attached = true;
+    } else if (!_moving && _attached) {
+      IonClock.instance.detach();
+      _attached = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _PlateProgram.changed.removeListener(_loaded);
+    if (_attached) IonClock.instance.detach();
+    _shader?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = widget.style;
+    final f = style.fontSize ?? 14;
+    final g = orbitTagGeometry(widget.id, f);
+    final frame = orbitPlateOf(widget.id);
+    final ts = style.copyWith(color: const Color(0xFFFFFFFF), fontStyle: FontStyle.italic, fontWeight: FontWeight.w800);
+    final edge = ts.copyWith(
+      color: null,
+      foreground: Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = f * 0.15
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xB3120A1E),
+    );
+    final words = widget.name.toUpperCase();
+    return Semantics(
+      label: widget.name,
+      excludeSemantics: true,
+      child: RepaintBoundary(
+        // Both of the plate's passes under the name: the plate itself is in the front one.
+        child: CustomPaint(
+          painter: _OrbitTagPainter(frame, g, behind: true, shader: _shader, moving: _moving),
+          child: CustomPaint(
+            painter: _OrbitTagPainter(frame, g, behind: false, shader: _shader, moving: _moving),
+            // Left and right, not start and end: the plate's core is at its right in every script.
+            child: Padding(
+              padding: EdgeInsets.only(left: g.start, right: g.end),
+              child: Stack(
+                children: [
+                  Text(words, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: edge),
+                  Text(words, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ts),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Orbit plate [frame] across the name's box, behind the name or over it: the plate as wide as the box less its
+/// ends' room and a little taller than it, the orbit, the core and the stars reaching past it.
+class _OrbitTagPainter extends CustomPainter {
+  _OrbitTagPainter(this.frame, this.g, {required this.behind, required this.shader, required this.moving})
+    : super(repaint: moving ? IonClock.instance : (NameTag.debugTime != null ? NameTag.debugTicks : null));
+  final ProfileFrame frame;
+  final ({double h, double side, double start, double end}) g;
+  final bool behind, moving;
+  final ui.FragmentShader? shader;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = NameTag.debugTime ?? (moving ? IonClock.instance.seconds % plateLoop : null);
+    final cy = size.height / 2;
+    final plate = Rect.fromLTRB(g.side, cy - g.h / 2, size.width - g.side, cy + g.h / 2);
+    final shim = AvatarFrame(frame.id, frame.name, frame.approach, (_) {}, moonfae: frame.moonfae);
+    // The parts sized to the plate's height, as on the sheet (a plate 54 high, its card's r 80).
+    frame.draw(CardKit._(canvas, plate, g.h * 1.48, t, behind, shader, shim, corner: g.h * 0.2));
+  }
+
+  @override
+  bool shouldRepaint(_OrbitTagPainter old) => old.frame != frame || old.g != g || old.behind != behind || old.shader != shader || old.moving != moving || NameTag.debugTime != null;
 }

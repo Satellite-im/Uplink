@@ -23,7 +23,7 @@ import 'dialup/bevel.dart' show isBevelChrome;
 import 'dialup/parts.dart' show DialupFace;
 import 'name_tags.dart' show NameTag, nameplateStyle;
 import 'plugin_note_card.dart' show NoteWords;
-import 'reaction_stickers.dart' show ReactionChips;
+import 'reaction_stickers.dart' show ReactionStickers;
 import '../l10n/words.dart';
 
 /// One message as a channel's line: the face in a gutter by a run's first message, the name and the time beside it, and
@@ -87,8 +87,11 @@ class FlatLine extends StatelessWidget {
   /// Their face or name pressed: their profile card.
   final VoidCallback? onPerson;
 
-  /// Its reactions as pills under it, as Discord and Slack show them: pressed, yours goes on or off ([onReact]), and the
-  /// plus at their end puts another on ([onAddReaction]).
+  /// Its reactions, stuck on what was said as stickers, as in a conversation of texts and a friend's chat (GMFB-91,
+  /// Matt, Mac 0.13.5: "Emoji reactions should show up like the do in DMs where they're randomly pasted on messages
+  /// when in slack grounps, circles and spaces"; they were pills under it, as Discord and Slack show them). A press on
+  /// one opens the message's menu ([onMenu]), where yours goes on or off. [onReact] and [onAddReaction] are kept for
+  /// the chats that pass them, and no longer drawn.
   final List<({String emoji, int count, bool mine})> reactions;
   final Key? reactionsKey;
 
@@ -178,8 +181,24 @@ class FlatLine extends StatelessWidget {
                     ]),
                   ),
                 ),
-              Align(alignment: AlignmentDirectional.centerStart, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: body(context, maxWidth))),
-              if (reactions.isNotEmpty) ReactionChips(key: reactionsKey, kinds: reactions, onToggle: onReact, onAdd: onAddReaction, who: reactionWho),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  child: reactions.isEmpty
+                      ? body(context, maxWidth)
+                      : ReactionStickers(
+                          key: reactionsKey,
+                          // Room under the words for the stickers' upper half: with no bubble's rim to sit on,
+                          // they covered the last line's letters.
+                          bubble: Padding(padding: EdgeInsets.only(bottom: t.lenOf('0.6rem')), child: body(context, maxWidth)),
+                          seed: '$name@${at.microsecondsSinceEpoch}',
+                          kinds: [for (final r in reactions) (emoji: r.emoji, count: r.count)],
+                          onTap: onMenu,
+                          who: reactionWho,
+                        ),
+                ),
+              ),
               ?foot,
             ]),
           ),

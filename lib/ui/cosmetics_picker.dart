@@ -87,7 +87,14 @@ bool _pushPicker(BuildContext context, CosmeticKind kind) {
 /// Opens [LookAside] in the aside at the window's end beside the page at [context], at [kind]'s pieces where given.
 /// False, and nothing opened, where there is no aside to open it in (a phone, a page with no shell round it): each
 /// kind's own page is for there.
+/// In the profile's own window (lib/ui/profile.dart's openProfileEditor), where Your look stands beside the page, it
+/// is brought to [kind] there.
 bool openLookAside(BuildContext context, {CosmeticKind? kind}) {
+  final host = context.getInheritedWidgetOfExactType<LookHost>();
+  if (host != null) {
+    if (kind != null) host.at.value = (kind, host.at.value.$2 + 1);
+    return true;
+  }
   final shell = AppShell.maybeOf(context);
   if (shell == null || threadPlaceOf(context) != ThreadPlace.aside) return false;
   return shell.openAside(ShellAside(id: LookAside.id, builder: (context, close) => LookAside(onClose: close, at: kind)));
@@ -261,17 +268,32 @@ class CosmeticPickerScreen extends StatelessWidget implements UsagePage {
   }
 }
 
+/// Where Your look stands beside the profile in a window of the profile's own (lib/ui/profile.dart's ProfileModal), not
+/// in the shell's aside: what [openLookAside] brings it to, the kind asked for and how many times it was asked (a row
+/// pressed again scrolls back to its kind).
+class LookHost extends InheritedWidget {
+  const LookHost({super.key, required this.at, required super.child});
+  final ValueNotifier<(CosmeticKind?, int)> at;
+
+  @override
+  bool updateShouldNotify(LookHost old) => old.at != at;
+}
+
 /// Your look, changed beside your profile (Matt, 2026-12-02: "update the profile page editing to include an aside to
 /// change things like the frames and nameplates and other profile decorations without having to go to the store"): in
 /// the aside at the window's end, where a thread opens, every kind a profile wears with the pieces that are yours,
 /// None first, each worn with one press while the profile beside it shows the change. Pieces not yours yet stay in
 /// the shop, a row at the end going there where there are any.
 class LookAside extends StatefulWidget {
-  const LookAside({super.key, required this.onClose, this.at});
-  final VoidCallback onClose;
+  const LookAside({super.key, this.onClose, this.at, this.asked = 0});
 
-  /// The kind to show first, scrolled to; the top where null.
+  /// Puts it away; no cross where null (beside the profile in its own window, which has its own).
+  final VoidCallback? onClose;
+
+  /// The kind to show first, scrolled to; the top where null. [asked] counts the times it was asked for, so the same
+  /// kind asked again scrolls to it again.
   final CosmeticKind? at;
+  final int asked;
 
   /// The aside's [ShellAside.id].
   static const id = 'look';
@@ -295,7 +317,7 @@ class _LookAsideState extends State<LookAside> {
   @override
   void didUpdateWidget(LookAside old) {
     super.didUpdateWidget(old);
-    if (old.at != widget.at) _scroll();
+    if (old.at != widget.at || old.asked != widget.asked) _scroll();
   }
 
   void _scroll() {
@@ -324,7 +346,7 @@ class _LookAsideState extends State<LookAside> {
               AppIcon(Lucide.sparkles, size: 16, color: t.color('app-ink-3')),
               SizedBox(width: t.space(2)),
               Expanded(child: Text('Your look', style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink')))),
-              IconTap(key: const ValueKey('look-aside-close'), icon: Lucide.x, label: 'Close', onPressed: widget.onClose),
+              if (widget.onClose != null) IconTap(key: const ValueKey('look-aside-close'), icon: Lucide.x, label: 'Close', onPressed: widget.onClose),
             ]),
           ),
           Container(height: t.len('glacier-hairline'), color: t.color('app-rule')),

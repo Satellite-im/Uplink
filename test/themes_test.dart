@@ -260,7 +260,8 @@ void main() {
       expect(argb(t.warn), argb(t.colorOf('#c27c00')));
       expect(argb(t.pinned), argb(t.colorOf('#d38b00')));
       expect(argb(t.chosenWash), argb(t.colorOf('color-mix(in srgb, #4f5bd5 22%, transparent)')));
-      expect(argb(t.textSelection), argb(t.colorOf('color-mix(in srgb, #4f5bd5 30%, transparent)')));
+      // Stronger than the 30% it was, which was hard to see (GMFB-89).
+      expect(argb(t.textSelection), argb(t.colorOf('color-mix(in srgb, #4f5bd5 40%, transparent)')));
       expect(argb(t.failedGround), argb(t.colorOf('color-mix(in srgb, #dd3a30 18%, var(--app-paper-2))')));
       expect(argb(t.sheetScrim), 0x66000000);
       expect(argb(t.menuScrim), 0x73000000);

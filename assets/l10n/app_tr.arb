@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Uplink'teki arkadaşlar",
   "w3d6cfccf": "{n} gün önce",
   "w3d82b6f8": "Çevrendeki alanları yöneten biri açabilir",
-  "w3f7789e7": "Karışım: {circles}",
   "w3fbb5810": "Başka herkes",
   "w44a3d2e7": "Bekleyen · {n}",
   "w4821fb02": "Bu davetin süresi doldu. {host} çevresinden yenisini iste.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Tepesine çekirdeği ekler.",
   "w5903aa74": "Kartının kenarı boyunca galaksi.",
   "w8c31da8a": "Tüm kartın çevresine galaksiyi ekler.",
-  "wa09b59d6": "Biri nerede açarsa açsın, tüm profil kartının çevresinde."
+  "wa09b59d6": "Biri nerede açarsa açsın, tüm profil kartının çevresinde.",
+  "w5744ef1d": "Ucuna çekirdeği ekler.",
+  "w6356f70e": "Etrafında dönen bir yörünge ekler.",
+  "w7ebad26a": "Galaksi plakası.",
+  "wa8e59bda": "Altına çekirdeği ekler.",
+  "we4d5b055": "Halka boyunca gümüş raylar ekler.",
+  "wef5fc147": "Resminin çevresinde bir galaksi halkası.",
+  "w539461e4": "Karışım sohbeti:",
+  "wbde06ffc": "{n} tane daha",
+  "w11994a41": "Bu karışımdaki diğer çevreler"
 }

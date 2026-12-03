@@ -1,8 +1,9 @@
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show TextCapitalization, TextInputAction, TextInputType;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey, TextCapitalization, TextInputAction, TextInputType;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
 import '../backgrounds.dart' show lookCorner, lookRim;
 import 'dialup/dialup.dart';
@@ -312,7 +313,7 @@ class _ComposerFieldState extends State<ComposerField> with WidgetsBindingObserv
                   focusNode.requestFocus();
                   _field.currentState?.requestKeyboard();
                 },
-                child: EditableText(
+                child: ComposerNewLine(controller: controller, child: EditableText(
                 key: _field,
                 controller: controller,
                 focusNode: focusNode,
@@ -321,6 +322,8 @@ class _ComposerFieldState extends State<ComposerField> with WidgetsBindingObserv
                 textHeightBehavior: composerLeading,
                 cursorColor: t.color('app-ink'),
                 backgroundCursorColor: t.color('app-ink-3'),
+                // The look's highlight behind words chosen (GMFB-89: there was none).
+                selectionColor: composerTokens(t).textSelection,
                 minLines: 1,
                 maxLines: 6,
                 keyboardType: enterSends ? TextInputType.text : TextInputType.multiline,
@@ -328,7 +331,7 @@ class _ComposerFieldState extends State<ComposerField> with WidgetsBindingObserv
                 onSubmitted: (_) => widget.onSubmitted(),
                 onEditingComplete: enterSends ? () {} : null,
                 textCapitalization: TextCapitalization.sentences,
-              ),
+              )),
               ),
             ]),
           ),
@@ -336,6 +339,40 @@ class _ComposerFieldState extends State<ComposerField> with WidgetsBindingObserv
       ),
     );
   }
+}
+
+/// Shift+Enter starts a new line in a composer on a keyboard, where Enter sends (GMFB-90, Matt, Mac 0.13.4: "Right now
+/// shift enter sends a message but it should newline the text"): the field's Send action fires on any Enter the
+/// platform passes on, so the key is taken first and the line put in here. Not while a word is still being composed (an
+/// input method's Enter chooses it). Ignored where it is not Shift+Enter.
+KeyEventResult composerNewLineKey(KeyEvent e, TextEditingController controller) {
+  if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+  if (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
+  final keys = HardwareKeyboard.instance;
+  if (!keys.isShiftPressed || keys.isMetaPressed || keys.isControlPressed || keys.isAltPressed) return KeyEventResult.ignored;
+  final v = controller.value;
+  if (v.composing.isValid) return KeyEventResult.ignored;
+  final sel = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
+  controller.value = TextEditingValue(
+    text: v.text.replaceRange(sel.start, sel.end, '\n'),
+    selection: TextSelection.collapsed(offset: sel.start + 1),
+  );
+  return KeyEventResult.handled;
+}
+
+/// [composerNewLineKey] round a composer's field: Shift+Enter in it is a new line, whatever Enter does.
+class ComposerNewLine extends StatelessWidget {
+  const ComposerNewLine({super.key, required this.controller, required this.child});
+  final TextEditingController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, e) => composerNewLineKey(e, controller),
+        child: child,
+      );
 }
 
 /// The room round every conversation's composer, the same for texts, Telegram, Signal and a space's chat, so the box

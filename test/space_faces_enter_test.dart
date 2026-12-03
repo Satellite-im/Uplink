@@ -135,6 +135,8 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pump();
       expect(sent(), 0, reason: 'Shift+Enter never sends');
+      // GMFB-90: it starts a new line instead.
+      expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'first line\n');
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();

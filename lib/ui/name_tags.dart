@@ -417,6 +417,7 @@ NameplateStyle? nameplateStyle(String id) {
   for (final s in nameplateStyles) {
     if (s.id == id) return s;
   }
+  if (isOrbitPlate(id)) return _orbitStyle(id);
   return galaxyNameplateOf(id);
 }
 
@@ -476,6 +477,7 @@ class NameTag extends StatelessWidget {
   static double leftRoomOf(String id, double fontSize) {
     final s = nameplateStyle(id);
     if (s == null) return 0;
+    if (isOrbitPlate(id)) return orbitTagGeometry(id, fontSize).side;
     return s.inline ? inlinePlateGeometry(s, fontSize).left : _room(s).left * plateFor(fontSize);
   }
 
@@ -484,6 +486,7 @@ class NameTag extends StatelessWidget {
   static bool standsOutOf(String id) {
     final s = nameplateStyle(id);
     if (s == null) return false;
+    if (isOrbitPlate(id)) return true;
     if (!s.inline || s.fx.isNotEmpty) return true;
     return switch (s.look) {
       PlateLook.metal || PlateLook.flat || PlateLook.neon || PlateLook.block || PlateLook.sticker => true,
@@ -495,6 +498,7 @@ class NameTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = plate ?? nameplateStyle(id);
     if (s == null) return Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    if (isOrbitPlate(s.id)) return OrbitTag(name, s.id, style);
     if (s.inline) return _InlineTag(name, s, style);
     final size = style.fontSize ?? 14;
     final h = plateFor(size);

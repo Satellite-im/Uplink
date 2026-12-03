@@ -30,7 +30,7 @@ import 'special_badges.dart';
 import 'nav_bar.dart' show HoverTip;
 import 'nav_rail.dart';
 import 'plugins_page/plugin_art.dart' show PluginHues;
-import 'profile.dart' show ModeMark;
+import 'profile.dart' show ModeMark, profileEditorOpen;
 import 'profile_card.dart' show ProfileFace;
 import 'souls.dart' show SoulFlame, showSouls;
 import 'verified_badge.dart';
@@ -78,7 +78,7 @@ class _ProfileBubbleState extends State<ProfileBubble> {
     // As wide as Discord's, less where the window has no room beside the rail (a phone).
     final width = math.max(t.lenOf('15rem'), math.min(t.lenOf('20rem'), screen.width - NavRail.width(t) - t.space(6)));
     return ListenableBuilder(
-      listenable: Me.instance,
+      listenable: Listenable.merge([Me.instance, profileEditorOpen]),
       builder: (context, _) {
         final me = Me.instance;
         final mode = me.presenceMode;
@@ -98,7 +98,7 @@ class _ProfileBubbleState extends State<ProfileBubble> {
               onPressed: trigger.toggle,
               semanticLabel: label,
               builder: (context, state) {
-                final lit = _open || widget.shown;
+                final lit = _open || widget.shown || profileEditorOpen.value;
                 return SizedBox(
                   width: ring,
                   height: ring,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -105,18 +106,45 @@ void main() {
     expect(Me.instance.status, 'Heads down');
   });
 
-  testWidgets('All profile settings opens the profile and puts the card away', (tester) async {
+  // Matt, 2026-12-03: "Unify the edit profile right now there are two different pages that open, additionally make it
+  // a modal on desktop and fullscreen on mobile".
+  testWidgets('All profile settings opens the profile in a window of its own and puts the card away', (tester) async {
     await frame(tester);
     await tester.tap(_key('rail-profile'));
     await settle(tester);
     await tester.tap(_key('profile-peek-all'));
     await settle(tester);
-    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.descendant(of: _key('profile-modal'), matching: find.byType(ProfileScreen)), findsOneWidget);
     expect(_key('profile-peek-name'), findsNothing);
-    // Messages takes its place again.
-    await tester.tap(_key('rail-home'));
+    expect(profileEditorOpen.value, isTrue);
+    // Its cross closes it.
+    await tester.tap(_key('profile-close'));
     await settle(tester);
     expect(find.byType(ProfileScreen), findsNothing);
+    expect(profileEditorOpen.value, isFalse);
+    // A press outside it closes it too.
+    await tester.tap(_key('rail-profile'));
+    await settle(tester);
+    await tester.tap(_key('profile-peek-all'));
+    await settle(tester);
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    await tester.tapAt(const Offset(4, 400));
+    await settle(tester);
+    expect(find.byType(ProfileScreen), findsNothing);
+  });
+
+  testWidgets('on a phone the profile opens over the whole screen, with a cross to close it', (tester) async {
+    await frame(tester, size: const Size(412, 892));
+    final shell = AppShellState.live!;
+    unawaited(openProfileEditor(shell.context));
+    await settle(tester);
+    expect(_key('profile-modal'), findsNothing);
+    final page = find.byType(ProfileScreen);
+    expect(page, findsOneWidget);
+    expect(tester.getSize(page), const Size(412, 892));
+    await tester.tap(_key('profile-close'));
+    await settle(tester);
+    expect(page, findsNothing);
   });
 
   // Matt, 2026-11-25: "I need a setting to change my banner"; "add the ability to pick your badge (show it next to your

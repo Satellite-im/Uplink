@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Freunde auf Uplink",
   "w3d6cfccf": "vor {n} Tagen",
   "w3d82b6f8": "Wer die Räume deines Kreises verwaltet, kann ihn öffnen",
-  "w3f7789e7": "Mischung: {circles}",
   "w3fbb5810": "Alle anderen",
   "w44a3d2e7": "Wartend · {n}",
   "w4821fb02": "Diese Einladung ist abgelaufen. Frag {host} nach einer neuen.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Fügt den Kern an seiner Spitze hinzu.",
   "w5903aa74": "Die Galaxie entlang des Rands deiner Karte.",
   "w8c31da8a": "Fügt die Galaxie rund um die ganze Karte hinzu.",
-  "wa09b59d6": "Um deine ganze Profilkarte, wo immer jemand sie öffnet."
+  "wa09b59d6": "Um deine ganze Profilkarte, wo immer jemand sie öffnet.",
+  "w5744ef1d": "Fügt den Kern an seinem Ende hinzu.",
+  "w6356f70e": "Fügt eine Umlaufbahn hinzu, die es umkreist.",
+  "w7ebad26a": "Das Galaxie-Namensschild.",
+  "wa8e59bda": "Fügt den Kern an seinem Fuß hinzu.",
+  "we4d5b055": "Fügt silberne Schienen entlang des Rings hinzu.",
+  "wef5fc147": "Ein Galaxie-Ring um dein Bild.",
+  "w539461e4": "Mischungs-Chat mit:",
+  "wbde06ffc": "{n} weitere",
+  "w11994a41": "Die anderen Kreise in dieser Mischung"
 }

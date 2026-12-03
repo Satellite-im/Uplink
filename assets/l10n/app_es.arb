@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Amigos en Uplink",
   "w3d6cfccf": "hace {n} días",
   "w3d82b6f8": "Quien gestione los espacios de tu círculo puede abrirlo",
-  "w3f7789e7": "Mezcla: {circles}",
   "w3fbb5810": "Cualquier otro",
   "w44a3d2e7": "Esperando · {n}",
   "w4821fb02": "Esta invitación ha caducado. Pídele una nueva a {host}.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Añade el núcleo en su parte superior.",
   "w5903aa74": "La galaxia a lo largo del borde de tu tarjeta.",
   "w8c31da8a": "Añade la galaxia alrededor de toda la tarjeta.",
-  "wa09b59d6": "Alrededor de toda tu tarjeta de perfil, dondequiera que alguien la abra."
+  "wa09b59d6": "Alrededor de toda tu tarjeta de perfil, dondequiera que alguien la abra.",
+  "w5744ef1d": "Añade el núcleo en su extremo.",
+  "w6356f70e": "Añade una órbita que gira a su alrededor.",
+  "w7ebad26a": "La placa galaxia.",
+  "wa8e59bda": "Añade el núcleo en su base.",
+  "we4d5b055": "Añade rieles plateados a lo largo del anillo.",
+  "wef5fc147": "Un anillo de galaxia alrededor de tu foto.",
+  "w539461e4": "Chat de mezcla con:",
+  "wbde06ffc": "{n} más",
+  "w11994a41": "Los demás círculos de esta mezcla"
 }

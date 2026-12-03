@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Teman di Uplink",
   "w3d6cfccf": "{n} hari lalu",
   "w3d82b6f8": "Orang yang mengelola ruang lingkaran Anda dapat membukanya",
-  "w3f7789e7": "Campuran: {circles}",
   "w3fbb5810": "Siapa pun yang lain",
   "w44a3d2e7": "Menunggu · {n}",
   "w4821fb02": "Undangan ini sudah kedaluwarsa. Minta undangan baru dari {host}.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Menambahkan inti di puncaknya.",
   "w5903aa74": "Galaksi di sepanjang tepi kartumu.",
   "w8c31da8a": "Menambahkan galaksi di sekeliling seluruh kartu.",
-  "wa09b59d6": "Di sekeliling seluruh kartu profilmu, di mana pun seseorang membukanya."
+  "wa09b59d6": "Di sekeliling seluruh kartu profilmu, di mana pun seseorang membukanya.",
+  "w5744ef1d": "Menambahkan inti di ujungnya.",
+  "w6356f70e": "Menambahkan orbit yang mengitarinya.",
+  "w7ebad26a": "Pelat galaksi.",
+  "wa8e59bda": "Menambahkan inti di bagian bawahnya.",
+  "we4d5b055": "Menambahkan rel perak di sepanjang cincin.",
+  "wef5fc147": "Cincin galaksi di sekeliling fotomu.",
+  "w539461e4": "Obrolan campuran dengan:",
+  "wbde06ffc": "{n} lainnya",
+  "w11994a41": "Lingkaran lain dalam campuran ini"
 }

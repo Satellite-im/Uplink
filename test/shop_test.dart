@@ -269,6 +269,57 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  // Matt, 2026-12-03: "list the orbit set in the next update", at "half the price of the current galaxy / wing frames".
+  testWidgets('the Orbit set: the frame and the plate each bought for 2,500 and levelled up apart, drawn on your face and name', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    await tester.runAsync(() => Me.instance.start(MemoryMeStore()..set('me_username', 'me'), ValueNotifier(0), () => null));
+    addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
+    var souls = 10000;
+    Me.instance.seedSouls(souls);
+    final owned = <String>[];
+    final asked = <Object?>[];
+    Me.instance.asking = (what) async {
+      final item = what['item'] as String;
+      asked.add(item);
+      souls -= switch (item) { 'd:orbit' || 'np:orbit' => 2500, 'np:orbit-2' => 500, _ => 0 };
+      owned.add(item);
+      return {'dir': 'shop-buy', 'ok': true, 'item': item, 'n': souls, 'owned': [...owned]};
+    };
+    await h.shoot(tester, const ShopPage(), 'shop-orbit', size: const Size(412, 1400));
+    for (final (filter, item) in [('shop-filter-decorations', 'd-orbit'), ('shop-filter-nameplates', 'np-orbit')]) {
+      await _reveal(tester, filter);
+      await tester.tap(_key(filter));
+      await _settle(tester);
+      await _reveal(tester, 'shop-action-$item');
+      expect(tester.widget<Text>(_key('shop-price-$item')).data, '2,500', reason: item);
+      await tester.tap(_key('shop-action-$item'));
+      await _settle(tester);
+      await tester.tap(find.text('Buy').last);
+      await _settle(tester);
+      await tester.tap(_key('shop-action-$item'));
+      await _settle(tester);
+    }
+    expect(asked, ['d:orbit', 'np:orbit']);
+    expect(Me.instance.cosmetics.decoration, 'orbit-1-prismatic');
+    expect(Me.instance.cosmetics.nameplate, 'orbit-1-prismatic');
+    expect(tester.widget<Text>(_key('shop-price-np-orbit')).data, '500', reason: 'worn, the next level\'s price');
+    await tester.tap(_key('shop-action-np-orbit'));
+    await _settle(tester);
+    await tester.tap(find.text('Level up').last);
+    await _settle(tester);
+    expect(asked, ['d:orbit', 'np:orbit', 'np:orbit-2']);
+    expect(Me.instance.cosmetics.nameplate, 'orbit-2-prismatic');
+    await tester.pump(const Duration(seconds: 5));
+    await _reveal(tester, 'shop-item-np-orbit');
+    await tester.tap(_key('shop-item-np-orbit'));
+    await _settle(tester);
+    expect(find.text('Adds an orbit circling it.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    if (autoUpdateGoldenFiles) await h.again(tester, 'shop-orbit-open');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('without the Stardust it says how much more, and asks the relay nothing', (tester) async {
     final h = await SpaceHarness.load(tester);
     CosmeticCatalog.testPieces = [_aurora];

@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Znajomi w Uplink",
   "w3d6cfccf": "{n} dni temu",
   "w3d82b6f8": "Otworzyć ją może osoba zarządzająca przestrzeniami Twojego kręgu",
-  "w3f7789e7": "Mieszanka: {circles}",
   "w3fbb5810": "Ktokolwiek inny",
   "w44a3d2e7": "Oczekujące · {n}",
   "w4821fb02": "To zaproszenie wygasło. Poproś {host} o nowe.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Dodaje rdzeń na jego szczycie.",
   "w5903aa74": "Galaktyka wzdłuż krawędzi twojej karty.",
   "w8c31da8a": "Dodaje galaktykę wokół całej karty.",
-  "wa09b59d6": "Wokół całej twojej karty profilu, gdziekolwiek ktoś ją otworzy."
+  "wa09b59d6": "Wokół całej twojej karty profilu, gdziekolwiek ktoś ją otworzy.",
+  "w5744ef1d": "Dodaje rdzeń na końcu.",
+  "w6356f70e": "Dodaje orbitę krążącą wokół.",
+  "w7ebad26a": "Tabliczka galaktyki.",
+  "wa8e59bda": "Dodaje rdzeń u jego dołu.",
+  "we4d5b055": "Dodaje srebrne szyny wzdłuż pierścienia.",
+  "wef5fc147": "Galaktyczny pierścień wokół twojego zdjęcia.",
+  "w539461e4": "Czat mieszanki z:",
+  "wbde06ffc": "jeszcze {n}",
+  "w11994a41": "Pozostałe kręgi w tej mieszance"
 }

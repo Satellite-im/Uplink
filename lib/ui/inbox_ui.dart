@@ -2204,7 +2204,7 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
                       focusNode: _focus,
                       enabled: files && _files.length < 10,
                       onImage: _pasted,
-                      child: EditableText(
+                      child: ComposerNewLine(controller: _text, child: EditableText(
                       key: _field,
                       controller: _text,
                       focusNode: _focus,
@@ -2213,6 +2213,8 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
                       textHeightBehavior: composerLeading,
                       cursorColor: composerTokens(t).color('app-ink'),
                       backgroundCursorColor: composerTokens(t).color('app-ink-3'),
+                      // The look's highlight behind words chosen (GMFB-89: there was none).
+                      selectionColor: composerTokens(t).textSelection,
                       minLines: 1,
                       maxLines: 6,
                       keyboardType: enterSends ? TextInputType.text : TextInputType.multiline,
@@ -2220,7 +2222,7 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
                       onSubmitted: (_) => _send(),
                       onEditingComplete: enterSends ? () {} : null,
                       textCapitalization: TextCapitalization.sentences,
-                    )),
+                    ))),
                   ]),
                 ),
               ),

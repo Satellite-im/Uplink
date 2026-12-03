@@ -329,6 +329,16 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.decoration, 'lotus', 'Lotus', Color(0xFF3A4A80), second: Color(0xFFB8C6FF), style: NameStyle.frame, price: 5000, levels: [1000, 2000, 3000, 5000], choices: [
       PieceChoice('wings', 'Wings', [('prismatic', 'Prismatic'), ('moonfae', 'Moonfae')], from: 3),
     ]),
+    // The Orbit set (Matt, 2026-12-03: "prepare them for listing at half the price of the current galaxy / wing frames",
+    // then "list the orbit set in the next update"): the Orbit frame round the picture and the Orbit plate behind the
+    // name, sold apart, each 2,500 Stardust and then 500, 1,000, 1,500 and 2,500 a level; the core's wings chosen from
+    // level 3 (lib/ui/name_tag_profile_frames.dart).
+    Cosmetic(CosmeticKind.decoration, 'orbit', 'Orbit', Color(0xFF3A4A80), second: Color(0xFFB8C6FF), style: NameStyle.frame, price: 2500, levels: [500, 1000, 1500, 2500], choices: [
+      PieceChoice('wings', 'Wings', [('prismatic', 'Prismatic'), ('moonfae', 'Moonfae')], from: 3),
+    ]),
+    Cosmetic(CosmeticKind.nameplate, 'orbit', 'Orbit', Color(0xFF3A4A80), second: Color(0xFFB8C6FF), price: 2500, levels: [500, 1000, 1500, 2500], choices: [
+      PieceChoice('wings', 'Wings', [('prismatic', 'Prismatic'), ('moonfae', 'Moonfae')], from: 3),
+    ]),
     // The Star Spine profile frame (Matt, 2026-12-03: "Let's go with version 54 and add it to the profile frames", then
     // "commit and release it for the same prices as the others"): the galaxy down the card's edge, its band round the
     // card, the core, the wings and the stars, levelled and priced as the Galaxy plate (lib/ui/name_tag_profile_frames.dart).

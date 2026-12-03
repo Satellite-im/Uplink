@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Marafiki kwenye Uplink",
   "w3d6cfccf": "Siku {n} zilizopita",
   "w3d82b6f8": "Mtu anayesimamia vyumba vya duara lako anaweza kuufungua",
-  "w3f7789e7": "Mchanganyiko: {circles}",
   "w3fbb5810": "Mtu mwingine yeyote",
   "w44a3d2e7": "Zinasubiri · {n}",
   "w4821fb02": "Mwaliko huu umeisha muda. Muulize {host} mwingine.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Huongeza kiini juu yake.",
   "w5903aa74": "Galaksi kando ya ukingo wa kadi yako.",
   "w8c31da8a": "Huongeza galaksi kuzunguka kadi nzima.",
-  "wa09b59d6": "Kuzunguka kadi yako yote ya wasifu, popote mtu anapoifungua."
+  "wa09b59d6": "Kuzunguka kadi yako yote ya wasifu, popote mtu anapoifungua.",
+  "w5744ef1d": "Huongeza kiini mwishoni mwake.",
+  "w6356f70e": "Huongeza obiti inayozunguka.",
+  "w7ebad26a": "Kibao cha galaksi.",
+  "wa8e59bda": "Huongeza kiini chini yake.",
+  "we4d5b055": "Huongeza reli za fedha kando ya pete.",
+  "wef5fc147": "Pete ya galaksi kuzunguka picha yako.",
+  "w539461e4": "Gumzo la mchanganyiko na:",
+  "wbde06ffc": "{n} zaidi",
+  "w11994a41": "Duara nyingine katika mchanganyiko huu"
 }

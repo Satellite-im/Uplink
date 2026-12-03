@@ -91,22 +91,22 @@ void main() {
         );
       }
       expect(
-        [for (final c in CosmeticCatalog.of(CosmeticKind.nameplate)) if (c.id != 'galaxy') c.id],
+        [for (final c in CosmeticCatalog.of(CosmeticKind.nameplate)) if (c.id != 'galaxy' && c.id != 'orbit') c.id],
         unorderedEquals([for (final s in nameplateStyles) s.id]),
-        reason: 'the catalog has each, and only these and the Galaxy plate',
+        reason: 'the catalog has each, and only these, the Galaxy plate and the Orbit plate',
       );
     },
   );
 
   // Matt, 2026-12-02: "we should only have the bracket squiggle and this new nameplate not 60 of them".
-  test('only Galaxy, Brackets and Squiggle are sold; the sixty sold before stay with whoever bought one', () {
-    expect([for (final c in CosmeticCatalog.forSale) if (c.kind == CosmeticKind.nameplate) c.id], ['galaxy', 'brackets', 'squiggle']);
-    expect([for (final c in CosmeticCatalog.listed(CosmeticKind.nameplate, const [])) c.id], ['galaxy', 'brackets', 'squiggle'], reason: 'nothing retired is listed to someone without it');
+  test('only Galaxy, Orbit, Brackets and Squiggle are sold; the sixty sold before stay with whoever bought one', () {
+    expect([for (final c in CosmeticCatalog.forSale) if (c.kind == CosmeticKind.nameplate) c.id], ['galaxy', 'orbit', 'brackets', 'squiggle']);
+    expect([for (final c in CosmeticCatalog.listed(CosmeticKind.nameplate, const [])) c.id], ['galaxy', 'orbit', 'brackets', 'squiggle'], reason: 'nothing retired is listed to someone without it');
     expect(CosmeticCatalog.of(CosmeticKind.nameplate).where((c) => c.retired), hasLength(60));
     final bolt = CosmeticCatalog.find(CosmeticKind.nameplate, 'bolt')!;
     expect(bolt.retired, isTrue);
     expect(CosmeticCatalog.offered(CosmeticKind.nameplate, const ['np:bolt']).map((c) => c.id), ['bolt'], reason: 'bought in 0.13.0: still theirs to wear');
-    expect(CosmeticCatalog.listed(CosmeticKind.nameplate, const ['np:bolt']).map((c) => c.id), ['bolt', 'galaxy', 'brackets', 'squiggle']);
+    expect(CosmeticCatalog.listed(CosmeticKind.nameplate, const ['np:bolt']).map((c) => c.id), ['bolt', 'galaxy', 'orbit', 'brackets', 'squiggle']);
     expect(nameplateStyle('bolt'), isNotNull, reason: 'still drawn on whoever wears it');
   });
 
@@ -176,6 +176,70 @@ void main() {
     expect(CosmeticCatalog.find(CosmeticKind.frame, 'star-spine-3-moonfae')?.id, 'star-spine');
     expect(starSpineOf('star-spine-2-moonfae').id, 'star-spine-2-moonfae');
     expect(starSpineOf('star-spine').id, 'star-spine-5-prismatic');
+  });
+
+  // Matt, 2026-12-03: the Orbit set "at half the price of the current galaxy / wing frames", then "list the orbit set
+  // in the next update".
+  test('the Orbit frame and the Orbit plate: half the Galaxy price, levelled apart, each worn as orbit-<level>-<wings>', () {
+    for (final kind in [CosmeticKind.decoration, CosmeticKind.nameplate]) {
+      final o = CosmeticCatalog.find(kind, 'orbit')!;
+      expect(o.price, 2500, reason: '$kind');
+      expect(o.levels, [500, 1000, 1500, 2500], reason: '$kind');
+      expect(o.coded, isTrue, reason: '$kind');
+      expect(o.choices.single.from, 3);
+      expect(o.shownId, 'orbit-5-prismatic');
+      expect(CosmeticCatalog.find(kind, 'orbit-2-moonfae')?.id, 'orbit');
+    }
+    expect(CosmeticCatalog.find(CosmeticKind.decoration, 'orbit')!.levelItem(3), 'd:orbit-3');
+    expect(CosmeticCatalog.find(CosmeticKind.nameplate, 'orbit')!.levelItem(5), 'np:orbit-5');
+    expect(orbitFrameOf('orbit-2-moonfae').id, 'orbit-2-moonfae');
+    expect(orbitFrameOf('orbit').id, 'orbit-5-prismatic', reason: 'shown whole before it is bought');
+    expect(orbitPlateOf('orbit-4-moonfae').moonfae, isTrue);
+    expect(nameplateStyle('orbit-3-prismatic'), isNotNull, reason: 'worn, it is a plate');
+    expect(nameplateStyle('orbit-6-prismatic'), isNull);
+    expect(NameTag.standsOutOf('orbit-1-moonfae'), isTrue);
+  });
+
+  testWidgets('the Orbit frame and the Orbit plate at each of their levels, with either core', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    Widget dressed(String id) => SizedBox.square(
+          dimension: 150,
+          child: Center(
+            child: SizedBox.square(
+              dimension: 100,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                OverflowBox(maxWidth: 200, maxHeight: 200, child: LotusDecoration(id: id, face: 100, behind: true)),
+                Container(decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF6A5ACD))),
+                OverflowBox(maxWidth: 200, maxHeight: 200, child: LotusDecoration(id: id, face: 100, behind: false)),
+              ]),
+            ),
+          ),
+        );
+    for (final dark in [false, true]) {
+      await h.shoot(
+        tester,
+        Builder(builder: (context) => ColoredBox(
+              color: context.tokens.color('app-paper'),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final wings in ['prismatic', 'moonfae']) ...[
+                  Row(mainAxisSize: MainAxisSize.min, children: [for (var lv = 1; lv <= 5; lv++) dressed('orbit-$lv-$wings')]),
+                  for (var lv = 1; lv <= 5; lv++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (final name in ['Al', 'Maya Chen', 'Bartholomew Featherstone'])
+                          Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: NameTag(name, id: 'orbit-$lv-$wings', style: const TextStyle(fontSize: 15))),
+                      ]),
+                    ),
+                ],
+              ]),
+            )),
+        'orbit-set',
+        size: const Size(900, 1100),
+        dark: dark,
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('the Lotus frame at each of its levels, with either wings, round a face', (tester) async {

@@ -66,7 +66,7 @@ import 'conversations.dart';
 import 'launch_gate.dart' show PhoneSplash;
 import 'nav_bar.dart';
 import 'nav_rail.dart';
-import 'profile.dart' show ProfileScreen;
+import 'profile.dart' show openProfileEditor;
 import 'nav_style.dart';
 import 'settings.dart';
 import 'settings_shortcuts.dart' show KeyRecorder;
@@ -989,7 +989,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// Says a cosmetic pack this person has and hasn't been told of: Customize opens Profile, where Look puts it on.
   void _packGifts() {
     if (!mounted || !_packsReady) return;
-    unawaited(showPackGiftsIfDue(context, customize: () => show(const ProfileScreen(), showing: 'profile')));
+    unawaited(showPackGiftsIfDue(context, customize: () => openProfileEditor(context)));
   }
 
   void show(Widget page, {int? thread, String? showing, String? section}) {
@@ -1524,8 +1524,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               // Share feedback above Settings: on a phone, where it was beside the search (lib/ui/conversations.dart).
               // Share feedback is a row under the search now (lib/ui/conversations.dart, QuickRow; Matt, 2026-11-20).
               onFeedback: null,
-              // The whole profile, from the bubble's card: in the pane, or over the list on a phone.
-              onProfile: Sms.followsPhone ? null : () => show(const ProfileScreen(), showing: 'profile'),
+              // The whole profile, from the bubble's card: in a window of its own over the app (openProfileEditor).
+              onProfile: Sms.followsPhone ? null : () => unawaited(openProfileEditor(context)),
             );
           },
         ),

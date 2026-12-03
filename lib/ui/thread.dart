@@ -2042,7 +2042,8 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
                           focusNode: _focus,
                           enabled: Sms.remote && _attachments.length < 5,
                           onImage: (path) => setState(() => _attachments.add(path)),
-                          child: KeyedSubtree(
+                          child: ComposerNewLine(
+                            controller: _text,
                             child: EditableText(
                           key: _field,
                           controller: _text,

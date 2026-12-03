@@ -449,6 +449,26 @@ void main() {
     expect(last(alice, 'shop-buy'), containsPair('err', 'needs'));
   });
 
+  // Matt, 2026-12-03: the Orbit set "at half the price of the current galaxy / wing frames".
+  test('the shop: the Orbit frame and the Orbit plate at half the Galaxy price, each levelled apart', () async {
+    final a = Handles(dataDir: dir, config: config, fetch: net.fetch)..load();
+    come(a, alice);
+    a.giveBounty(alice, 16000, 'test');
+    for (final kind in ['d', 'np']) {
+      await a.said(alice, {'dir': 'shop-buy', 'item': '$kind:orbit-2'});
+      expect(last(alice, 'shop-buy'), containsPair('err', 'needs'), reason: kind);
+    }
+    var left = 16000;
+    for (final kind in ['d', 'np']) {
+      for (final (level, price) in [(1, 2500), (2, 500), (3, 1000), (4, 1500), (5, 2500)]) {
+        left -= price;
+        await a.said(alice, {'dir': 'shop-buy', 'item': level == 1 ? '$kind:orbit' : '$kind:orbit-$level'});
+        expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', left)), reason: '$kind level $level');
+      }
+    }
+    expect(left, 0);
+  });
+
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {
     const salt = '0123456789abcdef0123456789abcdef';
     final adminConfig = HandlesConfig(adminUser: 'wisp-keeper-1a2b', adminHash: '$salt:${Handles.adminHashOf(salt, 'open sesame')}');

@@ -1830,7 +1830,6 @@
   "w3780ffd0": "Vrienden op Uplink",
   "w3d6cfccf": "{n} dagen geleden",
   "w3d82b6f8": "Iemand die de ruimtes van je kring beheert, kan hem openen",
-  "w3f7789e7": "Mix: {circles}",
   "w3fbb5810": "Iedereen anders",
   "w44a3d2e7": "Wachtend · {n}",
   "w4821fb02": "Deze uitnodiging is verlopen. Vraag {host} om een nieuwe.",
@@ -2075,5 +2074,14 @@
   "w250748f3": "Voegt de kern bovenaan toe.",
   "w5903aa74": "Het sterrenstelsel langs de rand van je kaart.",
   "w8c31da8a": "Voegt het sterrenstelsel rond de hele kaart toe.",
-  "wa09b59d6": "Rond je hele profielkaart, waar iemand die ook opent."
+  "wa09b59d6": "Rond je hele profielkaart, waar iemand die ook opent.",
+  "w5744ef1d": "Voegt de kern aan het uiteinde toe.",
+  "w6356f70e": "Voegt een baan toe die eromheen draait.",
+  "w7ebad26a": "Het melkwegnaambordje.",
+  "wa8e59bda": "Voegt de kern onderaan toe.",
+  "we4d5b055": "Voegt zilveren rails langs de ring toe.",
+  "wef5fc147": "Een melkwegring om je foto.",
+  "w539461e4": "Mixchat met:",
+  "wbde06ffc": "nog {n}",
+  "w11994a41": "De andere kringen in deze mix"
 }
