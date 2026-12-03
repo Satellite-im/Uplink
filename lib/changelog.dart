@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.6', '2026-12-03', [
+    'The Star Spine frame: a new frame round your whole profile card in the shop for 5,000 Stardust, the galaxy running down its edge. Level it up to add the galaxy round the card, a core, wings and stars.',
+    'Profile frames in the marketplace: a section of their own, each level shown on a small card, with Prismatic or Moonfae wings to choose from level 3.',
+  ]),
   ReleaseNotes('0.13.5', '2026-12-03', [
     'The Lotus frame: a new profile picture border in the shop for 5,000 Stardust, built from the Galaxy plate\'s parts. Level it up to add its silver rail, its core, two pairs of wings opening from under your chin, and stars.',
     'Prismatic or Moonfae: choose the wings the Lotus frame spreads round your picture from level 3, as with the Galaxy plate.',

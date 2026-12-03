@@ -441,6 +441,12 @@ void main() {
       expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', left)), reason: 'level $level');
     }
     expect(a.ownedOf(alice), ['d:lotus', 'd:lotus-2', 'd:lotus-3', 'd:lotus-4', 'd:lotus-5']);
+    // The Star Spine profile frame, the same.
+    a.giveBounty(alice, 16000, 'test');
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'fr:star-spine'});
+    expect(last(alice, 'shop-buy'), allOf(containsPair('ok', true), containsPair('n', 15000)));
+    await a.said(alice, {'dir': 'shop-buy', 'item': 'fr:star-spine-3'});
+    expect(last(alice, 'shop-buy'), containsPair('err', 'needs'));
   });
 
   test('souls and special badges: only @matt with the admin password gives them; each person is told', () async {

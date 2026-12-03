@@ -33,6 +33,18 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The Star Spine profile frame, and frames drawn from code round the card** (0.13.6, 2026-12-03; Matt: "make profile
+  frames based on these designs make 50 different iterations", "mix spine with starfield", then "Let's go with version
+  54 and add it to the profile frames" and "commit and release it for the same prices as the others"). Profile frames
+  can now be drawn from code (`NameStyle.frame`): `CardKit` (lib/ui/name_tag_profile_frames.dart) lays the avatar
+  frames' parts, the Galaxy plate's own, along a card's edges and round its corners, and `CardFrame`
+  (lib/ui/cosmetics_ui.dart) draws a coded frame's back behind the card and its front over it (`CodedCardFrame`), out
+  past its edges by `CardFrame.reachOf`. Star Spine (the catalog's `star-spine`, worn as `star-spine-<level>-<wings>`)
+  is sold for 5,000 Stardust and then 1,000, 2,000, 3,000 and 5,000 a level, as the Galaxy plate and the Lotus, the relay
+  charging the same (`fr:star-spine` to `fr:star-spine-5`): the galaxy down the card's left edge, then its band round
+  the whole card, the core at the spine's top (the wings chosen from here), the wings rising from it, and the stars. The
+  shop has a Profile frames section, each level drawn on a small card. The 56 candidates and their picker page are in
+  tool/profile_frames.
 - **The Lotus frame: a profile picture border that levels up** (0.13.5, 2026-12-03; Matt: "spend some time making a few
   avatar frames that match the style of the new galaxy name tag with the wings", then, from the candidates, "finish the
   lotus animations for both wing types and deploy with the same pricing as the nametag"). Lotus Bloom, built from the

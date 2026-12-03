@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../kit/picture_decode.dart';
 import '../me/cosmetics.dart';
 import 'ion_name.dart';
-import 'name_tags.dart' show LotusDecoration;
+import 'name_tags.dart' show CodedCardFrame, LotusDecoration, ProfileFramePainter;
 import 'shader_cosmetics.dart';
 import 'shader_name.dart';
 
@@ -411,6 +411,10 @@ class CardFrame extends StatefulWidget {
   // The art's x and y of the card's edges: half a rail out from its inside.
   static const cardL = inL - railL / 2, cardT = inT - railT / 2, cardR = inR + railR / 2, cardB = inB + railB / 2;
 
+  /// How far frame [id] reaches past the card on each side, for a card [width] wide: a coded frame's
+  /// ([NameStyle.frame]) as far all round, the art's [reach] otherwise.
+  static EdgeInsets reachOf(String id, double width) => CosmeticCatalog.find(CosmeticKind.frame, id)?.style == NameStyle.frame ? EdgeInsets.all(width * ProfileFramePainter.reach) : reach(width);
+
   /// How far the frame reaches past the card on each side, for a card [width] wide: left, top, right, bottom.
   static EdgeInsets reach(double width) {
     final s = width / (cardR - cardL);
@@ -437,6 +441,14 @@ class _CardFrameState extends State<CardFrame> {
   Widget build(BuildContext context) {
     final piece = CosmeticCatalog.find(CosmeticKind.frame, widget.id);
     if (piece == null) return widget.child;
+    if (piece.style == NameStyle.frame) {
+      // Drawn from code round the card (lib/ui/name_tag_profile_frames.dart), its wings and galaxy partly behind it.
+      return Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(child: IgnorePointer(child: CodedCardFrame(key: ValueKey('frame-behind-${piece.id}'), id: widget.id, behind: true))),
+        widget.child,
+        Positioned.fill(child: IgnorePointer(child: CodedCardFrame(key: ValueKey('frame-${piece.id}'), id: widget.id, behind: false))),
+      ]);
+    }
     return ListenableBuilder(
       listenable: CosmeticArt.instance,
       builder: (context, _) {

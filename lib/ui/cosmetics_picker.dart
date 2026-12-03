@@ -437,7 +437,7 @@ class _Tile extends StatelessWidget {
         CosmeticKind.banner => ClipRRect(borderRadius: BorderRadius.circular(t.radius('md')), child: CosmeticBanner(id: p.id, fallback: const SizedBox.shrink())),
         CosmeticKind.name => Center(child: NameEffectText(me.shownName.isEmpty ? p.label : me.shownName, id: p.id, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: t.color('app-ink')))),
         // A small card in the frame, the whole of it shown in the tile.
-        CosmeticKind.frame => Center(child: FittedBox(child: _FramedCard(id: p.id))),
+        CosmeticKind.frame => Center(child: FittedBox(child: _FramedCard(id: p.openTo(me.held) ? me.wornIdOf(p) : p.shownId))),
         CosmeticKind.effect => ClipRRect(
             borderRadius: BorderRadius.circular(t.radius('md')),
             child: Stack(children: [Positioned.fill(child: ColoredBox(color: t.color('app-paper-3'))), Positioned.fill(child: ProfileEffectLayer(id: p.id))]),
@@ -484,7 +484,7 @@ class _FramedCard extends StatelessWidget {
     final t = context.tokens;
     const w = 160.0, h = 200.0;
     return Padding(
-      padding: CardFrame.reach(w),
+      padding: CardFrame.reachOf(id, w),
       child: CardFrame(
         id: id,
         child: Container(width: w, height: h, decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('lg')))),

@@ -257,7 +257,7 @@ class Handles {
   /// Brackets and Squiggle, 500 each, and the Galaxy nameplate ("add them into the app for 5,000 stardust ... have the
   /// badge cost additional stardust to level up"), 5,000, then each of its levels after the first, '<item>-<level>', at
   /// its own price (1,000, 2,000, 3,000 and 5,000). The Lotus decoration (2026-12-03: "deploy with the same pricing as
-  /// the nametag") is priced and levelled the same. A level is sold only to someone who holds the one before it
+  /// the nametag") and the Star Spine profile frame are priced and levelled the same. A level is sold only to someone who holds the one before it
   /// ([_before]).
   static const itemPrices = {
     'np:brackets': 500,
@@ -272,6 +272,11 @@ class Handles {
     'd:lotus-3': 2000,
     'd:lotus-4': 3000,
     'd:lotus-5': 5000,
+    'fr:star-spine': 5000,
+    'fr:star-spine-2': 1000,
+    'fr:star-spine-3': 2000,
+    'fr:star-spine-4': 3000,
+    'fr:star-spine-5': 5000,
   };
   static final _levelShape = RegExp(r'^(.+)-([2-9])$');
 

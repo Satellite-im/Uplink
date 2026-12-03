@@ -166,6 +166,18 @@ void main() {
     expect(lotusFrameOf('lotus').id, 'lotus-5-prismatic', reason: 'shown whole before it is bought');
   });
 
+  // Matt, 2026-12-03: "Let's go with version 54 and add it to the profile frames", "for the same prices as the others".
+  test('the Star Spine profile frame: priced and levelled as the Galaxy plate, worn as star-spine-<level>-<wings>', () {
+    final s = CosmeticCatalog.find(CosmeticKind.frame, 'star-spine')!;
+    expect((s.price, s.style, s.coded), (5000, NameStyle.frame, true));
+    expect(s.levels, [1000, 2000, 3000, 5000]);
+    expect(s.levelItem(5), 'fr:star-spine-5');
+    expect(s.shownId, 'star-spine-5-prismatic');
+    expect(CosmeticCatalog.find(CosmeticKind.frame, 'star-spine-3-moonfae')?.id, 'star-spine');
+    expect(starSpineOf('star-spine-2-moonfae').id, 'star-spine-2-moonfae');
+    expect(starSpineOf('star-spine').id, 'star-spine-5-prismatic');
+  });
+
   testWidgets('the Lotus frame at each of its levels, with either wings, round a face', (tester) async {
     final h = await SpaceHarness.load(tester);
     Widget dressed(String id) => SizedBox.square(

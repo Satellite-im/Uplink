@@ -329,6 +329,12 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.decoration, 'lotus', 'Lotus', Color(0xFF3A4A80), second: Color(0xFFB8C6FF), style: NameStyle.frame, price: 5000, levels: [1000, 2000, 3000, 5000], choices: [
       PieceChoice('wings', 'Wings', [('prismatic', 'Prismatic'), ('moonfae', 'Moonfae')], from: 3),
     ]),
+    // The Star Spine profile frame (Matt, 2026-12-03: "Let's go with version 54 and add it to the profile frames", then
+    // "commit and release it for the same prices as the others"): the galaxy down the card's edge, its band round the
+    // card, the core, the wings and the stars, levelled and priced as the Galaxy plate (lib/ui/name_tag_profile_frames.dart).
+    Cosmetic(CosmeticKind.frame, 'star-spine', 'Star Spine', Color(0xFF3A4A80), second: Color(0xFFB8C6FF), style: NameStyle.frame, price: 5000, levels: [1000, 2000, 3000, 5000], choices: [
+      PieceChoice('wings', 'Wings', [('prismatic', 'Prismatic'), ('moonfae', 'Moonfae')], from: 3),
+    ]),
     // The nameplates (Matt, 2026-12-02: "create 20 name tags we can use ... make nameplates like these examples"): a
     // sculpted plate behind the name, a medallion at its left, an effect round it, all drawn from code
     // (lib/ui/name_tags.dart), sold in the shop for 500 Stardust in 0.13.0; retired the same week, when only Brackets,

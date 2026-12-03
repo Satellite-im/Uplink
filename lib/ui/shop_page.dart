@@ -77,10 +77,11 @@ List<(CosmeticKind, String, String, String)> get _kinds => [
       (CosmeticKind.decoration, 'shop-decorations', 'Profile picture borders'.t, 'Round your picture on your profile card and by your messages in chats.'.t),
       (CosmeticKind.effect, 'shop-effects', 'Profile effects'.t, 'Over your whole profile card. Each plays for a while, settles, and comes back.'.t),
       (CosmeticKind.nameplate, 'shop-nameplates', 'Nameplates'.t, 'A plate behind your name in members lists, with a badge of its own and an effect round it.'.t),
+      (CosmeticKind.frame, 'shop-frames', 'Profile frames'.t, 'Round your whole profile card, wherever someone opens it.'.t),
     ];
 
 /// What the shop is showing: every kind, one kind, or what is yours.
-enum _Filter { all, names, decorations, effects, nameplates, yours }
+enum _Filter { all, names, decorations, effects, nameplates, frames, yours }
 
 /// A piece's key in the shop: a name effect's by its id, the other kinds' by kind too, since ids are shared (a Nebula
 /// name and a Nebula effect).
@@ -155,7 +156,7 @@ class _ShopPageState extends State<ShopPage> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(children: [
-                        for (final (f, label) in [(_Filter.all, 'All'.t), (_Filter.names, 'Name effects'.t), (_Filter.decorations, 'Picture borders'.t), (_Filter.effects, 'Profile effects'.t), (_Filter.nameplates, 'Nameplates'.t), (_Filter.yours, 'Yours'.t)])
+                        for (final (f, label) in [(_Filter.all, 'All'.t), (_Filter.names, 'Name effects'.t), (_Filter.decorations, 'Picture borders'.t), (_Filter.effects, 'Profile effects'.t), (_Filter.nameplates, 'Nameplates'.t), (_Filter.frames, 'Profile frames'.t), (_Filter.yours, 'Yours'.t)])
                           Padding(
                             padding: EdgeInsetsDirectional.only(end: t.space(2)),
                             child: _Chip(key: ValueKey('shop-filter-${f.name}'), label: label, on: _filter == f, onPressed: () => setState(() => _filter = f)),
@@ -185,7 +186,7 @@ class _ShopPageState extends State<ShopPage> {
                     : section('shop-yours', 'Yours'.t, 'Put any of them on here or in Profile › Look.'.t, yours)
               else
                 for (final (kind, key, title, about) in _kinds)
-                  if ((_filter == _Filter.all || _filter == {CosmeticKind.name: _Filter.names, CosmeticKind.decoration: _Filter.decorations, CosmeticKind.effect: _Filter.effects, CosmeticKind.nameplate: _Filter.nameplates}[kind]) && of(kind).isNotEmpty)
+                  if ((_filter == _Filter.all || _filter == {CosmeticKind.name: _Filter.names, CosmeticKind.decoration: _Filter.decorations, CosmeticKind.effect: _Filter.effects, CosmeticKind.nameplate: _Filter.nameplates, CosmeticKind.frame: _Filter.frames}[kind]) && of(kind).isNotEmpty)
                     section(key, title, about, of(kind)),
               SliverToBoxAdapter(child: SizedBox(height: t.space(8) + MediaQuery.paddingOf(context).bottom)),
             ],
@@ -291,6 +292,25 @@ class _Look extends StatelessWidget {
               ),
             ),
           );
+        case CosmeticKind.frame:
+          // A small card in the frame, with room round it for all of the frame.
+          final w = side * 0.5, h = w * 1.3;
+          return Center(
+            child: Padding(
+              padding: CardFrame.reachOf(c.id, w),
+              child: CardFrame(
+                id: idOf(c),
+                child: Container(
+                  width: w,
+                  height: h,
+                  padding: EdgeInsets.all(w * 0.09),
+                  alignment: Alignment.topLeft,
+                  decoration: BoxDecoration(color: t.color('app-paper'), borderRadius: BorderRadius.circular(t.radius('lg')), border: Border.all(color: t.color('app-rule'))),
+                  child: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: w * 0.3),
+                ),
+              ),
+            ),
+          );
         case CosmeticKind.nameplate:
           // Your own name on the plate, as wide as the card lets it be.
           final name = me.shownName.isEmpty ? c.label : me.shownName;
@@ -341,6 +361,14 @@ String? levelAdds(Cosmetic c, int n) => switch ((c.kind, c.id)) {
           1 => 'A galaxy cradle under the chin.'.t,
           2 => 'Adds a silver rail along the cradle.'.t,
           3 => 'Adds the core at its heart.'.t,
+          4 => 'Adds the wings.'.t,
+          5 => 'Adds stars sparkling round it.'.t,
+          _ => null,
+        },
+      (CosmeticKind.frame, 'star-spine') => switch (n) {
+          1 => 'The galaxy down your card\'s edge.'.t,
+          2 => 'Adds the galaxy round the whole card.'.t,
+          3 => 'Adds the core at its top.'.t,
           4 => 'Adds the wings.'.t,
           5 => 'Adds stars sparkling round it.'.t,
           _ => null,
@@ -640,8 +668,19 @@ class _Levels extends StatelessWidget {
           child: Row(children: [
             SizedBox(
               width: t.lenOf('7rem'),
-              height: c.kind == CosmeticKind.decoration ? t.lenOf('4rem') : t.lenOf('2.25rem'),
-              child: c.kind == CosmeticKind.decoration
+              height: c.kind == CosmeticKind.decoration || c.kind == CosmeticKind.frame ? t.lenOf('4rem') : t.lenOf('2.25rem'),
+              child: c.kind == CosmeticKind.frame
+                  // A small card in the frame as it would be at that level.
+                  ? Center(
+                      child: Padding(
+                        padding: CardFrame.reachOf(c.id, t.lenOf('2rem')),
+                        child: CardFrame(
+                          id: c.wornId(level: n, picked: picked),
+                          child: Container(width: t.lenOf('2rem'), height: t.lenOf('2.6rem'), decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('sm')))),
+                        ),
+                      ),
+                    )
+                  : c.kind == CosmeticKind.decoration
                   // The frame round your face as it would be at that level.
                   ? Center(child: DressedFace(size: t.lenOf('2.75rem'), cosmetics: Cosmetics.none.withKind(c.kind, c.wornId(level: n, picked: picked)), face: ProfileFace(name: me.shownName, picture: me.pictureSharp, size: t.lenOf('2.75rem'))))
                   : FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, id: c.wornId(level: n, picked: picked), style: pageText(t, t.fontSize('sm'), weight: 'bold'))),
