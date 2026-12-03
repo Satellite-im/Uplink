@@ -379,6 +379,24 @@ class Files {
     return n <= config.writesPerMinute;
   }
 
+  /// Whether [token] is [space]'s token, as every request under `/files/<space>` must carry: for a deal room's link
+  /// (shares.dart), which is made only by someone who has the space.
+  bool tokenOpens(String space, String token) {
+    final s = _spaces[space];
+    return s != null && !s.removed && _hex(token, 64) && s.hash == hexOf(sha256(utf8.encode(token)));
+  }
+
+  /// Whether [blob] in [space] is finished, and so may be read: what a link may name.
+  bool blobReady(String space, String blob) => _spaces[space]?.blobs[blob]?.done == true;
+
+  /// A finished blob of [space], with Range, for a deal room's link that names it (shares.dart): without the space's
+  /// token, which the link stands in for. 404 where there is no such blob.
+  Future<void> readShared(HttpRequest r, String space, String blob) async {
+    final s = _spaces[space], b = s?.blobs[blob];
+    if (s == null || s.removed || b == null) return _refuse(r, HttpStatus.notFound, 'That file is gone.');
+    return _readBlob(r, s, b);
+  }
+
   /// Takes a request under `/files` (the relay hands over any address whose first part is `files`).
   Future<void> handle(HttpRequest r) async {
     try {

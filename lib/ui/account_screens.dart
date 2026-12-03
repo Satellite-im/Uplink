@@ -675,8 +675,10 @@ class SignInScreen extends StatefulWidget implements UsagePage {
 
 class _SignInScreenState extends State<SignInScreen> {
   late bool _words = widget.words;
-  // The tab with a code for a phone signed in to the account to scan (GMFB-45; HandoverCodePanel).
-  late bool _phone = widget.phone;
+  // The tab with a code for a phone signed in to the account to scan (GMFB-45; HandoverCodePanel). Never in the App
+  // Store build (lib/store_build.dart): only Uplink on an Android phone scans the code, so it would be a sign-in that
+  // needs another phone platform, which App Review turns down and couldn't try (2.3.10).
+  late bool _phone = widget.phone && !StoreBuild.on;
   late final _username = TextEditingController(text: widget.username);
   final _password = TextEditingController();
   final _number = TextEditingController();
@@ -795,10 +797,10 @@ class _SignInScreenState extends State<SignInScreen> {
           _phone = v == 'phone';
           _problem = null;
         }),
-        options: const [
-          GlacierSegmentedOption(value: 'password', label: Tr('Username')),
-          GlacierSegmentedOption(value: 'words', label: Tr('Recovery words')),
-          GlacierSegmentedOption(value: 'phone', label: Tr('Phone')),
+        options: [
+          const GlacierSegmentedOption(value: 'password', label: Tr('Username')),
+          const GlacierSegmentedOption(value: 'words', label: Tr('Recovery words')),
+          if (!StoreBuild.on) const GlacierSegmentedOption(value: 'phone', label: Tr('Phone')),
         ],
       ),
     );

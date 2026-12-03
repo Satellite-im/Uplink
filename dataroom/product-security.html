@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Uplink — Product and security overview, December 2026</title>
+<!-- How Uplink works and what it protects, for the data room. Drawn from the design docs and the code's own notes
+     (docs/FORWARD_SECRECY.md, docs/OPEN_NETWORK.md, docs/wallet.md, lib/net/file_seal.dart, lib/files/deal_link.dart,
+     relay/lib/shares.dart, lib/account/account_crypto.dart); where those change, change this. It says what is not
+     protected as plainly as what is. US Letter pages; render.cjs prints it to pdf/. -->
+<link rel="stylesheet" href="style.css">
+<style>
+  @page { size: 816px 1056px; margin: 0; }
+  .page { position: relative; width: 816px; height: 1056px; overflow: hidden; padding: 40px 52px 46px; background: var(--bg); page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+  .head img { height: 28px; width: auto; }
+  .pno { position: absolute; left: 52px; right: 52px; bottom: 22px; display: flex; justify-content: space-between; }
+  h1 { font-size: 50px; margin: 10px 0 16px; }
+  h2 { font-size: 28px; margin: 6px 0 12px; }
+  h3 { font-size: 16px; margin: 0 0 6px; }
+  .sec { margin-bottom: 22px; }
+  .p { font-size: 13px; line-height: 1.6; color: var(--ink-2); margin-bottom: 10px; }
+  .p b { color: #fff; font-weight: 600; }
+  .two { display: flex; gap: 14px; }
+  .two > * { flex: 1; min-width: 0; }
+  .box { padding: 16px 18px; }
+  .box .label { font-size: 11px; margin-bottom: 8px; }
+  .checks li { font-size: 12.5px; margin-bottom: 6px; line-height: 1.45; }
+  .checks li::before { width: 14px; height: 14px; top: 2px; }
+  .no li::before { background: none; content: "–"; color: var(--ink-3); font-size: 14px; top: -1px; width: auto; height: auto; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.45; }
+  table.t th { text-align: left; font-family: var(--mono); font-weight: 400; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); padding: 0 10px 8px 0; border-bottom: 1px solid var(--line); }
+  table.t td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); vertical-align: top; }
+  table.t td:first-child { color: #fff; font-weight: 600; width: 26%; }
+  code { font-family: var(--mono); font-size: 11.5px; color: #e9e9ec; }
+</style>
+</head>
+<body>
+
+<!-- 1. Overview -->
+<section class="page">
+  <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview &nbsp;·&nbsp; December 2026</span></div>
+  <div class="rule"></div>
+  <p class="label">Overview</p>
+  <h1>How Uplink works,<br><span class="em">and what it protects.</span></h1>
+  <p class="lede" style="font-size:15px; margin-bottom:22px;">Uplink is a messenger for friends, groups and communities, with calls, shared drives, data rooms and payments. Everything between Uplink users is sealed on their own devices, and the servers that carry it can't open it. This document covers what the product does, how it is secured, and where the limits are.</p>
+  <img class="shot" src="img/screen-blend.jpg" alt="Three circles blended into one space" style="height:300px; object-fit:cover; object-position:top; margin-bottom:22px;">
+  <div class="two">
+    <div class="card box">
+      <p class="label">The product</p>
+      <ul class="checks">
+        <li><b style="color:#fff">Messages:</b> chats with friends, and WhatsApp, Telegram, Signal, Discord and texts in one list</li>
+        <li><b style="color:#fff">Circles:</b> groups with roles and spaces for chat, calls and files, blended up to eight at once</li>
+        <li><b style="color:#fff">Calls:</b> voice and video, live captions, multi-track recording</li>
+        <li><b style="color:#fff">Files:</b> shared drives, a personal drive, folder sync, deal rooms</li>
+        <li><b style="color:#fff">Plugins:</b> a marketplace, including the Wallet for paying in chat</li>
+      </ul>
+    </div>
+    <div class="card box">
+      <p class="label">Where it runs</p>
+      <ul class="checks">
+        <li>Android, with texts and picture messages built in</li>
+        <li>Mac, Windows and Linux, paired with the phone or signed in on their own</li>
+        <li>Any modern browser, with nothing to install</li>
+        <li>iOS: the App Store listing is ready</li>
+        <li>28 languages; open source app and relay</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pno"><span class="confidential">Uplink &nbsp;·&nbsp; Confidential</span><span class="confidential">1</span></div>
+</section>
+
+<!-- 2. Security model -->
+<section class="page">
+  <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview</span></div>
+  <p class="label">Security model</p>
+  <h2>Sealed before it leaves <span class="em">the device.</span></h2>
+  <p class="p">Every install has its own P-256 identity key. Two installs make the key they share by ECDH and HKDF-SHA256, and every packet between them is sealed with AES-256-GCM before any route sees it. The relay, a relay passing a packet on to another relay, and the direct route all carry the same sealed packets. A device signs in to a relay with its key, so no one can connect as an id they don't hold the key for.</p>
+
+  <div class="sec card box" style="padding:18px 20px;">
+    <table class="t">
+      <tr><th>What</th><th>How it is sealed</th></tr>
+      <tr><td>Chats with friends</td><td>End to end, with forward secrecy: a fresh key for every packet, wrapped for each of the other account's devices under that device's daily prekey</td></tr>
+      <tr><td>An account's own devices</td><td>The same scheme, so copies of conversations between your devices are forward secret too</td></tr>
+      <tr><td>Circles and spaces</td><td>End to end, under keys every member holds. A blend of circles has a key of its own, and a new one when a circle is taken out</td></tr>
+      <tr><td>Calls</td><td>Encrypted on the devices themselves; captions are written on each speaker's own device</td></tr>
+      <tr><td>Files</td><td>A key per file, sealed in chunks with AES-256-GCM, each chunk bound to the file, its place and whether it is last</td></tr>
+      <tr><td>Computer and phone</td><td>Paired by a code; both show six digits made from the key they agreed on, so nobody can sit in the middle</td></tr>
+      <tr><td>Texts with a number</td><td>Optional: with another Uplink user, SMS can be sealed between the two phones, checked by a 30-digit safety number</td></tr>
+    </table>
+  </div>
+
+  <div class="two">
+    <div class="card box">
+      <p class="label">Forward secrecy</p>
+      <p class="p" style="margin:0;">Each device makes a new prekey every day and deletes its private half 15 days later. A packet is sealed to a one-off key that is never stored. Someone who recorded traffic and later gets the account's recovery words, backup or identity key still can't open it, and a copied device stops being able to read new messages within about a day.</p>
+    </div>
+    <div class="card box">
+      <p class="label">Accounts</p>
+      <p class="p" style="margin:0;">No account is needed to use Uplink. An account, when made, is twelve BIP-39 recovery words. The words make an Ethereum-style address and the Uplink identity, so a device restored from them alone is the same account. The backup is sealed with AES-256-GCM under a key from its password.</p>
+    </div>
+  </div>
+  <div class="pno"><span class="confidential">Uplink &nbsp;·&nbsp; Confidential</span><span class="confidential">2</span></div>
+</section>
+
+<!-- 3. Files, deal rooms, wallet -->
+<section class="page">
+  <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview</span></div>
+  <p class="label">Files and deal rooms</p>
+  <h2>Data rooms the server <span class="em">can't open.</span></h2>
+  <img class="shot" src="img/screen-files.jpg" alt="A seed round's shared folder in Uplink" style="height:236px; object-fit:cover; object-position:top; margin:4px 0 16px;">
+  <p class="p">A Files space is a circle's shared folder, and every account has a drive of its own. Files go up whole, tens of gigabytes at a time, sealed on the device first. The relay keeps only sealed chunks, and the keys travel in each file's description, sealed with the space's own key.</p>
+  <p class="p">A <b>deal room</b> shares files from a space as a link anyone opens in a browser. The link carries a 32-byte key after its <code>#</code>, which browsers never send to a server. The relay knows only which sealed pieces a link may read, when it runs out, and which device made it. File names, keys and every viewer's details are sealed with the link's key.</p>
+  <div class="two sec">
+    <div class="card box"><p class="label">The sharer chooses</p><ul class="checks">
+      <li>How long a link stays open: a day, a week, a month, or until it is turned off</li>
+      <li>Whether viewers give their name first, drawn across every file</li>
+      <li>Whether downloads are offered</li></ul></div>
+    <div class="card box"><p class="label">The sharer sees</p><ul class="checks">
+      <li>Who opened which file, and when</li>
+      <li>Read on the sharer's device; the relay can't read the list</li>
+      <li>Only the device that made a link can turn it off</li></ul></div>
+  </div>
+
+  <p class="label">Pay in chat</p>
+  <h2>Payments, <span class="em">never custodial.</span></h2>
+  <p class="p">The Wallet plugin sends and asks for coins in a conversation, through a wallet the person already has, connected by WalletConnect: MetaMask, Phantom, Rainbow and others. Uplink never holds keys or coins. The wallet shows every transfer and sends it only when the person approves. A payment in a chat is checked against the chain itself before it is shown as paid.</p>
+  <span class="chip">SOL and USDC on Solana</span><span class="chip">ETH and USDC on Ethereum and Base</span><span class="chip">MON and USDC on Monad</span>
+  <div class="pno"><span class="confidential">Uplink &nbsp;·&nbsp; Confidential</span><span class="confidential">3</span></div>
+</section>
+
+<!-- 4. Network, limits -->
+<section class="page">
+  <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview</span></div>
+  <p class="label">The network</p>
+  <h2>Open relays, <span class="em">anyone can run.</span></h2>
+  <p class="p">Uplink's relay is the fast path, and the one that holds messages for someone who is away. A direct peer-to-peer route, built on iroh, is built and is being switched on as the backup that checks what a relay says. Relays can link to each other, so people on different relays reach one another. A device makes direct links only with its own devices and friends, and nothing is published to a public directory.</p>
+  <div class="two sec">
+    <div class="card box"><p class="label">Run a relay</p><ul class="checks">
+      <li>One small open-source program, with Docker Compose or systemd</li>
+      <li>A self-hosting guide in Uplink's docs</li>
+      <li>Claimed in the app, then paid in Stardust: 20 a day for staying up, more for traffic carried, up to 200 a day</li></ul></div>
+    <div class="card box"><p class="label">What a relay sees</p><ul class="checks">
+      <li>Which installs talk, when, and how much</li>
+      <li>Never what they say: every packet is sealed before it arrives</li>
+      <li>Traffic counted for rewards by Uplink's relay, never by content</li></ul></div>
+  </div>
+
+  <p class="label">The limits</p>
+  <h2>What it doesn't <span class="em">protect, yet.</span></h2>
+  <p class="p">Uplink is in alpha, and we would rather say where the edges are.</p>
+  <div class="two">
+    <div class="card box"><p class="label">Not protected</p><ul class="checks no">
+      <li>History stored on a device, from someone who takes the device</li>
+      <li>Who talks to whom, and when: relays see that</li>
+      <li>Malware on a device while it is in use, or someone reading the screen</li>
+      <li>Impersonation after an identity key leaks; safety numbers are how you check</li></ul></div>
+    <div class="card box"><p class="label">In progress</p><ul class="checks no">
+      <li>Circles get a new key when someone is banned: built, being switched on</li>
+      <li>Circles' chats aren't forward secret; friends' chats are</li>
+      <li>The direct route checking relays: built, off by default for now</li>
+      <li>Circle invite links can't be revoked yet</li></ul></div>
+  </div>
+  <div class="pno"><span class="confidential">Uplink &nbsp;·&nbsp; Confidential &nbsp;·&nbsp; satellite.im/docs</span><span class="confidential">4</span></div>
+</section>
+
+</body>
+</html>

@@ -18,6 +18,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'chains.dart';
+import 'solana.dart';
 
 /// The longest note that goes with a payment, as souls' is.
 const walletNoteMost = 80;
@@ -60,13 +61,20 @@ class WalletAsk {
   static WalletAsk? of(String body) => body.trim() == '$line\n$_mark' ? const WalletAsk() : null;
 }
 
-/// A wallet address someone shared, and the chains it is theirs on.
+/// A wallet address someone shared, and the chains it is theirs on: an Ethereum-style address for Ethereum, Monad and
+/// Base, a Solana address for Solana, or both.
 @immutable
 class WalletAddress {
-  const WalletAddress({required this.address, required this.chains});
+  const WalletAddress({required this.address, required this.chains, this.solana = ''});
 
-  /// The address, checksummed.
+  /// One address on one chain: [address] goes in the place that chain's addresses go.
+  factory WalletAddress.on(WalletChain chain, String address) => chain.isSolana ? WalletAddress(address: '', solana: address, chains: [chain.id]) : WalletAddress(address: address, chains: [chain.id]);
+
+  /// The Ethereum-style address, checksummed; '' where the card shares none.
   final String address;
+
+  /// The Solana address; '' where the card shares none.
+  final String solana;
 
   /// The chains it is theirs on, by number, in the order [WalletChain.all] has them: at least one. An address made by
   /// a contract can be someone's on one chain and nobody's on another, so coins are only ever sent to an address on a
@@ -75,10 +83,25 @@ class WalletAddress {
 
   static const _mark = 'Wallet address: ';
 
-  String get words => 'My wallet address is $address.\n$_mark${jsonEncode({'a': address, 'c': chains})}';
+  /// Every address it shares: what is kept as this account's own.
+  List<String> get addresses => [if (address.isNotEmpty) address, if (solana.isNotEmpty) solana];
+
+  /// The addresses as they are shown: "0x5290…", or "0x5290… and 5Q54… on Solana".
+  String get shown => address.isEmpty ? solana : (solana.isEmpty ? address : '$address, and $solana on Solana');
+
+  /// The address to send to on [chain]; null where it isn't theirs there.
+  String? addressOn(WalletChain chain) {
+    if (!goodOn(chain)) return null;
+    final a = chain.isSolana ? solana : address;
+    return a.isEmpty ? null : a;
+  }
+
+  String get _first => address.isEmpty ? 'My Solana address is $solana.' : 'My wallet address is $shown.';
+
+  String get words => '$_first\n$_mark${jsonEncode({if (address.isNotEmpty) 'a': address, 'c': chains, if (solana.isNotEmpty) 's': solana})}';
 
   /// The chains as words: "Ethereum and Monad".
-  String get chainWords => [for (final c in chains) WalletChain.of(c)!.name].join(' and ');
+  String get chainWords => _andList([for (final c in chains) WalletChain.of(c)!.name]);
 
   /// What it receives, network by network: "ETH and USDC on Ethereum · MON and USDC on Monad".
   String get receiveWords => [
@@ -92,24 +115,40 @@ class WalletAddress {
     final lines = body.trim().split('\n');
     if (lines.length != 2) return null;
     final j = _json(lines[1], _mark);
-    final a = j?['a'], c = j?['c'];
-    if (j == null || j.length != 2 || a is! String || c is! List || c.isEmpty || c.length > WalletChain.all.length) return null;
-    final address = EthAddress.tidy(a);
-    if (address == null || address != a || EthAddress.same(address, EthAddress.zero)) return null;
+    final a = j?['a'], c = j?['c'], sol = j?['s'];
+    if (j == null || c is! List || c.isEmpty || c.length > WalletChain.all.length) return null;
+    if (j.length != 1 + (j.containsKey('a') ? 1 : 0) + (j.containsKey('s') ? 1 : 0) || (a == null && sol == null)) return null;
+    if ((a != null && a is! String) || (sol != null && sol is! String)) return null;
+    var address = '', solana = '';
+    if (a is String) {
+      final tidy = EthAddress.tidy(a);
+      if (tidy == null || tidy != a || EthAddress.same(tidy, EthAddress.zero)) return null;
+      address = tidy;
+    }
+    if (sol is String) {
+      if (SolAddress.tidy(sol) != sol || sol == SolAddress.system) return null;
+      solana = sol;
+    }
     final chains = <int>[];
     for (final chain in WalletChain.all) {
       if (c.contains(chain.id)) chains.add(chain.id);
     }
-    // Every chain it names is one this build knows, each once: a card that names another is read by a build that
-    // knows it.
-    if (chains.length != c.length || lines[0] != 'My wallet address is $address.') return null;
-    return WalletAddress(address: address, chains: chains);
+    // Every chain it names is one this build knows, each once, and has its kind of address on the card: a card that
+    // names another is read by a build that knows it.
+    if (chains.length != c.length) return null;
+    for (final id in chains) {
+      if ((WalletChain.of(id)!.isSolana ? solana : address).isEmpty) return null;
+    }
+    if (solana.isNotEmpty && !chains.contains(WalletChain.solana.id)) return null;
+    if (address.isNotEmpty && !chains.any((id) => !WalletChain.of(id)!.isSolana)) return null;
+    final card = WalletAddress(address: address, chains: chains, solana: solana);
+    return lines[0] == card._first ? card : null;
   }
 
   @override
-  bool operator ==(Object other) => other is WalletAddress && other.address == address && listEquals(other.chains, chains);
+  bool operator ==(Object other) => other is WalletAddress && other.address == address && other.solana == solana && listEquals(other.chains, chains);
   @override
-  int get hashCode => Object.hash(address, Object.hashAll(chains));
+  int get hashCode => Object.hash(address, solana, Object.hashAll(chains));
 }
 
 /// Coins sent to a friend: what ([asset]: a chain's own coin, or USDC on it), how many, to which address, the
@@ -130,10 +169,10 @@ class WalletPayment {
   /// How many, in the smallest unit: more than none.
   final BigInt value;
 
-  /// The address they went to, checksummed.
+  /// The address they went to, checksummed (on Solana, base58).
   final String to;
 
-  /// The transfer's hash: "0x" and 64 hex digits, in lower case.
+  /// The transfer's hash: "0x" and 64 hex digits, in lower case; on Solana its signature, in base58.
   final String tx;
   final String note;
 
@@ -156,7 +195,7 @@ class WalletPayment {
   String get words => 'I sent you $label.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}$_mark${jsonEncode({'c': chain.id, if (request != null) 'r': request, if (!asset.native) 't': asset.contract, 'to': to, 'tx': tx, 'v': '$value'})}';
 
   /// What this card claims, as one line: two cards that say the same of the same transfer are one claim.
-  String get claim => '${chain.id}:${asset.native ? '' : asset.contract!.toLowerCase()}:$tx:${to.toLowerCase()}:$value';
+  String get claim => chain.isSolana ? '${chain.id}:${asset.contract ?? ''}:$tx:$to:$value' : '${chain.id}:${asset.native ? '' : asset.contract!.toLowerCase()}:$tx:${to.toLowerCase()}:$value';
 
   static WalletPayment? of(String body) {
     final lines = body.trim().split('\n');
@@ -166,8 +205,8 @@ class WalletPayment {
     if (j != null && j.containsKey('r') && (r is! String || !WalletRequest.goodId(r))) return null;
     if (j == null || j.length != 4 + (j.containsKey('t') ? 1 : 0) + (j.containsKey('r') ? 1 : 0) || c is! int || to is! String || tx is! String || v is! String || !_digits.hasMatch(v)) return null;
     final chain = WalletChain.of(c);
-    final address = EthAddress.tidy(to);
-    if (chain == null || address == null || address != to || EthAddress.hash(tx) != tx) return null;
+    final address = chain?.tidyAddress(to);
+    if (chain == null || address == null || address != to || chain.tidyTx(tx) != tx) return null;
     // A token is one this build sends on that chain, named by its contract exactly as the app names it.
     final asset = t == null ? WalletAsset.nativeOf(chain) : (t is String ? WalletAsset.token(c, t) : null);
     if (asset == null || (t != null && t != asset.contract)) return null;
@@ -193,7 +232,7 @@ class WalletRequest {
   /// How much, in the asset's smallest unit: more than none.
   final BigInt value;
 
-  /// Where to send it: the asker's address on [asset]'s network, checksummed.
+  /// Where to send it: the asker's address on [asset]'s network, checksummed (on Solana, base58).
   final String to;
 
   /// The request's name, 16 hex digits made up afresh: what the payment names.
@@ -226,8 +265,8 @@ class WalletRequest {
     final c = j?['c'], id = j?['id'], t = j?['t'], to = j?['to'], v = j?['v'];
     if (j == null || j.length != (j.containsKey('t') ? 5 : 4) || c is! int || id is! String || !_id.hasMatch(id) || to is! String || v is! String || !_digits.hasMatch(v)) return null;
     final chain = WalletChain.of(c);
-    final address = EthAddress.tidy(to);
-    if (chain == null || address == null || address != to || EthAddress.same(address, EthAddress.zero)) return null;
+    final address = chain?.tidyAddress(to);
+    if (chain == null || address == null || address != to || !chain.spendable(address)) return null;
     final asset = t == null ? WalletAsset.nativeOf(chain) : (t is String ? WalletAsset.token(c, t) : null);
     if (asset == null || (t != null && t != asset.contract)) return null;
     final value = BigInt.parse(v);
@@ -238,3 +277,6 @@ class WalletRequest {
     return WalletRequest(asset: asset, value: value, to: address, id: id, note: note);
   }
 }
+
+/// "Ethereum", "Ethereum and Monad", "Ethereum, Monad and Base".
+String _andList(List<String> words) => words.length <= 2 ? words.join(' and ') : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';

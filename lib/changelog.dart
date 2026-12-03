@@ -25,6 +25,14 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.9', '2026-12-03', [
+    'Replies on conversations with friends: Reply in a message\'s menu, a long press or a right click puts what you are answering over the box, as in circles.',
+    'Notes to self: a chat with yourself at the top of Messages on every device you use, for words, links and files you want to keep.',
+    'Large pictures: a picture in a conversation with a person shows large in round corners, and opens full screen with Copy and Save.',
+    'Share files as a link: from a Files space, share a file or a folder as a link anyone can open in a browser, with a watermark, downloads on or off, a time it runs out, and who has looked.',
+    'Run a relay, earn Stardust: keep a relay server of your own linked with Uplink\'s and claim it in Settings › Routes › Relay server.',
+    'Wallet on Base and Solana: send and receive ETH, SOL and USDC on Base and Solana in a chat, beside Ethereum and Monad.',
+  ]),
   ReleaseNotes('0.13.8', '2026-12-03', [
     'Share feedback: once you have sent five messages, a small strip over the compose box asks you to help improve Uplink. Press Share feedback or the cross and it goes for good.',
     'Block in one step: block an Uplink friend from their card, from your conversation\'s settings or from Contacts, and unblock them from Settings › Blocked.',

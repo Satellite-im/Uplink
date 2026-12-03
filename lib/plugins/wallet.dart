@@ -50,23 +50,23 @@ class WalletPlugin extends GhostPlugin {
   String get tagline => 'Send coins to a friend, from your own wallet.';
 
   @override
-  String get pitch => 'Connect MetaMask or another wallet, and send ETH, MON or USDC to a friend from your chat. Your wallet asks you every time.';
+  String get pitch => 'Connect MetaMask or another wallet, and send ETH, MON, SOL or USDC to a friend from your chat. Your wallet asks you every time.';
 
   @override
   List<String> get adds => const [
         'Send coins in the + of a chat with a friend',
-        'ETH and USDC on Ethereum, MON and USDC on Monad, each named with its network',
+        'ETH and USDC on Ethereum, MON and USDC on Monad, ETH and USDC on Base, SOL and USDC on Solana, each named with its network',
         'How to receive each, network by network, on your wallet\'s page',
         'A card in the chat, checked against the chain before it says coins were sent',
         'Share my wallet address, which is how a friend learns where to send',
-        'Any wallet that speaks WalletConnect: MetaMask, Rainbow, Trust Wallet and others',
+        'Any wallet that speaks WalletConnect: MetaMask, Phantom, Rainbow, Trust Wallet and others',
       ];
 
   @override
   List<PluginReach> get reaches => const [
         PluginReach(Lucide.keyRound, 'Your wallet, which keeps your keys', 'Uplink never has them. It asks your wallet for a transfer, and your wallet shows it to you and sends it only if you approve.'),
         PluginReach(Lucide.globe, 'WalletConnect\'s relay, while a wallet is connected or asked', 'It carries sealed messages between Uplink and your wallet and can\'t read them. It sees this device\'s internet address.'),
-        PluginReach(LucideMore.landmark, 'Public servers of Ethereum and Monad, to read the chains', 'Asked whether a transfer went through and what your address holds. They see this device\'s internet address and what was asked.'),
+        PluginReach(LucideMore.landmark, 'Public servers of Ethereum, Monad, Base and Solana, to read the chains', 'Asked whether a transfer went through and what your address holds. They see this device\'s internet address and what was asked.'),
         PluginReach(Lucide.users, 'A friend you share your address with', 'Sealed, as your messages to them are. Anyone who has an address can see what it holds and every transfer it has made.'),
       ];
 

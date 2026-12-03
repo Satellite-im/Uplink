@@ -38,8 +38,16 @@ class FilePlatform {
   /// lib/files/browser_files.dart, with files that are no paths.
   static bool get _browser => kIsWeb && Sms.browserFiles;
 
+  /// An iPhone or iPad of its own: pictures from Photos (ios/Runner/DeskChannels.swift `pickPictures`), each copied into
+  /// the app's folder first, so they go once they are up, as a phone's do. No other kind of file yet.
+  static bool get _photos => !kIsWeb && PlatformInfo.isIOS && Sms.standalone;
+
   /// Whether this device can choose files at all.
   static bool get canPick => _phone || _desktop || _browser;
+
+  /// Whether this device can choose pictures to go with a message: wherever it can choose files, and an iPhone or iPad
+  /// from Photos.
+  static bool get canPickPictures => canPick || _photos;
 
   /// Whether files can be dragged onto the window here.
   static bool get canDrop => (!kIsWeb && PlatformInfo.isMacOS) || _browser;
@@ -48,8 +56,10 @@ class FilePlatform {
   /// the app's own address (docs/OPEN_NETWORK.md, part 6).
   static bool get canOpen => !kIsWeb;
 
-  /// Files chosen with the device's own picker; none where it was put away.
-  static Future<List<PickedFile>> pick() async {
+  /// Files chosen with the device's own picker, at most [most] where the picker can be told; none where it was put
+  /// away. On an iPhone or iPad, pictures from Photos ([canPickPictures]).
+  static Future<List<PickedFile>> pick({int most = 50}) async {
+    if (_photos) return [for (final p in await MacPlatform.pickPictures(most: most)) (path: p, owned: true)];
     if (_phone) {
       final out = <PickedFile>[];
       for (final uri in await Sms.instance.pickFiles()) {
@@ -113,6 +123,19 @@ class FilePlatform {
     }
     await File(path).copy(target.path);
     return 'Saved to Downloads';
+  }
+
+  /// Whether a picture can be put on the clipboard here, to paste into another app (GMFB-92): Android and a Mac.
+  /// Windows and Linux have no way in yet.
+  static bool get canCopyPicture => _phone || (!kIsWeb && PlatformInfo.isMacOS);
+
+  /// Puts the picture at [path] on the clipboard: whether it went.
+  static Future<bool> copyPicture(String path, String name) async {
+    try {
+      if (_phone) return await Sms.instance.copyPicture(path, name);
+      if (!kIsWeb && PlatformInfo.isMacOS) return await _system.invokeMethod<bool>('copyImage', {'path': path}) ?? false;
+    } catch (_) {}
+    return false;
   }
 
   /// Whether this device can share a file to another app.

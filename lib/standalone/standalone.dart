@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../me/me.dart' show Me;
 import '../platform_info.dart';
 
 import 'package:flutter/foundation.dart';
@@ -42,7 +43,7 @@ class StandaloneCalls implements SmsCalls {
 
   /// Kept wherever [store] keeps things: a browser's own store (lib/web), which has no folder.
   StandaloneCalls.on(this.store) {
-    chats = UsernameChats(save: _save, buddies: () => _buddyList, onRead: (address, at) => Friends.ifStarted?.noteRead(address, at));
+    chats = UsernameChats(save: _save, buddies: () => _buddyList, onRead: (address, at) => Friends.ifStarted?.noteRead(address, at), photos: true, notes: () => Me.instance.username != null);
   }
 
   /// Where the JSON, the identity's key and the secrets are kept (store.dart).
@@ -383,6 +384,11 @@ class StandaloneCalls implements SmsCalls {
       // 2026-11-20: "when clicking sign up with discord it says "no browser could be opened""), which had nothing here.
       case 'openLink':
         return openLink('${a['url'] ?? ''}');
+
+      // A picture picked to send, by its path here: what the composer shows of it before it goes.
+      case 'photo':
+        final uri = '${a['uri'] ?? ''}';
+        return uri.startsWith('/') && await File(uri).exists() ? await File(uri).readAsBytes() : null;
 
       // The iPhone's own: pictures, the microphone, playing (ios/Runner/DeskChannels.swift, as on a Mac).
       case 'pickImages':

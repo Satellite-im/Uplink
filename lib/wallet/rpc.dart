@@ -18,6 +18,7 @@ import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
 import 'chains.dart';
+import 'solana.dart';
 
 /// One request to a chain's server: the status it answered with and what it said.
 typedef RpcPost = Future<({int status, String body})> Function(Uri url, String body);
@@ -48,6 +49,15 @@ class ChainReceipt {
   final bool ok;
   final int block;
   final List<ChainLog> logs;
+}
+
+/// What a Solana transfer did: whether it went through, how each account's SOL changed (lamports, by address), and
+/// how each owner's tokens changed (by "owner:mint").
+class SolMoves {
+  const SolMoves({required this.ok, required this.sol, required this.tokens});
+  final bool ok;
+  final Map<String, BigInt> sol;
+  final Map<String, BigInt> tokens;
 }
 
 class ChainRpc {
@@ -128,6 +138,12 @@ class ChainRpc {
 
   /// What [address] holds, in the smallest unit.
   Future<BigInt> balance(String address) async {
+    if (chain.isSolana) {
+      final j = await call('getBalance', [address, {'commitment': 'confirmed'}]);
+      final v = j is Map ? j['value'] : null;
+      if (v is! int) throw RpcError('${chain.name} didn\'t say what that address holds.');
+      return BigInt.from(v);
+    }
     final n = quantityOf(await call('eth_getBalance', [address, 'latest']));
     if (n == null) throw RpcError('${chain.name} didn\'t say what that address holds.');
     return n;
@@ -135,6 +151,16 @@ class ChainRpc {
 
   /// How much of the token at [contract] [owner] holds, in its smallest unit.
   Future<BigInt> tokenBalance(String contract, String owner) async {
+    if (chain.isSolana) {
+      // Held in the owner's token account for that mint, which is not there until something was sent to it.
+      final j = await call('getAccountInfo', [SolAddress.associatedTokenAddress(owner, contract), {'encoding': 'jsonParsed', 'commitment': 'confirmed'}]);
+      final v = j is Map ? j['value'] : null;
+      if (v == null) return BigInt.zero;
+      final amount = _dig(v, ['data', 'parsed', 'info', 'tokenAmount', 'amount']);
+      final n = amount is String ? BigInt.tryParse(amount) : null;
+      if (n == null) throw RpcError('${chain.name} didn\'t say what that address holds.');
+      return n;
+    }
     final n = quantityOf(await call('eth_call', [
       {'to': contract, 'data': erc20BalanceOf(owner)},
       'latest',
@@ -170,6 +196,72 @@ class ChainRpc {
   Future<bool> hasCode(String address) async {
     final code = await call('eth_getCode', [address, 'latest']);
     return code is String && code != '0x' && code.isNotEmpty;
+  }
+
+  // --- Solana ---------------------------------------------------------------------------------------------------------
+
+  /// A recent block's hash, which a Solana transfer is made on (good for about a minute).
+  Future<String> latestBlockhash() async {
+    final h = _dig(await call('getLatestBlockhash', [{'commitment': 'confirmed'}]), ['value', 'blockhash']);
+    if (h is! String || SolAddress.tidy(h) == null) throw RpcError('${chain.name} didn\'t give a block to make the transfer on.');
+    return h;
+  }
+
+  /// Sends a transaction the wallet signed ([base64]): its signature.
+  Future<String> sendSigned(String base64) async {
+    final sig = await call('sendTransaction', [base64, {'encoding': 'base64', 'preflightCommitment': 'confirmed'}]);
+    if (sig is! String || SolAddress.signature(sig) == null) throw RpcError('${chain.name} didn\'t take the transfer.');
+    return sig;
+  }
+
+  /// What the Solana transfer [signature] did, once it is in a confirmed block: whether it went through, and how each
+  /// account's SOL and each owner's tokens changed. Null while the chain has no confirmed block with it.
+  Future<SolMoves?> solMoves(String signature) async {
+    final j = await call('getTransaction', [signature, {'encoding': 'jsonParsed', 'commitment': 'confirmed', 'maxSupportedTransactionVersion': 1}]);
+    if (j is! Map) return null;
+    final meta = j['meta'], keys = _dig(j, ['transaction', 'message', 'accountKeys']);
+    if (meta is! Map || keys is! List) return null;
+    final pre = meta['preBalances'], post = meta['postBalances'];
+    final sol = <String, BigInt>{};
+    if (pre is List && post is List && pre.length == keys.length && post.length == keys.length) {
+      for (var i = 0; i < keys.length; i++) {
+        final k = keys[i] is Map ? (keys[i] as Map)['pubkey'] : keys[i];
+        if (k is String && pre[i] is int && post[i] is int) sol[k] = (sol[k] ?? BigInt.zero) + BigInt.from((post[i] as int) - (pre[i] as int));
+      }
+    }
+    final tokens = <String, BigInt>{};
+    void add(Object? list, int sign) {
+      if (list is! List) return;
+      for (final b in list.take(500)) {
+        if (b is! Map) continue;
+        final owner = b['owner'], mint = b['mint'], amount = _dig(b, ['uiTokenAmount', 'amount']);
+        final n = amount is String ? BigInt.tryParse(amount) : null;
+        if (owner is! String || mint is! String || n == null) continue;
+        tokens['$owner:$mint'] = (tokens['$owner:$mint'] ?? BigInt.zero) + (sign > 0 ? n : -n);
+      }
+    }
+
+    add(meta['preTokenBalances'], -1);
+    add(meta['postTokenBalances'], 1);
+    return SolMoves(ok: meta['err'] == null, sol: sol, tokens: tokens);
+  }
+
+  /// Whether the Solana transfer [signature] is finalized: past where the network could ever take it back.
+  Future<bool> solFinal(String signature) async {
+    final v = _dig(await call('getSignatureStatuses', [
+      [signature],
+    ]), ['value']);
+    final first = v is List && v.isNotEmpty ? v.first : null;
+    return first is Map && first['confirmationStatus'] == 'finalized';
+  }
+
+  static Object? _dig(Object? j, List<String> path) {
+    var at = j;
+    for (final k in path) {
+      if (at is! Map) return null;
+      at = at[k];
+    }
+    return at;
   }
 
   /// The app's own way to a chain's server: ten seconds to connect, and no more than 256 KB read of an answer.

@@ -5,6 +5,8 @@ import 'dart:io';
 import 'bounty.dart';
 import 'feedback.dart';
 import 'files.dart';
+import 'rewards.dart';
+import 'shares.dart';
 import 'hub.dart';
 import 'market.dart';
 import 'sha256.dart';
@@ -26,7 +28,7 @@ import 'ws_door.dart';
 /// - A channel is removed when either end says so (unpairing), or after ninety days unused. One made for pairing
 ///   (`temp`) lives ten minutes at most, goes as soon as both ends have left it, and is never written to disk.
 class Relay {
-  Relay({this.dataDir, DateTime Function()? now, this.verbose = false, this.hub, this.files, this.feedback, this.market, this.bounty, this.souls, this.web, this.appOrigin, WireBudget? wire})
+  Relay({this.dataDir, DateTime Function()? now, this.verbose = false, this.hub, this.files, this.shares, this.rewards, this.rewardCard, this.feedback, this.market, this.bounty, this.souls, this.web, this.appOrigin, WireBudget? wire})
       : _now = now ?? DateTime.now,
         wire = wire ?? hub?.wire ?? WireBudget.shared;
 
@@ -68,6 +70,15 @@ class Relay {
 
   /// Files spaces' sealed files (files.dart), served under `/files/`; none where null.
   final Files? files;
+
+  /// A deal room's links to files in Files spaces (shares.dart), served under `/share/`; none where null.
+  final Shares? shares;
+
+  /// Stardust for running a relay (rewards.dart): `/rewards` on the relay that keeps Stardust; none where null.
+  final Rewards? rewards;
+
+  /// Who keeps this relay, for [Rewards] on another (`GET /reward`); none where null.
+  final RewardCard? rewardCard;
 
   /// Feedback from the app, filed in a Notion board (feedback.dart), served under `/feedback`; none where null.
   final Feedback? feedback;
@@ -120,6 +131,8 @@ class Relay {
     server.listen((request) => unawaited(_handle(request).catchError((Object _) {})), onError: (_) {});
     hub?.start();
     await files?.start();
+    await shares?.start();
+    await rewards?.start();
     await market?.start();
     _sweeper = Timer.periodic(const Duration(minutes: 1), (_) => sweep());
     return server.port;
@@ -131,6 +144,7 @@ class Relay {
     _saver?.cancel();
     hub?.stop();
     files?.stop();
+    rewards?.stop();
     await market?.stop();
     _save();
     for (final c in _channels.values) {
@@ -233,6 +247,11 @@ class Relay {
     }
     // A Files space's files (files.dart): plain HTTP under /files/, never a WebSocket.
     if (!upgrade && segments.isNotEmpty && segments.first == 'files' && files != null) return files!.handle(request);
+    // A deal room's links (shares.dart): plain HTTP under /share/, readable from any page.
+    if (!upgrade && segments.isNotEmpty && segments.first == 'share' && shares != null) return shares!.handle(request, segments);
+    // Stardust for running a relay (rewards.dart): who keeps this one, and the rewards where they are paid.
+    if (!upgrade && segments.length == 1 && segments.first == 'reward' && rewardCard != null) return rewardCard!.handle(request);
+    if (!upgrade && segments.isNotEmpty && segments.first == 'rewards' && rewards != null) return rewards!.handle(request, segments);
     // A circle's invite word, for the site's /c/ page (invite_words.dart): GET /word/<hash>.
     if (!upgrade && segments.length == 2 && segments.first == 'word' && hub?.words != null) return hub!.words!.handle(request, segments[1]);
     // The Marketplace (market.dart): plain HTTP under /market. Nothing waits on what _handle returns (server.listen drops

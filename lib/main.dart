@@ -303,8 +303,9 @@ class GhostMessagingApp extends StatelessWidget {
         builder: (context, _) => WidgetsApp(
           title: 'Uplink',
           navigatorKey: _navigator,
-          // Each page that opens asks for a look for a newer version (lib/ui/update_banner.dart).
-          navigatorObservers: [UpdateWatch(), AnalyticsWatch()],
+          // Each page that opens asks for a look for a newer version (lib/ui/update_banner.dart); never in the App
+          // Store build, which the App Store updates.
+          navigatorObservers: [if (!StoreBuild.on) UpdateWatch(), AnalyticsWatch()],
           color: const Color(0xFF4F5BD5),
           debugShowCheckedModeBanner: false,
           pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) =>
@@ -346,7 +347,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   final _shell = GlobalKey<AppShellState>();
 
   /// Each page that opens in the pane asks for a look for a newer version, as each page of the app does.
-  final _paneWatch = <NavigatorObserver>[UpdateWatch()];
+  final _paneWatch = <NavigatorObserver>[if (!StoreBuild.on) UpdateWatch()];
   /// The walkthrough is open (it opened because Uplink could not send texts), until it is finished.
   bool _walking = false;
 
@@ -429,8 +430,8 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     final allowed = s.usable || skipped;
     setState(() => _isDefault = allowed);
     if (first && allowed) {
-      // The app's own updates: a look at most twice a day, as it opens.
-      Sms.instance.updateBackground();
+      // The app's own updates: a look at most twice a day, as it opens. Never in the App Store build.
+      if (!StoreBuild.on) Sms.instance.updateBackground();
       // The app's routes to other phones with it (lib/net/net.dart): set up once, as the app opens.
       // And friends, who are reached by them (lib/friends/friends.dart).
       final app = AppState.of(context);

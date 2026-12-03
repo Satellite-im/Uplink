@@ -33,6 +33,15 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Deal rooms, Stardust for running a relay, the Wallet on Base and Solana, replies and Notes to self** (0.13.9,
+  2026-12-03). A Files space's file or folder is shared as a link anyone opens in a browser at gogho.st/d/
+  (lib/files/deal_link.dart, lib/ui/files_space/deal_room.dart, relay/lib/shares.dart, site/d/): sealed with a key
+  kept after the #, running out or turned off, with a watermark, downloads on or off and each view recorded, sealed,
+  for whoever shared it. A relay of one's own linked with Uplink's can be claimed for Stardust (relay/lib/rewards.dart,
+  lib/ui/community_relays.dart); Uplink's relay pays only once GHOST_REWARDS=1 is in its settings, and until then the
+  app says it doesn't pay for relays yet. The Wallet sends ETH, SOL and USDC on Base and Solana (lib/wallet/solana.dart).
+  Replies in conversations with people (GMFB-93), Notes to self (GMFB-88), and pictures drawn large with Copy and Save
+  (GMFB-92). gogho.st reports its visits to PostHog (site/stats.js, the Marketing site dashboard).
 - **Share feedback over the compose box, Block in one step, a sidebar toggle, and a Human check fix** (0.13.8,
   2026-12-03). After five messages sent, a strip tucked behind the top of the compose box says Help us improve Uplink,
   with Share feedback and a cross, gone for good once pressed either way. An App Store build for the iPhone and iPad

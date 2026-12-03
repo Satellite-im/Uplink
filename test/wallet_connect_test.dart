@@ -124,7 +124,7 @@ void main() {
     final asked = (theirs.proposal!['params'] as Map);
     expect(asked['requiredNamespaces'], isEmpty);
     expect((asked['optionalNamespaces'] as Map)['eip155'], {
-      'chains': ['eip155:1', 'eip155:143'],
+      'chains': ['eip155:1', 'eip155:143', 'eip155:8453'],
       'methods': ['eth_sendTransaction'],
       'events': ['chainChanged', 'accountsChanged'],
     });
@@ -183,7 +183,7 @@ void main() {
     theirs.pair(w.connectUri!);
     await settle();
     expect(w.session, isNull);
-    expect(w.connectProblem, 'That wallet shared no account on Ethereum or Monad.');
+    expect(w.connectProblem, 'That wallet shared no account on Ethereum, Monad, Base or Solana.');
     expect(theirs.ended, isTrue, reason: 'the wallet is told the session is over');
   });
 

@@ -10,6 +10,7 @@ import 'package:ghost_messaging/ui/wallet/wallet_send.dart';
 import 'package:ghost_messaging/wallet/chains.dart';
 import 'package:ghost_messaging/wallet/pay_card.dart';
 import 'package:ghost_messaging/wallet/payments.dart';
+import 'package:ghost_messaging/wallet/solana.dart';
 import 'package:ghost_messaging/wallet/wallet.dart';
 
 import 'support/list_harness.dart';
@@ -155,6 +156,44 @@ void main() {
       final pay = tester.widget<SendCoinsScreen>(find.byType(SendCoinsScreen));
       expect(pay.paying!.id, '0011223344556677');
       expect(find.text('Pay Maya'), findsOneWidget);
+      await done(tester);
+    });
+
+    testWidgets('the panel with Solana: SOL and USDC on Solana beside Ethereum\'s, and what went each way in each', (tester) async {
+      final h = await SpaceHarness.load(tester);
+      theirs.accounts = ['eip155:1:$myAddress', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:$mySol'];
+      final sol = FakeSolana();
+      final w = Wallet(config: testConfig, vault: MemoryVault(), dial: relay.dial, rpc: (c) => c.isSolana ? sol.rpc : chain.rpc, write: (a, words) async => true);
+      wallets.add(w);
+      await w.startConnecting();
+      theirs.pair(w.connectUri!);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      chain.balances[myAddress.toLowerCase()] = parseCoins('0.42')!;
+      chain.tokens[WalletAsset.usdcEthereum.contract!.toLowerCase()] = {myAddress.toLowerCase(): BigInt.from(150000000)};
+      sol.lamports[mySol] = parseCoins('3.75', places: 9)!.toInt();
+      sol.tokenAccounts[SolAddress.associatedTokenAddress(mySol, WalletAsset.usdcSolana.contract!)] = '240500000';
+      final ledger = Payments(app: AppState(), rpc: (c) => c.isSolana ? sol.rpc : chain.rpc);
+      final sent = WalletPayment(chain: WalletChain.solana, value: BigInt.from(25000000), to: mayaSol, tx: sig(1), asset: WalletAsset.usdcSolana);
+      final got = WalletPayment(chain: WalletChain.solana, value: parseCoins('0.5', places: 9)!, to: mySol, tx: sig(2));
+      sol.put(sent.tx, owner: mayaSol, mint: WalletAsset.usdcSolana.contract, tokens: sent.value);
+      sol.put(got.tx, from: mayaSol, to: mySol, lamportsTo: got.value);
+      sol.finalized.addAll([sent.tx, got.tx]);
+      final hers = WalletRequest(asset: WalletAsset.usdcSolana, value: BigInt.from(10000000), to: mayaSol, id: '8899aabbccddeeff', note: 'pizza');
+      await h.shoot(
+        tester,
+        WalletPanelScreen(friend: maya(), wallet: w, ledger: ledger, payments: [(card: sent, mine: true), (card: got, mine: false)], requests: [(card: hers, mine: false, paid: false)]),
+        'wallet-panel-solana',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(find.text('Solana'), findsOneWidget);
+      expect(find.text('USDC on Solana'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('wallet-panel-held-101'))).data, '3.75');
+      expect(tester.widget<Text>(find.byKey(const ValueKey('wallet-panel-held-101:usdc'))).data, '240.5');
+      expect(find.text('Maya asks for 10 USDC on Solana'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('wallet-panel-received')), matching: find.text('0.5 SOL')), findsOneWidget);
+      await h.again(tester, 'wallet-panel-solana');
       await done(tester);
     });
 

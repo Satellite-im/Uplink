@@ -23,9 +23,12 @@ void main() {
       }
       expect(WalletAsset.usdcEthereum.label, 'USDC on Ethereum');
       expect(WalletAsset.usdcMonad.label, 'USDC on Monad');
+      expect(WalletAsset.usdcBase.label, 'USDC on Base');
+      expect(WalletAsset.ethBase.label, 'ETH on Base', reason: 'Ether on Base is named with its network too');
+      expect(WalletAsset.token(8453, WalletAsset.usdcEthereum.contract!), isNull);
       expect(WalletAsset.usdcMonad.amount(BigInt.from(25000000)), '25 USDC on Monad');
       expect(WalletAsset.eth.amount(parseCoins('0.05')!), '0.05 ETH on Ethereum');
-      expect(WalletAsset.all.map((a) => a.id), ['1', '1:usdc', '143', '143:usdc']);
+      expect(WalletAsset.all.map((a) => a.id), ['1', '1:usdc', '143', '143:usdc', '8453', '8453:usdc', '101', '101:usdc']);
       expect(WalletAsset.on(WalletChain.monad), [WalletAsset.mon, WalletAsset.usdcMonad]);
       expect(WalletAsset.token(143, WalletAsset.usdcEthereum.contract!), isNull, reason: 'Ethereum\'s USDC is no token on Monad');
       expect(WalletAsset.token(1, WalletAsset.usdcEthereum.contract!.toLowerCase()), WalletAsset.usdcEthereum);

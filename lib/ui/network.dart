@@ -24,6 +24,7 @@ import '../net/p2p/p2p_carrier.dart' show P2pCarrier;
 import '../net/switchboard.dart' show RouteUse, Switchboard;
 import '../net/relay_choice.dart';
 import 'common.dart';
+import 'community_relays.dart';
 import 'compose.dart';
 import 'relay_host_section.dart';
 import '../relay_host/words.dart' show joinHostedWords;
@@ -651,6 +652,14 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
               },
             ),
           SettingRowBox(child: RelayAddressField(net: net)),
+          // Stardust for keeping a relay of one's own linked with Uplink's (lib/ui/community_relays.dart).
+          SettingRow(
+            key: const ValueKey('relay-earn'),
+            icon: icon(Lucide.sparkles),
+            label: 'Run a relay, earn Stardust',
+            hint: const Tr('Keep a relay of your own on a server, and it\'s paid in Stardust each day for being up and for what it carries.'),
+            onPress: () => push<void>(context, (_) => const CommunityRelaysScreen()),
+          ),
         ],
       ),
     // A relay of this device's own (lib/relay_host): on the Mac, Windows, Linux and Android.

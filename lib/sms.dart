@@ -1,3 +1,4 @@
+import 'dm_reply.dart';
 import 'platform_info.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -6,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'desktop/linux_voice.dart' show LinuxVoice;
 import 'files/file_kinds.dart';
 import 'kept_lists.dart';
+import 'store_build.dart';
 import 'package:flutter/services.dart';
 
 /// A person in a conversation: their number (or email address, for an MMS) and what the phone's contacts know of them.
@@ -108,7 +110,8 @@ class Conversation {
         id: (m['id'] as num).toInt(),
         date: DateTime.fromMillisecondsSinceEpoch((m['date'] as num).toInt()),
         people: [for (final p in (m['people'] as List? ?? const [])) Person.from(p as Map)],
-        snippet: (m['snippet'] as String?) ?? '',
+        // A reply (GMFB-93) by its answer, not the quote over it (lib/dm_reply.dart).
+        snippet: dmReplyShown((m['snippet'] as String?) ?? ''),
         unread: m['unread'] == true,
         error: m['error'] == true,
         archived: m['archived'] == true,
@@ -967,7 +970,7 @@ class Sms {
       final m = e as Map;
       if (m['type'] == 'changed') changes.add((m['thread'] as num?)?.toInt() ?? -1);
       if (m['type'] == 'open') opens.add(OpenRequest.from(m));
-      if (m['type'] == 'update') updates.add(UpdateState.from(m));
+      if (m['type'] == 'update' && !StoreBuild.on) updates.add(UpdateState.from(m));
       if (m['type'] == 'prefs') prefsChanged.add(null);
       if (m['type'] == 'leaveCall') leaveCall.add(null);
       if (m['type'] == 'ringAction' && m['do'] is String) ringAction.add(m['do'] as String);
@@ -1449,15 +1452,29 @@ class Sms {
   Future<void> deskNotificationSettings() => _calls.invokeMethod('deskNotificationSettings');
 
   /// The app's own update (android Updater.kt): where it stands, a look for a newer version (installed too, where
-  /// asked), the one fetched installed.
-  Future<UpdateState> update() async => UpdateState.from((await _calls.invokeMethod('update')) as Map);
-  Future<void> updateCheck({bool install = false}) => _calls.invokeMethod('updateCheck', {'install': install});
-  Future<void> updateInstall() => _calls.invokeMethod('updateInstall');
-  Future<void> updateBackground() => _calls.invokeMethod('updateBackground');
+  /// asked), the one fetched installed. None in the App Store build (lib/store_build.dart), which the App Store
+  /// updates (2.5.2, 2.4.5): it never looks for a newer version, never fetches or installs one, and stands disabled.
+  Future<UpdateState> update() async => StoreBuild.on ? const UpdateState(phase: 'disabled') : UpdateState.from((await _calls.invokeMethod('update')) as Map);
+  Future<void> updateCheck({bool install = false}) async {
+    if (!StoreBuild.on) await _calls.invokeMethod('updateCheck', {'install': install});
+  }
+
+  Future<void> updateInstall() async {
+    if (!StoreBuild.on) await _calls.invokeMethod('updateInstall');
+  }
+
+  Future<void> updateBackground() async {
+    if (!StoreBuild.on) await _calls.invokeMethod('updateBackground');
+  }
 
   /// A page opened: a look for a newer version, which Android makes no oftener than every five minutes.
-  Future<void> updateOnPage() => _calls.invokeMethod('updatePage');
-  Future<void> setAutoUpdate(bool on) => _calls.invokeMethod('setAutoUpdate', {'on': on});
+  Future<void> updateOnPage() async {
+    if (!StoreBuild.on) await _calls.invokeMethod('updatePage');
+  }
+
+  Future<void> setAutoUpdate(bool on) async {
+    if (!StoreBuild.on) await _calls.invokeMethod('setAutoUpdate', {'on': on});
+  }
   Future<void> allowInstalls() => _calls.invokeMethod('allowInstalls');
   Future<void> setOpenThread(int? thread) => _calls.invokeMethod('setOpenThread', {'thread': thread ?? -1});
 
@@ -1622,6 +1639,9 @@ class Sms {
 
   /// Asks where to save the file at [path] (as [name]) and copies it there; false where the person put the page away.
   Future<bool> saveFile(String path, String name, String mime) async => await _calls.invokeMethod<bool>('saveFile', {'path': path, 'name': name, 'mime': mime}) ?? false;
+
+  /// Puts the picture at [path] on the phone's clipboard (GMFB-92).
+  Future<bool> copyPicture(String path, String name) async => await _calls.invokeMethod<bool>('copyPicture', {'path': path, 'name': name}) ?? false;
 
   /// Shares the file at [path] with another app.
   Future<void> shareFile(String path, String name, String mime) => _calls.invokeMethod('shareFile', {'path': path, 'name': name, 'mime': mime});

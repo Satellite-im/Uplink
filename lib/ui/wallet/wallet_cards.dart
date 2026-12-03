@@ -27,7 +27,7 @@ import '../../kit/settings_type.dart';
 import '../../plugins/registry.dart';
 import '../../plugins/wallet.dart';
 import '../../sms.dart' show Message, Sms;
-import '../../wallet/chains.dart' show EthAddress;
+import '../../wallet/chains.dart' show shortAddress;
 import '../../wallet/pay_card.dart';
 import '../../wallet/payments.dart';
 import '../../wallet/wallet.dart';
@@ -54,7 +54,7 @@ typedef WalletFriend = ({String id, String name, String address, Future<bool> Fu
 List<Choice> walletChoices(BuildContext context, WalletFriend friend, {Wallet? wallet}) {
   if (!walletOn(context)) return const [];
   return [
-    Choice('Send coins', LucideMore.circleDollarSign, () => openSendCoins(context, friend, wallet: wallet), hint: 'ETH, MON or USDC, from your own wallet'),
+    Choice('Send coins', LucideMore.circleDollarSign, () => openSendCoins(context, friend, wallet: wallet), hint: 'ETH, MON, SOL or USDC, from your own wallet'),
     Choice('Request coins', Lucide.arrowDown, () => unawaited(push<void>(context, (_) => RequestCoinsScreen(name: friend.name, write: friend.write, wallet: wallet))), hint: 'A card ${friend.name} pays with a press'),
     Choice('Share my wallet address', Lucide.keyRound, () => shareWalletAddress(context, friend, wallet: wallet), hint: 'So ${friend.name} can send coins to you'),
   ];
@@ -86,14 +86,14 @@ void shareWalletAddress(BuildContext context, WalletFriend friend, {Wallet? wall
       toast(context, 'Connect a wallet first, then share its address.');
       return;
     }
-    showChoices(context, title: 'Share ${card.address} with ${friend.name}? Anyone who has an address can see what it holds and every transfer it has made.', choices: [
+    showChoices(context, title: 'Share ${card.shown} with ${friend.name}? Anyone who has an address can see what it holds and every transfer it has made.', choices: [
       Choice('Share my address', Lucide.keyRound, () {
         unawaited(() async {
           var sent = false;
           try {
             sent = await friend.write(card.words);
           } catch (_) {}
-          if (sent) WalletBook.instance.shared(card.address);
+          if (sent) card.addresses.forEach(WalletBook.instance.shared);
           if (context.mounted) toast(context, sent ? 'Shared your wallet address with ${friend.name}' : 'Couldn\'t share it. Check your connection and try again.');
         }());
       }),
@@ -355,14 +355,15 @@ class _WalletAddressCardState extends State<WalletAddressCard> {
     if (!mounted) return;
     final app = AppState.maybeOf(context);
     if (app != null && widget.book == null) _book.attach(app);
-    widget.mine ? _book.shared(widget.card.address) : _book.learn(widget.friend.id, widget.card, widget.at);
+    widget.mine ? widget.card.addresses.forEach(_book.shared) : _book.learn(widget.friend.id, widget.card, widget.at);
   }
 
   void _menu() {
     final c = widget.card;
-    showChoices(context, title: c.address, choices: [
+    showChoices(context, title: c.shown, choices: [
       if (!widget.mine && widget.on) Choice('Send coins to ${widget.friend.name}', LucideMore.circleDollarSign, () => openSendCoins(context, widget.friend, wallet: widget.wallet), hint: c.receiveWords),
-      Choice('Copy the address', Lucide.copy, () => walletCopy(context, c.address, 'Address copied')),
+      if (c.address.isNotEmpty) Choice(c.solana.isEmpty ? 'Copy the address' : 'Copy the Ethereum, Monad and Base address', Lucide.copy, () => walletCopy(context, c.address, 'Address copied')),
+      if (c.solana.isNotEmpty) Choice(c.address.isEmpty ? 'Copy the address' : 'Copy the Solana address', Lucide.copy, () => walletCopy(context, c.solana, 'Address copied')),
     ]);
   }
 
@@ -371,11 +372,11 @@ class _WalletAddressCardState extends State<WalletAddressCard> {
     final c = widget.card;
     final title = widget.mine ? 'You shared your wallet address' : '${widget.friend.name}\'s wallet address';
     final draw = widget.line;
-    if (draw != null) return draw('$title: ${c.address}. Receives ${c.receiveWords}.');
+    if (draw != null) return draw('$title: ${c.shown}. Receives ${c.receiveWords}.');
     return _CardBox(
       icon: Lucide.keyRound,
       title: title,
-      line: c.address,
+      line: c.address.isEmpty ? c.solana : (c.solana.isEmpty ? c.address : '${c.address}\n${c.solana}'),
       after: 'Receives ${c.receiveWords}',
       maxWidth: widget.maxWidth,
       onPress: _menu,
@@ -437,7 +438,7 @@ class WalletRequestCard extends StatelessWidget {
         ? (mine ? 'Paid. $name\'s payment is in the chat below.' : 'Paid. Your payment is in the chat below.')
         : (mine
             ? 'To your address on ${card.asset.chain.name}. Not paid yet.'
-            : (on ? 'To ${EthAddress.short(card.to)} on ${card.asset.chain.name}. Press to pay: your wallet asks you first.' : 'Add the Wallet plugin in the Marketplace to pay it.'));
+            : (on ? 'To ${shortAddress(card.to)} on ${card.asset.chain.name}. Press to pay: your wallet asks you first.' : 'Add the Wallet plugin in the Marketplace to pay it.'));
     final draw = line;
     if (draw != null) return draw('$title. ${card.note.isEmpty ? '' : '${card.note}. '}$under');
     return _CardBox(

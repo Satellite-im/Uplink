@@ -146,7 +146,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       PaneSection(
         title: 'How to receive',
         footer: Text(
-          'It\'s the same address on ${chains.length > 1 ? 'both networks' : chains.single.name}, but each network keeps its own coins. USDC sent on Ethereum stays USDC on Ethereum and never shows up as USDC on Monad, or the other way round. Tell whoever sends to you which network you want, and to choose it when they send. Moving USDC from one network to the other takes a bridge.',
+          '${_sameWords(chains)}, but each network keeps its own coins. USDC sent on Ethereum stays USDC on Ethereum and never shows up as USDC on Monad, Base or Solana, or the other way round. Tell whoever sends to you which network you want, and to choose it when they send. Moving USDC from one network to another takes a bridge.',
           key: const ValueKey('wallet-receive-note'),
         ),
         children: [
@@ -157,7 +157,11 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
               label: 'On ${c.name}: ${[for (final a in WalletAsset.on(c)) a.symbol].join(' and ')}',
               hint: Text(c == WalletChain.ethereum
                   ? 'ETH, and USDC on Ethereum (an ERC-20 token). From an exchange, withdraw to your address on the network called Ethereum or ERC-20. Not Base, Arbitrum or any other.'.t
-                  : 'MON, and USDC on Monad. From an exchange, withdraw to your address on the network called Monad. If it isn\'t offered there, the exchange can\'t send to Monad.'.t),
+                  : c == WalletChain.base
+                      ? 'ETH on Base, and USDC on Base. From an exchange, withdraw to your address on the network called Base. Not Ethereum or ERC-20: that is another network.'.t
+                      : c == WalletChain.solana
+                          ? 'SOL, and USDC on Solana (an SPL token). From an exchange, withdraw to your Solana address on the network called Solana or SPL. Not Ethereum, Base or any other.'.t
+                          : 'MON, and USDC on Monad. From an exchange, withdraw to your address on the network called Monad. If it isn\'t offered there, the exchange can\'t send to Monad.'.t),
               value: const Tr('Copy'),
               onPress: () => walletCopy(context, wallet.addressOn(c)!, 'Address copied'),
             ),
@@ -165,6 +169,14 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       ),
       SizedBox(height: t.space(5)),
     ];
+  }
+
+  /// Which networks share an address: Ethereum's kind all do, Solana has its own.
+  static String _sameWords(List<WalletChain> chains) {
+    final evm = [for (final c in chains) if (!c.isSolana) c];
+    final own = evm.length == chains.length ? '' : (evm.isEmpty ? 'Solana has an address of its own' : 'Solana has an address of its own, and the others share one');
+    if (own.isNotEmpty) return own;
+    return 'It\'s the same address on ${evm.length > 2 ? 'every network' : (evm.length > 1 ? 'both networks' : evm.single.name)}';
   }
 
   List<Widget> _connecting(Tokens t, String uri) => [
@@ -191,7 +203,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
   List<Widget> _idle(Tokens t) => [
         PaneSection(
           title: 'Your wallet',
-          description: const Tr('Connect a wallet you already have, like MetaMask, Rainbow or Trust Wallet, to send ETH, MON and USDC to friends from a chat.'),
+          description: const Tr('Connect a wallet you already have, like MetaMask, Phantom or Rainbow, to send ETH, MON, SOL and USDC to friends from a chat.'),
           footer: Text(wallet.connectProblem ?? 'Uplink never holds your keys or your coins. Every transfer is shown and approved in your wallet.'.t, key: const ValueKey('wallet-problem')),
           children: [
             if (wallet.setUp)
@@ -258,7 +270,7 @@ class _WalletSettingsRowState extends State<WalletSettingsRow> {
       key: const ValueKey('wallet-row'),
       icon: AppIcon(LucideMore.wallet, size: 18),
       label: 'Your wallet',
-      hint: Text(s == null ? (_wallet.setUp ? 'None connected yet.'.t : 'Not available in this build of Uplink.'.t) : '${s.peer.name}${first == null ? '' : ' · ${EthAddress.short(first)}'}'),
+      hint: Text(s == null ? (_wallet.setUp ? 'None connected yet.'.t : 'Not available in this build of Uplink.'.t) : '${s.peer.name}${first == null ? '' : ' · ${shortAddress(first)}'}'),
       value: Text(s == null ? 'Connect'.t : 'Connected'.t),
       onPress: () => push<void>(context, (_) => WalletScreen(wallet: widget.wallet)),
     );

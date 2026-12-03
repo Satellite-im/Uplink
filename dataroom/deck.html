@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Uplink — Seed deck, December 2026</title>
+<!--
+  Uplink's pitch deck for the data room (Matt, 2026-12-03: "generate docs in this style to fill our own personal
+  dataroom we can send out with the email with a pitchdeck and more"). Sixteen by nine, one slide a page; render.cjs
+  prints it to pdf/Uplink-Pitch-Deck.pdf.
+
+  Every figure is one the product or the repo shows. Matt's choices (2026-12-03): the raise's terms unannounced, no
+  user counts (milestones only), no team slide for now, the business model as in the app. Stardust is earned today
+  (bug bounties, gifts, relays), not sold; the deck says so. Pictures are the app's own screens and icons, none
+  generated.
+-->
+<link rel="stylesheet" href="style.css">
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  .slide { position: relative; width: 1280px; height: 720px; overflow: hidden; padding: 70px 72px 60px; display: flex; flex-direction: column; justify-content: center; page-break-after: always; break-after: page; background: var(--bg); }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .top { position: absolute; left: 72px; right: 72px; top: 30px; display: flex; justify-content: space-between; align-items: center; }
+  .top img { height: 30px; width: auto; }
+  .num { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--ink-3); }
+  .h { font-size: 54px; margin: 10px 0 18px; }
+  .h.small { font-size: 46px; }
+  .cols { display: flex; gap: 40px; align-items: flex-start; }
+  .grow { flex: 1; min-width: 0; }
+  .pillar { flex: 1; padding: 24px; }
+  .pillar img { width: 56px; height: auto; display: block; margin: 0 0 14px; }
+  .pillar h3 { font-size: 22px; margin: 0 0 10px; }
+  .pillar .body { font-size: 15px; }
+  .slide > .stars + div { flex: 1; }
+  .stat { flex: 1; padding: 22px 22px 20px; }
+  .stat .big { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 40px; line-height: 1; text-transform: uppercase; margin: 0 0 8px; }
+  .stat .body { font-size: 13px; line-height: 1.5; }
+  .row { display: flex; gap: 16px; }
+  .mb { margin-bottom: 16px; }
+  .tag { position: absolute; right: 72px; bottom: 30px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<section class="slide">
+  <div class="stars"></div>
+  <div style="position:relative; height:100%; display:flex; flex-direction:column; justify-content:center;">
+    <img src="img/logo.png" alt="Uplink" style="width:120px; height:auto; margin:0 0 34px;">
+    <div class="rule"></div>
+    <p class="label">Seed round &nbsp;/&nbsp; December 2026</p>
+    <h1 style="font-size:92px; margin:16px 0 22px;">Everything you say,<br><span class="em">sealed end to end.</span></h1>
+    <p class="lede" style="max-width:720px; font-size:21px;">Uplink is one private app for chats, circles, calls, files and payments. Everything is sealed on your own device before it leaves it.</p>
+  </div>
+  <p class="foot confidential">Confidential &nbsp;·&nbsp; satellite.im</p>
+</section>
+
+<!-- 2. Problem -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">02</span></div>
+  <div >
+    <p class="label">The problem</p>
+    <h2 class="h">Private apps do little.<br><span class="em">Capable apps read everything.</span></h2>
+  </div>
+  <div class="row" style="margin-top:30px;">
+    <div class="card pillar">
+      <p class="label dim" style="margin-bottom:12px;">Scattered</p>
+      <h3>Five apps for one day</h3>
+      <p class="body">Friends on WhatsApp, the community on Discord, the team on Telegram, family on texts. Files go to Drive and decks to DocSend. People hold a conversation across apps that don't talk to each other.</p>
+    </div>
+    <div class="card pillar">
+      <p class="label dim" style="margin-bottom:12px;">Exposed</p>
+      <h3>The server sees it all</h3>
+      <p class="body">The apps with communities, big files and payments keep the keys on their own servers. Every message, file and deal passes through somewhere that can read it.</p>
+    </div>
+    <div class="card pillar">
+      <p class="label dim" style="margin-bottom:12px;">Owned</p>
+      <h3>Held by the platform</h3>
+      <p class="body">Your account, your history and your money live on someone else's terms. You can't run your own server, you can't take your network with you, and you can't see the code.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Solution -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">03</span></div>
+  <div >
+    <p class="label">Uplink</p>
+    <h2 class="h">One app that does it all,<br><span class="em">and can't read any of it.</span></h2>
+  </div>
+  <div class="row" style="margin-top:26px;">
+    <div class="card pillar">
+      <img src="img/badge-message-circle.png" alt="">
+      <h3>Every conversation</h3>
+      <p class="body">Chats with friends, group circles with spaces, voice and video calls, and your WhatsApp, Telegram, Signal and Discord chats beside your texts, in one list.</p>
+    </div>
+    <div class="card pillar">
+      <img src="img/badge-shield-check.png" alt="">
+      <h3>Sealed on the device</h3>
+      <p class="body">Messages, calls and files are encrypted end to end, and chats with friends have forward secrecy. No account is needed, and the server passes along only what it can't open.</p>
+    </div>
+    <div class="card pillar">
+      <img src="img/badge-laptop.png" alt="">
+      <h3>Open, and everywhere</h3>
+      <p class="body">Android, Mac, Windows, Linux and the browser. The code is open source, anyone can run a relay, and plugins add only what you want.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4. One inbox -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">04</span></div>
+  <div class="cols">
+    <div style="width:430px;">
+      <p class="label">Product &nbsp;/&nbsp; One inbox</p>
+      <h2 class="h small">Every chat app,<br><span class="em">beside your texts.</span></h2>
+      <p class="body" style="font-size:15px; margin-bottom:20px;">Sign in once, and WhatsApp, Telegram, Signal and Discord join your Uplink chats and texts in one list, newest first. Each network runs on your own device and talks straight to its own servers, never through ours.</p>
+      <ul class="checks">
+        <li>Texts and picture messages built in, on Android</li>
+        <li>A computer pairs with the phone by a code, sealed between the two</li>
+        <li>On-device spam filter, with strangers' texts sorted by kind</li>
+      </ul>
+    </div>
+    <div class="grow"><img class="shot" src="img/hero.jpg" alt="Uplink's Messages on a computer"></div>
+  </div>
+</section>
+
+<!-- 5. Circles and calls -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">05</span></div>
+  <div class="cols">
+    <div style="width:400px;">
+      <p class="label">Product &nbsp;/&nbsp; Circles and calls</p>
+      <h2 class="h small">Communities,<br><span class="em">without the server reading.</span></h2>
+      <p class="body" style="font-size:15px; margin-bottom:20px;">A circle is a group with roles and spaces: chat, voice and video, files. Blend a space with up to eight circles into one room. Calls are in full quality, with live captions written on each speaker's own device.</p>
+      <ul class="checks">
+        <li>Roles, moderators, welcome screens and plugins per circle</li>
+        <li>Multi-track recording: one file, a named track per voice</li>
+        <li>A blend's chat and call sealed under a key of their own</li>
+      </ul>
+    </div>
+    <div class="grow" style="display:flex; gap:14px; align-items:flex-start;">
+      <img class="shot" src="img/screen-blend.jpg" alt="Three circles blended into one space" style="width:52%;">
+      <img class="shot" src="img/call.png" alt="A call in a space" style="width:48%;">
+    </div>
+  </div>
+</section>
+
+<!-- 6. Files -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">06</span></div>
+  <div class="cols">
+    <div style="width:420px;">
+      <p class="label">Product &nbsp;/&nbsp; Files</p>
+      <h2 class="h small">A shared drive,<br><span class="em">sealed before upload.</span></h2>
+      <p class="body" style="font-size:15px; margin-bottom:20px;">Every circle gets a shared folder, and every account gets a drive of its own. A file goes up whole, tens of gigabytes at a time, sealed on your device first. On a computer, Uplink keeps a folder in step with your drive.</p>
+      <ul class="checks">
+        <li>Videos stream as they play, and play for everyone in a call</li>
+        <li>Folder sync on Mac, Windows and Linux</li>
+        <li>Big uploads carry on after the app is reopened</li>
+      </ul>
+    </div>
+    <div class="grow">
+      <img class="shot" src="img/screen-sync.jpg" alt="A folder kept in step with My files" style="margin-bottom:14px;">
+      <img class="shot" src="img/tile-rec.jpg" alt="" style="height:150px; object-fit:cover;">
+    </div>
+  </div>
+</section>
+
+<!-- 7. Deals and payments -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">07</span></div>
+  <div >
+    <p class="label">New &nbsp;/&nbsp; For deals and money</p>
+    <h2 class="h small">Data rooms and payments,<br><span class="em">in the conversation.</span></h2>
+  </div>
+  <div class="row" style="margin-top:22px;">
+    <div class="card" style="flex:1; padding:16px;">
+      <img class="shot" src="img/screen-files.jpg" alt="A data room in a Files space" style="height:220px; object-fit:cover; object-position:top; margin-bottom:16px;">
+      <div style="padding:0 8px 6px;">
+        <p class="label" style="margin-bottom:8px;">Deal room</p>
+        <p class="body" style="margin-bottom:12px;">Share a data room as a link anyone opens in a browser. The key is in the link itself, so the server holding the files can't read them.</p>
+        <span class="chip">Expiring links</span><span class="chip">Name watermark</span><span class="chip">Who opened what</span>
+      </div>
+    </div>
+    <div class="card" style="flex:1; padding:16px;">
+      <img class="shot" src="img/screen-wallet.jpg" alt="The Wallet plugin" style="height:220px; object-fit:cover; object-position:top; margin-bottom:16px;">
+      <div style="padding:0 8px 6px;">
+        <p class="label" style="margin-bottom:8px;">Pay in chat</p>
+        <p class="body" style="margin-bottom:12px;">Send or ask for coins in a chat, from a wallet you already have. Uplink never holds the keys or the coins: the wallet approves every transfer.</p>
+        <span class="chip">SOL</span><span class="chip">ETH</span><span class="chip">USDC</span><span class="chip">Base</span><span class="chip">Monad</span><span class="chip">WalletConnect</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Network -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">08</span></div>
+  <div class="cols">
+    <div style="width:470px;">
+      <p class="label">The network</p>
+      <h2 class="h small">Relays anyone runs,<br><span class="em">and that get paid.</span></h2>
+      <p class="body" style="font-size:15px; margin-bottom:20px;">Uplink's relay is the fast path. A direct peer-to-peer route, built on iroh, is coming as the backup that checks it. Relays can link to each other, and anyone can run one with Docker Compose or systemd.</p>
+      <ul class="checks">
+        <li>Community relays earn Stardust: 20 a day for staying up, more for traffic carried, up to 200</li>
+        <li>A relay passes sealed packets: it sees which devices talk, never what they say</li>
+        <li>Self-hosting guide and open-source relay in the repo</li>
+      </ul>
+    </div>
+    <div class="grow"><img class="shot" src="img/tile-relays.jpg" alt=""></div>
+  </div>
+</section>
+
+<!-- 9. Privacy -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">09</span></div>
+  <div >
+    <p class="label">Privacy by design</p>
+    <h2 class="h small">Nothing goes<br><span class="em">where it shouldn't.</span></h2>
+  </div>
+  <div class="row" style="margin-top:24px;">
+    <div class="card stat"><img src="img/stk-deals.png" alt="" style="width:52px; margin-bottom:12px;"><p class="label" style="margin-bottom:8px;">Sealed end to end</p><p class="body">Chats, calls, files and a computer's link to its phone are encrypted on the devices themselves.</p></div>
+    <div class="card stat"><img src="img/stk-relays.png" alt="" style="width:52px; margin-bottom:12px;"><p class="label" style="margin-bottom:8px;">Forward secrecy</p><p class="body">Each device makes a fresh key every day and deletes old ones, so recorded traffic stays shut even if the account is later exposed.</p></div>
+    <div class="card stat"><img src="img/stk-files.png" alt="" style="width:52px; margin-bottom:12px;"><p class="label" style="margin-bottom:8px;">No account needed</p><p class="body">Your number stays on your phone. A username and linked accounts are yours to turn on, and to remove.</p></div>
+    <div class="card stat"><img src="img/stk-pay.png" alt="" style="width:52px; margin-bottom:12px;"><p class="label" style="margin-bottom:8px;">Never custodial</p><p class="body">Uplink never holds keys to your coins. Your own wallet signs every transfer.</p></div>
+  </div>
+  <p class="body" style="margin-top:22px; font-size:13px; color:var(--ink-3);">The security design, and what it doesn't protect, is in the data room's Product and security overview.</p>
+</section>
+
+<!-- 10. Where it stands -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">10</span></div>
+  <div >
+    <p class="label">Where it stands</p>
+    <h2 class="h small">Built, shipping,<br><span class="em">and in people's hands.</span></h2>
+  </div>
+  <div class="row mb" style="margin-top:24px;">
+    <div class="card stat"><p class="big">5</p><p class="body">platforms live: Android, Mac, Windows, Linux and the web, with iOS's App Store listing ready</p></div>
+    <div class="card stat"><p class="big">28</p><p class="body">languages, every screen translated</p></div>
+    <div class="card stat"><p class="big">0.13</p><p class="body">in public alpha, released often, with an open alpha-testers program</p></div>
+    <div class="card stat"><p class="big">Open</p><p class="body">source app and relay, with self-hosting guides and plugin docs</p></div>
+  </div>
+  <div class="card" style="padding:20px 24px;">
+    <p class="label" style="margin-bottom:12px;">Shipped</p>
+    <span class="chip gold">One inbox for every chat app</span><span class="chip gold">Circles and blended spaces</span><span class="chip gold">Voice and video calls</span><span class="chip gold">Live captions</span><span class="chip gold">Multi-track recording</span><span class="chip gold">Shared files and folder sync</span><span class="chip gold">Forward secrecy</span><span class="chip gold">Plugin marketplace</span><span class="chip gold">Browser extension</span><span class="chip gold">Web client</span><span class="chip gold">Deal rooms</span><span class="chip gold">Pay in chat</span><span class="chip gold">Community relays</span>
+  </div>
+</section>
+
+<!-- 11. Business model -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">11</span></div>
+  <div >
+    <p class="label">Business model</p>
+    <h2 class="h small">Free to talk.<br><span class="em">Paid to stand out and to scale.</span></h2>
+  </div>
+  <div class="row" style="margin-top:26px;">
+    <div class="card pillar">
+      <p class="label" style="margin-bottom:12px;">Today</p>
+      <h3>Stardust</h3>
+      <p class="body">Uplink's in-app currency already runs the shop: nameplates, name effects and resource packs, priced in Stardust. Today it is earned through bug bounties, gifts and running a relay.</p>
+    </div>
+    <div class="card pillar">
+      <p class="label" style="margin-bottom:12px;">Next</p>
+      <h3>Selling Stardust</h3>
+      <p class="body">Stardust sold in the app, spent on cosmetics, packs and paid plugins in the marketplace.</p>
+    </div>
+    <div class="card pillar">
+      <p class="label" style="margin-bottom:12px;">Then</p>
+      <h3>Deals and teams</h3>
+      <p class="body">Paid tiers for people who work in Uplink: deal rooms with more room and longer links, bigger shared drives, and circles for teams.</p>
+    </div>
+  </div>
+  <p class="body" style="margin-top:22px; font-size:13px; color:var(--ink-3);">Pricing to be announced.</p>
+</section>
+
+<!-- 12. Roadmap -->
+<section class="slide">
+  <div class="top"><img src="img/logo.png" alt=""><span class="num">12</span></div>
+  <div >
+    <p class="label">What's next</p>
+    <h2 class="h small">From alpha<br><span class="em">to everyone.</span></h2>
+  </div>
+  <div class="row" style="margin-top:26px;">
+    <div class="card pillar"><p class="label" style="margin-bottom:12px;">Product</p><ul class="checks">
+      <li>Uplink on the iPhone, in the App Store</li><li>Chats with friends that carry files</li><li>Calls in the web client</li></ul></div>
+    <div class="card pillar"><p class="label" style="margin-bottom:12px;">Network</p><ul class="checks">
+      <li>The direct route on by default</li><li>Relays hosted from the app itself</li><li>More community relays, linked to each other</li></ul></div>
+    <div class="card pillar"><p class="label" style="margin-bottom:12px;">Security</p><ul class="checks">
+      <li>A new circle key whenever someone is banned</li><li>The direct route checking everything a relay says</li></ul></div>
+    <div class="card pillar"><p class="label" style="margin-bottom:12px;">Business</p><ul class="checks">
+      <li>Stardust for sale</li><li>Paid plugins in the marketplace</li><li>Paid deal rooms and teams</li></ul></div>
+  </div>
+</section>
+
+<!-- 13. The ask -->
+<section class="slide">
+  <div class="stars"></div>
+  <div style="position:relative; height:100%; display:flex; flex-direction:column; justify-content:center;">
+    <div class="rule"></div>
+    <p class="label">The ask</p>
+    <h2 style="font-size:78px; margin:16px 0 22px;">Raising<br><span class="em">our seed round.</span></h2>
+    <p class="lede" style="max-width:760px; margin-bottom:28px;">To take Uplink from alpha to a full launch on every platform: product and engineering, the relay network, and growth. Terms on request.</p>
+    <div style="display:flex; gap:18px; align-items:center;">
+      <span class="btn"><span>satellite.im</span></span>
+      <span class="label dim">github.com/Satellite-im/Uplink</span>
+    </div>
+  </div>
+  <p class="foot confidential">Confidential &nbsp;·&nbsp; December 2026</p>
+</section>
+
+</body>
+</html>

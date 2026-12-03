@@ -418,6 +418,7 @@ function shell(p, body, outline, i) {
   ${toc}
 </div>
 <script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
 </body>
 </html>
 `;

@@ -25,6 +25,8 @@
   const form = card.querySelector('form'), email = form.querySelector('input[type=email]');
   const button = form.querySelector('button'), said = card.querySelector('.news-said');
   const say = (text, ok) => { said.textContent = text; said.classList.toggle('is-ok', !!ok); };
+  // The card's outcome, never the address (site/stats.js).
+  const stat = (result) => { try { window.uplinkStats && window.uplinkStats('site_newsletter_signup', { result }); } catch (_) {} };
 
   // reCAPTCHA, invisible, fetched the first time someone touches the card. ready resolves to the widget's id.
   let ready = null, answer = null;
@@ -45,7 +47,7 @@
     s.onerror = () => { ready = null; reject(new Error('recaptcha')); };
     document.head.appendChild(s);
   }));
-  email.addEventListener('focus', () => { recaptcha().catch(() => {}); }, { once: true });
+  email.addEventListener('focus', () => { recaptcha().catch(() => {}); stat('started'); }, { once: true });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -66,10 +68,12 @@
       if (r && r.success) {
         card.classList.add('is-done');
         form.hidden = true;
+        stat('done');
         return say(SAY.done, true);
       }
       const code = r && r.error && r.error.code;
       say(code === 'BOT_SUBMISSION' ? SAY.bot : code === 'INVALID_PARAMETERS' ? SAY.invalid : SAY.failed);
+      stat(code === 'BOT_SUBMISSION' ? 'bot' : code === 'INVALID_PARAMETERS' ? 'invalid' : 'failed');
     } catch (_) {
       say(SAY.failed);
     } finally {

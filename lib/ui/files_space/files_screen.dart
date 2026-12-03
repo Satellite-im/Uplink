@@ -52,6 +52,7 @@ import '../dialup/parts.dart' show DialupWell;
 import '../dialup/retro_button.dart';
 import '../hangout_screen.dart' show HangoutChat, RolesScreen;
 import '../space_invite.dart';
+import 'deal_room.dart';
 import 'file_badge.dart';
 import 'file_preview.dart';
 import 'folder_sync_entry.dart';
@@ -241,6 +242,8 @@ class _FilesSpaceScreenState extends State<FilesSpaceScreen> {
     final name = SpaceFile.folderName(path);
     showChoices(context, title: '$name\n${_holds(space, path)}', choices: [
       if (_folder != path) Choice('Open', Lucide.folderOpen, () => _go(path)),
+      // Every file in it and in the folders under it, as one link (lib/ui/files_space/deal_room.dart).
+      Choice('Share as a link', Lucide.link, () => shareAsLink(context, _c, [for (final f in space.files.values) if (f.folder == path || (f.folder ?? '').startsWith('$path/')) f], store: _store, title: name)),
       if (may && SpaceFile.folderNames(path).length < SpaceFile.maxDepth) Choice('New folder in it', Lucide.folderPlus, () => _newFolder(path)),
       if (may)
         Choice('Rename', Lucide.pencil, () => askFileWords(context, title: 'Rename folder', initial: name, then: (n) async {
@@ -342,10 +345,14 @@ class _FilesSpaceScreenState extends State<FilesSpaceScreen> {
         final space = _store.of(_c);
         final count = space.files.length;
         final line = count == 0 ? 'No files yet' : '$count ${count == 1 ? 'file' : 'files'} · ${fileSize(space.bytes)}';
-        final actions = _mine ? const <Widget>[] : [
-          IconTap(key: const ValueKey('files-chat'), icon: _chat ? Lucide.folder : LucideMore.messageCircle, label: _chat ? 'Show the files' : 'Chat', onPressed: () => setState(() => _chat = !_chat)),
-          if (room == null || room.can(Perm.invite)) IconTap(icon: Lucide.userPlus, label: 'Invite people', onPressed: () => showSpaceInvite(context, _c)),
-          if (room != null) IconTap(icon: Lucide.shieldCheck, label: 'Space settings', onPressed: () => push(context, (_) => RolesScreen(room: room, settings: true))),
+        final actions = [
+          // A deal room's links to this space's files (lib/ui/files_space/deal_room.dart), in My files too.
+          if (!_chat) IconTap(key: const ValueKey('files-deal-links'), icon: Lucide.link, label: 'Shared links', onPressed: () => openDealLinks(context, _c, store: _store)),
+          if (!_mine) ...[
+            IconTap(key: const ValueKey('files-chat'), icon: _chat ? Lucide.folder : LucideMore.messageCircle, label: _chat ? 'Show the files' : 'Chat', onPressed: () => setState(() => _chat = !_chat)),
+            if (room == null || room.can(Perm.invite)) IconTap(icon: Lucide.userPlus, label: 'Invite people', onPressed: () => showSpaceInvite(context, _c)),
+            if (room != null) IconTap(icon: Lucide.shieldCheck, label: 'Space settings', onPressed: () => push(context, (_) => RolesScreen(room: room, settings: true))),
+          ],
         ];
         if (room?.putOut != null) {
           return GhostPage(title: _c.name, body: Padding(padding: EdgeInsets.all(t.space(4)), child: SettingsCallout(child: Text(room!.putOut!))));
@@ -1312,6 +1319,8 @@ void showFileMenu(BuildContext context, VoiceChannel c, SpaceFile f, {required F
         WatchTogether.instance.start(f, c);
         watchNow(context);
       }),
+    // A link anyone can open in a browser, which runs out or is turned off (lib/ui/files_space/deal_room.dart).
+    Choice('Share as a link', Lucide.link, () => shareAsLink(context, c, [f], store: store, title: f.name)),
     if (FilePlatform.canSave) Choice(_saveWord, LucideMore.download, () => fileAction(context, c, f, store, (path) => FilePlatform.save(path, f.name, f.mime), doneWords: true)),
     if (FilePlatform.canShare) Choice('Share', Lucide.share2, () => fileAction(context, c, f, store, (path) => FilePlatform.share(path, f.name, f.mime))),
     if (may) Choice('Rename', Lucide.pencil, () => askFileWords(context, title: 'Rename', initial: f.name, then: (n) => store.rename(c, f, n))),

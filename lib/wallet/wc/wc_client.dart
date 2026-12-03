@@ -3,7 +3,7 @@
 /// and the sealing lib/wallet/wc/wc_crypto.dart; what the app does with a session is lib/wallet/wallet.dart.
 ///
 /// **Pairing.** [WcClient.connect] makes a pairing key and its `wc:` address, listens on the pairing's topic, and
-/// leaves a proposal there: which chains and which one method (`eth_sendTransaction`) the app would like, and a fresh
+/// leaves a proposal there: which chains and which methods (`eth_sendTransaction`; on Solana `solana_signAndSendTransaction`) the app would like, and a fresh
 /// public key. The person opens the address in their wallet. The wallet answers on the same topic with its own public
 /// key, or with a refusal; the two keys make the session's key, and on that key's topic the wallet says what it
 /// approved (`wc_sessionSettle`): which accounts on which chains, and until when. The pairing is let go of then: one
@@ -21,6 +21,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../chains.dart';
 import 'curve25519.dart';
 import 'wc_crypto.dart';
 import 'wc_relay.dart';
@@ -90,10 +91,19 @@ class WcSession {
   /// The address the wallet last said the person is using, where it is one of [accounts]; '' where it never said.
   final String active;
 
-  static final _account = RegExp(r'^eip155:([1-9][0-9]{0,8}):(0x[0-9a-fA-F]{40})$');
+  static final _account = RegExp(r'^(?:eip155:([1-9][0-9]{0,8}):(0x[0-9a-fA-F]{40})|solana:([1-9A-HJ-NP-Za-km-z]{32}):([1-9A-HJ-NP-Za-km-z]{32,44}))$');
+
+  /// The chain an account is on, by the app's number for it ([WalletChain.id]); null for a Solana network the app
+  /// doesn't send on (its test networks).
+  static int? _chainOf(RegExpMatch m) {
+    if (m.group(1) != null) return int.parse(m.group(1)!);
+    return WalletChain.ofCaip('solana:${m.group(3)}')?.id;
+  }
+
+  static String _addressOf(RegExpMatch m) => m.group(2) ?? m.group(4)!;
 
   /// The accounts [namespaces] shares, as a wallet's settlement or update says them: every well-formed
-  /// `eip155:<chain>:<address>`, once each, in the wallet's own order.
+  /// `eip155:<chain>:<address>` or `solana:<network>:<address>`, once each, in the wallet's own order.
   static List<String> accountsOf(Object? namespaces) {
     if (namespaces is! Map) return const [];
     final out = <String>[];
@@ -108,7 +118,7 @@ class WcSession {
   }
 
   /// The numbers of the chains it shares an account on.
-  Set<int> get chains => {for (final a in accounts) int.parse(_account.firstMatch(a)!.group(1)!)};
+  Set<int> get chains => {for (final a in accounts) ?_chainOf(_account.firstMatch(a)!)};
 
   /// The address it shares on chain [chain]: the one the wallet last said is in use where that is shared there, else
   /// the first it listed. Null where it shares none on that chain.
@@ -116,9 +126,9 @@ class WcSession {
     String? first;
     for (final a in accounts) {
       final m = _account.firstMatch(a)!;
-      if (int.parse(m.group(1)!) != chain) continue;
-      final address = m.group(2)!;
-      if (active.isNotEmpty && address.toLowerCase() == active.toLowerCase()) return address;
+      if (_chainOf(m) != chain) continue;
+      final address = _addressOf(m);
+      if (active.isNotEmpty && sameAddress(address, active)) return address;
       first ??= address;
     }
     return first;
@@ -156,11 +166,14 @@ class WcError implements Exception {
   /// The person said no in their wallet: EIP-1193's 4001, and WalletConnect's 5000 to 5003.
   bool get rejected => code == 4001 || (code >= 5000 && code <= 5003);
 
+  /// The wallet doesn't do the method asked: JSON-RPC's -32601, and WalletConnect's 10001 and 5101.
+  bool get unsupported => code == -32601 || code == 10001 || code == 5101;
+
   /// Codes of this app's own, below anything a wallet says.
   static const timedOut = WcError(-1, 'Your wallet didn\'t answer in time.');
   static const noSession = WcError(-2, 'No wallet is connected.');
   static const ended = WcError(-3, 'The wallet ended the connection.');
-  static const nothingShared = WcError(-4, 'That wallet shared no account on Ethereum or Monad.');
+  static const nothingShared = WcError(-4, 'That wallet shared no account on Ethereum, Monad, Base or Solana.');
   static const cancelled = WcError(-5, 'Cancelled.');
 
   @override
@@ -280,11 +293,18 @@ class WcClient {
         'params': {
           'requiredNamespaces': const <String, Object?>{},
           'optionalNamespaces': {
-            'eip155': {
-              'chains': chains,
-              'methods': const ['eth_sendTransaction'],
-              'events': const ['chainChanged', 'accountsChanged'],
-            },
+            if (chains.any((c) => c.startsWith('eip155:')))
+              'eip155': {
+                'chains': [for (final c in chains) if (c.startsWith('eip155:')) c],
+                'methods': const ['eth_sendTransaction'],
+                'events': const ['chainChanged', 'accountsChanged'],
+              },
+            if (chains.any((c) => c.startsWith('solana:')))
+              'solana': {
+                'chains': [for (final c in chains) if (c.startsWith('solana:')) c],
+                'methods': const ['solana_signAndSendTransaction', 'solana_signTransaction'],
+                'events': const <String>[],
+              },
           },
           'relays': const [
             {'protocol': 'irn'},

@@ -29,7 +29,9 @@ export const policyOf = (html) => META.exec(html)?.[1] ?? null;
  * marketIsOwn, marketUrlFor; lib/ui/report_sheet.dart reportsGoFromHere: a page made for another relay sends none),
  * and a Files space's files, from a build with them (lib/files/files_http_web.dart; FilesApi.baseFor: the hub's
  * server, `/files/`). A build without Files spaces never asks there; the one policy serves both, so the site's block
- * needn't change with the build. The relay must also let the page's address read the answers (relay/lib/relay.dart,
+ * needn't change with the build. And a deal room's links (relay/lib/shares.dart): `/share` to make one or list them,
+ * `/share/` for one's views, taking it back and its time to run out. And Stardust for running a relay, always from
+ * Uplink's own relay, which keeps Stardust (lib/net/relay_rewards.dart, relay/lib/rewards.dart). The relay must also let the page's address read the answers (relay/lib/relay.dart,
  * GHOST_APP_ORIGIN).
  */
 export function sentBeside(hub) {
@@ -37,7 +39,7 @@ export function sentBeside(hub) {
   const at = `${u.protocol === 'wss:' ? 'https:' : 'http:'}//${u.host}${u.pathname.replace(/\/hub$/, '').replace(/\/$/, '')}`;
   const own = u.hostname === 'gogho.st' || u.hostname === 'ghost-sms.com';
   // Usage events (lib/analytics/analytics.dart, Analytics.host): PostHog's US cloud, whichever hub.
-  return [...(own ? [`${at}/market/abuse`] : []), `${at}/feedback`, `${at}/files/`, 'https://us.i.posthog.com/batch/'];
+  return [...(own ? [`${at}/market/abuse`] : []), `${at}/feedback`, `${at}/files/`, `${at}/share`, `${at}/share/`, 'https://gogho.st/rewards', 'https://gogho.st/rewards/', 'https://us.i.posthog.com/batch/'];
 }
 
 /** connect-src for a build that names [hub]: the page's own address, the hub, and what it sends beside it. */

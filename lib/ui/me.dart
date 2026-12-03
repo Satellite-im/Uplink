@@ -200,14 +200,16 @@ List<Widget> mePane(BuildContext context, SettingsModel m) {
     // desktop just to claim a username, i would like to be able to link a session to a new account"). A paired
     // computer that has not taken it on yet says where that stands, and asks again.
     if (Sms.ownNetwork) accountSection(context) else if (Sms.followsPhone) const _SameYou(),
-    PaneSection(
-      title: 'You',
-      children: [
-        _NumberRow(own: m.ownNumber),
-        // Encrypted texts' key, which the App Store build has no texts for (lib/store_build.dart).
-        if (!StoreBuild.on) SettingRow(icon: _icon(Lucide.keyRound), label: 'Encryption key', value: Text(m.myKey ?? 'Made when first used')),
-      ],
-    ),
+    // This phone's number and encrypted texts' key: the App Store build has no texts, and no number of its own to verify
+    // (lib/store_build.dart), so neither, and no section of them.
+    if (!StoreBuild.on)
+      PaneSection(
+        title: 'You',
+        children: [
+          _NumberRow(own: m.ownNumber),
+          SettingRow(icon: _icon(Lucide.keyRound), label: 'Encryption key', value: Text(m.myKey ?? 'Made when first used')),
+        ],
+      ),
     if (Sms.followsPhone)
       SettingsCallout(child: Text(me.ready ? 'Accounts are linked on your phone. Your number can be verified from here: the code is texted to your phone.' : me.phoneSaid ?? 'Asking your phone…'))
     else if (!me.ready)
@@ -236,7 +238,10 @@ List<Widget> mePane(BuildContext context, SettingsModel m) {
         SettingRow(
           icon: _icon(Lucide.trash2),
           label: 'Remove everything about me',
-          hint: const Tr('Unlinks every account and your number, and clears the people you watch for, on this phone and on the relay server.'),
+          // The App Store build has no number, and runs on an iPhone or an iPad.
+          hint: Text(StoreBuild.on
+              ? 'Unlinks every account and clears the people you watch for, on this device and on the relay server.'.t
+              : 'Unlinks every account and your number, and clears the people you watch for, on this phone and on the relay server.'.t),
           disabled: !me.ready || (me.links.isEmpty && me.watch.isEmpty && !me.listed),
           onPress: () => showChoices(context, title: 'Unlink every account and clear your watch list? Friends will no longer be told you\'re here.', choices: [
             Choice('Remove everything', Lucide.trash2, () async {
@@ -244,7 +249,7 @@ List<Widget> mePane(BuildContext context, SettingsModel m) {
                 await me.forgetEverything();
                 if (context.mounted) toast(context, 'Removed');
               } catch (e) {
-                if (context.mounted) toast(context, 'Cleared on this phone. The relay server will be told when it next answers.', tone: GlacierToastTone.danger);
+                if (context.mounted) toast(context, 'Cleared on this ${StoreBuild.on ? 'device' : 'phone'}. The relay server will be told when it next answers.', tone: GlacierToastTone.danger);
               }
             }, danger: true),
           ]),

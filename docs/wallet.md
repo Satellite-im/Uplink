@@ -13,7 +13,8 @@ there. Not released; **it has not yet been run against WalletConnect's real rela
 | Part | Where | What |
 | --- | --- | --- |
 | The plugin | `lib/plugins/wallet.dart` | Its place in the Marketplace: off until added, what it adds, what it reaches |
-| Chains, coins, addresses | `lib/wallet/chains.dart` | Ethereum (1) and Monad (143); amounts as whole numbers; EIP-55 checksums |
+| Chains, coins, addresses | `lib/wallet/chains.dart` | Ethereum (1), Monad (143), Base (8453) and Solana (the app's 101); amounts as whole numbers; EIP-55 checksums |
+| Solana | `lib/wallet/solana.dart` | base58 addresses, token accounts (ATA), SOL and USDC transfers made here for the wallet to sign |
 | The wallet | `lib/wallet/wallet.dart` | One connection a device, kept in the device's vault; connecting, sending, what waits for an answer |
 | WalletConnect | `lib/wallet/wc/` | `wc_relay.dart` the line to the relay, `wc_client.dart` pairing, the session and requests, `wc_crypto.dart` the sealing and the relay's token, `curve25519.dart` X25519 and Ed25519 |
 | The cards as words | `lib/wallet/pay_card.dart` | An ask, an address, a payment: each a message anyone can read |
@@ -301,3 +302,30 @@ specification as the client, so a misreading would pass both. Before a release, 
   coin: a new one needs the icon packs fetched, `tool/phosphor.mjs`).
 - Android opening any installed wallet through the `wc:` scheme, in place of the three named.
 - The browser.
+
+## Base and Solana
+
+Matt, 2026-12-03: "crypto sends in chat", with "Solana (SOL + USDC), Base".
+
+**Base** (chain 8453) is one more Ethereum-style chain: ETH on Base and Circle's USDC on Base
+(`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, 6 places), read from the chain. A card is confirmed five blocks deep
+(about ten seconds), and transfers are checked exactly as on Ethereum.
+
+**Solana** works differently, and `lib/wallet/solana.dart` holds the difference:
+
+- **Its own address.** A Solana address is base58 for a 32-byte key, so a wallet that shares accounts on both kinds
+  of chain has two. The address card carries both (`a` and `s`): "My wallet address is 0x…, and 5Q54… on Solana.",
+  or "My Solana address is 5Q54…." alone. A card with only `a` is written exactly as before, so older builds still
+  read it.
+- **Asked for over WalletConnect** in a `solana` namespace (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), beside
+  `eip155`, with `solana_signAndSendTransaction` and `solana_signTransaction`.
+- **The transfer is made here.** SOL is a System Program transfer. USDC (mint
+  `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, 6 places) goes to the recipient's associated token account, which
+  is created first where they have none (CreateIdempotent, paid by the sender, about 0.002 SOL, once). A
+  TransferChecked then moves the coins, checked against the mint's places. The legacy message is built on a recent
+  blockhash with an empty signature and handed to the wallet. A wallet that only signs gives it back, and it is
+  sent from here. `test/solana_test.dart` pins the bytes to what solana-py builds.
+- **Checked by what it left.** A card is matched by the change in balances the transfer recorded: SOL at the
+  address, or the owner's tokens of that mint. A transfer from a program or a smart wallet still counts. It is
+  confirmed once the network has finalized it, about thirteen seconds.
+

@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/friends/buddies.dart';
 import 'package:ghost_messaging/me/pictures.dart' show ProfilePictures;
+import 'package:ghost_messaging/net/packet.dart' show Envelope;
+import 'package:ghost_messaging/ui/hangout_screen.dart' show SpacePicture;
 import 'package:ghost_messaging/ui/circles/members_drawer.dart';
 import 'package:ghost_messaging/ui/circles/new_circle.dart' show CirclePerson;
 import 'package:ghost_messaging/ui/drawer_head.dart';
@@ -23,6 +28,32 @@ const _people = [
   CirclePerson(id: 't3', name: 'Ana Silva', hue: 'green', roleName: 'Testers'),
   CirclePerson(id: 'm2', name: 'Kevin Wu'),
 ];
+
+/// Friends as this device keeps them, and nothing sent anywhere.
+class _KeptBuddies implements BuddiesPort {
+  _KeptBuddies(this.list);
+  final List<Buddy> list;
+  @override
+  Future<({String id, String key})> me() async => (id: 'me', key: 'k');
+  @override
+  String? get username => 'matt';
+  @override
+  String get displayName => 'Matt';
+  @override
+  String get bio => '';
+  @override
+  Future<({String id, String key})?> whois(String username) async => null;
+  @override
+  Future<void> keep(String json) async {}
+  @override
+  Future<String> kept() async => jsonEncode([for (final b in list) b.toJson()]);
+  @override
+  Future<bool> send(String id, Envelope envelope, {bool sealed = true}) async => true;
+  @override
+  Stream<({String from, Envelope envelope})> get received => const Stream.empty();
+  @override
+  Stream<({String from, Envelope envelope})> get greetings => const Stream.empty();
+}
 
 void main() {
   setUp(() {
@@ -92,6 +123,28 @@ void main() {
     expect(imageIn('m1'), findsOneWidget, reason: 'Ben\'s kept picture is his face');
     expect(imageIn('m2'), findsNothing, reason: 'Kevin has none here: his initial');
     expect(find.descendant(of: find.byKey(const ValueKey('circle-member-m2')), matching: find.text('K')), findsOneWidget);
+  });
+
+  // A friend away from a space, with no picture of theirs kept for it here, is the picture they sent as a friend, as the
+  // members list draws them; until 2026-12-03 they were their initial in its chat, its call and its list of who is in
+  // voice. Someone who is no friend and has none kept is still their initial.
+  testWidgets('a friend away from a space is drawn with the picture they sent, not their initial', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    final buddies = Buddies(_KeptBuddies(const [Buddy(username: 'maya', id: 'a', key: 'k', name: 'Maya Chen', picture: png)]));
+    await tester.runAsync(buddies.start);
+    Buddies.instance = buddies;
+    addTearDown(() => Buddies.instance = null);
+    final room = h.room();
+    await h.shoot(
+      tester,
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final id in ['a', 'c']) SpacePicture(key: ValueKey('space-face-$id'), room: room, id: id, builder: (context, picture) => Text(picture == null ? 'initial' : 'picture')),
+      ]),
+      'space-friend-picture',
+    );
+    expect(find.descendant(of: find.byKey(const ValueKey('space-face-a')), matching: find.text('picture')), findsOneWidget, reason: 'Maya, a friend, away: the picture she sent');
+    expect(find.descendant(of: find.byKey(const ValueKey('space-face-c')), matching: find.text('initial')), findsOneWidget, reason: 'Riley, no friend, none kept');
   });
 
   testWidgets('a member wearing a nameplate is shown on it; one without, by their name in their role\'s colour', (tester) async {

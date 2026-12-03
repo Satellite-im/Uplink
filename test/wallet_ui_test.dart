@@ -135,7 +135,7 @@ void main() {
     expect(PluginRegistry.shippedIds, contains('wallet'));
     expect((p.id, p.name, p.onByDefault), ('wallet', 'Wallet', false));
     expect(p.description, contains('never holds your keys or your coins'));
-    expect(p.reaches.map((r) => r.label).join(' '), allOf(contains('WalletConnect'), contains('Ethereum and Monad'), contains('Your wallet')));
+    expect(p.reaches.map((r) => r.label).join(' '), allOf(contains('WalletConnect'), contains('Ethereum, Monad, Base and Solana'), contains('Your wallet')));
     expect(p.adds.join(' '), allOf(contains('Send coins'), contains('Share my wallet address')));
     final store = MemoryStore();
     final registry = PluginRegistry(shippedPlugins);

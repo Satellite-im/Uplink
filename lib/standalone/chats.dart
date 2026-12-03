@@ -1,3 +1,6 @@
+import '../dm_reply.dart';
+import '../l10n/words.dart';
+import '../notes_to_self.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,7 +18,11 @@ import '../sms.dart';
 /// as it does for a phone-number friend, and keeps it here (`netTextOut`, `netTextIn`). Ids are made from [base] up,
 /// so a phone's own conversations and rows, numbered from 1, never meet them.
 class UsernameChats {
-  UsernameChats({this.base = 0, required this.save, required this.buddies, this.onRead});
+  UsernameChats({this.base = 0, required this.save, required this.buddies, this.onRead, this.photos = false, this.notes});
+
+  /// Whether Notes to self (GMFB-88) are kept here now: on a device with an Uplink account, which is what keeps them
+  /// and copies them to its other devices. None given (a test's store), never.
+  final bool Function()? notes;
 
   /// Where this store's conversation and row ids start: 0 on an iPhone, which has no others; high on a phone.
   final int base;
@@ -25,6 +32,14 @@ class UsernameChats {
 
   /// The friends by username, as they are kept now.
   final List<Buddy> Function() buddies;
+
+  /// Whether a friend's own picture, from their profile, is their face in a conversation ([person]): on an iPhone or
+  /// iPad of its own, which has no contacts' photos to give. Drawn from the friend kept here (lib/ui/common.dart), never
+  /// asked of a phone.
+  final bool photos;
+
+  /// How a person's photo names a friend's own picture: this, then the friend's id.
+  static const photoPrefix = 'friend:';
 
   /// Every conversation kept here, by its id.
   final Map<int, ChatThread> threads = {};
@@ -76,8 +91,10 @@ class UsernameChats {
 
   /// The friend at [address] in the shape the phone gives a person of a conversation.
   Map<String, Object?> person(String address) {
+    // Notes to self (GMFB-88): the app's own name for it.
+    if (isNotes(address)) return {'address': address, 'name': 'Notes'.t};
     final b = buddyAt(address);
-    return {'address': address, 'name': b?.shown};
+    return {'address': address, 'name': b?.shown, if (photos && b != null && b.picture.isNotEmpty) 'photo': '$photoPrefix${b.id}'};
   }
 
   /// Where things stand with each friend, as the phone's encryption record has it: on, and friends. One for each
@@ -180,7 +197,8 @@ class UsernameChats {
       'id': t.id,
       'date': at > now ? now : at,
       'people': [person(t.address)],
-      'snippet': last == null ? '' : (last.out ? 'You: ${last.body}' : last.body),
+      // A reply (GMFB-93) by its answer; notes by their words alone, all of them yours.
+      'snippet': last == null ? '' : (last.out && !isNotes(t.address) ? 'You: ${dmReplyShown(last.body)}' : dmReplyShown(last.body)),
       'unread': t.unread,
       'error': last?.state == 'failed',
       'archived': t.archived,
@@ -196,10 +214,17 @@ class UsernameChats {
   int _at(ChatThread t) => t.rows.isEmpty ? t.made : t.rows.last.at;
 
   /// The conversations shown (those with something in them), newest first.
+  /// Notes to self (GMFB-88) are always there, empty or not, pinned to the top when first made (unpinned after if the
+  /// person likes).
   List<ChatThread> sorted({bool archived = false}) {
+    final keepsNotes = notes?.call() ?? false;
+    if (keepsNotes && !threads.values.any((t) => isNotes(t.address))) {
+      threadWith(notesAddress).pinned = true;
+      save();
+    }
     final list = [
       for (final t in threads.values)
-        if (t.archived == archived && (t.rows.isNotEmpty || t.draft != null)) t,
+        if (t.archived == archived && (t.rows.isNotEmpty || t.draft != null || (keepsNotes && isNotes(t.address)))) t,
     ];
     list.sort((a, b) => _at(b).compareTo(_at(a)));
     return list;

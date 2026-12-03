@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shared files · Uplink</title>
+<meta name="description" content="Files shared privately with Uplink.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#040406">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!--
+  A deal room's link (Matt, 2026-12-03, "a private deal room"): gogho.st/d/#<link>.<key>, files from an Uplink Files space
+  opened in any browser, with nothing to install. The relay keeps the link's sealed description and the files' sealed
+  bytes (relay/lib/shares.dart); the key is after the #, which a browser never sends, so only this page opens them.
+  The sealing is the app's (lib/files/deal_link.dart, lib/net/file_seal.dart): the two must stay the same.
+-->
+<link rel="stylesheet" href="/uplink.css">
+<script>try { if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (_) {}</script>
+<style>
+  :root { --red: #ff6b5e; }
+  :root[data-theme="light"] { --red: #c8322a; }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  main { flex: 1; width: 100%; max-width: 62rem; margin: 0 auto; padding: 2.4rem var(--u-gutter) 3rem; }
+  .top { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.6rem; }
+  .top img { width: 3.2rem; height: auto; }
+  .top .u-kicker { margin: 0; }
+  h1 { font-family: var(--u-display); font-style: italic; font-weight: 900; font-size: clamp(1.7rem, 5.5vw, 2.4rem); line-height: 1.05; margin: 0 0 .4rem; overflow-wrap: anywhere; }
+  .sub { color: var(--u-ink-2); margin: 0 0 1.6rem; }
+  .err { color: var(--red); }
+  .card { padding: 1.6rem; }
+  .gate { max-width: 28rem; }
+  .gate label { display: block; font-size: .86rem; color: var(--u-ink-2); margin: .9rem 0 .3rem; }
+  .gate input { width: 100%; box-sizing: border-box; padding: .7rem .8rem; border-radius: .6rem; border: 1px solid var(--u-line, rgba(255,255,255,.18)); background: transparent; color: inherit; font: inherit; }
+  .gate .u-btns { margin-top: 1.2rem; padding-left: 0; }
+  .gate small { display: block; margin-top: 1rem; color: var(--u-ink-3); }
+  ul.files { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  ul.files button { width: 100%; display: flex; justify-content: space-between; gap: 1rem; align-items: center; text-align: left; padding: .85rem 1rem; border-radius: .7rem; border: 1px solid var(--u-line, rgba(255,255,255,.14)); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  ul.files button:hover, ul.files button[aria-current="true"] { border-color: var(--u-ink-2); }
+  ul.files .size { color: var(--u-ink-3); font-size: .86rem; white-space: nowrap; }
+  .view { margin-top: 1.4rem; }
+  .view .bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+  .view .bar strong { overflow-wrap: anywhere; }
+  .stage { position: relative; overflow: hidden; border-radius: .8rem; background: rgba(0,0,0,.25); min-height: 12rem; display: grid; place-items: center; }
+  .stage img, .stage video { max-width: 100%; max-height: 80vh; display: block; }
+  .stage iframe { width: 100%; height: 80vh; border: 0; background: #fff; }
+  .stage pre { width: 100%; box-sizing: border-box; margin: 0; padding: 1rem; max-height: 80vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .stage .mark { position: absolute; inset: 0; pointer-events: none; background-repeat: repeat; opacity: .16; mix-blend-mode: difference; }
+  .note { color: var(--u-ink-3); font-size: .86rem; margin-top: .6rem; }
+  .foot { text-align: center; font-size: .84rem; color: var(--u-ink-3); padding: 0 var(--u-gutter) 1.5rem; }
+  .foot a { color: var(--u-ink-2); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink"><span class="u-kicker">Shared privately</span></div>
+  <h1 id="title">Opening…</h1>
+  <p class="sub" id="sub">Unsealing the files in this browser.</p>
+
+  <form class="card u-sticker gate" id="gate" hidden>
+    <p>Whoever shared this asks who's viewing. Your name and email are shown to them, and across every file as a watermark.</p>
+    <label for="g-name">Your name</label>
+    <input id="g-name" autocomplete="name" required maxlength="80">
+    <label for="g-email">Your email</label>
+    <input id="g-email" type="email" autocomplete="email" required maxlength="120">
+    <div class="u-btns"><button class="u-btn u-btn--solid" type="submit"><span>View the files</span></button></div>
+    <small>Sealed end to end: the server holding these files can't read them, or your name.</small>
+  </form>
+
+  <section id="room" hidden>
+    <ul class="files" id="files"></ul>
+    <div class="view" id="view" hidden>
+      <div class="bar"><strong id="v-name"></strong><a class="u-btn" id="v-save" hidden><span>Download</span></a></div>
+      <div class="stage" id="stage"></div>
+      <p class="note" id="v-note"></p>
+    </div>
+  </section>
+</main>
+<p class="foot">Shared with <a href="/">Uplink</a>: private text, voice, video and files. <a href="/">Get Uplink</a></p>
+<script src="/d/deal.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

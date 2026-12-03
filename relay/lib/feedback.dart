@@ -74,6 +74,10 @@ class Feedback {
   static const textMost = 5000;
   static const titleMost = 120;
   static const skew = Duration(minutes: 5);
+  /// Whether [perIdAnHour], [perIdADay], [allADay] and [perAddressAnHour] are held to. Off for now (Matt, 2026-12-03:
+  /// "for now, remove the limit on feedback requests i have a QA engineer (@tintin) who is getting rate limited"); true
+  /// puts them back. A signature, a body's size and how many are read at once are checked either way.
+  static const limited = false;
   static const perIdAnHour = 5;
   static const perIdADay = 20;
   static const allADay = 300;
@@ -157,7 +161,7 @@ class Feedback {
     const tooBig = {'error': 'That\'s too big to send. Try fewer or smaller screenshots.'};
     if (r.contentLength > most) return unread(HttpStatus.requestEntityTooLarge, tooBig);
     if (!_looksSigned(r)) return unread(HttpStatus.unauthorized, {'error': 'The app\'s signature didn\'t check out. Make sure your clock is right, then try again.'});
-    if (!_mayRead(Files.addressOf(r), _now().millisecondsSinceEpoch)) return unread(HttpStatus.tooManyRequests, {'error': 'That\'s a lot of feedback at once. Thank you! Try again in a while.'});
+    if (limited && !_mayRead(Files.addressOf(r), _now().millisecondsSinceEpoch)) return unread(HttpStatus.tooManyRequests, {'error': 'That\'s a lot of feedback at once. Thank you! Try again in a while.'});
     if (_reading >= bodiesInFlight) return unread(HttpStatus.serviceUnavailable, {'error': 'A lot of feedback is arriving just now. Try again in a moment.'});
     // Into a BytesBuilder (never a List<int>, at 8 bytes a byte).
     final Uint8List bytes;
@@ -191,7 +195,7 @@ class Feedback {
     final mine = _byId[id] ??= [];
     mine.removeWhere((t) => now.difference(t) > const Duration(days: 1));
     _all.removeWhere((t) => now.difference(t) > const Duration(days: 1));
-    if (mine.where((t) => now.difference(t) <= const Duration(hours: 1)).length >= perIdAnHour || mine.length >= perIdADay || _all.length >= allADay) {
+    if (limited && (mine.where((t) => now.difference(t) <= const Duration(hours: 1)).length >= perIdAnHour || mine.length >= perIdADay || _all.length >= allADay)) {
       return answer(HttpStatus.tooManyRequests, {'error': 'That\'s a lot of feedback at once. Thank you! Try again in a while.'});
     }
     final Map<String, dynamic> j;

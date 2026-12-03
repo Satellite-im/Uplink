@@ -1204,6 +1204,7 @@ class Federation {
     out.flying = link;
     out.sentAt = _now();
     link.used = out.sentAt!;
+    onCarried?.call(link.id, out.packet.length + perPacket);
     try {
       link.socket.add(Uint8List.fromList([...head.buffer.asUint8List(), ..._unhex(out.to), ..._unhex(out.from), if (out.kind == toRelayVia) ..._unhex(out.relay!), ...out.packet]));
     } catch (_) {}
@@ -1307,6 +1308,13 @@ class Federation {
   /// The links open, the hellos under way with relays this one dialled, and the key last seen at each address (base64)
   /// with when.
   final List<_Link> _links = [];
+
+  /// Told of every packet passed to or taken from another relay over a link: that relay's name and the bytes
+  /// (rewards.dart counts what each claimed relay carried).
+  void Function(String relay, int bytes)? onCarried;
+
+  /// Whether a relay of that name is linked to this one now.
+  bool linkedTo(String relay) => _links.any((l) => l.id == relay);
   final List<_Hello> _hellosOut = [];
   final LinkedHashMap<String, ({String key, DateTime at})> _seenAt = LinkedHashMap();
 
@@ -1837,6 +1845,7 @@ class Federation {
       }
     }
     // Handed to their devices here or kept for them, exactly as one from a connection here.
+    onCarried?.call(link.id, packet.length + perPacket);
     final did = _deliver(to, from, packet);
     answer(did, did == null ? 'full' : null);
   }

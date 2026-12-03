@@ -28,6 +28,7 @@ import '../sms.dart';
 import 'chains.dart';
 import 'pay_card.dart';
 import 'rpc.dart';
+import 'solana.dart';
 import 'wc/wc_client.dart';
 import 'wc/wc_crypto.dart';
 import 'wc/wc_relay.dart';
@@ -86,7 +87,7 @@ class PendingSend {
     if (j is! Map) return null;
     final i = j['i'], c = j['c'], to = j['to'], v = j['v'], a = j['a'], n = j['n'], at = j['at'];
     if (i is! int || c is! int || to is! String || v is! String || a is! String || at is! int) return null;
-    final chain = WalletChain.of(c), address = EthAddress.tidy(to), value = BigInt.tryParse(v);
+    final chain = WalletChain.of(c), address = chain?.tidyAddress(to), value = BigInt.tryParse(v);
     if (chain == null || address == null || value == null || value <= BigInt.zero) return null;
     final k = j['k'];
     final asset = k is String ? WalletAsset.ofId(k) : WalletAsset.nativeOf(chain);
@@ -258,7 +259,7 @@ class Wallet extends ChangeNotifier {
     final p = _pending.remove(id);
     if (p == null) return;
     unawaited(_save());
-    final hash = error == null && result is String ? EthAddress.hash(result) : null;
+    final hash = error == null ? _txOf(p.chain, result) : null;
     if (hash != null) unawaited(_write(p.address, WalletPayment(chain: p.chain, value: p.value, to: p.to, tx: hash, note: p.note, asset: p.asset, request: p.request).words).then<void>((_) {}, onError: (_) {}));
     notifyListeners();
   }
@@ -393,7 +394,16 @@ class Wallet extends ChangeNotifier {
   /// This account's address on [chain], as the connected wallet shared it; null where it shared none there.
   String? addressOn(WalletChain chain) {
     final a = session?.addressOn(chain.id);
-    return a == null ? null : EthAddress.tidy(a);
+    return a == null ? null : chain.tidyAddress(a);
+  }
+
+  /// The transfer a wallet's answer names on [chain]: a hash on Ethereum's chains; on Solana `{signature}`.
+  static String? _txOf(WalletChain chain, Object? result) {
+    if (chain.isSolana) {
+      final sig = result is Map ? result['signature'] : result;
+      return sig is String ? SolAddress.signature(sig) : null;
+    }
+    return result is String ? EthAddress.hash(result) : null;
   }
 
   /// The chains the connected wallet shared an account on, in the order they are offered.
@@ -402,10 +412,14 @@ class Wallet extends ChangeNotifier {
   /// The address to tell a friend, and the chains it is this account's on: the first chain's address, with every
   /// chain the wallet shared that same address on. Null with no wallet connected.
   WalletAddress? get shareable {
-    final all = chains;
-    if (all.isEmpty) return null;
-    final address = addressOn(all.first)!;
-    return WalletAddress(address: address, chains: [for (final c in all) if (EthAddress.same(addressOn(c)!, address)) c.id]);
+    final evm = [for (final c in chains) if (!c.isSolana) c];
+    final address = evm.isEmpty ? '' : addressOn(evm.first)!;
+    final solana = addressOn(WalletChain.solana) ?? '';
+    if (address.isEmpty && solana.isEmpty) return null;
+    return WalletAddress(address: address, solana: solana, chains: [
+      for (final c in chains)
+        if (c.isSolana || EthAddress.same(addressOn(c)!, address)) c.id,
+    ]);
   }
 
   /// What this account's address holds of [chain]'s own coin, or of [asset] where it is given (USDC); null where there is
@@ -440,15 +454,16 @@ class Wallet extends ChangeNotifier {
     if (client == null || s == null) throw const WalletError('Connect a wallet first.');
     final from = addressOn(chain);
     if (from == null) throw WalletError('${s.peer.name} shared no account on ${chain.name}. Connect it again with ${chain.name} switched on.');
-    final target = EthAddress.tidy(to);
-    if (target == null || EthAddress.same(target, EthAddress.zero)) throw const WalletError('That isn\'t an address coins can be sent to.');
-    if (EthAddress.same(from, target)) throw const WalletError('That is your own address.');
-    if (asset.contract != null && EthAddress.same(asset.contract!, target)) throw WalletError('That is the ${asset.label} contract itself, not a person\'s address.');
+    final target = chain.tidyAddress(to);
+    if (target == null || !chain.spendable(target)) throw const WalletError('That isn\'t an address coins can be sent to.');
+    if (sameAddress(from, target)) throw const WalletError('That is your own address.');
+    if (asset.contract != null && sameAddress(asset.contract!, target)) throw WalletError('That is the ${asset.label} contract itself, not a person\'s address.');
     if (value <= BigInt.zero) throw const WalletError('Say how much to send.');
+    if (chain.isSolana) return _sendSolana(client, s, asset, from: from, to: target, value: value, address: address, note: note, request: request);
     // A chain's own coin goes straight to the address; a token is a call to its contract, which moves it, and the
     // wallet works out that call's gas.
     final token = asset.contract;
-    final tx = token == null
+    final Map<String, Object?> tx = token == null
         ? <String, Object?>{'from': from, 'to': target, 'value': hexQuantity(value), 'data': '0x'}
         : <String, Object?>{'from': from, 'to': token, 'value': '0x0', 'data': erc20Transfer(target, value)};
     if (token == null && chain.limitIsCharged) {
@@ -478,6 +493,62 @@ class Wallet extends ChangeNotifier {
     } on WcError catch (e) {
       if (e == WcError.timedOut || e == WcError.cancelled) {
         // Asked, and no word: the request stays kept, so an approval given later still writes its card.
+        throw const WalletError('Your wallet hasn\'t answered. If you approve it there, the card is still put in the chat. Look in your wallet before sending again.', unsure: true);
+      }
+      _pending.remove(id);
+      if (e.rejected) throw const WalletError('You said no in your wallet. Nothing was sent.');
+      if (e == WcError.ended || e == WcError.noSession) throw const WalletError('The wallet isn\'t connected any more. Nothing was sent.');
+      throw WalletError('${s.peer.name} couldn\'t send it: ${e.message}');
+    } finally {
+      if (_asked == id) _asked = null;
+      unawaited(_save());
+      notifyListeners();
+    }
+  }
+
+  /// A Solana transfer: made here on a recent block (SOL straight to the address; USDC into their token account, made
+  /// first where they have none), signed and sent by the wallet. A wallet that only signs gives it back, and it is sent
+  /// from here.
+  Future<String> _sendSolana(WcClient client, WcSession s, WalletAsset asset, {required String from, required String to, required BigInt value, required String address, required String note, String? request}) async {
+    final chain = asset.chain;
+    final String transaction;
+    try {
+      final blockhash = await _rpc(chain).latestBlockhash();
+      final ix = asset.native ? solTransfer(from: from, to: to, lamports: value) : solTokenTransfer(from: from, to: to, mint: asset.contract!, decimals: asset.places, amount: value);
+      transaction = base64Encode(solUnsigned(solMessage(payer: from, blockhash: blockhash, instructions: ix)));
+    } on RpcError catch (e) {
+      throw WalletError('${e.message} Nothing was sent.');
+    }
+    _pending.removeWhere((_, p) => _now().millisecondsSinceEpoch - p.at > 15 * 60 * 1000);
+    final id = client.newRequestId();
+    _pending[id] = PendingSend(id: id, chain: chain, to: to, value: value, address: address, at: _now().millisecondsSinceEpoch, note: WalletPayment.tidyNote(note), asset: asset, request: request);
+    await _save();
+    _asked = id;
+    notifyListeners();
+    try {
+      Object? result;
+      try {
+        result = await client.request(chain: chain.caip, method: 'solana_signAndSendTransaction', params: {'transaction': transaction}, id: id);
+      } on WcError catch (e) {
+        if (!e.unsupported) rethrow;
+        // Signed and handed back: sent from here.
+        final signed = await client.request(chain: chain.caip, method: 'solana_signTransaction', params: {'transaction': transaction});
+        final raw = signed is Map ? signed['transaction'] : null;
+        if (raw is! String) throw const WalletError('Your wallet signed it but didn\'t give it back. Look in your wallet before sending again.', unsure: true);
+        result = {'signature': await _rpc(chain).sendSigned(raw)};
+      }
+      final sig = _txOf(chain, result);
+      _pending.remove(id);
+      if (sig == null) throw const WalletError('Your wallet answered, but not with a transfer. Look in your wallet before sending again.', unsure: true);
+      return sig;
+    } on RpcError catch (e) {
+      _pending.remove(id);
+      throw WalletError('${chain.name} didn\'t take the signed transfer (${e.message}). Look in your wallet before sending again.', unsure: true);
+    } on WcRelayError catch (e) {
+      _pending.remove(id);
+      throw WalletError('${e.message} Nothing was sent.');
+    } on WcError catch (e) {
+      if (e == WcError.timedOut || e == WcError.cancelled) {
         throw const WalletError('Your wallet hasn\'t answered. If you approve it there, the card is still put in the chat. Look in your wallet before sending again.', unsure: true);
       }
       _pending.remove(id);

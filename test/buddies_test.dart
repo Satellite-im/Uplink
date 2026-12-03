@@ -415,6 +415,17 @@ void main() {
     expect(chats.person('@maya')['name'], 'Maya');
   });
 
+  // An iPhone or iPad of its own has no contacts' photos: a friend's own picture is their face in a conversation, named
+  // by their id and drawn from the friend kept there (lib/ui/common.dart). A phone's overlay leaves photos to the phone.
+  test('a friend\'s own picture is their face in a conversation on an iPhone, and not on a phone\'s overlay', () {
+    final maya = Buddy(username: 'maya', id: 'a' * 32, key: 'x', name: 'Maya', picture: '/9j/AAAA');
+    final sam = Buddy(username: 'sam', id: 'b' * 32, key: 'x', name: 'Sam');
+    final iphone = UsernameChats(save: () {}, buddies: () => [maya, sam], photos: true);
+    expect(iphone.person('@maya')['photo'], '${UsernameChats.photoPrefix}${'a' * 32}');
+    expect(iphone.person('@sam').containsKey('photo'), isFalse, reason: 'no picture of their own');
+    expect(UsernameChats(save: () {}, buddies: () => [maya]).person('@maya').containsKey('photo'), isFalse);
+  });
+
   test('a request in someone else\'s name is not taken: its key must be the sender\'s', () async {
     final world = _World();
     final maya = _Port(world, 'maya'), sam = _Port(world, 'sam');

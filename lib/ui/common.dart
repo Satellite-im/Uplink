@@ -17,6 +17,8 @@ import '../kit/semantic_colors.dart';
 import 'dialup/dialup.dart';
 import 'window_chrome.dart';
 import '../kit/picture_decode.dart';
+import '../friends/buddies.dart' show Buddies;
+import '../standalone/chats.dart' show UsernameChats;
 import '../l10n/words.dart';
 
 /// The page under every screen: the ground, a bar with the way back (or a big title), its actions, and the body.
@@ -786,6 +788,13 @@ class _Face extends StatelessWidget {
         }
         if (photo.startsWith('https://')) {
           return clip(Image.network(photo, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: faceDecodeWidth(context, size), errorBuilder: (_, _, _) => fallback));
+        }
+        // A friend's own picture, from their profile (UsernameChats.photos): as they have it now.
+        if (photo.startsWith(UsernameChats.photoPrefix)) {
+          final picture = Buddies.instance.byId(photo.substring(UsernameChats.photoPrefix.length))?.picture ?? '';
+          final bytes = picture.isEmpty ? null : pictureBytes(picture);
+          if (bytes == null) return fallback;
+          return clip(Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: faceDecodeWidth(context, size)));
         }
         return FutureBuilder<Uint8List?>(
           future: Sms.instance.photo(person.photo!),

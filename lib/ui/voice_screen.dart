@@ -32,6 +32,8 @@ import '../voice/rtc.dart';
 import 'shell.dart';
 import 'nav_bar.dart';
 import 'ripple_avatar.dart';
+import 'flat_line.dart' show pictureOfSpace;
+import '../me/me.dart' show Me;
 import 'circles/new_circle.dart' show SpaceKindCards;
 import 'hangout_screen.dart';
 import 'space_groups_ui.dart';
@@ -259,7 +261,7 @@ class CallPanel extends StatelessWidget {
                         size: Sms.computer ? 52 : 40,
                         child: ValueListenableBuilder<Map<String, double>>(
                           valueListenable: levels,
-                          builder: (context, loud, _) => RippleAvatar(name: p.me ? (session.name.isEmpty ? 'You' : session.name) : p.name, level: loud[p.id] ?? 0, muted: p.muted, size: Sms.computer ? 52 : 40),
+                          builder: (context, loud, _) => callFace(context, session.channel, p.id, name: p.me ? (session.name.isEmpty ? 'You' : session.name) : p.name, username: session.members[p.id]?.username, level: loud[p.id] ?? 0, muted: p.muted, size: Sms.computer ? 52 : 40),
                         ),
                       ),
                       SizedBox(width: t.space(3)),
@@ -1180,7 +1182,7 @@ class _CallBannerState extends State<CallBanner> with SingleTickerProviderStateM
                         ]),
                       ),
                       for (final (id, name) in talking.take(3))
-                        Padding(padding: EdgeInsetsDirectional.only(start: t.space(1)), child: RippleAvatar(name: name, level: loud[id] ?? 0, size: 26)),
+                        Padding(key: ValueKey('call-banner-face-$id'), padding: EdgeInsetsDirectional.only(start: t.space(1)), child: callFace(context, s.channel, id, name: name, username: s.members[id]?.username, level: loud[id] ?? 0, size: 26)),
                       SizedBox(width: t.space(2)),
                       // The picture closed for this call: brought back over the app from here (GMFB-64).
                       if (CallFloat.instance.canPopOut) ...[
@@ -1210,6 +1212,19 @@ class _CallBannerState extends State<CallBanner> with SingleTickerProviderStateM
       },
     );
   }
+}
+
+/// Someone in a call on [channel] as a face that rings out while they talk: their picture as the space's own room keeps
+/// it, as the space's call page and the circle's list of who is in voice draw it; with no room (a call with a friend),
+/// your own picture for you and a friend's as they sent it, by their [username]; their initial where none is had.
+/// Until 2026-12-03 the call's bar, its list of people, a person's sheet and "in voice" drew everyone as an initial.
+Widget callFace(BuildContext context, VoiceChannel channel, String id, {required String name, String? username, double level = 0, double size = 44, bool muted = false}) {
+  Widget face(String? picture) => RippleAvatar(name: name, level: level, muted: muted, size: size, child: pictureOfSpace(context, picture, size));
+  final room = Voice.instance.hangoutFor(channel);
+  if (room != null) return SpacePicture(room: room, id: id == 'me' ? room.me : id, builder: (context, picture) => face(picture));
+  if (id == 'me') return ListenableBuilder(listenable: Me.instance, builder: (context, _) => face(Me.instance.pictureSharp));
+  if (username == null) return face(null);
+  return ListenableBuilder(listenable: Buddies.instance, builder: (context, _) => face(Buddies.instance.all.where((b) => b.username == username).firstOrNull?.picture));
 }
 
 /// The mark on someone who isn't heard (GMFB-49), so anyone can tell which mute it is: a lock where a moderator muted
@@ -1282,7 +1297,7 @@ class _PersonSheet extends StatelessWidget implements UsagePage {
                         padding: EdgeInsets.all(t.space(4)),
                         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Row(children: [
-                            RippleAvatar(name: name, level: 0, size: 44),
+                            callFace(context, session.channel, id, name: name, username: m?.username, size: 44),
                             SizedBox(width: t.space(3)),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1618,7 +1633,7 @@ class SpaceLiveBar extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: t.online)),
                   SizedBox(width: t.space(2)),
-                  for (final id in inIt.take(3)) Padding(padding: EdgeInsetsDirectional.only(end: 2), child: RippleAvatar(name: v.nameOf(id), level: 0, size: 22)),
+                  for (final id in inIt.take(3)) Padding(padding: EdgeInsetsDirectional.only(end: 2), child: callFace(context, channel, id, name: v.nameOf(id), size: 22)),
                   SizedBox(width: t.space(1)),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),

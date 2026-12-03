@@ -502,6 +502,13 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
     return _apis[room] = FilesApi(base: base, space: room, token: FileSeal.filesToken(c.seed), signer: signer, http: _http());
   }
 
+  /// What a deal room's link to [c]'s files is made and kept with (lib/files/deal_link.dart): the relay's files
+  /// address, the space's name and token there, and this install's key. Null with no relay or key yet.
+  ({Uri base, String space, String token, NetSigner signer})? dealAccess(VoiceChannel c) {
+    final api = _api(c);
+    return api == null ? null : (base: api.base, space: api.space, token: api.token, signer: api.signer);
+  }
+
   /// Opens [c] while something shows it: its list read and kept current. [close] when done.
   Future<void> open(VoiceChannel c) async {
     final s = of(c);

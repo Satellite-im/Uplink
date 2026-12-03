@@ -6,6 +6,8 @@ import 'package:ghost_relay/bounty.dart';
 import 'package:ghost_relay/federation.dart';
 import 'package:ghost_relay/feedback.dart';
 import 'package:ghost_relay/files.dart';
+import 'package:ghost_relay/rewards.dart';
+import 'package:ghost_relay/shares.dart';
 import 'package:ghost_relay/handles.dart';
 import 'package:ghost_relay/pushes.dart';
 import 'package:ghost_relay/hub.dart';
@@ -118,7 +120,13 @@ Future<void> _main(List<String> args) async {
   // The app in a browser at an address of its own (GHOST_APP_ORIGIN; gogho.st's is app.gogho.st): its page may read the
   // answers to the reports and the feedback it sends here, and nothing else.
   final appOrigin = Relay.appOriginFrom(Platform.environment);
-  final relay = Relay(dataDir: data, verbose: verbose, hub: hub, files: files, feedback: feedback, market: market, bounty: Bounty(key: Bounty.keyFrom(Platform.environment), give: handles.giveBounty), souls: SoulsSend(send: handles.sendSouls, receiptOf: handles.soulsReceipt, soulsOf: handles.soulsOf), web: web, appOrigin: appOrigin);
+  // Stardust for running a relay (rewards.dart). GHOST_REWARDS=1 on the relay that keeps Stardust (gogho.st): it pays
+  // keepers of relays it links with, counted from what it carries with them. GHOST_REWARD_TO=<Uplink id> on a keeper's
+  // own relay, with GHOST_FED on: it says at /reward whose it is, so they can claim it in the app.
+  final rewards = Platform.environment['GHOST_REWARDS'] == '1' ? Rewards(dataDir: data, give: handles.giveBounty, here: (r) => federation?.linkedTo(r) ?? false) : null;
+  if (rewards != null) federation?.onCarried = rewards.carried;
+  final rewardCard = RewardCard.from(Platform.environment, federation == null ? null : () => federation.id);
+  final relay = Relay(dataDir: data, verbose: verbose, hub: hub, files: files, shares: Shares(dir: Directory('${data.path}/shares'), files: files), rewards: rewards, rewardCard: rewardCard, feedback: feedback, market: market, bounty: Bounty(key: Bounty.keyFrom(Platform.environment), give: handles.giveBounty), souls: SoulsSend(send: handles.sendSouls, receiptOf: handles.soulsReceipt, soulsOf: handles.soulsOf), web: web, appOrigin: appOrigin);
   final got = await relay.start(host: host, port: port);
   stdout.writeln('Uplink relay listening on ws://$host:$got (${relay.channelCount} pairings kept; ${handles.linked} handles linked; ${files.spaces} Files spaces; ${market.listed} plugins listed; call relay: ${turn.on ? turn.urls.join(' ') : 'off'}; link helpers: ${hub.helpers.isEmpty ? 'none' : hub.helpers.join(' ')}; connections hold at most ${WireBudget.shared.most >> 20} MB together; the app in a browser: ${web == null ? 'off' : (web.there ? '/app/' : 'no index.html in $webDir')}${appOrigin == null ? '' : ', and at $appOrigin'}; sign-ins bound to: ${hub.names.isEmpty ? 'none' : hub.names.join(' ')}; held for people away: ${keepHeld ? 'kept on disk too' : 'in memory'}; other relays: ${federation == null ? 'off' : '${fedConfig.mode.name}, this one is ${federation.id}'}; sign-ins: ${handles.ways.entries.where((e) => e.value == 'signin').map((e) => e.key).join(', ').padRight(1, '-')})');
   for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {

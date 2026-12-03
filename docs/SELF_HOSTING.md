@@ -330,6 +330,22 @@ What to know before relying on it:
 - **Updating** is building again, installing the program over the old one and `sudo systemctl restart ghost-link`.
   A restart drops every device signed in to it at that moment; each signs in again by itself.
 
+## Earning Stardust for it
+
+A relay that talks to other relays (`GHOST_FED=open` and `GHOST_PUBLIC_HUB` set) can earn its keeper Stardust
+(relay/lib/rewards.dart). Add your Uplink id to its settings and restart it:
+
+```sh
+GHOST_REWARD_TO=<your Uplink id>
+```
+
+It then answers `GET /reward` with its name among relays and that id. In the app, open Settings, Routes, Relay server,
+Run a relay, earn Stardust, type your relay's hub address (`wss://relay.example.com/hub`) and press Claim my relay.
+Uplink's relay checks that your relay names you, then looks at it every ten minutes and counts what it carries with it
+(the sealed messages the two pass each other for real people, never what is in them). Each morning (UTC) it pays the
+day before: 20 Stardust for a relay up 90% of the time, and 1 more for each 10 MB carried, up to 200 a day. The app's
+page lists the relays earning and what each has been paid; it never lists their keepers.
+
 ## Pointing the app at it
 
 On each phone: **Settings › Routes › Relay server**. Type your relay's address (`relay.example.com` is enough; it

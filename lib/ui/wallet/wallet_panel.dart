@@ -569,7 +569,7 @@ class _WalletPanelScreenState extends State<WalletPanelScreen> with WidgetsBindi
                 children: [
                   DrawerHead(
                     title: 'Wallet'.t,
-                    subtitle: s == null ? 'Not connected'.t : '${s.peer.name}${first == null ? '' : ' · ${EthAddress.short(first)}'}',
+                    subtitle: s == null ? 'Not connected'.t : '${s.peer.name}${first == null ? '' : ' · ${shortAddress(first)}'}',
                     face: _face(t),
                     closeKey: const ValueKey('wallet-panel-close'),
                   ),

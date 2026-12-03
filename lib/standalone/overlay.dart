@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../me/me.dart' show Me;
 import '../friends/file_card.dart';
 import '../friends/buddies.dart';
 import '../friends/friends.dart' show Friends;
@@ -36,7 +37,7 @@ class OverlayCalls extends UsernameOverlay implements PhoneSide {
 /// what the one built on this keeps itself.
 abstract class UsernameOverlay implements SmsCalls {
   UsernameOverlay(this.inner, this.file) {
-    chats = UsernameChats(base: base, save: _save, buddies: () => _buddies, onRead: (address, at) => Friends.ifStarted?.noteRead(address, at));
+    chats = UsernameChats(base: base, save: _save, buddies: () => _buddies, onRead: (address, at) => Friends.ifStarted?.noteRead(address, at), notes: () => Me.instance.username != null);
   }
 
   // 2^40, written out: `1 << 40` is 0 in a browser, where a shift keeps 32 bits (test/source_guards_test.dart).

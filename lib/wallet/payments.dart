@@ -122,6 +122,10 @@ class Payments extends ChangeNotifier {
     _lastAsked[claim] = _now();
     try {
       final rpc = _rpc(card.chain);
+      if (card.chain.isSolana) {
+        _set(card, await _checkSolana(rpc, card, claim));
+        return stateOf(card);
+      }
       final tx = await rpc.transaction(card.tx);
       if (tx == null) {
         _set(card, _now().difference(_firstAsked[claim]!) >= giveUp ? PaymentState.missing : PaymentState.pending);
@@ -159,6 +163,19 @@ class Payments extends ChangeNotifier {
       _asking.remove(claim);
     }
     return stateOf(card);
+  }
+}
+
+extension on Payments {
+  /// Where a Solana card stands: the transfer went through and left exactly the card's coins with the card's address
+  /// (SOL at the address; USDC with its owner, in any token account of theirs), and is finalized.
+  Future<PaymentState> _checkSolana(ChainRpc rpc, WalletPayment card, String claim) async {
+    final moves = await rpc.solMoves(card.tx);
+    if (moves == null) return _now().difference(_firstAsked[claim]!) >= Payments.giveUp ? PaymentState.missing : PaymentState.pending;
+    if (!moves.ok) return PaymentState.failed;
+    final got = card.asset.native ? moves.sol[card.to] : moves.tokens['${card.to}:${card.asset.contract}'];
+    if (got != card.value) return PaymentState.unmatched;
+    return await rpc.solFinal(card.tx) ? PaymentState.confirmed : PaymentState.pending;
   }
 }
 
@@ -214,9 +231,9 @@ class WalletBook extends ChangeNotifier {
       if (j is Map) {
         j.forEach((id, v) {
           if (id is! String || v is! Map) return;
-          final a = v['a'], c = v['c'], at = v['at'];
+          final a = v['a'], c = v['c'], at = v['at'], sol = v['s'];
           if (a is! String || c is! List || at is! int) return;
-          final card = WalletAddress.of(WalletAddress(address: a, chains: [for (final x in c) if (x is int) x]).words);
+          final card = WalletAddress.of(WalletAddress(address: a, solana: sol is String ? sol : '', chains: [for (final x in c) if (x is int) x]).words);
           if (card != null) read[id] = (card: card, at: at);
         });
       }
@@ -249,14 +266,14 @@ class WalletBook extends ChangeNotifier {
     while (book.length > mostFriends) {
       book.remove(book.keys.first);
     }
-    _app?.keep('wallet_book', jsonEncode({for (final e in book.entries) e.key: {'a': e.value.card.address, 'c': e.value.card.chains, 'at': e.value.at}}));
+    _app?.keep('wallet_book', jsonEncode({for (final e in book.entries) e.key: {'a': e.value.card.address, 'c': e.value.card.chains, if (e.value.card.solana.isNotEmpty) 's': e.value.card.solana, 'at': e.value.at}}));
     notifyListeners();
   }
 
   /// This account shared [address] as its own: kept, so a payment to it is known to be to this account.
   void shared(String address) {
     final own = _own;
-    if (own.any((a) => EthAddress.same(a, address))) return;
+    if (own.any((a) => sameAddress(a, address))) return;
     own.add(address);
     while (own.length > mostMine) {
       own.removeAt(0);
@@ -266,5 +283,5 @@ class WalletBook extends ChangeNotifier {
   }
 
   /// Whether [address] is one this account shared from this device, or was seen sharing in a conversation here.
-  bool isMine(String address) => _own.any((a) => EthAddress.same(a, address));
+  bool isMine(String address) => _own.any((a) => sameAddress(a, address));
 }

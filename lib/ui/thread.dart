@@ -21,6 +21,10 @@ import '../desktop/platform.dart' show MacPlatform;
 import '../art/lucide.g.dart';
 import '../art/pixel_emoji.dart';
 import '../art/lucide_more.dart';
+import '../dm_reply.dart';
+import '../notes_to_self.dart';
+import 'flat_line.dart' show FlatQuote;
+import 'picture_overlay.dart' show showPictureOverlay;
 import '../backgrounds.dart';
 import '../effects.dart';
 import '../friends/friends.dart';
@@ -170,6 +174,10 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   Message? _editing;
   String _draftBeforeEdit = '';
 
+  /// The message the next one answers (GMFB-93), shown over the box, or null: what is sent quotes its start
+  /// (lib/dm_reply.dart).
+  Message? _replying;
+
   /// The layer effects play on, and the newest message seen, so only one that arrives while this is open plays.
   final _effects = GlobalKey<EffectLayerState>();
   String? _newestKey;
@@ -231,6 +239,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
   /// Written to by username (`@name`, lib/standalone): words alone go that way, no pictures, stickers or voice yet.
   bool get _byName => _people.isNotEmpty && _people.every((p) => p.address.startsWith('@'));
+
+  /// Notes to self (GMFB-88, lib/notes_to_self.dart): words, pictures and files, kept and on your other devices.
+  bool get _notes => _people.length == 1 && isNotes(_people.first.address);
 
   /// Why nothing can be written here, where nothing can: a group this phone has left, or one seen from a computer.
   String? get _closed {
@@ -646,11 +657,15 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// Send: what is written and the pictures picked go, drawn at once as sending. If nothing went, the words and
   /// pictures are put back in the composer.
   Future<void> _send() async {
-    final body = _text.text.trim();
-    if ((body.isEmpty && _attachments.isEmpty) || _sending) return;
+    final typed = _text.text.trim();
+    if ((typed.isEmpty && _attachments.isEmpty) || _sending) return;
     final to = _people.map((p) => p.address).toList();
     if (to.isEmpty) return;
     final files = List<String>.of(_attachments);
+    // An answer (GMFB-93) goes with the start of the message it answers quoted over it; words are needed to answer.
+    final replying = _replying;
+    final body = replying != null && typed.isNotEmpty ? dmReplyBody(sentWith(replying.body).text, typed) : typed;
+    if (replying != null) setState(() => _replying = null);
     Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'thread', 'kind': widget.usagePage.split('/').last, 'files': files.length});
     final pending = body.isEmpty && files.isEmpty ? null : _showPending(body, files: files);
     setState(() => _sending = true);
@@ -696,9 +711,12 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       Sounds.instance.play(UiSound.messageFailed);
       if (pending != null && mounted) _dropPending(pending);
       if (mounted) {
-        // What was to be sent is put back, pictures too: nothing went.
-        _text.text = body;
-        setState(() => _attachments.addAll(files));
+        // What was to be sent is put back, pictures too, and what it answered: nothing went.
+        _text.text = typed;
+        setState(() {
+          _attachments.addAll(files);
+          _replying ??= replying;
+        });
         toast(context, 'Couldn\'t send: ${_said(e)}', tone: GlacierToastTone.danger);
       }
     } finally {
@@ -830,10 +848,23 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// Your own words, once they have left the composer for good: not while sending, nor one still coming down.
   bool _canEdit(Message m) => m.outgoing && m.body.isNotEmpty && m.state != 'sending' && m.state != 'pending_download' && m.state != 'downloading';
 
+  /// Makes the next message an answer to [m] (GMFB-93), in place of any edit under way, and puts the cursor in the box.
+  void _startReply(Message m) {
+    if (_editing != null) _cancelEdit();
+    setState(() => _replying = m);
+    _focus.requestFocus();
+  }
+
+  void _stopReplying() => setState(() => _replying = null);
+
+  /// Who wrote [m], as the box's "Replying to" names them.
+  String _writerOf(Message m) => m.outgoing ? 'yourself' : (_senders[m.address]?.label ?? (_people.length == 1 ? _people.first.label : (m.address.isEmpty ? 'them' : m.address)));
+
   /// Puts [m]'s words in the composer to be changed, keeping what was being written to put back after.
   void _startEdit(Message m) {
     setState(() {
       if (_editing == null) _draftBeforeEdit = _text.text;
+      _replying = null;
       _editing = m;
       _text.text = m.body;
       _text.selection = TextSelection.collapsed(offset: m.body.length);
@@ -944,6 +975,8 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     final canReact = m.state != 'sending' && m.state != 'waiting' && m.state != 'failed' && m.state != 'pending_download' && m.state != 'downloading' && m.notice == null;
     final mine = {for (final r in _folded.reactions[m.key] ?? const <Reaction>[]) if (r.by.isEmpty) r.emoji};
     final choices = [
+      // Answer it, as in circles (GMFB-93): its start quoted over what is written next.
+      if (canReact && _people.isNotEmpty) Choice('Reply', LucideMore.reply, () => _startReply(m)),
       if (m.body.isNotEmpty)
         Choice('Copy text', Lucide.copy, () {
           Clipboard.setData(ClipboardData(text: m.body));
@@ -1081,18 +1114,24 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     return Buddies.instance.shownFriends.where((b) => b.state == 'yes' && b.username.toLowerCase() == name).firstOrNull;
   }
 
-  /// The composer's + in a chat with a friend by username: pictures, files where this device can choose any, and souls.
-  void _plusForFriend() {
+  /// What the composer's + offers in a chat with a friend by username: pictures, files where this device can choose
+  /// any, and souls. Where there are none the composer has no + rather than an empty sheet.
+  List<Choice> _friendChoices() {
     final room = _attachments.length < FileCard.mostFiles;
-    showChoices(context, choices: [
-      if (room && Sms.can('sendPictures')) Choice('Photos', Lucide.image, _attach),
+    return [
+      // An iPhone or iPad of its own picks from Photos itself (StandaloneCalls `pickImages`); they go as files do.
+      if (room && (Sms.can('sendPictures') || (Sms.standalone && PlatformInfo.isIOS))) Choice('Photos', Lucide.image, _attach),
       if (room && FilePlatform.canPick) Choice('Files', Lucide.file, _attachFiles, hint: 'Sealed, as your messages are'),
       // No Stardust in the App Store build (lib/store_build.dart).
-      if (!StoreBuild.on) Choice('Send stardust', Lucide.sparkles, _sendSouls, hint: 'A little stardust to say thanks'),
+      // Not to yourself, in Notes to self.
+      if (!StoreBuild.on && !_notes) Choice('Send stardust', Lucide.sparkles, _sendSouls, hint: 'A little stardust to say thanks'),
       // With the Wallet plugin added: coins from the person's own wallet, and their address for a friend to send to.
-      if (_walletFriend case final friend?) ...walletChoices(context, friend),
-    ]);
+      if (_walletFriend case final friend? when !_notes) ...walletChoices(context, friend),
+    ];
   }
+
+  /// The composer's + in a chat with a friend by username ([_friendChoices]).
+  void _plusForFriend() => showChoices(context, choices: _friendChoices());
 
   /// The friend the Wallet plugin's pages and cards are for here (lib/ui/wallet/wallet_cards.dart; Matt, 2026-11-28:
   /// "the ability to send crypto between friends within the app"): the one souls can be sent to ([_soulsFriend]),
@@ -1928,7 +1967,8 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
               padding: EdgeInsetsDirectional.only(start: t.space(3), end: t.space(3), bottom: t.space(2)),
               child: Text('${_mms!.obstacle}.', style: pageText(t, t.fontSize('xs'), color: t.danger)),
             ),
-          if (_e2e.on && _attachments.isNotEmpty)
+          // Not to a friend by username, whose pictures go sealed as files do (lib/friends/file_card.dart).
+          if (_e2e.on && !_byName && _attachments.isNotEmpty)
             Padding(
               padding: EdgeInsetsDirectional.only(start: t.space(3), end: t.space(3), bottom: t.space(2)),
               child: Text('Pictures aren\'t encrypted. This goes as an ordinary picture message.', style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
@@ -1981,6 +2021,22 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
                     ),
                 ]),
               ),
+            ),
+          if (_replying != null && !editing)
+            Padding(
+              key: const ValueKey('thread-replying'),
+              padding: EdgeInsetsDirectional.only(start: t.space(3), bottom: t.space(1)),
+              child: Row(children: [
+                AppIcon(LucideMore.reply, size: 14, color: t.color('app-accent')),
+                SizedBox(width: t.space(2)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('Replying to ${_writerOf(_replying!)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-accent'))),
+                    Text(dmReplyQuote(sentWith(_replying!.body).text), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+                  ]),
+                ),
+                IconTap(key: const ValueKey('thread-replying-stop'), icon: Lucide.x, label: 'Stop replying', size: 16, onPressed: _stopReplying),
+              ]),
             ),
           if (editing)
             Padding(
@@ -2084,7 +2140,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
               t,
               hasSomething: _text.text.isNotEmpty || _attachments.isNotEmpty || editing,
               // To a friend by username, where pictures can't go yet, the + offers what can: Send souls (GMFB-39).
-              onAttach: Sms.can('sendPictures') && !_isGhost && !_byName && !editing && _attachments.length < 5 ? _attach : (!editing && _soulsFriend != null ? _plusForFriend : null),
+              onAttach: Sms.can('sendPictures') && !_isGhost && !_byName && !editing && _attachments.length < 5 ? _attach : (!editing && (_soulsFriend != null || (_notes && Sms.ownNetwork)) && _friendChoices().isNotEmpty ? _plusForFriend : null),
               onSticker: Sms.can('sendSticker') && reach && !_sending && _attachments.isEmpty ? _sticker : null,
               onRecord: Sms.can('sendVoice') && Sms.canRecordVoice && reach && !_sending && _attachments.isEmpty ? _record : null,
               onSend: canSend ? _send : null,
@@ -2371,7 +2427,9 @@ class _Bubble extends StatelessWidget {
     final sent = sentWith(m.body);
     // Sealed, and the key that opens it is not on this phone (a reinstall, a new key since): said in its place.
     final unopened = m.notice == 'undecryptable';
-    final body = unopened ? 'Encrypted message that can\'t be opened on this phone' : (shown?.bubble ?? sent.text);
+    // An answer (GMFB-93): the start of the message it answers quoted over it, the answer in the bubble.
+    final reply = unopened ? null : dmReplyOf(sent.text);
+    final body = unopened ? 'Encrypted message that can\'t be opened on this phone' : (shown?.bubble ?? reply?.text ?? sent.text);
     final app = AppState.of(context);
     final out = m.outgoing;
     final failed = m.state == 'failed';
@@ -2411,7 +2469,9 @@ class _Bubble extends StatelessWidget {
             // A picture that did not go: a tap sends it again, where it would have opened the picture. Its own tap
             // used to win, so "Tap to try again" did nothing on a message that was a picture and no words.
             // One this device can't read (a HEIC on Windows or Linux, an SVG) is its file's row, to open elsewhere.
-            child: _Picture(id: a.id, radius: radius, maxWidth: maxWidth, onTap: failed ? onTapFailed : null, otherwise: TextAttachmentPill(attachment: a, ground: ground, ink: ink)),
+            // The picture itself, large, in plain round corners and no bubble's shape (GMFB-92, Matt: "load them quite
+            // large not inside any frame with the same shape as a bubble but just the image").
+            child: _Picture(id: a.id, radius: BorderRadius.circular(lookCorner(t, '0.9rem', most: 1)), maxWidth: math.max(maxWidth, math.min(MediaQuery.sizeOf(context).width * 0.8, t.lenOf('26rem'))), onTap: failed ? onTapFailed : null, otherwise: TextAttachmentPill(attachment: a, ground: ground, ink: ink), name: a.name, title: out ? 'You' : sender),
           )
         else if (a.isVideo)
           // A video: a picture of where it starts, and a button that plays it (it was drawn as its file's name).
@@ -2440,6 +2500,12 @@ class _Bubble extends StatelessWidget {
       if (m.state == 'downloading' || m.state == 'pending_download') _Undelivered(downloading: m.state == 'downloading', ground: ground, ink: ink, onRetry: onRetryDownload),
       // The words as they came, dimmed, in a card over a translated bubble (Matt, 2026-11-17: "show the original text
       // dimmed in a card with the translated text for the actual message bubble").
+      if (reply != null)
+        Padding(
+          key: ValueKey('thread-quote-${m.key}'),
+          padding: EdgeInsets.only(bottom: t.space(1)),
+          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: FlatQuote(who: '', text: reply.quote, ink: t.color('app-ink'))),
+        ),
       if (shown != null && body.isNotEmpty && !jumbo && !unopened) OriginalCard(view: shown!, maxWidth: maxWidth, mine: out, scale: app.textScale * size),
       if (body.isNotEmpty && jumbo)
         // One to three emoji and nothing else: large, on the page, with no bubble.
@@ -2693,7 +2759,8 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// A message's picture, read from the phone by its part's [id]; a tap opens it over the whole screen ([_Viewer]).
+/// A message's picture, read from the phone by its part's [id]; a tap opens it over the whole screen, with Copy and
+/// Save ([showPictureOverlay], the overlay a circle's pictures open in: GMFB-92).
 ///
 /// It keeps the room it was last drawn in (GMFB-73, @kevin, Android 0.12.47: "When an image is present on mobile
 /// scrolling down seems to loop or jitter"). A picture scrolled away is let go and read again when scrolled back to
@@ -2702,8 +2769,12 @@ class _Pill extends StatelessWidget {
 /// above it jumped each time. Now the square is the picture's own shape from the first frame, and stays until the
 /// picture is drawn.
 class _Picture extends StatelessWidget {
-  const _Picture({required this.id, required this.radius, required this.maxWidth, this.onTap, this.otherwise});
+  const _Picture({required this.id, required this.radius, required this.maxWidth, this.onTap, this.otherwise, this.name, this.title});
   final int id;
+
+  /// The file's name, which Save keeps, and the overlay's title (who sent it).
+  final String? name;
+  final String? title;
   final BorderRadius radius;
   final double maxWidth;
 
@@ -2744,13 +2815,7 @@ class _Picture extends StatelessWidget {
         final bytes = snap.data;
         if (bytes == null) return waiting();
         return GestureDetector(
-          onTap: onTap ?? () => Navigator.of(context).push(PageRouteBuilder<void>(
-            opaque: false,
-            barrierColor: const Color(0xF2000000),
-            pageBuilder: (context, _, _) => _Viewer(bytes: bytes),
-            // Grown a little into place over the darkening (the barrier's own fade), not faded: cheaper to draw.
-            transitionsBuilder: (context, a, _, child) => ScaleTransition(scale: Tween(begin: 0.92, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child),
-          )),
+          onTap: onTap ?? () => unawaited(showPictureOverlay(context, bytes: bytes, title: title, name: name)),
           child: ClipRRect(
             borderRadius: radius,
             child: ConstrainedBox(
@@ -2826,32 +2891,6 @@ class _Sticker extends StatelessWidget {
           child: bytes == null ? null : Image.memory(bytes, fit: BoxFit.contain, cacheWidth: (side * MediaQuery.devicePixelRatioOf(context)).round(), gaplessPlayback: true, filterQuality: FilterQuality.medium),
         );
       },
-    );
-  }
-}
-
-/// A picture over the whole screen; a tap anywhere closes it.
-class _Viewer extends StatelessWidget implements UsagePage {
-  const _Viewer({required this.bytes});
-  final Uint8List bytes;
-
-  /// What usage events call this page (lib/analytics).
-  @override
-  String get usagePage => 'picture';
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = MediaQuery.paddingOf(context);
-    return GestureDetector(
-      onTap: () => Navigator.of(context).pop(),
-      child: Stack(children: [
-        Positioned.fill(child: InteractiveViewer(maxScale: 5, child: Center(child: Image.memory(bytes)))),
-        PositionedDirectional(
-          top: pad.top + 8,
-          end: 8,
-          child: IconTap(icon: Lucide.x, label: 'Close', color: const Color(0xFFFFFFFF), onPressed: () => Navigator.of(context).pop()),
-        ),
-      ]),
     );
   }
 }

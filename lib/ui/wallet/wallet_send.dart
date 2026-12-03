@@ -135,7 +135,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
 
   WalletAddress? get _theirs {
     final paying = widget.paying;
-    return paying != null ? WalletAddress(address: paying.to, chains: [paying.asset.chain.id]) : _book.of(widget.friend)?.card;
+    return paying != null ? WalletAddress.on(paying.asset.chain, paying.to) : _book.of(widget.friend)?.card;
   }
 
   /// The chains coins can go on: where the friend's address is good and this wallet has an account.
@@ -188,8 +188,8 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     final other = asset.native ? null : WalletAsset.all.where((a) => a.symbol == asset.symbol && a.chain != asset.chain).firstOrNull;
     // Asked once more, with the amount and its network, the name and the whole address: coins sent are the friend's
     // from then on, and USDC sent on one network does not arrive on the other.
-    showChoices(context, title: 'Send ${asset.amount(v)} to ${widget.name}? It goes to ${theirs.address} on ${asset.chain.name}${other == null ? '' : ', as ${asset.label}, not ${other.label}'}, and can\'t be taken back.', choices: [
-      Choice('Send ${asset.amount(v)}', Lucide.send, () => unawaited(_send(asset, v, theirs.address))),
+    showChoices(context, title: 'Send ${asset.amount(v)} to ${widget.name}? It goes to ${theirs.addressOn(asset.chain)} on ${asset.chain.name}${other == null ? '' : ', as ${asset.label}, not ${other.label}'}, and can\'t be taken back.', choices: [
+      Choice('Send ${asset.amount(v)}', Lucide.send, () => unawaited(_send(asset, v, theirs.addressOn(asset.chain)!))),
     ]);
   }
 
@@ -250,7 +250,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
             key: const ValueKey('send-coins-connect'),
             icon: AppIcon(LucideMore.circleDollarSign, size: 18),
             label: 'Connect a wallet',
-            hint: Text(wallet.setUp ? 'MetaMask, Rainbow, Trust Wallet and others, over WalletConnect.'.t : 'Not available in this build of Uplink.'.t),
+            hint: Text(wallet.setUp ? 'MetaMask, Phantom, Rainbow, Trust Wallet and others, over WalletConnect.'.t : 'Not available in this build of Uplink.'.t),
             onPress: () => push<void>(context, (_) => WalletScreen(wallet: widget.wallet)),
           ),
         ]),
@@ -288,7 +288,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
           key: const ValueKey('send-coins-to'),
           icon: AppIcon(Lucide.circleUser, size: 18),
           label: widget.name,
-          hint: Text(theirs.address, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), mono: true)),
+          hint: Text(theirs.shown, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), mono: true)),
         ),
       ]),
       gap,

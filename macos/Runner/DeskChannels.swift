@@ -77,6 +77,8 @@ final class DeskChannels: NSObject, FlutterStreamHandler, NetServiceBrowserDeleg
       case "shareFile":
         DeskChannels.shareFile(path: args["path"] as? String ?? "")
         result(nil)
+      case "copyImage":
+        result(DeskChannels.copyImage(path: args["path"] as? String ?? ""))
       case "emoji":
         // The Mac's own "Emoji & Symbols": what is chosen there is typed into the field the cursor is in.
         NSApp.orderFrontCharacterPalette(nil)
@@ -185,6 +187,15 @@ final class DeskChannels: NSObject, FlutterStreamHandler, NetServiceBrowserDeleg
     panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
     guard panel.runModal() == .OK, let url = panel.url else { return nil }
     return url.path
+  }
+
+  /// The picture at [path] put on the clipboard, to paste into another app (GMFB-92, Matt: "clicking should open
+  /// fullscreen and give us options to copy, download, etc"). False where it is no picture the Mac can read.
+  private static func copyImage(path: String) -> Bool {
+    guard !path.isEmpty, let image = NSImage(contentsOf: URL(fileURLWithPath: path)) else { return false }
+    let board = NSPasteboard.general
+    board.clearContents()
+    return board.writeObjects([image])
   }
 
   /// The Mac's share menu for the file at [path], shown from the middle of the window.

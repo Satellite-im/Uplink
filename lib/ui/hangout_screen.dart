@@ -87,6 +87,7 @@ import '../stickers.dart' show stickerName;
 import '../mentions.dart';
 import '../me/cosmetics.dart' show Cosmetics;
 import '../me/me.dart' show Me;
+import '../friends/buddies.dart' show Buddies;
 import '../me/pictures.dart';
 import 'cosmetics_ui.dart' show DressedFace;
 import 'name_tags.dart' show NameTag, nameplateStyle;
@@ -2825,12 +2826,14 @@ class _SpacePictureState extends State<SpacePicture> {
     super.initState();
     ProfilePictures.instance.addListener(_changed);
     Me.instance.addListener(_changed);
+    Buddies.instance.addListener(_changed);
   }
 
   @override
   void dispose() {
     ProfilePictures.instance.removeListener(_changed);
     Me.instance.removeListener(_changed);
+    Buddies.instance.removeListener(_changed);
     super.dispose();
   }
 
@@ -2839,7 +2842,8 @@ class _SpacePictureState extends State<SpacePicture> {
   }
 
   /// Their picture as it is kept on this device (your own for you), or null; one they say they have that is not
-  /// kept yet is asked of them, once for the room.
+  /// kept yet is asked of them, once for the room. A friend's not kept here (away, or not come yet) is theirs as they
+  /// sent it, as the circle's members list draws it: until 2026-12-03 a friend who was away was their initial.
   String? _picture() {
     final room = widget.room, id = widget.id;
     if (id == room.me) return Me.instance.pictureSharp;
@@ -2853,7 +2857,9 @@ class _SpacePictureState extends State<SpacePicture> {
         if (p == null) _asked[room.channel.room]?.remove(id);
       }));
     }
-    return kept;
+    if (kept != null) return kept;
+    final friend = Buddies.instance.byId(id)?.picture ?? '';
+    return friend.isEmpty ? null : friend;
   }
 
   @override
@@ -3197,13 +3203,14 @@ class SpaceComposerState extends State<SpaceComposer> {
   }
 
   /// The +: files and pictures where they may go, and a poll (Matt, 2026-11-19: "add Polls as a default feature")
-  /// where this device may write; a choice between them where both may. Null where neither.
+  /// where this device may write; a choice between them where both may. Null where neither. An iPhone or iPad picks
+  /// pictures from Photos alone ([FilePlatform.canPickPictures]), so it offers Photos.
   VoidCallback? _plusAction(bool files, {bool polls = true}) {
     polls = polls && widget.room.mayWrite && _picked.isEmpty;
     if (!files && !polls) return null;
     if (!polls) return _attach;
     return () => showChoices(context, choices: [
-          if (files) Choice('Photos and files', Lucide.imagePlus, () => unawaited(_attach())),
+          if (files) Choice(FilePlatform.canPick ? 'Photos and files'.t : 'Photos'.t, Lucide.imagePlus, () => unawaited(_attach())),
           Choice('Poll', LucideMore.chartColumn, () => push(context, (_) => NewPollScreen(room: widget.room))),
         ]);
   }
@@ -3212,12 +3219,12 @@ class SpaceComposerState extends State<SpaceComposer> {
   /// copied into the app's folder first, as a Files space's are). They wait over the box to go with the next message,
   /// up to the most one takes ([HangoutMessage.mostFiles]).
   Future<void> _attach() async {
-    if (!FilePlatform.canPick) {
+    if (!FilePlatform.canPickPictures) {
       toast(context, 'Files can\'t be chosen on this device yet.');
       return;
     }
     try {
-      final picked = await FilePlatform.pick();
+      final picked = await FilePlatform.pick(most: HangoutMessage.mostFiles - _picked.length);
       if (!mounted || picked.isEmpty) return;
       setState(() => _picked.addAll(picked.take(HangoutMessage.mostFiles - _picked.length)));
       if (picked.length + _picked.length > HangoutMessage.mostFiles) toast(context, 'Up to ${HangoutMessage.mostFiles} files go with one message.');
@@ -3307,7 +3314,7 @@ class SpaceComposerState extends State<SpaceComposer> {
         final buttons = composerButtons(
           t,
           hasSomething: _text.text.isNotEmpty || _picked.isNotEmpty,
-          onAttach: _editing != null ? null : _plusAction(attach && FilePlatform.canPick && _picked.length < HangoutMessage.mostFiles, polls: !waiting && widget.thread == null),
+          onAttach: _editing != null ? null : _plusAction(attach && FilePlatform.canPickPictures && _picked.length < HangoutMessage.mostFiles, polls: !waiting && widget.thread == null),
           onSticker: _picked.isEmpty && !waiting && _editing == null ? _sticker : null,
           onRecord: attach && Sms.canRecordVoice && _picked.isEmpty && !waiting && _editing == null ? _record : null,
           // An edit is saved whenever, slow mode or not: it is no new message.

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Uplink — One-pager, December 2026</title>
+<!-- Uplink on one US Letter page, for the data room beside deck.html (same facts, same choices: terms unannounced,
+     milestones without user counts, no team, the model as in the app). render.cjs prints it to pdf/. -->
+<link rel="stylesheet" href="style.css">
+<style>
+  @page { size: 816px 1056px; margin: 0; }
+  .page { position: relative; width: 816px; height: 1056px; overflow: hidden; padding: 40px 48px 36px; background: var(--bg); }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .head img { height: 40px; width: auto; }
+  h1 { font-size: 40px; margin: 8px 0 12px; }
+  .two { display: flex; gap: 14px; }
+  .two > * { flex: 1; min-width: 0; }
+  .box { padding: 16px 18px; }
+  .box .label { margin-bottom: 10px; font-size: 11px; }
+  .checks li { font-size: 12px; margin-bottom: 5px; line-height: 1.45; }
+  .checks li::before { width: 14px; height: 14px; top: 2px; }
+  .sm { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+  .stats { display: flex; gap: 10px; }
+  .stats .card { flex: 1; padding: 12px 14px; }
+  .big { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 26px; line-height: 1; text-transform: uppercase; margin: 0 0 6px; }
+  .gap { height: 12px; }
+</style>
+</head>
+<body>
+<section class="page">
+  <div class="stars" style="opacity:.3;"></div>
+  <div style="position:relative;">
+    <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Company overview &nbsp;·&nbsp; December 2026 &nbsp;·&nbsp; Confidential</span></div>
+    <div class="rule"></div>
+    <p class="label">Uplink &nbsp;/&nbsp; Seed round</p>
+    <h1>Everything you say,<br><span class="em">sealed end to end.</span></h1>
+    <p class="lede" style="font-size:14.5px; margin-bottom:18px;">Uplink is one private app for chats, circles, calls, files and payments, with everything sealed on your own device before it leaves it. It puts every chat app beside your texts, gives communities their own spaces and drives, and lets people share a data room or send coins in the conversation. The server can't read any of it.</p>
+
+
+    <div class="two">
+      <div class="card box">
+        <p class="label">What it does</p>
+        <ul class="checks">
+          <li>One inbox: WhatsApp, Telegram, Signal, Discord and texts</li>
+          <li>Circles with roles and spaces, blended up to eight at once</li>
+          <li>Voice and video calls, live captions, multi-track recording</li>
+          <li>Shared drives up to tens of gigabytes a file, folder sync</li>
+          <li>Deal rooms: data rooms shared by a link that carries the key</li>
+          <li>Pay in chat: SOL, ETH and USDC, from the user's own wallet</li>
+        </ul>
+      </div>
+      <div class="card box">
+        <p class="label">Why it wins</p>
+        <ul class="checks">
+          <li>Sealed on the device, and chats with friends have forward secrecy</li>
+          <li>No account needed; the phone number stays on the phone</li>
+          <li>Open source app and relay; anyone can run a relay</li>
+          <li>Community relays earn Stardust, growing the network</li>
+          <li>Never custodial: Uplink never holds keys or coins</li>
+          <li>A plugin marketplace adds features without bloat</li>
+        </ul>
+      </div>
+    </div>
+    <div class="gap"></div>
+
+    <p class="label" style="font-size:11px; margin-bottom:10px;">Where it stands</p>
+    <div class="stats">
+      <div class="card"><p class="big">5</p><p class="sm">platforms live, with iOS's App Store listing ready</p></div>
+      <div class="card"><p class="big">28</p><p class="sm">languages, every screen translated</p></div>
+      <div class="card"><p class="big">0.13</p><p class="sm">in public alpha, released often</p></div>
+      <div class="card"><p class="big">Open</p><p class="sm">source, with self-hosting guides</p></div>
+    </div>
+    <div class="gap"></div>
+
+    <div class="two">
+      <div class="card box">
+        <p class="label">Business model</p>
+        <p class="sm">Free to talk. Stardust, Uplink's in-app currency, already runs the shop (nameplates, effects, packs) and is earned today. Next: selling Stardust and paid plugins, then paid tiers for deal rooms, bigger drives and teams. Pricing to be announced.</p>
+      </div>
+      <div class="card box">
+        <p class="label">The raise</p>
+        <p class="sm" style="margin-bottom:12px;">Raising our seed round to take Uplink from alpha to a full launch on every platform: product and engineering, the relay network, and growth. Terms on request.</p>
+        <span class="btn" style="padding:7px 14px;"><span style="font-size:12px;">satellite.im</span></span>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

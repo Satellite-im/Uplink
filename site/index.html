@@ -1462,5 +1462,6 @@
     else { const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '900px' }); for (const s of stages) near.observe(s); }
   }
 </script>
+<script src="/stats.js" defer></script>
 </body>
 </html>

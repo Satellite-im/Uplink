@@ -1,0 +1,72 @@
+UPLINK
+
+NEW IN UPLINK
+Private deals. Open relays. Coins in the chat.
+
+Three new things for people who send decks, run infrastructure and move money. Each is sealed end to end, and each is in the app now.
+
+
+01 / DEAL ROOM
+Your data room, sealed end to end.
+
+Send a deck or a data room as a link, not a DocSend or Drive one. Anyone opens it in a browser with nothing to install, and the key is in the link itself, so the server holding the files can't read them.
+
+* Open for a day, a week, a month, or until you turn it off
+* Viewers give their name first, and it's drawn across every file
+* See who opened what, and when
+
+How shared files work: https://satellite.im/docs/files/
+
+
+02 / COMMUNITY RELAYS
+Relays that pay you back.
+
+Run a relay on your own server and it earns Stardust, Uplink's in-app currency: 20 a day for staying up, and more for every 10 MB it carries, up to 200 a day. A relay passes sealed messages. It sees which devices talk, never what they say.
+
+* One small open-source program, with Docker Compose or systemd
+* Claim it in Settings > Routes > Relay server
+* Paid each morning for the day before
+
+Run your own relay: https://satellite.im/docs/self-hosting/
+
+
+03 / PAY IN CHAT
+Send coins in the conversation.
+
+Add the Wallet plugin and send or ask for coins in a chat, from a wallet you already have. Uplink never holds your keys or your coins: your wallet shows every transfer, and sends it only if you approve.
+
+* SOL and USDC on Solana
+* ETH and USDC on Ethereum and on Base, MON and USDC on Monad
+* MetaMask, Phantom, Rainbow, or any wallet that speaks WalletConnect
+* Ask for an amount, and your friend pays it with a press
+
+Adding a plugin: https://satellite.im/docs/plugins/
+
+
+OUR DATA ROOM
+See it for yourself. Our own data room is shared the same way: the pitch deck, a one-pager, and how Uplink works and what it protects. Open it in your browser, sealed end to end.
+
+Open our data room: DEAL_ROOM_LINK
+
+
+WANT A WALKTHROUGH?
+Reply to this email and we'll show you the deal room, or help you set up a relay.
+
+
+GET UPLINK
+Free, on your Android phone and your Mac, PC or Linux computer. Or open it in a browser, with nothing to install.
+
+Download: https://satellite.im/#get
+Open in browser: https://satellite.im/app/
+
+Uplink is in alpha: it's released often and things still change. Join the alpha testers and tell us what breaks: https://satellite.im/docs/alpha/
+
+
+satellite.im: https://satellite.im/
+Docs and help: https://satellite.im/docs/
+Source on GitHub: https://github.com/Satellite-im/Uplink
+
+You're getting this because you asked to hear what's next for Uplink.
+Unsubscribe: {{UnsubscribeURL}}
+
+{{SenderInfo}}

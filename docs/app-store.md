@@ -41,13 +41,14 @@ Each with the guideline it would fail. The Settings sections and built-in plugin
 | Spotify DJ | plugin `spotify` | Spotify's sound captured and played to a call, which Spotify's terms forbid (5.2.3). |
 | Codes, Kinds, Spam, Strangers, Cleaner, Quiet hours | plugins `codes`, `kinds`, `spam`, `strangers`, `cleaner`, `quiet` | They work on texts, which this build has none of: listed, they would be features that do nothing (2.1, 4.2). The Marketplace features Translate, Watch together and Record call instead. |
 | Human check | plugin `humancheck` | Sent from the person's account on another network, which this build has none of. |
-| Updates | Settings › Updates, What's new | The app downloading and installing itself; the App Store updates an App Store app (2.5.2, 2.4.5). |
+| Updates | Settings › Updates, What's new, the update card over the conversations, the look for a newer version as the app opens and as each page does, every update call (lib/sms.dart, lib/main.dart, lib/ui/conversations.dart) | The app downloading and installing itself; the App Store updates an App Store app (2.5.2, 2.4.5). |
 | Developer mode, the app's API, Admin | Settings: developer, api, admin; lib/app_state.dart, lib/api | A hidden switch (2.3.1) that turns on scripts driving the app (2.5.2) and handing out Stardust. |
 | Resource packs | lib/packs/resource_pack.dart | Drawn from a game's own pictures: someone else's work (5.2.1). The looks are drawn in plain stone. |
 | curl sync | lib/inbox/curl_sync.dart | Fetches and shares other apps' sign-ins. |
 | The Alpha pack's gift sheet ("Thanks for testing Uplink early") | lib/ui/pack_gift.dart | Reads as a test version (2.2). The pack is worn all the same. |
 | Linked accounts that are "Coming soon", or that the relay can't sign in to yet; the Address (0x…) row; the texts' Encryption key | lib/ui/me.dart, lib/ui/account_screens.dart | Placeholders and features that don't work (2.1); an 0x address reads as a crypto wallet's (3.1.5). |
 | The iPhone as a computer paired with an Android phone | lib/main.dart | Needs an Android phone (2.3.10); the iPhone is always a device of its own. |
+| Signing in by scanning a code with a phone (the sign-in screen's Phone tab) | lib/ui/account_screens.dart | Only Uplink on an Android phone scans the code (2.3.10), and the screen said so. Username and password, or the recovery words, sign in. |
 
 ## What it adds
 
@@ -62,6 +63,12 @@ Each with the guideline it would fail. The Settings sections and built-in plugin
 - **The conversation settings on a device of its own** no longer speak of a phone or texts: no "Number copied", no
   "on this computer", no Encryption row about the phone's keys (a friend's messages are always sealed), and no "as a
   text only where it can't". Every iPhone and computer that isn't paired with a phone.
+- **Settings › Me** has no Number row or encrypted texts' key, and "Remove everything about me" speaks of this device
+  and no number. Settings › Appearance's Bubbles no longer calls Uplink's colour Ghost Keyboard's anywhere but on the
+  Android phone.
+- **Photos on an iPhone or iPad**: a circle's + offers Photos beside Poll, and a friend's + offers Photos (Photos'
+  own picker, no library permission); each goes under its own name, never the copy's. A friend's own picture is their
+  face in conversations, in a circle when they are away, and in a call's bar, list and person sheet.
 - **Settings › About** on the iPhone in this build, with Privacy policy and Terms of use (5.1.1(i)), and no "What's
   new" or version tapping.
 - **ios/Runner/PrivacyInfo.xcprivacy**, the privacy manifest, in the Runner target's Resources.
@@ -70,6 +77,14 @@ Each with the guideline it would fail. The Settings sections and built-in plugin
   iPhone from building at all.
 
 ## App Store Connect
+
+The app is **Uplink Messenger** (Apple ID 6842636103, SKU uplink-ios), made 2026-12-03 for the bundle id
+com.infamousvague.ghostmessaging, which was registered then with Push Notifications. "Uplink" was taken; the name
+under the icon stays Uplink (CFBundleDisplayName). Filled in from the listing below: the subtitle, the promotional
+text, the description, the keywords, the support URL (gogho.st/docs/) and marketing URL (gogho.st), the categories,
+and the screenshots: six for iPhone in the required 6.1"/6.3" slot (1206x2622, build/app-store-shots/iphone-6.3,
+scaled from the 6.9" originals; Apple scales them to every other iPhone) and three for iPad 13". Nothing has been added
+for review.
 
 **App Privacy**, as the manifest says:
 - No tracking.
@@ -83,6 +98,41 @@ messages and calls, add the review friend account `@<a username Matt makes>`, wh
 on two devices. Report is on a long press of any message and on a person's card; Block is in the conversation's
 settings (the gear at the top of a chat), on a person's card, and on a friend held in Contacts; Delete your account is
 in Settings › Me › Account; the terms are agreed to at sign-up.
+
+## The listing (a draft for Matt)
+
+Only what this build has: no other networks, texts, Stardust, the wallet or updates, and no other phone platform named
+(2.3.10). The soundboard is not featured. Nor is folder sync, which runs on computers only, or sending any kind of
+file: an iPhone or iPad picks from Photos (lib/files/file_platform.dart `canPickPictures`).
+
+- **Name:** Uplink Messenger ("Uplink" is taken in the App Store)
+- **Subtitle** (30): Private chats, calls & circles
+- **Promotional text** (170): Messages, photos and calls, sealed end to end. Start a circle for your people, and
+  record a call with every voice on its own track.
+- **Keywords** (100): messenger,encrypted,private,chat,voice,video,calls,group,circles,files,sync,secure,friends
+- **Category:** Social Networking (secondary: Productivity)
+- **Description:**
+
+  > Uplink is a messenger for the people you actually talk to. Everything you send is sealed end to end, so only the
+  > people in the conversation can read it.
+  >
+  > PHOTOS AND FILES
+  > Send photos to a friend, sealed like your messages, and open the files your circle shares.
+  >
+  > CALLS, RECORDED YOUR WAY
+  > Voice and video calls, one to one or with the whole circle. Share your screen, turn on live captions, and record a
+  > call with every voice on its own track. Scribe writes up what was said.
+  >
+  > CIRCLES
+  > A circle is a home for a group: chat, files, polls and voice rooms, side by side. Invite people with a link.
+  >
+  > YOURS
+  > Sign up with just a username. No phone number, no contacts uploaded. Pick a look and a font, wear an avatar frame,
+  > and set a status for your friends.
+  >
+  > SAFE BY DESIGN
+  > Report any message or person with a long press, block in one step, and delete your account from Settings at any
+  > time.
 
 ## What is left to decide or do
 
@@ -109,4 +159,14 @@ These need Matt; none is done.
 9. **Push notifications** need nothing: Runner.entitlements says `aps-environment: development`, Xcode's App Store
    export signs it for production, and the app reads which from its profile and tells the relay
    (ios/Runner/DeskChannels.swift, relay/lib/pushes.dart). Worth one check on a TestFlight install.
-10. **Screenshots and the listing** for iPhone 6.9" and iPad 13", which must show only what this build has.
+10. **Screenshots and the listing** for iPhone 6.9" and iPad 13", which must show only what this build has. Taken
+    2026-12-03 from the store build on Simulators against a relay on this Mac, with three made-up accounts (alex,
+    jordan, maya) and a circle (Lake Crew): build/app-store-shots/iphone (1320x2868: a chat, a circle with a poll, a
+    voice room, the Lamplight look, the profile card, the circle with its voice room, the conversations) and
+    build/app-store-shots/ipad (2064x2752: the circle with a poll, the voice room with its chat, the Mist look). The
+    pictures are emoji; nothing from Apple's sample photos. Uploaded; see App Store Connect above.
+11. **The rest of App Store Connect**, each an answer for Matt: the copyright line; Content Rights (no one else's
+    content); the age rating questionnaire (Messaging and Chat, User-Generated Content); App Privacy (as above);
+    Pricing and Availability (free, and which countries: China mainland asks for a Security Assessment and an AIGC
+    declaration, so leaving it out is simplest); App Review's contact details and a sign-in account, since it says
+    sign-in is required; and a build, uploaded from `tool/build-ios-store.sh` with Xcode or Transporter.

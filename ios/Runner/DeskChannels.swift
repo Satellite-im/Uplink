@@ -173,7 +173,12 @@ final class DeskChannels: NSObject, FlutterStreamHandler, NetServiceBrowserDeleg
       group.enter()
       r.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
         defer { group.leave() }
-        guard let url, let to = try? DeskVideo.place(named: "picked-\(UUID().uuidString)-\(url.lastPathComponent)") else { return }
+        // Each copy in a folder of its own, under the picture's own name: the name it goes up with, which a message
+        // and a chat's preview show ("IMG_0412.jpeg", never "picked-<UUID>-IMG_0412.jpeg").
+        guard let url, let into = try? DeskVideo.place(named: "picked-\(UUID().uuidString)"),
+              (try? FileManager.default.createDirectory(at: into, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])) != nil
+        else { return }
+        let to = into.appendingPathComponent(url.lastPathComponent)
         if (try? FileManager.default.copyItem(at: url, to: to)) != nil { paths[i] = to.path }
       }
     }

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../notes_to_self.dart';
 import '../account/account.dart' show Account;
 import '../app_state.dart';
 import '../net/carrier.dart';
@@ -632,6 +633,22 @@ class Friends extends ChangeNotifier {
     // And for this account's other devices: one closed when it came, or whose copy the relay gave to another. Said to
     // be news (`n`): it has just come, so it is unread there whatever its time says.
     unawaited(_copy(address, e.id, words, e.at, out: false, fresh: true));
+  }
+
+  /// Words (or a card of files) written in Notes to self (lib/notes_to_self.dart): kept here as yours, and on to this
+  /// account's other devices as every message with a friend by username is ([_copy]), without the internet too, where
+  /// they go once it is back (the history and the catching up a device asks for). False before the friends are started.
+  Future<bool> _note(String words) async {
+    if (!_started) return false;
+    final envelope = Envelope(kind: 'text', body: {'t': words});
+    final row = await _port.storeOut(notesAddress, words, at: envelope.at);
+    await _port.rowState(row, 'delivered');
+    // Its copy passed back by another device is this one, kept already.
+    _seen.add(envelope.id);
+    if (_seen.length > keepSeen) _seen.removeRange(0, _seen.length - keepSeen);
+    _app?.set('friends_in', _seen.join(','));
+    unawaited(_copy(notesAddress, envelope.id, words, envelope.at, out: true));
+    return true;
   }
 
   // --- this account's other devices -------------------------------------------------------------------------------------
@@ -1376,6 +1393,8 @@ class Friends extends ChangeNotifier {
   /// caller sends them as a text.
   Future<bool> sendText(String address, String words) async {
     lastRefusal = null;
+    // Notes to self (GMFB-88): kept, and copied to this account's other devices; sent to nobody.
+    if (isNotes(address)) return _note(words);
     if (!_started || !isFriend(address) || !_port.internet) return false;
     // To the install the friend's record names, by its id: never whoever else the routes hold under that address.
     final peer = _peerFor(address);

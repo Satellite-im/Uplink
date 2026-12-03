@@ -581,6 +581,7 @@ open class MainActivity : FlutterActivity() {
                 "keepFile" -> bg { keepFile(Uri.parse(call.argument<String>("uri")!!)) }
                 "saveFile" -> saveFile(result, File(call.argument<String>("path")!!), call.argument<String>("name") ?: "file", call.argument<String>("mime") ?: "application/octet-stream")
                 "shareFile" -> bg { shareFile(File(call.argument<String>("path")!!), call.argument<String>("name"), call.argument<String>("mime")); null }
+                "copyPicture" -> bg { copyPicture(File(call.argument<String>("path")!!), call.argument<String>("name")) }
                 "sharedFiles" -> { result.success(pendingShared ?: emptyList<String>()); pendingShared = null }
                 // What files shared in are, read before any is copied, so the "Add … to" sheet can name them (Matt,
                 // 2026-11-17: "Finish the missing pieces that went unfinished"): copying waits for a space to be chosen.
@@ -1205,6 +1206,19 @@ open class MainActivity : FlutterActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         runOnUiThread { try { startActivity(Intent.createChooser(i, name ?: "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { DevLog.add(this, "files", "share: ${e.message}") } }
+    }
+
+    /**
+     * The picture in [file] put on the clipboard, to paste into another app (GMFB-92): as a copy the app's own provider
+     * serves, which goes with the other shared copies after an hour.
+     */
+    private fun copyPicture(file: File, name: String?): Boolean {
+        val shown = File(MmsFileProvider.dir(this), "share-${System.nanoTime()}-${cleanFileName(name ?: file.name)}")
+        file.copyTo(shown, overwrite = true)
+        val clip = getSystemService(android.content.ClipboardManager::class.java) ?: return false
+        val data = android.content.ClipData.newUri(contentResolver, name ?: "Picture", MmsFileProvider.uriFor(this, shown))
+        runOnUiThread { clip.setPrimaryClip(data) }
+        return true
     }
 
     /** Android's chooser for pictures, or with [any] for any files, several at once; answered in PICK_REQUEST. */

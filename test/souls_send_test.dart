@@ -12,6 +12,7 @@ import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/net/packet.dart' show Envelope;
 import 'package:ghost_messaging/sms.dart' show Person;
 import 'package:ghost_messaging/souls/souls_send.dart';
+import 'package:ghost_messaging/store_build.dart';
 import 'package:ghost_messaging/ui/common.dart' show IconTap;
 import 'package:ghost_messaging/ui/souls_send.dart';
 import 'package:ghost_messaging/ui/thread.dart';
@@ -467,6 +468,23 @@ void main() {
       await tester.tap(find.text('Send stardust'));
       await settle(tester);
       expect(find.byType(SendSoulsScreen), findsOneWidget);
+    });
+
+    // The App Store build has no Stardust (lib/store_build.dart). Its + holds only pictures and files, and where the
+    // device chooses neither (an iPhone or iPad, a device of its own) there is no + at all, not an empty sheet.
+    testWidgets('in the App Store build the + to a friend has no Send stardust', (tester) async {
+      final sheet = await loadSheet(tester);
+      addTearDown(() => StoreBuild.testAs(null));
+      StoreBuild.testAs(true);
+      messages = [message(1, 'Hello')];
+      await pumpScreen(tester, sheet, const ThreadScreen(thread: 53, people: [Person(address: '@maya', name: 'Maya')]), AppState());
+      await settle(tester);
+      final plus = tester.widget<IconTap>(find.byKey(const ValueKey('composer-plus')));
+      expect(plus.onPressed, isNotNull, reason: 'this Mac chooses files');
+      plus.onPressed!();
+      await settle(tester);
+      expect(find.text('Send stardust'), findsNothing);
+      expect(find.text('Files'), findsOneWidget);
     });
 
     testWidgets('someone who is no friend by username: the same words are a message, and there is nothing to send souls from', (tester) async {

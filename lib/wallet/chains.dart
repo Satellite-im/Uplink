@@ -15,13 +15,28 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/digests/keccak.dart';
 
+import 'solana.dart';
+
+/// How a chain works: Ethereum's way (addresses "0x…", eth_sendTransaction) or Solana's (lib/wallet/solana.dart).
+enum ChainKind { evm, solana }
+
 /// A chain coins can be sent on: its number (EIP-155), what it and its coin are called, where it is read
 /// ([rpc], tried in order), and where a person can look a transfer up.
 @immutable
 class WalletChain {
-  const WalletChain._({required this.id, required this.name, required this.coin, required this.symbol, required this.rpc, required this.explorer, required this.explorerName, required this.deep, this.limitIsCharged = false});
+  const WalletChain._({required this.id, required this.name, required this.coin, required this.symbol, required this.rpc, required this.explorer, required this.explorerName, required this.deep, this.limitIsCharged = false, this.kind = ChainKind.evm, this.reference = ''});
 
+  /// Its number: EIP-155's on Ethereum's chains; on Solana, which has none, the app's own (101, as wallets long called
+  /// its main network).
   final int id;
+
+  /// Ethereum's way or Solana's.
+  final ChainKind kind;
+
+  /// Solana's name for the network in CAIP-2 (its genesis hash, cut); '' on Ethereum's chains.
+  final String reference;
+
+  bool get isSolana => kind == ChainKind.solana;
 
   /// "Ethereum", "Monad".
   final String name;
@@ -56,7 +71,16 @@ class WalletChain {
   static const places = 18;
 
   /// The chain as WalletConnect and CAIP-2 name it: "eip155:1".
-  String get caip => 'eip155:$id';
+  String get caip => isSolana ? 'solana:$reference' : 'eip155:$id';
+
+  /// [text] as an address on this chain, where it is one: checksummed on Ethereum's, base58 for 32 bytes on Solana.
+  String? tidyAddress(String text) => isSolana ? SolAddress.tidy(text) : EthAddress.tidy(text);
+
+  /// [text] as a transfer's id on this chain: a hash on Ethereum's, a signature on Solana; null where it is not one.
+  String? tidyTx(String text) => isSolana ? SolAddress.signature(text) : EthAddress.hash(text);
+
+  /// Whether coins sent to [address] could ever be spent: not the address nobody holds.
+  bool spendable(String address) => !sameAddress(address, isSolana ? SolAddress.system : EthAddress.zero);
 
   /// Where [hash] can be looked up.
   String txPage(String hash) => '$explorer/tx/$hash';
@@ -86,8 +110,37 @@ class WalletChain {
     limitIsCharged: true,
   );
 
+  /// Base, Coinbase's network on Ethereum (chain 8453; docs.base.org, Network information): ETH and USDC for fees of a
+  /// cent or less. A block every two seconds; five standing on one is about ten seconds, past where its sequencer has
+  /// ever taken one back.
+  static const base = WalletChain._(
+    id: 8453,
+    name: 'Base',
+    coin: 'Ether',
+    symbol: 'ETH',
+    rpc: ['https://mainnet.base.org', 'https://base-rpc.publicnode.com', 'https://base.drpc.org'],
+    explorer: 'https://basescan.org',
+    explorerName: 'Basescan',
+    deep: 5,
+  );
+
+  /// Solana's main network (CAIP-2 `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`): SOL and USDC, fees of a fraction of a
+  /// cent. A transfer is final once the network has finalized its block, about thirteen seconds; [deep] is not used.
+  static const solana = WalletChain._(
+    id: 101,
+    name: 'Solana',
+    coin: 'Sol',
+    symbol: 'SOL',
+    rpc: ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com'],
+    explorer: 'https://solscan.io',
+    explorerName: 'Solscan',
+    deep: 0,
+    kind: ChainKind.solana,
+    reference: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+  );
+
   /// Every chain the plugin sends on, in the order they are offered.
-  static const all = [ethereum, monad];
+  static const all = [ethereum, monad, base, solana];
 
   static WalletChain? of(int id) {
     for (final c in all) {
@@ -98,6 +151,9 @@ class WalletChain {
 
   /// The chain `eip155:<id>` names, where it is one of [all].
   static WalletChain? ofCaip(String caip) {
+    for (final c in all) {
+      if (c.isSolana && c.caip == caip) return c;
+    }
     final m = _caip.firstMatch(caip);
     return m == null ? null : of(int.parse(m.group(1)!));
   }
@@ -131,7 +187,7 @@ class WalletAsset {
   /// How many decimal places its smallest unit has.
   final int places;
 
-  /// The token's contract, checksummed; null for the chain's own coin.
+  /// The token's contract, checksummed (on Solana its mint); null for the chain's own coin.
   final String? contract;
 
   bool get native => contract == null;
@@ -150,8 +206,20 @@ class WalletAsset {
   static const mon = WalletAsset._(chain: WalletChain.monad, symbol: 'MON', name: 'Monad', places: 18);
   static const usdcMonad = WalletAsset._(chain: WalletChain.monad, symbol: 'USDC', name: 'USD Coin', places: 6, contract: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603');
 
+  /// ETH on Base is Ether, but not the Ether on Ethereum: as with USDC, each stays on the network it was sent on.
+  static const ethBase = WalletAsset._(chain: WalletChain.base, symbol: 'ETH', name: 'Ether', places: 18);
+
+  /// Circle's own USDC on Base (developers.circle.com, USDC contract addresses), 6 places.
+  static const usdcBase = WalletAsset._(chain: WalletChain.base, symbol: 'USDC', name: 'USD Coin', places: 6, contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
+
+  /// SOL, 9 places (lamports).
+  static const sol = WalletAsset._(chain: WalletChain.solana, symbol: 'SOL', name: 'Sol', places: 9);
+
+  /// Circle's own USDC on Solana, by its mint (developers.circle.com, USDC contract addresses), 6 places.
+  static const usdcSolana = WalletAsset._(chain: WalletChain.solana, symbol: 'USDC', name: 'USD Coin', places: 6, contract: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+
   /// Everything that can be sent, grouped by network in the order the networks are offered.
-  static const all = [eth, usdcEthereum, mon, usdcMonad];
+  static const all = [eth, usdcEthereum, mon, usdcMonad, ethBase, usdcBase, sol, usdcSolana];
 
   /// What can be sent on [chain]: its own coin first.
   static List<WalletAsset> on(WalletChain chain) => [for (final a in all) if (a.chain == chain) a];
@@ -162,7 +230,7 @@ class WalletAsset {
   /// The token at [contract] on chain [chainId], where it is one this app sends; null for any other.
   static WalletAsset? token(int chainId, String contract) {
     for (final a in all) {
-      if (!a.native && a.chain.id == chainId && EthAddress.same(a.contract!, contract)) return a;
+      if (!a.native && a.chain.id == chainId && sameAddress(a.contract!, contract)) return a;
     }
     return null;
   }
@@ -270,6 +338,13 @@ abstract final class EthAddress {
     return _hash.hasMatch(s) ? s : null;
   }
 }
+
+/// Whether the two are one address: on Ethereum's chains however each is capitalised, on Solana exactly (base58's
+/// capitals are part of it).
+bool sameAddress(String a, String b) => a.startsWith('0x') && b.startsWith('0x') ? EthAddress.same(a, b) : a == b;
+
+/// "0x5290…C8d2", "5Q54…e4j1": enough of both ends to tell one from another at a glance.
+String shortAddress(String address) => address.startsWith('0x') ? EthAddress.short(address) : (address.length < 12 ? address : '${address.substring(0, 4)}…${address.substring(address.length - 4)}');
 
 /// Keccak-256, which Ethereum's addresses and checksums are made with (not the SHA-3 the standard became).
 Uint8List keccak256(List<int> bytes) => KeccakDigest(256).process(Uint8List.fromList(bytes));

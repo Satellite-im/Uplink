@@ -141,8 +141,12 @@ void main() {
       expect((await send(body)).$1, 200);
     }
     final (status, answer) = await send(body);
-    expect(status, 429);
-    expect(answer['error'], contains('a lot of feedback'));
+    if (Feedback.limited) {
+      expect(status, 429);
+      expect(answer['error'], contains('a lot of feedback'));
+    } else {
+      expect(status, 200, reason: 'the limits are off for now');
+    }
     expect((await send(body, by: sam)).$1, 200, reason: 'another sender is not held');
 
     pageStatus = 400;
@@ -197,7 +201,7 @@ void main() {
     for (var i = 0; i < Feedback.perAddressAnHour; i++) {
       if (await raw(_Sender(10 + i).signed(const []), length: 1) == 429) refused++;
     }
-    expect(refused, Feedback.bodiesInFlight + 2, reason: 'the bodies read above were this address\'s too');
+    expect(refused, Feedback.limited ? Feedback.bodiesInFlight + 2 : 0, reason: 'the bodies read above were this address\'s too');
   });
 
   test('a screenshot\'s name can\'t add a line to the form sent on', () async {
