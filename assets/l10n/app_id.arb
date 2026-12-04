@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Sebelumnya",
   "wc52bb2d7": "Panggilan terbaru",
   "wc52dee0b": "Lingkaran baru",
-  "wc56b7a50": "Saat pesan berisi tautan ditampilkan, ponsel ini menanyakan kepada situs apa tautan itu, hanya dengan memberikan tautannya. Jawabannya disimpan selama aplikasi terbuka.",
   "wc5968038": "Disegel di perangkat ini dengan kunci peninjau: tidak ada orang lain, termasuk relay, yang dapat membukanya. Orang tersebut tidak diberi tahu siapa yang melaporkannya.",
   "wc5bec0a2": "Dokumen Word",
   "wc5d369a9": "Tambahkan lingkaran",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Hapus pengelompokan",
   "wbd517982": "Ruang dalam pengelompokan yang sama dicantumkan bersama. Biarkan kosong agar tidak ada.",
   "wca7878a9": "Seret ruang ke bawahnya",
-  "wf1238675": "Ruangnya tetap ada, tanpa pengelompokan"
+  "wf1238675": "Ruangnya tetap ada, tanpa pengelompokan",
+  "w662abd36": "Samarkan alamat IP saya",
+  "w8b74f0a0": "Disamarkan",
+  "wc12ee32f": "Tidak disamarkan",
+  "w0aa29f26": "Alamat IP Anda disamarkan",
+  "w9e0e2866": "Alamat IP Anda tidak lagi disamarkan",
+  "w1fe32a73": "Matikan penyamaran",
+  "w47077c9a": "Panggilan dan tautan langsung dengan teman juga melewati relay, jadi tidak ada orang yang Anda ajak bicara yang tahu alamat jaringan perangkat Anda. Panggilan mungkin butuh waktu sedikit lebih lama untuk tersambung.",
+  "we78bff02": "Siapa pun yang bukan teman Anda tidak pernah tahu alamat itu, dan pratinjau tautan selalu diambil oleh relay. Relay itu sendiri tetap melihat alamat Anda, seperti server mana pun: VPN menyembunyikannya juga dari relay.",
+  "wc1a8461f": "Saat pesan berisi tautan ditampilkan, relay Anda bertanya ke situs apa tautan itu dan mengambil gambarnya, tanpa memberinya apa pun selain tautan. Situs melihat alamat relay, tidak pernah alamat Anda. Jawabannya disimpan selama aplikasi terbuka."
 }

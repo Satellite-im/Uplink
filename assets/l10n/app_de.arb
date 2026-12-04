@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Früher",
   "wc52bb2d7": "Letzte Anrufe",
   "wc52dee0b": "Neuer Kreis",
-  "wc56b7a50": "Wenn eine Nachricht mit Link angezeigt wird, fragt dieses Handy die Website, was der Link ist, und gibt ihr nur den Link. Die Antwort wird behalten, solange die App offen ist.",
   "wc5968038": "Auf diesem Gerät mit dem Schlüssel der prüfenden Person versiegelt: Niemand sonst, auch nicht das Relay, kann es öffnen. Der Person wird nicht gesagt, wer sie gemeldet hat.",
   "wc5bec0a2": "Word-Dokument",
   "wc5d369a9": "Kreis hinzufügen",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Gruppierung entfernen",
   "wbd517982": "Räume in derselben Gruppierung werden zusammen aufgeführt. Leer lassen, um keine zu verwenden.",
   "wca7878a9": "Räume darunter ziehen",
-  "wf1238675": "Ihre Räume bleiben, ohne Gruppierung"
+  "wf1238675": "Ihre Räume bleiben, ohne Gruppierung",
+  "w662abd36": "Meine IP-Adresse verbergen",
+  "w8b74f0a0": "Verborgen",
+  "wc12ee32f": "Nicht verborgen",
+  "w0aa29f26": "Deine IP-Adresse ist verborgen",
+  "w9e0e2866": "Deine IP-Adresse ist nicht mehr verborgen",
+  "w1fe32a73": "Verbergen ausschalten",
+  "w47077c9a": "Anrufe und direkte Verbindungen mit Freunden laufen ebenfalls über das Relay, sodass niemand, mit dem du sprichst, die Netzwerkadresse deines Geräts erfährt. Anrufe brauchen eventuell einen Moment länger zum Verbinden.",
+  "we78bff02": "Wer nicht dein Freund ist, erfährt sie so oder so nie, und Linkvorschauen holt immer das Relay. Das Relay selbst sieht deine Adresse weiterhin, wie jeder Server: Ein VPN verbirgt sie auch davor.",
+  "wc1a8461f": "Wird eine Nachricht mit einem Link angezeigt, fragt dein Relay die Website, was der Link ist, und holt sein Bild, wobei es ihr nur den Link gibt. Die Website sieht die Adresse des Relays, nie deine. Ihre Antwort wird behalten, solange die App geöffnet ist."
 }

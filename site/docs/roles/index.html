@@ -102,8 +102,8 @@
 
 <h2 id="remove">Removing someone</h2>
 <p>The owner or an admin can remove someone: tap them in the members list, then <b>Remove</b>. Their app leaves the circle, and nobody in it hears them again.</p>
-<aside class="note warn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#triangle-alert"/></svg><div><b>Removing someone doesn't change the circle's key</b>
-<p>Removing someone stops their app joining the circle. But a circle's messages are sealed with a key everyone in it has, and that key doesn't change when someone leaves, so an old or altered app that kept the key could still read what's said. For anything they mustn't read, make a new circle and invite the people who should be in it.</p>
+<aside class="note info"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#info"/></svg><div><b>Removing someone gives the circle a new key</b>
+<p>A circle's messages are sealed with a key everyone in it has. When someone is removed or banned, the device of the person removing them makes the circle a new key and hands it only to the people still in it, so nothing said afterwards can be read by the one removed, even with an old or altered app. What was said before, they may have kept. A device on a version of Uplink from before 26 November 2026 can't read the circle after that until it's updated.</p>
 </div></aside>
 
     <nav class="prevnext"><a class="prev" href="/docs/spaces/"><small>Previous</small>Spaces</a><a class="next" href="/docs/open-spaces/"><small>Next</small>Open spaces</a></nav>

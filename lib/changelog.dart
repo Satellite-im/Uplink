@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.14', '2026-12-04', [
+    'Mask my IP address: turn it on in Settings › Privacy, or press "Not masked" at the top of the window on a Mac, and calls and direct links with friends go through the relay too, so nobody you talk to learns your network address.',
+    'Private link previews: the page and picture of a link in a message are fetched by Uplink\'s relay, never by your device, so whoever sent the link can\'t learn your address from it.',
+  ]),
   ReleaseNotes('0.13.13', '2026-12-04', [
     'New circle key on removal: when someone is banned or kicked from a circle, it gets a new key, so they can\'t read what is said after they leave.',
     'Rail icons: the marks in the navigation rail are round with a softer ring, and a circle\'s picture has no line round it.',

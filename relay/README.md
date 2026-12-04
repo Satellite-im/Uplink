@@ -349,6 +349,22 @@ relays, and an account signing in on another relay than the one it was made on.
 4. The relay says `{"peer":true}` and `{"peer":false}` as the other end comes and goes.
 5. `{"delete":true}` removes the channel (unpairing). `{"ping":n}` is answered `{"pong":n}`.
 
+## Link previews (`/peek`)
+
+The app's link previews are fetched here, never by the app (`lib/peek.dart`; Matt, 2026-12-04: "Close the link
+preview gap"): `GET /peek?u=<address>` answers with the page or oEmbed answer as the site gave it (its status, at most
+512 KB, text, HTML or JSON only), and `GET /peek/picture?u=<address>` with a picture (an image type that isn't SVG,
+at most 8 MB). So the site a link goes to sees the relay's address, not the reader's: fetched by the app, a link to a
+server of a stranger's own, posted where people read it, told that stranger every reader's network address.
+
+Only the public internet is fetched: an address is looked up and refused unless every address it names is public (no
+loopback, private, shared, link-local, documentation, benchmarking, multicast or reserved range, in IPv4 or IPv6, nor
+IPv4 written inside IPv6), on port 80 or 443, with no name and password in it; the connection goes to the address
+looked at, so a name can't pass and then point inward, and TLS still checks the certificate against the name.
+Redirects are followed here, four at most, each looked at the same way. Each place may ask 120 times a minute, and 32
+fetches run at once in all. Nothing is kept or logged. The app's page in a browser may read the answers (`appOrigin`).
+Caddy must pass `/peek` and `/peek/*` to the relay, as `tool/deploy-site.mjs` does for gogho.st.
+
 ## What it keeps, and what it can see
 
 `relay-data/channels.json` holds, for each pairing, the channel, the SHA-256 of its token and the day it was last

@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Prima",
   "wc52bb2d7": "Chiamate recenti",
   "wc52dee0b": "Nuova cerchia",
-  "wc56b7a50": "Quando viene mostrato un messaggio con un link, questo telefono chiede al sito cos'è il link, fornendogli il link e nient'altro. La risposta viene conservata finché l'app è aperta.",
   "wc5968038": "Sigillato su questo dispositivo con la chiave del revisore: nessun altro, relay compreso, può aprirlo. Alla persona non viene detto chi l'ha segnalata.",
   "wc5bec0a2": "Documento Word",
   "wc5d369a9": "Aggiungi una cerchia",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Rimuovi raggruppamento",
   "wbd517982": "Gli spazi dello stesso raggruppamento sono elencati insieme. Lascia vuoto per nessuno.",
   "wca7878a9": "Trascina gli spazi sotto",
-  "wf1238675": "I suoi spazi restano, senza raggruppamento"
+  "wf1238675": "I suoi spazi restano, senza raggruppamento",
+  "w662abd36": "Maschera il mio indirizzo IP",
+  "w8b74f0a0": "Mascherato",
+  "wc12ee32f": "Non mascherato",
+  "w0aa29f26": "Il tuo indirizzo IP è mascherato",
+  "w9e0e2866": "Il tuo indirizzo IP non è più mascherato",
+  "w1fe32a73": "Disattiva il mascheramento",
+  "w47077c9a": "Anche le chiamate e i collegamenti diretti con gli amici passano dal relay, così nessuno con cui parli scopre l'indirizzo di rete del tuo dispositivo. Le chiamate potrebbero metterci un po' di più a connettersi.",
+  "we78bff02": "Chi non è tuo amico non lo scopre comunque mai, e le anteprime dei link le recupera sempre il relay. Il relay stesso vede comunque il tuo indirizzo, come qualsiasi server: una VPN lo nasconde anche a lui.",
+  "wc1a8461f": "Quando viene mostrato un messaggio con un link, il tuo relay chiede al sito cos'è il link e ne recupera l'immagine, senza dargli altro che il link. Il sito vede l'indirizzo del relay, mai il tuo. La risposta viene conservata finché l'app è aperta."
 }

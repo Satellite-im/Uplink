@@ -9,6 +9,7 @@ import '../../l10n/words.dart';
 import '../../ui/nav_history.dart';
 import '../../ui/dialup/bevel.dart' show DialupColors, isBevelChrome;
 import '../../ui/feedback_screen.dart';
+import '../../ui/ip_mask.dart';
 import '../../ui/window_chrome.dart';
 import '../../ui/window_title.dart';
 
@@ -118,6 +119,9 @@ class DeskTitleBar extends StatelessWidget {
             ),
           ),
           for (final make in extras) Padding(padding: EdgeInsetsDirectional.only(start: room), child: make(context, navigator)),
+          // Whether this device's network address is masked, pressed to mask it (lib/ui/ip_mask.dart; Matt, 2026-12-04:
+          // "a bubble on mac at the topbar that says "not masked" and users click it to turn on IP masking").
+          Padding(padding: EdgeInsetsDirectional.only(start: room), child: IpMaskChip(side: 28, under: () => navigator.currentContext)),
           // Souls, with their flame, beside Share feedback (lib/ui/souls.dart; Matt, 2026-11-19).
           Padding(
             padding: EdgeInsetsDirectional.only(start: room),

@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Awali",
   "wc52bb2d7": "Simu za hivi karibuni",
   "wc52dee0b": "Duara jipya",
-  "wc56b7a50": "Ujumbe wenye kiungo unapoonyeshwa, simu hii huuliza tovuti kiungo ni nini, ikiipa kiungo na si kingine. Inachojibu huhifadhiwa programu ikiwa wazi.",
   "wc5968038": "Imefungwa kwenye kifaa hiki kwa ufunguo wa mkaguzi: hakuna mwingine, pamoja na seva ya kupitisha, anayeweza kuifungua. Mtu huyo haambiwi ni nani aliyemripoti.",
   "wc5bec0a2": "Hati ya Word",
   "wc5d369a9": "Ongeza duara",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Ondoa kikundi",
   "wbd517982": "Vyumba vya kikundi kimoja huorodheshwa pamoja. Kiache tupu ili kisiwepo.",
   "wca7878a9": "Buruta vyumba chini yake",
-  "wf1238675": "Vyumba vyake vinabaki, bila kikundi"
+  "wf1238675": "Vyumba vyake vinabaki, bila kikundi",
+  "w662abd36": "Ficha anwani yangu ya IP",
+  "w8b74f0a0": "Imefichwa",
+  "wc12ee32f": "Haijafichwa",
+  "w0aa29f26": "Anwani yako ya IP imefichwa",
+  "w9e0e2866": "Anwani yako ya IP haijafichwa tena",
+  "w1fe32a73": "Zima kuficha",
+  "w47077c9a": "Simu na viungo vya moja kwa moja na marafiki pia hupita kwenye seva ya kupitisha, hivyo hakuna unayeongea naye anayejua anwani ya mtandao ya kifaa chako. Simu zinaweza kuchukua muda kidogo zaidi kuunganishwa.",
+  "we78bff02": "Mtu ambaye si rafiki yako hajui kamwe kwa vyovyote vile, na muhtasari wa viungo huletwa daima na seva ya kupitisha. Seva ya kupitisha yenyewe bado huona anwani yako, kama seva yoyote: VPN huificha hata kwayo.",
+  "wc1a8461f": "Ujumbe wenye kiungo unapoonyeshwa, seva yako ya kupitisha huuliza tovuti kiungo ni nini na huleta picha yake, bila kuipa chochote zaidi ya kiungo. Tovuti huona anwani ya seva ya kupitisha, kamwe si yako. Jibu lake huhifadhiwa wakati programu iko wazi."
 }

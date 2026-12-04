@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Antes",
   "wc52bb2d7": "Llamadas recientes",
   "wc52dee0b": "Nuevo círculo",
-  "wc56b7a50": "Cuando se muestra un mensaje con un enlace, este teléfono pregunta al sitio qué es el enlace, dándole el enlace y nada más. Lo que responde se guarda mientras la app está abierta.",
   "wc5968038": "Sellado en este dispositivo con la clave del revisor: nadie más, ni siquiera el servidor de retransmisión, puede abrirlo. A la persona no se le dice quién la denunció.",
   "wc5bec0a2": "Documento de Word",
   "wc5d369a9": "Añadir un círculo",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Quitar agrupación",
   "wbd517982": "Los espacios de la misma agrupación aparecen juntos. Déjalo vacío para ninguna.",
   "wca7878a9": "Arrastra espacios debajo",
-  "wf1238675": "Sus espacios se quedan, sin agrupación"
+  "wf1238675": "Sus espacios se quedan, sin agrupación",
+  "w662abd36": "Ocultar mi dirección IP",
+  "w8b74f0a0": "Oculta",
+  "wc12ee32f": "No oculta",
+  "w0aa29f26": "Tu dirección IP está oculta",
+  "w9e0e2866": "Tu dirección IP ya no está oculta",
+  "w1fe32a73": "Dejar de ocultar",
+  "w47077c9a": "Las llamadas y los enlaces directos con amigos también pasan por el servidor de retransmisión, así que nadie con quien hablas conoce la dirección de red de tu dispositivo. Las llamadas pueden tardar un poco más en conectarse.",
+  "we78bff02": "Quien no es tu amigo nunca la conoce de todos modos, y las vistas previas de enlaces siempre las obtiene el servidor de retransmisión. El propio servidor de retransmisión sigue viendo tu dirección, como cualquier servidor: una VPN también se la oculta.",
+  "wc1a8461f": "Cuando se muestra un mensaje con un enlace, tu servidor de retransmisión pregunta al sitio qué es el enlace y obtiene su imagen, sin darle nada más que el enlace. El sitio ve la dirección del servidor de retransmisión, nunca la tuya. Lo que responde se guarda mientras la app está abierta."
 }

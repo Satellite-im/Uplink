@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Plus tôt",
   "wc52bb2d7": "Appels récents",
   "wc52dee0b": "Nouveau cercle",
-  "wc56b7a50": "Quand un message avec un lien s'affiche, ce téléphone demande au site ce qu'est le lien, en ne lui donnant que le lien. Sa réponse est conservée tant que l'app est ouverte.",
   "wc5968038": "Scellé sur cet appareil avec la clé de l'examinateur : personne d'autre, le relais compris, ne peut l'ouvrir. La personne n'apprend pas qui l'a signalée.",
   "wc5bec0a2": "Document Word",
   "wc5d369a9": "Ajouter un cercle",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Supprimer le regroupement",
   "wbd517982": "Les espaces d’un même regroupement sont listés ensemble. Laissez vide pour aucun.",
   "wca7878a9": "Glissez des espaces dessous",
-  "wf1238675": "Ses espaces restent, sans regroupement"
+  "wf1238675": "Ses espaces restent, sans regroupement",
+  "w662abd36": "Masquer mon adresse IP",
+  "w8b74f0a0": "Masquée",
+  "wc12ee32f": "Non masquée",
+  "w0aa29f26": "Votre adresse IP est masquée",
+  "w9e0e2866": "Votre adresse IP n'est plus masquée",
+  "w1fe32a73": "Désactiver le masquage",
+  "w47077c9a": "Les appels et les liaisons directes avec vos amis passent aussi par le relais : personne avec qui vous parlez n'apprend l'adresse réseau de votre appareil. Les appels peuvent mettre un peu plus de temps à se connecter.",
+  "we78bff02": "Quelqu'un qui n'est pas votre ami ne l'apprend jamais de toute façon, et les aperçus de liens sont toujours récupérés par le relais. Le relais lui-même voit toujours votre adresse, comme tout serveur : un VPN la lui cache aussi.",
+  "wc1a8461f": "Quand un message contenant un lien s'affiche, votre relais demande au site ce qu'est le lien et récupère son image, sans lui donner autre chose que le lien. Le site voit l'adresse du relais, jamais la vôtre. Sa réponse est conservée tant que l'app est ouverte."
 }

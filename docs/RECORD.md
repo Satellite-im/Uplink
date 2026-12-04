@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Mask my IP address, and link previews through the relay** (0.13.14, 2026-12-04). Matt: "Close the link preview
+  gap" and a mask "even to friends through the relay". The relay's `/peek` (relay/lib/peek.dart) fetches a link's page
+  and picture for the app, public internet only, so a link in a chat no longer hands its sender the reader's address
+  (lib/plugins/embeds.dart). `Net.masked` (lib/ui/ip_mask.dart) is "Only through link helpers" under a plain name:
+  Settings › Privacy and a "Not masked" bubble on the Mac's title strip.
 - **A circle's new key on a removal, and the rail's round marks** (0.13.13, 2026-12-04). GMFB-26 step 3:
   `CircleKeys.makes` is on (lib/circles/circle_keys.dart; Matt: "switch on next release"), so a ban or kick makes the
   circle a new key boxed to the members' devices; builds from before `enabled` (2026-11-26) are locked out of a circle

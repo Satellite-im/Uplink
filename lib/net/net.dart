@@ -890,10 +890,20 @@ class Net extends ChangeNotifier implements PeerBook {
 
   Future<void> setHelpersOnly(bool only) async {
     final p2p = _p2p;
-    if (p2p != null) return p2p.setHelpersOnly(only);
+    if (p2p != null) {
+      await p2p.setHelpersOnly(only);
+      notifyListeners();
+      return;
+    }
     _app?.keep(P2p.helpersOnlyName, only ? 'on' : 'off');
     notifyListeners();
   }
+
+  /// "Mask my IP address" (Settings › Privacy, the Mac's title strip: lib/ui/ip_mask.dart): no call or direct link to
+  /// anyone, friends too, goes straight to their device, so none of them learns this device's network address. The same
+  /// choice as [helpersOnly], which is what it does to Direct; calls follow it ([callDirectWith]).
+  bool get masked => helpersOnly;
+  Future<void> setMasked(bool on) => setHelpersOnly(on);
 
   /// The link helpers the relay in use named as the app last signed in to it (HubCarrier.helpers); null until it has
   /// signed in to it once. What Settings › Routes says of Direct before it is on: where the relay names none, devices

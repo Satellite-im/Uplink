@@ -52,6 +52,7 @@ import 'text_scale.dart';
 import 'computers.dart';
 import 'conversations.dart';
 import 'encryption.dart';
+import 'ip_mask.dart';
 import 'me.dart';
 import 'network.dart';
 import 'settings.dart';
@@ -128,6 +129,7 @@ List<SettingsSection> _ownSections() {
     settingsFolded(id: 'privacy', label: 'Privacy', icon: _icon(Lucide.lock), hue: 'green', group: 'messages', parts: [
       part('app-lock', 'privacy'),
       part('encryption', 'privacy'),
+      part('ip-mask', 'privacy'),
       part('usage', 'privacy'),
       part('blocked', 'privacy', apart: true),
       part('reports', 'privacy', apart: true),
@@ -322,6 +324,16 @@ List<SettingsSection> _sectionsEach() => [
       return [if (on > 0) 'On with $on ${on == 1 ? 'person' : 'people'}', if (waiting > 0) '$waiting waiting'].join(' · ');
     },
     page: _encryption,
+  ),
+  // Masking this device's network address from everyone, friends too (lib/ui/ip_mask.dart; Matt, 2026-12-04).
+  SettingsSection(
+    id: 'ip-mask',
+    label: ipMaskLabel,
+    icon: _icon(Lucide.shieldCheck),
+    hue: 'mint',
+    group: 'privacy',
+    summary: (m) => _onOff(Net.instance.masked),
+    page: _ipMask,
   ),
   SettingsSection(
     id: 'blocked',
@@ -518,7 +530,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.13';
+const appVersion = '0.13.14';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -1206,6 +1218,24 @@ List<Widget> _encryption(BuildContext context, SettingsModel m) {
 List<Widget> _blocked(BuildContext context, SettingsModel m) => const [BlockedList()];
 
 /// Settings › Share usage: whether what's pressed and opened goes to PostHog, under the username (lib/analytics).
+List<Widget> _ipMask(BuildContext context, SettingsModel m) => [
+      ListenableBuilder(
+        listenable: Net.instance,
+        builder: (context, _) => PaneSection(
+          footer: Text(ipMaskFooter()),
+          children: [
+            SettingRow(
+              key: const ValueKey('ip-mask-switch'),
+              icon: _icon(Lucide.shieldCheck),
+              label: ipMaskLabel,
+              hint: Text(ipMaskHint()),
+              control: GlacierSwitch(checked: Net.instance.masked, onCheckedChange: (v) => setIpMask(context, v), ariaLabel: ipMaskLabel),
+            ),
+          ],
+        ),
+      ),
+    ];
+
 List<Widget> _usage(BuildContext context, SettingsModel m) {
   final app = m.app;
   return [

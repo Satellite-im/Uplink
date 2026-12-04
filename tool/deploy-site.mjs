@@ -184,7 +184,7 @@ ${RENAMES}
 	# (60 s for the whole of one, 30 s without a byte), for the same reason. 10MiB, not 10MB: Caddy reads MB as 1,000,000 bytes, and
 	# the relay holds Files' pieces and the market's bodies to 10 << 20 = 10,485,760 bytes, which a body between the two
 	# passed there and was cut here (review, 2026-11-20).
-	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/*
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/*
 	handle @files {
 		request_body {
 			max_size 10MiB
@@ -289,7 +289,7 @@ ${RENAMES}
 		reverse_proxy 127.0.0.1:18787
 	}
 	# Files, feedback and the Marketplace (relay/lib/market.dart), as above; a body that stops coming is the market's to end.
-	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/*
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/*
 	handle @files {
 		request_body {
 			max_size 10MiB
@@ -330,7 +330,7 @@ ${RENAMES}
 		header Cache-Control "no-cache"
 		file_server
 	}
-	@gogho path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /hub /relay/* /link/* /word/* /market /market/* /files /files/* /share /share/* /rewards /rewards/* /d /d/* /feedback /bounty /souls/* /discord /discord/*
+	@gogho path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /hub /relay/* /link/* /word/* /market /market/* /files /files/* /share /share/* /rewards /rewards/* /d /d/* /feedback /bounty /souls/* /peek /peek/* /discord /discord/*
 	handle @gogho {
 		redir https://${DOMAIN}{uri}
 	}

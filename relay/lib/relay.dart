@@ -9,6 +9,7 @@ import 'rewards.dart';
 import 'shares.dart';
 import 'hub.dart';
 import 'market.dart';
+import 'peek.dart';
 import 'sha256.dart';
 import 'souls_send.dart';
 import 'web_app.dart';
@@ -28,7 +29,7 @@ import 'ws_door.dart';
 /// - A channel is removed when either end says so (unpairing), or after ninety days unused. One made for pairing
 ///   (`temp`) lives ten minutes at most, goes as soon as both ends have left it, and is never written to disk.
 class Relay {
-  Relay({this.dataDir, DateTime Function()? now, this.verbose = false, this.hub, this.files, this.shares, this.rewards, this.rewardCard, this.feedback, this.market, this.bounty, this.souls, this.web, this.appOrigin, WireBudget? wire})
+  Relay({this.dataDir, DateTime Function()? now, this.verbose = false, this.hub, this.files, this.shares, this.rewards, this.rewardCard, this.feedback, this.market, this.bounty, this.souls, this.peek, this.web, this.appOrigin, WireBudget? wire})
       : _now = now ?? DateTime.now,
         wire = wire ?? hub?.wire ?? WireBudget.shared;
 
@@ -92,6 +93,10 @@ class Relay {
   /// The Marketplace, plugins from other developers and their review (market.dart), served under `/market`; none where
   /// null.
   final Market? market;
+
+  /// Link previews' pages and pictures fetched for the app, so a link's site sees this relay and not the reader
+  /// (peek.dart), under `/peek`; none where null.
+  final Peek? peek;
 
   /// Where `channels.json` is kept; null keeps nothing across restarts.
   final Directory? dataDir;
@@ -191,7 +196,7 @@ class Relay {
   /// Whether [segments] is one of the two things the app's page sends from its own address ([appOrigin]), and this
   /// relay takes it: `/market/abuse`, `/feedback`.
   bool _fromTheApp(List<String> segments) =>
-      (segments.length == 2 && segments[0] == 'market' && segments[1] == 'abuse' && market != null) || (segments.length == 1 && segments[0] == 'feedback' && feedback != null) || _souls(segments) || _filesFromTheApp(segments);
+      (segments.length == 2 && segments[0] == 'market' && segments[1] == 'abuse' && market != null) || (segments.length == 1 && segments[0] == 'feedback' && feedback != null) || _souls(segments) || _filesFromTheApp(segments) || (peek != null && segments.isNotEmpty && segments.first == 'peek');
 
   /// Whether [segments] is one of the two routes souls are sent by (souls_send.dart), and this relay has them.
   bool _souls(List<String> segments) => souls != null && segments.length == 2 && segments[0] == 'souls' && (segments[1] == 'send' || segments[1] == 'receipt');
@@ -266,6 +271,8 @@ class Relay {
     if (!upgrade && segments.length == 1 && segments.first == 'bounty' && bounty != null) return bounty!.handle(request);
     // Souls sent to a friend (souls_send.dart; GMFB-39): a signed POST to /souls/send, and /souls/receipt to check one.
     if (!upgrade && _souls(segments)) return souls!.handle(request, segments[1]);
+    // Link previews' pages and pictures (peek.dart): plain HTTP under /peek.
+    if (!upgrade && segments.isNotEmpty && segments.first == 'peek' && peek != null) return peek!.handle(request, segments);
     if (!upgrade || !_hex(name, 32)) {
       request.response
         ..statusCode = upgrade ? HttpStatus.notFound : HttpStatus.ok

@@ -168,4 +168,25 @@ void main() {
       expect(e.url, 'https://klipy.com/gifs/baby-eats-lemon', reason: 'a press still opens the page');
     });
   });
+
+  group('through the relay, never from this device', () {
+    tearDown(() => Embeds.relayHub = () => 'wss://gogho.st/hub');
+
+    test('pages and pictures are asked of the relay in use, at /peek', () {
+      Embeds.relayHub = () => 'wss://gogho.st/hub';
+      expect(Embeds.through('https://evil.example/a?b=1').toString(), 'https://gogho.st/peek?u=https%3A%2F%2Fevil.example%2Fa%3Fb%3D1');
+      expect(Embeds.pictureAt('https://evil.example/x.gif'), 'https://gogho.st/peek/picture?u=https%3A%2F%2Fevil.example%2Fx.gif');
+      // A relay of one's own, on a path and a port of its own, or on this network.
+      Embeds.relayHub = () => 'wss://relay.example:8443/uplink/hub';
+      expect(Embeds.through('https://a.example/').toString(), 'https://relay.example:8443/uplink/peek?u=https%3A%2F%2Fa.example%2F');
+      Embeds.relayHub = () => 'ws://192.168.1.4:7787/hub';
+      expect(Embeds.through('https://a.example/').toString(), 'http://192.168.1.4:7787/peek?u=https%3A%2F%2Fa.example%2F');
+    });
+
+    test('a relay a page can\'t reach gives no preview, and nothing is fetched directly', () {
+      Embeds.relayHub = () => 'ghost-relay://someone?n=abc';
+      expect(Embeds.through('https://a.example/'), isNull);
+      expect(Embeds.pictureAt('https://a.example/x.png'), isNull);
+    });
+  });
 }

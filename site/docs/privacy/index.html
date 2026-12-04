@@ -42,7 +42,7 @@
   <tr><th>What</th><th>Sealed end to end?</th></tr>
   <tr><td>Messages between friends, and in groups of friends</td><td>Yes, with <a href="#forward">forward secrecy</a></td></tr>
   <tr><td>Circles and spaces: chat, files, polls</td><td>Yes, with a key the circle's members share</td></tr>
-  <tr><td>Calls</td><td>Yes, between the people in them: through Uplink's relay, or directly where the relay can't be reached, still sealed</td></tr>
+  <tr><td>Calls</td><td>Yes, between the people in them: through Uplink's relay, and straight between devices only with a friend when the relay can't connect you (see <a href="#calls">In calls</a>)</td></tr>
   <tr><td>Your texts with one person, with <a href="/docs/encryption/">encryption</a> on</td><td>Yes</td></tr>
   <tr><td>Ordinary texts and picture messages</td><td>No: they go through your carrier, as all texts do</td></tr>
   <tr><td>Telegram, Signal, WhatsApp and Matrix chats</td><td>As those networks seal them; they go between your device and the network, not through Uplink</td></tr>
@@ -53,8 +53,19 @@
   <li>Which installs talk to each other, and when, as any server passing messages would.</li>
   <li>Your username, and your account backup sealed with your password (which it never sees).</li>
   <li>Your verified number, if you verify one, to text you codes. It's shown to nobody unless you choose.</li>
+  <li>For a call it carries, the network addresses of the devices in it and how much they send, never what is said or shown.</li>
   <li>Never: what you write, your files, your recovery words or your password.</li>
 </ul>
+
+<h2 id="calls">In calls</h2>
+<p>What the other people in a call can learn about you, and who else is involved:</p>
+<ul>
+  <li><b>Through the relay first.</b> Every call starts through Uplink's relay, which passes it along still sealed. The others in the call see your name and picture, not your device's network address (its IP address).</li>
+  <li><b>Only a friend can ever learn your address.</b> If the relay can't connect you to a friend, and Direct is on (it is unless you switch it off), the call may go straight between your two devices. Then your friend's device learns your network address, as yours learns theirs. Anyone who isn't your friend, such as someone in a circle's voice space or an open space, always reaches you through the relay alone and never learns it.</li>
+  <li><b>Google's STUN servers.</b> To find a direct path, your device asks a public STUN server run by Google (stun.l.google.com) for its own public address. Google sees your address when that happens, and nothing about the call or who is in it. This is asked only on a call that may go direct, that is with a friend while Direct is on.</li>
+  <li><b>Never direct, if you prefer.</b> Switch Direct off under <span class="ui-path">Settings › Routes</span> on an Android phone or a computer, or <span class="ui-path">Calls with friends</span> under <span class="ui-path">Settings › Voice and video</span> on an iPhone or in a browser. Then every call goes through the relay alone, friends' too, and Google's servers aren't asked.</li>
+</ul>
+<p>Using what you learn about someone in a call, such as their address, to find, track or attack them is against our <a href="/docs/terms/#no-abuse">terms</a>.</p>
 
 <h2 id="device">On your device</h2>
 <p>Spam filtering, sorting, translation, summaries, captions and transcripts all happen on your device. Your texts stay in your phone's own store. Plugins say on their pages what they can see.</p>
@@ -93,7 +104,7 @@
 <p><span class="ui-path">Settings › Reports you've made</span> lists what you've reported from this device: who, why and when, never the messages.</p>
 
 <h2 id="circles">In circles</h2>
-<p>A circle's messages are sealed with a key everyone in it has. Forward secrecy doesn't cover circles yet. Removing someone stops their app joining, but it doesn't change that key, so an old or altered app that kept it could still read what's said. For anything a removed person mustn't read, make a new circle. See <a href="/docs/roles/#remove">Removing someone</a>.</p>
+<p>A circle's messages are sealed with a key everyone in it has. When the owner or an admin bans or removes someone, the circle gets a new key that only the people still in it receive, so what's said afterwards can't be read by the person removed, even with an old or altered app. What was said before, they may have kept. Forward secrecy (a fresh key every day) doesn't cover circles yet. A device on a version of Uplink from before 26 November 2026 can't read a circle after its first removal until it's updated. See <a href="/docs/roles/#remove">Removing someone</a>.</p>
 
 <h2 id="leave">Leaving</h2>
 <ul>
@@ -104,7 +115,7 @@
     <nav class="prevnext"><a class="prev" href="/docs/browser-extension/"><small>Previous</small>The browser extension</a><a class="next" href="/docs/terms/"><small>Next</small>Terms of use</a></nav>
     <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or at <a href="https://github.com/InfamousVague/ghost-messaging/issues">the app's GitHub</a>.</footer>
   </main>
-  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#sealed">What's sealed end to end</a><a href="#server">What the server sees</a><a href="#device">On your device</a><a href="#usage">Usage</a><a href="#block">Blocking and archiving</a><a href="#forward">Forward secrecy</a><a href="#reporting">Reporting</a><a href="#circles">In circles</a><a href="#leave">Leaving</a></nav>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#sealed">What's sealed end to end</a><a href="#server">What the server sees</a><a href="#calls">In calls</a><a href="#device">On your device</a><a href="#usage">Usage</a><a href="#block">Blocking and archiving</a><a href="#forward">Forward secrecy</a><a href="#reporting">Reporting</a><a href="#circles">In circles</a><a href="#leave">Leaving</a></nav>
 </div>
 <script src="/docs/docs.js" defer></script>
 <script src="/stats.js" defer></script>

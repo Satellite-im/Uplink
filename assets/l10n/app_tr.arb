@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Daha önce",
   "wc52bb2d7": "Son aramalar",
   "wc52dee0b": "Yeni çevre",
-  "wc56b7a50": "Bağlantı içeren bir mesaj gösterilirken bu telefon siteye bağlantının ne olduğunu sorar ve ona bağlantıdan başka bir şey vermez. Verdiği yanıt uygulama açık kaldıkça tutulur.",
   "wc5968038": "Bu cihazda inceleyenin anahtarıyla mühürlendi: aktarma sunucusu dahil başka kimse açamaz. Kişiye kimin bildirdiği söylenmez.",
   "wc5bec0a2": "Word belgesi",
   "wc5d369a9": "Çevre ekle",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Gruplamayı kaldır",
   "wbd517982": "Aynı gruplamadaki alanlar birlikte listelenir. Hiçbiri için boş bırakın.",
   "wca7878a9": "Alanları altına sürükleyin",
-  "wf1238675": "Alanları kalır, gruplama olmadan"
+  "wf1238675": "Alanları kalır, gruplama olmadan",
+  "w662abd36": "IP adresimi gizle",
+  "w8b74f0a0": "Gizli",
+  "wc12ee32f": "Gizli değil",
+  "w0aa29f26": "IP adresiniz gizli",
+  "w9e0e2866": "IP adresiniz artık gizli değil",
+  "w1fe32a73": "Gizlemeyi kapat",
+  "w47077c9a": "Arkadaşlarla aramalar ve doğrudan bağlantılar da aktarma sunucusundan geçer, böylece konuştuğunuz hiç kimse cihazınızın ağ adresini öğrenmez. Aramaların bağlanması biraz daha uzun sürebilir.",
+  "we78bff02": "Arkadaşınız olmayan biri bunu zaten hiçbir zaman öğrenmez ve bağlantı önizlemelerini her zaman aktarma sunucusu getirir. Aktarma sunucusunun kendisi, her sunucu gibi, adresinizi yine görür: VPN onu ondan da gizler.",
+  "wc1a8461f": "Bağlantı içeren bir mesaj gösterildiğinde, aktarma sunucunuz siteye bağlantının ne olduğunu sorar ve görselini getirir, siteye bağlantıdan başka bir şey vermez. Site aktarma sunucusunun adresini görür, sizinkini asla. Verdiği yanıt uygulama açık kaldıkça saklanır."
 }

@@ -53,9 +53,11 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   /// HubCarrier.callRelay), asked for as each connection is made; null or none: direct only.
   final Map<String, Object>? Function()? relay;
 
-  /// Where a connection looks for a way through: the public STUN servers, and the relay where there is one. WebRTC
-  /// tries them all at once and takes the best that works, so a call goes direct wherever it can and through the
-  /// relay only where it can't.
+  /// Where a connection looks for a way through: the public STUN servers, and the relay where there is one. A
+  /// connection made with every path (not relayOnly) takes the best that works, direct where it can; but a call's
+  /// connection is made through the relay alone first, and every path only to a friend while Direct is on, after the
+  /// relay failed (VoiceSession._offer, mayGoDirect; GMFB-123). Through the relay alone (`iceTransportPolicy:
+  /// relay`) no STUN server is asked.
   List<Map<String, Object>> get iceServers => [...defaultIce, ?relay?.call()];
 
   @override
@@ -586,7 +588,24 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   static void note(RTCPeerConnection pc, Object? from) => _noteConnection(pc, from);
 
   /// A connection beside the call's own: WebRTC's, or a test's ([connect]).
-  static Future<RTCPeerConnection> make(Map<String, dynamic> configuration) => (connect ?? createPeerConnection)(configuration);
+  static Future<RTCPeerConnection> make(Map<String, dynamic> configuration) => (connect ?? createPeerConnection)(relayedOnlyBy(configuration));
+
+  /// [configuration] with no STUN server in it where it is through the relay alone (`iceTransportPolicy: relay`):
+  /// such a connection needs only the relay's TURN server, so nobody else, Google's public STUN servers included
+  /// ([defaultIce]), is asked anything or sees this device's address (the privacy page's "In calls" says so). A server
+  /// entry keeps only its turn: and turns: addresses, and one left with none is dropped. Otherwise it is as given.
+  static Map<String, dynamic> relayedOnlyBy(Map<String, dynamic> configuration) {
+    if (configuration['iceTransportPolicy'] != 'relay') return configuration;
+    final servers = <Map<String, Object>>[];
+    for (final server in (configuration['iceServers'] as List? ?? const [])) {
+      if (server is! Map) continue;
+      final urls = server['urls'];
+      final kept = [for (final u in (urls is List ? urls : [urls])) if (u is String && (u.startsWith('turn:') || u.startsWith('turns:'))) u];
+      if (kept.isEmpty) continue;
+      servers.add({...server.cast<String, Object>(), 'urls': kept});
+    }
+    return {...configuration, 'iceServers': servers};
+  }
 
   /// Closes [pc]. On a Mac the native half closes it first, off the main thread ([VoiceFx.closeAside]): closing waits
   /// for WebRTC to stop its sound, the system takes seconds over that, and flutter_webrtc closes on the main thread,
@@ -1459,7 +1478,7 @@ class _RtcPeer implements VoicePeer {
   /// Makes the connection and wires what it finds to the session (candidates) and to [media] (their stream, their
   /// going).
   Future<RTCPeerConnection> _make() async {
-    final pc = await (RtcMedia.connect ?? createPeerConnection)({'iceServers': media.iceServers, 'sdpSemantics': 'unified-plan', if (relayOnly) 'iceTransportPolicy': 'relay'});
+    final pc = await RtcMedia.make({'iceServers': media.iceServers, 'sdpSemantics': 'unified-plan', if (relayOnly) 'iceTransportPolicy': 'relay'});
     pc.onIceCandidate = (c) {
       if (c.candidate != null) onCandidate({'candidate': c.candidate, 'sdpMid': c.sdpMid, 'sdpMLineIndex': c.sdpMLineIndex});
     };

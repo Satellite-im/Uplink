@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Trước đó",
   "wc52bb2d7": "Cuộc gọi gần đây",
   "wc52dee0b": "Vòng kết nối mới",
-  "wc56b7a50": "Khi tin nhắn có liên kết được hiển thị, điện thoại này hỏi trang web liên kết đó là gì, chỉ gửi liên kết và không gì khác. Câu trả lời được giữ trong khi ứng dụng mở.",
   "wc5968038": "Được niêm phong trên thiết bị này bằng khóa của người duyệt: không ai khác, kể cả máy chủ chuyển tiếp, mở được. Người bị báo cáo không được biết ai báo cáo.",
   "wc5bec0a2": "Tài liệu Word",
   "wc5d369a9": "Thêm vòng kết nối",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Xóa nhóm",
   "wbd517982": "Các không gian trong cùng một nhóm được liệt kê cùng nhau. Để trống nếu không muốn.",
   "wca7878a9": "Kéo không gian vào bên dưới",
-  "wf1238675": "Các không gian vẫn còn, không thuộc nhóm nào"
+  "wf1238675": "Các không gian vẫn còn, không thuộc nhóm nào",
+  "w662abd36": "Ẩn địa chỉ IP của tôi",
+  "w8b74f0a0": "Đã ẩn",
+  "wc12ee32f": "Chưa ẩn",
+  "w0aa29f26": "Địa chỉ IP của bạn đã được ẩn",
+  "w9e0e2866": "Địa chỉ IP của bạn không còn được ẩn",
+  "w1fe32a73": "Tắt ẩn địa chỉ",
+  "w47077c9a": "Cuộc gọi và liên kết trực tiếp với bạn bè cũng đi qua máy chủ chuyển tiếp, nên không ai bạn trò chuyện biết được địa chỉ mạng của thiết bị bạn. Cuộc gọi có thể mất thêm chút thời gian để kết nối.",
+  "we78bff02": "Người không phải bạn bè của bạn dù sao cũng không bao giờ biết, và bản xem trước liên kết luôn do máy chủ chuyển tiếp lấy về. Bản thân máy chủ chuyển tiếp vẫn thấy địa chỉ của bạn, như mọi máy chủ: VPN giúp ẩn nó cả với máy chủ đó.",
+  "wc1a8461f": "Khi một tin nhắn có liên kết được hiển thị, máy chủ chuyển tiếp của bạn hỏi trang web liên kết đó là gì và lấy hình ảnh của nó, không đưa gì ngoài liên kết. Trang web thấy địa chỉ của máy chủ chuyển tiếp, không bao giờ thấy địa chỉ của bạn. Câu trả lời được giữ trong khi ứng dụng đang mở."
 }

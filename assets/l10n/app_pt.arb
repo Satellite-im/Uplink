@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Antes",
   "wc52bb2d7": "Chamadas recentes",
   "wc52dee0b": "Novo círculo",
-  "wc56b7a50": "Quando uma mensagem com link é mostrada, este celular pergunta ao site o que é o link, passando o link e nada mais. A resposta é guardada enquanto o app está aberto.",
   "wc5968038": "Selado neste dispositivo com a chave do revisor: ninguém mais, nem a retransmissão, pode abri-lo. A pessoa não fica sabendo quem a denunciou.",
   "wc5bec0a2": "Documento do Word",
   "wc5d369a9": "Adicionar um círculo",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Remover agrupamento",
   "wbd517982": "Espaços no mesmo agrupamento aparecem juntos. Deixe vazio para nenhum.",
   "wca7878a9": "Arraste espaços para baixo dele",
-  "wf1238675": "Os espaços ficam, sem agrupamento"
+  "wf1238675": "Os espaços ficam, sem agrupamento",
+  "w662abd36": "Ocultar meu endereço IP",
+  "w8b74f0a0": "Oculto",
+  "wc12ee32f": "Não oculto",
+  "w0aa29f26": "Seu endereço IP está oculto",
+  "w9e0e2866": "Seu endereço IP não está mais oculto",
+  "w1fe32a73": "Desativar ocultação",
+  "w47077c9a": "Chamadas e conexões diretas com amigos também passam pela retransmissão, então ninguém com quem você fala descobre o endereço de rede do seu dispositivo. As chamadas podem demorar um pouco mais para conectar.",
+  "we78bff02": "Quem não é seu amigo nunca descobre de qualquer forma, e as prévias de links são sempre buscadas pela retransmissão. A própria retransmissão ainda vê seu endereço, como qualquer servidor: uma VPN o esconde dela também.",
+  "wc1a8461f": "Quando uma mensagem com um link é exibida, sua retransmissão pergunta ao site o que é o link e busca a imagem dele, sem lhe dar nada além do link. O site vê o endereço da retransmissão, nunca o seu. A resposta fica guardada enquanto o app está aberto."
 }

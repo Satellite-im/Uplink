@@ -3,8 +3,13 @@
 ///
 /// YouTube, Spotify, SoundCloud, Vimeo, TikTok, X and Reddit say what a link is through their oEmbed addresses; any
 /// other web address (Apple Music, a news story, a shop) through the Open Graph lines in its page. The service is
-/// asked as the message is shown, by this phone, with the link and nothing else; what it answers is kept while the
-/// app is open. Settings › Link previews can leave every other site unasked, or the plugin can be switched off.
+/// asked as the message is shown, with the link and nothing else; what it answers is kept while the app is open.
+///
+/// **Through the relay, never from this device** (Matt, 2026-12-04: "Close the link preview gap"). Every page, oEmbed
+/// answer and picture is fetched by the relay in use (relay/lib/peek.dart, `/peek`), so the site a link goes to sees
+/// the relay's address and not the reader's. Fetched by the app itself, a link to a server of a stranger's own, posted
+/// in a circle's space, told that stranger the network address of everyone who read it. A relay with no `/peek` (an
+/// older one of someone's own), or one hosted in an app, gives no previews: nothing is ever fetched directly. Settings › Link previews can leave every other site unasked, or the plugin can be switched off.
 /// A tap on the card opens the link.
 library;
 
@@ -20,6 +25,7 @@ import '../art/lucide.g.dart';
 import '../art/svg_path.dart';
 import '../kit/settings_type.dart';
 import '../links.dart';
+import '../net/net.dart';
 import '../sms.dart';
 import 'embed_marks.g.dart';
 import 'plugin.dart';
@@ -123,6 +129,21 @@ typedef EmbedFetch = Future<Fetched> Function(Uri url);
 /// Asks the services and pages what links are, and keeps the answers while the app is open.
 abstract final class Embeds {
   static EmbedFetch fetch = _http;
+
+  /// The relay previews are fetched through: its hub's address (`wss://gogho.st/hub`). A test sets its own.
+  static String Function() relayHub = () => Net.instance.hubUrl;
+
+  /// Where the relay in use fetches [url] for a preview (relay/lib/peek.dart): `https://<relay>/peek?u=…`, or
+  /// `/peek/picture` for a [picture]. Null where the relay is reached no way a page can be (one hosted in an app).
+  static Uri? through(String url, {bool picture = false}) {
+    final hub = Uri.tryParse(relayHub().trim());
+    if (hub == null || !(hub.scheme == 'wss' || hub.scheme == 'ws') || hub.host.isEmpty) return null;
+    final at = hub.path.endsWith('/hub') ? hub.path.substring(0, hub.path.length - 4) : '';
+    return Uri(scheme: hub.scheme == 'wss' ? 'https' : 'http', host: hub.host, port: hub.hasPort ? hub.port : null, path: '$at/peek${picture ? '/picture' : ''}', queryParameters: {'u': url});
+  }
+
+  /// The address a preview's picture [url] is drawn from: through the relay; null where there is none to go through.
+  static String? pictureAt(String url) => through(url, picture: true)?.toString();
   static final Map<String, Future<Embed?>> _kept = {};
 
   /// Forgets what was kept (a test).
@@ -268,17 +289,16 @@ abstract final class Embeds {
       .replaceAll('&gt;', '>')
       .replaceAll('&nbsp;', ' ');
 
-  /// The app's own fetch: four redirects at most, eight seconds for each step, and a browser-like user agent.
+  /// The app's own fetch: [url] asked of the relay ([through]), which follows its redirects; twenty seconds in all.
+  /// Nothing where there is no relay to ask.
   static Future<Fetched> _http(Uri url) async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 6)
-      ..userAgent = 'Mozilla/5.0 (Linux; Android 16) GhostMessaging LinkPreview';
+    final via = through(url.toString());
+    if (via == null) return (status: 0, body: '');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
     try {
-      final request = await client.getUrl(url).timeout(const Duration(seconds: 8));
-      request.followRedirects = true;
-      request.maxRedirects = 4;
-      request.headers.set(HttpHeaders.acceptHeader, 'text/html,application/json;q=0.9,*/*;q=0.5');
-      final response = await request.close().timeout(const Duration(seconds: 8));
+      final request = await client.getUrl(via).timeout(const Duration(seconds: 8));
+      request.followRedirects = false;
+      final response = await request.close().timeout(const Duration(seconds: 20));
       // A page's head is near its top: no more than half a megabyte is read.
       final bytes = <int>[];
       await for (final chunk in response.timeout(const Duration(seconds: 8))) {
@@ -319,7 +339,7 @@ class EmbedsPlugin extends GhostPlugin {
   List<String> get adds => const ['A card under a message with a link: its picture, its title and who made it'];
 
   @override
-  List<PluginReach> get reaches => const [PluginReach(Lucide.globe, 'The site a link goes to', 'Asked what the link is, given the link and nothing else. What it answers is kept while the app is open.')];
+  List<PluginReach> get reaches => const [PluginReach(Lucide.globe, 'The site a link goes to', 'Asked what the link is by your relay, given the link and nothing else, so the site never sees your network address. What it answers is kept while the app is open.')];
 
   @override
   List<SlotFill> get slots => [
@@ -347,7 +367,7 @@ class EmbedsPlugin extends GhostPlugin {
         ),
         const PluginSetting.note(
           label: 'How a preview is made',
-          hint: 'As a message with a link is shown, this phone asks the site what the link is, giving it the link and nothing else. What it answers is kept while the app is open.',
+          hint: 'As a message with a link is shown, your relay asks the site what the link is and fetches its picture, giving it the link and nothing else. The site sees the relay\'s address, never yours. What it answers is kept while the app is open.',
           icon: Lucide.lock,
         ),
       ];
@@ -416,7 +436,7 @@ class EmbedView extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: radius,
                 child: Image.network(
-                  e.image!,
+                  Embeds.pictureAt(e.image!) ?? '',
                   fit: BoxFit.contain,
                   gaplessPlayback: true,
                   cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
@@ -444,7 +464,7 @@ class EmbedView extends StatelessWidget {
         : Stack(alignment: Alignment.center, children: [
             AspectRatio(
               aspectRatio: s?.square == true ? 1.6 : 16 / 9,
-              child: Image.network(e.image!, fit: BoxFit.cover, width: width, errorBuilder: (_, _, _) => ColoredBox(color: t.color('app-paper-3'))),
+              child: Image.network(Embeds.pictureAt(e.image!) ?? '', fit: BoxFit.cover, width: width, errorBuilder: (_, _, _) => ColoredBox(color: t.color('app-paper-3'))),
             ),
             if (s?.video == true)
               Container(

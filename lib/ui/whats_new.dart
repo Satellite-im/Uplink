@@ -89,6 +89,9 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['settings in nine'], Lucide.settings),
   (['reactions'], LucideMore.smile),
   (['dates on'], Lucide.calendarDays),
+  // 0.13.14: masking this device's address, and link previews fetched by the relay.
+  (['mask my ip'], Lucide.shieldCheck),
+  (['private link previews'], Lucide.link),
   // 0.13.13: a circle's new key on a removal (GMFB-26), and the rail's round marks.
   (['new circle key'], Lucide.keyRound),
   (['rail icons'], Lucide.panelLeft),

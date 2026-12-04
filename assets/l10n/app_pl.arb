@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Wcześniej",
   "wc52bb2d7": "Ostatnie rozmowy",
   "wc52dee0b": "Nowy krąg",
-  "wc56b7a50": "Gdy wyświetlana jest wiadomość z linkiem, ten telefon pyta stronę, czym jest link, podając jej sam link i nic więcej. Odpowiedź jest przechowywana, dopóki aplikacja jest otwarta.",
   "wc5968038": "Zapieczętowane na tym urządzeniu kluczem recenzenta: nikt inny, łącznie z serwerem przekaźnikowym, nie może tego otworzyć. Osoba nie dowie się, kto ją zgłosił.",
   "wc5bec0a2": "Dokument Word",
   "wc5d369a9": "Dodaj krąg",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Usuń grupę",
   "wbd517982": "Przestrzenie z tej samej grupy są wyświetlane razem. Zostaw puste, by nie było grupy.",
   "wca7878a9": "Przeciągnij pod nią przestrzenie",
-  "wf1238675": "Jej przestrzenie zostają, bez grupy"
+  "wf1238675": "Jej przestrzenie zostają, bez grupy",
+  "w662abd36": "Ukryj mój adres IP",
+  "w8b74f0a0": "Ukryty",
+  "wc12ee32f": "Nieukryty",
+  "w0aa29f26": "Twój adres IP jest ukryty",
+  "w9e0e2866": "Twój adres IP nie jest już ukryty",
+  "w1fe32a73": "Wyłącz ukrywanie",
+  "w47077c9a": "Połączenia i bezpośrednie łącza ze znajomymi też idą przez serwer przekaźnikowy, więc nikt, z kim rozmawiasz, nie poznaje adresu sieciowego twojego urządzenia. Nawiązanie połączenia może potrwać nieco dłużej.",
+  "we78bff02": "Ktoś, kto nie jest twoim znajomym, i tak go nigdy nie pozna, a podglądy linków zawsze pobiera serwer przekaźnikowy. Sam serwer przekaźnikowy wciąż widzi twój adres, jak każdy serwer: VPN ukrywa go także przed nim.",
+  "wc1a8461f": "Gdy wyświetla się wiadomość z linkiem, twój serwer przekaźnikowy pyta stronę, czym jest link, i pobiera jego obraz, nie podając jej niczego poza linkiem. Strona widzi adres serwera przekaźnikowego, nigdy twój. Jej odpowiedź jest przechowywana, dopóki aplikacja jest otwarta."
 }

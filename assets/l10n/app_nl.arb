@@ -1350,7 +1350,6 @@
   "wc50cd8bb": "Eerder",
   "wc52bb2d7": "Recente gesprekken",
   "wc52dee0b": "Nieuwe kring",
-  "wc56b7a50": "Als een bericht met een link wordt getoond, vraagt deze telefoon de site wat de link is, en geeft de site de link en verder niets. Het antwoord wordt bewaard zolang de app open is.",
   "wc5968038": "Op dit apparaat verzegeld met de sleutel van de beoordelaar: niemand anders, ook de relay niet, kan het openen. De persoon hoort niet wie hem meldde.",
   "wc5bec0a2": "Word-document",
   "wc5d369a9": "Kring toevoegen",
@@ -2183,5 +2182,14 @@
   "wb4f7f3c2": "Groepering verwijderen",
   "wbd517982": "Ruimtes in dezelfde groepering worden samen vermeld. Laat leeg voor geen.",
   "wca7878a9": "Sleep ruimtes eronder",
-  "wf1238675": "De ruimtes blijven, zonder groepering"
+  "wf1238675": "De ruimtes blijven, zonder groepering",
+  "w662abd36": "Mijn IP-adres verbergen",
+  "w8b74f0a0": "Verborgen",
+  "wc12ee32f": "Niet verborgen",
+  "w0aa29f26": "Je IP-adres is verborgen",
+  "w9e0e2866": "Je IP-adres is niet meer verborgen",
+  "w1fe32a73": "Verbergen uitzetten",
+  "w47077c9a": "Gesprekken en directe verbindingen met vrienden gaan ook via de relay, zodat niemand met wie je praat het netwerkadres van je apparaat te weten komt. Gesprekken kunnen iets langer duren om te verbinden.",
+  "we78bff02": "Wie niet je vriend is, komt het hoe dan ook nooit te weten, en linkvoorbeelden worden altijd door de relay opgehaald. De relay zelf ziet je adres nog wel, zoals elke server: een VPN verbergt het daar ook voor.",
+  "wc1a8461f": "Als een bericht met een link wordt getoond, vraagt je relay de site wat de link is en haalt de afbeelding op, waarbij hij alleen de link doorgeeft. De site ziet het adres van de relay, nooit het jouwe. Het antwoord wordt bewaard zolang de app open is."
 }
