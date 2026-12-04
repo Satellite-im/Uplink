@@ -4,6 +4,7 @@ import 'dart:io';
 import '../platform_info.dart';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import 'desk_player.dart';
@@ -37,13 +38,23 @@ class MacPlatform {
         return false;
       }
     }
-    final opener = PlatformInfo.isMacOS ? 'open' : PlatformInfo.isWindows ? 'explorer' : 'xdg-open';
+    final (opener, args) = linkOpener(uri.toString(), windows: PlatformInfo.isWindows, mac: PlatformInfo.isMacOS);
     try {
-      // Windows' explorer answers 1 even when it opened the address.
-      return (await Process.run(opener, [uri.toString()])).exitCode == 0 || PlatformInfo.isWindows;
+      // rundll32 says nothing of how the address went, so on Windows its starting at all is taken as opened.
+      return (await Process.run(opener, args)).exitCode == 0 || PlatformInfo.isWindows;
     } catch (_) {
       return false;
     }
+  }
+
+  /// What a web address is opened with: `open` on a Mac, `xdg-open` on Linux, and on Windows the shell's own handler
+  /// for addresses (`rundll32 url.dll,FileProtocolHandler`), which gives it to the default browser as it is. Windows
+  /// had `explorer`, which opened the Documents folder for an address it couldn't read, one with & or %20 in it like
+  /// Discord's invite for the bot (GMFB-111, tintin: "it opens file explorer in documents folder").
+  @visibleForTesting
+  static (String, List<String>) linkOpener(String url, {required bool windows, required bool mac}) {
+    if (windows) return ('rundll32', ['url.dll,FileProtocolHandler', url]);
+    return (mac ? 'open' : 'xdg-open', [url]);
   }
 
   MacPlatform._();

@@ -237,7 +237,6 @@
   "w22b1cb59": "Film gecesi",
   "w22de047e": "Stardew Valley",
   "w22efd7cf": "Geliştirici modunu açmak için bir dokunuş daha.",
-  "w2317f6d2": "Bir .ghostplugin dosyası.",
   "w2342ec20": "Tamamlanmamış yüklemeyi kaldır",
   "w234b13cf": "Çevrede henüz başka kimse yok",
   "w23f990dc": "Bağlantıyı kopyala",
@@ -568,7 +567,6 @@
   "w5249c127": "Telefon hangi oyunun çalıştığını göremez. Arkadaşlarınızın ne oynadığını gösterir.",
   "w52776c59": "Bu ağdaki cihazlar",
   "wb6ee6ed1": "Android'in Uplink sayfasını aç",
-  "w52a26161": "Bir .ghostplugin dosyası: eklentinin kuralları ve kendisi hakkında söyledikleri.",
   "w52f50eae": "Ana sayfa",
   "w5313f0c3": "İki tik",
   "w533c874e": "Üye ya da rol ara",
@@ -760,7 +758,6 @@
   "w6cef8c0f": "Onaylanmadı",
   "w6d06cd6d": "Bu sürüm",
   "w6d0cf831": "Bunları yazın",
-  "w6d24a6aa": "Birinin size gönderdiği ya da kaydettiğiniz bir .ghostlook",
   "w6d267c97": "Tümünü okundu olarak işaretle",
   "w6d37cd09": "Notion token'ı",
   "w6d9a358c": "Sil ve bir daha sorma",
@@ -2166,5 +2163,9 @@
   "wf884255e": "Bağlantıyı kaldır",
   "wfad90347": "Bağlantı kopyalandı.",
   "wfb813b94": "Görüntüleyenler",
-  "wffaf792d": "Paylaşılan bağlantılar"
+  "wffaf792d": "Paylaşılan bağlantılar",
+  "wfd94e0d4": "Bir .uplinkplugin dosyası.",
+  "wf83f7ae3": "Bir .uplinkplugin dosyası: eklentinin kuralları ve kendisi hakkında söyledikleri.",
+  "w9ea4626c": "Birinin size gönderdiği ya da kaydettiğiniz bir .uplinklook",
+  "w4ed5e7ca": "Rollerin bu çevrenin ayarlarını değiştirmene izin vermiyor."
 }

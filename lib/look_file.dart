@@ -1,5 +1,5 @@
 /// A look of one's own as a file (GMFB-41, from the Uplink gap review: "Custom themes as a file you can import/share
-/// (colours and fonts)"): a `.ghostlook`, JSON, made in Settings › Appearance and taken in there
+/// (colours and fonts)"): a `.uplinklook`, JSON, made in Settings › Appearance and taken in there
 /// (lib/ui/custom_theme_editor.dart). It holds what a look's code holds (lib/custom_theme.dart) said in words anyone
 /// can read and change, and the custom CSS that was in use beside it, if any (lib/custom_css.dart):
 ///
@@ -34,8 +34,10 @@ class LookFile {
   /// What was in the file and is not taken, in a few words each (a face this build hasn't got).
   final List<String> passedOver;
 
-  /// The file's ending, and its version, under "ghostlook".
-  static const ending = 'ghostlook', version = 1;
+  /// The file's ending: .uplinklook, the app's own name (GMFB-114); one saved before ends .ghostlook and is taken all
+  /// the same, a look being known by what is in it. Its version is under "ghostlook" still, so an app from before can
+  /// take in a look saved now.
+  static const ending = 'uplinklook', version = 1;
 
   /// The most a look's file is read to: a look and the most custom CSS kept, with room to spare.
   static const mostBytes = CustomCss.mostText * 4 + 4096;

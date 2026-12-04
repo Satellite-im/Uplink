@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import '../../art/app_icon.dart';
 import '../../circles/blend.dart' show SpaceBlend;
 import '../../circles/circle.dart';
+import '../../voice/channels.dart' show SpaceThreadEntry;
 import '../../voice/voice.dart';
 import 'circle_face.dart';
 
@@ -31,6 +32,7 @@ class CircleSpaceView {
     this.music,
     this.listening,
     this.blendOut = false,
+    this.threads = const [],
   });
 
   /// Its entry in the circle's list (name, kind, place, section) and itself as a space (rooms, chat, call).
@@ -84,6 +86,9 @@ class CircleSpaceView {
   /// A blend this circle was taken out of, or that ended: its row says so, since nothing reaches it any more.
   final bool blendOut;
 
+  /// Its threads, newest first, each a row under it (GMFB-102, as Discord lists a channel's).
+  final List<SpaceThreadEntry> threads;
+
   /// Its kind's mark (headphones, a speech bubble, a folder).
   LucideIcon get icon => spaceKindIcon(kind);
 }
@@ -130,6 +135,7 @@ class CircleView {
     this.canEdit = false,
     this.online = 0,
     this.onSpaceMenu,
+    this.onThread,
   });
 
   final Circle circle;
@@ -154,6 +160,9 @@ class CircleView {
 
   /// A space held or pressed with the other button: its menu (rename, kind, section, remove); null where none.
   final void Function(CircleSpaceView space)? onSpaceMenu;
+
+  /// One of a space's threads pressed (GMFB-102): the space opened with that thread beside it, or as its page.
+  final void Function(CircleSpaceView space, SpaceThreadEntry thread)? onThread;
 
   /// A new space asked for, under [section] where it was asked for under one.
   final void Function({String? section}) onNewSpace;

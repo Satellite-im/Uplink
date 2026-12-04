@@ -120,6 +120,11 @@ final class VoiceFx: NSObject, ExternalAudioProcessingDelegate {
       let leave = (call.arguments as? [String: Any])?["leaveOthers"] as? Bool ?? true
       guard let sound = FlutterWebRTCPlugin.sharedSingleton()?.peerConnectionFactory?.audioDeviceModule else { return result(0) }
       DispatchQueue.global(qos: .userInitiated).async {
+        // Left alone (GMFB-117, Matt, 2026-12-03: "however other apps do our app shouldn't quiet other apps"): Apple's
+        // voice processing is not used at all, since even at its least it turns other apps down; WebRTC's own echo
+        // cancelling and noise suppression take its place, as in a browser's call. Asked for, it is used again,
+        // with Apple's usual turning down.
+        _ = sound.setPlatformVoiceProcessingAllowed(!leave)
         sound.isAdvancedDuckingEnabled = false
         sound.duckingLevel = leave ? .min : .default
         DispatchQueue.main.async { result(1) }

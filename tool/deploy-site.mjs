@@ -77,6 +77,20 @@ const OLD = 'ghost-sms.com';
 const ALSO = ['satellite.im', 'deepspaceshipping.co'];
 // The release's own files, as every block that serves them names them.
 const RELEASED = `/${APK} /apk.json /${MAC_ZIP} /${MAC_DMG} /mac.json /ghost-messaging-setup.exe /windows.json /ghost-messaging-linux.deb /ghost-messaging-linux-x64.tar.gz /linux.json`;
+// The downloads by Uplink's name (GMFB-121, tintin: "for windows it downloads ghost-messaging-setup.exe should be renamed
+// to uplink setup"; Matt, 2026-12-03: "All downloads"): each the same file as its old name, which the release scripts
+// still write and installed copies still update from. A browser names a download after its address, so these are what
+// people get. Each block rewrites them before its handlers, so they are served as the old names are.
+const RENAMED = {
+  '/uplink.apk': `/${APK}`,
+  '/uplink-mac.dmg': `/${MAC_DMG}`,
+  '/uplink-mac.zip': `/${MAC_ZIP}`,
+  '/uplink-setup.exe': '/ghost-messaging-setup.exe',
+  '/uplink-linux.deb': '/ghost-messaging-linux.deb',
+  '/uplink-linux-x64.tar.gz': '/ghost-messaging-linux-x64.tar.gz',
+  '/uplink-keys.zip': '/ghost-messaging-keys.zip',
+};
+const RENAMES = Object.entries(RENAMED).map(([to, from]) => `\trewrite ${to} ${from}`).join('\n');
 const args = process.argv.slice(2);
 const withCaddy = args.includes('--caddy');
 const printOnly = args.includes('--print');
@@ -125,6 +139,7 @@ ${DOMAIN} {
 	# The release's own files (tool/release.mjs, tool/release-mac.mjs), so a release updates this site's download
 	# and version. Installed copies update from these addresses (the phone's Updater.BASE, the Mac's macFeed): they
 	# must never stop answering.
+${RENAMES}
 	@release path ${RELEASED}
 	handle @release {
 		root * ${RELEASE}
@@ -238,9 +253,9 @@ ${DOMAIN} {
 		header Cache-Control "no-cache"
 		file_server
 	}
-	# The example plugins the docs link (docs-src/examples/*.ghostplugin): a ghost-plugin/1 file is JSON, which Caddy
+	# The example plugins the docs link (docs-src/examples/*.uplinkplugin): a ghost-plugin/1 file is JSON, which Caddy
 	# can't tell from the extension, so without this a download, or a fetch that doesn't take gzip, came with no type.
-	@plugins path *.ghostplugin
+	@plugins path *.uplinkplugin *.ghostplugin
 	handle @plugins {
 		root * ${SITE}
 		header Content-Type "application/json"
@@ -262,6 +277,7 @@ www.${DOMAIN} {
 }
 ${OLD} {
 	encode zstd gzip
+${RENAMES}
 	@release path ${RELEASED}
 	handle @release {
 		root * ${RELEASE}
@@ -307,6 +323,7 @@ www.${OLD} {
 const alsoBlock = (name) => `
 ${name} {
 	encode zstd gzip
+${RENAMES}
 	@release path ${RELEASED}
 	handle @release {
 		root * ${RELEASE}
@@ -595,8 +612,8 @@ const info = curl(['-o', '/dev/null', '-w', '%{http_code}', `https://${DOMAIN}/a
 const apk = curl(['-o', '/dev/null', '-w', '%{http_code}', '-r', '0-0', `https://${DOMAIN}/${APK}`]).stdout;
 const links = curl(['-o', '/dev/null', '-w', '%{http_code} %{content_type}', `https://${DOMAIN}/.well-known/assetlinks.json`]).stdout;
 console.log(`  https://${DOMAIN}/.well-known/assetlinks.json answers ${links || 'nothing yet'} (200 application/json once the block from --caddy is live)`);
-const example = curl(['-o', '/dev/null', '-w', '%{http_code} %{content_type}', `https://${DOMAIN}/docs/examples/bills.ghostplugin`]).stdout;
-console.log(`  https://${DOMAIN}/docs/examples/bills.ghostplugin answers ${example || 'nothing yet'} (200 application/json once the block from --caddy is live)`);
+const example = curl(['-o', '/dev/null', '-w', '%{http_code} %{content_type}', `https://${DOMAIN}/docs/examples/bills.uplinkplugin`]).stdout;
+console.log(`  https://${DOMAIN}/docs/examples/bills.uplinkplugin answers ${example || 'nothing yet'} (200 application/json once the block from --caddy is live)`);
 console.log(`  https://${DOMAIN}/ answers ${page || 'nothing yet'}; /apk.json ${info || 'nothing yet'}; /${APK} ${apk || 'nothing yet'} (404 for those two until the first tool/release.mjs)`);
 if (page !== '200') console.log('  (a certificate can take a minute, or longer while the domain\'s DNS settles: Caddy keeps trying.)');
 // The site's other names, from here as a visitor: the page itself (200), never sent on.

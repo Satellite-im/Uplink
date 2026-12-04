@@ -120,9 +120,9 @@ void main() {
     expect(find.byType(CircleSettingsPage), findsOneWidget);
     expect(find.byKey(const ValueKey('circle-settings-sidebar')), findsOneWidget);
     expect(tester.getRect(find.byType(CircleSettingsPage)).width, 900, reason: 'the whole window, not the pane');
-    await tester.tap(find.byKey(const ValueKey('circle-settings-tab-roles')));
-    await settle(tester);
-    expect(find.byKey(const ValueKey('circle-role-owner')), findsOneWidget);
+    // A member is shown only what they may change (GMFB-120): not Roles; Leave circle always.
+    expect(find.byKey(const ValueKey('circle-settings-tab-roles')), findsNothing);
+    expect(find.byKey(const ValueKey('circle-leave')), findsOneWidget);
     // Closed, the circle is as it was.
     await tester.tap(find.byKey(const ValueKey('circle-settings-close')));
     await settle(tester);
@@ -207,6 +207,12 @@ void main() {
       Circles.instance.noteSeen(Circles.instance.bySeed(_circle.seed)!, {'a1' * 33: 'Maya Chen', 'b2' * 33: 'Sam Rivera'});
       AppShellState.live!.openCircle(_circle);
       await settle(tester);
+      // On a wide window it opens with its members beside it (GMFB-125); put away here, to open by its button.
+      expect(find.byType(CircleMembersAside), wide ? findsOneWidget : findsNothing);
+      if (wide) {
+        AppShellState.live!.closeCircleMembers();
+        await settle(tester);
+      }
       await tester.tap(_ring('circle-members'));
       await settle(tester);
       expect(find.byType(MembersDrawer), findsNothing);
@@ -262,6 +268,8 @@ void main() {
     final sheet = await loadSheet(tester);
     await pumpScreen(tester, sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name), size: const Size(1100, 832));
     AppShellState.live!.openCircle(_circle);
+    await settle(tester);
+    AppShellState.live!.closeCircleMembers();
     await settle(tester);
     // What Members in a space's header does (showSpaceMembers), for a space of this circle, inside the app's frame.
     final mine = NetKeys.generate();

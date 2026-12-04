@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// what is checked.
 void main() {
   final examples = Directory('examples/plugins');
-  test('examples/plugins/*.ghostplugin equal test/fixtures/packs/*.ghostplugin byte for byte', () {
-    final fixtures = Directory('test/fixtures/packs').listSync().whereType<File>().where((f) => f.path.endsWith('.ghostplugin')).toList();
-    expect(fixtures.map((f) => f.uri.pathSegments.last).toSet(), {'bills.ghostplugin', 'parcels.ghostplugin'});
+  test('examples/plugins/*.uplinkplugin equal test/fixtures/packs/*.uplinkplugin byte for byte', () {
+    final fixtures = Directory('test/fixtures/packs').listSync().whereType<File>().where((f) => f.path.endsWith('.uplinkplugin')).toList();
+    expect(fixtures.map((f) => f.uri.pathSegments.last).toSet(), {'bills.uplinkplugin', 'parcels.uplinkplugin'});
     for (final f in fixtures) {
       final name = f.uri.pathSegments.last;
       final example = File('${examples.path}/$name');

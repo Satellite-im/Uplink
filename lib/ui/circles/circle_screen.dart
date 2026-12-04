@@ -241,6 +241,7 @@ CircleView circleView(BuildContext context, Circle c, {required VoidCallback onB
           listening: room != null && room.stage && ids.isNotEmpty ? ids.where((id) => room.listens(id == 'me' ? room.me : id)).length : null,
           music: ids.isEmpty ? null : _musicIn(channel, here: here),
           files: s.kind == SpaceKind.files ? FilesStore.instance.heldCount(channel) : null,
+          threads: voice.threadsIn(channel),
         );
       }(),
   ];
@@ -255,6 +256,11 @@ CircleView circleView(BuildContext context, Circle c, {required VoidCallback onB
     online: circles.onlineIn(c),
     onOpen: (s) => pressCircleSpace(context, s, wide: wide),
     onSpaceMenu: (s) => showCircleSpaceMenu(context, c, s),
+    // A thread pressed (GMFB-102): asked of the space's chat, which opens it as it is drawn, then the space opened.
+    onThread: (s, th) {
+      HangoutChat.threadAsked.value = (seed: s.channel.seed, root: th.id);
+      pressCircleSpace(context, s, wide: wide);
+    },
     onNewSpace: ({String? section}) => canEdit ? openCircleNewSpace(context, c, section: section) : null,
     onSettings: () => openCircleSettings(context, c),
     onInvite: () => circles.can(c, CirclePerm.invite) ? showCircleInvite(context, c) : toast(context, 'Your role in ${c.name} can\'t invite people.'),

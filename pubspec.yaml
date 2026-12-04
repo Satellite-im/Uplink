@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.10+238
+version: 0.13.11+239
 
 environment:
   sdk: ^3.11.0
@@ -142,18 +142,10 @@ flutter:
     - family: JetBrains Mono Variable
       fonts:
         - asset: assets/fonts/JetBrainsMonoVariable-latin.ttf
-    # The look Dial-Up's face (lib/looks.dart): Arial's metrics, under the OFL (assets/fonts/OFL-Arimo.txt).
+    # Classic, a custom look's face (lib/custom_theme.dart; Dial-Up's until it went): Arial's metrics, under the OFL (assets/fonts/OFL-Arimo.txt).
     - family: Arimo
       fonts:
         - asset: assets/fonts/ArimoVariable.ttf
-    # The look Runestone's face (lib/looks.dart): an old adventure game's own square letters, as RuneStar/fonts traced
-    # them and gave them to the public domain (assets/fonts/CC0-Runestone.txt), made into one family, a regular and a
-    # bold, by tool/runestone_font.py. Western Europe's letters only, 18 KB each.
-    - family: Runestone
-      fonts:
-        - asset: assets/fonts/Runestone-Regular.ttf
-        - asset: assets/fonts/Runestone-Bold.ttf
-          weight: 700
     # The Readable font, for anyone who finds letters hard to tell apart (Settings › Appearance; GMFB-41): Atkinson
     # Hyperlegible Next, drawn by the Braille Institute so that no two letters look alike, under the OFL
     # (assets/fonts/OFL-Atkinson.txt). Latin, variable in weight, with its italic: 170 KB.

@@ -192,8 +192,8 @@ void main() {
       app.setFont('readable');
       expect(ghostAttrs(app, 'mobile')['font'], 'readable');
       expect(face(), 'Atkinson Hyperlegible Next Variable');
-      // Over a look's own face: Dial-Up's Arimo, Runestone's own letters.
-      for (final look in [Look.dialup, Look.runestone, Look.mist]) {
+      // Over a look's own.
+      for (final look in [Look.mist, Look.sharp]) {
         app.setLook(look);
         expect(face(), 'Atkinson Hyperlegible Next Variable', reason: look.name);
       }
@@ -201,8 +201,8 @@ void main() {
       CustomTheme.save(app, dusk);
       expect(face(), 'Atkinson Hyperlegible Next Variable');
       app.setFont('default');
-      CustomTheme.chooseLook(app, Look.dialup);
-      expect(face(), 'Arimo', reason: 'the look\'s own again');
+      CustomTheme.chooseLook(app, Look.ghost);
+      expect(face(), 'Inter Variable', reason: 'the look\'s own again');
     });
 
     testWidgets('the face is bundled and loads', (tester) async {

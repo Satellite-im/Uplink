@@ -1141,7 +1141,10 @@ class Hub {
         // replaced: the app gets them when it opens.
         if (hello?['peek'] == true) {
           final cutoff = _now().subtract(holdFor);
-          final count = (_mail[id] ?? const <_Held>[]).where((h) => h.at.isAfter(cutoff)).length;
+          // What the account's own devices sent its name (a copy of a message sent, kept for its other devices) is
+          // left out: nobody wrote to it (GMFB-118, tintin: "I get a notification on android that I have a new
+          // message, when I send a message to a user in DM").
+          final count = (_mail[id] ?? const <_Held>[]).where((h) => h.at.isAfter(cutoff) && h.byDevice == null).length;
           _tell(socket, {'ok': true, 'held': count, 'peek': true, 'here': _isHere(id as String)});
           socket.close(1000, 'looked');
           return;

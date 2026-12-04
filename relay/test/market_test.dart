@@ -1009,7 +1009,7 @@ void main() {
       final got = await call('GET', '/market/packages/${shaOf(package)}');
       expect(got.bytes, package);
       expect(got.headers.contentType?.mimeType, 'application/octet-stream');
-      expect(got.headers.value('content-disposition'), 'attachment; filename="mybills-1.0.0.ghostplugin"');
+      expect(got.headers.value('content-disposition'), 'attachment; filename="mybills-1.0.0.uplinkplugin"');
       expect(got.headers.value('x-content-type-options'), 'nosniff');
       expect(got.headers.value('content-security-policy'), "default-src 'none'; sandbox");
       expect(got.headers.value('cache-control'), 'public, max-age=31536000, immutable');
@@ -1021,7 +1021,7 @@ void main() {
       expect(shot.headers.value('content-security-policy'), "default-src 'none'; sandbox");
       expect(shot.headers.value('cache-control'), 'public, max-age=31536000, immutable');
       final own = await call('GET', '/market/submissions/$sid/package', as: maya);
-      expect([own.headers.value('cache-control'), own.headers.value('content-disposition')], ['no-store', 'attachment; filename="mybills-1.0.0.ghostplugin"']);
+      expect([own.headers.value('cache-control'), own.headers.value('content-disposition')], ['no-store', 'attachment; filename="mybills-1.0.0.uplinkplugin"']);
       final ownShot = await call('GET', '/market/submissions/$sid/shots/0', as: maya);
       expect([ownShot.headers.contentType?.mimeType, ownShot.headers.value('cache-control')], ['image/png', 'no-store']);
       expect(await code(call('GET', '/market/packages/${shaOf(package)}/icon')), (404, 'not_found'));

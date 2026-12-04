@@ -17,20 +17,19 @@ import 'feedback_tab.dart' show FeedbackTab;
 import 'update_banner.dart' show UpdateTab, updatesOverComposer;
 import '../sms.dart' show Sms;
 import '../platform_info.dart';
+import 'text_select_gestures.dart';
 
 /// The box a message is written in, everywhere one is: a conversation of texts (lib/ui/thread.dart) and a chat on
 /// Telegram or Bluesky (lib/ui/inbox_ui.dart), so the two read and work the same (Matt, 2026-11-15: "Also use the
 /// same composer for telegram").
 ///
-/// Empty, [plus] sits at its start and [ends] at its end, on the words' line; once there are words ([typing]) they
-/// take the whole width and the buttons go to a row under them: [plus] at its start, [below] at its end (Matt,
-/// 2026-11-15: "Put the plus symbol inside thr compose input and animate them below when typijg just like this
-/// screenshot").
+/// [plus] sits at its start and the buttons at its end, on the words' line: [ends] while it is empty, [below] once
+/// there are words ([typing]), the one set fading into the other where they stand. The box doesn't grow as typing
+/// starts, only as the words wrap or a new line is begun (GMFB-108, tintin: "message box scales weirdly when you
+/// start typing"; it had grown by a row the buttons went down into).
 ///
-/// The buttons are held to the box's bottom corners, and the box grows by a row under the words, so they travel
-/// straight down with it and back up (Matt, 2026-11-15: "the buttons don't slide straight down they move out
-/// first"); the words' room widens to the box's edges as they go. [field] keeps its place in the tree throughout,
-/// so the keyboard stays up.
+/// The buttons are held to the box's bottom corners, so as the words take more lines they stay on the last one.
+/// [field] keeps its place in the tree throughout, so the keyboard stays up.
 class ComposerBox extends StatefulWidget {
   const ComposerBox({super.key, required this.field, required this.typing, this.plus, this.ends = const [], this.below = const [], this.ground, this.flush = false, this.carriesUpdate = false});
   final Widget field;
@@ -59,17 +58,19 @@ class ComposerBox extends StatefulWidget {
 }
 
 class _ComposerBoxState extends State<ComposerBox> {
-  /// How wide the buttons beside the words are, as last laid out: the room the words leave them on one line.
-  double _plusWidth = 0, _endsWidth = 0;
+  /// How wide the buttons beside the words are, as last laid out: the room the words leave them on one line. The
+  /// buttons at the end are measured apart, empty ([ComposerBox.ends]) and typing ([ComposerBox.below]).
+  double _plusWidth = 0, _endsWidth = 0, _belowWidth = 0;
 
-  /// Keeps the width just measured of the + ([plus]) or of the buttons at the end, and draws again where it changed.
-  void _measured(bool plus, Size size) {
+  /// Keeps the width just measured of the + (0), the empty box's buttons (1) or the typing box's (2), and draws again
+  /// where it changed.
+  void _measured(int which, Size size) {
     final w = size.width;
-    if (plus ? _plusWidth == w : _endsWidth == w) return;
+    if (w == switch (which) { 0 => _plusWidth, 1 => _endsWidth, _ => _belowWidth }) return;
     // Told during layout: taken up for the next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      setState(() => plus ? _plusWidth = w : _endsWidth = w);
+      setState(() => switch (which) { 0 => _plusWidth = w, 1 => _endsWidth = w, _ => _belowWidth = w });
     });
   }
 
@@ -88,8 +89,8 @@ class _ComposerBoxState extends State<ComposerBox> {
     if (isBevelChrome(t)) return _dialup(context, t);
     final typing = widget.typing;
     final plus = widget.plus;
-    final row = t.lenOf('2.25rem');
     final gap = t.space(1);
+    final buttons = typing ? widget.below : widget.ends;
     final words = t.space(3);
     return _whole(Padding(
       padding: EdgeInsets.symmetric(horizontal: widget.flush ? 0 : t.space(1)),
@@ -100,20 +101,19 @@ class _ComposerBoxState extends State<ComposerBox> {
         // field on white was 1.2:1 and all but vanished beside its ruled search field).
         decoration: BoxDecoration(color: widget.ground ?? t.color('app-paper-2'), border: lookRim(t), borderRadius: BorderRadius.circular(lookCorner(t, '1.375rem', most: 1))),
         child: Stack(children: [
+          // The box's whole width, however little the words take.
           Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AnimatedPadding(
               duration: ComposerBox.move,
               curve: ComposerBox.curve,
               padding: EdgeInsetsDirectional.only(
-                start: typing || plus == null ? words : _plusWidth + gap,
-                end: typing || widget.ends.isEmpty ? words : _endsWidth,
+                start: plus == null ? words : _plusWidth + gap,
+                end: buttons.isEmpty ? words : (typing ? _belowWidth : _endsWidth),
               ),
               child: _inOrder(0, widget.field),
             ),
-            // The row the buttons come down into.
-            AnimatedContainer(duration: ComposerBox.move, curve: ComposerBox.curve, height: typing ? row + gap : 0),
           ]),
-          if (plus != null) PositionedDirectional(start: 0, bottom: 0, child: _inOrder(1, _Measure(onSize: (s) => _measured(true, s), child: plus))),
+          if (plus != null) PositionedDirectional(start: 0, bottom: 0, child: _inOrder(1, _Measure(onSize: (s) => _measured(0, s), child: plus))),
           PositionedDirectional(
             end: 0,
             bottom: 0,
@@ -124,13 +124,11 @@ class _ComposerBoxState extends State<ComposerBox> {
               switchInCurve: const Interval(0.5, 1, curve: Curves.easeOut),
               switchOutCurve: const Interval(0.5, 1, curve: Curves.easeIn),
               layoutBuilder: (current, previous) => Stack(alignment: AlignmentDirectional.bottomEnd, children: [...previous, ?current]),
-              child: typing
-                  ? Row(key: const ValueKey('below'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: widget.below)
-                  : _Measure(
-                      key: const ValueKey('ends'),
-                      onSize: (s) => _measured(false, s),
-                      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: widget.ends),
-                    ),
+              child: _Measure(
+                key: ValueKey(typing ? 'below' : 'ends'),
+                onSize: (s) => _measured(typing ? 2 : 1, s),
+                child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: buttons),
+              ),
             )),
           ),
         ]),
@@ -316,8 +314,10 @@ class _ComposerFieldState extends State<ComposerField> with WidgetsBindingObserv
                   focusNode.requestFocus();
                   _field.currentState?.requestKeyboard();
                 },
-                child: ComposerNewLine(controller: controller, child: EditableText(
+                child: ComposerNewLine(controller: controller, child: TextSelectGestures(editableKey: _field, child: EditableText(
                 key: _field,
+                // The words chosen by mouse as in any field (GMFB-99): the gestures round it take the pointer.
+                rendererIgnoresPointer: true,
                 controller: controller,
                 focusNode: focusNode,
                 style: style,
@@ -334,7 +334,7 @@ class _ComposerFieldState extends State<ComposerField> with WidgetsBindingObserv
                 onSubmitted: (_) => widget.onSubmitted(),
                 onEditingComplete: enterSends ? () {} : null,
                 textCapitalization: TextCapitalization.sentences,
-              )),
+              ))),
               ),
             ]),
           ),

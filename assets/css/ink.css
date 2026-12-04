@@ -61,14 +61,14 @@
 }
 
 [data-theme='dark'] {
-  --app-gray-1: oklch(0.204 0 0);
-  --app-gray-2: oklch(0.226 0 0);
-  --app-gray-3: oklch(0.247 0 0);
-  --app-gray-4: oklch(0.268 0 0);
-  --app-gray-5: oklch(0.293 0 0);
-  --app-gray-6: oklch(0.36 0 0);
-  --app-gray-7: oklch(0.449 0 0);
-  --app-gray-8: oklch(0.546 0 0);
+  --app-gray-1: oklch(0.192 0 0);
+  --app-gray-2: oklch(0.214 0 0);
+  --app-gray-3: oklch(0.235 0 0);
+  --app-gray-4: oklch(0.256 0 0);
+  --app-gray-5: oklch(0.281 0 0);
+  --app-gray-6: oklch(0.35 0 0);
+  --app-gray-7: oklch(0.442 0 0);
+  --app-gray-8: oklch(0.542 0 0);
   --app-gray-9: oklch(0.663 0 0);
   --app-gray-10: oklch(0.758 0 0);
   --app-gray-11: oklch(0.859 0 0);
@@ -82,14 +82,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --app-gray-1: oklch(0.204 0 0);
-    --app-gray-2: oklch(0.226 0 0);
-    --app-gray-3: oklch(0.247 0 0);
-    --app-gray-4: oklch(0.268 0 0);
-    --app-gray-5: oklch(0.293 0 0);
-    --app-gray-6: oklch(0.36 0 0);
-    --app-gray-7: oklch(0.449 0 0);
-    --app-gray-8: oklch(0.546 0 0);
+    --app-gray-1: oklch(0.192 0 0);
+    --app-gray-2: oklch(0.214 0 0);
+    --app-gray-3: oklch(0.235 0 0);
+    --app-gray-4: oklch(0.256 0 0);
+    --app-gray-5: oklch(0.281 0 0);
+    --app-gray-6: oklch(0.35 0 0);
+    --app-gray-7: oklch(0.442 0 0);
+    --app-gray-8: oklch(0.542 0 0);
     --app-gray-9: oklch(0.663 0 0);
     --app-gray-10: oklch(0.758 0 0);
     --app-gray-11: oklch(0.859 0 0);
@@ -104,14 +104,14 @@
 
 /* The reversed scale for .app-inverse: dark values on a paper page... */
 .app-inverse {
-  --app-gray-1: oklch(0.204 0 0);
-  --app-gray-2: oklch(0.226 0 0);
-  --app-gray-3: oklch(0.247 0 0);
-  --app-gray-4: oklch(0.268 0 0);
-  --app-gray-5: oklch(0.293 0 0);
-  --app-gray-6: oklch(0.36 0 0);
-  --app-gray-7: oklch(0.449 0 0);
-  --app-gray-8: oklch(0.546 0 0);
+  --app-gray-1: oklch(0.192 0 0);
+  --app-gray-2: oklch(0.214 0 0);
+  --app-gray-3: oklch(0.235 0 0);
+  --app-gray-4: oklch(0.256 0 0);
+  --app-gray-5: oklch(0.281 0 0);
+  --app-gray-6: oklch(0.35 0 0);
+  --app-gray-7: oklch(0.442 0 0);
+  --app-gray-8: oklch(0.542 0 0);
   --app-gray-9: oklch(0.663 0 0);
   --app-gray-10: oklch(0.758 0 0);
   --app-gray-11: oklch(0.859 0 0);
@@ -398,18 +398,18 @@
 }
 
 [data-theme='dark']:not([data-theme-preset]) .app-side {
-  --app-paper: oklch(0.174 0 0);
-  --app-paper-2: oklch(0.224 0 0);
-  --app-paper-3: oklch(0.259 0 0);
-  --app-rule: oklch(0.229 0 0);
+  --app-paper: oklch(0.162 0 0);
+  --app-paper-2: oklch(0.212 0 0);
+  --app-paper-3: oklch(0.247 0 0);
+  --app-rule: oklch(0.217 0 0);
 }
 
 [data-theme='dark']:not([data-theme-preset]) .app-side.app-rail {
-  --app-paper: oklch(0.146 0 0);
-  --app-paper-2: oklch(0.196 0 0);
-  --app-paper-3: oklch(0.231 0 0);
-  --app-rule: oklch(0.201 0 0);
-  --app-rail-rule: oklch(0.221 0 0);
+  --app-paper: oklch(0.134 0 0);
+  --app-paper-2: oklch(0.184 0 0);
+  --app-paper-3: oklch(0.219 0 0);
+  --app-rule: oklch(0.189 0 0);
+  --app-rail-rule: oklch(0.209 0 0);
 }
 
 /* The line beside the rail under every other look: the page's rule, as it always was. */

@@ -805,6 +805,9 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     // And again with the microphone open: the native hook is there only once WebRTC is (android VoiceFx.kt).
     unawaited(VoiceFx.apply(settings));
     if (!_sourceIds) await _useOutput();
+    // The screens and windows listed as the call begins on Windows and Linux (GMFB-103), so Share your screen opens
+    // with them there; not on a Mac, where listing them asks for Screen Recording, which only sharing should.
+    if (!light && !kIsWeb && (PlatformInfo.isWindows || PlatformInfo.isLinux) && _listed.isEmpty) unawaited(screenSources());
     // A light test: the microphone by itself, measured by the native half ([light]).
     if (light && _peers.isEmpty && VoiceFx.levelSupported) {
       try {
@@ -926,7 +929,26 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   /// these are too.
   static final Map<String, DesktopCapturerSource> _listed = {};
   static DateTime? _listedAt;
-  static StreamSubscription<DesktopCapturerSource>? _listedMore, _listedFewer;
+  static StreamSubscription<DesktopCapturerSource>? _listedMore, _listedFewer, _listedPictures;
+
+  /// The list started over in the background, while what was held is shown (GMFB-103).
+  static Future<void>? _listing;
+
+  static List<ScreenSource> _heldSources() => [
+        for (final s in _listed.values)
+          ScreenSource(id: s.id, name: s.name.isEmpty ? (s.type == SourceType.Screen ? 'Screen' : 'Window') : s.name, window: s.type == SourceType.Window, thumbnail: s.thumbnail),
+      ];
+
+  static void _listChanged() => ScreenList.changed.value++;
+
+  /// Lists the screens and windows afresh, with their pictures, and says so.
+  static Future<void> _listAfresh(List<SourceType> types) async {
+    final found = await desktopCapturer.getSources(types: types, thumbnailSize: ThumbnailSize(320, 200));
+    _listed
+      ..clear()
+      ..addAll({for (final s in found) s.id: s});
+    _listChanged();
+  }
 
   /// The list is started over when it was last asked for longer ago than this (the picker asks every two seconds
   /// while it is open, lib/ui/screen_share.dart); sooner, the capturer is only told to look again, which keeps the
@@ -942,23 +964,31 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
       const types = [SourceType.Screen, SourceType.Window];
       // Matt, 2026-11-23: "screen sharing on mac and pc doesn't show anything to select". What arrives after the
       // first answer is kept, so the picker's next asking has it.
-      _listedMore ??= desktopCapturer.onAdded.stream.listen((s) => _listed[s.id] = s);
-      _listedFewer ??= desktopCapturer.onRemoved.stream.listen((s) => _listed.remove(s.id));
+      _listedMore ??= desktopCapturer.onAdded.stream.listen((s) {
+        _listed[s.id] = s;
+        _listChanged();
+      });
+      _listedFewer ??= desktopCapturer.onRemoved.stream.listen((s) {
+        _listed.remove(s.id);
+        _listChanged();
+      });
+      // Each picture as Windows sends it, a moment after the list (GMFB-103): the picker is told at once.
+      _listedPictures ??= desktopCapturer.onThumbnailChanged.stream.listen((_) => _listChanged());
+      ScreenList.held = _heldSources;
       final now = DateTime.now();
       final recent = _listedAt != null && now.difference(_listedAt!) < _listedFor;
       _listedAt = now;
       if (recent) {
         await desktopCapturer.updateSources(types: types);
+      } else if (_listed.isNotEmpty) {
+        // Listed before (as the call began, [start]): what is held now, the list started over behind it, which says so
+        // when it is in (GMFB-103: the sheet opened with its screens there, not after seconds of looking).
+        _listing ??= _listAfresh(types).whenComplete(() => _listing = null);
+        unawaited(_listing!.catchError((Object e) => debugPrint('rtc: the screens could not be listed again: $e')));
       } else {
-        final found = await desktopCapturer.getSources(types: types, thumbnailSize: ThumbnailSize(320, 200));
-        _listed
-          ..clear()
-          ..addAll({for (final s in found) s.id: s});
+        await _listAfresh(types);
       }
-      return [
-        for (final s in _listed.values)
-          ScreenSource(id: s.id, name: s.name.isEmpty ? (s.type == SourceType.Screen ? 'Screen' : 'Window') : s.name, window: s.type == SourceType.Window, thumbnail: s.thumbnail),
-      ];
+      return _heldSources();
     } catch (e) {
       debugPrint('rtc: no screens to share: $e');
       // The next asking starts over.

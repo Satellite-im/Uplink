@@ -18,7 +18,7 @@
 
 <h2 id="get">Get the Bills plugin</h2>
 <p>In <ui>Settings › Developer › Plugins in development</ui>, tap <b>Load a plugin from a link</b> and give it this address:</p>
-<pre><code>https://gogho.st/docs/examples/bills.ghostplugin</code></pre>
+<pre><code>https://gogho.st/docs/examples/bills.uplinkplugin</code></pre>
 <p>That works on every platform. Or copy the file's words from anywhere (it's plain text) and tap <b>Paste a plugin</b>.</p>
 
 <h2 id="load">What you see</h2>
@@ -28,7 +28,7 @@
     <m-row icon="braces" hue="indigo" label="Developer mode" switch="on"/>
   </m-section>
   <m-section title="Plugins in development" foot="Load a plugin you're making to try it on this phone. It isn't reviewed, and runs only while Developer mode is on.">
-    <m-row icon="folder-open" hue="amber" label="Load a plugin from a file" hint="A .ghostplugin file."/>
+    <m-row icon="folder-open" hue="amber" label="Load a plugin from a file" hint="A .uplinkplugin file."/>
     <m-row icon="clipboard-paste" hue="blue" label="Paste a plugin" hint="Its words, copied from anywhere."/>
     <m-row icon="link" hue="purple" label="Load a plugin from a link" hint="https, or http://127.0.0.1 with adb reverse. Reload fetches it again."/>
     <m-row icon="calculator" hue="amber" label="Bills" hint="1.0.0 · from a link · needs your OK" switch="off" tap/>
@@ -79,9 +79,9 @@
 
 <h2 id="change">Change it, and load it again</h2>
 <p>Save the file on your computer, change a phrase (add <code>"your invoice is ready"</code> to the first rule's <code>any</code>, say), and load your copy from a link your computer serves. With the phone plugged in by USB:</p>
-<pre><code>python3 -m http.server 8080        # in the folder with your bills.ghostplugin
+<pre><code>python3 -m http.server 8080        # in the folder with your bills.uplinkplugin
 adb reverse tcp:8080 tcp:8080      # the phone's 127.0.0.1:8080 is now your computer's</code></pre>
 <p>Then, in <ui>Settings › Developer › Plugins in development</ui>, load a plugin from this link. With the same id, your copy takes the place of the one from gogho.st, switched on or off as that was:</p>
-<pre><code>http://127.0.0.1:8080/bills.ghostplugin</code></pre>
-<p>From then on, each time you save the file, tap <b>Reload</b> on its page and try it again. Plain <code>http</code> works only to the device itself like this; anything else needs <code>https</code>. On a Mac or Windows PC there's no <code>adb</code> to it: serve the folder the same way and load <code>http://localhost:8080/bills.ghostplugin</code>, or on a Mac load the file itself, which <b>Reload</b> reads again.</p>
+<pre><code>http://127.0.0.1:8080/bills.uplinkplugin</code></pre>
+<p>From then on, each time you save the file, tap <b>Reload</b> on its page and try it again. Plain <code>http</code> works only to the device itself like this; anything else needs <code>https</code>. On a Mac or Windows PC there's no <code>adb</code> to it: serve the folder the same way and load <code>http://localhost:8080/bills.uplinkplugin</code>, or on a Mac load the file itself, which <b>Reload</b> reads again.</p>
 <note kind="tip" title="Before you submit it"><p>Give your copy an id of its own, and a name: the examples' ids can't be submitted. A reload whose id has changed is refused, so load it as a new plugin, then remove the old one. Next: <a href="/docs/plugin-format/">The plugin file</a>, or <a href="/docs/plugin-testing/">everything Developer mode can do</a>.</p></note>

@@ -17,7 +17,7 @@ import 'package:ghost_messaging/sms.dart';
 /// Parcels on the format's sample texts, alone and beside the built-ins; what such a plugin never sees; its rows, its
 /// buttons and the host they go through; its rule for texts as they come and its one-shot mute; its settings and the
 /// words its page and consent sheet say; and its pause when it slows the app down, timed by a clock the test drives.
-PluginPack packOf(String name) => parsePack(File('test/fixtures/packs/$name.ghostplugin').readAsBytesSync(), appVersion: '0.10.1').pack!;
+PluginPack packOf(String name) => parsePack(File('test/fixtures/packs/$name.uplinkplugin').readAsBytesSync(), appVersion: '0.10.1').pack!;
 
 final _noon = DateTime(2026, 11, 20, 12);
 DateTime _still() => _noon;

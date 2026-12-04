@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,6 +125,26 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     semantics.dispose();
+  });
+
+  // GMFB-104 (tintin, Windows): the bar over a large screen had no background.
+  testWidgets('the bar over a large screen is on a dark wash, gone once the mouse is still on a computer, back as it moves', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    await h.shoot(tester, ScreenStage(name: 'Sam Ortiz', stream: null, desk: true, onBack: () {}), 'call-stage-bar', size: SpaceHarness.computer, dir: '../build/call-stage');
+    double opacity(String key) => tester.widget<AnimatedOpacity>(find.byKey(ValueKey(key))).opacity;
+    // h.shoot pumps about 1.5 s: still up.
+    expect(opacity('stage-bar'), 1);
+    expect(opacity('stage-bar-wash'), 1);
+    await tester.pump(ScreenStage.barStays);
+    expect(opacity('stage-bar'), 0, reason: 'the mouse still');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(400, 300));
+    await mouse.moveTo(const Offset(420, 320));
+    await tester.pump();
+    expect(opacity('stage-bar'), 1, reason: 'back as the mouse moves');
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('no full screen until the picture is here; the pin button pins and says when it is pinned', (tester) async {

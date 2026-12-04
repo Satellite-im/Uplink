@@ -16,8 +16,8 @@ import 'package:ghost_messaging/plugins/registry.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final app = AppState();
-  final billsText = File('test/fixtures/packs/bills.ghostplugin').readAsStringSync();
-  final parcelsText = File('test/fixtures/packs/parcels.ghostplugin').readAsStringSync();
+  final billsText = File('test/fixtures/packs/bills.uplinkplugin').readAsStringSync();
+  final parcelsText = File('test/fixtures/packs/parcels.uplinkplugin').readAsStringSync();
   late Directory root;
   late InstalledPlugins was;
   late PluginRegistry wasRegistry;

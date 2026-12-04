@@ -10,8 +10,9 @@ import 'package:flutter/services.dart';
 ///
 /// A Mac does the same: Apple's voice processing, which a call's microphone goes through, turns every other app down
 /// while it is on, and more as people speak (Matt, 2026-11-25: "when i'm playing the audio on spotify while in a call it
-/// makes spotify quieter"). It is asked for the least it does, which is not quite nothing, and for no turning down and up
-/// with the voices; macOS 14 and later.
+/// makes spotify quieter"). Asked for its least, it still did (GMFB-117, Matt, 2026-12-03: "however other apps do our app
+/// shouldn't quiet other apps"), so unless the switch is on it is not used at all: WebRTC's own echo cancelling and noise
+/// suppression take its place.
 ///
 /// The native halves are windows/runner/ducking.cpp and macos/Runner/VoiceFx.swift, on "ghost/ducking". Elsewhere nothing
 /// is asked.

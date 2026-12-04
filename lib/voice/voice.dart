@@ -309,6 +309,18 @@ abstract class FallbackMedia implements VoiceMedia {
   bool get hasRelay;
 }
 
+/// The screens and windows a computer last listed for sharing, as they stand now (GMFB-103, tintin, Windows 0.13.7:
+/// "preview isn't instant it takes 4-5 seconds"): Windows sends each one's picture a moment after the list, so the
+/// picker (lib/ui/screen_share.dart) is told the moment one comes, or a window comes or goes, and draws them from
+/// [held] then, not at its next asking. Set by the media that lists them (lib/voice/rtc.dart).
+abstract final class ScreenList {
+  /// Told as a picture, a window or a screen comes or goes.
+  static final changed = ValueNotifier<int>(0);
+
+  /// What is held now; null where nothing lists screens (a phone, a test).
+  static List<ScreenSource> Function()? held;
+}
+
 /// Media that can share this device's screen in a call (GMFB-27; lib/voice/rtc.dart). Apart from [VoiceMedia] so the
 /// stand-ins in tests need not.
 abstract class ScreenMedia {

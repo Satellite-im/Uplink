@@ -23,7 +23,7 @@ import 'support/market_fakes.dart';
 /// developer setting for users to be able to manually upload plugins for development testing"): there in developer
 /// mode and never in an App Store build; pasting a plugin adds its row, and its first switch-on asks first; words that
 /// aren't a plugin say what is wrong and add nothing; a pack's own screen reloads, lists what it was refused, tries a
-/// text and removes it; the list says while one is on; and a shared .ghostplugin loads. Every pack is loaded, checked,
+/// text and removes it; the list says while one is on; and a shared .uplinkplugin loads. Every pack is loaded, checked,
 /// tried and run by the runtime itself (lib/plugins/pack).
 Finder _key(String k) => find.byKey(ValueKey(k));
 
@@ -186,7 +186,7 @@ void main() {
     // Parcels was told only "1 problem: see its row", never that it was loaded nor that it waited to be agreed to
     // (review, 2026-11-20).
     await ready();
-    clipboard = File('test/fixtures/packs/parcels.ghostplugin').readAsStringSync();
+    clipboard = File('test/fixtures/packs/parcels.uplinkplugin').readAsStringSync();
     await developer(tester);
     await tester.tap(_key('dev-plugin-paste'));
     await settle(tester);
@@ -238,7 +238,7 @@ void main() {
     var copy = billsPack(description: 'Bills in a tab of their own. More at https://example.com/plugins/bills.');
     final link = _Served(() => packBytes(copy));
     await ready(http: () => link);
-    final loaded = await installed.loadDevFromLink(Uri.parse('https://example.com/bills.ghostplugin'));
+    final loaded = await installed.loadDevFromLink(Uri.parse('https://example.com/bills.uplinkplugin'));
     expect(loaded.ok, isTrue, reason: loaded.message);
     await installed.agreeDev('bills');
     // A move into another conversation, which no pack's button may make: refused by the gated host, and kept.
@@ -321,7 +321,7 @@ void main() {
     expect(_key('dev-plugins-on'), findsNothing);
   });
 
-  testWidgets('a .ghostplugin shared in loads in development, the rest are left for a Files space', (tester) async {
+  testWidgets('a .uplinkplugin shared in loads in development, the rest are left for a Files space', (tester) async {
     await ready();
     final sheet = await loadSheet(tester);
     late BuildContext context;
@@ -329,12 +329,16 @@ void main() {
       context = c;
       return const SizedBox.expand();
     }), state);
-    final files = [const IncomingFile(source: 'content://share/bills.ghostplugin', name: 'bills.ghostplugin'), const IncomingFile(source: 'content://share/photo.jpg', name: 'photo.jpg')];
+    final files = [const IncomingFile(source: 'content://share/bills.uplinkplugin', name: 'bills.uplinkplugin'), const IncomingFile(source: 'content://share/photo.jpg', name: 'photo.jpg')];
     final left = await FilesShareIn.takePlugins(context, files, read: (source) async => packBytes(billsPack()));
     await settle(tester);
     expect([for (final f in left) f.name], ['photo.jpg']);
+    // One saved before plugin files were .uplinkplugin is still a plugin file (GMFB-114).
+    expect(isPackFileName('bills.ghostplugin'), isTrue);
+    expect(isPackFileName('Bills.UPLINKPLUGIN'), isTrue);
+    expect(isPackFileName('bills.json'), isFalse);
     expect(installed.devOf('bills')!.source.kind, 'file');
-    expect(installed.dev.single.source.name, 'bills.ghostplugin');
+    expect(installed.dev.single.source.name, 'bills.uplinkplugin');
     expect(find.text('Bills loaded. Switch it on to agree to what it can do now.'), findsOneWidget);
     // With developer mode off it is a file like any other.
     state.setFlag('dev_mode', false);

@@ -17,13 +17,13 @@ import 'package:glacier/glacier.dart';
 
 import '../kit/picture_decode.dart';
 import '../kit/settings_type.dart';
-import 'common.dart' show clock;
+import 'common.dart' show messageWhen;
 import 'cosmetics_ui.dart' show NameEffectText;
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'dialup/parts.dart' show DialupFace;
 import 'name_tags.dart' show NameTag, nameplateStyle;
 import 'plugin_note_card.dart' show NoteWords;
-import 'reaction_stickers.dart' show ReactionStickers;
+import 'reaction_stickers.dart' show ReactionChips;
 import '../l10n/words.dart';
 
 /// One message as a channel's line: the face in a gutter by a run's first message, the name and the time beside it, and
@@ -87,11 +87,10 @@ class FlatLine extends StatelessWidget {
   /// Their face or name pressed: their profile card.
   final VoidCallback? onPerson;
 
-  /// Its reactions, stuck on what was said as stickers, as in a conversation of texts and a friend's chat (GMFB-91,
-  /// Matt, Mac 0.13.5: "Emoji reactions should show up like the do in DMs where they're randomly pasted on messages
-  /// when in slack grounps, circles and spaces"; they were pills under it, as Discord and Slack show them). A press on
-  /// one opens the message's menu ([onMenu]), where yours goes on or off. [onReact] and [onAddReaction] are kept for
-  /// the chats that pass them, and no longer drawn.
+  /// Its reactions, as pills under what was said, as Discord and Slack show them ([ReactionChips]): pressed, yours goes
+  /// on or off ([onReact], else the message's menu, [onMenu]); [onAddReaction] the pill with a plus. They were stickers
+  /// for a while (GMFB-91), and are pills again (Matt, 2026-12-03: "emoji reactions when not in DMs to be back in pill
+  /// shape").
   final List<({String emoji, int count, bool mine})> reactions;
   final Key? reactionsKey;
 
@@ -177,7 +176,8 @@ class FlatLine extends StatelessWidget {
                       // uplink next to nametags"), its middle where it was against the name.
                       if (badge != null) Baseline(baseline: 20, baselineType: TextBaseline.alphabetic, child: badge!(19)),
                       SizedBox(width: t.space(2)),
-                      Text(clock(at), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+                      // Cut short rather than past the line's end where the pane is narrow (the members beside it).
+                      Flexible(child: Text(messageWhen(at), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3')))),
                     ]),
                   ),
                 ),
@@ -187,16 +187,16 @@ class FlatLine extends StatelessWidget {
                   constraints: BoxConstraints(maxWidth: maxWidth),
                   child: reactions.isEmpty
                       ? body(context, maxWidth)
-                      : ReactionStickers(
-                          key: reactionsKey,
-                          // Room under the words for the stickers' upper half: with no bubble's rim to sit on,
-                          // they covered the last line's letters.
-                          bubble: Padding(padding: EdgeInsets.only(bottom: t.lenOf('0.6rem')), child: body(context, maxWidth)),
-                          seed: '$name@${at.microsecondsSinceEpoch}',
-                          kinds: [for (final r in reactions) (emoji: r.emoji, count: r.count)],
-                          onTap: onMenu,
-                          who: reactionWho,
-                        ),
+                      : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          body(context, maxWidth),
+                          ReactionChips(
+                            key: reactionsKey,
+                            kinds: reactions,
+                            onToggle: onReact ?? (onMenu == null ? null : (_) => onMenu!()),
+                            onAdd: onAddReaction,
+                            who: reactionWho,
+                          ),
+                        ]),
                 ),
               ),
               ?foot,

@@ -551,9 +551,9 @@ void main() {
     });
   });
 
-  // The pictures: friends first, contacts, three chosen, and the question before the texts, in Uplink light and dark and
-  // Dial-Up, on a phone, a Fold open and a computer's window. Each drawn without an exception (an overflow is one).
-  testWidgets('drawn in Uplink light and dark and Dial-Up, at a phone\'s, a Fold\'s and a computer\'s width', (tester) async {
+  // The pictures: friends first, contacts, three chosen, and the question before the texts, in Uplink light and dark,
+  // on a phone, a Fold open and a computer's window. Each drawn without an exception (an overflow is one).
+  testWidgets('drawn in Uplink light and dark, at a phone\'s, a Fold\'s and a computer\'s width', (tester) async {
     final shots = Platform.environment['THEME_SHOTS'] == '1';
     await tester.runAsync(_fonts);
     final sheet = (await tester.runAsync(() => loadTokenSheet(more: const ['assets/css/ink.css', 'assets/css/app.css'])))!;
@@ -563,7 +563,7 @@ void main() {
     final target = InviteTarget.space(_channel, send: (_, _) async => const [], inside: () => {'riley-id'}, words: spaceInviteWords(_channel));
     const chosen = {'b:maya-id', 'n:5550100142', 'n:5550100177'};
     final widths = {'phone': const Size(412, 892), 'fold': const Size(884, 1060), 'desktop': const Size(1280, 820)};
-    for (final (look, b) in [(Look.ghost, 'light'), (Look.ghost, 'dark'), (Look.dialup, 'light')]) {
+    for (final (look, b) in [(Look.ghost, 'light'), (Look.ghost, 'dark')]) {
       for (final w in widths.entries) {
         for (final (name, asking) in [('chosen', false), ('confirm', true)]) {
           tester.view.physicalSize = w.value * 2.0;

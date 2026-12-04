@@ -57,7 +57,7 @@
 </ul>
 
 <h2 id="file">One file: ghost-plugin/1</h2>
-<p>A plugin is one file, <code>&lt;id&gt;.ghostplugin</code>, of JSON in the <b>ghost-plugin/1</b> format: its name and description, its icon, what it may do, its settings, and its rules. It finds words in a text with <a href="/docs/plugin-phrases/">phrases</a> like <code>amount due {amount}</code>, never with code or regular expressions, so no plugin can hang the app, and one that's slow is paused. Every field is on <a href="/docs/plugin-format/">The plugin file</a>.</p>
+<p>A plugin is one file, <code>&lt;id&gt;.uplinkplugin</code>, of JSON in the <b>ghost-plugin/1</b> format: its name and description, its icon, what it may do, its settings, and its rules. It finds words in a text with <a href="/docs/plugin-phrases/">phrases</a> like <code>amount due {amount}</code>, never with code or regular expressions, so no plugin can hang the app, and one that's slow is paused. Every field is on <a href="/docs/plugin-format/">The plugin file</a>.</p>
 <pre><code>{
   "format": "ghost-plugin/1",
   "id": "mybills",
@@ -108,10 +108,10 @@
 <p>Two complete plugins to start from, each one file:</p>
 <table>
   <tr><th>Example</th><th>What it shows</th></tr>
-  <tr><td><a href="/docs/examples/bills.ghostplugin">Bills</a></td><td>An amount found in a text and shown large on its row, a tab and a kind, a setting of the person's own words, and marking receipts read behind a switch.</td></tr>
-  <tr><td><a href="/docs/examples/parcels.ghostplugin">Parcels</a></td><td>Words between words, tracking codes, a choice setting, a reply to send, a link, moving a conversation back to Messages, and silencing behind a switch.</td></tr>
+  <tr><td><a href="/docs/examples/bills.uplinkplugin">Bills</a></td><td>An amount found in a text and shown large on its row, a tab and a kind, a setting of the person's own words, and marking receipts read behind a switch.</td></tr>
+  <tr><td><a href="/docs/examples/parcels.uplinkplugin">Parcels</a></td><td>Words between words, tracking codes, a choice setting, a reply to send, a link, moving a conversation back to Messages, and silencing behind a switch.</td></tr>
 </table>
-<p>They're on this site at <code>https://gogho.st/docs/examples/bills.ghostplugin</code> and <code>https://gogho.st/docs/examples/parcels.ghostplugin</code>, which Developer mode can load as they are, and in the app's repository in <a href="https://github.com/InfamousVague/ghost-messaging/tree/main/examples/plugins">examples/plugins on GitHub</a>, with a note on each. Their ids, <code>bills</code> and <code>parcels</code>, can't be submitted: give yours an id of its own.</p>
+<p>They're on this site at <code>https://gogho.st/docs/examples/bills.uplinkplugin</code> and <code>https://gogho.st/docs/examples/parcels.uplinkplugin</code>, which Developer mode can load as they are, and in the app's repository in <a href="https://github.com/InfamousVague/ghost-messaging/tree/main/examples/plugins">examples/plugins on GitHub</a>, with a note on each. Their ids, <code>bills</code> and <code>parcels</code>, can't be submitted: give yours an id of its own.</p>
 
     <nav class="prevnext"><a class="prev" href="/docs/discord/"><small>Previous</small>Discord servers</a><a class="next" href="/docs/plugin-quick-start/"><small>Next</small>Your first plugin</a></nav>
     <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or at <a href="https://github.com/InfamousVague/ghost-messaging/issues">the app's GitHub</a>.</footer>

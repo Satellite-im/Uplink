@@ -124,12 +124,12 @@
 
   // Clicks on links, by address alone.
   const FILES = [
-    [/\/ghost-messaging\.apk$/, 'android'],
-    [/\/ghost-messaging-mac\.(dmg|zip)$/, 'mac'],
-    [/\/ghost-messaging-setup\.exe$/, 'windows'],
-    [/\/ghost-messaging-linux\.deb$/, 'linux'],
-    [/\/ghost-messaging-linux-x64\.tar\.gz$/, 'linux-tar'],
-    [/\/ghost-messaging-keys\.zip$/, 'extension'],
+    [/\/(ghost-messaging|uplink)\.apk$/, 'android'],
+    [/\/(ghost-messaging|uplink)-mac\.(dmg|zip)$/, 'mac'],
+    [/\/(ghost-messaging|uplink)-setup\.exe$/, 'windows'],
+    [/\/(ghost-messaging|uplink)-linux\.deb$/, 'linux'],
+    [/\/(ghost-messaging|uplink)-linux-x64\.tar\.gz$/, 'linux-tar'],
+    [/\/(ghost-messaging|uplink)-keys\.zip$/, 'extension'],
   ];
   // Where on the page: the hero's button, the footer's, a docs page, or elsewhere.
   const where = (a) => (a.closest('.hero') ? 'hero' : a.closest('footer') ? 'footer' : a.closest('[data-getit]') ? 'getit' : location.pathname.startsWith('/docs') ? 'docs' : 'page');

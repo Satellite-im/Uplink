@@ -872,10 +872,13 @@ void main() {
       expect(find.text('+1 (555) 010-0199'), findsOneWidget);
       expect(find.text('Verified'), findsOneWidget);
       expect(find.textContaining('People watching for one of your accounts'), findsOneWidget);
-      await _shoot(tester, sheet, const SettingsSectionScreen('friends-joining'), '5-settings-friends-joining', dark: dark);
-      // New beside her handle, in the label's own line.
+      // Friends joining is on Me's page (GMFB-112): New beside her handle, in the label's own line.
+      expect(find.byKey(const ValueKey('settings-part-friends-joining')), findsOneWidget);
       expect(find.textContaining('@maya', findRichText: true), findsOneWidget);
       expect(find.text('New'), findsOneWidget);
+      // Its own id opens the same page at it; Me's page left, she is no longer new.
+      await _shoot(tester, sheet, const SettingsSectionScreen('friends-joining'), '5-settings-friends-joining', dark: dark);
+      expect(find.textContaining('@maya', findRichText: true), findsOneWidget);
       await _shoot(tester, sheet, ProofScreen(network: networkOf('bluesky')), '5-settings-me-proof', dark: dark);
       // Verifying a number: the phone's own, filled in, before a code is asked for.
       await _shoot(tester, sheet, const NumberScreen(own: '5550100142'), '5-settings-me-number', dark: dark);
@@ -2295,7 +2298,8 @@ void main() {
       // The first section is Me since plugins left Settings for the Marketplace (Matt, 2026-11-20: "Move plugins out of
       // settings into a marketplace button on the navigation rail"): its page open beside them, and no Plugins page.
       expect(find.byType(PluginsPage), findsNothing, reason: 'the Marketplace has the plugins');
-      expect(tester.state<AppShellState>(find.byType(AppShell)).settingsSection.value, 'me');
+      // Me's page, folded from Me and Friends joining (GMFB-112).
+      expect(tester.state<AppShellState>(find.byType(AppShell)).settingsSection.value, 'you');
       // Beside its page too, Settings has a back arrow by its big title (Matt, 2026-11-18: "add a back arrow to the settings
       // page"), which takes it away (AppShellState.closeSettings).
       expect(seen(icon('Back')), findsOneWidget);
@@ -2305,9 +2309,9 @@ void main() {
       await _settle(tester);
       await _shootAgain(tester, '11-frame-wide-settings-appearance', dark: dark);
       // Its first section is the looks (lib/ui/look_picker.dart), which pushed Text size below the window's foot.
-      expect(seen(find.text('Runestone')), findsOneWidget);
+      expect(seen(find.text('Sharp')), findsOneWidget);
       expect(find.byType(SectionPage), findsOneWidget);
-      expect(tester.state<AppShellState>(find.byType(AppShell)).settingsSection.value, 'appearance');
+      expect(tester.state<AppShellState>(find.byType(AppShell)).settingsSection.value, 'look');
       // Only Settings' own back arrow, none on the section's page beside it.
       expect(seen(icon('Back')), findsOneWidget);
       // Folded shut with a section open: its page is over Settings' list, with its way back; back from it is the
@@ -2315,7 +2319,7 @@ void main() {
       tester.view.physicalSize = cover;
       await _settle(tester);
       await _shootAgain(tester, '11-frame-narrow-settings-section', dark: dark);
-      expect(seen(find.text('Runestone')), findsOneWidget);
+      expect(seen(find.text('Sharp')), findsOneWidget);
       expect(seen(icon('Back')), findsOneWidget);
       await tester.tap(seen(icon('Back')));
       await _settle(tester);
@@ -2335,10 +2339,10 @@ void main() {
       expect(find.byType(SectionPage), findsNothing);
       await tester.tap(row('Appearance'));
       await _settle(tester);
-      expect(seen(find.text('Runestone')), findsOneWidget);
+      expect(seen(find.text('Sharp')), findsOneWidget);
       tester.view.physicalSize = open;
       await _settle(tester);
-      expect(seen(find.text('Runestone')), findsOneWidget);
+      expect(seen(find.text('Sharp')), findsOneWidget);
       expect(seen(row('Appearance')), findsOneWidget);
       // The Messages ring puts Settings away, list and page both.
       await tester.tap(ring('messages'));
@@ -2365,14 +2369,18 @@ void main() {
       await _settle(tester);
       await _shootAgain(tester, '11-frame-wide-settings-menu', dark: dark);
       expect(find.byType(SettingsScreen), findsNothing, reason: 'the menu is over the conversations: Settings is not open yet');
-      for (final label in ['Me', 'Appearance', 'Emoji', 'Messages', 'Notifications', 'Encryption', 'Blocked', 'Android', 'About']) {
+      for (final label in ['Me', 'Appearance', 'Messages', 'Privacy', 'This phone', 'About']) {
         expect(inMenu(label), findsOneWidget, reason: '$label is a section to jump to');
+      }
+      // Fewer sections, each a page of what were several (GMFB-112, tintin: "Settings - million options").
+      for (final label in ['Emoji', 'Notifications', 'Encryption', 'Blocked', 'Android']) {
+        expect(inMenu(label), findsNothing, reason: '$label is a part of another section\'s page');
       }
       // Plugins are the Marketplace ring's since 2026-11-20, not a section of Settings' menu.
       expect(inMenu('Plugins'), findsNothing);
       expect(inMenu('Marketplace'), findsNothing);
       // Its groups are named, in the kit's small capitals.
-      for (final group in ['YOU', 'LOOK', 'CONVERSATIONS', 'PRIVACY', 'THIS PHONE', 'APP']) {
+      for (final group in ['YOU', 'CONVERSATIONS', 'APP']) {
         expect(find.descendant(of: find.byType(GlacierMenuLabel), matching: find.text(group)), findsOneWidget, reason: group);
       }
       // Small, and by its ring: no wider than fifteen rems, hung over the pill as on a computer, in the list's
@@ -2383,17 +2391,17 @@ void main() {
       expect(first.width, lessThan(250));
       expect(first.right, lessThanOrEqualTo(AppShell.sideWidth(750)));
       expect(first.bottom, lessThanOrEqualTo(pillTop - 4), reason: 'the menu is over the pill, not on it');
-      await choose('Blocked');
+      await choose('Privacy');
       expect(shown(), 'settings');
-      expect(frame.settingsSection.value, 'blocked');
-      expect(seen(row('Blocked')), findsOneWidget);
+      expect(frame.settingsSection.value, 'privacy');
+      expect(seen(row('Privacy')), findsOneWidget);
       expect(find.byType(SectionPage), findsOneWidget);
       expect(find.byType(GlacierMenuItem), findsNothing, reason: 'choosing closes the menu');
       // Asked for again with Settings open, another section takes the pane.
       await tester.longPress(ring('settings'));
       await _settle(tester);
-      await choose('Effects');
-      expect(frame.settingsSection.value, 'effects');
+      await choose('Appearance');
+      expect(frame.settingsSection.value, 'look');
       await tester.tap(ring('messages'));
       await _settle(tester);
       // Archive's is the tabs' own two choices, for the conversations put away. Nothing there is unread, and

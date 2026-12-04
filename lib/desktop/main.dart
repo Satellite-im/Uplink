@@ -157,12 +157,9 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   final accents = loaded[0]! as AccentSheets;
   final sheet = accents.base;
   installSettingsStyles(sheet);
-  // The resource pack the look Runestone draws with (lib/packs/resource_pack.dart), as the phone's app reads it.
-  if (state.look == Look.runestone) {
-    await ResourcePacks.instance.start(state);
-  } else {
-    unawaited(ResourcePacks.instance.start(state));
-  }
+  // The resource packs (lib/packs/resource_pack.dart): no look draws with one since Runestone went; read as the app
+  // goes on, for what is kept of them.
+  unawaited(ResourcePacks.instance.start(state));
   // The app's lock (GMFB-46, lib/app_lock), read before the app is drawn: with a PIN set it opens locked, once the
   // splash is done. Its record is kept as the pairing's key is: the Keychain in a release build, else the app's folder.
   await AppLock.start(state, folder: store.dir, keychain: store.keychain);

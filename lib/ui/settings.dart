@@ -241,7 +241,19 @@ abstract final class SettingsSources {
 /// One section: a row on the list and the page it opens.
 @immutable
 class SettingsSection {
-  const SettingsSection({required this.id, required String label, required this.icon, required this.hue, required this.group, required this.page, this.summary, this.screen, this.where = SettingsWhere.everywhere, this.when, this.listed = true, this.entry}) : english = label;
+  const SettingsSection({required this.id, required String label, required this.icon, required this.hue, required this.group, required this.page, this.summary, this.screen, this.where = SettingsWhere.everywhere, this.when, this.listed = true, this.entry, this.inside, this.apart = false}) : english = label;
+
+  /// The section whose page it is drawn on, where it is a part of one (GMFB-112, tintin: "Settings - million options,
+  /// remove things that aren't important, better sorting"; Matt: fold related sections into one page each): unlisted
+  /// itself, opened by its id or found by a search on that page at its heading. Null for a section of its own.
+  final String? inside;
+
+  /// A part of [inside] that keeps a page of its own, reached by a row on [inside]'s: a long list (the languages, the
+  /// blocked) or a screen of its own (Archived, the chat background).
+  final bool apart;
+
+  /// This section as a part of [parent]'s page ([inside], [apart]), unlisted.
+  SettingsSection within(String parent, {bool apart = false}) => SettingsSection(id: id, label: english, icon: icon, hue: hue, group: group, page: page, summary: summary, screen: screen, where: where, when: when, listed: false, entry: entry, inside: parent, apart: apart);
 
   /// The kind of device it is for.
   final SettingsWhere where;
@@ -281,6 +293,94 @@ class SettingsSection {
   /// plugins page with a marketplace like look how ghostmd has"). [open] opens it; [selected] is that its page is the
   /// one beside the list. A search's hit for it is a plain row, as every other section's.
   final Widget Function(BuildContext context, SettingsModel model, VoidCallback open, bool selected)? entry;
+}
+
+/// Whether [s] is in Settings on this device as [model] stands: for its kind of device, in this build, and its [when].
+bool settingsHere(SettingsSection s, SettingsModel model) {
+  final here = Sms.remote ? SettingsWhere.computer : SettingsWhere.phone;
+  return (s.where == SettingsWhere.everywhere || s.where == here) && !StoreBuild.leavesOutSection(s.id) && (s.when?.call(model) ?? true);
+}
+
+/// A section whose page is its [parts]' (GMFB-112): each part under its own heading, a part [SettingsSection.apart] a
+/// row leading to its page, and a part alone on this device as its own page with no heading. There where any part is;
+/// its line is its first part's.
+SettingsSection settingsFolded({required String id, required String label, required Widget icon, required String hue, required String group, required List<SettingsSection> parts}) {
+  List<SettingsSection> present(SettingsModel m) => [for (final p in parts) if (settingsHere(p, m)) p];
+  final always = parts.every((p) => p.where == SettingsWhere.everywhere && p.when == null && !StoreBuild.leavesOutSection(p.id));
+  return SettingsSection(
+    id: id,
+    label: label,
+    icon: icon,
+    hue: hue,
+    group: group,
+    when: always ? null : (m) => present(m).isNotEmpty,
+    summary: (m) => present(m).firstOrNull?.summary?.call(m) ?? '',
+    page: (context, m) => settingsPartsPage(context, m, present(m), title: label),
+  );
+}
+
+/// The page of a section folded from [parts] (all here): see [settingsFolded]. A part called what the page is
+/// ([title], as written: Appearance's own cards on Appearance's page) leads it with no heading of its own.
+List<Widget> settingsPartsPage(BuildContext context, SettingsModel model, List<SettingsSection> parts, {String? title}) {
+  if (parts.length == 1 && !parts.single.apart && parts.single.screen == null) return parts.single.page(context, model);
+  final out = <Widget>[];
+  final rows = <Widget>[];
+  void rowsDone() {
+    if (rows.isEmpty) return;
+    out.add(PaneSection(children: [...rows]));
+    rows.clear();
+  }
+
+  for (final p in parts) {
+    if (p.apart || p.screen != null) {
+      final summary = p.summary?.call(model) ?? '';
+      rows.add(SettingRow(
+        key: ValueKey('settings-part-${p.id}'),
+        icon: p.icon,
+        label: p.english,
+        hint: summary.isEmpty ? null : Text(translatedParts(summary)),
+        onPress: () => push<void>(context, (context) => p.screen != null ? SettingsSeek(seek: null, child: Builder(builder: (context) => p.screen!(context, model))) : SectionPage(section: p, model: model)),
+      ));
+      continue;
+    }
+    rowsDone();
+    out
+      ..add(p.english == title ? SizedBox.shrink(key: ValueKey('settings-part-${p.id}')) : SettingsPartHeading(p.label, key: ValueKey('settings-part-${p.id}')))
+      ..addAll(p.page(context, model));
+  }
+  rowsDone();
+  return out;
+}
+
+/// Where [s] is opened, with [seek]: a part drawn on another section's page ([SettingsSection.inside]) opens that page
+/// at the setting, or at the part's heading; anything else, itself.
+(SettingsSection, String?) settingsOpenedAt(SettingsSection s, SettingsModel model, String? seek) {
+  final inside = s.inside;
+  if (inside == null || s.apart || s.screen != null) return (s, seek);
+  final parent = settingsSections.where((p) => p.id == inside && settingsHere(p, model)).firstOrNull;
+  if (parent == null) return (s, seek);
+  // Alone on its page there is no heading: the page itself is the part.
+  final alone = settingsSections.where((p) => p.inside == inside && settingsHere(p, model)).length == 1;
+  // Called what its page is, it is the page's top.
+  return (parent, seek ?? (alone || s.english == parent.english ? null : s.label));
+}
+
+/// A part's name over its cards on a page folded from several (GMFB-112), found by a search or a link to the part.
+class SettingsPartHeading extends StatelessWidget {
+  const SettingsPartHeading(this.label, {super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SettingsFindableMark(
+      name: label,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(start: t.space(2), end: t.space(2), top: t.space(2)),
+        child: Semantics(header: true, child: Text(label, style: pageText(t, t.fontSize('lg'), weight: 'semibold', color: t.color('app-ink')))),
+      ),
+    );
+  }
 }
 
 /// The setting a search found on a section that draws a screen of its own ([SettingsSection.screen]), for that screen
@@ -361,6 +461,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   /// hit in the unlisted Plugins section itself (Record call, Scribe, every pack's switch and cards are only there)
   /// carries its words as the seek, which alone makes it Discover, on a phone as beside the list.
   void _open(SettingsSection s, {String? seek}) {
+    (s, seek) = settingsOpenedAt(s, _model!, seek);
     final shell = AppShell.maybeOf(context);
     if (shell != null && s.group == 'plugins') return shell.marketplace(section: 'discover', plugin: s.id.startsWith('plugin-') ? s.id.substring('plugin-'.length) : null, seek: seek);
     if (shell != null) return shell.settings(s.id, seek);
@@ -382,7 +483,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         final sections = [for (final s in all) if (s.listed) s];
         final query = _query.trim();
         final hits = query.isEmpty ? const <SettingsHit>[] : searchSettings(context, model, all, query);
-        final chosen = beside ? shell.settingsSection.value : null;
+        // A part open beside the list marks the section whose page it is on.
+        final open = beside ? shell.settingsSection.value : null;
+        final chosen = all.where((s) => s.id == open).firstOrNull?.inside ?? open;
         // Beside the pane there is always a section in it: the first, until another is pressed.
         if (beside && chosen == null && sections.isNotEmpty) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -560,7 +663,10 @@ class _SettingsSectionScreenState extends State<SettingsSectionScreen> {
           });
           return ColoredBox(color: context.tokens.color('glacier-bg'), child: const SizedBox.expand());
         }
-        return section.screen != null ? SettingsSeek(seek: widget.seek, child: Builder(builder: (context) => section.screen!(context, model))) : SectionPage(section: section, model: model, seek: widget.seek);
+        if (section.screen != null) return SettingsSeek(seek: widget.seek, child: Builder(builder: (context) => section.screen!(context, model)));
+        // A part of another section's page (GMFB-112) is that page, at the part.
+        final (page, seek) = settingsOpenedAt(section, model, widget.seek);
+        return SectionPage(key: ValueKey('section-${page.id}-${seek ?? ''}'), section: page, model: model, seek: seek);
       },
     );
   }
@@ -876,8 +982,12 @@ List<SettingsHit> searchSettings(BuildContext context, SettingsModel model, List
   final found = <SettingsHit>[];
   final settings = <SettingsHit>[];
   final seen = <String>{};
+  // A section folded from parts (GMFB-112) is found by its name; what is on its page, by its parts', each found where
+  // it is.
+  final folded = {for (final s in sections) ?s.inside};
   for (final s in sections) {
     if (settingsMatch(query, '${s.label} ${s.summary?.call(model) ?? ''}')) found.add(SettingsHit(s));
+    if (folded.contains(s.id)) continue;
     // A section with a screen of its own is searched by its page too, which is empty for most (Archived), and for
     // the Plugins page is every plugin by name: a hit opens the screen at it ([SettingsSeek]).
     for (final (label, detail) in pageEntries(s.page(context, model))) {

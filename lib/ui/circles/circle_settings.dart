@@ -76,7 +76,24 @@ enum CircleSettingsSection {
   final LucideIcon icon;
   final String hue;
   final String group;
+
+  /// What one's roles must let one do for the section to be shown (GMFB-120, tintin: "normal member shouldn't access
+  /// circle settings, overview, roles, plugins, ... if user doesn't have a permission to do so (shouldn't even be
+  /// displayed)").
+  CirclePerm get perm => switch (this) {
+        overview || plugins || welcome => CirclePerm.circle,
+        roles || members => CirclePerm.roles,
+        invite => CirclePerm.invite,
+        spaces => CirclePerm.spaces,
+      };
 }
+
+/// The sections of [c]'s settings this device's person may change, in the sidebar's order: only those are shown, and a
+/// member who may change none sees only Leave circle (Matt, 2026-12-03: "Only what they can use").
+List<CircleSettingsSection> circleSettingsShown(Circle c) => [
+      for (final s in CircleSettingsSection.values)
+        if (_isOwner(c) || Circles.instance.can(c, s.perm)) s,
+    ];
 
 /// How wide a window must be for the sidebar and a section side by side.
 const double circleSettingsWideAt = 720;
@@ -139,6 +156,9 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
           final t = context.tokens;
           final open = _open;
           final shown = open == null ? null : _openTitle(c, open);
+          // A section not shown (its permission not had, or taken away while open): the first that is, or none.
+          final sections = circleSettingsShown(c);
+          final CircleSettingsSection? section = sections.contains(_section) ? _section : sections.firstOrNull;
           return ColoredBox(
             color: t.color('glacier-bg'),
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -149,7 +169,7 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
                   decoration: BoxDecoration(color: t.color('app-paper'), border: Border(right: BorderSide(color: t.color('app-rule')))),
                   child: GhostPage(
                     title: 'Circle settings',
-                    body: _Sidebar(circle: c, chosen: _section, onChoose: (s) => setState(() {
+                    body: _Sidebar(circle: c, chosen: section, onChoose: (s) => setState(() {
                       _section = s;
                       _open = null;
                     })),
@@ -165,13 +185,21 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
                         actions: [_close(context)],
                         body: _OpenBody(circle: c, open: open, onGone: () => setState(() => _open = null)),
                       )
-                    : GhostPage(
-                        key: ValueKey('circle-settings-${_section.name}'),
-                        title: _section.label,
-                        back: false,
-                        actions: [_close(context)],
-                        body: _SectionBody(circle: c, section: _section, qr: _qr, onQr: () => setState(() => _qr = !_qr), onOpen: (o) => setState(() => _open = o)),
-                      ),
+                    : section == null
+                        ? GhostPage(
+                            key: const ValueKey('circle-settings-none'),
+                            title: c.name,
+                            back: false,
+                            actions: [_close(context)],
+                            body: const Center(child: Tr('Your roles don\'t let you change this circle\'s settings.')),
+                          )
+                        : GhostPage(
+                            key: ValueKey('circle-settings-${section.name}'),
+                            title: section.label,
+                            back: false,
+                            actions: [_close(context)],
+                            body: _SectionBody(circle: c, section: section, qr: _qr, onQr: () => setState(() => _qr = !_qr), onOpen: (o) => setState(() => _open = o)),
+                          ),
               ),
             ]),
           );
@@ -224,7 +252,7 @@ class _Sidebar extends StatelessWidget {
           ),
         ]),
         SizedBox(height: t.space(1)),
-        for (final s in CircleSettingsSection.values) ...[
+        for (final s in circleSettingsShown(c)) ...[
           if (s.group != last) heading(last = s.group),
           GlacierScope(
             attrs: {'hue': s.hue},
@@ -302,6 +330,7 @@ class _SectionPageState extends State<_SectionPage> {
       builder: (context, _) {
         final c = Circles.instance.bySeed(widget.seed);
         if (c == null) return GhostPage(title: widget.section.label, body: const Center(child: Tr('You left this circle.')));
+        if (!circleSettingsShown(c).contains(widget.section)) return GhostPage(title: widget.section.label, body: const Center(child: Tr('Your roles don\'t let you change this circle\'s settings.')));
         return GhostPage(
           title: widget.section.label,
           body: _SectionBody(circle: c, section: widget.section, qr: _qr, onQr: () => setState(() => _qr = !_qr), onOpen: (o) => push<void>(context, (_) => _OpenPage(seed: c.seed, open: o))),

@@ -85,7 +85,7 @@ List<Widget> devPluginsPane(BuildContext context, AppState app, {PluginRegistry?
       description: Text('Load a plugin you\'re making to try it on this ${pluginsHere()}. It isn\'t reviewed, and runs only while Developer mode is on.'),
       children: [
         if (canPickPluginFile)
-          SettingRow(key: const ValueKey('dev-plugin-file'), icon: icon(Lucide.folderOpen), label: 'Load a plugin from a file', hint: const Tr('A .ghostplugin file.'), onPress: () => unawaited(_fromFile(context))),
+          SettingRow(key: const ValueKey('dev-plugin-file'), icon: icon(Lucide.folderOpen), label: 'Load a plugin from a file', hint: const Tr('A .uplinkplugin file.'), onPress: () => unawaited(_fromFile(context))),
         SettingRow(key: const ValueKey('dev-plugin-paste'), icon: icon(Lucide.clipboardPaste), label: 'Paste a plugin', hint: const Tr('Its words, copied from anywhere.'), onPress: () => unawaited(_pasted(context))),
         SettingRow(
           key: const ValueKey('dev-plugin-link'),
@@ -147,7 +147,7 @@ Future<void> _pasted(BuildContext context) async {
   await loadDevPlugin(context, () => InstalledPlugins.instance.loadDev(utf8.encode(text), const DevSource('paste')));
 }
 
-/// A .ghostplugin shared in from another app on Android with developer mode on (lib/ui/files_space/share_in.dart):
+/// A .uplinkplugin shared in from another app on Android with developer mode on (lib/ui/files_space/share_in.dart):
 /// loaded in development, not put in a Files space. [read] gives its bytes (the copy Android's share hands over).
 Future<void> loadSharedPlugin(BuildContext context, String source, String name, {Future<Uint8List?> Function(String source)? read}) async {
   Uint8List? bytes;

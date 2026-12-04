@@ -13,7 +13,7 @@ import 'package:ghost_messaging/ui/custom_theme_editor.dart';
 import 'package:glacier/glacier.dart';
 
 /// GMFB-41, box 2 ("Custom themes as a file you can import/share (colours and fonts)"): a look of one's own with a
-/// face of the app's own, in its code (GT2) and in a .ghostlook file with the custom CSS beside it (lib/look_file.dart).
+/// face of the app's own, in its code (GT2) and in a .uplinklook file with the custom CSS beside it (lib/look_file.dart).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (_) async => null));
@@ -69,7 +69,7 @@ void main() {
     });
   });
 
-  group('the .ghostlook file', () {
+  group('the .uplinklook file', () {
     test('colours, font and CSS go out and come back the same', () {
       final theme = dusk.copyWith(font: 'readable');
       final text = LookFile.write(theme, css: css);
@@ -92,9 +92,9 @@ void main() {
     });
 
     test('a file named from the look, in plain letters', () {
-      expect(LookFile.fileName(dusk), 'Dusk.ghostlook');
-      expect(LookFile.fileName(dusk.copyWith(name: 'Café / ☕ night')), 'Caf night.ghostlook');
-      expect(LookFile.fileName(dusk.copyWith(name: '☕')), 'My look.ghostlook');
+      expect(LookFile.fileName(dusk), 'Dusk.uplinklook');
+      expect(LookFile.fileName(dusk.copyWith(name: 'Café / ☕ night')), 'Caf night.uplinklook');
+      expect(LookFile.fileName(dusk.copyWith(name: '☕')), 'My look.uplinklook');
     });
 
     test('what is not a look is refused, with why', () {

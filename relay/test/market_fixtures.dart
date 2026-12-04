@@ -5,11 +5,11 @@ import 'dart:typed_data';
 /// What the Marketplace's tests share (market_pack_test.dart, market_test.dart): the docs' two example packs, and PNGs
 /// made to order.
 ///
-/// The packs are the app's test/fixtures/packs/bills.ghostplugin and parcels.ghostplugin, byte for byte (two-space
+/// The packs are the app's test/fixtures/packs/bills.uplinkplugin and parcels.uplinkplugin, byte for byte (two-space
 /// indent, a final newline), copied here so the relay's tests stand on their own until those files are on the branch;
 /// market_pack_test.dart holds the two to each other once they are.
 
-/// examples/plugins/bills.ghostplugin: canonical bytes 2,193, SHA-256 5c07c72f…62e7.
+/// examples/plugins/bills.uplinkplugin: canonical bytes 2,193, SHA-256 5c07c72f…62e7.
 const String billsPack = r'''{
   "format": "ghost-plugin/1",
   "id": "bills",
@@ -145,7 +145,7 @@ const String billsPack = r'''{
 }
 ''';
 
-/// examples/plugins/parcels.ghostplugin: canonical bytes 2,943, SHA-256 81ca3c8f…70a2.
+/// examples/plugins/parcels.uplinkplugin: canonical bytes 2,943, SHA-256 81ca3c8f…70a2.
 const String parcelsPack = r'''{
   "format": "ghost-plugin/1",
   "id": "parcels",
@@ -350,7 +350,7 @@ Map<String, Uint8List> appFixtures() {
   final dir = Directory('../test/fixtures/packs');
   if (!dir.existsSync()) return const {};
   return {
-    for (final f in dir.listSync().whereType<File>().where((f) => f.path.endsWith('.ghostplugin'))) f.uri.pathSegments.last.replaceAll('.ghostplugin', ''): f.readAsBytesSync(),
+    for (final f in dir.listSync().whereType<File>().where((f) => f.path.endsWith('.uplinkplugin'))) f.uri.pathSegments.last.replaceAll('.uplinkplugin', ''): f.readAsBytesSync(),
   };
 }
 

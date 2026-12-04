@@ -237,7 +237,6 @@
   "w22b1cb59": "Wieczór filmowy",
   "w22de047e": "Stardew Valley",
   "w22efd7cf": "Jeszcze jedno dotknięcie, by włączyć tryb dewelopera.",
-  "w2317f6d2": "Plik .ghostplugin.",
   "w2342ec20": "Usuń niedokończone przesyłanie",
   "w234b13cf": "W kręgu nie ma jeszcze nikogo innego",
   "w23f990dc": "Kopiuj link",
@@ -568,7 +567,6 @@
   "w5249c127": "Telefon nie widzi, jaka gra jest uruchomiona. Pokazuje, w co grają Twoi znajomi.",
   "w52776c59": "Urządzenia w tej sieci",
   "wb6ee6ed1": "Otwórz stronę Androida dla Uplink",
-  "w52a26161": "Plik .ghostplugin: reguły wtyczki i to, co mówi o sobie.",
   "w52f50eae": "Start",
   "w5313f0c3": "Dwa ptaszki",
   "w533c874e": "Szukaj członków lub ról",
@@ -760,7 +758,6 @@
   "w6cef8c0f": "Niepotwierdzone",
   "w6d06cd6d": "Ta wersja",
   "w6d0cf831": "Zapisz je",
-  "w6d24a6aa": "Plik .ghostlook od kogoś lub zapisany przez Ciebie",
   "w6d267c97": "Oznacz wszystko jako przeczytane",
   "w6d37cd09": "Token Notion",
   "w6d9a358c": "Usuń i nie pytaj więcej",
@@ -2166,5 +2163,9 @@
   "wf884255e": "Usuń link",
   "wfad90347": "Skopiowano link.",
   "wfb813b94": "Odwiedzający",
-  "wffaf792d": "Udostępnione linki"
+  "wffaf792d": "Udostępnione linki",
+  "wfd94e0d4": "Plik .uplinkplugin.",
+  "wf83f7ae3": "Plik .uplinkplugin: reguły wtyczki i to, co mówi o sobie.",
+  "w9ea4626c": "Plik .uplinklook od kogoś lub zapisany przez Ciebie",
+  "w4ed5e7ca": "Twoje role nie pozwalają ci zmieniać ustawień tego kręgu."
 }

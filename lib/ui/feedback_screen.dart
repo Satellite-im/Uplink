@@ -30,6 +30,7 @@ import 'settings_panes.dart' show appVersion;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
 import '../store_build.dart';
+import 'text_select_gestures.dart';
 
 /// Share feedback (Matt, 2026-11-19: "add a "share feedback" button hovering in the topbar of the app it should be a
 /// simple form which allows the user to upload screenshots and explain a bug, suggest a feature or a few other options
@@ -154,6 +155,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _title = TextEditingController();
   final _text = TextEditingController();
   final _focus = FocusNode();
+  final _textField = GlobalKey<EditableTextState>();
   var _type = FeedbackType.bug;
   final _shots = <FeedbackShot>[];
   late bool _withName = (_username ?? '').isNotEmpty;
@@ -365,7 +367,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           _textSemantics(
                             label: 'What happened',
                             focus: _focus,
-                            child: EditableText(
+                            child: TextSelectGestures(
+                              editableKey: _textField,
+                              child: EditableText(
+                              key: _textField,
+                              // Its words chosen by mouse as in any field (GMFB-99).
+                              rendererIgnoresPointer: true,
                               controller: _text,
                               focusNode: _focus,
                               style: ink,
@@ -378,6 +385,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               textCapitalization: TextCapitalization.sentences,
                               inputFormatters: [LengthLimitingTextInputFormatter(FeedbackReport.textMost)],
                               readOnly: _sending,
+                            ),
                             ),
                           ),
                         ]),

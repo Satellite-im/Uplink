@@ -14,7 +14,7 @@ import 'package:ghost_messaging/ui/settings_panes.dart' show appVersion;
 
 /// The Marketplace for the tests (test/market_*.dart, test/marketplace_test.dart, test/dev_plugins_settings_test.dart,
 /// test/themes_test.dart, test/souls_test.dart). Everything a plugin from another developer is and does is the runtime's
-/// own (lib/plugins/pack): the docs' Bills (test/fixtures/packs/bills.ghostplugin, SPEC A.15), changed as a test needs
+/// own (lib/plugins/pack): the docs' Bills (test/fixtures/packs/bills.uplinkplugin, SPEC A.15), changed as a test needs
 /// and read by parsePack; approvals, withdrawals and retirements signed for real by the tests' review key; the device's
 /// packs in a real InstalledPlugins in a folder of the test's own. Only the relay is made up: [FakeRelay] answers the
 /// Marketplace's routes from memory.
@@ -25,7 +25,7 @@ import 'package:ghost_messaging/ui/settings_panes.dart' show appVersion;
 /// ever used from the test's own zone.
 
 /// The docs' Bills as the fixture holds it.
-final Map<String, Object?> _fixture = (jsonDecode(File('test/fixtures/packs/bills.ghostplugin').readAsStringSync()) as Map).cast<String, Object?>();
+final Map<String, Object?> _fixture = (jsonDecode(File('test/fixtures/packs/bills.uplinkplugin').readAsStringSync()) as Map).cast<String, Object?>();
 
 /// The 64 px glyph Bills carries (SPEC A.15): a PNG of pixels alone.
 final Uint8List billsIcon = base64Decode(_fixture['icon'] as String);
@@ -38,7 +38,7 @@ final String reviewKey = base64Encode(reviewKeys.public);
 /// A developer's identity, signing their own requests.
 final NetSigner devSigner = KeysSigner(NetKeys.generate());
 
-/// The docs' Bills (test/fixtures/packs/bills.ghostplugin, SPEC A.15) as decoded JSON: the example's id is refused for a
+/// The docs' Bills (test/fixtures/packs/bills.uplinkplugin, SPEC A.15) as decoded JSON: the example's id is refused for a
 /// submission, so the tests give it one of their own.
 Map<String, Object?> billsJson({String id = 'mybills'}) => (jsonDecode(jsonEncode(_fixture)) as Map).cast<String, Object?>()..['id'] = id;
 

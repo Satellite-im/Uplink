@@ -237,7 +237,6 @@
   "w22b1cb59": "Soirée cinéma",
   "w22de047e": "Stardew Valley",
   "w22efd7cf": "Encore une pression pour activer le mode développeur.",
-  "w2317f6d2": "Un fichier .ghostplugin.",
   "w2342ec20": "Retirer l'envoi inachevé",
   "w234b13cf": "Personne d'autre dans le cercle pour l'instant",
   "w23f990dc": "Copier le lien",
@@ -568,7 +567,6 @@
   "w5249c127": "Un téléphone ne peut pas voir quel jeu est lancé. Il affiche à quoi jouent vos amis.",
   "w52776c59": "Appareils sur ce réseau",
   "wb6ee6ed1": "Ouvrir la page Android d'Uplink",
-  "w52a26161": "Un fichier .ghostplugin : les règles du plugin et ce qu'il dit de lui-même.",
   "w52f50eae": "Accueil",
   "w5313f0c3": "Deux coches",
   "w533c874e": "Rechercher des membres ou des rôles",
@@ -760,7 +758,6 @@
   "w6cef8c0f": "Non confirmé",
   "w6d06cd6d": "Cette version",
   "w6d0cf831": "Notez-les",
-  "w6d24a6aa": "Un .ghostlook que quelqu'un vous a envoyé, ou que vous avez enregistré",
   "w6d267c97": "Tout marquer comme lu",
   "w6d37cd09": "Jeton Notion",
   "w6d9a358c": "Supprimer, et ne plus demander",
@@ -2166,5 +2163,9 @@
   "wf884255e": "Retirer le lien",
   "wfad90347": "Lien copié.",
   "wfb813b94": "Lecteurs",
-  "wffaf792d": "Liens partagés"
+  "wffaf792d": "Liens partagés",
+  "wfd94e0d4": "Un fichier .uplinkplugin.",
+  "wf83f7ae3": "Un fichier .uplinkplugin : les règles du plugin et ce qu'il dit de lui-même.",
+  "w9ea4626c": "Un .uplinklook que quelqu'un vous a envoyé, ou que vous avez enregistré",
+  "w4ed5e7ca": "Vos rôles ne vous permettent pas de modifier les réglages de ce cercle."
 }

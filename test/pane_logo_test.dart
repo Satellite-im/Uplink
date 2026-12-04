@@ -7,7 +7,6 @@ import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/art/loading_logo.dart';
 import 'package:ghost_messaging/sms.dart' show Person;
 import 'package:ghost_messaging/ui/common.dart' show GhostLogo;
-import 'package:ghost_messaging/ui/dialup/dialup.dart';
 import 'package:ghost_messaging/ui/launch_gate.dart' show PhoneSplash;
 import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/shell.dart';
@@ -50,7 +49,6 @@ void main() {
   for (final (name, choices) in [
     ('light', {'theme': 'light'}),
     ('dark', {'theme': 'dark'}),
-    ('dialup', {'look': 'dialup', 'theme': 'light'}),
   ]) {
     testWidgets('beside the list it is the logo standing, as wide as the loading page has it ($name)', (tester) async {
       // A folding phone opened out.
@@ -63,8 +61,8 @@ void main() {
       // The loading page's own width on this screen (lib/ui/launch_gate.dart), and in the page's ink as it is there.
       expect(it.width, PhoneSplash.logoWidth(750));
       expect(it.width, 340);
-      final ink = name == 'dialup' ? DialupColors.of(t).onChrome : t.color('app-ink');
-      final page = name == 'dialup' ? DialupColors.of(t).chrome : t.color('glacier-bg');
+      final ink = t.color('app-ink');
+      final page = t.color('glacier-bg');
       expect(it.color, ink);
       await filmShown(tester, film);
       // Drawn as wide as that, the pane having the room: in the middle of the pane, with the words close under it.

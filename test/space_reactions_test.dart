@@ -11,7 +11,7 @@ import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 import 'package:ghost_messaging/ui/hangout_screen.dart';
-import 'package:ghost_messaging/ui/reaction_stickers.dart' show ReactionStickers;
+import 'package:ghost_messaging/ui/reaction_stickers.dart' show ReactionChips;
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
 import 'package:ghost_messaging/voice/voice.dart';
@@ -193,7 +193,7 @@ void main() {
       return r;
     }
 
-    testWidgets('stickers on a space\'s bubbles, and the row to react with over a message\'s menu', (tester) async {
+    testWidgets('pills under a space\'s bubbles, and the row to react with over a message\'s menu', (tester) async {
       final h = await SpaceHarness.load(tester);
       final me = NetKeys.generate(), maya = NetKeys.generate(), theo = NetKeys.generate();
       final channel = VoiceChannel(seed: '5d' * 32, name: 'Friday games', owner: NetCrypto.hex(me.public), kind: SpaceKind.text);
@@ -221,7 +221,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       expect(who, findsOneWidget);
       expect(find.descendant(of: who, matching: find.text('You, Theo Park')), findsOneWidget, reason: 'yours first, then by name');
-      expect(find.descendant(of: who, matching: find.text('Theo Park')), findsOneWidget, reason: 'every kind on the message, the ❤️ too');
       await h.again(tester, 'space-reactions-who-computer', dark: true);
       await mouse.moveTo(Offset.zero);
       await tester.pump();
@@ -240,9 +239,9 @@ void main() {
       await tester.runAsync(r.close);
     });
 
-    // GMFB-91 (Matt, Mac 0.13.5): "Emoji reactions should show up like the do in DMs where they're randomly pasted on
-    // messages when in slack grounps, circles and spaces".
-    testWidgets('stickers on a circle channel\'s lines, as in a friend\'s chat; a press opens the menu, where yours goes on or off; in a read-only space too', (tester) async {
+    // Pills again (Matt, 2026-12-03: "emoji reactions when not in DMs to be back in pill shape"), after a while as
+    // stickers (GMFB-91).
+    testWidgets('pills under a circle channel\'s lines; a press puts yours on or takes it off; in a read-only space too', (tester) async {
       final h = await SpaceHarness.load(tester);
       final owner = NetKeys.generate(), admin = NetKeys.generate(), me = NetKeys.generate(), theo = NetKeys.generate();
       final ownerKey = NetCrypto.hex(owner.public);
@@ -265,9 +264,9 @@ void main() {
       }
       expect(find.byKey(const ValueKey('read-only-foot')), findsOneWidget, reason: 'no posting');
       final first = find.byKey(const ValueKey('reactions-n1'));
-      expect(tester.widget(first), isA<ReactionStickers>(), reason: 'stuck on, not pills');
-      expect(find.descendant(of: first, matching: find.text('👍')), findsNWidgets(2), reason: 'one sticker a reaction');
-      // A sticker rested on: who gave each.
+      expect(tester.widget(first), isA<ReactionChips>(), reason: 'pills, not stickers');
+      expect(find.descendant(of: first, matching: find.text('👍')), findsOneWidget, reason: 'one pill a kind');
+      // A pill rested on: who gave it.
       final who = find.byKey(const ValueKey('reaction-who'));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
@@ -280,20 +279,15 @@ void main() {
       await mouse.moveTo(Offset.zero);
       await tester.pump();
       expect(who, findsNothing);
-      // A sticker pressed opens the message's menu, its row of emoji over it: ❤️ there adds this person's.
+      // A pill pressed adds this person's.
       final second = find.byKey(const ValueKey('reactions-n2'));
       await tester.tap(find.descendant(of: second, matching: find.text('❤️')).first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byKey(const ValueKey('reaction-pick-row')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('react-❤️')));
-      await tester.pump(const Duration(milliseconds: 400));
       expect(r.reactionsOn(r.messages.last).firstWhere((t) => t.emoji == '❤️').count, 3);
-      // And 👍 there again takes yours off.
+      // And 👍, yours already, pressed again takes it off.
       await tester.tap(find.descendant(of: first, matching: find.text('👍')).first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('react-👍')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(r.reactionsOn(r.messages.first).firstWhere((t) => t.emoji == '👍').mine, isFalse, reason: 'taken off');
       await tester.runAsync(r.close);

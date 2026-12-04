@@ -338,11 +338,13 @@ void main() {
       });
       // Codes is no longer a row of its own: a plugin's settings are on its page in Plugins since 2026-11-17, and Plugins
       // are the Marketplace's since 2026-11-20.
-      for (final label in ['Your phone', 'Me', 'Appearance', 'Chat background', 'Emoji', 'Effects', 'Messages', 'Encryption', 'Blocked', 'Archived', 'Kept on this Mac', 'About']) {
+      // Fewer sections, each a page of what were several (GMFB-112): Chat background, Emoji and Effects are Appearance's,
+      // Encryption, Blocked and Archived Privacy's.
+      for (final label in ['Your phone', 'Me', 'Appearance', 'Messages', 'Privacy', 'Kept on this Mac', 'About']) {
         expect(find.text(label), findsWidgets, reason: '$label is a section of a computer\'s Settings');
       }
       expect(find.text('Plugins'), findsNothing, reason: 'the Marketplace has them');
-      for (final label in ['Your number', 'Android', 'Notifications', 'Receipts', 'Computers', 'Ghost Keyboard', 'Routes', 'Developer']) {
+      for (final label in ['Your number', 'Android', 'Notifications', 'Receipts', 'Computers', 'Ghost Keyboard', 'Routes', 'Developer', 'This phone']) {
         expect(find.text(label), findsNothing, reason: '$label is the phone\'s alone');
       }
       // The phone's section beside the list: the phone, how the two connect, and unpairing.

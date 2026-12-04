@@ -917,7 +917,7 @@ class Market {
     if (_revokedShas.contains(sha)) throw const _Refused('revoked');
     final bytes = await _store.readBlob('packages', sha);
     if (bytes == null) throw const _Refused('not_found');
-    return _file(r, bytes, type: 'application/octet-stream', disposition: 'attachment; filename="${of.$1}-${of.$2}.ghostplugin"', public: true);
+    return _file(r, bytes, type: 'application/octet-stream', disposition: 'attachment; filename="${of.$1}-${of.$2}.uplinkplugin"', public: true);
   }
 
   /// Route 6: a screenshot of a listed plugin's current version, by its SHA-256.
@@ -1333,7 +1333,7 @@ class Market {
     final s = _submissionFor(a, sid);
     final bytes = await _store.readBlob('packages', s.sha256);
     if (bytes == null) throw const _Refused('not_found');
-    return _file(r, bytes, type: 'application/octet-stream', disposition: 'attachment; filename="${s.plugin}-${s.version}.ghostplugin"', public: false);
+    return _file(r, bytes, type: 'application/octet-stream', disposition: 'attachment; filename="${s.plugin}-${s.version}.uplinkplugin"', public: false);
   }
 
   // [arg] is `<sid>/<n>` as [_routeOf] made it: 24 hex digits, a slash, one digit.

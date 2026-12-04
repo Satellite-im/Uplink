@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/art/app_icon.dart';
 import 'package:ghost_messaging/art/lucide.g.dart';
-import 'package:ghost_messaging/custom_theme.dart';
 import 'package:ghost_messaging/looks.dart';
 import 'package:ghost_messaging/packs/resource_pack.dart';
 import 'package:ghost_messaging/ui/look_picker.dart';
@@ -45,7 +44,7 @@ void main() {
   List<String> words(WidgetTester tester, String id) =>
       [for (final e in find.descendant(of: row(id), matching: find.byType(Text)).evaluate()) (e.widget as Text).data ?? ''];
 
-  testWidgets('the picker offers the four looks, each drawn in its pack, and rings Uplink while a pack of Uplink\'s is in use', (tester) async {
+  testWidgets('the picker offers the two looks, each drawn in its pack, and rings Uplink while a pack of Uplink\'s is in use', (tester) async {
     final app = await appearance(tester, AppState());
     final picker = find.byType(LookPicker);
     List<String> names() => [for (final e in find.descendant(of: picker, matching: find.byType(Text)).evaluate()) (e.widget as Text).data ?? '']
@@ -56,7 +55,7 @@ void main() {
           for (final e in find.descendant(of: picker, matching: find.byType(GlacierPressable)).evaluate())
             if ((e.widget as GlacierPressable).semanticLabel case final String label when label.endsWith(', chosen')) label.substring(0, label.length - ', chosen'.length),
         ].join(' + ');
-    expect(names(), ['Uplink', 'Sharp', 'Dial-Up', 'Runestone'], reason: 'no Mist, Lamplight or Phosphor among the looks');
+    expect(names(), ['Uplink', 'Sharp'], reason: 'no Mist, Lamplight or Phosphor among the looks');
     expect(ringed(), 'Uplink');
     // The look the tile named [label] is drawn in.
     Look tile(String label) {
@@ -69,7 +68,7 @@ void main() {
     // Lamplight, from Textures: Uplink is still the look ringed, and its tile is Lamplight's page.
     await press(tester, row('lamplight'));
     expect(app.look, Look.lamplight);
-    expect(names(), ['Uplink', 'Sharp', 'Dial-Up', 'Runestone']);
+    expect(names(), ['Uplink', 'Sharp']);
     expect(ringed(), 'Uplink');
     expect(tile('Uplink'), Look.lamplight);
 
@@ -106,52 +105,11 @@ void main() {
     expect([ticked('none'), ticked('mist'), ticked('lamplight')], [true, false, false]);
   });
 
-  testWidgets('Textures under Sharp and Dial-Up: the look\'s own, and a line that no pack has been made yet', (tester) async {
-    final app = await appearance(tester, AppState()..setLook(Look.sharp));
+  testWidgets('Textures under Sharp: the look\'s own, and a line that no pack has been made yet', (tester) async {
+    await appearance(tester, AppState()..setLook(Look.sharp));
     expect(words(tester, 'none').first, 'Sharp');
     expect(find.text('Nobody has made a pack for Sharp yet.'), findsOneWidget);
     expect([row('mist'), row('lamplight'), find.byKey(const ValueKey('pack-get'))].map((f) => f.evaluate().length), [0, 0, 0]);
-
-    app.setLook(Look.dialup);
-    await settle(tester);
-    expect(words(tester, 'none').first, 'Dial-Up');
-    expect(find.text('Nobody has made a pack for Dial-Up yet.'), findsOneWidget);
-    expect(find.textContaining('Dial-Up is always light'), findsOneWidget, reason: 'its dark half is gone');
-  });
-
-  testWidgets('Textures under Runestone: plain stone, the pack it comes with and how that stands, and the hub', (tester) async {
-    final app = await appearance(tester, AppState()..setLook(Look.runestone));
-    final packs = ResourcePacks.instance;
-    expect(words(tester, 'none').first, 'Plain stone');
-    expect(find.byKey(const ValueKey('pack-get')), findsOneWidget);
-    // Not on this device yet: named, and a press fetches it.
-    expect(words(tester, ResourcePacks.usual), ['Duckscape', 'The pack Runestone comes with', 'Get']);
-    expect(find.textContaining('It comes with Duckscape'), findsOneWidget, reason: 'the section says what is fetched, and from where');
-
-    // On its way.
-    packs.fetching = ResourcePacks.usual;
-    app.changed();
-    await settle(tester);
-    expect(words(tester, ResourcePacks.usual), ['Duckscape', 'Fetching it from the packs\' hub', 'Fetching']);
-
-    // No connection.
-    packs
-      ..fetching = null
-      ..failed = ResourcePacks.usual;
-    app.changed();
-    await settle(tester);
-    expect(words(tester, ResourcePacks.usual), ['Duckscape', 'It couldn\'t be fetched. Check the connection and try again.', 'Try again']);
-
-    // Plain stone pressed: kept as the choice, and the pack is offered again, not fetched.
-    await press(tester, row('none'));
-    expect(ResourcePacks.chosen(app), '');
-    expect(app.choice(ResourcePacks.pref, 'never'), '');
-    expect(words(tester, ResourcePacks.usual), ['Duckscape', 'The pack Runestone comes with', 'Get']);
-
-    // A look of one's own has no Textures at all.
-    CustomTheme.save(app, const CustomTheme(name: 'Dusk', dark: true, paper: Color(0xFF101418), surface: Color(0xFF1A2026), ink: Color(0xFFE8EEF2), accent: Color(0xFF4FC3F7)));
-    await settle(tester);
-    expect(find.text('TEXTURES'), findsNothing);
   });
 }
 

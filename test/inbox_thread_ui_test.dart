@@ -349,10 +349,8 @@ void main() {
     await tester.tap(find.text('2 replies'));
     await settle(tester);
     final panel = find.byType(InboxThreadPanel);
-    // Its stickers pressed open the message's menu, whose row gives one (GMFB-91: they were pills, pressed to give).
+    // Its pill pressed gives one (pills again since 2026-12-03, after a while as stickers, GMFB-91).
     await tester.tap(find.descendant(of: find.descendant(of: panel, matching: find.byKey(const ValueKey('reactions-1b'))), matching: find.text('👍')).first);
-    await settle(tester);
-    await tester.tap(find.descendant(of: find.byType(InboxReactionRow), matching: find.text('👍')));
     await settle(tester);
     expect(net.reacted, isNotEmpty);
     expect((net.reacted.single.$1, net.reacted.single.$2), ('1b', '👍'));

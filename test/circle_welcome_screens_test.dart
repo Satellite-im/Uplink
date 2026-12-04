@@ -300,10 +300,16 @@ void main() {
       installSettingsStyles(sheet);
       final c = await join(tester, member);
       await pump(tester, CircleSettingsPage(seed: c.seed, section: CircleSettingsSection.welcome), size: const Size(412, 892), key: 'member');
-      await tap(tester, find.byKey(const ValueKey('circle-settings-tab-welcome')));
-      expect(find.textContaining('Whoever has Change the circle sets Night Owls', findRichText: true), findsOneWidget);
-      await tap(tester, find.byKey(const ValueKey('circle-welcome-text')));
-      expect(find.byKey(const ValueKey('circle-welcome-field')), findsNothing, reason: 'no editor for a member');
+      // GMFB-120: a member is shown only what their roles let them change: Invites (everyone may invite), and Leave.
+      for (final hidden in ['overview', 'roles', 'plugins', 'members', 'welcome', 'spaces']) {
+        expect(find.byKey(ValueKey('circle-settings-tab-$hidden')), findsNothing, reason: '$hidden is not a member\'s to change');
+      }
+      expect(find.byKey(const ValueKey('circle-settings-tab-invite')), findsOneWidget);
+      expect(find.byKey(const ValueKey('circle-leave')), findsOneWidget);
+      // Wide, asked for Welcome: the first section shown instead.
+      await pump(tester, CircleSettingsPage(seed: c.seed, section: CircleSettingsSection.welcome), size: const Size(1180, 900), key: 'member-wide');
+      expect(find.byKey(const ValueKey('circle-settings-invite')), findsOneWidget);
+      expect(find.byKey(const ValueKey('circle-settings-welcome')), findsNothing);
     });
   });
 }

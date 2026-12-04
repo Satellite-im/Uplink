@@ -14,7 +14,7 @@ import 'package:ghost_messaging/plugins/registry.dart';
 import 'package:ghost_messaging/plugins/shown_store.dart';
 import 'package:ghost_messaging/plugins/translate.dart';
 import 'package:ghost_messaging/ui/chat_rail.dart';
-import 'package:ghost_messaging/ui/common.dart' show Avatar, clock;
+import 'package:ghost_messaging/ui/common.dart' show Avatar, messageWhen;
 import 'package:ghost_messaging/ui/flat_line.dart';
 import 'package:ghost_messaging/ui/inbox_ui.dart';
 import 'package:ghost_messaging/ui/message_line.dart';
@@ -191,9 +191,10 @@ void main() {
     expect(find.byType(InboxFace), findsNWidgets(3), reason: 'a face a run, yours among them');
     expect(find.byWidgetPredicate((w) => w is InboxFace && w.mine), findsOneWidget);
     // The name and the time share a line, the time after it.
-    expect(tester.getRect(find.text(clock(_at(2)))).left, greaterThan(tester.getRect(find.text('Kevin Moss')).right));
-    // Its reactions stuck on the words, as in a chat with one person (GMFB-91).
-    expect(find.byType(ReactionStickers), findsOneWidget);
+    expect(tester.getRect(find.text(messageWhen(_at(2)))).left, greaterThan(tester.getRect(find.text('Kevin Moss')).right));
+    // Its reactions as pills under the words (Matt, 2026-12-03: "back in pill shape"), not stickers as with one person.
+    expect(find.byType(ReactionChips), findsOneWidget);
+    expect(find.byType(ReactionStickers), findsNothing);
   });
 
   testWidgets('a chat with one person keeps its bubbles: yours on the right', (tester) async {
@@ -251,22 +252,22 @@ void main() {
     expect(tester.getRect(quote).bottom, lessThan(tester.getRect(find.text('On my way, grabbing coffee first')).top));
   });
 
-  // GMFB-91 (Matt, Mac 0.13.5): "Emoji reactions should show up like the do in DMs where they're randomly pasted on
-  // messages when in slack grounps, circles and spaces".
-  testWidgets('reactions are stickers on it, as in a friend\'s chat: pressed, the menu opens, where one goes on', (tester) async {
+  // Matt, 2026-12-03: "emoji reactions when not in DMs to be back in pill shape" (stickers for a while, GMFB-91).
+  testWidgets('reactions are pills under it: one pressed gives it, the plus opens the menu\'s row', (tester) async {
     await load(tester);
     final net = _slack(said: _mixed().take(5).toList());
     await _show(tester, InboxChatScreen(network: net, chatId: 'c'));
-    final stuck = find.byKey(const ValueKey('reactions-1'));
-    expect(tester.widget(stuck), isA<ReactionStickers>());
-    expect(find.byType(ReactionChips), findsNothing);
-    expect(find.descendant(of: stuck, matching: find.text('👍')), findsNWidgets(2), reason: 'one sticker a reaction');
-    await tester.tap(find.descendant(of: stuck, matching: find.text('🎉')));
+    final pills = find.byKey(const ValueKey('reactions-1'));
+    expect(tester.widget(pills), isA<ReactionChips>());
+    expect(find.byType(ReactionStickers), findsNothing);
+    expect(find.descendant(of: pills, matching: find.text('👍')), findsOneWidget, reason: 'one pill a kind, with its count');
+    await tester.tap(find.descendant(of: pills, matching: find.text('🎉')));
+    await _settle(tester);
+    expect(net.reacted.last.$1, '1');
+    expect(net.reacted.last.$2, '🎉');
+    await tester.tap(find.descendant(of: pills, matching: find.byKey(const ValueKey('reaction-chip-add'))));
     await _settle(tester);
     expect(find.byType(InboxReactionRow), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(InboxReactionRow), matching: find.text('😂')));
-    await _settle(tester);
-    expect(net.reacted.last, ('1', '😂', false));
   });
 
   testWidgets('the menu, from a long press and from a mouse\'s other button; a reply, what an edit first said, and a delete', (tester) async {
@@ -420,26 +421,6 @@ void main() {
       }
       if (width == 320) await _keep('slack-320-light');
     }
-  });
-
-  testWidgets('Dial-Up writes a group as it writes a circle: a transcript, with names and mentions pressable and edits said', (tester) async {
-    await load(tester);
-    final net = _slack()..profiles = true;
-    for (final (size, label) in [(const Size(1280, 800), '1280'), (const Size(412, 900), '412')]) {
-      await _show(tester, InboxChatScreen(network: net, chatId: 'c'), size: size, look: Look.dialup);
-      expect(find.byType(FlatLine), findsNothing);
-      expect(find.byType(MessageLine), findsWidgets);
-      final lines = tester.widgetList<MessageLine>(find.byType(MessageLine)).toList();
-      expect(lines.where((l) => l.mine).every((l) => l.name == 'You' && l.onNameTap == null), isTrue);
-      expect(lines.where((l) => !l.mine).every((l) => l.onNameTap != null), isTrue);
-      await _keep('slack-dialup-$label');
-    }
-    await _show(tester, InboxChatScreen(network: _slack(said: _mixed().take(6).toList()), chatId: 'c'), size: const Size(412, 900), look: Look.dialup);
-    expect(tester.widgetList<MessageLine>(find.byType(MessageLine)).where((l) => l.edited != null).length, 1);
-    expect(tester.widgetList<LinkedText>(find.byType(LinkedText)).where((l) => l.mentions.isNotEmpty).length, 1);
-    // One to one: as it was.
-    await _show(tester, InboxChatScreen(network: _slack(said: _mixed().take(6).toList(), group: false), chatId: 'c'), size: const Size(412, 900), look: Look.dialup);
-    expect(tester.widgetList<MessageLine>(find.byType(MessageLine)).where((l) => l.edited != null || l.mentions.isNotEmpty), isEmpty);
   });
 
   testWidgets('pictures: a Slack channel and a Telegram group, light and dark, on a computer and a phone', (tester) async {

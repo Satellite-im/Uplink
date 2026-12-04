@@ -79,6 +79,16 @@ class HubPeekTest {
         assertEquals("ab".repeat(16), hello.getString("id"))
     }
 
+    // GMFB-119: the hub says whether a computer of the account is signed in, and the look says so.
+    @Test
+    fun itReadsWhetherAnotherDeviceIsHere() {
+        val said = mutableListOf<String>()
+        val (url, t) = hub("{\"hello\":\"0a0b\",\"peek\":true}", "{\"ok\":true,\"held\":2,\"peek\":true,\"here\":true}", said)
+        val looked = HubPeek.lookHere(url, "ab".repeat(16), ByteArray(33) { 2 }, { ByteArray(64) }, waitSeconds = 5)
+        t.join(3000)
+        assertEquals(Pair(2, true), looked)
+    }
+
     @Test
     fun aHubThatTakesV2IsSignedV2BoundToTheHostDialled() {
         val said = mutableListOf<String>()

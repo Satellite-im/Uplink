@@ -668,12 +668,38 @@ class Voice extends ChangeNotifier {
   }
 
   /// The newest message in [c]'s chat this device has; null where none (or a group's channel, whose chat is its texts).
+  /// A thread's replies are left out (GMFB-102): they are in their thread, listed apart.
   HangoutMessage? lastMessage(VoiceChannel c) {
-    if (!c.hangout) return null;
+    final messages = _messagesOf(c);
+    for (var i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].thread == null) return messages[i];
+    }
+    return null;
+  }
+
+  /// [c]'s messages as held here: its room's while it is open, else as kept.
+  List<HangoutMessage> _messagesOf(VoiceChannel c) {
+    if (!c.hangout) return const [];
     final room = _hangouts[c.seed];
-    if (room != null) return room.messages.lastOrNull;
+    if (room != null) return room.messages;
     final app = _app;
-    return app == null ? null : AppHangoutStore(app).messages(c.chatRoom).lastOrNull;
+    return app == null ? const [] : AppHangoutStore(app).messages(c.chatRoom);
+  }
+
+  /// [c]'s threads (GMFB-102, tintin: "it should only display the main message"; listed under the space as Discord
+  /// lists a channel's): each by the message it hangs from, with how many replies it has and when the newest came,
+  /// newest first. A thread whose first message isn't held here is left out, having nothing to be named by.
+  List<SpaceThreadEntry> threadsIn(VoiceChannel c) {
+    final messages = _messagesOf(c);
+    final byId = {for (final m in messages) m.id: m};
+    final out = <String, SpaceThreadEntry>{};
+    for (final m in messages) {
+      final root = m.thread == null ? null : byId[m.thread];
+      if (root == null) continue;
+      final had = out[root.id];
+      out[root.id] = SpaceThreadEntry(root: root, count: (had?.count ?? 0) + 1, lastAt: m.at > (had?.lastAt ?? 0) ? m.at : had!.lastAt);
+    }
+    return out.values.toList()..sort((a, b) => b.lastAt.compareTo(a.lastAt));
   }
 
   /// How many of [c]'s messages from others came after this device last read it.
@@ -1417,4 +1443,15 @@ class AppHangoutStore implements HangoutStore, HangoutVotesStore {
 
   @override
   void keepRoster(String room, Roster roster) => app.set('hangout_${room}_r', jsonEncode(roster.toJson()));
+}
+
+/// A space's thread as its circle's list names it (GMFB-102): the message it hangs from, its replies, the newest's time.
+@immutable
+class SpaceThreadEntry {
+  const SpaceThreadEntry({required this.root, required this.count, required this.lastAt});
+  final HangoutMessage root;
+  final int count;
+  final int lastAt;
+
+  String get id => root.id;
 }

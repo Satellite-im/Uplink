@@ -12,6 +12,7 @@ import '../art/lucide.g.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart';
 import 'plugins_page/plugin_art.dart' show PluginHues;
+import 'nav_bar.dart' show HoverTip;
 
 /// One badge: its id on the relay, what it is called, its icon and colour.
 @immutable
@@ -147,7 +148,9 @@ class SpecialBadgeMarks extends StatelessWidget {
         return Padding(
           key: ValueKey('special-${b.id}-$id'),
           padding: EdgeInsetsDirectional.only(start: t.space(1)),
-          child: Semantics(label: b.name, child: AppIcon(b.icon, size: size, color: PluginHues.of(t, b.hue).accent)),
+          // Named in a tip on a computer, with what it is for (GMFB-126, tintin: "on hover add tooltip to display what does
+          // that icon mean").
+          child: HoverTip(message: b.about.isEmpty ? b.name : '${b.name}\n${b.about}', child: Semantics(label: b.name, child: AppIcon(b.icon, size: size, color: PluginHues.of(t, b.hue).accent))),
         );
       },
     );

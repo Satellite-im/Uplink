@@ -81,7 +81,7 @@ void main() {
     await pumpScreen(tester, sheet, const AppShell(), state, size: size);
   }
 
-  testWidgets('the ring: between Archive and Settings on the rail, in the dock and classic pills, "Market" on Dial-Up\'s taskbar', (tester) async {
+  testWidgets('the ring: between Archive and Settings on the rail, in the dock and classic pills', (tester) async {
     await frame(tester);
     final archive = tester.getTopLeft(_key('rail-archive')).dy, ring = tester.getTopLeft(_key('rail-marketplace')).dy, settings = tester.getTopLeft(_key('rail-settings')).dy;
     expect(ring, greaterThan(archive));
@@ -91,10 +91,6 @@ void main() {
       expect(_key('nav-marketplace'), findsOneWidget, reason: style.name);
       expect(tester.widget<NavPill>(find.byType(NavPill)).items.map((i) => i.id), ['new', 'messages', 'contacts', 'archive', 'marketplace', 'settings']);
     }
-    // Dial-Up's taskbar: six buttons, the Marketplace's said short.
-    state.setLook(Look.dialup);
-    await frame(tester, style: NavStyle.classic);
-    expect(find.text('Market'), findsOneWidget);
   });
 
   testWidgets('the ring counts the updates waiting', (tester) async {
@@ -450,7 +446,8 @@ void main() {
     await frame(tester, size: _wide);
     await tester.tap(_key('rail-settings'));
     await settle(tester);
-    expect(shell().settingsSection.value, 'me');
+    // Me's page, folded from Me and Friends joining (GMFB-112).
+    expect(shell().settingsSection.value, 'you');
     expect(find.byType(PluginsPage), findsNothing);
   });
 

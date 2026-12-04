@@ -193,7 +193,10 @@ class ReactionPickRow extends StatelessWidget {
 }
 
 /// A message's reactions as small pills under it, each its emoji and how many gave it, this person's ringed: pressed,
-/// this person's is put on or taken off ([onToggle]). How a circle's channel shows them, as Discord and Slack do.
+/// this person's is put on or taken off ([onToggle]). How a circle's channel shows them, as Discord and Slack do; back
+/// from stickers outside a conversation with one person, a little roomier, with larger emoji (Matt, 2026-12-03: "emoji
+/// reactions when not in DMs to be back in pill shape and make the pills have a bit more padding than before and
+/// slightly larger emoji").
 class ReactionChips extends StatelessWidget {
   const ReactionChips({super.key, required this.kinds, required this.onToggle, this.onAdd, this.who = const {}});
   final List<({String emoji, int count, bool mine})> kinds;
@@ -209,14 +212,14 @@ class ReactionChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     if (kinds.isEmpty) return const SizedBox.shrink();
-    final h = t.lenOf('1.6rem');
+    final h = t.lenOf('1.9rem');
     Widget pill({required Widget child, required bool mine, VoidCallback? onPressed, String? label, Key? key}) => GlacierPressable(
           key: key,
           onPressed: onPressed,
           semanticLabel: label,
           builder: (context, state) => Container(
             height: h,
-            padding: EdgeInsets.symmetric(horizontal: t.space(2)),
+            padding: EdgeInsets.symmetric(horizontal: t.space(3)),
             decoration: BoxDecoration(
               color: mine ? t.chosenWash : t.color('app-paper-3'),
               borderRadius: BorderRadius.circular(h),
@@ -238,9 +241,9 @@ class ReactionChips extends StatelessWidget {
               onPressed: onToggle == null ? null : () => onToggle!(k.emoji),
               label: '${k.emoji} ${k.count}${k.mine ? ', yours' : ''}',
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(k.emoji, style: pageText(t, t.fontSize('sm'), height: 1.1)),
-                SizedBox(width: t.space(1)),
-                Text('${k.count}', style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: k.mine ? t.chosen : t.color('app-ink-2'))),
+                Text(k.emoji, style: pageText(t, t.fontSize('md'), height: 1.1)),
+                SizedBox(width: t.space(1) * 1.5),
+                Text('${k.count}', style: pageText(t, t.fontSize('sm'), weight: 'semibold', color: k.mine ? t.chosen : t.color('app-ink-2'))),
               ]),
             ),
           ),
@@ -250,7 +253,7 @@ class ReactionChips extends StatelessWidget {
             mine: false,
             onPressed: onAdd,
             label: 'Add a reaction',
-            child: Text('+', style: pageText(t, t.fontSize('sm'), weight: 'semibold', color: t.color('app-ink-3'))),
+            child: Text('+', style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink-3'))),
           ),
       ]),
     );

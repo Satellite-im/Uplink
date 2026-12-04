@@ -1178,6 +1178,14 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     setState(() {
       _circle = route;
       _circleSeed = circle.seed;
+      // Its members beside it from the start on a computer (GMFB-125, tintin: "should open members tab by default when
+      // you open circle"; Matt: "Open on computers"); put away as ever with the members button. A phone keeps them
+      // behind that button, where they would cover the list.
+      if (_wide) {
+        _membersOf = circle.seed;
+        _aside = null;
+        _asideFor = null;
+      }
     });
     side.push(route);
     route.popped.then((_) {
@@ -1792,8 +1800,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                 top: 0,
                 bottom: 0,
                 width: hidden ? 0 : side - (railed ? 1 : 0),
-                // Beside an open page the list is a panel of its own tone; alone on a phone it is the page.
-                child: _sideTone(on: wide, Offstage(
+                // The list is a panel of its own tone, beside an open page and alone on a folded phone alike (Matt,
+                // 2026-12-03: "The sidebar darkness looks good on unfolded it just looks too light on the folded phone
+                // view").
+                child: _sideTone(Offstage(
                   offstage: covered || hidden,
                   child: TickerMode(
                     enabled: !covered,
@@ -1906,6 +1916,13 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                   ),
                 )),
               ),
+              // Under a phone's or a tablet's status bar the bar is one colour across (Matt, 2026-12-03: "The navbar and
+              // sidebar color split bleeds into the top bar on android where the time and everything is"): beside an
+              // open page the page's, over the rail and the list, whose tones begin under it; on a folded phone the
+              // list's, which fills the rest of the bar. A computer's window has no status bar over it (no top padding),
+              // so its rail and list run the window's height.
+              if (!dialup && edges.top > 0 && (railed || wide))
+                PositionedDirectional(key: const ValueKey('shell-status-bar'), start: 0, top: 0, height: edges.top, width: railW + (hidden ? 0 : side), child: IgnorePointer(child: _sideTone(on: !wide, Builder(builder: (context) => ColoredBox(color: context.tokens.color('glacier-bg')))))),
               // The line between the list and the pane. Not under Dial-Up, where the list's own raised border ends it
               // (_SideFrame): the strip of teal desktop that stood there is gone (Matt, 2026-11-17: "remove the teal
               // divider line that we have on the dial up theme to the right of the sidebar, instead we should just use

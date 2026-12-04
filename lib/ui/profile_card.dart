@@ -49,20 +49,29 @@ import 'plugins_page/plugin_art.dart' show PluginHues;
 import '../me/verified_numbers.dart';
 import '../kit/picture_decode.dart';
 import 'blocking.dart' show askBlockGhost;
+import '../circles/circle.dart' show Circle, CircleRole;
+import '../circles/circles.dart' show Circles;
+import 'circles/circle_settings.dart' show RoleChip;
 
 /// Who a profile card is about (Matt, 2026-11-19: "when clicking on a @mention anywhere including signal and telegram
 /// chats show this profile popup with actions available for the user in context of where it's placed"): someone on
 /// Uplink, by their id on the hub or their username, or someone on another network ([network]), by its own id or
 /// username. [room] is the space it was opened in, for what makes sense there.
 class ProfileSubject {
-  const ProfileSubject.ghost({this.id = '', this.username = '', this.name = '', this.room, this.onMention, this.detail = ''}) : network = null;
-  const ProfileSubject.on(InboxNetwork this.network, {this.id = '', this.username = '', this.name = '', this.onMention, this.detail = ''}) : room = null;
+  const ProfileSubject.ghost({this.id = '', this.username = '', this.name = '', this.room, this.circle, this.onMention, this.detail = ''}) : network = null;
+  const ProfileSubject.on(InboxNetwork this.network, {this.id = '', this.username = '', this.name = '', this.onMention, this.detail = ''})
+      : room = null,
+        circle = null;
 
   final InboxNetwork? network;
   final String id;
   final String username;
   final String name;
   final HangoutRoom? room;
+
+  /// The circle it was opened from, by its members list; else the circle [room] is a space of (GMFB-97: their roles
+  /// there).
+  final Circle? circle;
 
   /// Puts an "@Name" for them in the composer where the card was opened from, where that can be done.
   final VoidCallback? onMention;
@@ -398,6 +407,7 @@ class _ProfileCardState extends State<_ProfileCard> {
     // The panel's sections, with their badges as the relay has them now: a section is in it only where it has
     // something to say, so the panel goes where none has (GMFB-82: an Uplink member with no about, badges or key here
     // had the panel's padding alone, a thin empty bar under the name).
+    final roles = g == null || g.id.isEmpty ? const <CircleRole>[] : profileRoles(widget.who, g.id);
     List<Widget> panelWith(List<SpecialBadge> badges) => <Widget>[
       // In the card's own ink: the usual reason is an ordinary one (they changed or gave up the name, and someone took it).
       if (renamed != null)
@@ -405,6 +415,13 @@ class _ProfileCardState extends State<_ProfileCard> {
       if (bio.isNotEmpty) section('About me', Text(bio, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink'), height: 1.4))),
       if (theirRelay.isNotEmpty) section('Relay', Text(friendRelayWords(theirRelay, talks: Buddies.instance.relayTalks), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink'), height: 1.4)), key: const ValueKey('profile-relay')),
       if (badges.isNotEmpty) _BadgeSection(badges: badges, section: section),
+      // Their roles in the circle this was opened in (GMFB-97), each in its colour, as Circle settings shows them.
+      if (roles.isNotEmpty)
+        section(
+          roles.length == 1 ? 'Role' : 'Roles',
+          key: const ValueKey('profile-roles'),
+          Wrap(spacing: t.space(2), runSpacing: t.space(2), children: [for (final r in roles) RoleChip(key: ValueKey('profile-role-${r.id}'), name: r.name, hue: r.hue)]),
+        ),
       if (did != null)
         section(
           'Account key',
@@ -598,7 +615,7 @@ class _BadgeTray extends StatelessWidget {
             for (final b in badges)
               HoverTip(
                 key: ValueKey('profile-badge-${b.id}'),
-                message: b.name,
+                message: b.about.isEmpty ? b.name : '${b.name}\n${b.about}',
                 child: Semantics(label: b.name, child: AppIcon(b.icon, size: 18, color: PluginHues.of(t, b.hue).accent)),
               ),
           ]),
@@ -699,3 +716,13 @@ String? _didOf(Buddy? b) {
 }
 
 String _titled(String network) => network.isEmpty ? network : network[0].toUpperCase() + network.substring(1);
+
+/// [id]'s roles in the circle [who] was opened from (GMFB-97): by its members list ([ProfileSubject.circle]), or from one
+/// of its spaces ([ProfileSubject.room]); none elsewhere.
+List<CircleRole> profileRoles(ProfileSubject who, String id) {
+  final circles = Circles.instance;
+  final room = who.room;
+  final c = who.circle ?? (room == null ? null : circles.circleOf(room.channel));
+  if (c == null) return const [];
+  return (circles.bySeed(c.seed) ?? c).manifest.rolesOf(id);
+}

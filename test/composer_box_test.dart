@@ -29,9 +29,7 @@ class _Box extends StatelessWidget {
   }
 }
 
-/// The composer's buttons go straight down into the row under the words as typing starts, and straight back up
-/// (Matt, 2026-11-15: "The animation on the compose is a bit weird thr buttons don't slide straight down they move out
-/// first").
+/// The composer's buttons stay on the words' line as typing starts, the box keeping its height (GMFB-108).
 void main() {
   // GMFB-90 (Matt, Mac 0.13.4): "Right now shift enter sends a message but it should newline the text".
   testWidgets('Shift+Enter in a composer puts a new line where the caret is, and never sends', (tester) async {
@@ -94,13 +92,16 @@ void main() {
       expect(p.dy, closeTo(start.dy, 0.5), reason: 'it never leaves the bottom line');
       expect(plus, findsOneWidget);
     }
-    final rise = tester.getTopLeft(find.byType(ComposerBox)).dy;
-    expect(rise, lessThan(boxTop), reason: 'the box grew by a row');
-    expect(path.last.dy, closeTo(start.dy, 0.5), reason: 'held to the bottom corner');
-    // The words' room reached the box's edges: no space kept for buttons beside them.
+    // GMFB-108 (tintin): "message box scales weirdly when you start typing". The box keeps its height and the
+    // buttons stay on the words' line; the words keep their place after the + and stop short of the buttons.
     await tester.pump(const Duration(milliseconds: 300));
-    final words = tester.getTopLeft(find.text('On my way')).dx;
-    expect(words, lessThan(start.dx + 36), reason: 'the words start at the box\'s own edge, not after the +');
+    expect(tester.getTopLeft(find.byType(ComposerBox)).dy, closeTo(boxTop, 0.5), reason: 'the box didn\'t grow');
+    expect(path.last.dy, closeTo(start.dy, 0.5), reason: 'held to the bottom corner');
+    final words = tester.getRect(find.text('On my way'));
+    expect(words.left, greaterThanOrEqualTo(start.dx + 36), reason: 'the words start after the +');
+    final mic = tester.getTopLeft(find.byWidgetPredicate((w) => w is IconTap && w.label == 'Mic')).dx;
+    expect(words.right, lessThanOrEqualTo(mic + 0.5), reason: 'and leave the buttons their room');
+    expect(tester.getCenter(find.byWidgetPredicate((w) => w is IconTap && w.label == 'Mic')).dy, closeTo(tester.getCenter(plus).dy, 0.5), reason: 'all on one line');
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -27,8 +27,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (_) async => null);
   });
 
-  final fixture = jsonDecode(File('test/fixtures/packs/bills.ghostplugin').readAsStringSync()) as Map<String, dynamic>;
-  final parcelsFixture = jsonDecode(File('test/fixtures/packs/parcels.ghostplugin').readAsStringSync()) as Map<String, dynamic>;
+  final fixture = jsonDecode(File('test/fixtures/packs/bills.uplinkplugin').readAsStringSync()) as Map<String, dynamic>;
+  final parcelsFixture = jsonDecode(File('test/fixtures/packs/parcels.uplinkplugin').readAsStringSync()) as Map<String, dynamic>;
   final reviewer = KeysSigner(NetKeys.generate());
   final key = base64Encode(reviewer.publicKey);
 
@@ -437,7 +437,7 @@ void main() {
   });
 
   group('plugins in development', () {
-    final billsBytes = File('test/fixtures/packs/bills.ghostplugin').readAsBytesSync();
+    final billsBytes = File('test/fixtures/packs/bills.uplinkplugin').readAsBytesSync();
 
     test('only in developer mode: refused without it, taken out when it goes off, back when it comes on', () async {
       final off = await installed.loadDev(billsBytes, const DevSource('paste'));
@@ -498,8 +498,8 @@ void main() {
 
     test('a broken copy with a good id is kept with its issues, and an older copy that runs goes on running', () async {
       app.set('dev_mode', 'on');
-      final file = File('${root.path}/bills.ghostplugin')..writeAsBytesSync(billsBytes);
-      expect((await installed.loadDev(billsBytes, DevSource('file', path: file.path, name: 'bills.ghostplugin'))).ok, isTrue);
+      final file = File('${root.path}/bills.uplinkplugin')..writeAsBytesSync(billsBytes);
+      expect((await installed.loadDev(billsBytes, DevSource('file', path: file.path, name: 'bills.uplinkplugin'))).ok, isTrue);
       await installed.agreeDev('bills');
       final first = registry.plugins.firstWhere((p) => p.id == 'xbills');
       file.writeAsStringSync(utf8.decode(billsBytes).replaceFirst('"amber"', '"teal"'));
@@ -520,7 +520,7 @@ void main() {
 
     test('a reload that can do something new is off until it is agreed to again', () async {
       app.set('dev_mode', 'on');
-      final file = File('${root.path}/bills.ghostplugin')..writeAsBytesSync(billsBytes);
+      final file = File('${root.path}/bills.uplinkplugin')..writeAsBytesSync(billsBytes);
       await installed.loadDev(billsBytes, DevSource('file', path: file.path));
       await installed.agreeDev('bills');
       expect(pref('plugin_xbills'), 'on');
@@ -543,7 +543,7 @@ void main() {
 
     test('id_changed, and not_reloadable for a pasted copy', () async {
       app.set('dev_mode', 'on');
-      final file = File('${root.path}/bills.ghostplugin')..writeAsBytesSync(billsBytes);
+      final file = File('${root.path}/bills.uplinkplugin')..writeAsBytesSync(billsBytes);
       await installed.loadDev(billsBytes, DevSource('file', path: file.path));
       file.writeAsStringSync(utf8.decode(billsBytes).replaceFirst('"id": "bills"', '"id": "mybills"'));
       final changed = await installed.reloadDev('bills');
@@ -560,16 +560,16 @@ void main() {
       addTearDown(() => server.close(force: true));
       unawaited(server.forEach((request) async {
         switch (request.uri.path) {
-          case '/bills.ghostplugin':
+          case '/bills.uplinkplugin':
             request.response.add(billsBytes);
           case '/moved':
             request.response
               ..statusCode = 302
-              ..headers.set('location', '/bills.ghostplugin');
+              ..headers.set('location', '/bills.uplinkplugin');
           case '/away':
             request.response
               ..statusCode = 302
-              ..headers.set('location', 'http://example.com/bills.ghostplugin');
+              ..headers.set('location', 'http://example.com/bills.uplinkplugin');
           case '/big':
             request.response.add(List.filled(300000, 0x20));
           default:
@@ -578,16 +578,16 @@ void main() {
         await request.response.close();
       }));
       final base = 'http://127.0.0.1:${server.port}';
-      final ok = await installed.loadDevFromLink(Uri.parse('$base/bills.ghostplugin'));
+      final ok = await installed.loadDevFromLink(Uri.parse('$base/bills.uplinkplugin'));
       expect(ok.ok, isTrue, reason: ok.message);
       expect(installed.devOf('bills')!.source.kind, 'link');
-      expect(installed.devOf('bills')!.source.url, '$base/bills.ghostplugin');
+      expect(installed.devOf('bills')!.source.url, '$base/bills.uplinkplugin');
       expect(installed.devOf('bills')!.source.reloadable, isTrue);
       expect((await installed.reloadDev('bills')).ok, isTrue);
       await installed.removeDev('bills');
       expect((await installed.loadDevFromLink(Uri.parse('$base/moved'))).ok, isTrue, reason: 'a redirect to the same place');
-      expect((await installed.loadDevFromLink(Uri.parse('http://example.com/bills.ghostplugin'))).code, 'bad_link');
-      expect((await installed.loadDevFromLink(Uri.parse('http://example.com/bills.ghostplugin'))).message, 'Use http://127.0.0.1 with adb reverse, or https.');
+      expect((await installed.loadDevFromLink(Uri.parse('http://example.com/bills.uplinkplugin'))).code, 'bad_link');
+      expect((await installed.loadDevFromLink(Uri.parse('http://example.com/bills.uplinkplugin'))).message, 'Use http://127.0.0.1 with adb reverse, or https.');
       expect((await installed.loadDevFromLink(Uri.parse('$base/away'))).code, 'bad_link', reason: 'each hop is held to the same rule');
       expect((await installed.loadDevFromLink(Uri.parse('$base/big'))).code, 'too_large');
       expect((await installed.loadDevFromLink(Uri.parse('$base/nothing'))).code, 'fetch_failed');
@@ -844,7 +844,7 @@ void main() {
   group('telling listeners', () {
     test('once per microtask, never during the call', () async {
       app.set('dev_mode', 'on');
-      await installed.loadDev(File('test/fixtures/packs/bills.ghostplugin').readAsBytesSync(), const DevSource('paste'));
+      await installed.loadDev(File('test/fixtures/packs/bills.uplinkplugin').readAsBytesSync(), const DevSource('paste'));
       await pumpEventQueue();
       var told = 0;
       installed.addListener(() => told++);

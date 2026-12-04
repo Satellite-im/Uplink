@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,6 +113,15 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('verified-$_maya')), findsWidgets);
     expect(find.byKey(const ValueKey('verified-$_kevin')), findsNothing);
+
+    // GMFB-126: held over, the badge says what it is.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('verified-$_maya')).first));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Verified phone number'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
 }

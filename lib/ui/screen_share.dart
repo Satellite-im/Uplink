@@ -151,6 +151,7 @@ class _ScreenChoicesState extends State<ScreenChoices> {
   @override
   void initState() {
     super.initState();
+    ScreenList.changed.addListener(_changed);
     unawaited(_look());
     unawaited(widget.canSound?.then((can) {
       if (mounted && can) setState(() => _canSound = true);
@@ -159,8 +160,16 @@ class _ScreenChoicesState extends State<ScreenChoices> {
 
   @override
   void dispose() {
+    ScreenList.changed.removeListener(_changed);
     _next?.cancel();
     super.dispose();
+  }
+
+  /// A picture, a window or a screen came or went (GMFB-103): drawn now from what is held, not at the next asking.
+  void _changed() {
+    final held = ScreenList.held?.call();
+    if (!mounted || held == null || held.isEmpty) return;
+    setState(() => _found = held);
   }
 
   Future<void> _look() async {
@@ -418,6 +427,9 @@ class ScreenStage extends StatefulWidget {
   /// Drawn where the stream's picture would be, for a test, which has no stream.
   final Widget? picture;
 
+  /// How long the mouse is still over the screen before the bar over it goes (GMFB-104).
+  static const barStays = Duration(milliseconds: 2500);
+
   @override
   State<ScreenStage> createState() => _ScreenStageState();
 }
@@ -433,8 +445,31 @@ class _ScreenStageState extends State<ScreenStage> {
 
   bool get _desk => widget.desk ?? (!kIsWeb && (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux));
 
+  /// The bar over the screen (its name, the buttons, Back to call) is up: on a dark wash so it reads over any picture,
+  /// and on a computer gone once the mouse has been still a while, so the screen is seen whole (GMFB-104, tintin:
+  /// "no background for the bar / action buttons"). It comes back as the mouse moves.
+  bool _barUp = true;
+  Timer? _barTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _stir();
+  }
+
+  /// The mouse moved over the screen: the bar up, and gone again once it is still (not while the loudness is open).
+  void _stir() {
+    if (!_barUp) setState(() => _barUp = true);
+    _barTimer?.cancel();
+    if (!_desk) return;
+    _barTimer = Timer(ScreenStage.barStays, () {
+      if (mounted && !_soundOpen) setState(() => _barUp = false);
+    });
+  }
+
   @override
   void dispose() {
+    _barTimer?.cancel();
     _focus.dispose();
     if (_full) WholeWindow.gone(desk: _desk);
     super.dispose();
@@ -527,7 +562,9 @@ class _ScreenStageState extends State<ScreenStage> {
         child: Focus(
           focusNode: _focus,
           onKeyEvent: _key,
-          child: ColoredBox(
+          child: MouseRegion(
+            onHover: (_) => _stir(),
+            child: ColoredBox(
             color: const Color(0xFF000000),
             child: Stack(children: [
               Positioned.fill(
@@ -537,11 +574,32 @@ class _ScreenStageState extends State<ScreenStage> {
                         // One renderer per stream (GMFB-5). A camera is drawn whole too: large, nothing of it cut off.
                         : StreamView(key: ObjectKey(s), stream: s, mirror: widget.mirror, contain: true)),
               ),
+              // A dark wash from the top down behind the bar, so it reads over a bright screen, with the bar.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: top + t.space(2) + 44 + t.space(6),
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    key: const ValueKey('stage-bar-wash'),
+                    opacity: _barUp ? 1 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    child: const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xB3000000), Color(0x00000000)]))),
+                  ),
+                ),
+              ),
               PositionedDirectional(
                 top: top + t.space(2),
                 start: t.space(3),
                 end: t.space(3),
-                child: Row(children: [
+                child: IgnorePointer(
+                  ignoring: !_barUp,
+                  child: AnimatedOpacity(
+                  key: const ValueKey('stage-bar'),
+                  opacity: _barUp ? 1 : 0,
+                  duration: const Duration(milliseconds: 220),
+                  child: Row(children: [
                   // The name has the room the buttons leave, so they stand at the edge, over the loudness they open.
                   Expanded(
                     child: Align(
@@ -559,7 +617,10 @@ class _ScreenStageState extends State<ScreenStage> {
                   ),
                   SizedBox(width: t.space(2)),
                   if (sound != null)
-                    _tool(t, sound.volume == 0 ? LucideMore.volumeX : Lucide.volume2, 'Sound of this screen', () => setState(() => _soundOpen = !_soundOpen), on: _soundOpen, key: const ValueKey('stage-sound')),
+                    _tool(t, sound.volume == 0 ? LucideMore.volumeX : Lucide.volume2, 'Sound of this screen', () {
+                      setState(() => _soundOpen = !_soundOpen);
+                      _stir();
+                    }, on: _soundOpen, key: const ValueKey('stage-sound')),
                   if (widget.onPin != null)
                     _tool(t, widget.pinned ? Lucide.pinOff : Lucide.pin, widget.pinned ? 'Unpin' : 'Pin', widget.onPin!, on: widget.pinned, key: const ValueKey('stage-pin')),
                   if (here)
@@ -574,10 +635,13 @@ class _ScreenStageState extends State<ScreenStage> {
                     ),
                   ),
                 ]),
+                ),
+                ),
               ),
               if (sound != null && _soundOpen)
                 PositionedDirectional(top: top + t.space(2) + 44, end: t.space(3), start: t.space(3), child: Align(alignment: AlignmentDirectional.centerEnd, child: _loudness(t, sound))),
             ]),
+          ),
           ),
         ),
       ),

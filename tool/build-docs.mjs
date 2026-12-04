@@ -15,7 +15,7 @@
  *   docs-src/docs.css, docs.js the frame's style and behaviour (theme, sidebar, search, outline)
  *   packages/glacier/assets/css/tokens.css  Glacier's own tokens, copied so the mocks are drawn with the app's sizes
  *   lib/art/lucide.g.dart, lib/art/lucide_more.dart  the app's icons (Phosphor duotone): only those a page uses go in the sprite
- *   examples/plugins/*.ghostplugin  the example plugins, copied byte for byte into site/docs/examples/ (below)
+ *   examples/plugins/*.uplinkplugin  the example plugins, copied byte for byte into site/docs/examples/ (below)
  *   docs-src/api/app-methods.json    the app's API as its own registry describes it (test/api_reference_test.dart writes it)
  *   docs-src/api/relay-routes.mjs    the relay server's HTTP routes, by hand from relay/lib (a route added there is added here)
  *
@@ -305,8 +305,8 @@ const render = {
   ui: (a, inner) => `<span class="ui-path">${inner}</span>`,
   soon: () => `<span class="badge soon">Coming soon</span>`,
   'icon-names': () => `<p class="icon-names">${iconNames().map((n) => `<code>${n}</code>`).join(' ')}</p>`,
-  // An example plugin's whole file (examples/plugins/<name>.ghostplugin), read as it is, so the page never drifts from it.
-  'example-file': (a) => `<pre><code>${readFileSync(join(ROOT, 'examples/plugins', `${a.name}.ghostplugin`), 'utf8').trimEnd().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>`,
+  // An example plugin's whole file (examples/plugins/<name>.uplinkplugin), read as it is, so the page never drifts from it.
+  'example-file': (a) => `<pre><code>${readFileSync(join(ROOT, 'examples/plugins', `${a.name}.uplinkplugin`), 'utf8').trimEnd().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>`,
 };
 
 // --- the API reference -------------------------------------------------------------------------------------------------
@@ -545,12 +545,16 @@ function postmanCollection() {
 }
 written.set('api/ghost-messaging.postman_collection.json', `${JSON.stringify(postmanCollection(), null, 2)}\n`);
 
-// The example plugins, byte for byte (Buffers, never re-encoded), so https://gogho.st/docs/examples/bills.ghostplugin is
+// The example plugins, byte for byte (Buffers, never re-encoded), so https://gogho.st/docs/examples/bills.uplinkplugin is
 // a link Settings › Developer › Plugins in development can load on every platform once the site is deployed
 // (docs-src/pages/plugin-quick-start.html).
 const EXAMPLES = join(ROOT, 'examples/plugins');
 if (existsSync(EXAMPLES)) {
-  for (const f of readdirSync(EXAMPLES).filter((f) => f.endsWith('.ghostplugin')).sort()) written.set(`examples/${f}`, readFileSync(join(EXAMPLES, f)));
+  for (const f of readdirSync(EXAMPLES).filter((f) => f.endsWith('.uplinkplugin')).sort()) {
+    written.set(`examples/${f}`, readFileSync(join(EXAMPLES, f)));
+    // And under the ending they had before .uplinkplugin (GMFB-114), so a link to one saved or shared then still loads.
+    written.set(`examples/${f.replace(/\.uplinkplugin$/, '.ghostplugin')}`, readFileSync(join(EXAMPLES, f)));
+  }
 }
 
 if (check) {

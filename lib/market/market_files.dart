@@ -1,6 +1,6 @@
 /// Files a plugin's developer brings to the app (Matt, 2026-11-20: "a developer setting for users to be able to manually
 /// upload plugins for development testing", and "a submission area with a form to accept an icon, description, plugin
-/// tags, etc"): a .ghostplugin chosen with the device's own picker, a picture pasted on a computer, a plugin's icon made
+/// tags, etc"): a .uplinkplugin chosen with the device's own picker, a picture pasted on a computer, a plugin's icon made
 /// from any picture, and a screenshot made again as a plain PNG.
 ///
 /// A screenshot is always drawn afresh and encoded here, never passed through: no JPEG's EXIF (where it was taken), no
@@ -29,7 +29,7 @@ typedef PickedPlugin = ({String name, Uint8List bytes, String? path});
 /// had none, so a downloaded plugin file could not be loaded there).
 bool get canPickPluginFile => PlatformInfo.isAndroid || PlatformInfo.isMacOS || PlatformInfo.isWindows;
 
-/// A .ghostplugin chosen with the device's own picker; null where none was.
+/// A .uplinkplugin chosen with the device's own picker; null where none was.
 Future<PickedPlugin?> pickPluginFile() async {
   if (PlatformInfo.isAndroid) {
     final picked = await Sms.instance.pickFiles();

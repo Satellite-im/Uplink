@@ -1,4 +1,4 @@
-<p>A plugin is one file of JSON, named <code>&lt;id&gt;.ghostplugin</code>, in the <b>ghost-plugin/1</b> format: one object holding the fields below. It's at most 256 KB (262,144 bytes) and nested at most 8 deep. Numbers in it are whole numbers, and <code>null</code> appears only where a field says it may. A key the format doesn't have is a problem at any depth (<code>unknown_field</code>), so a reviewer sees everything a plugin holds. Developer mode loads any file name, and the file laid out however you like.</p>
+<p>A plugin is one file of JSON, named <code>&lt;id&gt;.uplinkplugin</code>, in the <b>ghost-plugin/1</b> format: one object holding the fields below. It's at most 256 KB (262,144 bytes) and nested at most 8 deep. Numbers in it are whole numbers, and <code>null</code> appears only where a field says it may. A key the format doesn't have is a problem at any depth (<code>unknown_field</code>), so a reviewer sees everything a plugin holds. Developer mode loads any file name, and the file laid out however you like.</p>
 
 <h2 id="fields">The fields</h2>
 <table>
@@ -103,5 +103,5 @@
 <p>When you submit a plugin, the app sends it in one fixed form: every object's keys sorted, no spaces or line breaks, every string written the one way. The Marketplace takes only that form, so a plugin's SHA-256 names exactly one file, and a change of one character is a new file that needs a new review. You never have to make it yourself: the submission form does, from whatever you loaded. Developer mode takes the file just as you wrote it.</p>
 
 <h2 id="example">The whole Bills file</h2>
-<p>The example on this site, <a href="/docs/examples/bills.ghostplugin">bills.ghostplugin</a>, as it is. <a href="/docs/examples/parcels.ghostplugin">Parcels</a> is the other one.</p>
+<p>The example on this site, <a href="/docs/examples/bills.uplinkplugin">bills.uplinkplugin</a>, as it is. <a href="/docs/examples/parcels.uplinkplugin">Parcels</a> is the other one.</p>
 <example-file name="bills"/>

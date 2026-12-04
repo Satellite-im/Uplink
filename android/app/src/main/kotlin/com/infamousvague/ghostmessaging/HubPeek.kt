@@ -85,8 +85,12 @@ object HubPeek {
      * Signs in to [url] as this phone, only to look; how many packets are held, or null where the hub could not be
      * asked. [sign] signs the hub's greeting with this phone's key.
      */
-    fun look(url: String, id: String, key: ByteArray, sign: (ByteArray) -> ByteArray, waitSeconds: Long = 20): Int? {
-        var held: Int? = null
+    fun look(url: String, id: String, key: ByteArray, sign: (ByteArray) -> ByteArray, waitSeconds: Long = 20): Int? =
+        lookHere(url, id, key, sign, waitSeconds)?.first
+
+    /** As [look], with whether another device of the account (a computer) is signed in to the hub as it looked. */
+    fun lookHere(url: String, id: String, key: ByteArray, sign: (ByteArray) -> ByteArray, waitSeconds: Long = 20): Pair<Int, Boolean>? {
+        var held: Pair<Int, Boolean>? = null
         val done = CountDownLatch(1)
         lateinit var ws: WsClient
         ws = WsClient(url, object : WsClient.Listener {
@@ -109,7 +113,7 @@ object HubPeek {
                     ws.sendText(hello.toString())
                 } else if (m.has("ok")) {
                     // Only an answer that says it was a look is believed.
-                    if (m.optBoolean("ok") && m.optBoolean("peek")) held = m.optInt("held", 0)
+                    if (m.optBoolean("ok") && m.optBoolean("peek")) held = Pair(m.optInt("held", 0), m.optBoolean("here"))
                     ws.close()
                     done.countDown()
                 }
@@ -122,11 +126,15 @@ object HubPeek {
         return held
     }
 
-    /** Looks, and shows "New message" where more is held than when it last said so. */
+    /**
+     * Looks, and shows "New message" where more is held than when it last said so. Nothing while a computer of the
+     * account is signed in (GMFB-119, tintin: "it shouldn't happen if there is a desktop client opened"): what is held
+     * then is said once none is, if it is still held (Matt, 2026-12-03: "Quiet, catch up later").
+     */
     fun check(context: Context) {
         if (MainActivity.inFront || !anyFriends(context)) return
         val pub = E2e.myPublic(context)
-        val held = look(hubUrl(context), Net.idOf(pub), pub, { Net.sign(context, it) }) ?: return
+        val (held, here) = lookHere(hubUrl(context), Net.idOf(pub), pub, { Net.sign(context, it) }) ?: return
         val state = context.getSharedPreferences("hub_peek", Context.MODE_PRIVATE)
         val told = state.getInt("told", 0)
         if (held == 0) {
@@ -134,7 +142,7 @@ object HubPeek {
             if (told != 0) state.edit().putInt("told", 0).apply()
             return
         }
-        if (held <= told) return
+        if (held <= told || here) return
         state.edit().putInt("told", held).apply()
         notify(context)
     }

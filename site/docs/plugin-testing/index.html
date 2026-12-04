@@ -44,7 +44,7 @@
 <h2 id="load">Three ways to load one</h2>
 <table>
   <tr><th>Way</th><th>Android phone</th><th>Mac</th><th>Windows PC</th><th>iPhone</th></tr>
-  <tr><td><b>Load a plugin from a file</b></td><td>Yes, and a <code>.ghostplugin</code> file shared into the app loads too</td><td>Yes</td><td>No</td><td>No</td></tr>
+  <tr><td><b>Load a plugin from a file</b></td><td>Yes, and a <code>.uplinkplugin</code> file shared into the app loads too</td><td>Yes</td><td>No</td><td>No</td></tr>
   <tr><td><b>Paste a plugin</b>: its words, copied from anywhere</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
   <tr><td><b>Load a plugin from a link</b></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
 </table>
@@ -56,7 +56,7 @@
   <li>An id a plugin from the Marketplace has on this device is refused: "Bills is installed from the Marketplace. Remove it there first, or give your copy another id."</li>
 </ul>
 <pre><code>python3 -m http.server 8080      # on your computer, in your plugin's folder
-adb reverse tcp:8080 tcp:8080    # then load http://127.0.0.1:8080/yours.ghostplugin on the phone</code></pre>
+adb reverse tcp:8080 tcp:8080    # then load http://127.0.0.1:8080/yours.uplinkplugin on the phone</code></pre>
 
 <h2 id="try-it">Try it, and the samples</h2>
 <p>A plugin's page in <span class="ui-path">Settings › Developer</span> has <b>Try it</b>, which runs it on words you type as if they'd come from a number not in your contacts. Nothing is sent, no text has to come, and it works on every platform, an iPhone's too.</p>
@@ -163,11 +163,11 @@ adb reverse tcp:8080 tcp:8080    # then load http://127.0.0.1:8080/yours.ghostpl
 <pre><code>adb forward tcp:8765 tcp:8765
 
 # Load it: the file's JSON as "pack" (or its words as a string, "text")
-printf '{"pack": %s}' "$(cat bills.ghostplugin)" | curl -s http://localhost:8765/api/plugins.devInstall \
+printf '{"pack": %s}' "$(cat bills.uplinkplugin)" | curl -s http://localhost:8765/api/plugins.devInstall \
   -H 'Authorization: Bearer &lt;token&gt;' --data-binary @-
 
 # Only check it, loading nothing
-printf '{"dryRun": true, "pack": %s}' "$(cat bills.ghostplugin)" | curl -s http://localhost:8765/api/plugins.devInstall \
+printf '{"dryRun": true, "pack": %s}' "$(cat bills.uplinkplugin)" | curl -s http://localhost:8765/api/plugins.devInstall \
   -H 'Authorization: Bearer &lt;token&gt;' --data-binary @-
 
 # What the phone's plugins that are on make of a text

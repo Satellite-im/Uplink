@@ -834,7 +834,7 @@ class _SubmitPluginScreenState extends State<SubmitPluginScreen> with WidgetsBin
     return [
       PaneSection(
         title: 'The plugin',
-        description: const Tr('A .ghostplugin file: the plugin\'s rules, and what it says about itself.'),
+        description: const Tr('A .uplinkplugin file: the plugin\'s rules, and what it says about itself.'),
         footer: _issuesUnder(t, under('plugin')),
         children: [
           if (_canPickFile)

@@ -9,6 +9,8 @@ import 'package:ghost_messaging/ui/settings.dart';
 import 'package:ghost_messaging/ui/settings_panes.dart';
 import 'package:glacier/glacier.dart';
 
+import 'support/space_call_harness.dart';
+
 /// Settings without a screen: what Updates says, what the search finds, and the chat background's choices.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -85,6 +87,51 @@ void main() {
       expect(find('styles'), contains('Appearance › Custom CSS'));
       expect(find('theme'), contains('Appearance › Custom CSS'));
       expect(find('zzzz'), isEmpty);
+      // Found once, as the part's, not again as the page it is drawn on (GMFB-112).
+      expect(find('new key').where((h) => h.startsWith('Privacy ›')), isEmpty);
+    });
+
+    // GMFB-112 (tintin): "Settings - million options, remove things that aren't important, better sorting". Related
+    // sections are parts of one page, each still opened by its own id, and found once by a search.
+    test('fewer sections listed, the rest parts of their pages, opened there at their heading', () {
+      final model = SettingsModel(AppState());
+      addTearDown(model.dispose);
+      final listed = [for (final s in settingsSections) if (s.listed && settingsHere(s, model) && s.group != 'plugins') s.label];
+      expect(listed, ['Me', 'Appearance', 'Keyboard shortcuts', 'Messages', 'Voice and video', 'Privacy', 'This phone', 'Routes', 'About']);
+      SettingsSection byId(String id) => settingsSections.firstWhere((s) => s.id == id);
+      (String, String?) opened(String id, [String? seek]) {
+        final (s, at) = settingsOpenedAt(byId(id), model, seek);
+        return (s.id, at);
+      }
+
+      expect(opened('encryption'), ('privacy', 'Encryption'));
+      expect(opened('encryption', 'New key for this phone'), ('privacy', 'New key for this phone'));
+      expect(opened('computers'), ('phone', 'Computers'));
+      // Called what its page is: the page's top, with no heading of its own.
+      expect(opened('me'), ('you', null));
+      expect(opened('appearance'), ('look', null));
+      // A long list, or a screen of its own, keeps its page: a row on its section's page leads to it.
+      expect(opened('blocked'), ('blocked', null));
+      expect(opened('archived'), ('archived', null));
+      expect(opened('language'), ('language', null));
+      expect(opened('shortcuts'), ('shortcuts', null));
+    });
+
+    testWidgets('a folded page draws each part under its heading and a row for each that keeps its own page', (tester) async {
+      final h = await SpaceHarness.load(tester);
+      await h.shoot(tester, const SettingsSectionScreen('encryption'), 'settings-privacy', dir: '../build/settings');
+      expect(find.byType(SettingsPartHeading), findsWidgets);
+      // Share usage only where the app reports usage at all (a build with a PostHog key).
+      for (final id in ['app-lock', 'encryption']) {
+        expect(find.byKey(ValueKey('settings-part-$id')), findsOneWidget, reason: '$id is drawn on Privacy\'s page');
+      }
+      for (final id in ['blocked', 'reports', 'archived']) {
+        expect(find.byKey(ValueKey('settings-part-$id')), findsOneWidget, reason: '$id is a row on Privacy\'s page');
+      }
+      expect(find.text('Privacy'), findsWidgets, reason: 'the page is Privacy\'s');
+      await h.shoot(tester, const SettingsSectionScreen('look'), 'settings-look', dir: '../build/settings');
+      await h.shoot(tester, const SettingsSectionScreen('phone'), 'settings-phone', dir: '../build/settings');
+      await tester.pump(const Duration(seconds: 1));
     });
 
     test('every section has an id of its own, and the ones the handoff asked for are there', () {

@@ -237,7 +237,6 @@
   "w22b1cb59": "Đêm xem phim",
   "w22de047e": "Stardew Valley",
   "w22efd7cf": "Chạm thêm một lần để bật chế độ nhà phát triển.",
-  "w2317f6d2": "Một tệp .ghostplugin.",
   "w2342ec20": "Gỡ bản tải lên chưa xong",
   "w234b13cf": "Chưa có ai khác trong vòng kết nối",
   "w23f990dc": "Sao chép liên kết",
@@ -568,7 +567,6 @@
   "w5249c127": "Điện thoại không thấy được trò chơi nào đang chạy. Nó hiện bạn bè đang chơi gì.",
   "w52776c59": "Thiết bị trên mạng này",
   "wb6ee6ed1": "Mở trang của Android cho Uplink",
-  "w52a26161": "Một tệp .ghostplugin: quy tắc của plugin và những gì nó mô tả về mình.",
   "w52f50eae": "Trang chủ",
   "w5313f0c3": "Hai dấu tích",
   "w533c874e": "Tìm thành viên hoặc vai trò",
@@ -760,7 +758,6 @@
   "w6cef8c0f": "Chưa xác nhận",
   "w6d06cd6d": "Phiên bản này",
   "w6d0cf831": "Ghi lại các từ này",
-  "w6d24a6aa": "Một tệp .ghostlook ai đó gửi bạn, hoặc tệp bạn đã lưu",
   "w6d267c97": "Đánh dấu tất cả đã đọc",
   "w6d37cd09": "Token Notion",
   "w6d9a358c": "Xóa và không hỏi lại",
@@ -2166,5 +2163,9 @@
   "wf884255e": "Gỡ liên kết",
   "wfad90347": "Đã sao chép liên kết.",
   "wfb813b94": "Người xem",
-  "wffaf792d": "Liên kết đã chia sẻ"
+  "wffaf792d": "Liên kết đã chia sẻ",
+  "wfd94e0d4": "Một tệp .uplinkplugin.",
+  "wf83f7ae3": "Một tệp .uplinkplugin: quy tắc của plugin và những gì nó mô tả về mình.",
+  "w9ea4626c": "Một tệp .uplinklook ai đó gửi bạn, hoặc tệp bạn đã lưu",
+  "w4ed5e7ca": "Vai trò của bạn không cho phép thay đổi cài đặt của vòng kết nối này."
 }

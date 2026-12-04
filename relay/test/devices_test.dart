@@ -116,6 +116,27 @@ void main() {
     expect(desk.frames.single.sublist(17), [9, 9, 9]);
   });
 
+  // GMFB-118/119: a look counts only what others sent, and says whether another device of the account is here.
+  test('a look leaves out what the account\'s own devices sent its name, and says when one of them is here', () async {
+    final phone = _Install(), desk = _Install.copyOf(phone), friend = _Install();
+    await desk.connect(url, device: 'desk');
+    await _settle();
+    desk.sendTo(desk, [5, 5]);
+    await _settle();
+    await desk.ws.close();
+    await friend.connect(url);
+    await _settle();
+    friend.sendTo(phone, [6, 6]);
+    await _settle();
+    final look = await phone.connect(url, peek: true, device: 'phone');
+    expect(look['held'], 1, reason: 'the friend\'s, not the copy the computer sent');
+    expect(look['here'], isFalse);
+    final back = _Install.copyOf(phone);
+    await back.connect(url, device: 'desk');
+    await _settle();
+    expect((await _Install.copyOf(phone).connect(url, peek: true, device: 'phone'))['here'], isTrue, reason: 'the computer is here');
+  });
+
   // GMFB-53: what an account sends its own name says which of its devices sent it, to a device that asks (a history goes
   // only to the device that asked for it); every other connection and every other packet is handed exactly as before.
   test('a packet to its own name is handed with the sending device to its devices that ask, live and kept; as before to the rest', () async {

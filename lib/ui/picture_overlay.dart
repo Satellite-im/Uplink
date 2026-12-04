@@ -15,7 +15,7 @@ import 'common.dart';
 /// A picture over everything, full screen (Matt, 2026-11-19: "when clicking a picture in a chat, like in a circle make
 /// it a full screen overlay"): on a dark ground, pinched or scrolled to zoom, a tap or Escape or the cross to go back.
 /// [thumb] shows at once while [file] comes ([coming]), so the picture is there the moment it is pressed. [more] is a
-/// button at the top for what else can be done with it (Save, Share, its details). Beside it, Copy and Save (Download
+/// button at the top for what else can be done with it (Save, Share, its details), done once the overlay has gone. Beside it, Copy and Save (Download
 /// on a computer) for the picture itself, wherever it was opened from (GMFB-92, Matt: "clicking should open fullscreen
 /// and give us options to copy, download, etc"); [name] is what it is saved as.
 Future<void> showPictureOverlay(BuildContext context, {Uint8List? bytes, String? path, Future<String?>? coming, Uint8List? thumb, String? title, String? name, VoidCallback? more}) {
@@ -79,6 +79,16 @@ class _PictureOverlayState extends State<PictureOverlay> {
   }
 
   void _close() => Navigator.of(context).pop();
+
+  /// The overlay goes and then [PictureOverlay.more] is done, from the page under it: what it opens (a circle's file's
+  /// own page) opened behind the picture, once a press (GMFB-110, tintin: "it opens info behind image and you can spam
+  /// that button").
+  void _more() {
+    final more = widget.more;
+    if (more == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _close();
+    more();
+  }
 
   /// The picture as a file, for Copy and Save: its own, or [PictureOverlay.bytes] written to a file of this run's.
   Future<String?> _file() async {
@@ -162,7 +172,7 @@ class _PictureOverlayState extends State<PictureOverlay> {
               ),
               if (have && FilePlatform.canCopyPicture) IconTap(key: const ValueKey('picture-overlay-copy'), icon: Lucide.copy, label: 'Copy', color: const Color(0xFFFFFFFF), onPressed: () => unawaited(_copy())),
               if (have && FilePlatform.canSave) IconTap(key: const ValueKey('picture-overlay-save'), icon: Lucide.download, label: FilePlatform.canShare && !PlatformInfo.isMacOS ? 'Save' : 'Download', color: const Color(0xFFFFFFFF), onPressed: () => unawaited(_save())),
-              if (widget.more != null) IconTap(key: const ValueKey('picture-overlay-more'), icon: Lucide.ellipsis, label: 'More', color: const Color(0xFFFFFFFF), onPressed: widget.more),
+              if (widget.more != null) IconTap(key: const ValueKey('picture-overlay-more'), icon: Lucide.ellipsis, label: 'More', color: const Color(0xFFFFFFFF), onPressed: _more),
               IconTap(key: const ValueKey('picture-overlay-close'), icon: Lucide.x, label: 'Close', color: const Color(0xFFFFFFFF), onPressed: _close),
             ]),
           ),

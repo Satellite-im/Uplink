@@ -70,7 +70,7 @@ jobs:
         run: cargo build --release
 
       - name: Build the app
-        run: flutter build windows --release --build-name=${{ inputs.version }} --build-number=${{ inputs.build }} --dart-define=GHOST_BUILD=${{ inputs.build }} --dart-define=GHOST_VERSION=${{ inputs.version }} --dart-define=KLIPY_APP_KEY=${{ secrets.KLIPY_APP_KEY }} --dart-define=POSTHOG_KEY=${{ secrets.POSTHOG_KEY }}
+        run: flutter build windows --release --build-name=${{ inputs.version }} --build-number=${{ inputs.build }} --dart-define=GHOST_BUILD=${{ inputs.build }} --dart-define=GHOST_VERSION=${{ inputs.version }} --dart-define=KLIPY_APP_KEY=${{ secrets.KLIPY_APP_KEY }} --dart-define=POSTHOG_KEY=${{ secrets.POSTHOG_KEY }} --dart-define=WALLETCONNECT_PROJECT_ID=${{ secrets.WALLETCONNECT_PROJECT_ID }}
 
       # The direct network's core (native/p2p, Rust on iroh; lib/net/p2p/node_ffi.dart), from nothing but
       # what its Cargo.lock names, with the Rust its rust-toolchain.toml names (rustup, on the runner, installs it):

@@ -19,7 +19,6 @@ import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/friends/buddies.dart';
 import 'package:ghost_messaging/friends/friends.dart';
 import 'package:ghost_messaging/net/packet.dart' show Envelope;
-import 'package:ghost_messaging/packs/resource_pack.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
 import 'package:ghost_messaging/kit/semantic_colors.dart';
 import 'package:ghost_messaging/kit/settings_css.dart';
@@ -47,9 +46,7 @@ import 'package:ghost_messaging/ui/circles/circle_screen.dart';
 import 'package:ghost_messaging/ui/circles/members_drawer.dart';
 import 'package:ghost_messaging/ui/circles/circle_face.dart' show CircleFace;
 import 'package:ghost_messaging/ui/circles/new_circle.dart';
-import 'package:ghost_messaging/ui/compose.dart';
 import 'package:ghost_messaging/ui/contacts.dart';
-import 'package:ghost_messaging/ui/dialup/dialup.dart';
 import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/inbox_ui.dart';
 import 'package:ghost_messaging/ui/jump_to_latest.dart';
@@ -124,8 +121,6 @@ void main() {
     expect(ghostAttrs(app, 'mobile'), {'platform': 'mobile', 'theme': 'light', 'theme-preset': 'mist'}, reason: 'Mist is always light');
     app.setLook(Look.sharp);
     expect(ghostAttrs(app, 'mobile')['theme'], 'dark', reason: 'Sharp has both halves, so Theme says');
-    app.setLook(Look.dialup);
-    expect(ghostAttrs(app, 'mobile')['rounding'], 'square');
   });
 
   test('choosing a look makes your bubbles its own; Uplink again puts them back, unless a colour was chosen since', () {
@@ -149,26 +144,22 @@ void main() {
   // Matt, 2026-11-27: "I think we should add texture packs to all themes, but remove the phosphor entirely and remove
   // the dark dial uptheme, also remove lamplight and mist and make them texture packs for the Ghost theme".
   group('looks and their packs', () {
-    test('four looks are offered; Mist and Lamplight are Uplink\'s packs, and Dial-Up is its light half alone', () {
+    test('two looks are offered; Mist and Lamplight are Uplink\'s packs', () {
       _answerChannel();
-      expect(Look.offered, [Look.ghost, Look.sharp, Look.dialup, Look.runestone]);
+      expect(Look.offered, [Look.ghost, Look.sharp]);
       expect(Look.ghost.packs, [Look.mist, Look.lamplight]);
       expect([Look.mist.family, Look.lamplight.family], [Look.ghost, Look.ghost]);
       for (final look in Look.offered) {
         expect([look.isPack, look.family], [false, look], reason: look.name);
       }
-      expect([Look.sharp.packs, Look.dialup.packs, Look.runestone.packs], [isEmpty, isEmpty, isEmpty]);
-      expect([for (final l in Look.values) if (l.pictures) l], [Look.runestone], reason: 'a resource pack\'s pictures are Runestone\'s alone');
-      // Dial-Up is drawn light whatever Theme says.
-      expect(Look.dialup.forced, 'light');
-      final app = AppState()
-        ..setTheme('dark')
-        ..setLook(Look.dialup);
-      expect(ghostAttrs(app, 'mobile')['theme'], 'light');
-      // Nothing of Phosphor's, or of Dial-Up's dark half, is left to stamp.
+      expect(Look.sharp.packs, isEmpty);
+      expect([for (final l in Look.values) if (l.pictures) l], isEmpty, reason: 'no look draws with a resource pack\'s pictures');
+      // Nothing of Phosphor's, Dial-Up's or Runestone's is left to stamp (Matt, 2026-12-03: "Remove dial up and runestone").
       final css = File('assets/css/app.css').readAsStringSync();
-      expect(css, isNot(contains("data-theme-preset='phosphor'")));
-      expect(css, isNot(contains("[data-theme-preset='dialup'][data-theme='dark']")));
+      for (final gone in ['phosphor', 'dialup', 'runestone']) {
+        expect(css, isNot(contains("data-theme-preset='$gone'")), reason: gone);
+        expect(Look.named(gone), Look.ghost, reason: gone);
+      }
       expect(Look.values.map((l) => l.name), isNot(contains('phosphor')));
       expect(Look.named('phosphor'), Look.ghost);
     });
@@ -195,14 +186,14 @@ void main() {
       expect(Look.last(app, Look.ghost), Look.lamplight);
       app.setLook(Look.sharp);
       expect(Look.last(app, Look.ghost), Look.lamplight, reason: 'Uplink is still in Lamplight after a while in Sharp');
-      expect([Look.last(app, Look.sharp), Look.last(app, Look.dialup)], [Look.sharp, Look.dialup]);
+      expect(Look.last(app, Look.sharp), Look.sharp);
       app.setLook(Look.last(app, Look.ghost));
       expect(app.look, Look.lamplight);
       app.setLook(Look.ghost);
       expect(Look.last(app, Look.ghost), Look.ghost, reason: 'Uplink\'s own, chosen');
       // Mist chosen as a look, before packs were noted: still Mist when Uplink is chosen again.
       final old = AppState()..set(Look.pref, 'mist');
-      old.setLook(Look.runestone);
+      old.setLook(Look.sharp);
       expect(Look.last(old, Look.ghost), Look.mist);
     });
 
@@ -231,9 +222,11 @@ void main() {
       // Any other look is left exactly as it was kept, a pack among them.
       app = await opened({'look': 'lamplight', 'bubble': 'theme'});
       expect([app.look, app.bubble], [Look.lamplight, 'theme']);
-      // And Dial-Up kept in its dark half is Dial-Up, light.
-      app = await opened({'look': 'dialup', 'theme': 'dark', 'bubble': 'theme'});
-      expect([app.look, ghostAttrs(app, 'mobile')['theme']], [Look.dialup, 'light']);
+      // Dial-Up and Runestone, taken out too, are Uplink.
+      for (final gone in ['dialup', 'runestone']) {
+        app = await opened({'look': gone, 'bubble': 'theme'});
+        expect(app.look, Look.ghost, reason: gone);
+      }
     });
   });
 
@@ -277,156 +270,18 @@ void main() {
     }
   });
 
-  group('Dial-Up', () {
-    for (final b in brightnessesOf(Look.dialup)) {
-      test('$b: its chrome, its names and its title bar read', () {
-        final t = Tokens.root(sheet, attrs: Look.dialup.attrs(platform: 'mobile', theme: b));
-        for (final name in dialupTokens) {
-          expect(() => t.color(name), returnsNormally, reason: '--$name under Dial-Up $b');
-        }
-        expect(isBevelChrome(t), isTrue);
-        double on(String a, String b) => _contrast(t.color(a), t.color(b));
-        final paper = t.color('app-paper');
-        // Names on the transcript's white (or black) page, yours, theirs and each of a room's six.
-        for (final n in ['app-name-mine', 'app-name-theirs', for (var i = 1; i <= 6; i++) 'app-name-$i']) {
-          expect(_contrast(t.color(n), paper), greaterThanOrEqualTo(4.5), reason: '$n on the page, $b');
-        }
-        expect(on('app-titlebar-ink', 'app-titlebar'), greaterThanOrEqualTo(4.5), reason: 'the title on its band');
-        expect(on('app-on-chrome', 'app-chrome'), greaterThanOrEqualTo(4.5), reason: 'a button\'s words on silver');
-        expect(on('app-ink-3', 'app-chrome'), greaterThanOrEqualTo(4.5), reason: 'secondary words (Host lines) on silver');
-        expect(on('app-ink-3', 'app-paper'), greaterThanOrEqualTo(4.5), reason: 'secondary words on the page');
-        expect(on('app-on-tooltip', 'app-tooltip'), greaterThanOrEqualTo(4.5), reason: 'a hover tip');
-        expect(on('app-on-highlight', 'app-highlight'), greaterThanOrEqualTo(4.5), reason: 'a chosen row');
-        expect(_contrast(t.danger, paper), greaterThanOrEqualTo(4.5), reason: 'a failure\'s words');
-        expect(_contrast(t.unread, paper), greaterThanOrEqualTo(4.5), reason: 'an unread count');
-        // Square everything, a pill too; nothing moves; no tracking; and the face is Arimo, with the emoji set behind.
-        expect(t.radius('md'), 0);
-        expect(t.len('glacier-radius-full'), 0);
-        expect(t.duration('glacier-duration-normal').inMilliseconds, 0);
-        expect(t.attrs['font'], 'arimo');
-        expect(t.families('glacier-font-sans').first, 'Arimo');
-        expect(DialupColors.of(t).nameFor('+15551230001'), DialupColors.of(t).nameFor('+1 (555) 123-0001'), reason: 'one colour per person');
-      });
-    }
-
-    test('no other look is drawn as a chat room, but Runestone, which draws its stone with the same chrome', () {
-      expect(isBevelChrome(Tokens.root(sheet, attrs: Look.runestone.attrs(platform: 'mobile', theme: 'dark'))), isTrue);
-      for (final look in Look.values.where((l) => l != Look.dialup && l != Look.runestone)) {
-        for (final b in brightnessesOf(look)) {
-          expect(isBevelChrome(Tokens.root(sheet, attrs: look.attrs(platform: 'mobile', theme: b))), isFalse, reason: '${look.name} $b');
-        }
-      }
-      expect(isBevelChrome(Tokens.root(sheet, attrs: const {'platform': 'mobile'})), isFalse);
-    });
-
-    // Runestone (Matt, 2026-11-27: "make a theme in Ghost that fits this with the runescape font and everything", then
-    // "use the light background for chats like dark vanilla uses"): the same chrome in dark stone, its own letters, and
-    // a chat written on parchment in inks that read there.
-    test('Runestone: its stone, its lettering and its parchment read', () {
-      final t = Tokens.root(sheet, attrs: Look.runestone.attrs(platform: 'mobile', theme: 'light'));
-      expect(t.isDark, isTrue, reason: 'dark whatever Theme says');
-      for (final name in dialupTokens) {
-        expect(() => t.color(name), returnsNormally, reason: '--$name under Runestone');
-      }
-      double on(String a, String b) => _contrast(t.color(a), t.color(b));
-      expect(on('app-titlebar-ink', 'app-titlebar'), greaterThanOrEqualTo(4.5), reason: 'a heading on its band');
-      expect(on('app-on-chrome', 'app-chrome'), greaterThanOrEqualTo(4.5), reason: 'a button\'s words on stone');
-      expect(on('app-ink-2', 'app-paper'), greaterThanOrEqualTo(4.5), reason: 'secondary words on a panel');
-      expect(on('app-ink-3', 'app-paper'), greaterThanOrEqualTo(4.5), reason: 'a row\'s second line on a panel');
-      expect(on('app-ink-3', 'app-chrome'), greaterThanOrEqualTo(4.5), reason: 'small words on stone');
-      expect(_contrast(t.danger, t.color('app-paper')), greaterThanOrEqualTo(4.5), reason: 'a failure on a panel');
-      expect(_contrast(t.danger, t.color('app-chrome')), greaterThanOrEqualTo(4.5), reason: 'a failure on stone');
-      expect(on('app-on-tooltip', 'app-tooltip'), greaterThanOrEqualTo(4.5));
-      expect(on('app-on-highlight', 'app-highlight'), greaterThanOrEqualTo(4.5), reason: 'a chosen row');
-      // Its face, a regular and a bold and nothing between, each word over the game's hard shadow.
-      expect(t.attrs['font'], 'runestone');
-      expect(t.families('glacier-font-sans').first, 'Runestone');
-      expect(t.weight('medium'), FontWeight.w400);
-      expect(t.weight('semibold'), FontWeight.w700);
-      final words = t.textAt(16, color: t.color('app-ink'));
-      expect(words.shadows, [const Shadow(color: Color(0xFF000000), offset: Offset(1, 1))], reason: 'light words stand on the shadow');
-      expect(t.textAt(16, color: const Color(0xFF000000)).shadows, isNull, reason: 'dark words are not smudged by it');
-      // Square, and nothing moves, as Dial-Up.
-      expect(t.radius('md'), 0);
-      expect(t.duration('glacier-duration-normal').inMilliseconds, 0);
-      // The chat and every field: parchment, dark inks, no shadow; everyone's name black, six dark inks for a room.
-      for (final scope in ['parchment', 'dialup-well']) {
-        final p = t.child(classes: {scope});
-        final paper = p.color('app-paper');
-        expect(paper.computeLuminance(), greaterThan(0.4), reason: '$scope is light');
-        expect(p.raw('app-well')?.trim(), 'parchment');
-        expect(p.textShadows, isNull, reason: 'no shadow on $scope');
-        final c = DialupColors.of(p);
-        for (final ink in [c.ink, c.inkSoft, c.nameMine, c.nameTheirs, ...c.names, c.wordsMine, c.wordsTheirs, p.danger, p.color('app-ink-2')]) {
-          expect(_contrast(ink, paper), greaterThanOrEqualTo(4.5), reason: '$ink on $scope');
-        }
-        expect(c.wordsMine, isNot(c.wordsTheirs), reason: 'what you say and what is said to you are two inks');
-        // The stone a button on the parchment is drawn in is still the page's.
-        expect(c.chrome, DialupColors.of(t).chrome);
-      }
-      // Dial-Up says nothing of either colour: its words are the page's ink on both sides, as they were.
-      final dial = DialupColors.of(Tokens.root(sheet, attrs: Look.dialup.attrs(platform: 'mobile', theme: 'light')));
-      expect(dial.wordsMine, dial.ink);
-      expect(dial.wordsTheirs, dial.ink);
-      expect(dial.close, dial.onChrome);
-    });
-
-    testWidgets('its pieces draw', (tester) async {
-      _answerChannel();
-      final shots = Platform.environment['THEME_SHOTS'] == '1' || autoUpdateGoldenFiles;
-      await tester.runAsync(_fonts);
-      final sheet = (await tester.runAsync(_loadSheet))!;
-      for (final b in brightnessesOf(Look.dialup)) {
-        await shootLook(tester, sheet, Look.dialup, b, ThemeScreen('chrome', () => const _DialupPieces()), write: shots);
-        expect(find.bySemanticsLabel('Back'), findsWidgets);
-      }
-    });
-
-    // The window's chrome on a small phone (360 wide, as the design asks it be checked at): the Chat List and its
-    // taskbar, a conversation's title bar and composer, a page with a way back. An overflow is an exception, which
-    // fails here. Then words in the composer, where Send comes with its word on it.
-    testWidgets('its chrome holds at 360 wide', (tester) async {
-      _answerChannel();
-      final shots = Platform.environment['THEME_SHOTS'] == '1' || autoUpdateGoldenFiles;
-      await tester.runAsync(_fonts);
-      Inbox.instance = Inbox.of([_telegram()]);
-      addTearDown(() => Inbox.instance = null);
-      final sheet = (await tester.runAsync(_loadSheet))!;
-      const small = Size(360, 740);
-      Widget maya() => const ThreadScreen(thread: 1, people: [Person(address: '+15551230001', name: 'Maya Chen')]);
-      for (final b in brightnessesOf(Look.dialup)) {
-        for (final screen in [
-          ThemeScreen('conversations-360', () => const AppShell(), size: small),
-          ThemeScreen('thread-360', maya, size: small),
-          ThemeScreen('compose-360', () => const ComposeScreen(), size: small),
-          ThemeScreen('settings-360', () => const SettingsSectionScreen('appearance'), size: small),
-        ]) {
-          await shootLook(tester, sheet, Look.dialup, b, screen, write: shots);
-        }
-        expect(find.bySemanticsLabel('Back'), findsWidgets);
-        await shootLook(tester, sheet, Look.dialup, b, ThemeScreen('typing-360', maya, size: small), write: false);
-        await tester.enterText(find.byType(EditableText).first, 'on my way, ten minutes');
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
-        expect(tester.takeException(), isNull);
-        expect(find.text('Send'), findsOneWidget);
-        if (shots) await _capture(tester, 'dialup-$b-typing-360');
-      }
-    });
-  });
 
   // The video player (lib/ui/video_screen.dart; Matt, 2026-11-18: "add support for playing mkv video files and mp4's
   // within the app in a player themed by glacier UI"): playing with its controls up, paused, and a file that can't be
-  // played, on a computer's window and (paused) a phone, in Uplink light and dark and Dial-Up's Daytime.
-  testWidgets('the video player in Uplink and Dial-Up', (tester) async {
+  // played, on a computer's window and (paused) a phone, in Uplink light and dark.
+  testWidgets('the video player in Uplink', (tester) async {
     _answerChannel();
     final shots = Platform.environment['THEME_SHOTS'] == '1' || autoUpdateGoldenFiles;
     await tester.runAsync(_fonts);
     final sheet = (await tester.runAsync(_loadSheet))!;
     addTearDown(() => VideoEngine.make = VideoEngine.defaultEngine);
     const desk = Size(1100, 700);
-    for (final (look, b) in [(Look.ghost, 'light'), (Look.ghost, 'dark'), (Look.dialup, 'light')]) {
+    for (final (look, b) in [(Look.ghost, 'light'), (Look.ghost, 'dark')]) {
       for (final (name, engine, size, onDesk) in [
         ('video-playing', () => FakeVideoEngine(), desk, true),
         ('video-paused', () => FakeVideoEngine(still: true, at: const Duration(minutes: 1, seconds: 7)), desk, true),
@@ -460,16 +315,7 @@ void main() {
         Inbox.instance = Inbox.of([_telegram()]);
         Voice.instance.own = [_space().channel];
         Voice.instance.putHangout(_space());
-        var sheet = (await tester.runAsync(_loadSheet))!;
-        // THEME_PACK=<a resource pack's archive on this disk> draws Runestone with that pack's pictures and colours, as
-        // the app does once the person has fetched one (lib/packs/). Nothing is fetched here; without it Runestone is
-        // drawn as it is with no pack, in flat stone.
-        final pack = Platform.environment['THEME_PACK'];
-        if (look == Look.runestone && pack != null) {
-          await tester.runAsync(() => ResourcePacks.instance.debugUse(PackEntry(id: 'pack-shown', name: 'Shown', author: '', commit: '0' * 40), File(pack).readAsBytesSync()));
-          addTearDown(() => ResourcePacks.instance.current = null);
-          sheet = TokenSheet.kept([...sheet.rules, ...TokenSheet.parse(ResourcePacks.instance.current!.css).rules]);
-        }
+        final sheet = (await tester.runAsync(_loadSheet))!;
         for (final b in brightnessesOf(look)) {
           for (final screen in themeScreens) {
             // THEME_SCREENS=plugins,plugin-detail draws those alone, for working on one screen.
@@ -524,83 +370,6 @@ const colourTokens = [
 ];
 
 /// The colours Dial-Up's own pieces read (lib/ui/dialup/), which its rules must give in both halves.
-const dialupTokens = [
-  'app-chrome', 'app-on-chrome', 'app-bevel-hi', 'app-bevel-lo', 'app-bevel-shadow', 'app-bevel-dark', //
-  'app-titlebar', 'app-titlebar-end', 'app-titlebar-ink', 'app-titlebar-inactive', 'app-titlebar-inactive-ink', //
-  'app-name-mine', 'app-name-theirs', 'app-name-1', 'app-name-2', 'app-name-3', 'app-name-4', 'app-name-5', 'app-name-6', //
-  'app-desktop', 'app-tooltip', 'app-on-tooltip', 'app-highlight', 'app-on-highlight',
-];
-
-/// Dial-Up's pieces on one page, for looking at: a window with its title bar, a well, and buttons up, held and off.
-class _DialupPieces extends StatelessWidget {
-  const _DialupPieces();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final c = DialupColors.of(t);
-    final text = t.textAt(16, color: c.ink);
-    // Bold through the face's weight axis: Arimo is variable, and textAt's `wght` would outvote a fontWeight.
-    final bold = t.textAt(16, weight: 'bold');
-    return ColoredBox(
-      color: c.desktop,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 60, 12, 40),
-        child: Bevel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TitleBar(title: 'Maya Chen', subtitle: 'Telegram · People Here: 4', onClose: () {}),
-              const SizedBox(height: 6),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Sunken(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text.rich(TextSpan(children: [TextSpan(text: 'Host: ', style: text.copyWith(color: c.inkSoft, fontStyle: FontStyle.italic)), TextSpan(text: '*** You are in "Lobby".', style: text.copyWith(color: c.inkSoft, fontStyle: FontStyle.italic))])),
-                      const SizedBox(height: 4),
-                      Text.rich(TextSpan(children: [TextSpan(text: 'Maya Chen: ', style: bold.copyWith(color: c.nameTheirs)), TextSpan(text: 'are you coming tonight?', style: text)])),
-                      const SizedBox(height: 4),
-                      Text.rich(TextSpan(children: [TextSpan(text: 'You: ', style: bold.copyWith(color: c.nameMine)), TextSpan(text: 'on my way, ten minutes', style: text)])),
-                      const SizedBox(height: 4),
-                      for (var i = 0; i < 6; i++) Text.rich(TextSpan(children: [TextSpan(text: 'Person ${i + 1}: ', style: bold.copyWith(color: c.names[i])), TextSpan(text: 'hello', style: text)])),
-                      const SizedBox(height: 8),
-                      Container(color: c.highlight, padding: const EdgeInsets.all(4), child: Text('A chosen row', style: text.copyWith(color: c.onHighlight))),
-                      const SizedBox(height: 8),
-                      Container(color: c.tooltip, padding: const EdgeInsets.all(4), child: Text('A hover tip', style: text.copyWith(color: c.onTooltip, fontSize: 14))),
-                    ]),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: Row(children: [
-                  RetroButton(onPressed: () {}, label: '+', semanticLabel: 'More'),
-                  const SizedBox(width: 6),
-                  const Expanded(child: SizedBox(height: 40, child: Sunken(padding: EdgeInsets.symmetric(horizontal: 8)))),
-                  const SizedBox(width: 6),
-                  RetroButton(onPressed: () {}, label: 'Send', primary: true),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-                child: Row(children: [
-                  RetroButton(onPressed: () {}, label: 'Held', toggled: true),
-                  const SizedBox(width: 6),
-                  const RetroButton(onPressed: null, label: 'Off'),
-                  const SizedBox(width: 6),
-                  TitleBarButton(glyph: TitleGlyph.help, label: 'Details', onPressed: () {}),
-                ]),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// A screen drawn in every look by [shootLook]: its [name] in the file's name, how to make it, the window it is drawn
 /// in, and anything to put in place before (a network signed in, a space's chat).
 class ThemeScreen {
@@ -1103,19 +872,6 @@ Future<void> shootLook(WidgetTester tester, TokenSheet sheet, Look look, String 
   });
 }
 
-/// Keeps what is on the screen now at `build/themes/<name>.png`, for a screen changed after [shootLook] drew it.
-Future<void> _capture(WidgetTester tester, String name) async {
-  final element = find.byType(WidgetsApp).evaluate().single;
-  await tester.runAsync(() async {
-    final image = await captureImage(element);
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    File('build/themes/$name.png')
-      ..parent.createSync(recursive: true)
-      ..writeAsBytesSync(png!.buffer.asUint8List());
-  });
-}
-
 Future<TokenSheet> _loadSheet() async {
   final sheet = await loadTokenSheet(more: const ['assets/css/ink.css', 'assets/css/app.css']);
   installSettingsStyles(sheet);
@@ -1137,12 +893,6 @@ Future<void> _fonts() async {
   await family('Inter Variable', 'assets/fonts/InterVariable-latin.ttf');
   await family('JetBrains Mono Variable', 'assets/fonts/JetBrainsMonoVariable-latin.ttf');
   await family('Arimo', 'assets/fonts/ArimoVariable.ttf');
-  // Runestone's regular and bold are one family of two files.
-  final runestone = FontLoader('Runestone');
-  for (final file in ['assets/fonts/Runestone-Regular.ttf', 'assets/fonts/Runestone-Bold.ttf']) {
-    runestone.addFont(File(file).readAsBytes().then((b) => ByteData.view(Uint8List.fromList(b).buffer)));
-  }
-  await runestone.load();
   await family('Ghost Emoji Noto', 'assets/emoji/NotoColor.ttf');
 }
 

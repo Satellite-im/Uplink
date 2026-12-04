@@ -119,7 +119,7 @@ class AccentSheets {
 }
 
 /// The page each theme's accent stands on: Uplink's own papers (ink.css's `--app-gray-1`), an off-white and graphite.
-const _lightPage = Color(0xFFF8F8F8), _darkPage = Color(0xFF171717);
+const _lightPage = Color(0xFFF8F8F8), _darkPage = Color(0xFF141414);
 
 /// The WCAG contrast ratio of two colours, 1 (the same) to 21 (black on white).
 double _contrast(Color a, Color b) {

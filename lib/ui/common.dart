@@ -819,6 +819,15 @@ String clock(DateTime d) {
   return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
 }
 
+/// A message's time (GMFB-96): the time alone today; from before today, its date beside it, "Dec 2 · 3:59 AM", with the
+/// year when it is not this year's.
+String messageWhen(DateTime d, [DateTime? now]) {
+  now ??= DateTime.now();
+  if (d.year == now.year && d.month == now.month && d.day == now.day) return clock(d);
+  final date = '${_months[d.month - 1]} ${d.day}${d.year == now.year ? '' : ', ${d.year}'}';
+  return '$date · ${clock(d)}';
+}
+
 /// A conversation's time in the list: the time today, the weekday this week, else the date.
 String listWhen(DateTime d, [DateTime? now]) {
   now ??= DateTime.now();

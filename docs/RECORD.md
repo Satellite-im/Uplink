@@ -33,6 +33,15 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **tintin's feedback batch, and two looks fewer** (0.13.11, 2026-12-03). GMFB 96–126 as tintin reported them and
+  Matt answered each: downloads read lots of 16 × 256 KB by Range a few at a time (lib/files/files_store.dart,
+  GMFB-116); a call no longer ducks other apps (macos/Runner/VoiceFx.swift, windows/runner/ducking.cpp, GMFB-117);
+  no "New message" for one's own sends or while a computer is signed in (relay/lib/hub.dart, HubPeek.kt, GMFB-118/119);
+  a circle's settings show a member only what they may change (lib/ui/circles/circle_settings.dart, GMFB-120);
+  downloads by Uplink's name (tool/deploy-site.mjs rewrites, GMFB-121); a circle opened on a wide window shows its
+  Members aside (lib/ui/shell.dart, GMFB-125); reactions outside DMs are pills again (lib/ui/reaction_stickers.dart's
+  ReactionChips). Dial-Up and Runestone are taken out (Matt: "Remove dial up and runestone"): lib/looks.dart offers
+  Uplink and Sharp, and a kept dialup or runestone opens in Uplink.
 - **Graphite: a softer dark theme, the side told apart by its tones** (0.13.10, 2026-12-03). Uplink's own look is
   graphite rather than black (assets/css/ink.css: the page #171717, cards #212121; an off-white #f8f8f8 in the light).
   The rail (#0a0a0a) and the list beside an open page (#101010) are panels of their own tone with a line beside the

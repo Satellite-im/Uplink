@@ -71,7 +71,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (_) async => null);
   });
 
-  final billsBytes = File('test/fixtures/packs/bills.ghostplugin').readAsBytesSync();
+  final billsBytes = File('test/fixtures/packs/bills.uplinkplugin').readAsBytesSync();
   final bills = parsePack(billsBytes, appVersion: '0.10.1').pack!;
   MessageFacts textOf(String words, {int thread = 1, bool contact = false}) => MessageFacts(thread: thread, senders: const ['72975'], text: words, contact: contact, outgoing: false);
 

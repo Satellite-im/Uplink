@@ -399,6 +399,32 @@ void main() {
       expect(File(path).existsSync(), isFalse);
     });
 
+    // GMFB-116: a file of several lots comes down a few lots at once, written in order, the bar moving as it comes.
+    test('a download of several lots reads them at once by Range, writes them in order, and moves as it comes', () async {
+      final a = device(maya, 'Maya'), b = device(sam, 'Sam');
+      final data = bytesOf(FileSeal.chunk * 16 * 3 + 12345, 9);
+      a.upload(space, [fileOf('long.mov', data).path]);
+      await until(() => a.of(space).files.isNotEmpty, most: const Duration(seconds: 60));
+      await b.open(space);
+      final f = b.of(space).files.values.single;
+      // Part of the first lot already here: the rest goes on from its last whole chunk.
+      final part = File('${dir.path}/Sam/cache/${f.id}.part')..parent.createSync(recursive: true);
+      part.writeAsBytesSync(data.sublist(0, 5 * FileSeal.chunk + 7));
+      final seen = <int>[];
+      final going = b.fetch(space, f);
+      final t = b.downloading(f)!;
+      void told() => seen.add(t.done);
+      b.addListener(told);
+      final path = await going;
+      b.removeListener(told);
+      expect(await File(path).readAsBytes(), data);
+      final along = seen.where((d) => d > 5 * FileSeal.chunk && d < data.length).toSet();
+      expect(along, isNotEmpty, reason: 'the bar moved before the end');
+      for (var i = 1; i < seen.length; i++) {
+        expect(seen[i], greaterThanOrEqualTo(seen[i - 1]), reason: 'never goes back');
+      }
+    });
+
     test('an upload stopped by the app closing picks up where the relay says it got to', () async {
       final data = bytesOf(3 * 1000 * 1000, 9);
       final first = FilesStore.forTest(base: base, signer: maya, data: Directory('${dir.path}/Maya'), piece: 1);

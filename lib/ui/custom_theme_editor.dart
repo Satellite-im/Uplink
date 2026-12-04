@@ -1,7 +1,7 @@
 /// Settings › Appearance › Make your own look (GMFB-41, from the Uplink gap review: "Customization: custom CSS-style
 /// themes"): four colours, light or dark, and a name, seen as they are changed, then kept and used. Shared as a short
 /// code, and taken in from one pasted (lib/custom_theme.dart refuses anything that is not a look's colours and name).
-/// A look can draw in one of the app's own faces, and is kept as a .ghostlook file, with the custom CSS in use, and
+/// A look can draw in one of the app's own faces, and is kept as a .uplinklook file, with the custom CSS in use, and
 /// taken in from one (lib/look_file.dart).
 library;
 
@@ -104,7 +104,7 @@ Future<void> pasteTheme(BuildContext context, AppState app) async {
 /// to Save, nor an iPhone's, which has no Save yet.
 bool get lookFilesHere => !kIsWeb && FilePlatform.canSave && FilePlatform.canPick;
 
-/// Saves [theme] to a .ghostlook where the person says, with the custom CSS in use if there is any ([CustomCss.used]).
+/// Saves [theme] to a .uplinklook where the person says, with the custom CSS in use if there is any ([CustomCss.used]).
 Future<void> exportLook(BuildContext context, AppState app, CustomTheme theme) async {
   if (!lookFilesHere) {
     toast(context, 'This device can\'t save files yet');
@@ -131,7 +131,7 @@ Future<String?> readLookText(String path) async {
   return utf8.decode(bytes, allowMalformed: true);
 }
 
-/// Takes in a look from a .ghostlook chosen with the device's picker: shown in the editor first, to keep or leave, as
+/// Takes in a look from a .uplinklook chosen with the device's picker: shown in the editor first, to keep or leave, as
 /// a pasted code's is. Where it came with CSS, asked first whether that is taken too (it takes the place of the
 /// person's own). Said plainly where the file is not a look.
 Future<void> importLook(BuildContext context, AppState app) async {
@@ -405,7 +405,7 @@ class _CustomThemeEditorState extends State<CustomThemeEditor> {
                   key: const ValueKey('custom-theme-export'),
                   icon: _icon(Lucide.hardDriveDownload),
                   label: 'Save it to a file',
-                  hint: Text(CustomCss.used(widget.app).trim().isEmpty ? 'A .ghostlook anyone can open in Appearance' : 'A .ghostlook, with your custom CSS'),
+                  hint: Text(CustomCss.used(widget.app).trim().isEmpty ? 'A .uplinklook anyone can open in Appearance' : 'A .uplinklook, with your custom CSS'),
                   onPress: () => unawaited(exportLook(context, widget.app, theme.copyWith(name: _name.text.trim()))),
                 ),
               if (editing)

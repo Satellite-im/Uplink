@@ -202,6 +202,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  // GMFB-104 (tintin, Windows): in a short window the list was squeezed under a shared screen to a sliver.
+  testWidgets('on a wide computer with video the people are a column beside it, the video all the height', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    const short = Size(1400, 640);
+    await h.shoot(tester, TelegramCall(call: h.call(people: 3, video: const {'a'})), 'space-telegram-video-side', size: short, dir: '../build/telegram');
+    final side = tester.getRect(find.byKey(const ValueKey('tg-people-side')));
+    final video = tester.getRect(find.byKey(const ValueKey('tg-voice-panel')));
+    expect(side.width, 300);
+    expect(side.right, lessThanOrEqualTo(video.right));
+    expect(side.height, greaterThan(300), reason: 'the column runs the panel\'s height, not a sliver');
+    expect(find.text('Invite to space'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // Narrow, under the video as before.
+    await h.shoot(tester, TelegramCall(call: h.call(people: 3, video: const {'a'})), 'space-telegram-video-under', dir: '../build/telegram');
+    expect(find.byKey(const ValueKey('tg-people-side')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('the design has no gradients', () {
     final source = File('lib/ui/space_designs/telegram.dart').readAsStringSync();
     expect(source.contains('Gradient'), isFalse);

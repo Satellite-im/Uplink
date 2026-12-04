@@ -44,7 +44,7 @@ import 'circles/circle_face.dart' show SpaceKindBadge, TitleBarMark, spaceKindIc
 import 'circles/blend_ui.dart' show BlendBadge, BlendCircleHeading, BlendOutFoot, BlendWritingAs, CircleTagChip, blendPeopleByCircle, shownTag, withBlendStrip;
 import '../circles/blend.dart' show BlendTag;
 import '../reactions.dart' show reactionChoices;
-import 'reaction_stickers.dart' show ReactionPickRow, ReactionStickers;
+import 'reaction_stickers.dart' show ReactionChips, ReactionPickRow;
 import 'circles/circle_welcome.dart' show CircleGreetLine, CircleSystemLine, CircleWelcomeCard, greetWords, waveWords, ReadOnlyAdminLine, ReadOnlyFoot;
 import 'circles/new_circle.dart' show circleHueInk;
 import 'circles/members_drawer.dart' show showMembersDrawer;
@@ -709,6 +709,11 @@ class HangoutChat extends StatefulWidget {
   final ChatUploads? uploads;
   final Circles? circles;
 
+  /// A thread asked to open from outside its chat, by its space's seed and the message it hangs from: one of a space's
+  /// threads pressed in its circle's list (GMFB-102). The space's chat opens it as it is drawn, or at once where it is
+  /// already open.
+  static final threadAsked = ValueNotifier<({String seed, String root})?>(null);
+
   @override
   State<HangoutChat> createState() => _HangoutChatState();
 }
@@ -921,10 +926,29 @@ class _HangoutChatState extends State<HangoutChat> {
     // Opened from a snoozed message's notification (lib/main.dart): that message, once the chat is drawn.
     final show = Snoozed.instance.takeShow(_snoozeKey);
     if (show != null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _showMessage(show) : null);
+    HangoutChat.threadAsked.addListener(_threadAsked);
+    _threadAsked();
+  }
+
+  /// Opens the thread asked for from the circle's list ([HangoutChat.threadAsked]), where it is this space's.
+  void _threadAsked() {
+    final asked = HangoutChat.threadAsked.value;
+    if (asked == null || asked.seed != widget.room.channel.seed) return;
+    HangoutChat.threadAsked.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final root = widget.room.messages.where((m) => m.id == asked.root).firstOrNull;
+      if (root == null) {
+        toast(context, 'That thread isn\'t here any more');
+        return;
+      }
+      _openThread(root);
+    });
   }
 
   @override
   void dispose() {
+    HangoutChat.threadAsked.removeListener(_threadAsked);
     AppSeen.front.removeListener(_frontChanged);
     if (MentionAlerts.showing == widget.room.channel.seed) MentionAlerts.showing = null;
     widget.room.removeListener(_roomChanged);
@@ -1118,7 +1142,7 @@ class _HangoutChatState extends State<HangoutChat> {
                   if (m.sticker != null) SpaceSticker(name: m.sticker!, side: 120),
                   if (m.files.isNotEmpty) SpaceChatFiles(channel: room.channel, message: m, maxWidth: 280, ground: c.paper, ink: c.ink, rim: Border.all(color: c.shadow)),
                 ],
-                status: lastOfRun || m.edited != null ? [if (lastOfRun) clock(DateTime.fromMillisecondsSinceEpoch(m.at)), if (m.edited != null) 'edited'].join(' · ') : null,
+                status: lastOfRun || m.edited != null ? [if (lastOfRun) messageWhen(DateTime.fromMillisecondsSinceEpoch(m.at)), if (m.edited != null) 'edited'].join(' · ') : null,
                 onLongPress: (_) => _menu(m),
               )),
             );
@@ -1829,8 +1853,14 @@ class _Message extends StatelessWidget {
       final notion = [...notionCardsUnder(context, room.channel, m.text, maxWidth: maxWidth), ...linkCardsUnder(context, m.text, skip: (url) => NotionLink.of(url) != null)];
       body = notion.isEmpty ? words : Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [words, ...notion]);
     }
-    // Stuck on the bubble as stickers, as in a conversation of texts (lib/ui/reaction_stickers.dart).
-    final stuck = reacted.isEmpty ? body : ReactionStickers(key: ValueKey('reactions-${m.id}'), bubble: body, seed: m.id, kinds: [for (final r in reacted) (emoji: r.emoji, count: r.count)], onTap: menu, who: _whoReacted(reacted));
+    // As pills under the bubble, as Discord and Slack show them (Matt, 2026-12-03: "emoji reactions when not in DMs to
+    // be back in pill shape"; lib/ui/reaction_stickers.dart's ReactionChips).
+    final stuck = reacted.isEmpty
+        ? body
+        : Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            body,
+            ReactionChips(key: ValueKey('reactions-${m.id}'), kinds: [for (final r in reacted) (emoji: r.emoji, count: r.count, mine: r.mine)], onToggle: room.mayReact ? react : null, onAdd: room.mayReact ? menu : null, who: _whoReacted(reacted)),
+          ]);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1877,7 +1907,7 @@ class _Message extends StatelessWidget {
           if (last)
             Padding(
               padding: EdgeInsetsDirectional.only(top: 2, start: faceGap + t.space(2), end: t.space(2)),
-              child: Text(clock(DateTime.fromMillisecondsSinceEpoch(m.at)), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+              child: Text(messageWhen(DateTime.fromMillisecondsSinceEpoch(m.at)), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
             ),
         ]),
       ),

@@ -25,6 +25,17 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.11', '2026-12-03', [
+    'Faster downloads: a file from a Files space comes down several pieces at a time.',
+    'Calls leave other apps alone: music and videos in other apps stay as loud as they were while you are in a call.',
+    'Settings in nine sections: Me, Appearance, Messages, Privacy, This phone and About are each one page.',
+    'Circles: a member sees only the circle settings they can change, and a circle opened on a computer shows its members beside it.',
+    'Reactions in circles and groups are pills again, roomier, with larger emoji.',
+    'Dates on older messages: a message from before today shows its day beside its time.',
+    'Graphite is a step darker, and on Android the bar with the time is one colour.',
+    'Two looks: Uplink and Sharp. Dial-Up and Runestone are gone; if you were using one, the app opens in Uplink.',
+    'Fixes: no "New message" on your phone for what you sent yourself, or while a computer is signed in; links on Windows open in your browser; the Windows and Linux downloads are named Uplink; the message box keeps its height as you start typing, and its words can be chosen with the mouse; plugin and look files are .uplinkplugin and .uplinklook.',
+  ]),
   ReleaseNotes('0.13.10', '2026-12-03', [
     'Graphite: the dark theme is a soft graphite instead of black. The rail, the list and the open page are each a shade of their own, with a line beside the rail.',
     'Sidebar rows: conversations and Settings run the full width of the list with a line under each, and the open one is marked with a bar at its edge. Toggles and the rail use a quiet grey unless you have chosen a bubble colour.',

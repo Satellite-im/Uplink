@@ -1451,31 +1451,71 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
       t.done = whole * f.chunk;
       t.state = TransferState.running;
       _moved();
-      final stream = await api.read(f.id, start: FileSeal.sealedOffset(whole, chunkSize: f.chunk));
+      // GMFB-116 (tintin: "Download speed seems to be way too slow"): read as lots of 16 chunks (4 MB), a few at once
+      // by Range, each opened on a core of its own while the others are still coming, and written in order. The bar
+      // moves as the bytes come, not as each lot is written.
       final step = f.chunk + FileSeal.tag;
-      final lastLen = FileSeal.plainLength(chunks - 1, f.size, chunkSize: f.chunk) + FileSeal.tag;
-      // Opened up to 16 chunks at a time (4 MB) as they come: the next piece is not read while a lot is being opened.
-      int lotOf(int i) => math.min(16, chunks - i);
-      int bytesOf(int i) => lotOf(i) == chunks - i ? (lotOf(i) - 1) * step + lastLen : lotOf(i) * step;
-      final buffer = BytesBuilder(copy: false);
-      var index = whole;
-      await for (final piece in stream) {
-        if (t._cancel) throw FilesError(-1, 'Stopped.');
-        buffer.add(piece);
-        while (index < chunks && buffer.length >= bytesOf(index)) {
-          final need = bytesOf(index), lot = lotOf(index), first = index;
-          final bytes = buffer.takeBytes();
-          buffer.add(Uint8List.sublistView(bytes, need));
-          final run = OpenRun(key: f.key, prefix: f.prefix, fileId: f.id, size: f.size, first: first, sealed: Uint8List.sublistView(bytes, 0, need), chunkSize: f.chunk);
-          final plain = need > 64 * 1024 ? await _openAside(run) : FileSeal.openRun(run);
-          if (plain == null) throw FilesError(-2, 'The file didn\'t open: it was changed on the way, or isn\'t whole.');
-          await out.writeFrom(plain);
-          index += lot;
-          t.done = math.min(f.size, t.done + plain.length);
-          _moved();
+      final lots = <(int, int)>[for (var i = whole; i < chunks; i += 16) (i, math.min(16, chunks - i))];
+      final ways = math.min(lots.length, downloadWays());
+      final ahead = ways * 2;
+      final base = whole * f.chunk;
+      final got = List<int>.filled(lots.length, 0);
+      var gotAll = 0;
+      final opened = <int, Uint8List>{};
+      var next = 0, written = 0;
+      Object? failure;
+      Completer<void>? room;
+      Future<void>? writing;
+      void freeRoom() {
+        room?.complete();
+        room = null;
+      }
+
+      Future<void> drain() async {
+        while (failure == null && opened.containsKey(written)) {
+          await out!.writeFrom(opened.remove(written)!);
+          written++;
+          freeRoom();
         }
       }
-      if (index < chunks) throw FilesError(-2, 'The file came down short.');
+
+      void write() {
+        writing ??= drain().catchError((Object e) {
+          failure ??= e;
+          freeRoom();
+        }).whenComplete(() => writing = null);
+      }
+
+      Future<void> way() async {
+        try {
+          while (failure == null && !t._cancel && next < lots.length) {
+            if (next - written >= ahead) {
+              await (room ??= Completer<void>()).future;
+              continue;
+            }
+            final k = next++;
+            final (first, count) = lots[k];
+            opened[k] = await _downloadLot(api, f, t, first, count, (n) {
+              gotAll += n - got[k];
+              got[k] = n;
+              t.done = math.min(f.size - 1, math.max(t.done, base + gotAll * f.chunk ~/ step));
+              _moved();
+            });
+            write();
+          }
+        } catch (e) {
+          failure ??= e;
+          freeRoom();
+        }
+      }
+
+      await Future.wait([for (var w = 0; w < ways; w++) way()]);
+      while (writing != null) {
+        await writing;
+      }
+      if (failure != null) throw failure!;
+      if (t._cancel) throw FilesError(-1, 'Stopped.');
+      if (written < lots.length) throw FilesError(-2, 'The file came down short.');
       await out.flush();
       await out.close();
       out = null;
@@ -1502,6 +1542,41 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
       } catch (_) {}
       _endDownload(t, error: e is FilesError ? e : FilesError(0, '$e'));
     }
+  }
+
+  /// The lot of [count] chunks of [f] from [first]: read by Range, a cut connection tried again twice, and opened
+  /// aside. [got] is told how many of its bytes have come.
+  Future<Uint8List> _downloadLot(FilesApi api, SpaceFile f, Transfer t, int first, int count, void Function(int got) got) async {
+    final last = first + count - 1;
+    final start = FileSeal.sealedOffset(first, chunkSize: f.chunk);
+    final need = FileSeal.sealedOffset(last, chunkSize: f.chunk) + FileSeal.plainLength(last, f.size, chunkSize: f.chunk) + FileSeal.tag - start;
+    Uint8List sealed;
+    for (var tries = 0;; tries++) {
+      try {
+        final b = BytesBuilder(copy: false);
+        await for (final piece in await api.read(f.id, start: start, end: start + need - 1)) {
+          if (t._cancel) throw FilesError(-1, 'Stopped.');
+          b.add(piece);
+          got(math.min(b.length, need));
+          // A relay that sent more than was asked for: what's after is not this lot's.
+          if (b.length >= need) break;
+        }
+        if (b.length < need) throw FilesError(0, 'The file came down short.');
+        final all = b.takeBytes();
+        sealed = all.length == need ? all : Uint8List.sublistView(all, 0, need);
+        break;
+      } on FilesError catch (e) {
+        if (!e.offline || tries >= 2 || t._cancel) rethrow;
+      } catch (e) {
+        if (tries >= 2 || t._cancel) rethrow;
+      }
+      got(0);
+      await Future<void>.delayed(Duration(milliseconds: 400 * (tries + 1)));
+    }
+    final run = OpenRun(key: f.key, prefix: f.prefix, fileId: f.id, size: f.size, first: first, sealed: sealed, chunkSize: f.chunk);
+    final plain = need > 64 * 1024 ? await _openAside(run) : FileSeal.openRun(run);
+    if (plain == null) throw FilesError(-2, 'The file didn\'t open: it was changed on the way, or isn\'t whole.');
+    return plain;
   }
 
   /// A browser's download (docs/OPEN_NETWORK.md, part 6): read from the relay as it streams, opened [16] chunks at a
@@ -1649,6 +1724,11 @@ Future<Uint8List> _sealAside(SealRun run) => runAside(() => FileSeal.sealRun(run
 
 /// [run] sealed on as many isolates as there are cores to spare (up to four), each a share of its chunks: AES on one
 /// core runs at about 25 MB/s, under most connections (Matt, 2026-11-18, of uploading to a circle being slow).
+/// How many lots a download reads and opens at once: as uploads seal, two in a call and four at most otherwise, and
+/// never more than the cores spare. Two at least, so reading goes on while a lot is opened.
+@visibleForTesting
+int downloadWays() => math.max(2, math.min(Voice.instance.session != null ? 2 : 4, PlatformInfo.numberOfProcessors - 1));
+
 Future<Uint8List> _sealParallel(SealRun run) async {
   final n = FileSeal.chunks(run.size, chunkSize: run.chunkSize);
   final count = (run.plain.length + run.chunkSize - 1) ~/ run.chunkSize;

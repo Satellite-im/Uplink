@@ -5,6 +5,7 @@ import '../art/app_icon.dart';
 import '../art/lucide_more.dart';
 import '../me/verified_numbers.dart';
 import 'special_badges.dart';
+import 'nav_bar.dart' show HoverTip;
 
 /// The verified-number badge beside someone's name in a space, a circle's members or their profile card (Matt,
 /// 2026-11-19: "add the verfied by number badge as a default feature"; lib/me/verified_numbers.dart): drawn where the
@@ -36,7 +37,8 @@ class VerifiedBadge extends StatelessWidget {
           Padding(
             key: ValueKey('verified-$id'),
             padding: EdgeInsetsDirectional.only(start: t.space(1)),
-            child: Semantics(label: 'Verified phone number', child: AppIcon(LucideMore.badgeCheck, size: size, color: t.color('app-accent'))),
+            // Named in a tip on a computer (GMFB-126).
+            child: HoverTip(message: 'Verified phone number', child: Semantics(label: 'Verified phone number', child: AppIcon(LucideMore.badgeCheck, size: size, color: t.color('app-accent')))),
           ),
           special,
         ]);

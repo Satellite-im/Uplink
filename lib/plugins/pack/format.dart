@@ -22,7 +22,16 @@ import 'manifest.dart';
 import '../../store_build.dart' show appStoreBuild;
 
 const String packFormat = 'ghost-plugin/1';
-const String packExtension = '.ghostplugin';
+/// A plugin file's ending: .uplinkplugin, the app's own name (GMFB-114, tintin: ".ghostplugin file (needs to be changed
+/// to uplink)"). One made before, a .ghostplugin ([oldPackExtension]), is still taken.
+const String packExtension = '.uplinkplugin';
+const String oldPackExtension = '.ghostplugin';
+
+/// Whether a file called [name] is a plugin file, by its ending, new or old.
+bool isPackFileName(String name) {
+  final n = name.toLowerCase();
+  return n.endsWith(packExtension) || n.endsWith(oldPackExtension);
+}
 
 /// An App Store build (`--dart-define=GHOST_STORE=appstore`, lib/store_build.dart): no plugins in development and no API to load them, since a
 /// storefront of other developers' features reads against the App Store's rules however its packs are made.

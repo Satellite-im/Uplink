@@ -789,10 +789,9 @@ List<Choice> circleKickBanChoices(BuildContext context, Circle c, CirclePerson p
 
 /// [p]'s profile card from a circle's members, with what this device may change about them there ([circlePersonChoices]).
 void circlePersonMenu(BuildContext context, Circle c, CirclePerson p) {
-  final m = (Circles.instance.bySeed(c.seed) ?? c).manifest;
-  final roles = [for (final r in m.rolesOf(p.id)) r.name];
-  final detail = [p.me ? 'You' : p.role, if (roles.isNotEmpty) roles.join(', '), p.here ? 'On now' : 'Away'].join(' · ');
-  showProfile(context, ProfileSubject.ghost(id: p.id, name: p.name, detail: detail), more: circlePersonChoices(context, c, p));
+  // Their roles are the card's own section now (GMFB-97), each in its colour, so the line says only who and whether on.
+  final detail = [p.me ? 'You' : p.role, p.here ? 'On now' : 'Away'].join(' · ');
+  showProfile(context, ProfileSubject.ghost(id: p.id, name: p.name, circle: c, detail: detail), more: circlePersonChoices(context, c, p));
 }
 
 /// A person's role in a circle in words, where a row asks which: a green dot before it while they are on, and the

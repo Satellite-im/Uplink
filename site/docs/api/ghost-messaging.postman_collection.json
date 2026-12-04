@@ -2541,7 +2541,7 @@
                     }
                   ]
                 },
-                "description": "An approved version's package: the plugin's canonical JSON bytes, current or earlier, listed or not.\n\nWho: Anyone\n\nAnswers: `200 application/octet-stream, filename \"<id>-<version>.ghostplugin\"`\n\nRefusals:\n- `404 {\"ok\": false, \"error\": \"not_found\"}`\n- `410 {\"ok\": false, \"error\": \"revoked\"}`\n- `429 {\"ok\": false, \"error\": \"rate_limited\"}`\n- `503 {\"ok\": false, \"error\": \"off\"}  or \"busy\"`"
+                "description": "An approved version's package: the plugin's canonical JSON bytes, current or earlier, listed or not.\n\nWho: Anyone\n\nAnswers: `200 application/octet-stream, filename \"<id>-<version>.uplinkplugin\"`\n\nRefusals:\n- `404 {\"ok\": false, \"error\": \"not_found\"}`\n- `410 {\"ok\": false, \"error\": \"revoked\"}`\n- `429 {\"ok\": false, \"error\": \"rate_limited\"}`\n- `503 {\"ok\": false, \"error\": \"off\"}  or \"busy\"`"
               }
             },
             {
@@ -2800,7 +2800,7 @@
                     }
                   ]
                 },
-                "description": "A submission's package bytes, approved or not.\n\nWho: Signed: its developer, or review\n\nAnswers: `200 application/octet-stream, filename \"<plugin>-<version>.ghostplugin\"`\n\nRefusals:\n- `401 {\"ok\": false, \"error\": \"unsigned\"}  or \"bad_signature\"`\n- `404 {\"ok\": false, \"error\": \"not_found\"}`\n- `403 {\"ok\": false, \"error\": \"not_admin\"}`"
+                "description": "A submission's package bytes, approved or not.\n\nWho: Signed: its developer, or review\n\nAnswers: `200 application/octet-stream, filename \"<plugin>-<version>.uplinkplugin\"`\n\nRefusals:\n- `401 {\"ok\": false, \"error\": \"unsigned\"}  or \"bad_signature\"`\n- `404 {\"ok\": false, \"error\": \"not_found\"}`\n- `403 {\"ok\": false, \"error\": \"not_admin\"}`"
               }
             },
             {

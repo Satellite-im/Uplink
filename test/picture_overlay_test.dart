@@ -69,4 +69,26 @@ void main() {
     expect(asked, contains('saveFile'));
     expect(File(to).readAsBytesSync(), _png, reason: 'the picture itself, saved');
   });
+
+  testWidgets('the … closes the picture, then opens what it opens, once however fast it is pressed (GMFB-110)', (tester) async {
+    final sheet = await loadSheet(tester);
+    var more = 0;
+    await pumpScreen(
+      tester,
+      sheet,
+      Builder(builder: (context) => GestureDetector(key: const ValueKey('open'), behavior: HitTestBehavior.opaque, onTap: () => showPictureOverlay(context, bytes: _png, title: 'Maya Chen', more: () => more++), child: const SizedBox.expand())),
+      AppState(),
+      size: const Size(1100, 760),
+      platform: 'desktop',
+    );
+    await tester.tap(find.byKey(const ValueKey('open')));
+    await settle(tester);
+    final button = find.byKey(const ValueKey('picture-overlay-more'));
+    // Pressed twice before a frame is drawn: the second finds the picture already going.
+    await tester.tap(button);
+    await tester.tap(button, warnIfMissed: false);
+    await settle(tester);
+    expect(more, 1);
+    expect(find.byKey(const ValueKey('picture-overlay')), findsNothing, reason: 'the picture closed first');
+  });
 }

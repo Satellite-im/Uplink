@@ -10,7 +10,7 @@ import 'package:ghost_messaging/ui/hangout_screen.dart' show SpacePicture;
 import 'package:ghost_messaging/ui/circles/members_drawer.dart';
 import 'package:ghost_messaging/ui/circles/new_circle.dart' show CirclePerson;
 import 'package:ghost_messaging/ui/drawer_head.dart';
-import 'package:ghost_messaging/ui/name_tags.dart' show NameTag;
+import 'package:ghost_messaging/ui/name_tags.dart' show GalaxyFrame, GalaxyWings, NameTag, galaxyId, galaxyTop;
 import 'package:glacier/glacier.dart';
 
 import 'support/space_call_harness.dart';
@@ -179,5 +179,38 @@ void main() {
     expect(find.text('Kai Wu'), findsOneWidget);
     expect(find.byType(NameTag), findsNWidgets(2));
     expect(find.text('Playing Hades II'), findsOneWidget, reason: 'what they say stays under the plate');
+  });
+
+  // GMFB-107 (tintin): a Galaxy plate's wings hung over what the person says under their name.
+  testWidgets('a winged plate fits the name\'s line, its wings and all, over what they say', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    final people = [
+      CirclePerson(id: 'o', name: 'Matt', owner: true, here: true, status: 'Chirp Music', nameplate: galaxyId(galaxyTop, GalaxyWings.prismatic, GalaxyFrame.uplink)),
+      CirclePerson(id: 'a1', name: 'Maya Chen', here: true, status: 'Playing Hades II', nameplate: galaxyId(galaxyTop, GalaxyWings.moonfae, GalaxyFrame.filigree)),
+      const CirclePerson(id: 'm1', name: 'Ben Ortiz', here: true, status: 'Out climbing'),
+    ];
+    await h.shoot(
+      tester,
+      Builder(builder: (context) => Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: 272,
+              margin: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(12),
+              color: context.tokens.color('app-paper-2'),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [for (final p in people) CircleMemberRow(key: ValueKey('circle-member-${p.id}'), person: p, onPress: () {})]),
+            ),
+          )),
+      'circle-members-galaxy',
+      dark: true,
+      dir: '../build/members',
+    );
+    for (final (id, says) in [('o', 'Chirp Music'), ('a1', 'Playing Hades II')]) {
+      final plate = tester.getRect(find.byKey(ValueKey('circle-member-plate-$id')));
+      expect(plate.height, lessThanOrEqualTo(CircleMemberRow.plateLine + 0.5), reason: 'the plate\'s box held to its line');
+      expect(tester.getRect(find.text(says)).top, greaterThanOrEqualTo(plate.bottom - 0.5), reason: 'what they say under it');
+    }
+    expect(tester.takeException(), isNull);
   });
 }

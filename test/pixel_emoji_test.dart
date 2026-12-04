@@ -5,8 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/art/pixel_emoji.dart';
-import 'package:ghost_messaging/looks.dart';
-import 'package:glacier/glacier.dart';
 
 /// Emoji in square pixels under the look Runestone (lib/art/pixel_emoji.dart; Matt, 2026-11-27: "also add a shader to
 /// pixelate emoji"): which words are emoji, that each is drawn small and kept, and that no other look does it.
@@ -21,14 +19,6 @@ void main() {
     }
   });
   tearDown(PixelEmoji.forget);
-
-  test('only Runestone asks for it', () async {
-    final sheet = await loadTokenSheet(more: const ['assets/css/ink.css', 'assets/css/app.css']);
-    for (final look in Look.values) {
-      final t = Tokens.root(sheet, attrs: look.attrs(platform: 'mobile', theme: look.light ? 'light' : 'dark'));
-      expect(pixelEmojiOn(t), look == Look.runestone, reason: look.name);
-    }
-  });
 
   test('words are left as words and each run of emoji is taken out of them, in order', () {
     List<String> said(String text) => [

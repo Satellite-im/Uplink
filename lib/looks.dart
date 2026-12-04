@@ -30,39 +30,7 @@ enum Look {
   // Uplink's packs, each its own preset in app.css and its own brightness.
   mist('Mist', 'morning fog on pale water', 'A pale aqua page with deep teal ink, and deep teal bubbles of your own.', LucideMore.cloud, light: true, dark: false, keyboard: 'ghost'),
   lamplight('Lamplight', 'a reading lamp late at night: warm, low on blue', 'Warm parchment words on a brown-black page, and amber bubbles. For reading late.', Lucide.lightbulb, light: false, dark: true, keyboard: 'orange'),
-  sharp('Sharp', 'high contrast, every grey above WCAG AA; its dark half is the true-black OLED choice', 'Black on white or white on black, lines you can see, and teal bubbles.', Lucide.square, light: true, dark: true, keyboard: 'ghost'),
-  // Modelled on AOL's late-90s chat rooms; the name stays here in a comment, out of the binary's strings. Light
-  // only: its dark half (After Hours, the era's high-contrast black scheme) was taken out with Phosphor.
-  dialup(
-    'Dial-Up',
-    'a late-90s online service\'s chat room; nothing of theirs is copied',
-    'Silver windows, navy title bars and a white page where each line is a name and what they said.',
-    Lucide.globe,
-    light: true,
-    dark: false,
-    keyboard: 'blue',
-    rounding: 'square',
-    // Arimo, bundled (assets/fonts/ArimoVariable.ttf): Arial's measures without Arial, which may not be shipped.
-    font: 'arimo',
-  ),
-  // Modelled on Old School RuneScape's interface as its players' resource packs draw it (melkypie/resource-packs;
-  // Matt, 2026-11-27: "make a theme in Ghost that fits this with the runescape font and everything", of Nichy's Dark
-  // Vanilla, then "let's try the duckscape theme instead and bring in the pixelated looks"). None of a pack's pictures
-  // are here: the look is drawn from the one on the device (lib/packs/), Duckscape unless another is chosen, and in
-  // flat stone by Dial-Up's chrome (lib/ui/dialup/) until it is there. The names stay in this comment, out of what
-  // is shown.
-  runestone(
-    'Runestone',
-    'an old adventure game\'s interface in its players\' dark stone pack; the letters are the game\'s own, traced and given to the public domain by others (assets/fonts/CC0-Runestone.txt), and nothing else of theirs is copied',
-    'Dark stone windows with chiselled edges, yellow and orange words in an old adventure game\'s letters, and chats written on grey parchment.',
-    Lucide.scrollText,
-    light: false,
-    dark: true,
-    keyboard: 'orange',
-    rounding: 'square',
-    // Runestone, bundled (assets/fonts/Runestone-*.ttf, made by tool/runestone_font.py).
-    font: 'runestone',
-  );
+  sharp('Sharp', 'high contrast, every grey above WCAG AA; its dark half is the true-black OLED choice', 'Black on white or white on black, lines you can see, and teal bubbles.', Lucide.square, light: true, dark: true, keyboard: 'ghost');
 
   const Look(
     this.label,
@@ -72,8 +40,6 @@ enum Look {
     required this.light,
     required this.dark,
     required this.keyboard,
-    this.rounding,
-    this.font,
   });
 
   /// Its name, what it is modelled on (in code only), and a line on what it looks like.
@@ -90,11 +56,11 @@ enum Look {
   final String keyboard;
 
   /// `data-rounding` (ink.css: square, soft, rounder), where the look stamps one.
-  final String? rounding;
+  String? get rounding => null;
 
   /// `data-font`, where the look draws in a face of its own: one bundled in pubspec, hung with the emoji set in
   /// ghostTypography's fallbacks, and loaded by every test that draws a screen.
-  final String? font;
+  String? get font => null;
 
   /// Offered in Settings › Appearance: every look is now; a look still being built can say false here.
   bool get ready => true;
@@ -112,7 +78,7 @@ enum Look {
   List<Look> get packs => [for (final l in values) if (l.isPack && l.family == this) l];
 
   /// Whether it is drawn with a resource pack's pictures, fetched to the device (lib/packs/resource_pack.dart).
-  bool get pictures => this == runestone;
+  bool get pictures => false;
 
   /// The choice the look is kept under, as its enum name.
   static const pref = 'look';
@@ -120,8 +86,9 @@ enum Look {
   /// The choice a look's pack is kept under while another look is in use: the pack's name, empty for the look's own.
   static String packPref(Look family) => 'look_pack_${family.name}';
 
-  /// Looks that were in the app and are not: Phosphor (Matt, 2026-11-27: "remove the phosphor entirely").
-  static const retired = {'phosphor'};
+  /// Looks that were in the app and are not: Phosphor (Matt, 2026-11-27: "remove the phosphor entirely"), and Dial-Up
+  /// and Runestone (Matt, 2026-12-03: "Remove dial up and runestone"). Whoever had one is drawn in Uplink's own.
+  static const retired = {'phosphor', 'dialup', 'runestone'};
 
   /// The look chosen in [app]: Uplink where none was, or one no longer known.
   static Look of(AppState app) => named(app.choice(pref, 'ghost'));

@@ -32,10 +32,10 @@ texts. It is free, it keeps itself up to date, and all of its source is here.
 
 | On | How |
 | --- | --- |
-| **Android** | [Download the APK](https://satellite.im/ghost-messaging.apk) on your phone and open it. Allow your browser to install apps if Android asks. |
-| **Mac** | [Download the disk image](https://satellite.im/ghost-messaging-mac.dmg), open it and drag Uplink to Applications. Signed, and checked by Apple. |
-| **Windows** | [Download the installer](https://satellite.im/ghost-messaging-setup.exe) and run it. Then open Uplink from the Start menu. |
-| **Linux** | A [.deb](https://satellite.im/ghost-messaging-linux.deb) for Ubuntu, Debian and their family, or a [.tar.gz](https://satellite.im/ghost-messaging-linux-x64.tar.gz) for any other: unpack it and run `ghost-messaging`. |
+| **Android** | [Download the APK](https://satellite.im/uplink.apk) on your phone and open it. Allow your browser to install apps if Android asks. |
+| **Mac** | [Download the disk image](https://satellite.im/uplink-mac.dmg), open it and drag Uplink to Applications. Signed, and checked by Apple. |
+| **Windows** | [Download the installer](https://satellite.im/uplink-setup.exe) and run it. Then open Uplink from the Start menu. |
+| **Linux** | A [.deb](https://satellite.im/uplink-linux.deb) for Ubuntu, Debian and their family, or a [.tar.gz](https://satellite.im/uplink-linux-x64.tar.gz) for any other: unpack it and run `ghost-messaging`. |
 | **Browser** | [satellite.im/app](https://satellite.im/app/). Nothing to install. |
 | **iPhone** | Not out yet. |
 

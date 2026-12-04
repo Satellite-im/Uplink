@@ -22,6 +22,8 @@ import 'package:ghost_messaging/ui/circles/circle_view.dart';
 import 'package:ghost_messaging/ui/common.dart' show Avatar;
 import 'package:ghost_messaging/ui/ripple_avatar.dart';
 import 'package:ghost_messaging/ui/settings.dart';
+import 'package:ghost_messaging/voice/channels.dart' show SpaceThreadEntry;
+import 'package:ghost_messaging/voice/hangout.dart' show HangoutMessage;
 import 'package:glacier/glacier.dart';
 
 import 'circle_sample.dart';
@@ -320,6 +322,45 @@ void main() {
     expect(opened?.name, 'Lounge');
     expect(tester.takeException(), isNull);
     await keep(tester, 'voice-people');
+  });
+
+  // GMFB-102 (tintin): a thread's replies were a space's newest line; its threads are listed under it, as Discord's.
+  testWidgets('a space\'s threads are each a row under it, newest first, named by their first message, and a press opens that thread', (tester) async {
+    final sample = sampleCircleView();
+    final general = sample.spaces.firstWhere((s) => s.name == 'General');
+    HangoutMessage root(String id, String text) => HangoutMessage(id: id, from: 'aa11', name: 'Maya Chen', text: text, at: 1);
+    final threads = [
+      SpaceThreadEntry(root: root('t1', 'Which film on Friday?'), count: 4, lastAt: 30),
+      SpaceThreadEntry(root: root('t2', 'Snacks list'), count: 1, lastAt: 20),
+    ];
+    final withThreads = CircleSpaceView(space: general.space, channel: general.channel, lastMessage: general.lastMessage, threads: threads);
+    (CircleSpaceView, SpaceThreadEntry)? pressed;
+    final view = CircleView(
+      circle: sample.circle,
+      spaces: [for (final s in sample.spaces) s.name == 'General' ? withThreads : s],
+      onOpen: sample.onOpen,
+      onNewSpace: sample.onNewSpace,
+      onSettings: sample.onSettings,
+      onInvite: sample.onInvite,
+      onBack: sample.onBack,
+      onMenu: sample.onMenu,
+      onThread: (s, th) => pressed = (s, th),
+    );
+    await draw(tester, CircleList(view: view), size: const Size(412, 1400));
+    final tile = tester.getRect(find.byKey(ValueKey('circle-space-${general.seed}')));
+    final first = tester.getRect(find.byKey(ValueKey('circle-thread-${general.seed}-t1')));
+    final second = tester.getRect(find.byKey(ValueKey('circle-thread-${general.seed}-t2')));
+    expect(first.top, greaterThanOrEqualTo(tile.bottom - 1), reason: 'under the space');
+    expect(second.top, greaterThanOrEqualTo(first.bottom - 1), reason: 'in the order given, newest first');
+    expect(find.text('Which film on Friday?'), findsOneWidget);
+    expect(find.text('4 replies'), findsOneWidget);
+    expect(find.text('1 reply'), findsOneWidget);
+    await tester.tap(find.text('Snacks list'));
+    await tester.pump();
+    expect(pressed?.$1.name, 'General');
+    expect(pressed?.$2.id, 't2');
+    expect(tester.takeException(), isNull);
+    await keep(tester, 'threads');
   });
 
   testWidgets('the music played to a call is listed last under its space, cover and song', (tester) async {

@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
 import '../desktop/store.dart' show DeskStore;
-import '../looks.dart';
 import '../platform_info.dart';
 import '../store_build.dart';
 
@@ -359,7 +358,7 @@ class ResourcePacks extends ChangeNotifier {
   bool _runestone = false;
 
   /// The pack whose pictures [app]'s look draws with now, and whose colours are laid over its stylesheet.
-  ResourcePack? usedBy(AppState app) => app.look == Look.runestone ? current : null;
+  ResourcePack? usedBy(AppState app) => app.look.pictures ? current : null;
 
   File _zip(String id) => File('${root.path}${PlatformInfo.pathSeparator}$id.zip');
   File _about(String id) => File('${root.path}${PlatformInfo.pathSeparator}$id.json');
@@ -392,7 +391,7 @@ class ResourcePacks extends ChangeNotifier {
       _app?.removeListener(_looked);
       _app = app..addListener(_looked);
     }
-    _runestone = app.look == Look.runestone;
+    _runestone = app.look.pictures;
     await _read(app);
   }
 
@@ -400,7 +399,7 @@ class ResourcePacks extends ChangeNotifier {
   void _looked() {
     final app = _app;
     if (app == null) return;
-    final now = app.look == Look.runestone;
+    final now = app.look.pictures;
     if (now == _runestone) return;
     _runestone = now;
     if (now) unawaited(_read(app));
@@ -428,7 +427,7 @@ class ResourcePacks extends ChangeNotifier {
       current = pack;
       notifyListeners();
       app.changed();
-    } else if (app.look == Look.runestone) {
+    } else if (app.look.pictures) {
       // Not on this device: the choice stays, and where Runestone is the look in use it is fetched, and drawn with
       // once it is here. Until then the look is drawn as it was (flat stone, as the app starts).
       unawaited(fetch(app, id));

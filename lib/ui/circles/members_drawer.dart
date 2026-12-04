@@ -262,6 +262,9 @@ class CircleMemberRow extends StatelessWidget {
   final CirclePerson person;
   final VoidCallback onPress;
 
+  /// How tall a nameplate is drawn in a row, the room round it for its wings and the like included (GMFB-107).
+  static const plateLine = 34.0;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -313,8 +316,23 @@ class CircleMemberRow extends StatelessWidget {
                   Row(children: [
                     // On their nameplate where they wear one (lib/ui/name_tags.dart), else in their role's colour.
                     Flexible(
+                      // The whole plate, wings and all, made to fit the name's line (GMFB-107, tintin: "nameplate is too far
+                      // on the right and goes over text under it"): its box, with the room it keeps for what it draws round
+                      // itself, no taller than [plateLine], so nothing of it hangs over what they say under it.
                       child: p.nameplate.isNotEmpty && nameplateStyle(p.nameplate) != null
-                          ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(p.name, key: ValueKey('circle-member-plate-${p.id}'), id: p.nameplate, style: pageText(t, t.fontSize('sm'), weight: 'semibold')))
+                          ? SizedBox(
+                              height: plateLine,
+                              // Wings and the like reach past the plate's own box: half a plate above and below it is
+                              // counted in, so they too stay in the line.
+                              child: FittedBox(
+                                fit: BoxFit.contain,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(vertical: NameTag.standsOutOf(p.nameplate) ? NameTag.plateFor(t.fontSize('sm')) * 0.5 : 0),
+                                  child: NameTag(p.name, key: ValueKey('circle-member-plate-${p.id}'), id: p.nameplate, style: pageText(t, t.fontSize('sm'), weight: 'semibold')),
+                                ),
+                              ),
+                            )
                           : Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: ink)),
                     ),
                     // The verified-number badge where they verified a number (Matt, 2026-11-19).

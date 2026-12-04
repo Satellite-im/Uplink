@@ -390,6 +390,9 @@ class _MenuRow extends StatelessWidget {
 /// Video tiles two across, "Invite to space", then everyone in a list.
 class _People extends StatelessWidget {
   const _People({required this.call, this.compact = false, this.maxWidth});
+
+  /// How wide the panel is before the people go beside the videos rather than under them, and their column's width.
+  static const sideFrom = 760.0, sideWidth = 300.0;
   final SpaceCall call;
   final bool compact;
 
@@ -411,7 +414,67 @@ class _People extends StatelessWidget {
     // of its height, and the list scrolls under them. A phone is as it was.
     final roomy = compact && maxWidth != null && videos.isNotEmpty;
     Widget narrow(Widget child) => maxWidth == null ? child : Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth!), child: child));
+    // The card of people: Invite, then everyone in the call. Roomy, the list keeps the width it had (the panel's 620 less
+    // the padding either side): [margin] either side of it.
+    Widget card(double margin) =>
+          Container(
+          // Roomy, the list keeps the width it had (the panel's 620 less the padding either side).
+          margin: EdgeInsets.symmetric(horizontal: margin),
+          decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.radius('xl')), border: Border.all(color: t.color('app-rule'))),
+          // Not clipped: a speaker's outermost ring may lean a pixel or two past the card rather than be cut flat.
+          // The rows round their own hover at the card's corners instead.
+          child: Column(children: [
+            _InviteRow(onPressed: call.onInvite == null ? null : () => call.onInvite!(context)),
+            for (final p in call.people) ...[
+              Container(height: 1, margin: const EdgeInsetsDirectional.only(start: _textStart), color: t.color('app-rule')),
+              _PersonRow(call: call, person: p, role: p.roleLabel(roster), pad: rowPad, last: identical(p, call.people.last)),
+            ],
+            // Those in the call who are not here yet, while it is being come into: in bones (SpaceCall.coming).
+            if (call.coming > 0)
+              Skeleton(
+                key: const ValueKey('tg-coming'),
+                label: call.coming == 1 ? '1 person in the call' : '${call.coming} people in the call',
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < call.coming; i++) ...[
+                    Container(height: 1, margin: const EdgeInsetsDirectional.only(start: _textStart), color: t.color('app-rule')),
+                    Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(_rowLeft, rowPad - t.space(2), 14, rowPad - t.space(2)),
+                      child: SkeletonPeople.row(t, i, face: _faceSize, second: false),
+                    ),
+                  ],
+                ]),
+              ),
+          ]),
+        );
     final people = LayoutBuilder(builder: (context, box) {
+      // Roomy and wide (GMFB-104, tintin, Windows: in a short window the list was squeezed under a shared screen to a
+      // sliver above the buttons): the videos take the left, all its height, and the people a column to their right
+      // that scrolls by itself, as a call's members sit beside the stage on a computer.
+      if (roomy && box.maxWidth >= sideFrom) {
+        return Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), t.space(3)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ConnectingBanner(wide: true, padding: EdgeInsets.only(bottom: t.space(2))),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, area) => SingleChildScrollView(
+                      child: _VideoGrid(call: call, people: videos, room: area.maxHeight, roomy: true, most: area.maxHeight),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            SizedBox(width: t.space(3)),
+            SizedBox(
+              key: const ValueKey('tg-people-side'),
+              width: sideWidth,
+              child: ListView(padding: EdgeInsets.zero, children: [card(0)]),
+            ),
+          ]),
+        );
+      }
       // On a phone the video gives way to the list: its tiles shrink (to no less than 84 a row) so everyone in the
       // call fits under them where the panel is short.
       // The invite row, the rows, and the list's padding and gap under the video (the app's spacing, which grows a
@@ -434,35 +497,7 @@ class _People extends StatelessWidget {
             _VideoGrid(call: call, people: videos, room: roomy ? math.max(room, box.maxHeight * 0.8) : room, roomy: roomy, most: box.maxHeight * 0.6),
             SizedBox(height: t.space(3)),
           ],
-          Container(
-            // Roomy, the list keeps the width it had (the panel's 620 less the padding either side).
-            margin: EdgeInsets.symmetric(horizontal: roomy ? math.max(0.0, (box.maxWidth - maxWidth!) / 2) : 0),
-            decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.radius('xl')), border: Border.all(color: t.color('app-rule'))),
-            // Not clipped: a speaker's outermost ring may lean a pixel or two past the card rather than be cut flat.
-            // The rows round their own hover at the card's corners instead.
-            child: Column(children: [
-              _InviteRow(onPressed: call.onInvite == null ? null : () => call.onInvite!(context)),
-              for (final p in call.people) ...[
-                Container(height: 1, margin: const EdgeInsetsDirectional.only(start: _textStart), color: t.color('app-rule')),
-                _PersonRow(call: call, person: p, role: p.roleLabel(roster), pad: rowPad, last: identical(p, call.people.last)),
-              ],
-              // Those in the call who are not here yet, while it is being come into: in bones (SpaceCall.coming).
-              if (call.coming > 0)
-                Skeleton(
-                  key: const ValueKey('tg-coming'),
-                  label: call.coming == 1 ? '1 person in the call' : '${call.coming} people in the call',
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    for (var i = 0; i < call.coming; i++) ...[
-                      Container(height: 1, margin: const EdgeInsetsDirectional.only(start: _textStart), color: t.color('app-rule')),
-                      Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(_rowLeft, rowPad - t.space(2), 14, rowPad - t.space(2)),
-                        child: SkeletonPeople.row(t, i, face: _faceSize, second: false),
-                      ),
-                    ],
-                  ]),
-                ),
-            ]),
-          ),
+          card(roomy ? math.max(0.0, (box.maxWidth - maxWidth!) / 2) : 0),
           if (alone) ...(call.chatBelow ? _waitingFit(t, room) : [
             SizedBox(height: t.space(10)),
             Column(children: [

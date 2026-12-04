@@ -237,7 +237,6 @@
   "w22b1cb59": "Usiku wa filamu",
   "w22de047e": "Stardew Valley",
   "w22efd7cf": "Mguso mmoja zaidi kuwasha hali ya msanidi.",
-  "w2317f6d2": "Faili la .ghostplugin.",
   "w2342ec20": "Ondoa upakiaji ambao haujakamilika",
   "w234b13cf": "Hakuna mwingine kwenye duara bado",
   "w23f990dc": "Nakili kiungo",
@@ -568,7 +567,6 @@
   "w5249c127": "Simu haiwezi kuona mchezo upi unaendeshwa. Huonyesha marafiki zako wanachocheza.",
   "w52776c59": "Vifaa kwenye mtandao huu",
   "wb6ee6ed1": "Fungua ukurasa wa Android wa Uplink",
-  "w52a26161": "Faili la .ghostplugin: sheria za programu-jalizi, na inachosema kuhusu yenyewe.",
   "w52f50eae": "Nyumbani",
   "w5313f0c3": "Alama mbili za vema",
   "w533c874e": "Tafuta wanachama au majukumu",
@@ -760,7 +758,6 @@
   "w6cef8c0f": "Haijathibitishwa",
   "w6d06cd6d": "Toleo hili",
   "w6d0cf831": "Andika haya",
-  "w6d24a6aa": "Faili la .ghostlook ulilotumiwa na mtu, au ulilohifadhi",
   "w6d267c97": "Weka zote kuwa zimesomwa",
   "w6d37cd09": "Tokeni ya Notion",
   "w6d9a358c": "Futa, na usiulize tena",
@@ -2166,5 +2163,9 @@
   "wf884255e": "Ondoa kiungo",
   "wfad90347": "Kiungo kimenakiliwa.",
   "wfb813b94": "Watazamaji",
-  "wffaf792d": "Viungo vilivyoshirikiwa"
+  "wffaf792d": "Viungo vilivyoshirikiwa",
+  "wfd94e0d4": "Faili la .uplinkplugin.",
+  "wf83f7ae3": "Faili la .uplinkplugin: sheria za programu-jalizi, na inachosema kuhusu yenyewe.",
+  "w9ea4626c": "Faili la .uplinklook ulilotumiwa na mtu, au ulilohifadhi",
+  "w4ed5e7ca": "Majukumu yako hayakuruhusu kubadilisha mipangilio ya duara hili."
 }

@@ -23,7 +23,7 @@ import '../../art/lucide_more.dart';
 import '../../kit/semantic_colors.dart';
 import '../../kit/settings_type.dart';
 import '../../sms.dart' show Person, Sms;
-import '../../voice/channels.dart' show Voice;
+import '../../voice/channels.dart' show SpaceThreadEntry, Voice;
 import '../../voice/spotify.dart' show SpotifyMusic;
 import '../../voice/voice.dart';
 import '../common.dart';
@@ -299,6 +299,8 @@ class CircleSpaceList extends StatelessWidget {
             CircleSpaceTile(space: s, selected: s.seed == view.selected, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
             // Who is in its call, each a row under it.
             if (s.people.isNotEmpty || s.music != null) CircleVoicePeople(space: s, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
+            // Its threads, each a row under it (GMFB-102).
+            for (final th in s.threads) CircleThreadRow(space: s, thread: th, first: th == s.threads.first, last: th == s.threads.last, onPress: () => (view.onThread ?? (s, _) => view.onOpen(s))(s, th)),
           ],
         ],
         if (view.spaces.isEmpty)
@@ -625,4 +627,98 @@ class CircleSpaceTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One of a space's threads as a row under it in the circle's list (GMFB-102, tintin: "we should have some way of
+/// displaying the new message inside thread (mby smth like discord?)"): a line from the space down to it, as Discord
+/// draws a channel's threads, the start of the message it hangs from, and how many replies it has.
+class CircleThreadRow extends StatelessWidget {
+  const CircleThreadRow({super.key, required this.space, required this.thread, required this.onPress, this.first = false, this.last = false});
+  final CircleSpaceView space;
+  final SpaceThreadEntry thread;
+  final VoidCallback onPress;
+
+  /// The space's first thread, whose line reaches up to the space, and its last, where the line ends.
+  final bool first, last;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bevel = isBevelChrome(t);
+    // The line drops from under the middle of the space's mark (the row's margin and padding, then half its mark).
+    final mark = bevel ? 28.0 : t.lenOf('1.875rem');
+    final lineAt = (bevel ? 0 : t.space(2)) + t.space(3) + mark / 2;
+    // The words start where the space's name does: past its mark and the gap after it.
+    final nameAt = (bevel ? 0 : t.space(2)) + t.space(3) + mark + t.space(3) + 2;
+    final line = t.color('app-ink-3').withValues(alpha: 0.45);
+    final title = thread.root.summary.replaceAll('\n', ' ').trim();
+    final replies = '${thread.count} ${thread.count == 1 ? 'reply' : 'replies'}';
+    return GlacierPressable(
+      key: ValueKey('circle-thread-${space.seed}-${thread.id}'),
+      onPressed: onPress,
+      semanticLabel: '${title.isEmpty ? 'Thread' : title}, $replies',
+      builder: (context, state) => SizedBox(
+        height: t.lenOf('2rem'),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(width: lineAt),
+          // From above down to the row's middle, then across to the words; on past it to the next, unless this is last.
+          SizedBox(
+            width: nameAt - lineAt - t.space(2) - t.space(1),
+            // The first reaches up to the space's mark, past the row's padding and margin under it.
+            child: CustomPaint(painter: _ThreadLine(color: line, last: last, round: !bevel, above: first ? t.space(2) + 2 : 0)),
+          ),
+          SizedBox(width: t.space(1)),
+          Expanded(
+            child: Container(
+              margin: EdgeInsetsDirectional.only(end: bevel ? 0 : t.space(2), top: 2, bottom: 2),
+              padding: EdgeInsets.symmetric(horizontal: t.space(2)),
+              alignment: AlignmentDirectional.centerStart,
+              decoration: BoxDecoration(
+                color: state.pressed || state.hovered ? t.color('app-paper-2') : null,
+                borderRadius: bevel ? null : BorderRadius.circular(t.radius('sm')),
+              ),
+              child: Row(children: [
+                Expanded(child: Text(title.isEmpty ? 'Thread' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2')))),
+                SizedBox(width: t.space(2)),
+                Text(replies, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _ThreadLine extends CustomPainter {
+  const _ThreadLine({required this.color, required this.last, required this.round, this.above = 0});
+  final Color color;
+  final bool last, round;
+
+  /// How far above the row the line starts.
+  final double above;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    final mid = size.height / 2, r = round ? 6.0 : 0.0;
+    final path = Path()..moveTo(0, -above);
+    if (r > 0) {
+      path
+        ..lineTo(0, mid - r)
+        ..quadraticBezierTo(0, mid, r, mid);
+    } else {
+      path.lineTo(0, mid);
+    }
+    path.lineTo(size.width, mid);
+    if (!last) path.moveTo(0, mid - r);
+    if (!last) path.lineTo(0, size.height);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_ThreadLine old) => old.color != color || old.last != last || old.round != round || old.above != above;
 }

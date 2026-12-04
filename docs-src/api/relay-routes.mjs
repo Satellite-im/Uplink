@@ -466,7 +466,7 @@ export const groups = [
         auth: 'none',
         params: [{ name: 'sha256', in: 'path', required: true, doc: 'SHA-256 of the package: 64 lowercase hex digits.' }],
         body: { type: 'none' },
-        answers: '200 application/octet-stream, filename "<id>-<version>.ghostplugin"',
+        answers: '200 application/octet-stream, filename "<id>-<version>.uplinkplugin"',
         errors: [mNotFound, '410 {"ok": false, "error": "revoked"}', mLimited, mOff],
       },
       {
@@ -565,7 +565,7 @@ export const groups = [
         auth: 'market-signed',
         params: [sid],
         body: { type: 'none' },
-        answers: '200 application/octet-stream, filename "<plugin>-<version>.ghostplugin"',
+        answers: '200 application/octet-stream, filename "<plugin>-<version>.uplinkplugin"',
         errors: [mSigned, mNotFound, mNotAdmin],
       },
       {

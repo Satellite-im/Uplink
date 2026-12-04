@@ -277,7 +277,7 @@ withdrawals had silently stopped reaching devices. Making room means shipping th
 that doesn't read keeps its default. Caddy sends `/market` and `/market/*` to the relay beside `/files` and
 `/feedback`, in both the gogho.st and the ghost-sms.com blocks (`tool/deploy-site.mjs`).
 
-**Serving.** Packages are `application/octet-stream` attachments named `<id>-<version>.ghostplugin`; screenshots are
+**Serving.** Packages are `application/octet-stream` attachments named `<id>-<version>.uplinkplugin`; screenshots are
 always PNG; both with `nosniff` and a sandboxing CSP, since gogho.st is also the site's and the docs' origin. Nothing
 uploaded is ever served as HTML or SVG.
 

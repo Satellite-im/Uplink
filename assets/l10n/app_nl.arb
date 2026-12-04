@@ -237,7 +237,6 @@
   "w22b1cb59": "Filmavond",
   "w22de047e": "Stardew Valley",
   "w22efd7cf": "Nog één tik om de ontwikkelaarsmodus aan te zetten.",
-  "w2317f6d2": "Een .ghostplugin-bestand.",
   "w2342ec20": "Onvoltooide upload verwijderen",
   "w234b13cf": "Er zit nog niemand anders in de kring",
   "w23f990dc": "Link kopiëren",
@@ -568,7 +567,6 @@
   "w5249c127": "Een telefoon kan niet zien welke game er draait. Hij toont wat je vrienden spelen.",
   "w52776c59": "Apparaten op dit netwerk",
   "wb6ee6ed1": "Android-pagina van Uplink openen",
-  "w52a26161": "Een .ghostplugin-bestand: de regels van de plug-in en wat hij over zichzelf zegt.",
   "w52f50eae": "Start",
   "w5313f0c3": "Twee vinkjes",
   "w533c874e": "Leden of rollen zoeken",
@@ -760,7 +758,6 @@
   "w6cef8c0f": "Niet bevestigd",
   "w6d06cd6d": "Deze versie",
   "w6d0cf831": "Schrijf deze op",
-  "w6d24a6aa": "Een .ghostlook die iemand je stuurde, of een die je bewaarde",
   "w6d267c97": "Alles als gelezen markeren",
   "w6d37cd09": "Notion-token",
   "w6d9a358c": "Verwijderen en niet meer vragen",
@@ -2166,5 +2163,9 @@
   "wf884255e": "De link verwijderen",
   "wfad90347": "Link gekopieerd.",
   "wfb813b94": "Kijkers",
-  "wffaf792d": "Gedeelde links"
+  "wffaf792d": "Gedeelde links",
+  "wfd94e0d4": "Een .uplinkplugin-bestand.",
+  "wf83f7ae3": "Een .uplinkplugin-bestand: de regels van de plug-in en wat hij over zichzelf zegt.",
+  "w9ea4626c": "Een .uplinklook die iemand je stuurde, of een die je bewaarde",
+  "w4ed5e7ca": "Je rollen laten je de instellingen van deze kring niet wijzigen."
 }

@@ -21,7 +21,7 @@ import '../../files/file_platform.dart';
 import '../../files/files_store.dart';
 import '../../kit/settings_kit.dart';
 import '../../kit/settings_type.dart';
-import '../../plugins/pack/pack.dart' show InstalledPlugins, packExtension;
+import '../../plugins/pack/pack.dart' show InstalledPlugins, isPackFileName;
 import '../../sms.dart';
 import '../../voice/channels.dart';
 import '../../voice/voice.dart';
@@ -269,11 +269,11 @@ class FilesShareIn {
     await offer(context, files, keep: FilePlatform.keep, owned: true);
   }
 
-  /// Of [files] shared in, each .ghostplugin is loaded in development where developer mode is on (with its toast), and
+  /// Of [files] shared in, each .uplinkplugin is loaded in development where developer mode is on (with its toast), and
   /// the rest are what is left to offer a Files space. [read] gives a file's bytes (a test's); where developer mode is
   /// off, or this build has no plugins in development, every file is left.
   static Future<List<IncomingFile>> takePlugins(BuildContext context, List<IncomingFile> files, {Future<Uint8List?> Function(String source)? read}) async {
-    final plugins = [for (final f in files) if (f.name.toLowerCase().endsWith(packExtension)) f];
+    final plugins = [for (final f in files) if (isPackFileName(f.name)) f];
     if (plugins.isEmpty || !InstalledPlugins.instance.devAllowed || !AppState.of(context).flag('dev_mode', fallback: false)) return files;
     for (final f in plugins) {
       if (!context.mounted) break;

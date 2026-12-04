@@ -237,7 +237,6 @@
   "w22b1cb59": "Malam film",
   "w22de047e": "Stardew Valley",
   "w22efd7cf": "Satu ketukan lagi untuk mengaktifkan mode developer.",
-  "w2317f6d2": "File .ghostplugin.",
   "w2342ec20": "Hapus unggahan yang belum selesai",
   "w234b13cf": "Belum ada orang lain di lingkaran ini",
   "w23f990dc": "Salin tautan",
@@ -568,7 +567,6 @@
   "w5249c127": "Ponsel tidak dapat melihat game yang sedang berjalan. Ini menampilkan yang sedang dimainkan teman Anda.",
   "w52776c59": "Perangkat di jaringan ini",
   "wb6ee6ed1": "Buka halaman Android untuk Uplink",
-  "w52a26161": "File .ghostplugin: aturan plugin, dan keterangan tentang dirinya.",
   "w52f50eae": "Beranda",
   "w5313f0c3": "Dua centang",
   "w533c874e": "Cari anggota atau peran",
@@ -760,7 +758,6 @@
   "w6cef8c0f": "Belum dikonfirmasi",
   "w6d06cd6d": "Versi ini",
   "w6d0cf831": "Tuliskan ini",
-  "w6d24a6aa": "File .ghostlook yang dikirim seseorang kepada Anda, atau yang Anda simpan",
   "w6d267c97": "Tandai semua sudah dibaca",
   "w6d37cd09": "Token Notion",
   "w6d9a358c": "Hapus, dan jangan tanya lagi",
@@ -2166,5 +2163,9 @@
   "wf884255e": "Hapus tautan",
   "wfad90347": "Tautan tersalin.",
   "wfb813b94": "Pelihat",
-  "wffaf792d": "Tautan yang dibagikan"
+  "wffaf792d": "Tautan yang dibagikan",
+  "wfd94e0d4": "File .uplinkplugin.",
+  "wf83f7ae3": "File .uplinkplugin: aturan plugin, dan keterangan tentang dirinya.",
+  "w9ea4626c": "File .uplinklook yang dikirim seseorang kepada Anda, atau yang Anda simpan",
+  "w4ed5e7ca": "Peranmu tidak mengizinkanmu mengubah setelan lingkaran ini."
 }

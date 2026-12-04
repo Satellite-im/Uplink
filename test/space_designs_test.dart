@@ -1,10 +1,12 @@
+import 'dart:convert' show base64Decode;
 import 'dart:io';
+import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/ui/space_designs/telegram.dart';
 import 'package:ghost_messaging/ui/screen_share.dart';
-import 'package:ghost_messaging/voice/voice.dart' show ScreenSource;
+import 'package:ghost_messaging/voice/voice.dart' show ScreenList, ScreenSource;
 
 import 'support/space_call_harness.dart';
 
@@ -115,6 +117,39 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Entire screen'), findsOneWidget);
     expect(find.text('Notes'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // GMFB-103 (tintin, Windows): the pictures came seconds late, at the sheet's next asking.
+  testWidgets('a picture that comes after the list is drawn the moment it comes, not at the next asking', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    var held = const [ScreenSource(id: 'screen:0', name: 'Entire screen', window: false)];
+    ScreenList.held = () => held;
+    addTearDown(() => ScreenList.held = null);
+    var asked = 0;
+    await h.shoot(
+      tester,
+      _ClosingMenu(onShare: (context) => pickScreen(context, () async {
+        asked++;
+        return held;
+      })),
+      'share-picture',
+      size: SpaceHarness.computer,
+    );
+    await tester.tap(find.text('Share screen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Entire screen'), findsOneWidget);
+    expect(find.byType(Image), findsNothing, reason: 'no picture yet');
+    final before = asked;
+    // Its picture arrives: a 1x1 GIF.
+    final gif = Uint8List.fromList(base64Decode('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=='));
+    held = [ScreenSource(id: 'screen:0', name: 'Entire screen', window: false, thumbnail: gif)];
+    ScreenList.changed.value++;
+    await tester.pump();
+    expect(find.byType(Image), findsOneWidget, reason: 'drawn at once');
+    expect(asked, before, reason: 'from what is held, without asking again');
     await tester.pumpWidget(const SizedBox());
   });
 

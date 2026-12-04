@@ -12,8 +12,8 @@ import 'package:ghost_messaging/plugins/registry.dart';
 /// store through a review process"): the two example packs as the format gives them, then, for each issue code, a pack
 /// that breaks that and gives it at its path. The packs are the docs' (test/fixtures/packs, the format's A.15).
 void main() {
-  final billsBytes = File('test/fixtures/packs/bills.ghostplugin').readAsBytesSync();
-  final parcelsBytes = File('test/fixtures/packs/parcels.ghostplugin').readAsBytesSync();
+  final billsBytes = File('test/fixtures/packs/bills.uplinkplugin').readAsBytesSync();
+  final parcelsBytes = File('test/fixtures/packs/parcels.uplinkplugin').readAsBytesSync();
   Map<String, dynamic> bills() => jsonDecode(utf8.decode(billsBytes)) as Map<String, dynamic>;
   Map<String, dynamic> parcels() => jsonDecode(utf8.decode(parcelsBytes)) as Map<String, dynamic>;
   PackParse check(Object? json, {bool submission = false, bool checkMinApp = true}) => parsePackJson(json, appVersion: '0.10.1', submission: submission, checkMinApp: checkMinApp);

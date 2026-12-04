@@ -12,7 +12,6 @@ import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent;
 import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/call_float.dart';
 import 'package:ghost_messaging/ui/call_pip.dart';
-import 'package:ghost_messaging/ui/dialup/title_bar.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 import 'package:ghost_messaging/ui/space_designs/space_design.dart' show SpaceCallPage;
 import 'package:ghost_messaging/ui/tile_grid.dart' show VideoShapes;
@@ -545,20 +544,6 @@ void main() {
     await _press(tester, FloatWords.popOut);
     expect(find.byType(SpaceCallPage), findsNothing);
     expect(_float, findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Dial-Up: a small window of its own, its tools always there', (tester) async {
-    _sheet = (await SpaceHarness.load(tester)).sheet;
-    await _pump(tester, look: Look.dialup);
-    final s = _call(film);
-    await _settle(tester);
-    expect(find.descendant(of: _float, matching: find.byType(TitleBar)), findsOneWidget);
-    await _shot(tester, 'phone-dialup');
-    await _press(tester, 'Mute');
-    expect(s.muted, isTrue, reason: 'no tap first: the tools are always there');
-    await _press(tester, FloatWords.close);
-    expect(_float, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
