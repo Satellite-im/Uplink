@@ -1915,20 +1915,22 @@ class ConversationRow extends StatelessWidget {
         // one moves nothing.
         //
         // Uplink's own look rules its rows instead (`--app-rows: rule`, ink.css; Matt, 2026-12-03, choosing the
-        // Graphite look): flat on the list's tone, running its width with a hairline closing each, the one chosen a
-        // fill and a bar of the ink at its start, one under the pointer a fainter fill.
+        // Graphite look): flat on the list's tone, the one chosen a fill and a bar of the ink at its start, one under
+        // the pointer a fainter fill. That fill is a card with soft corners, a hair in from the list's sides, and no
+        // line between the rows (Matt, 2026-12-04: "make the hover selections in the sidebar cards with minimal
+        // margin instead of full width cards also remove the dividing lines between each conversation"); a row is
+        // as tall as it was, its words where they were.
         builder: (context, state) {
           final ruled = t.raw('app-rows')?.trim() == 'rule';
           final fill = !ruled
               ? t.color(state.pressed ? 'app-paper-3' : 'app-paper-2')
               : (selected || state.pressed ? t.color('app-paper-2') : (state.hovered ? t.color('glacier-hover') : null));
-          return Padding(
-          padding: ruled ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.lenOf('0.1875rem')),
-          child: Container(
+          final inset = t.lenOf('0.375rem');
+          final row = Container(
             decoration: ruled
                 ? BoxDecoration(
                     color: fill,
-                    border: BorderDirectional(bottom: BorderSide(color: t.color('app-rule')), start: BorderSide(color: selected ? t.color('app-ink') : const Color(0x00000000), width: 3)),
+                    border: BorderDirectional(start: BorderSide(color: selected ? t.color('app-ink') : const Color(0x00000000), width: 3)),
                   )
                 : BoxDecoration(
                     color: fill,
@@ -1937,7 +1939,7 @@ class ConversationRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(lookCorner(t, '1rem')),
                     border: Border.all(color: selected ? t.color('app-ink') : (lookRim(t) == null ? const Color(0x00000000) : t.color('glacier-border-subtle')), width: 2),
                   ),
-            padding: ruled ? EdgeInsetsDirectional.fromSTEB(t.space(4) - 3, t.space(3), t.space(4), t.space(3) - 1) : EdgeInsets.symmetric(horizontal: t.space(3) - 2, vertical: t.space(3) - 2),
+            padding: ruled ? EdgeInsetsDirectional.fromSTEB(t.space(4) - 3 - inset, t.space(3) - 1, t.space(4) - inset, t.space(3) - 1) : EdgeInsets.symmetric(horizontal: t.space(3) - 2, vertical: t.space(3) - 2),
             child: Row(
               children: [
                 if (selecting)
@@ -2045,8 +2047,11 @@ class ConversationRow extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        );
+          );
+          return Padding(
+            padding: ruled ? EdgeInsets.symmetric(horizontal: inset, vertical: 1) : EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.lenOf('0.1875rem')),
+            child: ruled ? ClipRRect(borderRadius: BorderRadius.circular(lookCorner(t, '0.75rem')), child: row) : row,
+          );
         },
       ),
     );

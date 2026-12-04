@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/friends/friends.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
+import 'package:ghost_messaging/mentions.dart' show Mention;
 import 'package:ghost_messaging/net/crypto.dart' show NetKeys, NetCrypto;
 import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent, KeysSigner;
 import 'package:ghost_messaging/sms.dart' show Person, Sms;
@@ -21,6 +22,7 @@ import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/inbox_ui.dart';
 import 'package:ghost_messaging/ui/thread.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
+import 'package:ghost_messaging/voice/mention_alerts.dart';
 import 'package:ghost_messaging/voice/channels.dart';
 import 'package:ghost_messaging/voice/roles.dart';
 import 'package:ghost_messaging/voice/voice.dart';
@@ -342,6 +344,39 @@ void main() {
       v.markRead(room.channel);
       expect(v.readMarks, {seed: _base + 9 * 60000});
       expect(told, 2);
+    });
+
+    // Matt, 2026-12-04: "One of the pings from the threads I can't mark as read it's always showing as unread on all
+    // devices". A space was read up to its chat's newest message, which leaves its threads' replies out (GMFB-102),
+    // while its unread count counts them: a reply newer than the chat's own newest message was unread for good, and
+    // the mark the other devices were told stopped short of it too.
+    test('a reply in one of its threads, newer than its chat\'s newest message, is read with it here and on the account\'s other devices', () {
+      final seed = room.channel.seed;
+      final cancelled = <String>[];
+      final was = MentionAlerts.instance;
+      MentionAlerts.instance = MentionAlerts(notify: (_) {}, cancel: cancelled.add, inFront: () => true, on: () => true);
+      addTearDown(() => MentionAlerts.instance = was);
+      // Maya answers in the thread of her first message after the chat's newest (this device's, at 9), naming it.
+      final at = _base + 12 * 60000;
+      room.messages = [...room.messages, HangoutMessage(id: 'reply', from: 'a', name: 'Maya', text: '@Me which chapter?', at: at, thread: '0', mentions: [Mention(0, 3, room.me)])];
+      expect(v.lastMessage(room.channel)?.id, '9', reason: 'the space still says its chat\'s newest, not a thread\'s (GMFB-102)');
+      expect(v.unreadIn(room.channel), 6);
+      expect(v.mentionsIn(room.channel), 1);
+
+      v.markRead(room.channel);
+      expect(v.unreadIn(room.channel), 0, reason: 'the thread\'s reply is read with the space');
+      expect(v.mentionsIn(room.channel), 0, reason: 'no "@" left on its mark');
+      expect(cancelled, [MentionAlerts.keyOf(room.channel)], reason: 'the mention\'s notification goes');
+      expect(v.readMarks, {seed: at}, reason: 'the mark the other devices are told is the reply\'s');
+
+      // On another device of the account, holding the same: the mark it is told reads the reply there too. The mark
+      // a build before this told (the chat's newest) leaves it unread, and the one after it reads it.
+      v.clearRead();
+      expect(v.readUpTo(seed, _base + 9 * 60000), isTrue);
+      expect(v.unreadIn(room.channel), 1);
+      expect(v.readUpTo(seed, at), isTrue);
+      expect(v.unreadIn(room.channel), 0);
+      expect(v.mentionsIn(room.channel), 0);
     });
 
     test('read here, the account\'s other devices are told its mark', () async {

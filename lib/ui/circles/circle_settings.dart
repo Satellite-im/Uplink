@@ -670,7 +670,7 @@ class _SectionBody extends StatelessWidget {
       if (!edit) ...[SettingsCallout(child: Text('Your roles in ${c.name} don\'t let you change its spaces. Whoever has Manage spaces can.')), SizedBox(height: t.space(6))],
       PaneSection(
         title: _count(c.spaces.length, 'space'),
-        description: Text(edit ? 'Press a space to rename it, change its kind or heading, or set what each role may do in it.' : 'The spaces in ${c.name}.'),
+        description: Text(edit ? 'Press a space to rename it, change its kind or grouping, or set what each role may do in it.' : 'The spaces in ${c.name}.'),
         children: [
           for (final s in c.spaces)
             SettingRow(
@@ -1296,9 +1296,9 @@ class SpaceSettingsPage extends StatelessWidget implements UsagePage {
         SettingRow(
           key: const ValueKey('space-heading'),
           icon: AppIcon(Lucide.listTree, size: 18),
-          label: 'Heading',
+          label: 'Grouping',
           value: Text(s.section ?? 'None'),
-          onPress: edit ? () => askCircleWords(context, title: 'Heading for ${s.name}', initial: s.section ?? '', hint: 'Spaces with the same heading are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty)) : null,
+          onPress: edit ? () => askCircleWords(context, title: 'Grouping for ${s.name}', initial: s.section ?? '', hint: 'Spaces in the same grouping are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(circles.bySeed(c.seed) ?? c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty)) : null,
         ),
     slow:
         // Each person may write once in so long (Matt, 2026-11-19: "add ... slow mode"); not those who manage spaces.

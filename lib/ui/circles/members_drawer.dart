@@ -271,7 +271,9 @@ class CircleMemberRow extends StatelessWidget {
     final p = person;
     // A little larger than they were at 34 (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces and the
     // sidebar user list").
-    const face = 38.0, dot = 12.0;
+    // The dot half as big again as it was, its middle where it was (Matt, 2026-12-04: "make the activity indicators
+    // twice as big", then "they are too big now, go somewhere in between").
+    const face = 38.0, dot = 18.0, dotAt = -2.0 - dot / 6;
     final ground = t.color('app-paper-2');
     final bevel = isBevelChrome(t);
     final ink = circleRoleInk(t, p) ?? (bevel ? DialupColors.of(t).ink : t.color('app-ink'));
@@ -293,8 +295,8 @@ class CircleMemberRow extends StatelessWidget {
                 // face from your own name, as a space's members list draws it.
                 ExcludeSemantics(child: CircleMemberFace(person: p, size: face)),
                 PositionedDirectional(
-                  end: -2,
-                  bottom: -2,
+                  end: dotAt,
+                  bottom: dotAt,
                   child: Container(
                     key: ValueKey('circle-member-dot-${p.id}'),
                     width: dot,
@@ -318,14 +320,19 @@ class CircleMemberRow extends StatelessWidget {
                     Flexible(
                       // The whole plate, wings and all, made to fit the name's line (GMFB-107, tintin: "nameplate is too far
                       // on the right and goes over text under it"): its box, with the room it keeps for what it draws round
-                      // itself, no taller than [plateLine], so nothing of it hangs over what they say under it.
+                      // itself, no taller than [plateLine], so nothing of it hangs over what they say under it. Only ever
+                      // made smaller to fit, never larger: a plate with nothing round it (brackets, a line under the name)
+                      // was blown up to the whole line, twice a name's size (Matt, 2026-12-04: "on some nameplates they're
+                      // comically large please unify them all to be small").
                       child: p.nameplate.isNotEmpty && nameplateStyle(p.nameplate) != null
                           ? SizedBox(
-                              height: plateLine,
+                              // The line's full height only for a plate that draws past its box; one that keeps to the
+                              // name's line sits as close over what they say as a name alone does.
+                              height: NameTag.standsOutOf(p.nameplate) ? plateLine : null,
                               // Wings and the like reach past the plate's own box: half a plate above and below it is
                               // counted in, so they too stay in the line.
                               child: FittedBox(
-                                fit: BoxFit.contain,
+                                fit: BoxFit.scaleDown,
                                 alignment: AlignmentDirectional.centerStart,
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(vertical: NameTag.standsOutOf(p.nameplate) ? NameTag.plateFor(t.fontSize('sm')) * 0.5 : 0),

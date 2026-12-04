@@ -8,6 +8,7 @@
 #include "sounds.h"
 #include "clipboard.h"
 #include "ducking.h"
+#include "default_devices.h"
 #include "links.h"
 #include "splash.h"
 #include "music_sink.h"
@@ -52,6 +53,8 @@ bool FlutterWindow::OnCreate() {
   RegisterSounds(flutter_controller_->engine()->messenger());
   // Other sounds left as loud as they are in a call, unless chosen otherwise (ducking.cpp).
   RegisterDucking(flutter_controller_->engine()->messenger());
+  // Windows' own default microphone and speaker, which a call's "System default" opens (default_devices.cpp).
+  RegisterDefaultDevices(flutter_controller_->engine()->messenger());
   // A picture on the clipboard, for the message field (clipboard.cpp).
   RegisterClipboard(flutter_controller_->engine()->messenger());
   // Circles' invite links opened into the app (links.cpp).

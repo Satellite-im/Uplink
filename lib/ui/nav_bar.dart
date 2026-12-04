@@ -280,8 +280,8 @@ class _RingState extends State<_Ring> {
     // The page shown wears the app's accent (lib/accent.dart); on a circle's dock, the circle's hue, its mark in the
     // page's ground as a circle's face filled with its hue has it.
     final tinted = widget.tinted;
-    // Uplink's own look draws the rail's marks plain (`--app-rail-marks: plain`, ink.css): no ring round them, the
-    // page shown a soft fill under its mark in the ink, its corners those of a chosen row rather than a round. The
+    // Uplink's own look draws the rail's marks plain (`--app-rail-marks: plain`, ink.css): each in the ink with its
+    // ring, the page shown a soft fill under its mark, its corners those of a chosen row rather than a round. The
     // pill, and a circle's dock, keep theirs.
     final plain = widget.beside && !tinted && t.raw('app-rail-marks')?.trim() == 'plain';
     final corner = plain ? t.radius('lg') : t.radius('full');
@@ -327,7 +327,9 @@ class _RingState extends State<_Ring> {
                       color: state.hovered || state.pressed ? t.color('app-paper-2') : (plain ? null : t.color('glacier-bg')),
                       // The kit's pill radius rather than a circle, so a look's own (`--glacier-radius-full`) reaches it.
                       borderRadius: BorderRadius.circular(corner),
-                      border: plain ? null : Border.all(color: t.color('glacier-border-strong'), width: t.len('app-line')),
+                      // Plain marks keep their ring too (Matt, 2026-12-04: "the icons borders are now invisible in the
+                      // navigation rail"): without it a mark on the rail's dark graphite had no edge at all.
+                      border: Border.all(color: t.color('glacier-border-strong'), width: t.len('app-line')),
                     ),
                     child: mark,
                   ),

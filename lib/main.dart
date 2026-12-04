@@ -62,7 +62,7 @@ import 'gm/rcs_share.dart';
 import 'sms.dart';
 import 'ui/performance_row.dart';
 import 'ui/circles/circle_invite_card.dart' show openCircleLink;
-import 'ui/common.dart' show toast;
+import 'ui/common.dart' show RightClick, toast;
 import 'ui/dialup/dialup.dart' show RetroSegment, isBevelChrome;
 import 'ui/account_screens.dart' show RestartScreen;
 import 'ui/add_me.dart' show askToAdd;
@@ -124,6 +124,8 @@ Future<void> main() async {
   // On a computer this is the companion to the phone's app (lib/desktop): the same screens, asking the phone.
   if (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) return desktopMain();
   WidgetsFlutterBinding.ensureInitialized();
+  // A right click remembered, so the menu it asks for opens beside the pointer (GMFB-140).
+  RightClick.watch();
   // The direct network's core, where this platform's builds carry it (an Android phone's; an iPhone's carries none
   // yet): Direct is offered in Settings › Routes, and nothing of the core is opened until it is switched on.
   if (p2pCoreHere) Net.p2pNode = makeP2pNode;

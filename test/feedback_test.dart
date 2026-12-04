@@ -11,6 +11,7 @@ import 'package:ghost_messaging/sms.dart' show Sms;
 import 'package:ghost_messaging/ui/circles/members_drawer.dart' show MembersDrawer;
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 import 'package:ghost_messaging/ui/feedback_screen.dart';
+import 'package:glacier/glacier.dart' show GlacierContext;
 
 import 'support/space_call_harness.dart';
 
@@ -400,5 +401,26 @@ void main() {
       tester.view.resetViewInsets();
       await tester.pump(const Duration(seconds: 1));
     });
+
+    // GMFB-136, Matt: "A lot of the UI elements on the share feedback modal feel a bit too bright, darken the colors on
+    // this modal and add hairlines to seperate content" (dark looks only, his answer).
+    for (final dark in [true, false]) {
+      testWidgets('its parts are parted by hairlines, and in a dark look its wells are the darker paper (${dark ? 'dark' : 'light'})', (tester) async {
+        final h = await SpaceHarness.load(tester);
+        await h.shoot(tester, opener((c) => showFeedbackDrawer(c, username: 'maya', send: (r) async => '')), 'feedback-drawer-tone', dark: dark);
+        await openIt(tester);
+        final t = tester.element(find.byKey(const ValueKey('feedback-text'))).tokens;
+        final form = tester.getRect(find.byKey(const ValueKey('feedback-drawer')));
+        for (var i = 1; i <= 5; i++) {
+          final rule = find.byKey(ValueKey('feedback-rule-$i'));
+          expect(rule, findsOneWidget, reason: 'a line before part ${i + 1}');
+          expect(tester.getRect(rule).width, closeTo(form.width, 0.5), reason: 'across the whole drawer');
+        }
+        final field = tester.widget<Container>(find.descendant(of: find.byKey(const ValueKey('feedback-text')), matching: find.byType(Container)).first);
+        expect((field.decoration! as BoxDecoration).color, t.color(dark ? 'app-paper' : 'app-paper-3'));
+        expect(t.color('app-paper') == t.color('app-paper-2'), isFalse, reason: 'the well stands apart from the drawer');
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
   });
 }

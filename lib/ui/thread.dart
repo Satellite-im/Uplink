@@ -77,6 +77,7 @@ import 'wallet/wallet_cards.dart';
 import 'wallet/wallet_panel.dart';
 import '../me/me.dart' show Me;
 import 'encryption.dart';
+import 'message_hover_bar.dart';
 import 'message_popover.dart';
 import 'report_sheet.dart';
 import '../safety/abuse_report.dart' show ReportedMessage, withContext;
@@ -136,7 +137,21 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// GMFB-22, Matt, Mac 0.12.6: "typing :joy: or something should expand the emoji to the joy emoji and auto suggest
   /// with a popup"). Its list has the keys first while it is open, so Enter there picks rather than sends.
   late final EmojiShortcodeSuggester _shortcodes;
-  late final _focus = FocusNode(onKeyEvent: (node, e) => _shortcodes.key(e) ?? KeyEventResult.ignored);
+  late final _focus = FocusNode(onKeyEvent: (node, e) => _shortcodes.key(e) ?? _upEdits(e) ?? KeyEventResult.ignored);
+
+  /// Up in an empty box puts this person's last message in it to change, as Discord and Slack do (GMFB-137, Matt:
+  /// "Pencil on hover + Up arrow"); null where it isn't that key or there is nothing of theirs to change.
+  KeyEventResult? _upEdits(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.arrowUp || !upEditsLast(_text.text)) return null;
+    if (_editing != null || !Sms.can('editMessage')) return null;
+    Message? last;
+    for (final m in _folded.messages.where(_canEdit)) {
+      if (last == null || m.date.isAfter(last.date)) last = m;
+    }
+    if (last == null) return null;
+    _startEdit(last);
+    return KeyEventResult.handled;
+  }
 
   /// What the plugins put in a conversation (lib/plugins/conversation.dart): buttons in the header and the
   /// composer's row, lines in a message's menu, a card under a message, replies over the composer (Matt, 2026-11-14:
@@ -658,6 +673,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// Send: what is written and the pictures picked go, drawn at once as sending. If nothing went, the words and
   /// pictures are put back in the composer.
   Future<void> _send() async {
+    _shortcodes.finishFaces();
     final typed = _text.text.trim();
     if ((typed.isEmpty && _attachments.isEmpty) || _sending) return;
     final to = _people.map((p) => p.address).toList();
@@ -1025,6 +1041,21 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     );
   }
 
+  /// [child], [m]'s bubble, with the bar a computer's mouse brings up at its top corner (GMFB-127;
+  /// lib/ui/message_hover_bar.dart): three quick reactions, Reply, and … for the menu a right click opens.
+  Widget _hover(Message m, Widget child) {
+    final canReact = m.kind != 'pending' && m.state != 'sending' && m.state != 'waiting' && m.state != 'failed' && m.state != 'pending_download' && m.state != 'downloading' && m.notice == null;
+    return MessageHoverBar(
+      enabled: m.kind != 'pending',
+      onMore: () => _messageMenu(m),
+      quick: canReact ? reactionChoices.take(3).toList() : const [],
+      onReact: canReact ? (emoji) => _react(m, emoji) : null,
+      onReply: canReact && _people.isNotEmpty ? () => _startReply(m) : null,
+      onEdit: _canEdit(m) && Sms.can('editMessage') ? () => _startEdit(m) : null,
+      child: child,
+    );
+  }
+
   /// Whether a message here can be reported (GMFB-40): a chat by username, or a group of friends, both on Uplink. Texts
   /// and the other networks have their own ways to report.
   bool get _reportable => _byName || _isGhost;
@@ -1376,6 +1407,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     return WindowTitle(name: title, child: PluginThread(write: _writeIn, child: GhostPage(
       title: title,
       back: true,
+      rule: true,
       titleWidget: GlacierPressable(
         onPressed: _openSettings,
         // One to one, a long press offers Block, as a Telegram or Signal chat's name does (lib/ui/blocking.dart).
@@ -1640,7 +1672,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
         onDone: () => _gone(m),
         // What the plugins show its words as (a translation, lib/plugins/translate.dart): the bubble says that, and a
         // dimmed card over it the words as they came.
-        child: ShownWords(
+        child: _hover(m, ShownWords(
         facts: _wordsFacts(m),
         builder: (_, shown) => _Bubble(
         message: m,
@@ -1677,7 +1709,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
         onBackground: !background.isNone,
         busy: busy,
         thread: widget.thread,
-      ))));
+      )))));
       if (_group && m.key == _firstNewKey) items.add(Padding(key: const ValueKey('new-messages'), padding: EdgeInsets.symmetric(horizontal: t.space(3)), child: const NewMessagesDivider()));
       if (older == null || !_sameDay(older.date, m.date)) items.add(_DayHeading(date: m.date, busy: busy));
     return items;

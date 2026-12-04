@@ -31,6 +31,11 @@ import 'package:ghost_messaging/voice/voice.dart';
 ///     flutter test tool/net/updates_bot.dart --dart-define=DO=post … --dart-define=DRY=1   (reads and checks everything, says what would go, connects to nothing)
 ///     flutter test tool/net/updates_bot.dart --dart-define=DO=edit --dart-define=MATCH='Round two' --dart-define=TEXT_FILE=/path/words.txt
 ///     flutter test tool/net/updates_bot.dart --dart-define=DO=delete --dart-define=MATCH='Round two'   (its newest that begins so)
+///     flutter test tool/net/updates_bot.dart --dart-define=DO=post --dart-define=THREAD='Uplink 0.13.11' --dart-define=TEXT_FILE=…
+///
+/// THREAD (Matt, 2026-12-04: "make a thread for this for the given update versions each version should have a
+/// thread") posts into the thread of the bot's own newest message in SPACE whose words begin with THREAD, as the app
+/// sends a reply in a thread ([HangoutRoom.sendWith]'s `thread`); with no such message it fails, posting nothing.
 ///
 /// `edit` changes the bot's own newest message in SPACE whose words begin with MATCH (Matt, 2026-11-21: "Edit or re post
 /// your messages to credit each person with an @mention"). WHO='kevin=<ghost id>,jerbo=<ghost id>' makes each "@kevin"
@@ -52,6 +57,7 @@ const match = String.fromEnvironment('MATCH');
 const who = String.fromEnvironment('WHO');
 const pictures = String.fromEnvironment('PICTURES');
 const dry = String.fromEnvironment('DRY');
+const threadOf = String.fromEnvironment('THREAD');
 const hub = String.fromEnvironment('HUB', defaultValue: 'wss://gogho.st/hub');
 const botName = 'Uplink Bugfixes';
 
@@ -126,7 +132,7 @@ FilesStore botFiles(String hubUrl, NetKeys keys, Directory dir, VoiceRoute route
 /// description, its small picture and its shape among them. The store here makes no small pictures of its own (a
 /// test's doesn't), so each is made as the app's store makes it ([FilesStore.thumbnailOf]) and put in the description.
 /// False where the room would not take the message; throws where a file didn't go up, what did go up let go of.
-Future<bool> postWithPictures(HangoutRoom chat, FilesStore store, String words, List<BotPicture> pics, {List<Mention> mentions = const [], Duration within = const Duration(seconds: 150)}) async {
+Future<bool> postWithPictures(HangoutRoom chat, FilesStore store, String words, List<BotPicture> pics, {List<Mention> mentions = const [], String? thread, Duration within = const Duration(seconds: 150)}) async {
   if (words.trim().length > HangoutMessage.mostWordsWith) throw StateError('${words.trim().length} characters: a message with pictures carries ${HangoutMessage.mostWordsWith} at most');
   final most = thumbMostOf(pics.length);
   final out = [for (final p in pics) OutgoingFile(path: p.path, name: p.name, size: p.size, mime: FileKind.mimeOf(p.name))];
@@ -146,7 +152,7 @@ Future<bool> postWithPictures(HangoutRoom chat, FilesStore store, String words, 
     if (e is TimeoutException) throw StateError('the pictures did not go up in ${within.inSeconds} s (${out.map((f) => '${f.name}: ${f.waiting ?? f.error ?? '${(f.progress * 100).round()}%'}').join('; ')})');
     rethrow;
   }
-  return chat.sendWith(text: words, files: files, mentions: mentions);
+  return chat.sendWith(text: words, files: files, mentions: mentions, thread: thread);
 }
 
 /// Each "@name" in [words] whose name WHO gives an id for, as a mention of that id.
@@ -310,14 +316,25 @@ void main() {
           stdout.writeln('ghost-updates-bot: edited "${mine.text.split('\n').first}" (${_mentions(words).length} mentions)');
           return;
         }
+        String? thread;
+        if (threadOf.isNotEmpty) {
+          HangoutMessage? root;
+          for (var i = 0; i < 40 && root == null; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 500));
+            root = chat.messages.reversed.where((m) => m.from == chat.me && m.thread == null && m.text.startsWith(threadOf)).firstOrNull;
+          }
+          if (root == null) fail('no message of this bot\'s in "${space.name}" begins "$threadOf" to post in its thread (${chat.messages.length} held)');
+          thread = root.id;
+          stdout.writeln('ghost-updates-bot: in the thread of "${root.text.split('\n').first}" (${chat.threadOf(root.id).length} replies so far)');
+        }
         var ok = false;
         if (pics.isEmpty) {
-          ok = chat.send(words, mentions: _mentions(words));
+          ok = chat.send(words, mentions: _mentions(words), thread: thread);
         } else {
           final dir = Directory.systemTemp.createTempSync('ghost-updates-bot');
           final store = botFiles(hub, keys, dir, route);
           try {
-            ok = await postWithPictures(chat, store, words, pics, mentions: _mentions(words));
+            ok = await postWithPictures(chat, store, words, pics, mentions: _mentions(words), thread: thread);
           } finally {
             // ignore: invalid_use_of_visible_for_testing_member
             await store.clear();
@@ -327,7 +344,7 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 2));
         await chat.close();
         expect(ok, isTrue, reason: 'the room would not take it here (may this identity write in "${space.name}"?)');
-        stdout.writeln('ghost-updates-bot: posted ${words.length} characters${pics.isEmpty ? '' : ' and ${pics.length} pictures'} to "${space.name}"');
+        stdout.writeln('ghost-updates-bot: posted ${words.length} characters${pics.isEmpty ? '' : ' and ${pics.length} pictures'} to "${space.name}"${thread == null ? '' : ' in a thread'}');
       }
     } finally {
       await carrier.stop();

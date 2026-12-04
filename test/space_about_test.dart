@@ -209,4 +209,33 @@ void main() {
     expect(b.roster.version, greaterThan(0));
     expect(b.about, 'Ann\'s words');
   });
+
+  // GMFB-134 (Matt: "Allow pinning a message in a space to the top of the messages container"): one pinned message,
+  // set by the owner or an admin, signed and carried as the description is.
+  test('the owner pins a message for everyone, a newcomer gets it, a member may not, and unpinning clears it', () async {
+    final o = owner.room(channel), a = ann.room(channel);
+    await o.open();
+    await a.open();
+    await _settle();
+    expect(o.pinned, isNull);
+    expect(await o.setPin('m1'), isTrue);
+    await _settle();
+    expect([o.pinned, a.pinned], ['m1', 'm1']);
+    expect(HangoutRoom(channel: channel, route: _Route(hub, ann.id), name: 'Ann', store: ann.store).pinned, 'm1', reason: 'kept');
+    final b = bob.room(channel);
+    await b.open();
+    await _settle();
+    expect(b.pinned, 'm1', reason: 'a newcomer asks what it missed');
+    expect(await b.setPin('m2'), isFalse, reason: 'a member may not pin');
+    final forged = await SpacePin.sign(channel.chatRoom, 'm2', 9, bob.id, bob.keys.public, (m) async => NetCrypto.sign(bob.keys, m));
+    bob.route.send(channel.chatRoom, NetCrypto.seal(channel.key, utf8.encode(jsonEncode({'t': 'pin', 'p': forged.toJson()}))));
+    await _settle();
+    expect(a.pinned, 'm1', reason: 'a member\'s pin is believed by no one');
+    expect(await o.setPin('m3'), isTrue, reason: 'a new pin replaces the old');
+    await _settle();
+    expect(a.pinned, 'm3');
+    expect(await o.setPin(''), isTrue);
+    await _settle();
+    expect([o.pinned, a.pinned, b.pinned], [null, null, null]);
+  });
 }

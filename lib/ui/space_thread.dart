@@ -111,11 +111,8 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
   void initState() {
     super.initState();
     _had = widget.room.threadOf(widget.root.id).length + _going.length;
+    // Its newest reply first: drawn from its foot up (ThreadList), a thread opens at what was said last.
     widget.room.addListener(_roomChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Its newest reply first: a thread is opened for what was said last.
-      if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
   }
 
   @override
@@ -137,11 +134,8 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
     final editing = _composer.currentState?.editing;
     if (editing != null && !replies.any((m) => m.id == editing.id)) _composer.currentState?.stopEditing();
     if (!more || !_scroll.hasClients) return;
-    final atFoot = _scroll.position.maxScrollExtent - _scroll.position.pixels < 80;
-    if (!atFoot && !mine) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
-    });
+    if (!ThreadList.atFoot(_scroll) && !mine) return;
+    ThreadList.follow(_scroll, this);
   }
 
   @override
@@ -158,7 +152,7 @@ class _SpaceThreadViewState extends State<SpaceThreadView> {
         final inset = MediaQuery.viewInsetsOf(context).bottom;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: ListView(
+            child: ThreadList(
               controller: _scroll,
               padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(3), t.space(3), t.space(3)),
               children: [

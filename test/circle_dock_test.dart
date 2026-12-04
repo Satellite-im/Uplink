@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,11 +23,13 @@ import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/circles/circle_dock.dart';
 import 'package:ghost_messaging/ui/nav_bar.dart';
 import 'package:ghost_messaging/ui/shell.dart';
+import 'package:ghost_messaging/ui/split_handle.dart';
 import 'package:ghost_messaging/ui/thread.dart';
 import 'package:ghost_messaging/voice/channels.dart' show Voice;
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
 import 'package:ghost_messaging/voice/voice.dart' show SpaceKind, VoiceChannel, VoiceRoute;
+import 'package:glacier/glacier.dart' show GlacierContext;
 
 import 'support/list_harness.dart';
 
@@ -262,6 +265,112 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // Matt, 2026-12-04: "allow resizing the members list aside like the sidebar".
+  testWidgets('the line between the chat and the members is dragged to make them wider or narrower, kept, and put back with a double tap', (tester) async {
+    Circles.instance.join(_circle);
+    final sheet = await loadSheet(tester);
+    final app = AppState()..set(NavStyle.pref, NavStyle.classic.name);
+    await pumpScreen(tester, sheet, const AppShell(), app, size: const Size(1100, 832), platform: 'desktop');
+    Circles.instance.noteSeen(Circles.instance.bySeed(_circle.seed)!, {'a1' * 33: 'Maya Chen', 'b2' * 33: 'Sam Rivera'});
+    AppShellState.live!.openCircle(_circle);
+    await settle(tester);
+    final aside = find.byType(CircleMembersAside);
+    final pane = find.byKey(const ValueKey('shell-pane'));
+    final split = find.byKey(const ValueKey('members-split'));
+    expect(aside, findsOneWidget);
+    expect(split, findsOneWidget);
+    // As it is made, the handle on the line between it and the chat.
+    final made = tester.getRect(aside).width;
+    expect(made, CircleMembersAside.widthOf(tester.element(aside).tokens));
+    expect(tester.getCenter(split).dx, closeTo(tester.getRect(aside).left, 1));
+    expect(PaneWidth.of(app, 'members'), isNull);
+    // Toward the chat it is wider, the chat giving up the room; still at the window's end, and the line went with it.
+    await tester.drag(split, const Offset(-60, 0));
+    await tester.pump();
+    expect(tester.getRect(aside).width, closeTo(made + 60, 1));
+    expect(tester.getRect(aside).right, 1100);
+    expect(tester.getRect(pane).right, lessThanOrEqualTo(tester.getRect(aside).left));
+    expect(tester.getCenter(split).dx, closeTo(tester.getRect(aside).left, 1));
+    expect(PaneWidth.of(app, 'members'), closeTo(made + 60, 1));
+    // Its names have the room: nobody's is cut short.
+    expect(find.text('Maya Chen'), findsOneWidget);
+    // The grip shows under the pointer, as the list's does.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(split));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(split) + const Offset(1, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.widget<AnimatedOpacity>(find.descendant(of: split, matching: find.byType(AnimatedOpacity))).opacity, 1);
+    if (autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('shots/circle-members-aside-dragged.png'));
+    await mouse.moveTo(const Offset(500, 400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.widget<AnimatedOpacity>(find.descendant(of: split, matching: find.byType(AnimatedOpacity))).opacity, 0, reason: 'unseen until the pointer is over it');
+    // No wider than leaves the chat 360.
+    await tester.drag(split, const Offset(-900, 0));
+    await tester.pump();
+    expect(tester.getRect(pane).width, closeTo(360, 1));
+    expect(tester.getRect(aside).right, 1100);
+    // No narrower than a name is still read in.
+    await tester.drag(split, const Offset(900, 0));
+    await tester.pump();
+    expect(tester.getRect(aside).width, AppShell.membersLeast);
+    expect(PaneWidth.of(app, 'members'), AppShell.membersLeast);
+    // Put away and opened again, it is as it was left.
+    AppShellState.live!.closeCircleMembers();
+    await settle(tester);
+    expect(split, findsNothing);
+    AppShellState.live!.toggleCircleMembers(_circle);
+    await settle(tester);
+    expect(tester.getRect(aside).width, AppShell.membersLeast);
+    // A double tap on the line: as it was made, and nothing kept.
+    await tester.tap(split);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(split);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getRect(aside).width, made);
+    expect(PaneWidth.of(app, 'members'), isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the members\' width kept is theirs when the app opens again; right to left the line is dragged the other way; over a phone\'s page there is no line', (tester) async {
+    Circles.instance.join(_circle);
+    final sheet = await loadSheet(tester);
+    final app = AppState()..set(NavStyle.pref, NavStyle.classic.name);
+    PaneWidth.keep(app, 'members', 320);
+    // Arabic, Hebrew, Persian and Urdu draw the app mirrored (lib/l10n/words.dart): the members are at the window's left.
+    await pumpScreen(tester, sheet, const Directionality(textDirection: TextDirection.rtl, child: AppShell()), app, size: const Size(1100, 832), platform: 'desktop');
+    AppShellState.live!.openCircle(_circle);
+    await settle(tester);
+    final aside = find.byType(CircleMembersAside);
+    final split = find.byKey(const ValueKey('members-split'));
+    expect(tester.getRect(aside).left, 0);
+    expect(tester.getRect(aside).width, 320);
+    expect(tester.getCenter(split).dx, closeTo(320, 1));
+    // Toward the chat, which is to the right here, is still wider.
+    await tester.drag(split, const Offset(30, 0));
+    await tester.pump();
+    expect(tester.getRect(aside).width, closeTo(350, 1));
+    expect(tester.getCenter(split).dx, closeTo(350, 1));
+    await tester.drag(split, const Offset(-100, 0));
+    await tester.pump();
+    expect(tester.getRect(aside).width, closeTo(250, 1));
+    expect(PaneWidth.of(app, 'members'), closeTo(250, 1));
+
+    // A phone: the aside is over the page's end, as wide as it is made whatever was dragged on a computer.
+    await pumpScreen(tester, sheet, const AppShell(key: ValueKey('phone')), app, size: const Size(412, 892));
+    AppShellState.live!.openCircle(_circle);
+    await settle(tester);
+    AppShellState.live!.toggleCircleMembers(_circle);
+    await settle(tester);
+    expect(aside, findsOneWidget);
+    expect(split, findsNothing);
+    final t = tester.element(aside).tokens;
+    expect(tester.getRect(aside).width, CircleMembersAside.widthOf(t) + t.space(6));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('every Members button is the one aside: the space\'s own opens it and the dock\'s closes it, and the other way round', (tester) async {
     Circles.instance.join(_circle);

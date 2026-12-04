@@ -153,4 +153,29 @@ void main() {
     expect(room.messages.firstWhere((m) => m.id == 'm1').text, 'See you at 7');
     await tester.pump(const Duration(seconds: 1));
   });
+
+  // GMFB-137 (tintin: "edit message feature?"; Matt: "Pencil on hover + Up arrow").
+  testWidgets('Up in an empty box edits this person\'s last message, past someone else\'s newer one; not with words in it', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    final (:room, route: _) = _room();
+    await room.open();
+    await h.shoot(tester, GhostPage(title: '# general', body: HangoutChat(room: room)), 'space-edit-up');
+    final box = find.byType(EditableText).last;
+    await tester.tap(box);
+    await tester.pump();
+
+    tester.testTextInput.updateEditingValue(const TextEditingValue(text: 'half', selection: TextSelection.collapsed(offset: 4)));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('space-editing')), findsNothing, reason: 'Up moves through words being written');
+
+    tester.testTextInput.updateEditingValue(const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0)));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('space-editing')), findsOneWidget);
+    expect(tester.widget<EditableText>(box).controller.text, 'See you at 6', reason: 'mine, not Maya\'s newer one');
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

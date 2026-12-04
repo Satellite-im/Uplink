@@ -24,7 +24,9 @@ import 'chats.dart';
 /// Its ids start at [UsernameChats.base], 2^40, far past any Android hands out. A paired computer, which asks the
 /// phone's Android side, does not see these conversations yet.
 class OverlayCalls extends UsernameOverlay implements PhoneSide {
-  OverlayCalls(super.inner, super.file);
+  OverlayCalls(super.inner, super.file) {
+    Sms.instance.chatActions.stream.listen((a) => unawaited(chatAction(a.what, a.thread, a.text).catchError((_) {})));
+  }
 
   static const base = UsernameOverlay.base;
 
@@ -89,6 +91,23 @@ abstract class UsernameOverlay implements SmsCalls {
 
   @visibleForTesting
   Future<void> flushed() => _last;
+
+  /// A friend's notification's button (GMFB-133, tintin: "quick buttons: reply, mark as read, mute"; android
+  /// Notifier.chat): [text] sent to them and the conversation read, the conversation read, or muted. Nothing for a
+  /// conversation not kept here.
+  Future<void> chatAction(String what, int thread, String text) async {
+    final t = chats.threads[thread];
+    if (t == null) return;
+    switch (what) {
+      case 'reply' when text.trim().isNotEmpty:
+        chats.markRead(thread);
+        await chats.send(t.address, text.trim());
+      case 'read':
+        chats.markRead(thread);
+      case 'mute':
+        chats.flag('muted', thread, true);
+    }
+  }
 
   @override
   Future<T?> invokeMethod<T>(String method, [dynamic arguments]) async {

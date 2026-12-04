@@ -48,7 +48,7 @@ class ArrangeCircleSpacesScreen extends StatelessWidget implements UsagePage {
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), t.space(2)),
               child: Text(
-                edit ? 'Drag a space by its handle to move it. Press one to rename it, give it a heading or another kind, or take it out.' : 'Only the circle\'s owner and the admins they made can arrange its spaces.',
+                edit ? 'Drag a space by its handle to move it. Press one to rename it, give it a grouping or another kind, or take it out.' : 'Only the circle\'s owner and the admins they made can arrange its spaces.',
                 style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'), height: 1.4),
               ),
             ),
@@ -123,7 +123,7 @@ void showArrangeSpaceMenu(BuildContext context, Circle c, CircleSpace s) {
   final circles = Circles.instance;
   showChoices(context, title: '${s.name} · ${spaceKindTitle(s.kind)}', choices: [
     Choice('Rename', Lucide.pencil, () => askCircleWords(context, title: 'Rename ${s.name}', initial: s.name, then: (name) => circles.updateSpace(c, s.seed, name: name))),
-    Choice('Heading', Lucide.listTree, () => askCircleWords(context, title: 'Heading for ${s.name}', initial: s.section ?? '', hint: 'Spaces with the same heading are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty))),
+    Choice('Grouping', Lucide.listTree, () => askCircleWords(context, title: 'Grouping for ${s.name}', initial: s.section ?? '', hint: 'Spaces in the same grouping are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty))),
     for (final k in spaceKindsOffered)
       if (k != s.kind) Choice('Make it ${spaceKindTitle(k).toLowerCase()}', spaceKindIcon(k), () => circles.updateSpace(c, s.seed, kind: k), hint: spaceKindBlurb(k)),
     Choice('Delete space', Lucide.trash2, () => confirmRemoveCircleSpace(context, c, s), danger: true),

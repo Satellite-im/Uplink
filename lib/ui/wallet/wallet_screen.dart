@@ -206,13 +206,34 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
           description: const Tr('Connect a wallet you already have, like MetaMask, Phantom or Rainbow, to send ETH, MON, SOL and USDC to friends from a chat.'),
           footer: Text(wallet.connectProblem ?? 'Uplink never holds your keys or your coins. Every transfer is shown and approved in your wallet.'.t, key: const ValueKey('wallet-problem')),
           children: [
-            if (wallet.setUp)
-              SettingRow(key: const ValueKey('wallet-connect'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Connect a wallet', hint: const Tr('Over WalletConnect. Your wallet asks you before it shares anything.'), onPress: () => unawaited(wallet.startConnecting()))
-            else
+            if (wallet.setUp) ...[
+              SettingRow(key: const ValueKey('wallet-connect'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Connect a wallet', hint: const Tr('Over WalletConnect. Your wallet asks you before it shares anything.'), onPress: () => unawaited(wallet.startConnecting())),
+              _worksWith(t),
+            ] else
               SettingRow(key: const ValueKey('wallet-not-set-up'), icon: AppIcon(Lucide.circleAlert, size: 18), label: 'Not available here', hint: const Tr('This build of Uplink wasn\'t given what it needs to connect a wallet. On a phone or a computer, update Uplink; a page in a browser can\'t connect one yet.')),
           ],
         ),
       ];
+
+  /// The wallets known to connect, by name (GMFB-129; WalletApp.worksWith), and that an exchange account doesn't.
+  Widget _worksWith(Tokens t) => SettingRowBox(
+        key: const ValueKey('wallet-works-with'),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: t.space(2)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: t.space(1) + 2, runSpacing: t.space(1) + 2, children: [
+              for (final name in WalletApp.worksWith)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: 3),
+                  decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.lenOf('1rem'))),
+                  child: Text(name, style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink-2'))),
+                ),
+            ]),
+            SizedBox(height: t.space(2)),
+            Text('Works with these and any other wallet that has WalletConnect. An exchange account, like Binance or Kraken, can\'t connect: send from it to your wallet instead.'.t, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {

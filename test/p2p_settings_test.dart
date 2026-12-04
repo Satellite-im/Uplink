@@ -81,12 +81,12 @@ void main() {
     expect(directLinkedHint(const [P2pPathKind.helper, P2pPathKind.direct, P2pPathKind.helper]), '1 straight, 2 through a link helper.');
     expect(directLinkedHint(const [P2pPathKind.helper]), '1 through a link helper.');
     expect(directLinkedHint(const [P2pPathKind.none]), 'Finding the way.');
-    expect(directHelpersOnlyHint, 'Friends\' devices then see the link helper\'s address and not this device\'s. It is slower.');
+    expect(directHelpersOnlyHint, 'Friends\' devices then see the link helper\'s address and not this device\'s, and calls go through the relay server alone. It is slower.');
     // What switching Direct on means, said before it is on (Matt's brief, 2026-11-23): a friend's device learns this
     // device's network address, only the account's own devices and friends are told, a link helper sees which devices
     // link and how much is sent, never who or what.
     expect(P2pCarrier.aboutWords, 'Straight between your devices and your friends\', for when the relay server can\'t carry something. Their devices learn this device\'s network address, and nobody else is told it. A link helper sees which devices link and how much they send, never who they are or what is said.');
-    expect(directOffWords, 'Switched on, this device links straight with your own devices and your friends\' when the relay server can\'t carry something, and checks what the relay says against what they say. Only those devices are told where this one is, and they learn its network address.');
+    expect(directOffWords, 'Switched on, this device links straight with your own devices and your friends\' when the relay server can\'t carry something, and checks what the relay says against what they say; a call can go straight to a friend\'s device too. Only those devices are told where this one is, and they learn its network address. Switched off, everything goes through the relay server, calls included, and nobody in a call learns it.');
     expect(directHelperWords, 'A link helper is a server that helps two devices find each other and passes their sealed packets along where no straight path can be made. It sees which devices link and how much they send, never who they are or what is said.');
     // A relay that names no link helper: what that costs, and no helper made up in its place.
     expect([directNoHelperLabel, directNoHelperHint(helpersOnly: false), directNoHelperHint(helpersOnly: true)], [

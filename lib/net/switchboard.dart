@@ -458,7 +458,7 @@ class Switchboard {
         var all = Handed.passed;
         for (final piece in pieces) {
           final Future<Handed> handing = links == null
-              ? c.send(peer, piece)
+              ? (c is QuietSender && envelope.nobodyWrote ? (c as QuietSender).sendQuiet(peer, piece) : c.send(peer, piece))
               : answering != null
                   ? links.sendOn(peer, answering.line, piece)
                   : links.sendLinked(peer, piece);

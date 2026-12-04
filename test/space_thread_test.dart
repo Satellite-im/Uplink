@@ -11,6 +11,7 @@ import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 import 'package:ghost_messaging/ui/space_thread.dart';
 import 'package:ghost_messaging/ui/thread_aside.dart' show ThreadAside;
+import 'package:ghost_messaging/voice/hangout.dart' show HangoutMessage, HangoutRoom;
 import 'package:ghost_messaging/voice/voice.dart' show SpaceKind;
 
 import 'support/list_harness.dart' show ListPhone, pumpScreen, settle;
@@ -53,7 +54,8 @@ void main() {
     expect(find.byType(SpaceThreadScreen), findsNothing, reason: 'no page over the chat');
     expect(find.byType(SpaceThreadPanel), findsOneWidget);
     expect(find.text('Which movie?'), findsOneWidget);
-    expect(find.text('The new one with the robots'), findsOneWidget);
+    expect(find.descendant(of: find.byType(SpaceThreadPanel), matching: find.text('The new one with the robots')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('thread-card')), matching: find.text('The new one with the robots')), findsOneWidget, reason: 'and the newest reply on its card in the chat (GMFB-135)');
     expect(find.text('Reply in thread'), findsOneWidget, reason: 'the box');
     expect(find.text('Saving you a seat'), findsOneWidget, reason: 'the chat beside it');
     final chat = tester.getRect(find.text('Saving you a seat'));
@@ -202,7 +204,9 @@ void main() {
     await settle(tester);
     expect(room.threadOf('3').map((m) => m.text), ['Door is open']);
     expect(find.descendant(of: find.byType(ThreadAside), matching: find.text('Door is open')), findsOneWidget);
-    expect(find.descendant(of: find.byType(HangoutChat), matching: find.text('Door is open')), findsNothing);
+    // In the chat only on the thread's card (GMFB-135).
+    expect(find.descendant(of: find.byType(HangoutChat), matching: find.text('Door is open')).evaluate().where((e) => find.descendant(of: find.byKey(const ValueKey('thread-card')), matching: find.byWidget(e.widget)).evaluate().isEmpty), isEmpty);
+    expect(find.descendant(of: find.byKey(const ValueKey('thread-card')), matching: find.text('Door is open')), findsOneWidget);
     expect(find.text('1 reply'), findsWidgets);
 
     // Leaving the chat takes its thread with it.
@@ -284,6 +288,64 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  // Matt, 2026-12-04: "threads are showing the first message in a thread first not the latest". A thread was drawn from
+  // its top and jumped to its end once drawn, but the list had laid out only the rows near its top and guessed the
+  // rest's height from them: the jump fell short, and the newest replies were below what was shown.
+  for (final wide in [true, false]) {
+    testWidgets('a long thread opens at its newest reply, and follows one that comes (${wide ? 'beside the chat' : 'its page on a phone'})', (tester) async {
+      final h = await SpaceHarness.load(tester);
+      addTearDown(tester.view.reset);
+      final room = _longThread(h.room(threaded: true));
+      await h.shoot(tester, HangoutChat(room: room), 'thread-long', size: wide ? SpaceHarness.computer : SpaceHarness.phone, dir: '../build/thread-shots');
+      await tester.tap(find.text('30 replies'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await h.again(tester, 'thread-long-open-${wide ? 'wide' : 'phone'}', dir: '../build/thread-shots');
+      final view = find.byType(SpaceThreadView);
+      final list = find.descendant(of: view, matching: find.byType(Scrollable)).first;
+      bool shown(String words) {
+        final f = find.descendant(of: view, matching: find.text(words));
+        if (f.evaluate().isEmpty) return false;
+        final r = tester.getRect(f), box = tester.getRect(list);
+        return r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+      }
+
+      expect(shown('Reply 29: the newest'), isTrue, reason: 'the newest reply, whole, in what is shown');
+      expect(shown('Starting the movie in 10, hop in'), isFalse, reason: 'the message it hangs from is up out of sight');
+      final pos = tester.state<ScrollableState>(list).position;
+      expect(pos.pixels, pos.minScrollExtent, reason: 'at the newest end');
+
+      // Another reply comes while the thread is at its foot: it is shown.
+      room.messages = [...room.messages, HangoutMessage(id: 't-late', from: 'c', name: 'Riley', text: 'Late reply', at: room.messages.last.at + 60000, thread: '1')];
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      room.notifyListeners();
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(shown('Late reply'), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('a thread too short to fill its list stands at the list\'s top, the message it hangs from first', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    final room = h.room(threaded: true);
+    await h.shoot(tester, HangoutChat(room: room), 'thread-short', size: SpaceHarness.computer, dir: '../build/thread-shots');
+    await tester.tap(find.text('2 replies'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await h.again(tester, 'thread-short-open', dir: '../build/thread-shots');
+    final panel = find.byType(SpaceThreadPanel);
+    final list = find.descendant(of: panel, matching: find.byType(Scrollable)).first;
+    final root = tester.getRect(find.descendant(of: panel, matching: find.text('Starting the movie in 10, hop in')));
+    final first = tester.getRect(find.descendant(of: panel, matching: find.text('Which movie?')));
+    final last = tester.getRect(find.descendant(of: panel, matching: find.text('The new one with the robots')));
+    expect(root.top - tester.getRect(list).top, lessThan(80), reason: 'at the top, not down by the box');
+    expect(root.top, lessThan(first.top));
+    expect(first.top, lessThan(last.top), reason: 'read top to bottom, oldest first');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('how long ago, shortly', () {
     final now = DateTime(2026, 11, 22, 12);
     expect(ago(now.subtract(const Duration(seconds: 20)), now), 'now');
@@ -291,4 +353,23 @@ void main() {
     expect(ago(now.subtract(const Duration(hours: 3)), now), '3h');
     expect(ago(now.subtract(const Duration(days: 2)), now), '2d');
   });
+}
+
+/// [room] with its thread made 30 replies long (GMFB-36's two and 28 more), every other one long enough to wrap.
+HangoutRoom _longThread(HangoutRoom room) {
+  final root = room.messages.firstWhere((m) => m.id == '1');
+  room.messages = [
+    for (final m in room.messages)
+      if (m.thread == null) m,
+    for (var i = 0; i < 30; i++)
+      HangoutMessage(
+        id: 'r$i',
+        from: i.isEven ? 'c' : 'a',
+        name: i.isEven ? 'Riley' : 'Maya Chen',
+        text: i == 29 ? 'Reply 29: the newest' : (i.isEven ? 'Reply $i' : 'Reply $i, which goes on for long enough that it wraps over two or three lines in the thread'),
+        at: root.at + 10000 + i * 6 * 60000,
+        thread: '1',
+      ),
+  ]..sort((a, b) => a.at.compareTo(b.at));
+  return room;
 }

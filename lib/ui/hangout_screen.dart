@@ -91,6 +91,7 @@ import '../friends/buddies.dart' show Buddies;
 import '../me/pictures.dart';
 import 'cosmetics_ui.dart' show DressedFace;
 import 'name_tags.dart' show NameTag, nameplateStyle;
+import 'message_hover_bar.dart';
 import 'mention_field.dart';
 import 'poll_card.dart';
 import 'verified_badge.dart';
@@ -1006,6 +1007,7 @@ class _HangoutChatState extends State<HangoutChat> {
       if (m.thread == null) Choice('Reply in thread', Lucide.messageSquare, () => _openThread(m, write: true)),
       if (widget.room.canEdit(m)) Choice('Edit', Lucide.penLine, () => _startEdit(m)),
       if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
+      ...pinChoice(widget.room, m),
       // Snooze one message (GMFB-36): back pinned at the top of this chat at its time.
       snoozeMessageChoice(context, chat: _snoozeKey, id: m.id, title: widget.room.channel.name, words: m.text.isEmpty ? m.what : m.text),
       ...translateChoices(context, spaceFacts(m, mine: m.from == widget.room.me)),
@@ -1210,6 +1212,8 @@ class _HangoutChatState extends State<HangoutChat> {
         final mayWrite = spaceMayWrite(room, circles: widget.circles);
         final (mineBg, mineInk) = myBubble(t, AppState.of(context));
         final chat = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // The message the owner or an admin pinned, over everything (GMFB-134).
+          _PinnedBar(room: room, onShow: _showMessage),
           // Messages back from a snooze, pinned at the top until shown (GMFB-36).
           SnoozedReminders(chat: _snoozeKey, onShow: _showMessage),
           Expanded(
@@ -1321,6 +1325,8 @@ class _HangoutChatState extends State<HangoutChat> {
                               ThreadLine(
                                 count: thread.count,
                                 who: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name,
+                                words: thread.last.text.isEmpty ? thread.last.what : thread.last.text,
+                                face: (size) => SpaceFace(room: room, id: thread.last.from, name: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name, size: size),
                                 at: DateTime.fromMillisecondsSinceEpoch(thread.last.at),
                                 indent: t.lenOf('2rem') + t.space(2) + t.space(3),
                                 // The thread open beside the chat: its line held down.
@@ -1787,6 +1793,7 @@ class _Message extends StatelessWidget {
         if (m.thread == null && !inThread) Choice('Reply in thread', Lucide.messageSquare, () => onThread != null ? onThread!() : openThread(context, room, m)),
         if (room.canEdit(m) && onEdit != null) Choice('Edit', Lucide.penLine, () => onEdit!.call()),
         if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
+        if (!inThread) ...pinChoice(room, m),
         // Snooze one message (GMFB-36): back pinned at the top of this chat at its time.
         snoozeMessageChoice(context, chat: Snoozed.space(room.channel.room), id: m.id, title: room.channel.name, words: m.text.isEmpty ? m.what : m.text),
         ...translateChoices(context, spaceFacts(m, mine: mine)),
@@ -1797,7 +1804,7 @@ class _Message extends StatelessWidget {
       ]);
     }
 
-    if (flat) return _flat(context, shown, menu, reacted, react);
+    if (flat) return _hover(context, menu, react, _flat(context, shown, menu, reacted, react));
     final maxWidth = MediaQuery.sizeOf(context).width * 0.72;
     final bubble = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
@@ -1862,7 +1869,7 @@ class _Message extends StatelessWidget {
             ReactionChips(key: ValueKey('reactions-${m.id}'), kinds: [for (final r in reacted) (emoji: r.emoji, count: r.count, mine: r.mine)], onToggle: room.mayReact ? react : null, onAdd: room.mayReact ? menu : null, who: _whoReacted(reacted)),
           ]);
 
-    return GestureDetector(
+    return _hover(context, menu, react, GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: menu,
       onSecondaryTap: menu,
@@ -1911,11 +1918,26 @@ class _Message extends StatelessWidget {
             ),
         ]),
       ),
-    );
+    ));
   }
 }
 
 extension on _Message {
+  /// [child] with the bar a computer's mouse brings up at its top corner (GMFB-127; lib/ui/message_hover_bar.dart): three
+  /// quick reactions, Reply, Reply in thread, and … for [menu].
+  Widget _hover(BuildContext context, VoidCallback menu, ValueChanged<String> react, Widget child) {
+    final m = message;
+    return MessageHoverBar(
+      onMore: menu,
+      quick: room.mayReact ? reactionChoices.take(3).toList() : const [],
+      onReact: room.mayReact ? react : null,
+      onReply: room.mayWrite ? onReply : null,
+      onEdit: room.canEdit(m) && onEdit != null ? onEdit : null,
+      onThread: m.thread == null && !inThread ? () => onThread != null ? onThread!() : openThread(context, room, m) : null,
+      child: child,
+    );
+  }
+
   /// The circle its writer wrote from, in a blend, as the blend's list names it; null elsewhere.
   BlendTag? get _tag => room.channel.blend ? shownTag(room.channel.seed, message.circle ?? room.blendTags[message.from]) : null;
 
@@ -3074,6 +3096,7 @@ class SpaceComposerState extends State<SpaceComposer> {
   /// Send: saves the message being edited, else sends the files picked with the words, else the words alone. Nothing
   /// goes while slow mode's wait is still running; the box is cleared only once the room has taken it.
   void _send() {
+    _shortcodes.finishFaces();
     final room = widget.room;
     final editing = _editing;
     if (editing != null) {
@@ -3180,6 +3203,15 @@ class SpaceComposerState extends State<SpaceComposer> {
     if (_editing != null && _query == null && !_shortcodes.open && e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
       _stopEditing();
       return KeyEventResult.handled;
+    }
+    // Up in an empty box: this person's last message here put in it to change (GMFB-137), in the chat or, in a
+    // thread's pane, their last reply in the thread.
+    if (_editing == null && _query == null && !_shortcodes.open && _picked.isEmpty && e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.arrowUp && upEditsLast(_text.text)) {
+      final last = widget.room.messages.reversed.where((m) => m.thread == widget.thread && widget.room.canEdit(m)).firstOrNull;
+      if (last != null) {
+        _startEdit(last);
+        return KeyEventResult.handled;
+      }
     }
     // The emoji list over the box has the keys while it is open: Enter there picks, it does not send.
     if (_query == null) return _shortcodes.key(e) ?? _enterKey(e);
@@ -3461,6 +3493,58 @@ class SpaceGoing extends StatelessWidget {
             onRetry: () => room.retry(message, uploads),
             onDiscard: () => room.discard(message, uploads),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pin to top or Unpin, for the owner and admins (GMFB-134): one message per space, a new pin in place of the old.
+List<Choice> pinChoice(HangoutRoom room, HangoutMessage m) => [
+      if (room.canManage && m.thread == null)
+        room.pinned == m.id ? Choice('Unpin', Lucide.pinOff, () => room.setPin('')) : Choice('Pin to top', Lucide.pin, () => room.setPin(m.id)),
+    ];
+
+/// The message pinned over a space's messages (GMFB-134; Matt: "Allow pinning a message in a space to the top of the
+/// messages container so the message stays visible and doesnt get lost in history"): who wrote it and its first line,
+/// a press bringing the message itself into sight, and for the owner and admins a way to unpin it. Nothing where none
+/// is pinned, or the message pinned isn't here (deleted, or older than this device has).
+class _PinnedBar extends StatelessWidget {
+  const _PinnedBar({required this.room, required this.onShow});
+  final HangoutRoom room;
+  final ValueChanged<String> onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final id = room.pinned;
+    final m = id == null ? null : room.messages.where((x) => x.id == id).firstOrNull;
+    if (m == null) return const SizedBox.shrink();
+    final words = m.text.isEmpty ? m.what : m.text.replaceAll('\n', ' ');
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(2), t.space(3), 0),
+      child: GlacierPressable(
+        key: const ValueKey('space-pinned'),
+        onPressed: () => onShow(m.id),
+        semanticLabel: 'Pinned message from ${m.name}: $words',
+        builder: (context, state) => Container(
+          padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(2), t.space(1), t.space(2)),
+          decoration: BoxDecoration(
+            color: t.color(state.pressed || state.hovered ? 'app-paper-3' : 'app-paper-2'),
+            borderRadius: BorderRadius.circular(t.radius('md')),
+            border: Border.all(color: t.color('app-rule'), width: t.len('glacier-hairline')),
+          ),
+          child: Row(children: [
+            AppIcon(Lucide.pin, size: 16, color: t.color('app-accent')),
+            SizedBox(width: t.space(2)),
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(m.name.isEmpty ? 'Pinned' : 'Pinned · ${m.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-accent'))),
+                Text(words.isEmpty ? 'A message' : words, key: const ValueKey('space-pinned-words'), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink'))),
+              ]),
+            ),
+            if (room.canManage) IconTap(key: const ValueKey('space-unpin'), icon: Lucide.x, label: 'Unpin', size: 16, box: t.lenOf('2rem'), onPressed: () => room.setPin('')),
+          ]),
         ),
       ),
     );

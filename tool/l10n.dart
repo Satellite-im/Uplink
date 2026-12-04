@@ -11,14 +11,14 @@ import 'dart:convert';
 import 'dart:io';
 
 /// The English the app draws through something that translates it: `Tr('…')`, `'…'.t` and `'…'.tf(`, `Choice('…'`,
-/// and what is given to the kit's words (`label:`, `title:`, `hint:`, `placeholder:`, `footer:`), each a literal with
+/// and what is given to the kit's words (`label:`, `short:`, `title:`, `hint:`, `placeholder:`, `footer:`), each a literal with
 /// nothing put into it (no `$`). A literal given to something that doesn't translate is in the file too, which costs a
 /// translation nobody sees and nothing else.
 final _patterns = [
   RegExp(r"""\bTr\(\s*('(?:[^'\\$\n]|\\.)*'|"(?:[^"\\$\n]|\\.)*")\s*[,)]"""),
   RegExp(r"""('(?:[^'\\$\n]|\\.)*'|"(?:[^"\\$\n]|\\.)*")\.tf?\b"""),
   RegExp(r"""\bChoice\(\s*('(?:[^'\\$\n]|\\.)*'|"(?:[^"\\$\n]|\\.)*")\s*,"""),
-  RegExp(r"""\b(?:label|title|hint|placeholder|footer|header|semanticLabel): ('(?:[^'\\$\n]|\\.)*'|"(?:[^"\\$\n]|\\.)*")\s*[,)\n]"""),
+  RegExp(r"""\b(?:label|short|title|hint|placeholder|footer|header|semanticLabel): ('(?:[^'\\$\n]|\\.)*'|"(?:[^"\\$\n]|\\.)*")\s*[,)\n]"""),
 ];
 
 /// What a Dart literal (with its quotes) says.

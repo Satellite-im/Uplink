@@ -79,8 +79,9 @@ class Net extends ChangeNotifier implements PeerBook {
   /// core, so each person switched it on themselves; on by default on a computer since Matt's word (2026-12-01: "ship
   /// direct on computers so more people use iroh"), and whoever switched it off stays off. A phone keeps it off until
   /// chosen: iroh keeps a link helper's connection awake with a ping every 15 seconds, which a phone's battery and data
-  /// pay for (docs/OPEN_NETWORK.md, section 2).
-  static bool get directByDefault => debugDirectByDefault ?? (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux);
+  /// pay for (docs/OPEN_NETWORK.md, section 2). On every device since GMFB-123 (Matt, 2026-12-04: Direct "on by default
+  /// on phones too", once the same switch decides whether a call may go straight to a friend's device).
+  static bool get directByDefault => debugDirectByDefault ?? true;
 
   /// Stands in for this device's kind under a test: true as a computer, false as a phone.
   @visibleForTesting
@@ -98,11 +99,22 @@ class Net extends ChangeNotifier implements PeerBook {
 
   /// Whether Direct is switched on: the person's choice ([directName]), or where they have not chosen,
   /// [directByDefault]. Never in a build that offers no Direct.
-  bool get directOn {
-    if (p2pNode == null) return false;
+  bool get directOn => p2pNode != null && directChosen;
+
+  /// Whether the person lets this device link straight with friends' devices at all: Direct's choice ([directName]), or
+  /// [directByDefault], whether or not this build carries the core. A call follows it as well (GMFB-123, tintin: "check
+  /// if you can get other user's info (username, ip address…)"; Matt: "Same setting as direct"): a connection in a call
+  /// goes straight to a friend's device only while this is on and "Only through link helpers" is off ([callDirectWith]);
+  /// to anyone else, or with it off, through the relay's TURN server alone, so nobody in the call learns this device's
+  /// network address.
+  bool get directChosen {
     final chosen = _app?.choice(directName, '') ?? '';
     return chosen == 'on' || (chosen != 'off' && directByDefault);
   }
+
+  /// Whether a call's connection to the install [id] may go straight, not through the relay alone ([directChosen]):
+  /// [isFriend] says whether that install is a friend's.
+  bool callDirectWith(String id, {required bool Function(String id) isFriend}) => directChosen && !helpersOnly && isFriend(id);
 
   /// The relay server the app is given: ours. Anyone can run their own (relay/README.md) and put its address here.
   static const defaultHub = 'wss://gogho.st/hub';
@@ -168,8 +180,9 @@ class Net extends ChangeNotifier implements PeerBook {
   NetSigner? _signer;
   String? _device;
 
-  /// Switching Direct on and off, one change after another ([setDirect]).
-  Future<void> _directTurn = Future.value();
+  /// Switching Direct on and off, one change after another ([setDirect]); null where none is under way. Made as the
+  /// first change is asked for, not as the app first touches [instance]: a future goes on in the zone it was made in.
+  Future<void>? _directTurn;
 
   /// Goes up whenever what Settings › Routes shows of the direct route changes: the devices known, the links, the
   /// link helpers, what the ledger's comparisons found. Apart from the routes' own changes, which friends' unanswered
@@ -800,14 +813,16 @@ class Net extends ChangeNotifier implements PeerBook {
   /// out, so nothing of the direct network runs or is heard until Direct is switched on again. One change at a time,
   /// in the order asked; before the routes are set up, the choice alone, which they read.
   Future<void> setDirect(bool on) {
-    final turn = _directTurn.then((_) => _setDirect(on));
+    final turn = (_directTurn ?? Future<void>.value()).then((_) => _setDirect(on));
     _directTurn = turn.catchError((Object _) {});
     return turn;
   }
 
   Future<void> _setDirect(bool on) async {
-    if (p2pNode == null) return;
+    // Kept in a build with no core too, where it says only whether a call may go straight to a friend (GMFB-123:
+    // Settings › Voice and video's "Straight to friends" on the iPhone and in a browser).
     _app?.set(directName, on ? 'on' : 'off');
+    if (p2pNode == null) return notifyListeners();
     final board = _board, me = id, signer = _signer, device = _device, app = _app;
     if (board == null || me == null || signer == null || device == null || app == null) return notifyListeners();
     if (on) {
@@ -1097,7 +1112,7 @@ class Net extends ChangeNotifier implements PeerBook {
     if (node != null) letP2pNodeGo(node);
     // A switch of Direct still under way belongs to the routes as they were (it sees they are gone): the next routes'
     // switching waits on none of it.
-    _directTurn = Future.value();
+    _directTurn = null;
     directProblem = null;
   }
 

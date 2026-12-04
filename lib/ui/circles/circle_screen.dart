@@ -261,6 +261,11 @@ CircleView circleView(BuildContext context, Circle c, {required VoidCallback onB
       HangoutChat.threadAsked.value = (seed: s.channel.seed, root: th.id);
       pressCircleSpace(context, s, wide: wide);
     },
+    // Arranged where it is drawn, with a mouse (GMFB-139): each change a new manifest, as the Arrange page's.
+    onPlaceSpace: canEdit ? (seed, grouping, {before}) => unawaited(circles.placeSpace(circles.bySeed(c.seed) ?? c, seed, grouping, before: before)) : null,
+    onMoveGrouping: canEdit ? (name, index) => unawaited(circles.moveGrouping(circles.bySeed(c.seed) ?? c, name, index)) : null,
+    onGroupingMenu: canEdit ? (name) => showCircleGroupingMenu(context, c, name) : null,
+    onListMenu: canEdit ? () => showCircleListMenu(context, c) : null,
     onNewSpace: ({String? section}) => canEdit ? openCircleNewSpace(context, c, section: section) : null,
     onSettings: () => openCircleSettings(context, c),
     onInvite: () => circles.can(c, CirclePerm.invite) ? showCircleInvite(context, c) : toast(context, 'Your role in ${c.name} can\'t invite people.'),
@@ -294,7 +299,39 @@ void showCircleMenu(BuildContext context, Circle c) {
   ]);
 }
 
-/// A space's menu in a circle: open, and for whoever may change the circle, its settings, rename, heading, kind,
+/// The circle's list pressed with the other button where there is no space (GMFB-139, Matt: "have a right click menu
+/// on the sidebar in circles to be able to create headings"): a new space, or a new grouping to drag spaces into.
+void showCircleListMenu(BuildContext context, Circle c) {
+  showChoices(context, title: c.name, choices: [
+    Choice('New space', Lucide.plus, () => openCircleNewSpace(context, c)),
+    Choice('New grouping', Lucide.listTree, () => askNewCircleGrouping(context, c), hint: 'Drag spaces under it'),
+  ]);
+}
+
+/// Asks the new grouping's name, and adds it to [c] at the end of its list.
+void askNewCircleGrouping(BuildContext context, Circle c) => askCircleWords(context, title: 'New grouping', then: (name) async {
+      if (name.trim().isEmpty) return;
+      final circles = Circles.instance;
+      final have = circles.bySeed(c.seed) ?? c;
+      if (have.groupings.contains(name.trim())) {
+        toast(context, 'There\'s a grouping called $name already.');
+        return;
+      }
+      await circles.addGrouping(have, name);
+    });
+
+/// A grouping's menu in a circle's list (GMFB-139): a new space in it, rename it, or take it out, its spaces staying.
+void showCircleGroupingMenu(BuildContext context, Circle c, String name) {
+  final circles = Circles.instance;
+  showChoices(context, title: name, choices: [
+    Choice('New space in $name', Lucide.plus, () => openCircleNewSpace(context, c, section: name)),
+    Choice('New grouping', Lucide.listTree, () => askNewCircleGrouping(context, c)),
+    Choice('Rename grouping', Lucide.pencil, () => askCircleWords(context, title: 'Rename $name', initial: name, then: (to) => circles.renameGrouping(circles.bySeed(c.seed) ?? c, name, to))),
+    Choice('Remove grouping', Lucide.trash2, () => circles.removeGrouping(circles.bySeed(c.seed) ?? c, name), hint: 'Its spaces stay, under no grouping', danger: true),
+  ]);
+}
+
+/// A space's menu in a circle: open, and for whoever may change the circle, its settings, rename, grouping, kind,
 /// arrange and delete.
 void showCircleSpaceMenu(BuildContext context, Circle c, CircleSpaceView s) {
   final circles = Circles.instance;
@@ -302,6 +339,8 @@ void showCircleSpaceMenu(BuildContext context, Circle c, CircleSpaceView s) {
   final host = s.space.blendHost;
   showChoices(context, title: '${s.name} · ${s.blend ? 'Blend' : spaceKindTitle(s.kind)}', choices: [
     Choice('Open', spaceKindIcon(s.kind), () => openCircleSpace(context, s.channel)),
+    // This space alone read, where the circle's menu reads them all (GMFB-140).
+    Choice('Mark as read', Lucide.checkCheck, () => Voice.instance.markRead(s.channel)),
     // Its own settings page (Matt, 2026-12-01: "add a small settings page available for each kind of space make it
     // accessable via the press and hold / right click menu"): Admins only, to make a call private, is there.
     if (canEdit && (!s.space.isBlend || host != null))
@@ -327,7 +366,7 @@ void showCircleSpaceMenu(BuildContext context, Circle c, CircleSpaceView s) {
           : Choice('Leave the blend', Lucide.logOut, () => confirmLeaveBlend(context, circles.bySeed(c.seed) ?? c, s.name, s.seed), danger: true),
     if (canEdit) ...[
       Choice('Rename', Lucide.pencil, () => askCircleWords(context, title: 'Rename ${s.name}', initial: s.name, then: (name) => circles.updateSpace(c, s.seed, name: name))),
-      Choice('Heading', Lucide.listTree, () => askCircleWords(context, title: 'Heading for ${s.name}', initial: s.section ?? '', hint: 'Spaces with the same heading are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty))),
+      Choice('Grouping', Lucide.listTree, () => askCircleWords(context, title: 'Grouping for ${s.name}', initial: s.section ?? '', hint: 'Spaces in the same grouping are listed together. Leave it empty for none.', then: (h) => circles.updateSpace(c, s.seed, section: h.isEmpty ? null : h, clearSection: h.isEmpty))),
       for (final k in spaceKindsOffered)
         if (k != s.kind) Choice('Make it ${spaceKindTitle(k).toLowerCase()}', spaceKindIcon(k), () => circles.updateSpace(c, s.seed, kind: k), hint: spaceKindBlurb(k)),
       Choice('Arrange spaces', Lucide.gripVertical, () => push<void>(context, (_) => ArrangeCircleSpacesScreen(seed: c.seed))),

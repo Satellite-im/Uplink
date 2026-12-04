@@ -1,0 +1,75 @@
+UPLINK
+
+NEW IN UPLINK
+Send crypto as easily as a text.
+
+You can now send and request crypto right in an Uplink chat, using the wallet you already have. No copying addresses back and forth, no switching apps, and Uplink never touches your keys.
+
+
+HOW IT WORKS
+Pay a friend in three taps.
+
+1. Connect your wallet
+Add the Wallet plugin and connect Phantom, MetaMask, Rainbow or any wallet that speaks WalletConnect.
+
+2. Ask or send
+Ask a friend for their address, or ask for an amount. It shows up as a card in the chat.
+
+3. Approve it in your wallet
+Your wallet shows the transfer and only sends it once you approve. Your friend pays an ask with a press.
+
+Adding a plugin: https://satellite.im/docs/plugins/
+
+
+WHAT YOU CAN SEND
+* SOL and USDC on Solana
+* ETH and USDC on Ethereum
+* ETH and USDC on Base
+* MON and USDC on Monad
+
+
+NON-CUSTODIAL
+Your keys stay yours.
+* Uplink never holds your keys or your coins
+* Every payment is checked on chain before it shows as paid
+* The chat around it is encrypted end to end. The transfer itself is on chain, like any other
+
+
+COMMUNITY RELAYS
+Run a relay, get paid for it.
+
+Run an Uplink relay on your own server and it earns Stardust, our in-app currency: 20 a day for staying up, plus more for the traffic it carries, up to 200 a day. Relays only pass along encrypted messages. They can see which devices talk, not what they say.
+
+* One small open source program, with Docker Compose or systemd
+* Claim it in Settings > Routes > Relay server
+* Paid each morning for the day before
+
+Run your own relay: https://satellite.im/docs/self-hosting/
+
+
+ALSO NEW: DEAL ROOMS
+Share a data room as a link that opens in any browser, encrypted end to end.
+View our example data room: https://gogho.st/d/#9b2e599f0d7a52d31e63f130eef27bf7.M5_DhAGfCLiK1YHY9lleyuNvrN0yW821diYY9IsvjnY
+
+
+WANT ANOTHER CHAIN OR WALLET?
+Reply to this email and tell us what you'd use. We read every one.
+
+
+GET UPLINK
+Free, on your Android phone and your Mac, PC or Linux computer. Or open it in a browser, with nothing to install.
+
+Download: https://satellite.im/#get
+Open in browser: https://satellite.im/app/
+
+Uplink is in alpha: it's released often and things still change. Join the alpha testers and tell us what breaks: https://satellite.im/docs/alpha/
+
+
+satellite.im: https://satellite.im/
+Docs and help: https://satellite.im/docs/
+Source on GitHub: https://github.com/Satellite-im/Uplink
+
+You're getting this because you asked to hear what's next for Uplink.
+Unsubscribe: {{UnsubscribeURL}}
+
+{{SenderInfo}}

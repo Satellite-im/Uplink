@@ -64,6 +64,9 @@ void main() {
     expect(bubble.top, greaterThan(market.bottom - 1));
     expect(bubble.bottom, lessThan(settings.top + 1));
     expect(_key('profile-bubble-mode-online'), findsOneWidget);
+    // Half as big again as it was (Matt, 2026-12-04: "make the activity indicators twice as big", then "they are too
+    // big now, go somewhere in between").
+    expect(tester.getSize(_key('profile-bubble-mode-online')).width, greaterThanOrEqualTo(21));
     // No card until it is pressed.
     expect(_key('profile-peek-name'), findsNothing);
   });

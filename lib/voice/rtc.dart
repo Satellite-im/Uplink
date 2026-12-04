@@ -4,6 +4,7 @@ import '../app_seen.dart';
 import '../platform_info.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'call_sound.dart';
@@ -20,7 +21,13 @@ import 'voice_settings.dart';
 /// Each connection carries one sound and one picture both ways from its start; turning video on or off
 /// puts the camera's picture in or takes it out, with nothing to work out again between the two.
 class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMedia, LinkedMedia, CameraMedia, SoundMedia, PlacedMedia, PictureMedia {
-  RtcMedia({this.relay, this.settings = const VoiceSettings(), this.light = false});
+  RtcMedia({this.relay, this.settings = const VoiceSettings(), this.light = false, this.keepsMicMuted = _never});
+
+  static bool _never() => false;
+
+  /// Whether a muted microphone is kept open on a Mac, where it is otherwise let go of ([micLetGoAfter]): push to
+  /// talk's key is held and let go of too often for the Mac's sound to be started again each time (lib/keys.dart).
+  final bool Function() keepsMicMuted;
 
   /// Settings' microphone test, made light where the native half can say how loud the microphone is (the Mac's,
   /// VoiceFx.level): the microphone is started by itself, off the main thread, and no meter is made, unless the test
@@ -677,14 +684,28 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     }
   }
 
-  /// The id the system's own device has in [there], where choosing it by id is how to go back to it: the Mac lists it
-  /// as "default" (the one that follows System Settings); Windows' and Linux's WebRTC open the first listed when
-  /// asked for none, so going back is choosing that one. Empty where there is nothing to choose.
-  static String _systemOwn(List<MediaDeviceInfo> there) {
+  /// The id the system's own device has in [there] (of [kind], `audioinput` or `audiooutput`), where choosing it by id
+  /// is how to go back to it. The Mac lists it as "default" (the one that follows System Settings). Windows' WebRTC
+  /// opens a device by its place in the list, which is Windows' order and not Windows' choice, so the first listed
+  /// could be a paired Bluetooth headset's microphone, putting the headset in its call mode, while Windows' default was
+  /// another (Matt, 2026-12-04, of Spotify in a call: "it makes the audio quieter still it's also lower quality"): it
+  /// is the one Windows uses for talking to people, asked of the app's own half ([SoundDevices.defaults]), and the
+  /// first listed only where Windows cannot say. Linux's WebRTC opens the first listed when asked for none, so going
+  /// back is choosing that one. Empty where there is nothing to choose.
+  static Future<String> _systemOwn(List<MediaDeviceInfo> there, String kind) async {
     switch (_os) {
       case 'macos':
         return there.any((d) => d.deviceId == 'default') ? 'default' : '';
       case 'windows':
+        try {
+          final own = await sound.defaults();
+          final id = kind == 'audioinput' ? own.input : own.output;
+          if (id.isNotEmpty && there.any((d) => d.deviceId == id)) return id;
+        } catch (e) {
+          // A build from before the app's half could say (MissingPluginException), or Windows not answering.
+          debugPrint('rtc: Windows\' own $kind not known: $e');
+        }
+        return there.firstOrNull?.deviceId ?? '';
       case 'linux':
         return there.firstOrNull?.deviceId ?? '';
       default:
@@ -697,7 +718,9 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   static bool _androidChose = false;
 
   /// Works out the microphone from the settings and the devices there are now, and tells WebRTC: the one chosen, else
-  /// (not connected, or none chosen) the system's own. Returns its id, empty for the system's own.
+  /// (not connected, or none chosen) the system's own. Returns the id the microphone's track is to ask for
+  /// ([_audioAsked]): the one chosen, empty for the system's own; on Windows the system's own by its id too, as
+  /// flutter_webrtc opens the first listed for a track that asks for none there, whatever WebRTC was told before.
   Future<String> _useInput() async {
     final there = await devices('audioinput');
     final c = DeviceChoice.resolve(settings.input, settings.inputName, there);
@@ -705,7 +728,7 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     _input = c.id;
     var pick = c.id;
     if (pick.isEmpty) {
-      pick = _systemOwn(there);
+      pick = await _systemOwn(there, 'audioinput');
       if (_os == 'android' && _androidChose) pick = there.where((d) => d.deviceId.startsWith('microphone-')).firstOrNull?.deviceId ?? '';
     }
     // The phones' and the computers' WebRTC hold one microphone for every track: chosen there, not only asked for by
@@ -719,7 +742,7 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
         debugPrint('rtc: microphone $pick not chosen: $e');
       }
     }
-    return _input;
+    return _os == 'windows' ? pick : _input;
   }
 
   /// The same for the speaker: the one chosen, else the system's own. On a phone the system's own is the loudspeaker.
@@ -739,8 +762,9 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
       await sound.speakerphone(true).catchError((_) {});
       return _output;
     }
-    final pick = c.id.isNotEmpty ? c.id : _systemOwn(there);
-    // Windows and Linux open the first listed for the system's own, whichever Windows itself plays to.
+    final pick = c.id.isNotEmpty ? c.id : await _systemOwn(there, 'audiooutput');
+    // What is played beside WebRTC goes where it plays: for the system's own, Windows' speaker for talking to people,
+    // Linux's first listed.
     if (_sourceIds) speaker.value = pick;
     if (pick.isNotEmpty && _os != 'web') {
       try {
@@ -792,6 +816,13 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
 
   @override
   Future<void> start() async {
+    // A call that ended without telling WebRTC's Mac sound back from letting go of a muted microphone (micLetGoAfter).
+    _keepMic();
+    // WebRTC's sound made first on a computer (SoundDevices.ready), so that what VoiceFx.apply tells the Mac's reaches
+    // it: until it is made there is nothing to tell (macos/Runner/VoiceFx.swift answers 0), and in the first call after
+    // the app opened, Apple's voice processing, which turns other apps down (lib/voice/ducking.dart), was still allowed
+    // as the microphone opened.
+    await sound.ready();
     // The native processing first: what it can run decides whether WebRTC's own noise suppression is asked for.
     await VoiceFx.apply(settings);
     // The devices first: the chosen microphone is opened, or the system's own where it is not connected.
@@ -835,6 +866,8 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
 
   @override
   Future<void> stop() async {
+    _letGoTimer?.cancel();
+    _letGoTimer = null;
     if (_on) {
       _on = false;
       AppSeen.now.removeListener(_seenChanged);
@@ -879,12 +912,73 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     _screen = null;
     _screenHeight = null;
     localScreen.value = null;
+    // A microphone let go of while muted (micLetGoAfter): WebRTC's sound told back to its own way once the call's
+    // microphone is closed, so that it is not opened again for the moment the call takes to end.
+    _keepMic();
   }
 
   @override
   set muted(bool on) {
     for (final t in _mic?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
       t.enabled = !on;
+    }
+    _holdMic(on);
+  }
+
+  /// How long a Mac's microphone stays open once muted before it is let go of (Matt, 2026-12-04: "When I listen to
+  /// spotify while in a voice call on uplink on mac and windows it makes the audio quieter still it's also lower
+  /// quality"). A Bluetooth headset whose microphone is open plays everything, Spotify too, as a phone call: one
+  /// channel, 16 or 24 kHz, and quieter (Apple, support.apple.com/102217), and a Mac's sound held the microphone open for
+  /// the whole call, muted or not: WebRTC's Mac sound mutes in Apple's voice processing, which since GMFB-117 is not used
+  /// unless "Lower other sounds in calls" is on, so muted changed nothing the headset could tell. Let go of, the
+  /// headset goes back to music quality and the Mac's microphone light goes out; Windows' WebRTC already stops
+  /// recording when muted. Not at once: a microphone opened again costs the call a moment's silence, and a headset
+  /// about a second to change back, which would lose the first words of every quick unmute.
+  static const micLetGoAfter = Duration(seconds: 5);
+  Timer? _letGoTimer;
+
+  /// Whether WebRTC's Mac sound has been told to let go of the microphone while muted. Its sound is one for the whole
+  /// app, so this is kept for the app too: a call ended before being told back leaves the next one to tell it.
+  static bool _letGo = false;
+
+  /// What tells WebRTC's Mac sound how to mute; tests write it down instead.
+  @visibleForTesting
+  static Future<void> Function(MicrophoneMuteMode mode) muteMode = Helper.setMicrophoneMuteMode;
+
+  /// On a Mac: muted for [micLetGoAfter], the microphone is let go of until unmuted. WebRTC's own mute is kept for
+  /// that; what it does is changed, from Apple's voice processing muting it (which is all a muted microphone does with
+  /// voice processing off) to the sound engine started again without the microphone, and back once unmuted. Push to
+  /// talk's key is pressed and let go of too often for that ([keepsMicMuted]).
+  void _holdMic(bool muted) {
+    if (_os != 'macos') return;
+    if (!muted) {
+      _letGoTimer?.cancel();
+      _letGoTimer = null;
+      _keepMic();
+      return;
+    }
+    // Muted again while waiting (deafened, say), or already let go of: as it was.
+    if (_letGoTimer != null || _letGo || keepsMicMuted()) return;
+    _letGoTimer = Timer(micLetGoAfter, () {
+      _letGoTimer = null;
+      if (_mic == null || keepsMicMuted()) return;
+      _letGo = true;
+      unawaited(_tellMuteMode(MicrophoneMuteMode.restartEngine));
+    });
+  }
+
+  /// WebRTC's Mac sound back to muting in voice processing, its own way, the microphone open again if unmuted.
+  static void _keepMic() {
+    if (!_letGo) return;
+    _letGo = false;
+    unawaited(_tellMuteMode(MicrophoneMuteMode.voiceProcessing));
+  }
+
+  static Future<void> _tellMuteMode(MicrophoneMuteMode mode) async {
+    try {
+      await muteMode(mode);
+    } catch (e) {
+      debugPrint('rtc: microphone mute mode ${mode.name} not set: $e');
     }
   }
 
@@ -1627,4 +1721,19 @@ class SoundDevices {
   }
 
   Future<void> speakerphone(bool on) => Helper.setSpeakerphoneOn(on);
+
+  static const _defaults = MethodChannel('ghost/default_devices');
+
+  /// Windows' own default microphone and speaker for talking to people (its communications ones, else its defaults for
+  /// everything else), each by Windows' own id for it, which is flutter_webrtc's id for it there
+  /// (windows/runner/default_devices.cpp). Empty for one there is none of. Asked on Windows alone; throws where the app
+  /// cannot answer (a build from before it could: MissingPluginException).
+  Future<({String input, String output})> defaults() async {
+    final said = await _defaults.invokeMapMethod<String, Object?>('get') ?? const <String, Object?>{};
+    String id(String key) => switch (said[key]) {
+          final String s => s,
+          _ => '',
+        };
+    return (input: id('input'), output: id('output'));
+  }
 }

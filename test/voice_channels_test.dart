@@ -692,6 +692,48 @@ void main() {
     await sam.leave();
   });
 
+  // GMFB-123 (tintin: "check if you can get other user's info (username, ip address…)… if ip address can be stolen that
+  // would be really bad"; Matt: the Direct switch decides for calls too, and only a friend's device may be reached
+  // straight). To one it may not go straight to, every connection is through the relay alone: the first, the one
+  // started over, and the answer to an offer made every way, so its network address is never among the candidates.
+  test('a call never goes straight to one who is not a friend: through the relay alone, every try, either side', () async {
+    final hub = _Hub();
+    final c = VoiceChannel.make('Lounge');
+    final mayaMedia = _Fallback(), samMedia = _Fallback();
+    // Maya goes straight to nobody (Sam is not her friend, or her Direct is off); Sam would go straight to Maya.
+    final maya = VoiceSession(channel: c, route: _Route(hub, 'maya-id'), media: mayaMedia, name: 'Maya', directWith: (_) => false);
+    final sam = VoiceSession(channel: c, route: _Route(hub, 'sam-id'), media: samMedia, name: 'Sam', directWith: (id) => id == 'maya-id');
+    expect([maya.mayGoDirect('sam-id'), sam.mayGoDirect('maya-id'), sam.mayGoDirect('zoe-id')], [false, true, false]);
+    await maya.join();
+    await sam.join();
+    await _settle();
+    expect(mayaMedia.relayOnlyOf['sam-id'], isTrue);
+
+    // Sam offered, and starts over every way when it fails: Maya still answers through the relay alone.
+    samMedia.fail['maya-id']!();
+    await _settle();
+    expect(samMedia.relayOnlyOf['maya-id'], isFalse, reason: 'Sam may go straight to Maya');
+    expect(mayaMedia.log, containsAllInOrder(['closed sam-id', 'made sam-id (relay only)']), reason: 'Maya\'s answer is through the relay alone');
+    expect(mayaMedia.relayOnlyOf['sam-id'], isTrue);
+    await maya.leave();
+    await sam.leave();
+
+    // Maya offering, and hers failing: nothing to start over with but the relay, so it is left as it is.
+    final zoeMedia = _Fallback(), annMedia = _Fallback();
+    final zoe = VoiceSession(channel: c, route: _Route(hub, 'zoe-id'), media: zoeMedia, name: 'Zoe');
+    final ann = VoiceSession(channel: c, route: _Route(hub, 'ann-id'), media: annMedia, name: 'Ann', directWith: (_) => false);
+    await zoe.join();
+    await ann.join();
+    await _settle();
+    expect(annMedia.log, contains('made zoe-id (relay only)'));
+    annMedia.log.clear();
+    annMedia.fail['zoe-id']!();
+    await _settle();
+    expect(annMedia.log, isNot(contains('made zoe-id')), reason: 'never every way to Zoe');
+    await zoe.leave();
+    await ann.leave();
+  });
+
   test('with no relay handed out, a failed connection is left as it was', () async {
     final hub = _Hub();
     final c = VoiceChannel.make('Lounge');

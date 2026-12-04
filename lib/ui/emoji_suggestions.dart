@@ -4,6 +4,7 @@ import 'package:glacier/glacier.dart';
 import '../app_state.dart';
 import '../emoji_data.dart';
 import '../emoji_shortcodes.dart';
+import '../emoticons.dart';
 import '../kit/settings_type.dart';
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'mention_field.dart' show mentionKey;
@@ -58,6 +59,21 @@ class EmojiShortcodeSuggester extends ChangeNotifier {
     if (_busy) return;
     final was = _was, now = controller.value;
     _was = now;
+    // A face typed as letters, ":D", made its emoji as the space after it is typed (GMFB-128; lib/emoticons.dart).
+    if (app?.call()?.flag(Emoticons.key, fallback: true) ?? true) {
+      final face = Emoticons.expand(was, now);
+      if (face != null) {
+        _busy = true;
+        try {
+          controller.value = face;
+        } finally {
+          _busy = false;
+        }
+        _was = controller.value;
+        _show(null, const []);
+        return;
+      }
+    }
     final s = now.selection;
     final cursor = s.isValid && s.isCollapsed ? s.baseOffset : -1;
     // The list of names is read from the app's assets the first time a colon is written before letters.
@@ -87,6 +103,21 @@ class EmojiShortcodeSuggester extends ChangeNotifier {
     if (q != _closedOn) _closedOn = null;
     final found = q == null || q == _closedOn ? const <ShortcodeMatch>[] : codes.match(q.text, recent: _recent());
     _show(found.isEmpty ? null : q, found);
+  }
+
+  /// As the message goes: a face it ends with, ":D", made its emoji (GMFB-128; lib/emoticons.dart), unless the person
+  /// switched faces off. A box's send calls it first.
+  void finishFaces() {
+    if (!(app?.call()?.flag(Emoticons.key, fallback: true) ?? true)) return;
+    final text = controller.text, out = Emoticons.finished(text);
+    if (out == text) return;
+    _busy = true;
+    try {
+      controller.value = TextEditingValue(text: out, selection: TextSelection.collapsed(offset: out.length));
+    } finally {
+      _busy = false;
+    }
+    _was = controller.value;
   }
 
   /// Sets what the list shows, telling listeners only where it changed. The chosen row goes back to the first where

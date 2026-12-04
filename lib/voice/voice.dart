@@ -568,7 +568,7 @@ class MendTimes {
 /// - What one member says is acted on in the order it was said, so a way to connect never overtakes its offer.
 /// Nothing new is said on the wire: a fresh offer is marked `a`, which every build since the relay fallback takes.
 class VoiceSession extends ChangeNotifier {
-  VoiceSession({required this.channel, required this.route, required this.media, required this.name, this.username, this.kbps = 510, this.stereo = true, this.mend = const MendTimes(), this.adminsOnly});
+  VoiceSession({required this.channel, required this.route, required this.media, required this.name, this.username, this.kbps = 510, this.stereo = true, this.mend = const MendTimes(), this.adminsOnly, this.directWith});
 
   /// What an admins-only call is joined with ([VoiceChannel.adminsOnlyBy]): its base, the owner's key, `only` and the
   /// circle's signed admin list, for the relay to check this device is one of them. Null for any other call.
@@ -579,6 +579,16 @@ class VoiceSession extends ChangeNotifier {
 
   /// How patiently connections are mended.
   final MendTimes mend;
+
+  /// Whether the connection to member [id] may go straight to their device (GMFB-123): where it says no, every
+  /// connection to them is made through the relay alone ([FallbackMedia.peerWith]'s relayOnly), first try and every
+  /// try after, so they never learn this device's network address. The app says yes for a friend's install while Direct
+  /// is on (Net.callDirectWith); null (a test, a bridge) lets every connection go every way, as before.
+  final bool Function(String id)? directWith;
+
+  /// Whether a connection to [id] may go any way but the relay alone ([directWith]): the call's own, and the shared
+  /// screen's sound and the music's, which follow it (lib/voice/screen_sound.dart, lib/voice/spotify.dart).
+  bool mayGoDirect(String id) => directWith?.call(id) ?? true;
 
   /// Opus as the settings ask (lib/voice/voice_settings.dart).
   final int kbps;
@@ -1287,7 +1297,9 @@ class VoiceSession extends ChangeNotifier {
     void cand(Map<String, dynamic> c) => _say({'t': 'ice', 'to': id, 'c': c});
     final m = media;
     late final VoicePeer made;
-    made = m is FallbackMedia ? m.peerWith(id, onCandidate: cand, onFailed: () => _failed(id, made), relayOnly: relayOnly) : media.peer(id, onCandidate: cand);
+    // Never straight to one this device may not go straight to (GMFB-123), whatever the offer asked: an answer made
+    // through the relay alone meets an offer made every way there.
+    made = m is FallbackMedia ? m.peerWith(id, onCandidate: cand, onFailed: () => _failed(id, made), relayOnly: relayOnly || !mayGoDirect(id)) : media.peer(id, onCandidate: cand);
     return _peers[id] = made;
   }
 
@@ -1306,6 +1318,8 @@ class VoiceSession extends ChangeNotifier {
     if (m is! FallbackMedia) return;
     final wasRelay = _relayed.contains(id);
     if (!wasRelay && !m.hasRelay) return;
+    // Through the relay alone it was, and through the relay alone it has to be: nothing else to try.
+    if (wasRelay && !mayGoDirect(id)) return;
     _retried.add(id);
     _peers.remove(id);
     unawaited(which.close());
@@ -1322,7 +1336,7 @@ class VoiceSession extends ChangeNotifier {
     _awaiting[id] = DateTime.now();
     again ? _awaitingAgain.add(id) : _awaitingAgain.remove(id);
     final m = media;
-    final relay = relayOnly ?? (m is FallbackMedia && m.hasRelay);
+    final relay = (relayOnly ?? (m is FallbackMedia && m.hasRelay)) || !mayGoDirect(id);
     relay ? _relayed.add(id) : _relayed.remove(id);
     final sdp = await _peerFor(id, relayOnly: relay).makeOffer();
     _say({'t': 'offer', 'to': id, 'sdp': highestOpus(sdp, kbps: kbps, stereo: stereo), 'j': _join, if (relay) 'r': 1, if (again) 'a': 1});

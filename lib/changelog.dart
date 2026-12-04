@@ -25,6 +25,22 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.12', '2026-12-04', [
+    'Edit a message: a pencil on your own message when the mouse is over it, or press Up in an empty box to change your last one. Every message has its actions at its top corner on a computer.',
+    'Circles: drag spaces and groupings into place in the list, right-click the list to make a grouping (one can stand empty), and drag the members beside a circle wider or narrower.',
+    'Menus beside the pointer: a right click on a computer opens its menu where you clicked, and a single space in a circle can be marked as read.',
+    'Pin a message: a space\'s owner or an admin can pin one message over its chat for everyone.',
+    'Thread cards: a thread under its message shows its newest reply, and opens at the newest reply.',
+    'Music activity: if you turn it on, the song you are listening to shows beside your name.',
+    'Emoticons: faces typed as letters, like :D and :P, become emoji.',
+    'Android notifications: a friend\'s message has Reply, Mark as read and Mute right in it.',
+    'Rail labels: each place in the navigation rail has its name under it.',
+    'Network address: nobody in a call learns it unless they are your friend and Direct is on; the iPhone and the browser can call friends directly too.',
+    'Bluetooth headphones: on a Mac, once you have been muted a few seconds the microphone is let go, so your headphones go back to full-quality sound.',
+    'Wallet: the connect sheet names the wallets that work with it.',
+    'Sidebar rows: the conversation under the pointer is a card with soft corners, with no lines between conversations.',
+    'Fixes: pictures pasted on Windows show; a thread\'s ping can be marked as read; game activity no longer shows wallpaper apps; a friend\'s profile change no longer reads as a new message on Android; nameplates in a circle\'s members are a name\'s size; the online dot is larger; Share feedback is darker in a dark look; a hairline under every conversation\'s header; the rail\'s icons have their edges back; in Arabic, Hebrew, Persian and Urdu the lines between panes drag the right way and sit where the panes meet.',
+  ]),
   ReleaseNotes('0.13.11', '2026-12-03', [
     'Faster downloads: a file from a Files space comes down several pieces at a time.',
     'Calls leave other apps alone: music and videos in other apps stay as loud as they were while you are in a call.',

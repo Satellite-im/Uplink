@@ -1,7 +1,7 @@
 // A picture on the clipboard, for pasting into the message field on Windows (lib/desktop/platform.dart
 // `pasteImage`; Matt, 2026-11-16: "add the ability to paste images into the chatbar on desktop"): the path of an
-// image file copied in Explorer, or a copied picture (a screenshot, an image copied from a page) written out as a
-// BMP in the temporary folder, which the app makes a PNG. Nothing where there is neither, and the field pastes words.
+// image file copied in Explorer, or a copied picture (a screenshot, an image copied from a page) written out in the
+// temporary folder: the PNG the copying app put beside it, or else its bitmap as a BMP, which the app makes a PNG. Nothing where there is neither, and the field pastes words.
 // Also Windows' Open dialog for choosing files and pictures (Pick, below).
 #include "clipboard.h"
 #include "desk_sound.h"
@@ -13,6 +13,7 @@
 #include <shobjidl.h>
 
 #include <algorithm>
+#include <cstring>
 #include <cwctype>
 #include <memory>
 #include <string>
@@ -57,6 +58,40 @@ std::string CopiedFile() {
   return found;
 }
 
+// [bytes] written to a new file of the temporary folder ending in [ending]: its path, or nothing where it failed.
+std::string WriteTemp(const wchar_t* ending, const void* head, DWORD head_size, const void* bytes, DWORD size) {
+  wchar_t folder[MAX_PATH];
+  GetTempPathW(MAX_PATH, folder);
+  std::wstring path = std::wstring(folder) + L"ghost-pasted-" + std::to_wstring(GetTickCount64()) + ending;
+  HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return {};
+  DWORD wrote = 0;
+  bool ok = (!head_size || WriteFile(file, head, head_size, &wrote, nullptr)) && WriteFile(file, bytes, size, &wrote, nullptr);
+  CloseHandle(file);
+  return ok ? Utf8(path) : std::string();
+}
+
+// A copied picture's own PNG, which a browser, the Snipping Tool, Office and most apps put on the clipboard beside the
+// bitmap (GMFB-109, tintin: "if I copy the image and paste it into chat/message box it doesn't show preview of that
+// image"): as it is, its transparency and colours kept, no bitmap made of it.
+std::string CopiedPng() {
+  for (const wchar_t* name : {L"PNG", L"image/png"}) {
+    UINT format = RegisterClipboardFormatW(name);
+    HANDLE data = format ? GetClipboardData(format) : nullptr;
+    if (!data) continue;
+    auto bytes = static_cast<const BYTE*>(GlobalLock(data));
+    if (!bytes) continue;
+    SIZE_T size = GlobalSize(data);
+    std::string out;
+    // Only what begins as a PNG does: the eight bytes every one starts with.
+    static const BYTE kSignature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    if (size > 8 && memcmp(bytes, kSignature, 8) == 0) out = WriteTemp(L".png", nullptr, 0, bytes, static_cast<DWORD>(size));
+    GlobalUnlock(data);
+    if (!out.empty()) return out;
+  }
+  return {};
+}
+
 // A copied picture, as a BMP file: the clipboard's device-independent bitmap with a file header before it.
 std::string CopiedPicture() {
   HANDLE data = GetClipboardData(CF_DIB);
@@ -69,23 +104,25 @@ std::string CopiedPicture() {
   auto info = reinterpret_cast<const BITMAPINFOHEADER*>(bits);
   DWORD colors = info->biClrUsed ? info->biClrUsed : (info->biBitCount <= 8 ? (1u << info->biBitCount) : 0);
   DWORD masks = (info->biCompression == BI_BITFIELDS && info->biSize == sizeof(BITMAPINFOHEADER)) ? 12 : 0;
+  DWORD pixels = info->biSize + masks + colors * sizeof(RGBQUAD);
   BITMAPFILEHEADER header{};
   header.bfType = 0x4D42;  // "BM"
   header.bfSize = static_cast<DWORD>(sizeof(header) + size);
-  header.bfOffBits = static_cast<DWORD>(sizeof(header) + info->biSize + masks + colors * sizeof(RGBQUAD));
-  wchar_t folder[MAX_PATH];
-  GetTempPathW(MAX_PATH, folder);
-  std::wstring path = std::wstring(folder) + L"ghost-pasted-" + std::to_wstring(GetTickCount64()) + L".bmp";
-  std::string out;
-  HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
-  if (file != INVALID_HANDLE_VALUE) {
-    DWORD wrote = 0;
-    bool ok = WriteFile(file, &header, sizeof(header), &wrote, nullptr) && WriteFile(file, bits, static_cast<DWORD>(size), &wrote, nullptr);
-    CloseHandle(file);
-    if (ok) out = Utf8(path);
-  }
+  header.bfOffBits = static_cast<DWORD>(sizeof(header) + pixels);
+  const WORD bit_count = info->biBitCount;
+  std::vector<BYTE> copy(bits, bits + size);
   GlobalUnlock(data);
-  return out;
+  // A browser's copied picture is 32 bits a pixel with every pixel's fourth byte nought: Windows calls that byte
+  // unused, but read as transparency it is a picture of nothing, the preview empty (GMFB-109). Where every one is
+  // nought, each is made whole; a picture with real transparency keeps it.
+  if (bit_count == 32 && pixels < copy.size()) {
+    bool none = true;
+    for (size_t i = pixels + 3; i < copy.size() && none; i += 4) none = copy[i] == 0;
+    if (none) {
+      for (size_t i = pixels + 3; i < copy.size(); i += 4) copy[i] = 0xFF;
+    }
+  }
+  return WriteTemp(L".bmp", &header, sizeof(header), copy.data(), static_cast<DWORD>(copy.size()));
 }
 
 // Windows' own Open dialog (lib/files/file_platform.dart `pickPaths`, lib/desktop/platform.dart `pickPictures`):
@@ -141,7 +178,8 @@ int MostOf(const flutter::EncodableValue* args, int fallback) {
 
 }  // namespace
 
-// "ghost_desktop/system" on Windows answers `pasteImage` alone: a copied file first, else a copied picture.
+// "ghost_desktop/system" on Windows answers `pasteImage`: a copied file first, else a copied picture's PNG, else its
+// bitmap.
 void RegisterClipboard(flutter::BinaryMessenger* messenger) {
   g_channel = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(messenger, "ghost_desktop/system", &flutter::StandardMethodCodec::GetInstance());
   g_channel->SetMethodCallHandler([](const flutter::MethodCall<flutter::EncodableValue>& call, std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
@@ -161,6 +199,7 @@ void RegisterClipboard(flutter::BinaryMessenger* messenger) {
     std::string path;
     if (OpenClipboard(nullptr)) {
       path = CopiedFile();
+      if (path.empty()) path = CopiedPng();
       if (path.empty()) path = CopiedPicture();
       CloseClipboard();
     }

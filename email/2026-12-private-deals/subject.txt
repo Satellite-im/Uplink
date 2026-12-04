@@ -1,1 +1,1 @@
-Uplink: private deal rooms, relays that pay, and coins in chat
+New in Uplink: deal rooms, paid relays and crypto in chat

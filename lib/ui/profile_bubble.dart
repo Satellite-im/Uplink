@@ -127,7 +127,9 @@ class _ProfileBubbleState extends State<ProfileBubble> {
                         ),
                       ),
                     ),
-                    PositionedDirectional(end: -2, bottom: -2, child: ModeMark(key: ValueKey('profile-bubble-mode-$mode'), mode: mode, size: math.max(14, ring * 0.36))),
+                    // Half as big again as it was, its middle where it was (Matt, 2026-12-04: "make the activity
+                    // indicators twice as big", then "they are too big now, go somewhere in between").
+                    PositionedDirectional(end: -2 - math.max(14, ring * 0.36) / 4, bottom: -2 - math.max(14, ring * 0.36) / 4, child: ModeMark(key: ValueKey('profile-bubble-mode-$mode'), mode: mode, size: math.max(14, ring * 0.36) * 1.5)),
                   ]),
                 );
               },
@@ -300,7 +302,8 @@ class _PeekState extends State<_Peek> {
                     decoration: BoxDecoration(color: ground, shape: BoxShape.circle),
                     child: DressedFace(size: face, cosmetics: dress, face: ProfileFace(name: name, picture: me.pictureOwn, size: face)),
                   ),
-                  PositionedDirectional(end: ringW - 2, bottom: ringW - 2, child: ModeMark(key: ValueKey('profile-peek-mark-$mode'), mode: mode, size: 22)),
+                  // Half as big again as it was, its middle where it was (Matt, 2026-12-04).
+                  PositionedDirectional(end: ringW - 7.5, bottom: ringW - 7.5, child: ModeMark(key: ValueKey('profile-peek-mark-$mode'), mode: mode, size: 33)),
                 ]),
               ),
             ]),

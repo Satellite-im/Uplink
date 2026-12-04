@@ -660,7 +660,7 @@ class Voice extends ChangeNotifier {
       if (!_listening.add(c.seed)) continue;
       // A space first listened to starts read: what was said in it before is not news.
       if (!_readAt.containsKey(c.seed)) {
-        _readAt[c.seed] = lastMessage(c)?.at ?? DateTime.now().millisecondsSinceEpoch;
+        _readAt[c.seed] = _newestAt(c) ?? DateTime.now().millisecondsSinceEpoch;
         _app?.keep('voice_read', jsonEncode(_readAt));
       }
       unawaited(hold(c).catchError((_) => null));
@@ -675,6 +675,19 @@ class Voice extends ChangeNotifier {
       if (messages[i].thread == null) return messages[i];
     }
     return null;
+  }
+
+  /// When the newest message in [c]'s chat came, a reply in one of its threads among them: what [unreadIn] counts, so
+  /// what reading the space reads up to. Read up to [lastMessage], which leaves the threads' replies out (GMFB-102), a
+  /// reply newer than the chat's own newest message stayed unread for good, and on every device, the mark they were
+  /// told being the same (Matt, 2026-12-04: "One of the pings from the threads I can't mark as read it's always showing
+  /// as unread on all devices").
+  int? _newestAt(VoiceChannel c) {
+    int? at;
+    for (final m in _messagesOf(c)) {
+      if (at == null || m.at > at) at = m.at;
+    }
+    return at;
   }
 
   /// [c]'s messages as held here: its room's while it is open, else as kept.
@@ -719,10 +732,11 @@ class Voice extends ChangeNotifier {
     return room.messages.where((m) => m.at > since && m.from != room.me && room.mentionsMe(m)).length;
   }
 
-  /// [c]'s chat is read to its newest message, and this account's other devices are told (Friends.readKind): a
-  /// space read on the phone was unread on the computer until it was opened there too.
+  /// [c]'s chat is read to its newest message, its threads' replies with it ([_newestAt]), and this account's other
+  /// devices are told (Friends.readKind): a space read on the phone was unread on the computer until it was opened
+  /// there too.
   void markRead(VoiceChannel c) {
-    final at = lastMessage(c)?.at ?? DateTime.now().millisecondsSinceEpoch;
+    final at = _newestAt(c) ?? DateTime.now().millisecondsSinceEpoch;
     if ((_readAt[c.seed] ?? 0) >= at) return;
     _readAt[c.seed] = at;
     _app?.keep('voice_read', jsonEncode(_readAt));
@@ -1132,7 +1146,12 @@ class Voice extends ChangeNotifier {
     final settings = _app == null ? const VoiceSettings() : VoiceSettings.of(_app!);
     // The relay's TURN server, as the hub handed it out with the last room joined: a call falls back on it where the
     // two devices can't reach each other directly (relay/lib/turn.dart).
-    final m = media = RtcMedia(settings: settings, relay: route is HubVoiceRoute ? () => route.hub.callRelay : null);
+    // A Mac lets go of a microphone muted a while (RtcMedia.micLetGoAfter), except under push to talk.
+    final m = media = RtcMedia(
+      settings: settings,
+      relay: route is HubVoiceRoute ? () => route.hub.callRelay : null,
+      keepsMicMuted: () => Keys.instance.pushToTalk,
+    );
     // Sharing the screen on the phone: the call's service takes on the media projection kind between the person
     // agreeing and the capture starting, as Android 14 asks (android CallService.kt; GMFB-27).
     m.screenService = (sharing) => Sms.instance.callStarted(c.name, video: session?.video ?? false, screen: sharing);
@@ -1143,7 +1162,9 @@ class Voice extends ChangeNotifier {
       m.setPeerMuted(id, true);
     }
     final name = _deskName != null ? bareName(_deskName!) : Me.instance.shownName;
-    final s = session = VoiceSession(channel: c, route: route, media: m, name: name, username: _deskName == null ? Me.instance.username : _deskUsername, kbps: settings.sendKbps, stereo: settings.sendStereo, adminsOnly: Circles.instance.adminsOnlyJoinFor(c));
+    final s = session = VoiceSession(channel: c, route: route, media: m, name: name, username: _deskName == null ? Me.instance.username : _deskUsername, kbps: settings.sendKbps, stereo: settings.sendStereo, adminsOnly: Circles.instance.adminsOnlyJoinFor(c),
+        // Straight only to a friend's install while Direct is on; to anyone else through the relay alone (GMFB-123).
+        directWith: (id) => Net.instance.callDirectWith(id, isFriend: (id) => Friends.instance.isFriend(Friends.instance.addressOf(id) ?? '')));
     // Put out by the relay: no longer one of the circle's admins.
     s.onPutOut = () {
       if (identical(session, s)) unawaited(leave());

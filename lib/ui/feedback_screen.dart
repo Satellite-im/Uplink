@@ -310,24 +310,36 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     // Closer together in the drawer, where the form shares the screen with what it was opened over.
-    final gap = SizedBox(height: widget.drawer ? t.space(3) : t.space(5));
+    final gap = widget.drawer ? t.space(3) : t.space(5);
+    // Its parts parted by a hairline across the whole form, edge to edge as the line under the drawer's head (GMFB-136,
+    // Matt: "add hairlines to seperate content"); each part in from the sides by [padding]'s.
+    List<Widget> parted(EdgeInsets padding, List<Widget> parts) => [
+          for (final (i, part) in parts.indexed) ...[
+            if (i > 0) ...[
+              SizedBox(height: gap / 2),
+              Container(key: ValueKey('feedback-rule-$i'), height: t.len('glacier-hairline'), color: t.color('app-rule')),
+              SizedBox(height: gap / 2),
+            ],
+            Padding(padding: EdgeInsets.only(left: padding.left, right: padding.right), child: part),
+          ],
+        ];
     final ink = pageText(t, t.fontSize('md'), color: t.color('app-ink'), height: 1.4);
     final name = _username;
     ListView form({required EdgeInsets padding, bool shrinkWrap = false}) => ListView(
-            padding: padding,
+            padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
             shrinkWrap: shrinkWrap,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
+            children: parted(padding, [
               PaneSection(children: [
                 SettingRow(
                   key: const ValueKey('feedback-type'),
                   icon: AppIcon(_iconOf(_type), size: 18),
+                  iconWash: _iconWash(t),
                   label: 'What is it?',
                   value: Text(_type.label),
                   onPress: _sending ? null : _chooseType,
                 ),
               ]),
-              gap,
               PaneSection(title: 'Title', children: [
                 SettingRowBox(
                   child: GlacierInput(
@@ -340,7 +352,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   ),
                 ),
               ]),
-              gap,
               PaneSection(
                 title: 'What happened?',
                 description: Text(switch (_type) {
@@ -358,7 +369,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       child: Container(
                         constraints: BoxConstraints(minHeight: t.lenOf('8rem')),
                         padding: EdgeInsets.all(t.space(3)),
-                        decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('md'))),
+                        decoration: BoxDecoration(color: _well(t), borderRadius: BorderRadius.circular(t.radius('md'))),
                         child: Stack(children: [
                           if (_text.text.isEmpty) IgnorePointer(child: Tr('Describe it here', style: ink.copyWith(color: t.color('app-ink-3')))),
                           // In a browser, named and focused as a composer's words are there (composerSemantics): a bare
@@ -394,7 +405,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   ),
                 ],
               ),
-              gap,
               PaneSection(
                 title: 'Screenshots',
                 footer: Sms.browser ? null : Text('Up to ${FeedbackReport.mostShots}.'),
@@ -411,6 +421,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     SettingRow(
                       key: const ValueKey('feedback-no-shots'),
                       icon: AppIcon(Lucide.image, size: 18),
+                      iconWash: _iconWash(t),
                       label: 'Not from a browser yet',
                       hint: const Tr('Say what you saw in words, or send screenshots from the app on your phone or computer.'),
                     )
@@ -418,6 +429,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     SettingRow(
                       key: const ValueKey('feedback-add-shot'),
                       icon: AppIcon(Lucide.imagePlus, size: 18),
+                      iconWash: _iconWash(t),
                       label: _picking ? 'Adding…' : 'Add a screenshot',
                       disabled: _sending || _picking,
                       onPress: _sending || _picking ? null : _addShot,
@@ -426,7 +438,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               // Only where there is a username to say: on by default, so a bug's finder can be thanked.
               if (name != null) ...[
-                gap,
                 PaneSection(children: [
                   SettingRow(
                     label: 'Include my username (@$name)',
@@ -443,18 +454,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   ),
                 ]),
               ],
-              gap,
               PaneSection(children: [
                 SettingRow(
                   key: const ValueKey('feedback-send'),
                   icon: AppIcon(Lucide.send, size: 18),
+                  iconWash: _iconWash(t),
                   label: _sending ? 'Sending…' : 'Send',
                   hint: Text(_sending ? 'One moment.' : (_text.text.trim().isEmpty ? 'Say what happened first.' : feedbackGoesWords(Net.instance.hubUrl))),
                   disabled: !_ready,
                   onPress: _ready ? _send : null,
                 ),
               ]),
-            ],
+            ]),
           );
     // In the drawer: the form alone on the drawer's gutter, as tall as it is (the drawer is no taller than the screen
     // and scrolls it).
@@ -474,6 +485,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     );
   }
 
+  /// Where words are written and a screenshot sits: a shade darker than the form in a dark look (GMFB-136, Matt: "A lot
+  /// of the UI elements on the share feedback modal feel a bit too bright, darken the colors on this modal"), where the
+  /// raised paper-3 stood out as the brightest thing on it; a light look as it was.
+  static Color _well(Tokens t) => t.color(t.isDark ? 'app-paper' : 'app-paper-3');
+
+  /// The tile under a row's icon: the same dark well in a dark look, where the ink at 16% was a light grey; the kit's
+  /// own in a light one.
+  static Color? _iconWash(Tokens t) => t.isDark ? _well(t) : null;
+
   /// One screenshot added, as a small square.
   Widget _thumb(Tokens t, int i, FeedbackShot s) {
     final side = t.lenOf('6rem');
@@ -486,7 +506,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(t.radius('md')),
             child: DecoratedBox(
-              decoration: BoxDecoration(color: t.color('app-paper-3')),
+              decoration: BoxDecoration(color: _well(t)),
               child: Image.memory(s.bytes, fit: BoxFit.cover, cacheWidth: 240, gaplessPlayback: true, semanticLabel: 'Screenshot ${i + 1}'),
             ),
           ),

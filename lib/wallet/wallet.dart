@@ -108,6 +108,11 @@ class WalletApp {
 
   /// The wallets offered by name on a phone. Any other is paired with the QR code or the copied link.
   static const known = [WalletApp('MetaMask', 'https://metamask.app.link'), WalletApp('Trust Wallet', 'https://link.trustwallet.com'), WalletApp('Rainbow', 'https://rnbwapp.com')];
+
+  /// Wallets named on the Wallet page as ones that connect (GMFB-129, tintin: "add option to connect to coinbase wallet,
+  /// binance, kraken, ...?"; Matt: name them in the connect sheet): each pairs over WalletConnect, by the QR code or the
+  /// copied link, as any other does. Exchange accounts are not wallets and cannot.
+  static const worksWith = ['Coinbase Wallet', 'MetaMask', 'Phantom', 'Trust Wallet', 'Binance Wallet', 'Kraken Wallet', 'OKX Wallet', 'Rainbow', 'Ledger Live'];
 }
 
 class Wallet extends ChangeNotifier {

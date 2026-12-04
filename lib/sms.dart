@@ -962,6 +962,10 @@ class Sms {
 
   /// Files shared into the app from another (their content addresses): added to a Files space the person picks.
   final sharedIn = StreamController<List<String>>.broadcast();
+
+  /// A friend by username's notification's Reply, Mark as read or Mute (android Notifier.chat, GMFB-133): what was
+  /// pressed (`reply`, `read`, `mute`), the conversation, and a reply's words. Answered by lib/standalone/overlay.dart.
+  final chatActions = StreamController<({String what, int thread, String text})>.broadcast();
   StreamSubscription<dynamic>? _sub;
 
   /// Starts hearing the native side's events, once, and passes each on by its 'type' to the stream of its kind above.
@@ -979,6 +983,7 @@ class Sms {
       if (m['type'] == 'voiceFull') voiceFull.add(null);
       if (m['type'] == 'voiceStopped') voiceStopped.add(null);
       if (m['type'] == 'netSms') netSms.add((address: m['address'] as String, bytes: m['bytes'] as Uint8List));
+      if (m['type'] == 'chatAction' && m['do'] is String && m['thread'] is num) chatActions.add((what: m['do'] as String, thread: (m['thread'] as num).toInt(), text: m['text'] is String ? m['text'] as String : ''));
       if (m['type'] == 'sharedFiles') sharedIn.add([for (final u in (m['uris'] as List? ?? const [])) u as String]);
     });
   }

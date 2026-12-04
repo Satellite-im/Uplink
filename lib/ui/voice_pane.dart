@@ -22,6 +22,7 @@ import '../voice/voice_settings.dart';
 import 'voice_screen.dart' show VolumeSlider;
 import 'common.dart';
 import '../l10n/words.dart';
+import '../net/net.dart';
 
 /// Settings › Voice and video (Matt, 2026-11-15: "voice settings to change all kinds of things like bitrates and sound
 /// input devices etc etc"): the microphone and the speaker, the sound's bit rate and stereo, what is done to the
@@ -220,6 +221,31 @@ class _VoicePaneState extends State<VoicePane> {
           ),
         ],
       ),
+      // Where this build has no Direct route to switch in Settings › Routes (the iPhone, a browser), the one part of it
+      // that still counts: whether a call may go straight to a friend's device (GMFB-123; Matt, 2026-12-04, of a
+      // call-only switch there: "Yes, add it"). Off, every call is through the relay alone.
+      if (!Net.instance.directOffered) ...[
+        gap,
+        PaneSection(
+          title: 'Calls with friends',
+          description: const Tr('On, a call can go straight to a friend\'s device where the relay can\'t connect it, and that friend learns your device\'s network address. Off, every call goes through the relay alone. Anyone who isn\'t your friend always reaches you through the relay, so they never learn it.'),
+          children: [
+            SettingRow(
+              key: const ValueKey('voice-direct-friends'),
+              icon: icon(Lucide.link2),
+              label: 'Straight to friends',
+              control: GlacierSwitch(
+                checked: Net.instance.directChosen,
+                ariaLabel: 'Straight to friends',
+                onCheckedChange: (on) async {
+                  await Net.instance.setDirect(on);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
       if (voice.session != null) ...[gap, SettingsCallout(child: const Tr('Volume, noise suppression and devices change now; the rest from the next call you join.'))],
     ]);
   }

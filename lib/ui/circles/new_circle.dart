@@ -571,10 +571,10 @@ class _NewCircleSpaceScreenState extends State<NewCircleSpaceScreen> {
             ]),
             gap,
             PaneSection(
-              title: 'Heading',
-              description: const Tr('Spaces with the same heading are listed together. Leave it empty for none.'),
+              title: 'Grouping',
+              description: const Tr('Spaces in the same grouping are listed together. Leave it empty for none.'),
               children: [
-                SettingRowBox(child: GlacierInput(controller: _section, placeholder: 'No heading'.t, ariaLabel: 'Heading', autoCapitalize: TextCapitalization.words, size: GlacierFieldSize.md)),
+                SettingRowBox(child: GlacierInput(controller: _section, placeholder: 'No grouping'.t, ariaLabel: 'Grouping', autoCapitalize: TextCapitalization.words, size: GlacierFieldSize.md)),
                 if (headings.isNotEmpty)
                   SettingRowBox(
                     child: Wrap(spacing: t.space(2), runSpacing: t.space(2), children: [
@@ -668,7 +668,7 @@ List<CirclePerson> circlePeople(Circle c) {
       roomOf.putIfAbsent(p.id, () => room);
       if (p.cosmetics.nameplate.isNotEmpty) plates.putIfAbsent(p.id, () => p.cosmetics.nameplate);
       if (p.name.isNotEmpty) names[p.id] = p.name;
-      final says = p.status.isNotEmpty ? p.status : (p.game?.name.isNotEmpty == true ? 'Playing ${p.game!.name}' : '');
+      final says = p.status.isNotEmpty ? p.status : (p.game?.name.isNotEmpty == true ? '${p.game!.music ? 'Listening to' : 'Playing'} ${p.game!.name}' : '');
       if (says.isNotEmpty) saying.putIfAbsent(p.id, () => says);
     }
     for (final msg in room.messages) {

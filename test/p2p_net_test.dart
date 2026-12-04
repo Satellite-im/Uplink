@@ -766,6 +766,25 @@ void main() {
     expect(Net.instance.p2p, isNull);
   });
 
+  // GMFB-123: a call goes straight only to a friend's install, and only while Direct is chosen and "Only through link
+  // helpers" is off; Direct's choice counts for calls in a build with no core too. On every device by default since.
+  test('a call may go straight only to a friend while Direct is on and not only through link helpers', () async {
+    bool friend(String id) => id == 'friend-id';
+    Net.debugDirectByDefault = true;
+    addTearDown(() => Net.debugDirectByDefault = false);
+    Net.p2pNode = null;
+    final app = AppState();
+    await Net.instance.start(app, carriers: [PlainCarrier('hub')]);
+    expect([Net.instance.directOn, Net.instance.directChosen], [false, true], reason: 'no core in this build, and still chosen');
+    expect([Net.instance.callDirectWith('friend-id', isFriend: friend), Net.instance.callDirectWith('stranger-id', isFriend: friend)], [true, false]);
+    await Net.instance.setHelpersOnly(true);
+    expect(Net.instance.callDirectWith('friend-id', isFriend: friend), isFalse, reason: 'only through link helpers: the relay alone in a call');
+    await Net.instance.setHelpersOnly(false);
+    app.set(Net.directName, 'off');
+    expect([Net.instance.directChosen, Net.instance.callDirectWith('friend-id', isFriend: friend)], [false, false], reason: 'Direct off: the relay alone, friends too');
+    await Net.instance.shutdown();
+  });
+
   test('switched off and on again at once, the second waits for the first: what the direct network going lets go of is never what the new one has let in', () async {
     Net.p2pNode = () => node;
     final slow = _SlowStore();

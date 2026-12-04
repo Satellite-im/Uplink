@@ -33,6 +33,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **tintin's second batch, and the day's fixes from every session** (0.13.12, 2026-12-04). GMFB 109, 115, 123, 124,
+  127–140 as tintin and Matt reported them and Matt answered each: a message's hover bar with a pencil and Up to edit
+  (lib/ui/message_hover_bar.dart, GMFB-127/137); a circle's list arranged by mouse drag, groupings that stand empty in
+  the manifest's extra 'gp' (lib/ui/circles/circle_drag.dart, lib/circles/circles.dart, GMFB-139); right-click menus at
+  the pointer (lib/ui/common.dart RightClick, showChoices, GMFB-140); one pinned message per space (GMFB-134); thread
+  cards (GMFB-135); music activity (GMFB-124); emoticons (GMFB-128); Android notification actions (GMFB-133); held
+  profile and receipt pushes no longer counted as messages (relay/lib/hub.dart, GMFB-132); a caller's address kept
+  from strangers (GMFB-123). With them, main's own: a Mac lets go of a muted microphone after five seconds
+  (lib/voice/rtc.dart), thread replies read with their space (lib/voice/channels.dart), the members aside resizable,
+  mirrored drag handles and dividers, larger presence dots, nameplate sizes in the members list, rail edges and the
+  conversation list's cards under Graphite.
 - **tintin's feedback batch, and two looks fewer** (0.13.11, 2026-12-03). GMFB 96–126 as tintin reported them and
   Matt answered each: downloads read lots of 16 × 256 KB by Range a few at a time (lib/files/files_store.dart,
   GMFB-116); a call no longer ducks other apps (macos/Runner/VoiceFx.swift, windows/runner/ducking.cpp, GMFB-117);

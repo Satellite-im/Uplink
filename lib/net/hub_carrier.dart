@@ -111,7 +111,7 @@ class RoomEvent {
 ///
 /// A packet for someone who is not connected is kept by the hub and handed over when they next are. The hub sees
 /// names and sizes, never contents. It also keeps rooms ([join]), which a voice room and a group are made on.
-class HubCarrier implements Carrier {
+class HubCarrier implements Carrier, QuietSender {
   HubCarrier({required this.url, required this.signer, Duration? retry, HubDial? dial, DateTime Function()? now})
       : _retry = retry ?? const Duration(seconds: 3),
         _dial = dial ?? dialHub,
@@ -215,6 +215,10 @@ class HubCarrier implements Carrier {
 
   /// The relay keeps admins-only rooms (relay/lib/hub.dart `ro.only`), as its hello says (`adm`).
   bool takesAdminsOnly = false;
+
+  /// The relay leaves a packet nobody wrote out of a closed app's check (relay/lib/hub.dart `toPeerQuiet`), as its
+  /// hello says (`quiet`; GMFB-132).
+  bool takesQuiet = false;
 
   /// Sends a reaction to a room this install is in, kept for whoever comes later (relay/lib/hub.dart toRoomReaction).
   void sendReaction(String room, Uint8List packet) {
@@ -552,6 +556,7 @@ class HubCarrier implements Carrier {
     if (m['hello'] is String && !_ready) {
       takesReactions = m['react'] == true;
       takesAdminsOnly = m['adm'] == true;
+      takesQuiet = m['quiet'] == true;
       relay = HubRelay.from(m['relay']);
       hosted = m['hosted'] == true;
       asksPass = m['pass'] == true;
@@ -766,12 +771,18 @@ class HubCarrier implements Carrier {
   /// Hands [packet] to the hub for [peer]: passed on where they are connected, held for them where they aren't.
   /// Fails where the hub refuses it or says nothing for eight seconds.
   @override
-  Future<Handed> send(Peer peer, Uint8List packet) {
+  Future<Handed> send(Peer peer, Uint8List packet) => _send(peer, packet, quiet: false);
+
+  /// Sent marked as nothing to read where the relay knows the mark ([takesQuiet]); as [send] where it doesn't.
+  @override
+  Future<Handed> sendQuiet(Peer peer, Uint8List packet) => _send(peer, packet, quiet: takesQuiet);
+
+  Future<Handed> _send(Peer peer, Uint8List packet, {required bool quiet}) {
     final ws = _ws;
     if (ws == null || !_ready) throw CarrierError('not connected to the relay server');
     final seq = _seq = (_seq + 1) & 0x7fffffff;
     final head = ByteData(5)
-      ..setUint8(0, 1)
+      ..setUint8(0, quiet ? 8 : 1)
       ..setUint32(1, seq);
     final done = _sent[seq] = Completer<Handed>();
     _sentTo[seq] = peer.id;

@@ -42,17 +42,17 @@
   <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview &nbsp;·&nbsp; December 2026</span></div>
   <div class="rule"></div>
   <p class="label">Overview</p>
-  <h1>How Uplink works,<br><span class="em">and what it protects.</span></h1>
-  <p class="lede" style="font-size:15px; margin-bottom:22px;">Uplink is a messenger for friends, groups and communities, with calls, shared drives, data rooms and payments. Everything between Uplink users is sealed on their own devices, and the servers that carry it can't open it. This document covers what the product does, how it is secured, and where the limits are.</p>
+  <h1>How Uplink works<br><span class="em">and how it's secured.</span></h1>
+  <p class="lede" style="font-size:15px; margin-bottom:22px;">Uplink is a messenger for friends, groups and communities, with calls, shared files, data rooms and payments built in. Everything between Uplink users is encrypted on their own devices, so the servers carrying it can't read it. This covers what the app does, how the security works, and where the gaps still are.</p>
   <img class="shot" src="img/screen-blend.jpg" alt="Three circles blended into one space" style="height:300px; object-fit:cover; object-position:top; margin-bottom:22px;">
   <div class="two">
     <div class="card box">
-      <p class="label">The product</p>
+      <p class="label">What it does</p>
       <ul class="checks">
-        <li><b style="color:#fff">Messages:</b> chats with friends, and WhatsApp, Telegram, Signal, Discord and texts in one list</li>
-        <li><b style="color:#fff">Circles:</b> groups with roles and spaces for chat, calls and files, blended up to eight at once</li>
+        <li><b style="color:#fff">Messages:</b> Uplink chats, texts, and WhatsApp, Telegram, Signal and Discord in one list</li>
+        <li><b style="color:#fff">Circles:</b> groups with roles and spaces for chat, calls and files, and up to eight can share a space</li>
         <li><b style="color:#fff">Calls:</b> voice and video, live captions, multi-track recording</li>
-        <li><b style="color:#fff">Files:</b> shared drives, a personal drive, folder sync, deal rooms</li>
+        <li><b style="color:#fff">Files:</b> shared folders, your own drive, folder sync and deal rooms</li>
         <li><b style="color:#fff">Plugins:</b> a marketplace, including the Wallet for paying in chat</li>
       </ul>
     </div>
@@ -60,10 +60,10 @@
       <p class="label">Where it runs</p>
       <ul class="checks">
         <li>Android, with texts and picture messages built in</li>
-        <li>Mac, Windows and Linux, paired with the phone or signed in on their own</li>
+        <li>Mac, Windows and Linux, paired with your phone or signed in on their own</li>
         <li>Any modern browser, with nothing to install</li>
-        <li>iOS: the App Store listing is ready</li>
-        <li>28 languages; open source app and relay</li>
+        <li>iPhone is coming soon</li>
+        <li>28 languages, and fully open source</li>
       </ul>
     </div>
   </div>
@@ -73,31 +73,31 @@
 <!-- 2. Security model -->
 <section class="page">
   <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview</span></div>
-  <p class="label">Security model</p>
-  <h2>Sealed before it leaves <span class="em">the device.</span></h2>
-  <p class="p">Every install has its own P-256 identity key. Two installs make the key they share by ECDH and HKDF-SHA256, and every packet between them is sealed with AES-256-GCM before any route sees it. The relay, a relay passing a packet on to another relay, and the direct route all carry the same sealed packets. A device signs in to a relay with its key, so no one can connect as an id they don't hold the key for.</p>
+  <p class="label">Security</p>
+  <h2>How things <span class="em">are encrypted.</span></h2>
+  <p class="p">Every install has its own P-256 identity key. Two installs work out a shared key with ECDH and HKDF-SHA256, and every message between them is encrypted with AES-256-GCM before it goes anywhere. Our relay, a relay passing it on to another relay, and the direct route all carry the same encrypted packets. Devices sign in to a relay with their key, so nobody can connect as someone else.</p>
 
   <div class="sec card box" style="padding:18px 20px;">
     <table class="t">
-      <tr><th>What</th><th>How it is sealed</th></tr>
-      <tr><td>Chats with friends</td><td>End to end, with forward secrecy: a fresh key for every packet, wrapped for each of the other account's devices under that device's daily prekey</td></tr>
-      <tr><td>An account's own devices</td><td>The same scheme, so copies of conversations between your devices are forward secret too</td></tr>
-      <tr><td>Circles and spaces</td><td>End to end, under keys every member holds. A blend of circles has a key of its own, and a new one when a circle is taken out</td></tr>
-      <tr><td>Calls</td><td>Encrypted on the devices themselves; captions are written on each speaker's own device</td></tr>
-      <tr><td>Files</td><td>A key per file, sealed in chunks with AES-256-GCM, each chunk bound to the file, its place and whether it is last</td></tr>
-      <tr><td>Computer and phone</td><td>Paired by a code; both show six digits made from the key they agreed on, so nobody can sit in the middle</td></tr>
-      <tr><td>Texts with a number</td><td>Optional: with another Uplink user, SMS can be sealed between the two phones, checked by a 30-digit safety number</td></tr>
+      <tr><th>What</th><th>How it's encrypted</th></tr>
+      <tr><td>Chats with friends</td><td>End to end with forward secrecy. Each message gets a fresh key, wrapped for each of the other person's devices using that device's daily key</td></tr>
+      <tr><td>Your own devices</td><td>The same way, so your conversations copied between your devices have forward secrecy too</td></tr>
+      <tr><td>Circles and spaces</td><td>End to end, with keys every member holds. A space shared by several circles has its own key, and gets a new one when a circle is removed</td></tr>
+      <tr><td>Calls</td><td>Encrypted on the devices themselves. Captions are written on each speaker's own device</td></tr>
+      <tr><td>Files</td><td>Each file has its own key and is encrypted in chunks with AES-256-GCM, so chunks can't be swapped, reordered or cut short</td></tr>
+      <tr><td>Computer and phone</td><td>Paired with a code. Both show the same six digits, made from the key they agreed on, so you know nobody's in the middle</td></tr>
+      <tr><td>Texts</td><td>Optional. Texts with another Uplink user can be encrypted between the two phones, checked with a 30-digit safety number</td></tr>
     </table>
   </div>
 
   <div class="two">
     <div class="card box">
       <p class="label">Forward secrecy</p>
-      <p class="p" style="margin:0;">Each device makes a new prekey every day and deletes its private half 15 days later. A packet is sealed to a one-off key that is never stored. Someone who recorded traffic and later gets the account's recovery words, backup or identity key still can't open it, and a copied device stops being able to read new messages within about a day.</p>
+      <p class="p" style="margin:0;">Each device makes a new key every day and deletes it 15 days later. Every message is encrypted to a one-time key that's never saved. So if someone records traffic and later gets an account's recovery words, backup or identity key, they still can't open it. And a copied device stops being able to read new messages within about a day.</p>
     </div>
     <div class="card box">
       <p class="label">Accounts</p>
-      <p class="p" style="margin:0;">No account is needed to use Uplink. An account, when made, is twelve BIP-39 recovery words. The words make an Ethereum-style address and the Uplink identity, so a device restored from them alone is the same account. The backup is sealed with AES-256-GCM under a key from its password.</p>
+      <p class="p" style="margin:0;">You don't need an account to use Uplink. If you make one, it's twelve recovery words, the same kind crypto wallets use. The words give you an Ethereum-style address and your Uplink identity, so restoring from them alone gets you the same account. The backup is encrypted with AES-256-GCM using your password.</p>
     </div>
   </div>
   <div class="pno"><span class="confidential">Uplink &nbsp;·&nbsp; Confidential</span><span class="confidential">2</span></div>
@@ -107,24 +107,24 @@
 <section class="page">
   <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview</span></div>
   <p class="label">Files and deal rooms</p>
-  <h2>Data rooms the server <span class="em">can't open.</span></h2>
+  <h2>Sharing files <span class="em">and data rooms.</span></h2>
   <img class="shot" src="img/screen-files.jpg" alt="A seed round's shared folder in Uplink" style="height:236px; object-fit:cover; object-position:top; margin:4px 0 16px;">
-  <p class="p">A Files space is a circle's shared folder, and every account has a drive of its own. Files go up whole, tens of gigabytes at a time, sealed on the device first. The relay keeps only sealed chunks, and the keys travel in each file's description, sealed with the space's own key.</p>
-  <p class="p">A <b>deal room</b> shares files from a space as a link anyone opens in a browser. The link carries a 32-byte key after its <code>#</code>, which browsers never send to a server. The relay knows only which sealed pieces a link may read, when it runs out, and which device made it. File names, keys and every viewer's details are sealed with the link's key.</p>
+  <p class="p">Every circle can have a shared folder, and every account has its own drive. Files can be tens of gigabytes and they're encrypted on your device before they upload. Our servers only ever store encrypted chunks. The keys travel with each file's details, which are encrypted with the space's own key.</p>
+  <p class="p">A <b>deal room</b> shares files from a folder as a link that opens in any browser. The key is in the part of the link after the <code>#</code>, which browsers never send to a server. All the relay knows is which encrypted pieces a link can read, when it expires, and which device made it. File names, keys and who viewed what are all encrypted with the link's key.</p>
   <div class="two sec">
-    <div class="card box"><p class="label">The sharer chooses</p><ul class="checks">
-      <li>How long a link stays open: a day, a week, a month, or until it is turned off</li>
-      <li>Whether viewers give their name first, drawn across every file</li>
-      <li>Whether downloads are offered</li></ul></div>
-    <div class="card box"><p class="label">The sharer sees</p><ul class="checks">
+    <div class="card box"><p class="label">You choose</p><ul class="checks">
+      <li>How long a link works: a day, a week, a month, or until you turn it off</li>
+      <li>Whether viewers have to give their name, which is then watermarked on every file</li>
+      <li>Whether people can download</li></ul></div>
+    <div class="card box"><p class="label">You see</p><ul class="checks">
       <li>Who opened which file, and when</li>
-      <li>Read on the sharer's device; the relay can't read the list</li>
+      <li>That list is only readable on your device, not by the relay</li>
       <li>Only the device that made a link can turn it off</li></ul></div>
   </div>
 
   <p class="label">Pay in chat</p>
-  <h2>Payments, <span class="em">never custodial.</span></h2>
-  <p class="p">The Wallet plugin sends and asks for coins in a conversation, through a wallet the person already has, connected by WalletConnect: MetaMask, Phantom, Rainbow and others. Uplink never holds keys or coins. The wallet shows every transfer and sends it only when the person approves. A payment in a chat is checked against the chain itself before it is shown as paid.</p>
+  <h2>Sending crypto <span class="em">in a chat.</span></h2>
+  <p class="p">The Wallet plugin lets you send and request crypto in a conversation using a wallet you already have, connected through WalletConnect: MetaMask, Phantom, Rainbow and others. Uplink never holds your keys or your coins. Your wallet shows every transfer and only sends it when you approve. Before a payment shows as paid, Uplink checks it on the chain.</p>
   <span class="chip">SOL and USDC on Solana</span><span class="chip">ETH and USDC on Ethereum and Base</span><span class="chip">MON and USDC on Monad</span>
   <div class="pno"><span class="confidential">Uplink &nbsp;·&nbsp; Confidential</span><span class="confidential">3</span></div>
 </section>
@@ -133,33 +133,33 @@
 <section class="page">
   <div class="head"><img src="img/logo.png" alt="Uplink"><span class="confidential">Product and security overview</span></div>
   <p class="label">The network</p>
-  <h2>Open relays, <span class="em">anyone can run.</span></h2>
-  <p class="p">Uplink's relay is the fast path, and the one that holds messages for someone who is away. A direct peer-to-peer route, built on iroh, is built and is being switched on as the backup that checks what a relay says. Relays can link to each other, so people on different relays reach one another. A device makes direct links only with its own devices and friends, and nothing is published to a public directory.</p>
+  <h2>The relay <span class="em">network.</span></h2>
+  <p class="p">Our relay handles delivery and holds messages for people who are offline. A direct peer-to-peer route built on iroh is done and being switched on as a backup that double-checks the relay. Relays can link up, so people on different relays can still reach each other. Your device only makes direct links with your own devices and your friends, and nothing is listed in a public directory.</p>
   <div class="two sec">
-    <div class="card box"><p class="label">Run a relay</p><ul class="checks">
-      <li>One small open-source program, with Docker Compose or systemd</li>
-      <li>A self-hosting guide in Uplink's docs</li>
-      <li>Claimed in the app, then paid in Stardust: 20 a day for staying up, more for traffic carried, up to 200 a day</li></ul></div>
-    <div class="card box"><p class="label">What a relay sees</p><ul class="checks">
+    <div class="card box"><p class="label">Running a relay</p><ul class="checks">
+      <li>One small open source program, run with Docker Compose or systemd</li>
+      <li>A self-hosting guide in our docs</li>
+      <li>Claim it in the app and get paid in Stardust: 20 a day for staying up, plus more for traffic, up to 200 a day</li></ul></div>
+    <div class="card box"><p class="label">What a relay can see</p><ul class="checks">
       <li>Which installs talk, when, and how much</li>
-      <li>Never what they say: every packet is sealed before it arrives</li>
-      <li>Traffic counted for rewards by Uplink's relay, never by content</li></ul></div>
+      <li>Never what they say, since everything arrives encrypted</li>
+      <li>Traffic is counted for rewards by size, never by what's in it</li></ul></div>
   </div>
 
-  <p class="label">The limits</p>
-  <h2>What it doesn't <span class="em">protect, yet.</span></h2>
-  <p class="p">Uplink is in alpha, and we would rather say where the edges are.</p>
+  <p class="label">The gaps</p>
+  <h2>What isn't <span class="em">covered yet.</span></h2>
+  <p class="p">Uplink is still in alpha, so here's what it doesn't protect against today, and what we're working on.</p>
   <div class="two">
-    <div class="card box"><p class="label">Not protected</p><ul class="checks no">
-      <li>History stored on a device, from someone who takes the device</li>
-      <li>Who talks to whom, and when: relays see that</li>
-      <li>Malware on a device while it is in use, or someone reading the screen</li>
-      <li>Impersonation after an identity key leaks; safety numbers are how you check</li></ul></div>
-    <div class="card box"><p class="label">In progress</p><ul class="checks no">
-      <li>Circles get a new key when someone is banned: built, being switched on</li>
-      <li>Circles' chats aren't forward secret; friends' chats are</li>
+    <div class="card box"><p class="label">Not covered</p><ul class="checks no">
+      <li>Someone who takes your device can read the history stored on it</li>
+      <li>Who talks to whom, and when: relays can see that</li>
+      <li>Malware on your device, or someone looking at your screen</li>
+      <li>Someone pretending to be you if your identity key leaks. Safety numbers are how you check</li></ul></div>
+    <div class="card box"><p class="label">Working on it</p><ul class="checks no">
+      <li>A new circle key when someone's banned: built, being switched on</li>
+      <li>Forward secrecy for circles. Chats with friends already have it</li>
       <li>The direct route checking relays: built, off by default for now</li>
-      <li>Circle invite links can't be revoked yet</li></ul></div>
+      <li>Being able to revoke circle invite links</li></ul></div>
   </div>
   <div class="pno"><span class="confidential">Uplink &nbsp;·&nbsp; Confidential &nbsp;·&nbsp; satellite.im/docs</span><span class="confidential">4</span></div>
 </section>

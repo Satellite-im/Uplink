@@ -131,7 +131,8 @@ class _TelegramCallState extends State<TelegramCall> {
           padding: EdgeInsets.only(top: media.padding.top),
           decoration: BoxDecoration(
             color: t.color('glacier-bg'),
-            border: Border(left: BorderSide(color: t.color('app-rule'))),
+            // Toward the call, whichever side that is: the left, or the right where the app is drawn right to left.
+            border: BorderDirectional(start: BorderSide(color: t.color('app-rule'))),
           ),
           child: _ChatPanel(call: call, onClose: toggleChat, bottom: media.padding.bottom),
         ),

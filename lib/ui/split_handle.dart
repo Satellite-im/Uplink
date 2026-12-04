@@ -13,7 +13,11 @@ import '../app_state.dart';
 class SplitHandle extends StatefulWidget {
   const SplitHandle({super.key, required this.onDrag, this.onDone, this.onReset, this.label = 'Resize', this.vertical = false});
 
-  /// The pointer moved this far across while held (down, for a [vertical] one).
+  /// The pointer moved this far while held, toward the end of the line of reading: to the right, and to the left where
+  /// the app is drawn right to left (Arabic, Hebrew, Persian, Urdu), since the panes change sides there. So a pane at
+  /// the start is wider by it and one at the end narrower by it, whichever way the app is drawn: pulled toward the
+  /// other pane, a pane grows. It went by right and left alone, and every line went backwards in those four languages.
+  /// For a [vertical] one, this far down.
   final ValueChanged<double> onDrag;
 
   /// A line across the page, between a pane above and one below: dragged up and down (a space's call over its chat,
@@ -53,8 +57,10 @@ class _SplitHandleState extends State<SplitHandle> {
   }
 
   void _move(double x, double delta) {
-    widget.onDrag(x - (_lastX ?? x - delta));
+    final moved = x - (_lastX ?? x - delta);
     _lastX = x;
+    // Across, the end is the left where the app is drawn right to left.
+    widget.onDrag(!widget.vertical && Directionality.of(context) == TextDirection.rtl ? -moved : moved);
   }
 
   void _end() {

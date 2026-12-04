@@ -181,4 +181,19 @@ void main() {
     await again.load();
     expect(again.chats.threads.values.single.rows.single.body, 'stays');
   });
+  // GMFB-133: a friend's notification's Mark as read and Mute (android Notifier.chat) act on the conversation kept here.
+  test('a friend\'s notification\'s Mark as read reads the conversation, and Mute mutes it', () async {
+    await calls.invokeMethod('netTextIn', {'address': '@bee', 'body': 'are you up', 'at': 9000});
+    final t = calls.chats.threadWith('@bee');
+    expect(t.unread, isTrue);
+    await calls.chatAction('read', t.id, '');
+    expect(t.unread, isFalse);
+    expect(t.muted, isFalse);
+    await calls.chatAction('mute', t.id, '');
+    expect(t.muted, isTrue);
+    // A conversation not kept here, and a reply with no words: nothing.
+    await calls.chatAction('mute', 7, '');
+    await calls.chatAction('reply', t.id, '  ');
+    expect(t.rows.where((r) => r.out), isEmpty);
+  });
 }

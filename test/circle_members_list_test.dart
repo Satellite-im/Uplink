@@ -101,6 +101,9 @@ void main() {
     expect(find.text('OFFLINE — 3'), findsOneWidget);
     expect(find.text('Playing Hades II'), findsOneWidget);
     expect(find.byKey(const ValueKey('circle-member-dot-a1')), findsOneWidget);
+    // Half as big again as it was (Matt, 2026-12-04: "make the activity indicators twice as big", then "they are too
+    // big now, go somewhere in between").
+    expect(tester.getSize(find.byKey(const ValueKey('circle-member-dot-a1'))), const Size(18, 18));
     await tester.tap(find.byKey(const ValueKey('circle-member-t2')));
     expect(pressed, ['t2']);
   });
@@ -211,6 +214,35 @@ void main() {
       expect(plate.height, lessThanOrEqualTo(CircleMemberRow.plateLine + 0.5), reason: 'the plate\'s box held to its line');
       expect(tester.getRect(find.text(says)).top, greaterThanOrEqualTo(plate.bottom - 0.5), reason: 'what they say under it');
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  // Matt, 2026-12-04: "on some nameplates they're comically large please unify them all to be small". A plate with
+  // nothing round it (brackets, a line under the name) was blown up to fill the whole line, twice a plain name's size.
+  testWidgets('a plate is only ever made smaller to fit its line, never larger than a name alone', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    final people = [
+      const CirclePerson(id: 'd', name: 'david', here: true, status: 'learning about local ai models'),
+      const CirclePerson(id: 'k', name: 'kevin', here: true, status: 'Playing wallpaper_engine', nameplate: 'brackets'),
+      const CirclePerson(id: 's', name: 'fluffyvee', here: true, status: 'Out climbing', nameplate: 'squiggle'),
+      CirclePerson(id: 'g', name: 'Matt', here: true, status: 'Chirp Music', nameplate: galaxyId(galaxyTop, GalaxyWings.prismatic, GalaxyFrame.uplink)),
+    ];
+    await h.shoot(
+      tester,
+      Align(child: SizedBox(width: 272, child: Column(mainAxisSize: MainAxisSize.min, children: [for (final p in people) CircleMemberRow(person: p, onPress: () {})]))),
+      'circle-members-plate-sizes',
+      dark: true,
+      dir: '../build/members',
+    );
+    final plain = tester.getRect(find.text('david')).height;
+    for (final id in ['k', 's']) {
+      expect(tester.getRect(find.byKey(ValueKey('circle-member-plate-$id'))).height, lessThanOrEqualTo(plain), reason: 'no taller than a name alone');
+    }
+    // A plate with nothing round it sits as close over what they say as a name alone does.
+    double gap(String name, String says) => tester.getRect(find.text(says)).top - tester.getRect(find.text(name)).bottom;
+    expect(gap('kevin', 'Playing wallpaper_engine'), lessThanOrEqualTo(gap('david', 'learning about local ai models') + 0.5));
+    expect(tester.getRect(find.byKey(const ValueKey('circle-member-plate-g'))).height, lessThanOrEqualTo(CircleMemberRow.plateLine + 0.5));
     expect(tester.takeException(), isNull);
   });
 }

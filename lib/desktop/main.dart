@@ -68,7 +68,7 @@ import '../standalone/unreadable.dart';
 import '../friends/handover.dart' show DeskHandover;
 import '../standalone/welcome.dart';
 import '../ui/account_screens.dart' show RestartScreen, SignInScreen;
-import '../ui/common.dart' show push;
+import '../ui/common.dart' show RightClick, push;
 import 'ui/link_offer.dart';
 import '../l10n/words.dart';
 
@@ -90,6 +90,8 @@ Duration? deskResizeSettle = const Duration(milliseconds: 120);
 /// `GHOST_DESK_UPDATES=off` or [updates] is false, as it is for a test.
 Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool updates = true}) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A right click remembered, so the menu it asks for opens beside the pointer (GMFB-140).
+  RightClick.watch();
   // The direct network's core, where this platform's builds carry it (the Mac's, Windows', Linux's; not an iPhone
   // paired as a computer): Direct is offered in Settings › Routes where this computer runs its own routes, and nothing
   // of the core is opened until it is switched on.

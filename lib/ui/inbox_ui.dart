@@ -49,6 +49,7 @@ import 'window_title.dart';
 import 'picture_overlay.dart';
 import 'emoji_picker.dart';
 import 'emoji_suggestions.dart';
+import 'message_hover_bar.dart';
 import 'mention_field.dart' show mentionStyle;
 import 'profile_card.dart';
 import 'composer_box.dart';
@@ -269,6 +270,22 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
         onDelete: (forEveryone) => setState(() => _poofing[m.id] = forEveryone),
       );
 
+  /// [child], [m]'s line or bubble, with the bar a computer's mouse brings up at its top corner (GMFB-127;
+  /// lib/ui/message_hover_bar.dart): three of the network's reactions, Reply, Reply in thread where the chat has
+  /// threads, and … for the menu a right click opens.
+  Widget _hover(InboxMessage m, Widget child) {
+    final sent = m.state != 'sending';
+    final threads = _n.threadsIn(widget.chatId);
+    return MessageHoverBar(
+      onMore: () => _messageMenu(m),
+      quick: _n.canReact && sent ? _n.reactionChoices.take(3).toList() : const [],
+      onReact: _n.canReact && sent ? (emoji) => _react(m, emoji) : null,
+      onReply: _n.canReply && sent && (!threads || !_n.replyIsThread) ? () => _startReply(m) : null,
+      onThread: threads && sent ? () => _openThread(_rootOf(m), write: true) : null,
+      child: child,
+    );
+  }
+
   /// Messages going in a puff, each with whether it goes for everyone; deleted once it has gone off.
   final Map<String, bool> _poofing = {};
 
@@ -396,6 +413,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                 : null;
         final page = WindowTitle(name: chat?.title ?? _n.name, child: GhostPage(
           title: chat?.title ?? _n.name,
+          rule: true,
           // Laid out as a conversation of texts' header is (lib/ui/thread.dart): the face, the name, a line under it;
           // the network's logo on the face's corner is the one difference (Matt, 2026-11-15: "Use the same header
           // layout for telegram chats that we use for normal messages only difference should be the telegram icon").
@@ -530,19 +548,21 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                         gone: _poofing.containsKey(m.id),
                         side: m.mine && !group ? AxisDirection.right : AxisDirection.left,
                         onDone: () => _n.deleteMessage(widget.chatId, m.id, forEveryone: _poofing.remove(m.id) ?? false),
-                        child: group
+                        child: _hover(m, group
                             ? InboxLine(key: ValueKey(m.id), network: _n, chatId: widget.chatId, message: m, first: newRun, myId: myId, onMenu: () => _messageMenu(m), onReact: (emoji) => _react(m, emoji), onEditedTap: () => _showOriginal(m))
                             : GestureDetector(
                         onLongPress: () => _messageMenu(m),
                         onSecondaryTap: () => _messageMenu(m),
                         child: _InboxBubble(key: ValueKey(m.id), network: _n, chatId: widget.chatId, message: m, first: firstOfRun, last: lastOfRun, mineBg: mineBg, mineInk: mineInk, onReactionsTap: () => _messageMenu(m), onEditedTap: () => _showOriginal(m)),
-                      )),
+                      ))),
                       // Its thread's line under it, where it has one: under a line's words, or at a bubble's side.
                       if (threads.lineOf(m.id) case final thread?)
                         ThreadLine(
                           key: ValueKey('thread-line-${m.id}'),
                           count: thread.count,
                           who: _nameIn(thread.last, unnamed: group ? null : chat?.title),
+                          words: thread.last.text,
+                          face: (size) => InboxFace(network: _n, id: thread.last.mine ? myId : thread.last.senderId, name: _nameIn(thread.last, unnamed: group ? null : chat?.title), mine: thread.last.mine, size: size),
                           at: thread.last.date,
                           indent: group ? t.lenOf('1.75rem') + t.space(2) + t.space(3) : 0,
                           end: !group && m.mine,
@@ -2064,6 +2084,7 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
   /// Sends what is waiting: the files with the words as their caption, else the words, as a reply where one is being
   /// written.
   Future<void> _send() async {
+    _shortcodes.finishFaces();
     final text = _text.text;
     final replying = _replying;
     if (_files.isNotEmpty) {

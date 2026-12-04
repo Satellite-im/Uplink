@@ -393,7 +393,8 @@ class _PluginsPageState extends State<PluginsPage> {
                 width: paneW,
                 decoration: BoxDecoration(
                   color: bevel ? DialupColors.of(t).chrome : t.color('app-paper'),
-                  border: Border(left: BorderSide(color: bevel ? DialupColors.of(t).dark : t.color('app-rule'), width: t.len('glacier-hairline'))),
+                  // Toward the shelves, whichever side that is: the left, or the right where the app is drawn right to left.
+                  border: BorderDirectional(start: BorderSide(color: bevel ? DialupColors.of(t).dark : t.color('app-rule'), width: t.len('glacier-hairline'))),
                 ),
                 child: ListView(
                   key: ValueKey('plugins-pane-${open.id}'),

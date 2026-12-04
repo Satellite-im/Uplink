@@ -1,0 +1,1 @@
+Connect Phantom, MetaMask or any WalletConnect wallet and send SOL, ETH or USDC right in a chat.

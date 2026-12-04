@@ -29,6 +29,16 @@ class Envelope {
   /// bytes, which a build from before passes over. Null where it offers none.
   final Map<String, dynamic>? fs;
 
+  /// Nothing anyone wrote: a friend's profile, what they're playing, a vouch, "typing", a receipt. A route that holds
+  /// packets for a closed app says so of it, so the app's check for something new while closed doesn't count it
+  /// (GMFB-132, tintin: "on android if there is a new version I get a notification that i have a new message from a
+  /// friend"; relay/lib/hub.dart toPeerQuiet). Anything not known to be so counts, as everything did.
+  bool get nobodyWrote => switch (kind) {
+        'buddy' => const {'me', 'bn', 'vo', 'ga'}.contains(body['s']),
+        'vouch' || 'home' || 'typing' || 'ack' || 'ping' => true,
+        _ => false,
+      };
+
   /// This envelope with [bundle] as its [fs], the same in every other way.
   Envelope withFs(Map<String, dynamic>? bundle) => Envelope(id: id, kind: kind, body: body, at: at, ack: ack, fs: bundle);
 

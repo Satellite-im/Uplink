@@ -87,4 +87,46 @@ void main() {
     expect(sent, ['> See you at eight\nOn my way']);
     expect(find.byKey(const ValueKey('thread-replying')), findsNothing, reason: 'gone once sent');
   });
+
+  // GMFB-137 (tintin: "edit message feature?"; Matt: "Pencil on hover + Up arrow").
+  testWidgets('Up in an empty box puts my last message in it to change, past a newer one of theirs; not with words in it', (tester) async {
+    _phone([
+      {'id': 1, 'kind': 'sms', 'address': maya.address, 'body': 'Old words of mine', 'date': 1000, 'outgoing': true, 'state': 'sent', 'read': true, 'thread': 9},
+      {'id': 2, 'kind': 'sms', 'address': maya.address, 'body': 'See you at eight', 'date': 2000, 'outgoing': true, 'state': 'sent', 'read': true, 'thread': 9},
+      {'id': 3, 'kind': 'sms', 'address': maya.address, 'body': 'Great', 'date': 3000, 'outgoing': false, 'state': 'received', 'read': true, 'thread': 9},
+    ]);
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, const ThreadScreen(thread: 9, people: [maya]), AppState());
+    await settle(tester);
+    await tester.showKeyboard(find.byType(EditableText));
+    String box() => tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+    tester.testTextInput.updateEditingValue(const TextEditingValue(text: 'half', selection: TextSelection.collapsed(offset: 4)));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(box(), 'half', reason: 'Up moves through words being written');
+
+    tester.testTextInput.updateEditingValue(const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0)));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await settle(tester);
+    expect(box(), 'See you at eight', reason: 'my newest, not her newer one');
+  });
+
+  // GMFB-138, Matt: "Missing hairline border below the chat header when talking in a conversation".
+  testWidgets('a hairline across the conversation under its header', (tester) async {
+    _phone([
+      {'id': 1, 'kind': 'sms', 'address': maya.address, 'body': 'See you at eight', 'date': 1000, 'outgoing': false, 'state': 'received', 'read': true, 'thread': 9},
+    ]);
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, const ThreadScreen(thread: 9, people: [maya]), AppState());
+    await settle(tester);
+    final rule = find.byKey(const ValueKey('page-rule'));
+    expect(rule, findsOneWidget);
+    final page = tester.getRect(find.byType(ThreadScreen));
+    expect(tester.getRect(rule).width, page.width, reason: 'across the whole page');
+    expect(tester.getRect(rule).top, lessThan(tester.getRect(find.text('See you at eight')).top), reason: 'over the messages');
+    if (autoUpdateGoldenFiles) await expectLater(find.byType(ThreadScreen), matchesGoldenFile('../build/rule/thread.png'));
+  });
 }

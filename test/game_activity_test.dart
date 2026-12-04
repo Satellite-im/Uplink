@@ -37,6 +37,20 @@ void main() {
       expect(GameSense.gameOf('/Applications/Safari.app/Contents/MacOS/Safari'), isNull);
     });
 
+    // GMFB-115 (tintin): Wallpaper Engine was said as the game being played, all day, since Steam keeps it among games.
+    test('never what a library sells that is not played: a wallpaper, a frame tool, a soundboard, a drawing program', () {
+      expect(GameSense.gameOf(r'C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe'), isNull);
+      expect(GameSense.gameOf(r'C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\bin\webwallpaper32.exe'), isNull);
+      expect(GameSense.gameOf(r'D:\SteamLibrary\steamapps\common\Lossless Scaling\LosslessScaling.exe'), isNull);
+      expect(GameSense.gameOf(r'C:\Program Files (x86)\Steam\steamapps\common\Soundpad\Soundpad.exe'), isNull);
+      expect(GameSense.gameOf(r'C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe'), isNull);
+      expect(GameSense.gameOf(r'C:\Program Files (x86)\Steam\steamapps\common\Bongo Cat\BongoCat.exe'), isNull);
+      // Unless the person calls it one.
+      expect(GameSense.gameOf(r'C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe', also: {'wallpaper64'}), 'wallpaper64');
+      // A game is still a game.
+      expect(GameSense.gameOf(r'C:\Program Files (x86)\Steam\steamapps\common\Hades II\Hades2.exe'), 'Hades II');
+    });
+
     test('by its program\'s name where it is known, and Minecraft by its own Java', () {
       expect(GameSense.gameOf('/Applications/RuneLite.app/Contents/MacOS/RuneLite'), 'Old School RuneScape');
       expect(GameSense.gameOf(r'C:\Users\sam\AppData\Local\RuneLite\RuneLite.exe'), 'Old School RuneScape');

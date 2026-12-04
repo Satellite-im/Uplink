@@ -138,6 +138,19 @@ class AppShell extends StatefulWidget {
     return dragged.clamp(260.0, most);
   }
 
+  /// The narrowest a circle's members are dragged beside the chat: a name is still read beside its face.
+  static const membersLeast = 200.0;
+
+  /// How wide a circle's members are beside the chat (CircleMembersAside): as the aside is made, or where the person
+  /// has dragged the line between them (lib/ui/split_handle.dart; Matt, 2026-12-04: "allow resizing the members list
+  /// aside like the sidebar"), from [membersLeast] to what leaves the chat 360 of the [room] the two share, the line
+  /// between them counted, so what is said is still readable beside it.
+  static double membersWidthAt(Tokens t, double room, double? dragged) {
+    if (dragged == null) return CircleMembersAside.widthOf(t);
+    final most = (room - 360.0 - 1).clamp(membersLeast, double.infinity);
+    return dragged.clamp(membersLeast, most);
+  }
+
   /// The list, or the pane, as a part of the accessibility tree of its own, in a browser. Every page in either has a
   /// barrier under it that takes out of that tree whatever was drawn before it, and with nothing between them the
   /// pane's reached the list and the list's reached the rail: neither could be found by a screen reader, or by a
@@ -204,6 +217,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   /// The list's width as dragged, kept between runs (PaneWidth 'list'); null for the width it is made with.
   double? _dragged;
+
+  /// A circle's members' width beside the chat as dragged, kept the same way (PaneWidth 'members'), one width for
+  /// every circle; null for the width the aside is made with.
+  double? _membersDragged;
 
   /// The pill, sized as Ghost.md's dock is (Matt, 2026-11-15: "Make the dock slightly larger when scrolled to the top
   /// of the page and make it get smaller when we scroll down just like ghost markdown does match the sizes"): its
@@ -1707,6 +1724,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       final membersOf = _membersOf == null ? null : Circles.instance.bySeed(_membersOf!);
       // Beside the chat on a wide window, which gives it its width; over the page's end on a phone.
       _dragged ??= PaneWidth.of(AppState.of(context), 'list');
+      _membersDragged ??= PaneWidth.of(AppState.of(context), 'members');
       // The navigation chosen (Settings › Developer): the rail is a column of its own at the window's left, the list
       // and the pane to its right; on a phone a page opened over the list covers it too.
       final style = _style;
@@ -1728,8 +1746,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       final aside = membersOf == null ? _asideNow : null;
       final asideBeside = aside != null && wide && paneRoom >= ShellAside.besideAt;
       final asideOver = aside != null && !asideBeside;
+      // The members beside the chat are as wide as they were dragged (the line between them, below); over a phone's
+      // page, as wide as they are made.
       final asideW = membersOf != null
-          ? (wide ? CircleMembersAside.widthOf(t) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86))
+          ? (wide ? AppShell.membersWidthAt(t, paneRoom, _membersDragged) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86))
           : aside == null
               ? 0.0
               : (asideBeside ? ShellAside.widthIn(paneRoom) : paneRoom);
@@ -2012,6 +2032,27 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                     onReset: () {
                       setState(() => _dragged = null);
                       PaneWidth.keep(AppState.of(context), 'list', null);
+                    },
+                  ),
+                ),
+              // The line between the chat and a circle's members beside it, dragged the same way (Matt, 2026-12-04:
+              // "allow resizing the members list aside like the sidebar"): toward the chat makes the members wider,
+              // whichever side of the window they are at (the end: the left in Arabic or Hebrew; the handle says how
+              // far it went toward the end). Not over a phone's page, where the aside is as wide as it is made.
+              if (membersOf != null && wide)
+                PositionedDirectional(
+                  key: const ValueKey('members-split'),
+                  end: asideW + 0.5 - SplitHandle.widthOf(context) / 2,
+                  top: 0,
+                  bottom: 0,
+                  width: SplitHandle.widthOf(context),
+                  child: SplitHandle(
+                    label: 'Resize the members list',
+                    onDrag: (dx) => setState(() => _membersDragged = AppShell.membersWidthAt(t, paneRoom, AppShell.membersWidthAt(t, paneRoom, _membersDragged) - dx)),
+                    onDone: () => PaneWidth.keep(AppState.of(context), 'members', _membersDragged),
+                    onReset: () {
+                      setState(() => _membersDragged = null);
+                      PaneWidth.keep(AppState.of(context), 'members', null);
                     },
                   ),
                 ),

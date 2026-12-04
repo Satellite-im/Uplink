@@ -657,6 +657,24 @@ void main() {
       await hubA.stop();
     });
 
+    // GMFB-132: what nobody wrote (a friend's profile, what they're playing) is held for a closed app as anything is,
+    // but marked so the app's look while closed doesn't count it as a message.
+    test('a profile or an activity held for someone away is not counted as something to read; a message is', () async {
+          final a = NetKeys.generate(), b = NetKeys.generate();
+          final key = NetCrypto.netKey(NetCrypto.conversationKey(a, b.public)!);
+          final hubA = HubCarrier(url: url, signer: KeysSigner(a));
+          final left = Switchboard(me: a.id, peers: Book()..all[b.id] = Peer(id: b.id, key: key), carriers: [hubA]);
+          await up(hubA);
+          expect(hubA.takesQuiet, isTrue);
+          final to = Peer(id: b.id, key: key);
+          await left.send(to, Envelope(kind: 'buddy', body: {'s': 'ga', 'ga': {'n': 'Hades', 's': 1}}));
+          await left.send(to, Envelope(kind: 'buddy', body: {'s': 'me', 'n': 'Sam'}));
+          expect([relay.hub!.heldFor(b.id), relay.hub!.toRead(b.id)], [2, 0]);
+          await left.send(to, Envelope(kind: 'text', body: {'t': 'hi'}));
+          expect([relay.hub!.heldFor(b.id), relay.hub!.toRead(b.id)], [3, 1]);
+          await hubA.stop();
+        });
+
     test('two installs find each other by name, and what one sends the other gets, sealed all the way', () async {
           final a = NetKeys.generate(), b = NetKeys.generate();
           final key = NetCrypto.netKey(NetCrypto.conversationKey(a, b.public)!);

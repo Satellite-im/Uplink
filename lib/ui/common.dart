@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -23,7 +24,7 @@ import '../l10n/words.dart';
 
 /// The page under every screen: the ground, a bar with the way back (or a big title), its actions, and the body.
 class GhostPage extends StatelessWidget implements UsagePage {
-  const GhostPage({super.key, required this.title, required this.body, this.back = true, this.actions = const [], this.titleWidget, this.footer, this.top, this.subtitle, this.onTitle, this.titleLeading, this.onBack, this.bigTitle, this.headerBackground, this.headerExtra = 0, this.headerInk, this.noBar = false});
+  const GhostPage({super.key, required this.title, required this.body, this.back = true, this.actions = const [], this.titleWidget, this.footer, this.top, this.subtitle, this.onTitle, this.titleLeading, this.onBack, this.bigTitle, this.headerBackground, this.headerExtra = 0, this.headerInk, this.noBar = false, this.rule = false});
 
   final String title;
   final Widget? titleWidget;
@@ -66,6 +67,10 @@ class GhostPage extends StatelessWidget implements UsagePage {
   /// nothing to mark read and no plugin's button; Matt, 2026-11-19: "if there is no mark as read or cleaner icons
   /// rendered at the top remove the extra space above the searchbar too").
   final bool noBar;
+
+  /// A hairline across the page under its header: a conversation's, parting its header from its messages (GMFB-138,
+  /// Matt: "Missing hairline border below the chat header when talking in a conversation").
+  final bool rule;
 
   /// What usage events call this page (lib/analytics).
   @override
@@ -145,6 +150,7 @@ class GhostPage extends StatelessWidget implements UsagePage {
             ),
             ?top,
           ],
+          if (rule) Container(key: const ValueKey('page-rule'), height: t.len('glacier-hairline'), color: t.color('app-rule')),
           const HeaderEnd(),
           Expanded(child: body),
           if (footer != null) Padding(padding: EdgeInsets.only(bottom: inset > 0 ? inset : pad.bottom), child: footer!),
@@ -699,10 +705,13 @@ class Avatar extends StatelessWidget {
       builder: (context, _) {
         final p = Presence.of(address);
         if (p == null || !(p.online || p.busy || p.away)) return face;
-        final dot = (size * 0.3).clamp(8.0, 16.0);
+        // Half as big again as it was, its middle where it was (Matt, 2026-12-04: "make the activity indicators twice
+        // as big", then "they are too big now, go somewhere in between"): it reaches out past the face's corner as far
+        // as it grew in.
+        final was = (size * 0.3).clamp(8.0, 16.0), dot = was * 1.5, at = size * 0.02 - was / 4;
         return Stack(clipBehavior: Clip.none, children: [
           face,
-          PositionedDirectional(top: size * 0.02, end: size * 0.02, child: PresenceDot(presence: p, size: dot)),
+          PositionedDirectional(top: at, end: at, child: PresenceDot(presence: p, size: dot)),
         ]);
       },
     );
@@ -884,6 +893,21 @@ void toast(BuildContext context, String message, {GlacierToastTone tone = Glacie
 /// whole sheet, its header and its choices both (a profile card's frame: Matt, 2026-12-03, "the alpha frame doesn't cover
 /// the whole user profile frame").
 Future<void> showChoices(BuildContext context, {String? title, Widget? header, required List<Choice> choices, Widget Function(Widget sheet)? frame}) {
+  // Asked for by a right click: a menu beside the pointer, as a computer's are (GMFB-140, Matt: "Move the right click
+  // context menus from the drawer to a actual context menu near the mouse when on desktop"; right clicks only, his
+  // answer). A profile card, drawn in its frame, stays the sheet it is.
+  final at = RightClick.take();
+  if (at != null && frame == null && !isBevelChrome(context.tokens)) {
+    return Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+      opaque: false,
+      barrierDismissible: true,
+      barrierColor: const Color(0x00000000),
+      transitionDuration: const Duration(milliseconds: 120),
+      reverseTransitionDuration: const Duration(milliseconds: 90),
+      pageBuilder: (context, _, _) => _ChoiceMenu(at: at, title: title, header: header, choices: choices),
+      transitionsBuilder: (context, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Curves.easeOut), child: child),
+    ));
+  }
   // On the app's outermost navigator, over everything: asked for from the list, whose own navigator stands under the
   // navigation pill, the sheet's last choices were behind the pill and could not be pressed (Matt, 2026-11-14: "the
   // context menu ... opens behind the navbar so you can't click delete").
@@ -900,6 +924,137 @@ Future<void> showChoices(BuildContext context, {String? title, Widget? header, r
       child: child,
     ),
   ));
+}
+
+/// Where the mouse's other button last went down, for a menu it asks for to open there ([showChoices], GMFB-140). Any
+/// other press forgets it, so a menu asked for by a click, a key or a finger is the sheet as before.
+abstract final class RightClick {
+  static Offset? _at;
+  static DateTime? _when;
+  static bool _watching = false;
+
+  /// Starts watching every press in the app; once is enough.
+  static void watch() {
+    if (_watching) return;
+    _watching = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_pressed);
+  }
+
+  static void _pressed(PointerEvent e) {
+    if (e is! PointerDownEvent) return;
+    if (e.kind == PointerDeviceKind.mouse && e.buttons & kSecondaryMouseButton != 0) {
+      _at = e.position;
+      _when = DateTime.now();
+    } else {
+      _at = null;
+    }
+  }
+
+  /// Where the right click a menu is being asked for went down, once; null where the menu wasn't asked for by one just
+  /// now.
+  static Offset? take() {
+    final at = _at, when = _when;
+    _at = null;
+    if (at == null || when == null || DateTime.now().difference(when) > const Duration(seconds: 2)) return null;
+    return at;
+  }
+}
+
+/// [showChoices] beside the pointer: a small menu with the same choices, standing at [at] and turned back from an edge
+/// it would run past, scrolling where it is taller than the window.
+class _ChoiceMenu extends StatelessWidget implements UsagePage {
+  const _ChoiceMenu({required this.at, this.title, this.header, required this.choices});
+  final Offset at;
+  final String? title;
+  final Widget? header;
+  final List<Choice> choices;
+
+  @override
+  String get usagePage => Analytics.instance.named('menu', title);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final edge = t.space(2);
+    final menu = ConstrainedBox(
+      constraints: BoxConstraints(minWidth: t.lenOf('12rem'), maxWidth: t.lenOf('18rem'), maxHeight: MediaQuery.sizeOf(context).height - edge * 2),
+      child: Container(
+        key: const ValueKey('choice-menu'),
+        decoration: BoxDecoration(
+          color: t.color('app-paper-2'),
+          borderRadius: BorderRadius.circular(t.radius('lg')),
+          border: Border.all(color: t.color('app-rule'), width: t.len('glacier-hairline')),
+          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 18, offset: Offset(0, 6))],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(t.radius('lg')),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(vertical: t.space(1)),
+            child: IntrinsicWidth(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (title != null)
+                  Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), t.space(1)),
+                    child: Text(title!.t, maxLines: 2, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), height: 1.35)),
+                  ),
+                ?header,
+                for (final c in choices)
+                  UsageName(c.label, child: GlacierPressable(
+                    key: ValueKey('choice-${c.label}'),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      c.onPress();
+                    },
+                    semanticLabel: c.label.t,
+                    builder: (context, state) {
+                      final ink = c.danger ? t.danger : t.color('app-ink');
+                      return Container(
+                        margin: EdgeInsets.symmetric(horizontal: t.space(1)),
+                        padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.space(1) + 2),
+                        decoration: BoxDecoration(color: state.hovered || state.pressed ? t.color('app-paper-3') : null, borderRadius: BorderRadius.circular(t.radius('md'))),
+                        child: Row(children: [
+                          c.mark ?? AppIcon(c.icon, size: 16, color: ink),
+                          SizedBox(width: t.space(2)),
+                          Flexible(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                              Text(c.label.t, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: ink)),
+                              if (c.hint != null) Text(c.hint!.t, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+                            ]),
+                          ),
+                        ]),
+                      );
+                    },
+                  )),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+    return CustomSingleChildLayout(delegate: _MenuAt(at, edge), child: menu);
+  }
+}
+
+/// Lays [_ChoiceMenu] out at its point: to the right of and below it, or to the left of or above it where it would run
+/// past the window's edge, and never past an edge.
+class _MenuAt extends SingleChildLayoutDelegate {
+  _MenuAt(this.at, this.edge);
+  final Offset at;
+  final double edge;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints.loose(constraints.biggest).deflate(EdgeInsets.all(edge));
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    var x = at.dx, y = at.dy;
+    if (x + child.width > size.width - edge) x = at.dx - child.width;
+    if (y + child.height > size.height - edge) y = at.dy - child.height;
+    return Offset(x.clamp(edge, math.max(edge, size.width - edge - child.width)), y.clamp(edge, math.max(edge, size.height - edge - child.height)));
+  }
+
+  @override
+  bool shouldRelayout(_MenuAt old) => old.at != at || old.edge != edge;
 }
 
 /// One row of [showChoices]: its words, its icon, and what pressing it does; [danger] draws it as something that

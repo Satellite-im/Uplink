@@ -136,6 +136,10 @@ class CircleView {
     this.online = 0,
     this.onSpaceMenu,
     this.onThread,
+    this.onPlaceSpace,
+    this.onMoveGrouping,
+    this.onGroupingMenu,
+    this.onListMenu,
   });
 
   final Circle circle;
@@ -164,6 +168,19 @@ class CircleView {
   /// One of a space's threads pressed (GMFB-102): the space opened with that thread beside it, or as its page.
   final void Function(CircleSpaceView space, SpaceThreadEntry thread)? onThread;
 
+  /// A space dragged into a grouping (null: none), before the space [before] or at the grouping's end (GMFB-139);
+  /// null where this device may not arrange the circle.
+  final void Function(String seed, String? grouping, {String? before})? onPlaceSpace;
+
+  /// A grouping dragged to [index] among the groupings (GMFB-139).
+  final void Function(String name, int index)? onMoveGrouping;
+
+  /// A grouping's heading held or pressed with the other button: its menu (a new space in it, rename, remove).
+  final void Function(String name)? onGroupingMenu;
+
+  /// The list pressed with the other button where there is no space: New space, New grouping (GMFB-139).
+  final VoidCallback? onListMenu;
+
   /// A new space asked for, under [section] where it was asked for under one.
   final void Function({String? section}) onNewSpace;
 
@@ -179,15 +196,17 @@ class CircleView {
   /// The circle's own menu (invite, settings, leave).
   final VoidCallback onMenu;
 
-  /// Its spaces under their headings, in the order the headings' first spaces come; those under none first.
+  /// Its spaces under their groupings, in the groupings' order ([Circle.groupings]), a grouping with no space in it yet
+  /// too (GMFB-139); those under none first, where there are any.
   List<CircleSection> get sections {
-    final order = <String?>[null];
+    final order = <String>[...circle.groupings];
     for (final s in spaces) {
-      if (!order.contains(s.section)) order.add(s.section);
+      final g = s.section;
+      if (g != null && !order.contains(g)) order.add(g);
     }
     return [
-      for (final name in order)
-        if (spaces.any((s) => s.section == name)) CircleSection(name, [for (final s in spaces) if (s.section == name) s]),
+      if (spaces.any((s) => s.section == null)) CircleSection(null, [for (final s in spaces) if (s.section == null) s]),
+      for (final name in order) CircleSection(name, [for (final s in spaces) if (s.section == name) s]),
     ];
   }
 

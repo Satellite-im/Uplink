@@ -344,6 +344,14 @@ class _ComposerFieldState extends State<ComposerField> with WidgetsBindingObserv
   }
 }
 
+/// Whether Up in a message box with [text] in it puts the writer's last message there to change (GMFB-137): only
+/// with the box empty and no key held with it, so Up still moves through what is being written.
+bool upEditsLast(String text) {
+  if (text.isNotEmpty) return false;
+  final keys = HardwareKeyboard.instance;
+  return !keys.isShiftPressed && !keys.isMetaPressed && !keys.isControlPressed && !keys.isAltPressed;
+}
+
 /// Shift+Enter starts a new line in a composer on a keyboard, where Enter sends (GMFB-90, Matt, Mac 0.13.4: "Right now
 /// shift enter sends a message but it should newline the text"): the field's Send action fires on any Enter the
 /// platform passes on, so the key is taken first and the line put in here. Not while a word is still being composed (an

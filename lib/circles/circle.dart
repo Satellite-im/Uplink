@@ -420,6 +420,31 @@ class CircleManifest {
     return out;
   }
 
+  /// Its groupings in their order (GMFB-139, Matt: "have a right click menu on the sidebar in circles to be able to
+  /// create headings, also change headings to \"Groupings\""): those it keeps by name (`gp`), which may have no space
+  /// in them yet, then any a space is in that isn't kept there (a manifest from before, or an older app's), in the
+  /// order their first space comes. A space's [CircleSpace.section] is the grouping it is in.
+  List<String> get groupings {
+    final out = <String>[];
+    final kept = extra['gp'];
+    if (kept is List) {
+      for (final g in kept.take(groupingsMost)) {
+        if (g is String && g.trim().isNotEmpty && g.length <= 100 && !out.contains(g)) out.add(g);
+      }
+    }
+    for (final s in ordered) {
+      final g = s.section;
+      if (g != null && g.isNotEmpty && !out.contains(g)) out.add(g);
+    }
+    return out;
+  }
+
+  /// The most groupings a circle keeps by name.
+  static const groupingsMost = 50;
+
+  /// [extra] with [groupings] kept as the circle's groupings, in that order.
+  Map<String, Object?> withGroupings(List<String> groupings) => {...extra, 'gp': groupings.take(groupingsMost).toList()};
+
   /// What the owner signs to make [id] an admin of the circle whose owner key this is.
   static List<int> grantMessage(String owner, String id) => utf8.encode('ghost-circle admin|$owner|$id');
 
@@ -848,6 +873,9 @@ class Circle {
 
   /// Its spaces, in their order.
   List<CircleSpace> get spaces => manifest.ordered;
+
+  /// Its groupings, in their order, those with no space in them too ([CircleManifest.groupings]).
+  List<String> get groupings => manifest.groupings;
 
   // The circle's room on the hub, the token to join it, and the key what is said there is sealed with: each made
   // from the seed, so holding the seed is all it takes.

@@ -506,10 +506,14 @@ class SettingRow extends StatelessWidget implements PaneRow, UsageLabeled {
     this.disabled = false,
     this.disabledReason,
     this.labelColor,
+    this.iconWash,
   });
 
   final Widget? icon;
   final String label;
+
+  /// The tile under [icon] where not its section's hue at 16%: a darker one on a dark form (Share feedback's, GMFB-136).
+  final Color? iconWash;
 
   /// The label's colour where it is not the text's own: a member's name in their role's colour.
   final Color? labelColor;
@@ -566,7 +570,7 @@ class SettingRow extends StatelessWidget implements PaneRow, UsageLabeled {
               width: t.lenOf('1.85rem'),
               height: t.lenOf('1.85rem'),
               // Its corners under the look's radius scale, as the kit's own radii are (square in Dial-Up and Runestone).
-              decoration: BoxDecoration(color: settingsHueWash(t), borderRadius: BorderRadius.circular(t.lenOf('0.55rem') * t.number('glacier-radius-scale'))),
+              decoration: BoxDecoration(color: iconWash ?? settingsHueWash(t), borderRadius: BorderRadius.circular(t.lenOf('0.55rem') * t.number('glacier-radius-scale'))),
               alignment: Alignment.center,
               child: SizedBox.square(dimension: t.lenOf('1.05rem'), child: FittedBox(child: IconTheme.merge(data: IconThemeData(color: settingsHue(t)), child: icon!))),
             )

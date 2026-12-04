@@ -176,4 +176,22 @@ void main() {
     expect(sides['desktop']!, lessThan(sides['mobile']! * 0.95));
     expect(sides['desktop']!, greaterThan(sides['mobile']! * 0.75));
   });
+  // Each of the rail's own places wears its word under it (GMFB-131, tintin: "so each thing has it's label ... so users
+  // can see what they are clicking, not having to click it to see what it is"), inside the rail and under its ring.
+  testWidgets('the rail\'s places have their words under them', (tester) async {
+    final state = AppState()..set(NavStyle.pref, NavStyle.rail.name);
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, const AppShell(), state, size: const Size(1000, 760), platform: 'desktop');
+    await settle(tester);
+    for (final (id, word) in [('messages', 'Messages'), ('new', 'New'), ('add-circle', 'New circle'), ('archive', 'Archive'), ('settings', 'Settings')]) {
+      expect(tester.widget<Text>(_key('rail-word-$id')).data, word);
+      final ring = id == 'messages' ? 'rail-home' : 'rail-$id';
+      final under = tester.getRect(_key('rail-word-$id'));
+      final over = tester.getRect(_key(ring));
+      expect(under.top, greaterThanOrEqualTo(over.bottom - 1), reason: '$word under its ring');
+      expect((under.center.dx - over.center.dx).abs(), lessThan(2), reason: '$word centred on it');
+    }
+    final railRight = tester.getRect(_key('rail-settings')).right + 20;
+    expect(tester.getRect(_key('rail-word-messages')).right, lessThan(railRight));
+  });
 }

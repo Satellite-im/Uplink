@@ -96,6 +96,7 @@ class HangoutRoom extends ChangeNotifier {
     if (roster.owner != channel.owner) roster = Roster.first(channel.owner, kind: channel.kind);
     messages = this.store.messages(channel.chatRoom);
     _loadAbout();
+    _loadPin();
     _loadVotes();
     _loadReactions();
     _loadUnsaid();
@@ -388,7 +389,7 @@ class HangoutRoom extends ChangeNotifier {
     }
     onOpened?.call();
     _hi(ask: true);
-    _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0});
+    _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0, 'pv': _pin?.version ?? 0});
     // What waited from before a restart goes now, where the key is here.
     if (_unsaid.isNotEmpty) _keyCame();
     notifyListeners();
@@ -1200,6 +1201,17 @@ class HangoutRoom extends ChangeNotifier {
       _waitingAbout = null;
       _takeAbout(waiting);
     }
+    // The pin the same way (GMFB-134).
+    final pinned = _pin;
+    if (pinned != null && !pinned.trustedFor(channel.chatRoom, r)) {
+      _pin = null;
+      if (pinned.version > (_waitingPin?.version ?? 0)) _waitingPin = pinned;
+    }
+    final waitingPin = _waitingPin;
+    if (waitingPin != null && waitingPin.trustedFor(channel.chatRoom, r)) {
+      _waitingPin = null;
+      _takePin(waitingPin);
+    }
     if (r.banned.contains(me)) {
       putOut = 'You were banned from this space.';
     }
@@ -1288,6 +1300,73 @@ class HangoutRoom extends ChangeNotifier {
     } catch (_) {}
   }
 
+  // --- the pin -------------------------------------------------------------------------------------------------------
+
+  /// The one message the owner or an admin pinned over the space's messages, so it stays in sight (GMFB-134; Matt:
+  /// "Allow pinning a message in a space to the top of the messages container so the message stays visible and doesnt
+  /// get lost in history"). Its id; null where none is pinned, or it was unpinned.
+  String? get pinned => (_pin?.id ?? '').isEmpty ? null : _pin!.id;
+
+  /// The pin in force, signed; an empty one is an unpinning, kept for its version.
+  SpacePin? _pin;
+  SpacePin? _waitingPin;
+
+  /// Pins the message [id] for everyone in the space, in place of any pinned before; '' unpins. False where this
+  /// install may not (only the owner and admins, as with the description).
+  Future<bool> setPin(String id) async {
+    final s = signer;
+    if (s == null || !canManage || id.length > SpacePin.most) return false;
+    final next = await SpacePin.sign(channel.chatRoom, id, (_pin?.version ?? 0) + 1, me, s.publicKey, s.sign);
+    if (!next.trustedFor(channel.chatRoom, roster)) return false;
+    _takePin(next);
+    _say({'t': 'pin', 'p': next.toJson()}, keep: true);
+    return true;
+  }
+
+  /// A pin heard: as a description is ([_heardAbout]).
+  void _heardPin(Object? j) {
+    final p = SpacePin.fromJson(j);
+    if (p == null) return;
+    final cur = _pin;
+    if (cur == null ? p.version <= 0 : (p.version < cur.version || (p.version == cur.version && p.sig.compareTo(cur.sig) <= 0))) return;
+    if (p.trustedFor(channel.chatRoom, roster)) {
+      _takePin(p);
+    } else if (p.version > (_waitingPin?.version ?? 0)) {
+      _waitingPin = p;
+    }
+  }
+
+  void _takePin(SpacePin p) {
+    _pin = p;
+    if (_waitingPin != null && _waitingPin!.version <= p.version) _waitingPin = null;
+    final s = store, words = jsonEncode(p.toJson());
+    if (s is HangoutPinStore) {
+      (s as HangoutPinStore).keepPin(channel.chatRoom, words);
+    } else if (s is AppHangoutStore) {
+      s.app.set(_pinKey(channel.chatRoom), words);
+    }
+    notifyListeners();
+  }
+
+  /// Kept as the description is, under a key of its own (`hangout_<room>_pin`).
+  static String _pinKey(String room) => 'hangout_${room}_pin';
+
+  void _loadPin() {
+    final s = store;
+    String? words;
+    if (s is HangoutPinStore) {
+      words = (s as HangoutPinStore).pinOf(channel.chatRoom);
+    } else if (s is AppHangoutStore) {
+      words = s.app.choice(_pinKey(channel.chatRoom), '');
+    }
+    if (words == null || words.isEmpty) return;
+    try {
+      final p = SpacePin.fromJson(jsonDecode(words));
+      if (p == null) return;
+      p.trustedFor(channel.chatRoom, roster) ? _pin = p : _waitingPin = p;
+    } catch (_) {}
+  }
+
   // --- the room ------------------------------------------------------------------------------------------------------
 
   /// The relay dropped this device out of the room ([RoomEvent.closed]); it puts it back in on reconnecting.
@@ -1314,7 +1393,7 @@ class HangoutRoom extends ChangeNotifier {
       }
       onOpened?.call();
       _hi(ask: true);
-      _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0});
+      _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0, 'pv': _pin?.version ?? 0});
     } else if (e.came != null) {
       present[e.came!] = HangoutPerson(e.came!);
       // Who is here and what they call themselves, for the newcomer.
@@ -1485,6 +1564,9 @@ class HangoutRoom extends ChangeNotifier {
         // and gets it anyway; it has no case for `about` and passes over it (this switch has no default).
         final a = _about;
         if (a != null && (m['av'] is! int || a.version > (m['av'] as int))) _say({'t': 'about', 'to': from, 'a': a.toJson()});
+        // And the pin (GMFB-134): an older build has no case for `pin` and passes over it.
+        final p = _pin;
+        if (p != null && (m['pv'] is! int || p.version > (m['pv'] as int))) _say({'t': 'pin', 'to': from, 'p': p.toJson()});
       case 'hist':
         _add([
           for (final j in (m['m'] as List? ?? const []))
@@ -1496,6 +1578,8 @@ class HangoutRoom extends ChangeNotifier {
         if (r != null && r.version > roster.version && r.trustedFor(channel.owner)) _take(r);
       case 'about':
         _heardAbout(m['a']);
+      case 'pin':
+        _heardPin(m['p']);
       case 'mute':
         if ((roster.can(from, Perm.muteOthers) && roster.outranks(from, '${m['who']}')) || _blendMod(from, '${m['who']}')) _applyMute('${m['who']}', m['on'] == true);
       case 'kick':
@@ -1865,6 +1949,58 @@ class SpaceAbout {
   }
 }
 
+/// The message pinned over a space's messages (GMFB-134; [HangoutRoom.pinned]): its id ('' for none), numbered and
+/// signed by the owner or an admin, as a description is ([SpaceAbout]). On the wire: `{t: pin, p: {m, v, by, k, s}}`.
+@immutable
+class SpacePin {
+  const SpacePin({required this.id, required this.version, required this.by, required this.byKey, required this.sig});
+
+  /// A message's id is no longer than this.
+  static const most = 64;
+
+  final String id;
+  final int version;
+  final String by;
+  final String byKey;
+  final String sig;
+
+  static List<int> signedBytes(String room, String id, int version, String by, String byKey) =>
+      utf8.encode('ghost-hangout pin|${jsonEncode({'c': room, 'm': id, 'v': version, 'by': by, 'k': byKey})}');
+
+  static Future<SpacePin> sign(String room, String id, int version, String by, Uint8List publicKey, Future<Uint8List> Function(List<int>) sign) async {
+    final key = NetCrypto.hex(publicKey);
+    final s = await sign(signedBytes(room, id, version, by, key));
+    return SpacePin(id: id, version: version, by: by, byKey: key, sig: NetCrypto.hex(s));
+  }
+
+  Map<String, Object> toJson() => {'m': id, 'v': version, 'by': by, 'k': byKey, 's': sig};
+
+  static SpacePin? fromJson(Object? j) {
+    if (j is! Map || j['m'] is! String || j['v'] is! int || j['by'] is! String || j['k'] is! String || j['s'] is! String) return null;
+    if ((j['m'] as String).length > most || (j['v'] as int) < 1) return null;
+    return SpacePin(id: j['m'] as String, version: j['v'] as int, by: j['by'] as String, byKey: j['k'] as String, sig: j['s'] as String);
+  }
+
+  /// Signed by the key it names, and that key the owner's or an admin's ([Roster.canManage]).
+  bool trustedFor(String room, Roster roster) {
+    if (!roster.hasOwner) return false;
+    try {
+      final k = NetCrypto.unhex(byKey);
+      if (NetCrypto.idOf(k) != by) return false;
+      if (!NetCrypto.verify(k, signedBytes(room, id, version, by, byKey), NetCrypto.unhex(sig))) return false;
+    } catch (_) {
+      return false;
+    }
+    return roster.canManage(by);
+  }
+}
+
+/// A store that keeps a space's pin too ([SpacePin] as JSON).
+abstract class HangoutPinStore {
+  String? pinOf(String room);
+  void keepPin(String room, String pin);
+}
+
 /// A store that keeps a space's polls' votes too (JSON: poll's id, then voter's id, to [PollVote.toJson]).
 abstract class HangoutVotesStore {
   String? votesOf(String room);
@@ -1887,7 +2023,12 @@ abstract class HangoutStore {
 }
 
 /// A store that keeps everything in memory only: what a room has where it is given none, and what tests use.
-class MemoryHangoutStore implements HangoutStore, HangoutAboutStore, HangoutVotesStore {
+class MemoryHangoutStore implements HangoutStore, HangoutAboutStore, HangoutVotesStore, HangoutPinStore {
+  final Map<String, String> _pins = {};
+  @override
+  String? pinOf(String room) => _pins[room];
+  @override
+  void keepPin(String room, String pin) => _pins[room] = pin;
   final Map<String, String> _votes = {};
   @override
   String? votesOf(String room) => _votes[room];

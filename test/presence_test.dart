@@ -88,7 +88,21 @@ void main() {
     net.presenceChanges.changed();
     await tester.pump();
     expect(find.bySemanticsLabel('Online on Telegram'), findsNothing);
+    // Half as big again as it was (Matt, 2026-12-04: "make the activity indicators twice as big", then "they are too
+    // big now, go somewhere in between"): 0.45 of the face, from 12 to 24, its middle where it was, just in from the
+    // face's top end corner.
+    net.online.add('42');
+    for (final (face, dot) in [(20.0, 12.0), (44.0, 19.8), (80.0, 24.0)]) {
+      await pumpScreen(tester, sheet, Center(child: Avatar(people: const [Person(address: 'telegram:42', name: 'Jo Park')], size: face)), AppState());
+      final f = tester.getRect(find.byType(Avatar)), d = tester.getRect(find.byType(PresenceDot));
+      expect(d.width, moreOrLessEquals(dot), reason: 'a $face face');
+      final was = dot / 1.5;
+      expect(d.center.dx, moreOrLessEquals(f.right - face * 0.02 - was / 2), reason: 'a $face face');
+      expect(d.center.dy, moreOrLessEquals(f.top + face * 0.02 + was / 2), reason: 'a $face face');
+    }
     // A group's face has none.
+    net.online.remove('42');
+    net.presenceChanges.changed();
     await pumpScreen(tester, sheet, const Center(child: Avatar(people: [Person(address: 'telegram:42'), Person(address: 'telegram:43')])), AppState());
     net.online.add('42');
     net.presenceChanges.changed();

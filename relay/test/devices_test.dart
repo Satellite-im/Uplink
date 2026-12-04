@@ -64,9 +64,9 @@ class _Install {
   }
 
   /// A packet to [to], as the app's hub route sends one: [1][seq][to][the packet].
-  void sendTo(_Install to, List<int> packet) {
+  void sendTo(_Install to, List<int> packet, {bool quiet = false}) {
     final seq = ByteData(4)..setUint32(0, _rnd.nextInt(1 << 30));
-    ws.add(Uint8List.fromList([Hub.toPeer, ...seq.buffer.asUint8List(), ..._unhex(to.id), ...packet]));
+    ws.add(Uint8List.fromList([quiet ? Hub.toPeerQuiet : Hub.toPeer, ...seq.buffer.asUint8List(), ..._unhex(to.id), ...packet]));
   }
 }
 
@@ -135,6 +135,31 @@ void main() {
     await back.connect(url, device: 'desk');
     await _settle();
     expect((await _Install.copyOf(phone).connect(url, peek: true, device: 'phone'))['here'], isTrue, reason: 'the computer is here');
+  });
+
+  // GMFB-132: a packet nobody wrote (a profile, a status, an activity) is held and handed over as any other, but a look
+  // doesn't count it, so a closed phone isn't told "New message" for a friend's app saying its new version's profile.
+  test('a quiet packet is not counted by a look, and is handed over as any other, live and held', () async {
+    final phone = _Install(), friend = _Install();
+    await friend.connect(url);
+    await _settle();
+    friend.sendTo(phone, [1, 2], quiet: true);
+    await _settle();
+    expect((await phone.connect(url, peek: true))['held'], 0, reason: 'nothing to read');
+    friend.sendTo(phone, [3], quiet: false);
+    await _settle();
+    expect((await _Install.copyOf(phone).connect(url, peek: true))['held'], 1, reason: 'the message counts');
+    final open = _Install.copyOf(phone);
+    await open.connect(url);
+    await _settle();
+    final from = _unhex(friend.id);
+    expect(open.frames, [
+      [Hub.toPeer, ...from, 1, 2],
+      [Hub.toPeer, ...from, 3],
+    ], reason: 'held, both handed over as toPeer');
+    friend.sendTo(open, [4], quiet: true);
+    await _settle();
+    expect(open.frames.last, [Hub.toPeer, ...from, 4], reason: 'live, as toPeer too');
   });
 
   // GMFB-53: what an account sends its own name says which of its devices sent it, to a device that asks (a history goes

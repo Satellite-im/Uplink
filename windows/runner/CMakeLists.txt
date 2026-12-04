@@ -20,6 +20,7 @@ add_executable(${BINARY_NAME} WIN32
   "clipboard.cpp"
   "desk_sound.cpp"
   "ducking.cpp"
+  "default_devices.cpp"
   "links.cpp"
   "splash.cpp"
   "spotify.cpp"

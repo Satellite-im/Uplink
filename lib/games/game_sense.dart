@@ -67,7 +67,21 @@ const List<String> _libraries = [
 ];
 
 /// Folders in a library that are not games, and programs in a game's folder that are not the game.
-const Set<String> _notGames = {'steamworks shared', 'steamvr', 'steam controller configs', 'launcher', 'epic online services', 'directxredist', 'riot client', 'proton', 'steamlinuxruntime'};
+const Set<String> _notGames = {'steamworks shared', 'steamvr', 'steam controller configs', 'launcher', 'epic online services', 'directxredist', 'riot client', 'proton', 'steamlinuxruntime', ..._notPlayed};
+
+/// What a library sells that runs beside a game or in place of other software, not what is played (GMFB-115, tintin,
+/// Windows 0.13.7: "remove displaying wallpaper_engine and other background apps"): wallpapers, desktop pets and idlers,
+/// frame tools, soundboards and voice changers, VR helpers, and the drawing, 3D and streaming tools sold on Steam. Each
+/// by its folder's name as the library installs it, lower case. A person who does call one a game names it under Game
+/// activity's "Also games", which is looked at first.
+const Set<String> _notPlayed = {
+  'wallpaper_engine', 'wallpaper engine', 'lively wallpaper', 'desktop mate', 'bongo cat', 'banana',
+  'lossless scaling', 'fpsmonitor', 'fps monitor', 'displayfusion', 'duet display', 'spacedesk',
+  'soundpad', 'voicemod', 'voicemeeter', 'mixitup',
+  'virtual desktop streamer', 'ovr toolkit', 'ovr advanced settings', 'fpsvr', 'xsoverlay', 'vr performance toolkit',
+  'blender', 'aseprite', 'krita', 'obs studio', 'pixel composer', 'rpg maker mv', 'rpg maker mz', 'gamemaker studio 2',
+  'source filmmaker', 'substance painter', 'mouse jiggler',
+};
 final RegExp _helper = RegExp(r'(crash|report|helper|updater|unins|install|setup|redist|easyanticheat|anticheat|battleye|launcher|webhelper|cefprocess|overlay|service)', caseSensitive: false);
 
 /// A program that is running: its whole path.

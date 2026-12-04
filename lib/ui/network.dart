@@ -104,14 +104,14 @@ String directLinkedHint(Iterable<P2pPathKind> links) {
 }
 
 /// What "Only through link helpers" means, under its switch.
-const directHelpersOnlyHint = 'Friends\' devices then see the link helper\'s address and not this device\'s. It is slower.';
+const directHelpersOnlyHint = 'Friends\' devices then see the link helper\'s address and not this device\'s, and calls go through the relay server alone. It is slower.';
 
 /// What switching Direct on means, said before it is on (Settings › Routes › Direct, under its title).
 const directOffWords =
-    'Switched on, this device links straight with your own devices and your friends\' when the relay server can\'t carry something, and checks what the relay says against what they say. Only those devices are told where this one is, and they learn its network address.';
+    'Switched on, this device links straight with your own devices and your friends\' when the relay server can\'t carry something, and checks what the relay says against what they say; a call can go straight to a friend\'s device too. Only those devices are told where this one is, and they learn its network address. Switched off, everything goes through the relay server, calls included, and nobody in a call learns it.';
 
 /// What Direct does, said while it is on.
-const directOnWords = 'Straight between devices when the relay server can\'t carry something. This device links only with your own devices and your friends\', and only they are told where it is: they learn its network address.';
+const directOnWords = 'Straight between devices when the relay server can\'t carry something, and in a call with a friend. This device links only with your own devices and your friends\', and only they are told where it is: they learn its network address. Anyone else in a call reaches it through the relay server alone.';
 
 /// What a link helper is, and what it sees, under the Direct section either way.
 const directHelperWords =

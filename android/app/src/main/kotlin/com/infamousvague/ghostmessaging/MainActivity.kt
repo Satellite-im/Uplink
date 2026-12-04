@@ -158,10 +158,14 @@ open class MainActivity : FlutterActivity() {
                 Voice.listener = { state -> main.post { events?.success(state) } }
                 // A data text for the app's routes (NetSms.kt): to Dart, which opens it.
                 NetSms.listener = { address, bytes -> main.post { events?.success(mapOf("type" to "netSms", "address" to address, "bytes" to bytes)) } }
+                // A friend's notification's Reply, Mark as read and Mute (Notifier.chat, GMFB-133), and any pressed while
+                // nothing was listening.
+                ChatActions.listener = { action -> events?.success(action) }
+                for (action in ChatActions.drain(applicationContext)) main.post { events?.success(action) }
                 updateListener = { state -> events?.success(mapOf("type" to "update") + state.toMap(applicationContext)) }
                 Updater.addListener(updateListener!!)
             }
-            override fun onCancel(arguments: Any?) { events = null; Bus.listener = null; Bus.prefsListener = null; Desk.listener = null; Voice.listener = null; NetSms.listener = null; updateListener?.let { Updater.removeListener(it) }; updateListener = null }
+            override fun onCancel(arguments: Any?) { events = null; Bus.listener = null; Bus.prefsListener = null; Desk.listener = null; Voice.listener = null; NetSms.listener = null; ChatActions.listener = null; updateListener?.let { Updater.removeListener(it) }; updateListener = null }
         })
 
         // The on-phone Google Messages connection, where one was paired (GmWeb.kt).

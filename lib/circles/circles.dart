@@ -624,6 +624,65 @@ class Circles extends ChangeNotifier {
     return _publish(c, (m) => m.next(spaces: [for (final (i, s) in list.indexed) s.copyWith(order: i)]));
   }
 
+  // --- groupings (GMFB-139) ------------------------------------------------------------------------------------------
+
+  /// Adds a grouping named [name] to [c], at the end of its groupings, with no space in it yet; false where there is
+  /// one by that name already.
+  Future<bool> addGrouping(Circle c, String name) {
+    final n = capName(name);
+    final have = c.groupings;
+    if (n == null || n.isEmpty || have.contains(n) || have.length >= CircleManifest.groupingsMost) return Future.value(false);
+    return _publish(c, (m) => m.next(extra: m.withGroupings([...m.groupings, n])));
+  }
+
+  /// Renames [c]'s grouping [from] to [to], its spaces with it; false where [to] is another grouping already.
+  Future<bool> renameGrouping(Circle c, String from, String to) {
+    final n = capName(to);
+    if (n == null || n.isEmpty || n == from || c.groupings.contains(n)) return Future.value(false);
+    return _publish(c, (m) => m.next(
+          spaces: [for (final s in m.spaces) s.section == from ? s.copyWith(section: n) : s],
+          extra: m.withGroupings([for (final g in m.groupings) g == from ? n : g]),
+        ));
+  }
+
+  /// Takes the grouping [name] out of [c]; its spaces stay, under no grouping.
+  Future<bool> removeGrouping(Circle c, String name) {
+    if (!c.groupings.contains(name)) return Future.value(false);
+    return _publish(c, (m) => m.next(
+          spaces: [for (final s in m.spaces) s.section == name ? s.copyWith(clearSection: true) : s],
+          extra: m.withGroupings([for (final g in m.groupings) if (g != name) g]),
+        ));
+  }
+
+  /// Moves [c]'s grouping [name] to [index] among its groupings, its spaces with it.
+  Future<bool> moveGrouping(Circle c, String name, int index) {
+    final list = c.groupings;
+    final at = list.indexOf(name);
+    if (at < 0) return Future.value(false);
+    list.removeAt(at);
+    list.insert(index.clamp(0, list.length), name);
+    return _publish(c, (m) => m.next(extra: m.withGroupings(list)));
+  }
+
+  /// Puts the space [seed] into [grouping] (null: under none), just before the space [before] where given (one in that
+  /// grouping), else at the grouping's end, as one dragged there in the circle's list is; every space is numbered again
+  /// in its new order.
+  Future<bool> placeSpace(Circle c, String seed, String? grouping, {String? before}) {
+    if (before == seed) return Future.value(false);
+    final list = c.spaces;
+    final at = list.indexWhere((s) => s.seed == seed);
+    if (at < 0) return Future.value(false);
+    final moving = list.removeAt(at).copyWith(section: grouping, clearSection: grouping == null);
+    final ahead = before == null ? -1 : list.indexWhere((s) => s.seed == before && s.section == grouping);
+    final last = list.lastIndexWhere((s) => s.section == grouping);
+    list.insert(ahead >= 0 ? ahead : (last >= 0 ? last + 1 : list.length), moving);
+    return _publish(c, (m) => m.next(
+          spaces: [for (final (i, s) in list.indexed) s.copyWith(order: i)],
+          // Every grouping kept by name, so one a space left, now empty, stays where it was.
+          extra: m.withGroupings(m.groupings),
+        ));
+  }
+
   /// Makes [id] an admin of [c], who may then change it too; the owner's alone to do. [as] signs in place of this
   /// install's identity: a paired computer's key from before it spoke as that identity, giving what it made then to it
   /// (Voice.carryOver).

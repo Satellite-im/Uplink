@@ -236,6 +236,10 @@ void main() {
     await settle(tester);
     expect(find.text('Connect a wallet'), findsOneWidget);
     expect(find.textContaining('never holds your keys or your coins'), findsOneWidget);
+    // The wallets known to connect, by name, and that an exchange account doesn't (GMFB-129).
+    expect(find.text('Coinbase Wallet'), findsOneWidget);
+    expect(find.text('Kraken Wallet'), findsOneWidget);
+    expect(find.textContaining('An exchange account, like Binance or Kraken, can\'t connect'), findsOneWidget);
 
     tester.widget<SettingRow>(find.byKey(const ValueKey('wallet-connect'))).onPress!();
     await settle(tester);
@@ -305,6 +309,7 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('wallet-connect')), findsNothing);
     expect(find.text('Not available here'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wallet-works-with')), findsNothing);
     expect(relay.dialled, isEmpty);
     await done(tester);
   });

@@ -563,6 +563,13 @@ class Hub {
   /// other connection, and every other packet, is handed [toPeer] as before, byte for byte.
   static const toPeerFromDevice = 7;
 
+  /// A packet to one person that nobody wrote: a profile, a status, what they're playing, a receipt (GMFB-132, tintin:
+  /// "on android if there is a new version I get a notification that i have a new message from a friend"). Routed and
+  /// held exactly as [toPeer] is, and handed over as [toPeer], byte for byte; but a closed app's look (`peek`) doesn't
+  /// count it, and an iPhone isn't woken for it, since there is nothing to read. Held, its frame keeps this first byte,
+  /// on disk too, so it is still quiet after a restart. Sent only to a hub whose hello says `quiet`.
+  static const toPeerQuiet = 8;
+
   /// [frame] (a [toPeer] frame) with the device that sent it put in ([toPeerFromDevice]).
   static Uint8List stamped(Uint8List frame, String device) {
     final d = utf8.encode(device);
@@ -570,7 +577,11 @@ class Hub {
   }
 
   /// The frame [to] is handed of [frame], a packet its name sent itself from [device]: stamped where it asked to be.
-  static Uint8List _forDevice(_End to, Uint8List frame, String? device) => to.stamps && device != null && device.isNotEmpty ? stamped(frame, device) : frame;
+  static Uint8List _forDevice(_End to, Uint8List frame, String? device) {
+    // A quiet packet held is handed over as any other ([toPeerQuiet]).
+    if (frame.isNotEmpty && frame[0] == toPeerQuiet) frame = Uint8List.fromList([toPeer, ...frame.sublist(1)]);
+    return to.stamps && device != null && device.isNotEmpty ? stamped(frame, device) : frame;
+  }
 
   /// What a room keeps: its newest [roomKeepFrames], none older than [roomKeepFor], [roomKeepBytes] in all at most (256 MB
   /// unless the hub is given less: a relay hosted from the app keeps far less, in the app's memory).
@@ -750,6 +761,15 @@ class Hub {
   int get rooms => _rooms.length;
   // How many packets are held for [id].
   int heldFor(String id) => _mail[id]?.length ?? 0;
+
+  /// How much held for [id] someone wrote to them: what a closed app's look is told. What the account's own devices
+  /// sent its name (a copy of a message sent, kept for its other devices) is left out (GMFB-118, tintin: "I get a
+  /// notification on android that I have a new message, when I send a message to a user in DM"), and so is a packet
+  /// nobody wrote ([toPeerQuiet], GMFB-132).
+  int toRead(String id) {
+    final cutoff = _now().subtract(holdFor);
+    return (_mail[id] ?? const <_Held>[]).where((h) => h.at.isAfter(cutoff) && h.byDevice == null && !h.quiet).length;
+  }
 
   /// Loads what each part keeps on disk, and every ten minutes drops what has grown old here and in each of them.
   void start() {
@@ -985,7 +1005,7 @@ class Hub {
     // `hosted` and `pass`: this hub runs in someone's app ([hosted]), and asks for a pass phrase ([asksPass]); each said
     // only where it is so, and an app from before passes over both.
     final reachedSig = reachedAs == null ? null : federation?.signReached(nonce, reachedAs);
-    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
+    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
 
     // Another relay's link, once its hello has come in place of an app's: what it says from then on is federation's.
     FedEnd? link;
@@ -1140,11 +1160,7 @@ class Hub {
         // anything is held for it. Told how many, and nothing is handed over or taken, nor the app's own connection
         // replaced: the app gets them when it opens.
         if (hello?['peek'] == true) {
-          final cutoff = _now().subtract(holdFor);
-          // What the account's own devices sent its name (a copy of a message sent, kept for its other devices) is
-          // left out: nobody wrote to it (GMFB-118, tintin: "I get a notification on android that I have a new
-          // message, when I send a message to a user in DM").
-          final count = (_mail[id] ?? const <_Held>[]).where((h) => h.at.isAfter(cutoff) && h.byDevice == null).length;
+          final count = toRead(id);
           _tell(socket, {'ok': true, 'held': count, 'peek': true, 'here': _isHere(id as String)});
           socket.close(1000, 'looked');
           return;
@@ -1313,8 +1329,9 @@ class Hub {
       from.ws.close(WebSocketStatus.messageTooBig, 'too big');
       return;
     }
-    if (data[0] == toPeer && data.length > 21) {
-      // [1][a number the sender made, 4 bytes][to, 16 bytes][the packet]
+    if ((data[0] == toPeer || data[0] == toPeerQuiet) && data.length > 21) {
+      // [1 or 8][a number the sender made, 4 bytes][to, 16 bytes][the packet]
+      final quiet = data[0] == toPeerQuiet;
       final seq = ByteData.sublistView(Uint8List.fromList(data.sublist(1, 5))).getUint32(0);
       final to = hexOf(data.sublist(5, 21));
       final frame = Uint8List.fromList([toPeer, ..._unhex(from.id), ...data.sublist(21)]);
@@ -1336,7 +1353,7 @@ class Hub {
       // `waiting`: it is kept on this relay until theirs is reached, not taken there yet (the app sends it again less
       // often meanwhile: what waits is each sender's own share).
       if (fed != null && to != from.id && fed.pass(to, from.id, data.sublist(21), (here, [err]) => _tell(from.ws, err != null ? {'nak': seq, 'err': err} : {'ack': seq, 'here': here == true, 'fed': true, if (here == null) 'waiting': true}), place: from.place)) return;
-      if (!_hold(to, frame, byDevice: to == from.id && from.device.isNotEmpty ? from.device : null)) {
+      if (!_hold(to, quiet ? (Uint8List.fromList(frame)..[0] = toPeerQuiet) : frame, byDevice: to == from.id && from.device.isNotEmpty ? from.device : null)) {
         _tell(from.ws, {'nak': seq, 'err': 'full'});
         return;
       }
@@ -1414,7 +1431,8 @@ class Hub {
 
   /// Keeps [frame] for [to], who is not here, where there is room: at most [mailboxFrames] and [mailboxBytes] for one
   /// person and [heldBytes] for everyone together (each packet counted with [heldOverhead]). False where there is none.
-  /// [byDevice]: the device that sent it to its own name, which is not handed it back.
+  /// [byDevice]: the device that sent it to its own name, which is not handed it back. [frame] starts [toPeerQuiet]
+  /// for a quiet one.
   bool _hold(String to, Uint8List frame, {String? byDevice}) {
     final box = _mail[to] ??= [];
     final size = box.fold<int>(0, (n, h) => n + h.frame.length);
@@ -1426,8 +1444,9 @@ class Hub {
     h.seq = _store?.addMail(to, h.at, byDevice, frame) ?? 0;
     box.add(h);
     _held += h.cost;
-    // Their app is closed: woken where it can be (an iPhone's push; an Android phone looks for itself).
-    pushes?.held(to);
+    // Their app is closed: woken where it can be (an iPhone's push; an Android phone looks for itself). Not for a
+    // quiet one, which has nothing to read ([toPeerQuiet]).
+    if (!h.quiet) pushes?.held(to);
     return true;
   }
 
@@ -1775,6 +1794,9 @@ class _Held {
   /// isn't handed it back: it is kept for the identity's other devices (GMFB-26, an app passing on a packet it couldn't
   /// open, for a sibling that can). Null for anything else.
   final String? byDevice;
+
+  /// Nobody wrote it ([Hub.toPeerQuiet]): not counted by a closed app's look.
+  bool get quiet => frame.isNotEmpty && frame[0] == Hub.toPeerQuiet;
 }
 
 /// A room while someone is in it: who, and for a read-only room whose it is and who may post.

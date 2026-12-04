@@ -37,6 +37,7 @@ import '../spotify_panel.dart' show SongCover;
 import '../shell.dart';
 import '../../l10n/words.dart';
 import 'blend_ui.dart' show BlendBadge;
+import 'circle_drag.dart';
 import 'circle_face.dart';
 import 'circle_view.dart';
 import 'new_circle.dart' show circleHueInk;
@@ -290,13 +291,64 @@ class CircleSpaceList extends StatelessWidget {
     final bevel = isBevelChrome(t);
     // Under Dial-Up the well ends above the taskbar, so the list needs no room of its own for it.
     final foot = AppShell.pillRoom(context) + MediaQuery.paddingOf(context).bottom;
+    // Dragged with a mouse into a new place, where this device may arrange the circle (GMFB-139).
+    final place = view.onPlaceSpace, moveGrouping = view.onMoveGrouping;
+    final drags = view.canEdit && place != null;
+    bool takesSpace(CircleDrag d, [String? not]) => d is CircleSpaceDrag && d.seed != not;
     final list = ListView(
-      padding: EdgeInsets.only(top: t.space(2), bottom: bevel ? t.space(2) : foot + t.space(4)),
+      padding: EdgeInsets.only(bottom: bevel ? t.space(2) : foot + t.space(4)),
       children: [
+        // The list's top, where a space dropped goes first under no grouping.
+        CircleDropZone(
+          key: const ValueKey('circle-drop-top'),
+          halves: false,
+          takes: drags ? takesSpace : (_) => false,
+          onDrop: (d, {required after}) => place!((d as CircleSpaceDrag).seed, null, before: view.sections.where((g) => g.name == null).firstOrNull?.spaces.firstOrNull?.seed),
+          child: SizedBox(height: t.space(2)),
+        ),
         for (final g in view.sections) ...[
-          if (g.name != null) CircleSectionHeading(name: g.name!, onAdd: view.canEdit ? () => view.onNewSpace(section: g.name) : null),
-          for (final s in g.spaces) ...[
-            CircleSpaceTile(space: s, selected: s.seed == view.selected, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
+          if (g.name != null)
+            CircleDraggable(
+              enabled: drags && moveGrouping != null,
+              data: CircleGroupingDrag(g.name!),
+              label: g.name!,
+              child: CircleDropZone(
+                takes: drags ? (d) => d is CircleSpaceDrag || (d is CircleGroupingDrag && d.name != g.name && moveGrouping != null) : (_) => false,
+                // A space dropped on a grouping's heading goes in at its top: the line under the heading says so.
+                afterFor: (d, lower) => d is CircleSpaceDrag || lower,
+                onDrop: (d, {required after}) {
+                  switch (d) {
+                    case CircleSpaceDrag():
+                      place!(d.seed, g.name, before: g.spaces.where((s) => s.seed != d.seed).firstOrNull?.seed);
+                    case CircleGroupingDrag():
+                      final rest = [for (final n in view.circle.groupings) if (n != d.name) n];
+                      final at = rest.indexOf(g.name!);
+                      if (at >= 0) moveGrouping!(d.name, at + (after ? 1 : 0));
+                  }
+                },
+                child: CircleSectionHeading(
+                  key: ValueKey('circle-grouping-${g.name}'),
+                  name: g.name!,
+                  onAdd: view.canEdit ? () => view.onNewSpace(section: g.name) : null,
+                  onMenu: view.onGroupingMenu == null ? null : () => view.onGroupingMenu!(g.name!),
+                ),
+              ),
+            ),
+          for (final (i, s) in g.spaces.indexed) ...[
+            CircleDraggable(
+              enabled: drags,
+              data: CircleSpaceDrag(s.seed, g.name),
+              label: s.name,
+              child: CircleDropZone(
+                takes: drags ? (d) => takesSpace(d, s.seed) : (_) => false,
+                onDrop: (d, {required after}) {
+                  final seed = (d as CircleSpaceDrag).seed;
+                  final next = g.spaces.skip(i + 1).where((x) => x.seed != seed).firstOrNull?.seed;
+                  place!(seed, g.name, before: after ? next : s.seed);
+                },
+                child: CircleSpaceTile(space: s, selected: s.seed == view.selected, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
+              ),
+            ),
             // Who is in its call, each a row under it.
             if (s.people.isNotEmpty || s.music != null) CircleVoicePeople(space: s, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
             // Its threads, each a row under it (GMFB-102).
@@ -315,10 +367,13 @@ class CircleSpaceList extends StatelessWidget {
     // with its bevel and a margin of silver round it. It was a flat white fill to the window's edges, so a circle in
     // the list's place had no well border (Matt, 2026-11-18: "the sidebar in circles on the dial up theme is missing
     // the border bevel").
-    if (!bevel) return list;
+    // The list pressed with the mouse's other button where no space or heading takes it: its own menu (GMFB-139).
+    final menu = view.onListMenu;
+    final body = menu == null ? list : GestureDetector(key: const ValueKey('circle-list-menu'), behavior: HitTestBehavior.translucent, onSecondaryTap: menu, child: list);
+    if (!bevel) return body;
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(t.space(1), t.space(1), t.space(1), t.space(1) + foot),
-      child: Sunken(child: list),
+      child: Sunken(child: body),
     );
   }
 }
@@ -365,13 +420,21 @@ class _NewSpaceRow extends StatelessWidget {
 
 /// A heading of a circle's list, with a + where this device may add a space under it.
 class CircleSectionHeading extends StatelessWidget {
-  const CircleSectionHeading({super.key, required this.name, this.onAdd});
+  const CircleSectionHeading({super.key, required this.name, this.onAdd, this.onMenu});
   final String name;
   final VoidCallback? onAdd;
+
+  /// Held, or pressed with a mouse's other button: the grouping's menu (GMFB-139).
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final heading = _heading(t);
+    return onMenu == null ? heading : GestureDetector(behavior: HitTestBehavior.opaque, onSecondaryTap: onMenu, onLongPress: onMenu, child: heading);
+  }
+
+  Widget _heading(Tokens t) {
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(4), t.space(2), t.space(1)),
       child: Row(children: [

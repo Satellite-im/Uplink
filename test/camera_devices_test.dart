@@ -1,12 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glacier/glacier.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/net/net.dart';
 import 'package:ghost_messaging/ui/voice_pane.dart';
 import 'package:ghost_messaging/voice/rtc.dart';
 import 'package:ghost_messaging/voice/voice_settings.dart';
 
+import 'support/direct_world.dart' show PlainCarrier;
 import 'support/list_harness.dart';
 
 /// GMFB-68 (Matt): "There is no way to switch or select a video device in the app or actively during a call". The
@@ -46,6 +49,8 @@ class _Devices implements SoundDevices {
   Future<void> selectOutput(String id) async {}
   @override
   Future<void> speakerphone(bool on) async {}
+  @override
+  Future<({String input, String output})> defaults() async => (input: '', output: '');
 }
 
 class _Track implements MediaStreamTrack {
@@ -203,5 +208,34 @@ void main() {
     expect(find.text('The system\'s own'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  // GMFB-123: where the build has no Direct route to switch in Settings › Routes (the iPhone, a browser; here, as in a
+  // test, no core), Voice and video has the part of it that counts, whether a call may go straight to a friend.
+  testWidgets('Settings › Voice and video says whether a call may go straight to a friend, where there is no Direct route', (tester) async {
+    RtcMedia.enumerate = () async => _cameras;
+    addTearDown(() => RtcMedia.enumerate = null);
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('ghost/voicefx'), (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(const MethodChannel('ghost/voicefx'), null));
+    Net.debugDirectByDefault = true;
+    addTearDown(() => Net.debugDirectByDefault = false);
+    final app = AppState();
+    await tester.runAsync(() => Net.instance.start(app, carriers: [PlainCarrier('hub')]));
+    final sheet = await loadSheet(tester);
+    expect(Net.instance.directOffered, isFalse);
+    await pumpScreen(tester, sheet, const SingleChildScrollView(child: VoicePane()), app, size: const Size(900, 1600));
+    final row = find.byKey(const ValueKey('voice-direct-friends'));
+    expect(row, findsOneWidget);
+    expect(find.textContaining(RegExp('calls with friends', caseSensitive: false)), findsOneWidget);
+    GlacierSwitch toggle() => tester.widget<GlacierSwitch>(find.descendant(of: row, matching: find.byType(GlacierSwitch)));
+    expect(toggle().checked, isTrue, reason: 'on by default');
+    await tester.runAsync(() async => toggle().onCheckedChange!(false));
+    await settle(tester);
+    expect([app.choice(Net.directName, ''), Net.instance.directChosen, toggle().checked], ['off', false, false]);
+    expect(Net.instance.callDirectWith('friend', isFriend: (_) => true), isFalse, reason: 'off: the relay alone, friends too');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(Net.instance.shutdown);
   });
 }

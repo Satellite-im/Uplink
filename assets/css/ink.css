@@ -335,10 +335,12 @@
  * their own, so every rule here asks for no `data-theme-preset`.
  *
  * What the Dart reads as words rather than colours:
- *   `--app-rows: rule`        a list's rows run its width, a hairline closing each, the one chosen filled and
- *                             marked at its start in the ink (lib/ui/conversations.dart, lib/ui/settings.dart);
+ *   `--app-rows: rule`        a list's rows flat on its tone, the one chosen filled and marked at its start in the
+ *                             ink: the conversations a card a hair in from the sides with no line between them
+ *                             (lib/ui/conversations.dart), Settings' rows its width with a hairline closing each
+ *                             (lib/ui/settings.dart);
  *   `--app-card-line: hairline`  a card a hairline round it, barely off the page (SettingsGroup);
- *   `--app-rail-marks: plain`    the rail's marks with no ring round them, the page shown a soft fill under its
+ *   `--app-rail-marks: plain`    the rail's marks in the ink, each in its ring, the page shown a soft fill under its
  *                             mark (lib/ui/nav_bar.dart), and your face ringed only while its card is open.
  * A toggle's chosen tab is a tone, not the accent (`--app-on-segment`, InkOverrides in lib/main.dart): the accent,
  * the ink unless a bubble colour is chosen, stays on the one main action of a place (Send, Turn on).

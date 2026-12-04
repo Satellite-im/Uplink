@@ -151,16 +151,18 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Standup notes are up'), findsOneWidget);
     expect(find.text('Thanks, reading them'), findsNothing, reason: 'a reply in a thread is not in the chat');
-    expect(find.text('Added my part'), findsNothing);
-    expect(find.text('Yes, the usual place'), findsNothing);
+    // The newest reply only on the thread's card under its message (GMFB-135).
+    expect(find.descendant(of: find.byKey(const ValueKey('thread-card')), matching: find.text('Added my part')), findsOneWidget, reason: 'the newest reply, on the card');
+    expect(find.text('Added my part'), findsOneWidget, reason: 'and nowhere else in the chat');
+    expect(find.text('Yes, the usual place'), findsOneWidget, reason: 'the newest reply of the other thread, on its card');
     expect(find.text('2 replies'), findsOneWidget);
     expect(find.text('1 reply'), findsOneWidget);
     // Who wrote last in each: Priya, and yourself.
-    expect(find.textContaining('Priya Shah ·'), findsOneWidget);
-    expect(find.textContaining('You ·'), findsOneWidget);
+    final who = [for (final e in find.byKey(const ValueKey('thread-who')).evaluate()) (e.widget as Text).data];
+    expect(who, unorderedEquals(['Priya Shah', 'You']));
     // The line is under its message and over the next one.
     final line = tester.getRect(find.byKey(const ValueKey('thread-line-1')));
-    expect(line.top, greaterThanOrEqualTo(tester.getRect(find.text('Standup notes are up')).bottom));
+    expect(line.top, greaterThanOrEqualTo(tester.getRect(find.text('Standup notes are up')).bottom - 0.01));
     expect(line.bottom, lessThanOrEqualTo(tester.getRect(find.text('Lunch at noon?')).top));
 
     await tester.tap(find.text('2 replies'));
@@ -296,7 +298,9 @@ void main() {
     expect(find.descendant(of: panel, matching: find.text('1 reply')), findsOneWidget);
     // And in the chat only as the message's line.
     expect(find.byKey(const ValueKey('thread-line-3')), findsOneWidget);
-    expect(find.descendant(of: find.byType(InboxChatScreen), matching: find.text('Nice, thanks')).evaluate().where((e) => find.descendant(of: panel, matching: find.byWidget(e.widget)).evaluate().isEmpty), isEmpty);
+    final card = find.descendant(of: find.byKey(const ValueKey('thread-line-3')), matching: find.text('Nice, thanks'));
+    expect(card, findsOneWidget, reason: 'the newest reply, on the card (GMFB-135)');
+    expect(find.descendant(of: find.byType(InboxChatScreen), matching: find.text('Nice, thanks')).evaluate().where((e) => find.descendant(of: panel, matching: find.byWidget(e.widget)).evaluate().isEmpty && !card.evaluate().contains(e)), isEmpty);
 
     // Someone else's reply arrives while it is open.
     net.said(InboxMessage(id: '3b', text: 'What changed?', date: _at(300), mine: false, sender: 'Maya Chen', senderId: 'U1', thread: '3'));
@@ -375,7 +379,7 @@ void main() {
     expect(theirs.top, greaterThanOrEqualTo(tester.getRect(find.text('Standup notes are up')).bottom));
     await _page(tester, mine);
     final bubble = tester.getRect(find.text('Shipping the build now'));
-    final line = tester.getRect(find.descendant(of: find.byKey(const ValueKey('thread-line-3')), matching: find.textContaining('Maya Chen ·')));
+    final line = tester.getRect(find.descendant(of: find.byKey(const ValueKey('thread-line-3')), matching: find.byKey(const ValueKey('thread-card'))));
     expect(line.top, greaterThanOrEqualTo(bubble.bottom));
     expect((line.right - bubble.right).abs(), lessThan(32), reason: 'under this person\'s own bubble, ending where it ends');
     expect(line.right, greaterThan(300));
@@ -385,7 +389,7 @@ void main() {
       InboxMessage(id: '1a', text: 'In an hour', date: _at(5), mine: false, senderId: 'U1', thread: '1'),
     ], group: false);
     await _page(tester, nameless);
-    expect(find.textContaining('Maya Chen ·'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('thread-who'))).data, 'Maya Chen');
     expect(find.textContaining('Someone'), findsNothing);
     await tester.tap(find.text('1 reply'));
     await settle(tester);

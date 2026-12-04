@@ -391,7 +391,8 @@ class ScreenSound extends ChangeNotifier {
     final mark = _links[id] = NetCrypto.hex(NetCrypto.randomBytes(8));
     final w = ways();
     // Through the relay alone first where there is one, as the call's own connections are; every path the next time.
-    final relay = w.relay && (tries is! int || tries.isEven);
+    // And through the relay alone every time to one the call may not go straight to (GMFB-123).
+    final relay = (w.relay && (tries is! int || tries.isEven)) || !s.mayGoDirect(id);
     final sdp = await source.offer(id, servers: w.servers, relayOnly: relay).catchError((_) => null);
     if (_links[id] != mark || !identical(source, _source)) return;
     if (sdp == null) {
@@ -512,7 +513,7 @@ class ScreenSound extends ChangeNotifier {
     ear = h.ear = makeEar(
       who: from,
       servers: ways().servers,
-      relayOnly: m['r'] == 1,
+      relayOnly: m['r'] == 1 || !s.mayGoDirect(from),
       onCandidate: (c) {
         if (identical(h.ear, ear)) _session?.sayShareSound({'k': 'ice', 'to': from, 'l': mark, 'c': c});
       },

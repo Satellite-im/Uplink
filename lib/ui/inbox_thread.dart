@@ -97,11 +97,8 @@ class _InboxThreadViewState extends State<InboxThreadView> {
   void initState() {
     super.initState();
     _had = _replies().length;
+    // Its newest reply first: drawn from its foot up (ThreadList), a thread opens at what was said last.
     _n.addListener(_changed);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Its newest reply first: a thread is opened for what was said last.
-      if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
   }
 
   @override
@@ -118,11 +115,8 @@ class _InboxThreadViewState extends State<InboxThreadView> {
     final mine = more && replies.last.mine;
     _had = replies.length;
     if (!more || !_scroll.hasClients) return;
-    final atFoot = _scroll.position.maxScrollExtent - _scroll.position.pixels < 80;
-    if (!atFoot && !mine) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
-    });
+    if (!ThreadList.atFoot(_scroll) && !mine) return;
+    ThreadList.follow(_scroll, this);
   }
 
   void _menu(InboxMessage m) => showInboxMessageMenu(
@@ -165,7 +159,7 @@ class _InboxThreadViewState extends State<InboxThreadView> {
         String who(InboxMessage m) => m.mine ? 'me' : (m.senderId.isNotEmpty ? m.senderId : m.sender);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: ListView(
+            child: ThreadList(
               controller: _scroll,
               padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(3), t.space(3), t.space(3)),
               children: [

@@ -759,7 +759,8 @@ class SpotifyMusic extends ChangeNotifier {
     // Through the relay alone first where there is one, as the call's own connections are; every path the next time. The
     // other way about for who is to have it without loss, which the relay is never sent: every path first (the relay's
     // among them), the relay alone next.
-    final relay = w.relay && (tries is! int || (lossless == 1 ? tries.isOdd : tries.isEven));
+    // And through the relay alone every time to one the call may not go straight to (GMFB-123).
+    final relay = (w.relay && (tries is! int || (lossless == 1 ? tries.isOdd : tries.isEven))) || !s.mayGoDirect(id);
     // 1: they want it; 0: they might later. A build from before says neither.
     final can = lossless == 0 || lossless == 1;
     final channel = can && !relay;
@@ -1004,7 +1005,7 @@ class SpotifyMusic extends ChangeNotifier {
     late final MusicEar ear;
     ear = _ear = makeEar(
       servers: ways().servers,
-      relayOnly: m['r'] == 1,
+      relayOnly: m['r'] == 1 || !s.mayGoDirect(from),
       onCandidate: (c) {
         if (identical(_ear, ear)) _session?.sayMusic({'k': 'ice', 'to': from, 'l': mark, 'c': c});
       },

@@ -167,11 +167,8 @@ media::GlobalSystemMediaTransportControlsSession Session() {
 
 int64_t Milliseconds(winrt::Windows::Foundation::TimeSpan const& t) { return std::chrono::duration_cast<std::chrono::milliseconds>(t).count(); }
 
-// What Spotify's session says: a list of one, or of none.
-EncodableList Now() {
-  EncodableList out;
-  const auto session = Session();
-  if (!session) return out;
+// What one media session says: its app, whether it plays, its title and artist, and where it is.
+EncodableMap Said(media::GlobalSystemMediaTransportControlsSession const& session) {
   EncodableMap m;
   m[EncodableValue("app")] = EncodableValue(winrt::to_string(session.SourceAppUserModelId()));
   using Status = media::GlobalSystemMediaTransportControlsSessionPlaybackStatus;
@@ -197,7 +194,28 @@ EncodableList Now() {
     m[EncodableValue("length")] = EncodableValue(length > 0 ? length : int64_t{0});
     m[EncodableValue("position")] = EncodableValue(length > 0 && position > 0 ? position : int64_t{0});
   }
-  out.push_back(EncodableValue(m));
+  return m;
+}
+
+// What Spotify's session says: a list of one, or of none.
+EncodableList Now() {
+  EncodableList out;
+  const auto session = Session();
+  if (session) out.push_back(EncodableValue(Said(session)));
+  return out;
+}
+
+// What every player's session says, Spotify's or not, for Music activity (GMFB-124: lib/games/music_sense.dart picks
+// the music players' among them). One that will not say is passed over.
+EncodableList Players() {
+  EncodableList out;
+  const auto manager = Wait(media::GlobalSystemMediaTransportControlsSessionManager::RequestAsync());
+  for (auto const& one : manager.GetSessions()) {
+    try {
+      out.push_back(EncodableValue(Said(one)));
+    } catch (...) {
+    }
+  }
   return out;
 }
 
@@ -295,6 +313,17 @@ void Handle(const flutter::MethodCall<EncodableValue>& call, std::unique_ptr<flu
     });
   } else if (method == "now") {
     Media(result, [] { return EncodableValue(Now()); });
+  } else if (method == "players") {
+    // Whether or not Spotify is open: any player's song.
+    g_media->Do([result] {
+      try {
+        Succeed(result, EncodableValue(Players()));
+      } catch (winrt::hresult_error const& e) {
+        Refuse(result, e.code() == E_ACCESSDENIED ? "denied" : "failed");
+      } catch (...) {
+        Refuse(result, "failed");
+      }
+    });
   } else if (method == "play") {
     const auto* v = Arg(args, "id");
     const auto* id = v ? std::get_if<std::string>(v) : nullptr;

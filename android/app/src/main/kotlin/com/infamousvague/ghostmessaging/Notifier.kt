@@ -335,7 +335,9 @@ object Notifier {
     /**
      * A friend by username wrote (lib/standalone/overlay.dart): their name and words, opening the conversation.
      * Their words are kept in Dart, not Android's store, so this is told them rather than reading them itself. Not
-     * while that conversation is on the screen; "New message" where previews are off.
+     * while that conversation is on the screen; "New message" where previews are off. Reply, Mark as read and Mute
+     * under it, as a text has (GMFB-133, tintin: "maybe add a username, message and quick buttons: reply, mark as
+     * read, mute"): each handed to Dart, which keeps the conversation ([ChatActions]).
      */
     fun chat(context: Context, thread: Long, who: String, body: String) {
         if (MainActivity.openThread == thread && MainActivity.inFront) { Sounds.messageIn(context); return }
@@ -351,8 +353,26 @@ object Notifier {
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setColor(0xFF4F5BD5.toInt())
             .setGroup(GROUP)
+            .addAction(chatAction(context, thread, NotificationActionReceiver.CHAT_REPLY, "Reply", android.R.drawable.ic_menu_send, reply = true))
+            .addAction(chatAction(context, thread, NotificationActionReceiver.CHAT_READ, "Mark as read", android.R.drawable.ic_menu_view))
+            .addAction(chatAction(context, thread, NotificationActionReceiver.CHAT_MUTE, "Mute", android.R.drawable.ic_lock_silent_mode))
             .build()
         try { manager(context).notify(thread.toInt(), n) } catch (_: SecurityException) {}
+    }
+
+    /** One of a friend's notification's buttons ([chat]): [reply] takes words typed in the notification. */
+    private fun chatAction(context: Context, thread: Long, action: String, label: String, icon: Int, reply: Boolean = false): Notification.Action {
+        val code = (thread % 1_000_000).toInt() + when (action) { NotificationActionReceiver.CHAT_REPLY -> 3_000_000; NotificationActionReceiver.CHAT_READ -> 4_000_000; else -> 5_000_000 }
+        val intent = PendingIntent.getBroadcast(context, code, Intent(context, NotificationActionReceiver::class.java).apply {
+            this.action = action; putExtra(EXTRA_THREAD, thread)
+        }, (if (reply) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE) or PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = Notification.Action.Builder(Icon.createWithResource(context, icon), label, intent)
+        when (action) {
+            NotificationActionReceiver.CHAT_REPLY -> b.addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel("Message").build()).setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).setAllowGeneratedReplies(true)
+            NotificationActionReceiver.CHAT_READ -> b.setSemanticAction(Notification.Action.SEMANTIC_ACTION_MARK_AS_READ)
+            else -> b.setSemanticAction(Notification.Action.SEMANTIC_ACTION_MUTE)
+        }
+        return b.build()
     }
 
     /**
@@ -476,11 +496,25 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val REPLY = "ghost.REPLY"
         const val READ = "ghost.READ"
         const val COPY = "ghost.COPY"
+
+        /** A friend by username's notification's buttons (Notifier.chat): handed to Dart ([ChatActions]). */
+        const val CHAT_REPLY = "ghost.CHAT_REPLY"
+        const val CHAT_READ = "ghost.CHAT_READ"
+        const val CHAT_MUTE = "ghost.CHAT_MUTE"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         val thread = intent.getLongExtra(Notifier.EXTRA_THREAD, -1)
         if (thread < 0) return
+        val chat = when (intent.action) { CHAT_REPLY -> "reply"; CHAT_READ -> "read"; CHAT_MUTE -> "mute"; else -> null }
+        if (chat != null) {
+            val text = if (chat == "reply") RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString()?.trim() else null
+            if (chat == "reply" && text.isNullOrEmpty()) return
+            ChatActions.deliver(context, mapOf("type" to "chatAction", "do" to chat, "thread" to thread, "text" to text))
+            // Answered, read or muted: the notification goes, as a text's does.
+            Notifier.seen(context, thread)
+            return
+        }
         val store = Store(context)
         when (intent.action) {
             REPLY -> {
@@ -563,3 +597,35 @@ class MmsFileProvider : ContentProvider() {
     override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
 }
 
+/**
+ * What a friend's notification's buttons asked (Notifier.chat; GMFB-133): their conversations are kept in Dart
+ * (lib/standalone/overlay.dart), so each is handed to it by the events channel (MainActivity), or kept, in order, until
+ * the app hears it, in case nothing is listening at the moment the button is pressed.
+ */
+object ChatActions {
+    @Volatile var listener: ((Map<String, Any?>) -> Unit)? = null
+    private const val PREFS = "chat_actions"
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    fun deliver(context: Context, action: Map<String, Any?>) {
+        val l = listener
+        if (l != null) { main.post { l(action) }; return }
+        synchronized(this) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val list = org.json.JSONArray(prefs.getString("waiting", "[]"))
+            if (list.length() < 50) list.put(org.json.JSONObject(action.filterValues { it != null }))
+            prefs.edit().putString("waiting", list.toString()).apply()
+        }
+    }
+
+    /** What was kept while nothing listened, taken: each as [deliver] would have handed it. */
+    fun drain(context: Context): List<Map<String, Any?>> = synchronized(this) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val list = org.json.JSONArray(prefs.getString("waiting", "[]"))
+        prefs.edit().remove("waiting").apply()
+        (0 until list.length()).map { i ->
+            val o = list.getJSONObject(i)
+            mapOf("type" to "chatAction", "do" to o.optString("do"), "thread" to o.optLong("thread", -1), "text" to (if (o.has("text")) o.getString("text") else null))
+        }
+    }
+}

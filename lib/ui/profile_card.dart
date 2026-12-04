@@ -13,7 +13,6 @@ import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../games/game_activity.dart';
 import '../art/lucide.g.dart';
-import '../art/lucide_more.dart';
 import '../friends/buddies.dart';
 import '../inbox/inbox.dart';
 import '../kit/settings_type.dart';
@@ -28,6 +27,7 @@ import '../net/net.dart';
 import '../sms.dart';
 import '../standalone/chats.dart' show UsernameChats;
 import '../voice/hangout.dart';
+import 'activity_card.dart';
 import 'common.dart';
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'dialup/parts.dart' show PackOrb;
@@ -339,6 +339,7 @@ class _ProfileCardState extends State<_ProfileCard> {
   }
 
   Future<void> _send() async {
+    _shortcodes.finishFaces();
     final g = widget.ghost!;
     final words = _dm.text.trim();
     if (words.isEmpty || _sending) return;
@@ -527,18 +528,8 @@ class _ProfileCardState extends State<_ProfileCard> {
           ],
           if (g?.game != null) ...[
             SizedBox(height: t.space(2)),
-            // What they are playing, as Discord shows it: the game and for how long (Matt, 2026-11-20: "game presence
-            // sensing like discord has").
-            Container(
-              key: const ValueKey('profile-game'),
-              padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(2)),
-              decoration: BoxDecoration(color: t.color('app-paper'), borderRadius: BorderRadius.circular(t.radius('lg'))),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                AppIcon(LucideMore.gamepad, size: 16, color: t.colorOf('#2fb35a')),
-                SizedBox(width: t.space(2)),
-                Flexible(child: Text(g!.game!.words(), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink')))),
-              ]),
-            ),
+            // What they are playing, or listening to (lib/ui/activity_card.dart).
+            ActivityCard(activity: g!.game!),
           ],
           ListenableBuilder(
             listenable: Listenable.merge([SpecialBadges.instance, Me.instance]),

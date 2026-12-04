@@ -1,0 +1,133 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/accent.dart';
+import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/looks.dart';
+import 'package:ghost_messaging/ui/message_hover_bar.dart';
+import 'package:glacier/glacier.dart';
+
+// A message's actions at its top corner while the mouse is over it (GMFB-127, tintin: "mby add actions on the right top
+// corner of the message instead of only being at right click"). lib/ui/message_hover_bar.dart.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('the mouse over a message brings up its bar; each button does what its menu line does', (tester) async {
+    final accents = (await tester.runAsync(AccentSheets.load))!;
+    final app = AppState()..setLook(Look.values.first);
+    final done = <String>[];
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: GlacierTheme(
+        sheet: accents.of(app),
+        attrs: ghostAttrs(app, 'desktop'),
+        child: Overlay(initialEntries: [
+          OverlayEntry(
+            builder: (_) => Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 80),
+                child: SizedBox(
+                  width: 600,
+                  // A one-line message, shorter than the bar: the bar still takes every press.
+                  height: 20,
+                  child: MessageHoverBar(
+                    quick: const ['👍', '❤️', '😂'],
+                    onReact: (e) => done.add('react $e'),
+                    onReply: () => done.add('reply'),
+                    onThread: () => done.add('thread'),
+                    onEdit: () => done.add('edit'),
+                    onMore: () => done.add('more'),
+                    child: const ColoredBox(key: ValueKey('message'), color: Color(0xFF888888)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    ));
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing, reason: 'nothing until the mouse comes');
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message'))));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsOneWidget);
+    final bar = tester.getRect(find.byKey(const ValueKey('message-hover-bar')));
+    final message = tester.getRect(find.byKey(const ValueKey('message')));
+    expect(bar.right, lessThan(message.right), reason: 'at the top right corner, in from the edge');
+    expect(bar.top, lessThan(message.top), reason: 'standing over the message\'s top edge');
+
+    // The mouse goes from the message onto the bar, through the part past the message's edge: the bar stays.
+    await mouse.moveTo(Offset(bar.center.dx, bar.top + 2));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsOneWidget);
+
+    for (final (key, said) in [('hover-react-❤️', 'react ❤️'), ('hover-reply', 'reply'), ('hover-thread', 'thread'), ('hover-edit', 'edit'), ('hover-more', 'more')]) {
+      await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('message'))));
+      await tester.pump();
+      await tester.tap(find.byKey(ValueKey(key)), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(done.last, said);
+      expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing, reason: 'a press closes the bar');
+    }
+
+    // The mouse gone: so is the bar.
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('message'))));
+    await tester.pump();
+    await mouse.moveTo(const Offset(5, 400));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing);
+    await mouse.removePointer();
+  });
+
+  testWidgets('a touch never brings it up', (tester) async {
+    final accents = (await tester.runAsync(AccentSheets.load))!;
+    final app = AppState()..setLook(Look.values.first);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: GlacierTheme(
+        sheet: accents.of(app),
+        attrs: ghostAttrs(app, 'desktop'),
+        child: Overlay(initialEntries: [
+          OverlayEntry(builder: (_) => Center(child: SizedBox(width: 300, height: 40, child: MessageHoverBar(onMore: () {}, child: const ColoredBox(key: ValueKey('message'), color: Color(0xFF888888)))))),
+        ]),
+      ),
+    ));
+    await tester.tap(find.byKey(const ValueKey('message')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing);
+  });
+
+  // GMFB-137, tintin: "edit message feature?": a pencil on one's own message, none on anyone else's.
+  testWidgets('a pencil only where the message may be changed', (tester) async {
+    final accents = (await tester.runAsync(AccentSheets.load))!;
+    final app = AppState()..setLook(Look.values.first);
+    Future<void> show({VoidCallback? onEdit}) async {
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: GlacierTheme(
+          sheet: accents.of(app),
+          attrs: ghostAttrs(app, 'desktop'),
+          child: Overlay(initialEntries: [
+            OverlayEntry(builder: (_) => Center(child: SizedBox(width: 300, height: 40, child: MessageHoverBar(onMore: () {}, onEdit: onEdit, child: const ColoredBox(key: ValueKey('message'), color: Color(0xFF888888)))))),
+          ]),
+        ),
+      ));
+    }
+
+    await show();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message'))));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hover-edit')), findsNothing, reason: 'someone else\'s');
+    await mouse.removePointer();
+    await tester.pumpWidget(const SizedBox());
+    await show(onEdit: () {});
+    await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message'))));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('hover-edit')), findsOneWidget, reason: 'one\'s own');
+    await mouse.removePointer();
+  });
+}

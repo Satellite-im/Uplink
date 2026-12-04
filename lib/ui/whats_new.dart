@@ -89,6 +89,16 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['settings in nine'], Lucide.settings),
   (['reactions'], LucideMore.smile),
   (['dates on'], Lucide.calendarDays),
+  // 0.13.12 (tintin's second batch and the day's fixes): each note named for what it brought.
+  (['edit a message'], Lucide.pencil),
+  (['menus beside'], Lucide.panelLeft),
+  (['pin a message'], Lucide.pin),
+  (['thread cards'], Lucide.messageSquareQuote),
+  (['music activity'], LucideMore.music),
+  (['emoticons'], LucideMore.smile),
+  (['rail labels'], Lucide.panelLeft),
+  (['network address'], Lucide.shieldCheck),
+  (['bluetooth'], LucideMore.headphones),
   (['ai model'], Lucide.wandSparkles),
   // The Wallet plugin and what it holds (lib/wallet).
   (['wallet', 'usdc'], LucideMore.wallet),

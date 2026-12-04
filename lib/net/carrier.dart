@@ -148,3 +148,10 @@ class CarrierError implements Exception {
   @override
   String toString() => message;
 }
+
+/// A route that holds packets for a closed app and can be told one has nothing to read in it ([Envelope.nobodyWrote]):
+/// the relay's hub (lib/net/hub_carrier.dart), whose closed-app check then doesn't count it (GMFB-132).
+abstract interface class QuietSender {
+  /// [Carrier.send], for a packet nobody wrote. Sent as [Carrier.send] would where the route can't say so.
+  Future<Handed> sendQuiet(Peer peer, Uint8List packet);
+}
