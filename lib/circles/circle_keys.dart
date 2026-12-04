@@ -59,9 +59,9 @@ class CircleKeys {
 
   /// Whether this device makes a circle a new key when someone is put out of it ([Circles.rotateKey]). Off: while
   /// builds from before [enabled] are about, a new key would lock them out of the circle at its first removal, and
-  /// that can't be undone for a circle. Switched on once nearly every device has updated (Matt's call). A test of the
-  /// circle keys switches it on.
-  static bool makes = false;
+  /// that can't be undone for a circle. On since 0.13.13 (GMFB-26 step 3; Matt, 2026-12-04: "switch on next
+  /// release"): a build from before [enabled] came on (2026-11-26) is locked out of a circle at its first removal.
+  static bool makes = true;
 
   final FsStore _secrets;
 

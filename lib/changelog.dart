@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.13', '2026-12-04', [
+    'New circle key on removal: when someone is banned or kicked from a circle, it gets a new key, so they can\'t read what is said after they leave.',
+    'Rail icons: the marks in the navigation rail are round with a softer ring, and a circle\'s picture has no line round it.',
+    'Fixes: in Arabic, Hebrew, Persian and Urdu the bar beside a quote or a mention is on the side the words start from.',
+  ]),
   ReleaseNotes('0.13.12', '2026-12-04', [
     'Edit a message: a pencil on your own message when the mouse is over it, or press Up in an empty box to change your last one. Every message has its actions at its top corner on a computer.',
     'Circles: drag spaces and groupings into place in the list, right-click the list to make a grouping (one can stand empty), and drag the members beside a circle wider or narrower.',

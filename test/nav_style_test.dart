@@ -10,6 +10,7 @@ import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 import 'package:ghost_messaging/voice/voice.dart' show SpaceKind;
+import 'package:glacier/glacier.dart';
 
 import 'support/list_harness.dart';
 
@@ -193,5 +194,32 @@ void main() {
     }
     final railRight = tester.getRect(_key('rail-settings')).right + 20;
     expect(tester.getRect(_key('rail-word-messages')).right, lessThan(railRight));
+  });
+
+  // Under Uplink's own look the rail's marks are round, their ring soft, and a circle's face has no line round it (Matt,
+  // 2026-12-04: "THe sidebar navigation rail icons should be in circles not squares, also the borders are a bit too
+  // defined on them now make it more subtle and don't show the hairline border on the space icons").
+  testWidgets('the rail\'s marks are round with a soft ring, and a circle\'s face has no line', (tester) async {
+    Circles.instance.join(_owls);
+    final state = AppState()..set(NavStyle.pref, NavStyle.rail.name);
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, const AppShell(), state, size: const Size(1000, 760), platform: 'desktop');
+    await settle(tester);
+    await _keep(tester, 'rail-round-marks');
+    final t = tester.element(_key('rail-archive')).tokens;
+    expect(t.raw('app-rail-marks')?.trim(), 'plain', reason: 'Uplink\'s own look');
+    final rings = [
+      for (final c in tester.widgetList<Container>(find.descendant(of: _key('rail-archive'), matching: find.byType(Container))))
+        if (c.decoration case BoxDecoration(border: final Border b, borderRadius: final BorderRadius r)) (b, r),
+    ];
+    expect(rings, isNotEmpty);
+    final (border, radius) = rings.first;
+    final side = tester.getSize(_key('rail-archive')).shortestSide;
+    expect(radius.topLeft.x, greaterThanOrEqualTo(side / 2 - 1), reason: 'a circle, not a rounded square');
+    expect(border.top.color, t.color('glacier-border'), reason: 'a step softer than the strong border');
+    final faceLines = tester.widgetList<DecoratedBox>(find.descendant(of: _key('rail-circle-${_owls.seed}'), matching: find.byType(DecoratedBox))).where(
+          (d) => d.position == DecorationPosition.foreground && d.decoration is BoxDecoration && (d.decoration as BoxDecoration).border != null,
+        );
+    expect(faceLines, isEmpty, reason: 'no hairline round a circle\'s face');
   });
 }

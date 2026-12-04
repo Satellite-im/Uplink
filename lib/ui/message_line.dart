@@ -281,12 +281,13 @@ class _MessageLineState extends State<MessageLine> {
     ]);
     line = Container(
       width: double.infinity,
-      // Yours: a tick down the left edge in your name's colour; everyone's words start on the same edge.
+      // Yours: a tick down the edge the words start from (the left, the right where the app is drawn right to left) in
+      // your name's colour; everyone's words start on the same edge.
       decoration: BoxDecoration(
         // A failed line on a pale wash of the danger colour (the design: red words on #FFE0E0), lighter than the bubble's
         // failed ground so the red words keep their contrast on the white page.
         color: w.failed ? Color.lerp(c.paper, t.danger, 0.12) : null,
-        border: w.mine ? Border(left: BorderSide(color: c.nameMine, width: 3)) : null,
+        border: w.mine ? BorderDirectional(start: BorderSide(color: c.nameMine, width: 3)) : null,
       ),
       foregroundDecoration: w.highlighted ? BoxDecoration(border: Border.all(color: t.chosen)) : null,
       padding: EdgeInsetsDirectional.fromSTEB(w.mine ? 5 : 8, 2, 8, 2),

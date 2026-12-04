@@ -149,10 +149,10 @@ void main() {
         ]);
     await room.open();
     await h.shoot(tester, GhostPage(title: '# general', body: HangoutChat(room: room)), 'space-mentions-drawn');
-    // The row that mentions you has the accent's bar; the other has none.
-    final marked = find.ancestor(of: _drawn('@Me can you look at this?'), matching: find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is Border && ((w.decoration as BoxDecoration).border as Border).left.width == 3));
+    // The row that mentions you has the accent's bar, on the side its words start from; the other has none.
+    final marked = find.ancestor(of: _drawn('@Me can you look at this?'), matching: find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is BorderDirectional && ((w.decoration as BoxDecoration).border as BorderDirectional).start.width == 3));
     expect(marked, findsOneWidget);
-    final plain = find.ancestor(of: _drawn('Ask @Maya Chen too'), matching: find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is Border && ((w.decoration as BoxDecoration).border as Border).left.width == 3));
+    final plain = find.ancestor(of: _drawn('Ask @Maya Chen too'), matching: find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is BorderDirectional && ((w.decoration as BoxDecoration).border as BorderDirectional).start.width == 3));
     expect(plain, findsNothing);
     // Maya's name in Kevin's words is a mention, read as one.
     final rich = tester.widget<Text>(_drawn('Ask @Maya Chen too'));

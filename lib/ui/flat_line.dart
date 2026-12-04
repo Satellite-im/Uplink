@@ -146,7 +146,8 @@ class FlatLine extends StatelessWidget {
       onLongPress: onMenu,
       onSecondaryTap: onMenu,
       child: Container(
-        decoration: mentionsMe ? BoxDecoration(color: t.color('app-accent').withValues(alpha: 0.10), border: Border(left: BorderSide(color: t.color('app-accent'), width: 3))) : null,
+        // The bar on the side the face and the words are: the right where the app is drawn right to left.
+        decoration: mentionsMe ? BoxDecoration(color: t.color('app-accent').withValues(alpha: 0.10), border: BorderDirectional(start: BorderSide(color: t.color('app-accent'), width: 3))) : null,
         // The gap above a run's first message is outside the wash, so a mention's is as tight above as below (Matt,
         // 2026-11-19: "the mention highlight has too much padding on the top").
         margin: EdgeInsets.only(top: first && mentionsMe ? t.space(2) : 0),
@@ -238,7 +239,8 @@ class FlatQuote extends StatelessWidget {
       padding: EdgeInsetsDirectional.fromSTEB(t.space(2), 2, t.space(2), 2),
       decoration: BoxDecoration(
         color: ink.withValues(alpha: 0.07),
-        border: Border(left: BorderSide(color: t.color('app-accent'), width: 3)),
+        // On the side the words start from: the right where the app is drawn right to left.
+        border: BorderDirectional(start: BorderSide(color: t.color('app-accent'), width: 3)),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

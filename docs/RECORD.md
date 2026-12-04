@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A circle's new key on a removal, and the rail's round marks** (0.13.13, 2026-12-04). GMFB-26 step 3:
+  `CircleKeys.makes` is on (lib/circles/circle_keys.dart; Matt: "switch on next release"), so a ban or kick makes the
+  circle a new key boxed to the members' devices; builds from before `enabled` (2026-11-26) are locked out of a circle
+  at its first removal. Files spaces under epochs are the step left (docs/FORWARD_SECRECY.md). Uplink's own look draws
+  the rail's marks round with a glacier-border ring, and no line round a circle's face (lib/ui/nav_bar.dart,
+  lib/ui/nav_rail.dart); the accent bars of quotes and mentions follow the reading direction (lib/ui/flat_line.dart).
 - **tintin's second batch, and the day's fixes from every session** (0.13.12, 2026-12-04). GMFB 109, 115, 123, 124,
   127–140 as tintin and Matt reported them and Matt answered each: a message's hover bar with a pencil and Up to edit
   (lib/ui/message_hover_bar.dart, GMFB-127/137); a circle's list arranged by mouse drag, groupings that stand empty in

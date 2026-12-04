@@ -280,11 +280,11 @@ class _RingState extends State<_Ring> {
     // The page shown wears the app's accent (lib/accent.dart); on a circle's dock, the circle's hue, its mark in the
     // page's ground as a circle's face filled with its hue has it.
     final tinted = widget.tinted;
-    // Uplink's own look draws the rail's marks plain (`--app-rail-marks: plain`, ink.css): each in the ink with its
-    // ring, the page shown a soft fill under its mark, its corners those of a chosen row rather than a round. The
-    // pill, and a circle's dock, keep theirs.
+    // Uplink's own look draws the rail's marks plain (`--app-rail-marks: plain`, ink.css): each in the ink with a soft
+    // ring, the page shown a soft fill under its mark, round as every look's are (Matt, 2026-12-04: "THe sidebar
+    // navigation rail icons should be in circles not squares"). The pill, and a circle's dock, keep theirs.
     final plain = widget.beside && !tinted && t.raw('app-rail-marks')?.trim() == 'plain';
-    final corner = plain ? t.radius('lg') : t.radius('full');
+    final corner = t.radius('full');
     final ink = plain ? t.color(shown ? 'app-ink' : 'app-ink-2') : (shown ? t.color(tinted ? 'glacier-bg' : 'app-on-accent') : t.color('glacier-text'));
     return HoverTip(
       message: item.label,
@@ -328,8 +328,9 @@ class _RingState extends State<_Ring> {
                       // The kit's pill radius rather than a circle, so a look's own (`--glacier-radius-full`) reaches it.
                       borderRadius: BorderRadius.circular(corner),
                       // Plain marks keep their ring too (Matt, 2026-12-04: "the icons borders are now invisible in the
-                      // navigation rail"): without it a mark on the rail's dark graphite had no edge at all.
-                      border: Border.all(color: t.color('glacier-border-strong'), width: t.len('app-line')),
+                      // navigation rail"), a step softer than other looks' (then: "the borders are a bit too defined on
+                      // them now make it more subtle").
+                      border: Border.all(color: t.color(plain ? 'glacier-border' : 'glacier-border-strong'), width: t.len('app-line')),
                     ),
                     child: mark,
                   ),

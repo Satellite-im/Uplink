@@ -1872,7 +1872,8 @@ class InboxQuote extends StatelessWidget {
       decoration: BoxDecoration(
         color: ink.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(t.lenOf('0.5rem')),
-        border: Border(left: BorderSide(color: ink.withValues(alpha: 0.5), width: 3)),
+        // On the side the words start from: the right where the app is drawn right to left.
+        border: BorderDirectional(start: BorderSide(color: ink.withValues(alpha: 0.5), width: 3)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (sender != null && sender!.isNotEmpty) Text(sender!, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: ink)),

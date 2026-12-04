@@ -9,7 +9,7 @@ works with one account on several devices and with builds from before it.
 > handed to it, asks for one it lacks, and opens and seals under a circle's newest key. `CircleKeys.makes` (making a
 > new key at a ban or kick) is **off**: no device makes one, so in practice circles are still sealed with their
 > seeds' keys and banning someone doesn't change a circle's key yet. The gaps for chat and calls (step 2 of
-> "Switching it on") are closed as of 2026-11-28; switching `makes` on is the step left. See "Switching it on" below.
+> "Switching it on") are closed as of 2026-11-28; `makes` is on since 0.13.13 (2026-12-04); Files spaces under epochs are the step left. See "Switching it on" below.
 
 Code: `lib/net/forward_secrecy.dart` (friends and an account's own devices), `lib/circles/circle_keys.dart` (circles),
 with the switchboard (`lib/net/switchboard.dart`), the circle's room (`CircleRoom` in `lib/circles/circles.dart`) and a
@@ -218,7 +218,7 @@ undone for a circle. So, in steps:
 
    Tested in `test/circle_keys_test.dart` (the tests after "GMFB-26, step 2").
 3. **Switch `makes` on** once nearly every device has updated past step 1 (Matt's call: it is the moment older builds
-   stop reading a circle that bans someone).
+   stop reading a circle that bans someone). Done in 0.13.13 (2026-12-04; Matt: "switch on next release").
 4. **Files spaces** under epochs.
 
 ### Epochs
