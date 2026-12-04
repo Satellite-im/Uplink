@@ -1935,6 +1935,10 @@ void main() {
     await _shoot(tester, sheet, const AppShell(), '20-space-in-messages-wide', dark: false);
     bool chosen() => tester.widget<ConversationRow>(find.byKey(ValueKey('space-row-${channel.room}'))).selected;
     expect(chosen(), isFalse);
+    // The space is the list's last row, under the bar that floats at the list's foot: the list is moved up first,
+    // as a finger would, so the press is the row's and not the bar's.
+    await tester.dragFrom(tester.getCenter(find.text('Dad')), const Offset(0, -200));
+    await _settle(tester);
     await tester.tap(find.byKey(ValueKey('space-row-${channel.room}')));
     await _settle(tester);
     expect(chosen(), isTrue, reason: 'open in the pane');

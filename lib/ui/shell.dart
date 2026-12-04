@@ -1513,6 +1513,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// The ring that is the page shown: none while a circle is open, whose face the rail marks instead.
   String get _activeRing => _showing ?? (settingsOpen ? 'settings' : (marketOpen ? 'marketplace' : (_archivedOpen ? 'archive' : (circleOpen ? 'circle' : 'messages'))));
 
+  /// The side's own tones (ink.css, "Uplink's own look"): `.app-side` on the list beside an open page, with
+  /// `.app-rail` on the rail and its line. Only Uplink's look gives the classes a colour; under any other they change
+  /// nothing.
+  static Widget _sideTone(Widget child, {bool rail = false, bool on = true}) => !on ? child : GlacierScope(classes: rail ? const {'app-side', 'app-rail'} : const {'app-side'}, child: child);
+
   /// The rail (NavStyle.rail): Home, the circles, the app's places at its foot.
   Widget _rail() => ValueListenableBuilder<int>(
         valueListenable: archivedUnread,
@@ -1778,16 +1783,17 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                   top: 0,
                   bottom: 0,
                   width: railW,
-                  child: Offstage(offstage: covered, child: TickerMode(enabled: !covered, child: _rail())),
+                  child: _sideTone(rail: true, Offstage(offstage: covered, child: TickerMode(enabled: !covered, child: _rail()))),
                 ),
-              if (railed) PositionedDirectional(key: const ValueKey('shell-rail-rule'), start: railW, top: 0, bottom: 0, width: 1, child: Offstage(offstage: covered, child: ColoredBox(color: t.color('app-rule')))),
+              if (railed) PositionedDirectional(key: const ValueKey('shell-rail-rule'), start: railW, top: 0, bottom: 0, width: 1, child: Offstage(offstage: covered, child: _sideTone(rail: true, Builder(builder: (context) => ColoredBox(color: context.tokens.color('app-rail-rule')))))),
               PositionedDirectional(
                 key: const ValueKey('shell-side'),
                 start: railW + (railed ? 1 : 0),
                 top: 0,
                 bottom: 0,
                 width: hidden ? 0 : side - (railed ? 1 : 0),
-                child: Offstage(
+                // Beside an open page the list is a panel of its own tone; alone on a phone it is the page.
+                child: _sideTone(on: wide, Offstage(
                   offstage: covered || hidden,
                   child: TickerMode(
                     enabled: !covered,
@@ -1898,7 +1904,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                       ])))),
                     )),
                   ),
-                ),
+                )),
               ),
               // The line between the list and the pane. Not under Dial-Up, where the list's own raised border ends it
               // (_SideFrame): the strip of teal desktop that stood there is gone (Matt, 2026-11-17: "remove the teal

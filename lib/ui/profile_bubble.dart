@@ -115,8 +115,9 @@ class _ProfileBubbleState extends State<ProfileBubble> {
                         child: Container(
                           // A line of ink round it while its card or the profile is open, as the ring shown is filled.
                           // Not round a resource pack's orb, which is its own ring (lib/ui/dialup/parts.dart's PackOrb),
-                          // until it is the one open.
-                          foregroundDecoration: !lit && packOf(t)?['other/minimap_orb_frame_small'] != null
+                          // until it is the one open. Under Uplink's own look the rail's marks wear no ring
+                          // (`--app-rail-marks: plain`), so nor does the face until it is open.
+                          foregroundDecoration: !lit && (packOf(t)?['other/minimap_orb_frame_small'] != null || t.raw('app-rail-marks')?.trim() == 'plain')
                               ? null
                               : BoxDecoration(
                                   shape: BoxShape.circle,

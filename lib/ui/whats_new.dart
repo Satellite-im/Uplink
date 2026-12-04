@@ -79,6 +79,10 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   // The looks and what each is drawn with (Matt, 2026-11-27: "add texture packs to all themes"): a palette, as making
   // a look of your own is marked. After Runestone's, so its own notes keep the scroll.
   (['textures', 'four looks'], Lucide.palette),
+  // Uplink's own look in graphite, its side told apart by tone and its rows running the side's width (Matt,
+  // 2026-12-03): the dark theme's own mark, and a sidebar's.
+  (['graphite'], Lucide.sunMoon),
+  (['sidebar rows'], Lucide.panelLeft),
   (['ai model'], Lucide.wandSparkles),
   // The Wallet plugin and what it holds (lib/wallet).
   (['wallet', 'usdc'], LucideMore.wallet),

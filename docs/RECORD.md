@@ -33,6 +33,15 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Graphite: a softer dark theme, the side told apart by its tones** (0.13.10, 2026-12-03). Uplink's own look is
+  graphite rather than black (assets/css/ink.css: the page #171717, cards #212121; an off-white #f8f8f8 in the light).
+  The rail (#0a0a0a) and the list beside an open page (#101010) are panels of their own tone with a line beside the
+  rail (`.app-side`, `.app-rail`, stamped by lib/ui/shell.dart). The conversation list and Settings' list beside its
+  page are ruled rows running the side's width, the one open filled and barred in the ink at its start
+  (`--app-rows: rule`); the rail's marks have no rings, the page shown a soft fill (`--app-rail-marks: plain`);
+  toggles are a grey tone unless a bubble colour is chosen (lib/accent.dart lays it over them); corners at 0.75 where
+  no rounding is chosen. Chosen from three options (Matt: "Graphite and green looks great but I'd like to use white
+  for the green accents instead", then "Make graphite just a bit darker"). Every other look is unchanged.
 - **Deal rooms, Stardust for running a relay, the Wallet on Base and Solana, replies and Notes to self** (0.13.9,
   2026-12-03). A Files space's file or folder is shared as a link anyone opens in a browser at gogho.st/d/
   (lib/files/deal_link.dart, lib/ui/files_space/deal_room.dart, relay/lib/shares.dart, site/d/): sealed with a key

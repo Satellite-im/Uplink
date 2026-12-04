@@ -57,7 +57,8 @@ class MainFlutterWindow: NSWindow, NSDraggingDestination {
       self.appearance = NSAppearance(named: .darkAqua)
     }
     self.isMovableByWindowBackground = false
-    self.backgroundColor = .black
+    // Uplink's dark page (ink.css's graphite `--app-gray-1`) until the app draws over it.
+    self.backgroundColor = NSColor(srgbRed: 0x17 / 255.0, green: 0x17 / 255.0, blue: 0x17 / 255.0, alpha: 1)
     // The launch splash first (lib/desktop/ui/launch_splash.dart; Matt, 2026-11-20: "add a checking for updates splash
     // window that shows before the app launches and load the app on this screen too similar to how discord does on
     // launch"): a small window of its own while it looks for an update and the app loads; "splash" false from the app

@@ -40,19 +40,19 @@
 /* ---- 1. the scale ------------------------------------------------------- */
 
 :root {
-  --app-gray-1: oklch(0.995 0 0);
-  --app-gray-2: oklch(0.975 0 0);
-  --app-gray-3: oklch(0.955 0 0);
-  --app-gray-4: oklch(0.925 0 0);
-  --app-gray-5: oklch(0.895 0 0);
-  --app-gray-6: oklch(0.86 0 0);
-  --app-gray-7: oklch(0.8 0 0);
-  --app-gray-8: oklch(0.7 0 0);
-  --app-gray-9: oklch(0.56 0 0);
-  --app-gray-10: oklch(0.47 0 0);
-  --app-gray-11: oklch(0.36 0 0);
-  --app-gray-12: oklch(0.16 0 0);
-  --app-ink-level: 0.052;
+  --app-gray-1: oklch(0.979 0 0);
+  --app-gray-2: oklch(0.964 0 0);
+  --app-gray-3: oklch(0.949 0 0);
+  --app-gray-4: oklch(0.934 0 0);
+  --app-gray-5: oklch(0.916 0 0);
+  --app-gray-6: oklch(0.846 0 0);
+  --app-gray-7: oklch(0.752 0 0);
+  --app-gray-8: oklch(0.65 0 0);
+  --app-gray-9: oklch(0.524 0 0);
+  --app-gray-10: oklch(0.41 0 0);
+  --app-gray-11: oklch(0.289 0 0);
+  --app-gray-12: oklch(0.145 0 0);
+  --app-ink-level: 0.039;
   --app-raised: var(--app-gray-1);
   --app-scrim: oklch(0.16 0 0 / 0.42);
   /* A workspace's hue on this paper: dark enough to read as ink on white (see "the workspace hues" below). */
@@ -61,42 +61,42 @@
 }
 
 [data-theme='dark'] {
-  --app-gray-1: oklch(0.11 0 0);
-  --app-gray-2: oklch(0.14 0 0);
-  --app-gray-3: oklch(0.17 0 0);
-  --app-gray-4: oklch(0.205 0 0);
-  --app-gray-5: oklch(0.24 0 0);
-  --app-gray-6: oklch(0.28 0 0);
-  --app-gray-7: oklch(0.34 0 0);
-  --app-gray-8: oklch(0.44 0 0);
-  --app-gray-9: oklch(0.6 0 0);
-  --app-gray-10: oklch(0.69 0 0);
-  --app-gray-11: oklch(0.8 0 0);
-  --app-gray-12: oklch(0.965 0 0);
-  --app-ink-level: 0.954;
+  --app-gray-1: oklch(0.204 0 0);
+  --app-gray-2: oklch(0.226 0 0);
+  --app-gray-3: oklch(0.247 0 0);
+  --app-gray-4: oklch(0.268 0 0);
+  --app-gray-5: oklch(0.293 0 0);
+  --app-gray-6: oklch(0.36 0 0);
+  --app-gray-7: oklch(0.449 0 0);
+  --app-gray-8: oklch(0.546 0 0);
+  --app-gray-9: oklch(0.663 0 0);
+  --app-gray-10: oklch(0.758 0 0);
+  --app-gray-11: oklch(0.859 0 0);
+  --app-gray-12: oklch(0.979 0 0);
+  --app-ink-level: 0.972;
   --app-raised: var(--app-gray-3);
-  --app-scrim: oklch(0 0 0 / 0.62);
+  --app-scrim: oklch(0.08 0 0 / 0.6);
   --app-hue-lift: 0.78;
   --app-hue-chroma: 0.13;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --app-gray-1: oklch(0.11 0 0);
-    --app-gray-2: oklch(0.14 0 0);
-    --app-gray-3: oklch(0.17 0 0);
-    --app-gray-4: oklch(0.205 0 0);
-    --app-gray-5: oklch(0.24 0 0);
-    --app-gray-6: oklch(0.28 0 0);
-    --app-gray-7: oklch(0.34 0 0);
-    --app-gray-8: oklch(0.44 0 0);
-    --app-gray-9: oklch(0.6 0 0);
-    --app-gray-10: oklch(0.69 0 0);
-    --app-gray-11: oklch(0.8 0 0);
-    --app-gray-12: oklch(0.965 0 0);
-    --app-ink-level: 0.954;
+    --app-gray-1: oklch(0.204 0 0);
+    --app-gray-2: oklch(0.226 0 0);
+    --app-gray-3: oklch(0.247 0 0);
+    --app-gray-4: oklch(0.268 0 0);
+    --app-gray-5: oklch(0.293 0 0);
+    --app-gray-6: oklch(0.36 0 0);
+    --app-gray-7: oklch(0.449 0 0);
+    --app-gray-8: oklch(0.546 0 0);
+    --app-gray-9: oklch(0.663 0 0);
+    --app-gray-10: oklch(0.758 0 0);
+    --app-gray-11: oklch(0.859 0 0);
+    --app-gray-12: oklch(0.979 0 0);
+    --app-ink-level: 0.972;
     --app-raised: var(--app-gray-3);
-    --app-scrim: oklch(0 0 0 / 0.62);
+    --app-scrim: oklch(0.08 0 0 / 0.6);
     --app-hue-lift: 0.78;
     --app-hue-chroma: 0.13;
   }
@@ -104,19 +104,19 @@
 
 /* The reversed scale for .app-inverse: dark values on a paper page... */
 .app-inverse {
-  --app-gray-1: oklch(0.13 0 0);
-  --app-gray-2: oklch(0.165 0 0);
-  --app-gray-3: oklch(0.2 0 0);
-  --app-gray-4: oklch(0.235 0 0);
-  --app-gray-5: oklch(0.27 0 0);
-  --app-gray-6: oklch(0.31 0 0);
-  --app-gray-7: oklch(0.37 0 0);
-  --app-gray-8: oklch(0.46 0 0);
-  --app-gray-9: oklch(0.62 0 0);
-  --app-gray-10: oklch(0.7 0 0);
-  --app-gray-11: oklch(0.81 0 0);
-  --app-gray-12: oklch(0.975 0 0);
-  --app-ink-level: 0.967;
+  --app-gray-1: oklch(0.204 0 0);
+  --app-gray-2: oklch(0.226 0 0);
+  --app-gray-3: oklch(0.247 0 0);
+  --app-gray-4: oklch(0.268 0 0);
+  --app-gray-5: oklch(0.293 0 0);
+  --app-gray-6: oklch(0.36 0 0);
+  --app-gray-7: oklch(0.449 0 0);
+  --app-gray-8: oklch(0.546 0 0);
+  --app-gray-9: oklch(0.663 0 0);
+  --app-gray-10: oklch(0.758 0 0);
+  --app-gray-11: oklch(0.859 0 0);
+  --app-gray-12: oklch(0.979 0 0);
+  --app-ink-level: 0.972;
   --app-raised: var(--app-gray-3);
   --app-hue-lift: 0.78;
   --app-hue-chroma: 0.13;
@@ -125,38 +125,38 @@
 
 /* ...and paper values on a dark one. */
 [data-theme='dark'] .app-inverse {
-  --app-gray-1: oklch(0.975 0 0);
-  --app-gray-2: oklch(0.95 0 0);
-  --app-gray-3: oklch(0.925 0 0);
-  --app-gray-4: oklch(0.895 0 0);
-  --app-gray-5: oklch(0.86 0 0);
-  --app-gray-6: oklch(0.82 0 0);
-  --app-gray-7: oklch(0.76 0 0);
-  --app-gray-8: oklch(0.66 0 0);
-  --app-gray-9: oklch(0.52 0 0);
-  --app-gray-10: oklch(0.44 0 0);
-  --app-gray-11: oklch(0.34 0 0);
-  --app-gray-12: oklch(0.14 0 0);
-  --app-ink-level: 0.035;
+  --app-gray-1: oklch(0.979 0 0);
+  --app-gray-2: oklch(0.964 0 0);
+  --app-gray-3: oklch(0.949 0 0);
+  --app-gray-4: oklch(0.934 0 0);
+  --app-gray-5: oklch(0.916 0 0);
+  --app-gray-6: oklch(0.846 0 0);
+  --app-gray-7: oklch(0.752 0 0);
+  --app-gray-8: oklch(0.65 0 0);
+  --app-gray-9: oklch(0.524 0 0);
+  --app-gray-10: oklch(0.41 0 0);
+  --app-gray-11: oklch(0.289 0 0);
+  --app-gray-12: oklch(0.145 0 0);
+  --app-ink-level: 0.039;
   --app-raised: var(--app-gray-1);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .app-inverse {
-    --app-gray-1: oklch(0.975 0 0);
-    --app-gray-2: oklch(0.95 0 0);
-    --app-gray-3: oklch(0.925 0 0);
-    --app-gray-4: oklch(0.895 0 0);
-    --app-gray-5: oklch(0.86 0 0);
-    --app-gray-6: oklch(0.82 0 0);
-    --app-gray-7: oklch(0.76 0 0);
-    --app-gray-8: oklch(0.66 0 0);
-    --app-gray-9: oklch(0.52 0 0);
-    --app-gray-10: oklch(0.44 0 0);
-    --app-gray-11: oklch(0.34 0 0);
-    --app-gray-12: oklch(0.14 0 0);
-    --app-ink-level: 0.035;
+    --app-gray-1: oklch(0.979 0 0);
+    --app-gray-2: oklch(0.964 0 0);
+    --app-gray-3: oklch(0.949 0 0);
+    --app-gray-4: oklch(0.934 0 0);
+    --app-gray-5: oklch(0.916 0 0);
+    --app-gray-6: oklch(0.846 0 0);
+    --app-gray-7: oklch(0.752 0 0);
+    --app-gray-8: oklch(0.65 0 0);
+    --app-gray-9: oklch(0.524 0 0);
+    --app-gray-10: oklch(0.41 0 0);
+    --app-gray-11: oklch(0.289 0 0);
+    --app-gray-12: oklch(0.145 0 0);
+    --app-ink-level: 0.039;
     --app-raised: var(--app-gray-1);
     --app-hue-lift: 0.55;
     --app-hue-chroma: 0.14;
@@ -323,6 +323,103 @@
   --glacier-gradient-wash-success: linear-gradient(var(--app-paper-2), var(--app-paper-2));
   --glacier-gradient-wash-warning: linear-gradient(var(--app-paper-2), var(--app-paper-2));
   --glacier-gradient-wash-info: linear-gradient(var(--app-paper-2), var(--app-paper-2));
+}
+
+/*
+ * ---- Uplink's own look: panels of light and dark ------------------------------
+ *
+ * Matt, 2026-12-03, choosing among three: "Graphite and green looks great but I'd like to use white for the green
+ * accents instead". So graphite rather than black (the scale above), and the window told apart in tones rather than
+ * cards on one sheet: the rail darkest at its left with a line beside it, the list a step lighter, the open page
+ * lighter again, and the cards on it lighter still. Uplink's look only: a named theme, Dial-Up and the rest keep
+ * their own, so every rule here asks for no `data-theme-preset`.
+ *
+ * What the Dart reads as words rather than colours:
+ *   `--app-rows: rule`        a list's rows run its width, a hairline closing each, the one chosen filled and
+ *                             marked at its start in the ink (lib/ui/conversations.dart, lib/ui/settings.dart);
+ *   `--app-card-line: hairline`  a card a hairline round it, barely off the page (SettingsGroup);
+ *   `--app-rail-marks: plain`    the rail's marks with no ring round them, the page shown a soft fill under its
+ *                             mark (lib/ui/nav_bar.dart), and your face ringed only while its card is open.
+ * A toggle's chosen tab is a tone, not the accent (`--app-on-segment`, InkOverrides in lib/main.dart): the accent,
+ * the ink unless a bubble colour is chosen, stays on the one main action of a place (Send, Turn on).
+ */
+:root:root:root:not([data-theme-preset]) {
+  --app-rows: rule;
+  --app-card-line: hairline;
+  --app-rail-marks: plain;
+  --app-card-rule: color-mix(in oklch, var(--app-gray-12) 9%, transparent);
+  --glacier-segment-thumb: var(--app-paper-3);
+  --app-on-segment: var(--app-ink);
+}
+
+/* Softer corners than the kit's own, where no rounding is chosen (`round` stamps none). */
+:root:not([data-theme-preset]):not([data-rounding]) {
+  --glacier-radius-scale: 0.75;
+}
+
+/* The header's glass shaded with the page's own graphite in the dark, not black, which read as a band across it. */
+[data-theme='dark']:not([data-theme-preset]) {
+  --app-header-tint: var(--app-gray-1);
+}
+
+/*
+ * The side (lib/ui/shell.dart stamps `.app-side` on the list beside an open page, and `.app-side.app-rail` on the
+ * rail and its line): a tone of its own and the steps on it. The mapping is declared again because a custom
+ * property resolves `var()` where it is declared, so the root's `--glacier-bg` would still be the page's paper.
+ */
+:not([data-theme-preset]) .app-side {
+  --app-paper: oklch(0.952 0 0);
+  --app-paper-2: oklch(0.902 0 0);
+  --app-paper-3: oklch(0.867 0 0);
+  --app-rule: oklch(0.897 0 0);
+  --glacier-bg: var(--app-paper);
+  --glacier-surface: var(--app-paper-2);
+  --glacier-surface-raised: var(--app-paper-2);
+  --glacier-hover: var(--app-paper-2);
+  --glacier-active: var(--app-paper-3);
+  --glacier-border-subtle: var(--app-rule);
+  --glacier-segment-track: var(--app-paper-2);
+  --glacier-segment-thumb: var(--app-paper-3);
+  --glacier-glass-thin: color-mix(in oklch, var(--app-paper) 55%, transparent);
+  --glacier-glass-regular: color-mix(in oklch, var(--app-paper) 75%, transparent);
+  --glacier-glass-thick: color-mix(in oklch, var(--app-paper) 90%, transparent);
+  --glacier-glass-border: var(--app-rule);
+  --glacier-gradient-wash-accent: linear-gradient(var(--app-paper-2), var(--app-paper-2));
+  --glacier-gradient-wash-neutral: linear-gradient(var(--app-paper-2), var(--app-paper-2));
+  --app-header-tint: var(--app-paper);
+}
+
+:not([data-theme-preset]) .app-side.app-rail {
+  --app-paper: oklch(0.919 0 0);
+  --app-paper-2: oklch(0.869 0 0);
+  --app-paper-3: oklch(0.834 0 0);
+  --app-rule: oklch(0.864 0 0);
+  --app-rail-rule: oklch(0.859 0 0);
+}
+
+[data-theme='dark']:not([data-theme-preset]) .app-side {
+  --app-paper: oklch(0.174 0 0);
+  --app-paper-2: oklch(0.224 0 0);
+  --app-paper-3: oklch(0.259 0 0);
+  --app-rule: oklch(0.229 0 0);
+}
+
+[data-theme='dark']:not([data-theme-preset]) .app-side.app-rail {
+  --app-paper: oklch(0.146 0 0);
+  --app-paper-2: oklch(0.196 0 0);
+  --app-paper-3: oklch(0.231 0 0);
+  --app-rule: oklch(0.201 0 0);
+  --app-rail-rule: oklch(0.221 0 0);
+}
+
+/* The line beside the rail under every other look: the page's rule, as it always was. */
+.app-rail {
+  --app-rail-rule: var(--app-rule);
+}
+
+/* A toggle's chosen tab's words, under every look: on the accent it wears. */
+:root:root:root {
+  --app-on-segment: var(--app-on-accent);
 }
 
 /*

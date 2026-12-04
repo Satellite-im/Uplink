@@ -280,7 +280,12 @@ class _RingState extends State<_Ring> {
     // The page shown wears the app's accent (lib/accent.dart); on a circle's dock, the circle's hue, its mark in the
     // page's ground as a circle's face filled with its hue has it.
     final tinted = widget.tinted;
-    final ink = shown ? t.color(tinted ? 'glacier-bg' : 'app-on-accent') : t.color('glacier-text');
+    // Uplink's own look draws the rail's marks plain (`--app-rail-marks: plain`, ink.css): no ring round them, the
+    // page shown a soft fill under its mark in the ink, its corners those of a chosen row rather than a round. The
+    // pill, and a circle's dock, keep theirs.
+    final plain = widget.beside && !tinted && t.raw('app-rail-marks')?.trim() == 'plain';
+    final corner = plain ? t.radius('lg') : t.radius('full');
+    final ink = plain ? t.color(shown ? 'app-ink' : 'app-ink-2') : (shown ? t.color(tinted ? 'glacier-bg' : 'app-on-accent') : t.color('glacier-text'));
     return HoverTip(
       message: item.label,
       end: widget.upright,
@@ -307,7 +312,7 @@ class _RingState extends State<_Ring> {
                       width: ring,
                       height: ring,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: tinted ? settingsHue(t) : t.color('app-accent'), borderRadius: BorderRadius.circular(t.radius('full'))),
+                      decoration: BoxDecoration(color: plain ? t.color('app-paper-3') : (tinted ? settingsHue(t) : t.color('app-accent')), borderRadius: BorderRadius.circular(corner)),
                       child: mark,
                     ),
                   ),
@@ -319,10 +324,10 @@ class _RingState extends State<_Ring> {
                     height: ring,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: t.color(state.hovered || state.pressed ? 'app-paper-2' : 'glacier-bg'),
+                      color: state.hovered || state.pressed ? t.color('app-paper-2') : (plain ? null : t.color('glacier-bg')),
                       // The kit's pill radius rather than a circle, so a look's own (`--glacier-radius-full`) reaches it.
-                      borderRadius: BorderRadius.circular(t.radius('full')),
-                      border: Border.all(color: t.color('glacier-border-strong'), width: t.len('app-line')),
+                      borderRadius: BorderRadius.circular(corner),
+                      border: plain ? null : Border.all(color: t.color('glacier-border-strong'), width: t.len('app-line')),
                     ),
                     child: mark,
                   ),

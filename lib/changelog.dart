@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.10', '2026-12-03', [
+    'Graphite: the dark theme is a soft graphite instead of black. The rail, the list and the open page are each a shade of their own, with a line beside the rail.',
+    'Sidebar rows: conversations and Settings run the full width of the list with a line under each, and the open one is marked with a bar at its edge. Toggles and the rail use a quiet grey unless you have chosen a bubble colour.',
+  ]),
   ReleaseNotes('0.13.9', '2026-12-03', [
     'Replies on conversations with friends: Reply in a message\'s menu, a long press or a right click puts what you are answering over the box, as in circles.',
     'Notes to self: a chat with yourself at the top of Messages on every device you use, for words, links and files you want to keep.',

@@ -659,8 +659,9 @@ class InkOverrides extends StatelessWidget {
 
   static Color _paper(Tokens t) => t.color('app-paper');
 
-  /// The words on a toggle's chosen tab, which wears the accent (lib/accent.dart).
-  static Color _onAccent(Tokens t) => t.color('app-on-accent');
+  /// The words on a toggle's chosen tab (`--app-on-segment`, ink.css): on the accent it wears (lib/accent.dart), or
+  /// the ink where the tab is a tone, as under Uplink's own look.
+  static Color _onAccent(Tokens t) => t.color('app-on-segment');
   static List<BoxShadow> _none(Tokens t) => const [];
 }
 

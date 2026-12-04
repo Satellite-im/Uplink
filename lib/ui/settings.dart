@@ -389,6 +389,11 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             if (mounted && shell.settingsOpen && shell.wide && shell.settingsSection.value == null) shell.settings(sections.first.id);
           });
         }
+        // Beside the page under Uplink's own look the rows are ruled (`--app-rows: rule`, ink.css) and run the side's
+        // whole width, as the conversations do (Matt, 2026-12-03: "the cards don't line up with the edges there is
+        // too much padding"): the list has no side padding of its own, and each row starts its chip under the
+        // search field's edge.
+        final flat = beside && t.raw('app-rows')?.trim() == 'rule';
         return GhostPage(
           title: 'Settings',
           // A back arrow always (Matt, 2026-11-18: "add a back arrow to the settings page"): on a phone it is the page's
@@ -405,7 +410,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             const HeaderEnd(),
             Expanded(
               child: ListView(
-                padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), MediaQuery.paddingOf(context).bottom + (beside && !AppShell.railOf(context) ? NavPill.clearance(t) : (AppShell.maybeOf(context) != null && NavStyle.of(AppState.of(context)).unified ? AppShell.pillRoom(context) + t.space(4) : t.space(8)))),
+                padding: EdgeInsetsDirectional.fromSTEB(flat ? 0 : t.space(4), t.space(2), flat ? 0 : t.space(4), MediaQuery.paddingOf(context).bottom + (beside && !AppShell.railOf(context) ? NavPill.clearance(t) : (AppShell.maybeOf(context) != null && NavStyle.of(AppState.of(context)).unified ? AppShell.pillRoom(context) + t.space(4) : t.space(8)))),
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
                   if (query.isEmpty)
@@ -416,7 +421,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                       child: Text('Nothing called “$query”.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
                     )
                   else
-                    SettingsGroup(rows: [
+                    SettingsGroup(flat: flat, rows: [
                       for (var i = 0; i < hits.length; i++)
                         SettingsSectionRow(
                           label: hits[i].setting ?? hits[i].section.label,
@@ -426,6 +431,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                           summary: hits[i].setting != null ? hits[i].section.label : hits[i].section.summary?.call(model),
                           index: i,
                           chevron: !beside,
+                          flat: flat,
                           onPress: () => _open(hits[i].section, seek: hits[i].setting),
                         ),
                     ]),
@@ -584,6 +590,9 @@ class SettingsList extends StatelessWidget {
       groups.putIfAbsent(section.group, () => []).add(section);
     }
     var index = 0;
+    // Ruled beside the page (SettingsScreen): the groups flat on the side, a band of its own (the Plugins page's)
+    // kept in from the edges.
+    final flat = beside && t.raw('app-rows')?.trim() == 'rule';
     void open(SettingsSection section) => onOpen != null ? onOpen!(section) : push<void>(context, (context) => section.screen != null ? section.screen!(context, model) : SectionPage(section: section, model: model));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -595,11 +604,14 @@ class SettingsList extends StatelessWidget {
               SettingsReveal(
                 shown: beside && section.id == chosen,
                 foot: beside && !AppShell.railOf(context) ? NavPill.clearance(t) : 0,
-                child: section.entry!(context, model, () => open(section), beside && section.id == chosen),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: flat ? t.space(4) : 0),
+                  child: section.entry!(context, model, () => open(section), beside && section.id == chosen),
+                ),
               ),
               if (group.any((s) => s.entry == null)) SizedBox(height: t.space(3)),
             ],
-          if (group.any((s) => s.entry == null)) SettingsGroup(rows: [
+          if (group.any((s) => s.entry == null)) SettingsGroup(flat: flat, rows: [
             for (final section in group.where((s) => s.entry == null))
               SettingsReveal(
                 // The row of the section open beside the list is brought into view when it was not: a section
@@ -614,11 +626,12 @@ class SettingsList extends StatelessWidget {
                   index: index++,
                   selected: beside && section.id == chosen,
                   chevron: !beside,
+                  flat: flat,
                   onPress: () => open(section),
                 ),
               ),
           ]),
-          SizedBox(height: t.space(5)),
+          SizedBox(height: flat ? t.space(4) : t.space(5)),
         ],
       ],
     );
@@ -671,17 +684,34 @@ class _SettingsRevealState extends State<SettingsReveal> {
 
 /// `.settingsScreen__group`: rows sharing one card, a hairline between them. The Marketplace's list's too.
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.rows});
+  const SettingsGroup({super.key, required this.rows, this.flat = false});
   final List<Widget> rows;
+
+  /// Ruled down the side beside a page: no card, the rows flat on the side's tone and running its width, a hairline
+  /// over the first and under each ([SettingsSectionRow.flat]).
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final hairline = t.len('glacier-hairline');
     final rule = t.color('app-rule');
+    if (flat) {
+      return GlacierScope(
+        classes: const {'settingsScreen__group'},
+        child: DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: rule))),
+          child: Padding(padding: const EdgeInsets.only(top: 1), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows)),
+        ),
+      );
+    }
+    // Under Uplink's own look a card is barely off the page, a hairline round it (`--app-card-line: hairline`).
+    final lined = t.raw('app-card-line')?.trim() == 'hairline';
     return GlacierScope(
       classes: const {'settingsScreen__group'},
-      child: ClipRRect(
+      child: Container(
+        foregroundDecoration: lined ? BoxDecoration(borderRadius: BorderRadius.circular(t.radius('lg')), border: Border.all(color: t.color('app-card-rule'), width: hairline)) : null,
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(t.radius('lg')),
         child: ColoredBox(
           color: t.color('app-paper-2'),
@@ -695,6 +725,7 @@ class SettingsGroup extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -702,7 +733,11 @@ class SettingsGroup extends StatelessWidget {
 /// `.settingsScreen__row`: the section's chip in its colour, its name and a line under it, and a chevron. The
 /// Marketplace's list draws its sections with it.
 class SettingsSectionRow extends StatelessWidget {
-  const SettingsSectionRow({super.key, required this.label, required this.icon, required this.hue, required this.summary, required this.index, required this.onPress, this.selected = false, this.chevron = true, this.summaryDanger = false});
+  const SettingsSectionRow({super.key, required this.label, required this.icon, required this.hue, required this.summary, required this.index, required this.onPress, this.selected = false, this.chevron = true, this.summaryDanger = false, this.flat = false});
+
+  /// A row of a [SettingsGroup.flat]: ruled as a conversation's row is under Uplink's own look, a hairline under it,
+  /// filled under the pointer, and the one chosen filled with a bar of the ink at its start.
+  final bool flat;
 
   final String label;
   final Widget icon;
@@ -731,12 +766,18 @@ class SettingsSectionRow extends StatelessWidget {
       child: GlacierPressable(
         onPressed: onPress,
         semanticLabel: label,
-        builder: (context, state) => ColoredBox(
-          color: selected || state.pressed ? t.color('app-paper-3') : const Color(0x00000000),
+        builder: (context, state) => DecoratedBox(
+          decoration: flat
+              ? BoxDecoration(
+                  color: selected || state.pressed ? t.color('app-paper-2') : (state.hovered ? t.color('glacier-hover') : null),
+                  border: BorderDirectional(bottom: BorderSide(color: t.color('app-rule')), start: BorderSide(color: selected ? t.color('app-ink') : const Color(0x00000000), width: 3)),
+                )
+              : BoxDecoration(color: selected || state.pressed ? t.color('app-paper-3') : null),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: t.lenOf('3.5rem')),
             child: Padding(
-              padding: EdgeInsets.all(gap),
+              // Ruled, the chip starts under the search field's edge, past the chosen row's bar.
+              padding: flat ? EdgeInsetsDirectional.fromSTEB(t.space(4) - 3, gap - 1, t.space(4), gap - 1) : EdgeInsets.all(gap),
               child: Row(
                 children: [
                   GlacierScope(

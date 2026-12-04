@@ -1913,17 +1913,31 @@ class ConversationRow extends StatelessWidget {
         // of selected messages having the light blue background, instead make each in cards so the card can have a
         // 2px white outline for selected chats with rounded borders"). The line's room is always kept, so choosing
         // one moves nothing.
-        builder: (context, state) => Padding(
-          padding: EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.lenOf('0.1875rem')),
+        //
+        // Uplink's own look rules its rows instead (`--app-rows: rule`, ink.css; Matt, 2026-12-03, choosing the
+        // Graphite look): flat on the list's tone, running its width with a hairline closing each, the one chosen a
+        // fill and a bar of the ink at its start, one under the pointer a fainter fill.
+        builder: (context, state) {
+          final ruled = t.raw('app-rows')?.trim() == 'rule';
+          final fill = !ruled
+              ? t.color(state.pressed ? 'app-paper-3' : 'app-paper-2')
+              : (selected || state.pressed ? t.color('app-paper-2') : (state.hovered ? t.color('glacier-hover') : null));
+          return Padding(
+          padding: ruled ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.lenOf('0.1875rem')),
           child: Container(
-            decoration: BoxDecoration(
-              color: t.color(state.pressed ? 'app-paper-3' : 'app-paper-2'),
-              // Its corners under the look's radius scale (square in Dial-Up), and in a look that rules its shapes
-              // (Sharp) a line round the card where Uplink keeps the room for one clear.
-              borderRadius: BorderRadius.circular(lookCorner(t, '1rem')),
-              border: Border.all(color: selected ? t.color('app-ink') : (lookRim(t) == null ? const Color(0x00000000) : t.color('glacier-border-subtle')), width: 2),
-            ),
-            padding: EdgeInsets.symmetric(horizontal: t.space(3) - 2, vertical: t.space(3) - 2),
+            decoration: ruled
+                ? BoxDecoration(
+                    color: fill,
+                    border: BorderDirectional(bottom: BorderSide(color: t.color('app-rule')), start: BorderSide(color: selected ? t.color('app-ink') : const Color(0x00000000), width: 3)),
+                  )
+                : BoxDecoration(
+                    color: fill,
+                    // Its corners under the look's radius scale (square in Dial-Up), and in a look that rules its
+                    // shapes (Sharp) a line round the card where Uplink keeps the room for one clear.
+                    borderRadius: BorderRadius.circular(lookCorner(t, '1rem')),
+                    border: Border.all(color: selected ? t.color('app-ink') : (lookRim(t) == null ? const Color(0x00000000) : t.color('glacier-border-subtle')), width: 2),
+                  ),
+            padding: ruled ? EdgeInsetsDirectional.fromSTEB(t.space(4) - 3, t.space(3), t.space(4), t.space(3) - 1) : EdgeInsets.symmetric(horizontal: t.space(3) - 2, vertical: t.space(3) - 2),
             child: Row(
               children: [
                 if (selecting)
@@ -1950,7 +1964,7 @@ class ConversationRow extends StatelessWidget {
                         bottom: -3,
                         child: Container(
                           padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: t.color(state.pressed ? 'app-paper-3' : 'app-paper-2')),
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: fill ?? t.color('glacier-bg')),
                           child: badge,
                         ),
                       ),
@@ -2032,7 +2046,8 @@ class ConversationRow extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        );
+        },
       ),
     );
   }

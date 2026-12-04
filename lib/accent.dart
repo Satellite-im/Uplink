@@ -118,8 +118,8 @@ class AccentSheets {
   }
 }
 
-/// The page each theme's accent stands on: near white, and near black.
-const _lightPage = Color(0xFFFDFDFD), _darkPage = Color(0xFF0B0B0C);
+/// The page each theme's accent stands on: Uplink's own papers (ink.css's `--app-gray-1`), an off-white and graphite.
+const _lightPage = Color(0xFFF8F8F8), _darkPage = Color(0xFF171717);
 
 /// The WCAG contrast ratio of two colours, 1 (the same) to 21 (black on white).
 double _contrast(Color a, Color b) {
@@ -129,7 +129,7 @@ double _contrast(Color a, Color b) {
 
 /// The bubble colour [id] as the accent on the light page and on the dark: the colour and the words on it, or null
 /// where it is the page's own ink or would not be seen. [lightPage] and [darkPage] are the look's own papers
-/// ([AccentSheets.pagesOf]); Uplink's, near white and near black, where not given.
+/// ([AccentSheets.pagesOf]); Uplink's, off-white and graphite, where not given.
 ///
 /// A look's own bubbles ('theme') are never laid over it: the look's rules name its accent themselves, and the
 /// default white bubble would otherwise turn the accent white on every dark look.
@@ -160,13 +160,21 @@ double _contrast(Color a, Color b) {
 
 String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
-/// The rule that makes the bubble colour [id] the accent, or null where it is the page's ink on both themes. It
-/// outranks every rule of the app's stylesheets that names the two tokens.
+/// The rules that make the bubble colour [id] the accent, or null where it is the page's ink on both themes. They
+/// outrank every rule of the app's stylesheets that names the tokens.
 String? accentCss(String id, {Color lightPage = _lightPage, Color darkPage = _darkPage}) {
   final p = accentPair(id, lightPage: lightPage, darkPage: darkPage);
   if (p.light == null && p.dark == null) return null;
   // `:root` five times over, so the rule is more specific than any the stylesheets have for these tokens.
-  String block(String theme, (Color, Color) pair) =>
-      ':root:root:root:root:root[data-theme=\'$theme\'] { --app-accent: ${_hex(pair.$1)}; --app-on-accent: ${_hex(pair.$2)}; }\n';
+  //
+  // Under Uplink's own look a toggle's chosen tab is a tone of the page (ink.css), and the list down the side its own
+  // tone: a colour chosen for the bubbles is laid over both, so the toggles still wear it as they always did. Every
+  // other look's toggles already follow the accent through the mapping.
+  String block(String theme, (Color, Color) pair) {
+    final on = _hex(pair.$1), words = _hex(pair.$2);
+    return ':root:root:root:root:root[data-theme=\'$theme\'] { --app-accent: $on; --app-on-accent: $words; }\n'
+        ':root:root:root:root:root:not([data-theme-preset])[data-theme=\'$theme\'] { --glacier-segment-thumb: $on; --app-on-segment: $words; }\n'
+        ':root:root:root:not([data-theme-preset])[data-theme=\'$theme\'] .app-side { --glacier-segment-thumb: $on; }\n';
+  }
   return [if (p.light != null) block('light', p.light!), if (p.dark != null) block('dark', p.dark!)].join();
 }
