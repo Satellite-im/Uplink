@@ -608,6 +608,26 @@ class Hub {
   final Map<String, ({String hash, List<_Held> frames})> _kept = {};
   int _keptBytes = 0;
 
+  /// What a device joining is handed of a room's kept [frames] at [now]: what came after the time it last joined
+  /// (`after`, the `at` its last join was told), as far back as the room keeps; a device that says none (a build from
+  /// before the month's keep) only the newest [legacyKeptFrames], as many as a room kept then, not a month of it on every
+  /// join.
+  static List<Uint8List> keptFor(List<_Held> frames, DateTime now, Object? after) {
+    final cutoff = now.subtract(roomKeepFor);
+    if (after is int && after >= 0) {
+      return [for (final h in frames) if (h.at.isAfter(cutoff) && h.at.millisecondsSinceEpoch > after) h.frame];
+    }
+    final out = <Uint8List>[];
+    for (final h in frames.reversed) {
+      if (!h.at.isAfter(cutoff) || out.length >= legacyKeptFrames) break;
+      out.add(h.frame);
+    }
+    return out.reversed.toList();
+  }
+
+  /// What a join that says no `after` is handed at most (see [keptFor]).
+  static const legacyKeptFrames = 300;
+
   /// How many packets [room] keeps, for a test.
   int keptIn(String room) => _kept[room]?.frames.length ?? 0;
 
@@ -1314,7 +1334,7 @@ class Hub {
           _tell(w.ws, {'away': e.id, 'is': away, 'at': at});
         }
       } else if (said.containsKey('join')) {
-        _join(e, said['join'], said['token'], said['ro'] is Map ? said['ro'] as Map : null);
+        _join(e, said['join'], said['token'], said['ro'] is Map ? said['ro'] as Map : null, said['after']);
       } else if (said.containsKey('anchor')) {
         // A read-only room's admin list, newer than the one it was joined with (an admin made or taken away).
         final name = said['anchor'];
@@ -1519,7 +1539,7 @@ class Hub {
   /// `bad anchor` (a read-only room whose name is not made from the owner's key), `refused` (wrong token, or already in
   /// the other room of this name), `admins only` (an admins-only room, `ro.only`, that its admin list doesn't let this
   /// one into) or `full`. The others in it are told `{room, came}`.
-  void _join(_End e, Object? name, Object? token, [Map? ro]) {
+  void _join(_End e, Object? name, Object? token, [Map? ro, Object? after]) {
     if (!_hex(name, 32) || !_hex(token, 64)) {
       _tell(e.ws, {'room': name, 'ok': false, 'err': 'bad room'});
       return;
@@ -1577,13 +1597,13 @@ class Hub {
     if (!devices.any((d) => identical(d, e))) devices.add(e);
     e.rooms.add(at);
     if (ro != null) _takeGrants(room, ro);
-    _tell(e.ws, {'room': name, 'ok': true, 'members': others, if (room.owner != null) 'ro': room.writers.contains(e.id) ? 'writer' : 'reader', 'ice': ?turn.serverFor(e.id, _now())});
+    // The hub's time as it joins (`at`): the device asks from it next time (`after`), so it is handed only what came
+    // while it was away.
+    final now = _now();
+    _tell(e.ws, {'room': name, 'ok': true, 'members': others, if (room.owner != null) 'ro': room.writers.contains(e.id) ? 'writer' : 'reader', 'ice': ?turn.serverFor(e.id, now), 'at': now.millisecondsSinceEpoch});
     // What the room kept, for one who knows its token: written while this device was away.
     final kept = _kept[at];
-    if (kept != null && kept.hash == hash) {
-      final cutoff = _now().subtract(roomKeepFor);
-      _handOver(e.ws, [for (final h in kept.frames) if (h.at.isAfter(cutoff)) h.frame]);
-    }
+    if (kept != null && kept.hash == hash) _handOver(e.ws, keptFor(kept.frames, now, after));
     if (first) {
       for (final id in others) {
         for (final d in [...?room.members[id]]) {

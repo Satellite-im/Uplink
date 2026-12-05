@@ -569,23 +569,38 @@ class _CallStrip extends StatelessWidget {
 /// The line under "Lock the app" in Settings' list.
 String appLockSummary() {
   final lock = AppLock.instance;
-  return lock.isSet ? 'On · ${_afterWords(lock.after)}' : 'Off';
+  return lock.isSet ? 'On · ${appLockAfterWords(lock.after)}' : 'Off';
 }
 
-String _afterWords(int seconds) => switch (seconds) {
-      0 => 'at once',
-      60 => 'after 1 minute',
-      300 => 'after 5 minutes',
-      _ => 'after 1 hour',
+/// How long away locks the app, in the language drawn (it was English alone before 2026-12-05).
+String appLockAfterWords(int seconds) => switch (seconds) {
+      0 => 'Locks at once'.t,
+      60 => 'Locks after 1 minute'.t,
+      300 => 'Locks after 5 minutes'.t,
+      _ => 'Locks after 1 hour'.t,
     };
 
 /// Settings › Lock the app: a PIN set and confirmed, then how long away locks the app, the fingerprint or face where
 /// the device has one, and the lock now. Changing the PIN or setting it aside asks for it first.
-class AppLockPane extends StatefulWidget {
+class AppLockPane extends StatefulWidget implements PaneFindable {
   const AppLockPane({super.key, this.lock});
 
   /// The app's own ([AppLock.instance]) where not given.
   final AppLock? lock;
+
+  /// What Settings' search finds on it, as the lock stands: setting a PIN, or what a set one offers.
+  @override
+  List<(String, String)> get findable {
+    final l = lock ?? AppLock.instance;
+    if (!l.isSet) return [('Lock the app'.t, ''), ('Set a PIN'.t, '4 to 8 digits, asked for when you open the app and when you come back to it.'.t)];
+    return [
+      ('Lock the app'.t, ''),
+      ('Change PIN'.t, 'After your PIN now'.t),
+      ('Lock after'.t, ''),
+      if (l.canBiometric) ('Unlock with fingerprint or face'.t, 'The one this device already knows. Your PIN always works too.'.t),
+      ('Lock now'.t, ''),
+    ];
+  }
 
   @override
   State<AppLockPane> createState() => _AppLockPaneState();

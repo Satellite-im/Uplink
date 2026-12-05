@@ -10,6 +10,7 @@ import '../../ui/nav_history.dart';
 import '../../ui/dialup/bevel.dart' show DialupColors, isBevelChrome;
 import '../../ui/feedback_screen.dart';
 import '../../ui/ip_mask.dart';
+import '../../ui/tor_chip.dart';
 import '../../ui/window_chrome.dart';
 import '../../ui/window_title.dart';
 
@@ -119,6 +120,9 @@ class DeskTitleBar extends StatelessWidget {
             ),
           ),
           for (final make in extras) Padding(padding: EdgeInsetsDirectional.only(start: room), child: make(context, navigator)),
+          // Tor, as its onion: faint while off, pressed to go through it (lib/ui/tor_chip.dart; Matt, 2026-12-05: "also
+          // add the Tor bubble to the titlebar on mac through an icon find a tor icon that fits our pack").
+          if (TorChip.offered()) Padding(padding: EdgeInsetsDirectional.only(start: room), child: TorChip(side: 28, under: () => navigator.currentContext)),
           // Whether this device's network address is masked, pressed to mask it (lib/ui/ip_mask.dart; Matt, 2026-12-04:
           // "a bubble on mac at the topbar that says "not masked" and users click it to turn on IP masking").
           Padding(padding: EdgeInsetsDirectional.only(start: room), child: IpMaskChip(side: 28, under: () => navigator.currentContext)),

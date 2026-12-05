@@ -17,7 +17,7 @@ space's chat (`HangoutRoom` in `lib/voice/hangout.dart`) using them. Tests: `tes
 `test/circle_keys_test.dart`.
 
 Post-quantum (ML-KEM-768 beside P-256 in each friends' packet, a choice in Settings › Security › Encryption method since
-2026-12-05) is designed in docs/POST_QUANTUM.md.
+0.13.17 and the default from 0.13.18) is designed in docs/POST_QUANTUM.md.
 
 ## Where things stood
 

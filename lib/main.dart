@@ -89,6 +89,7 @@ import 'ui/update_banner.dart';
 import 'l10n/words.dart';
 import 'store_build.dart';
 import 'net/tunnel/tunnel.dart' show Tunnel, TunnelHttpOverrides;
+import 'voice/space_history.dart';
 
 /// What goes wrong on the screens' side goes in the app's own log (Settings › Developer; Matt, 2026-11-13: "a
 /// developer setting with copying errors and reporting"): what it was and where, never what a message said.
@@ -179,6 +180,8 @@ Future<void> main() async {
     AccentSheets.load(),
     state.load(),
     PhonePalette.load(),
+    // Where each space's messages are kept, found before any space is read (lib/voice/space_history.dart).
+    SpaceHistory.instance.ready(),
   ]);
   // The language chosen, loaded before the first page is drawn (lib/l10n/words.dart, GMFB-32).
   await Words.instance.follow(state);

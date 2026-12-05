@@ -469,6 +469,27 @@ class _RowRulePainter extends BoxPainter {
 /// implementing this.
 abstract interface class PaneRow {}
 
+/// A page's own widget that Settings' search can read (lib/ui/settings.dart's pageEntries): what it draws, as (name,
+/// caption) pairs, where it isn't the kit's cards and rows handed over plain. Without it, a widget of a page's own is
+/// nothing to the search (Matt, 2026-12-05: "Searching for Tor in the settings yields nothing").
+abstract interface class PaneFindable {
+  /// Each card's title (with an empty caption) and each row's label with its hint, in the language drawn.
+  List<(String, String)> get findable;
+}
+
+/// Cards drawn again each time [listenable] changes: a ListenableBuilder that Settings' search can see into, since it
+/// reads what [cards] gives as it stands.
+class PaneLive extends StatelessWidget {
+  const PaneLive({super.key, required this.listenable, required this.cards});
+  final Listenable listenable;
+
+  /// The card (or column of cards) as things stand now.
+  final Widget Function() cards;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: listenable, builder: (context, _) => cards());
+}
+
 /// `layout` of a [SettingRow]: the control at the row's end, or across the row under its words.
 enum SettingRowLayout { trailing, stacked }
 

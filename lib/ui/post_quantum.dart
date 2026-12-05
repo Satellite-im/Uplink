@@ -1,6 +1,7 @@
 /// Settings › Security › Encryption method (docs/POST_QUANTUM.md; Matt, 2026-12-05: "Design it and offer it in settings as an
 /// encryption method explain the extra cost"): Standard (P-256) or Post-quantum (ML-KEM-768 beside P-256), what each
-/// is, what post-quantum costs, and what it covers.
+/// is, what post-quantum costs, and what it covers. Post-quantum is the default since 0.13.18 (Matt, 2026-12-05: "Yes
+/// make it the default"; Net.postQuantumIn).
 library;
 
 import 'package:flutter/widgets.dart';
@@ -112,7 +113,7 @@ class _MethodFootnote extends StatelessWidget {
         listenable: net,
         builder: (context, _) => !net.postQuantum && net.postQuantumElsewhere
             ? const Tr('Another of your devices is set to Post-quantum, so this one uses it too. Set that device to Standard as well to stop.')
-            : const Tr('When you or a friend turns it on, messages both ways between you use it. One of your devices turning it on is enough for all of them.'),
+            : const Tr('Post-quantum is the default. Messages between you and a friend use it if either of you has it, so Standard saves data only with friends who chose Standard too. One of your devices on Post-quantum covers all of them.'),
       );
 }
 

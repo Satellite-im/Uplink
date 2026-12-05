@@ -1,3 +1,4 @@
+import 'space_history.dart';
 import '../circles/circles.dart' show Circles, CirclePerm;
 import 'dart:async';
 import 'dart:convert';
@@ -1444,10 +1445,28 @@ class AppHangoutStore implements HangoutStore, HangoutVotesStore {
   @override
   void keepVotes(String room, String votes) => app.set('hangout_${room}_v', votes);
 
+  /// A space's messages: from its file where this device keeps them in files (lib/voice/space_history.dart), else from
+  /// the choices, as before. Read from the choices once files are kept, they are moved into the file and the choice
+  /// emptied, so what was held there is not lost and not read again.
   @override
   List<HangoutMessage> messages(String room) {
+    final files = SpaceHistory.instance;
+    final key = 'hangout_${room}_m';
+    if (files.on) {
+      final kept = files.read(room);
+      if (kept != null) return _parse(kept);
+      final old = app.choice(key, '');
+      if (old.isEmpty || old == '[]') return const [];
+      files.write(room, old);
+      app.keep(key, '');
+      return _parse(old);
+    }
+    return _parse(app.choice(key, '[]'));
+  }
+
+  static List<HangoutMessage> _parse(String json) {
     try {
-      final list = jsonDecode(app.choice('hangout_${room}_m', '[]')) as List;
+      final list = jsonDecode(json) as List;
       return [for (final j in list) if (j is Map && j['f'] is String) ?HangoutMessage.fromJson(j.cast<String, dynamic>(), j['f'] as String)];
     } catch (_) {
       return const [];
@@ -1455,7 +1474,13 @@ class AppHangoutStore implements HangoutStore, HangoutVotesStore {
   }
 
   @override
-  void keepMessages(String room, List<HangoutMessage> messages) => app.keep('hangout_${room}_m', jsonEncode([for (final m in messages) m.toStored()]));
+  void keepMessages(String room, List<HangoutMessage> messages) {
+    final json = jsonEncode([for (final m in messages) m.toStored()]);
+    final files = SpaceHistory.instance;
+    if (!files.on) return app.keep('hangout_${room}_m', json);
+    files.write(room, json);
+    if (app.choice('hangout_${room}_m', '').isNotEmpty) app.keep('hangout_${room}_m', '');
+  }
 
   @override
   Roster? roster(String room) {

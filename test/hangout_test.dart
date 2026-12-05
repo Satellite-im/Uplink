@@ -616,7 +616,12 @@ void main() {
       await _settle();
       expect(a.outgoing, isEmpty);
       expect(a.sendFiles([(path: note.path, owned: false)], up, voice: true, thread: root), isNotNull);
-      await _settle();
+      // The voice note is read from the disk, which under a whole suite's load takes longer than a settle: waited for, so
+      // the sticker comes after it as it does for a person (it once came first).
+      for (var i = 0; i < 200 && a.threadOf(root).length < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(a.threadOf(root).length, 2, reason: 'the voice note sent');
       expect(a.sendWith(sticker: 'love-03', thread: root), isTrue);
       await _settle();
       for (final r in [a, o]) {

@@ -74,11 +74,21 @@ void main() {
       addTearDown(model.dispose);
       List<String> find(String q) => [for (final h in searchSettings(context, model, settingsSections, q)) h.setting == null ? h.section.label : '${h.section.label} › ${h.setting}'];
 
-      expect(find('encryption').take(2), unorderedEquals(['Encryption', 'Encryption method']));
-      expect(find('quantum'), contains('Encryption method › Post-quantum'));
+      expect(find('encryption').first, 'Encryption method');
+      expect(find('encryption'), contains('Security › Post-quantum encryption'));
+      expect(find('quantum'), containsAll(['Security › Post-quantum encryption', 'Encryption method › Post-quantum']));
+      expect(find('encrypted texts').first, 'Encrypted texts');
+      // Every switch on Security's page, and what the pages they open hold, found too: Tor was nowhere while its rows
+      // were a widget of their own (Matt, 2026-12-05: "Searching for Tor in the settings yields nothing").
+      expect(find('tor'), containsAll(['Security › Route through Tor', 'Mask my IP address › Through Tor']));
+      expect(find('another relay'), containsAll(['Security › Route through another relay', 'Mask my IP address › Through another relay']));
+      expect(find('mask'), containsAll(['Mask my IP address', 'Security › Mask my IP address']));
+      expect(find('hide relay'), contains('Mask my IP address › Hide it from your relay too'));
+      expect(find('lock'), contains('Security › Lock the app'));
+      expect(find('pin'), contains('Lock the app › Set a PIN'));
       expect(find('enter'), contains('Messages › Enter sends'));
       expect(find('preview'), contains('Notifications › Message previews'));
-      expect(find('new key'), contains('Encryption › New key for this phone'));
+      expect(find('new key'), contains('Encrypted texts › New key for this phone'));
       expect(find('text size'), contains('Appearance › Text size'));
       expect(find('confetti'), contains('Effects › Confetti'));
       expect(find('background').first, 'Chat background');
@@ -105,10 +115,13 @@ void main() {
         return (s.id, at);
       }
 
-      // Security (Matt, 2026-12-05: "add a security section in the app to configure all this in settings").
-      expect(opened('encryption'), ('security', 'Encryption'));
-      expect(opened('encryption', 'New key for this phone'), ('security', 'New key for this phone'));
-      expect([opened('encryption-method'), opened('ip-mask'), opened('app-lock')], [('security', 'Encryption method'), ('security', 'Mask my IP address'), ('security', 'Lock the app')]);
+      // Security (Matt, 2026-12-05: "add a security section in the app to configure all this in settings"): its page
+      // is the switches, and each switch's own page, and Encrypted texts, are pages of their own off it ("rework the
+      // security page to be smaller ... like a vpn app").
+      expect(opened('security-switches'), ('security', null));
+      expect(opened('encryption'), ('encryption', null));
+      expect(opened('encryption', 'New key for this phone'), ('encryption', 'New key for this phone'));
+      expect([opened('encryption-method'), opened('ip-mask'), opened('app-lock')], [('encryption-method', null), ('ip-mask', null), ('app-lock', null)]);
       expect(opened('usage'), ('privacy', 'Share usage'));
       expect(opened('computers'), ('phone', 'Computers'));
       // Called what its page is: the page's top, with no heading of its own.
@@ -123,12 +136,16 @@ void main() {
 
     testWidgets('a folded page draws each part under its heading and a row for each that keeps its own page', (tester) async {
       final h = await SpaceHarness.load(tester);
-      await h.shoot(tester, const SettingsSectionScreen('encryption'), 'settings-security', dir: '../build/settings');
-      expect(find.byType(SettingsPartHeading), findsWidgets);
-      for (final id in ['encryption-method', 'ip-mask', 'app-lock', 'encryption']) {
-        expect(find.byKey(ValueKey('settings-part-$id')), findsOneWidget, reason: '$id is drawn on Security\'s page');
+      // Security: the shield and a switch for each protection, with a row to Encrypted texts' page.
+      await h.shoot(tester, const SettingsSectionScreen('security'), 'settings-security', dir: '../build/settings');
+      for (final key in ['security-shield', 'security-pq', 'security-ip-mask', 'security-tor', 'security-hop', 'security-lock', 'settings-part-encryption']) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: '$key is on Security\'s page');
       }
+      expect(find.byType(GlacierSwitch), findsNWidgets(5), reason: 'one switch for each protection');
       expect(find.text('Security'), findsWidgets, reason: 'the page is Security\'s');
+      for (final id in ['encryption-method', 'ip-mask', 'app-lock']) {
+        expect(find.byKey(ValueKey('settings-part-$id')), findsNothing, reason: '$id is opened by its switch\'s row, not a row of its own');
+      }
       // Share usage only where the app reports usage at all (a build with a PostHog key).
       await h.shoot(tester, const SettingsSectionScreen('privacy'), 'settings-privacy', dir: '../build/settings');
       for (final id in ['blocked', 'reports', 'archived']) {
@@ -136,6 +153,7 @@ void main() {
       }
       expect(find.text('Privacy'), findsWidgets, reason: 'the page is Privacy\'s');
       await h.shoot(tester, const SettingsSectionScreen('look'), 'settings-look', dir: '../build/settings');
+      expect(find.byType(SettingsPartHeading), findsWidgets, reason: 'Appearance draws its parts under their headings');
       await h.shoot(tester, const SettingsSectionScreen('phone'), 'settings-phone', dir: '../build/settings');
       await tester.pump(const Duration(seconds: 1));
     });

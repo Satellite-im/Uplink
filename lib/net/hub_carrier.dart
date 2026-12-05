@@ -645,7 +645,7 @@ class HubCarrier implements Carrier, QuietSender {
       if (_awaySaid) ws.say(jsonEncode({'away': true}));
       if (_push != null) ws.say(jsonEncode({'push': _push}));
       for (final e in _joined.entries) {
-        ws.say(jsonEncode({'join': e.key, 'token': e.value, 'ro': ?_readOnly[e.key]}));
+        ws.say(jsonEncode({'join': e.key, 'token': e.value, 'ro': ?_readOnly[e.key], 'after': _afterFor(e.key)}));
       }
       for (final e in _looked.entries) {
         ws.say(jsonEncode({'look': e.key, 'token': e.value}));
@@ -703,6 +703,7 @@ class HubCarrier implements Carrier, QuietSender {
         if (m['ok'] == true) {
           final members = (m['members'] as List? ?? const []).cast<String>();
           if (m['ice'] is Map) callRelay = (m['ice'] as Map).cast<String, Object>();
+          if (m['at'] is int) _joinedAtLater(room, m['at'] as int);
           c?.complete(members);
           _rooms.add(RoomEvent(room, members: members));
         } else {
@@ -833,11 +834,49 @@ class HubCarrier implements Carrier, QuietSender {
     final done = _joining[room] ??= Completer<List<String>>();
     final ws = _ws;
     if (ws == null || !_ready) return done.future;
-    ws.say(jsonEncode({'join': room, 'token': token, 'ro': ?ro}));
+    ws.say(jsonEncode({'join': room, 'token': token, 'ro': ?ro, 'after': _afterFor(room)}));
     return done.future.timeout(const Duration(seconds: 8), onTimeout: () {
       if (identical(_joining[room], done)) _joining.remove(room);
       throw CarrierError('the relay server did not answer');
     });
+  }
+
+  /// The relay's time as this device last joined each room (the `at` its join was told), and where it is kept across a
+  /// restart: said as `after` on the next join, so the relay hands over what its room kept since then and not the
+  /// month it keeps (relay/lib/hub.dart keptFor; Matt, 2026-12-05: "cache messages for up to 30 days on the relay so
+  /// circles and spaces don't loose messages"). A room never joined here asks from the start of what is kept.
+  final Map<String, int> _joinedAt = {};
+  int? Function(String room)? recallJoinedAt;
+  void Function(String room, int at)? rememberJoinedAt;
+
+  /// A few seconds' grace before the last join: what the room kept as this device came in is handed again rather than
+  /// missed (a message taken twice is taken once, by its id).
+  static const joinGrace = 5000;
+
+  /// How long this device stays connected in a room before its join counts: what the room kept is handed over after the
+  /// join's answer, and a connection lost before it was all written is handed it again on the next join.
+  @visibleForTesting
+  static Duration joinSettles = const Duration(seconds: 30);
+
+  void _joinedAtLater(String room, int at) {
+    final ws = _ws;
+    Timer(joinSettles, () {
+      if (!identical(_ws, ws) || !_ready || !_joined.containsKey(room)) return;
+      _joinedAt[room] = at;
+      rememberJoinedAt?.call(room, at);
+    });
+  }
+
+  /// Forgets when [room] was last joined: its next join is handed all the room keeps (a space whose messages this
+  /// device no longer holds).
+  void forgetJoinedAt(String room) {
+    _joinedAt.remove(room);
+    if ((recallJoinedAt?.call(room) ?? 0) > 0) rememberJoinedAt?.call(room, 0);
+  }
+
+  int _afterFor(String room) {
+    final at = _joinedAt[room] ?? recallJoinedAt?.call(room);
+    return at == null || at <= joinGrace ? 0 : at - joinGrace;
   }
 
   /// Leaves [room]; it is not joined again on reconnecting.

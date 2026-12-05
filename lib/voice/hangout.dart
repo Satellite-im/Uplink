@@ -24,6 +24,7 @@ import '../me/me.dart' show Me;
 import '../me/pictures.dart';
 import 'plugin_note.dart';
 import 'space_reactions.dart';
+import 'space_history.dart';
 import 'polls.dart';
 import '../analytics/analytics.dart';
 import '../typing.dart';
@@ -104,8 +105,36 @@ class HangoutRoom extends ChangeNotifier {
     _loadUsernames();
   }
 
-  /// The most messages a device keeps of one space's chat, and hands over to one that asks what it missed.
-  static const keep = 300;
+  /// The most messages a device keeps of one space's chat: a month of it, as the relay keeps (relay/lib/hub.dart
+  /// roomKeepFor, roomKeepFrames), where it keeps them in files (lib/voice/space_history.dart; Matt, 2026-12-05: "cache
+  /// messages for up to 30 days on the relay so circles and spaces don't loose messages"); the newest 300 where they go
+  /// in the app's choices (a browser), as every device kept before.
+  static int get keep => SpaceHistory.instance.on ? keepMost : keepFew;
+  static const keepMost = 5000, keepFew = 300;
+
+  /// How long a device keeps a space's messages where it keeps a month: past it, all but the newest [keepFew] go.
+  static const keepFor = Duration(days: 30);
+
+  /// The most a device asks by ([_askSync]'s ids, which go in one packet of the relay's 64 KB) and hands over to one
+  /// that asks what it missed.
+  static const askMost = 2000, answerMost = 1000;
+
+  /// [all], sorted oldest first, as a device keeps them: at most [keep]; where it keeps a month, none older than
+  /// [keepFor] beyond the newest [keepFew], so a quiet space still shows its last words.
+  @visibleForTesting
+  static List<HangoutMessage> kept(List<HangoutMessage> all, {DateTime? now}) {
+    var out = all.length > keep ? all.sublist(all.length - keep) : all;
+    if (keep > keepFew && out.length > keepFew) {
+      final cutoff = (now ?? DateTime.now()).subtract(keepFor).millisecondsSinceEpoch;
+      final firstFew = out.length - keepFew;
+      var from = 0;
+      while (from < firstFew && out[from].at < cutoff) {
+        from++;
+      }
+      if (from > 0) out = out.sublist(from);
+    }
+    return out;
+  }
 
   /// The space: replaced, same seed, when the circle it is in changes its kind ([updateChannel]).
   VoiceChannel channel;
@@ -420,6 +449,9 @@ class HangoutRoom extends ChangeNotifier {
     _subs.add(route.events.where((e) => e.room == at).listen(_event));
     // Reactions as packets of their own (relay/lib/hub.dart toRoomReaction): nothing else is taken from one.
     if (route is ReactionRoute) _subs.add((route as ReactionRoute).reactionPackets.where((p) => p.room == at).listen((p) => _heardReaction(p.from, p.bytes)));
+    // Holding nothing of it (new here, or its file gone): handed all the relay keeps of it, not only what came since this
+    // device last joined.
+    if (messages.isEmpty && route is HubVoiceRoute) (route as HubVoiceRoute).askAllKept(at);
     final List<String> there;
     try {
       final ro = _readOnly;
@@ -1015,7 +1047,7 @@ class HangoutRoom extends ChangeNotifier {
     // happened to hear them, so the writer saw its own first and everyone else the other's (hangout_test's chat case
     // caught the two devices disagreeing).
     messages = [...messages, ...more]..sort((a, b) => a.at != b.at ? a.at.compareTo(b.at) : a.id.compareTo(b.id));
-    if (messages.length > keep) messages = messages.sublist(messages.length - keep);
+    messages = kept(messages);
     store.keepMessages(channel.chatRoom, messages);
     notifyListeners();
     onFresh?.call(more);
@@ -1490,13 +1522,16 @@ class HangoutRoom extends ChangeNotifier {
       't': 'sync?',
       'since': messages.isEmpty ? 0 : messages.last.at,
       // From the start where it holds less than it keeps (a new computer): all that the answerer has that it lacks.
-      if (messages.isNotEmpty) 'from': messages.length < keep ? 0 : messages.first.at,
-      if (messages.isNotEmpty) 'have': [for (final m in messages) syncMark(m.id)],
+      if (messages.isNotEmpty) 'from': messages.length < keepFew ? 0 : _asking.first.at,
+      if (messages.isNotEmpty) 'have': [for (final m in _asking) syncMark(m.id)],
       'v': roster.version,
       'av': _about?.version ?? 0,
       'pv': _pin?.version ?? 0,
     });
   }
+
+  /// The newest [askMost] of what is held: what a catching up says it has.
+  List<HangoutMessage> get _asking => messages.length > askMost ? messages.sublist(messages.length - askMost) : messages;
 
   /// A message's id as a catching up asks by it: its first 12 characters, enough to tell [keep] of them apart.
   static String syncMark(String id) => id.length > 12 ? id.substring(0, 12) : id;
@@ -1637,7 +1672,7 @@ class HangoutRoom extends ChangeNotifier {
           // In as many packets as it takes: one packet holds 60 KB, and a message with files carries their small
           // pictures, so what was missed all in one could be too big to go at all.
           // The newest it can keep, where it lacks more.
-          for (final lot in histLots(missed.length > keep ? missed.sublist(missed.length - keep) : missed)) {
+          for (final lot in histLots(missed.length > answerMost ? missed.sublist(missed.length - answerMost) : missed)) {
             _say({'t': 'hist', 'to': from, 'm': lot});
           }
           // Every vote in the polls it has, after them: an older build has no case for `votes` and passes over it.

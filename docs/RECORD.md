@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A space's month, on the relay and on the device** (0.13.18, 2026-12-05). Matt: "cache messages for up to 30 days
+  on the relay so circles and spaces don't loose messages", then "Deploy, then files". The relay keeps a month of each
+  room on its disk and hands a joining device only what came since it last joined (`after`; 8f0d9fa1, deployed); a
+  device keeps each space's messages in a file of its own, up to 5,000 and a month, where it kept the newest 300 in its
+  choices, and a space it holds nothing of asks the relay for all of it (lib/voice/space_history.dart; ad319914).
 - **Post-quantum encryption, Settings › Security, and the site's comparison** (0.13.17, 2026-12-05). Matt: "Design it
   and offer it in settings as an encryption method explain the extra cost", then "add a security section in the app to
   configure all this in settings", "write the dart implementation for native MLKEM" and "update the website to include

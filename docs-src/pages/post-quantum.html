@@ -1,19 +1,20 @@
 <p>Messages between Uplink friends are sealed on your device with keys agreed using P-256. A quantum computer big enough, if one is ever built, could work those keys out and open messages someone recorded today. <b>Post-quantum</b> adds ML-KEM-768, the US standard for post-quantum encryption (FIPS 203), beside P-256. Opening a message then needs both, so it stays sealed even against a quantum computer, and if ML-KEM ever turned out to be flawed, P-256 would still protect it as it does now.</p>
 
-<h2 id="on">Turn it on</h2>
+<h2 id="on">On by default</h2>
+<p>From Uplink 0.13.18, post-quantum is on unless you choose Standard. In 0.13.17 it was off until you turned it on; if you set a device to Standard there, it stays Standard.</p>
 <steps>
 <step title="Open Settings › Security">
-<p>Under <b>Encryption method</b> are the two ways a message's key can be agreed.</p>
-</step>
-<step title="Choose Post-quantum">
-<p>From then on, messages with friends and copies to your own devices are sealed with both.</p>
+<p><b>Post-quantum encryption</b> is the first switch, on unless you turned it off.</p>
 <m-screen title="Security" back>
-  <m-section title="Method"><m-row icon="lock" hue="green" label="Standard" hint="P-256 key agreement and AES-256-GCM, with forward secrecy. The smallest messages."/><m-row icon="square-radical" hue="purple" label="Post-quantum" hint="Adds ML-KEM-768 beside P-256. Opening a message needs both." tap/></m-section>
+  <m-section><m-row icon="atom" hue="purple" label="Post-quantum encryption" hint="ML-KEM-768 beside P-256 for every message" switch="on" chev tap/></m-section>
 </m-screen>
+</step>
+<step title="Keep it on, or switch it off for Standard">
+<p>With it on, messages with friends and copies to your own devices are sealed with both. Off is Standard, which keeps messages smallest. Press the row itself for <b>Encryption method</b>, with both ways side by side and what post-quantum costs.</p>
 </step>
 </steps>
 <ul>
-  <li><b>One of you is enough.</b> When you or a friend turns it on, messages both ways between you use it. One of your devices turning it on is enough for all of them.</li>
+  <li><b>Either of you is enough.</b> Messages between you and a friend use it if either of you has it, so Standard saves data only with friends who chose Standard too. One of your devices on Post-quantum covers all of them.</li>
   <li><b>It needs this version.</b> It's used with friends whose devices all have Uplink 0.13.17 or newer. Until then, messages to them go the standard way, and nothing is lost.</li>
   <li><b>Standard is still strong.</b> Today nobody can open the standard way: post-quantum is for messages that must stay sealed for many years.</li>
 </ul>

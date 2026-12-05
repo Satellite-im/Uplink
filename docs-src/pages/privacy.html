@@ -33,7 +33,7 @@
 <p>Using what you learn about someone in a call, such as their address, to find, track or attack them is against our <a href="/docs/terms/#no-abuse">terms</a>.</p>
 
 <h2 id="hide">Hiding your address from the relay</h2>
-<p>The relay sees your device's network address, as any server you connect to does. <ui>Hide it from your relay too</ui>, under <ui>Settings › Security › Mask my IP address</ui>, keeps it from the relay as well, in one of two ways:</p>
+<p>The relay sees your device's network address, as any server you connect to does. <ui>Route through Tor</ui> and <ui>Route through another relay</ui>, switches under <ui>Settings › Security</ui> (and <ui>Hide it from your relay too</ui> on the <ui>Mask my IP address</ui> page), keep it from the relay as well, one way at a time. On a Mac, the onion in the title bar shows whether Uplink is going through Tor, and turns Tor on when pressed.</p>
 <ul>
   <li><b>Through another relay.</b> Your connection to your relay goes through a second relay first, which passes it on still sealed. The second relay sees your address and that you reached your relay, but never what you say or who you talk to. Your relay sees only the second relay's address. This is worth it when someone other than whoever runs your relay runs the second one. Only connections to relays go through it.</li>
   <li><b>Through Tor.</b> Everything Uplink connects to goes through the Tor network, using Tor built into the app (Arti, the Tor Project's own Tor written in Rust). Each service gets separate routes through Tor, so no server learns where you are, and it gets past networks that block messengers. A relay with an onion address is reached there, so the connection never leaves Tor. It's slower to connect and uses more battery.</li>

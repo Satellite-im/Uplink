@@ -978,6 +978,12 @@ List<(String, String)> pageEntries(List<Widget> widgets) {
       out.add((w.label.t, textOf(w.hint)));
     } else if (w is PaneHero) {
       out.add((w.title.t, textOf(w.meta)));
+    } else if (w is PaneLive) {
+      walk(w.cards());
+    } else if (w is Column) {
+      w.children.forEach(walk);
+    } else if (w is PaneFindable) {
+      out.addAll((w as PaneFindable).findable);
     }
   }
 

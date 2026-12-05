@@ -467,6 +467,9 @@ class Net extends ChangeNotifier implements PeerBook {
   HubCarrier _hubFor(String url, NetSigner signer) {
     final hub = HubCarrier(url: url, signer: signer)..push = _push;
     hub.pass = () => _passFor(hub.url);
+    // When each room was last joined on this relay, kept across a restart: the next join is handed only what came since.
+    hub.recallJoinedAt = (room) => int.tryParse(recall('hub_room_at|$url|$room'));
+    hub.rememberJoinedAt = (room, at) => remember('hub_room_at|$url|$room', '$at');
     return _presenceOf(hub);
   }
 
@@ -671,7 +674,7 @@ class Net extends ChangeNotifier implements PeerBook {
       // Where it can't be read yet (an iPhone's Keychain before its first unlock), tried again every half minute and as
       // the app comes back; until then everything is sealed the old way, with no prekey, which tells friends to do the
       // same (ForwardSecrecy.sawOld), and forward-secret packets are passed on to a sibling device, not answered.
-      final fs = ForwardSecrecy(device: device, secrets: _SecretFsStore(), plain: _ChoiceFsStore(app))..wantsPq = app.choice(postQuantumName, '') == 'on';
+      final fs = ForwardSecrecy(device: device, secrets: _SecretFsStore(), plain: _ChoiceFsStore(app))..wantsPq = postQuantumIn(app.choice(postQuantumName, ''));
       if (!await fs.tryLoad()) _fsAgain(fs);
       // The direct route, where this build has the core and the person has switched Direct on ([directOn]), and had
       // when the people were read (who is a friend is asked only then); otherwise nothing of it is made, the core's
@@ -939,13 +942,20 @@ class Net extends ChangeNotifier implements PeerBook {
   bool get masked => helpersOnly;
   Future<void> setMasked(bool on) => setHelpersOnly(on);
 
-  /// Where this device's choice of encryption method is kept: 'on' for post-quantum (docs/POST_QUANTUM.md; Settings ›
-  /// Encryption method), anything else for standard.
+  /// Where this device's choice of encryption method is kept (docs/POST_QUANTUM.md; Settings › Security › Encryption
+  /// method): 'off' for standard, 'on' for post-quantum, nothing until one is chosen.
   static const postQuantumName = 'fs_pq';
 
+  /// Whether what is kept under [postQuantumName] means post-quantum: anything but 'off', so nothing chosen is
+  /// post-quantum, the default since 0.13.18 (Matt, 2026-12-05: "Yes make it the default"). A device set to Standard
+  /// before, in 0.13.17, kept 'off' and stays standard; one that never chose moves to post-quantum.
+  static bool postQuantumIn(String kept) => kept != 'off';
+
   /// This device is set to post-quantum: ML-KEM-768 beside P-256 in what it seals for forward secrecy, with every
-  /// account whose devices can open it (ForwardSecrecy.wantsPq).
-  bool get postQuantum => _app?.choice(postQuantumName, '') == 'on';
+  /// account whose devices can open it (ForwardSecrecy.wantsPq). Before the net has started there is no choice to read,
+  /// so it is the default, post-quantum, which Settings shows (Matt, 2026-12-05: "Post quantum should be enabled by
+  /// default btw", of a Security page drawn before then).
+  bool get postQuantum => postQuantumIn(_app?.choice(postQuantumName, '') ?? '');
 
   /// Sets this device's encryption method, from the next packet sealed.
   void setPostQuantum(bool on) {

@@ -6,6 +6,9 @@ import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/net/tunnel/tunnel.dart';
 import 'package:ghost_messaging/ui/hide_from_relay.dart';
 import 'package:ghost_messaging/ui/ip_mask.dart';
+import 'package:ghost_messaging/ui/security_page.dart';
+import 'package:ghost_messaging/ui/tor_chip.dart';
+import 'package:glacier/glacier.dart';
 
 import 'support/list_harness.dart';
 
@@ -104,6 +107,46 @@ void main() {
     expect(Tunnel.instance.on, isTrue);
     expect(find.text('Not connected'), findsOneWidget, reason: 'chosen but not through: nothing goes, and it says so');
     await tester.runAsync(() => Tunnel.instance.choose(TunnelWay.off));
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  // Matt, 2026-12-05: "also add the Tor bubble to the titlebar on mac through an icon find a tor icon that fits our
+  // pack".
+  testWidgets('the Mac\'s Tor bubble: the onion faint while off, pressed it goes through Tor, stuck where it can\'t', (tester) async {
+    await show(tester, Center(child: TorChip(under: () => null)));
+    expect(find.byKey(const ValueKey('tor-chip-off')), findsOneWidget);
+    await press(tester, find.byKey(const ValueKey('tor-chip')));
+    expect(Tunnel.instance.way, TunnelWay.tor, reason: 'pressed while off, it goes through Tor');
+    expect(find.byKey(const ValueKey('tor-chip-through')), findsOneWidget);
+
+    Tunnel.torStarter = () async => throw StateError('no Tor here');
+    await tester.runAsync(() => Tunnel.instance.choose(TunnelWay.tor));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tor-chip-stuck')), findsOneWidget);
+    await tester.runAsync(() => Tunnel.instance.choose(TunnelWay.off));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tor-chip-off')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('no Tor in the build, no bubble', (tester) async {
+    Tunnel.torStarter = null;
+    await show(tester, Center(child: TorChip(under: () => null)));
+    if (Tunnel.instance.torOffered) return markTestSkipped('this machine\'s test run found a core with Tor in it');
+    expect(find.byKey(const ValueKey('tor-chip')), findsNothing);
+  });
+
+  // Matt, 2026-12-05: "rework the security page to be smaller ... on off buttons like a vpn app".
+  testWidgets('Security\'s Tor switch goes through Tor and back, and the shield counts it', (tester) async {
+    await show(tester, Builder(builder: (context) => Column(children: securityPage(context, open: (id, {seek}) {}))));
+    expect(find.byKey(const ValueKey('security-count')), findsOneWidget);
+    final before = (tester.widget<Text>(find.byKey(const ValueKey('security-count')))).data;
+    await press(tester, find.descendant(of: find.byKey(const ValueKey('security-tor')), matching: find.byType(GlacierSwitch)));
+    expect(Tunnel.instance.way, TunnelWay.tor);
+    expect(find.text('Connected through Tor'), findsOneWidget, reason: 'the row says how it stands');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('security-count'))).data, isNot(before), reason: 'one more on: hidden from the relay, and so masked');
+    await press(tester, find.descendant(of: find.byKey(const ValueKey('security-tor')), matching: find.byType(GlacierSwitch)));
+    expect(Tunnel.instance.on, isFalse);
     await tester.pump(const Duration(seconds: 5));
   });
 }

@@ -269,6 +269,10 @@ class HubVoiceRoute implements VoiceRoute, ReadOnlyRoute, ReactionRoute, AdminsO
 
   /// Sends [bytes] to the room and has the hub keep them for whoever joins later (HubCarrier.sendRoom's keep).
   void sendKept(String room, Uint8List bytes) => hub.sendRoom(room, bytes, keep: true);
+
+  /// Has the next join of [room] handed all the hub keeps of it, not only what came since this device last joined: a
+  /// space holding nothing here (a new install, its file gone; HubCarrier.forgetJoinedAt).
+  void askAllKept(String room) => hub.forgetJoinedAt(room);
   @override
   void look(String room, String token) => hub.look(room, token);
   @override

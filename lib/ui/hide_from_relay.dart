@@ -76,11 +76,21 @@ Future<String?> chooseTunnel(BuildContext? context, TunnelWay way, {String? hop,
 }
 
 /// The section: off, through another relay (with the relay's address to type), or through Tor.
-class HideFromRelaySection extends StatefulWidget {
+class HideFromRelaySection extends StatefulWidget implements PaneFindable {
   const HideFromRelaySection({super.key, this.tunnel});
 
   /// The tunnel it chooses for: the app's own unless a test gives one.
   final Tunnel? tunnel;
+
+  /// What Settings' search finds on it: its title and its three ways (Matt, 2026-12-05: "Searching for Tor in the
+  /// settings yields nothing").
+  @override
+  List<(String, String)> get findable => [
+        ('Hide it from your relay too'.t, ''),
+        ('Don\'t hide it'.t, 'Quickest. Your relay sees your address.'.t),
+        ('Through another relay'.t, 'Your connection to your relay goes through a second relay first. That one sees your address but nothing you say or who you talk to; yours sees only the second relay\'s. Worth it when someone else runs it.'.t),
+        ('Through Tor'.t, 'Everything Uplink connects to goes through the Tor network, so no server learns where you are, and it gets past networks that block messengers. Slower to connect, and it uses more battery.'.t),
+      ];
 
   @override
   State<HideFromRelaySection> createState() => _HideFromRelaySectionState();

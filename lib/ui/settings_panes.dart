@@ -56,6 +56,7 @@ import 'hide_from_relay.dart';
 import 'ip_mask.dart';
 import 'me.dart';
 import 'post_quantum.dart';
+import 'security_page.dart';
 import 'network.dart';
 import 'settings.dart';
 import 'settings_shortcuts.dart';
@@ -130,13 +131,13 @@ List<SettingsSection> _ownSections() {
     settingsFolded(id: 'conversations', label: 'Messages', icon: _icon(Lucide.messageSquare), hue: 'blue', group: 'messages', parts: [part('messages', 'conversations'), part('receipts', 'conversations'), part('notifications', 'conversations')]),
     own('voice'),
     // Security: how messages are sealed, who can see where you are, and the app's own lock, on one page (Matt,
-    // 2026-12-05: "add a security section in the app to configure all this in settings"). Privacy keeps what is shared
-    // and with whom.
+    // 2026-12-05: "add a security section in the app to configure all this in settings"), a short one of switches
+    // (Matt, the same day: "rework the security page to be smaller and have more iconography and on off buttons like
+    // a vpn app as opposed to our long scrolling list"; lib/ui/security_page.dart). Each switch's row opens its own
+    // page (below). Privacy keeps what is shared and with whom.
     settingsFolded(id: 'security', label: 'Security', icon: _icon(Lucide.shieldCheck), hue: 'purple', group: 'messages', parts: [
-      part('encryption-method', 'security'),
-      part('ip-mask', 'security'),
-      part('app-lock', 'security'),
-      part('encryption', 'security'),
+      part('security-switches', 'security'),
+      part('encryption', 'security', apart: true),
     ]),
     settingsFolded(id: 'privacy', label: 'Privacy', icon: _icon(Lucide.lock), hue: 'green', group: 'messages', parts: [
       part('usage', 'privacy'),
@@ -151,6 +152,11 @@ List<SettingsSection> _ownSections() {
     own('api'),
     own('admin'),
   ];
+  // The pages Security's switches open, each by its row there (security_page.dart), so no row of their own on it;
+  // still opened by their ids, and searched.
+  for (final id in ['encryption-method', 'ip-mask', 'app-lock']) {
+    part(id, 'security', apart: true);
+  }
   assert(each.isEmpty, 'a section left out of Settings: ${each.keys}');
   return [...listed, ...parts, ...each.values];
 }
@@ -308,6 +314,16 @@ List<SettingsSection> _sectionsEach() => [
     },
     page: (context, m) => [const VoicePane()],
   ),
+  // Security's own page: the shield and a switch for each protection (lib/ui/security_page.dart).
+  SettingsSection(
+    id: 'security-switches',
+    label: 'Security',
+    icon: _icon(Lucide.shieldCheck),
+    hue: 'purple',
+    group: 'privacy',
+    summary: (m) => securitySummary(),
+    page: (context, m) => securityPage(context, open: (id, {seek}) => _openSection(context, m, id, seek: seek)),
+  ),
   // The app's own lock (GMFB-46; lib/app_lock, lib/ui/app_lock_ui.dart): a PIN, and the fingerprint or face where the
   // device has one. Not in a browser, which keeps nothing a lock could stand on.
   SettingsSection(
@@ -320,10 +336,11 @@ List<SettingsSection> _sectionsEach() => [
     summary: (m) => appLockSummary(),
     page: (context, m) => const [AppLockPane()],
   ),
+  // Texts sealed between two phones that have Uplink (lib/ui/encryption.dart): a page of its own off Security's.
   SettingsSection(
     id: 'encryption',
-    label: 'Encryption',
-    icon: _icon(Lucide.lock),
+    label: 'Encrypted texts',
+    icon: _icon(Lucide.messageSquare),
     hue: 'green',
     group: 'privacy',
     summary: (m) {
@@ -554,7 +571,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.17';
+const appVersion = '0.13.18';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -1202,7 +1219,7 @@ List<Widget> _encryption(BuildContext context, SettingsModel m) {
         SettingRow(
           icon: _icon(Lucide.keyRound),
           label: 'Your phone holds the key',
-          hint: const Tr('The key, a new one, and finding people who have Uplink are set on the phone, under Settings › Encryption.'),
+          hint: const Tr('The key, a new one, and finding people who have Uplink are set on the phone, under Settings › Security › Encrypted texts.'),
         ),
       ]),
     if (!Sms.remote)
@@ -1241,11 +1258,20 @@ List<Widget> _encryption(BuildContext context, SettingsModel m) {
 
 List<Widget> _blocked(BuildContext context, SettingsModel m) => const [BlockedList()];
 
-/// Settings › Share usage: whether what's pressed and opened goes to PostHog, under the username (lib/analytics).
+/// Opens [id]'s own page over the one drawn, at [seek] where given: a part with a page of its own, from a row on its
+/// section's page that leads there (Security's switches).
+void _openSection(BuildContext context, SettingsModel m, String id, {String? seek}) {
+  final s = settingsSections.where((s) => s.id == id && settingsHere(s, m)).firstOrNull;
+  if (s != null) push<void>(context, (context) => SectionPage(section: s, model: m, seek: seek));
+}
+
+/// Settings › Security › Mask my IP address: the mask, and hiding the address from the relay too. Its cards are a
+/// [PaneLive] and a [PaneFindable], so Settings' search finds each row (Matt, 2026-12-05: "Searching for Tor in the
+/// settings yields nothing").
 List<Widget> _ipMask(BuildContext context, SettingsModel m) => [
-      ListenableBuilder(
+      PaneLive(
         listenable: Net.instance,
-        builder: (context, _) => PaneSection(
+        cards: () => PaneSection(
           footer: Text(ipMaskFooter()),
           children: [
             SettingRow(
@@ -1262,6 +1288,7 @@ List<Widget> _ipMask(BuildContext context, SettingsModel m) => [
       if (hideFromRelayOffered()) const HideFromRelaySection(),
     ];
 
+/// Settings › Share usage: whether what's pressed and opened goes to PostHog, under the username (lib/analytics).
 List<Widget> _usage(BuildContext context, SettingsModel m) {
   final app = m.app;
   return [

@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.18', '2026-12-05', [
+    'A month in spaces: a circle\'s space keeps up to a month of messages on your device, there again after a restart, and the relay keeps a month of them for you too.',
+    'Quicker catch-up: coming back to a space, the relay hands over only what you missed since you were last there, not all it keeps again.',
+  ]),
   ReleaseNotes('0.13.17', '2026-12-05', [
     'Post-quantum encryption: in Settings › Security › Encryption method, messages can be sealed with ML-KEM-768 beside today\'s encryption, so what is recorded now stays closed even to a quantum computer later. Each message is about 1.1 KB bigger for each device it goes to, and the page says what it costs.',
     'Security in Settings: the encryption method, Mask my IP address, the app lock and encryption have a page of their own, and Privacy keeps usage sharing, blocked people, reports and archived chats.',

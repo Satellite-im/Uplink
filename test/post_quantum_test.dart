@@ -13,19 +13,30 @@ import 'support/list_harness.dart';
 /// offer it in settings as an encryption method explain the extra cost"). How sealing changes with the choice is in
 /// test/forward_secrecy_test.dart's "post-quantum" group.
 void main() {
-  test('Standard until chosen; the choice is kept on the device and reaches forward secrecy', () async {
+  // Matt, 2026-12-05: "Yes make it the default" (0.13.18).
+  test('post-quantum until Standard is chosen; the choice is kept on the device and reaches forward secrecy', () async {
     final app = AppState();
     await Net.instance.start(app, carriers: [PlainCarrier('hub')]);
-    expect(Net.instance.postQuantum, isFalse);
-    expect(encryptionMethodSummary(), 'Standard');
-    Net.instance.setPostQuantum(true);
-    expect(Net.instance.postQuantum, isTrue);
-    expect(app.choice(Net.postQuantumName, ''), 'on');
+    expect(Net.instance.postQuantum, isTrue, reason: 'the default, nothing chosen');
+    expect(app.choice(Net.postQuantumName, ''), '');
     expect(encryptionMethodSummary(), 'Post-quantum');
     final fs = Net.instance.board?.fs;
     if (fs != null) expect(fs.wantsPq, isTrue);
     Net.instance.setPostQuantum(false);
     expect([Net.instance.postQuantum, app.choice(Net.postQuantumName, ''), encryptionMethodSummary()], [false, 'off', 'Standard']);
+    if (fs != null) expect(fs.wantsPq, isFalse);
+    Net.instance.setPostQuantum(true);
+    expect([Net.instance.postQuantum, app.choice(Net.postQuantumName, ''), encryptionMethodSummary()], [true, 'on', 'Post-quantum']);
+    if (fs != null) expect(fs.wantsPq, isTrue);
+    await Net.instance.shutdown();
+  });
+
+  test('a device set to Standard before keeps it; one that never chose is post-quantum', () async {
+    expect([Net.postQuantumIn(''), Net.postQuantumIn('on'), Net.postQuantumIn('off')], [true, true, false]);
+    final standard = AppState()..keep(Net.postQuantumName, 'off');
+    await Net.instance.start(standard, carriers: [PlainCarrier('hub')]);
+    expect([Net.instance.postQuantum, encryptionMethodSummary()], [false, 'Standard']);
+    final fs = Net.instance.board?.fs;
     if (fs != null) expect(fs.wantsPq, isFalse);
     await Net.instance.shutdown();
   });
@@ -43,16 +54,18 @@ void main() {
     expect(find.textContaining('1.6 KB key once a day'), findsOneWidget);
     expect(find.textContaining('220 KB more data a day'), findsOneWidget);
     bool checked(String key) => _hasCheck(tester, key);
+    expect([checked('pq-standard'), checked('pq-on')], [false, true], reason: 'post-quantum is the default');
+    expect(find.textContaining('Post-quantum is the default.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('pq-standard')));
+    await settle(tester);
+    expect(Net.instance.postQuantum, isFalse);
     expect([checked('pq-standard'), checked('pq-on')], [true, false]);
 
     await tester.tap(find.byKey(const ValueKey('pq-on')));
     await settle(tester);
     expect(Net.instance.postQuantum, isTrue);
     expect([checked('pq-standard'), checked('pq-on')], [false, true]);
-
-    await tester.tap(find.byKey(const ValueKey('pq-standard')));
-    await settle(tester);
-    expect(Net.instance.postQuantum, isFalse);
     await tester.pump(const Duration(seconds: 5));
     await tester.runAsync(Net.instance.shutdown);
   });

@@ -29,7 +29,9 @@ const map = JSON.parse(readFileSync(join(ROOT, 'tool/phosphor-map.json'), 'utf8'
 function duotone(name) {
   const p = map[name];
   if (!p) throw new Error(`No Phosphor icon for "${name}": add it to tool/phosphor-map.json`);
-  const svg = readFileSync(join(PKG, 'assets/duotone', `${p}-duotone.svg`), 'utf8');
+  // "own:onion": one Phosphor hasn't, drawn in its manner and kept in tool/phosphor-own/ (Tor's onion, 2026-12-05).
+  const file = p.startsWith('own:') ? join(ROOT, 'tool/phosphor-own', `${p.slice(4)}-duotone.svg`) : join(PKG, 'assets/duotone', `${p}-duotone.svg`);
+  const svg = readFileSync(file, 'utf8');
   const paths = [...svg.matchAll(/<path d="([^"]+)"( opacity="0\.2")?\/>/g)];
   const body = paths.filter((x) => x[2]).map((x) => x[1]).join(' ');
   const line = paths.filter((x) => !x[2]).map((x) => x[1]).join(' ');

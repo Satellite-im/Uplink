@@ -89,6 +89,9 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['settings in nine'], Lucide.settings),
   (['reactions'], LucideMore.smile),
   (['dates on'], Lucide.calendarDays),
+  // 0.13.18: a space's month kept on the device, and the relay handing over only what was missed.
+  (['a month in spaces'], Lucide.history),
+  (['quicker catch-up'], Lucide.gauge),
   // 0.13.17: post-quantum sealing, Settings › Security, nameplates drawn once, space messages kept, a month's catch-up.
   (['post-quantum'], Lucide.squareRadical),
   (['security in settings'], Lucide.shieldCheck),

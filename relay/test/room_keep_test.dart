@@ -120,4 +120,60 @@ void main() {
     await _settle();
     expect(again.frames.length, 1);
   });
+
+  // Matt, 2026-12-05: "cache messages for up to 30 days on the relay so circles and spaces don't loose messages". A
+  // month of a space is too much to hand over on every join: a device says when it last joined (`after`, the `at` it was
+  // told then) and is handed what came since, as far back as the room keeps; a build from before is handed what a room
+  // kept then.
+  test('a month kept: each join handed what came since the device last joined; a build from before, the newest 300', () async {
+    await relay.stop();
+    var clock = DateTime.utc(2026, 12, 5, 12);
+    hub = Hub(now: () => clock);
+    relay = Relay(hub: hub);
+    url = 'ws://127.0.0.1:${await relay.start(port: 0)}/hub';
+    final writer = _Install(), phone = _Install();
+    await writer.connect(url);
+    writer.ws.add(jsonEncode({'join': _room, 'token': _token}));
+    await _settle();
+    // 400 messages over 20 days.
+    for (var i = 0; i < 400; i++) {
+      clock = clock.add(const Duration(hours: 1, minutes: 12));
+      say(writer, Hub.toRoomKept, [i >> 8, i & 0xff]);
+    }
+    await _settle();
+    expect(hub.keptIn(_room), 400, reason: 'all of them: within the month and its 5,000');
+
+    Future<(Map, List<List<int>>)> join(Object? after) async {
+      await phone.connect(url);
+      final answer = phone.said.stream.firstWhere((m) => m['room'] == _room);
+      phone.frames.clear();
+      phone.ws.add(jsonEncode({'join': _room, 'token': _token, 'after': ?after}));
+      final a = await answer.timeout(const Duration(seconds: 5));
+      await _settle();
+      final got = [...phone.frames];
+      await phone.ws.close();
+      await _settle();
+      return (a, got);
+    }
+
+    final (first, all) = await join(0);
+    expect(all.length, 400, reason: 'a new device: everything the room keeps');
+    expect(first['at'], clock.millisecondsSinceEpoch, reason: 'told the hub\'s time as it joined');
+    // Away a day: 20 more.
+    for (var i = 0; i < 20; i++) {
+      clock = clock.add(const Duration(hours: 1, minutes: 12));
+      say(writer, Hub.toRoomKept, [9, i]);
+    }
+    await _settle();
+    final (_, since) = await join(first['at']);
+    expect(since.length, 20, reason: 'only what came while it was away');
+    expect(since.last.sublist(since.last.length - 2), [9, 19]);
+    final (_, old) = await join(null);
+    expect(old.length, Hub.legacyKeptFrames, reason: 'a build from before: the newest 300, not the month');
+    expect(old.last.sublist(old.last.length - 2), [9, 19]);
+    // Past the month: gone.
+    clock = clock.add(const Duration(days: 31));
+    final (_, late) = await join(0);
+    expect(late, isEmpty);
+  });
 }

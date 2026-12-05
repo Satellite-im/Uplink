@@ -51,11 +51,19 @@ def of_pack(icons, name):
 
 def of_phosphor(package, name):
     """Phosphor's bold [name] as square pixels: drawn 24 across, each pixel on where the drawing covers 45% of it."""
-    svg = os.path.join(package, 'assets', 'bold', f'{name}-bold.svg')
-    if not os.path.exists(svg):
-        sys.exit(f'No Phosphor icon "{name}"')
-    # In black: the drawing's own `currentColor` is no colour to a tool that draws it alone.
-    drawing = open(svg).read().replace('currentColor', '#000000')
+    if name.startswith('own:'):
+        # One of the app's own, drawn in Phosphor's manner where Phosphor has none (tool/phosphor-own): its lines, not
+        # its faint fill.
+        svg = os.path.join(ROOT, 'tool', 'phosphor-own', f'{name[4:]}-duotone.svg')
+        if not os.path.exists(svg):
+            sys.exit(f'No icon of the app\'s own "{name[4:]}" in tool/phosphor-own')
+        drawing = re.sub(r'<path[^>]*opacity="0\.2"[^>]*/>', '', open(svg).read()).replace('currentColor', '#000000')
+    else:
+        svg = os.path.join(package, 'assets', 'bold', f'{name}-bold.svg')
+        if not os.path.exists(svg):
+            sys.exit(f'No Phosphor icon "{name}"')
+        # In black: the drawing's own `currentColor` is no colour to a tool that draws it alone.
+        drawing = open(svg).read().replace('currentColor', '#000000')
     text = subprocess.run(
         ['magick', '-background', 'none', '-density', '288', 'svg:-', '-resize', f'{GRID}x{GRID}', '-alpha', 'extract', '-threshold', '45%', 'txt:-'],
         check=True, capture_output=True, text=True, input=drawing,

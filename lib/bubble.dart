@@ -15,6 +15,7 @@ import 'sms.dart';
 import 'sounds.dart';
 import 'ui/common.dart' show PaneRoot;
 import 'ui/thread.dart';
+import 'voice/space_history.dart';
 
 /// A conversation's bubble on the side of the screen (GMFB-8, from @kevin: "It would be nice to have message bubbles
 /// that just sit on the side of the screen like google messages and facebook messenger"; Matt asked for it to be
@@ -44,6 +45,8 @@ Future<void> runBubble(List<String> args) async {
     AccentSheets.load(),
     state.load(),
     PhonePalette.load(),
+    // Where each space's messages are kept, as the app finds it (lib/voice/space_history.dart).
+    SpaceHistory.instance.ready(),
   ]);
   final accents = loaded[0]! as AccentSheets;
   installSettingsStyles(accents.base);

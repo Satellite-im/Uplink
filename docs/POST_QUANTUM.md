@@ -59,6 +59,10 @@ needs nothing new, and a relay that knows nothing of this carries it.
 ## When it is used
 
 A device's choice: **Settings › Security › Encryption method**, Standard or Post-quantum. Kept on the device (`fs_pq`).
+**Post-quantum is the default since 0.13.18** (Matt, 2026-12-05: "Yes make it the default"): nothing kept means
+Post-quantum (`Net.postQuantumIn`), `off` means Standard. In 0.13.17 it was off until chosen, and choosing Standard
+there kept `off`, so such a device stays Standard; one that never chose moves to Post-quantum. Since one side's choice
+covers both directions (below), Standard saves data only with friends who chose Standard too.
 
 - A device set to Post-quantum says so (`w`) in what it offers everyone.
 - A device does post-quantum with an account (a friend's, or its own for copies to its siblings) when **it** is set to
@@ -172,6 +176,10 @@ never sent one: its devices offer no ML-KEM key.
   would give up. Fresh each time is stateless and as strong for the hundredth packet as for the first, at 1.1 KB a
   device. If the size matters later, a per-prekey secret with confirmation in `h` is the way, and this format can
   carry it under a new scheme number.
+- **On by default from 0.13.18.** Hybrid sealing can't be weaker than P-256 alone, so the default only trades size
+  (about 1.1 KB more for each device sealed for) and new code carrying every message, for protection against
+  harvest-now-decrypt-later. 0.13.17 shipped it off to be tried first; Matt chose the default the same day. A device
+  set to Standard keeps it, and builds from before 0.13.17 are still never sent a post-quantum packet.
 - **ML-KEM-768,** not 512 (smaller, the AES-128 level) or 1024 (the AES-256 level, 1,568-byte ciphertexts): what the
   rest of the field chose, and the level NIST recommends for general use.
 - **libcrux in the Rust core, our own Dart beside it.** The Dart one was written first, as `fast_gcm.dart` is, so it

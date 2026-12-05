@@ -71,11 +71,17 @@
 </table>
 
 <h2 id="security">Security</h2>
+<p>One short page: a shield that counts how many protections are on, then a switch for each. Pressing a row, not its switch, opens its own page, with what it does and costs and its finer choices.</p>
+<figure class="mock"><div class="m-screen"><div class="m-head"><span class="m-iconbtn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg></span><span class="m-title">Security</span></div><div class="m-body">
+  <div class="m-section"><div class="m-card"><div class="m-row"><span class="m-ico" data-hue="purple"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#atom"/></svg></span><span class="m-txt"><b>Post-quantum encryption</b><small>ML-KEM-768 beside P-256 for every message</small></span><span class="m-end"><span class="m-switch on"></span></span></div><div class="m-row"><span class="m-ico" data-hue="purple"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#eye-off"/></svg></span><span class="m-txt"><b>Mask my IP address</b><small>Calls and links with friends can show your address</small></span><span class="m-end"><span class="m-switch"></span></span></div><div class="m-row"><span class="m-ico" data-hue="purple"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#hat-glasses"/></svg></span><span class="m-txt"><b>Route through Tor</b><small>Hides your address from the relay too. Slower.</small></span><span class="m-end"><span class="m-switch"></span></span></div><div class="m-row"><span class="m-ico" data-hue="purple"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#route"/></svg></span><span class="m-txt"><b>Route through another relay</b></span><span class="m-end"><span class="m-switch"></span></span></div><div class="m-row"><span class="m-ico" data-hue="purple"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#lock-keyhole"/></svg></span><span class="m-txt"><b>Lock the app</b><small>A PIN when you open Uplink</small></span><span class="m-end"><span class="m-switch"></span></span></div></div></div>
+</div></div></figure>
 <table>
-  <tr><td><b>Encryption method</b></td><td>Standard, or post-quantum (ML-KEM-768 beside P-256), and what each costs. <a href="/docs/post-quantum/">Post-quantum encryption</a>.</td></tr>
-  <tr><td><b>Mask my IP address</b></td><td>Calls and link previews through the relay, and hiding your address from the relay too, through Tor or another relay. <a href="/docs/privacy/#hide">Hiding your address</a>.</td></tr>
-  <tr><td><b>Lock the app</b></td><td>A PIN, and your fingerprint or face where the device has one.</td></tr>
-  <tr><td><b>Encryption</b></td><td>Your key for texts, and finding who has Uplink. <a href="/docs/encryption/">Encrypted texts</a>.</td></tr>
+  <tr><td><b>Post-quantum encryption</b></td><td>ML-KEM-768 beside P-256, on by default from 0.13.18; off is Standard. Its page is <b>Encryption method</b>, with what each costs. <a href="/docs/post-quantum/">Post-quantum encryption</a>.</td></tr>
+  <tr><td><b>Mask my IP address</b></td><td>Calls and links with friends through the relay, so they never learn your address. <a href="/docs/privacy/#hide">Hiding your address</a>.</td></tr>
+  <tr><td><b>Route through Tor</b></td><td>Everything Uplink connects to goes through Tor, so your relay doesn't learn your address either. On a Mac, the onion in the title bar shows it and turns it on.</td></tr>
+  <tr><td><b>Route through another relay</b></td><td>A second relay carries your connection to yours. Its address is typed on the <b>Mask my IP address</b> page the first time.</td></tr>
+  <tr><td><b>Lock the app</b></td><td>A PIN, and your fingerprint or face where the device has one. Its page changes the PIN and how soon it locks.</td></tr>
+  <tr><td><b>Encrypted texts</b></td><td>Your key for texts, and finding who has Uplink. <a href="/docs/encryption/">Encrypted texts</a>.</td></tr>
 </table>
 
 <h2 id="privacy">Privacy</h2>
