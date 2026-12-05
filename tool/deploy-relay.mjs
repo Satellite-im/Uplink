@@ -50,7 +50,7 @@ const UNIT = '/etc/systemd/system/ghost-relay.service';
 // 8787, the relay's own default, is another service's on the box (found by the first deploy, which stopped there).
 // tool/deploy-site.mjs's block names the same port: the two must agree.
 const PORT = 18787;
-const DOMAIN = 'gogho.st'; // ghost-sms.com before 2026-11-15; it passes the same two addresses on (tool/deploy-site.mjs).
+const DOMAIN = 'satellite.im'; // gogho.st before 2026-12-04 and ghost-sms.com before 2026-11-15: both still pass the same addresses on (tool/deploy-site.mjs).
 const ENV = '/etc/ghost-relay/env';
 const args = process.argv.slice(2);
 const printOnly = args.includes('--print');
@@ -112,7 +112,7 @@ const KNOWN = {
   GHOST_FILES_PROMISED_PER_ADDRESS: /^[0-9]{1,13}$/,
   // Bounties in souls without the admin page (relay/lib/bounty.dart): the bounty key's public half, 33 bytes in hex.
   GHOST_BOUNTY_KEY: /^0[23][0-9a-fA-F]{64}$/,
-  // The app in a browser at an address of its own (relay/lib/relay.dart appOriginFrom; gogho.st's is https://app.gogho.st):
+  // The app in a browser at an address of its own (relay/lib/relay.dart appOriginFrom; satellite.im's is https://app.satellite.im):
   // its page may read the answers to a report and to feedback it sends the relay, and nothing else.
   GHOST_APP_ORIGIN: /^https:\/\/[a-z0-9.-]+(:[0-9]{1,5})?$/,
   // The app's Share feedback, filed in Notion (relay/lib/feedback.dart): the integration's secret and the board's data source.
@@ -180,13 +180,13 @@ const SHAPES = {
   GHOST_TWILIO_SID: 'AC or SK and 32 more characters',
   GHOST_TWILIO_TOKEN: '32 letters and digits',
   GHOST_TWILIO_VERIFY: 'VA and 32 more characters',
-  GHOST_APP_ORIGIN: 'https:// and the app\'s own host, no slash after (https://app.gogho.st)',
+  GHOST_APP_ORIGIN: 'https:// and the app\'s own host, no slash after (https://app.satellite.im)',
   GHOST_NOTION_TOKEN: 'ntn_ and the rest, from the integration\'s page',
   GHOST_NOTION_FEEDBACK: 'the board\'s data source id, a UUID',
   GHOST_MARKET_REVIEW_KEYS: 'base64 public keys of 44 characters, commas between',
   GHOST_TURN_SECRET: '32 to 128 letters, digits, - or _',
   GHOST_TURN_URLS: 'turn:host:3478?transport=udp and the like, commas between',
-  GHOST_HUB_NAMES: 'every host name the hub is reached at, commas between, no ports: gogho.st,www.gogho.st,ghost-sms.com,www.ghost-sms.com',
+  GHOST_HUB_NAMES: 'every host name the hub is reached at, commas between, no ports: satellite.im,www.satellite.im,gogho.st,www.gogho.st,ghost-sms.com,www.ghost-sms.com',
   GHOST_WIRE_MB: 'megabytes, 8 to 4096 (64 unless set)',
   GHOST_WIRE_EACH_MB: 'megabytes, 1 to 1024 (8 unless set)',
   GHOST_WIRE_STALL_S: 'seconds, 2 to 600 (10 unless set)',

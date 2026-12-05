@@ -1,5 +1,5 @@
 /**
- * The box: the server gogho.st, its update feeds, the relay and the site run on, reached over SSH by the release and
+ * The box: the server satellite.im, its update feeds, the relay and the site run on, reached over SSH by the release and
  * deploy scripts (tool/release*.mjs, tool/deploy-*.mjs).
  *
  * Its login is read from ~/.config/uplink/release.env (or the file $UPLINK_RELEASE_ENV names), never from this

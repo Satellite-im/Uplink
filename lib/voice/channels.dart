@@ -1026,6 +1026,10 @@ class Voice extends ChangeNotifier {
   @visibleForTesting
   set testRoute(VoiceRoute? route) => _route = route;
 
+  /// For a test: the person's choices, where a device chosen is kept ([useInput]), without the rest of [start].
+  @visibleForTesting
+  set testApp(AppState? app) => _app = app;
+
   /// For a picture or a test: who the relay says is in [room], as a look would ([members] empty clears it).
   @visibleForTesting
   void putLook(String room, List<String> members) {

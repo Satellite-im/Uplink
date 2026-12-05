@@ -64,7 +64,7 @@ import 'ws_door.dart';
 /// - **What it does not carry:** a call's sound and picture. Those go between the phones directly (or through a
 ///   media relay); the hub carries only what sets a call up.
 class Hub {
-  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 96 << 20, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 256 * 1024 * 1024, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true})
+  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 96 << 20, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 256 * 1024 * 1024, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true, this.hops = false, this.onion})
       : _now = now ?? DateTime.now,
         _started = (now ?? DateTime.now)(),
         _random = random ?? Random.secure(),
@@ -230,9 +230,18 @@ class Hub {
 
   /// Whether a connection from this machine or its private network that says, in `X-Forwarded-For`, whom it came from
   /// through a proxy is believed ([clientOf]): true, as before, for a relay behind its own web server (Caddy in front,
-  /// as gogho.st is); false for one with nothing in front of it, as a relay hosted from the app is, where anyone on its
+  /// as satellite.im is); false for one with nothing in front of it, as a relay hosted from the app is, where anyone on its
   /// network could say anything there and be counted as a new place each time.
   final bool trustsProxy;
+
+  /// Whether this relay carries hops on to other relays (hop.dart, `GHOST_HOP=on`): said in its hello (`"hop": true`),
+  /// so an app looking for a relay to hop through can tell one that does.
+  final bool hops;
+
+  /// This relay's onion address (`GHOST_ONION`, `<56 letters>.onion`), where its keeper gives it one: said in its hello
+  /// (`"onion"`), so an app going through Tor reaches it there and its traffic never leaves Tor (the app's
+  /// lib/net/tunnel/tunnel.dart). TLS is still spoken to this relay's own name over it, so a wrong one reaches nobody.
+  final String? onion;
 
   /// When this hub started, by its own clock. Said with each sign-in (`"since"`, beside its time now, `"now"`): what it
   /// kept for someone lives in memory and goes with a restart, so an app that knows when the relay started knows a
@@ -1005,7 +1014,7 @@ class Hub {
     // `hosted` and `pass`: this hub runs in someone's app ([hosted]), and asks for a pass phrase ([asksPass]); each said
     // only where it is so, and an app from before passes over both.
     final reachedSig = reachedAs == null ? null : federation?.signReached(nonce, reachedAs);
-    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
+    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (hops) 'hop': true, 'onion': ?onion, if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
 
     // Another relay's link, once its hello has come in place of an app's: what it says from then on is federation's.
     FedEnd? link;

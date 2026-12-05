@@ -11,6 +11,8 @@ import 'package:glacier/glacier.dart' show GlacierPressable;
 import '../app_state.dart';
 import '../l10n/words.dart';
 import '../me/me.dart';
+import '../net/net.dart' show Net;
+import '../net/relay_web.dart';
 import '../platform_info.dart';
 import '../sms.dart';
 import '../web/http.dart' show pageHttp;
@@ -48,9 +50,20 @@ class Analytics {
   Analytics._();
   static final Analytics instance = Analytics._();
 
-  /// The PostHog project's key and its address (US cloud), from the build.
+  /// The PostHog project's key, from the build.
   static const projectKey = String.fromEnvironment('POSTHOG_KEY');
-  static const host = String.fromEnvironment('POSTHOG_HOST', defaultValue: 'https://us.i.posthog.com');
+
+  /// The relay whose `/usage` the events go through: the one in use, by its hub's address. A test sets its own.
+  ///
+  /// **Through the relay, never to PostHog straight** (Matt, 2026-12-04: "Close the three leaks"): sent by the device
+  /// itself, each batch told PostHog this device's network address beside its username. The relay passes a batch on
+  /// as it came, with nothing of the device's (relay/lib/usage_pass.dart), so PostHog sees the relay's address. A relay
+  /// that passes none on (one from before, one whose keeper switched it off, one hosted in an app) gets the events
+  /// kept here and tried again later, never sent anywhere else.
+  static String Function() relayHub = () => Net.instance.hubUrl;
+
+  /// Where a batch goes: [relayHub]'s `/usage`; null where that relay isn't reached the way a page is.
+  static Uri? get usageUrl => relayHttpAt(relayHub(), '/usage');
 
   /// The person's switch: on unless switched off.
   static const shareKey = 'analytics_share';
@@ -337,8 +350,10 @@ class Analytics {
         final batch = _queue.take(_most).toList();
         try {
           // Never waited on for ever: a send that hung would hold [_sending] and nothing after it would go.
+          final url = usageUrl;
+          if (url == null) throw const HttpException('no relay to send usage through');
           await (sendWith ?? _post)(
-            Uri.parse('$host/batch/'),
+            url,
             jsonEncode({'api_key': projectKey, 'sent_at': now().toUtc().toIso8601String(), 'batch': batch}),
           ).timeout(const Duration(seconds: 30));
         } on _Refused {
@@ -367,7 +382,7 @@ class Analytics {
     final bytes = utf8.encode(body);
     if (PlatformInfo.isWeb) {
       final res = await pageHttp('POST', url, {'content-type': 'application/json'}, bytes, most: 64 * 1024);
-      _judge(res.status);
+      _judge(res.status, passed: res.headers[relayPassHeader]);
       return;
     }
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
@@ -377,18 +392,20 @@ class Analytics {
       req.add(bytes);
       final res = await req.close();
       await res.drain<void>();
-      _judge(res.statusCode);
+      _judge(res.statusCode, passed: res.headers.value(relayPassHeader));
     } finally {
       client.close(force: true);
     }
   }
 
   /// A 4xx is a refusal of this batch as it is, but for 408 (too slow) and 429 (too many): those, and a 5xx, are
-  /// tried again.
+  /// tried again. So is any answer the relay didn't say it passed on ([passed], its `x-relay-pass`, is not `usage`):
+  /// a relay from before answers 200 to anything, and a web server in front of one without the route 404.
   @visibleForTesting
-  static void judge(int status) => _judge(status);
+  static void judge(int status, {String? passed = 'usage'}) => _judge(status, passed: passed);
 
-  static void _judge(int status) {
+  static void _judge(int status, {required String? passed}) {
+    if (passed != 'usage') throw const HttpException('the relay passes no usage events on');
     if (status < 300) return;
     if (status >= 400 && status < 500 && status != 408 && status != 429) throw _Refused(status);
     throw HttpException('PostHog said $status');

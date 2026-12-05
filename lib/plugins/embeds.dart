@@ -26,6 +26,7 @@ import '../art/svg_path.dart';
 import '../kit/settings_type.dart';
 import '../links.dart';
 import '../net/net.dart';
+import '../net/relay_web.dart' show relayHttpAt;
 import '../sms.dart';
 import 'embed_marks.g.dart';
 import 'plugin.dart';
@@ -130,17 +131,12 @@ typedef EmbedFetch = Future<Fetched> Function(Uri url);
 abstract final class Embeds {
   static EmbedFetch fetch = _http;
 
-  /// The relay previews are fetched through: its hub's address (`wss://gogho.st/hub`). A test sets its own.
+  /// The relay previews are fetched through: its hub's address (`wss://satellite.im/hub`). A test sets its own.
   static String Function() relayHub = () => Net.instance.hubUrl;
 
   /// Where the relay in use fetches [url] for a preview (relay/lib/peek.dart): `https://<relay>/peek?u=…`, or
   /// `/peek/picture` for a [picture]. Null where the relay is reached no way a page can be (one hosted in an app).
-  static Uri? through(String url, {bool picture = false}) {
-    final hub = Uri.tryParse(relayHub().trim());
-    if (hub == null || !(hub.scheme == 'wss' || hub.scheme == 'ws') || hub.host.isEmpty) return null;
-    final at = hub.path.endsWith('/hub') ? hub.path.substring(0, hub.path.length - 4) : '';
-    return Uri(scheme: hub.scheme == 'wss' ? 'https' : 'http', host: hub.host, port: hub.hasPort ? hub.port : null, path: '$at/peek${picture ? '/picture' : ''}', queryParameters: {'u': url});
-  }
+  static Uri? through(String url, {bool picture = false}) => relayHttpAt(relayHub(), '/peek${picture ? '/picture' : ''}', query: {'u': url});
 
   /// The address a preview's picture [url] is drawn from: through the relay; null where there is none to go through.
   static String? pictureAt(String url) => through(url, picture: true)?.toString();

@@ -29,7 +29,7 @@ import 'support/list_harness.dart';
 import 'support/space_call_harness.dart';
 import 'support/wallet_harness.dart';
 
-/// The Wallet plugin as it is drawn (lib/ui/wallet/, lib/plugins/wallet.dart): its place in the Marketplace, the page
+/// The Wallet plugin as it is drawn (lib/ui/wallet/, lib/plugins/wallet.dart): its place in Settings › Plugins, the page
 /// a wallet is connected from, the page coins are sent from, the three cards in a chat, and where a conversation with
 /// a friend offers them. The wallet and the relay between are stand-ins (test/support/wallet_harness.dart).
 class _NoBuddies implements BuddiesPort {
@@ -130,7 +130,7 @@ void main() {
     wallets.clear();
   });
 
-  test('the plugin: in the Marketplace, off until added, and plain about what it reaches', () {
+  test('the plugin: in Plugins, off until added, and plain about what it reaches', () {
     const p = WalletPlugin();
     expect(PluginRegistry.shippedIds, contains('wallet'));
     expect((p.id, p.name, p.onByDefault), ('wallet', 'Wallet', false));
@@ -647,7 +647,7 @@ void main() {
       await settle(tester);
       expect(find.text('Maya says 0.05 ETH on Ethereum was sent to you'), findsOneWidget);
       expect(find.text('Maya sent you 0.05 ETH on Ethereum'), findsNothing);
-      expect(find.textContaining('Add the Wallet plugin in the Marketplace to answer'), findsOneWidget);
+      expect(find.textContaining('Add the Wallet plugin in Settings › Plugins to answer'), findsOneWidget);
       expect(chain.asked, isEmpty);
       expect(find.byKey(const ValueKey('composer-wallet')), findsNothing, reason: 'no wallet in the bar without the plugin');
       final plus = tester.widget<IconTap>(find.byKey(const ValueKey('composer-plus')));

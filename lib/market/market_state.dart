@@ -613,7 +613,7 @@ class MarketState extends ChangeNotifier {
 
   /// The toast's words for a submission's new status; null for a status nobody is told of.
   static String? _toldOf(SubmissionView s, MyMarket mine) => switch (s.status) {
-        'changes_requested' => '${s.name} ${s.version}: changes asked for. See Marketplace › My submissions.',
+        'changes_requested' => '${s.name} ${s.version}: changes asked for. See Settings › Plugins › My submissions.',
         'approved' => s.listing == 'listed' || (s.listing == null && s.list == 'now')
             ? '${s.name} ${s.version} was approved and is listed.'
             : '${s.name} ${s.version} was approved. List it from My submissions when you\'re ready.',

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Uplink for Linux on gogho.st (Matt, 2026-11-20: "add support on the website for linux based systems and
+ * Uplink for Linux on satellite.im (Matt, 2026-11-20: "add support on the website for linux based systems and
  * downloads").
  *
  *   node tool/release-linux.mjs [--run <id>] [--ref <branch>] [--keep-connection] [--again] [--no-p2p] [--on uplink|glyph]
@@ -31,7 +31,7 @@ import { LINUX_DEB, LINUX_TAR, updateSigner } from './lib/update_sign.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The site's address since 2026-11-15 (tool/deploy-site.mjs); /opt/ghost-sms-* keep their names on the box.
-const HOST_URL = 'https://gogho.st';
+const HOST_URL = 'https://satellite.im';
 const RELEASE = '/opt/ghost-sms-release';
 const BACKUPS = '/opt/ghost-sms-releases';
 const DEB = 'ghost-messaging-linux.deb';

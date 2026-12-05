@@ -5,7 +5,7 @@ come from the manifest (`src/manifest.ts`); the copy below is for the store list
 "Privacy practices" tab. Keep it in step with the manifest and `site/docs/browser-extension/`.
 
 Upload artifact: **`messaging/site/ghost-messaging-keys.zip`** — the current hosted build (v0.1.2,
-built against the live hub `wss://gogho.st/hub`). It is exactly `dist/chrome/`'s contents at the zip
+built against the live hub `wss://satellite.im/hub`). It is exactly `dist/chrome/`'s contents at the zip
 root, which is what the store wants. To rebuild it: `npm run build && (cd dist/chrome && zip -r -X ../../store/upload.zip .)`.
 
 ---
@@ -43,7 +43,7 @@ root, which is what the store wants. To rebuild it: `npm run build && (cd dist/c
 >   content scripts, and reads no page content. No analytics, no tracking, no third-party servers.
 > • Open source. Every line is published with each release at github.com/InfamousVague/ghost-messaging.
 >
-> You need the Uplink app (gogho.st) and an Uplink account to use it.
+> You need the Uplink app (satellite.im) and an Uplink account to use it.
 >
 > Uplink is an independent app and is not affiliated with, endorsed by, or sponsored by Meta,
 > Messenger, Instagram, Facebook, or Google.
@@ -81,7 +81,7 @@ Paste each into the matching box on the "Privacy practices" tab.
 
 **Remote code**
 > No. All code is bundled in the package (esbuild, un-minified so a reviewer can read it). The only
-> network connection is a WebSocket to the Uplink relay (wss://gogho.st/hub) carrying sealed blobs.
+> network connection is a WebSocket to the Uplink relay (wss://satellite.im/hub) carrying sealed blobs.
 
 ## Data use declarations
 
@@ -97,9 +97,9 @@ Paste each into the matching box on the "Privacy practices" tab.
   - ☑ The item does not use or transfer user data to determine creditworthiness or for lending.
 
 **Privacy policy URL**
-> https://gogho.st/docs/privacy/
+> https://satellite.im/docs/privacy/
 >
-> (Extension specifics — what it can and can't see — are at https://gogho.st/docs/browser-extension/.)
+> (Extension specifics — what it can and can't see — are at https://satellite.im/docs/browser-extension/.)
 
 ---
 

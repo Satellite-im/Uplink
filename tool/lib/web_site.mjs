@@ -1,15 +1,16 @@
 /**
- * app.gogho.st: the app in a browser at an address of its own, apart from gogho.st's pages and the relay's own
- * answers there (/link, /files, /market), so nothing slipped into one of those can read what the app keeps in the
- * browser (docs/OPEN_NETWORK.md, part 6). tool/build-web.mjs --app builds it, naming gogho.st's hub; tool/deploy-site.mjs
- * --app ships it, with the block that serves it.
+ * app.satellite.im: the app in a browser at an address of its own, apart from satellite.im's pages and the relay's
+ * own answers there (/link, /files, /market), so nothing slipped into one of those can read what the app keeps in the
+ * browser (docs/OPEN_NETWORK.md, part 6); until that name has a DNS record, the app is at satellite.im/app.
+ * tool/build-web.mjs --app builds it, naming satellite.im's hub; tool/deploy-site.mjs --app ships it, with the block
+ * that serves it. (gogho.st until 2026-12-04, Matt: "we should migrate everything through our satellite.im domain".)
  */
 import { readFileSync } from 'node:fs';
 
-export const APP_HOST = 'app.gogho.st';
+export const APP_HOST = 'app.satellite.im';
 
-/** The hub the app.gogho.st build speaks to (lib/web/app.dart: hubFor, GHOST_WEB_HUB). */
-export const APP_HUB = 'wss://gogho.st/hub';
+/** The hub the app's build speaks to (lib/web/app.dart: hubFor, GHOST_WEB_HUB). */
+export const APP_HUB = 'wss://satellite.im/hub';
 
 /** Where the box keeps its files, swapped in whole as the site's are. */
 export const APP_DIR = '/opt/ghost-sms-app';
@@ -31,15 +32,18 @@ export const policyOf = (html) => META.exec(html)?.[1] ?? null;
  * server, `/files/`). A build without Files spaces never asks there; the one policy serves both, so the site's block
  * needn't change with the build. And a deal room's links (relay/lib/shares.dart): `/share` to make one or list them,
  * `/share/` for one's views, taking it back and its time to run out. And Stardust for running a relay, always from
- * Uplink's own relay, which keeps Stardust (lib/net/relay_rewards.dart, relay/lib/rewards.dart). The relay must also let the page's address read the answers (relay/lib/relay.dart,
+ * Uplink's own relay, which keeps Stardust (lib/net/relay_rewards.dart, relay/lib/rewards.dart). And usage events, through
+ * the hub's relay (`/usage`). The relay must also let the page's address read the answers (relay/lib/relay.dart,
  * GHOST_APP_ORIGIN).
  */
 export function sentBeside(hub) {
   const u = new URL(hub);
   const at = `${u.protocol === 'wss:' ? 'https:' : 'http:'}//${u.host}${u.pathname.replace(/\/hub$/, '').replace(/\/$/, '')}`;
-  const own = u.hostname === 'gogho.st' || u.hostname === 'ghost-sms.com';
-  // Usage events (lib/analytics/analytics.dart, Analytics.host): PostHog's US cloud, whichever hub.
-  return [...(own ? [`${at}/market/abuse`] : []), `${at}/feedback`, `${at}/files/`, `${at}/share`, `${at}/share/`, 'https://gogho.st/rewards', 'https://gogho.st/rewards/', 'https://us.i.posthog.com/batch/'];
+  const own = ['satellite.im', 'gogho.st', 'ghost-sms.com'].includes(u.hostname);
+  // Usage events go through the hub's relay (lib/analytics/analytics.dart, Analytics.usageUrl; relay/lib/usage_pass.dart),
+  // never to PostHog straight. PostHog's own address stays for the marketing site's visits (site/stats.js), which are
+  // held to this policy too.
+  return [...(own ? [`${at}/market/abuse`] : []), `${at}/feedback`, `${at}/files/`, `${at}/share`, `${at}/share/`, `${at}/usage`, 'https://satellite.im/rewards', 'https://satellite.im/rewards/', 'https://us.i.posthog.com/batch/'];
 }
 
 /** connect-src for a build that names [hub]: the page's own address, the hub, and what it sends beside it. */
@@ -62,7 +66,7 @@ export function pageWithHub(html, hub) {
   return html.replace(META, `<meta http-equiv="Content-Security-Policy" content="${withHub(policy, hub)}">`);
 }
 
-/** The policy of the app.gogho.st build, as the page in web/ (under [root]) says it with gogho.st's hub. */
+/** The policy of the app's build, as the page in web/ (under [root]) says it with satellite.im's hub. */
 export function appPolicy(root) {
   const policy = policyOf(readFileSync(`${root}/web/index.html`, 'utf8'));
   if (policy == null) throw new Error('web/index.html has no Content-Security-Policy.');

@@ -633,7 +633,6 @@ class _SpaceCallPageState extends State<SpaceCallPage> {
       listenable: call.changes,
       builder: (context, _) {
         final now = SpaceCall.live(minimize: minimize, chatBelow: widget.chatBelow, chatShown: widget.chatShown, onChatBelow: widget.onChatBelow) ?? call;
-        final page = KeyedSubtree(key: const ValueKey('space-call'), child: TelegramCall(call: now));
         // What the plugins put over the call (Slots.callBanner): a line everyone must see.
         final session = Voice.instance.session;
         // Someone else's shared screen, large over the call until put away (GMFB-27); or whoever this device pinned
@@ -656,21 +655,22 @@ class _SpaceCallPageState extends State<SpaceCallPage> {
         ];
         final stage = large == null || session == null
             ? null
-            : Positioned.fill(
-                child: ScreenStage(
-                  name: large.name,
-                  stream: large.stream,
-                  screen: large.screen,
-                  mirror: large.mirror,
-                  pinned: large.pinned,
-                  who: large.id == 'me' ? null : large.id,
-                  onPin: () => CallPin.toggle(session, large.id),
-                  onBack: () => leaveStage(session, large.id, pinned: large.pinned, putAway: (id) => setState(() => _putAway = id)),
-                ),
+            : ScreenStage(
+                name: large.name,
+                stream: large.stream,
+                screen: large.screen,
+                mirror: large.mirror,
+                pinned: large.pinned,
+                who: large.id == 'me' ? null : large.id,
+                onPin: () => CallPin.toggle(session, large.id),
+                onBack: () => leaveStage(session, large.id, pinned: large.pinned, putAway: (id) => setState(() => _putAway = id)),
               );
+        // The page places what is shown large: over the whole of itself, as it always was, or among its people where
+        // the layout has it there (lib/ui/call_layouts.dart).
+        final page = KeyedSubtree(key: const ValueKey('space-call'), child: TelegramCall(call: now, stage: stage));
         if (banners.isEmpty && stage == null) return page;
         // Clipped to its own box in a pane, so the banners dragged about stay over the call, not over the chat below.
-        final stack = Stack(children: [page, ?stage, if (banners.isNotEmpty) CallBanners(top: MediaQuery.paddingOf(context).top + 62, children: banners)]);
+        final stack = Stack(children: [page, if (banners.isNotEmpty) CallBanners(top: MediaQuery.paddingOf(context).top + 62, children: banners)]);
         return widget.chatBelow ? ClipRect(child: stack) : stack;
       },
     );

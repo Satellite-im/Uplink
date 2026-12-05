@@ -10,7 +10,7 @@ import 'package:ghost_messaging/net/hub_carrier.dart' show KeysSigner;
 /// to create user feedback tickets"): a fresh install sends one report with a small screenshot, and the relay files it
 /// in the Notion board. It makes a real ticket, titled as a test, to delete afterwards.
 ///
-///     flutter test tool/net/live_feedback_test.dart --dart-define=HUB=wss://gogho.st/hub
+///     flutter test tool/net/live_feedback_test.dart --dart-define=HUB=wss://satellite.im/hub
 const hub = String.fromEnvironment('HUB');
 
 /// A 2x2 PNG.

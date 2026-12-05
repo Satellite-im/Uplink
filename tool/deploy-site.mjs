@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Ships gogho.st (before 2026-11-15, ghost-sms.com), Uplink's site (site/), to the box in one ssh session, as Ghost Keyboard's
+ * Ships satellite.im (gogho.st from 2026-11-15 to 2026-12-04, and ghost-sms.com before), Uplink's site (site/), to the
+ * box in one ssh session, as Ghost Keyboard's
  * tool/deploy-site.mjs ships ghostkbd.com (Matt, 2026-11-13: "serve it over ghost-sms.com I'll point the domain to
  * the same server ghost kbd uses").
  *
@@ -9,31 +10,33 @@
  *                                        place of the one there. Needed once, and again when the block below changes.
  *   node tool/deploy-site.mjs --app build/web-app
  *                                        the site, and the app in a browser (tool/build-web.mjs --app) into
- *                                        /opt/ghost-sms-app, swapped in whole as the site is, for app.gogho.st
+ *                                        /opt/ghost-sms-app, swapped in whole as the site is, for satellite.im/app
  *   node tool/deploy-site.mjs --print    the script the box would run, and nothing sent (with the others: what they do)
  *
- * THE APP IN A BROWSER is at an address of its own, app.gogho.st (APP_BLOCK below, tool/lib/web_site.mjs): never under
- * gogho.st, whose pages have scripts written into them and whose /join takes an address to dial, nor beside the relay's
+ * THE APP IN A BROWSER is at satellite.im/app, and will be at an address of its own, app.satellite.im (APP_BLOCK below,
+ * tool/lib/web_site.mjs), once that name has a DNS record: never under satellite.im's pages, which have scripts written
+ * into them and whose /join takes an address to dial, nor beside the relay's
  * /link, /files and /market, so nothing slipped into any of those can read what the app keeps in the browser. Its block
  * sends every header in tool/web/headers.json (test/web_build_test.dart holds it to that list, and the page's own
  * policy), and answers /clear-site-data with `Clear-Site-Data: "storage"`, which the page asks for as it signs out or
  * is removed, to the page itself alone (`Sec-Fetch-Site: same-origin`; from anywhere else a link to it would sign the
  * person out). Its DNS record is the owner's to add, and --caddy is to be run after it exists: the box writes the block
- * only once app.gogho.st points at it (Caddy's retries for a certificate it can't get yet back off for hours), and
- * then asks app.gogho.st itself, as a visitor would, for the page, a 404 and the worker (and /clear-site-data, from the
+ * only once app.satellite.im points at it (Caddy's retries for a certificate it can't get yet back off for hours), and
+ * then asks app.satellite.im itself, as a visitor would, for the page, a 404 and the worker (and /clear-site-data, from the
  * page and from another site), and puts the Caddyfile back if any header on the list is missing. Run while its DNS
  * can't be checked, --caddy leaves the app's block as it is. No Caddy runs on the computer this is shipped from: the box is where it is
  * checked.
  *
  * The download and its version are the release's own files (/ghost-messaging.apk and /apk.json, served from
  * /opt/ghost-sms-release by the block), so a release (tool/release.mjs) updates this site's download with nothing to
- * do here. INSTALLED COPIES UPDATE FROM THOSE TWO ADDRESSES (Updater.BASE): a block under which they stop answering
- * is put back, never kept.
+ * do here. INSTALLED COPIES UPDATE FROM THOSE TWO ADDRESSES (Updater.BASE), under satellite.im and, for copies from
+ * before 2026-12-04, under gogho.st and ghost-sms.com: a block under which they stop answering is put back, never kept.
  *
  * It reaches the box through tool/lib/box.mjs, its login read from ~/.config/uplink/release.env, as tool/release.mjs
  * does. THE CADDYFILE IS
  * SHARED (attack.fm, ghostmarkdown.com, ghostkbd.com and more), so --caddy is glyph's scripts/deploy-landing.mjs
- * procedure, line for line: it touches only this site's own blocks (gogho.st's, ghost-sms.com's, app.gogho.st's, and those of the site's other names, satellite.im and deepspaceshipping.co, which serve the site themselves); a timestamped backup; every other site asked
+ * procedure, line for line: it touches only this site's own blocks (satellite.im's, gogho.st's, ghost-sms.com's,
+ * app.satellite.im's, and deepspaceshipping.co's, which serves the site itself); a timestamped backup; every other site asked
  * for its page before; the block written; `caddy validate`; a reload; every other site asked again; a failed
  * validate, or any site answering differently, puts the backup back. Caddy gets the certificate by itself, once the
  * domain's DNS points at the box. The box counts logins: this spends one.
@@ -62,19 +65,26 @@ const APK = 'ghost-messaging.apk';
 const MAC_ZIP = 'ghost-messaging-mac.zip';
 // The Mac download as the site offers it, a notarised disk image (tool/release-mac.mjs; Matt, 2026-11-19: "deploy it from a dmg").
 const MAC_DMG = 'ghost-messaging-mac.dmg';
-const DOMAIN = 'gogho.st';
-// The site's first address (Matt, 2026-11-15: "I got the domain gogho.st hooked up the box, please update all the links
-// in app and everything to point through that domain instead of the ghost-sms one also point that domain to the
-// website"). It still answers what copies installed before the move ask of it - their updates and the relay - and
-// the relay's sign-in pages (/link/*, whose addresses Discord, X and Telegram were given); anything else there goes
-// to the same address on gogho.st. /discord/* answers on both names (the Discord presence bot, tool/deploy-discord.mjs).
+// The site's first address (Matt, 2026-12-04: "we should migrate everything through our satellite.im domain and
+// depricate all satellite.im ones"): the site, its docs, the downloads, the relay and every page an app's link opens.
+const DOMAIN = 'satellite.im';
+// Its first address from 2026-11-15 (Matt: "I got the domain gogho.st hooked up the box, please update all the links in
+// app and everything to point through that domain instead of the ghost-sms one also point that domain to the website").
+// It still answers what copies installed before 2026-12-04 ask of it - their updates and the relay - and Android's App
+// Links file, which Android checks for the gogho.st links copies from before open themselves. Anything else there,
+// the pages links from before open among them, goes to the same address on satellite.im, where the browser keeps the
+// part of the link after `#`.
+const FORMER = 'gogho.st';
+// The site's first address before that. It still answers what copies installed before 2026-11-15 ask of it - their
+// updates and the relay - and the relay's sign-in pages (/link/*, whose addresses Discord, X and Telegram were given);
+// anything else there goes to the same address on satellite.im. /discord/* answers on every name (the Discord presence
+// bot, tool/deploy-discord.mjs).
 const OLD = 'ghost-sms.com';
 // Other names the site answers under itself, the same pages with nothing sent on (Matt, 2026-11-27: "update the box so
-// satellite.im and deepspaceshipping.co don't redirect simply serve the uplink page"). satellite.im was sent on to
-// gogho.st until then, as he first asked (2026-11-20: "link satellite.im to the list of domains and point it to the
-// gogho.st page"). A name's DNS has to point at the box (as gogho.st's does) before Caddy can get it a certificate, so
-// each gets its block only once it does (alsoBlock, and ALSO_IN on the box).
-const ALSO = ['satellite.im', 'deepspaceshipping.co'];
+// satellite.im and deepspaceshipping.co don't redirect simply serve the uplink page"). satellite.im was one of them until
+// it became the site's first address (DOMAIN, 2026-12-04). A name's DNS has to point at the box (as satellite.im's does)
+// before Caddy can get it a certificate, so each gets its block only once it does (alsoBlock, and ALSO_IN on the box).
+const ALSO = ['deepspaceshipping.co'];
 // The release's own files, as every block that serves them names them.
 const RELEASED = `/${APK} /apk.json /${MAC_ZIP} /${MAC_DMG} /mac.json /ghost-messaging-setup.exe /windows.json /ghost-messaging-linux.deb /ghost-messaging-linux-x64.tar.gz /linux.json`;
 // The downloads by Uplink's name (GMFB-121, tintin: "for windows it downloads ghost-messaging-setup.exe should be renamed
@@ -99,36 +109,37 @@ const appAt = args.indexOf('--app');
 if (appAt >= 0 && (appAt + 1 >= args.length || args[appAt + 1].startsWith('--'))) fail('--app takes the built folder: node tool/build-web.mjs --app, then --app build/web-app.');
 const APP_BUILD = appAt >= 0 ? resolve(args[appAt + 1]) : null;
 
-// app.gogho.st's policy: the page's own (web/index.html) with gogho.st's hub, and frame-ancestors, which only a header
+// The app's policy: the page's own (web/index.html) with satellite.im's hub, and frame-ancestors, which only a header
 // can say. Written out in APP_BLOCK, where a test reads it (test/web_build_test.dart), and held here to the page.
-const APP_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' wss://gogho.st/hub https://gogho.st/market/abuse https://gogho.st/feedback https://gogho.st/files/ https://gogho.st/share https://gogho.st/share/ https://gogho.st/rewards https://gogho.st/rewards/ https://us.i.posthog.com/batch/; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'";
+const APP_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' wss://satellite.im/hub https://satellite.im/market/abuse https://satellite.im/feedback https://satellite.im/files/ https://satellite.im/share https://satellite.im/share/ https://satellite.im/usage https://satellite.im/rewards https://satellite.im/rewards/ https://us.i.posthog.com/batch/; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'";
 // Checked on every run: a page whose policy changed and a block that still sends the old one would leave the app on
-// app.gogho.st held to a policy it no longer has.
+// satellite.im/app held to a policy it no longer has.
 const wantCsp = `${appPolicy(ROOT)}; frame-ancestors 'none'`;
 if (wantCsp !== APP_CSP) {
-  fail(`web/index.html's policy has changed, and app.gogho.st's block in tool/deploy-site.mjs still sends the old one, so nothing was shipped (not the site either). Put this in APP_CSP, near the top of tool/deploy-site.mjs:\n  ${wantCsp}\nthen run flutter test test/web_build_test.dart, which holds the block to the page, and this again.`);
+  fail(`web/index.html's policy has changed, and the app's block in tool/deploy-site.mjs still sends the old one, so nothing was shipped (not the site either). Put this in APP_CSP, near the top of tool/deploy-site.mjs:\n  ${wantCsp}\nthen run flutter test test/web_build_test.dart, which holds the block to the page, and this again.`);
 }
 
-// The built app, checked before anything is sent: the page at its top, made for app.gogho.st (served from /, speaking
-// to gogho.st's hub, its policy the block's), and its files all plain ones.
+// The built app, checked before anything is sent: the page at its top, made for satellite.im (served from /app/ or /,
+// speaking to satellite.im's hub, its policy the block's), and its files all plain ones.
 if (APP_BUILD) {
   if (!existsSync(join(APP_BUILD, 'index.html'))) fail(`No index.html in ${APP_BUILD}: build it with node tool/build-web.mjs --app.`);
   const page = readFileSync(join(APP_BUILD, 'index.html'), 'utf8');
-  // Served from / (app.gogho.st, once its DNS record exists) or from /app/ (gogho.st/app, Matt's choice of 2026-11-23
-  // while it doesn't): the one folder is both, so it is built for the one in use (--base /app/ for gogho.st/app).
-  if (!page.includes('<base href="/">') && !page.includes('<base href="/app/">')) fail(`${APP_BUILD} was built to be served from another folder than / or /app/: build it with node tool/build-web.mjs --app, or --base /app/ --hub wss://gogho.st/hub for gogho.st/app.`);
-  if (`${policyOf(page)}; frame-ancestors 'none'` !== APP_CSP) fail(`${APP_BUILD}'s page has another policy than app.gogho.st's block sends (built for another hub than ${APP_HUB}, or before the page's policy last changed?): build it again with node tool/build-web.mjs --app.`);
+  // Served from / (app.satellite.im, once its DNS record exists) or from /app/ (satellite.im/app, as gogho.st/app was
+  // Matt's choice of 2026-11-23 while it doesn't): the one folder is both, so it is built for the one in use (--base
+  // /app/ for satellite.im/app).
+  if (!page.includes('<base href="/">') && !page.includes('<base href="/app/">')) fail(`${APP_BUILD} was built to be served from another folder than / or /app/: build it with node tool/build-web.mjs --app, or --base /app/ --hub wss://satellite.im/hub for satellite.im/app.`);
+  if (`${policyOf(page)}; frame-ancestors 'none'` !== APP_CSP) fail(`${APP_BUILD}'s page has another policy than the app's block sends (built for another hub than ${APP_HUB}, or before the page's policy last changed?): build it again with node tool/build-web.mjs --app.`);
   if (!readdirSync(APP_BUILD).some((n) => /^main\.dart\.[0-9a-f]{8,}\.js$/.test(n))) fail(`${APP_BUILD} has no main.dart.<hash>.js: it is not what tool/build-web.mjs builds.`);
   // The fonts for letters outside the app's own (tool/web/fallback-fonts.mjs): shipped without them, Chinese, Japanese,
   // Korean, Arabic, Devanagari, mathematics and the rest are drawn as boxes. Said, not refused.
   if (!existsSync(join(APP_BUILD, 'fallback-fonts'))) {
-    console.log(`! ${APP_BUILD} has no fallback fonts: on app.gogho.st, letters outside the app's own fonts (Chinese, Japanese, Korean, Arabic, Devanagari, mathematics, some symbols) will be drawn as boxes. node tool/web/fallback-fonts.mjs --fetch (it asks fonts.gstatic.com for them, once) and its licence in build/fallback-fonts/OFL.txt, then node tool/build-web.mjs --app again.`);
+    console.log(`! ${APP_BUILD} has no fallback fonts: on satellite.im/app, letters outside the app's own fonts (Chinese, Japanese, Korean, Arabic, Devanagari, mathematics, some symbols) will be drawn as boxes. node tool/web/fallback-fonts.mjs --fetch (it asks fonts.gstatic.com for them, once) and its licence in build/fallback-fonts/OFL.txt, then node tool/build-web.mjs --app again.`);
   }
 }
 
 if (!existsSync(join(SITE_DIR, 'index.html'))) fail('No site/index.html to ship.');
 // The App Links file goes with the rest (the tarball takes dot folders too): without it, installed copies stop
-// opening gogho.st/join links straight away the next time Android checks.
+// opening satellite.im/join (and gogho.st/join) links straight away the next time Android checks.
 if (!existsSync(join(SITE_DIR, '.well-known', 'assetlinks.json'))) fail('No site/.well-known/assetlinks.json to ship.');
 
 // www answers with a redirect to the bare name. The release's two files come from the release's own folder; every
@@ -151,11 +162,11 @@ ${RENAMES}
 	# The port is tool/deploy-relay.mjs's PORT: the two must agree. /link/* is the same service's pages for signing
 	# in with a network to link an account (relay/lib/handles.dart, docs/me.md): what Discord, X and Telegram send
 	# a person back to.
-	@relay path /hub /relay/* /link/* /word/*
+	@relay path /hub /hop /relay/* /link/* /word/*
 	handle @relay {
 		reverse_proxy 127.0.0.1:18787
 	}
-	# Someone's add-me link (gogho.st/add/maya; GMFB-34, site/add/index.html): one page for every username.
+	# Someone's add-me link (satellite.im/add/maya; GMFB-34, site/add/index.html): one page for every username.
 	@add path_regexp add ^/add/@?[A-Za-z0-9._]+/?$
 	handle @add {
 		root * ${SITE}
@@ -163,7 +174,7 @@ ${RENAMES}
 		rewrite * /add/index.html
 		file_server
 	}
-	# A circle's invite word (gogho.st/c/bookclub; relay/lib/invite_words.dart, site/c/index.html): one page for every
+	# A circle's invite word (satellite.im/c/bookclub; relay/lib/invite_words.dart, site/c/index.html): one page for every
 	# word, which asks the relay's /word/<hash> above for the circle's sealed link and opens it.
 	@word path_regexp word ^/c/[A-Za-z0-9-]+/?$
 	handle @word {
@@ -184,7 +195,7 @@ ${RENAMES}
 	# (60 s for the whole of one, 30 s without a byte), for the same reason. 10MiB, not 10MB: Caddy reads MB as 1,000,000 bytes, and
 	# the relay holds Files' pieces and the market's bodies to 10 << 20 = 10,485,760 bytes, which a body between the two
 	# passed there and was cut here (review, 2026-11-20).
-	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/*
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain
 	handle @files {
 		request_body {
 			max_size 10MiB
@@ -204,7 +215,7 @@ ${RENAMES}
 		reverse_proxy 127.0.0.1:18788
 	}
 	# The app in a browser under /app/ (Matt, 2026-11-23: "Deploy the website version as a open in browser option on
-	# the website", choosing gogho.st/app over waiting for app.gogho.st's DNS record): the same folder, headers and
+	# the website", choosing the site's /app over waiting for a DNS record of its own): the same folder, headers and
 	# answers as APP_BLOCK below, the prefix taken off.
 	redir /app /app/ permanent
 	@appclear {
@@ -243,7 +254,7 @@ ${RENAMES}
 			}
 		}
 	}
-	# Android App Links (site/.well-known/assetlinks.json): what Android reads to open gogho.st/join links in the app
+	# Android App Links (site/.well-known/assetlinks.json): what Android reads to open satellite.im/join links in the app
 	# straight away (Matt, 2026-11-17: invites texted to contacts). It must answer 200 as application/json, with no
 	# redirect, so it is served here by itself.
 	@assetlinks path /.well-known/assetlinks.json
@@ -275,6 +286,67 @@ ${RENAMES}
 www.${DOMAIN} {
 	redir https://${DOMAIN}{uri} permanent
 }
+${FORMER} {
+	encode zstd gzip
+	# What copies installed before 2026-12-04 ask of gogho.st: their updates (the phone's Updater.BASE, the computers'
+	# feeds) and the relay, as under ${DOMAIN}. They must never stop answering.
+${RENAMES}
+	@release path ${RELEASED}
+	handle @release {
+		root * ${RELEASE}
+		header Cache-Control "no-cache"
+		file_server
+	}
+	@relay path /hub /hop /relay/* /link/* /word/*
+	handle @relay {
+		reverse_proxy 127.0.0.1:18787
+	}
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain
+	handle @files {
+		request_body {
+			max_size 10MiB
+		}
+		reverse_proxy 127.0.0.1:18787 {
+			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 2m
+			}
+		}
+	}
+	@discord path /discord /discord/*
+	handle @discord {
+		reverse_proxy 127.0.0.1:18788
+	}
+	# The app in a browser that was opened at gogho.st/app before it moved, signing out: what that page keeps is
+	# satellite.im's, so it is cleared from here, to the page itself alone, as under ${DOMAIN}/app.
+	@appclear {
+		path /app/clear-site-data
+		header Sec-Fetch-Site same-origin
+	}
+	handle @appclear {
+		header Clear-Site-Data "\\"storage\\""
+		header Cache-Control "no-store"
+		respond 204
+	}
+	# Android App Links: copies from before open gogho.st's /join, /c/ and /add/ themselves, and Android checks this
+	# file under satellite.im for them. Served here itself: a redirect fails the check.
+	@assetlinks path /.well-known/assetlinks.json
+	handle @assetlinks {
+		root * ${SITE}
+		header Content-Type "application/json"
+		header Cache-Control "no-cache"
+		file_server
+	}
+	# Everything else, the site's pages and the pages links from before open: the same address on ${DOMAIN}. A browser
+	# keeps the part after # across the redirect, so an invite's, an add-me link's or a deal room's still arrives.
+	handle {
+		redir https://${DOMAIN}{uri} permanent
+	}
+}
+www.${FORMER} {
+	redir https://${DOMAIN}{uri} permanent
+}
 ${OLD} {
 	encode zstd gzip
 ${RENAMES}
@@ -284,12 +356,12 @@ ${RENAMES}
 		header Cache-Control "no-cache"
 		file_server
 	}
-	@relay path /hub /relay/* /link/*
+	@relay path /hub /hop /relay/* /link/*
 	handle @relay {
 		reverse_proxy 127.0.0.1:18787
 	}
 	# Files, feedback and the Marketplace (relay/lib/market.dart), as above; a body that stops coming is the market's to end.
-	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/*
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain
 	handle @files {
 		request_body {
 			max_size 10MiB
@@ -316,10 +388,10 @@ www.${OLD} {
 `;
 
 // One of the site's other names (ALSO): the site's own pages, its docs and the release's files, under that name and
-// with nothing sent on. What can only be gogho.st's goes there: the app in a browser (its page's policy, and the
-// account a browser keeps, are gogho.st's), the pages an app's link opens (an invite, an add-me link, a circle's word,
-// a pairing code: the apps write those links with gogho.st, and the pages speak to the relay from it), and the relay
-// itself. Not the matcher's name the two blocks above share, and nothing passed to the relay from here.
+// with nothing sent on. What can only be satellite.im's goes there: the app in a browser (its page's policy, and the
+// account a browser keeps, are satellite.im's), the pages an app's link opens (an invite, an add-me link, a circle's
+// word, a pairing code: the apps write those links with satellite.im, and the pages speak to the relay from it), and the
+// relay itself. Not the matcher's name the blocks above share, and nothing passed to the relay from here.
 const alsoBlock = (name) => `
 ${name} {
 	encode zstd gzip
@@ -330,8 +402,8 @@ ${RENAMES}
 		header Cache-Control "no-cache"
 		file_server
 	}
-	@gogho path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /hub /relay/* /link/* /word/* /market /market/* /files /files/* /share /share/* /rewards /rewards/* /d /d/* /feedback /bounty /souls/* /peek /peek/* /discord /discord/*
-	handle @gogho {
+	@main path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /hub /relay/* /link/* /word/* /market /market/* /files /files/* /share /share/* /rewards /rewards/* /d /d/* /feedback /bounty /souls/* /peek /peek/* /usage /chain /hop /discord /discord/*
+	handle @main {
 		redir https://${DOMAIN}{uri}
 	}
 	handle {
@@ -352,7 +424,7 @@ www.${name} {
 
 // The app in a browser at an address of its own (tool/lib/web_site.mjs): its files and nothing else, every answer
 // with the headers in tool/web/headers.json (test/web_build_test.dart reads this block and holds it to that list and
-// to the page's policy). It speaks to gogho.st's hub, which its build names and its policy allows, and to nothing
+// to the page's policy). It speaks to satellite.im's hub, which its build names and its policy allows, and to nothing
 // else. A file named by its hash (main.dart.<hash>.js) is kept a year; everything else is asked for again each time.
 // Each file is sent packed where the build packed it beforehand (.br, .gz beside it), and a name starting with a dot
 // (.last_build_id) is never sent.
@@ -396,7 +468,7 @@ ${APP_HOST} {
 }
 `;
 
-// What app.gogho.st must answer with on the page, a 404 and the worker, as `name: value` lines: every header on
+// What app.satellite.im must answer with on the page, a 404 and the worker, as `name: value` lines: every header on
 // tool/web/headers.json's list, the policy, HSTS and no-cache. The box checks them as a visitor gets them, once the
 // block is live, and puts the Caddyfile back where any is missing (it was written and checked as text alone before:
 // no Caddy runs on the computer this is shipped from).
@@ -407,14 +479,14 @@ const APP_WANTED = [...Object.entries({ ...HEADERS.every, ...HEADERS.app }).map(
 const CLEAR_PATH = 'clear-site-data';
 const CLEAR_WANTED = 'Clear-Site-Data: "storage"';
 
-// Every name's block is this site's (app.gogho.st's too, kept apart from gogho.st's own): each is taken out and
+// Every name's block is this site's (app.satellite.im's too, kept apart from satellite.im's own): each is taken out and
 // written again.
 const escaped = (name) => name.replaceAll('.', '[.]');
-const dom = `(${[DOMAIN, OLD, ...ALSO, APP_HOST].map(escaped).join('|')})`;
-// The two that are always written again. app.gogho.st's block and each other name's (ALSO) are taken out only where a
+const dom = `(${[DOMAIN, FORMER, OLD, ...ALSO, APP_HOST].map(escaped).join('|')})`;
+// The three that are always written again. app.satellite.im's block and each other name's (ALSO) are taken out only where a
 // new one goes in: with a name's DNS not pointing here just now (or a lookup that failed for a moment) the block it
 // has, if any, stays as it is.
-const domCore = [DOMAIN, OLD].map(escaped).join('|');
+const domCore = [DOMAIN, FORMER, OLD].map(escaped).join('|');
 // Run on the box. Reads the site as a tarball on stdin; with --app, the site under site/ and the app under app/.
 const REMOTE = `set -e
 SUDO=; [ "$(id -u)" -eq 0 ] || SUDO=sudo
@@ -458,7 +530,7 @@ probe() {
     echo "$h $code"
   done | sort
 }
-# app.gogho.st's block goes in only once its DNS record points at this box, as gogho.st's does: before that Caddy can't
+# app.satellite.im's block goes in only once its DNS record points at this box, as satellite.im's does: before that Caddy can't
 # get its certificate, and its retries back off for hours, so the app's address would stay without one long after the
 # record is made. --caddy is to be run again once the record is there (it says so below).
 APP_IP=$(getent ahostsv4 ${APP_HOST} 2>/dev/null | awk 'NR==1 { print $1 }')
@@ -475,15 +547,15 @@ done
 BACKUP="$CF.bak-$(date +%Y%m%d-%H%M%S)"
 $SUDO cp -a "$CF" "$BACKUP"
 echo "ok backup $BACKUP"
-# What installed copies update from. Where it answered before, it must answer after.
-feeds() { for p in /apk.json /${APK}; do curl -s -o /dev/null -w "$p %{http_code}\\n" -I --max-time 10 --resolve "${OLD}:443:127.0.0.1" "https://${OLD}$p" || true; done; }
+# What installed copies update from, under the names copies from before know. Where it answered before, it must answer after.
+feeds() { for h in ${OLD} ${FORMER}; do for p in /apk.json /${APK}; do curl -s -o /dev/null -w "$h$p %{http_code}\\n" -I --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h$p" || true; done; done; }
 FEEDS=$(feeds)
 BEFORE=$(probe | grep -v -E '^(www[.])?${dom} ' || true)
 echo "before:"; echo "$BEFORE" | sed 's/^/  /'
 restore() { echo "x $1: putting $BACKUP back"; $SUDO cp -a "$BACKUP" "$CF"; $SUDO systemctl reload caddy || true; exit 1; }
 # The domain's own blocks out, if they are there - each from its first line to the next brace at the start of a line -
 # and the new ones on the end.
-# app.gogho.st's block is taken out only where a new one goes in: with its DNS not checked just now (a lookup that failed
+# app.satellite.im's block is taken out only where a new one goes in: with its DNS not checked just now (a lookup that failed
 # for a moment) the block it has stays, where once --caddy took a live app's block away (third review).
 NAMES='${domCore}'
 [ "$WITH_APP" = 0 ] || NAMES="$NAMES|${escaped(APP_HOST)}"
@@ -505,10 +577,14 @@ sleep 4
 AFTER=$(probe | grep -v -E '^(www[.])?${dom} ' || true)
 echo "after:"; echo "$AFTER" | sed 's/^/  /'
 [ "$BEFORE" = "$AFTER" ] || restore "a site answers differently after the reload"
-if [ "$FEEDS" = "$(printf '/apk.json 200\\n/${APK} 200')" ]; then
-  [ "$(feeds)" = "$FEEDS" ] || restore "https://${OLD}/apk.json or /${APK} no longer answers, and copies installed before gogho.st update from them"
-  echo "ok /apk.json and /${APK} answer as before"
+if ! printf '%s\\n' "$FEEDS" | grep -qv ' 200$'; then
+  [ "$(feeds)" = "$FEEDS" ] || restore "${OLD}'s or ${FORMER}'s /apk.json or /${APK} no longer answers, and copies installed before update from them"
+  echo "ok /apk.json and /${APK} answer as before under ${OLD} and ${FORMER}"
 fi
+# ${FORMER}'s pages go on to ${DOMAIN}, and Android's App Links file is still served there itself.
+[ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 --resolve "${FORMER}:443:127.0.0.1" "https://${FORMER}/docs/" || true)" = "301 https://${DOMAIN}/docs/" ] || restore "https://${FORMER}/docs/ is not sent on to https://${DOMAIN}/docs/"
+[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "${FORMER}:443:127.0.0.1" "https://${FORMER}/.well-known/assetlinks.json" || true)" = 200 ] || restore "https://${FORMER}/.well-known/assetlinks.json no longer answers, and Android checks it for the gogho.st links copies from before open"
+echo "ok https://${FORMER}'s pages go on to https://${DOMAIN}, and its App Links file answers there itself"
 # Each other name answers the site's own page under itself: the very page ${DOMAIN} gives, not a redirect to it and
 # not another site's. A name new to the box waits for its certificate first (two minutes at most).
 page() { curl -s --max-time 10 --resolve "$1:443:127.0.0.1" "https://$1/" | sha256sum | awk '{ print $1 }'; }
@@ -521,7 +597,7 @@ for n in $ALSO_IN; do
   [ "$ok" = 1 ] || restore "https://$n does not answer with ${DOMAIN}'s page"
   echo "ok https://$n answers with the site's page itself"
 done
-# app.gogho.st as a visitor gets it, once Caddy has its certificate (waited for, two minutes at most): every header on
+# app.satellite.im as a visitor gets it, once Caddy has its certificate (waited for, two minutes at most): every header on
 # the list on the page, on a 404 and on the worker, whose policy only the header can give it. Any missing, or no answer
 # at all, puts the Caddyfile back.
 if [ "$WITH_APP" = 1 ]; then

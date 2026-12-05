@@ -713,9 +713,10 @@ class _SubmitPluginScreenState extends State<SubmitPluginScreen> with WidgetsBin
       _market.submitting = null;
       if (!mounted) return;
       toast(context, 'Sent for review', tone: GlacierToastTone.success);
+      // My submissions, the one just sent marked: Plugins' page in the pane, Plugins marked on Settings' list.
       final shell = AppShell.maybeOf(context);
       if (shell != null) {
-        shell.marketplace(section: 'mine', arg: view.sid);
+        shell.plugins(section: 'mine', arg: view.sid);
       } else {
         Navigator.of(context).pushReplacement(PageRouteBuilder<void>(pageBuilder: (_, _, _) => MySubmissionsScreen(api: widget.api, highlight: view.sid)));
       }

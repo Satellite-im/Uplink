@@ -3,7 +3,7 @@
 //
 //   PLAYWRIGHT=<path to playwright's index.mjs> node tool/voicebench/join_test.mjs
 //
-// This branch's relay on this machine, the site served as gogho.st serves it, and two Chromium pages with a
+// This branch's relay on this machine, the site served as satellite.im serves it, and two Chromium pages with a
 // made-up microphone: one joins as a guest, the other sees one person there, signs up with a username and joins.
 // Both must see each other by name, the guest marked, connected, with sound arriving. The page must make the same
 // room, token and link as the app (values from lib/voice/voice.dart for a fixed seed).
@@ -51,7 +51,7 @@ try {
   assert.equal(made.room, '42c94d6559e4ea774004c9c5aa93e907');
   assert.equal(made.token, '6ad07432d21d71cd131266a87b30ac1c84a167e5eea281ccdcee5cca2963ad64');
   assert.equal(made.title, 'Friday hang ✨');
-  assert.equal(`https://gogho.st/join/#${seed}.${name}`, 'https://gogho.st/join/#00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff.RnJpZGF5IGhhbmcg4pyo');
+  assert.equal(`https://satellite.im/join/#${seed}.${name}`, 'https://satellite.im/join/#00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff.RnJpZGF5IGhhbmcg4pyo');
   await a.waitForFunction(() => /Nobody is here/.test(document.getElementById('here').textContent));
   console.log('ok the page makes the app\'s room, token and link; the lobby says nobody is here');
 

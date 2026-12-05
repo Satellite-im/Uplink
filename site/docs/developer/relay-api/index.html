@@ -35,7 +35,7 @@
     <div class="crumb"><span class="needle" aria-hidden="true"></span>APIs</div>
     <h1>Relay server API</h1>
     <p class="lede">The relay server's HTTP routes: files, the Marketplace, feedback and the rest.</p>
-    <p>The relay is mostly two WebSockets, the hub and the pairing relay. Beside them it answers a small set of plain HTTP routes: a circle's sealed files, the plugin Marketplace, feedback, bounties, the pages that link a handle, and, where it is given the folder, the app built for a browser. This page lists every one. Relays that talk to each other, home records and a call's media relay have no HTTP routes of their own: they are spoken over the hub's socket. The public relay is at <code>https://gogho.st</code>. Anyone can run their own from the source: <code>dart run relay/bin/relay.dart --port 8787</code>. The WebSocket protocols are on <a href="/docs/developer/hub/">The hub and pairing protocols</a>, and a Postman collection of these routes is on <a href="/docs/developer/api/">API overview and Postman</a>.</p>
+    <p>The relay is mostly two WebSockets, the hub and the pairing relay. Beside them it answers a small set of plain HTTP routes: a circle's sealed files, the plugin Marketplace, feedback, bounties, the pages that link a handle, and, where it is given the folder, the app built for a browser. This page lists every one. Relays that talk to each other, home records and a call's media relay have no HTTP routes of their own: they are spoken over the hub's socket. The public relay is at <code>https://satellite.im</code>. Anyone can run their own from the source: <code>dart run relay/bin/relay.dart --port 8787</code>. The WebSocket protocols are on <a href="/docs/developer/hub/">The hub and pairing protocols</a>, and a Postman collection of these routes is on <a href="/docs/developer/api/">API overview and Postman</a>.</p>
 
 <h2 id="conventions">Conventions</h2>
 <ul>
@@ -113,7 +113,7 @@ POST
 </ul>
 <p>A signed <code>GET /market/mine</code> looks like this:</p>
 <pre><code>GET /market/mine HTTP/1.1
-Host: gogho.st
+Host: satellite.im
 x-ghost-key: AqGyw9Tl9gcYKTpLXG1+j5ChssPU5fYHGCk6S1xtfo+Q
 x-ghost-time: 1795000000000
 x-ghost-sig: &lt;88 base64 characters&gt;</code></pre>

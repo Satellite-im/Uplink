@@ -25,6 +25,17 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.15', '2026-12-04', [
+    'Hide from your relay: in Settings › Privacy › Mask my IP address, "Hide it from your relay too" sends your connection through Tor or through another relay, so not even Uplink\'s relay learns your network address.',
+    'Fewer leaks: usage counts and wallet lookups go through the relay, and calls no longer ask Google\'s servers where you are.',
+    'satellite.im: Uplink\'s links, downloads, docs and relay now live at satellite.im. Links made before still work.',
+    'Call views: a view button in a call picks Automatic, Grid, Speaker or Faces, and the call screen is black so the people in it stand out.',
+    'Clearer Mac calls: echo cancelling is back, choosing a microphone or speaker no longer cuts a call\'s sound, and calls play at 48 kHz.',
+    'Bluetooth calls: on a Mac, a call says when a headset has dropped to its phone-call sound, with one press to use the Mac\'s own microphone; on Windows, Settings explains what "Lower other sounds in calls" can do.',
+    'Plugins in Settings: the Marketplace is now Settings › Plugins, Archive is a row at the foot of Messages, and the rail\'s rings show their names as tips when you hover.',
+    'Smaller status dots: online, away and busy dots are a third smaller and sit at the bottom right of a face, with a chat\'s network logo tucked behind that slides out when you hover.',
+    'Hover bar: a message\'s reactions bar sits beside its bubble, at the top right of a message received and the top left of one sent.',
+  ]),
   ReleaseNotes('0.13.14', '2026-12-04', [
     'Mask my IP address: turn it on in Settings › Privacy, or press "Not masked" at the top of the window on a Mac, and calls and direct links with friends go through the relay too, so nobody you talk to learns your network address.',
     'Private link previews: the page and picture of a link in a message are fetched by Uplink\'s relay, never by your device, so whoever sent the link can\'t learn your address from it.',

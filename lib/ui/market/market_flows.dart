@@ -105,7 +105,7 @@ class MarketConsent extends StatelessWidget {
           Padding(padding: EdgeInsets.only(top: t.space(3)), child: Text('It adds:', style: pageText(t, t.fontSize('md'), weight: 'semibold', color: ink))),
           for (final a in adds) line(Lucide.check, a),
         ],
-        Padding(padding: EdgeInsets.only(top: t.space(3)), child: Text('It works on this ${pluginsHere()} alone. Remove it at any time from its page in the Marketplace.', style: quiet)),
+        Padding(padding: EdgeInsets.only(top: t.space(3)), child: Text('It works on this ${pluginsHere()} alone. Remove it at any time from its page in Plugins.', style: quiet)),
       ]),
     );
   }
@@ -341,7 +341,7 @@ class _ReportPageState extends State<_ReportPage> {
   }
 }
 
-/// Marketplace › Updates: each waiting update, from the version here to the new one with what's new, and Update;
+/// Plugins › Updates: each waiting update, from the version here to the new one with what's new, and Update;
 /// Update all for those that can do nothing new. Stays, saying so, once the last is done.
 class MarketUpdatesPage extends StatefulWidget {
   const MarketUpdatesPage({super.key, this.market});

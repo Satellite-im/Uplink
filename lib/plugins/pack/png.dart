@@ -1,6 +1,6 @@
 /// What a pack's icon and a submission's screenshots may be (A.5, and the screenshots' rules on the relay): a PNG,
 /// read from its chunks alone, with nothing in it but pixels. No animation, no text, no EXIF and no colour profile:
-/// a stranger's picture is shown to everyone, and served from gogho.st. The relay has its own copy of these checks.
+/// a stranger's picture is shown to everyone, and served from satellite.im. The relay has its own copy of these checks.
 library;
 
 import 'dart:typed_data';

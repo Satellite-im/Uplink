@@ -488,7 +488,7 @@ void main() {
       const lounge = VoiceChannel(seed: 'aa', name: 'Lounge');
       await expectLater(Voice.instance.join(lounge), throwsA(isA<StateError>().having((e) => e.message, 'what it says', 'The relay server isn\'t connected.')));
       for (final c in KeyCommand.values) {
-        expect(Keys.offered(c), c != KeyCommand.marketplace, reason: c.name);
+        expect(Keys.offered(c), c != KeyCommand.plugins, reason: c.name);
       }
       final model = SettingsModel(AppState());
       final shown = [for (final s in settingsSections) if (s.when?.call(model) ?? true) s.id];
@@ -533,7 +533,7 @@ void main() {
 
     // Matt: "the full web client". What a browser hasn't got is in no list of commands, on no key and in no quick
     // switcher, however it is asked for; everywhere else every command is as it was.
-    test('the Marketplace and the calls\' commands are on no key, and in no list, in a browser', () {
+    test('Plugins\' and the calls\' commands are on no key, and in no list, in a browser', () {
       for (final c in KeyCommand.values) {
         // The call's mini window is only a Mac's and a PC's app's (lib/desktop/mini_window.dart, test/call_mini_test.dart).
         if (c == KeyCommand.miniWindow) continue;
@@ -542,9 +542,9 @@ void main() {
       final keys = Keys.forTest();
       asAPage();
       for (final c in KeyCommand.values) {
-        expect(Keys.offered(c), c.group != 'Calls' && c != KeyCommand.marketplace, reason: c.name);
+        expect(Keys.offered(c), c.group != 'Calls' && c != KeyCommand.plugins, reason: c.name);
       }
-      // No key is the Marketplace's, nor push to talk's: the key alone is the key.
+      // No key is Plugins', nor push to talk's: the key alone is the key.
       expect(keys.commandFor(const KeyDownEvent(physicalKey: PhysicalKeyboardKey.backquote, logicalKey: LogicalKeyboardKey.backquote, timeStamp: Duration.zero), typing: false), isNull);
       Sms.browser = false;
       expect(keys.commandFor(const KeyDownEvent(physicalKey: PhysicalKeyboardKey.backquote, logicalKey: LogicalKeyboardKey.backquote, timeStamp: Duration.zero), typing: false), KeyCommand.pushToTalk);

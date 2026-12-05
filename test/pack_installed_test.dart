@@ -406,7 +406,7 @@ void main() {
       await pumpEventQueue();
       expect(jsonDecode(pref('plugins_paused')), {'xbills': installed.storeOf('bills')!.sha256});
       expect(installed.storeOf('bills')!.problem, 'paused');
-      expect(notices.map((n) => '${n.kind} ${n.packId} ${n.words}'), ['paused bills Bills was paused: it was slowing the app down. Turn it back on from its page in the Marketplace.']);
+      expect(notices.map((n) => '${n.kind} ${n.packId} ${n.words}'), ['paused bills Bills was paused: it was slowing the app down. Turn it back on from its page in Settings › Plugins.']);
       final again = await reload();
       expect((registry.plugins.firstWhere((p) => p.id == 'xbills') as PackPlugin).paused, isTrue);
       expect(again.storeOf('bills')!.problem, 'paused');
@@ -649,7 +649,7 @@ void main() {
       app.set('dev_mode', 'on');
       final outcome = await installed.loadDev(billsBytes, const DevSource('paste'));
       expect(outcome.code, 'id_installed');
-      expect(outcome.message, 'Bills is installed from the Marketplace. Remove it there first, or give your copy another id.');
+      expect(outcome.message, 'Bills is installed from the Marketplace. Remove it in Settings › Plugins first, or give your copy another id.');
     });
   });
 

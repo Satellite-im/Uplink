@@ -35,6 +35,7 @@ import '../plugins_page/plugins_page.dart' show marketOnIphone, pluginsHere;
 import '../shell.dart';
 import 'market_flows.dart';
 import 'market_forms.dart' show issueLines;
+import 'marketplace_screen.dart' show openPluginsPage;
 import 'try_pack.dart';
 import '../../l10n/words.dart';
 
@@ -118,7 +119,8 @@ List<Widget> devPluginsPane(BuildContext context, AppState app, {PluginRegistry?
               onPress: () => unawaited(push<void>(context, (_) => DevPluginScreen(packId: d.id))),
             );
           }),
-        if (!marketOnIphone && shell != null) SettingRow(key: const ValueKey('dev-plugin-submit'), icon: icon(Lucide.send), label: 'Submit a plugin to the Marketplace', onPress: () => shell.marketplace(section: 'submit')),
+        // Plugins' Submit page over this one, its back arrow coming back here.
+        if (!marketOnIphone && shell != null) SettingRow(key: const ValueKey('dev-plugin-submit'), icon: icon(Lucide.send), label: 'Submit a plugin to the Marketplace', onPress: () => unawaited(openPluginsPage(context, 'submit'))),
         SettingRow(key: const ValueKey('dev-plugin-docs'), icon: icon(Lucide.bookOpen), label: 'How to build and test one', onPress: () => openDocs('plugin-testing')),
       ],
     ),
@@ -304,11 +306,11 @@ class DevPluginScreen extends StatelessWidget {
                       if (d.source.reloadable)
                         SettingRow(key: ValueKey('dev-plugin-reload-$packId'), icon: icon(Lucide.refreshCw), label: 'Reload', hint: Text(d.source.kind == 'link' ? 'Fetches it again from ${d.source.url}.' : 'Reads the file again.'), onPress: () => unawaited(loadDevPlugin(context, () => here.reloadDev(packId)))),
                       if (shell != null)
-                        SettingRow(key: ValueKey('dev-plugin-open-$packId'), icon: icon(Lucide.store), label: 'Open in the Marketplace', onPress: () => shell.marketplace(plugin: registryIdOf(packId))),
+                        SettingRow(key: ValueKey('dev-plugin-open-$packId'), icon: icon(Lucide.puzzle), label: 'Open in Plugins', onPress: () => unawaited(openPluginsPage(context, 'discover', plugin: registryIdOf(packId)))),
                       // Its newest copy is what would be sent: one that doesn't load can't be, and the form opened on
                       // it held another plugin (review, 2026-11-20).
                       if (shell != null && !marketOnIphone)
-                        SettingRow(key: ValueKey('dev-plugin-submit-$packId'), icon: icon(Lucide.send), label: 'Submit it to the Marketplace', hint: d.pack == null ? const Tr('Put its problems right first.') : null, disabled: d.pack == null, onPress: d.pack == null ? null : () => shell.marketplace(section: 'submit', arg: packId)),
+                        SettingRow(key: ValueKey('dev-plugin-submit-$packId'), icon: icon(Lucide.send), label: 'Submit it to the Marketplace', hint: d.pack == null ? const Tr('Put its problems right first.') : null, disabled: d.pack == null, onPress: d.pack == null ? null : () => unawaited(openPluginsPage(context, 'submit', arg: packId))),
                       SettingRow(
                         key: ValueKey('dev-plugin-remove-$packId'),
                         icon: icon(Lucide.trash2),

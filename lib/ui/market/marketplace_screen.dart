@@ -1,12 +1,15 @@
-/// The Marketplace (Matt, 2026-11-20: "Move plugins out of settings into a marketplace button on the navigation rail
+/// Settings › Plugins (Matt, 2026-12-04: "remove shop and rename it to plugins and place it under settings"): what was
+/// the Marketplace (Matt, 2026-11-20: "Move plugins out of settings into a marketplace button on the navigation rail
 /// with a marketplace icon", and "I would like users to be able to develop and submit their own plugins to our plugin
-/// marketplace and I'd like to be able to verify them for the store through a review process"): a list of its sections
-/// in Settings' shape, opened by its ring and standing in the list's place, the page of the section chosen in the pane,
-/// beside it in a wide window and over it on a phone, as Settings' are.
+/// marketplace and I'd like to be able to verify them for the store through a review process"), its ring gone and its
+/// list of sections the page Settings' Plugins opens in the pane, beside Settings' list in a wide window and over it on
+/// a phone. A row's page opens over it, with its way back. The store itself, its catalog and its review, keeps the
+/// Marketplace's name.
 ///
-/// Discover, Added and Updates; under "Make your own", Submit a plugin, My submissions, In development (in developer
-/// mode) and the way to the docs; under "Admin", the Review queue. On a phone it has the band and a search over its
-/// sections and every plugin; beside its page those are Discover's, and the list is its rows alone.
+/// The band and a search over its sections and every plugin; then Discover, Added and Updates; under "Make your own",
+/// Submit a plugin, My submissions, In development (in developer mode) and the way to the docs; under "Admin", the
+/// Review queue. From outside Settings (a link, a toast, a tab's menu) one of its pages opens in the pane in its place,
+/// Plugins marked on Settings' list (AppShellState.plugins).
 library;
 
 import 'dart:async';
@@ -28,8 +31,6 @@ import '../../plugins/registry.dart';
 import '../../plugins/settings.dart' show marketPluginsScreen;
 import '../admin_page.dart' show adminOfferedFor;
 import '../common.dart';
-import '../nav_bar.dart';
-import '../nav_style.dart';
 import '../plugins_page/plugins_page.dart';
 import '../settings.dart';
 import '../shell.dart';
@@ -39,7 +40,7 @@ import 'review_queue.dart';
 import 'submit_screen.dart';
 import '../../l10n/words.dart';
 
-/// One of the Marketplace's sections: its row, and the heading it stands under ('' for none).
+/// One of Plugins' sections: its row, and the heading it stands under ('' for none).
 class MarketSection {
   const MarketSection(this.id, this.label, this.icon, this.hue, {this.group = ''});
   final String id;
@@ -65,7 +66,7 @@ const String _make = 'Make your own';
 const String _admin = 'Admin';
 
 /// Whether the section [id] is offered now, as the app's choices and this device stand ([current]: the section whose
-/// page is in the pane, which an emptied Updates page stays for). On an iPhone nothing of Make your own is (SPEC G.5).
+/// page is open, which an emptied Updates page stays for). On an iPhone nothing of Make your own is (SPEC G.5).
 bool marketOffered(String id, AppState app, {String? current}) => switch (id) {
       'discover' || 'added' => true,
       'updates' => MarketState.instance.updates.isNotEmpty || current == 'updates',
@@ -118,13 +119,14 @@ List<MarketSection> marketSectionsNow(AppState app, {String? current}) => [for (
   return (text: '', danger: false);
 }
 
-/// The Marketplace's list of sections: its ring's page, in the list's place.
+/// Plugins' list of sections: Settings › Plugins' page.
 class MarketplaceScreen extends StatefulWidget implements UsagePage {
   const MarketplaceScreen({super.key});
 
-  /// What usage events call this page (lib/analytics).
+  /// What usage events call this page (lib/analytics): Settings' Plugins section's, as its page in the pane is called
+  /// (SettingsSectionScreen). Its rows' pages keep the Marketplace's names ('marketplace/discover').
   @override
-  String get usagePage => 'marketplace';
+  String get usagePage => 'settings/plugins';
 
   @override
   State<MarketplaceScreen> createState() => _MarketplaceScreenState();
@@ -140,55 +142,32 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     unawaited(MarketState.instance.opened());
   }
 
-  /// Opens a section: in the frame's pane where there is a frame, over this page where there is none.
-  void _open(String id, {String? plugin, String? arg}) {
-    final shell = AppShell.maybeOf(context);
-    if (shell != null) return shell.marketplace(section: id, plugin: plugin, arg: arg);
-    push<void>(context, (context) => MarketSectionScreen(id, plugin: plugin, arg: arg));
-  }
+  /// Opens a section's page over this one, in the pane it is in (Settings', beside its list or over it).
+  void _open(String id, {String? plugin, String? arg}) => unawaited(openPluginsPage(context, id, plugin: plugin, arg: arg));
 
   @override
-  Widget build(BuildContext context) {
-    final shell = AppShell.maybeOf(context);
-    return ListenableBuilder(
-      listenable: Listenable.merge([InstalledPlugins.instance, MarketState.instance, PluginRegistry.instance, Me.instance, ?shell?.marketSection]),
-      builder: (context, _) => _build(context, shell),
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([InstalledPlugins.instance, MarketState.instance, PluginRegistry.instance, Me.instance]),
+        builder: (context, _) => _build(context),
+      );
 
-  Widget _build(BuildContext context, AppShellState? shell) {
+  Widget _build(BuildContext context) {
     final t = context.tokens;
     final app = AppState.of(context);
-    // Beside its page: the frame's list and pane are side by side.
-    final beside = shell != null && AppShell.wideOf(context);
-    final chosen = beside ? shell.marketSection.value : null;
-    final sections = marketSectionsNow(app, current: shell?.marketSection.value);
-    // Beside the pane there is always a section in it: Discover, until another is pressed (unfolding the Fold, or
-    // widening a window, never leaves the pane empty).
-    if (beside && chosen == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && shell.marketOpen && shell.wide && shell.marketSection.value == null) shell.marketplace(section: 'discover');
-      });
-    }
-    final query = beside ? '' : _query.trim();
+    final sections = marketSectionsNow(app);
+    final query = _query.trim();
     var index = 0;
     Widget row(MarketSection s) {
       final said = marketSummary(s.id, app);
-      return SettingsReveal(
-        shown: beside && s.id == chosen,
-        foot: beside && !AppShell.railOf(context) ? NavPill.clearance(t) : 0,
-        child: SettingsSectionRow(
-          key: ValueKey('market-row-${s.id}'),
-          label: s.label,
-          icon: AppIcon(s.icon, size: 18),
-          hue: s.hue,
-          summary: said.text,
-          summaryDanger: said.danger,
-          index: index++,
-          selected: beside && s.id == chosen,
-          chevron: !beside,
-          onPress: () => _open(s.id),
-        ),
+      return SettingsSectionRow(
+        key: ValueKey('market-row-${s.id}'),
+        label: s.label,
+        icon: AppIcon(s.icon, size: 18),
+        hue: s.hue,
+        summary: said.text,
+        summaryDanger: said.danger,
+        index: index++,
+        onPress: () => _open(s.id),
       );
     }
 
@@ -204,16 +183,14 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     // Make your own has its docs row after its sections, and is not there at all on an iPhone.
     if (!marketOnIphone) groups.putIfAbsent(_make, () => []);
     final list = <Widget>[
-      if (!beside) ...[
-        PluginsEntry(registry: PluginRegistry.instance, onOpen: () => _open('discover'), extra: [for (final p in marketPlugins(PluginRegistry.instance, MarketState.instance)) if (p is ListingPlugin || p is StuckPackPlugin) p]),
-        SizedBox(height: t.space(4)),
-      ],
+      PluginsEntry(registry: PluginRegistry.instance, onOpen: () => _open('discover'), extra: [for (final p in marketPlugins(PluginRegistry.instance, MarketState.instance)) if (p is ListingPlugin || p is StuckPackPlugin) p]),
+      SizedBox(height: t.space(4)),
       for (final g in groups.entries) ...[
         if (g.key.isNotEmpty) heading(g.key),
         SettingsGroup(rows: [
           for (final s in g.value) row(s),
           if (g.key == _make)
-            SettingsSectionRow(key: const ValueKey('market-docs'), label: 'How to build a plugin', icon: const AppIcon(Lucide.bookOpen, size: 18), hue: 'amber', summary: 'Step by step, at gogho.st/docs', index: index++, chevron: !beside, onPress: () => openDocs('build-a-plugin')),
+            SettingsSectionRow(key: const ValueKey('market-docs'), label: 'How to build a plugin', icon: const AppIcon(Lucide.bookOpen, size: 18), hue: 'amber', summary: 'Step by step, at satellite.im/docs', index: index++, onPress: () => openDocs('build-a-plugin')),
         ]),
         SizedBox(height: t.space(5)),
       ],
@@ -248,25 +225,21 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       ];
     }
 
+    // A page of Settings', as a section's own is (SectionPage): its back arrow where it is over the list, none where it
+    // stands beside it.
     return GhostPage(
-      title: 'Marketplace',
-      // A back arrow always, as Settings has: on a phone it is the page's own, beside its page it takes the Marketplace
-      // away, back to the conversations or the circle it was opened from.
-      onBack: beside ? shell.closeMarketplace : null,
-      bigTitle: beside ? true : null,
+      title: 'Plugins',
       actions: [docsButton('plugins')],
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!beside)
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(1), t.space(4), t.space(3)),
-            child: GlacierSearchField(key: const ValueKey('market-search'), placeholder: 'Search the Marketplace'.t, size: GlacierFieldSize.md, onValueChange: (v) => setState(() => _query = v)),
-          ),
+        Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(1), t.space(4), t.space(3)),
+          child: GlacierSearchField(key: const ValueKey('market-search'), placeholder: 'Search plugins'.t, size: GlacierFieldSize.md, onValueChange: (v) => setState(() => _query = v)),
+        ),
         const HeaderEnd(),
         Expanded(
           child: ListView(
             key: const ValueKey('marketplace-list'),
-            // As Settings' list: the pill behaves under the Marketplace as under Settings (lib/ui/shell.dart).
-            padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), MediaQuery.paddingOf(context).bottom + (beside && !AppShell.railOf(context) ? NavPill.clearance(t) : (AppShell.maybeOf(context) != null && NavStyle.of(AppState.of(context)).unified ? AppShell.pillRoom(context) + t.space(4) : t.space(8)))),
+            padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), t.space(8) + MediaQuery.paddingOf(context).bottom),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: query.isEmpty ? list : found(),
           ),
@@ -276,11 +249,17 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 }
 
-/// One section's page by its [id]: what the frame puts in its pane for a row of the Marketplace's list. [plugin] opens
-/// Discover at that plugin's page, [seek] lights a setting on it, [arg] is the section's own (a dev pack's id for
-/// Submit, a submission's for My submissions; for Discover, 'listing' where [plugin] names a listing's page, else the
-/// words its search starts with: a tag pressed on Added's or In development's page). A section not offered now draws
-/// nothing, and the page goes.
+/// Opens one of Plugins' pages ([MarketSectionScreen]) over the page [context] is on, in the navigator it is in: a row
+/// of Plugins' own page, or a way to one from a page beside it in Settings (Settings › Developer's Plugins in
+/// development), whose back arrow comes back there. Over the list on a phone a finger can pull it back off
+/// (AppShell.pushOver), as it could the Marketplace's pages.
+Future<void> openPluginsPage(BuildContext context, String id, {String? plugin, String? arg}) => AppShell.pushOver<void>(context, (context) => MarketSectionScreen(id, plugin: plugin, arg: arg));
+
+/// One section's page by its [id]: what a row of Plugins' list opens over it, or the frame puts in its pane from
+/// outside Settings (AppShellState.plugins). [plugin] opens Discover at that plugin's page, [seek] lights a setting on
+/// it, [arg] is the section's own (a dev pack's id for Submit, a submission's for My submissions; for Discover,
+/// 'listing' where [plugin] names a listing's page, else the words its search starts with). A section not offered now
+/// draws nothing, and Plugins' own page takes its place.
 class MarketSectionScreen extends StatefulWidget implements UsagePage {
   const MarketSectionScreen(this.id, {super.key, this.plugin, this.seek, this.arg});
   final String id;
@@ -297,6 +276,9 @@ class MarketSectionScreen extends StatefulWidget implements UsagePage {
 }
 
 class _MarketSectionScreenState extends State<MarketSectionScreen> {
+  /// Not offered any more, and Plugins' own page asked for in its place: once.
+  bool _gone = false;
+
   @override
   Widget build(BuildContext context) {
     final shell = AppShell.maybeOf(context);
@@ -304,11 +286,16 @@ class _MarketSectionScreenState extends State<MarketSectionScreen> {
       listenable: Listenable.merge([InstalledPlugins.instance, MarketState.instance, Me.instance]),
       builder: (context, _) {
         final app = AppState.of(context);
-        if (!marketOffered(widget.id, app, current: shell?.marketSection.value ?? widget.id)) {
+        // Its own page is what is open, so an emptied Updates page stays.
+        if (!marketOffered(widget.id, app, current: widget.id)) {
           if (shell == null) return const MarketplaceScreen();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && shell.marketSection.value == widget.id) shell.marketGone();
-          });
+          // Developer mode went off, the admin signed out: Plugins' own page in the pane in its place.
+          if (!_gone) {
+            _gone = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) shell.settings('plugins');
+            });
+          }
           return ColoredBox(color: context.tokens.color('glacier-bg'), child: const SizedBox.expand());
         }
         return switch (widget.id) {

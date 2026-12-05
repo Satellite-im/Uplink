@@ -51,7 +51,7 @@
 flutter run                                    # on the connected phone, or -d macos / windows / linux
 flutter build apk --release --target-platform android-arm64
 flutter build macos</code></pre>
-<p>A computer's build starts in <code>lib/desktop/main.dart</code>; with no phone paired it runs on its own, with an account and no texts. The app talks to the relay at gogho.st unless <span class="ui-path">Settings › Routes</span> is given another.</p>
+<p>A computer's build starts in <code>lib/desktop/main.dart</code>; with no phone paired it runs on its own, with an account and no texts. The app talks to the relay at satellite.im unless <span class="ui-path">Settings › Routes</span> is given another.</p>
 <p>The helper programs for other networks are not built by <code>flutter run</code>. Build the one you want first (<code>tool/build-signalsidecar.sh</code>, <code>tool/build-accountsidecar.sh messenger mac</code>…): on a computer the app looks for it beside itself and then under <code>build/&lt;name&gt;-sidecar/</code>, where those scripts put it.</p>
 
 <h2 id="web">Build it for a browser</h2>

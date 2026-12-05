@@ -89,26 +89,7 @@ class _Core {
 
   /// Each thing that opens at one of the places the library may be ([IrohNode.libraryPlaces]), in their order; on an
   /// iPhone, the program itself where it holds the library's functions.
-  static Iterable<DynamicLibrary> _found() sync* {
-    final tries = IrohNode.libraryPlaces(
-      release: kReleaseMode,
-      os: PlatformInfo.operatingSystem,
-      program: PlatformInfo.resolvedExecutable,
-      current: Directory.current.path,
-      named: PlatformInfo.environment['GHOST_P2P_LIB'],
-    );
-    for (final path in tries) {
-      DynamicLibrary? lib;
-      try {
-        lib = DynamicLibrary.open(path);
-      } catch (_) {}
-      if (lib != null) yield lib;
-    }
-    if (PlatformInfo.isIOS) {
-      final self = DynamicLibrary.process();
-      if (self.providesSymbol('ghost_p2p_abi')) yield self;
-    }
-  }
+  static Iterable<DynamicLibrary> _found() => coreLibraries();
 
   /// Android's own part, before the first node is made: only Android's code can tell the library which DNS servers
   /// the phone uses, and that takes the app's context, which Kotlin hands over (P2pCore.kt) when it is asked here,
@@ -1225,5 +1206,29 @@ class _IrohStream implements P2pStream {
       _frames.close();
     }
     return _closed!.future;
+  }
+}
+
+/// Each thing that opens at one of the places the Rust core may be ([IrohNode.libraryPlaces]), in their order; on an
+/// iPhone, the program itself where it holds the core's functions. The direct network's node and Tor
+/// (lib/net/tunnel/tor_core_io.dart) each look up their own functions in what this finds; opening it runs nothing.
+Iterable<DynamicLibrary> coreLibraries() sync* {
+  final tries = IrohNode.libraryPlaces(
+    release: kReleaseMode,
+    os: PlatformInfo.operatingSystem,
+    program: PlatformInfo.resolvedExecutable,
+    current: Directory.current.path,
+    named: PlatformInfo.environment['GHOST_P2P_LIB'],
+  );
+  for (final path in tries) {
+    DynamicLibrary? lib;
+    try {
+      lib = DynamicLibrary.open(path);
+    } catch (_) {}
+    if (lib != null) yield lib;
+  }
+  if (PlatformInfo.isIOS) {
+    final self = DynamicLibrary.process();
+    if (self.providesSymbol('ghost_p2p_abi')) yield self;
   }
 }

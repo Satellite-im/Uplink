@@ -11,7 +11,7 @@
 </m-screen>
 
 <h2 id="relay">The relay server</h2>
-<p>Uplink's relay server (at gogho.st) passes sealed packets between apps: friends, circles, spaces and calls' setup. It can't read them; it sees only which installs are talking, as any server would. It's also where your username, your sealed account backup and a circle's sealed files are kept.</p>
+<p>Uplink's relay server (at satellite.im) passes sealed packets between apps: friends, circles, spaces and calls' setup. It can't read them; it sees only which installs are talking, as any server would. It's also where your username, your sealed account backup and a circle's sealed files are kept.</p>
 
 <h2 id="own-relay">Your own relay server</h2>
 <p>Anyone can run the relay on a server of their own and use it in place of ours. Under <ui>Settings › Routes › Relay server</ui>, type its address (<code>relay.example.com</code> is enough) and press <b>Check it and use it</b>. Nothing changes unless an Uplink relay answers there; when one does, the app tells you what moving means and switches only when you say so. The section always shows which relay is in use, and <b>Go back to Uplink's relay</b> switches back in one press. Running the server itself is on <a href="/docs/self-hosting/">Run your own relay</a>.</p>
@@ -20,7 +20,7 @@
   <m-section title="Relay server" foot="Relays can pass messages to each other. Add a friend on another relay as @name@their.relay. Everything else is still kept on each relay apart.">
     <m-row icon="globe" hue="blue" label="Your own relay: relay.example.com" hint="In use · connected"/>
     <m-row icon="network" hue="green" label="Passes messages to other relays" hint="A friend on another relay, added as @name@their.relay, is reached through this one."/>
-    <m-row icon="undo-2" hue="blue" label="Go back to Uplink's relay" hint="gogho.st, where everyone else is." chev tap/>
+    <m-row icon="undo-2" hue="blue" label="Go back to Uplink's relay" hint="satellite.im, where everyone else is." chev tap/>
     <m-field label="Another relay server's address" placeholder="relay.example.com"/>
     <m-row icon="check" hue="green" label="Check it and use it" hint="Nothing changes unless an Uplink relay answers there." chev/>
   </m-section>
@@ -42,10 +42,10 @@
 <li><b>Crosses:</b> friend requests and everything friends write each other, where both relays talk. Messages for someone who is away wait at their own relay.</li>
 <li><b>Doesn't yet:</b> calls, circles and spaces (each is a room on one relay), and who's online. The app says so instead of ringing a friend on another relay, keeps their ring as a missed call, and leaves them out of circles and spaces.</li>
 <li><b>Kept on each relay apart:</b> usernames (<code>@maya</code> on yours and <code>@maya@relay.example</code> can be two people), your account and its backup, invite words and Files spaces.</li>
-<li><b>Add-me links</b> made on a relay of your own name it, so whoever opens one is asked for on that relay, from whichever relay they use. A link that names none is someone on gogho.st.</li>
+<li><b>Add-me links</b> made on a relay of your own name it, so whoever opens one is asked for on that relay, from whichever relay they use. A link that names none is someone on satellite.im.</li>
 <li><b>Invite links</b> to a circle or a space made on a relay of your own name it too. Opened by someone on another relay, the app says which relay the circle is on and which to use first, instead of joining it where nobody is.</li>
 <li><b>Your username</b> follows you: moved to another relay, the app claims it there too where it is free, and your profile asks for one where someone else has it. Back on the relay you left, you have the one you had.</li>
-<li><b>Still works with anyone:</b> texts (SMS), including encrypted ones. The Marketplace always comes from gogho.st.</li>
+<li><b>Still works with anyone:</b> texts (SMS), including encrypted ones. The Marketplace always comes from satellite.im.</li>
 <li><b>Off on a relay of your own unless you set them up:</b> calls through a TURN server, verifying numbers by text, linking Discord, X or Telegram. Closed iPhones can't be woken by your relay.</li>
 <li><b>Someone on an older version</b> of the app can't be reached from another relay: the app tells you they need a newer one. Where it is their relay that doesn't pass messages on, it says that instead.</li>
 </ul>
@@ -170,7 +170,7 @@
 
 <m-screen title="Routes" back caption="Settings › Routes, Checking the relay, in a build with Direct.">
   <m-section title="Checking the relay" foot="What is compared is which messages went and came, and when: never their words.">
-    <m-row icon="shield-check" hue="green" label="Last checked 5 min ago, with 3 devices" hint="Of Uplink's relay (gogho.st), over direct links with your friends' devices."/>
+    <m-row icon="shield-check" hue="green" label="Last checked 5 min ago, with 3 devices" hint="Of Uplink's relay (satellite.im), over direct links with your friends' devices."/>
     <m-row icon="check" hue="green" label="212 messages matched this week" hint="1 came straight after the relay didn't bring it."/>
     <m-row icon="circle-alert" hue="red" label="Maya's device says the relay passed on a message to you, and it never came by the relay" hint="21 Nov"/>
     <m-row icon="refresh-cw" hue="blue" label="Check now" hint="Dials the friends the relay says are here, and compares." chev/>

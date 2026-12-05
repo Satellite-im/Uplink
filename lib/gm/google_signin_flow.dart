@@ -208,7 +208,7 @@ class _GoogleSignInFlowState extends State<GoogleSignInFlow> {
               button(_asking ? 'Asking Google…' : 'Use the Google sign-in from your browser', _asking ? null : _pairSynced, filled: true),
             ]),
           ] else
-            text('The Uplink keys extension for Chrome signs in to Google in a private window and hands the sign-in to all your devices: add it from gogho.st/docs/browser-extension, open it, and choose Set up Google Messages. This page then has a button for it.', small: true),
+            text('The Uplink keys extension for Chrome signs in to Google in a private window and hands the sign-in to all your devices: add it from satellite.im/docs/browser-extension, open it, and choose Set up Google Messages. This page then has a button for it.', small: true),
         ]),
       ),
       if (widget.onPhone)

@@ -1,5 +1,5 @@
 /// Someone's add-me link (GMFB-34: "A gogho.st/add/USERNAME link and QR code that opens a friend request"):
-/// `https://gogho.st/add/USERNAME#KEY`, shown with its QR code in Profile and shared from there. Opened, the app asks
+/// `https://satellite.im/add/USERNAME#KEY`, shown with its QR code in Profile and shared from there. Opened, the app asks
 /// whether to send that person a friend request (lib/main.dart); the site's page (site/add) does the same for someone
 /// without the app, leading to it.
 ///
@@ -11,7 +11,7 @@
 /// four thousand million tries. A link from before, with 8, is still taken as it says.
 ///
 /// **Which relay** (GMFB-25). A username is a name on one relay, so a link from someone on a relay of their own says
-/// which, after the key: `#KEY@relay.example.com`. Still after `#`, so no server is told it, and still under gogho.st's
+/// which, after the key: `#KEY@relay.example.com`. Still after `#`, so no server is told it, and still under satellite.im's
 /// address, whose page (site/add) carries it into the app. A link with none is someone on Uplink's relay. The
 /// app asks that relay for the name (Buddies.add as `name@relay`), and the key holds the answer to the person who
 /// shared the link whichever relay gives it.
@@ -19,6 +19,7 @@ library;
 
 import '../me/me.dart' show Me;
 import '../net/home_record.dart' show goodRelayHost;
+import '../site.dart';
 
 /// How many hex digits of the account name an add-me link carries (all of it), and the fewest one is taken with (a link
 /// made before it carried all).
@@ -28,16 +29,16 @@ const keyDigits = 32, fewestKeyDigits = 8;
 /// and after that the [relay] the username is on (its host, with its port where it has one) where that is not Uplink's
 /// own. A relay is named only with a key: it is the key that holds whatever that relay answers to them.
 String addMeLink(String username, {String? id, String? relay}) {
-  if (id == null || !RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return 'https://gogho.st/add/$username';
+  if (id == null || !RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return '$siteUrl/add/$username';
   final at = relay?.trim().toLowerCase();
-  return 'https://gogho.st/add/$username#${id.substring(0, keyDigits)}${at != null && goodRelayHost(at) ? '@$at' : ''}';
+  return '$siteUrl/add/$username#${id.substring(0, keyDigits)}${at != null && goodRelayHost(at) ? '@$at' : ''}';
 }
 
 /// The username an add-me link names ([addMeLink], or the app's own `ghostmsg://add/NAME`), tidied; null for
 /// anything else, or a name that cannot be a username.
 String? addLinkUsername(String? text) {
   if (text == null) return null;
-  final m = RegExp(r'(?:https?://(?:www\.)?gogho\.st/add/|ghostmsg://add/)@?([A-Za-z0-9._]+)/?(?:[?#].*)?$').firstMatch(text.trim());
+  final m = RegExp('(?:https?://(?:www\\.)?$linkHostPattern/add/|ghostmsg://add/)' r'@?([A-Za-z0-9._]+)/?(?:[?#].*)?$').firstMatch(text.trim());
   if (m == null) return null;
   final name = m.group(1)!.toLowerCase();
   return Me.goodUsername(name) ? name : null;

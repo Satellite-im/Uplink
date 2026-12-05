@@ -93,8 +93,8 @@ void _taken() {
   if (calls is StandaloneCalls) calls.close();
 }
 
-/// The hub this build was made for (`node tool/build-web.mjs --hub wss://gogho.st/hub`, `--dart-define=GHOST_WEB_HUB`):
-/// the build for app.gogho.st names gogho.st's; a relay's own build names none.
+/// The hub this build was made for (`node tool/build-web.mjs --hub wss://satellite.im/hub`, `--dart-define=GHOST_WEB_HUB`):
+/// the build for app.satellite.im names satellite.im's; a relay's own build names none.
 const builtHub = String.fromEnvironment('GHOST_WEB_HUB');
 
 /// Whether this build has Files spaces (Sms.browserFiles; docs/OPEN_NETWORK.md, part 6): on unless left out
@@ -105,8 +105,8 @@ const webFiles = bool.fromEnvironment('GHOST_WEB_FILES', defaultValue: true);
 /// `--dart-define=GHOST_WEB_CALLS=false`; GMFB-30, since 2026-11-25).
 const webCalls = bool.fromEnvironment('GHOST_WEB_CALLS', defaultValue: true);
 
-/// Where the hub is for a page at [address]: the one the build names ([built], [builtHub]: app.gogho.st's is on
-/// gogho.st, an address of its own, so no page of the site's can read what the app keeps); or, for a build that names
+/// Where the hub is for a page at [address]: the one the build names ([built], [builtHub]: app.satellite.im's is on
+/// satellite.im, an address of its own, so no page of the site's can read what the app keeps); or, for a build that names
 /// none, beside the app's own folder, `/hub` where the page is `/app/`, as a relay that serves the app itself has it
 /// (relay/lib/web_app.dart). Either way the page's policy lets it speak to that one address and its own
 /// (web/index.html).

@@ -1,0 +1,22 @@
+We just passed 1,000 followers here, so first off, thank you. 🛰️
+
+I've been heads down building Uplink, and it's at the point where I'd like more people using it and telling me what's broken.
+
+Quick rundown of what it is:
+
+- One app for the people you talk to: your friends on Uplink, your texts on Android, and your Telegram, Signal and other chats side by side
+- Circles with their own chats, calls and files, plus folders that sync between you
+- Calls you can record with each voice on its own track
+- Sealed end to end between Uplink apps, no ads, and fully open source
+- Android, Mac, Windows and Linux today, iPhone coming soon
+
+It's in alpha. I use it every day, but things still move fast and there are rough edges, which is exactly why I want testers.
+
+We have a public Alpha Testers circle inside the app. It's where testers talk directly with me, report bugs, ask for features and get new builds first. A lot of what's shipped lately came straight out of that chat.
+
+No invite or waitlist needed. Takes about three minutes:
+👉 satellite.im/docs/alpha
+
+Install it, join the circle and tell me what I got wrong. I'll see you in General. 👋
+
+#Uplink #OpenSource #PrivateMessaging #BetaTesting

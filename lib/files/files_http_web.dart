@@ -9,7 +9,7 @@ import 'files_http_fetch.dart';
 
 /// The relay's files routes from a page in a browser (lib/files/files_http.dart): the page's own `fetch`, as
 /// lib/web/http_web.dart sends a report or feedback: never with the page's cookies or its address as the referrer, no
-/// redirect followed, nothing kept in the browser's cache. Across addresses (app.gogho.st to gogho.st) only where the
+/// redirect followed, nothing kept in the browser's cache. Across addresses (app.satellite.im to satellite.im) only where the
 /// relay lets this page read the answer (GHOST_APP_ORIGIN, relay/lib/relay.dart) and the page's policy names it.
 ///
 /// The answer's body is read as it comes, a piece at a time from its stream, never as one buffer: a file coming down

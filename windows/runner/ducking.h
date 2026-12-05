@@ -1,4 +1,4 @@
-// Whether Windows lowers other sounds while the app is in a call (ducking.cpp).
+// Whether Windows lowers the app's own sounds while it is in a call (ducking.cpp): other apps follow Windows' own setting.
 #ifndef RUNNER_DUCKING_H_
 #define RUNNER_DUCKING_H_
 

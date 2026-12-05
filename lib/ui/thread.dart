@@ -2614,6 +2614,8 @@ class _Bubble extends StatelessWidget {
         child: bubble,
       );
     }
+    // What a computer's mouse brings up goes by the bubble: its top right where received, its top left where sent.
+    bubble = MessageHoverAnchor(mine: out, child: bubble);
     if (reactions.isNotEmpty) {
       // Stickers on its lower edge and corners, each kind its own, a little askew (lib/ui/reaction_stickers.dart; Matt,
       // 2026-11-17: "Make reactions pin at randomish places slightly askue so multiple reactions look like stickers").

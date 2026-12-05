@@ -97,10 +97,10 @@ import '../store_build.dart';
 /// first, then goes back in the list, then leaves the app.
 ///
 /// The way round is the pill floating at the list's foot (lib/ui/nav_bar.dart), the one the Mac's sidebar has: a
-/// new chat, the messages, the contacts, the archive with how many are in it, the Marketplace, Settings. A new chat
-/// and the contacts open in the pane; Messages, Archive, the Marketplace and Settings are the list's place itself: the
-/// conversations, the archived ones, or the Marketplace's or Settings' sections, with the page of the section chosen in
-/// the pane.
+/// new chat, the messages, the contacts, the archive with how many are in it, Settings. A new chat and the contacts
+/// open in the pane; Messages, Archive and Settings are the list's place itself: the conversations, the archived ones,
+/// or Settings' sections, with the page of the section chosen in the pane. The plugins are Settings' too, its Plugins
+/// ([plugins]).
 ///
 /// On a wide phone (a folding phone opened out, a tablet) the pill is not at the list's foot: it stands up at the
 /// foot of a strip of its own down the window's right, as Ghost.md's dock does there (Matt, 2026-11-14: "on wider
@@ -162,6 +162,21 @@ class AppShell extends StatefulWidget {
 
   /// Whether the list and the pane are side by side. The page asking is built again when that changes.
   static bool wideOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_ShellScope>()?.wide ?? false;
+
+  /// Opens [builder]'s page over the page [context] is on, in the navigator it is in, slid in from the end as [push]
+  /// does (still under Dial-Up's look), and where it is over the list a finger can pull it back off, as the pane's own
+  /// pages can (SwipeBackRoute, GMFB-79): Plugins' pages over its list (lib/ui/market/marketplace_screen.dart), which
+  /// were the Marketplace's own pane pages, and swiped off, until it was Settings › Plugins (review, 2026-12-04).
+  static Future<T?> pushOver<T>(BuildContext context, WidgetBuilder builder) {
+    final still = isBevelChrome(context.tokens);
+    return Navigator.of(context).push<T>(SwipeBackRoute<T>(
+      transitionDuration: still ? Duration.zero : const Duration(milliseconds: 260),
+      reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 220),
+      pageBuilder: (context, _, _) => builder(context),
+      transitionsBuilder: AppShellState._slide,
+      swipeable: AppShellState._overList,
+    ));
+  }
 
   /// What is in the aside at the window's end, by its [ShellAside.id] (a thread's: lib/ui/thread_aside.dart); null
   /// with nothing there or no shell. The page asking is built again when that changes.
@@ -295,7 +310,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   /// What is in the list's place and the pane now.
   NavPlace get _place => NavPlace(
-        side: settingsOpen ? 'settings' : marketOpen ? 'marketplace' : circleOpen && _circleSeed != null ? '${NavPlace.circlePrefix}$_circleSeed' : _archivedOpen ? 'archive' : 'messages',
+        side: settingsOpen ? 'settings' : circleOpen && _circleSeed != null ? '${NavPlace.circlePrefix}$_circleSeed' : _archivedOpen ? 'archive' : 'messages',
         page: _open == null ? null : _page,
         thread: _open == null ? null : _thread,
         showing: _open == null ? null : _showing,
@@ -319,7 +334,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     final open = _open;
     if (open != null && open.isActive && !open.isCurrent) return true;
     final top = _top(_side.currentState);
-    return top != null && !top.isFirst && top != _archive && top != _settings && top != _market && top != _circle;
+    return top != null && !top.isFirst && top != _archive && top != _settings && top != _circle;
   }
 
   /// A page came or went: the place is looked at once this frame is drawn.
@@ -388,7 +403,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// Makes the window [to] again: the list's place first, then the pane's page as it was opened.
   void _goTo(NavPlace to, Circle? circle) {
     _stepping = true;
-    if (to.side != 'marketplace' && marketOpen) closeMarketplace();
     if (to.side != 'settings' && settingsOpen) closeSettings();
     switch (to.side) {
       case 'archive':
@@ -400,8 +414,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         }
       case 'settings':
         _settingsList();
-      case 'marketplace':
-        _marketList();
       case 'messages':
         home();
       default:
@@ -435,15 +447,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   /// Whether Settings is open in the list's place.
   bool get settingsOpen => _settings != null;
-
-  /// The Marketplace's list of sections, while it is open in the list's place (Matt, 2026-11-20: "Move plugins out of
-  /// settings into a marketplace button on the navigation rail with a marketplace icon"): the page of the section chosen
-  /// is the pane's, beside it in a wide window and over it on a phone, as Settings' are.
-  Route<void>? _market;
-  bool get marketOpen => _market != null;
-
-  /// The section whose page is in the pane, or null: the row the Marketplace's list marks.
-  final marketSection = ValueNotifier<String?>(null);
 
   /// A circle, while it is open in the list's place, with a way back at its top (Matt, 2026-11-17: "make a new design
   /// for [circles] ... with it's own sidebar full of spaces"); its spaces open in the pane.
@@ -549,6 +552,13 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// The number on the Archive ring: archived conversations with something unread, texts and networks' alike.
   int get _archiveBadge => archivedUnread.value + Inbox.instance.ready.fold<int>(0, (n, net) => n + net.archivedChats.where((c) => c.unread > 0).length);
 
+  /// The same number, for the Archived row at the foot of Messages, which is the way to the archive beside the rail
+  /// (lib/ui/conversations.dart): the rail has no Archive ring.
+  int get archiveUnread => _archiveBadge;
+
+  /// Everything in the archive marked read, as the Archive ring's menu does: for the Archived row's menu beside the rail.
+  Future<void> markArchiveRead() => _archiveRead();
+
   /// The Mac's dock icon badge: how many things are unread across messages, circles and the archive. Sent only when
   /// the number changes: what it listens to (calls among them) tells of far more than unread counts.
   void _updateBadge() {
@@ -644,8 +654,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     _renewWords = Timer(const Duration(seconds: 30), () {
       if (mounted) unawaited(Circles.instance.renewInviteWords());
     });
-    // The Marketplace's catalog, withdrawals and a developer's own submissions, read a little after starting and every
-    // few hours (lib/market/market_state.dart): never under a test, never on an iPhone, which has no store packs.
+    // The Marketplace's catalog (the plugins from other developers in Settings › Plugins), withdrawals and a developer's
+    // own submissions, read a little after starting and every few hours (lib/market/market_state.dart): never under a
+    // test, never on an iPhone, which has no store packs.
     if (!PlatformInfo.environment.containsKey('FLUTTER_TEST') && InstalledPlugins.instance.storeAllowed) unawaited(MarketState.instance.start());
     // What the packs and the Marketplace have to say as it happens: a pack withdrawn (with the way to its page), paused,
     // loaded from the API, and a developer's decisions.
@@ -736,13 +747,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         go('voice');
       case KeyCommand.settings:
         settings();
-      case KeyCommand.marketplace:
-        go('marketplace');
+      case KeyCommand.plugins:
+        settings('plugins');
       case KeyCommand.closePage:
         if (settingsOpen) {
           closeSettings();
-        } else if (marketOpen) {
-          closeMarketplace();
         } else {
           close();
         }
@@ -814,7 +823,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     ('archive', 'Archive', KeyCommand.archive),
     ('voice', 'Spaces', KeyCommand.voice),
     ('settings', 'Settings', KeyCommand.settings),
-    ('marketplace', 'Marketplace', KeyCommand.marketplace),
+    ('plugins', 'Plugins', KeyCommand.plugins),
     ('shortcuts', 'Keyboard shortcuts', KeyCommand.shortcuts),
   ];
 
@@ -833,7 +842,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
           keywords: [for (final p in c.people) p.address].join(' '),
           detail: c.unread ? 'Unread' : null,
         ),
-      // Only the places this device has (Keys.offered): no Marketplace in a browser.
+      // Only the places this device has (Keys.offered): no Plugins in a browser.
       for (final (id, label, command) in _places)
         if (Keys.offered(command)) CommandDescriptor(id: 'go:$id', label: label, group: 'Go to', shortcut: Keys.instance.of(command)?.label),
     ];
@@ -853,6 +862,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         settings();
       case 'shortcuts':
         settings('shortcuts');
+      case 'plugins':
+        settings('plugins');
       case final place:
         go(place);
     }
@@ -861,7 +872,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   void _notice(PackNotice n) {
     if (!mounted) return;
     if (n.kind == 'withdrawn') {
-      toast(context, n.words, action: GlacierToastAction(label: 'See it', onPress: () => marketplace(plugin: registryIdOf(n.packId))));
+      toast(context, n.words, action: GlacierToastAction(label: 'See it', onPress: () => plugins(plugin: registryIdOf(n.packId))));
       return;
     }
     toast(context, n.words);
@@ -967,7 +978,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     archivedUnread.dispose();
     messagesUnread.dispose();
     settingsSection.dispose();
-    marketSection.dispose();
     super.dispose();
   }
 
@@ -1038,15 +1048,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       _asideFor = null;
     });
     settingsSection.value = showing == 'settings' ? section : null;
-    marketSection.value = showing == 'marketplace' ? section : null;
     // Anything but a page of Settings puts Settings' list away: a conversation, a new chat and the contacts are
-    // kept with the conversations. The Marketplace's likewise, gone at once: its popped future comes too late for
-    // whatever is asked next.
+    // kept with the conversations.
     if (showing != 'settings' && settingsOpen) home();
-    if (showing != 'marketplace' && marketOpen) {
-      home();
-      setState(() => _market = null);
-    }
     nav.pushAndRemoveUntil(route, (r) => r.isFirst);
     // The list under a page that covers it is not drawn, and is drawn again as the page starts to leave.
     route.animation?.addStatusListener((_) {
@@ -1065,7 +1069,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         _asideFor = null;
       });
       settingsSection.value = null;
-      marketSection.value = null;
       closed.value++;
     });
     if (had) closed.value++;
@@ -1096,10 +1099,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// list of sections takes the list's place, and the section's page is the pane's: beside the list in a wide
   /// window, where the first section is opened if none is named, and over it on a phone.
   void settings([String? section, String? seek]) {
-    // Plugins left Settings for the Marketplace (Matt, 2026-11-20): `ui.openSettings('plugin-spam')` and any old link
-    // to Settings › Plugins open Discover there, at the plugin.
-    if (section == 'plugins' || (section?.startsWith('plugin-') ?? false)) return marketplace(section: 'discover', plugin: section == 'plugins' ? null : section!.substring('plugin-'.length), seek: seek);
-    if (marketOpen) closeMarketplace();
+    // A plugin's own section (`ui.openSettings('plugin-spam')`, an old link, a search's hit on it), or a plugin or one
+    // of its settings found on Plugins' (Settings' search reads every plugin's switch and cards there): Discover in
+    // Plugins, at that plugin's page with the setting lit, as the Marketplace opened them.
+    if (section?.startsWith('plugin-') ?? false) return plugins(plugin: section!.substring('plugin-'.length), seek: seek);
+    if (section == 'plugins' && seek != null) return plugins(seek: seek);
     final side = _side.currentState;
     if (side == null) {
       // Asked for before the first frame: once there is a list.
@@ -1109,9 +1113,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       return;
     }
     _settingsList();
-    // Beside the list there is always a section's page: the first listed, where none is named and none is open (the
-    // unlisted Plugins section, a plugin's own, would open with no row marked).
-    if (section == null && _wide && settingsSection.value == null) section = settingsSections.where((s) => s.listed && s.when == null).firstOrNull?.id;
+    // Beside the list there is always a section's page: the first listed, where none is named and none is open, but
+    // not Plugins at the list's head (settingsFirst).
+    if (section == null && _wide && settingsSection.value == null) section = settingsFirst(settingsSections.where((s) => s.when == null))?.id;
     if (section != null) {
       show(SettingsSectionScreen(section, key: ValueKey('settings-$section-${seek ?? ''}'), seek: seek), showing: 'settings', section: section);
     } else if (!_wide && _showing == 'settings') {
@@ -1323,74 +1327,32 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     if (_showing == 'settings') close();
   }
 
-  /// Opens the Marketplace, or one [section] of it. [plugin] (a registry id, 'xbills', or a built-in's, 'codes') opens
-  /// Discover at that plugin's page; [seek] is a setting on that page to light (a Settings search found it); [arg] is
-  /// the section's own: a dev pack's id for `submit` (the form starts with that pack), a submission's sid for `mine`
-  /// (marked and scrolled to).
-  void marketplace({String? section, String? plugin, String? seek, String? arg}) {
-    // None in a browser, however it is asked for (a key, a link, an old way into Settings › Plugins): it has nowhere to
-    // keep a plugin (lib/web/app.dart).
+  /// Opens Settings › Plugins at one of its pages (Matt, 2026-12-04: "remove shop and rename it to plugins and place it
+  /// under settings"): the Marketplace's ring went, and its list of sections is the page Settings' Plugins opens
+  /// (lib/ui/market/marketplace_screen.dart). [section] is one of its rows' pages; [plugin] (a registry id, 'xbills',
+  /// or a built-in's, 'codes') opens Discover at that plugin's page; [seek] is a setting on that page to light (a
+  /// Settings search found it); [arg] is the section's own: a dev pack's id for `submit` (the form starts with that
+  /// pack), a submission's sid for `mine` (marked and scrolled to). The page is the pane's, with Settings' list in the
+  /// list's place and Plugins marked on it, as a section's own page is; with none of them it is Plugins' own page.
+  void plugins({String? section, String? plugin, String? seek, String? arg}) {
+    // None in a browser, however they are asked for (a key, a link, an old way in): it has nowhere to keep a plugin
+    // (lib/web/app.dart).
     if (Sms.browser) return;
-    final side = _side.currentState;
-    if (side == null) {
-      // Asked for before the first frame (`ui.openSettings('plugins')`, a link): once there is a list.
+    if (_side.currentState == null) {
+      // Asked for before the first frame (`ui.openSettings('plugin-spam')`, a link): once there is a list.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _side.currentState != null) marketplace(section: section, plugin: plugin, seek: seek, arg: arg);
+        if (mounted && _side.currentState != null) plugins(section: section, plugin: plugin, seek: seek, arg: arg);
       });
       return;
     }
-    if (settingsOpen) closeSettings();
-    _marketList();
-    // Which section: the one named; Discover for a plugin or a setting; beside the list, Discover where nothing is in
-    // the pane yet; and Discover for one not offered now (developer mode off, an admin signed out).
+    // Which page: the one named; Discover for a plugin, a setting or a search; and Discover for one not offered now
+    // (developer mode off, an admin signed out).
     var id = section;
-    if (id == null && (plugin != null || seek != null)) id = 'discover';
-    if (id == null && _wide && marketSection.value == null) id = 'discover';
-    if (id != null && !marketOffered(id, AppState.of(context), current: marketSection.value)) id = 'discover';
-    if (id != null) {
-      show(MarketSectionScreen(id, plugin: plugin, seek: seek, arg: arg, key: ValueKey('market-$id-${plugin ?? ''}-${seek ?? ''}-${arg ?? ''}')), showing: 'marketplace', section: id);
-    } else if (!_wide && _showing == 'marketplace') {
-      // On a phone, the Marketplace asked for from one of its pages is its list.
-      close();
-    }
-  }
-
-  /// Puts the Marketplace's list of sections in the list's place, where it is not there already.
-  void _marketList() {
-    final side = _side.currentState;
-    if (side == null || marketOpen || Sms.browser) return;
-    final route = SwipeBackRoute<void>(
-      swipeable: _overList,
-      transitionDuration: const Duration(milliseconds: 260),
-      reverseTransitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (context, _, _) => const MarketplaceScreen(key: ValueKey('marketplace')),
-      transitionsBuilder: _arrive,
-    );
-    setState(() => _market = route);
-    side.push(route);
-    route.popped.then((_) {
-      if (!mounted || _market != route) return;
-      setState(() => _market = null);
-      // Its page goes with it.
-      if (_showing == 'marketplace') close();
-    });
-  }
-
-  /// Takes the Marketplace away, back to what it was opened over, its page going with it: at once, as a pop's future
-  /// would come too late for the next call.
-  void closeMarketplace() {
-    final route = _market;
-    if (route == null) return;
-    final side = _side.currentState;
-    if (side != null && route.isActive) side.removeRoute(route);
-    if (_market == route) setState(() => _market = null);
-    if (_showing == 'marketplace') close();
-  }
-
-  /// The section in the pane is no longer offered (developer mode went off, the admin signed out): the page goes, and
-  /// beside the list Discover takes its place (the Marketplace's list sees to that).
-  void marketGone() {
-    if (_showing == 'marketplace') close();
+    if (id == null && (plugin != null || seek != null || arg != null)) id = 'discover';
+    if (id == null) return settings('plugins');
+    if (!marketOffered(id, AppState.of(context))) id = 'discover';
+    _settingsList();
+    show(MarketSectionScreen(id, plugin: plugin, seek: seek, arg: arg, key: ValueKey('plugins-$id-${plugin ?? ''}-${seek ?? ''}-${arg ?? ''}')), showing: 'settings', section: 'plugins');
   }
 
   /// Opens the address book: a press on someone in it opens the conversation with them.
@@ -1434,12 +1396,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         show(const VoiceScreen(key: ValueKey('voice')), showing: 'voice');
       case 'settings':
         settings();
-      case 'marketplace':
-        marketplace();
       default:
-        // The Marketplace is over whatever is in the list's place (Archive): put away first, at once, so what is under
-        // it is seen by the checks below (Archive, then the Marketplace, then Archive again left the Marketplace up).
-        if (marketOpen) closeMarketplace();
         if (_showing != null) close();
         final side = _side.currentState;
         if (side == null) return;
@@ -1474,7 +1431,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
           return;
         }
         var link = Circles.linkIn(text) ?? text;
-        // An invite word, as gogho.st/c/bookclub or the word alone (lib/circles/invite_word.dart): the relay is asked
+        // An invite word, as satellite.im/c/bookclub or the word alone (lib/circles/invite_word.dart): the relay is asked
         // for the circle's link it is.
         final word = Circles.linkIn(text) == null ? (inviteWordIn(text) ?? (text.contains('/') ? null : tidyInviteWord(text))) : null;
         if (word != null) {
@@ -1518,8 +1475,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// How the app is got round, as chosen in Settings › Developer (lib/ui/nav_style.dart).
   NavStyle get _style => NavStyle.of(AppState.of(context));
 
-  /// The rings the app's own navigation has, in the pill's order: New, Messages, Contacts, Archive, Marketplace and
-  /// Settings.
+  /// The rings the app's own navigation has, in the pill's order: New, Messages, Contacts, Archive and Settings.
   List<NavItem> _appRings(int archivedCount) => [
         // A plain plus that says New: it starts a chat, a group or a space (Matt, 2026-11-17: "change the new chat
         // button to be a generic plus button and change the tooltip to simply say \"new\"").
@@ -1528,22 +1484,21 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         // Contacts with how many friend requests wait for an answer there (lib/ui/username_friends.dart).
         NavItem(id: 'contacts', icon: Lucide.users, label: 'Contacts', count: Sms.paired ? 0 : Buddies.instance.requests.length),
         NavItem(id: 'archive', icon: Lucide.archive, label: 'Archive', count: archivedCount, menu: _archiveRows),
-        // The Marketplace, with how many updates wait (Matt, 2026-11-20: "Move plugins out of settings into a marketplace
-        // button on the navigation rail with a marketplace icon"): "Market" on Dial-Up's taskbar, where six words share it.
-        // Not in a browser, which has nowhere to keep a plugin and no texts for one to sort (Sms.browser).
-        if (!Sms.browser) NavItem(id: 'marketplace', icon: Lucide.store, label: 'Marketplace', short: 'Market', count: MarketState.instance.updates.length, menu: _marketRows),
-        NavItem(id: 'settings', icon: Lucide.settings, label: 'Settings', count: Me.instance.unseen, menu: _settingsRows),
+        // No Marketplace ring (Matt, 2026-12-04: "remove shop and rename it to plugins and place it under settings"): the
+        // plugins are Settings › Plugins, so Settings counts the updates waiting there, as the ring did, beside who has
+        // joined of those watched for (Settings › Friends joining).
+        NavItem(id: 'settings', icon: Lucide.settings, label: 'Settings', count: Me.instance.unseen + MarketState.instance.updates.length, menu: _settingsRows),
       ];
 
   /// The ring that is the page shown: none while a circle is open, whose face the rail marks instead.
-  String get _activeRing => _showing ?? (settingsOpen ? 'settings' : (marketOpen ? 'marketplace' : (_archivedOpen ? 'archive' : (circleOpen ? 'circle' : 'messages'))));
+  String get _activeRing => _showing ?? (settingsOpen ? 'settings' : (_archivedOpen ? 'archive' : (circleOpen ? 'circle' : 'messages')));
 
   /// The side's own tones (ink.css, "Uplink's own look"): `.app-side` on the list beside an open page, with
   /// `.app-rail` on the rail and its line. Only Uplink's look gives the classes a colour; under any other they change
   /// nothing.
   static Widget _sideTone(Widget child, {bool rail = false, bool on = true}) => !on ? child : GlacierScope(classes: rail ? const {'app-side', 'app-rail'} : const {'app-side'}, child: child);
 
-  /// The rail (NavStyle.rail): Home, the circles, the app's places at its foot.
+  /// The rail (NavStyle.rail): Home, the circles, the app's places at its foot, all but Archive.
   Widget _rail() => ValueListenableBuilder<int>(
         valueListenable: archivedUnread,
         builder: (context, _, _) => ListenableBuilder(
@@ -1554,8 +1509,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               circles: Circles.instance.all,
               openCircle: circleOpen ? _circleSeed : null,
               home: rings.firstWhere((r) => r.id == 'messages'),
-              items: [for (final r in rings) if (r.id != 'messages') r],
-              active: _activeRing,
+              // Not Archive (Matt, 2026-12-04: "remove archived from the navigation rail"): the archived ones are a
+              // row at the foot of Messages, with how many of them are unread (lib/ui/conversations.dart). Open, they
+              // are in Messages' place, so Home is the ring lit, and pressing it goes back to Messages.
+              items: [for (final r in rings) if (r.id != 'messages' && r.id != 'archive') r],
+              active: _activeRing == 'archive' ? 'messages' : _activeRing,
               onSelect: _dockGo,
               onCircle: _railCircle,
               onCircleMenu: (c) => showCircleMenu(context, c),
@@ -1607,15 +1565,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       }
     }
     return rows;
-  }
-
-  /// The Marketplace ring's menu: its sections offered now, each opening the Marketplace there.
-  List<Widget> _marketRows(BuildContext context) {
-    final app = AppState.of(this.context);
-    return [
-      const GlacierMenuLabel(child: Tr('Marketplace')),
-      for (final s in marketSectionsNow(app, current: marketSection.value)) GlacierMenuItem(icon: AppIcon(s.icon, size: 16), onSelect: () => marketplace(section: s.id), child: Text(s.label)),
-    ];
   }
 
   /// Marks every archived conversation that is unread as read, from the Archive ring's menu: where they are, with
@@ -1697,10 +1646,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       );
 
   /// How many rings the pill has: what a window must be tall enough for, to have it stood up. The most any dock has:
-  /// a circle's, its face and five rings, and the app's own six; a list leaves room for the one it has.
-  static const _rings = 6;
+  /// a circle's five (Home, Spaces, Members, New space, Settings) and the app's own five, since the Marketplace's ring
+  /// went (Matt, 2026-12-04); a list leaves room for the one it has.
+  static const _rings = 5;
 
-  /// The rings on the pill now: a circle's face and its rings while one is open, else the app's six.
+  /// The rings on the pill now: a circle's while one is open, else the app's five.
   int get _dockRings {
     final c = circleOpen && _circleSeed != null && !_style.unified ? Circles.instance.bySeed(_circleSeed!) : null;
     return c == null ? _appRings(0).length : CircleDock.items(c, canEdit: Circles.instance.can(c, CirclePerm.spaces)).length;
@@ -1787,8 +1737,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
             if (asideOver) return closeAside();
             // Beside Settings' list its page is all there is to go back from: back leaves Settings whole.
             if (wide && settingsOpen && _showing == 'settings' && (_open?.isCurrent ?? false)) return go('messages');
-            // The Marketplace beside its page likewise.
-            if (wide && marketOpen && _showing == 'marketplace' && (_open?.isCurrent ?? false)) return go('messages');
             // What is open closes first; then the list goes back from Archived or Settings, or stops choosing.
             (_paneBack ? _pane : _side).currentState?.maybePop();
           },
@@ -1867,9 +1815,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                             // Dial-Up's taskbar is silver down to the screen's edge, under the bar at its foot.
                             bottom: dialup ? 0 : edges.bottom,
                             child: IgnorePointer(
-                              ignoring: !wide && (settingsOpen || marketOpen) && !style.unified,
+                              ignoring: !wide && settingsOpen && !style.unified,
                               child: AnimatedOpacity(
-                                opacity: !wide && (settingsOpen || marketOpen) && !style.unified ? 0 : 1,
+                                opacity: !wide && settingsOpen && !style.unified ? 0 : 1,
                                 duration: const Duration(milliseconds: 160),
                                 // Held to its corner as it shrinks: the foot's middle, or the corner it stands in.
                                 // The rail is the navigation: nothing at the list's foot.
@@ -1924,7 +1872,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                         // itself is open, nor under a page on a phone. Beside a dock stood up, it keeps clear of it.
                         // Beside the call's own space in the pane (SpaceSplit) the call is there to see: the banner is for
                         // looking at another space.
-                        if (_showing != 'voice' && !(!wide && (settingsOpen || marketOpen || _open != null)) && !(wide && (_paneShowsCall || OpenSpaces.isCall(Voice.instance.session))))
+                        if (_showing != 'voice' && !(!wide && (settingsOpen || _open != null)) && !(wide && (_paneShowsCall || OpenSpaces.isCall(Voice.instance.session))))
                           PositionedDirectional(
                             start: t.space(3),
                             end: docked ? edges.right + NavPill.railWidth(t) : t.space(3),

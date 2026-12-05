@@ -414,11 +414,11 @@ final themeScreens = <ThemeScreen>[
   ThemeScreen('space-text-about', () => HangoutScreen(channel: _aboutSpace().channel), before: () => Voice.instance.putHangout(_aboutSpace())),
   ThemeScreen('space-room-wide', () => HangoutScreen(channel: _busySpace('wide').channel), size: ThemeScreen.wide, before: () => Voice.instance.putHangout(_busySpace('wide'))),
   // The Plugins page (Matt, 2026-11-17: "redo how the plugins look with their own dedicated plugins page with a
-  // marketplace like look how ghostmd has"): Settings' list with its band leading there, the page on a phone, a
-  // plugin's page over it, and on a computer's window with a plugin's page beside the shelves.
+  // marketplace like look how ghostmd has"): Settings' list with Plugins at its head, the page on a phone, a plugin's
+  // page over it, and on a computer's window with a plugin's page beside the shelves.
   ThemeScreen('settings', () => const SettingsScreen(), size: const Size(412, 2100)),
-  // The Marketplace since 2026-11-20 (Matt: "Move plugins out of settings into a marketplace button on the navigation
-  // rail with a marketplace icon"): its list on a phone, with the band, and its Discover.
+  // Settings › Plugins' own page, the Marketplace's list of sections as it was from 2026-11-20 (Matt, 2026-12-04:
+  // "remove shop and rename it to plugins and place it under settings"): on a phone, with the band, and its Discover.
   ThemeScreen('marketplace', () => const MarketplaceScreen()),
   ThemeScreen('plugins', () => marketPluginsScreen()),
   // A plugin in development's page and a listing's: whether it was reviewed is said in every look, Dial-Up's lines and
@@ -977,7 +977,7 @@ void _answerChannel() {
         // The translated conversation (thread 8) is not in the list, so the list's pictures stay as they were.
         return _conversations.where((c) => c['id'] == args['thread']).firstOrNull?['people'] ?? [_p('+15551230009', 'Lucía Ortega')];
       case 'update':
-        return {'phase': 'idle', 'current': '0.8.2', 'auto': true, 'canInstall': true, 'source': 'https://gogho.st'};
+        return {'phase': 'idle', 'current': '0.8.2', 'auto': true, 'canInstall': true, 'source': 'https://satellite.im'};
       case 'ownNumber':
         return '+15551239999';
       // The phone's contacts, for Contacts ('contacts' above): two of them friends there.

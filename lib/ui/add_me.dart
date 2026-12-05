@@ -81,8 +81,8 @@ String addMeUnnamedWords(String hubUrl, String name) =>
 String addMeOtherRelayWords(String theirs, String name) =>
     '@$name is on $theirs, another relay than yours. The request goes from your relay to theirs, where both pass messages to each other; if they don\'t yet, it is sent again by itself for two weeks.';
 
-/// Uplink's own relay, as a username on it is written from another relay: `maya@gogho.st`.
-const ghostRelayHost = 'gogho.st';
+/// Uplink's own relay, as a username on it is written from another relay: `maya@satellite.im`.
+const ghostRelayHost = 'satellite.im';
 
 /// Someone's add-me link was opened: asked whether to send them a friend request, then sent.
 void askToAdd(BuildContext context, String link) {

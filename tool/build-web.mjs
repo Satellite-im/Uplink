@@ -5,8 +5,8 @@
  * put it anywhere.
  *
  *   node tool/build-web.mjs                   the release build, into build/web, for a relay's /app/ (its own hub)
- *   node tool/build-web.mjs --app             the build for app.gogho.st, into build/web-app: served from /, speaking
- *                                             to gogho.st's hub (tool/lib/web_site.mjs); tool/deploy-site.mjs --app
+ *   node tool/build-web.mjs --app             the build for app.satellite.im, into build/web-app: served from /, speaking
+ *                                             to satellite.im's hub (tool/lib/web_site.mjs); tool/deploy-site.mjs --app
  *                                             build/web-app ships it
  *   node tool/build-web.mjs --profile         names kept in the JavaScript, for reading what went wrong
  *   node tool/build-web.mjs --out <folder>    somewhere else
@@ -24,7 +24,7 @@
  *
  * WHAT IT DOES
  *   1. Holds the page in web/ to what it must say (`flutter test test/web_build_test.dart`: its policy, its files,
- *      app.gogho.st's headers, the extension's pin of the Argon2id it carries). Not one of the release guards: a
+ *      app.satellite.im's headers, the extension's pin of the Argon2id it carries). Not one of the release guards: a
  *      phone's or a computer's release doesn't wait on the web page (tool/lib/guards.mjs).
  *   2. Holds web/argon2id.js, as committed, to test/vectors/argon2id.json, every time (tool/web/check-argon2.mjs); and
  *      checks it is what tool/web/build-argon2.mjs builds, where the extension's packages are installed.
@@ -76,7 +76,7 @@ const fail = (words) => {
   console.error(`build-web: ${words}`);
   process.exit(1);
 };
-// The build for app.gogho.st: served from its own address's top, speaking to gogho.st's hub.
+// The build for app.satellite.im: served from its own address's top, speaking to satellite.im's hub.
 const forApp = args.includes('--app');
 const out = resolve(option('out', join(ROOT, 'build', forApp ? 'web-app' : 'web')));
 const profile = args.includes('--profile');
@@ -90,7 +90,7 @@ if (hub && !goodHub(hub)) fail(`--hub is a wss:// address with a path (or ws:// 
 
 // 1. The page, before anything is built.
 const pageTest = spawnSync('flutter', ['test', 'test/web_build_test.dart'], { cwd: ROOT, stdio: 'inherit' });
-if (pageTest.status !== 0) fail('test/web_build_test.dart failed: the page in web/, or app.gogho.st\'s block, is not what it must be. Nothing was built.');
+if (pageTest.status !== 0) fail('test/web_build_test.dart failed: the page in web/, or the app\'s block, is not what it must be. Nothing was built.');
 
 // 2. The one file of JavaScript the app carries beside itself.
 try {
@@ -218,7 +218,7 @@ const first = ['index.html', 'flutter_bootstrap.js', named, 'canvaskit/chromium/
 const emojiInUse = 'assets/assets/emoji/NotoColor.ttf';
 const sum = (names, key) => names.reduce((n, name) => n + (sizes.get(name)?.[key] ?? 0), 0);
 const all = [...sizes.keys()];
-console.log(`\nGhost Messaging for a browser${version ? ` ${version[1]} (${version[2]})` : ''}, ${profile ? 'profile' : 'release'}, to be served from ${base}${forApp ? ' of app.gogho.st' : ''}, speaking to ${hub || 'the hub beside it'}, ${withCalls ? 'with calls' : 'without calls (--no-calls)'}, ${withFiles ? 'with Files spaces' : 'without Files spaces (--no-files)'}: ${out}`);
+console.log(`\nGhost Messaging for a browser${version ? ` ${version[1]} (${version[2]})` : ''}, ${profile ? 'profile' : 'release'}, to be served from ${base}${forApp ? ' of satellite.im (or app.satellite.im)' : ''}, speaking to ${hub || 'the hub beside it'}, ${withCalls ? 'with calls' : 'without calls (--no-calls)'}, ${withFiles ? 'with Files spaces' : 'without Files spaces (--no-files)'}: ${out}`);
 console.log(`  the app's JavaScript   ${show(named)}`);
 console.log(`  Argon2id, as a worker  ${show('argon2id.js')}`);
 console.log('  a first visit fetches, before the first screen:');
@@ -229,7 +229,7 @@ console.log(`  the whole folder: ${mb(sum(all, 'raw'))} in ${all.length} files (
 console.log(`  not on the font list any more: ${emoji.map((f) => f.family).join(', ')}.`);
 console.log(`  the fonts for letters outside the app's own: ${fallback}`);
 if (forApp) {
-  console.log(`\nShip it to app.gogho.st: node tool/deploy-site.mjs --app ${relative(process.cwd(), out) || '.'} --print first, to see what it does.`);
+  console.log(`\nShip it to satellite.im/app: node tool/deploy-site.mjs --app ${relative(process.cwd(), out) || '.'} --print first, to see what it does.`);
 } else {
   console.log(`\nServe it: dart run relay/bin/relay.dart --web ${relative(process.cwd(), out) || '.'}    Try it: node tool/web/e2e.mjs${out === join(ROOT, 'build', 'web') ? '' : ` --web ${out}`}${withCalls ? '' : ' --no-calls'}${withFiles ? '' : ' --no-files'}`);
 }

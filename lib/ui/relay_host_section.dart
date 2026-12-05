@@ -23,9 +23,9 @@ import '../l10n/words.dart';
 
 /// Settings › Routes › Host a relay on this device (lib/relay_host; docs/OPEN_NETWORK.md, section 5; Matt, 2026-11-22:
 /// "i'd like everyone to be able to host a relay from their client"): the switch, said before it is pressed (what the
-/// host sees, how long it runs, the firewall's question, what a local network sees, and that gogho.st won't take its
+/// host sees, how long it runs, the firewall's question, what a local network sees, and that satellite.im won't take its
 /// link yet); while it runs, how it stands and its limits, this app on it, its addresses on the network (with a QR code
-/// and a link to open) and over Direct, its port, its pass phrase, its link to gogho.st, and what its folder keeps. None
+/// and a link to open) and over Direct, its port, its pass phrase, its link to satellite.im, and what its folder keeps. None
 /// on an iPhone or in a browser, which can't host one.
 List<Widget> relayHostSections(BuildContext context, Net net) {
   final host = net.relayHost;
@@ -127,7 +127,7 @@ void _copy(BuildContext context, String text, String said) {
 }
 
 /// What is said before it is switched on, in order: what the host sees, how long it runs, what a local network sees
-/// and the firewall's question (where it opens a door there), and its link to gogho.st, which gogho.st doesn't take
+/// and the firewall's question (where it opens a door there), and its link to satellite.im, which satellite.im doesn't take
 /// yet.
 List<String> hostOnWords(RelayHosting host, {String? os}) {
   final system = os ?? PlatformInfo.operatingSystem;
@@ -384,7 +384,7 @@ class _RelayHostViaBoxState extends State<RelayHostViaBox> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text(viaChoiceWords, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
       SizedBox(height: t.space(2)),
-      GlacierInput(key: const ValueKey('host-via-field'), controller: _via, placeholder: 'gogho.st'.t, ariaLabel: 'The public relay it stays linked to', inputMode: TextInputType.url, autoCorrect: false, size: GlacierFieldSize.md, onSubmitted: (_) => _use()),
+      GlacierInput(key: const ValueKey('host-via-field'), controller: _via, placeholder: 'satellite.im'.t, ariaLabel: 'The public relay it stays linked to', inputMode: TextInputType.url, autoCorrect: false, size: GlacierFieldSize.md, onSubmitted: (_) => _use()),
       if (_problem != null) Padding(padding: EdgeInsets.only(top: t.space(2)), child: Text(_problem!, key: const ValueKey('host-via-problem'), style: pageText(t, t.fontSize('sm'), color: t.color('app-danger')))),
       SizedBox(height: t.space(2)),
       SettingRow(key: const ValueKey('host-via-use'), icon: const AppIcon(Lucide.globe, size: 18), label: 'Stay linked to this relay', hint: const Tr('Empty: Uplink\'s own.'), onPress: _use),

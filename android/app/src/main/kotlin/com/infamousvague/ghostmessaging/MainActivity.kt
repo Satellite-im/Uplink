@@ -844,6 +844,9 @@ open class MainActivity : FlutterActivity() {
     }
 
     /** What the intent asks to open: a conversation (a notification), or a new message to someone (sms: links, shares). */
+    /** Whether [host] is Uplink's site: satellite.im, or gogho.st, whose links from before the move still open here. */
+    private fun ownHost(host: String?): Boolean = host == "satellite.im" || host == "gogho.st"
+
     private fun openRequest(intent: Intent?, fresh: Boolean = false): Map<String, Any?>? {
         intent ?: return null
         val thread = intent.getLongExtra(Notifier.EXTRA_THREAD, -1)
@@ -855,7 +858,7 @@ open class MainActivity : FlutterActivity() {
         // A computer's pairing link, opened by the phone's camera or anything else: the pairing page, which asks
         // before it does anything with a code that came from outside the app.
         intent.data?.let { link -> if (link.scheme.equals("ghostmsg", ignoreCase = true) && link.host == "pair") return mapOf("pair" to link.toString()) }
-        // A circle's invite link (https://gogho.st/join/#c.…) opened here: the app raises the circle's invite, with Join
+        // A circle's invite link (https://satellite.im/join/#c.…) opened here: the app raises the circle's invite, with Join
         // and Not now (lib/ui/circles/circle_invite_card.dart). Matt, 2026-11-17: "Finish the missing pieces that went
         // unfinished". A shared text holding one is still a text to send, as any shared text is.
         // The invite page's Open in Uplink (site/join): ghostmsg://join/#c.…, the https link's words.
@@ -865,13 +868,13 @@ open class MainActivity : FlutterActivity() {
                 if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
                 val fragment = link.encodedFragment ?: ""
                 // A circle's link, or a blend's invite (#b.…, lib/circles/blend.dart): the app asks which circle to bring in.
-                return if (fragment.startsWith("c.") || fragment.startsWith("b.")) mapOf("circle" to "https://gogho.st/join/#$fragment") else null
+                return if (fragment.startsWith("c.") || fragment.startsWith("b.")) mapOf("circle" to "https://satellite.im/join/#$fragment") else null
             }
         }
         intent.data?.let { link ->
-            // Someone's add-me link (https://gogho.st/add/maya, or the page's ghostmsg://add/maya; GMFB-34): the app
+            // Someone's add-me link (https://satellite.im/add/maya, or gogho.st's from before, or the page's ghostmsg://add/maya; GMFB-34): the app
             // asks whether to send them a friend request (lib/friends/add_link.dart).
-            val add = (link.scheme == "https" && link.host == "gogho.st" && (link.path ?: "").startsWith("/add/")) ||
+            val add = (link.scheme == "https" && ownHost(link.host) && (link.path ?: "").startsWith("/add/")) ||
                 (link.scheme.equals("ghostmsg", ignoreCase = true) && link.host == "add")
             if (add) {
                 setIntent(Intent(intent).setData(null))
@@ -889,14 +892,14 @@ open class MainActivity : FlutterActivity() {
             }
         }
         intent.data?.let { link ->
-            // A circle's invite word (https://gogho.st/c/bookclub): the app asks the relay for the circle it is
+            // A circle's invite word (https://satellite.im/c/bookclub, or gogho.st's from before): the app asks the relay for the circle it is
             // (lib/circles/invite_word.dart), as it does for one typed into Join a circle.
-            if (link.scheme == "https" && link.host == "gogho.st" && (link.path ?: "").startsWith("/c/")) {
+            if (link.scheme == "https" && ownHost(link.host) && (link.path ?: "").startsWith("/c/")) {
                 setIntent(Intent(intent).setData(null))
                 if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
                 return mapOf("circle" to link.toString())
             }
-            if (link.scheme == "https" && link.host == "gogho.st" && (link.path ?: "").startsWith("/join")) {
+            if (link.scheme == "https" && ownHost(link.host) && (link.path ?: "").startsWith("/join")) {
                 // Handled once. The link is taken off the intent as it is read, since Android hands the same intent
                 // back when the screen is made again (after its process was stopped) and when the app is reopened
                 // from Recents, which raised the circle's invite, or threw up the browser, each time. One reopened
@@ -904,7 +907,7 @@ open class MainActivity : FlutterActivity() {
                 setIntent(Intent(intent).setData(null))
                 if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
                 if ((link.fragment ?: "").startsWith("c.")) return mapOf("circle" to link.toString())
-                // A blend's invite (https://gogho.st/join/#b.…; lib/circles/blend.dart): the app's, which asks which of
+                // A blend's invite (https://satellite.im/join/#b.…; lib/circles/blend.dart): the app's, which asks which of
                 // this phone's circles to bring in. It went on to a browser as a space's link, where the page said it
                 // was not a space (Matt, 2026-11-29: "ways to send blend invites cleanly").
                 if ((link.fragment ?: "").startsWith("b.")) return mapOf("circle" to link.toString())

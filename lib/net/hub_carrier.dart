@@ -8,6 +8,7 @@ import 'carrier.dart';
 import 'crypto.dart';
 import 'hub_link.dart';
 import 'hub_pass.dart';
+import 'tunnel/tunnel.dart' show Tunnel;
 
 /// Who this install is to a hub: its name, its public key, and a way to sign with the private one, which stays
 /// wherever it is kept (Android's keystore on a phone).
@@ -139,7 +140,7 @@ class HubCarrier implements Carrier, QuietSender {
   /// from before said nothing: then another such connection takes this one's place.
   static String device = '';
 
-  /// The hub's address: `wss://gogho.st/hub`.
+  /// The hub's address: `wss://satellite.im/hub`.
   final String url;
   final NetSigner signer;
   final Duration _retry;
@@ -424,6 +425,16 @@ class HubCarrier implements Carrier, QuietSender {
     unawaited(_connect());
   }
 
+  /// The connection is made again at once, wherever the route stood: the way out changed (through another relay, through
+  /// Tor, or neither: lib/net/tunnel/tunnel.dart), and the one held went the old way. [why] is said to the rooms.
+  void redial(String why) {
+    if (!_wanted) return;
+    _again?.cancel();
+    _tries = 0;
+    if (_ws != null) _drop(why);
+    unawaited(_connect());
+  }
+
   /// A pass phrase was given (or changed) for this relay: tried at once, wherever the route stood.
   void passAgain() {
     passRefused = null;
@@ -560,6 +571,8 @@ class HubCarrier implements Carrier, QuietSender {
       relay = HubRelay.from(m['relay']);
       hosted = m['hosted'] == true;
       asksPass = m['pass'] == true;
+      // The relay's onion address, where it has one: through Tor it is reached there from now on (tunnel.dart).
+      Tunnel.instance.learnOnion(Uri.tryParse(url)?.host ?? '', m['onion']);
       // A hosted relay's address names the relay: another answering there is not signed in to (found in the second
       // review, 2026-11-23: nothing checked it).
       final named = GhostRelayAddress.parse(url);

@@ -41,7 +41,7 @@ import { notesFor } from './lib/notes.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'Satellite-im/Uplink';
 // Where the feeds and the files are: the address installed copies update from.
-const SITE = 'https://gogho.st';
+const SITE = 'https://satellite.im';
 // The address the release's words send a reader to.
 const PAGE = 'https://satellite.im';
 

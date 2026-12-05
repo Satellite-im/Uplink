@@ -68,7 +68,7 @@ class GmGuideScreen extends StatelessWidget implements UsagePage {
         para('Uplink for Mac and Windows has a helper built in that connects to Google Messages the way messages.google.com does. Paired once, the computer shows every Google Messages conversation, RCS and texts, with their history, pictures and reactions, and sends through it. Nothing else to install.'),
         box(LucideMore.smartphone, 'Or no computer at all', 'Your phone can run the same connection itself: Settings › Messages › Google Messages connection on the phone. Then nothing needs to stay on, and the computer shows everything through your phone whenever it is open.'),
         heading('1. Get the app'),
-        step(1, 'On the computer, go to gogho.st and download Uplink for Mac or for Windows. Install it and open it.'),
+        step(1, 'On the computer, go to satellite.im and download Uplink for Mac or for Windows. Install it and open it.'),
         step(2, 'Pair it with your phone when it asks: the computer shows a code, and you scan it from Settings › Computers on your phone. This links the computer to your texts.'),
         heading('2. Pair Google Messages'),
         step(1, 'On the computer, open Settings › Google Messages. It walks you through the rest, in one place.'),

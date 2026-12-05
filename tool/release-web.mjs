@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 /**
- * Builds Uplink for a browser and publishes it at gogho.st/app (GMFB-30, "Full web client"), so the web client
+ * Builds Uplink for a browser and publishes it at satellite.im/app (GMFB-30, "Full web client"), so the web client
  * follows the app's releases instead of being deployed by hand. tool/release.mjs runs it after a release is live
  * (--no-web there leaves it out); it can be run by itself as well, as the chain's other scripts are.
  *
  *   node tool/release-web.mjs [--keep-connection]
- *                                        build (tool/build-web.mjs --app --base /app/ --hub wss://gogho.st/hub, into
+ *                                        build (tool/build-web.mjs --app --base /app/ --hub wss://satellite.im/hub, into
  *                                        build/web-app) and ship it with the site (tool/deploy-site.mjs --app
- *                                        build/web-app), as gogho.st/app was first deployed on 2026-11-23
+ *                                        build/web-app), as satellite.im/app was first deployed on 2026-11-23
  *   node tool/release-web.mjs --no-deploy   the build alone, nothing sent
  *   node tool/release-web.mjs --no-build    ship build/web-app as it is (built before, by this or by hand)
  *   node tool/release-web.mjs --print       the build, then what the box would run (deploy-site.mjs --print); nothing sent
  *   node tool/release-web.mjs --no-calls / --no-files   a build without calls or without Files spaces (tool/build-web.mjs)
  *
  * The build has calls and Files spaces, as every web build does since 2026-11-25. deploy-site.mjs checks the folder
- * before anything is sent (served from /app/, gogho.st's hub, the page's policy the block's), ships the site's files
+ * before anything is sent (served from /app/, satellite.im's hub, the page's policy the block's), ships the site's files
  * with it in one ssh session (one login, none where --keep-connection left one open), and asks the page as a visitor
  * would afterwards. Caddy's blocks are not touched here: the one for /app/ is there already (--caddy, run once).
  */
@@ -26,7 +26,7 @@ import { APP_HUB } from './lib/web_site.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'build', 'web-app');
-// gogho.st/app (Matt, 2026-11-23: chosen over waiting for app.gogho.st's DNS record), speaking to gogho.st's hub.
+// satellite.im/app (Matt, 2026-11-23: chosen over waiting for app.satellite.im's DNS record), speaking to satellite.im's hub.
 const BASE = '/app/';
 const args = process.argv.slice(2);
 const has = (name) => args.includes(`--${name}`);
@@ -55,4 +55,4 @@ if (has('no-deploy')) {
   process.exit(0);
 }
 run('tool/deploy-site.mjs', ['--app', OUT, ...(has('keep-connection') ? ['--keep-connection'] : []), ...(has('print') ? ['--print'] : [])]);
-if (!has('print')) console.log(`ok the web client is live: https://gogho.st${BASE}`);
+if (!has('print')) console.log(`ok the web client is live: https://satellite.im${BASE}`);

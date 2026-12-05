@@ -1862,10 +1862,12 @@ class _Message extends StatelessWidget {
     }
     // As pills under the bubble, as Discord and Slack show them (Matt, 2026-12-03: "emoji reactions when not in DMs to
     // be back in pill shape"; lib/ui/reaction_stickers.dart's ReactionChips).
+    // The bar a computer's mouse brings up goes by the bubble (lib/ui/message_hover_bar.dart).
+    final anchored = MessageHoverAnchor(mine: mine, child: body);
     final stuck = reacted.isEmpty
-        ? body
+        ? anchored
         : Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            body,
+            anchored,
             ReactionChips(key: ValueKey('reactions-${m.id}'), kinds: [for (final r in reacted) (emoji: r.emoji, count: r.count, mine: r.mine)], onToggle: room.mayReact ? react : null, onAdd: room.mayReact ? menu : null, who: _whoReacted(reacted)),
           ]);
 

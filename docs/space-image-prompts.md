@@ -23,7 +23,7 @@ which side.
 | File | Size | Where it shows |
 |---|---|---|
 | `site/art/space/hero.webp` | 2400×1350 | Behind the top of the landing page |
-| `site/art/space/og.jpg` | 1200×630 | The card shown when gogho.st is shared |
+| `site/art/space/og.jpg` | 1200×630 | The card shown when satellite.im is shared |
 | `site/art/space/messages.webp` | 1600×1000 | Landing: texts and chats |
 | `site/art/space/calls.webp` | 1600×1000 | Landing: voice and video |
 | `site/art/space/networks.webp` | 1600×1000 | Landing: Telegram, Signal and the rest beside your texts |

@@ -3,7 +3,7 @@
 // The hub it syncs through is a WebSocket the worker opens; MV3 does not gate that by host permission.
 import { GOOGLE, SERVICES } from './ghost/services.ts';
 
-export const RELEASE_HUB = 'wss://gogho.st/hub';
+export const RELEASE_HUB = 'wss://satellite.im/hub';
 
 /** `https://*.<domain>/*` for every service domain, which `cookies` needs to read that site's cookies. */
 function cookieHosts(): string[] {

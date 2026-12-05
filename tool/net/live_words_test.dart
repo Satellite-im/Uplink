@@ -11,7 +11,7 @@ import 'package:ghost_messaging/net/hub_carrier.dart';
 
 /// Circles' invite words on a relay that is really there (relay/lib/invite_words.dart, lib/circles/invite_word.dart):
 ///
-///     flutter test tool/net/live_words_test.dart --dart-define=HUB=wss://gogho.st/hub
+///     flutter test tool/net/live_words_test.dart --dart-define=HUB=wss://satellite.im/hub
 ///
 /// The check run after tool/deploy-relay.mjs. A throwaway word, made up for each run, is claimed by one new install,
 /// refused to another, looked up over the hub and, where the site is deployed with its /word/ route, over HTTP, and
@@ -34,7 +34,7 @@ void main() {
     expect(hub, isNotEmpty, reason: 'say which: --dart-define=HUB=wss://…/hub');
     final a = await _up(), b = await _up();
     final word = 'live-check-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
-    final link = 'https://gogho.st/join/#c.${'e' * 64}.${base64Url.encode(utf8.encode('Live check')).replaceAll('=', '')}';
+    final link = 'https://satellite.im/join/#c.${'e' * 64}.${base64Url.encode(utf8.encode('Live check')).replaceAll('=', '')}';
     final mine = InviteWords(ask: (w) => askHub(a, w)), theirs = InviteWords(ask: (w) => askHub(b, w));
 
     await mine.claim(word, link);

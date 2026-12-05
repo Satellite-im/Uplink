@@ -1,15 +1,19 @@
-// Whether Windows lowers every other sound while the app is in a call (Matt, 2026-11-21: "When on windows in a call
-// it's making my background audio on my PC quieter is this a setting we can turn off?"). Windows does it to any app
-// that opens a microphone for talking (Sound › Communications, "Reduce other sounds by 80%" unless changed there).
-// An app may say it does not want that: IAudioSessionControl2::SetDuckingPreference on its own sound sessions. Here
-// that is said, or unsaid, for this app's default session on every working microphone and speaker, which is the one
-// libwebrtc's sound uses; lib/voice/ducking.dart says which before each call opens the microphone, and again after.
+// Whether Windows turns this app's own sounds down while it is in a call (Matt, 2026-11-21: "When on windows in a call
+// it's making my background audio on my PC quieter is this a setting we can turn off?"). While a call talks through the
+// communications device, Windows turns every other sound down by a setting of its own (Sound › Communications, "Reduce
+// the volume of other sounds by 80%" unless changed there). Microsoft gives an app one way out,
+// IAudioSessionControl2::SetDuckingPreference, and it is for the app that would be turned down, on its own sessions
+// ("Disabling the Default Ducking Experience"): a call app cannot spare another app with it. So what is said here keeps
+// this app's own sounds as loud as they were (the music played beside the call, its sounds), or leaves Windows to turn
+// them down with the rest. Spotify, games and videos follow Windows' setting whatever is said here; Settings › Voice
+// and video opens that setting (lib/voice/ducking.dart, openWindowsSettings).
 //
-// That was not enough (GMFB-117, tintin: "When I join the voice chat I can barely hear my spotify"; Matt, 2026-12-03:
-// "however other apps do our app shouldn't quiet other apps"): it reached only the sessions there when it was said, on
-// the devices there then. So it is also said for every other session of this app's, as each is made, and again for
-// all of them when a device comes, goes or becomes the default one (a headset put on during a call), from a thread of
-// its own that Windows tells of both.
+// It is said, or unsaid, for this app's default session on every working microphone and speaker, which is the one
+// libwebrtc's sound uses; lib/voice/ducking.dart says which before each call opens the microphone, and again after.
+// GMFB-117 (tintin: "When I join the voice chat I can barely hear my spotify") had it said also for every other session
+// of this app's, as each is made, and again for all of them when a device comes, goes or becomes the default one (a
+// headset put on during a call), from a thread of its own that Windows tells of both. That reaches every sound of this
+// app's; it could not reach Spotify's, and no call app's opt-out can (the 2026-12-04 deep dive).
 #include "ducking.h"
 
 #include <flutter/method_channel.h>
@@ -30,7 +34,7 @@ using Microsoft::WRL::ComPtr;
 namespace {
 
 std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> g_channel;
-// What was last said: other sounds left alone (true), or Windows left to lower them.
+// What was last said: this app's own sounds left alone (true), or Windows left to lower them.
 std::atomic<bool> g_optOut{true};
 std::mutex g_lock;
 // Set when a device changes: the watching thread says it all again.
@@ -47,7 +51,7 @@ bool Prefer(IAudioSessionControl* control, bool optOut, bool onlyOurs) {
   return SUCCEEDED(control2->SetDuckingPreference(optOut ? TRUE : FALSE));
 }
 
-// [optOut] true: other sounds are left alone. Returns how many sessions took it.
+// [optOut] true: this app's own sounds are left alone. Returns how many sessions took it.
 int SetDucking(bool optOut) {
   std::lock_guard<std::mutex> hold(g_lock);
   ComPtr<IMMDeviceEnumerator> devices;
@@ -188,7 +192,8 @@ void Watch() {
 }  // namespace
 
 void RegisterDucking(flutter::BinaryMessenger* messenger) {
-  // Other sounds left alone from the start, as the app's choice is unless changed; the app says again before a call.
+  // This app's own sounds left alone from the start, as the app's choice is unless changed; the app says again before
+  // a call.
   SetDucking(true);
   g_again = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   if (g_again != nullptr) std::thread(Watch).detach();

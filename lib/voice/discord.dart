@@ -8,12 +8,13 @@ import 'package:flutter/foundation.dart';
 import '../app_state.dart';
 import 'voice.dart';
 import '../store_build.dart';
+import '../site.dart';
 
 /// Discord servers linked into the Spaces tab (Matt, 2026-11-16: "get the ability to join discord voice channels and
 /// have spaces emulated as voice chat channels from a discord server ... group all of a servers spaces under one group
 /// and show members that are in a space proxied from discord").
 ///
-/// The first step is presence: Uplink's Discord bot (messaging/discord/, on the box at gogho.st/discord) is added to
+/// The first step is presence: Uplink's Discord bot (messaging/discord/, on the box at satellite.im/discord) is added to
 /// a server, someone with Manage Server types `/ghost link` there and enters the code it gives in the app, and from
 /// then on the app shows that server's voice channels as a group of spaces, with who is in each, read from the bot
 /// every few seconds. Pressing one joins it from the app: the bot joins that Discord channel and carries the sound and
@@ -113,7 +114,7 @@ class DiscordServers extends ChangeNotifier {
   static final instance = DiscordServers._();
 
   /// Where the bot's service answers.
-  static const defaultBase = 'https://gogho.st/discord';
+  static const defaultBase = '$siteUrl/discord';
   String base = defaultBase;
 
   /// Stands in for the network (a test's server).

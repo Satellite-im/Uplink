@@ -42,23 +42,43 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   /// The devices, Opus and processing, and the picture's quality, as Settings › Voice has them.
   VoiceSettings settings;
 
-  /// The servers a connection asks for its own public address where no others are given: public STUN only, no relay.
-  static const defaultIce = [
-    {
-      'urls': ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'],
-    },
-  ];
+  /// The servers a connection asks for its own public address where the relay gives none: none. Google's public STUN
+  /// servers were here until 2026-12-04 (Matt: "Close the three leaks"), and every call that might go direct told
+  /// Google the address of each device in it. The relay's own STUN server, beside its TURN server ([stunBeside]),
+  /// answers instead, so no one but the relay already in use is asked.
+  static const defaultIce = <Map<String, Object>>[];
+
+  /// The STUN server beside the relay's TURN server [turn] (an RTCIceServer entry as the hub hands it out,
+  /// relay/lib/turn.dart): coturn answers a STUN request on the port it takes TURN on (relay/deploy's
+  /// turnserver.conf.example sets no `no-stun`), so each `turn:host:port` names `stun:host:port`, once. A `turns:`
+  /// address (TLS) names none: WebRTC asks STUN over UDP alone. Empty where there is no relay for calls, and then a
+  /// connection finds only the addresses its own device knows (enough on one network; the relay carries the rest).
+  static List<Map<String, Object>> stunBeside(Map<String, Object>? turn) {
+    final urls = turn?['urls'];
+    final stun = <String>[];
+    for (final u in (urls is List ? urls : [urls])) {
+      if (u is! String || !u.startsWith('turn:')) continue;
+      final at = u.substring(5).split('?').first;
+      if (at.isEmpty) continue;
+      final s = 'stun:$at';
+      if (!stun.contains(s)) stun.add(s);
+    }
+    return stun.isEmpty ? const [] : [{'urls': stun}];
+  }
 
   /// The relay's TURN server for calls as the hub last handed it out with a room joined (relay/lib/turn.dart,
   /// HubCarrier.callRelay), asked for as each connection is made; null or none: direct only.
   final Map<String, Object>? Function()? relay;
 
-  /// Where a connection looks for a way through: the public STUN servers, and the relay where there is one. A
-  /// connection made with every path (not relayOnly) takes the best that works, direct where it can; but a call's
-  /// connection is made through the relay alone first, and every path only to a friend while Direct is on, after the
-  /// relay failed (VoiceSession._offer, mayGoDirect; GMFB-123). Through the relay alone (`iceTransportPolicy:
-  /// relay`) no STUN server is asked.
-  List<Map<String, Object>> get iceServers => [...defaultIce, ?relay?.call()];
+  /// Where a connection looks for a way through: the relay's STUN server and its TURN server, where there is a relay
+  /// for calls ([stunBeside]). A connection made with every path (not relayOnly) takes the best that works, direct
+  /// where it can; but a call's connection is made through the relay alone first, and every path only to a friend
+  /// while Direct is on, after the relay failed (VoiceSession._offer, mayGoDirect; GMFB-123). Through the relay alone
+  /// (`iceTransportPolicy: relay`) no STUN server is asked.
+  List<Map<String, Object>> get iceServers {
+    final turn = relay?.call();
+    return [...defaultIce, ...stunBeside(turn), ?turn];
+  }
 
   @override
   bool get hasRelay => relay?.call() != null;
@@ -591,8 +611,8 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   static Future<RTCPeerConnection> make(Map<String, dynamic> configuration) => (connect ?? createPeerConnection)(relayedOnlyBy(configuration));
 
   /// [configuration] with no STUN server in it where it is through the relay alone (`iceTransportPolicy: relay`):
-  /// such a connection needs only the relay's TURN server, so nobody else, Google's public STUN servers included
-  /// ([defaultIce]), is asked anything or sees this device's address (the privacy page's "In calls" says so). A server
+  /// such a connection needs only the relay's TURN server, so no STUN server, the relay's own included ([stunBeside]),
+  /// is asked anything (the privacy page's "In calls" says so). A server
   /// entry keeps only its turn: and turns: addresses, and one left with none is dropped. Otherwise it is as given.
   static Map<String, dynamic> relayedOnlyBy(Map<String, dynamic> configuration) {
     if (configuration['iceTransportPolicy'] != 'relay') return configuration;
@@ -665,9 +685,40 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   /// in windows").
   static bool get _sourceIds => _os == 'windows' || _os == 'linux';
 
+  /// Whether a Mac's call goes through Apple's voice processing, which there is echo cancelling, noise suppression and
+  /// the turning down of every other app in one: only where "Lower other sounds in calls" asks for it
+  /// (lib/voice/ducking.dart), and not with echo cancelling off, which it cannot be had without.
+  bool get _applesProcessing => _os == 'macos' && settings.duckOthers && settings.useEcho;
+
+  /// Whether a call here can only talk and play through the system's own microphone and speaker: a Mac's without
+  /// Apple's voice processing. WebRTC's sound there is then one unit for both, on the pair macOS makes of its own
+  /// microphone and speaker, and no single device takes that pair's place: asked to move to a microphone or a speaker
+  /// (which has only the one direction), the unit refuses, WebRTC takes its sound apart, and nothing is recorded or
+  /// played until the call ends; going back to the system's own does not bring it back. Measured on a MacBook Air,
+  /// 2026-12-04, after Matt's "The calls are still degrading in quality while on a voice call": a microphone or a
+  /// speaker chosen in a call stopped every packet and all playout at once (the system's log: "caller requesting
+  /// device change from 118 to 77 ... the device is not useable, bailing"), and a microphone chosen before the call
+  /// was never asked of the unit at all, the call recording from the system's own with the choice left behind to
+  /// silence it at the next change of device. So such a call is told the system's own alone, and follows what is
+  /// chosen in macOS's Sound settings. With Apple's processing the microphone and the speaker are two units, and
+  /// each takes the device chosen, as before 0.13.11.
+  ///
+  /// Both must say Apple's: the microphone as it was opened ([_apples]), which is what the Mac's sound runs on now,
+  /// and the settings as they are, which is what it will run on once the microphone is opened again. So a device is
+  /// never told to a call that is on its way out of Apple's processing, or not yet in it.
+  bool get _systemsOwnOnly => _os == 'macos' && !(_apples && _applesProcessing);
+
+  /// Whether the microphone this call has open was opened for Apple's voice processing ([_applesProcessing] as the
+  /// settings were then). The Mac's sound goes in or out of Apple's processing as a microphone is opened asking for
+  /// it or not ([_audioAsked]), and stays there until the next is.
+  bool _apples = false;
+
   /// The microphone and the speaker this call has now, as worked out from the settings and the devices there are
   /// ([_useInput], [_useOutput]): empty for the system's own.
   String _input = '', _output = '';
+
+  /// The microphone this call talks through, as [_input] has it: empty for the system's own (lib/voice/headset_note.dart).
+  String get input => _input;
 
   /// The speaker the call's sound goes to, for what is played beside WebRTC (lib/voice/music_sink.dart): empty for the
   /// system's own.
@@ -676,22 +727,43 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   /// Whether the microphone or the speaker chosen is not connected, so the system's own is used in its place.
   bool inputMissing = false, outputMissing = false;
 
-  Map<String, Object> _audioAsked(String input, String output) => {
-        if (input.isNotEmpty && !_sourceIds) 'deviceId': input,
-        if (input.isNotEmpty && _sourceIds)
-          'optional': [
-            {'sourceId': input},
-          ],
-        if (output.isNotEmpty && _sourceIds) 'deviceId': output,
-        'echoCancellation': settings.useEcho,
-        // WebRTC's own only where it is the one used: RNNoise and DeepFilterNet run after capture (VoiceFx).
-        'noiseSuppression': settings.noiseOn(VoiceFx.available) == NoiseMode.webrtc,
-        'autoGainControl': settings.useGain,
-        // Music mode keeps the high-pass filter off too: the microphone as it is.
-        if (settings.music) 'googHighpassFilter': false,
-        'channelCount': settings.sendStereo ? 2 : 1,
-        'sampleRate': 48000,
-      };
+  Map<String, Object> _audioAsked(String input, String output) {
+    // WebRTC's own noise suppression only where it is the one used: RNNoise and DeepFilterNet run after capture
+    // (VoiceFx).
+    final noise = settings.noiseOn(VoiceFx.available) == NoiseMode.webrtc;
+    return {
+      if (input.isNotEmpty && !_sourceIds) 'deviceId': input,
+      if (input.isNotEmpty && _sourceIds)
+        'optional': [
+          {'sourceId': input},
+        ],
+      if (output.isNotEmpty && _sourceIds) 'deviceId': output,
+      'echoCancellation': settings.useEcho,
+      'noiseSuppression': noise,
+      'autoGainControl': settings.useGain,
+      // Music mode keeps the high-pass filter off too: the microphone as it is.
+      if (settings.music) 'googHighpassFilter': false,
+      // The Mac's WebRTC reads none of the four above: flutter_webrtc's Mac half makes the microphone's constraints
+      // from `mandatory` and `optional` alone (its parseMediaConstraints), under WebRTC's own names for them. Asked
+      // nothing, WebRTC left the microphone as its sound had been set up when the app opened, with echo cancelling
+      // given to Apple's voice processing; and since that is left out (GMFB-117, 0.13.11) nothing did it: a Mac's
+      // call had no echo cancelling at all, with the switch on or off (2026-12-04, a MacBook Air: no echo return
+      // loss among the call's statistics, which WebRTC gives whenever its canceller runs), so a Mac on its speakers
+      // gave everyone their own voice back, and the gain control and Music mode's bare microphone were not what
+      // Settings said either. Asked by name, WebRTC's own echo cancelling runs wherever Apple's is left out. With
+      // Apple's asked for ([_applesProcessing]) noise suppression is asked for too: there the two are one thing, and
+      // WebRTC refuses the one with the other off.
+      if (_os == 'macos')
+        'mandatory': {
+          'googEchoCancellation': settings.useEcho,
+          'googNoiseSuppression': noise || _applesProcessing,
+          'googAutoGainControl': settings.useGain,
+          'googHighpassFilter': !settings.music,
+        },
+      'channelCount': settings.sendStereo ? 2 : 1,
+      'sampleRate': 48000,
+    };
+  }
 
   /// The devices there are of [kind] (`audioinput`, `audiooutput`), by the system's names for them.
   static Future<List<MediaDeviceInfo>> devices(String kind) async {
@@ -744,8 +816,9 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     final there = await devices('audioinput');
     final c = DeviceChoice.resolve(settings.input, settings.inputName, there);
     inputMissing = c.missing;
-    _input = c.id;
-    var pick = c.id;
+    // A Mac's call without Apple's voice processing is told the system's own alone ([_systemsOwnOnly]).
+    _input = _systemsOwnOnly ? '' : c.id;
+    var pick = _input;
     if (pick.isEmpty) {
       pick = await _systemOwn(there, 'audioinput');
       if (_os == 'android' && _androidChose) pick = there.where((d) => d.deviceId.startsWith('microphone-')).firstOrNull?.deviceId ?? '';
@@ -769,19 +842,21 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     final there = await devices('audiooutput');
     final c = DeviceChoice.resolve(settings.output, settings.outputName, there);
     outputMissing = c.missing;
-    _output = c.id;
-    if (!_sourceIds) speaker.value = c.id;
+    // The system's own alone for a Mac's call without Apple's voice processing, as the microphone ([_systemsOwnOnly]);
+    // what is played beside WebRTC ([speaker]) goes where the call does.
+    _output = _systemsOwnOnly ? '' : c.id;
+    if (!_sourceIds) speaker.value = _output;
     // A browser plays what arrives through the page's own elements (call_sound.dart), sent to the speaker chosen
     // where it lets a page choose.
     if (CallSound.playsItself) {
-      await _out.output(c.id);
+      await _out.output(_output);
       return _output;
     }
-    if (_os == 'android' && c.id.isEmpty) {
+    if (_os == 'android' && _output.isEmpty) {
       await sound.speakerphone(true).catchError((_) {});
       return _output;
     }
-    final pick = c.id.isNotEmpty ? c.id : await _systemOwn(there, 'audiooutput');
+    final pick = _output.isNotEmpty ? _output : await _systemOwn(there, 'audiooutput');
     // What is played beside WebRTC goes where it plays: for the system's own, Windows' speaker for talking to people,
     // Linux's first listed.
     if (_sourceIds) speaker.value = pick;
@@ -799,9 +874,25 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   /// [name] is the system's name for it, to find it again by.
   Future<void> setInput(String deviceId, {String name = ''}) async {
     settings = settings.copyWith(input: deviceId, inputName: deviceId.isEmpty ? '' : name);
+    await _retake();
+  }
+
+  /// The microphone opened again as the settings ask now, in the call as it goes, its track in every connection's
+  /// place: for another microphone ([setInput]), and for "Lower other sounds in calls" switched in a call
+  /// ([applyLive]), which on a Mac is the microphone opened with Apple's voice processing or without.
+  ///
+  /// On a Mac the order is the point ([_systemsOwnOnly]). Leaving Apple's processing, the microphone and the speaker
+  /// are both told the system's own before the microphone is opened without it: a device still chosen when the Mac's
+  /// sound becomes one unit again would stop the call's sound for good. Going into it, the microphone is opened first
+  /// and the devices chosen are told after, once there are two units to take them.
+  Future<void> _retake() async {
     final old = _mic;
     if (old == null) return;
+    final apples = _applesProcessing;
+    final leaving = _os == 'macos' && _apples && !apples, entering = _os == 'macos' && !_apples && apples;
+    if (!entering) _apples = apples;
     final input = await _useInput();
+    if (leaving) await _useOutput();
     final fresh = await sound.open({'audio': _audioAsked(input, _output), 'video': false});
     final track = fresh.getAudioTracks().first;
     track.enabled = old.getAudioTracks().firstOrNull?.enabled ?? true;
@@ -823,6 +914,11 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
       await t.stop();
     }
     await old.dispose();
+    if (entering) {
+      _apples = true;
+      await _useInput();
+      await _useOutput();
+    }
     // The microphone's processing (noise removal, the gain, the voice changer's effect) given to the new one too.
     await VoiceFx.apply(settings);
   }
@@ -848,6 +944,7 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     // Windows' and Linux's WebRTC take the speaker with the microphone ([_audioAsked]), so it is worked out first there;
     // elsewhere after, as Android's sound routing starts with the microphone.
     if (_mic == null) {
+      _apples = _applesProcessing;
       final input = await _useInput();
       if (_sourceIds) await _useOutput();
       _mic = await sound.open({'audio': _audioAsked(input, _output), 'video': false});
@@ -925,6 +1022,7 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
       await s?.dispose();
     }
     _mic = null;
+    _apples = false;
     _cam = null;
     localVideo.value = null;
     if (_screen != null && !kIsWeb && PlatformInfo.isAndroid) unawaited(screenService?.call(false));
@@ -944,17 +1042,43 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     _holdMic(on);
   }
 
-  /// How long a Mac's microphone stays open once muted before it is let go of (Matt, 2026-12-04: "When I listen to
-  /// spotify while in a voice call on uplink on mac and windows it makes the audio quieter still it's also lower
-  /// quality"). A Bluetooth headset whose microphone is open plays everything, Spotify too, as a phone call: one
-  /// channel, 16 or 24 kHz, and quieter (Apple, support.apple.com/102217), and a Mac's sound held the microphone open for
-  /// the whole call, muted or not: WebRTC's Mac sound mutes in Apple's voice processing, which since GMFB-117 is not used
-  /// unless "Lower other sounds in calls" is on, so muted changed nothing the headset could tell. Let go of, the
-  /// headset goes back to music quality and the Mac's microphone light goes out; Windows' WebRTC already stops
-  /// recording when muted. Not at once: a microphone opened again costs the call a moment's silence, and a headset
-  /// about a second to change back, which would lose the first words of every quick unmute.
+  /// How long a Bluetooth headset's microphone stays open on a Mac once muted before it is let go of (Matt, 2026-12-04:
+  /// "When I listen to spotify while in a voice call on uplink on mac and windows it makes the audio quieter still it's
+  /// also lower quality"). A Bluetooth headset whose microphone is open plays everything, Spotify too, as a phone call:
+  /// one channel, 16 or 24 kHz, and quieter (Apple, support.apple.com/102217), and a Mac's sound held the microphone
+  /// open for the whole call, muted or not: WebRTC's Mac sound mutes in Apple's voice processing, which since GMFB-117 is
+  /// not used unless "Lower other sounds in calls" is on, so muted changed nothing the headset could tell. Let go of,
+  /// the headset goes back to music quality; Windows' WebRTC already stops recording when muted. Not at once: a
+  /// microphone opened again costs the call a moment's silence, and a headset about a second to change back, which
+  /// would lose the first words of every quick unmute.
+  ///
+  /// Only a Bluetooth headset's ([headsetMic]). Letting go starts the Mac's sound again, and taking the microphone back
+  /// starts it once more, and each time everyone heard in the call goes silent for a moment: measured on a Mac's own
+  /// microphone and speakers, 0.13 to 0.21 s as it was let go of and 0.23 to 0.64 s as it was taken back, the first
+  /// words after unmuting late by as much (2026-12-04, looking into Matt's "The calls are still degrading in quality
+  /// while on a voice call", with every muted microphone let go of since 0.13.12). Another microphone would pay that
+  /// for nothing, so it stays open, as before. Asked again every [micLetGoAfter] while muted, for a headset connected
+  /// in the meantime.
   static const micLetGoAfter = Duration(seconds: 5);
   Timer? _letGoTimer;
+
+  /// Whether this call has its microphone, muted.
+  bool get _micMuted => _mic?.getAudioTracks().firstOrNull?.enabled == false;
+
+  /// Whether the microphone a Mac's call talks through is a Bluetooth headset's: [input] as WebRTC names it, empty for
+  /// the system's own. Asked of the app's own half (macos/Runner/VoiceFx.swift), which reads how the device is
+  /// connected; tests answer instead.
+  @visibleForTesting
+  static Future<bool> Function(String input) headsetMic = _askHeadsetMic;
+
+  static Future<bool> _askHeadsetMic(String input) async {
+    try {
+      return await const MethodChannel('ghost/ducking').invokeMethod<bool>('headsetMic', {'uid': input}) ?? false;
+    } catch (e) {
+      debugPrint('rtc: whether the microphone is a headset\'s is not known: $e');
+      return false;
+    }
+  }
 
   /// Whether WebRTC's Mac sound has been told to let go of the microphone while muted. Its sound is one for the whole
   /// app, so this is kept for the app too: a call ended before being told back leaves the next one to tell it.
@@ -964,10 +1088,10 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   @visibleForTesting
   static Future<void> Function(MicrophoneMuteMode mode) muteMode = Helper.setMicrophoneMuteMode;
 
-  /// On a Mac: muted for [micLetGoAfter], the microphone is let go of until unmuted. WebRTC's own mute is kept for
-  /// that; what it does is changed, from Apple's voice processing muting it (which is all a muted microphone does with
-  /// voice processing off) to the sound engine started again without the microphone, and back once unmuted. Push to
-  /// talk's key is pressed and let go of too often for that ([keepsMicMuted]).
+  /// On a Mac: muted for [micLetGoAfter], a Bluetooth headset's microphone is let go of until unmuted. WebRTC's own mute
+  /// is kept for that; what it does is changed, from Apple's voice processing muting it (which is all a muted
+  /// microphone does with voice processing off) to the sound engine started again without the microphone, and back
+  /// once unmuted. Push to talk's key is pressed and let go of too often for that ([keepsMicMuted]).
   void _holdMic(bool muted) {
     if (_os != 'macos') return;
     if (!muted) {
@@ -978,12 +1102,27 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
     }
     // Muted again while waiting (deafened, say), or already let go of: as it was.
     if (_letGoTimer != null || _letGo || keepsMicMuted()) return;
-    _letGoTimer = Timer(micLetGoAfter, () {
+    _letGoTimer = Timer.periodic(micLetGoAfter, (_) => unawaited(_letGoOfHeadset()));
+  }
+
+  /// Lets go of the muted microphone if it is a Bluetooth headset's now; any other is left open, and asked about again
+  /// at the next turn of the wait.
+  Future<void> _letGoOfHeadset() async {
+    // No call (it ended, or never opened its microphone), or the microphone let go of already (another call's doing,
+    // WebRTC's sound being one for the app): nothing left to wait for.
+    if (_mic == null || _letGo) {
+      _letGoTimer?.cancel();
       _letGoTimer = null;
-      if (_mic == null || keepsMicMuted()) return;
-      _letGo = true;
-      unawaited(_tellMuteMode(MicrophoneMuteMode.restartEngine));
-    });
+      return;
+    }
+    if (keepsMicMuted()) return;
+    final headset = await headsetMic(_input);
+    // Unmuted or ended while the Mac was asked, or let go of by an earlier asking.
+    if (!headset || !_micMuted || _letGo || keepsMicMuted()) return;
+    _letGoTimer?.cancel();
+    _letGoTimer = null;
+    _letGo = true;
+    await _tellMuteMode(MicrophoneMuteMode.restartEngine);
   }
 
   /// WebRTC's Mac sound back to muting in voice processing, its own way, the microphone open again if unmuted.
@@ -1010,9 +1149,15 @@ class RtcMedia implements VoiceMedia, FallbackMedia, ScreenMedia, ScreenSoundMed
   /// Settings changed while in the call: how loud others are and the microphone's processing at once; the rest
   /// from the next call.
   Future<void> applyLive(VoiceSettings fresh) async {
+    final lowered = settings.duckOthers;
     settings = fresh.copyWith(input: settings.input, output: settings.output, inputName: settings.inputName, outputName: settings.outputName, camera: settings.camera, cameraName: settings.cameraName);
     _peers.keys.forEach(_apply);
     await VoiceFx.apply(settings);
+    // "Lower other sounds in calls" switched in the call, on a Mac: the microphone opened again, with Apple's voice
+    // processing or without ([_retake]). Switched off, the Mac's half has already left Apple's processing as it was
+    // told (macos/Runner/VoiceFx.swift), and until the microphone is opened again nothing cancels echo; switched on,
+    // nothing changes until it is.
+    if (_os == 'macos' && settings.duckOthers != lowered && _applesProcessing != _apples) await _retake();
   }
 
   MediaStreamTrack? get _camTrack => _cam?.getVideoTracks().firstOrNull;

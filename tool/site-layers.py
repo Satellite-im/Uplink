@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts the app's own screenshots into the pictures gogho.st uses (site/shots/).
+"""Cuts the app's own screenshots into the pictures satellite.im uses (site/shots/).
 
 Matt, 2026-11-15: "the phone isn't using a real screenshot from the app, i'd like it to be composed of an "exploded"
 view of the app". The screen tests draw the app pixel for pixel (test/shots/*-light.png, at twice size), so the site

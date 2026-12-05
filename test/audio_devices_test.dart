@@ -9,6 +9,12 @@ import 'package:ghost_messaging/voice/voice_settings.dart';
 /// speaker chosen are told to WebRTC when a call starts and when changed in one, the new microphone's track takes the
 /// old one's place in every connection, a device that is not connected gives way to the system's own (and says so),
 /// and going back to the system's own is told to WebRTC too. The real devices on a Mac: integration_test/audio_devices_test.dart.
+///
+/// 2026-12-04, on a MacBook Air: since Apple's voice processing is left out of a Mac's call (GMFB-117), WebRTC's sound
+/// there cannot be put on a chosen device (a microphone or a speaker chosen in a call silenced it until it ended), so
+/// such a call is told the system's own alone; with Apple's processing asked for ("Lower other sounds in calls") the
+/// chosen ones are told as before. And what is asked of the microphone (echo cancelling, noise suppression, gain) goes
+/// to the Mac's WebRTC under the names it reads, which it had not: integration_test/call_devices_and_echo_test.dart.
 
 /// Stands in for flutter_webrtc's sound devices, writing down each thing asked of it in order.
 class _Sound implements SoundDevices {
@@ -157,14 +163,95 @@ void main() {
     RtcMedia.connect = null;
   });
 
+  // A Mac's call takes a chosen device only through Apple's voice processing, which "Lower other sounds in calls" asks
+  // for: the settings of the tests of choosing below.
+  const applesProcessing = VoiceSettings(duckOthers: true);
+
   test('a call starts with the microphone and the speaker chosen, each told to WebRTC once it knows every device', () async {
-    final m = RtcMedia(settings: const VoiceSettings(input: 'usb-mic-uid', output: 'headset-uid'), light: true);
+    final m = RtcMedia(settings: applesProcessing.copyWith(input: 'usb-mic-uid', output: 'headset-uid'), light: true);
     await m.start();
     expect(sound.asked, containsAllInOrder(['list', 'input:usb-mic-uid', 'open', 'list', 'output:headset-uid']));
     expect((sound.opened.single['audio'] as Map)['deviceId'], 'usb-mic-uid');
     expect(m.inputMissing, isFalse);
     expect(m.outputMissing, isFalse);
+    expect(m.speaker.value, 'headset-uid');
     await m.stop();
+  });
+
+  test('a Mac\'s call without Apple\'s voice processing is told the system\'s own alone, whatever is chosen, at its start and in it', () async {
+    // Told another device, WebRTC's one sound unit for the microphone and the speaker refuses and the call falls
+    // silent until it ends (2026-12-04, measured). The choice is kept, for a call that can have it.
+    final m = RtcMedia(settings: const VoiceSettings(input: 'usb-mic-uid', inputName: 'USB Microphone', output: 'headset-uid', outputName: 'USB Headset'), light: true);
+    await m.start();
+    expect(sound.asked, containsAllInOrder(['input:default', 'open', 'output:default']));
+    expect(sound.asked.where((a) => a.startsWith('input:') || a.startsWith('output:')).toSet(), {'input:default', 'output:default'});
+    expect((sound.opened.single['audio'] as Map).containsKey('deviceId'), isFalse, reason: 'the track asks for none either');
+    expect(m.speaker.value, '', reason: 'what is played beside WebRTC goes where the call does');
+    expect(m.inputMissing, isFalse, reason: 'connected: not said to be missing');
+    expect(m.outputMissing, isFalse);
+
+    sound.asked.clear();
+    await m.setInput('BuiltInMicrophoneDevice', name: 'MacBook Air Microphone');
+    await m.setOutput('BuiltInSpeakerDevice', name: 'MacBook Air Speakers');
+    await m.setInput('');
+    await m.setOutput('');
+    expect(sound.asked.where((a) => a.startsWith('input:') || a.startsWith('output:')).toSet(), {'input:default', 'output:default'});
+    expect(sound.opened.every((o) => !(o['audio'] as Map).containsKey('deviceId')), isTrue);
+    expect(m.speaker.value, '');
+    await m.stop();
+
+    // One that is not connected is still said to be missing.
+    final gone = RtcMedia(settings: const VoiceSettings(input: 'gone-mic', inputName: 'Old Mic'), light: true);
+    await gone.start();
+    expect(gone.inputMissing, isTrue);
+    await gone.stop();
+  });
+
+  test('a Mac\'s microphone is asked for echo cancelling, noise suppression and gain under the names its WebRTC reads', () async {
+    // flutter_webrtc's Mac half reads `mandatory` and `optional` alone: asked at the top of the map only, a Mac's call
+    // ran no echo cancelling at all once Apple's voice processing was left out (0.13.11 to 0.13.14).
+    Future<Map> asked(VoiceSettings settings) async {
+      sound.opened.clear();
+      final m = RtcMedia(settings: settings, light: true);
+      await m.start();
+      await m.stop();
+      return sound.opened.single['audio'] as Map;
+    }
+
+    expect((await asked(const VoiceSettings(noise: NoiseMode.off)))['mandatory'], {
+      'googEchoCancellation': true,
+      'googNoiseSuppression': false,
+      'googAutoGainControl': false,
+      'googHighpassFilter': true,
+    });
+    expect((await asked(const VoiceSettings(noise: NoiseMode.webrtc, gain: true, echo: false)))['mandatory'], {
+      'googEchoCancellation': false,
+      'googNoiseSuppression': true,
+      'googAutoGainControl': true,
+      'googHighpassFilter': true,
+    });
+    // Music mode: the microphone as it is.
+    expect((await asked(const VoiceSettings(noise: NoiseMode.webrtc, gain: true, music: true)))['mandatory'], {
+      'googEchoCancellation': false,
+      'googNoiseSuppression': false,
+      'googAutoGainControl': false,
+      'googHighpassFilter': false,
+    });
+    // Apple's voice processing is echo cancelling and noise suppression as one: asked for with the other, or WebRTC
+    // refuses it; and not at all with echo cancelling off.
+    expect(((await asked(const VoiceSettings(noise: NoiseMode.off, duckOthers: true)))['mandatory'] as Map)['googNoiseSuppression'], isTrue);
+    expect(((await asked(const VoiceSettings(noise: NoiseMode.off, duckOthers: true, echo: false)))['mandatory'] as Map)['googNoiseSuppression'], isFalse);
+    // The top of the map stays as the other platforms read it.
+    final top = await asked(const VoiceSettings(noise: NoiseMode.off));
+    expect(top['echoCancellation'], isTrue);
+    expect(top['noiseSuppression'], isFalse);
+    expect(top['autoGainControl'], isFalse);
+
+    for (final os in ['windows', 'linux', 'android', 'ios', 'web']) {
+      RtcMedia.platformForTest = os;
+      sound.there = os == 'windows' ? _windows : _mac;
+      expect((await asked(const VoiceSettings())).containsKey('mandatory'), isFalse, reason: os);
+    }
   });
 
   test('the system\'s own is chosen as the Mac\'s "default", so it follows System Settings, and nothing is asked of the track', () async {
@@ -202,7 +289,7 @@ void main() {
       senders.add(s);
       return _Connection([s]);
     };
-    final m = RtcMedia(settings: const VoiceSettings(), light: true);
+    final m = RtcMedia(settings: applesProcessing, light: true);
     await m.start();
     final first = sound.streams.single;
     first.track.enabled = false; // muted: stays muted on the new microphone
@@ -230,7 +317,7 @@ void main() {
   });
 
   test('a speaker chosen in a call is told to WebRTC at once, and so is going back to the system\'s own', () async {
-    final m = RtcMedia(settings: const VoiceSettings(), light: true);
+    final m = RtcMedia(settings: applesProcessing, light: true);
     await m.start();
     sound.asked.clear();
     await m.setOutput('headset-uid', name: 'USB Headset');
@@ -238,6 +325,61 @@ void main() {
     sound.asked.clear();
     await m.setOutput('');
     expect(sound.asked, ['list', 'output:default']);
+    await m.stop();
+  });
+
+  test('a Mac: "Lower other sounds in calls" switched in a call opens the microphone again, the devices let go of before Apple\'s voice processing is left and chosen only once it is back', () async {
+    // The Mac's sound is one unit without Apple's processing, and a device still chosen as it becomes one stops the
+    // call's sound for good; a device chosen before it is two again does the same.
+    Map mandatory() => (sound.opened.last['audio'] as Map)['mandatory'] as Map;
+    bool device(String a) => a == 'input:usb-mic-uid' || a == 'output:headset-uid';
+    final m = RtcMedia(settings: applesProcessing.copyWith(input: 'usb-mic-uid', output: 'headset-uid'), light: true);
+    await m.start();
+    expect(m.speaker.value, 'headset-uid');
+
+    // Switched off: both told the system's own, then the microphone opened for WebRTC's own echo cancelling.
+    sound.asked.clear();
+    await m.applyLive(const VoiceSettings());
+    expect(sound.asked, containsAllInOrder(['input:default', 'output:default', 'open']));
+    expect(sound.asked.where(device), isEmpty);
+    expect(mandatory(), containsPair('googEchoCancellation', true));
+    expect(m.speaker.value, '', reason: 'what is played beside WebRTC goes where the call does');
+    expect(m.settings.input, 'usb-mic-uid', reason: 'the choice is kept, for a call that can have it');
+    expect(sound.streams[sound.streams.length - 2].track.stopped, isTrue, reason: 'the old microphone is let go');
+
+    // Switched on again: the microphone opened for Apple's processing first, the devices chosen told after.
+    sound.asked.clear();
+    await m.applyLive(applesProcessing);
+    final opened = sound.asked.indexOf('open');
+    expect(opened, isNonNegative);
+    expect(sound.asked.sublist(0, opened).where(device), isEmpty, reason: 'no device is told before the microphone is opened for Apple\'s processing');
+    expect(sound.asked.sublist(opened), containsAllInOrder(['input:usb-mic-uid', 'output:headset-uid']));
+    expect(mandatory(), containsPair('googNoiseSuppression', true));
+    expect(m.speaker.value, 'headset-uid');
+
+    // Another setting changed in the call opens nothing: it waits for the next call, or the next microphone.
+    sound.asked.clear();
+    await m.applyLive(const VoiceSettings(duckOthers: true, inputVolume: 150));
+    expect(sound.asked, isNot(contains('open')));
+    await m.stop();
+  });
+
+  test('a Mac: a call that will leave Apple\'s voice processing at its next microphone is told no device', () async {
+    // Echo cancelling switched off in a call that lowers other sounds: Apple's processing cannot be had without it,
+    // and the call leaves it when its microphone is next opened. A speaker told now would still be chosen then.
+    final m = RtcMedia(settings: applesProcessing, light: true);
+    await m.start();
+    await m.applyLive(const VoiceSettings(duckOthers: true, echo: false));
+    sound.asked.clear();
+    await m.setOutput('headset-uid', name: 'USB Headset');
+    expect(sound.asked, ['list', 'output:default']);
+    expect(m.speaker.value, '');
+    // The microphone chosen opens it again: out of Apple's processing, on the system's own.
+    sound.asked.clear();
+    await m.setInput('usb-mic-uid', name: 'USB Microphone');
+    expect(sound.asked, containsAllInOrder(['input:default', 'output:default', 'open']));
+    expect(sound.asked, isNot(contains('input:usb-mic-uid')));
+    expect((sound.opened.last['audio'] as Map)['mandatory'], containsPair('googEchoCancellation', false));
     await m.stop();
   });
 

@@ -25,12 +25,12 @@ void main() {
     expect(bare.file, isNull, reason: '-1 is the link itself');
   });
 
-  test('the link: the viewer on gogho.st, the key after the #, the relay named only where it isn\'t gogho.st\'s', () {
+  test('the link: the viewer on satellite.im, the key after the #, the relay named only where it isn\'t satellite.im\'s', () {
     final id = 'a' * 32;
-    expect(dealUrl(id, key, ''), matches(RegExp(r'^https://gogho\.st/d/#a{32}\.[A-Za-z0-9_-]{43}$')));
+    expect(dealUrl(id, key, ''), matches(RegExp(r'^https://satellite\.im/d/#a{32}\.[A-Za-z0-9_-]{43}$')));
     expect(dealUrl(id, key, 'relay.example.org'), endsWith('@relay.example.org'));
-    expect(dealBase(Uri.parse('https://gogho.st/files')).toString(), 'https://gogho.st/share');
-    expect(dealHost(Uri.parse('https://gogho.st/share')), '');
+    expect(dealBase(Uri.parse('https://satellite.im/files')).toString(), 'https://satellite.im/share');
+    expect(dealHost(Uri.parse('https://satellite.im/share')), '');
     expect(dealHost(Uri.parse('https://ghost-sms.com/share')), '');
     expect(dealHost(Uri.parse('http://127.0.0.1:8799/share')), '127.0.0.1:8799');
     // The viewer reads exactly that shape.

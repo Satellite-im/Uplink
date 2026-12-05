@@ -7,7 +7,7 @@ import 'package:ghost_messaging/files/files_api.dart' show FilesApi;
 import 'package:ghost_messaging/market/market_api.dart' show marketUrlFor;
 
 /// The app's build for a browser (lib/web/main.dart, web/; Matt: "the full web client"): what the page in web/ says,
-/// what is copied into the build beside it, and what the app's address tells the browser at app.gogho.st
+/// what is copied into the build beside it, and what the app's address tells the browser at app.satellite.im
 /// (tool/deploy-site.mjs) and at a relay's /app/ (relay/lib/web_app.dart, its own test). `node tool/build-web.mjs`
 /// runs this before it builds, and stops where it fails; a phone's or a computer's release does not (its guards are
 /// test/source_guards_test.dart). The app in a page, as far as it can be held without a browser, is
@@ -107,15 +107,15 @@ void main() {
     // The page starts it by this name, beside itself.
     expect(File('lib/account/argon2_browser_web.dart').readAsStringSync(), contains("const _script = 'argon2id.js';"));
   });
-  // app.gogho.st (tool/deploy-site.mjs, tool/lib/web_site.mjs): the app at an address of its own, every answer with the
+  // app.satellite.im (tool/deploy-site.mjs, tool/lib/web_site.mjs): the app at an address of its own, every answer with the
   // headers both of its addresses are held to (tool/web/headers.json; the relay's are held to it in
-  // relay/test/web_app_test.dart), and the page's own policy with gogho.st's hub as the header.
-  test('app.gogho.st\'s block sends every header on the list, and the page\'s policy with gogho.st\'s hub', () {
+  // relay/test/web_app_test.dart), and the page's own policy with satellite.im's hub as the header.
+  test('app.satellite.im\'s block sends every header on the list, and the page\'s policy with satellite.im\'s hub', () {
     final script = File('tool/deploy-site.mjs').readAsStringSync();
     final list = jsonDecode(File('tool/web/headers.json').readAsStringSync()) as Map;
     final block = RegExp(r'const APP_BLOCK = `\n(\$\{APP_HOST\} \{\n[\s\S]*?\n\})\n`;').firstMatch(script)?.group(1);
     expect(block, isNotNull, reason: 'tool/deploy-site.mjs has no APP_BLOCK written as this reads it');
-    expect(RegExp(r"export const APP_HOST = '([^']+)'").firstMatch(File('tool/lib/web_site.mjs').readAsStringSync())?.group(1), 'app.gogho.st');
+    expect(RegExp(r"export const APP_HOST = '([^']+)'").firstMatch(File('tool/lib/web_site.mjs').readAsStringSync())?.group(1), 'app.satellite.im');
     // The headers the whole block sends, written once at its top.
     final top = RegExp(r'\n\theader \{\n([\s\S]*?)\n\t\}').firstMatch(block!)?.group(1);
     expect(top, isNotNull);
@@ -127,16 +127,16 @@ void main() {
       ...(list['app'] as Map).cast<String, String>(),
       'Content-Security-Policy': r'${APP_CSP}',
     });
-    // The policy is the page's own with gogho.st's hub beside its own address, and what the page sends to there over
+    // The policy is the page's own with satellite.im's hub beside its own address, and what the page sends to there over
     // plain HTTP (lib/web/http.dart: a report to the review, feedback; lib/files/files_http_web.dart: a Files space's
     // files, from a build with them), exactly those; and frame-ancestors, which the page's <meta> can't say.
     final page = RegExp(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">').firstMatch(File('web/index.html').readAsStringSync())!.group(1)!;
     expect(page, contains("connect-src 'self';"));
-    expect(csp, '${page.replaceFirst("connect-src 'self';", "connect-src 'self' wss://gogho.st/hub https://gogho.st/market/abuse https://gogho.st/feedback https://gogho.st/files/ https://gogho.st/share https://gogho.st/share/ https://gogho.st/rewards https://gogho.st/rewards/ https://us.i.posthog.com/batch/;")}; ${list['frameAncestors']}');
+    expect(csp, '${page.replaceFirst("connect-src 'self';", "connect-src 'self' wss://satellite.im/hub https://satellite.im/market/abuse https://satellite.im/feedback https://satellite.im/files/ https://satellite.im/share https://satellite.im/share/ https://satellite.im/usage https://satellite.im/rewards https://satellite.im/rewards/ https://us.i.posthog.com/batch/;")}; ${list['frameAncestors']}');
     // Where the app finds those two beside its hub, the same.
-    expect(marketUrlFor('wss://gogho.st/hub', const ['abuse']).toString(), 'https://gogho.st/market/abuse');
-    expect(feedbackUrlFor('wss://gogho.st/hub').toString(), 'https://gogho.st/feedback');
-    expect(FilesApi.baseFor('wss://gogho.st/hub').toString(), 'https://gogho.st/files');
+    expect(marketUrlFor('wss://satellite.im/hub', const ['abuse']).toString(), 'https://satellite.im/market/abuse');
+    expect(feedbackUrlFor('wss://satellite.im/hub').toString(), 'https://satellite.im/feedback');
+    expect(FilesApi.baseFor('wss://satellite.im/hub').toString(), 'https://satellite.im/files');
     // What the page asks for as it signs out or is removed (lib/web/browser_web.dart, the relay's own in
     // relay/lib/web_app.dart): the browser told to clear everything it keeps for the address. Answered before any file
     // is looked for, and checked on the box as a visitor gets it.
@@ -161,12 +161,12 @@ void main() {
     // Its files only: nothing passed on to the relay, nothing of the site's.
     expect(block, isNot(contains('reverse_proxy')));
     expect(block, contains(r'root * ${APP_DIR}'));
-    // gogho.st serves it under /app/ too (Matt, 2026-11-23: "Deploy the website version as a open in browser option on
-    // the website", gogho.st/app chosen over waiting for app.gogho.st): from the same folder, with the same headers as
-    // app.gogho.st's block, and never passed to the relay.
+    // satellite.im serves it under /app/ too (Matt, 2026-11-23: "Deploy the website version as a open in browser option on
+    // the website", satellite.im/app chosen over waiting for app.satellite.im): from the same folder, with the same headers as
+    // app.satellite.im's block, and never passed to the relay.
     final site = RegExp(r'const BLOCK = `\n\$\{DOMAIN\} \{\n([\s\S]*?)\n\}\n').firstMatch(script)!.group(1)!;
     final under = RegExp(r'\thandle_path /app/\* \{\n([\s\S]*?)\n\t\}\n').firstMatch(site)?.group(1);
-    expect(under, isNotNull, reason: 'gogho.st\'s block serves the app under /app/');
+    expect(under, isNotNull, reason: 'satellite.im\'s block serves the app under /app/');
     expect(under, contains(r'root * ${APP_DIR}'));
     expect(under, isNot(contains('reverse_proxy')));
     final underTop = RegExp(r'\t\theader \{\n([\s\S]*?)\n\t\t\}').firstMatch(under!)!.group(1)!;
@@ -175,12 +175,12 @@ void main() {
     expect(RegExp(r'precompressed br gzip').allMatches(under), hasLength(2));
     expect(RegExp(r'hide \.\*').allMatches(under), hasLength(2));
     expect(site, contains('path /app/clear-site-data\n\t\theader Sec-Fetch-Site same-origin'));
-    // And written with the site's blocks, taken out and written again as theirs are: once app.gogho.st's DNS record
-    // points at the box, as gogho.st's does (before that Caddy's retries for its certificate back off for hours).
+    // And written with the site's blocks, taken out and written again as theirs are: once app.satellite.im's DNS record
+    // points at the box, as satellite.im's does (before that Caddy's retries for its certificate back off for hours).
     expect(script, contains(r'''printf '%s\\n' '${BLOCK.replace('''));
     expect(script, contains(r'''[ "$WITH_APP" = 0 ] || printf '%s\\n' '${APP_BLOCK.replace('''));
     // And its block is taken out only where a new one goes in: with the DNS not checked, the one it has stays. The
-    // two names that are always written again are gogho.st's and ghost-sms.com's.
+    // three names that are always written again are satellite.im's, gogho.st's and ghost-sms.com's.
     expect(script, contains(r"NAMES='${domCore}'"));
     expect(script, contains(r'''[ "$WITH_APP" = 0 ] || NAMES="$NAMES|${escaped(APP_HOST)}"'''));
     expect(script, contains(r'''START="^(www[.])?($NAMES)[ ,{]"'''));
@@ -190,18 +190,20 @@ void main() {
     expect(domCore, isNot(contains('APP_HOST')));
     expect(domCore, isNot(contains('ALSO')));
     expect(script, contains(r'''if [ -n "$APP_IP" ] && [ "$APP_IP" = "$SITE_IP" ]; then WITH_APP=1;'''));
-    expect(script, contains('[DOMAIN, OLD, ...ALSO, APP_HOST].map(escaped)'));
+    expect(script, contains('[DOMAIN, FORMER, OLD, ...ALSO, APP_HOST].map(escaped)'));
+    expect(domCore, '[DOMAIN, FORMER, OLD].map(escaped).join(\'|\')');
     // The site's other names serve it themselves (Matt, 2026-11-27: "update the box so satellite.im and
     // deepspaceshipping.co don't redirect simply serve the uplink page"): a block each, the site's folder at its root,
-    // the release's files, and nothing sent on but what is gogho.st's alone. Each only once its DNS points at the box,
+    // the release's files, and nothing sent on but what is satellite.im's alone. Each only once its DNS points at the box,
     // and its old block taken out only then.
-    expect(script, contains("const ALSO = ['satellite.im', 'deepspaceshipping.co'];"));
+    // satellite.im has been the site's own name since 2026-12-04, so it is DOMAIN now, and not among these.
+    expect(script, contains("const ALSO = ['deepspaceshipping.co'];"));
     final also = RegExp(r'const alsoBlock = \(name\) => `\n(\$\{name\} \{\n[\s\S]*?\n\})\n`;').firstMatch(script)?.group(1);
     expect(also, isNotNull, reason: 'tool/deploy-site.mjs has no alsoBlock written as this reads it');
     expect(also, contains('\thandle {\n\t\troot * \${SITE}\n'));
     expect(also, contains('\t@release path \${RELEASED}\n'));
     expect(also, isNot(contains('reverse_proxy')));
-    expect(RegExp(r'\bredir ').allMatches(also!), hasLength(1), reason: 'only what is gogho.st\'s alone is sent there');
+    expect(RegExp(r'\bredir ').allMatches(also!), hasLength(1), reason: 'only what is satellite.im\'s alone is sent there');
     expect(also, contains(r'redir https://${DOMAIN}{uri}'));
     expect(script, contains(r'''if points "$n"; then ALSO_IN="$ALSO_IN $n";'''));
     expect(script, contains(r'''for n in $ALSO_IN; do NAMES="$NAMES|$(printf '%s' "$n" | sed 's/[.]/[.]/g')"; done'''));
@@ -219,7 +221,7 @@ void main() {
   });
 
   // The site's visits (site/stats.js; Matt, 2026-12-03: "Set up PostHog analytics on Uplink's marketing website"):
-  // every page of gogho.st reports, to the one PostHog address the app's own policy already lets it speak to (so
+  // every page of satellite.im reports, to the one PostHog address the app's own policy already lets it speak to (so
   // /app/ and the pages around it are held to one place), and from the site's own script, never a CDN's; nothing
   // typed, no #fragment (a deal room's or an invite's key), and nothing from a browser that asks not to be tracked.
   test('the site\'s pages report their visits to PostHog\'s address in the app\'s policy, and nothing more', () {

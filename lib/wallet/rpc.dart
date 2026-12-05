@@ -2,14 +2,20 @@
 /// holds: JSON-RPC over https to the chain's public servers ([WalletChain.rpc]), the next where one fails.
 ///
 /// **Who is asked, and what they learn.** Those servers are other people's (publicnode, dRPC and Tenderly for
-/// Ethereum; Monad's own). Each sees this device's internet address and what was asked: a transfer's hash, or an
-/// address. Nothing is asked unless the Wallet plugin is added, and never from a browser.
+/// Ethereum; Monad's own). Each sees what was asked: a transfer's hash, or an address. Nothing is asked unless the
+/// Wallet plugin is added, and never from a browser.
+///
+/// **Through the relay** (Matt, 2026-12-04: "Close the three leaks"): asked by the device itself, each server saw this
+/// device's network address beside the wallet address or transfer it was asked about. Every question goes through the
+/// relay in use instead ([viaRelay]; relay/lib/chain_pass.dart), which passes it on with nothing of the device's, so
+/// the server sees the relay's address. A relay that passes none on (one from before, or hosted in an app) gives no
+/// answer, and nothing is asked straight.
 ///
 /// **What their answer is worth.** A chain's answer is believed as it comes: the app runs no node and checks no
 /// proofs. A server that lied could show a transfer as confirmed that never happened, so a card always offers the
 /// transfer's own page on the chain's explorer, where anyone can look again.
 ///
-/// Nothing is ever sent through here: transfers are sent by the person's wallet.
+/// Transfers are signed by the person's wallet; a Solana one it signed is sent on through here (`sendTransaction`).
 library;
 
 import 'dart:async';
@@ -17,6 +23,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
+import '../net/net.dart' show Net;
+import '../net/relay_web.dart';
 import 'chains.dart';
 import 'solana.dart';
 
@@ -264,17 +272,31 @@ class ChainRpc {
     return at;
   }
 
-  /// The app's own way to a chain's server: ten seconds to connect, and no more than 256 KB read of an answer.
+  /// The relay chains are asked through: the one in use, by its hub's address. A test sets its own.
+  static String Function() relayHub = () => Net.instance.hubUrl;
+
+  /// Where the relay in use asks [server] for this device: its `/chain?u=<server>`. Null where the relay isn't reached
+  /// the way a page is (one hosted in an app).
+  static Uri? viaRelay(Uri server) => relayHttpAt(relayHub(), '/chain', query: {'u': server.toString()});
+
+  /// The app's own way to a chain's server: through the relay ([viaRelay]), ten seconds to connect, and no more than
+  /// 256 KB read of an answer. An answer the relay didn't say it passed on (`x-relay-pass: chain`) is none.
   static Future<({int status, String body})> _http(Uri url, String body) async {
     const most = 256 * 1024;
+    final via = viaRelay(url);
+    if (via == null) throw const RpcError('no relay to ask through');
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
-      final req = await client.postUrl(url);
+      final req = await client.postUrl(via);
       req.headers.set('content-type', 'application/json');
       final bytes = utf8.encode(body);
       req.contentLength = bytes.length;
       req.add(bytes);
       final res = await req.close();
+      if (res.headers.value(relayPassHeader) != 'chain') {
+        await res.drain<void>().catchError((_) {});
+        throw const RpcError('a relay that doesn\'t ask chains');
+      }
       final read = BytesBuilder(copy: false);
       await for (final piece in res) {
         read.add(piece);

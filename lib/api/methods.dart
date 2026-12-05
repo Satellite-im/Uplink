@@ -528,7 +528,7 @@ List<ApiMethod> appMethods(AppState app) {
     }),
     ApiMethod(
       name: 'ui.openSettings',
-      summary: 'Opens Settings, at one of its sections where given (messages, sounds, developer, api, ...). plugins and plugin-<id> open the Marketplace instead.',
+      summary: 'Opens Settings, at one of its sections where given (messages, sounds, developer, api, plugins, ...). plugin-<id> opens Discover in Plugins at that plugin.',
       params: const [ApiParam('section', 'string', 'A section\'s id.', example: 'api')],
       run: (p) async {
         _shell().settings(p['section'] as String?);

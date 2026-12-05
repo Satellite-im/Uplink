@@ -32,7 +32,9 @@ enum KeyCommand {
   archive('Archive', null, group: 'Go to'),
   voice('Spaces', 'Spaces and the call you are in', group: 'Go to'),
   settings('Settings', null, group: 'Go to'),
-  marketplace('Marketplace', null, group: 'Go to'),
+  // Settings › Plugins, where the Marketplace's ring was (Matt, 2026-12-04: "remove shop and rename it to plugins and
+  // place it under settings"), on the key the ring had.
+  plugins('Plugins', 'In Settings', group: 'Go to'),
   closePage('Close the page', 'The conversation or page open beside the list', group: 'Go to'),
   toggleSidebar('Show or hide the list', 'Beside a conversation, on a wide window', group: 'Go to'),
   shortcuts('Keyboard shortcuts', 'This list', group: 'Go to'),
@@ -195,7 +197,7 @@ class Keys extends ChangeNotifier {
     KeyCommand.archive: KeyBinding(LogicalKeyboardKey.digit3, primary: true),
     KeyCommand.voice: KeyBinding(LogicalKeyboardKey.digit4, primary: true),
     KeyCommand.settings: KeyBinding(LogicalKeyboardKey.comma, primary: true),
-    KeyCommand.marketplace: KeyBinding(LogicalKeyboardKey.digit5, primary: true),
+    KeyCommand.plugins: KeyBinding(LogicalKeyboardKey.digit5, primary: true),
     KeyCommand.closePage: KeyBinding(LogicalKeyboardKey.keyW, primary: true),
     KeyCommand.shortcuts: KeyBinding(LogicalKeyboardKey.slash, primary: true),
     KeyCommand.toggleSidebar: KeyBinding(LogicalKeyboardKey.backslash, primary: true),
@@ -226,9 +228,13 @@ class Keys extends ChangeNotifier {
     try {
       final kept = jsonDecode(app.choice('keys', '{}')) as Map;
       for (final c in KeyCommand.values) {
-        if (!kept.containsKey(c.name)) continue;
+        // Plugins was the Marketplace's command until 2026-12-04: the keys someone chose for it, or took it off, are
+        // still kept under its old name until the next change writes them under the new one (review, 2026-12-04: a
+        // Cmd+5 given to another command came back to Plugins and was taken from that command).
+        final name = c == KeyCommand.plugins && !kept.containsKey(c.name) ? 'marketplace' : c.name;
+        if (!kept.containsKey(name)) continue;
         // null kept: the person took the command off any key.
-        _chosen[c] = KeyBinding.fromJson(kept[c.name]);
+        _chosen[c] = KeyBinding.fromJson(kept[name]);
       }
     } catch (_) {}
     notifyListeners();
@@ -300,10 +306,10 @@ class Keys extends ChangeNotifier {
   }
 
   /// Whether [c] is a command of something this device has: not the calls' where there are no calls (a browser, for
-  /// now: Sms.callsHere), nor the Marketplace where there is none (a browser, which has nowhere to keep a plugin). One
+  /// now: Sms.callsHere), nor Plugins where there are none (a browser, which has nowhere to keep a plugin). One
   /// that isn't is on no key ([commandFor]), and in neither Settings' list of shortcuts nor the quick switcher
   /// (lib/ui/settings_shortcuts.dart, lib/ui/shell.dart). Everywhere else, every one is.
-  static bool offered(KeyCommand c) => c == KeyCommand.miniWindow ? CallMini.here : c.group == 'Calls' ? Sms.callsHere : c == KeyCommand.marketplace ? !Sms.browser : true;
+  static bool offered(KeyCommand c) => c == KeyCommand.miniWindow ? CallMini.here : c.group == 'Calls' ? Sms.callsHere : c == KeyCommand.plugins ? !Sms.browser : true;
 
   /// The command [e] is, given whether the cursor is in a text field ([typing]): one on a key alone is not taken
   /// from someone typing, and one of something this device hasn't got ([offered]) is no command here.

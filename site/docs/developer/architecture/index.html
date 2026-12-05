@@ -73,7 +73,7 @@
   <tr><td><code>discord/</code></td><td>A Node program: the bot that shows a Discord server's voice channels and bridges one into a space. Not the helper for Discord's own chats, which is <code>sidecar/discord</code>.</td></tr>
   <tr><td><code>extension/</code></td><td><a href="/docs/browser-extension/">The browser extension</a>, in TypeScript: it reads the sign-in cookies of the networks signed in to in the browser and keeps them, sealed, for the account's devices.</td></tr>
   <tr><td><code>tool/</code></td><td>Build, release and deploy scripts, asset generators, the browser build's own checks (<code>tool/web</code>), and tests that run against a live relay (<code>tool/net</code>).</td></tr>
-  <tr><td><code>site/</code>, <code>docs-src/</code></td><td>gogho.st and these docs. <code>docs-src</code> is the source; <code>tool/build-docs.mjs</code> writes <code>site/docs</code>.</td></tr>
+  <tr><td><code>site/</code>, <code>docs-src/</code></td><td>satellite.im and these docs. <code>docs-src</code> is the source; <code>tool/build-docs.mjs</code> writes <code>site/docs</code>.</td></tr>
   <tr><td><code>docs/</code></td><td>Maintainers' notes, one per large feature: the network (<code>network.md</code>), direct links, relays that talk and the browser (<code>OPEN_NETWORK.md</code>), forward secrecy (<code>FORWARD_SECRECY.md</code>), running a relay (<code>SELF_HOSTING.md</code>), the desktop link, friends, groups, the Marketplace.</td></tr>
   <tr><td><code>examples/plugins</code></td><td>Example plugins in the <a href="/docs/plugin-format/">ghost-plugin/1</a> format.</td></tr>
   <tr><td><code>test/</code>, <code>integration_test/</code></td><td>The app's tests, and the pictures its screen tests are held to (<code>test/shots</code>).</td></tr>
@@ -202,7 +202,7 @@
   <tr><td>Bluesky, Mastodon</td><td>Written (<code>bluesky.dart</code>, <code>mastodon.dart</code>), listed as coming soon and never started.</td></tr>
 </table>
 <p>The cookies an account helper signs in with come one of two ways. Pasted: a request copied from the browser's developer tools, read by <code>lib/inbox/cookie_paste.dart</code>. Or synced: <a href="/docs/browser-extension/">the browser extension</a> (<code>extension/</code>) reads them, seals them with a key only the account's devices have, and keeps them on the relay; each device reads them back and signs in (<code>CurlSync</code>, <code>lib/inbox/curl_sync.dart</code>).</p>
-<p><code>lib/inbox/human_check.dart</code> holds a first message from someone new on a chosen network until its sender answers a small question. Several networks are also cards in the Marketplace, sharing one switch with Settings (<code>lib/plugins/networks.dart</code>).</p>
+<p><code>lib/inbox/human_check.dart</code> holds a first message from someone new on a chosen network until its sender answers a small question. Several networks are also cards in Settings › Plugins › Discover, sharing one switch with Settings › Connections (<code>lib/plugins/networks.dart</code>).</p>
 <p>No chat from these networks goes through Uplink's relay. The sealed cookies are the one thing of theirs it keeps, and it can't read them. A browser has no helper programs, so the web client has none of these networks.</p>
 
 <h2 id="link">Paired computers</h2>

@@ -27,6 +27,7 @@ import 'package:pointycastle/export.dart' show Scrypt, ScryptParameters;
 
 import '../me/me.dart' show handleKey, numberFits, tidyNumber;
 import '../net/crypto.dart';
+import '../site.dart';
 
 /// What is sealed: which kind of place, its link, its name as the inviter saw it, and who invited.
 class WaitingInvite {
@@ -35,7 +36,7 @@ class WaitingInvite {
   /// 'space' or 'circle'.
   final String kind;
 
-  /// The gogho.st/join link, as the text had it.
+  /// The satellite.im/join link (gogho.st/join, made before the move), as the text had it.
   final String link;
   final String name;
 
@@ -63,7 +64,7 @@ class WaitingInvite {
     final kind = j['k'], link = j['l'], name = j['n'], by = j['by'];
     if ((kind != 'space' && kind != 'circle') || link is! String || name is! String || by is! String) return null;
     // Only the app's own links: what a sealed invite opens is a place in the app, never somewhere else.
-    if (!link.startsWith('https://gogho.st/join/#')) return null;
+    if (!RegExp('^https://$linkHostPattern/join/#').hasMatch(link)) return null;
     return WaitingInvite(kind: kind as String, link: link, name: name, by: by, at: at, signer: signer);
   }
 }

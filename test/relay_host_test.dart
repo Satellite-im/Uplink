@@ -23,7 +23,7 @@ import 'support/host_support.dart';
 import 'support/hub_pair.dart';
 
 /// A relay hosted from the app (lib/relay_host; docs/OPEN_NETWORK.md, section 5; Matt, 2026-11-22: "i'd like everyone to
-/// be able to host a relay from their client"): the same hub gogho.st runs, in the app, with a folder and a key of its
+/// be able to host a relay from their client"): the same hub satellite.im runs, in the app, with a folder and a key of its
 /// own and small limits; this app on it in memory, a device anywhere on it over Direct, a pass phrase where it is set;
 /// up while the app runs and stopped cleanly. The local network in two processes and the link to a public relay are
 /// test/relay_host_lan_test.dart's; the screens test/relay_host_settings_test.dart's.
@@ -49,25 +49,25 @@ void main() {
   group('its addresses', () {
     final relay = 'ab' * 16, node = 'cd' * 32;
     test('its own: its name, the device it runs on over Direct, and the public relay it stays linked to, as written both ways', () {
-      final a = GhostRelayAddress(relay: relay, node: node, via: 'wss://gogho.st/hub');
-      expect('$a', 'ghost-relay://$relay?n=$node&via=wss%3A%2F%2Fgogho.st%2Fhub');
+      final a = GhostRelayAddress(relay: relay, node: node, via: 'wss://satellite.im/hub');
+      expect('$a', 'ghost-relay://$relay?n=$node&via=wss%3A%2F%2Fsatellite.im%2Fhub');
       expect(GhostRelayAddress.parse('$a'), a);
       expect(GhostRelayAddress.parse('GHOST-RELAY://${relay.toUpperCase()}?n=$node'), GhostRelayAddress(relay: relay, node: node), reason: 'read in lower case');
-      expect('${GhostRelayAddress(relay: relay, via: 'wss://gogho.st/hub')}', 'ghost-relay://$relay?via=wss%3A%2F%2Fgogho.st%2Fhub', reason: 'what a home record names for its people (lib/net/home_record.dart hostedAddress)');
+      expect('${GhostRelayAddress(relay: relay, via: 'wss://satellite.im/hub')}', 'ghost-relay://$relay?via=wss%3A%2F%2Fsatellite.im%2Fhub', reason: 'what a home record names for its people (lib/net/home_record.dart hostedAddress)');
       // What isn't one is refused whole: someone else wrote it.
-      for (final bad in ['ghost-relay://${'ab' * 15}', 'ghost-relay://$relay?n=${'cd' * 31}', 'ghost-relay://$relay?via=https%3A%2F%2Fx', 'ghost-relay://$relay:80', 'ghost-relay://$relay/path', 'wss://gogho.st/hub', 'ghost-relay://u@$relay']) {
+      for (final bad in ['ghost-relay://${'ab' * 15}', 'ghost-relay://$relay?n=${'cd' * 31}', 'ghost-relay://$relay?via=https%3A%2F%2Fx', 'ghost-relay://$relay:80', 'ghost-relay://$relay/path', 'wss://satellite.im/hub', 'ghost-relay://u@$relay']) {
         expect(GhostRelayAddress.parse(bad), isNull, reason: bad);
       }
     });
 
     test('a sign-in to it is bound to the device it was dialled at over Direct, or for the app it runs in to its name', () {
-      expect(HubCarrier.hostOf('ghost-relay://$relay?n=$node&via=wss%3A%2F%2Fgogho.st%2Fhub'), node);
-      expect(HubCarrier.hostOf('ghost-relay://$relay?via=wss%3A%2F%2Fgogho.st%2Fhub'), relay);
+      expect(HubCarrier.hostOf('ghost-relay://$relay?n=$node&via=wss%3A%2F%2Fsatellite.im%2Fhub'), node);
+      expect(HubCarrier.hostOf('ghost-relay://$relay?via=wss%3A%2F%2Fsatellite.im%2Fhub'), relay);
       expect(HubCarrier.hostOf('ws://192.168.1.5:7787/hub'), '192.168.1.5:7787', reason: 'on the local network, as any relay\'s');
     });
 
     test('the link to open carries either address, and the relay picker takes the address, the link, or nothing that isn\'t one', () {
-      final own = 'ghost-relay://$relay?n=$node&via=wss%3A%2F%2Fgogho.st%2Fhub';
+      final own = 'ghost-relay://$relay?n=$node&via=wss%3A%2F%2Fsatellite.im%2Fhub';
       expect(relayLink(own), 'ghostmsg://relay?a=${Uri.encodeQueryComponent(own)}');
       expect(relayFromLink(relayLink(own)), own);
       expect(relayFromLink(relayLink('ws://192.168.1.5:7787/hub')), 'ws://192.168.1.5:7787/hub');
@@ -94,7 +94,7 @@ void main() {
       await b.up();
       expect(host.connections, 2);
       // The hub's hello: hosted from an app, and the relay it stays linked to, which a home record names it by.
-      expect([a.carrier.hosted, a.carrier.asksPass, a.carrier.relay?.id, a.carrier.relay?.via, a.carrier.relay?.url], [true, false, host.relayId, 'wss://gogho.st/hub', null]);
+      expect([a.carrier.hosted, a.carrier.asksPass, a.carrier.relay?.id, a.carrier.relay?.via, a.carrier.relay?.url], [true, false, host.relayId, 'wss://satellite.im/hub', null]);
       // Signed in bound to the relay's own name (v2), which only this relay takes.
       expect(host.hub!.signsV2(a.id), isTrue);
       final handed = await a.carrier.send(Peer(id: b.id), Uint8List.fromList([7, 7, 7]));
@@ -131,7 +131,7 @@ void main() {
   });
 
   group('the public relay it stays linked to', () {
-    test('gogho.st unless changed; changed, it starts again linked there, and its address names it; only a public relay\'s address is taken', () async {
+    test('satellite.im unless changed; changed, it starts again linked there, and its address names it; only a public relay\'s address is taken', () async {
       final k = Kept();
       final host = makeHost(k);
       addTearDown(host.shutdown);
@@ -404,7 +404,7 @@ void main() {
       await host.setOn(true);
       await w.until(() => host.directUrl != null, 'the relay never had an address over Direct');
       final address = GhostRelayAddress.parse(host.directUrl!)!;
-      expect([address.relay, address.node, address.via], [host.relayId, hostDevice.p2p.nodeId, 'wss://gogho.st/hub']);
+      expect([address.relay, address.node, address.via], [host.relayId, hostDevice.p2p.nodeId, 'wss://satellite.im/hub']);
       expect(hostDevice.node.calls['openToAll'], greaterThan(0));
       // Over Direct: the joiner's node opens a stream on channel 1 to the host's, which lets anyone in on it.
       final jo = HubCarrier(url: host.directUrl!, signer: KeysSigner(joiner.account.keys), retry: const Duration(hours: 1), now: w.clock.now, dial: (url) => dialOverDirect(joiner.p2p, GhostRelayAddress.parse(url)!));

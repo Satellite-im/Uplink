@@ -17,9 +17,10 @@ import '../kit/settings_type.dart';
 import '../sms.dart';
 import 'common.dart';
 import '../l10n/words.dart';
+import '../site.dart';
 
 /// Where to get the browser extension that signs these services in across every device automatically.
-const _extensionPage = 'https://gogho.st/docs/browser-extension/';
+const _extensionPage = '$siteUrl/docs/browser-extension/';
 
 /// The services the Uplink keys extension (messaging/extension) captures — the ones it's worth suggesting on this
 /// screen. Google Messages has its own guide; LinkedIn is no longer in the extension.

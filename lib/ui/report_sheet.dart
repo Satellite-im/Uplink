@@ -86,7 +86,7 @@ Future<String> sendReportLive(AbuseReport report) async {
 
 /// Whether a report can go from here: from anywhere but a page made for a relay other than Uplink's own.
 /// Reports go to Uplink's own review ([sendReportLive], MarketApi.live). A page reaches it only where its
-/// build names gogho.st's hub, as app.gogho.st's does: its policy names the review's address (tool/lib/web_site.mjs),
+/// build names satellite.im's hub, as app.satellite.im's does: its policy names the review's address (tool/lib/web_site.mjs),
 /// and the relay lets that page read the answer (relay/lib/relay.dart, GHOST_APP_ORIGIN). A page from another relay
 /// may speak to that relay alone, and its sheet says where to report from instead ([ReportForm]).
 bool reportsGoFromHere({bool? browser, String? hub}) => !(browser ?? Sms.browser) || marketIsOwn(hub ?? Net.instance.hubUrl);
@@ -217,8 +217,8 @@ class _ReportFormState extends State<ReportForm> {
             SettingRow(
               key: const ValueKey('report-not-here'),
               icon: AppIcon(Lucide.flag, size: 18),
-              label: 'Report from the app or app.gogho.st',
-              hint: Text('Reports go to the Uplink reviewer, which this page can\'t reach: it was made for ${host.isEmpty ? 'another server' : host}. Report ${_t.shown} from app.gogho.st, or from Uplink on your phone or computer.'),
+              label: 'Report from the app or satellite.im/app',
+              hint: Text('Reports go to the Uplink reviewer, which this page can\'t reach: it was made for ${host.isEmpty ? 'another server' : host}. Report ${_t.shown} from satellite.im/app, or from Uplink on your phone or computer.'),
             ),
           ]),
           if (_canBlock) ...[

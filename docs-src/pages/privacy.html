@@ -14,9 +14,11 @@
 <h2 id="server">What the server sees</h2>
 <ul>
   <li>Which installs talk to each other, and when, as any server passing messages would.</li>
+  <li>Your device's network address, as any server you connect to does, unless you <a href="#hide">hide it from the relay</a>.</li>
   <li>Your username, and your account backup sealed with your password (which it never sees).</li>
   <li>Your verified number, if you verify one, to text you codes. It's shown to nobody unless you choose.</li>
   <li>For a call it carries, the network addresses of the devices in it and how much they send, never what is said or shown.</li>
+  <li>What it passes on for you so others see its address and not yours: your <a href="#usage">usage</a> to PostHog, and with the Wallet plugin, the transfers and addresses the app looks up on a chain's public servers. It keeps no copy and no record of who asked.</li>
   <li>Never: what you write, your files, your recovery words or your password.</li>
 </ul>
 
@@ -25,10 +27,19 @@
 <ul>
   <li><b>Through the relay first.</b> Every call starts through Uplink's relay, which passes it along still sealed. The others in the call see your name and picture, not your device's network address (its IP address).</li>
   <li><b>Only a friend can ever learn your address.</b> If the relay can't connect you to a friend, and Direct is on (it is unless you switch it off), the call may go straight between your two devices. Then your friend's device learns your network address, as yours learns theirs. Anyone who isn't your friend, such as someone in a circle's voice space or an open space, always reaches you through the relay alone and never learns it.</li>
-  <li><b>Google's STUN servers.</b> To find a direct path, your device asks a public STUN server run by Google (stun.l.google.com) for its own public address. Google sees your address when that happens, and nothing about the call or who is in it. This is asked only on a call that may go direct, that is with a friend while Direct is on.</li>
-  <li><b>Never direct, if you prefer.</b> Switch Direct off under <ui>Settings › Routes</ui> on an Android phone or a computer, or <ui>Calls with friends</ui> under <ui>Settings › Voice and video</ui> on an iPhone or in a browser. Then every call goes through the relay alone, friends' too, and Google's servers aren't asked.</li>
+  <li><b>Finding a direct path.</b> To find one, your device asks the relay you use (its call server) for its own public address. Nobody else is asked: not Google, not any other public server. This happens only on a call that may go direct, that is with a friend while Direct is on.</li>
+  <li><b>Never direct, if you prefer.</b> Switch Direct off under <ui>Settings › Routes</ui> on an Android phone or a computer, or <ui>Calls with friends</ui> under <ui>Settings › Voice and video</ui> on an iPhone or in a browser. Then every call goes through the relay alone, friends' too.</li>
 </ul>
 <p>Using what you learn about someone in a call, such as their address, to find, track or attack them is against our <a href="/docs/terms/#no-abuse">terms</a>.</p>
+
+<h2 id="hide">Hiding your address from the relay</h2>
+<p>The relay sees your device's network address, as any server you connect to does. <ui>Hide it from your relay too</ui>, under <ui>Settings › Privacy › Mask my IP address</ui>, keeps it from the relay as well, in one of two ways:</p>
+<ul>
+  <li><b>Through another relay.</b> Your connection to your relay goes through a second relay first, which passes it on still sealed. The second relay sees your address and that you reached your relay, but never what you say or who you talk to. Your relay sees only the second relay's address. This is worth it when someone other than whoever runs your relay runs the second one. Only connections to relays go through it.</li>
+  <li><b>Through Tor.</b> Everything Uplink connects to goes through the Tor network, using Tor built into the app (Arti, the Tor Project's own Tor written in Rust). Each service gets separate routes through Tor, so no server learns where you are, and it gets past networks that block messengers. A relay with an onion address is reached there, so the connection never leaves Tor. It's slower to connect and uses more battery.</li>
+  <li><b>Nothing goes around it.</b> While a way is chosen but not working (Tor still finding its way in, or a relay that doesn't answer), nothing it would carry goes any other way: the app waits, and says so.</li>
+  <li><b>What it doesn't hide.</b> The sound and picture of calls still go through your relay's call server, which sees your address for a call it carries, because Tor can't carry live sound well. Direct is off while either way is on, so calls with friends go through the relay too. Telegram, Signal, WhatsApp and Matrix chats, and notifications, go as those networks and your device send them.</li>
+</ul>
 
 <h2 id="device">On your device</h2>
 <p>Spam filtering, sorting, translation, summaries, captions and transcripts all happen on your device. Your texts stay in your phone's own store. Plugins say on their pages what they can see.</p>
@@ -40,14 +51,14 @@
 <ul>
   <li>Never: what you write, your files, your contacts, phone numbers, or anyone else's name or username. A button or page named for a person, a circle or anything else of yours is sent as its kind only (a conversation, a circle), never by that name.</li>
   <li>What has not been sent yet waits on your device (the newest few hundred at most), so that nothing is lost while you are offline.</li>
-  <li>PostHog sees your device's address as it receives them, and is told not to work out where you are from it.</li>
+  <li>They go through the relay you use, which passes them on to PostHog with nothing of your device's, so PostHog sees the relay's address, never yours.</li>
   <li>Turn it off in Settings › Share usage. Nothing more is sent from then on, and what was waiting is deleted.</li>
 </ul>
 
 <h2 id="block">Blocking and archiving</h2>
 <ul>
   <li><b>Block</b> someone from a conversation's menu or their card; an Uplink person when you <a href="#reporting">report</a> them. <ui>Settings › Blocked</ui> lists everyone you've blocked, Telegram and Signal people too, and unblocks them.</li>
-  <li><b>Archive</b> a conversation by swiping it left. <ui>Settings › Archived</ui> (or Archive in the rail) has them; a new message brings one back.</li>
+  <li><b>Archive</b> a conversation by swiping it left. <ui>Settings › Archived</ui> has them, as does <b>Archived</b> at the end of Messages (<b>Archive</b> in a dock); a new message brings one back.</li>
 </ul>
 
 <h2 id="forward">Forward secrecy</h2>

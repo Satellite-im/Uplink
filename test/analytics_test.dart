@@ -27,7 +27,9 @@ void main() {
     sent.clear();
     refuse = null;
     Analytics.instance.sendWith = (url, body) async {
-      expect(url.toString(), endsWith('/batch/'));
+      // Through the relay in use, never to PostHog straight (relay/lib/usage_pass.dart; Matt, 2026-12-04: "Close the
+      // three leaks").
+      expect(url.toString(), 'https://satellite.im/usage');
       if (refuse != null) throw refuse!;
       sent.add((jsonDecode(body) as Map).cast<String, Object?>());
     };

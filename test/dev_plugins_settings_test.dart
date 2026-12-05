@@ -132,7 +132,7 @@ void main() {
     for (final k in ['dev-plugin-paste', 'dev-plugin-link', 'dev-plugin-docs']) {
       expect(_key(k), findsOneWidget, reason: k);
     }
-    expect(find.text('Shows Settings › API, Plugins in development below, and the Marketplace\'s In development.'), findsOneWidget);
+    expect(find.text('Shows Settings › API, Plugins in development below, and Settings › Plugins › In development.'), findsOneWidget);
     state.setFlag('dev_mode', false);
     await developer(tester);
     expect(_key('dev-plugins'), findsNothing, reason: 'Developer itself is hidden');

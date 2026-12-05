@@ -19,8 +19,8 @@ AppName=Uplink
 AppVersion={#AppVersion}
 AppVerName=Uplink {#AppVersion}
 AppPublisher=MattsSoftware
-AppPublisherURL=https://gogho.st
-AppSupportURL=https://gogho.st
+AppPublisherURL=https://satellite.im
+AppSupportURL=https://satellite.im
 ; The folder keeps the app's earlier name (it was Ghost Messaging until 0.12.50): an install is found there by its
 ; own update (lib/desktop/updates.dart), and a new one goes where an old one is.
 DefaultDirName={localappdata}\Programs\Ghost Messaging

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
@@ -77,6 +78,31 @@ void main() {
     expect(again.pushToTalk, isFalse, reason: 'push to talk is off unless switched on');
     again.setPushToTalk(true);
     expect((Keys.forTest()..start(app)).pushToTalk, isTrue);
+  });
+
+  // The command was the Marketplace's until 2026-12-04 (Matt: "remove shop and rename it to plugins and place it under
+  // settings"): the keys someone chose for it, or took it off, were kept under that name, and are Plugins' now.
+  testWidgets('keys kept for the Marketplace\'s command are Plugins\'; Cmd+5 given to another stays with it', (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    const five = KeyBinding(LogicalKeyboardKey.digit5, primary: true);
+    // Jump to a conversation put on Cmd+5, which took it from the Marketplace's command: as 0.13.14 kept it.
+    final app = AppState()..set('keys', jsonEncode({'marketplace': null, 'quickSwitch': five.toJson()}));
+    final keys = Keys.forTest()..start(app);
+    expect(keys.of(KeyCommand.plugins), isNull, reason: 'on no key, as it was left');
+    expect(keys.of(KeyCommand.quickSwitch), five);
+    expect(KeyCommand.values.where((c) => keys.of(c) == five), [KeyCommand.quickSwitch], reason: 'no two on Cmd+5');
+    expect(await press(tester, keys, LogicalKeyboardKey.digit5, held: [primary]), KeyCommand.quickSwitch);
+    // Moved to other keys: still on them; the next change writes them under Plugins' own name.
+    const f3 = KeyBinding(LogicalKeyboardKey.f3);
+    final moved = AppState()..set('keys', jsonEncode({'marketplace': f3.toJson()}));
+    final again = Keys.forTest()..start(moved);
+    expect(again.of(KeyCommand.plugins), f3);
+    expect(await press(tester, again, LogicalKeyboardKey.f3), KeyCommand.plugins);
+    again.set(KeyCommand.pushToTalk, const KeyBinding(LogicalKeyboardKey.f2));
+    final kept = jsonDecode(moved.choice('keys', '{}')) as Map;
+    expect(kept.containsKey('plugins'), isTrue);
+    expect(kept.containsKey('marketplace'), isFalse);
+    expect((Keys.forTest()..start(moved)).of(KeyCommand.plugins), f3);
   });
 
   test('keys are written as each computer writes them', () {

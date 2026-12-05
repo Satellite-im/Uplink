@@ -29,7 +29,7 @@ import 'circle_face.dart';
 /// The words an invite to [c] goes with, by a text or the share sheet.
 String circleInviteWords(Circle c) => 'Join my circle ${c.name} on Uplink: ${circleInviteLink(c)}';
 
-/// The link to share for [c]: its invite word's (gogho.st/c/…) where it has one, else its own long link.
+/// The link to share for [c]: its invite word's (satellite.im/c/…) where it has one, else its own long link.
 String circleInviteLink(Circle c) => c.inviteWord == null ? c.link : inviteWordLink(c.inviteWord!);
 
 /// Raises the invite drawer for [c] over everything: the one a space has (lib/ui/invite_people.dart), friends sent the

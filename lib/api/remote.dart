@@ -19,6 +19,7 @@ import '../net/net.dart';
 import 'api.dart';
 import 'seal.dart';
 import '../store_build.dart';
+import '../site.dart';
 
 /// The phone's end of the link: one connection to the relay, kept up and made again while the choice is on.
 class ApiRemote {
@@ -58,7 +59,7 @@ class ApiRemote {
   static String relayBase() {
     if (relayOverride != null) return relayOverride!;
     final hub = Net.instance.hubUrl;
-    return hub.endsWith('/hub') ? '${hub.substring(0, hub.length - 4)}/relay' : 'wss://gogho.st/relay';
+    return hub.endsWith('/hub') ? '${hub.substring(0, hub.length - 4)}/relay' : 'wss://$siteHost/relay';
   }
 
   /// Brings the link in line with the person's choices: closed where off, made again where the secret or the relay

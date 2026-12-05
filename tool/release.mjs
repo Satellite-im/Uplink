@@ -7,13 +7,13 @@
  *
  *   node tool/release.mjs [--version 0.4.0] [--no-deploy] [--keep-connection] [--again] [--no-p2p] [--no-web]
  *
- * Once the release is live, the web client is built and published at gogho.st/app with it (tool/release-web.mjs;
+ * Once the release is live, the web client is built and published at satellite.im/app with it (tool/release-web.mjs;
  * GMFB-30), so it follows the app's releases; --no-web leaves it as it is.
  *
  * Put in /opt/ghost-sms-release, which ghost-sms.com's Caddy block (tool/deploy-site.mjs --caddy) serves at:
  *
- *   https://gogho.st/apk.json             { version, versionCode, sha256, bytes, url, build }: what an installed app reads
- *   https://gogho.st/ghost-messaging.apk  the release, signed with the release key; the site's download
+ *   https://satellite.im/apk.json             { version, versionCode, sha256, bytes, url, build }: what an installed app reads
+ *   https://satellite.im/ghost-messaging.apk  the release, signed with the release key; the site's download
  *
  * RUN tool/deploy-site.mjs --caddy ONCE FIRST, so the domain has its block; a release before that is placed but
  * not served, and this says so.
@@ -43,7 +43,7 @@ import { requireGuards } from './lib/guards.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The site's address since 2026-11-15 (tool/deploy-site.mjs); /opt/ghost-sms-* keep their names on the box.
-const HOST_URL = 'https://gogho.st';
+const HOST_URL = 'https://satellite.im';
 const RELEASE = '/opt/ghost-sms-release';
 const BACKUPS = '/opt/ghost-sms-releases';
 const APK = 'ghost-messaging.apk';
@@ -298,14 +298,14 @@ $SUDO chmod 755 ${RELEASE}
 rm -rf ${STAGE}
 echo "ok placed in ${RELEASE}"`);
 
-// Is it served? gogho.st's block reads the folder it was put in. Where it answers otherwise, the block is shown:
+// Is it served? satellite.im's block reads the folder it was put in. Where it answers otherwise, the block is shown:
 // before tool/deploy-site.mjs --caddy has run once there is none, and the release waits in its folder.
 const res = await fetch(`${HOST_URL}/apk.json?t=${Date.now()}`, { cache: 'no-store' }).catch((e) => ({ ok: false, status: e.message }));
 const said = res.ok ? await res.json().catch(() => null) : null;
 if (said?.sha256 !== info.sha256) {
   say(`x ${HOST_URL}/apk.json answered ${res.status}, not this release. The release is in ${RELEASE} on the box.`);
-  say('  If gogho.st has no Caddy block yet: node tool/deploy-site.mjs --caddy. Its block, for a look:');
-  box.ssh(`grep -n -A25 '^gogho.st' /etc/caddy/Caddyfile || echo "(none)"`);
+  say('  If satellite.im has no Caddy block yet: node tool/deploy-site.mjs --caddy. Its block, for a look:');
+  box.ssh(`grep -n -A25 '^satellite.im' /etc/caddy/Caddyfile || echo "(none)"`);
   if (!keepConnection) box.close();
   process.exit(1);
 }
@@ -329,11 +329,11 @@ if (!process.argv.includes('--no-github')) {
   if (onGithub.status !== 0) say('x The release on GitHub was not made or filled; run node tool/release-github.mjs');
 }
 
-// The web client at gogho.st/app, built from this checkout and shipped with the site (tool/release-web.mjs; GMFB-30:
+// The web client at satellite.im/app, built from this checkout and shipped with the site (tool/release-web.mjs; GMFB-30:
 // it followed no release while it was deployed by hand). The release is live either way: a failure here is said, not
 // fatal. --no-web leaves it out.
 if (!args.includes('--no-web')) {
-  say('> The web client (gogho.st/app)');
+  say('> The web client (satellite.im/app)');
   const web = spawnSync('node', [join(ROOT, 'tool/release-web.mjs'), ...(keepConnection ? ['--keep-connection'] : [])], { cwd: ROOT, stdio: 'inherit' });
   if (web.status !== 0) say('x The web client was not published; run node tool/release-web.mjs');
 } else {

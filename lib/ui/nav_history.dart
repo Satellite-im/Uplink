@@ -12,7 +12,7 @@ import 'package:flutter/widgets.dart';
 class NavPlace {
   const NavPlace({required this.side, this.page, this.thread, this.showing, this.section, this.space});
 
-  /// The list's place: 'messages', 'archive', 'settings', 'marketplace', or a circle as `circle:<seed>`.
+  /// The list's place: 'messages', 'archive', 'settings', or a circle as `circle:<seed>`.
   final String side;
 
   /// The pane's page as it was opened, and what the frame was told of it (AppShellState.show); null: nothing open.

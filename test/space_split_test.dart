@@ -7,6 +7,7 @@ import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/net/crypto.dart' show NetKeys;
 import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent, KeysSigner;
+import 'package:ghost_messaging/ui/call_layouts.dart';
 import 'package:ghost_messaging/ui/circles/circle_screen.dart';
 import 'package:ghost_messaging/ui/composer_box.dart';
 import 'package:ghost_messaging/ui/hangout_screen.dart';
@@ -67,13 +68,15 @@ void _join(VoiceChannel c, {bool others = true, bool video = false}) {
   v.putLook(c.room, others ? const ['a', 'b'] : const []);
 }
 
-/// The circle open beside its list at [size], the Lounge in the pane.
-Future<AppShellState> _open(WidgetTester tester, Size size, {bool dark = false, String platform = 'desktop'}) async {
+/// The circle open beside its list at [size], the Lounge in the pane. [layout]: how this device chose a call's
+/// people to be laid out (lib/ui/call_layouts.dart); null, a device that never chose.
+Future<AppShellState> _open(WidgetTester tester, Size size, {bool dark = false, String platform = 'desktop', CallLayout? layout}) async {
   Circles.instance.join(_circle);
   _room();
   final sheet = await loadSheet(tester);
   final app = AppState();
   if (dark) app.setTheme('dark');
+  if (layout != null) app.set(CallLayout.pref, layout.name);
   await pumpScreen(tester, sheet, const AppShell(), app, size: size, platform: platform);
   final shell = AppShellState.live!;
   shell.openCircle(_circle);
@@ -222,53 +225,79 @@ void main() {
   });
 
   // Alone in the call, the default design in the split's top part: the waiting words are never cut by the buttons,
-  // and the four buttons (no Chat) are an evenly spaced group, not three and a gap and Leave at the far right.
-  for (final size in const [Size(1280, 800), Size(1024, 700), Size(1440, 900)]) {
-    final at = '${size.width.toInt()}x${size.height.toInt()}';
-    testWidgets('at $at alone, the waiting words clear the buttons and the buttons are evenly spaced', (tester) async {
-      await _open(tester, size);
-      _join(_lounge, others: false);
-      await settle(tester);
-      openSpaceCall(tester.element(find.byType(HangoutScreen)));
+  // and the four buttons (no Chat) are an evenly spaced group, not three and a gap and Leave at the far right. As a
+  // device that never chose how a call's people are laid out has it (lib/ui/call_layouts.dart: you and the words
+  // in the middle of the call's part), and as the list.
+  for (final layout in [CallLayout.fallback, CallLayout.list]) {
+    for (final size in const [Size(1280, 800), Size(1024, 700), Size(1440, 900)]) {
+      final at = '${size.width.toInt()}x${size.height.toInt()}';
+      testWidgets('at $at alone, the waiting words clear the buttons and the buttons are evenly spaced (the people as ${layout.name})', (tester) async {
+        final list = layout == CallLayout.list;
+        await _open(tester, size, layout: list ? layout : null);
+        _join(_lounge, others: false);
+        await settle(tester);
+        openSpaceCall(tester.element(find.byType(HangoutScreen)));
+        await settle(tester);
+        final call = tester.getRect(find.byKey(const ValueKey('space-split-call')));
+        final buttons = [for (final b in ['Video', 'Deafen', 'Mute', 'Leave']) tester.getRect(find.bySemanticsLabel(b).last)];
+        final top = buttons.map((r) => r.top).reduce((a, b) => a < b ? a : b);
+        for (final b in buttons) {
+          expect(call.contains(b.center), isTrue, reason: 'each button in the call\'s part');
+        }
+        final waiting = find.text('Waiting for others to join');
+        // The list says so where it has the room; the layouts that fit the room they are given, always here.
+        if (size.height >= 800 || !list) expect(waiting, findsOneWidget, reason: 'room to say so at $at');
+        if (waiting.evaluate().isNotEmpty) {
+          final w = tester.getRect(waiting);
+          expect(w.bottom, lessThanOrEqualTo(top), reason: 'the waiting words above the buttons, not under them');
+          expect(w.top, greaterThanOrEqualTo(call.top), reason: 'nor above the call\'s part');
+        }
+        // Nothing scrolled out of sight: the list is at its top and does not scroll at all alone, and the layouts
+        // have nothing that scrolls.
+        final scrolls = tester.stateList<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('space-split-call')), matching: find.byType(Scrollable))).toList();
+        expect(scrolls, list ? isNotEmpty : isEmpty, reason: layout.name);
+        for (final s in scrolls) {
+          expect(s.position.maxScrollExtent, 0, reason: 'alone, the people and the waiting words fit without scrolling');
+        }
+        if (!list) {
+          // You and the words are one block, in the call's part and clear of the buttons.
+          final alone = tester.getRect(find.byKey(const ValueKey('call-alone')));
+          expect(alone.top, greaterThanOrEqualTo(call.top - 0.5));
+          expect(alone.bottom, lessThanOrEqualTo(top + 0.5), reason: 'above the buttons');
+        }
+        final xs = [for (final b in buttons) b.center.dx];
+        final gaps = [for (var i = 1; i < xs.length; i++) xs[i] - xs[i - 1]];
+        for (final g in gaps) {
+          expect(g, closeTo(gaps.first, 1), reason: 'even gaps between the buttons: $gaps');
+        }
+        final mid = (xs.first + xs.last) / 2;
+        expect(mid, closeTo(call.center.dx, 2), reason: 'the group in the middle of the call');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('video tiles fit the top part (the people as ${layout.name})', (tester) async {
+      final list = layout == CallLayout.list;
+      await _open(tester, const Size(1280, 800), layout: list ? layout : null);
+      _join(_lounge, video: true);
       await settle(tester);
       final call = tester.getRect(find.byKey(const ValueKey('space-split-call')));
       final buttons = [for (final b in ['Video', 'Deafen', 'Mute', 'Leave']) tester.getRect(find.bySemanticsLabel(b).last)];
-      final top = buttons.map((r) => r.top).reduce((a, b) => a < b ? a : b);
-      for (final b in buttons) {
-        expect(call.contains(b.center), isTrue, reason: 'each button in the call\'s part');
+      for (final id in ['a', 'b']) {
+        final tile = tester.getRect(find.byKey(ValueKey(list ? 'tg-tile-$id' : 'call-tile-$id')));
+        expect(call.contains(tile.center), isTrue, reason: 'each tile in the call\'s part');
+        if (list) continue;
+        // All of a tile, and none of it under the call's buttons.
+        expect(tile.top, greaterThanOrEqualTo(call.top - 0.5), reason: id);
+        expect(tile.left, greaterThanOrEqualTo(call.left - 0.5), reason: id);
+        expect(tile.right, lessThanOrEqualTo(call.right + 0.5), reason: id);
+        for (final b in buttons) {
+          expect(tile.overlaps(b), isFalse, reason: '$id under a button');
+        }
       }
-      final waiting = find.text('Waiting for others to join');
-      if (size.height >= 800) expect(waiting, findsOneWidget, reason: 'room to say so at $at');
-      if (waiting.evaluate().isNotEmpty) {
-        final w = tester.getRect(waiting);
-        expect(w.bottom, lessThanOrEqualTo(top), reason: 'the waiting words above the buttons, not under them');
-        expect(w.top, greaterThanOrEqualTo(call.top), reason: 'nor above the call\'s part');
-      }
-      // Nothing scrolled out of sight: the list is at its top and does not scroll at all alone.
-      final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('space-split-call')), matching: find.byType(Scrollable)).first);
-      expect(list.position.maxScrollExtent, 0, reason: 'alone, the people and the waiting words fit without scrolling');
-      final xs = [for (final b in buttons) b.center.dx];
-      final gaps = [for (var i = 1; i < xs.length; i++) xs[i] - xs[i - 1]];
-      for (final g in gaps) {
-        expect(g, closeTo(gaps.first, 1), reason: 'even gaps between the buttons: $gaps');
-      }
-      final mid = (xs.first + xs.last) / 2;
-      expect(mid, closeTo(call.center.dx, 2), reason: 'the group in the middle of the call');
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('video tiles fit the top part', (tester) async {
-    await _open(tester, const Size(1280, 800));
-    _join(_lounge, video: true);
-    await settle(tester);
-    final call = tester.getRect(find.byKey(const ValueKey('space-split-call')));
-    for (final id in ['a', 'b']) {
-      final tile = tester.getRect(find.byKey(ValueKey('tg-tile-$id')));
-      expect(call.contains(tile.center), isTrue, reason: 'each tile in the call\'s part');
-    }
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets('on a phone the call is still the design\'s own page, with no split', (tester) async {
     await _open(tester, const Size(412, 892), platform: 'mobile');

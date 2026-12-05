@@ -7,10 +7,10 @@ import '../net/home_record.dart' show goodRelayHost;
 ///
 /// A link made while the app uses a relay other than Uplink's own ends with that relay's host after an `@`:
 ///
-///     https://gogho.st/join/#c.<seed>.<name>.<owner>@relay.example.com
-///     https://gogho.st/join/#<seed>.<name>.<owner>.text@relay.example.com:8443
+///     https://satellite.im/join/#c.<seed>.<name>.<owner>@relay.example.com
+///     https://satellite.im/join/#<seed>.<name>.<owner>.text@relay.example.com:8443
 ///
-/// Still after `#`, so no server is told it, and still under gogho.st's address, whose page reads it (site/join). A
+/// Still after `#`, so no server is told it, and still under satellite.im's address, whose page reads it (site/join). A
 /// link made on Uplink's relay names none, as every link did before, so an older build reads those as it
 /// always has; one that names a relay is no link at all to a build from before, which would only have joined an empty
 /// room with it.

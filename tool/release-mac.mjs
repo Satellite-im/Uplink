@@ -16,8 +16,8 @@
  *
  * WHAT AN INSTALLED COPY READS (lib/desktop/updates.dart, macos/Runner/UpdatesChannel.swift):
  *
- *   https://gogho.st/mac.json                 { version, versionCode, sha256, bytes, url, build, minimumSystemVersion }
- *   https://gogho.st/ghost-messaging-mac.zip  the signed app, zipped by ditto
+ *   https://satellite.im/mac.json                 { version, versionCode, sha256, bytes, url, build, minimumSystemVersion }
+ *   https://satellite.im/ghost-messaging-mac.zip  the signed app, zipped by ditto
  *
  * WHAT A PERSON DOWNLOADS from the site (Matt, 2026-11-19: "deploy it from a dmg"): ghost-messaging-mac.dmg, the
  * notarised app beside a shortcut to Applications, the disk image itself signed, notarised and stapled, so it opens
@@ -59,7 +59,7 @@ import { requireGuards } from './lib/guards.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The site's address since 2026-11-15 (tool/deploy-site.mjs); /opt/ghost-sms-* keep their names on the box.
-const HOST_URL = 'https://gogho.st';
+const HOST_URL = 'https://satellite.im';
 const RELEASE = '/opt/ghost-sms-release';
 const BACKUPS = '/opt/ghost-sms-releases';
 const ZIP = 'ghost-messaging-mac.zip';
@@ -478,7 +478,7 @@ $SUDO chmod 755 ${RELEASE}
 rm -rf ${STAGE}
 echo "ok placed in ${RELEASE}"`);
 
-// Is it served? gogho.st's block names the files it serves from that folder (tool/deploy-site.mjs).
+// Is it served? satellite.im's block names the files it serves from that folder (tool/deploy-site.mjs).
 // Asked a few times: twice (0.9.31, 0.9.32) the first ask, just after the upload, failed to reach the site at all
 // ("fetch failed") while the release was live and whole, and the step said it had failed.
 let res = { ok: false, status: 'not asked' };
@@ -491,7 +491,7 @@ for (let i = 0; i < 6 && said?.sha256 !== info.sha256; i++) {
 if (!keepConnection) box.close();
 if (said?.sha256 !== info.sha256) {
   say(`x ${HOST_URL}/${FEED} answered ${res.status}, not this release. The release is in ${RELEASE} on the box.`);
-  say(`  gogho.st's Caddy block should name /${FEED} and /${ZIP} (it has since 2026-11-14). If it no longer does: node tool/deploy-site.mjs --caddy`);
+  say(`  satellite.im's Caddy block (and gogho.st's) should name /${FEED} and /${ZIP} (it has since 2026-11-14). If it no longer does: node tool/deploy-site.mjs --caddy`);
   process.exit(1);
 }
 const head = await fetch(`${HOST_URL}/${ZIP}`, { method: 'HEAD' }).catch(() => ({ headers: { get: () => '?' } }));
@@ -501,7 +501,7 @@ if (dmg) {
   const served = d?.ok ? Number(d.headers.get('content-length')) : 0;
   say(served === dmg.bytes
     ? `ok live: ${HOST_URL}/${DMG}, served at ${served} bytes`
-    : `! ${HOST_URL}/${DMG} isn't served yet (${d?.status ?? 'no answer'}): it is in ${RELEASE}; gogho.st's Caddy block must name it (node tool/deploy-site.mjs --caddy).`);
+    : `! ${HOST_URL}/${DMG} isn't served yet (${d?.status ?? 'no answer'}): it is in ${RELEASE}; satellite.im's Caddy block must name it (node tool/deploy-site.mjs --caddy).`);
 }
 
 // The source, published as this release has it (tool/publish-source.mjs; Matt, 2026-11-15: "update the notes on claude

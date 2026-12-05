@@ -1,0 +1,290 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/net/net.dart';
+import 'package:ghost_messaging/net/tunnel/hop_bridge.dart';
+import 'package:ghost_messaging/net/tunnel/socks.dart';
+import 'package:ghost_messaging/net/tunnel/tunnel.dart';
+
+/// Hiding this device's address from the relay too (lib/net/tunnel; Matt, 2026-12-04: "also enable both the relay hop
+/// AND an option for Tor through Arti"): every connection the app makes asks the tunnel, which carries it through a
+/// SOCKS5 proxy on loopback (Tor's, or the hop's bridge) or lets it go as before, and never lets a host it carries go
+/// straight.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late ServerSocket echo;
+  final echoed = <String>[];
+
+  setUp(() async {
+    echoed.clear();
+    // What a connection finally reaches: says back what it hears, upper-cased.
+    echo = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    echo.listen((s) => s.listen((b) {
+          echoed.add(utf8.decode(b));
+          s.add(utf8.encode(utf8.decode(b).toUpperCase()));
+        }, onDone: () => s.close()));
+  });
+
+  tearDown(() async {
+    await Tunnel.instance.resetForTest();
+    Tunnel.torStarter = null;
+    Tunnel.relayHostForTest = null;
+    Tunnel.onChanged = null;
+    await echo.close();
+  });
+
+  /// A SOCKS5 proxy standing in for Tor's: what each connection asked for, each then carried to [to] ([echo]'s port
+  /// where not named).
+  Future<(ServerSocket, List<SocksAsk>)> standInProxy({int? to}) async {
+    final asked = <SocksAsk>[];
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((app) async {
+      final bytes = SocketBytes(app);
+      final ask = await readSocksAsk(app, bytes.take);
+      asked.add(ask);
+      final out = await Socket.connect(InternetAddress.loopbackIPv4, to ?? echo.port);
+      socksAnswer(app, 0);
+      bytes.subscription.onData(out.add);
+      out.listen(app.add, onDone: app.destroy);
+    });
+    return (server, asked);
+  }
+
+  Future<String> sayThrough(Socket s, String words) async {
+    final back = StreamIterator(s);
+    s.add(utf8.encode(words));
+    expect(await back.moveNext(), isTrue);
+    return utf8.decode(back.current);
+  }
+
+  group('SOCKS5', () {
+    test('a connection through a proxy names the host, never an address looked up here, and then carries bytes', () async {
+      final (proxy, asked) = await standInProxy();
+      addTearDown(proxy.close);
+      final s = await socksConnect(proxy.port, 'relay.example', 443, isolation: 'relay.example');
+      expect(await sayThrough(s, 'hello'), 'HELLO');
+      expect(asked.single, (host: 'relay.example', port: 443, user: 'relay.example'));
+      s.destroy();
+    });
+
+    test('a refusal is the proxy\'s reply, in words', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((app) async {
+        final bytes = SocketBytes(app);
+        await readSocksAsk(app, bytes.take);
+        socksAnswer(app, 4);
+      });
+      await expectLater(socksConnect(server.port, 'gone.example', 443), throwsA(isA<SocksError>().having((e) => e.code, 'code', 4)));
+    });
+  });
+
+  group('through Tor', () {
+    test('every host but this device\'s own goes through it, each service on circuits of its own', () async {
+      final (proxy, asked) = await standInProxy();
+      addTearDown(proxy.close);
+      Tunnel.torStarter = () async => (port: proxy.port, core: null);
+      Tunnel.relayHostForTest = () => 'gogho.st';
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      expect(await Tunnel.instance.choose(TunnelWay.tor), isNull);
+      expect(Tunnel.instance.on, isTrue);
+      expect(Tunnel.instance.carries('gogho.st'), isTrue);
+      expect(Tunnel.instance.carries('api.notion.com'), isTrue);
+      expect(Tunnel.instance.carries('127.0.0.1'), isFalse);
+      expect(Tunnel.instance.carries('192.168.1.20'), isFalse);
+      expect(Tunnel.instance.carries('printer.local'), isFalse);
+
+      final task = await Tunnel.instance.connect(Uri.parse('http://news.example/page'));
+      final s = await task.socket;
+      expect(await sayThrough(s, 'get'), 'GET');
+      expect(asked.single, (host: 'news.example', port: 80, user: 'news.example'));
+      s.destroy();
+    });
+
+    test('a relay that gave an onion address is reached there, its own name still spoken to', () async {
+      final (proxy, asked) = await standInProxy();
+      addTearDown(proxy.close);
+      Tunnel.torStarter = () async => (port: proxy.port, core: null);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      await Tunnel.instance.choose(TunnelWay.tor);
+      final onion = '${'b' * 56}.onion';
+      Tunnel.instance.learnOnion('relay.example', 'not-an-onion');
+      expect(Tunnel.instance.onionOf('relay.example'), isNull);
+      Tunnel.instance.learnOnion('relay.example', onion);
+      expect(Tunnel.instance.onionOf('RELAY.example'), onion);
+      final s = await (await Tunnel.instance.connect(Uri.parse('http://relay.example/hub'))).socket;
+      expect(await sayThrough(s, 'x'), 'X');
+      expect(asked.single.host, onion);
+      expect(asked.single.user, 'relay.example');
+      s.destroy();
+    });
+
+    test('an HttpClient and a WebSocket to a relay over https: TLS spoken to the relay itself, inside the tunnel', () async {
+      // A certificate for relay.test alone, from an authority made for this test and trusted by its client alone (the
+      // Mac's verifier takes no bare self-signed certificate).
+      final dir = await Directory.systemTemp.createTemp('tunnel_tls');
+      addTearDown(() => dir.delete(recursive: true));
+      final d = dir.path;
+      await File('$d/leaf.ext').writeAsString('basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:relay.test\n');
+      for (final args in [
+        ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=Tunnel test CA', '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign', '-keyout', '$d/ca.key', '-out', '$d/ca.pem'],
+        ['req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=relay.test', '-keyout', '$d/key.pem', '-out', '$d/leaf.csr'],
+        ['x509', '-req', '-in', '$d/leaf.csr', '-CA', '$d/ca.pem', '-CAkey', '$d/ca.key', '-CAcreateserial', '-days', '2', '-extfile', '$d/leaf.ext', '-out', '$d/cert.pem'],
+      ]) {
+        final made = await Process.run('openssl', args).catchError((Object _) => ProcessResult(0, 1, '', 'no openssl'));
+        if (made.exitCode != 0) {
+          markTestSkipped('openssl couldn\'t make a certificate: ${made.stderr}');
+          return;
+        }
+      }
+      final serverContext = SecurityContext()
+        ..useCertificateChain('$d/cert.pem')
+        ..usePrivateKey('$d/key.pem');
+      final relay = await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, serverContext);
+      addTearDown(() => relay.close(force: true));
+      relay.listen((r) async {
+        if (WebSocketTransformer.isUpgradeRequest(r)) {
+          final ws = await WebSocketTransformer.upgrade(r);
+          ws.listen((m) => ws.add('hub heard $m'));
+          return;
+        }
+        r.response.write('relay at ${r.requestedUri.host}');
+        await r.response.close();
+      });
+      final (proxy, asked) = await standInProxy(to: relay.port);
+      addTearDown(proxy.close);
+      Tunnel.torStarter = () async => (port: proxy.port, core: null);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      await Tunnel.instance.choose(TunnelWay.tor);
+
+      final trusted = SecurityContext(withTrustedRoots: false)..setTrustedCertificates('$d/ca.pem');
+      final client = HttpOverrides.runWithHttpOverrides(() => HttpClient(context: trusted), TunnelHttpOverrides());
+      addTearDown(() => client.close(force: true));
+      final res = await (await client.getUrl(Uri.parse('https://relay.test/'))).close();
+      expect(await utf8.decodeStream(res), 'relay at relay.test');
+
+      final hub = await WebSocket.connect('wss://relay.test/hub', customClient: client);
+      final heard = StreamIterator(hub);
+      hub.add('hello');
+      expect(await heard.moveNext(), isTrue);
+      expect(heard.current, 'hub heard hello');
+      await hub.close();
+
+      expect(asked.map((a) => (a.host, a.port)), everyElement(('relay.test', 443)), reason: 'the name goes to the proxy, never an address looked up here');
+      expect(asked, isNotEmpty);
+    });
+
+    test('Tor not started: nothing it would carry goes at all, never straight', () async {
+      Tunnel.torStarter = () async => throw StateError('Tor isn\'t in this build of Uplink.');
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      final problem = await Tunnel.instance.choose(TunnelWay.tor);
+      expect(problem, 'Tor isn\'t in this build of Uplink.');
+      expect(Tunnel.instance.on, isTrue);
+      expect(Tunnel.instance.ready, isFalse);
+      final own = await (await Tunnel.instance.connect(Uri.parse('http://127.0.0.1:${echo.port}/'))).socket;
+      own.destroy();
+      await expectLater(Tunnel.instance.connect(Uri.parse('https://gogho.st/hub')), throwsA(isA<SocketException>()));
+      expect(echoed, isEmpty);
+    });
+
+    test('Direct is off while it is on, as the person chose once it is off again', () async {
+      Tunnel.torStarter = () async => (port: 1, core: null);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      final before = Net.instance.directChosen;
+      await Tunnel.instance.choose(TunnelWay.tor);
+      expect(Net.instance.directChosen, isFalse);
+      expect(Net.instance.callDirectWith('friend', isFriend: (_) => true), isFalse);
+      await Tunnel.instance.choose(TunnelWay.off);
+      expect(Net.instance.directChosen, before);
+    });
+  });
+
+  group('through another relay', () {
+    late HttpServer hop;
+    final hopAsked = <String>[];
+
+    setUp(() async {
+      hopAsked.clear();
+      // A relay that carries hops (relay/lib/hop.dart), to relay.test alone, each carried to [echo].
+      hop = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      hop.listen((r) async {
+        if (!WebSocketTransformer.isUpgradeRequest(r)) {
+          r.response.headers.contentType = ContentType.json;
+          r.response.write(jsonEncode({'hop': true, 'to': ['relay.test']}));
+          return r.response.close();
+        }
+        final to = r.uri.queryParameters['to'] ?? '';
+        hopAsked.add(to);
+        if (to != 'relay.test') {
+          r.response.statusCode = 403;
+          return r.response.close();
+        }
+        final ws = await WebSocketTransformer.upgrade(r);
+        final out = await Socket.connect(InternetAddress.loopbackIPv4, echo.port);
+        ws.listen((m) => out.add(m as List<int>), onDone: out.destroy);
+        out.listen(ws.add, onDone: ws.close);
+      });
+    });
+
+    tearDown(() => hop.close(force: true));
+
+    test('the bridge carries a connection to the relay through the hop, byte for byte', () async {
+      final bridge = await HopBridge.open('127.0.0.1:${hop.port}', dial: Tunnel.directDial, plain: true);
+      addTearDown(bridge.close);
+      final s = await socksConnect(bridge.port, 'relay.test', 443);
+      expect(await sayThrough(s, 'sealed'), 'SEALED');
+      expect(hopAsked, ['relay.test']);
+      s.destroy();
+    });
+
+    test('a relay the hop doesn\'t go to is refused, and said why', () async {
+      final bridge = await HopBridge.open('127.0.0.1:${hop.port}', dial: Tunnel.directDial, plain: true);
+      addTearDown(bridge.close);
+      await expectLater(socksConnect(bridge.port, 'elsewhere.test', 443), throwsA(isA<SocksError>().having((e) => e.code, 'code', 2)));
+      expect(bridge.problem, 'That relay doesn\'t carry hops to yours.');
+      await expectLater(socksConnect(bridge.port, 'relay.test', 80), throwsA(isA<SocksError>()));
+    });
+
+    test('chosen: the hop is asked where it goes first, and carries the relay in use and only relays', () async {
+      Tunnel.relayHostForTest = () => 'relay.test';
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      expect(await Tunnel.instance.choose(TunnelWay.hop, hop: 'http://127.0.0.1:${hop.port}/'), isNull);
+      expect(Tunnel.instance.hop, '127.0.0.1:${hop.port}');
+      expect(Tunnel.instance.carries('relay.test'), isTrue);
+      expect(Tunnel.instance.carries('api.notion.com'), isFalse);
+      expect(Tunnel.instance.ready, isTrue);
+      // A hop carries TLS to a relay alone.
+      await expectLater(Tunnel.instance.connect(Uri.parse('http://relay.test/hub')), throwsA(isA<SocketException>()));
+    });
+
+    test('a hop that doesn\'t go to the relay in use, or the relay itself, isn\'t taken', () async {
+      Tunnel.relayHostForTest = () => 'gogho.st';
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      expect(await Tunnel.instance.choose(TunnelWay.hop, hop: '127.0.0.1:${hop.port}'), 'That relay doesn\'t carry hops to yours.');
+      expect(Tunnel.instance.on, isFalse);
+      expect(await Tunnel.instance.choose(TunnelWay.hop, hop: 'gogho.st'), 'That\'s the relay you already use. A hop has to be another one.');
+      expect(await Tunnel.instance.choose(TunnelWay.hop, hop: ''), 'Type a relay\'s address, like relay.example.com.');
+    });
+  });
+
+  test('a hop\'s address as typed, made plain', () {
+    expect(Tunnel.hopAddress('Relay.Example.com'), 'relay.example.com');
+    expect(Tunnel.hopAddress('https://relay.example.com/hub'), 'relay.example.com');
+    expect(Tunnel.hopAddress('wss://relay.example.com:8443/hub'), 'relay.example.com:8443');
+    expect(Tunnel.hopAddress('  '), isNull);
+    expect(Tunnel.hopAddress('bad host!'), isNull);
+  });
+
+  test('what is this device\'s own network', () {
+    for (final h in ['localhost', '127.0.0.1', '::1', '[::1]', '10.1.2.3', '172.20.0.1', '192.168.0.9', '100.64.0.1', 'fe80::1', 'fd00::1', 'mac.local']) {
+      expect(Tunnel.isLocal(h), isTrue, reason: h);
+    }
+    for (final h in ['gogho.st', '8.8.8.8', '172.32.0.1', '2001:4860::1']) {
+      expect(Tunnel.isLocal(h), isFalse, reason: h);
+    }
+  });
+}

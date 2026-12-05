@@ -145,6 +145,8 @@ class MainFlutterWindow: NSWindow, NSDraggingDestination {
       return nil
     }
 
+    // WebRTC's audio processing at 48 kHz, said before the plugins make it (VoiceFx.swift).
+    VoiceFx.fullBand()
     RegisterGeneratedPlugins(registry: flutterViewController)
     desk = DeskChannels(messenger: flutterViewController.engine.binaryMessenger)
     // The microphone's processing in calls (VoiceFx.swift).

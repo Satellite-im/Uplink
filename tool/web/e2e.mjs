@@ -43,7 +43,7 @@
  *      to her browser's downloads: the bytes she gets are the bytes Sam put up. Every request went to the relay
  *      (FilesApi over the page's fetch), every chunk sealed and opened by the browser's own AES-GCM.
  *   8. Settings call it a browser, with an About of its own and none of what a browser has nothing to set for; and
- *      the Marketplace is on no key (Ctrl+5), in no quick switcher and in no list of shortcuts.
+ *      Plugins are on no key (Ctrl+5), in no quick switcher, in no list of shortcuts and not in Settings.
  *   9. One signs in on a third, new browser with the username and password: the same person, the friend still there,
  *      and the conversation with him from before, handed over by her other browser (GMFB-53),
  *      both browsers in the account's devices as browsers, after the password. How long signing in took is said.
@@ -96,7 +96,7 @@ const webDir = resolve(option('web', join(root, 'build', 'web')));
 const shots = option('shots', null);
 const headed = args.includes('--headed');
 const engines = option('engine', 'both') === 'both' ? ['chromium', 'webkit'] : [option('engine', 'chromium')];
-// A build that names its hub (tool/build-web.mjs --hub ws://127.0.0.1:<port>/hub), as app.gogho.st's names gogho.st's:
+// A build that names its hub (tool/build-web.mjs --hub ws://127.0.0.1:<port>/hub), as app.satellite.im's names satellite.im's:
 // the hub is a relay of its own on that port, and the page comes from another, so the two are different addresses.
 const hubPort = option('hub-port', null);
 // The people's first steps only: signing up, a friend, a message each way.
@@ -623,7 +623,7 @@ async function run(engine) {
   const relay = await startRelay();
   const origin = `http://127.0.0.1:${relay.port}`;
   // The hub elsewhere, where the build names one: the page's relay then serves the page alone, and the hub's lets the
-  // page's address read what it answers the page's feedback (GHOST_APP_ORIGIN, as gogho.st's lets app.gogho.st).
+  // page's address read what it answers the page's feedback (GHOST_APP_ORIGIN, as satellite.im's lets app.satellite.im).
   const hub = hubPort ? await startRelay({ port: hubPort, web: false, env: { GHOST_APP_ORIGIN: origin } }) : null;
   // With calls, the browser's stand-in microphone and camera, asked for no permission and played without a press of
   // their own (the press that joined is the page's; a browser with no window has no one to press).
@@ -745,7 +745,7 @@ async function run(engine) {
       // The conversation's row in the list: Maya's name, the first place it is written.
       await s.press(maya.username);
       await s.sees('Friend · encrypted');
-      // No calls in a browser without them, and no microphone: neither is offered. Nor the Marketplace on the rail.
+      // No calls in a browser without them, and no microphone: neither is offered. Nor plugins, nor their Marketplace.
       await (calls ? s.lacks('Record a voice message', 'Marketplace') : s.lacks('Voice call', 'Video call', 'Record a voice message', 'Marketplace'));
       // With calls, a friend is rung from their conversation.
       if (calls) for (const offered of ['Voice call', 'Video call']) await s.sees(offered);
@@ -876,7 +876,7 @@ async function run(engine) {
       await s.press('Copy invite link');
       await s.sees('Invite link copied. Anyone with it can join Lighthouse.');
       link = await s.page.evaluate(() => window.__ghostCopied);
-      if (!/^https:\/\/gogho\.st\/join\/#c\.[0-9a-f]{64}/.test(link || '')) throw new Problem(`what Sam copied is no circle's link: ${link}`);
+      if (!/^https:\/\/satellite\.im\/join\/#c\.[0-9a-f]{64}/.test(link || '')) throw new Problem(`what Sam copied is no circle's link: ${link}`);
     });
     const inSpace = `Maya, in the circle's General, from ${engine}`, back = `Sam, back in General, from ${engine}`;
     await step('Maya joins it by the link and writes in its General space; Sam, who has it open, reads it', async () => {
@@ -1014,26 +1014,32 @@ async function run(engine) {
       await s.sees('What this browser keeps');
       await s.shot(`${engine}-Sam-13-about`);
     });
-    await step('the Marketplace is nowhere in a browser: not on its keys, in the quick switcher or in the shortcuts', async () => {
+    await step('plugins are nowhere in a browser: not on their key, in the quick switcher, in the shortcuts or in Settings', async () => {
       await s.press('Messages', { role: 'button' });
       await s.page.mouse.click(800, 600);
-      // Cmd or Ctrl and 5 opens the Marketplace on a phone or a computer (lib/keys.dart); in a page Ctrl is the key.
+      // Cmd or Ctrl and 5 opens Settings › Plugins on a phone or a computer (lib/keys.dart); in a page Ctrl is the key.
       await s.page.keyboard.press('Control+5');
       await s.page.waitForTimeout(1500);
-      await s.lacks('Marketplace', 'Discover', 'Installed');
-      // The quick switcher: the app's places, and no Marketplace among them.
+      // Settings didn't open at all (its rows aren't there), so the key reached nothing: a browser has no Plugins for it.
+      await s.lacks('Appearance');
+      await s.lacks('Plugins', 'Search plugins', 'Discover', 'Marketplace');
+      // The quick switcher: the app's places, and no Plugins among them.
       await s.page.keyboard.press('Control+k');
       await s.sees('Keyboard shortcuts', { within: 10000 });
       await s.sees('Archive');
-      await s.lacks('Marketplace');
+      await s.lacks('Plugins', 'Marketplace');
       await s.shot(`${engine}-Sam-14-switcher`);
       await s.page.keyboard.press('Escape');
       await s.page.waitForTimeout(500);
       await s.press('Settings', { role: 'button' });
+      // No Plugins row at the head of Settings' list, once the list is there: a browser has nowhere to keep a plugin
+      // (lib/web/app.dart).
+      await s.sees('Appearance');
+      await s.lacks('Plugins');
       await s.wheelTo('Emoji', 'Keyboard shortcuts');
       await s.press('Keyboard shortcuts');
       await s.sees('Start something new');
-      await (calls ? s.lacks('Marketplace') : s.lacks('Marketplace', 'Push to talk', 'Mute or unmute'));
+      await (calls ? s.lacks('Plugins', 'Marketplace') : s.lacks('Plugins', 'Marketplace', 'Push to talk', 'Mute or unmute'));
       await s.shot(`${engine}-Sam-15-shortcuts`);
     });
     await step('Maya brings her backup up to date from her browser, with her password: what a browser keeps can\'t do it by itself', async () => {

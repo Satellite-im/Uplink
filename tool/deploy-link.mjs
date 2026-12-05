@@ -9,9 +9,9 @@
  *   node tool/deploy-link.mjs --keep-connection  the same, and leaves the login open for the next script
  *   node tool/deploy-link.mjs --print            the script the box would run, and nothing sent
  *
- * Apps reach it at https://gogho.st:7843, which is what the relay's environment file is then given
+ * Apps reach it at https://satellite.im:7843, which is what the relay's environment file is then given
  * (GHOST_LINK_HELPERS, sent by tool/deploy-relay.mjs --env) for the hub to hand out. Neither DNS nor the web server
- * is touched: it keeps gogho.st's name, takes a TCP port of its own and does its own TLS there, and answers QUIC
+ * is touched: it keeps satellite.im's name, takes a TCP port of its own and does its own TLS there, and answers QUIC
  * address discovery on UDP 7842, where an app that is handed only the https address looks for it. 7843 because
  * nothing in iroh ties the two ports together, it is none of the ports the box's other services are known to hold
  * (and the box is asked before anything is changed), and it sits beside the one it belongs with.
@@ -24,7 +24,7 @@
  * every check has passed; then the swap and the restart come together.
  *   - takes the program on its input and holds it to the SHA-256 tool/build-link.sh wrote beside it;
  *   - checks, changing nothing: it runs on this box and is the version meant; its four ports are its own already or
- *     nobody's; Caddy holds a certificate for gogho.st whose key is its pair;
+ *     nobody's; Caddy holds a certificate for satellite.im whose key is its pair;
  *   - a user of its own with no shell and no home (ghost-link), its folders, and the certificate copied where that
  *     user can read it: again each day by a timer, with no restart, since the helper reads the files again itself
  *     once a day (Caddy renews about every two months);
@@ -32,7 +32,7 @@
  *     setting it will not take or a certificate it cannot read stops the deploy here, the old one still running;
  *   - opens TCP 7843 and UDP 7842 in ufw;
  *   - swaps program, settings and service in, restarts, and checks it is listening and answers /healthz with
- *     gogho.st's certificate. Then the same question is asked from this Mac.
+ *     satellite.im's certificate. Then the same question is asked from this Mac.
  *
  * It reaches the box through tool/lib/box.mjs (its login in ~/.config/uplink/release.env), as tool/deploy-relay.mjs does.
  */
@@ -44,7 +44,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DOMAIN = 'gogho.st';
+// satellite.im since 2026-12-04 (gogho.st before): the relay's GHOST_LINK_HELPERS must name the same host, since an
+// app holds the helper to its certificate's name. Run this, then change GHOST_LINK_HELPERS on the box, together.
+const DOMAIN = 'satellite.im';
 const VERSION = '1.5.0'; // tool/build-link.sh's, and the one this script's checks were read against
 const PORT = 7843; // TCP, https: where apps reach it
 const QUIC = 7842; // UDP: QUIC address discovery

@@ -5,8 +5,8 @@
 name = "ghost_p2p"
 version = "0.1.0"
 edition = "2024"
-# iroh 1.5 asks for 1.91; built and tested here with 1.94.1.
-rust-version = "1.91"
+# iroh 1.5 asks for 1.91, arti-client 0.49 for 1.92; built and tested here with 1.94.1.
+rust-version = "1.92"
 license = "AGPL-3.0-only"
 publish = false
 
@@ -19,7 +19,8 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 # No default features: no metrics, no port mapping on the router (UPnP, NAT-PMP, PCP), none of Apple's faster but
 # private datagram calls. tls-ring is the one thing an endpoint cannot be made without.
 iroh = { version = "=1.5.0", default-features = false, features = ["tls-ring"] }
-tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+# net and io-util: Tor's SOCKS proxy (src/tor.rs), a listener on loopback and the bytes it copies.
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 tokio-util = { version = "=0.7.20", default-features = false }
 n0-future = "=0.3.2"
 # Already in the tree by way of iroh, at these versions: this machine's network interfaces and their addresses (what a
@@ -27,6 +28,18 @@ n0-future = "=0.3.2"
 # let go.
 netdev = { version = "=0.47.0", default-features = false }
 zeroize = { version = "=1.9.2", default-features = false }
+# Tor (src/tor.rs): Arti, the Tor Project's Tor in Rust, behind a SOCKS proxy on loopback for the app's "Through Tor"
+# mode; nothing of it runs until ghost_tor_start. No default features, so no native-tls (OpenSSL, or the system's TLS):
+# rustls, with ring as its provider (installed in src/tor.rs: the one iroh already uses here). static-sqlite: Arti's
+# directory cache is SQLite, built into the library from its source (as ring's C is), so no system SQLite is asked for
+# on any platform. onion-service-client: `.onion` addresses. Not `compression`: that adds xz and zstd, two more C
+# libraries, for directory downloads a little smaller than deflate's, which Arti always has. tor-rtcompat (the same
+# release) is named only to make Arti's runtime from Tor's own tokio threads.
+arti-client = { version = "=0.49.0", default-features = false, features = ["tokio", "rustls", "onion-service-client", "static-sqlite"] }
+tor-rtcompat = { version = "=0.49.0", default-features = false, features = ["tokio", "rustls"] }
+# Already in the tree by way of iroh, at this version: named to install ring as the process's rustls provider before
+# Arti makes its TLS configuration (rustls will not choose one by itself where two could be compiled in).
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 # The two JNI calls src/ffi.rs makes to hand iroh's DNS the app's context; iroh's resolver brings this in already.
@@ -38,6 +51,9 @@ jni-sys = "=0.4.1"
 # that measure what an idle node costs. None of the three is in a build of the library.
 iroh = { version = "=1.5.0", default-features = false, features = ["tls-ring", "test-utils", "metrics"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "time", "macros", "net"] }
+# Mozilla's roots, already in the tree by way of iroh: the live Tor test's TLS request through the proxy checks the
+# server's certificate by them.
+webpki-roots = "=1.0.12"
 
 [profile.release]
 # Small before fast: the frames are a messenger's packets, and the cryptography is ring's own assembly either way.

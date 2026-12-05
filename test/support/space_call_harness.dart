@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -157,12 +156,16 @@ class SpaceHarness {
 
   /// Draws [page] at [size] in the app's theme, light or [dark], and keeps its picture as test/shots/[name]-light.png
   /// or -dark.png when run with --update-goldens (pictures are written, never compared: they hold the time). [dir]: the
-  /// folder beside test/ the picture goes in, for pictures not kept in the repo (`../build/...`).
-  Future<void> shoot(WidgetTester tester, Widget page, String name, {Size size = phone, bool dark = false, String dir = 'shots'}) async {
+  /// folder beside test/ the picture goes in, for pictures not kept in the repo (`../build/...`). [choices]: what the
+  /// person chose besides the theme, by its key (a look, a call's layout).
+  Future<void> shoot(WidgetTester tester, Widget page, String name, {Size size = phone, bool dark = false, String dir = 'shots', Map<String, String> choices = const {}}) async {
     tester.view.physicalSize = Size(size.width * 2, size.height * 2);
     tester.view.devicePixelRatio = 2.0;
     tester.view.padding = const FakeViewPadding(top: 48, bottom: 32);
     final state = AppState()..setTheme(dark ? 'dark' : 'light');
+    for (final c in choices.entries) {
+      state.set(c.key, c.value);
+    }
     await tester.pumpWidget(AppScope(
       state: state,
       child: WidgetsApp(

@@ -2,8 +2,9 @@
 /// icons like discord and slack does for the different spaces"): a column down the window's left on every page.
 /// Home at its head (the conversations), then each circle as its face, as Discord's servers and Slack's workspaces
 /// are, ringed in their own colour for the one open and dotted for one with something unread, and a way to start or join
-/// one; the app's own places at its foot, the pill's rings with their counts and their menus. lib/ui/shell.dart puts
-/// it at the window's left and answers it.
+/// one; the app's own places at its foot, the pill's rings with their counts and their menus, all but Archive (Matt,
+/// 2026-12-04: "remove archived from the navigation rail"), which is a row at the foot of Messages. lib/ui/shell.dart
+/// puts it at the window's left and answers it.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -17,7 +18,6 @@ import 'circles/circle_face.dart';
 import 'dialup/dialup.dart';
 import 'nav_bar.dart';
 import 'profile_bubble.dart';
-import '../l10n/words.dart' show Translated;
 
 /// The rail's column itself; what a press on any of it does is the shell's, handed in.
 class NavRail extends StatelessWidget {
@@ -71,9 +71,9 @@ class NavRail extends StatelessWidget {
     final t = context.tokens;
     final pad = MediaQuery.paddingOf(context);
     final gap = t.space(2);
-    // Each of the app's own places wears its word under it, so what a ring is can be read without pressing it (GMFB-131,
-    // tintin: "so each thing has it's label ... so users can see what they are clicking"); a circle is its face.
-    Widget said(Widget ring, NavItem item, {bool shown = false}) => _Captioned(id: item.id, word: item.short ?? item.label, shown: shown, child: ring);
+    // No word under a ring (Matt, 2026-12-04: "remove the labels under navigation rail items, instead show tooltips when
+    // hovered"; they had been there since GMFB-131): each ring's name is its tip, beside it (NavRing's HoverTip, as a
+    // circle's face and the profile bubble have theirs).
     final rule = Container(width: t.len('app-rail-ring') * 0.6, height: t.len('app-line'), margin: EdgeInsets.symmetric(vertical: gap), color: t.color('app-rule'));
     return Semantics(
       container: true,
@@ -85,7 +85,7 @@ class NavRail extends StatelessWidget {
         child: Padding(
           padding: EdgeInsetsDirectional.only(start: pad.left, top: pad.top + t.space(3), bottom: pad.bottom + t.space(3)),
           child: Column(children: [
-            said(NavRing(key: const ValueKey('rail-home'), item: home, shown: active == home.id, onPressed: () => onSelect(home.id)), home, shown: active == home.id),
+            NavRing(key: const ValueKey('rail-home'), item: home, shown: active == home.id, onPressed: () => onSelect(home.id)),
             rule,
             Expanded(
               child: ListView(
@@ -99,10 +99,7 @@ class NavRail extends StatelessWidget {
                       child: _CircleRing(key: ValueKey('rail-circle-${c.seed}'), circle: c, open: c.seed == openCircle, onPress: () => onCircle(c), onMenu: () => onCircleMenu(c)),
                     ),
                   Center(
-                    child: said(
-                      NavRing(key: const ValueKey('rail-add-circle'), item: _addCircle, shown: false, onPressed: onAddCircle),
-                      _addCircle,
-                    ),
+                    child: NavRing(key: const ValueKey('rail-add-circle'), item: _addCircle, shown: false, onPressed: onAddCircle),
                   ),
                 ],
               ),
@@ -110,9 +107,9 @@ class NavRail extends StatelessWidget {
             rule,
             Column(mainAxisSize: MainAxisSize.min, spacing: gap, children: [
               for (final item in items) ...[
-                if (item.id == 'settings' && onFeedback != null) said(NavRing(key: const ValueKey('share-feedback'), item: _feedback, shown: false, onPressed: onFeedback!), _feedback),
-                if (item.id == 'settings' && onProfile != null) _Captioned(id: 'profile', word: 'Profile', child: ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onProfile!)),
-                said(NavRing(key: ValueKey('rail-${item.id}'), item: item, shown: item.id == active, onPressed: () => onSelect(item.id)), item, shown: item.id == active),
+                if (item.id == 'settings' && onFeedback != null) NavRing(key: const ValueKey('share-feedback'), item: _feedback, shown: false, onPressed: onFeedback!),
+                if (item.id == 'settings' && onProfile != null) ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onProfile!),
+                NavRing(key: ValueKey('rail-${item.id}'), item: item, shown: item.id == active, onPressed: () => onSelect(item.id)),
               ],
             ]),
           ]),
@@ -124,33 +121,6 @@ class NavRail extends StatelessWidget {
 
 const _addCircle = NavItem(id: 'add-circle', icon: LucideMore.circlePlus, label: 'New or join a circle', short: 'New circle');
 const _feedback = NavItem(id: 'feedback', icon: LucideMore.messageSquareWarning, label: 'Share feedback', short: 'Feedback');
-
-/// A ring of the rail with its word under it, small and quiet, the ink where it is the place shown; made smaller to fit
-/// the rail's width rather than cut. Not read aloud: the ring is, by its whole name.
-class _Captioned extends StatelessWidget {
-  const _Captioned({required this.id, required this.word, required this.child, this.shown = false});
-  final String id, word;
-  final Widget child;
-  final bool shown;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      child,
-      SizedBox(height: t.space(1) / 2),
-      SizedBox(
-        width: NavRail.width(t) - t.space(1),
-        child: ExcludeSemantics(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(word.t, key: ValueKey('rail-word-$id'), maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: t.textAt(10.5, height: 1.2, weight: shown ? 'bold' : 'regular', color: t.color(shown ? 'app-ink' : 'app-ink-3'))),
-          ),
-        ),
-      ),
-    ]);
-  }
-}
 
 /// A circle in the rail: its face, ringed in its own colour (Matt, 2026-11-20: "the hover and click indicator on the
 /// rail is too similar to discords, tweak it a bit to make it our own"). Not Discord's bar at the rail's edge: a halo

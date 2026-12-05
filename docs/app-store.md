@@ -56,7 +56,7 @@ Each with the guideline it would fail. The Settings sections and built-in plugin
   the username, deletes the account and both its blobs from the relay (`acct-delete`, signed by the account's key),
   and wipes the device. It is on every iPhone and iPad build, not only the store's.
 - **Terms of use**, agreed to on the sign-up page ("By continuing you agree to ..."), with links to
-  gogho.st/docs/terms and gogho.st/docs/privacy (1.2). The page is docs-src/pages/terms.html.
+  satellite.im/docs/terms and satellite.im/docs/privacy (1.2). The page is docs-src/pages/terms.html.
 - **Block** in one step, not only after a report (1.2): on an Uplink person's card (with Unblock), in the settings of
   the conversation with a friend (and Unblock there once blocked), on a friend's menu in Contacts (held), and undone in
   Settings › Blocked. On every build.
@@ -81,7 +81,7 @@ Each with the guideline it would fail. The Settings sections and built-in plugin
 The app is **Uplink Messenger** (Apple ID 6842636103, SKU uplink-ios), made 2026-12-03 for the bundle id
 com.infamousvague.ghostmessaging, which was registered then with Push Notifications. "Uplink" was taken; the name
 under the icon stays Uplink (CFBundleDisplayName). Filled in from the listing below: the subtitle, the promotional
-text, the description, the keywords, the support URL (gogho.st/docs/) and marketing URL (gogho.st), the categories,
+text, the description, the keywords, the support URL (satellite.im/docs/) and marketing URL (satellite.im), the categories,
 and the screenshots: six for iPhone in the required 6.1"/6.3" slot (1206x2622, build/app-store-shots/iphone-6.3,
 scaled from the 6.9" originals; Apple scales them to every other iPhone) and three for iPad 13". Nothing has been added
 for review.

@@ -55,7 +55,7 @@ void main() {
     expect(packAppStoreBuild, isFalse);
     expect(Api.instance.method('plugins.devInstall')!.danger, isTrue);
     expect(Api.instance.method('plugins.devRemove')!.danger, isTrue);
-    expect(Api.instance.method('ui.openSettings')!.summary, 'Opens Settings, at one of its sections where given (messages, sounds, developer, api, ...). plugins and plugin-<id> open the Marketplace instead.');
+    expect(Api.instance.method('ui.openSettings')!.summary, 'Opens Settings, at one of its sections where given (messages, sounds, developer, api, plugins, ...). plugin-<id> opens Discover in Plugins at that plugin.');
   });
 
   test('devInstall with the file\'s JSON loads it, off, and says what it is', () async {

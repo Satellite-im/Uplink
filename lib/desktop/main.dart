@@ -71,6 +71,7 @@ import '../ui/account_screens.dart' show RestartScreen, SignInScreen;
 import '../ui/common.dart' show RightClick, push;
 import 'ui/link_offer.dart';
 import '../l10n/words.dart';
+import '../net/tunnel/tunnel.dart' show Tunnel, TunnelHttpOverrides;
 
 /// How long a window's size stands still before the theme is worked out for it. Null in a test that sizes a window
 /// and looks at once.
@@ -92,6 +93,9 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   WidgetsFlutterBinding.ensureInitialized();
   // A right click remembered, so the menu it asks for opens beside the pointer (GMFB-140).
   RightClick.watch();
+  // Every connection the app makes asks the tunnel first (lib/net/tunnel/tunnel.dart): through Tor or another relay
+  // where the person chose one, straight otherwise. Installed before anything connects; what was chosen is read below.
+  HttpOverrides.global = TunnelHttpOverrides();
   // The direct network's core, where this platform's builds carry it (the Mac's, Windows', Linux's; not an iPhone
   // paired as a computer): Direct is offered in Settings › Routes where this computer runs its own routes, and nothing
   // of the core is opened until it is switched on.
@@ -156,6 +160,9 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   final loaded = await Future.wait<Object?>([AccentSheets.load(), state.load()]);
   // The language chosen, loaded before the first page is drawn (lib/l10n/words.dart, GMFB-32).
   await Words.instance.follow(state);
+  // How the app's connections leave this device, where the person chose a way (Settings › Privacy): started before
+  // anything connects to the relay. Connections asked for before this wait for it.
+  await Tunnel.instance.useForApp(state, install: false);
   final accents = loaded[0]! as AccentSheets;
   final sheet = accents.base;
   installSettingsStyles(sheet);
@@ -173,7 +180,7 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   final logoLoop = LogoLoop.start(moving: !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations);
   // The app's own updates, looked for before anything else, as Discord does: a version found is brought down and
   // restarted into from the splash. Offline, or with nothing new, the app opens as it is and goes on looking every few
-  // hours. A Mac swaps in the Mac's zip; Windows runs the new installer from gogho.st, silently; Linux swaps in the
+  // hours. A Mac swaps in the Mac's zip; Windows runs the new installer from satellite.im, silently; Linux swaps in the
   // folder's new archive, or for the .deb says the command that installs it (GMFB-32).
   final macUpdates = updates && (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) ? MacUpdates.fromEnvironment(env, windows: PlatformInfo.isWindows, linux: PlatformInfo.isLinux) : null;
   if (macUpdates != null) await checkAtLaunch(macUpdates, step);

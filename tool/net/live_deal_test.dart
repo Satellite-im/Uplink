@@ -77,6 +77,6 @@ void main() {
     File(out).writeAsStringSync(link.url);
     // ignore: avoid_print
     print(link.url);
-    expect(link.url, matches(RegExp(r'^https://gogho\.st/d/#[0-9a-f]{32}\.[A-Za-z0-9_-]{43}@127\.0\.0\.1:\d+$')));
+    expect(link.url, matches(RegExp(r'^https://satellite\.im/d/#[0-9a-f]{32}\.[A-Za-z0-9_-]{43}@127\.0\.0\.1:\d+$')));
   });
 }

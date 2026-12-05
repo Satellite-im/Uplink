@@ -16,8 +16,8 @@ import 'package:ghost_messaging/voice/voice.dart';
 void main() {
   final seed = 'ab' * 32, owner = '02${'cd' * 32}';
   final name = base64Url.encode(utf8.encode('Book club')).replaceAll('=', '');
-  final circleLink = 'https://gogho.st/join/#c.$seed.$name.$owner';
-  final spaceLink = 'https://gogho.st/join/#$seed.$name.$owner.text';
+  final circleLink = 'https://satellite.im/join/#c.$seed.$name.$owner';
+  final spaceLink = 'https://satellite.im/join/#$seed.$name.$owner.text';
 
   tearDown(() => LinkRelay.here = null);
 
@@ -29,7 +29,7 @@ void main() {
       expect(LinkRelay.split('$circleLink$junk'), (link: '$circleLink$junk', relay: null), reason: junk);
     }
     // An address with a name and a password in it is not a link that names a relay: only what follows the #.
-    expect(LinkRelay.split('https://user@gogho.st/join/#c.$seed').relay, isNull);
+    expect(LinkRelay.split('https://user@satellite.im/join/#c.$seed').relay, isNull);
   });
 
   test('made on Uplink\'s relay, or with nothing said of the relay, a link is exactly as it always was', () {
@@ -74,11 +74,11 @@ void main() {
     expect(LinkRelay.elsewhere('$circleLink@relay.example.com', mine: 'relay.example.com'), isNull);
     expect(LinkRelay.elsewhere('$circleLink@www.relay.example.com', mine: 'relay.example.com', isHere: here), isNull, reason: 'the same relay under another of its names');
     expect(LinkRelay.elsewhere('$circleLink@other.example.org', mine: 'relay.example.com', isHere: here), 'other.example.org');
-    expect(LinkRelay.elsewhereWords('relay.example.com', mine: 'Uplink\'s relay (gogho.st)'),
-        'This circle is on the relay relay.example.com, and you use Uplink\'s relay (gogho.st). A circle and its spaces are on the relay they were made on: to join, use that relay first (Settings › Routes › Relay server).');
+    expect(LinkRelay.elsewhereWords('relay.example.com', mine: 'Uplink\'s relay (satellite.im)'),
+        'This circle is on the relay relay.example.com, and you use Uplink\'s relay (satellite.im). A circle and its spaces are on the relay they were made on: to join, use that relay first (Settings › Routes › Relay server).');
     expect(LinkRelay.elsewhereWords('relay.example.com', mine: 'x', space: true), startsWith('This space is on the relay relay.example.com'));
     // As the app asks, on Uplink's relay (no routes are set up under this test: the relay is ours).
     expect(circleLinkElsewhere(circleLink), isNull);
-    expect(circleLinkElsewhere('$circleLink@relay.example.com'), contains('is on the relay relay.example.com, and you use Uplink\'s relay (gogho.st)'));
+    expect(circleLinkElsewhere('$circleLink@relay.example.com'), contains('is on the relay relay.example.com, and you use Uplink\'s relay (satellite.im)'));
   });
 }

@@ -4,7 +4,7 @@ import 'api/methods.dart';
 import 'api/remote.dart';
 import 'api/server.dart';
 import 'dart:async';
-import 'dart:io' show File;
+import 'dart:io' show File, HttpOverrides;
 import 'platform_info.dart';
 import 'dart:ui' show FramePhase, PlatformDispatcher;
 
@@ -88,6 +88,7 @@ import 'ui/shell.dart';
 import 'ui/update_banner.dart';
 import 'l10n/words.dart';
 import 'store_build.dart';
+import 'net/tunnel/tunnel.dart' show Tunnel, TunnelHttpOverrides;
 
 /// What goes wrong on the screens' side goes in the app's own log (Settings › Developer; Matt, 2026-11-13: "a
 /// developer setting with copying errors and reporting"): what it was and where, never what a message said.
@@ -121,6 +122,9 @@ void _logErrors() {
 Future<void> main() async {
   // The app itself: someone with no username may be asked to pick one (lib/ui/username_prompt.dart).
   usernamePromptLive = true;
+  // Every connection the app makes asks the tunnel first (lib/net/tunnel/tunnel.dart): through Tor or another relay
+  // where the person chose one, straight otherwise. Installed before anything connects; what was chosen is read below.
+  HttpOverrides.global = TunnelHttpOverrides();
   // On a computer this is the companion to the phone's app (lib/desktop): the same screens, asking the phone.
   if (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) return desktopMain();
   WidgetsFlutterBinding.ensureInitialized();
@@ -178,6 +182,9 @@ Future<void> main() async {
   ]);
   // The language chosen, loaded before the first page is drawn (lib/l10n/words.dart, GMFB-32).
   await Words.instance.follow(state);
+  // How the app's connections leave this device, where the person chose a way (Settings › Privacy): started before
+  // anything connects to the relay. Connections asked for before this wait for it.
+  await Tunnel.instance.useForApp(state, install: false);
   final accents = loaded[0]! as AccentSheets;
   final sheet = accents.base;
   installSettingsStyles(sheet);

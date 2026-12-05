@@ -17,6 +17,7 @@ import '../../plugins/plugin.dart';
 import '../dialup/bevel.dart';
 import '../dialup/title_bar.dart';
 import 'plugin_art.dart';
+import '../../l10n/words.dart';
 
 /// The hues the band runs through, top start to bottom end (Ghost.md's Market band, by name rather than hex).
 const List<String> bandHues = ['indigo', 'purple', 'rose', 'orange'];
@@ -93,9 +94,9 @@ class PluginsBand extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.end,
                         children: [
-                          // The Marketplace's own band since plugins left Settings for it (Matt, 2026-11-20: "Move plugins out of
-                          // settings into a marketplace button on the navigation rail with a marketplace icon").
-                          Text('Marketplace', style: pageText(t, t.fontSize(compact ? 'xl' : (wide ? '3xl' : '2xl')), weight: 'bold', color: on)),
+                          // Plugins' band, its name with the section it heads (Matt, 2026-12-04: "remove shop and rename it to
+                          // plugins and place it under settings"); it was the Marketplace's from 2026-11-20.
+                          Text('Plugins'.t, style: pageText(t, t.fontSize(compact ? 'xl' : (wide ? '3xl' : '2xl')), weight: 'bold', color: on)),
                           if (!compact) ...[
                             SizedBox(height: t.space(1)),
                             Text(line, maxLines: 4, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize(wide ? 'md' : 'sm'), height: 1.35, color: on.withValues(alpha: 0.92))),
@@ -129,9 +130,9 @@ class PluginsBand extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // The Marketplace's window, its ring's own mark on its title bar (it was "Built-in extras" while every plugin
-          // was the app's own).
-          TitleBar(title: 'Marketplace', subtitle: compact ? count : null, leading: AppIcon(Lucide.store, size: 16, strokeWidth: 2.2, color: c.titlebarInk, wash: false)),
+          // Plugins' window, Settings' mark for it on its title bar (it was "Built-in extras" while every plugin was the
+          // app's own, then the Marketplace's with its ring's store).
+          TitleBar(title: 'Plugins'.t, subtitle: compact ? count : null, leading: AppIcon(Lucide.puzzle, size: 16, strokeWidth: 2.2, color: c.titlebarInk, wash: false)),
           Padding(
             padding: const EdgeInsets.all(10),
             child: Column(

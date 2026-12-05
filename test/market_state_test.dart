@@ -91,10 +91,10 @@ void main() {
     final good = await signRevocation(reviewer, plugin: 'bills', sha256: sha256Hex(packBytes(bills)), why: 'It copied texts it shouldn\'t have');
     final forged = await signRevocation(KeysSigner(NetKeys.generate()), plugin: 'bills', sha256: 'f' * 64, why: 'Nobody pinned signed this');
     // The market's own relay keeps it back; Uplink's says it.
-    relay.revokedOf['gogho.st'] = {'ok': true, 'v': 1, 'at': 0, 'revoked': [good.toJson(), forged.toJson()], 'retired': []};
+    relay.revokedOf['satellite.im'] = {'ok': true, 'v': 1, 'at': 0, 'revoked': [good.toJson(), forged.toJson()], 'retired': []};
     final m = market();
     await m.refresh(force: true);
-    expect(relay.paths, containsAll(['GET https://relay.test/market/revoked', 'GET https://gogho.st/market/revoked']));
+    expect(relay.paths, containsAll(['GET https://relay.test/market/revoked', 'GET https://satellite.im/market/revoked']));
     expect([for (final r in installed.revocations) r.why], ['It copied texts it shouldn\'t have'], reason: 'only what a pinned key signed is kept');
     expect(installed.storeOf('bills')!.problem, 'revoked');
     expect(PluginRegistry.instance.plugins.any((p) => p.id == 'xbills'), isFalse, reason: 'withdrawn, it is off');
@@ -324,7 +324,7 @@ void main() {
     await m.readMine();
     await m.readMine();
     await pumpEventQueue();
-    expect(told, ['Bills 1.0.0: changes asked for. See Marketplace › My submissions.']);
+    expect(told, ['Bills 1.0.0: changes asked for. See Settings › Plugins › My submissions.']);
     relay.answers['GET /market/mine'] = (status: 200, body: mine('approved', listing: 'listed'));
     await m.readMine();
     await pumpEventQueue();
@@ -395,11 +395,11 @@ void main() {
   });
 
   test('only https, but for a test\'s own server; the market beside the hub; our own relays known', () {
-    expect(marketUrlFor('wss://gogho.st/hub').toString(), 'https://gogho.st/market');
+    expect(marketUrlFor('wss://satellite.im/hub').toString(), 'https://satellite.im/market');
     expect(marketUrlFor('wss://ghost-sms.com/hub', ['catalog']).toString(), 'https://ghost-sms.com/market/catalog');
     expect(marketUrlFor('ws://127.0.0.1:8787/hub').toString(), 'http://127.0.0.1:8787/market');
     expect(() => marketUrlFor('ws://relay.example/hub'), throwsA(isA<MarketError>().having((e) => e.code, 'code', 'not_https')));
-    expect(marketIsOwn('wss://gogho.st/hub'), isTrue);
+    expect(marketIsOwn('wss://satellite.im/hub'), isTrue);
     expect(marketIsOwn('wss://ghost-sms.com/hub'), isTrue);
     expect(marketIsOwn('wss://relay.example/hub'), isFalse);
   });

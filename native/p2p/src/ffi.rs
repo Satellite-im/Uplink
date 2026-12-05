@@ -1,4 +1,6 @@
-//! The C interface: seven functions (include/ghost_p2p.h), and on Android one more for Kotlin.
+//! The C interface: seven functions (include/ghost_p2p.h), and on Android one more for Kotlin; and five for Tor
+//! (`ghost_tor_*`, src/tor.rs), which the Dart side looks up apart from the seven and the interface's number: a
+//! library without them offers no Tor, and is otherwise the same.
 //!
 //! A node is a number. Commands go in as bytes (`ghost_p2p_command`). Events come out as messages posted to the Dart
 //! port the node was made with, through the Dart VM's own `Dart_PostCObject` (which the Dart side hands over as
@@ -11,8 +13,9 @@
 
 use std::{
     collections::HashMap,
-    ffi::c_void,
+    ffi::{CStr, c_char, c_void},
     panic::{AssertUnwindSafe, catch_unwind},
+    path::Path,
     sync::{
         Arc, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -285,6 +288,76 @@ pub extern "C" fn ghost_p2p_finalize(token: *mut c_void) {
     ghost_p2p_drop(token as usize as u64);
 }
 
+/// Starts Tor, once for the process, and its SOCKS5 proxy on `127.0.0.1` at a port the system picks (src/tor.rs).
+/// Answers the port (1 to 65535) at once, before bootstrapping is done: a stream asked for meanwhile waits for it, two
+/// minutes at most. Or [`crate::tor::BAD_ARGUMENT`] (-1: a folder missing, or not UTF-8), [`crate::tor::NO_LISTENER`]
+/// (-2: the proxy could not listen) or [`crate::tor::NO_TOR`] (-3: Tor could not be set up, or a bug was caught;
+/// `ghost_tor_problem` says why). Called again while Tor runs: the same port, whatever folders it is given. Both
+/// folders are made where missing. Nothing of Tor runs, or is made, before this is called.
+///
+/// # Safety
+/// `state_dir` and `cache_dir` must each be null or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_tor_start(state_dir: *const c_char, cache_dir: *const c_char) -> i32 {
+    if state_dir.is_null() || cache_dir.is_null() {
+        return crate::tor::BAD_ARGUMENT;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: the caller's word that each is a NUL-terminated string; read here, never kept.
+        let (state_dir, cache_dir) = unsafe { (CStr::from_ptr(state_dir), CStr::from_ptr(cache_dir)) };
+        let (Ok(state_dir), Ok(cache_dir)) = (state_dir.to_str(), cache_dir.to_str()) else { return crate::tor::BAD_ARGUMENT };
+        if state_dir.is_empty() || cache_dir.is_empty() {
+            return crate::tor::BAD_ARGUMENT;
+        }
+        match crate::tor::start(Path::new(state_dir), Path::new(cache_dir)) {
+            Ok(port) => i32::from(port),
+            Err(code) => code,
+        }
+    }))
+    .unwrap_or(crate::tor::NO_TOR)
+}
+
+/// How Tor stands: 0 off, 1 starting (bootstrapping), 2 ready, 3 failed (bootstrapping gave up; a stream asked for,
+/// or `ghost_tor_start` again, has it try once more).
+#[unsafe(no_mangle)]
+pub extern "C" fn ghost_tor_state() -> i32 {
+    catch_unwind(crate::tor::state).unwrap_or(crate::tor::FAILED)
+}
+
+/// How far bootstrapping has come, 0 to 100; 100 only when ready, 0 while off.
+#[unsafe(no_mangle)]
+pub extern "C" fn ghost_tor_progress() -> i32 {
+    catch_unwind(crate::tor::progress).unwrap_or(0)
+}
+
+/// Writes the last problem (UTF-8, no NUL) into `buf`, `len` bytes at most, and answers its whole length in bytes (0:
+/// there is none). With `buf` null or `len` 0, writes nothing and answers the length. While Tor runs, the problem is
+/// what has it stuck while it bootstraps, or why it gave up, since it was last ready; while it is off, why it could
+/// not start, or the last run's.
+///
+/// # Safety
+/// `buf` must be null or writable for `len` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_tor_problem(buf: *mut u8, len: i32) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        let problem = crate::tor::problem();
+        if !buf.is_null() && len > 0 {
+            let n = problem.len().min(len as usize);
+            // SAFETY: the caller's word that `len` bytes are there to write, and `n` is no more.
+            unsafe { std::ptr::copy_nonoverlapping(problem.as_ptr(), buf, n) };
+        }
+        i32::try_from(problem.len()).unwrap_or(i32::MAX)
+    }))
+    .unwrap_or(0)
+}
+
+/// Stops Tor and its proxy, closing every stream through it, and lets its threads go (waiting two seconds at most for
+/// them to let go of Tor's folders). Nothing happens where Tor is off. `ghost_tor_start` may be called again after.
+#[unsafe(no_mangle)]
+pub extern "C" fn ghost_tor_stop() {
+    let _ = catch_unwind(crate::tor::stop);
+}
+
 /// Android: hands iroh's DNS the app's context, which it reads the phone's DNS servers through. P2pCore.kt calls it
 /// when the app first starts a node, not before: a person who never switches the direct route on runs nothing of this
 /// library. Without it no link helper's name can be looked up: this library asks no public DNS server in the system's
@@ -383,6 +456,26 @@ mod tests {
         start.extend_from_slice(&secret);
         start.push(0);
         assert_eq!(command(node, &start), OK);
+    }
+
+    /// Tor's entry points while Tor is off, as the Dart side may call them: what is wrong is answered, nothing is
+    /// started, and a stop does nothing. (Tor started is the live test's, in src/tor.rs.)
+    #[test]
+    fn tor_entry_points_while_off() {
+        let dir = c"/nonexistent-ghost-tor";
+        assert_eq!(unsafe { ghost_tor_start(std::ptr::null(), dir.as_ptr()) }, crate::tor::BAD_ARGUMENT);
+        assert_eq!(unsafe { ghost_tor_start(dir.as_ptr(), std::ptr::null()) }, crate::tor::BAD_ARGUMENT);
+        assert_eq!(unsafe { ghost_tor_start(c"".as_ptr(), dir.as_ptr()) }, crate::tor::BAD_ARGUMENT);
+        let not_utf8 = [0xffu8, 0xfe, 0];
+        assert_eq!(unsafe { ghost_tor_start(not_utf8.as_ptr().cast(), dir.as_ptr()) }, crate::tor::BAD_ARGUMENT);
+        assert_eq!(ghost_tor_state(), crate::tor::OFF);
+        assert_eq!(ghost_tor_progress(), 0);
+        ghost_tor_stop();
+        assert_eq!(ghost_tor_state(), crate::tor::OFF);
+        let length = unsafe { ghost_tor_problem(std::ptr::null_mut(), 0) };
+        let mut buf = vec![0u8; length as usize];
+        assert_eq!(unsafe { ghost_tor_problem(buf.as_mut_ptr(), length) }, length);
+        assert_eq!(String::from_utf8(buf).unwrap(), crate::tor::problem());
     }
 
     /// The layout the VM reads a message by: a kind of four bytes, then a union of forty, eight bytes in.

@@ -41,4 +41,10 @@ class CoreAudioFixture {
     final id = byUid(uid);
     return id != 0 && _uint(id, 'gone') == 1;
   }
+
+  /// Whether the system's own microphone (kAudioHardwarePropertyDefaultInputDevice) is running in any process.
+  static bool ownMicRunning() {
+    final id = _uint(1, 'dIn ') ?? 0;
+    return id != 0 && _uint(id, 'gone') == 1;
+  }
 }

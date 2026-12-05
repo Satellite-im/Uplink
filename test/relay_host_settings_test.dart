@@ -24,7 +24,7 @@ import 'support/host_support.dart';
 
 /// Settings › Routes › Host a relay on this device (lib/ui/relay_host_section.dart; lib/relay_host): off unless switched
 /// on, and said before it is (what the host sees, how long it runs, what the network sees and the firewall's question,
-/// and that gogho.st won't take its link yet); while it runs, how it stands, this app on it, its addresses, its pass
+/// and that satellite.im won't take its link yet); while it runs, how it stands, this app on it, its addresses, its pass
 /// phrase; and on the other side, the relay picker asking for a hosted relay's pass phrase and saying who sees what.
 
 void main() {
@@ -129,7 +129,7 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('switched on, it says first what the host sees, how long it runs, what the network sees, the firewall\'s question and that gogho.st won\'t take its link; then it runs', (tester) async {
+  testWidgets('switched on, it says first what the host sees, how long it runs, what the network sees, the firewall\'s question and that satellite.im won\'t take its link; then it runs', (tester) async {
     final state = AppState();
     await open(tester, state);
     final host = Net.instance.relayHost!;
@@ -137,7 +137,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final words = textOf(tester, const ValueKey('host-words'));
-    for (final said in [hostSeesWords, hostRunsWords(phone: false), lanSeenWords, firewallWords('macos', 7787), 'gogho.st doesn\'t take links from relays hosted from an app yet']) {
+    for (final said in [hostSeesWords, hostRunsWords(phone: false), lanSeenWords, firewallWords('macos', 7787), 'satellite.im doesn\'t take links from relays hosted from an app yet']) {
       expect(words, contains(said));
     }
     expect(host.on, isFalse, reason: 'nothing changes until the person says so');
@@ -211,7 +211,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final off = textOf(tester, const ValueKey('host-words'));
-    expect(off, contains('This app goes back to Uplink\'s relay (gogho.st) first.'));
+    expect(off, contains('This app goes back to Uplink\'s relay (satellite.im) first.'));
     expect(off, contains(keptWords));
     await tap(tester, find.text('Stop hosting'));
     await until(tester, () => host.state == HostState.off && Net.instance.hubUrl == Net.defaultHub, 'it never stopped, or this app never went back');

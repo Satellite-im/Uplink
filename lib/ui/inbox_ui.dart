@@ -427,18 +427,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
             child: Row(children: [
             SizedBox.square(
               dimension: t.lenOf('2.1rem'),
-              child: Stack(clipBehavior: Clip.none, children: [
-                Avatar(people: [Person(address: '${_n.id}:${widget.chatId}', name: chat?.title ?? _n.name, photo: chat?.avatar)], size: t.lenOf('2.1rem')),
-                PositionedDirectional(
-                  end: -3,
-                  bottom: -3,
-                  child: Container(
-                    padding: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: t.color('glacier-bg')),
-                    child: inboxMark(_n, size: 14, badge: true),
-                  ),
-                ),
-              ]),
+              child: Avatar(people: [Person(address: '${_n.id}:${widget.chatId}', name: chat?.title ?? _n.name, photo: chat?.avatar)], size: t.lenOf('2.1rem'), badge: inboxMark(_n, size: 14, badge: true)),
             ),
             SizedBox(width: t.space(2)),
             Expanded(
@@ -945,8 +934,9 @@ class _InboxBubble extends StatelessWidget {
       child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
         // The words as they came, dimmed, over a translated bubble.
         if (shown != null) OriginalCard(view: shown, maxWidth: maxWidth, mine: m.mine),
-        // Its reactions over the bubble's lower edge, as under a text (lib/ui/thread.dart).
-        _withReactions(context, m, onReactionsTap,
+        // Its reactions over the bubble's lower edge, as under a text (lib/ui/thread.dart); the bar a computer's mouse
+        // brings up by its top corner (lib/ui/message_hover_bar.dart).
+        MessageHoverAnchor(mine: m.mine, child: _withReactions(context, m, onReactionsTap,
         // A sticker alone, no words and nothing quoted, is drawn on its own: no bubble behind its see-through parts.
         isStickerAlone(m) ? Opacity(opacity: m.state == 'sending' ? 0.6 : 1, child: InboxMediaView(network: network, media: m.media.single, ink: m.mine ? mineInk : t.color('app-ink'))) :
         ConstrainedBox(
@@ -984,7 +974,7 @@ class _InboxBubble extends StatelessWidget {
               ]),
             ),
           ),
-        )),
+        ))),
         // And a card for each, while Link previews is on: the plugin's own, as under a text.
         ..._linkCards(context, m.text),
         // Changed since it was sent, said under it as under a text (lib/ui/thread.dart); a press shows the original.

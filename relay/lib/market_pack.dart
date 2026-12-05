@@ -185,7 +185,7 @@ final RegExp _space = RegExp(r'\s');
 const List<String> _localSuffixes = ['.local', '.lan', '.home', '.internal', '.localhost', '.arpa'];
 
 /// Uplink's own: their /join and /c/ addresses the app opens itself as Android App Links.
-const List<String> _ownHosts = ['gogho.st', 'ghost-sms.com'];
+const List<String> _ownHosts = ['satellite.im', 'gogho.st', 'ghost-sms.com'];
 
 /// Two or more labels of lower-case ASCII letters, digits and inner hyphens, no punycode (a look-alike's disguise), not
 /// an IP address (a home router's page), not a local name, not ours. Its last label is letters alone, as every real one
@@ -275,7 +275,7 @@ PngInfo? pngInfo(List<int> bytes) {
 }
 
 /// The only chunks a pack's icon or a screenshot may hold: no animation (acTL), no text (tEXt, iTXt, zTXt), no EXIF,
-/// no colour profile. Whatever is uploaded is served from gogho.st, the site's own origin.
+/// no colour profile. Whatever is uploaded is served from satellite.im, the site's own origin.
 const Set<String> pngChunksAllowed = {'IHDR', 'PLTE', 'tRNS', 'sRGB', 'gAMA', 'pHYs', 'IDAT', 'IEND'};
 
 final RegExp _chunkName = RegExp(r'^[A-Za-z]{4}$');

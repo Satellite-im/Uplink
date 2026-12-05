@@ -20,11 +20,12 @@ import '../plugins/pack/pack.dart' show InstalledPlugins, PackIssue, PackLimits,
 import '../web/http.dart' show pageHttp;
 import 'market_models.dart';
 import '../analytics/analytics.dart';
+import '../site.dart';
 
-/// Whether [hubUrl] is Uplink's own relay: its host is gogho.st or ghost-sms.com.
+/// Whether [hubUrl] is Uplink's own relay: its host is satellite.im, or gogho.st or ghost-sms.com from before.
 bool marketIsOwn(String hubUrl) {
   final host = Uri.tryParse(hubUrl.trim())?.host.toLowerCase() ?? '';
-  return host == 'gogho.st' || host == 'ghost-sms.com';
+  return isSiteHost(host);
 }
 
 const Set<String> _loopback = {'127.0.0.1', 'localhost', '::1', '[::1]'};

@@ -135,7 +135,7 @@ void main() {
       expect((back.seed, back.name, back.owner, back.kind), (files.seed, 'Drop box', owner, SpaceKind.files));
       final voice = VoiceChannel.fromLink(VoiceChannel(seed: 'e' * 64, name: 'Lounge').link)!;
       expect((voice.name, voice.owner, voice.kind), ('Lounge', '', SpaceKind.voice));
-      expect(VoiceChannel.fromLink('https://gogho.st/join/#c.${'e' * 64}.Q2lyY2xl'), isNull, reason: 'a circle\'s link is not a space\'s');
+      expect(VoiceChannel.fromLink('https://satellite.im/join/#c.${'e' * 64}.Q2lyY2xl'), isNull, reason: 'a circle\'s link is not a space\'s');
     });
 
     test('a texting space is never joined', () async {
@@ -206,7 +206,7 @@ void main() {
     test('a circle\'s link and invite give back the circle; its spaces are spaces owned by its owner', () async {
       final m = await _sign(CircleManifest(owner: ownerKey, version: 1, name: 'Night Owls', spaces: [CircleSpace.make('Lounge'), CircleSpace.make('Drop', kind: SpaceKind.files, order: 1, section: 'Stuff')]), owner);
       final c = Circle(seed: '1' * 64, owner: ownerKey, manifest: m, mine: true);
-      expect(c.link, startsWith('https://gogho.st/join/#c.${'1' * 64}.'));
+      expect(c.link, startsWith('https://satellite.im/join/#c.${'1' * 64}.'));
       final fromLink = Circle.fromLink(c.link)!;
       expect((fromLink.seed, fromLink.owner, fromLink.name, fromLink.manifest.version), (c.seed, ownerKey, 'Night Owls', 0));
       expect(Circle.fromLink('#${'1' * 64}.TmlnaHQ'), isNull, reason: 'a space\'s link is not a circle\'s');

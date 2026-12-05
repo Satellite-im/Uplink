@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The extension built into dist/chrome (or dist/firefox), ready to load unpacked:
 //
-//   node build.mjs                       chrome, for the live hub (wss://gogho.st/hub)
+//   node build.mjs                       chrome, for the live hub (wss://satellite.im/hub)
 //   node build.mjs chrome --hub=wss://127.0.0.1:8787/hub --out=.verify/ext   a local relay, for tests
 //
 // The hub is fixed at build time (`__GHOST_HUB__`, which ghost/relay.ts reads). Only wss, or a relay on this

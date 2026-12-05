@@ -23,7 +23,7 @@ import 'dart:io';
 ///   the page's: the page's own policy (the one in its `<meta>`, [policy]) as a header, with `frame-ancestors 'none'`,
 ///   which only a header can say; no frame of it in anyone's page; no file of it taken as another kind; nothing said
 ///   of where a link was followed from; no window or other site's page sharing its process or reading its files; and
-///   no camera, microphone, location or screen asked for. The same as app.gogho.st's (the app's
+///   no camera, microphone, location or screen asked for. The same as app.satellite.im's (the app's
 ///   tool/deploy-site.mjs), but for HSTS, which is the server in front of a relay's to say.
 ///
 /// GET and HEAD only. Nothing is written, logged or kept about who asked.
@@ -34,7 +34,7 @@ class WebApp {
   final Directory dir;
 
   /// Beside the page: answered with `Clear-Site-Data: "storage"` and nothing else (the app's lib/web/browser_web.dart asks
-  /// for it as it wipes; app.gogho.st's block in tool/deploy-site.mjs answers the same), and only to the page itself
+  /// for it as it wipes; app.satellite.im's block in tool/deploy-site.mjs answers the same), and only to the page itself
   /// ([clearAsker]).
   static const clearPath = 'clear-site-data';
 
@@ -74,7 +74,7 @@ class WebApp {
     }
   }
 
-  /// What every answer under `/app/` carries (the app's tool/deploy-site.mjs sends the same at app.gogho.st, with HSTS).
+  /// What every answer under `/app/` carries (the app's tool/deploy-site.mjs sends the same at app.satellite.im, with HSTS).
   Map<String, String> get headers => {
         'Content-Security-Policy': policy,
         'X-Frame-Options': 'DENY',

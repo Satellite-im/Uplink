@@ -67,13 +67,13 @@ String? circleLinkElsewhere(String link, {bool space = false}) {
 /// a share has them): the circle opened where it is held already, else its invite raised, as a friend's is, and the
 /// Circles tab shown where its card is. False where [text] holds no circle's link.
 bool openCircleLink(AppShellState shell, String text) {
-  // A blend's invite (gogho.st/join/#b.…): which of this device's circles to bring in is asked, wherever the link was
+  // A blend's invite (satellite.im/join/#b.…): which of this device's circles to bring in is asked, wherever the link was
   // opened from (Matt, 2026-11-29; lib/ui/circles/blend_invite.dart). It was taken for a circle's link that isn't
   // complete, and on a phone it went on to a browser, where the page said it wasn't a space.
   if (BlendInvite.isIn(text)) return openBlendInvite(shell.context, text);
   final link = Circles.linkIn(text);
   if (link == null) {
-    // A circle's invite word (gogho.st/c/bookclub; lib/circles/invite_word.dart): the relay is asked for the link it is.
+    // A circle's invite word (satellite.im/c/bookclub; lib/circles/invite_word.dart): the relay is asked for the link it is.
     final word = inviteWordIn(text);
     if (word == null) return false;
     unawaited(_openWord(shell, word));
@@ -102,7 +102,7 @@ Future<void> _openWord(AppShellState shell, String word) async {
   try {
     link = await InviteWords().resolve(word);
   } catch (e) {
-    if (shell.mounted) toast(shell.context, 'Couldn\'t look up gogho.st/c/$word: ${e is InviteRelayError ? e.message : e}', tone: GlacierToastTone.danger);
+    if (shell.mounted) toast(shell.context, 'Couldn\'t look up satellite.im/c/$word: ${e is InviteRelayError ? e.message : e}', tone: GlacierToastTone.danger);
     return;
   }
   if (!shell.mounted) return;

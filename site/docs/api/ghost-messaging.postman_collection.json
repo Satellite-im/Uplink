@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Uplink",
-    "description": "The app's API and the relay server's HTTP routes. Made by tool/build-docs.mjs from the app's own method registry and docs-src/api/relay-routes.mjs; the reference is at https://gogho.st/docs/developer/api/. The hub and pairing channels are WebSockets and are documented at https://gogho.st/docs/developer/hub/.",
+    "description": "The app's API and the relay server's HTTP routes. Made by tool/build-docs.mjs from the app's own method registry and docs-src/api/relay-routes.mjs; the reference is at https://satellite.im/docs/developer/api/. The hub and pairing channels are WebSockets and are documented at https://satellite.im/docs/developer/hub/.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -17,7 +17,7 @@
     },
     {
       "key": "relay",
-      "value": "https://gogho.st",
+      "value": "https://satellite.im",
       "description": "The relay server."
     },
     {
@@ -54,7 +54,7 @@
   "item": [
     {
       "name": "App API",
-      "description": "Version 1. POST {{app}}/api/<method> with the parameters as a JSON object and the token. https://gogho.st/docs/developer/app-api/",
+      "description": "Version 1. POST {{app}}/api/<method> with the parameters as a JSON object and the token. https://satellite.im/docs/developer/app-api/",
       "auth": {
         "type": "bearer",
         "bearer": [
@@ -1546,7 +1546,7 @@
                     "ui.openSettings"
                   ]
                 },
-                "description": "Opens Settings, at one of its sections where given (messages, sounds, developer, api, ...). plugins and plugin-<id> open the Marketplace instead.\n\nParameters:\n- `section` (string): A section's id.\n\nAnswers: `null`"
+                "description": "Opens Settings, at one of its sections where given (messages, sounds, developer, api, plugins, ...). plugin-<id> opens Discover in Plugins at that plugin.\n\nParameters:\n- `section` (string): A section's id.\n\nAnswers: `null`"
               }
             },
             {
@@ -1587,7 +1587,7 @@
     },
     {
       "name": "Relay server API",
-      "description": "Plain HTTP on the relay server. https://gogho.st/docs/developer/relay-api/",
+      "description": "Plain HTTP on the relay server. https://satellite.im/docs/developer/relay-api/",
       "auth": {
         "type": "noauth"
       },

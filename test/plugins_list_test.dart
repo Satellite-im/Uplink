@@ -86,7 +86,7 @@ void main() {
     expect(find.byType(ConversationRow), findsNothing);
     expect(tester.getCenter(find.text('4411')).dy, lessThan(tester.getCenter(find.text('5522')).dy));
     expect(find.text('Tickets wait here.'), findsOneWidget);
-    expect(find.textContaining('Archived ('), findsNothing, reason: 'the way to Archived is the main list\'s');
+    expect(find.byKey(const ValueKey('archived-row')), findsNothing, reason: 'the way to Archived is the main list\'s');
 
     // A tap is the row's own: it copies, and says so. The button at its end does the same.
     await tester.tap(find.text('4411'));
@@ -413,9 +413,9 @@ void main() {
     expect(find.text('Paged tickets'), findsOneWidget);
     expect(find.byType(GlacierSwitch), findsOneWidget);
     expect(find.text('Mark tickets as read'), findsNothing);
-    // Its settings are on its page in the Marketplace now (lib/ui/plugins_page; Matt, 2026-11-17: "their own dedicated
-    // plugins page"; 2026-11-20: "Move plugins out of settings into a marketplace button on the navigation rail").
-    expect(find.textContaining('settings are on its page in the Marketplace'), findsOneWidget);
+    // Its settings are on its page in Plugins (lib/ui/plugins_page; Matt, 2026-11-17: "their own dedicated plugins
+    // page"), which is Settings › Plugins (2026-12-04: "remove shop and rename it to plugins and place it under settings").
+    expect(find.textContaining('settings are on its page in Plugins'), findsOneWidget);
 
     // Switched off from the top of its own page: its settings go, its switch stays to turn it back on, and its row
     // says Off.

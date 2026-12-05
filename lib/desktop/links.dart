@@ -19,6 +19,7 @@ import '../ui/circles/circle_invite_card.dart' show openCircleLink;
 import '../ui/common.dart' show toast;
 import '../ui/relay_host_section.dart' show askToUseRelay;
 import '../ui/shell.dart';
+import '../site.dart';
 
 /// Hears the links the system hands the app, and opens the circle each names.
 class DeskLinks {
@@ -30,11 +31,11 @@ class DeskLinks {
   /// The app's own scheme, as the invite page writes it.
   static const scheme = 'ghostmsg://join/';
 
-  /// The link in [url] as the app knows a circle's: `ghostmsg://join/#c.…` is `https://gogho.st/join/#c.…`.
+  /// The link in [url] as the app knows a circle's: `ghostmsg://join/#c.…` is `https://satellite.im/join/#c.…`.
   static String normalise(String url) {
     final u = url.trim();
-    if (u.toLowerCase().startsWith(scheme)) return 'https://gogho.st/join/${u.substring(scheme.length)}';
-    if (u.toLowerCase().startsWith('ghostmsg://join')) return 'https://gogho.st/join/${u.substring('ghostmsg://join'.length)}';
+    if (u.toLowerCase().startsWith(scheme)) return '$siteUrl/join/${u.substring(scheme.length)}';
+    if (u.toLowerCase().startsWith('ghostmsg://join')) return '$siteUrl/join/${u.substring('ghostmsg://join'.length)}';
     return u;
   }
 

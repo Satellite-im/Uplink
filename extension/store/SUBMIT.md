@@ -13,7 +13,7 @@ fee). Everything in this folder is ready to upload.
 - `promo-src/` + `render.mjs` — the sources; `node store/render.mjs` re-renders the PNGs.
 
 **Upload package:** `messaging/site/ghost-messaging-keys.zip` — the current hosted build (v0.1.2,
-built against `wss://gogho.st/hub`), files at the zip root, which is what the store expects. To make a
+built against `wss://satellite.im/hub`), files at the zip root, which is what the store expects. To make a
 fresh one: `cd messaging/extension && npm run build && (cd dist/chrome && zip -r -X ../../ghost-keys-upload.zip .)`.
 
 ## Steps (yours — needs the account)
@@ -26,7 +26,7 @@ fresh one: `cd messaging/extension && npm run build && (cd dist/chrome && zip -r
    the icon, screenshot and promo tile from `promo/`.
 4. **Privacy practices tab:** paste the single-purpose statement and the three permission
    justifications; tick the three data-use declarations; set the privacy-policy URL
-   (`https://gogho.st/docs/privacy/`). This tab is what the review hinges on — `cookies` + host
+   (`https://satellite.im/docs/privacy/`). This tab is what the review hinges on — `cookies` + host
    permissions always draw a closer look, so the justifications are written to answer it head-on.
 5. **Distribution:** Public (or Unlisted if you'd rather hand out the link while it's in alpha).
 6. **Submit for review.** First reviews commonly take a few days up to ~a week for an extension that

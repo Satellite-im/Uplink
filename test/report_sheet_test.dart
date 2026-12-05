@@ -133,12 +133,12 @@ void main() {
   });
 
   // Second review of the web client: a report goes to Uplink's own review, which a page reaches only where it
-  // was made for gogho.st's hub (app.gogho.st: its policy names the address, the relay lets it read the answer). A page
+  // was made for satellite.im's hub (app.satellite.im: its policy names the address, the relay lets it read the answer). A page
   // made for another relay says where to report from instead, and still offers Block.
   test('a report goes from anywhere but a page made for a relay not Uplink\'s', () {
     expect(reportsGoFromHere(browser: false, hub: 'wss://relay.example.com/hub'), isTrue);
     expect(reportsGoFromHere(browser: false, hub: Net.defaultHub), isTrue);
-    expect(reportsGoFromHere(browser: true, hub: 'wss://gogho.st/hub'), isTrue);
+    expect(reportsGoFromHere(browser: true, hub: 'wss://satellite.im/hub'), isTrue);
     expect(reportsGoFromHere(browser: true, hub: 'wss://ghost-sms.com/hub'), isTrue);
     expect(reportsGoFromHere(browser: true, hub: 'wss://relay.example.com/hub'), isFalse);
     expect(reportsGoFromHere(browser: true, hub: 'ws://127.0.0.1:18990/hub'), isFalse);
@@ -156,7 +156,7 @@ void main() {
     final sent = <AbuseReport>[], blocked = <String>[];
     await h.shoot(tester, ReportForm(target: _target, send: (r) async => (sent..add(r)).isEmpty ? '' : 'x', block: (t) async => blocked.add(t.id)), 'report-not-here');
     expect(find.byKey(const ValueKey('report-not-here')), findsOneWidget);
-    expect(find.textContaining('which this page can\'t reach: it was made for relay.example.com. Report @pest from app.gogho.st, or from Uplink on your phone or computer.'), findsOneWidget);
+    expect(find.textContaining('which this page can\'t reach: it was made for relay.example.com. Report @pest from satellite.im/app, or from Uplink on your phone or computer.'), findsOneWidget);
     expect(find.byKey(const ValueKey('report-send')), findsNothing);
     await _press(tester, 'report-block-only');
     await tester.pump();
@@ -164,7 +164,7 @@ void main() {
     expect(sent, isEmpty);
     await tester.pump(const Duration(seconds: 6));
 
-    // Made for gogho.st's hub (app.gogho.st): the form, as everywhere else.
+    // Made for satellite.im's hub (app.satellite.im): the form, as everywhere else.
     Net.homeHub = Net.defaultHub;
     await h.shoot(tester, ReportForm(key: const ValueKey('own'), target: _target, send: (r) async => 'x'), 'report-from-app-gogho-st');
     expect(find.byKey(const ValueKey('report-not-here')), findsNothing);

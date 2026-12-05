@@ -136,12 +136,12 @@ void main() {
     await Net.instance.setRoute('p2p', true);
     final p2p = Net.instance.p2p!;
     expect(await _until(() => p2p.nodeState == P2pState.up && p2p.nodeWhere?.helper != null, 'the node up on the link helper', most: const Duration(seconds: 30)), isTrue);
-    _say('switched on: asked for a node $made times, the node ${p2p.nodeState.name}, on our helper ${p2p.nodeWhere?.helper == 'https://gogho.st:7843'}, ${p2p.nodeWhere?.addresses.length} addresses of its own, UDP sockets ${await _udpSockets()}');
+    _say('switched on: asked for a node $made times, the node ${p2p.nodeState.name}, on our helper ${p2p.nodeWhere?.helper == 'https://satellite.im:7843'}, ${p2p.nodeWhere?.addresses.length} addresses of its own, UDP sockets ${await _udpSockets()}');
     expect(await _until(() => p2p.devicesOf(b.id).isNotEmpty, 'the phone\'s card', most: const Duration(minutes: 8)), isTrue);
 
     // C asks both for their cards, says it is up and where (a card of its own), and says its card.
     final cCard = await DeviceCard.make(KeysSigner(c), device: 'c0' * 16, nodeId: 'c1' * 32, now: DateTime.now());
-    final where = {'r': 'https://gogho.st:7843', 'a': ['203.0.113.7:4433'], 't': DateTime.now().millisecondsSinceEpoch};
+    final where = {'r': 'https://satellite.im:7843', 'a': ['203.0.113.7:4433'], 't': DateTime.now().millisecondsSinceEpoch};
     for (final to in [me.id, b.id]) {
       for (final body in [
         {'t': 'card?', 'h': <String>[]},

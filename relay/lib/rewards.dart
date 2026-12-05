@@ -17,7 +17,7 @@ import 'sha256.dart';
 /// its key, federation.dart) and that id. Saying so is how a keeper shows the relay is theirs: only whoever runs it
 /// can make it say it.
 ///
-/// **On the relay that keeps Stardust (gogho.st): the rewards ([Rewards]).**
+/// **On the relay that keeps Stardust (satellite.im): the rewards ([Rewards]).**
 ///
 /// - **Claimed** by its keeper, from the app: `POST /rewards/claim` `{hub}`, signed by their own hub key as feedback
 ///   is ([Files.signedWords]'s words, under `ghost-files v1`). The relay at that hub's address is asked `GET /reward`,

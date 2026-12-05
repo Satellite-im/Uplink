@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent;
+import 'package:ghost_messaging/ui/call_layouts.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostSpinner;
 import 'package:ghost_messaging/ui/connecting_banner.dart';
 import 'package:ghost_messaging/ui/hangout_screen.dart' show SpaceSplit;
@@ -283,10 +284,13 @@ void main() {
         ..joining = null;
     });
 
-    Future<void> draw(WidgetTester tester, Widget child, {Size size = const Size(412, 600), bool dark = false, String platform = 'mobile'}) async {
+    /// [layout]: how a call's people are laid out (lib/ui/call_layouts.dart); as a device that never chose has it
+    /// where none is given.
+    Future<void> draw(WidgetTester tester, Widget child, {Size size = const Size(412, 600), bool dark = false, String platform = 'mobile', CallLayout? layout}) async {
       final sheet = await loadSheet(tester);
       final app = AppState();
       if (dark) app.setTheme('dark');
+      if (layout != null) app.set(CallLayout.pref, layout.name);
       await pumpScreen(tester, sheet, ColoredBox(color: const Color(0x00000000), child: child), app, size: size, platform: platform);
     }
 
@@ -353,66 +357,84 @@ void main() {
     });
 
     // A space's call is drawn by its own page (lib/ui/space_designs): the line is over it, under its header, and the
-    // page's own words follow, so nothing on it says the call is connected or that nobody else is here.
-    testWidgets('is over a space\'s call page, whose own words wait with it', (tester) async {
-      coming(step: JoinStep.microphone, seen: const ['a']);
-      await draw(tester, const SpaceCallPage(inline: true), size: const Size(412, 892));
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const ValueKey('call-connecting')), findsOneWidget);
-      expect(find.descendant(of: find.byType(ConnectingPill), matching: find.textContaining('Starting the microphone', findRichText: true)), findsOneWidget);
-      // What says so keeps its room and is not drawn (onceThrough): nothing that can be seen or pressed says it.
-      for (final said in ['Waiting for others', 'Just you']) {
-        expect(find.textContaining(said).hitTestable(), findsNothing, reason: '"$said" while it is still connecting');
-      }
-      expect(find.text('Connecting…'), findsOneWidget, reason: 'under the space\'s name, where "Just you" goes');
-      // The one already in the call is in bones until they are really there.
-      expect(find.byKey(const ValueKey('tg-coming')), findsOneWidget);
-      expect(find.bySemanticsLabel('1 person in the call'), findsOneWidget);
-      // The line is part of the page, above its people: it covers nothing, and they move down for it.
-      final pill = tester.getRect(find.byType(ConnectingPill));
-      expect(pill.bottom, lessThanOrEqualTo(tester.getRect(find.text('Invite to space')).top), reason: 'above the people, not over them');
-      expect(pill.top, greaterThanOrEqualTo(tester.getRect(find.text('Lounge')).bottom), reason: 'under the header');
-      await _shot('space-call-connecting-phone');
-      // Through: the page is as it was before there was such a line.
-      await tester.runAsync(joined);
-      media.micLive.value = true;
-      await tester.pump();
-      await tester.pump(CallWaitBuilder.said + const Duration(milliseconds: 100));
-      await settle(tester);
-      expect(find.byType(ConnectingPill), findsNothing);
-      expect(find.byKey(const ValueKey('tg-coming')), findsNothing);
-      expect(find.text('Waiting for others to join').hitTestable(), findsOneWidget);
-      expect(find.text('Just you'), findsOneWidget);
-    });
+    // page's own words follow, so nothing on it says the call is connected or that nobody else is here. However its
+    // people are laid out (lib/ui/call_layouts.dart): as a device that never chose has them, and as the list.
+    for (final layout in [CallLayout.fallback, CallLayout.list]) {
+      final rows = layout == CallLayout.list;
+      // Those the relay server says are in the call, in bones: the list's are one group, a layout's a place each.
+      Finder bones() => rows ? find.byKey(const ValueKey('tg-coming')) : find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('call-coming-'));
+      // The first of the people, which the line is above: the list's first row, or this device's own place.
+      Finder people() => rows ? find.text('Invite to space') : find.byKey(const ValueKey('call-tile-me'));
 
-    // On a computer the call is the top of the space's pane, its chat under it (SpaceSplit): the line is over the
-    // call's part, and the people already in the call are bones in its list.
-    testWidgets('is over the call in a computer\'s pane, with the chat under it left alone', (tester) async {
-      coming(step: JoinStep.room, seen: const ['a', 'b', 'c']);
-      await draw(
-        tester,
-        Builder(
-          builder: (context) => ColoredBox(
-            color: context.tokens.color('glacier-bg'),
-            child: SpaceSplit(
-              call: const SpaceCallPage(inline: true, chatBelow: true),
-              chat: const Stack(children: [
-                Positioned.fill(child: SkeletonChat(label: 'Connecting to Lounge', faces: true)),
-                Positioned(left: 16, right: 16, top: 12, child: Center(heightFactor: 1, child: ConnectingPill(title: 'Connecting to Lounge…', detail: 'Reaching the relay server'))),
-              ]),
+      testWidgets('is over a space\'s call page, whose own words wait with it (the people as ${layout.name})', (tester) async {
+        coming(step: JoinStep.microphone, seen: const ['a']);
+        await draw(tester, const SpaceCallPage(inline: true), size: const Size(412, 892), layout: layout);
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('call-connecting')), findsOneWidget);
+        expect(find.descendant(of: find.byType(ConnectingPill), matching: find.textContaining('Starting the microphone', findRichText: true)), findsOneWidget);
+        // What says so keeps its room and is not drawn (onceThrough): nothing that can be seen or pressed says it.
+        for (final said in ['Waiting for others', 'Just you']) {
+          expect(find.textContaining(said).hitTestable(), findsNothing, reason: '"$said" while it is still connecting');
+        }
+        expect(find.text('Connecting…'), findsOneWidget, reason: 'under the space\'s name, where "Just you" goes');
+        // The one already in the call is in bones until they are really there.
+        expect(bones(), findsOneWidget);
+        expect(find.bySemanticsLabel('1 person in the call'), findsOneWidget);
+        // The line is part of the page, above its people: it covers nothing, and they move down for it.
+        final pill = tester.getRect(find.byType(ConnectingPill));
+        expect(pill.bottom, lessThanOrEqualTo(tester.getRect(people()).top), reason: 'above the people, not over them');
+        expect(pill.top, greaterThanOrEqualTo(tester.getRect(find.text('Lounge')).bottom), reason: 'under the header');
+        await _shot(rows ? 'space-call-connecting-phone-list' : 'space-call-connecting-phone');
+        // Through: the page is as it was before there was such a line.
+        await tester.runAsync(joined);
+        media.micLive.value = true;
+        await tester.pump();
+        await tester.pump(CallWaitBuilder.said + const Duration(milliseconds: 100));
+        await settle(tester);
+        expect(find.byType(ConnectingPill), findsNothing);
+        expect(bones(), findsNothing);
+        expect(find.text('Waiting for others to join').hitTestable(), findsOneWidget);
+        expect(find.text('Just you'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      // On a computer the call is the top of the space's pane, its chat under it (SpaceSplit): the line is over the
+      // call's part, and the people already in the call are bones among its people.
+      testWidgets('is over the call in a computer\'s pane, with the chat under it left alone (the people as ${layout.name})', (tester) async {
+        coming(step: JoinStep.room, seen: const ['a', 'b', 'c']);
+        await draw(
+          tester,
+          Builder(
+            builder: (context) => ColoredBox(
+              color: context.tokens.color('glacier-bg'),
+              child: SpaceSplit(
+                call: const SpaceCallPage(inline: true, chatBelow: true),
+                chat: const Stack(children: [
+                  Positioned.fill(child: SkeletonChat(label: 'Connecting to Lounge', faces: true)),
+                  Positioned(left: 16, right: 16, top: 12, child: Center(heightFactor: 1, child: ConnectingPill(title: 'Connecting to Lounge…', detail: 'Reaching the relay server'))),
+                ]),
+              ),
             ),
           ),
-        ),
-        size: const Size(760, 760),
-        platform: 'desktop',
-      );
-      expect(tester.takeException(), isNull);
-      final pill = tester.getRect(find.descendant(of: find.byType(ConnectingBanner), matching: find.byType(ConnectingPill)));
-      expect(pill.bottom, lessThanOrEqualTo(tester.getRect(find.text('Invite to space')).top), reason: 'above the people, in the call\'s part of the pane');
-      expect(find.byKey(const ValueKey('tg-coming')), findsOneWidget);
-      expect(find.bySemanticsLabel('3 people in the call'), findsOneWidget);
-      await _shot('split-connecting-desktop');
-    });
+          size: const Size(760, 760),
+          platform: 'desktop',
+          layout: layout,
+        );
+        expect(tester.takeException(), isNull);
+        final pill = tester.getRect(find.descendant(of: find.byType(ConnectingBanner), matching: find.byType(ConnectingPill)));
+        expect(pill.bottom, lessThanOrEqualTo(tester.getRect(people()).top), reason: 'above the people, in the call\'s part of the pane');
+        // The three already there: the list's bones are one group that says how many, a layout's a place for each.
+        expect(bones(), rows ? findsOneWidget : findsNWidgets(3));
+        expect(find.bySemanticsLabel(rows ? '3 people in the call' : '1 person in the call'), rows ? findsOneWidget : findsNWidgets(3));
+        // The call's part holds them: none of it is under the chat.
+        final call = tester.getRect(find.byType(SpaceCallPage));
+        for (final e in bones().evaluate()) {
+          final at = tester.getRect(find.byElementPredicate((x) => identical(x, e)));
+          expect(call.contains(at.topLeft) && call.contains(at.bottomRight - const Offset(0.01, 0.01)), isTrue, reason: '$at in $call');
+        }
+        await _shot(rows ? 'split-connecting-desktop-list' : 'split-connecting-desktop');
+      });
+    }
 
     testWidgets('the sidebar\'s banner says the call is connecting where its clock goes', (tester) async {
       coming(step: JoinStep.microphone);

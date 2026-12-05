@@ -13,20 +13,20 @@ releasable at every step. **Status** lines say what is built; everything else is
 | Part | Where | Status (2026-11-23) |
 | --- | --- | --- |
 | Seams: a hub link and a hub socket that are not a WebSocket | `lib/net/hub_link.dart`, `relay/lib/hub.dart` | built, in 0.12.13 |
-| A link helper (iroh's relay server) for direct links | `tool/build-link.sh`, `tool/deploy-link.mjs`, `native/link-check/` | live at `https://gogho.st:7843` (UDP 7842 for address discovery); not yet handed out by gogho.st's relay (`GHOST_LINK_HELPERS` is set when Direct ships) |
+| A link helper (iroh's relay server) for direct links | `tool/build-link.sh`, `tool/deploy-link.mjs`, `native/link-check/` | live at `https://satellite.im:7843` (UDP 7842 for address discovery); not yet handed out by satellite.im's relay (`GHOST_LINK_HELPERS` is set when Direct ships) |
 | The direct network's core (Rust, iroh 1.5) | `native/p2p/`, `lib/net/p2p/node_ffi*.dart` | built, reviewed, fixed; carried by the Android, Mac, Windows and Linux builds and never opened until Direct is switched on; run end to end between the Android emulator and a Mac through our link helper |
 | The direct route (`p2p`) | `lib/net/p2p/` | built, reviewed twice, fixed; offered in Settings › Routes on Android, the Mac, Windows and Linux, off until the person switches it on (`net_direct`; the default later). The contract it holds the core to is `lib/net/p2p/node.dart`. Next, a review of the core and the route together |
 | Checking the relay: the ledger, the name watch | `lib/net/ledger.dart`, `lib/net/name_watch.dart` | the name watch in 0.12.16; the ledger built, reviewed and fixed, running while Direct is on (it compares over direct links) |
-| Relays that talk to each other | `relay/lib/federation.dart` | built, reviewed four times, fixed (relay and app); merged; gogho.st's relay runs it switched off (`GHOST_FED` unset, deployed 2026-11-23); the app's side in 0.12.17. It is switched on once the v2 sign-in (0.12.17, the browser extension's 0.2.2) is in enough apps: `GHOST_HUB_NAMES` first, then `GHOST_FED=open` |
-| A relay hosted from the app | `lib/relay_host/`, its options in `relay/lib/hub.dart` and `federation.dart` | built on `relay-host`, reviewed twice and fixed; off by default, not merged yet. Usable for an app only once its public relay lets it stay, which gogho.st doesn't yet (section 5) |
-| The web client | `lib/web/`, `web/` | runs end to end in Chromium and WebKit (text, friends, circles' chat; no calls yet); merged after four reviews, its changes to phones and computers in 0.12.17 (part 6 says what it keeps and where it is served); not on `app.gogho.st` yet: its block and build are ready, its DNS record is to add |
+| Relays that talk to each other | `relay/lib/federation.dart` | built, reviewed four times, fixed (relay and app); merged; satellite.im's relay runs it switched off (`GHOST_FED` unset, deployed 2026-11-23); the app's side in 0.12.17. It is switched on once the v2 sign-in (0.12.17, the browser extension's 0.2.2) is in enough apps: `GHOST_HUB_NAMES` first, then `GHOST_FED=open` |
+| A relay hosted from the app | `lib/relay_host/`, its options in `relay/lib/hub.dart` and `federation.dart` | built on `relay-host`, reviewed twice and fixed; off by default, not merged yet. Usable for an app only once its public relay lets it stay, which satellite.im doesn't yet (section 5) |
+| The web client | `lib/web/`, `web/` | runs end to end in Chromium and WebKit (text, friends, circles' chat; no calls yet); merged after four reviews, its changes to phones and computers in 0.12.17 (part 6 says what it keeps and where it is served); not on `app.satellite.im` yet: its block and build are ready, its DNS record is to add |
 
 Each part is reviewed independently before it is switched on, and every review finding is fixed with a test that fails
 without its fix. The reviews also found things wrong in what was already live, now fixed: a compressed message could
 stop the relay (0.12.13's relay deploy), a friend by username's message could be handed to texting on Android
 (0.12.14), who sent something was decided by an address a group's admin writes (0.12.15), and an app's sign-in to
 the relay named nothing of the relay it was made for, so another relay could sign in with it (the v2 sign-in, in
-0.12.17 and the relay, used once gogho.st lists its names).
+0.12.17 and the relay, used once satellite.im lists its names).
 
 ## What stays true
 
@@ -244,7 +244,7 @@ used at another relay or another address; `relay/README.md` (Other relays) has e
 standing links a relay keeps up. Each proves it holds its key; one that names a `url` is believed once the other has
 dialled that address and seen the same key there (TLS says whose address it is). A relay with no address of its own
 (one hosted from an app, section 5) links outward only. Whether a relay links at all is its keeper's choice:
-`GHOST_FED=off | open | list`, with `GHOST_FED_ALLOW` and `GHOST_FED_BLOCK`. Off by default, and off on gogho.st
+`GHOST_FED=off | open | list`, with `GHOST_FED_ALLOW` and `GHOST_FED_BLOCK`. Off by default, and off on satellite.im
 until the v2 sign-in is in enough apps.
 
 **What crosses a link:**
@@ -281,10 +281,10 @@ Friends' apps follow the record; the old relay passes on what still comes to it.
 
 Matt, 2026-11-22: "i'd like everyone to be able to host a relay from their client". **Built** on `relay-host`
 (`lib/relay_host/`; the relay's options in `relay/lib/hub.dart` and `federation.dart`, each inert unless set, so
-gogho.st's relay, whose `bin/relay.dart` sets none, says and does what it did), off by default, on the Mac, Windows,
+satellite.im's relay, whose `bin/relay.dart` sets none, says and does what it did), off by default, on the Mac, Windows,
 Linux and Android. An iPhone and a browser have none (`lib/relay_host/relay_host.dart` chooses the half; a browser's
 build never names the relay package, which the guard test holds it to). Settings › Routes › Host a relay on this device
-runs the same hub gogho.st runs, in the app:
+runs the same hub satellite.im runs, in the app:
 
 - **A key and a folder of its own**: `relay/` under the folder this copy of the app keeps everything in (beside a
   computer's store; Android's files): `relay-key.json` (its name to everyone), `homes.json` (where its people said they
@@ -313,10 +313,10 @@ runs the same hub gogho.st runs, in the app:
   relay?", and only on a yes is the address dialled, then "Use this relay?". A link names only a hosted relay or a
   `ws://` relay on a local network; any other relay is taken only typed in (on Android a relay that says it doesn't know
   the account makes the app forget the account's words and keys).
-- **Linked to a public relay** (`via`, gogho.st): as a relay with no address, it dials out and asks to stay; its
+- **Linked to a public relay** (`via`, satellite.im): as a relay with no address, it dials out and asks to stay; its
   people's records say `ghost-relay://<its name>?via=…`, and others reach them through the public relay (`[6]`). The
   public relay says whether it may stay (`"stay": true`), and Settings shows how the link stands, as it answered. Its
-  hello says it talks to other relays (`fed`) only while it stays. gogho.st has federation off and answers "not a relay
+  hello says it talks to other relays (`fed`) only while it stays. satellite.im has federation off and answers "not a relay
   that talks to others"; until it takes the link, the people on a hosted relay reach only each other, so neither "Use
   it for this app" nor a joiner's "Use this relay" is offered.
 - **Up while the app runs:** on a computer while it is open; on Android stopped a minute after the app is paused or
@@ -333,7 +333,7 @@ runs the same hub gogho.st runs, in the app:
   devices stay on their relay until moved; friends are told, and reach it through the public relay. Until a friend's
   app has heard, what they send waits on their relay (about 200 messages, up to three days, lost if it restarts).
 
-Not yet: gogho.st taking the link (`GHOST_FED` and `GHOST_FED_STANDING` there, after the v2 sign-in); Direct switched on
+Not yet: satellite.im taking the link (`GHOST_FED` and `GHOST_FED_STANDING` there, after the v2 sign-in); Direct switched on
 in a build; a relay on an iPhone; the pass phrase put in Unicode's one form (NFC) before it is proved (trimmed only).
 
 ## 6. The web client
@@ -381,8 +381,8 @@ app's native halves. In every build since 2026-11-25 unless left out (`node tool
 browsers ring each other and hear each other (WebRTC's own count of the sound's bytes and energy received, and the
 element playing it), muted is silence, both join a circle's voice space and hear each other, a camera's picture is
 decoded on the other side, and someone muted for one person alone is not played there. A browser remembers a
-microphone or camera allowed for a whole address, not for a page: at gogho.st/app the grant belongs to all of gogho.st
-(its other pages included, `/join` among them, a guest's way into a call), while app.gogho.st's is its own; one
+microphone or camera allowed for a whole address, not for a page: at satellite.im/app the grant belongs to all of satellite.im
+(its other pages included, `/join` among them, a guest's way into a call), while app.satellite.im's is its own; one
 more reason the app has an address of its own.
 
 **Files spaces** (GMFB-30's last box) are the app's own files layer (`lib/files/`) with the few places it touches the
@@ -403,12 +403,12 @@ In every build since 2026-11-25 unless left out (`node tool/build-web.mjs --no-f
 `--dart-define=GHOST_WEB_FILES=false`, `Sms.browserFiles`; before, only with `--files`). Nothing is opened in a tab of its own: a file someone put in a space could be a page with a
 script in it, and at the app's address it could read the store. So a browser shows pictures, videos and sounds in
 the app's own page (Flutter draws a picture; the `<video>` element plays the others) and saves everything else to
-the downloads, as `application/octet-stream`. The relay lets app.gogho.st read its files routes' answers
+the downloads, as `application/octet-stream`. The relay lets app.satellite.im read its files routes' answers
 (`GHOST_APP_ORIGIN`, as for feedback: `/files/` alone besides those two), and the page's policy names
-`https://gogho.st/files/`; a relay's own `/app/` is the relay's own address and needs neither. What the web server in
+`https://satellite.im/files/`; a relay's own `/app/` is the relay's own address and needs neither. What the web server in
 front of the relay answers on its own (a body over its limit, a `502` while the relay restarts) carries no CORS
 header, so a page across addresses sees only a failed request, which it takes as the relay out of reach: an upload
-waits and tries again (gogho.st's blocks take 10 MiB a request, `tool/deploy-site.mjs`; the app's pieces are 4 MB).
+waits and tries again (satellite.im's blocks take 10 MiB a request, `tool/deploy-site.mjs`; the app's pieces are 4 MB).
 Opening a file brings it into the tab only where the page shows it (`browserShowsHere`: a picture of 8 MB at most,
 words of 16 MB, a sound or a video of 512 MB), and only the first 256 KB of words is read out of the tab; anything
 else, or bigger, is downloaded when the person asks. What a browser keeps of
@@ -434,20 +434,20 @@ nothing is answered.
 
 ### Its address
 
-Ours is served at **app.gogho.st**, an address of its own (`tool/deploy-site.mjs --app`, `tool/lib/web_site.mjs`),
-never under gogho.st: the site's pages have scripts written into them and `/join` takes an address to dial, and the
+Ours is served at **app.satellite.im**, an address of its own (`tool/deploy-site.mjs --app`, `tool/lib/web_site.mjs`),
+never under satellite.im: the site's pages have scripts written into them and `/join` takes an address to dial, and the
 relay's `/link`, `/files` and `/market` answer there too. A page at the same address as any of those shares the
 app's store, so a script slipped into one of them could read what the app keeps, and an account's identity can't be
-changed once it has been read. The build for it names its hub, `wss://gogho.st/hub`
+changed once it has been read. The build for it names its hub, `wss://satellite.im/hub`
 (`node tool/build-web.mjs --app`, `--dart-define=GHOST_WEB_HUB`), and its policy lets it speak to that and to its own
 address and nothing else, but for the two things it sends over plain HTTP, from the page's own `fetch`
-(`lib/web/http.dart`): a report to the review, `https://gogho.st/market/abuse`, and feedback, `https://gogho.st/feedback`
-(`tool/lib/web_site.mjs` `connectFor`). The relay lets app.gogho.st read those two answers, and no others
-(`GHOST_APP_ORIGIN=https://app.gogho.st`: `Access-Control-Allow-Origin` on `/market/abuse` and `/feedback` alone,
+(`lib/web/http.dart`): a report to the review, `https://satellite.im/market/abuse`, and feedback, `https://satellite.im/feedback`
+(`tool/lib/web_site.mjs` `connectFor`). The relay lets app.satellite.im read those two answers, and no others
+(`GHOST_APP_ORIGIN=https://app.satellite.im`: `Access-Control-Allow-Origin` on `/market/abuse` and `/feedback` alone,
 `relay/lib/relay.dart`). A relay anyone runs can serve the same app from its own `/app/` (`--web`, `GHOST_WEB_DIR`),
 built without a hub, which then speaks to the hub beside it; feedback goes to that relay, beside the page, and a
 report can't go from there (reports go to Uplink's review, at another address its policy doesn't name), so
-the report sheet says where to report from instead: app.gogho.st, or the app on a phone or a computer. Feedback from a
+the report sheet says where to report from instead: app.satellite.im, or the app on a phone or a computer. Feedback from a
 browser is words alone: a page can't choose a picture yet.
 
 Both addresses tell the browser the same things on every answer (`tool/web/headers.json`, held to by
@@ -457,7 +457,7 @@ Both addresses tell the browser the same things on every answer (`tool/web/heade
 `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` of `same-origin`, and a `Permissions-Policy` that lets
 the page itself (and nothing framed in it) ask for the camera and the microphone, for calls, and nothing for location
 or the screen; `no-cache`, and a year only for the one file named by its hash. HSTS
-is app.gogho.st's; a relay's own server in front of it says its own.
+is app.satellite.im's; a relay's own server in front of it says its own.
 
 ### What a browser keeps, and what that is worth
 
@@ -481,7 +481,7 @@ is app.gogho.st's; a relay's own server in front of it says its own.
   changes). The password-sealed copy is kept, so whoever opens the store could try passwords against it as fast as
   they like: a long password is what stands in the way.
 - **Signing out deletes the whole database**, its key with it, asks the server for `Clear-Site-Data: "storage"`
-  (`relay/lib/web_app.dart`, app.gogho.st's block; answered only to the page's own asking, `Sec-Fetch-Site:
+  (`relay/lib/web_app.dart`, app.satellite.im's block; answered only to the page's own asking, `Sec-Fetch-Site:
   same-origin`, so a link to it from anywhere else signs nobody out), and loads the page again at the welcome; it takes itself off the
   account's devices by its own number (`acct-leave`, `relay/lib/accounts.dart`), which needs no account key. Deleted,
   the database is gone to the page and to whoever uses the browser next; Chrome kept its bytes, the key among them,

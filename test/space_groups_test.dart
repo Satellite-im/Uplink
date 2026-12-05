@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/ui/call_layouts.dart';
 import 'package:ghost_messaging/ui/space_designs/space_design.dart';
 import 'package:ghost_messaging/ui/space_designs/telegram.dart';
 import 'package:ghost_messaging/ui/space_groups_ui.dart';
@@ -262,11 +263,21 @@ void main() {
       chatBuilder: base.chatBuilder,
       bridged: true,
     );
-    for (final dark in [false, true]) {
-      await h.shoot(tester, TelegramCall(call: call), 'space-discord-bridged', dark: dark);
-      expect(find.text('Bridged to Discord · not end-to-end encrypted'), findsOneWidget);
-      expect(find.text('Discord'), findsNWidgets(2));
-      expect(find.text('Alex'), findsOneWidget);
+    // However the call's people are laid out (lib/ui/call_layouts.dart): as a device that never chose has them, each
+    // a tile, and as the list. The Discord people say where they are from either way.
+    for (final layout in [CallLayout.fallback, CallLayout.list]) {
+      for (final dark in [false, true]) {
+        await h.shoot(tester, TelegramCall(call: call), 'space-discord-bridged', dark: dark, dir: layout == CallLayout.list ? '../build/call-list' : 'shots', choices: {CallLayout.pref: layout.name});
+        expect(tester.takeException(), isNull, reason: layout.name);
+        expect(find.text('Bridged to Discord · not end-to-end encrypted'), findsOneWidget, reason: layout.name);
+        expect(find.text('Discord'), findsNWidgets(2), reason: layout.name);
+        expect(find.text('Alex'), findsOneWidget, reason: layout.name);
+        if (layout == CallLayout.list) continue;
+        // On their own tiles, and on nobody else's.
+        for (final (id, said) in [('me', 0), ('a', 0), ('dc:u1', 1), ('dc:u2', 1)]) {
+          expect(find.descendant(of: find.byKey(ValueKey('call-tile-$id')), matching: find.text('Discord')), findsNWidgets(said), reason: id);
+        }
+      }
     }
     expect(call.isTalking(call.people.firstWhere((p) => p.name == 'Alex'), call.levels.value), isTrue);
     await tester.pumpWidget(const SizedBox());

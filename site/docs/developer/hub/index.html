@@ -35,7 +35,7 @@
     <div class="crumb"><span class="needle" aria-hidden="true"></span>APIs</div>
     <h1>The hub and pairing protocols</h1>
     <p class="lede">What an app says to the relay server over a WebSocket: signing in, packets, presence, rooms and the directory.</p>
-    <p>The relay server speaks two WebSocket protocols. The <b>hub</b> is where installs find each other: any address ending in <code>/hub</code>, so <code>wss://gogho.st/hub</code>. A <b>pairing channel</b> joins one phone to one of its computers: an address ending in 32 hex digits, <code>wss://gogho.st/relay/&lt;channel&gt;</code>. Both pass sealed bytes the server can't read. A third is spoken between relay servers: one relay dials another's hub and, in place of an app's sign-in, says it is a relay (<a href="#federation">Relays that talk to each other</a>). Its plain HTTP routes are in <a href="/docs/developer/relay-api/">the relay's HTTP routes</a>, and how the app uses all of this is in <a href="/docs/developer/architecture/#routes">Routes</a>.</p>
+    <p>The relay server speaks two WebSocket protocols. The <b>hub</b> is where installs find each other: any address ending in <code>/hub</code>, so <code>wss://satellite.im/hub</code>. A <b>pairing channel</b> joins one phone to one of its computers: an address ending in 32 hex digits, <code>wss://satellite.im/relay/&lt;channel&gt;</code>. Both pass sealed bytes the server can't read. A third is spoken between relay servers: one relay dials another's hub and, in place of an app's sign-in, says it is a relay (<a href="#federation">Relays that talk to each other</a>). Its plain HTTP routes are in <a href="/docs/developer/relay-api/">the relay's HTTP routes</a>, and how the app uses all of this is in <a href="/docs/developer/architecture/#routes">Routes</a>.</p>
 <p>On all of them, a text frame is one JSON object and a binary frame is a sealed packet. The server pings each socket every 30 seconds, never compresses a message, and holds every message to a length before it reads it (<a href="#door">Message sizes and the memory budget</a>). The code is <code>relay/lib/hub.dart</code>, <code>relay/lib/relay.dart</code>, <code>relay/lib/federation.dart</code> and <code>relay/lib/ws_door.dart</code>; the app's side of the hub is <code>lib/net/hub_carrier.dart</code>.</p>
 
 <h2 id="identity">Who an install is</h2>
@@ -51,14 +51,14 @@
 
 <h2 id="sign-in">Signing in to the hub</h2>
 <ol>
-  <li>Open a WebSocket to <code>wss://gogho.st/hub</code>. With 20,000 sockets open already, the upgrade is refused with HTTP <code>503</code>.</li>
+  <li>Open a WebSocket to <code>wss://satellite.im/hub</code>. With 20,000 sockets open already, the upgrade is refused with HTTP <code>503</code>.</li>
   <li>The hub speaks first, with a number made for this connection (32 random bytes, as 64 hex digits):
 <pre><code>{"hello": "&lt;64 hex&gt;", "peek": true, "react": true, "v2": true,
  "relay": {"id": "&lt;32 hex&gt;", "key": "&lt;base64&gt;", "url": "wss://relay.example.com/hub", "fed": true}}</code></pre>
   <code>peek</code> says this hub knows the look-only sign-in below. <code>react</code> says it takes <a href="#rooms-frames">reaction packets</a>. <code>v2</code> is there only on a hub that knows the hosts it is reached at, and says it takes the sign-in bound to a host, below. <code>relay</code> is there only on a relay that <a href="#federation">talks to other relays</a>: its own name and key, its hub's address where it claims one (<code>url</code>), and the relay it stays linked to where it has one (<code>via</code>).</li>
   <li>Within 10 seconds, answer with one text frame of 16,384 bytes at most:
 <pre><code>{"id": "&lt;32 hex&gt;", "key": "&lt;base64, 33 bytes&gt;", "sig": "&lt;base64, 64 bytes&gt;", "device": "desk-1",
- "v": 2, "host": "gogho.st"}</code></pre></li>
+ "v": 2, "host": "satellite.im"}</code></pre></li>
   <li>The hub answers, then hands over what it held for you as binary frames:
 <pre><code>{"ok": true, "held": 3, "now": 1763900000000, "since": 1763800000000, "helpers": ["https://…"]}</code></pre>
   <code>now</code> is the hub's clock and <code>since</code> is when it started, both in milliseconds. What a hub holds is in memory, so a packet it said it held before <code>since</code> is gone. <code>helpers</code> is there only where the relay names link helpers: up to 4 <code>https://</code> addresses of servers that help two devices link directly.</li>

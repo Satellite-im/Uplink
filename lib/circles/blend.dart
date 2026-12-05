@@ -43,6 +43,7 @@ import '../net/crypto.dart';
 import '../net/fast_gcm.dart';
 import '../voice/voice.dart';
 import 'circle.dart';
+import '../site.dart';
 
 /// At most this many circles share one blend, the host among them.
 const blendCirclesMax = 8;
@@ -236,7 +237,7 @@ extension SpaceBlend on CircleSpace {
 /// A circle's invite into a blend, as a link another circle's admin opens (or pastes): the space's seed, the secret
 /// made for that circle, the host circle's owner key, name and colour, the space's name and kind, and when it was made.
 ///
-/// The link is `https://gogho.st/join/#b.<code>`, the code base64url of
+/// The link is `https://satellite.im/join/#b.<code>`, the code base64url of
 ///
 ///     [1: 2][32: seed][32: secret][33: the host owner's key][4: made, seconds since 1970][kind 0 hue 0 host's name 0 name]
 ///
@@ -264,17 +265,22 @@ class BlendInvite {
 
   static String _clean(String w) => w.replaceAll('\u0000', ' ').trim();
 
-  /// The link (gogho.st/join/#b.…): the code is after the #, which a browser never sends to any server. Made while the
+  /// The link (satellite.im/join/#b.…): the code is after the #, which a browser never sends to any server. Made while the
   /// app uses another relay, it names that relay too (lib/invites/link_relay.dart).
   String get link {
     final words = utf8.encode([kind == SpaceKind.voice ? '' : kind.wire, hostHue, _clean(hostName), _clean(name)].join('\u0000'));
     final at = made ~/ 1000;
     final bytes = <int>[2, ...NetCrypto.unhex(seed), ...NetCrypto.unhex(secret), ...NetCrypto.unhex(hostOwner), (at >> 24) & 0xff, (at >> 16) & 0xff, (at >> 8) & 0xff, at & 0xff, ...words];
-    return LinkRelay.mark('https://gogho.st/join/#b.${base64Url.encode(bytes).replaceAll('=', '')}');
+    return LinkRelay.mark('$siteUrl/join/#b.${base64Url.encode(bytes).replaceAll('=', '')}');
   }
 
   /// What goes with the link by a text or the share sheet.
   String get words => '$hostName invites your circle into $name, a blend on Uplink: $link';
+
+  /// Where a blend's invite link starts in [text], under satellite.im or under gogho.st (a link from before the
+  /// move); -1 where there is none.
+  static int _linkAt(String text) => _linkStart.firstMatch(text)?.start ?? -1;
+  static final _linkStart = RegExp('https://$linkHostPattern/join/#b\\.');
 
   /// Whether [text] holds a blend's invite: its link, or its code alone.
   static bool isIn(String? text) => text != null && parse(text) != null;
@@ -283,7 +289,7 @@ class BlendInvite {
   /// null where there is none. Cheap where there is none: every link in every message is asked.
   static String? linkIn(String? text) {
     if (text == null) return null;
-    final at = text.indexOf('https://gogho.st/join/#b.');
+    final at = _linkAt(text);
     if (at < 0) return null;
     var link = text.substring(at).split(RegExp(r'\s')).first;
     // Without what ends a sentence after it.
@@ -297,7 +303,7 @@ class BlendInvite {
   static BlendInvite? parse(String text) {
     // The link among other words (an invite's text, a message): from its start to the first space after it.
     var t = text.trim();
-    final at = t.indexOf('https://gogho.st/join/#b.');
+    final at = _linkAt(t);
     if (at >= 0) t = t.substring(at).split(RegExp(r'\s')).first;
     final link = LinkRelay.split(t).link;
     final hash = link.contains('#') ? link.substring(link.indexOf('#') + 1) : link;

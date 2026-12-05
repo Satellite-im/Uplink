@@ -37,8 +37,9 @@ need() { (cd "$CRATE" && rustup target add "$@" >/dev/null 2>&1) || { echo "x ru
 # One kind of library for one target. What follows `--` goes to the last step alone (the library itself), so the same
 # built dependencies serve every kind.
 build() { (cd "$CRATE" && cargo rustc --quiet --release --locked --lib --crate-type "$1" --target "$2" -- $3); }
-# The seven functions the Dart side looks up (native/p2p/include/ghost_p2p.h): a library without one of them is no use.
-FUNCTIONS="ghost_p2p_abi ghost_p2p_ready ghost_p2p_node_id ghost_p2p_new ghost_p2p_command ghost_p2p_drop ghost_p2p_finalize"
+# The functions the Dart side looks up (native/p2p/include/ghost_p2p.h): the direct network's seven, and Tor's five
+# (lib/net/tunnel/tor_core_io.dart). A library without one of them is no use.
+FUNCTIONS="ghost_p2p_abi ghost_p2p_ready ghost_p2p_node_id ghost_p2p_new ghost_p2p_command ghost_p2p_drop ghost_p2p_finalize ghost_tor_start ghost_tor_state ghost_tor_progress ghost_tor_problem ghost_tor_stop"
 
 if [ "$target" = mac ]; then
   need aarch64-apple-darwin x86_64-apple-darwin
@@ -74,15 +75,30 @@ if [ "$target" = android ]; then
   # which hands it the app's context) or Dart does (by that name): the copy with the context is the one Dart uses.
   CC_aarch64_linux_android="$TOOLS/aarch64-linux-android$ANDROID_API-clang" AR_aarch64_linux_android="$TOOLS/llvm-ar" \
     CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLS/aarch64-linux-android$ANDROID_API-clang" \
-    build cdylib aarch64-linux-android "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-soname,libghost_p2p.so"
+    build cdylib aarch64-linux-android "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-soname,libghost_p2p.so -C link-arg=-Wl,-Map=$CRATE/target/aarch64-linux-android/release/libghost_p2p.map"
   mkdir -p "$OUT/android/arm64-v8a"
   "$TOOLS/llvm-strip" --strip-unneeded -o "$LIB" "$CRATE/target/aarch64-linux-android/release/libghost_p2p.so"
   "$TOOLS/llvm-readelf" -h "$LIB" | grep -q "Machine:.*AArch64" || { echo "x $LIB is not for arm64" >&2; exit 1; }
   if "$TOOLS/llvm-readelf" -lW "$LIB" | awk '$1 == "LOAD" && $NF != "0x4000" { bad = 1 } END { exit !bad }'; then echo "x $LIB is not aligned to 16 KB pages" >&2; exit 1; fi
   "$TOOLS/llvm-readelf" -d "$LIB" | grep -q "(SONAME).*\[libghost_p2p.so\]" || { echo "x $LIB is not named libghost_p2p.so" >&2; exit 1; }
-  # Loading it runs none of its code (no initialiser): the app opens it when a node is first made, and nothing of it
-  # runs until that node is started.
-  if "$TOOLS/llvm-readelf" -d "$LIB" | grep -q -e "(INIT)" -e "(INIT_ARRAY)" -e "(PREINIT_ARRAY)"; then echo "x $LIB runs code of its own as it is loaded" >&2; exit 1; fi
+  # Loading it runs one piece of its code and no other (Matt, 2026-12-04, "Allow that one entry"): Tor's onion-service
+  # client (tor-hsclient) registers its one kind of key on the `inventory` crate's list, an INIT_ARRAY entry that puts
+  # a static record on a static list and does nothing else (no memory asked for, no file, thread or socket; nothing of
+  # Tor starts). The app opens the library when a node is first made, and nothing else of it runs until a node or Tor is
+  # started. So: no INIT or PREINIT_ARRAY, an INIT_ARRAY of one entry (8 bytes), and that entry, as the linker's map
+  # names it (the library itself is stripped), tor-hsclient's and nothing else.
+  DYN=$("$TOOLS/llvm-readelf" -d "$LIB")
+  if echo "$DYN" | grep -q -e "(INIT)" -e "(PREINIT_ARRAY)"; then echo "x $LIB runs code of its own as it is loaded" >&2; exit 1; fi
+  if echo "$DYN" | grep -q "(INIT_ARRAY)"; then
+    echo "$DYN" | grep -q "(INIT_ARRAYSZ) *8 (bytes)" || { echo "x $LIB runs more than tor-hsclient's one registration as it is loaded: $(echo "$DYN" | grep INIT_ARRAYSZ)" >&2; exit 1; }
+    MAP="$CRATE/target/aarch64-linux-android/release/libghost_p2p.map"
+    # The symbols the map lists inside the output section .init_array: the lines after its own, up to the next output
+    # section's (lld's map: VMA LMA Size Align, then the output section, its input sections and their symbols, each one
+    # column further in, names demangled). Not the arm64 mapping symbols ($d, $x), which mark data and code and name
+    # nothing.
+    ENTRIES=$(awk '$5 == ".init_array" { inside = 1; next } inside && $5 ~ /^\./ && NF == 5 { inside = 0 } inside && NF == 5 && $5 !~ /:\(/ && $5 !~ /^\$/ { print $5 }' "$MAP")
+    [ "$(echo "$ENTRIES" | grep -c .)" = 1 ] && echo "$ENTRIES" | grep -q "tor_hsclient" || { echo "x $LIB runs code of its own as it is loaded, not tor-hsclient's one registration: ${ENTRIES:-nothing named in $MAP}" >&2; exit 1; }
+  fi
   for f in $FUNCTIONS Java_com_infamousvague_ghostmessaging_P2pCore_nativeInstall; do
     "$TOOLS/llvm-readelf" --dyn-syms -W "$LIB" | grep -q " $f\$" || { echo "x $LIB has no $f" >&2; exit 1; }
   done

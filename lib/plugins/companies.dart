@@ -14,7 +14,7 @@ library;
 
 /// The app's own address: the company whose face is the app's ghost (Matt, 2026-11-14: "it's not using the ghost
 /// logo for the icon in codes").
-const ghostDomain = 'gogho.st';
+const ghostDomain = 'satellite.im';
 
 /// One company that sends sign-in codes: what a code's row is named and drawn by.
 class Company {

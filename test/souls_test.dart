@@ -31,10 +31,10 @@ void main() {
 
   // GMFB-25: souls are counted by each relay apart, and nothing said whose count was shown on a relay of one's own.
   test('on a relay of your own the Souls page says whose count it is; on Uplink\'s it says nothing more', () {
-    expect(soulsRelayWords('wss://gogho.st/hub'), isNull);
+    expect(soulsRelayWords('wss://satellite.im/hub'), isNull);
     expect(soulsRelayWords('wss://relay.example.com/hub'), startsWith('Each relay counts stardust apart. This is your count on relay.example.com, and stardust goes only between people on it.'));
     expect(soulsRelayWords('wss://relay.example.com/hub'), contains('still yours there'));
-    expect(sealedWords('wss://gogho.st/hub'), 'Your texts stay on this phone. Friends, circles and spaces go through gogho.st\'s relay, sealed so it can\'t read them.');
+    expect(sealedWords('wss://satellite.im/hub'), 'Your texts stay on this phone. Friends, circles and spaces go through satellite.im\'s relay, sealed so it can\'t read them.');
     expect(sealedWords('wss://relay.example.com/hub'), 'Your texts stay on this phone. Friends, circles and spaces go through the relay you chose (relay.example.com), sealed so it can\'t read them.');
   });
 

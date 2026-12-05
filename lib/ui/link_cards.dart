@@ -12,6 +12,10 @@ import '../app_state.dart';
 import '../links.dart';
 import '../plugins/embeds.dart';
 import '../plugins/registry.dart';
+import '../site.dart';
+
+/// A blend's invite link (lib/circles/blend.dart), which has a card of its own: under satellite.im, or gogho.st before.
+final _blendLink = RegExp('$linkHostPattern/join/#b\\.');
 
 /// The cards for the links in [text], two at most; none for a link [skip] says is drawn some other way.
 List<Widget> linkCardsUnder(BuildContext context, String text, {bool Function(String url)? skip}) {
@@ -26,7 +30,7 @@ List<Widget> linkCardsUnder(BuildContext context, String text, {bool Function(St
   final others = registry.prefsOf(plugin, store).flag('others');
   // A blend's invite has a card of its own under the words (LinkedText; lib/ui/circles/blend_invite.dart): no preview
   // of the page it would open as well.
-  final links = MessageLink.find(text).map((l) => l.address).where((u) => (skip == null || !skip(u)) && !u.contains('gogho.st/join/#b.')).toSet().take(2);
+  final links = MessageLink.find(text).map((l) => l.address).where((u) => (skip == null || !skip(u)) && !_blendLink.hasMatch(u)).toSet().take(2);
   final t = context.tokens;
   return [for (final url in links) Padding(padding: EdgeInsets.only(top: t.space(1)), child: EmbedCard(key: ValueKey('embed-$url'), url: url, others: others))];
 }

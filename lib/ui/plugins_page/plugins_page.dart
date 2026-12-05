@@ -42,13 +42,14 @@ import '../inbox_ui.dart' show turnOffNetwork;
 import '../market/dev_plugins.dart' show DevPluginScreen, devPackCounts;
 import '../market/market_flows.dart';
 import '../settings.dart' show SettingsSeek, settingsMatch;
-import '../shell.dart' show AppShell;
 import 'market_parts.dart';
 import 'plugin_cards.dart';
 import 'plugin_detail.dart';
 import 'plugin_sync_row.dart';
 import 'plugins_band.dart';
 import '../../store_build.dart';
+import '../../l10n/words.dart';
+import '../shell.dart' show AppShell;
 
 /// The plugins featured at the head of the page, in this order, those the app has. The App Store build has no texts
 /// for Codes and Spam to read (lib/store_build.dart), so it features what calls and circles have.
@@ -301,16 +302,16 @@ class _PluginsPageState extends State<PluginsPage> {
   }
 
   /// A tag pressed on a plugin's page: Discover searches for it, the page beside the shelves or over them put away.
-  /// Added and In development have no search of their own, so the search is Discover's (D.4): in the Marketplace's
-  /// pane where there is one, over this page where not. Set here, it left those pages showing another shelf under
-  /// their own name (review, 2026-11-20).
+  /// Added and In development have no search of their own, so the search is Discover's (D.4), over this page, its back
+  /// arrow (or a finger's swipe, on a phone) coming back here. Set here, it left those pages showing another shelf under their own name (review,
+  /// 2026-11-20).
   void _searchFor(String label, BuildContext from) {
-    if (!_wide) Navigator.of(from).maybePop();
+    // Put away at once: maybePop waits a moment, then lets the pop go once another page is over it, so the plugin's
+    // page stayed under the search and came back in this page's place (review, 2026-12-04).
+    if (!_wide && (ModalRoute.of(from)?.isCurrent ?? false)) Navigator.of(from).pop();
     if (!widget.head) {
       if (_wide) setState(() => _open = null);
-      final shell = AppShell.maybeOf(context);
-      if (shell != null) return shell.marketplace(section: 'discover', arg: label);
-      unawaited(push<void>(context, (_) => PluginsPage(registry: widget.registry, title: 'Discover', market: widget.market, settingsOf: widget.settingsOf, summaryOf: widget.summaryOf, search: label)));
+      unawaited(AppShell.pushOver<void>(context, (_) => PluginsPage(registry: widget.registry, title: 'Discover', market: widget.market, settingsOf: widget.settingsOf, summaryOf: widget.summaryOf, search: label)));
       return;
     }
     setState(() {
@@ -595,7 +596,7 @@ class _PluginsPageState extends State<PluginsPage> {
     final parts = <Widget>[
       PluginsBand(plugins: [...featured, ...every.where((p) => !featured.contains(p))], added: added.length, line: pluginsLine(), wide: wide),
       SizedBox(height: t.space(4)),
-      GlacierSearchField(key: const ValueKey('plugins-search'), value: _query, placeholder: m == null ? 'Search plugins' : 'Search the Marketplace', size: GlacierFieldSize.md, onValueChange: (v) => setState(() => _query = v)),
+      GlacierSearchField(key: const ValueKey('plugins-search'), value: _query, placeholder: 'Search plugins'.t, size: GlacierFieldSize.md, onValueChange: (v) => setState(() => _query = v)),
       SizedBox(height: t.space(3)),
       _chips(t, [
         MarketChip(key: const ValueKey('plugins-chip-all'), label: 'All', chosen: shelf == null, onPress: () => setState(() => _shelf = null)),
@@ -868,8 +869,8 @@ class _PluginScreenState extends State<PluginScreen> {
       );
 }
 
-/// The Marketplace's band, where Settings' list had its way to the Plugins page: the band, short, with a few of the
-/// plugins' tiles on it and how many are added. Ringed in the ink while its page stands beside the list.
+/// Plugins' band at the head of its page, the way to Discover: the band, short, with a few of the plugins' tiles on it
+/// and how many are added. Ringed in the ink where [selected].
 class PluginsEntry extends StatelessWidget {
   const PluginsEntry({super.key, required this.registry, required this.onOpen, this.selected = false, this.extra = const []});
 
@@ -891,7 +892,7 @@ class PluginsEntry extends StatelessWidget {
     return GlacierPressable(
       key: const ValueKey('plugins-entry'),
       onPressed: onOpen,
-      semanticLabel: 'Marketplace, $added of ${all.length} added',
+      semanticLabel: 'Plugins, $added of ${all.length} added',
       selected: selected,
       builder: (context, state) => GlacierFocusRing(
         visible: state.focused,

@@ -62,16 +62,26 @@ void main() {
   tearDown(() => Net.instance.shutdown());
 
   group('the defaults are as they were', () {
-    test('ours is gogho.st, and an install that never chose stays on it', () async {
-      expect(Net.defaultHub, 'wss://gogho.st/hub');
-      expect(defaultRelay, 'wss://gogho.st/relay');
+    test('ours is satellite.im, and an install that never chose stays on it', () async {
+      expect(Net.defaultHub, 'wss://satellite.im/hub');
+      expect(defaultRelay, 'wss://satellite.im/relay');
       final app = AppState();
       await Net.instance.start(app);
       expect(Net.instance.hubUrl, Net.defaultHub);
       expect(Net.instance.onDefaultHub, isTrue);
       expect(Net.instance.hub!.url, Net.defaultHub);
       expect(app.choice('net_hub', 'unset'), 'unset', reason: 'nothing is written until someone chooses');
-      expect(relayInUseWords(Net.defaultHub), 'Uplink\'s relay (gogho.st)');
+      expect(relayInUseWords(Net.defaultHub), 'Uplink\'s relay (satellite.im)');
+    });
+
+    test('ours kept as a choice under a name it had before (gogho.st, ghost-sms.com) is ours as it is now', () async {
+      for (final kept in ['wss://gogho.st/hub', 'wss://ghost-sms.com/hub']) {
+        final app = AppState()..set('net_hub', kept);
+        await Net.instance.start(app);
+        expect(Net.instance.hubUrl, Net.defaultHub, reason: kept);
+        expect(Net.instance.onDefaultHub, isTrue, reason: kept);
+        await Net.instance.shutdown();
+      }
     });
 
     test('an address chosen before this change is still read as it was', () async {
@@ -94,7 +104,9 @@ void main() {
       expect(tidyRelayAddress('wss://relay.example.com/ghost'), 'wss://relay.example.com/ghost/hub');
       expect(tidyRelayAddress('http://192.168.1.20:8787'), 'ws://192.168.1.20:8787/hub');
       expect(tidyRelayAddress('wss://relay.example.com:8443/hub?x=1#y'), 'wss://relay.example.com:8443/hub');
-      expect(tidyRelayAddress('gogho.st'), Net.defaultHub);
+      expect(tidyRelayAddress('satellite.im'), Net.defaultHub);
+      expect(tidyRelayAddress('gogho.st'), 'wss://gogho.st/hub');
+      expect(Net.isFormerDefaultHub(tidyRelayAddress('gogho.st')!), isTrue, reason: 'typed, it is ours again (useRelay)');
     });
 
     test('refused where it cannot be an address', () {
@@ -223,7 +235,7 @@ void main() {
 
     testWidgets('shows ours in use, with no way "back" to it', (tester) async {
       await open(tester, AppState());
-      expect(inUse(tester), 'Uplink\'s relay (gogho.st)');
+      expect(inUse(tester), 'Uplink\'s relay (satellite.im)');
       expect(find.byKey(const ValueKey('relay-use-default')), findsNothing);
       expect(find.text(relayLimitsWords), findsOneWidget, reason: 'what a relay of your own does not reach is said');
       await tester.pumpWidget(const SizedBox());
@@ -249,7 +261,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 50));
       expect(Net.instance.hubUrl, Net.defaultHub);
-      expect(inUse(tester), 'Uplink\'s relay (gogho.st)');
+      expect(inUse(tester), 'Uplink\'s relay (satellite.im)');
       expect(find.byKey(const ValueKey('relay-use-default')), findsNothing);
       expect(tester.widget<EditableText>(find.descendant(of: find.byKey(const ValueKey('relay-address')), matching: find.byType(EditableText))).controller.text, '', reason: 'the field follows: ours is shown as empty');
       await tester.pumpWidget(const SizedBox());

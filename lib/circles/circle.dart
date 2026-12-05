@@ -26,6 +26,7 @@ import '../net/crypto.dart';
 import '../voice/voice.dart';
 import '../invites/link_relay.dart';
 import 'blend.dart';
+import '../site.dart';
 
 /// The colours a circle may wear: the app's own hues (lib/kit/settings_css.dart `data-hue`), which every look in
 /// lib/looks.dart settles into its own page.
@@ -511,7 +512,7 @@ class CircleManifest {
   /// where the sidebar's top wears its colour.
   String? get banner => extra['bn'] is String && (extra['bn'] as String).length <= circleBannerMax ? extra['bn'] as String : null;
 
-  /// Its invite word (`iw`, Matt, 2026-11-19: "add the custom invite code word as a default feature"): gogho.st/c/<word>,
+  /// Its invite word (`iw`, Matt, 2026-11-19: "add the custom invite code word as a default feature"): satellite.im/c/<word>,
   /// held on the relay for the circle's link (lib/circles/invite_word.dart). Null where it has none; a build from before
   /// reads none.
   String? get inviteWord => extra['iw'] is String && (extra['iw'] as String).length <= 32 ? extra['iw'] as String : null;
@@ -916,7 +917,7 @@ class Circle {
   ///
   /// Made while the app uses a relay other than Uplink's own, it ends with that relay's host after an `@`
   /// (lib/invites/link_relay.dart; GMFB-25): a circle is rooms on one relay, and whoever opens the link has to know which.
-  String get link => LinkRelay.mark('https://gogho.st/join/#c.$seed.${base64Url.encode(utf8.encode(name)).replaceAll('=', '')}${owner.isEmpty ? '' : '.$owner'}');
+  String get link => LinkRelay.mark('$siteUrl/join/#c.$seed.${base64Url.encode(utf8.encode(name)).replaceAll('=', '')}${owner.isEmpty ? '' : '.$owner'}');
 
   /// The circle a [link] (or its part after the #) is, with a manifest of just its name until the real one comes; null
   /// where it is not a circle's.

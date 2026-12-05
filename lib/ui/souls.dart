@@ -421,7 +421,7 @@ class SoulsSheet extends StatelessWidget implements UsagePage {
 }
 
 /// On the Souls page while the app uses a relay other than Uplink's own (GMFB-25: "features that only exist on
-/// gogho.st (marketplace, souls) fall back cleanly"): souls are counted by each relay apart, so the count shown is that
+/// satellite.im (marketplace, souls) fall back cleanly"): souls are counted by each relay apart, so the count shown is that
 /// relay's, and the ones given on Uplink's are still there. Null on ours, where there is nothing to say.
 String? soulsRelayWords(String hubUrl) {
   if (hubUrl == Net.defaultHub) return null;

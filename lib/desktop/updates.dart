@@ -11,11 +11,12 @@ import 'package:pointycastle/digests/sha256.dart';
 import '../net/crypto.dart';
 import 'linux_voice.dart' show findProgram;
 import 'update_keys.dart';
+import '../site.dart';
 
 /// The Mac app's own updates, so a copy that is installed is never installed again by hand (Matt, 2026-11-13:
 /// "install the app on my mac and make sure it has OTA updates so we don't need to reinstall again").
 ///
-/// - **What it reads** is `https://gogho.st/mac.json`, which tool/release-mac.mjs puts beside the phone app's
+/// - **What it reads** is `https://satellite.im/mac.json`, which tool/release-mac.mjs puts beside the phone app's
 ///   `apk.json`: `{ version, versionCode, sha256, bytes, url }`, the url being the zip of the app beside it. A newer
 ///   one is one whose `versionCode` (the app's `CFBundleVersion`) is above this app's.
 /// - **What it does** is download that zip into the app's own cache and hand it to the Mac's half
@@ -39,11 +40,11 @@ import 'update_keys.dart';
 /// can be walked through with no hand on the app (docs/desktop.md, "Updating itself").
 
 /// Where an installed Mac app reads of a newer one.
-const macFeed = 'https://gogho.st/mac.json';
+const macFeed = '$siteUrl/mac.json';
 
 /// Where an installed Windows app reads of a newer one: tool/release-windows.mjs's description of the installer
 /// beside it (Matt, 2026-11-15: "also we need an auto updated for windows").
-const windowsFeed = 'https://gogho.st/windows.json';
+const windowsFeed = '$siteUrl/windows.json';
 
 /// The build number a Windows build was made with (`--dart-define=GHOST_BUILD=…` in
 /// .github/workflows/messaging-windows.yml); 0 for a build made any other way, which never updates itself.
@@ -52,7 +53,7 @@ const windowsBuild = int.fromEnvironment('GHOST_BUILD');
 /// Where an installed Linux app reads of a newer one: tool/release-linux.mjs's linux.json (GMFB-32, from the Uplink gap
 /// review: "Linux auto-update"). It describes the .deb at its top and the folder's .tar.gz under `tar`; which one this
 /// copy takes is [LinuxUpdateHost.part]'s to say. The workflow builds with the same `GHOST_BUILD` as Windows'.
-const linuxFeed = 'https://gogho.st/linux.json';
+const linuxFeed = '$siteUrl/linux.json';
 
 /// A release, as its description gives it.
 class MacRelease {
@@ -772,7 +773,7 @@ class LinuxUpdateHost implements UpdateHost {
         }
         return 'manual: It came from the .deb, which only an administrator can replace. To install it, run $command in a terminal, then open Uplink again.';
       case LinuxInstall.readOnly:
-        return 'manual: Its folder ($_folder) isn\'t yours to change. Download the new one from gogho.st and unpack it where you can write.';
+        return 'manual: Its folder ($_folder) isn\'t yours to change. Download the new one from satellite.im and unpack it where you can write.';
       case LinuxInstall.folder:
         final stage = Directory('${File(_folder).parent.path}/.ghost-messaging-update');
         try {

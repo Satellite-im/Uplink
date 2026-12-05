@@ -419,6 +419,16 @@
   --app-rail-rule: var(--app-rule);
 }
 
+/*
+ * A call's page (lib/ui/call_layouts.dart's CallGround stamps `.app-call` on it): black under every look, light or
+ * dark (Matt, 2026-12-04: "keep the call controls the same but make the background black on it"). CallGround lays the
+ * page's attributes again with `theme: dark`, so the ink, the tiles and the call's buttons are the look's dark ones;
+ * only the ground they stand on is declared here, which the page and the buttons' frosted pill are drawn from.
+ */
+.app-call {
+  --glacier-bg: #000000;
+}
+
 /* A toggle's chosen tab's words, under every look: on the accent it wears. */
 :root:root:root {
   --app-on-segment: var(--app-on-accent);

@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
+import 'package:ghost_messaging/ui/common.dart' show Avatar;
 import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/pack_gift.dart' show packGiftSeenKey;
 import 'package:ghost_messaging/ui/profile.dart';
 import 'package:ghost_messaging/ui/shell.dart';
+import 'package:glacier/glacier.dart';
 
 import 'support/list_harness.dart';
 
@@ -29,14 +31,14 @@ void main() {
     state = AppState();
   });
 
-  Future<void> frame(WidgetTester tester, {Size size = _wide, Map<String, String> more = const {}}) async {
+  Future<void> frame(WidgetTester tester, {Size size = _wide, Map<String, String> more = const {}, String platform = 'mobile'}) async {
     final store = MemoryMeStore()..set('me_username', 'matt')..set('me_display', 'Matt');
     more.forEach(store.set);
     await tester.runAsync(() => Me.instance.start(store, ValueNotifier(0), () => null));
     addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
     state.set(NavStyle.pref, NavStyle.rail.name);
     final sheet = await loadSheet(tester);
-    await pumpScreen(tester, sheet, const AppShell(), state, size: size);
+    await pumpScreen(tester, sheet, const AppShell(), state, size: size, platform: platform);
   }
 
   // Matt, 2026-11-30: the Space Station set: "the profile frame", then "the profile popup decoration".
@@ -60,16 +62,30 @@ void main() {
 
   testWidgets('it stands just above Settings and wears how you are shown', (tester) async {
     await frame(tester);
-    final bubble = tester.getRect(_key('rail-profile')), settings = tester.getRect(_key('rail-settings')), market = tester.getRect(_key('rail-marketplace'));
-    expect(bubble.top, greaterThan(market.bottom - 1));
+    // Under Contacts, now that the Marketplace's ring is Settings › Plugins (Matt, 2026-12-04).
+    final bubble = tester.getRect(_key('rail-profile')), settings = tester.getRect(_key('rail-settings')), contacts = tester.getRect(_key('rail-contacts'));
+    expect(bubble.top, greaterThan(contacts.bottom - 1));
     expect(bubble.bottom, lessThan(settings.top + 1));
     expect(_key('profile-bubble-mode-online'), findsOneWidget);
-    // Half as big again as it was (Matt, 2026-12-04: "make the activity indicators twice as big", then "they are too
-    // big now, go somewhere in between").
-    expect(tester.getSize(_key('profile-bubble-mode-online')).width, greaterThanOrEqualTo(21));
     // No card until it is pressed.
     expect(_key('profile-peek-name'), findsNothing);
   });
+
+  // Half as big again as its own 14, the mark was over half the rail's face, two thirds on a computer (Matt,
+  // 2026-12-04: "The online offline etc indicator is too large on the navigation rail"): it is the share of the face
+  // the mark on anyone's face is, its middle 5 in from the face's corner, as it always was.
+  for (final platform in ['mobile', 'desktop']) {
+    testWidgets('its mark is the share of the face anyone\'s is ($platform)', (tester) async {
+      await frame(tester, platform: platform);
+      final ring = tester.element(_key('rail-profile')).tokens.len('app-rail-ring');
+      final face = tester.getRect(_key('profile-bubble-face')), mark = tester.getRect(_key('profile-bubble-mode-online'));
+      expect(face.width, closeTo(ring, 0.01));
+      expect(mark.width, closeTo(Avatar.dotOn(ring), 0.01));
+      expect(mark.width, lessThan(face.width / 2), reason: 'under half the face');
+      expect(face.right - mark.center.dx, closeTo(5, 0.01));
+      expect(face.bottom - mark.center.dy, closeTo(5, 0.01));
+    });
+  }
 
   testWidgets('its card: who you are, how you are shown changed in place, the status kept', (tester) async {
     await frame(tester);

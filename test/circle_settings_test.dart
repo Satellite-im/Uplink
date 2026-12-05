@@ -295,7 +295,7 @@ void main() {
     await tester.runAsync(() => Circles.instance.setInviteWord(Circles.instance.bySeed(c.seed)!, 'bookclub', words: words));
     await settle(tester);
     expect(Circles.instance.bySeed(c.seed)!.inviteWord, 'bookclub');
-    expect(find.text('gogho.st/c/bookclub'), findsOneWidget);
+    expect(find.text('satellite.im/c/bookclub'), findsOneWidget);
     expect(find.byKey(const ValueKey('circle-word-remove')), findsOneWidget);
     expect(held.keys, [inviteWordHash('bookclub')]);
 

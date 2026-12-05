@@ -24,9 +24,11 @@ import '../sms.dart';
 import 'circles/blend_ui.dart' show CircleTagChip, shownTag;
 import 'common.dart';
 import 'call_float.dart';
+import 'call_layouts.dart';
 import 'call_mini.dart' show MiniWords, toggleCallMini;
 import '../desktop/mini_window.dart' show CallMini;
 import 'connecting_banner.dart';
+import 'headset_line.dart';
 import 'skeleton.dart';
 import '../voice/rtc.dart';
 import 'shell.dart';
@@ -85,24 +87,60 @@ class VoiceScreen extends StatelessWidget implements UsagePage {
     final seen = v.viewing;
     if (s == null && seen != null && v.channels.any((c) => c.seed == seen.seed)) return HangoutScreen(key: ValueKey('hangout-${seen.room}'), channel: seen);
     if (s != null) {
-      return GhostPage(
-        title: s.channel.name,
-        actions: [
-          // A hangout's, not a group's: a group's channel is its members' alone.
-          if (s.channel.group == null) IconTap(icon: Lucide.userPlus, label: 'Invite people', onPressed: () => showSpaceInvite(context, s.channel)),
-        ],
-        // A screen someone shares, or whoever was pinned, large over the call, as in a space's call (GMFB-27): here it
-        // was only ever a tile among the others.
-        body: StagedCall(
-          session: s,
-          child: Stack(children: [
-            ListView(
-              padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), 120 + MediaQuery.paddingOf(context).bottom),
-              children: [CallPanel(session: s)],
+      // How its people are laid out (lib/ui/call_layouts.dart): a layout that fits a great many by itself (the one
+      // that picks for itself, where nobody chose), or the list as it was. Its ground is black in every look, and
+      // what stands on it drawn in the look's dark half (Matt, 2026-12-04: "keep the call controls the same but make
+      // the background black on it"): the page, its bar and the dock, which is as it was.
+      final layout = CallLayout.at(context);
+      final narrow = !AppShell.wideOf(context);
+      return CallGround(
+        bars: narrow,
+        child: Builder(builder: (context) {
+          final t = context.tokens;
+          final foot = MediaQuery.paddingOf(context).bottom + NavPill.inset(t);
+          final dock = PositionedDirectional(start: 0, end: 0, bottom: foot, child: Center(child: CallDock(session: s)));
+          // A layout sizes itself to the room over the dock (its rings and the pill round them), which the list
+          // scrolls under.
+          final overDock = foot + t.len('app-ring') + (t.space(2) + t.len('glacier-hairline')) * 2 + t.space(2);
+          Widget laid(Widget? stage) => Stack(children: [
+                Positioned.fill(
+                  bottom: overDock,
+                  child: LiveCallPeople(
+                    layout: layout,
+                    whole: !Sms.computer,
+                    stage: stage,
+                    // A press on the count of those who don't fit: everyone, as the list.
+                    onEveryone: (context) => push<void>(context, (context) => GhostPage(title: 'People', body: ListView(padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), t.space(8) + MediaQuery.paddingOf(context).bottom), children: [CallPanel(session: s, videos: false)]))),
+                  ),
+                ),
+                dock,
+              ]);
+          return GhostPage(
+            title: s.channel.name,
+            actions: [
+              // A hangout's, not a group's: a group's channel is its members' alone.
+              if (s.channel.group == null) IconTap(icon: Lucide.userPlus, label: 'Invite people', onPressed: () => showSpaceInvite(context, s.channel)),
+              // How the people are laid out: the views to choose between, as a space's call has in its header (Matt,
+              // 2026-12-04: "Add a view button"). Last, at the bar's far end, where its menu opens under it.
+              const CallViewButton(),
+            ],
+            // A screen someone shares, or whoever was pinned, large over the call, as in a space's call (GMFB-27): here it
+            // was only ever a tile among the others. Among the people instead, where the layout has it there.
+            body: StagedCall(
+              session: s,
+              among: layout.stagesInline(phone: narrow) ? (context, stage) => laid(stage) : null,
+              child: layout != CallLayout.list
+                  ? laid(null)
+                  : Stack(children: [
+                      ListView(
+                        padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), 120 + MediaQuery.paddingOf(context).bottom),
+                        children: [CallPanel(session: s)],
+                      ),
+                      dock,
+                    ]),
             ),
-            PositionedDirectional(start: 0, end: 0, bottom: MediaQuery.paddingOf(context).bottom + NavPill.inset(t), child: Center(child: CallDock(session: s))),
-          ]),
-        ),
+          );
+        }),
       );
     }
     return GhostPage(
@@ -224,6 +262,8 @@ class CallPanel extends StatelessWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // What the call is still waiting for (lib/ui/connecting_banner.dart); nothing once it is through.
           ConnectingBanner(wide: true, padding: EdgeInsets.fromLTRB(t.space(3), 0, t.space(1), t.space(2))),
+          // A Bluetooth headset in call mode, with a press to talk through this computer's microphone (lib/ui/headset_line.dart).
+          HeadsetLine(padding: EdgeInsets.fromLTRB(t.space(3), 0, t.space(1), t.space(2))),
           if (videos && withVideo.isNotEmpty) ...[
             LayoutBuilder(builder: (context, box) {
               final size = videoTile(width: box.maxWidth, count: withVideo.length, gap: t.space(2), screenHeight: MediaQuery.sizeOf(context).height);

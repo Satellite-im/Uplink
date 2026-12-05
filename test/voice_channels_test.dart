@@ -475,7 +475,7 @@ void main() {
   // same room and token from this link.
   test('a hangout\'s link: the seed and the name after the #, which no server is sent', () {
     const c = VoiceChannel(seed: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', name: 'Friday hang ✨');
-    expect(c.link, 'https://gogho.st/join/#00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff.RnJpZGF5IGhhbmcg4pyo');
+    expect(c.link, 'https://satellite.im/join/#00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff.RnJpZGF5IGhhbmcg4pyo');
     expect(c.room, '42c94d6559e4ea774004c9c5aa93e907');
     expect(c.token, '6ad07432d21d71cd131266a87b30ac1c84a167e5eea281ccdcee5cca2963ad64');
     expect(Uri.parse(c.link).path, '/join/', reason: 'the path is all a server sees');
@@ -536,17 +536,17 @@ void main() {
     // What a computer takes from the answer: a hub's address it can dial, or ours.
     expect(Voice.hubFromPhone('wss://relay.example.com/hub'), 'wss://relay.example.com/hub');
     expect(Voice.hubFromPhone('relay.example.com'), 'wss://relay.example.com/hub');
-    expect(Voice.hubFromPhone('wss://gogho.st/hub'), isNull, reason: 'ours is the one used with nothing said');
+    expect(Voice.hubFromPhone('wss://satellite.im/hub'), isNull, reason: 'ours is the one used with nothing said');
     for (final not in [null, 7, '', 'not an address at all', 'ghost-relay://${'a' * 32}?n=${'b' * 64}', 'wss://${'x' * 400}.example.com/hub']) {
       expect(Voice.hubFromPhone(not), isNull, reason: '$not');
     }
     addTearDown(() => v.takePhoneHub(null));
-    expect(v.pairedHubUrl, 'wss://gogho.st/hub');
+    expect(v.pairedHubUrl, 'wss://satellite.im/hub');
     v.takePhoneHub('wss://relay.example.com/hub');
     expect(v.pairedHubUrl, 'wss://relay.example.com/hub');
     // A phone from before, or back on Uplink's relay, says none: ours again.
     v.takePhoneHub(null);
-    expect(v.pairedHubUrl, 'wss://gogho.st/hub');
+    expect(v.pairedHubUrl, 'wss://satellite.im/hub');
   });
 
   // Matt, 2026-11-24: "please see what you can do about the high CPU usage on the app". A paired computer asks for

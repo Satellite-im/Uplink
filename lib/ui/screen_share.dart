@@ -700,9 +700,13 @@ class _StageSlider extends StatelessWidget {
 /// call has. Someone else's shared screen covers [child] until Back to call, which leaves a line over the call with
 /// View; whoever this device pinned ([CallPin]) covers it until unpinned. This device's own share is a line with Stop.
 class StagedCall extends StatefulWidget {
-  const StagedCall({super.key, required this.session, required this.child});
+  const StagedCall({super.key, required this.session, required this.child, this.among});
   final VoiceSession session;
   final Widget child;
+
+  /// Given, what is shown large is handed to it to place among the call's people, in [child]'s place, rather than
+  /// laid over [child]: a layout that keeps the people and the buttons beside it (lib/ui/call_layouts.dart).
+  final Widget Function(BuildContext context, Widget stage)? among;
 
   @override
   State<StagedCall> createState() => _StagedCallState();
@@ -722,6 +726,19 @@ class _StagedCallState extends State<StagedCall> {
         if (_putAway != null && sharerIn(s) == null) _putAway = null;
         final staged = stagedIn(s, putAway: _putAway);
         final viewing = staged != null && !staged.pinned;
+        final stage = staged == null
+            ? null
+            : ScreenStage(
+                name: staged.name,
+                stream: staged.stream,
+                screen: staged.screen,
+                mirror: staged.mirror,
+                pinned: staged.pinned,
+                who: staged.id == 'me' ? null : staged.id,
+                onPin: () => CallPin.toggle(s, staged.id),
+                onBack: () => leaveStage(s, staged.id, pinned: staged.pinned, putAway: (id) => setState(() => _putAway = id)),
+              );
+        final among = widget.among;
         return Stack(children: [
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (ScreenShareBanner.shows(s, viewing: viewing))
@@ -732,21 +749,9 @@ class _StagedCallState extends State<StagedCall> {
                   setState(() => _putAway = null);
                 },
               ),
-            Expanded(child: widget.child),
+            Expanded(child: stage != null && among != null ? among(context, stage) : widget.child),
           ]),
-          if (staged != null)
-            Positioned.fill(
-              child: ScreenStage(
-                name: staged.name,
-                stream: staged.stream,
-                screen: staged.screen,
-                mirror: staged.mirror,
-                pinned: staged.pinned,
-                who: staged.id == 'me' ? null : staged.id,
-                onPin: () => CallPin.toggle(s, staged.id),
-                onBack: () => leaveStage(s, staged.id, pinned: staged.pinned, putAway: (id) => setState(() => _putAway = id)),
-              ),
-            ),
+          if (stage != null && among == null) Positioned.fill(child: stage),
         ]);
       },
     );

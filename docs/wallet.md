@@ -262,7 +262,7 @@ app was closed, still writes its card when the answer is heard (within the five 
 - **Android, iPhone**: a wallet is another app, opened by an https link (the app opens nothing else:
   `Arriving.openLink`). Coming back to Uplink is by hand.
 - **Mac, Windows, Linux**: the code is scanned with the wallet on a phone, and each transfer is approved there.
-- **A browser** (`gogho.st/app`): not yet. Its page's policy allows no connection to the relay or the chains
+- **A browser** (`satellite.im/app`): not yet. Its page's policy allows no connection to the relay or the chains
   (`tool/deploy-site.mjs`, `APP_CSP`), and widening it is a decision of its own. The plugin says it can't connect.
 - **A computer paired with a phone** that shows the phone's conversations leaves this to the phone (`Sms.ownNetwork`).
 

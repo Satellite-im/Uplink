@@ -9,7 +9,11 @@ import 'rewards.dart';
 import 'shares.dart';
 import 'hub.dart';
 import 'market.dart';
+import 'chain_pass.dart';
+import 'hop.dart';
+import 'pass_on.dart' show passHeader;
 import 'peek.dart';
+import 'usage_pass.dart';
 import 'sha256.dart';
 import 'souls_send.dart';
 import 'web_app.dart';
@@ -29,12 +33,12 @@ import 'ws_door.dart';
 /// - A channel is removed when either end says so (unpairing), or after ninety days unused. One made for pairing
 ///   (`temp`) lives ten minutes at most, goes as soon as both ends have left it, and is never written to disk.
 class Relay {
-  Relay({this.dataDir, DateTime Function()? now, this.verbose = false, this.hub, this.files, this.shares, this.rewards, this.rewardCard, this.feedback, this.market, this.bounty, this.souls, this.peek, this.web, this.appOrigin, WireBudget? wire})
+  Relay({this.dataDir, DateTime Function()? now, this.verbose = false, this.hub, this.files, this.shares, this.rewards, this.rewardCard, this.feedback, this.market, this.bounty, this.souls, this.peek, this.usage, this.chain, this.hop, this.web, this.appOrigin, WireBudget? wire})
       : _now = now ?? DateTime.now,
         wire = wire ?? hub?.wire ?? WireBudget.shared;
 
   /// The address of the app in a browser served apart from this relay (`GHOST_APP_ORIGIN`, [appOriginFrom]; for
-  /// gogho.st, https://app.gogho.st), whose page sends two things here: a report to the Marketplace's review
+  /// satellite.im, https://app.satellite.im), whose page sends two things here: a report to the Marketplace's review
   /// (`POST /market/abuse`) and feedback (`POST /feedback`). A browser lets that page read their answers only where the
   /// answers say so (CORS), and only those two say so, to that address alone. None where null: no answer says so.
   final String? appOrigin;
@@ -97,6 +101,18 @@ class Relay {
   /// Link previews' pages and pictures fetched for the app, so a link's site sees this relay and not the reader
   /// (peek.dart), under `/peek`; none where null.
   final Peek? peek;
+
+  /// The app's usage events passed on to PostHog, so PostHog sees this relay and not the device (usage_pass.dart),
+  /// at `/usage`; none where null.
+  final UsagePass? usage;
+
+  /// A wallet's questions passed on to a chain's public servers, so they see this relay and not the device
+  /// (chain_pass.dart), at `/chain`; none where null.
+  final ChainPass? chain;
+
+  /// Hops: an app's connection carried on to another relay, so that relay sees this one's address and not the
+  /// device's (hop.dart), at `/hop`; none where null.
+  final Hop? hop;
 
   /// Where `channels.json` is kept; null keeps nothing across restarts.
   final Directory? dataDir;
@@ -196,7 +212,10 @@ class Relay {
   /// Whether [segments] is one of the two things the app's page sends from its own address ([appOrigin]), and this
   /// relay takes it: `/market/abuse`, `/feedback`.
   bool _fromTheApp(List<String> segments) =>
-      (segments.length == 2 && segments[0] == 'market' && segments[1] == 'abuse' && market != null) || (segments.length == 1 && segments[0] == 'feedback' && feedback != null) || _souls(segments) || _filesFromTheApp(segments) || (peek != null && segments.isNotEmpty && segments.first == 'peek');
+      (segments.length == 2 && segments[0] == 'market' && segments[1] == 'abuse' && market != null) || (segments.length == 1 && segments[0] == 'feedback' && feedback != null) || _souls(segments) || _filesFromTheApp(segments) || (peek != null && segments.isNotEmpty && segments.first == 'peek') || _usage(segments);
+
+  /// Whether [segments] is `/usage` and this relay passes usage events on (usage_pass.dart).
+  bool _usage(List<String> segments) => usage != null && segments.length == 1 && segments.first == 'usage';
 
   /// Whether [segments] is one of the two routes souls are sent by (souls_send.dart), and this relay has them.
   bool _souls(List<String> segments) => souls != null && segments.length == 2 && segments[0] == 'souls' && (segments[1] == 'send' || segments[1] == 'receipt');
@@ -231,6 +250,8 @@ class Relay {
       request.response.headers.add(HttpHeaders.varyHeader, 'Origin');
       if (request.headers.value('origin') == appOrigin) {
         request.response.headers.set('access-control-allow-origin', appOrigin!);
+        // Usage events: the page reads whether this relay passed them on (pass_on.dart, passHeader).
+        if (_usage(segments)) request.response.headers.set('access-control-expose-headers', passHeader);
         // What the browser asks first, the headers being the app's own: yes, for a POST with them, for ten minutes.
         if (request.method == 'OPTIONS') {
           final files = _filesFromTheApp(segments);
@@ -273,6 +294,11 @@ class Relay {
     if (!upgrade && _souls(segments)) return souls!.handle(request, segments[1]);
     // Link previews' pages and pictures (peek.dart): plain HTTP under /peek.
     if (!upgrade && segments.isNotEmpty && segments.first == 'peek' && peek != null) return peek!.handle(request, segments);
+    // Usage events passed on to PostHog (usage_pass.dart), and a wallet's questions to a chain (chain_pass.dart).
+    if (!upgrade && _usage(segments)) return usage!.handle(request);
+    if (!upgrade && segments.length == 1 && segments.first == 'chain' && chain != null) return chain!.handle(request);
+    // A hop to another relay (hop.dart): what it goes to, or, as a WebSocket, the hop itself.
+    if (segments.length == 1 && segments.first == 'hop' && hop != null) return hop!.handle(request);
     if (!upgrade || !_hex(name, 32)) {
       request.response
         ..statusCode = upgrade ? HttpStatus.notFound : HttpStatus.ok

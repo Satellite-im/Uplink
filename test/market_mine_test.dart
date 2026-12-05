@@ -18,7 +18,7 @@ import 'package:ghost_messaging/ui/market/submit_screen.dart';
 import 'support/list_harness.dart';
 import 'support/market_fakes.dart';
 
-/// Marketplace › My submissions (lib/ui/market/my_submissions.dart; Matt, 2026-11-20: "I would like users to be able to
+/// Settings › Plugins › My submissions (lib/ui/market/my_submissions.dart; Matt, 2026-11-20: "I would like users to be able to
 /// develop and submit their own plugins to our plugin marketplace and I'd like to be able to verify them for the store
 /// through a review process", and "a listing process"): each status in words, the notes and a plugin's note, a blocked
 /// account, withdrawing, taking a plugin off the Marketplace and listing it again, a new version from an approved one,
@@ -213,7 +213,7 @@ void main() {
     await tester.runAsync(market.readMine);
     await tester.pump();
     expect(told, unorderedEquals([
-      'Bills 1.0.0: changes asked for. See Marketplace › My submissions.',
+      'Bills 1.0.0: changes asked for. See Settings › Plugins › My submissions.',
       'Bills 1.0.0 was approved. List it from My submissions when you\'re ready.',
       'Bills 1.0.0 wasn\'t accepted.',
     ]));

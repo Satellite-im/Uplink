@@ -21,6 +21,7 @@ import '../kit/settings_icons.dart';
 import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../net/net.dart';
+import '../market/market_state.dart' show MarketState;
 import '../plugins/pack/pack.dart' show InstalledPlugins;
 import '../plugins/plugin.dart' show MessageFacts;
 import '../sms.dart';
@@ -102,6 +103,7 @@ class SettingsModel extends ChangeNotifier {
   StreamSubscription<void>? _computers;
   List<Listenable> _watching = const [];
   InstalledPlugins? _installed;
+  MarketState? _market;
   bool _gone = false;
 
   /// Starts listening to everything Settings shows the state of, so its pages draw again as any of it changes, and
@@ -123,6 +125,8 @@ class SettingsModel extends ChangeNotifier {
     // The packs on this device (lib/plugins/pack): Settings › Developer's Plugins in development lists them, and the
     // search reads their switches.
     _installed = InstalledPlugins.instance..addListener(_say);
+    // And the Marketplace's catalog: Plugins' line says how many updates wait there (lib/plugins/settings.dart).
+    _market = MarketState.instance..addListener(_say);
     // And whatever the sections that come from outside are read from (a computer's link to its phone).
     _watching = SettingsSources.watched;
     for (final w in _watching) {
@@ -181,6 +185,7 @@ class SettingsModel extends ChangeNotifier {
     Net.instance.routesUsed.removeListener(_say);
     Me.instance.removeListener(_say);
     _installed?.removeListener(_say);
+    _market?.removeListener(_say);
     for (final w in _watching) {
       w.removeListener(_say);
     }
@@ -294,6 +299,13 @@ class SettingsSection {
   /// one beside the list. A search's hit for it is a plain row, as every other section's.
   final Widget Function(BuildContext context, SettingsModel model, VoidCallback open, bool selected)? entry;
 }
+
+/// The section opened beside Settings' list where none is named, of [sections] (those listed and there): the first,
+/// but not Plugins (lib/plugins/settings.dart). It heads the list (Matt, 2026-11-17: "move plugins to the very top of
+/// settings list"), and has since it came back from the Marketplace's ring (Matt, 2026-12-04: "remove shop and rename
+/// it to plugins and place it under settings"); but what Settings is opened for is your own, so Me opens, as it has
+/// since 2026-11-20, and a computer's own sections where it has them (Your phone).
+SettingsSection? settingsFirst(Iterable<SettingsSection> sections) => sections.where((s) => s.listed && s.group != 'plugins').firstOrNull ?? sections.where((s) => s.listed).firstOrNull;
 
 /// Whether [s] is in Settings on this device as [model] stands: for its kind of device, in this build, and its [when].
 bool settingsHere(SettingsSection s, SettingsModel model) {
@@ -456,14 +468,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   /// Opens a section: in the frame's pane where there is a frame, over this page where there is none. A plugin's, or
-  /// one of its settings, is the Marketplace's now (Matt, 2026-11-20: "Move plugins out of settings into a
-  /// marketplace button on the navigation rail with a marketplace icon"): Discover at that plugin, the setting lit. A
-  /// hit in the unlisted Plugins section itself (Record call, Scribe, every pack's switch and cards are only there)
-  /// carries its words as the seek, which alone makes it Discover, on a phone as beside the list.
+  /// one of its settings, is Discover in Plugins at that plugin, the setting lit (AppShellState.settings): a hit on
+  /// Plugins' own search page (Record call, Scribe, every pack's switch and cards are only there) carries its words as
+  /// the seek, which alone makes it Discover, on a phone as beside the list.
   void _open(SettingsSection s, {String? seek}) {
     (s, seek) = settingsOpenedAt(s, _model!, seek);
     final shell = AppShell.maybeOf(context);
-    if (shell != null && s.group == 'plugins') return shell.marketplace(section: 'discover', plugin: s.id.startsWith('plugin-') ? s.id.substring('plugin-'.length) : null, seek: seek);
     if (shell != null) return shell.settings(s.id, seek);
     final model = _model!;
     push<void>(context, (context) => s.screen != null ? SettingsSeek(seek: seek, child: Builder(builder: (context) => s.screen!(context, model))) : SectionPage(section: s, model: model, seek: seek));
@@ -486,10 +496,11 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         // A part open beside the list marks the section whose page it is on.
         final open = beside ? shell.settingsSection.value : null;
         final chosen = all.where((s) => s.id == open).firstOrNull?.inside ?? open;
-        // Beside the pane there is always a section in it: the first, until another is pressed.
-        if (beside && chosen == null && sections.isNotEmpty) {
+        // Beside the pane there is always a section in it: the first (settingsFirst), until another is pressed.
+        final first = settingsFirst(sections);
+        if (beside && chosen == null && first != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && shell.settingsOpen && shell.wide && shell.settingsSection.value == null) shell.settings(sections.first.id);
+            if (mounted && shell.settingsOpen && shell.wide && shell.settingsSection.value == null) shell.settings(first.id);
           });
         }
         // Beside the page under Uplink's own look the rows are ruled (`--app-rows: rule`, ink.css) and run the side's
@@ -745,7 +756,7 @@ class SettingsList extends StatelessWidget {
 }
 
 /// Scrolls its child into view when [shown] becomes true and the child is not wholly seen ([foot]: how much of
-/// the list's end something stands over, which is not seen either). The Marketplace's list marks its rows so too.
+/// the list's end something stands over, which is not seen either).
 class SettingsReveal extends StatefulWidget {
   const SettingsReveal({super.key, required this.shown, required this.child, this.foot = 0});
   final bool shown;
@@ -836,8 +847,8 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
-/// `.settingsScreen__row`: the section's chip in its colour, its name and a line under it, and a chevron. The
-/// Marketplace's list draws its sections with it.
+/// `.settingsScreen__row`: the section's chip in its colour, its name and a line under it, and a chevron. Plugins'
+/// page draws its sections with it (lib/ui/market/marketplace_screen.dart).
 class SettingsSectionRow extends StatelessWidget {
   const SettingsSectionRow({super.key, required this.label, required this.icon, required this.hue, required this.summary, required this.index, required this.onPress, this.selected = false, this.chevron = true, this.summaryDanger = false, this.flat = false});
 

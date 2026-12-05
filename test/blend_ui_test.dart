@@ -245,7 +245,7 @@ void main() {
     // A link: made as it is copied, the same one for the QR code after.
     await tester.tap(find.byKey(const ValueKey('invite-circle-copy')));
     await work(tester);
-    expect(copied.single, startsWith('https://gogho.st/join/#b.'));
+    expect(copied.single, startsWith('https://satellite.im/join/#b.'));
     host = circles.bySeed(w.owls.seed)!.space(w.seed)!.blendHost!;
     expect(host.waiting.map((g) => g.to), ['Maya Chen', '']);
     expect(find.text('A link'), findsOneWidget);

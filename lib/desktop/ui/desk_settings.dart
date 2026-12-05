@@ -476,7 +476,7 @@ List<Widget> _updatesPage(BuildContext context, DeskSettings d) {
   return [
     PaneSection(
       title: 'Uplink for $desktopName',
-      footer: const Tr('It updates itself from gogho.st: a newer version is fetched behind the screens and put in place when you restart, or the next time you quit.'),
+      footer: const Tr('It updates itself from satellite.im: a newer version is fetched behind the screens and put in place when you restart, or the next time you quit.'),
       children: [
         SettingRow(icon: _icon(Lucide.ghost), label: 'This version', value: Text('${here.version} (${here.build})')),
         SettingRow(
@@ -513,7 +513,7 @@ List<Widget> _aboutPage(BuildContext context, DeskSettings d, AppState app) {
       SettingRow(icon: _icon(Lucide.ghost), label: 'Version', value: Text(d.link.app), onPress: () => versionTapped(context, app)),
       // The release notes again (lib/ui/whats_new.dart).
       SettingRow(icon: _icon(Lucide.sparkles), label: 'What\'s new', hint: const Tr('What the last update brought.'), onPress: () => showWhatsNew(context)),
-      SettingRow(icon: _icon(Lucide.bookOpen), label: 'Help and docs', hint: const Tr('How everything works, step by step, at gogho.st/docs.'), onPress: openDocs),
+      SettingRow(icon: _icon(Lucide.bookOpen), label: 'Help and docs', hint: const Tr('How everything works, step by step, at satellite.im/docs.'), onPress: openDocs),
       SettingRow(
         icon: _icon(LucideMore.smartphone),
         label: 'Your phone sends and receives',

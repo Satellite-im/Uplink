@@ -158,8 +158,8 @@ hands iroh's DNS the app's context, which it reads the phone's DNS servers throu
 start: when Dart first starts a node, it asks Kotlin over the channel `ghost_messaging/p2p`, which loads the library
 through Java and calls it. The library is named (`DT_SONAME libghost_p2p.so`), so the system loads one copy whether
 Kotlin or Dart opens it first, and Dart asks `ghost_p2p_ready` of its own copy before it makes a node. Loading the
-library runs none of its code (it has no initialiser: `tool/build-p2p.sh` checks), so a person who never starts a
-node runs nothing of it.
+library runs none of its code but one initialiser that Tor's onion service client brings (see "Tor": it links a
+static record into a static list, and starts nothing), so a person who never starts a node runs nothing of it.
 
 ## Commands
 
@@ -345,6 +345,77 @@ slowing the others until they are disallowed or their frames time out. Nothing t
 links with nodes let in by name are outside the budget: one link each, and the app lets in only its account's own
 devices and its friends'.
 
+## Tor
+
+`src/tor.rs` is the other thing this library carries: Tor, for the app's "Through Tor" mode, by way of
+[Arti](https://gitlab.torproject.org/tpo/core/arti) 0.49 (the Tor Project's own Tor, in Rust), behind a SOCKS5 proxy
+on `127.0.0.1`. The app sends all of its own HTTP and WebSocket traffic through that proxy: to its relay (which may
+be a `.onion` address) and to every other web service it asks. Calls (WebRTC, UDP) never go through it; Tor carries
+TCP streams and nothing else. It has nothing to do with the nodes above, and shares no thread with them.
+
+**Nothing runs until it is started.** No thread, file or socket of Tor's is made until `ghost_tor_start`: a person
+who never turns Tor on runs none of it, but for one initialiser as the library is loaded. Arti's onion service client
+(tor-hsclient) registers a description of its one kind of key with the `inventory` crate, which compiles that to an
+initialiser (`__mod_init_func` on a Mac, `.init_array` on Android and Linux, `.CRT$XCU` on Windows): it links one
+static record into a static list, an atomic swap of a pointer, with no allocation, file, thread or socket, and runs
+nothing else of Arti. It is the library's only one (without onion services there would be none), and
+`tool/build-p2p.sh android` allows it and no other: see "Building".
+
+| Function | What it does |
+| --- | --- |
+| `int32_t ghost_tor_start(const char *state_dir, const char *cache_dir)` | Starts Tor once for the process, and the proxy on `127.0.0.1` at a port the system picks. Answers the port (1 to 65535) at once, before bootstrapping is done; or `-1` (a folder null, empty or not UTF-8), `-2` (the proxy could not listen), `-3` (Tor could not be set up: `ghost_tor_problem` says why). Called again while Tor runs: the same port (and where bootstrapping had given up, it is begun again). Both folders are made where missing: `state_dir` keeps what Tor should keep (its guards), `cache_dir` the directory it downloads (deletable whenever Tor is off). |
+| `int32_t ghost_tor_state(void)` | `0` off, `1` starting (bootstrapping), `2` ready, `3` failed. |
+| `int32_t ghost_tor_progress(void)` | Bootstrap progress, 0 to 100: Arti's own estimate, held at 99 until it is ready, then 100. 0 while off. |
+| `int32_t ghost_tor_problem(uint8_t *buf, int32_t len)` | Writes the last problem (UTF-8, no NUL) into `buf`, `len` bytes at most, and answers its whole length (0: none). With `buf` null or `len` 0, only the length. While Tor runs: what has it stuck as it bootstraps (Arti's word: offline, filtered, a clock that is wrong...), or why it gave up, since it was last ready. While it is off: why it could not start, or the last run's. |
+| `void ghost_tor_stop(void)` | Stops Tor and the proxy, closing every stream through it, and lets its threads go (two seconds at most, for them to let go of Tor's folders). Nothing happens when off. `ghost_tor_start` may be called again after. |
+
+They are outside `ghost_p2p_abi()`'s number: the Dart side looks them up by themselves, and a library without them
+simply offers no Tor.
+
+**How it stands.** `1` from the start until Arti has a directory it can make circuits with, then `2`. A device that
+is offline stays at `1` (Arti keeps trying, for a long while) and the problem says why; `3` is Arti giving up, which
+is rare, and even then a stream asked for, or `ghost_tor_start` again, has it try once more. `2` can fall back to `1`
+when the directory grows too old to use (a device that slept for hours) until Arti has fetched a fresh one, which it
+does by itself. Streams asked for while it is at `1` wait for it.
+
+**The proxy.** SOCKS5 (RFC 1928), with "no authentication" and RFC 1929's username and password (any is taken; the
+latter is chosen when both are offered). CONNECT only: BIND and UDP ASSOCIATE are answered `07` (command not
+supported), an unknown address type `08`. A name (the usual case) is handed to Tor as it came and resolved at the
+exit, or is a `.onion` service's: this device never looks a name up. IPv4 and IPv6 addresses are taken too. A
+stream that fails is answered by RFC 1928's codes: `02` an address Tor will not reach (this device, its network) or
+an exit's policy refuses, `03` no exit could reach the host's network, `04` no such host (or an onion service not
+found or not reachable, or a name that is no name), `05` refused, `06` too long (Tor's timeouts, the exit's, or two
+minutes from the request, bootstrapping included), `01` anything else. Then bytes are copied both ways until either
+end closes. Tor has no half-closed stream, so a client that shuts its writing half (an HTTP client may, once its
+request is sent) has what it sent flushed into Tor, and the stream stays open for the answer; it is over when the far
+end closes. At most 256 streams at once (the next waits in the system's queue), and 10 seconds for a client to say
+what it wants. It listens on loopback alone; any program on the device can reach it, as with any local proxy.
+
+**Isolation.** Streams whose usernames differ never share a circuit: each username has an Arti isolation token of
+its own (1024 remembered; past that the map is begun again, so a name seen again gets a new token: more isolated,
+never less). The app gives the host it is reaching as the username, so no two services' traffic travels together
+for an exit to tie together. Streams with no username share one token.
+
+**Onion services.** A `.onion` name is reached as an onion service (Arti's onion service client), end to end inside
+Tor, with no exit.
+
+**What it is built from.** `arti-client` with no default features: `tokio`, `rustls` (TLS to the relays, with ring
+as rustls's provider, the same one iroh uses here: no OpenSSL or system TLS), `onion-service-client`, and
+`static-sqlite` (Arti's directory cache is SQLite, compiled into the library from source as ring's C is, so no system
+SQLite is needed anywhere). Not `compression`, which adds xz and zstd (two more C libraries) for directory downloads a
+little smaller than deflate's, which Arti always has. Tor runs on its own tokio runtime (two threads, `ghost-tor`),
+made by `ghost_tor_start` and shut down by `ghost_tor_stop`, so a stop takes every task of Tor's with it, Arti's
+background work included, and Tor's directory work (parsing thousands of relays' descriptors as it bootstraps) never
+holds up the nodes' two threads.
+
+**Its folders.** Arti checks the permissions of its folders and of every folder above them, and refuses to run where
+any could be written by another user. That check is off here for the two folders it is given: an app's private
+folders sit inside the system's (Android's `/data/user/0/<app>`, a Mac app's container, Windows' AppData), laid out
+as the system sees fit, and on Android the app's own folder can be group-searchable, which the check takes for a
+fault. What the check stands for, that no one else can write what Tor keeps, is the sandbox's on a phone and the user
+account's on a desktop; and what is kept is a public directory and which relays this device uses as guards, never a
+key (the onion service client keeps no keys: no keystore is compiled in).
+
 ## Building
 
     sh tool/build-p2p.sh mac        build/p2p/mac/libghost_p2p.dylib            both kinds of Mac in one file
@@ -356,10 +427,22 @@ devices and its friends'.
 pinned too: 1.94.1, in `rust-toolchain.toml`, which rustup installs the first time; `tool/build-p2p.sh` stops on any
 other and adds the targets it needs, and the Windows and Linux workflows install the same.
 
+Since Tor came in (2026-12-04) the library has one initialiser, tor-hsclient's (see "Tor"), and `tool/build-p2p.sh
+android` allows exactly that one (Matt, 2026-12-04, "Allow that one entry"): no `DT_INIT` or `DT_PREINIT_ARRAY`, a
+`DT_INIT_ARRAY` of one entry (8 bytes), and that entry, as the linker's map (`target/aarch64-linux-android/release/
+libghost_p2p.map`, written by the build) names it, `tor_hsclient::keys::_::__CTOR` and nothing else; a second, or
+another crate's in its place, stops the build. The script checks the five `ghost_tor_*` are exported, beside the
+seven of the direct network. Arti adds about 6.8 MB to the library (macOS arm64, 6.9 to 13.7 MB as `cargo build
+--release` makes it; Android arm64 stripped, 14.6 MB) and about 260 crates to a first build, SQLite's C among them.
+
 ## Tests
 
     cargo test --release                            in native/p2p: the node, the bytes, the C interface
     cargo test cost -- --ignored --nocapture        what an idle node costs, measured over a minute
+    cargo test --release live_tor -- --ignored --nocapture
+                                                    Tor bootstrapped in a folder of its own, a TLS request through
+                                                    the proxy that check.torproject.org says came through Tor, an
+                                                    onion service's answer, and the proxy gone after a stop
     flutter test test/p2p_node_ffi_test.dart        the same essentials from Dart, through the built library
     flutter test test/p2p_node_contract_test.dart   the built library held to what the route's stand-in is held to
     gh workflow run messaging-p2p-core.yml          cargo test on Linux and Windows

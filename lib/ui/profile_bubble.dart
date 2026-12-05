@@ -75,6 +75,10 @@ class _ProfileBubbleState extends State<ProfileBubble> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final ring = t.len('app-rail-ring');
+    // How you are shown, at the same share of your face as the mark on anyone's face (Avatar.dotOn): 0.45 of it. Half
+    // as big again as its own 14 it was over half of the rail's small face, two thirds on a computer (Matt,
+    // 2026-12-04: "The online offline etc indicator is too large on the navigation rail").
+    final mark = Avatar.dotOn(ring);
     final screen = MediaQuery.sizeOf(context);
     // As wide as Discord's, less where the window has no room beside the rail (a phone).
     final width = math.max(t.lenOf('15rem'), math.min(t.lenOf('20rem'), screen.width - NavRail.width(t) - t.space(6)));
@@ -127,9 +131,8 @@ class _ProfileBubbleState extends State<ProfileBubble> {
                         ),
                       ),
                     ),
-                    // Half as big again as it was, its middle where it was (Matt, 2026-12-04: "make the activity
-                    // indicators twice as big", then "they are too big now, go somewhere in between").
-                    PositionedDirectional(end: -2 - math.max(14, ring * 0.36) / 4, bottom: -2 - math.max(14, ring * 0.36) / 4, child: ModeMark(key: ValueKey('profile-bubble-mode-$mode'), mode: mode, size: math.max(14, ring * 0.36) * 1.5)),
+                    // Its middle where it has always been, 5 in from the face's corner.
+                    PositionedDirectional(end: 5 - mark / 2, bottom: 5 - mark / 2, child: ModeMark(key: ValueKey('profile-bubble-mode-$mode'), mode: mode, size: mark)),
                   ]),
                 );
               },

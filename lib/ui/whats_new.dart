@@ -89,6 +89,15 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['settings in nine'], Lucide.settings),
   (['reactions'], LucideMore.smile),
   (['dates on'], Lucide.calendarDays),
+  // 0.13.15: Tor and the relay hop, the leaks closed, satellite.im, call views, Mac call sound, headsets, Plugins, the hover bar.
+  (['hide from your relay'], Lucide.eyeOff),
+  (['fewer leaks'], Lucide.lock),
+  (['satellite.im'], Lucide.globe),
+  (['call views'], Lucide.layoutGrid),
+  (['clearer mac calls'], Lucide.audioLines),
+  (['plugins in settings'], Lucide.puzzle),
+  (['hover bar'], LucideMore.smile),
+  (['smaller status dots'], Lucide.circleDot),
   // 0.13.14: masking this device's address, and link previews fetched by the relay.
   (['mask my ip'], Lucide.shieldCheck),
   (['private link previews'], Lucide.link),
@@ -126,8 +135,8 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['sign up', 'sign-up', 'signing in'], Lucide.userPlus),
   (['stardust', 'souls', 'flame'], Lucide.wandSparkles),
   (['badge'], LucideMore.badgeCheck),
-  // The docs at gogho.st/docs (Matt, 2026-11-19: "Spend time creating a /docs/ page on ghost messaging").
-  (['help and docs', 'gogho.st/docs'], Lucide.bookOpen),
+  // The docs at satellite.im/docs, gogho.st/docs before (Matt, 2026-11-19: "Spend time creating a /docs/ page on ghost messaging").
+  (['help and docs', 'satellite.im/docs', 'gogho.st/docs'], Lucide.bookOpen),
   // Another network's sign-in reaching the account's other devices (0.12.56, GMFB-69): a link, as linked accounts are.
   // Before 'signed', which is a signed installer's.
   (['sign-in', 'signed in on one'], Lucide.link),

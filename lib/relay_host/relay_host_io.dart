@@ -30,7 +30,7 @@ import 'lan_door.dart';
 RelayHosting? makeRelayHost() => RelayHost.canHost ? RelayHost() : null;
 
 /// A relay hosted from the app (docs/OPEN_NETWORK.md, section 5; Matt, 2026-11-22: "i'd like everyone to be able to host
-/// a relay from their client"): the same hub gogho.st runs (relay/lib/hub.dart), in the app.
+/// a relay from their client"): the same hub satellite.im runs (relay/lib/hub.dart), in the app.
 ///
 /// - **Its own key and folder**, under the folder this copy of the app keeps everything in (`relay/`: on a computer
 ///   beside the app's store, on Android in the app's files): `relay-key.json` (its name to everyone), `homes.json`
@@ -43,9 +43,9 @@ RelayHosting? makeRelayHost() => RelayHost.canHost ? RelayHost() : null;
 /// - **Reached three ways:** by this app in memory ([dialHere]: a HubLink straight to a HubSocket, no socket); by
 ///   devices on the same network at `ws://address:port/hub` ([lanUrls]); and over Direct by anyone given its address
 ///   ([directUrl]), a hub connection on channel 1 to this device's node, with Direct on at both ends.
-/// - **Linked to a public relay** (`via`, gogho.st's): it dials out as a relay with no address does and asks to stay
+/// - **Linked to a public relay** (`via`, satellite.im's): it dials out as a relay with no address does and asks to stay
 ///   (relay/lib/federation.dart), so nothing needs to reach in; its people's home records name it
-///   (`ghost-relay://<its name>?via=…`) and others reach them through that link. gogho.st doesn't take such links yet
+///   (`ghost-relay://<its name>?via=…`) and others reach them through that link. satellite.im doesn't take such links yet
 ///   ([viaLink] says so, as the public relay answered).
 /// - **Up while the app runs:** on a computer as long as it is open; on Android while the app is in use (stopped a
 ///   minute after it is put away, started as it comes back). Stopping closes every connection (their apps see their

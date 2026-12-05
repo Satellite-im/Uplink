@@ -28,9 +28,10 @@ Future<({int status, Map<String, String> headers, Uint8List body})> pageHttp(Str
   final said = int.tryParse(res.headers.get('content-length') ?? '');
   if (said != null && said > most) throw StateError('The answer is longer than $most bytes.');
   final bytes = (await res.arrayBuffer().toDart).toDart.asUint8List();
-  // The two a caller reads; a page is shown only the headers an answer across addresses lets it see anyway.
+  // The three a caller reads (x-relay-pass: whether the relay passed a request on, lib/net/relay_web.dart); a page is
+  // shown only the headers an answer across addresses lets it see anyway.
   final got = <String, String>{
-    for (final name in const ['content-type', 'etag']) name: ?res.headers.get(name),
+    for (final name in const ['content-type', 'etag', 'x-relay-pass']) name: ?res.headers.get(name),
   };
   return (status: res.status, headers: got, body: bytes);
 }

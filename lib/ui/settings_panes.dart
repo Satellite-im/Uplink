@@ -52,6 +52,7 @@ import 'text_scale.dart';
 import 'computers.dart';
 import 'conversations.dart';
 import 'encryption.dart';
+import 'hide_from_relay.dart';
 import 'ip_mask.dart';
 import 'me.dart';
 import 'network.dart';
@@ -63,6 +64,7 @@ import 'nav_style.dart';
 import '../summaries.dart';
 import '../keep_running.dart';
 import '../net/net.dart' show Net;
+import '../net/tunnel/tunnel.dart' show Tunnel, TunnelWay;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
 import '../store_build.dart';
@@ -332,7 +334,11 @@ List<SettingsSection> _sectionsEach() => [
     icon: _icon(Lucide.shieldCheck),
     hue: 'mint',
     group: 'privacy',
-    summary: (m) => _onOff(Net.instance.masked),
+    summary: (m) => switch (Tunnel.instance.way) {
+      TunnelWay.tor => 'On · Through Tor',
+      TunnelWay.hop => 'On · Through another relay',
+      TunnelWay.off => _onOff(Net.instance.masked),
+    },
     page: _ipMask,
   ),
   SettingsSection(
@@ -516,12 +522,12 @@ List<SettingsSection> _sectionsEach() => [
   ),
     ];
 
-/// Settings › About › Sealed, end to end: where texts stay and which relay the rest goes through. It named gogho.st's
+/// Settings › About › Sealed, end to end: where texts stay and which relay the rest goes through. It named satellite.im's
 /// whatever relay the app used (GMFB-25).
 String sealedWords(String hubUrl) {
   final u = Uri.tryParse(hubUrl);
-  final host = hubUrl == Net.defaultHub || u == null || u.host.isEmpty ? 'gogho.st' : u.host;
-  final through = hubUrl == Net.defaultHub ? 'gogho.st\'s relay' : 'the relay you chose ($host)';
+  final host = hubUrl == Net.defaultHub || u == null || u.host.isEmpty ? 'satellite.im' : u.host;
+  final through = hubUrl == Net.defaultHub ? 'satellite.im\'s relay' : 'the relay you chose ($host)';
   // The App Store build has no texts (lib/store_build.dart).
   if (StoreBuild.on) return 'Friends, circles and spaces go through $through, sealed so it can\'t read them.';
   return 'Your texts stay on this phone. Friends, circles and spaces go through $through, sealed so it can\'t read them.';
@@ -530,7 +536,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.14';
+const appVersion = '0.13.15';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -1234,6 +1240,8 @@ List<Widget> _ipMask(BuildContext context, SettingsModel m) => [
           ],
         ),
       ),
+      // From the relay too: through another relay, or Tor (lib/ui/hide_from_relay.dart; Matt, 2026-12-04).
+      if (hideFromRelayOffered()) const HideFromRelaySection(),
     ];
 
 List<Widget> _usage(BuildContext context, SettingsModel m) {
@@ -1488,7 +1496,7 @@ List<Widget> _keyboard(BuildContext context, SettingsModel m) {
 
 // --- Updates ----------------------------------------------------------------------------------------------------------
 
-String _host(UpdateState u) => u.source.isEmpty ? 'gogho.st' : u.source.replaceFirst('https://', '');
+String _host(UpdateState u) => u.source.isEmpty ? 'satellite.im' : u.source.replaceFirst('https://', '');
 
 /// Whether the look for an update failed because the site is not there to ask: no certificate, no such name, nothing
 /// answering, or no release published (Updater.kt says `notServing`; the words are what a copy before 0.4.0's
@@ -1583,7 +1591,7 @@ List<Widget> _developer(BuildContext context, SettingsModel m) {
         SettingRow(
           icon: _icon(Lucide.braces),
           label: 'Developer mode',
-          hint: const Tr('Shows Settings › API, Plugins in development below, and the Marketplace\'s In development.'),
+          hint: const Tr('Shows Settings › API, Plugins in development below, and Settings › Plugins › In development.'),
           control: GlacierSwitch(checked: app.flag('dev_mode', fallback: false), onCheckedChange: (on) => app.setFlag('dev_mode', on), ariaLabel: 'Developer mode'),
         ),
       ],
@@ -1706,13 +1714,13 @@ List<Widget> _about(BuildContext context, SettingsModel m) {
         // No "Watch the walkthrough again": its one page asked to be the phone's texting app, which the app no longer
         // opens on (Matt, 2026-11-29: "i don't want to show the text messaging section in the onboarding"). Texts are
         // turned on in Settings › Texts.
-        // gogho.st/docs, in the browser.
-        SettingRow(icon: _icon(Lucide.bookOpen), label: 'Help and docs', hint: const Tr('How everything works, step by step, at gogho.st/docs.'), onPress: openDocs),
+        // satellite.im/docs, in the browser.
+        SettingRow(icon: _icon(Lucide.bookOpen), label: 'Help and docs', hint: const Tr('How everything works, step by step, at satellite.im/docs.'), onPress: openDocs),
         // The privacy policy and the terms, which App Review asks an app with accounts and people's own words to show
         // (5.1.1, 1.2): in the App Store build, where About is the iPhone's too.
         if (StoreBuild.on) ...[
-          SettingRow(icon: _icon(Lucide.shieldCheck), label: 'Privacy policy', hint: const Tr('What is sealed, what the server sees, and how to report and block, at gogho.st/docs/privacy.'), onPress: () => openDocs('privacy')),
-          SettingRow(icon: _icon(Lucide.fileText), label: 'Terms of use', hint: const Tr('What you agree to by using Uplink, at gogho.st/docs/terms.'), onPress: () => openDocs('terms')),
+          SettingRow(icon: _icon(Lucide.shieldCheck), label: 'Privacy policy', hint: const Tr('What is sealed, what the server sees, and how to report and block, at satellite.im/docs/privacy.'), onPress: () => openDocs('privacy')),
+          SettingRow(icon: _icon(Lucide.fileText), label: 'Terms of use', hint: const Tr('What you agree to by using Uplink, at satellite.im/docs/terms.'), onPress: () => openDocs('terms')),
         ],
         if (!StoreBuild.on)
         SettingRow(
@@ -1722,7 +1730,7 @@ List<Widget> _about(BuildContext context, SettingsModel m) {
         ),
         SettingRow(
           icon: _icon(Lucide.lock),
-          // Since accounts, friends and circles, the relay at gogho.st carries sealed messages: said as it is.
+          // Since accounts, friends and circles, the relay at satellite.im carries sealed messages: said as it is.
           label: 'Sealed, end to end',
           hint: Text(sealedWords(Net.instance.hubUrl)),
         ),

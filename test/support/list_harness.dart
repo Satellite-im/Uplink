@@ -11,7 +11,11 @@ import 'package:glacier/glacier.dart';
 /// plugins' own tests): the channel answered from [conversations], what the screens asked of it kept in [asked],
 /// what they put on the clipboard in [copied], and the person's choices as they would be kept.
 class ListPhone {
-  ListPhone(this.conversations);
+  ListPhone(this.conversations, {this.listsArchived = true});
+
+  /// Whether the list (`conversationsPage` without `archived`) has the archived ones in it too, as Android's does. A
+  /// computer with no phone, an iPhone and the web leave them out, and only `archivedCount` says how many there are.
+  final bool listsArchived;
 
   /// As Android hands them over: `id`, `date`, `people`, `snippet`, `unread`, `archived`, `muted`.
   final List<Map<String, Object?>> conversations;
@@ -21,6 +25,10 @@ class ListPhone {
   /// (`conversationsPage`, by the row it starts at).
   final alone = <int>[];
   final lots = <int>[];
+
+  /// How many times the archive was read whole (`conversationsPage` with `archived`), and its count asked for.
+  var archiveReads = 0;
+  var archiveCounts = 0;
 
   /// Each conversation's messages, as `messages` gives them (newest first); none where it is not here.
   final messages = <int, List<Map<String, Object?>>>{};
@@ -59,12 +67,16 @@ class ListPhone {
       final args = (call.arguments as Map?) ?? const {};
       switch (call.method) {
         case 'conversationsPage':
-          if (args['archived'] == true) return {'items': conversations.where((c) => c['archived'] == true).toList(), 'next': null};
+          if (args['archived'] == true) {
+            archiveReads++;
+            return {'items': conversations.where((c) => c['archived'] == true).toList(), 'next': null};
+          }
           lots.add((args['offset'] as num?)?.toInt() ?? 0);
-          final from = ((args['offset'] as num?)?.toInt() ?? 0).clamp(0, conversations.length);
+          final listed = listsArchived ? conversations : conversations.where((c) => c['archived'] != true).toList();
+          final from = ((args['offset'] as num?)?.toInt() ?? 0).clamp(0, listed.length);
           final limit = (args['limit'] as num?)?.toInt() ?? 0;
-          final to = limit == 0 ? conversations.length : (from + limit).clamp(0, conversations.length);
-          return {'items': conversations.sublist(from, to), 'next': to < conversations.length ? to : null};
+          final to = limit == 0 ? listed.length : (from + limit).clamp(0, listed.length);
+          return {'items': listed.sublist(from, to), 'next': to < listed.length ? to : null};
         case 'conversation':
           final id = (args['thread'] as num).toInt();
           alone.add(id);
@@ -72,7 +84,13 @@ class ListPhone {
         case 'messages':
           return messages[(args['thread'] as num).toInt()] ?? const [];
         case 'archivedCount':
+          archiveCounts++;
           return conversations.where((c) => c['archived'] == true).length;
+        case 'archive':
+          // As Android's Store.setArchived: the flag is changed and nothing is said of it.
+          asked.add('archive ${args['thread']} ${args['archived']}');
+          _one((args['thread'] as num).toInt())['archived'] = args['archived'] != false;
+          return null;
         case 'markRead':
           asked.add('markRead ${args['thread']}');
           _one((args['thread'] as num).toInt())['unread'] = false;

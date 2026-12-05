@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../platform_info.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaDeviceInfo;
@@ -191,9 +190,14 @@ class _VoicePaneState extends State<VoicePane> {
           SettingRow(icon: icon(Lucide.slidersHorizontal), label: 'Automatic gain', hint: const Tr('Evens out how loud you are. Off keeps your own level.'), disabled: v.music, control: GlacierSwitch(checked: v.useGain, disabled: v.music, onCheckedChange: (on) => flag('voice_gain', on), ariaLabel: 'Automatic gain')),
           if (Ducking.here)
             SettingRow(
+              key: const ValueKey('duck-others'),
               icon: icon(LucideMore.volumeX),
               label: 'Lower other sounds in calls',
-              hint: Text(PlatformInfo.isMacOS ? 'Your Mac turns other apps down while you\'re in a call. Off keeps music, games and videos close to as loud as they were.' : 'Windows turns everything else on the computer down while you talk. Off keeps music, games and videos as loud as they were.'),
+              // On Windows the switch reaches Uplink's own sounds alone: other apps follow Windows' own setting, which
+              // only Windows changes (lib/voice/ducking.dart).
+              hint: Text(Ducking.windows
+                  ? 'Windows turns other apps down in calls by its own setting. Off keeps Uplink\'s own sounds as loud as they were.'.t
+                  : 'Your Mac turns other apps down while you\'re in a call. Off keeps music, games and videos close to as loud as they were.'.t),
               control: GlacierSwitch(
                 checked: v.duckOthers,
                 onCheckedChange: (on) {
@@ -202,6 +206,15 @@ class _VoicePaneState extends State<VoicePane> {
                 },
                 ariaLabel: 'Lower other sounds in calls',
               ),
+            ),
+          // Windows' own setting, one press away: Sound's Communications tab, where "Do nothing" keeps other apps as loud.
+          if (Ducking.windows)
+            SettingRow(
+              key: const ValueKey('windows-sound-settings'),
+              icon: icon(Lucide.externalLink),
+              label: 'Open Windows\' sound settings',
+              hint: const Tr('On the Communications tab, "Do nothing" keeps music, games and videos as loud as they were.'),
+              onPress: () => unawaited(Ducking.openWindowsSettings()),
             ),
         ],
       ),

@@ -38,11 +38,11 @@ lets the app's own page ask for the camera and the microphone (for calls, where 
 for location or the screen. HSTS is for the web server in front of the relay to say. Behind a
 web server, pass `/app/` on to the relay beside `/hub`. Without the option there is no `/app/`.
 
-Serve it from its own address if you can (as gogho.st does: app.gogho.st, the app's `tool/deploy-site.mjs`): a page
+Serve it from its own address if you can (as satellite.im does: app.satellite.im, the app's `tool/deploy-site.mjs`): a page
 at the same address as anything else there (a site with scripts written into it, the relay's `/link` pages) shares the
 app's store in the browser, and a script slipped into one of those could read what the app keeps. A page there
 sends the relay two things across addresses, a report (`POST /market/abuse`) and feedback (`POST /feedback`):
-`GHOST_APP_ORIGIN` names that address (`https://app.gogho.st` for gogho.st), and the relay answers those two, and
+`GHOST_APP_ORIGIN` names that address (`https://app.satellite.im` for satellite.im), and the relay answers those two, and
 nothing else, so the page may read them (CORS: `Access-Control-Allow-Origin` that address, a `POST` with the app's
 signature headers). Without it, the page at its own address can send neither. A build with Files spaces (every
 `tool/build-web.mjs` build but `--no-files`) also lists, reads and writes a space's files there: the relay answers `/files/<space>…`
@@ -51,7 +51,7 @@ and still asks every request for the token and every write for its signature.
 
 What the web server in front of the relay answers on its own carries no CORS header: a body over its limit (`413`
 from Caddy's `request_body`), a `502` while the relay restarts. A page across addresses is shown none of those, only
-a failed request, which the app takes as the relay out of reach (an upload waits and tries again). gogho.st's blocks
+a failed request, which the app takes as the relay out of reach (an upload waits and tries again). satellite.im's blocks
 (`tool/deploy-site.mjs`) let a Files request carry 10 MiB, over the app's pieces of 4 MB and their seals.
 
 ## The hub
@@ -112,7 +112,7 @@ that knows the names it is reached at (`GHOST_HUB_NAMES`) says so in its hello, 
 host it dialled (v2):
 
     {"hello": <64 hex>, "peek": true, "react": true, "v2": true, …}
-    {"id", "key", "sig", "v": 2, "host": "gogho.st", "device", "mode"}
+    {"id", "key", "sig", "v": 2, "host": "satellite.im", "device", "mode"}
       sig over "ghost-hub v2 " | len(host) (1 byte) | host | the number (32)
 
 The host is what the app dialled, in lower case, with its port only where it is not the scheme's own. The hub takes a
@@ -141,14 +141,14 @@ background check signs v2 as the app does; so does the browser extension (`exten
 **Switching v2 on**, in this order: (1) ship builds that sign v2 everywhere (the app on every platform, Android's
 background check, the extension) and wait until most people have them, since from a key's first v2 sign-in on, every
 older build of that account is refused (each device is told to update); (2) set `GHOST_HUB_NAMES` to **every** name the
-hub is reached at, without ports where it is 443 (for gogho.st: `gogho.st,www.gogho.st,ghost-sms.com,www.ghost-sms.com`):
+hub is reached at, without ports where it is 443 (for Uplink's own: `satellite.im,www.satellite.im,gogho.st,www.gogho.st,ghost-sms.com,www.ghost-sms.com`):
 an app that dialled a name not listed is refused, and doesn't fall back to v1. A name must stay registered to you for as
 long as it is listed: whoever held it next could take a v2 sign-in made for it. Taking the names away again (or an env
 file that leaves them out: the deploy's `--env` replaces the box's whole environment) turns the hold off, not the keys.
 
 **A relay hosted from the app** (the app's `lib/relay_host`; [../docs/OPEN_NETWORK.md](../docs/OPEN_NETWORK.md), section
 5) is this same hub run inside the app, which asks four things of it. Each is a setting of `Hub` that does nothing unless
-it is set, and `bin/relay.dart` sets none of them: a relay on a server, gogho.st's, says and does what it did.
+it is set, and `bin/relay.dart` sets none of them: a relay on a server, satellite.im's, says and does what it did.
 
 - `pass`: a pass phrase everyone who uses the hub must give. The hello says so (`"pass": true`, with `"salt"`: the
   relay's own, `passSalt`, its name where it has one), and a sign-in, or a closed app's look, is taken only with
@@ -363,7 +363,66 @@ IPv4 written inside IPv6), on port 80 or 443, with no name and password in it; t
 looked at, so a name can't pass and then point inward, and TLS still checks the certificate against the name.
 Redirects are followed here, four at most, each looked at the same way. Each place may ask 120 times a minute, and 32
 fetches run at once in all. Nothing is kept or logged. The app's page in a browser may read the answers (`appOrigin`).
-Caddy must pass `/peek` and `/peek/*` to the relay, as `tool/deploy-site.mjs` does for gogho.st.
+Caddy must pass `/peek` and `/peek/*` to the relay, as `tool/deploy-site.mjs` does for satellite.im.
+
+## Passed on for the app (`/usage`, `/chain`)
+
+Two things the app asks of others go through the relay, so those see the relay's address and not the device's
+(`lib/pass_on.dart`; Matt, 2026-12-04: "Close the three leaks"). Each goes only to the services named, with nothing of
+the asker's (no headers, no address): its body as JSON and the relay's own user agent. Each answer carries
+`x-relay-pass: usage` or `chain`, so the app tells this relay from one before it (which answers 200 to anything). Each
+place may ask 120 times a minute, and 32 requests are passed on at once for each. Nothing is kept or logged.
+
+- `POST /usage` (`lib/usage_pass.dart`): the app's usage events, a batch as PostHog's `/batch/` takes it
+  (`{"api_key": "phc_…", "batch": […]}`, at most 1 MB), sent on as it came; PostHog's status and answer come back.
+  `GHOST_USAGE=off` passes none on (the app keeps its events and sends none), `GHOST_USAGE_HOST` is PostHog's address
+  (`https://us.i.posthog.com` unless set), `GHOST_USAGE_KEYS` (commas between) passes on only those projects' events.
+  The app's page in a browser may send it from its own address (`appOrigin`) and read `x-relay-pass`.
+- `POST /chain?u=<server>` (`lib/chain_pass.dart`): a wallet's question to a chain, one JSON-RPC 2.0 request (at most
+  64 KB) for a method the app asks (a transfer, its receipt or trace, a balance, a contract's code or a read of it, the
+  latest block; on Solana a transfer the person's wallet signed), sent to the server named, which must be https on port
+  443 with nothing after its path, and one of the chains' public servers the app uses; the answer, at most 512 KB,
+  comes back. `GHOST_CHAIN=off` passes none on; `GHOST_CHAIN_HOSTS` (commas between) is the list of servers in place of
+  the app's.
+
+Caddy must pass `/usage` and `/chain` to the relay, as `tool/deploy-site.mjs` does for satellite.im.
+
+## Hops (`/hop`) and an onion address
+
+The app can hide its device's network address from its relay too (the app's `lib/net/tunnel/`; Matt, 2026-12-04:
+"also enable both the relay hop AND an option for Tor through Arti"), two ways. This relay takes part in both.
+
+**A hop** (`lib/hop.dart`): this relay carries an app's connection on to another relay, so that relay sees this one's
+address in place of the device's, as Apple's Private Relay or a two-hop VPN does. `GET /hop` says whether it carries
+hops and where to (`{"hop": true, "to": ["satellite.im", "gogho.st"]}`); a WebSocket at `/hop?to=<relay>`, once
+open, carries the bytes of a TCP connection to that relay's port 443 both ways, as binary messages, until either end
+closes. The app
+speaks TLS to the far relay inside it, so this relay sees the device's address, which relay it reached, when, and how
+much went each way, never what was said; nothing is read, kept or logged. It hides something only where the two
+relays are kept by different people.
+
+- Off unless `GHOST_HOP=on`. `GHOST_HOP_TO` (commas between) is the relays it goes to, by name (Uplink's own,
+  `satellite.im` and `gogho.st` as builds from before dial it, unless set). A hop goes nowhere else: only to those names, only on port 443, only where every address a name gives is on
+  the public internet (as `/peek` judges it), connected to the address looked at. It is never a way into this
+  relay's own network, nor a proxy for the internet.
+- Each place may have 16 hops open at once and open 60 a minute; 2,000 run in all; a message is at most 256 KB, and
+  a hop that carries nothing either way for five minutes is closed. The hub's hello says `"hop": true` while it is on.
+- At the far relay, everyone who comes through one hop is one place, so that relay's limits for a place (new
+  accounts an hour, link previews a minute) are theirs together.
+- Caddy must pass `/hop` to the relay, WebSocket and all, as `tool/deploy-site.mjs` does for satellite.im.
+
+**An onion address**: `GHOST_ONION=<56 letters and digits>.onion` has the hub's hello say it (`"onion": "…"`), and an
+app going through Tor reaches this relay there from then on, so its connection never leaves Tor. The app still
+speaks TLS to the relay's own name over it, so the onion service must lead to what answers TLS for that name (Caddy,
+on the box), not to the relay's own port; a wrong address reaches nobody, it can't pass for the relay. On the box,
+with Tor installed (`apt install tor`), in `/etc/tor/torrc`:
+
+    HiddenServiceDir /var/lib/tor/uplink/
+    HiddenServicePort 443 127.0.0.1:443
+
+then `systemctl restart tor`, and `cat /var/lib/tor/uplink/hostname` is the address. Keep
+`/var/lib/tor/uplink/hs_ed25519_secret_key`: it is the address. Add the line to the relay's env file and restart
+the relay; `deploy-relay.mjs --env` replaces the whole file, so give it everything that was in it as well.
 
 ## What it keeps, and what it can see
 
@@ -407,7 +466,7 @@ hands back with `acct-hello`. A relay from before hands out none: under it a rem
 the account's words and keys, as the release before did, and nothing is deleted. A removal made before this relay was
 deployed was never kept either: those devices do the same. The same deploy keeps push tokens one per device
 (`pushes.json`, read as it was), answers `/app/clear-site-data` only to the page itself, and needs
-`GHOST_APP_ORIGIN=https://app.gogho.st` in its env for app.gogho.st's reports and feedback (`deploy-relay.mjs --env`
+`GHOST_APP_ORIGIN=https://app.satellite.im` in its env for app.satellite.im's reports and feedback (`deploy-relay.mjs --env`
 replaces the whole file: put the rest of it in too).
 
     node tool/deploy-relay.mjs --keep-connection && node tool/deploy-site.mjs --caddy   # the first time: one login
@@ -511,7 +570,7 @@ notes stay); a plugin id with nothing approved is let go 30 days after its last 
 made where it never got one (the relay stopped between a submission's writes and its record); and any package or
 screenshot nothing names is deleted.
 
-    flutter test tool/net/live_market_test.dart --dart-define=MARKET=https://gogho.st/market   # after a deploy, by hand
+    flutter test tool/net/live_market_test.dart --dart-define=MARKET=https://satellite.im/market   # after a deploy, by hand
 
 The live check reads what anyone may, asks as a throwaway key for its own submissions, and submits and retires
 nothing. Shipping the market is `node tool/deploy-relay.mjs`, and its route `node tool/deploy-site.mjs --caddy`: each

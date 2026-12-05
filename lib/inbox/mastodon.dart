@@ -6,6 +6,7 @@ import 'dart:io';
 
 import '../app_state.dart';
 import 'inbox.dart';
+import '../site.dart';
 
 /// Mastodon's direct messages, read and answered from here (Matt, 2026-11-15: "Wire up mastadon and bluesky and have
 /// them set as coming soon until we get the API keys setup").
@@ -101,7 +102,7 @@ class Mastodon extends InboxNetwork {
     notifyListeners();
     try {
       final server = serverOf(said);
-      final app = await _call('POST', '$server/api/v1/apps', body: {'client_name': 'Uplink', 'redirect_uris': _oob, 'scopes': _scopes, 'website': 'https://gogho.st'}, auth: false);
+      final app = await _call('POST', '$server/api/v1/apps', body: {'client_name': 'Uplink', 'redirect_uris': _oob, 'scopes': _scopes, 'website': siteUrl}, auth: false);
       _server = server;
       _clientId = app['client_id'] as String?;
       _clientSecret = app['client_secret'] as String?;

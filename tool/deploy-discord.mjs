@@ -50,7 +50,7 @@ const DATA = '/var/lib/ghost-discord';
 const UNIT = '/etc/systemd/system/ghost-discord.service';
 // tool/deploy-site.mjs's block names the same port: the two must agree. 18787 is the relay's.
 const PORT = 18788;
-const DOMAIN = 'gogho.st'; // ghost-sms.com passes /discord/* on as well (tool/deploy-site.mjs).
+const DOMAIN = 'satellite.im'; // gogho.st and ghost-sms.com pass /discord/* on as well (tool/deploy-site.mjs).
 const ENV = '/etc/ghost-discord/env';
 /** The bot's Node: the same release glyph's Discord notetaker runs (scripts/setup-discord-box.mjs), and its tarball's
  * SHA-256 from https://nodejs.org/dist/v22.23.4/SHASUMS256.txt. Move both together. */
@@ -306,9 +306,9 @@ if (result.status !== 0) fail(result.status === 5 ? 'ssh refused the password: i
 
 // From here, as the app would reach it: through the web server, at the site's own names.
 const curl = (url) => spawnSync('curl', ['-s', '--max-time', '15', url], { encoding: 'utf8' }).stdout.trim();
-const live = ['ghost-sms.com', DOMAIN].filter((host) => curl(`https://${host}/discord/`).includes('"service":"ghost-discord"'));
+const live = ['ghost-sms.com', 'gogho.st', DOMAIN].filter((host) => curl(`https://${host}/discord/`).includes('"service":"ghost-discord"'));
 if (live.length === 2) {
-  console.log(`ok live: https://ghost-sms.com/discord and https://${DOMAIN}/discord answer`);
+  console.log(`ok live: https://ghost-sms.com/discord, https://gogho.st/discord and https://${DOMAIN}/discord answer`);
 } else {
   console.log(`  https://ghost-sms.com/discord/ ${live.length ? `(only ${live.join(', ')} answers) ` : ''}does not reach it yet: the web server has to be told once (node tool/deploy-site.mjs --caddy, while this login is still open).`);
 }

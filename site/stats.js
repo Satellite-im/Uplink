@@ -132,7 +132,7 @@
     [/\/(ghost-messaging|uplink)-keys\.zip$/, 'extension'],
   ];
   // Where on the page: the hero's button, the footer's, a docs page, or elsewhere.
-  const where = (a) => (a.closest('.hero') ? 'hero' : a.closest('footer') ? 'footer' : a.closest('[data-getit]') ? 'getit' : location.pathname.startsWith('/docs') ? 'docs' : 'page');
+  const where = (a) => (a.closest('.hero') ? 'hero' : a.closest('#press') ? 'press' : a.closest('footer') ? 'footer' : a.closest('[data-getit]') ? 'getit' : location.pathname.startsWith('/docs') ? 'docs' : 'page');
   document.addEventListener('click', (e) => {
     const a = e.target instanceof Element && e.target.closest('a[href]');
     if (!a) return;

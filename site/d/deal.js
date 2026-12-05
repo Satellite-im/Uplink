@@ -1,6 +1,6 @@
 /* A deal room's link, opened in the browser (site/d/index.html; relay/lib/shares.dart; lib/files/deal_link.dart).
 
-   The link is gogho.st/d/#<id>.<key>, or #<id>.<key>@<host> for a link made on another relay. <key> is 32 bytes in
+   The link is satellite.im/d/#<id>.<key>, or #<id>.<key>@<host> for a link made on another relay. <key> is 32 bytes in
    base64url: the description of the link (its files' names, sizes and keys) and every view's record are sealed with
    it (AES-256-GCM, a fresh 12-byte nonce before each, bound to words of their own). Each file is sealed in chunks as a
    Files space seals it (lib/net/file_seal.dart): nonce = the file's 8 bytes then the chunk's number, bound to

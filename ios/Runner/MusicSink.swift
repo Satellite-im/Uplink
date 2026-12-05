@@ -210,11 +210,17 @@ enum MusicOut {
     return AudioObjectGetPropertyData(of, &a, 0, nil, &size, &v) == noErr ? v : nil
   }
 
-  private static func streams(_ of: AudioObjectID) -> [AudioObjectID] {
-    var a = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput), size: UInt32 = 0
+  private static func streams(_ of: AudioObjectID, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeOutput) -> [AudioObjectID] {
+    var a = address(kAudioDevicePropertyStreams, scope), size: UInt32 = 0
     guard AudioObjectGetPropertyDataSize(of, &a, 0, nil, &size) == noErr, size > 0 else { return [] }
     var out = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
     return AudioObjectGetPropertyData(of, &a, 0, nil, &size, &out) == noErr ? out : []
+  }
+
+  /// A device's words for itself: its UID, or its name.
+  private static func text(_ of: AudioObjectID, _ s: AudioObjectPropertySelector) -> String {
+    var a = address(s), value: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+    return AudioObjectGetPropertyData(of, &a, 0, nil, &size, &value) == noErr ? value?.takeRetainedValue() as String? ?? "" : ""
   }
 
   /// Which the system's own is.
@@ -240,14 +246,50 @@ enum MusicOut {
     _ = AudioObjectGetPropertyData(d, &a, 0, nil, &size, &rate)
     let transport = number(d, kAudioDevicePropertyTransportType) ?? 0
     let bluetooth = transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
-    if bluetooth && rate > 0 && rate < 44100 { return ["to": "call", "rate": rate] }
-    var u = address(kAudioDevicePropertyDeviceUID), uid: Unmanaged<CFString>?, n = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-    let name = AudioObjectGetPropertyData(d, &u, 0, nil, &n, &uid) == noErr ? uid?.takeRetainedValue() as String? ?? "" : ""
+    let name = text(d, kAudioDevicePropertyDeviceUID)
+    // Which headset it is goes with it too: a call's notice put away is put away for that one (lib/voice/headset_note.dart).
+    if bluetooth && rate > 0 && rate < 44100 { return ["to": "call", "rate": rate, "id": name] }
     // The jack says so by its source ("hdpn"); others by what their stream ends in, where they say.
     let jack = number(d, kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeOutput) == 0x6864_706e
     let worn = streams(d).contains { number($0, kAudioStreamPropertyTerminalType) == kAudioStreamTerminalTypeHeadphones }
     // The Mac's own speakers; anything else (a screen, a USB box, a Bluetooth device) may be worn or stand in the room.
     return ["to": jack || worn ? "headphones" : transport == kAudioDeviceTransportTypeBuiltIn ? "speakers" : "unknown", "rate": rate, "id": name]
+  }
+
+  /// The Mac's own microphone: built in, and able to listen. None on a Mac that has none (a mini, a Studio).
+  private static func builtInMic() -> AudioDeviceID? {
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    var a = address(kAudioHardwarePropertyDevices), size: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(system, &a, 0, nil, &size) == noErr, size > 0 else { return nil }
+    var all = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+    guard AudioObjectGetPropertyData(system, &a, 0, nil, &size, &all) == noErr else { return nil }
+    return all.first(where: { number($0, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn && !streams($0, kAudioObjectPropertyScopeInput).isEmpty })
+  }
+
+  /// The Mac's own microphone, to talk through in place of a Bluetooth headset's (lib/voice/headset_note.dart): its UID,
+  /// its name, whether it is the system's own input now, and whether the system's own input now is a Bluetooth device's,
+  /// as a headset's microphone is. None on a Mac that has no microphone of its own.
+  static func ownMic() -> [String: Any]? {
+    guard let mic = builtInMic() else { return nil }
+    let input = number(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultInputDevice) ?? AudioObjectID(kAudioObjectUnknown)
+    let transport = input == kAudioObjectUnknown ? 0 : number(input, kAudioDevicePropertyTransportType) ?? 0
+    return [
+      "id": text(mic, kAudioDevicePropertyDeviceUID), "name": text(mic, kAudioObjectPropertyName), "own": input == mic,
+      "bluetooth": transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE,
+    ]
+  }
+
+  /// Makes the microphone whose UID is [id] the system's own input, for every app on the Mac, as System Settings › Sound
+  /// does: a call with no microphone chosen follows it, where one chosen in the call's WebRTC can't be moved to
+  /// (lib/voice/headset_note.dart has why). The system's answer: noErr where it was done.
+  static func useMic(_ id: String) -> OSStatus {
+    var a = address(kAudioHardwarePropertyTranslateUIDToDevice), found = AudioDeviceID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    var uid = id as CFString
+    let got = withUnsafeMutablePointer(to: &uid) { AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, UInt32(MemoryLayout<CFString>.size), $0, &size, &found) }
+    if got != noErr { return got }
+    guard !id.isEmpty, found != kAudioObjectUnknown, !streams(found, kAudioObjectPropertyScopeInput).isEmpty else { return OSStatus(kAudioHardwareBadDeviceError) }
+    var input = address(kAudioHardwarePropertyDefaultInputDevice)
+    return AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &input, 0, nil, UInt32(MemoryLayout<AudioDeviceID>.size), &found)
   }
   #else
   static func way(_ id: String) -> [String: Any] {
@@ -263,6 +305,10 @@ enum MusicOut {
     }
     return ["to": to, "rate": session.sampleRate, "id": port.uid]
   }
+
+  /// A phone is not offered its own microphone in a headset's place.
+  static func ownMic() -> [String: Any]? { nil }
+  static func useMic(_ id: String) -> OSStatus { OSStatus(kAudio_UnimplementedError) }
   #endif
 }
 
@@ -284,6 +330,10 @@ final class MusicSink: NSObject {
     switch call.method {
     case "way":
       result(MusicOut.way(device))
+    case "mic":
+      result(MusicOut.ownMic())
+    case "useMic":
+      result(Int(MusicOut.useMic(device)))
     case "open":
       player?.close()
       let p = MusicPlayer()

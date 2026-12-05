@@ -9,7 +9,7 @@ import 'package:ghost_messaging/net/hub_carrier.dart';
 /// the app called souls ... make sure only my matt account can access it"), as a fresh install sees them: hello says
 /// its souls, `souls?` answers, and the admin page answers nothing to an install that isn't @matt's, whatever it says.
 ///
-///     flutter test tool/net/live_souls_test.dart --dart-define=HUB=wss://gogho.st/hub
+///     flutter test tool/net/live_souls_test.dart --dart-define=HUB=wss://satellite.im/hub
 const hub = String.fromEnvironment('HUB');
 
 void main() {

@@ -366,7 +366,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
           ],
         ];
       case 'everywhere':
-        return [hint('Get it at gogho.st, then pair it in Settings › Computers. You can do this any time.')];
+        return [hint('Get it at satellite.im, then pair it in Settings › Computers. You can do this any time.')];
       case 'start':
         return [
           GlacierSegmentedControl(

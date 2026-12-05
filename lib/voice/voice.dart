@@ -13,6 +13,7 @@ import '../net/crypto.dart';
 import '../net/hub_carrier.dart';
 import '../sounds.dart';
 import '../invites/link_relay.dart';
+import '../site.dart';
 
 /// What a space is for (Matt, 2026-11-17: "each space should be able to act as a chat and a voice chat, or just a
 /// texting space. Additionally add full functionality for filesharing in a space when the space is designated a Files
@@ -173,7 +174,7 @@ class VoiceChannel {
   ///
   /// Made while the app uses a relay other than Uplink's own, it ends with that relay's host after an `@`
   /// (lib/invites/link_relay.dart; GMFB-25).
-  String get link => LinkRelay.mark('https://gogho.st/join/#$seed.${base64Url.encode(utf8.encode(name)).replaceAll('=', '')}${owner.isEmpty ? '' : '.$owner'}${kind == SpaceKind.voice ? '' : '.${kind.wire}'}');
+  String get link => LinkRelay.mark('$siteUrl/join/#$seed.${base64Url.encode(utf8.encode(name)).replaceAll('=', '')}${owner.isEmpty ? '' : '.$owner'}${kind == SpaceKind.voice ? '' : '.${kind.wire}'}');
 
   /// The space a [link] (or just its part after the #) is; null where it is not one, a circle's among them. An open
   /// space's ends `.open` ([link]) and is read as one; before 0.12.21 it was refused as no link at all, as builds from

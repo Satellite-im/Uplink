@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,19 +111,23 @@ void main() {
             expect(_key('nav-home'), findsOneWidget);
             expect(_key('nav-messages'), findsNothing);
           case NavStyle.dock:
-            // The app's rings stay, inside the circle too: the Marketplace's among them (Matt, 2026-11-20: "Move plugins
-            // out of settings into a marketplace button on the navigation rail with a marketplace icon").
+            // The app's rings stay, inside the circle too. No Marketplace among them: the plugins are Settings › Plugins
+            // (Matt, 2026-12-04: "remove shop and rename it to plugins and place it under settings").
             expect(_key('nav-home'), findsNothing);
-            for (final id in ['new', 'messages', 'contacts', 'archive', 'marketplace', 'settings']) {
+            for (final id in ['new', 'messages', 'contacts', 'archive', 'settings']) {
               expect(_key('nav-$id'), findsOneWidget, reason: id);
             }
+            expect(_key('nav-marketplace'), findsNothing);
           case NavStyle.rail:
             // No pill: the rail, its circles by their faces, and Home taking the circle away.
             expect(_key('nav-messages'), findsNothing);
-            // The Marketplace's ring at the foot, between Archive and Settings.
-            final archive = tester.getTopLeft(_key('rail-archive')).dy, market = tester.getTopLeft(_key('rail-marketplace')).dy, settings = tester.getTopLeft(_key('rail-settings')).dy;
-            expect(market, greaterThan(archive));
-            expect(market, lessThan(settings));
+            // Contacts, then Settings, at the foot; no Archive there, nor the Marketplace's ring (Matt, 2026-12-04:
+            // "remove archived from the navigation rail", and "remove shop and rename it to plugins and place it under
+            // settings").
+            final contacts = tester.getTopLeft(_key('rail-contacts')).dy, settings = tester.getTopLeft(_key('rail-settings')).dy;
+            expect(settings, greaterThan(contacts));
+            expect(_key('rail-archive'), findsNothing);
+            expect(_key('rail-marketplace'), findsNothing);
             expect(_key('rail-circle-${_owls.seed}'), findsOneWidget);
             expect(_key('rail-circle-${_alpha.seed}'), findsOneWidget);
             await tester.tap(_key('rail-circle-${_alpha.seed}'));
@@ -177,23 +182,30 @@ void main() {
     expect(sides['desktop']!, lessThan(sides['mobile']! * 0.95));
     expect(sides['desktop']!, greaterThan(sides['mobile']! * 0.75));
   });
-  // Each of the rail's own places wears its word under it (GMFB-131, tintin: "so each thing has it's label ... so users
-  // can see what they are clicking, not having to click it to see what it is"), inside the rail and under its ring.
-  testWidgets('the rail\'s places have their words under them', (tester) async {
+  // No word under the rail's places (Matt, 2026-12-04: "remove the labels under navigation rail items, instead show
+  // tooltips when hovered"): each ring's name comes beside it under the mouse, and goes when the mouse leaves.
+  testWidgets('the rail\'s places have no words under them; a mouse over one shows its name', (tester) async {
     final state = AppState()..set(NavStyle.pref, NavStyle.rail.name);
     final sheet = await loadSheet(tester);
     await pumpScreen(tester, sheet, const AppShell(), state, size: const Size(1000, 760), platform: 'desktop');
     await settle(tester);
-    for (final (id, word) in [('messages', 'Messages'), ('new', 'New'), ('add-circle', 'New circle'), ('archive', 'Archive'), ('settings', 'Settings')]) {
-      expect(tester.widget<Text>(_key('rail-word-$id')).data, word);
-      final ring = id == 'messages' ? 'rail-home' : 'rail-$id';
-      final under = tester.getRect(_key('rail-word-$id'));
-      final over = tester.getRect(_key(ring));
-      expect(under.top, greaterThanOrEqualTo(over.bottom - 1), reason: '$word under its ring');
-      expect((under.center.dx - over.center.dx).abs(), lessThan(2), reason: '$word centred on it');
+    for (final id in ['messages', 'new', 'add-circle', 'contacts', 'settings', 'profile', 'feedback']) {
+      expect(_key('rail-word-$id'), findsNothing, reason: id);
     }
-    final railRight = tester.getRect(_key('rail-settings')).right + 20;
-    expect(tester.getRect(_key('rail-word-messages')).right, lessThan(railRight));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(600, 400));
+    addTearDown(mouse.removePointer);
+    for (final (ring, name) in [('rail-contacts', 'Contacts'), ('rail-add-circle', 'New or join a circle'), ('rail-settings', 'Settings')]) {
+      expect(find.text(name), findsNothing, reason: '$name before the mouse is over it');
+      await mouse.moveTo(tester.getCenter(_key(ring)));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text(name), findsOneWidget, reason: '$name under the mouse');
+      final tip = tester.getRect(find.text(name));
+      expect(tip.left, greaterThan(tester.getRect(_key(ring)).right - 1), reason: '$name beside its ring');
+      await mouse.moveTo(const Offset(600, 400));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text(name), findsNothing, reason: '$name gone once the mouse leaves');
+    }
   });
 
   // Under Uplink's own look the rail's marks are round, their ring soft, and a circle's face has no line round it (Matt,
@@ -206,15 +218,15 @@ void main() {
     await pumpScreen(tester, sheet, const AppShell(), state, size: const Size(1000, 760), platform: 'desktop');
     await settle(tester);
     await _keep(tester, 'rail-round-marks');
-    final t = tester.element(_key('rail-archive')).tokens;
+    final t = tester.element(_key('rail-contacts')).tokens;
     expect(t.raw('app-rail-marks')?.trim(), 'plain', reason: 'Uplink\'s own look');
     final rings = [
-      for (final c in tester.widgetList<Container>(find.descendant(of: _key('rail-archive'), matching: find.byType(Container))))
+      for (final c in tester.widgetList<Container>(find.descendant(of: _key('rail-contacts'), matching: find.byType(Container))))
         if (c.decoration case BoxDecoration(border: final Border b, borderRadius: final BorderRadius r)) (b, r),
     ];
     expect(rings, isNotEmpty);
     final (border, radius) = rings.first;
-    final side = tester.getSize(_key('rail-archive')).shortestSide;
+    final side = tester.getSize(_key('rail-contacts')).shortestSide;
     expect(radius.topLeft.x, greaterThanOrEqualTo(side / 2 - 1), reason: 'a circle, not a rounded square');
     expect(border.top.color, t.color('glacier-border'), reason: 'a step softer than the strong border');
     final faceLines = tester.widgetList<DecoratedBox>(find.descendant(of: _key('rail-circle-${_owls.seed}'), matching: find.byType(DecoratedBox))).where(

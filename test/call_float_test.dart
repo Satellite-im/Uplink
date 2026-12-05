@@ -11,6 +11,7 @@ import 'package:ghost_messaging/main.dart' show InkOverrides, ghostTypography;
 import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent;
 import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/call_float.dart';
+import 'package:ghost_messaging/ui/call_layouts.dart';
 import 'package:ghost_messaging/ui/call_pip.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 import 'package:ghost_messaging/ui/space_designs/space_design.dart' show SpaceCallPage;
@@ -207,6 +208,17 @@ Future<void> _shot(WidgetTester tester, String name) async {
 }
 
 final _float = find.byKey(const ValueKey('call-float'));
+
+/// The people of the call's own page, whichever way they are laid out (lib/ui/call_layouts.dart): the list's panel
+/// where the list was chosen, else the layout's.
+Finder _people({bool skipOffstage = true}) => find.byWidgetPredicate((w) => w is CallPanel || w is LiveCallPeople, skipOffstage: skipOffstage);
+
+/// The call's own page is drawn both ways it can be: as a device that never chose has it, and as the list.
+const _layouts = [CallLayout.fallback, CallLayout.list];
+AppState _chose(CallLayout layout) => AppState()
+  ..setTheme('light')
+  ..setLook(Look.ghost)
+  ..set(CallLayout.pref, layout.name);
 final _tile = find.byKey(const ValueKey('call-float-tile'));
 String? _floatName(WidgetTester tester) => _float.evaluate().isEmpty ? null : tester.widget<Text>(find.descendant(of: _float, matching: find.byKey(const ValueKey('call-float-name')))).data;
 bool _bannerShown() => find.descendant(of: find.byType(CallBanner), matching: find.byType(GlacierPressable)).evaluate().isNotEmpty;
@@ -264,36 +276,38 @@ void main() {
     });
   });
 
-  testWidgets('leaving a video call\'s page leaves its picture floating, in place of the call\'s bar; coming back takes it away', (tester) async {
-    _sheet = (await SpaceHarness.load(tester)).sheet;
-    await _pump(tester);
-    final shell = AppShellState.live!;
-    _call(film);
-    shell.go('voice');
-    await _settle(tester);
-    expect(find.byType(CallPanel), findsOneWidget);
-    expect(_float, findsNothing, reason: 'on the call\'s page nothing floats');
-    expect(renderers.drawing('s-a'), 1, reason: 'the call\'s page draws Maya');
+  for (final layout in _layouts) {
+    testWidgets('leaving a video call\'s page leaves its picture floating, in place of the call\'s bar; coming back takes it away (the people as ${layout.name})', (tester) async {
+      _sheet = (await SpaceHarness.load(tester)).sheet;
+      await _pump(tester, state: _chose(layout));
+      final shell = AppShellState.live!;
+      _call(film);
+      shell.go('voice');
+      await _settle(tester);
+      expect(_people(), findsOneWidget);
+      expect(_float, findsNothing, reason: 'on the call\'s page nothing floats');
+      expect(renderers.drawing('s-a'), 1, reason: 'the call\'s page draws Maya');
 
-    shell.close();
-    await _settle(tester);
-    expect(_float, findsOneWidget, reason: 'left the page: the picture floats');
-    expect(_floatName(tester), 'Maya Chen');
-    expect(_bannerShown(), isFalse, reason: 'the picture stands in for the call\'s bar');
-    expect(renderers.drawing('s-a'), 1, reason: 'drawn once, by the picture');
-    await _shot(tester, 'phone-light');
+      shell.close();
+      await _settle(tester);
+      expect(_float, findsOneWidget, reason: 'left the page: the picture floats');
+      expect(_floatName(tester), 'Maya Chen');
+      expect(_bannerShown(), isFalse, reason: 'the picture stands in for the call\'s bar');
+      expect(renderers.drawing('s-a'), 1, reason: 'drawn once, by the picture');
+      await _shot(tester, 'phone-light');
 
-    // Its buttons, shown by a tap.
-    await _buttons(tester);
-    await _shot(tester, 'phone-light-buttons');
+      // Its buttons, shown by a tap.
+      await _buttons(tester);
+      await _shot(tester, 'phone-light-buttons');
 
-    shell.go('voice');
-    await _settle(tester);
-    expect(_float, findsNothing, reason: 'back on the call\'s page');
-    expect(renderers.drawing('s-a'), 1);
-    expect(renderers.overlaps, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
+      shell.go('voice');
+      await _settle(tester);
+      expect(_float, findsNothing, reason: 'back on the call\'s page');
+      expect(renderers.drawing('s-a'), 1);
+      expect(renderers.overlaps, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a voice-only call keeps its bar and never floats', (tester) async {
     _sheet = (await SpaceHarness.load(tester)).sheet;
@@ -306,33 +320,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('one stream is never on two renderers: a call\'s page kept under another lets go of it while it floats', (tester) async {
-    _sheet = (await SpaceHarness.load(tester)).sheet;
-    await _pump(tester);
-    final shell = AppShellState.live!;
-    _call(film);
-    shell.go('voice');
-    await _settle(tester);
-    final pageTexture = renderers.live.entries.single.key;
+  for (final layout in _layouts) {
+    testWidgets('one stream is never on two renderers: a call\'s page kept under another lets go of it while it floats (the people as ${layout.name})', (tester) async {
+      _sheet = (await SpaceHarness.load(tester)).sheet;
+      await _pump(tester, state: _chose(layout));
+      final shell = AppShellState.live!;
+      _call(film);
+      shell.go('voice');
+      await _settle(tester);
+      final pageTexture = renderers.live.entries.single.key;
 
-    // A page over the call's, in the pane: the call's is still built under it, out of sight.
-    final nav = Navigator.of(tester.element(find.byType(CallPanel)));
-    nav.push(PageRouteBuilder<void>(pageBuilder: (context, _, _) => const ColoredBox(color: Color(0xFFFFFFFF), child: Center(child: Text('Another page')))));
-    await _settle(tester);
-    expect(find.byType(CallPanel, skipOffstage: false), findsOneWidget, reason: 'the call\'s page is kept');
-    expect(_float, findsOneWidget, reason: 'covered, the call\'s page is left');
-    expect(renderers.live.containsKey(pageTexture), isFalse, reason: 'the page let go of its renderer');
-    expect(renderers.drawing('s-a'), 1, reason: 'the picture holds the only one');
-    expect(StreamClaims.heldOf('s-a'), 1);
+      // A page over the call's, in the pane: the call's is still built under it, out of sight.
+      final nav = Navigator.of(tester.element(_people()));
+      nav.push(PageRouteBuilder<void>(pageBuilder: (context, _, _) => const ColoredBox(color: Color(0xFFFFFFFF), child: Center(child: Text('Another page')))));
+      await _settle(tester);
+      expect(_people(skipOffstage: false), findsOneWidget, reason: 'the call\'s page is kept');
+      expect(_float, findsOneWidget, reason: 'covered, the call\'s page is left');
+      expect(renderers.live.containsKey(pageTexture), isFalse, reason: 'the page let go of its renderer');
+      expect(renderers.drawing('s-a'), 1, reason: 'the picture holds the only one');
+      expect(StreamClaims.heldOf('s-a'), 1);
 
-    nav.pop();
-    await _settle(tester);
-    expect(_float, findsNothing);
-    expect(renderers.drawing('s-a'), 1, reason: 'the page took it back');
-    expect(StreamClaims.heldOf('s-a'), 1);
-    expect(renderers.overlaps, isEmpty, reason: 'never two at once');
-    expect(tester.takeException(), isNull);
-  });
+      nav.pop();
+      await _settle(tester);
+      expect(_float, findsNothing);
+      expect(renderers.drawing('s-a'), 1, reason: 'the page took it back');
+      expect(StreamClaims.heldOf('s-a'), 1);
+      expect(renderers.overlaps, isEmpty, reason: 'never two at once');
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('dragged anywhere it snaps to the nearest corner, inside the screen and clear of the bars, and the corner is kept', (tester) async {
     _sheet = (await SpaceHarness.load(tester)).sheet;
@@ -373,74 +389,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Close puts it away for this call; the bar\'s Pop out and the call\'s own bring it back', (tester) async {
-    _sheet = (await SpaceHarness.load(tester)).sheet;
-    await _pump(tester);
-    final shell = AppShellState.live!;
-    _call(film);
-    await _settle(tester);
-    await _buttons(tester);
-    await _press(tester, FloatWords.close);
-    expect(_float, findsNothing);
-    expect(Voice.instance.session, isNotNull, reason: 'the call goes on');
-    expect(_bannerShown(), isTrue, reason: 'the bar stands in');
-    expect(find.byKey(const ValueKey('call-banner-pop-out')), findsOneWidget);
-    expect(renderers.drawing('s-a'), 0, reason: 'nothing draws Maya now');
+  for (final layout in _layouts) {
+    testWidgets('Close puts it away for this call; the bar\'s Pop out and the call\'s own bring it back (the people as ${layout.name})', (tester) async {
+      _sheet = (await SpaceHarness.load(tester)).sheet;
+      await _pump(tester, state: _chose(layout));
+      final shell = AppShellState.live!;
+      _call(film);
+      await _settle(tester);
+      await _buttons(tester);
+      await _press(tester, FloatWords.close);
+      expect(_float, findsNothing);
+      expect(Voice.instance.session, isNotNull, reason: 'the call goes on');
+      expect(_bannerShown(), isTrue, reason: 'the bar stands in');
+      expect(find.byKey(const ValueKey('call-banner-pop-out')), findsOneWidget);
+      expect(renderers.drawing('s-a'), 0, reason: 'nothing draws Maya now');
 
-    await tester.tap(find.byKey(const ValueKey('call-banner-pop-out')));
-    await _settle(tester);
-    expect(_float, findsOneWidget, reason: 'popped out again from the bar');
+      await tester.tap(find.byKey(const ValueKey('call-banner-pop-out')));
+      await _settle(tester);
+      expect(_float, findsOneWidget, reason: 'popped out again from the bar');
 
-    // Closed again, then Pop out on the call's own page: off the page, with the picture.
-    await _buttons(tester);
-    await _press(tester, FloatWords.close);
-    shell.go('voice');
-    await _settle(tester);
-    expect(find.byType(CallPanel), findsOneWidget);
-    await _press(tester, FloatWords.popOut);
-    expect(find.byType(CallPanel), findsNothing, reason: 'the call\'s page is left');
-    expect(_float, findsOneWidget);
+      // Closed again, then Pop out on the call's own page: off the page, with the picture.
+      await _buttons(tester);
+      await _press(tester, FloatWords.close);
+      shell.go('voice');
+      await _settle(tester);
+      expect(_people(), findsOneWidget);
+      await _press(tester, FloatWords.popOut);
+      expect(_people(), findsNothing, reason: 'the call\'s page is left');
+      expect(_float, findsOneWidget);
 
-    // A call of its own after this one starts with its picture.
-    await _buttons(tester);
-    await _press(tester, FloatWords.close);
-    Voice.instance.session = null;
-    Voice.instance.putLook(film.room, const []);
-    await _settle(tester);
-    _call(VoiceChannel.ofGroup('g-other', 'Lunch'));
-    await _settle(tester);
-    expect(_float, findsOneWidget, reason: 'closed for the last call, not this');
-    expect(renderers.overlaps, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
+      // A call of its own after this one starts with its picture.
+      await _buttons(tester);
+      await _press(tester, FloatWords.close);
+      Voice.instance.session = null;
+      Voice.instance.putLook(film.room, const []);
+      await _settle(tester);
+      _call(VoiceChannel.ofGroup('g-other', 'Lunch'));
+      await _settle(tester);
+      expect(_float, findsOneWidget, reason: 'closed for the last call, not this');
+      expect(renderers.overlaps, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
-  testWidgets('its buttons: back to the call, mute and leave', (tester) async {
-    _sheet = (await SpaceHarness.load(tester)).sheet;
-    await _pump(tester);
-    final s = _call(film);
-    await _settle(tester);
-    await _buttons(tester);
-    await _press(tester, 'Mute');
-    expect(s.muted, isTrue);
-    expect(find.descendant(of: _float, matching: find.byKey(const ValueKey('call-float-my-mic'))), findsOneWidget, reason: 'it says you are muted');
-    await _buttons(tester);
-    await _press(tester, 'Unmute');
-    expect(s.muted, isFalse);
+  for (final layout in _layouts) {
+    testWidgets('its buttons: back to the call, mute and leave (the people as ${layout.name})', (tester) async {
+      _sheet = (await SpaceHarness.load(tester)).sheet;
+      await _pump(tester, state: _chose(layout));
+      final s = _call(film);
+      await _settle(tester);
+      await _buttons(tester);
+      await _press(tester, 'Mute');
+      expect(s.muted, isTrue);
+      expect(find.descendant(of: _float, matching: find.byKey(const ValueKey('call-float-my-mic'))), findsOneWidget, reason: 'it says you are muted');
+      await _buttons(tester);
+      await _press(tester, 'Unmute');
+      expect(s.muted, isFalse);
 
-    await _buttons(tester);
-    await _press(tester, FloatWords.back);
-    expect(find.byType(CallPanel), findsOneWidget, reason: 'the call\'s page');
-    expect(_float, findsNothing);
+      await _buttons(tester);
+      await _press(tester, FloatWords.back);
+      expect(_people(), findsOneWidget, reason: 'the call\'s page');
+      expect(_float, findsNothing);
 
-    AppShellState.live!.close();
-    await _settle(tester);
-    await _buttons(tester);
-    await _press(tester, FloatWords.leave);
-    expect(Voice.instance.session, isNull, reason: 'out of the call');
-    expect(_float, findsNothing);
-    expect(renderers.drawing('s-a'), 0);
-    expect(tester.takeException(), isNull);
-  });
+      AppShellState.live!.close();
+      await _settle(tester);
+      await _buttons(tester);
+      await _press(tester, FloatWords.leave);
+      expect(Voice.instance.session, isNull, reason: 'out of the call');
+      expect(_float, findsNothing);
+      expect(renderers.drawing('s-a'), 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('it follows the call: a shared screen over a camera, whoever talks, the next when one leaves, gone when it ends', (tester) async {
     _sheet = (await SpaceHarness.load(tester)).sheet;

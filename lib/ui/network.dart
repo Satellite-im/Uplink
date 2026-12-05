@@ -58,7 +58,7 @@ String networkSummary() {
 
 /// What an invitation says: where to get the app, in words a person would send. When they have it and the two
 /// phones text each other, the app offers to exchange keys, and that is what makes them reachable by the routes.
-const inviteText = 'Join me on Uplink: calls and private chats straight between our phones. Get it at https://gogho.st';
+const inviteText = 'Join me on Uplink: calls and private chats straight between our phones. Get it at https://satellite.im';
 
 /// Each route's icon in Settings › Routes.
 LucideIcon _routeIcon(String id) => switch (id) { 'hub' => Lucide.globe, 'sms' => Lucide.messageSquare, 'lan' => Lucide.wifi, P2pCarrier.routeId => Lucide.link2, _ => Lucide.network };
@@ -645,7 +645,7 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
               key: const ValueKey('relay-use-default'),
               icon: icon(Lucide.undo2),
               label: 'Go back to Uplink\'s relay',
-              hint: const Tr('gogho.st, where everyone else is.'),
+              hint: const Tr('satellite.im, where everyone else is.'),
               onPress: () async {
                 await net.useRelay('');
                 if (context.mounted) toast(context, 'Using Uplink\'s relay again');
@@ -747,7 +747,7 @@ String _friendName(String id) {
 /// relays talk to each other (docs/OPEN_NETWORK.md, section 4; Matt, 2026-11-22), friends cross relays; the rest is
 /// still each relay's own.
 const relayLimitsWords =
-    'Relays can pass messages to each other. Add a friend on another relay as @name@their.relay, and what you write to each other goes through your relay to theirs, where both relays allow it. Everything else is still kept on each relay apart: usernames, your account backup, circles, spaces, calls, who is online and invite words reach only people using the same relay. Texts (SMS) still reach anyone. The Marketplace always comes from gogho.st. How to run one: gogho.st/docs/routes.';
+    'Relays can pass messages to each other. Add a friend on another relay as @name@their.relay, and what you write to each other goes through your relay to theirs, where both relays allow it. Everything else is still kept on each relay apart: usernames, your account backup, circles, spaces, calls, who is online and invite words reach only people using the same relay. Texts (SMS) still reach anyone. The Marketplace always comes from satellite.im. How to run one: satellite.im/docs/routes.';
 
 /// What moving away from the relay at [from] cuts off, said before the move (found in the review, 2026-11-23): friends
 /// who stay on it reach this account only where the two relays pass messages to each other.

@@ -1,8 +1,9 @@
-/// Settings › Plugins, which is the Marketplace since 2026-11-20 (lib/ui/market/; Matt: "Move plugins out of settings
-/// into a marketplace button on the navigation rail with a marketplace icon"), each plugin's settings on its page there.
-/// The section stays, unlisted, with its list of the kit's cards and rows ([pluginsPane]), every plugin with its switch,
-/// and each plugin keeps its own section ([pluginPages]), so Settings' search still finds a plugin, and a plugin's
-/// setting, by name, and a hit opens the Marketplace at it (lib/ui/settings.dart).
+/// Settings › Plugins: what was the Marketplace's ring from 2026-11-20 is a section of Settings again (Matt, 2026-12-04:
+/// "remove shop and rename it to plugins and place it under settings"), its page the Marketplace's list of sections
+/// (lib/ui/market/marketplace_screen.dart), each plugin's settings on its page in Discover. Its search page lists the
+/// kit's cards and rows ([pluginsPane]), every plugin with its switch, and each plugin keeps its own unlisted section
+/// ([pluginPages]), so Settings' search still finds a plugin, and a plugin's setting, by name, and a hit opens Discover
+/// at it (lib/ui/settings.dart, AppShellState.settings).
 library;
 
 import '../platform_info.dart';
@@ -18,6 +19,7 @@ import '../kit/settings_kit.dart';
 import '../sms.dart';
 import '../market/market_state.dart';
 import '../ui/inbox_ui.dart' show networkPluginCard;
+import '../ui/market/marketplace_screen.dart' show MarketplaceScreen;
 import '../ui/settings.dart';
 import '../ui/plugins_page/plugins_page.dart';
 import '../ui/plugins_page/plugin_sync_row.dart';
@@ -31,35 +33,39 @@ import '../l10n/words.dart';
 /// (the Plugins page leads to its settings) but a link or a search still opens.
 List<SettingsSection> pluginsSettings() => PluginRegistry.instance.isEmpty ? const [] : [pluginsSection(), ...pluginPages()];
 
-/// Settings › Plugins, for the app's own plugins or, in a test, for [registry]'s. No longer a row of Settings' list, a
-/// band on it, a ring's menu entry, or the first section beside it: the Marketplace is all of those now (Matt,
-/// 2026-11-20: "Move plugins out of settings into a marketplace button on the navigation rail with a marketplace
-/// icon"). Its [page] stays what Settings' search reads (every plugin's switch row by name, and the cards of those that
-/// are on, packs included), and a hit there opens the Marketplace at that plugin.
+/// Settings › Plugins, for the app's own plugins or, in a test, for [registry]'s (Matt, 2026-12-04: "remove shop and
+/// rename it to plugins and place it under settings"): a row at the head of Settings' list (SettingsSources.around)
+/// and in the Settings ring's menu, the Marketplace's ring and list as they were, renamed. Its [screen] is that list
+/// (Discover, Added, Updates, Make your own, the review queue), each row's page over it; Discover is its first
+/// section, with the plugin's own settings on its page. Its [page] is never drawn: it is what Settings' search reads
+/// (every plugin's switch row by name, and the cards of those that are on, packs included), and a hit there opens
+/// Discover at that plugin. Its line says how many updates wait, as the ring's number did, then which are on.
 SettingsSection pluginsSection([PluginRegistry? registry]) => SettingsSection(
       id: 'plugins',
-      label: 'Marketplace',
-      icon: const AppIcon(Lucide.store, size: 18),
+      label: 'Plugins',
+      icon: const AppIcon(Lucide.puzzle, size: 18),
       hue: 'rose',
       group: 'plugins',
-      listed: false,
       summary: (m) {
         final r = registry ?? PluginRegistry.instance;
         final store = AppStore(m.app);
         final on = [for (final p in r.plugins) if (r.isOn(p, store)) p.name];
-        return on.isEmpty ? 'None on' : on.join(' · ');
+        final updates = MarketState.instance.updates.length;
+        // Its own words, translated whole (review, 2026-12-04: they stayed English beside a translated "None on").
+        return [if (updates > 0) updates == 1 ? '1 update waiting'.t : '{n} updates waiting'.tf({'n': updates}), if (on.isEmpty) 'None on' else ...on].join(' · ');
       },
+      screen: (context, m) => const MarketplaceScreen(),
       page: (context, m) => pluginsPane(context, m.app, registry ?? PluginRegistry.instance),
     );
 
 /// The Plugins page for the app's own plugins or [registry]'s, each one's settings on its page once it is added: the
-/// cards its own section in Settings has ([pluginPages]). The tests' shelves: the Marketplace's are [marketPluginsScreen].
+/// cards its own section in Settings has ([pluginPages]). The tests' shelves: the app's are [marketPluginsScreen].
 Widget pluginsScreen([PluginRegistry? registry, String? open]) {
   final r = registry ?? PluginRegistry.instance;
   return PluginsPage(registry: r, open: open, settingsOf: (context, p) => _ownOf(context, p, r), summaryOf: (context, p) => _summaryOf(context, p, r));
 }
 
-/// The Marketplace's shelves (Discover, Added, In development): the app's plugins with those from other developers, the
+/// Plugins' shelves (Discover, Added, In development): the app's plugins with those from other developers, the
 /// checked listings among them, so a plugin's own settings still show on its page once it is added. [shelf] is the chip
 /// chosen at first; [head] false is that shelf alone, with no band, search or chips; [lead] stands above it.
 Widget marketPluginsScreen({String title = 'Discover', String? shelf, String? open, bool openListing = false, bool head = true, Widget? lead, String? search}) => PluginsPage(
@@ -140,15 +146,15 @@ List<SettingsSection> pluginPages([PluginRegistry? registry]) {
   ];
 }
 
-/// Every plugin in one card with its switch, then a card of its own settings for each that is on and has no page in
-/// the Marketplace.
+/// Every plugin in one card with its switch, then a card of its own settings for each that is on and has no page of
+/// its own: Plugins' search page (Settings' search reads it), drawn only where a test draws it.
 List<Widget> pluginsPane(BuildContext context, AppState app, PluginRegistry registry) {
   final store = AppStore(app);
   return [
     PaneSection(
       title: 'Plugins',
       description: Text('Extra things the app can do with your messages. Each one works on this ${Sms.remote ? (PlatformInfo.isIOS ? 'iPhone' : 'computer') : 'phone'} alone, and does nothing while it is off.'),
-      footer: registry.plugins.any((p) => p.settingsPage != null) ? const Tr('Each plugin\'s settings are on its page in the Marketplace.') : null,
+      footer: registry.plugins.any((p) => p.settingsPage != null) ? const Tr('Each plugin\'s settings are on its page in Plugins.') : null,
       children: [
         for (final p in registry.plugins)
           SettingRow(

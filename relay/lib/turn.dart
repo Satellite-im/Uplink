@@ -22,7 +22,7 @@ class TurnConfig {
   /// coturn's static-auth-secret; empty: no relay for calls.
   final String secret;
 
-  /// Where the TURN server is, as WebRTC names it: `turn:gogho.st:3478?transport=udp`, `turns:gogho.st:5349?transport=tcp`.
+  /// Where the TURN server is, as WebRTC names it: `turn:satellite.im:3478?transport=udp`, `turns:satellite.im:5349?transport=tcp`.
   final List<String> urls;
 
   /// How long a username and password work for: a call already connected through the relay keeps going past it only

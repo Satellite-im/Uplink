@@ -221,7 +221,7 @@ final RegExp _emailPattern = RegExp(r'^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}
 const List<String> _localSuffixes = ['.local', '.lan', '.home', '.internal', '.localhost', '.arpa'];
 
 // The app opens their /join and /c/ addresses itself, as Android App Links: a pack's button must never look like one.
-const List<String> _ownHosts = ['gogho.st', 'ghost-sms.com'];
+const List<String> _ownHosts = ['satellite.im', 'gogho.st', 'ghost-sms.com'];
 
 /// Why [address] can't be a pack's https address (its link, a link action's, its help), or null where it can: 'bad_url'.
 /// With [email] (a pack's help, which may be an email address instead) an address with an @ and no :// is held to

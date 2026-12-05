@@ -303,6 +303,14 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
       _shell?.archived.value = items.length;
       _shell?.archivedUnread.value = items.where((c) => c.unread).length;
     }
+    // One gone from Messages since the last reading (archived from its own settings where the list leaves the archived
+    // out, say): the archive is counted again.
+    if (!widget.archived) {
+      final shown = {for (final c in items) if (!c.archived) c.id};
+      final left = _inMessages.any((id) => !shown.contains(id));
+      _inMessages = shown;
+      if (left) _recountSoon();
+    }
   }
 
   /// The app or its window was left, or come back to. Left: the rows held where they were go to their own places
@@ -326,6 +334,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     // What was open in the pane has closed, or given way to something else: read again, as on coming back to the
     // list from a page.
     _shell = AppShell.maybeOf(context)?..closed.addListener(_back);
+    // How many are archived as the archive's own page last counted them, after each whole reading of it (one moved back
+    // out there, say): Messages' row goes by that too. It was counted again only as Messages was read, and said two
+    // once the archive was empty (review, 2026-12-04).
+    if (!widget.archived) _shell?.archived.addListener(_archivedHeard);
     // A summary made comes into its row; who is in a voice channel comes into its.
     Summaries.instance.addListener(_summed);
     Voice.instance.addListener(_summed);
@@ -344,12 +356,51 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     _look();
     // A text came or went: it is among the newest, so those are read again, and its conversation by itself where it
     // is not among them.
-    _changes = Sms.instance.changes.stream.listen(_feed.changed);
+    // The archive is counted again too, once the changes stop for a moment, where a change can touch it: some
+    // conversation not known (-1, as a computer's archiving says), one this list doesn't hold (it leaves the archived
+    // out), or one it holds as archived (a text brings it back out). On every change it read the whole archive twice
+    // over on Android (review, 2026-12-04).
+    _changes = Sms.instance.changes.stream.listen((thread) {
+      final held = thread == -1 ? null : _all?.where((c) => c.id == thread).firstOrNull;
+      _feed.changed(thread);
+      if (held == null || held.archived) _recountSoon();
+    });
     // A conversation was marked read from here: its row alone.
     _readsHere = Sms.instance.reads.stream.listen(_feed.refresh);
   }
 
   final Listenable _inbox = Inbox.instance.changes;
+
+  /// The archive's number as the archive's page last counted it (AppShellState.archived), for the Archived row.
+  void _archivedHeard() {
+    final n = _shell?.archived.value;
+    if (n != null) _archivedIs(n);
+  }
+
+  /// [n] archived, as the phone or the archive's own page counts them. Where the list carries the archived ones,
+  /// flagged (Android's), and holds more of them than that, those rows are read again: one moved out of the archive
+  /// from its own page sends no change, and Messages kept it as archived, out of the list and in the row's number
+  /// (review, 2026-12-04).
+  void _archivedIs(int n) {
+    if (!mounted) return;
+    if (n != _archived) setState(() => _archived = n);
+    final held = [for (final c in _all ?? const <Conversation>[]) if (c.archived) c.id];
+    if (held.length <= n) return;
+    for (final id in held) {
+      _feed.refresh(id);
+    }
+  }
+
+  /// What Messages showed at the last reading, to tell when one leaves it ([_fed]).
+  Set<int> _inMessages = const {};
+
+  /// The archive counted again a moment after the last of a run of changes ([_countArchived]); not on its own page.
+  Timer? _recount;
+  void _recountSoon() {
+    if (widget.archived) return;
+    _recount?.cancel();
+    _recount = Timer(const Duration(milliseconds: 600), _countArchived);
+  }
 
   void _summed() {
     if (mounted) setState(() {});
@@ -386,6 +437,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     ConversationsScreen.wantTab.removeListener(_wanted);
     _inbox.removeListener(_summed);
     _shell?.closed.removeListener(_back);
+    _shell?.archived.removeListener(_archivedHeard);
+    _recount?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _plugins.dispose();
     _letGo?.cancel();
@@ -424,12 +477,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
   void _countArchived() {
     if (widget.archived) return;
     final asked = ++_counted;
-    Sms.instance.archivedCount().then((n) {
+    // One reading of the archive gives both numbers, how many and how many of them are unread: every backend's count
+    // is its archive's length (review, 2026-12-04: on Android the two were each a whole reading of it).
+    Sms.instance.conversationsPage(archived: true).then((page) {
       if (!mounted || asked != _counted) return;
-      setState(() => _archived = n);
+      final n = page.items.length;
+      _archivedIs(n);
       _shell?.archived.value = n;
+      _shell?.archivedUnread.value = page.items.where((c) => c.unread).length;
     }).catchError((_) {});
-    unawaited(_shell?.countArchivedUnread());
   }
 
   /// The list's rows in their order: the texts with Telegram's and Bluesky's chats and the spaces among them (Matt,
@@ -1017,8 +1073,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     final all = _of(section);
     final unread = all.where((c) => c.unread).length + _unreadChats(section).length + _unreadSpaces(section).length;
     final name = _plugins.tabName(section);
-    // The plugin a tab is from, so a puzzling new tab leads back to it: its page, settings, Report and Remove (Matt,
-    // 2026-11-20: "Move plugins out of settings into a marketplace button on the navigation rail").
+    // The plugin a tab is from, so a puzzling new tab leads back to it: its page in Settings › Plugins, its settings,
+    // Report and Remove (Matt, 2026-11-20; Plugins since 2026-12-04).
     final from = section == null ? null : _plugins.registry.sections(AppStore(AppState.of(context))).where((s) => s.id == section).firstOrNull?.plugin;
     showChoices(context, title: '$name · ${unread == 0 ? 'nothing unread' : '$unread unread'}', choices: [
       Choice('Mark all as read', Lucide.checkCheck, () => _markAllRead(section)),
@@ -1032,7 +1088,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
               ..addAll(all.map((c) => c.id));
           });
         }),
-      if (from != null && _shell != null) Choice('About ${from.name}', Lucide.store, () => _shell?.marketplace(plugin: from.id)),
+      if (from != null && _shell != null) Choice('About ${from.name}', Lucide.puzzle, () => _shell?.plugins(plugin: from.id)),
     ]);
   }
 
@@ -1279,8 +1335,16 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                 if (railed && _section == null && _query.isEmpty && !widget.archived && !_selecting) ...circleInviteRows(context, Circles.instance.invites),
                 ..._snoozing(_drawn = _mixed(shown)),
               ];
-    // Android's own count, where it has answered: the ones held are not all of them until the read ends.
-    final archivedCount = widget.archived ? 0 : (_more ? _archived : (_all ?? const <Conversation>[]).where((c) => c.archived).length) + Inbox.instance.ready.fold<int>(0, (n, net) => n + net.archivedChats.length);
+    // How many are archived: the backend's own count (Sms.archivedCount), which knows before every conversation has been
+    // read and is the only one to count a friend's chat where the list leaves the archived out (a computer with no
+    // phone, an iPhone, the web), or the list's own where it is more (one archived here a moment ago). The spaces put
+    // away are in the archive too, and counted with the rest: beside the rail its row is the way to them.
+    final listedArchived = (_all ?? const <Conversation>[]).where((c) => c.archived).length;
+    final archivedCount = widget.archived
+        ? 0
+        : (_archived > listedArchived ? _archived : listedArchived) +
+            Inbox.instance.ready.fold<int>(0, (n, net) => n + net.archivedChats.length) +
+            Voice.instance.channels.where((v) => v.hangout && v.circle == null && Voice.instance.archived(v)).length;
     // Older conversations still arriving: said at the foot of the list, and in place of "Nothing found".
     final more = _more && !widget.archived;
     // Another network still starting (signed in, its chats not listed yet: Telegram takes seconds as the app opens):
@@ -1332,6 +1396,70 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
         : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [_quickRows(t, unreadHere), ?_tabsRow(t)]);
 
     Widget body;
+    // The way to the archive, a row at the foot of Messages: alone (a test of this screen), and in the frame beside the
+    // rail, which has no Archive ring (Matt, 2026-12-04: "remove archived from the navigation rail"). Under the pills the
+    // way is their Archive ring, with its number and its menu. Under an empty list too: archiving the last conversation
+    // must not lose the way back to it.
+    final archivedTail = (!framed || railed) && !widget.archived && archivedCount > 0 && _query.isEmpty && !_selecting && _section == null;
+    Widget archivedRow() {
+      final shell = _shell;
+      TextStyle said(bool pressed) => pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color(pressed ? 'app-ink-4' : 'app-ink-3'));
+      return UsageName(
+        'Archived',
+        child: GlacierPressable(
+          key: const ValueKey('archived-row'),
+          // In the frame the archive opens in the list's place, as the Archive ring opens it; alone, over the list.
+          onPressed: shell != null
+              ? () => shell.go('archive')
+              : () async {
+                  await push<void>(context, (_) => const ConversationsScreen(archived: true));
+                  _load();
+                },
+          // The Archive ring's own menu, which the rail no longer has: everything in the archive read, or chosen.
+          onLongPress: shell == null
+              ? null
+              : () => showChoices(context, title: 'Archived', choices: [
+                    Choice('Mark all as read', Lucide.checkCheck, () => unawaited(shell.markArchiveRead())),
+                    Choice('Select all', Lucide.listChecks, () => shell.go('archive', selectAll: true)),
+                  ]),
+          builder: (context, state) => Padding(
+            padding: EdgeInsets.symmetric(horizontal: gutter, vertical: t.space(4)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              AppIcon(Lucide.archive, size: 16, color: t.color(state.pressed ? 'app-ink-4' : 'app-ink-3')),
+              SizedBox(width: t.space(2)),
+              // The word cut short where a language's is long, never how many, nor the red count after it (review,
+              // 2026-12-04).
+              Flexible(
+                child: Text('Archived'.t, key: const ValueKey('archived-row-label'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: said(state.pressed)),
+              ),
+              Text(' ($archivedCount)', key: const ValueKey('archived-row-count'), maxLines: 1, softWrap: false, style: said(state.pressed)),
+              // How many of them are unread, in the red count the Archive ring wore (GMFB-14, GMFB-17): beside the
+              // rail this row is where it is seen, the Mac's dock counting them too.
+              if (shell != null)
+                ValueListenableBuilder<int>(
+                  valueListenable: shell.archivedUnread,
+                  builder: (context, _, _) {
+                    final n = shell.archiveUnread;
+                    if (n <= 0) return const SizedBox.shrink();
+                    return Padding(
+                      padding: EdgeInsetsDirectional.only(start: t.space(2)),
+                      child: Container(
+                        key: const ValueKey('archived-row-unread'),
+                        constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: t.danger, borderRadius: BorderRadius.circular(10)),
+                        child: Text(n > 99 ? '99+' : '$n', style: t.textAt(12, weight: 'bold', height: 1.15, color: const Color(0xFFFFFFFF))),
+                      ),
+                    );
+                  },
+                ),
+            ]),
+          ),
+        ),
+      );
+    }
+
     if (_all == null) {
       // The list in bones while it is read (lib/ui/skeleton.dart), where an arc turned in the middle of an empty page.
       const bones = SkeletonCards(label: 'Loading your conversations…');
@@ -1386,6 +1514,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                       // Texts passed by in the walkthrough: the list is friends' chats alone until they are turned on.
                       : Sms.textsOff && !Sms.remote && !Sms.standalone
                           ? 'Your texts are off, so chats with friends on Uplink show here. Turn texts on to see your texts too.'
+                          // Beside the rail New is its plus, and below the list is the Archived row, not the pill.
+                          : railed
+                          ? 'Start one with New, the plus at the foot of the rail.'
                           : framed
                           ? 'Start one with New chat, the first button below.'
                           : 'Start one with the new message button at the top.'),
@@ -1395,11 +1526,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                   ? SettingsEmptyAction('Turn on texts', () => _settings('texts'))
                   : null,
         ),
+        if (archivedTail) Padding(padding: EdgeInsets.only(top: t.space(4)), child: archivedRow()),
       ]);
     } else {
       final extras = (lead != null ? 1 : 0) + (notice ? 1 : 0) + (wordsDue ? 1 : 0) + (partDue ? 1 : 0);
-      // In the frame the way to the archive is the pill's ring, with its number.
-      final tail = !framed && !widget.archived && archivedCount > 0 && _query.isEmpty && !_selecting && _section == null;
+      final tail = archivedTail;
       // What the filter hides, said at the list's foot with the way to see it: nothing is lost quietly.
       final hiddenNow = !widget.archived && _query.isEmpty && !_selecting && _section == null ? _plugins.hiddenCount : 0;
       final foot = hiddenNow > 0;
@@ -1556,22 +1687,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
               ),
             );
           }
-          if (tail && at == rows.length + (foot ? 1 : 0)) {
-            return GlacierPressable(
-              onPressed: () async {
-                await push<void>(context, (_) => const ConversationsScreen(archived: true));
-                _load();
-              },
-              builder: (context, state) => Padding(
-                padding: EdgeInsets.symmetric(horizontal: gutter, vertical: t.space(4)),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  AppIcon(Lucide.archive, size: 16, color: t.color(state.pressed ? 'app-ink-4' : 'app-ink-3')),
-                  SizedBox(width: t.space(2)),
-                  Text('Archived ($archivedCount)', style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color(state.pressed ? 'app-ink-4' : 'app-ink-3'))),
-                ]),
-              ),
-            );
-          }
+          if (tail && at == rows.length + (foot ? 1 : 0)) return archivedRow();
           if (coming && at == rows.length + (foot ? 1 : 0) + (tail ? 1 : 0)) {
             // The next few in bones while they are read (lib/ui/skeleton.dart).
             return SkeletonCards(label: more ? 'Loading older conversations…' : 'Loading chats…', most: 3, shrink: true);
@@ -1957,21 +2073,7 @@ class ConversationRow extends StatelessWidget {
                 else if (this.face != null)
                   this.face!(face)
                 else if (badge != null)
-                  SizedBox.square(
-                    dimension: face,
-                    child: Stack(clipBehavior: Clip.none, children: [
-                      Avatar(people: c.people, size: face),
-                      PositionedDirectional(
-                        end: -3,
-                        bottom: -3,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: fill ?? t.color('glacier-bg')),
-                          child: badge,
-                        ),
-                      ),
-                    ]),
-                  )
+                  SizedBox.square(dimension: face, child: Avatar(people: c.people, size: face, badge: badge, badgeRing: fill))
                 else
                   Avatar(people: c.people, size: face),
                 SizedBox(width: t.space(3)),

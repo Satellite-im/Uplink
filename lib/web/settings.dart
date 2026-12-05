@@ -14,8 +14,8 @@ import '../l10n/words.dart';
 /// What is not in a browser yet, as About says it: each is absent from the page's screens, not broken in them. Calls
 /// are there where the build has them (Sms.browserCalls), without what needs the app's native halves.
 String get notInBrowserYet => Sms.callsHere
-    ? 'Voice messages and sounds, ${Sms.filesHere ? 'files in a space\'s chat' : 'Files spaces'}, plugins and the Marketplace, chats on other networks, and texts through a phone; and in a call, recording, the voice changer, noise removal beyond the browser\'s own and sharing your screen. They are in Uplink on a phone or a computer.'
-    : 'Calls, voice messages and sounds, ${Sms.filesHere ? 'files in a space\'s chat' : 'Files spaces'}, plugins and the Marketplace, chats on other networks, and texts through a phone. They are in Uplink on a phone or a computer.';
+    ? 'Voice messages and sounds, ${Sms.filesHere ? 'files in a space\'s chat' : 'Files spaces'}, plugins, chats on other networks, and texts through a phone; and in a call, recording, the voice changer, noise removal beyond the browser\'s own and sharing your screen. They are in Uplink on a phone or a computer.'
+    : 'Calls, voice messages and sounds, ${Sms.filesHere ? 'files in a space\'s chat' : 'Files spaces'}, plugins, chats on other networks, and texts through a phone. They are in Uplink on a phone or a computer.';
 
 /// What the browser keeps, as About says it (lib/web/store.dart says it at length): all of it sealed, and the words and
 /// the password's key not at all.
@@ -42,8 +42,8 @@ List<SettingsSection> browserSettings() => [
             const SettingRow(icon: AppIcon(Lucide.ghost, size: 18), label: 'Version', value: Text(appVersion)),
             // The release notes again (lib/ui/whats_new.dart).
             SettingRow(icon: const AppIcon(Lucide.sparkles, size: 18), label: 'What\'s new', hint: const Tr('What the last update brought.'), onPress: () => showWhatsNew(context)),
-            // gogho.st/docs, in a tab beside this one.
-            const SettingRow(icon: AppIcon(Lucide.bookOpen, size: 18), label: 'Help and docs', hint: Tr('How everything works, step by step, at gogho.st/docs.'), onPress: openDocs),
+            // satellite.im/docs, in a tab beside this one.
+            const SettingRow(icon: AppIcon(Lucide.bookOpen, size: 18), label: 'Help and docs', hint: Tr('How everything works, step by step, at satellite.im/docs.'), onPress: openDocs),
             // What lib/web/store.dart says, in fewer words: what is sealed, against what, and what isn't kept at all.
             const SettingRow(
               icon: AppIcon(Lucide.lock, size: 18),

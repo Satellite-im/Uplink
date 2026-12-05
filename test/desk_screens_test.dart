@@ -171,12 +171,12 @@ void main() {
     for (final dark in [false, true]) {
       // The wizard: how to connect, the code to scan, the six digits.
       await shoot('1-wizard', fresh(), dark: dark);
-      final showing = fresh()..beginPairing(mode: 'both', relay: 'wss://gogho.st/relay');
+      final showing = fresh()..beginPairing(mode: 'both', relay: 'wss://satellite.im/relay');
       // The code as the examples have it, so the picture is the same from one run to the next.
       await shoot('2-code', showing, dark: dark);
       expect(find.text('Scan this with your phone'), findsOneWidget);
       final comparing = fresh();
-      comparing.beginPairing(mode: 'both', relay: 'wss://gogho.st/relay')
+      comparing.beginPairing(mode: 'both', relay: 'wss://satellite.im/relay')
         ..phase = 'code'
         ..code = '874151'
         ..phoneName = 'Galaxy Z Fold8';
@@ -186,7 +186,7 @@ void main() {
 
       // Paired: the conversations, one of them open, a text waiting for the phone.
       PhoneLink paired(String? via) => fresh()
-        ..phone = PairedPhone(id: 'd387c0690aec58b7', name: 'Galaxy Z Fold8', key: DeskCrypto.randomBytes(32), mode: 'both', relay: 'wss://gogho.st/relay', since: DateTime.now().subtract(const Duration(days: 9)))
+        ..phone = PairedPhone(id: 'd387c0690aec58b7', name: 'Galaxy Z Fold8', key: DeskCrypto.randomBytes(32), mode: 'both', relay: 'wss://satellite.im/relay', since: DateTime.now().subtract(const Duration(days: 9)))
         ..shownVia = via;
       await shoot('4-conversations', paired('local'), dark: dark, then: () async {
         await tester.tap(find.text('Maya Chen'));
@@ -243,11 +243,12 @@ void main() {
       }
       expect(_button('Back'), findsNothing);
       // The navigation pill at the sidebar's foot (Ghost.md's dock, laid along): a new chat, the messages, the
-      // archive with how many are in it, the Marketplace (Matt, 2026-11-20: "Move plugins out of settings into a
-      // marketplace button on the navigation rail"), Settings. Messages is the one shown; a ring has no words but its tip.
-      for (final label in ['New', 'Messages', 'Contacts', 'Archive', 'Marketplace', 'Settings']) {
+      // archive with how many are in it, Settings, the plugins among its sections (Matt, 2026-12-04: "remove shop and
+      // rename it to plugins and place it under settings"). Messages is the one shown; a ring has no words but its tip.
+      for (final label in ['New', 'Messages', 'Contacts', 'Archive', 'Settings']) {
         expect(_nav(label), findsOneWidget, reason: label);
       }
+      expect(_nav('Marketplace'), findsNothing);
       expect(tester.widget<NavPill>(find.byType(NavPill)).active, 'messages');
       // A computer keeps the pill laid along its sidebar's foot: stood up at the right is a wide phone's.
       expect(tester.widget<NavPill>(find.byType(NavPill)).upright, isFalse);
@@ -277,10 +278,10 @@ void main() {
       expect(find.text('Mom'), findsOneWidget);
       if (autoUpdateGoldenFiles) await expectLater(find.byType(DesktopApp), matchesGoldenFile('shots/mac-10-contacts-${dark ? 'dark' : 'light'}.png'));
       // The rings stand evenly along the sidebar's foot: the first by its start, the last by its end.
-      // Six rings: calls are the list's Voice tab, not a ring (Matt, 2026-11-15: "lets remove the calls icon in the
-      // dock"); the Marketplace's is one (2026-11-20). The middle of the six is halfway between the third and fourth.
+      // Five rings: calls are the list's Voice tab, not a ring (Matt, 2026-11-15: "lets remove the calls icon in the
+      // dock"), and the Marketplace's went into Settings (2026-12-04). The middle of the five is the third, Contacts.
       final first = tester.getCenter(_nav('New')).dx, last = tester.getCenter(_nav('Settings')).dx;
-      final middle = (tester.getCenter(_nav('Contacts')).dx + tester.getCenter(_nav('Archive')).dx) / 2;
+      final middle = tester.getCenter(_nav('Contacts')).dx;
       // On a computer the pill rests at the smaller size, as Ghost.md's desktop dock does (Matt, 2026-11-15: "just like
       // ghost markdown does match the sizes"), held to the foot's middle.
       expect(tester.widget<Transform>(find.descendant(of: find.byKey(const ValueKey('pill-scale')), matching: find.byType(Transform)).first).transform.storage[0], closeTo(pillScrolledScale, 0.001));
@@ -328,22 +329,20 @@ void main() {
       // share the same settings pages"): its sections where the conversations were and the one chosen beside them
       // ("when the settings is open on desktop replace the normal sidebar so it's only a two pane layout not a
       // three pane"), the Mac's own among them, and what is the phone's alone left to the phone.
-      // Me heads the list since plugins left Settings for the Marketplace (Matt, 2026-11-20: "Move plugins out of settings
-      // into a marketplace button on the navigation rail"), so it is what opens first; the phone's own section is pressed
-      // to see it.
+      // Plugins heads the list again (Matt, 2026-12-04: "remove shop and rename it to plugins and place it under
+      // settings"), but what opens first is your own (settingsFirst); the phone's own section is pressed to see it.
       await shoot('5-settings', paired('relay'), dark: dark, then: () async {
         await tester.tap(_nav('Settings'));
         await tester.pump(const Duration(milliseconds: 120));
         await tester.tap(find.descendant(of: find.byType(SettingsList), matching: find.text('Your phone')).first);
       });
       // Codes is no longer a row of its own: a plugin's settings are on its page in Plugins since 2026-11-17, and Plugins
-      // are the Marketplace's since 2026-11-20.
+      // is Settings' first section again since 2026-12-04, after the Marketplace's ring.
       // Fewer sections, each a page of what were several (GMFB-112): Chat background, Emoji and Effects are Appearance's,
       // Encryption, Blocked and Archived Privacy's.
-      for (final label in ['Your phone', 'Me', 'Appearance', 'Messages', 'Privacy', 'Kept on this Mac', 'About']) {
+      for (final label in ['Plugins', 'Your phone', 'Me', 'Appearance', 'Messages', 'Privacy', 'Kept on this Mac', 'About']) {
         expect(find.text(label), findsWidgets, reason: '$label is a section of a computer\'s Settings');
       }
-      expect(find.text('Plugins'), findsNothing, reason: 'the Marketplace has them');
       for (final label in ['Your number', 'Android', 'Notifications', 'Receipts', 'Computers', 'Ghost Keyboard', 'Routes', 'Developer', 'This phone']) {
         expect(find.text(label), findsNothing, reason: '$label is the phone\'s alone');
       }
@@ -376,10 +375,13 @@ void main() {
       expect(find.text('Text size'), findsOneWidget);
       expect(find.text('Unpair this phone'), findsNothing);
       // A plugin's own settings (Matt: "the plugins and all being able to make their own setting sections"), on its
-      // page in Plugins since 2026-11-17, and in the Marketplace since 2026-11-20: its ring, Discover beside its list,
-      // then Codes' card.
+      // page in Plugins since 2026-11-17: Settings › Plugins (2026-12-04), its Discover, then Codes' card.
       await shoot('5-settings-plugin', paired('local'), dark: dark, then: () async {
-        await tester.tap(_nav('Marketplace'));
+        await tester.tap(_nav('Settings'));
+        await tester.pump(const Duration(milliseconds: 120));
+        await section('Plugins');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(const ValueKey('market-row-discover')));
         await tester.pump(const Duration(milliseconds: 120));
         await tester.pump(const Duration(milliseconds: 400));
         final codes = find.descendant(of: find.byType(PluginsPage), matching: find.text('Codes')).last;
@@ -466,7 +468,7 @@ void main() {
       final ready = MacUpdates.standing(
         installed: const InstalledMac(version: '0.6.2', build: 456601, dir: '/tmp/none'),
         phase: MacUpdatePhase.ready,
-        release: MacRelease(version: '0.7.0', build: 470000, sha256: 'ab' * 32, bytes: 35000000, url: Uri.parse('https://gogho.st/ghost-messaging-mac.zip')),
+        release: MacRelease(version: '0.7.0', build: 470000, sha256: 'ab' * 32, bytes: 35000000, url: Uri.parse('https://satellite.im/ghost-messaging-mac.zip')),
         host: mac,
       );
       await shoot('7-update-ready', paired('local'), dark: dark, updates: ready);

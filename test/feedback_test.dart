@@ -140,14 +140,14 @@ void main() {
     test('the same signed POST to /feedback on the hub\'s server, answered with the ticket id', () async {
       final keys = NetKeys.generate();
       final got = <({String method, Uri url, Map<String, String> headers, List<int> body})>[];
-      final id = await sendFeedback(_report(username: null), signer: KeysSigner(keys), hubUrl: 'wss://gogho.st/hub', transport: (method, url, headers, body, {required most}) async {
+      final id = await sendFeedback(_report(username: null), signer: KeysSigner(keys), hubUrl: 'wss://satellite.im/hub', transport: (method, url, headers, body, {required most}) async {
         got.add((method: method, url: url, headers: headers, body: body));
         return (status: 200, headers: const <String, String>{}, body: Uint8List.fromList(utf8.encode('{"ok":true,"id":"GMFB-77"}')));
       });
       expect(id, 'GMFB-77');
       final r = got.single;
       expect(r.method, 'POST');
-      expect(r.url.toString(), 'https://gogho.st/feedback');
+      expect(r.url.toString(), 'https://satellite.im/feedback');
       expect(r.headers['content-type'], 'application/json; charset=utf-8');
       expect((jsonDecode(utf8.decode(r.body)) as Map)['text'], 'I pressed Send and nothing happened.');
       expect(r.headers['x-ghost-key'], base64Encode(keys.public));
@@ -158,7 +158,7 @@ void main() {
 
     test('the relay\'s refusal in its words; no answer the page may read is "couldn\'t reach"', () async {
       await expectLater(
-        sendFeedback(_report(), signer: KeysSigner(NetKeys.generate()), hubUrl: 'wss://gogho.st/hub', transport: (method, url, headers, body, {required most}) async {
+        sendFeedback(_report(), signer: KeysSigner(NetKeys.generate()), hubUrl: 'wss://satellite.im/hub', transport: (method, url, headers, body, {required most}) async {
           return (status: 503, headers: const <String, String>{}, body: Uint8List.fromList(utf8.encode('{"error":"Feedback isn\'t set up on this server yet."}')));
         }),
         throwsA(isA<FeedbackError>().having((e) => e.message, 'message', 'Feedback isn\'t set up on this server yet.').having((e) => e.status, 'status', 503)),
@@ -166,7 +166,7 @@ void main() {
       // What a browser does where the relay doesn't let the page's address read the answer: fetch fails, as with no
       // answer at all.
       await expectLater(
-        sendFeedback(_report(), signer: KeysSigner(NetKeys.generate()), hubUrl: 'wss://gogho.st/hub', transport: (method, url, headers, body, {required most}) async => throw StateError('TypeError: Failed to fetch')),
+        sendFeedback(_report(), signer: KeysSigner(NetKeys.generate()), hubUrl: 'wss://satellite.im/hub', transport: (method, url, headers, body, {required most}) async => throw StateError('TypeError: Failed to fetch')),
         throwsA(isA<FeedbackError>().having((e) => e.message, 'message', contains('Couldn\'t reach the server'))),
       );
     });
@@ -178,10 +178,10 @@ void main() {
     });
   });
 
-  // GMFB-25 ("features that only exist on gogho.st ... fall back cleanly"): on a relay of someone's own with no board
+  // GMFB-25 ("features that only exist on satellite.im ... fall back cleanly"): on a relay of someone's own with no board
   // set up, feedback was answered "Feedback isn't set up on this server yet" and went nowhere.
   test('a relay of someone\'s own that takes no feedback: it goes to Uplink\'s instead; any other refusal is that relay\'s to say', () async {
-    const own = 'wss://relay.example.com/hub', ours = 'wss://gogho.st/hub';
+    const own = 'wss://relay.example.com/hub', ours = 'wss://satellite.im/hub';
     final asked = <String>[];
     Future<String> Function(String) sender(Map<String, Object> answers) => (url) async {
           asked.add(url);
@@ -215,7 +215,7 @@ void main() {
   });
 
   test('the address is the hub\'s server with /feedback in place of /hub', () {
-    expect(feedbackUrlFor('wss://gogho.st/hub').toString(), 'https://gogho.st/feedback');
+    expect(feedbackUrlFor('wss://satellite.im/hub').toString(), 'https://satellite.im/feedback');
     expect(feedbackUrlFor('ws://127.0.0.1:8787/hub').toString(), 'http://127.0.0.1:8787/feedback');
     expect(feedbackUrlFor('wss://example.com/relay/hub').toString(), 'https://example.com/relay/feedback');
   });

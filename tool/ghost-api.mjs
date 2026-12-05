@@ -33,7 +33,7 @@ const doc = flag('--doc');
 const token = flag('--token') ?? process.env.GHOST_API_TOKEN;
 const remote = flag('--remote') ?? (process.env.GHOST_API?.startsWith('ghostapi1:') ? process.env.GHOST_API : undefined);
 const local = flag('--local') ?? 'http://127.0.0.1:8765';
-const relay = flag('--relay') ?? 'wss://gogho.st/relay';
+const relay = flag('--relay') ?? 'wss://satellite.im/relay';
 const [method, paramsText] = args;
 
 function fail(words) {

@@ -4,6 +4,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/ui/call_layouts.dart';
 import 'package:ghost_messaging/ui/space_designs/telegram.dart';
 import 'package:ghost_messaging/ui/screen_share.dart';
 import 'package:ghost_messaging/voice/voice.dart' show ScreenList, ScreenSource;
@@ -20,13 +21,19 @@ void main() {
   testWidgets('a space\'s call draws on a phone and a computer, full, alone, and without a chat', (tester) async {
     final h = await SpaceHarness.load(tester);
     addTearDown(tester.view.reset);
-    for (final size in [SpaceHarness.phone, SpaceHarness.computer]) {
-      await h.shoot(tester, TelegramCall(call: h.call()), 'smoke-call', size: size);
-      expect(tester.takeException(), isNull);
-      await h.shoot(tester, TelegramCall(call: h.call(people: 0, video: const {})), 'smoke-call-alone', size: size);
-      expect(tester.takeException(), isNull);
-      await h.shoot(tester, TelegramCall(call: h.call(withChat: false)), 'smoke-call-nochat', size: size);
-      expect(tester.takeException(), isNull);
+    // Its people as a device that never chose has them laid out (lib/ui/call_layouts.dart), and as the list.
+    for (final layout in [CallLayout.fallback, CallLayout.list]) {
+      final choices = {CallLayout.pref: layout.name}, dir = layout == CallLayout.list ? '../build/call-list' : 'shots';
+      for (final size in [SpaceHarness.phone, SpaceHarness.computer]) {
+        await h.shoot(tester, TelegramCall(call: h.call()), 'smoke-call', size: size, dir: dir, choices: choices);
+        expect(tester.takeException(), isNull, reason: '${layout.name} at $size');
+        expect(find.byType(CallPeople), layout == CallLayout.list ? findsNothing : findsOneWidget, reason: '${layout.name} at $size');
+        await h.shoot(tester, TelegramCall(call: h.call(people: 0, video: const {})), 'smoke-call-alone', size: size, dir: dir, choices: choices);
+        expect(tester.takeException(), isNull, reason: '${layout.name} at $size, alone');
+        await h.shoot(tester, TelegramCall(call: h.call(withChat: false)), 'smoke-call-nochat', size: size, dir: dir, choices: choices);
+        expect(tester.takeException(), isNull, reason: '${layout.name} at $size, no chat');
+        await tester.pumpWidget(const SizedBox());
+      }
     }
     await tester.pumpWidget(const SizedBox());
   });

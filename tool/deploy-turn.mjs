@@ -16,11 +16,11 @@
  *
  * What it does on the box, in one ssh session:
  *   - installs coturn from Ubuntu's own packages, where it isn't yet;
- *   - writes /etc/turnserver.conf: UDP and TCP on 3478, TLS on 5349 with gogho.st's certificate, relayed ports
+ *   - writes /etc/turnserver.conf: UDP and TCP on 3478, TLS on 5349 with satellite.im's certificate, relayed ports
  *     49160-49400 (40000-40100 are another service's), the hub's REST-style passwords only (use-auth-secret), and
  *     never relaying to loopback or any private or Tailscale address, and no TCP relaying, so a TURN password can't
  *     be used to reach the box's own services;
- *   - copies Caddy's certificate for gogho.st where coturn can read it, and does so again each day by a timer,
+ *   - copies Caddy's certificate for satellite.im where coturn can read it, and does so again each day by a timer,
  *     restarting coturn only when the certificate changed (Caddy renews it about every two months; a restart drops
  *     the calls going through the relay at that moment, which connect again);
  *   - opens those ports in ufw;
@@ -33,7 +33,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DOMAIN = 'gogho.st';
+// satellite.im since 2026-12-04 (gogho.st before): the relay's GHOST_TURN_URLS must name the same host, since a turns:
+// connection is held to the certificate's name. Run this, then change GHOST_TURN_URLS on the box, together.
+const DOMAIN = 'satellite.im';
 const MIN_PORT = 49160;
 const MAX_PORT = 49400;
 // The box's public address (149.248.47.151 on enp1s0f0, 2026-11-21): what coturn listens and relays on.
@@ -91,14 +93,14 @@ $SUDO chmod 755 /usr/local/sbin/ghost-turn-cert
 $SUDO /usr/local/sbin/ghost-turn-cert --no-restart
 $SUDO tee /etc/systemd/system/ghost-turn-cert.service >/dev/null <<'UNIT'
 [Unit]
-Description=Copy gogho.st's certificate for coturn (Uplink, tool/deploy-turn.mjs)
+Description=Copy ${DOMAIN}'s certificate for coturn (Uplink, tool/deploy-turn.mjs)
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/ghost-turn-cert
 UNIT
 $SUDO tee /etc/systemd/system/ghost-turn-cert.timer >/dev/null <<'UNIT'
 [Unit]
-Description=Copy gogho.st's certificate for coturn each day
+Description=Copy ${DOMAIN}'s certificate for coturn each day
 [Timer]
 OnCalendar=daily
 RandomizedDelaySec=1h

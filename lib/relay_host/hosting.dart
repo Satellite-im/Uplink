@@ -11,7 +11,7 @@ bool hostAwayIn(AppLifecycleState state) => state == AppLifecycleState.paused ||
 
 /// A relay hosted from this device, as the screens and the routes see it (docs/OPEN_NETWORK.md, section 5; Matt,
 /// 2026-11-22: "i'd like everyone to be able to host a relay from their client"). What runs it is
-/// lib/relay_host/relay_host_io.dart, the same hub gogho.st runs (relay/lib/hub.dart), on the Mac, Windows, Linux and
+/// lib/relay_host/relay_host_io.dart, the same hub satellite.im runs (relay/lib/hub.dart), on the Mac, Windows, Linux and
 /// Android; an iPhone and a browser have none (lib/relay_host/relay_host.dart makes nothing there). Off unless the
 /// person switches it on.
 abstract class RelayHosting implements Listenable {
@@ -28,7 +28,7 @@ abstract class RelayHosting implements Listenable {
   /// The relay's name (32 hex), made from its own key, which is kept in its folder: known once it has started once.
   String? get relayId;
 
-  /// The public relay it stays linked to (`via`): Uplink's own, `wss://gogho.st/hub`, unless the person chose
+  /// The public relay it stays linked to (`via`): Uplink's own, `wss://satellite.im/hub`, unless the person chose
   /// another ([setVia]).
   String get via;
 

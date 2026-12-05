@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/ui/call_layouts.dart';
 import 'package:ghost_messaging/ui/space_designs/space_design.dart' show SpaceVideo;
 import 'package:ghost_messaging/ui/space_designs/telegram.dart';
 import 'package:ghost_messaging/ui/tile_grid.dart';
@@ -10,6 +11,11 @@ import 'support/space_call_harness.dart';
 /// more square right now they're too wide and narrow make them like 4:3"). With --update-goldens the call is drawn on
 /// a computer and a phone with 1, 2, 4 and 9 people, every camera on, into build/video-43/ (not kept in the repo) to
 /// be looked at.
+///
+/// That is the list's tile (the people laid out as the list, lib/ui/call_layouts.dart). In a call as a device that
+/// never chose has it everyone is a tile, and the grid picks the tile that makes them largest in the room there is:
+/// on a computer with a camera on, never wider than 4:3 and never taller than square, so a tile is not the wide,
+/// narrow band he wrote of, nor the slim upright one of GMFB-58.
 
 /// Everyone in the made-up call with their camera on.
 const _all = {'me', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'};
@@ -32,11 +38,11 @@ List<Size> _tiles(WidgetTester tester) => [
     ];
 
 void main() {
-  testWidgets('every video tile of a space\'s call is 4:3 on a computer', (tester) async {
+  testWidgets('as the list, every video tile of a space\'s call is 4:3 on a computer', (tester) async {
     final h = await SpaceHarness.load(tester);
     addTearDown(tester.view.reset);
     for (final others in [0, 1, 3, 8]) {
-      await h.shoot(tester, TelegramCall(call: h.call(people: others, video: _all, myVideo: true)), 'vt-measure', size: SpaceHarness.computer, dir: '../build/video-43');
+      await h.shoot(tester, TelegramCall(call: h.call(people: others, video: _all, myVideo: true)), 'vt-measure', size: SpaceHarness.computer, dir: '../build/video-43', choices: const {CallLayout.pref: 'list'});
       expect(tester.takeException(), isNull);
       final tiles = _tiles(tester);
       expect(tiles, isNotEmpty, reason: 'with ${others + 1}: no tiles found');
@@ -45,6 +51,34 @@ void main() {
       }
     }
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('where nobody chose a layout, every tile of a space\'s call with cameras on is between square and 4:3 on a computer', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    addTearDown(tester.view.reset);
+    // A camera's picture stood in for, as there is no stream in a test.
+    CallPeople.debugPicture = (p) => const ColoredBox(color: Color(0xFF2B3A55));
+    addTearDown(() => CallPeople.debugPicture = null);
+    for (final size in [SpaceHarness.computer, const Size(1024, 700), const Size(1920, 1080)]) {
+      for (final others in [0, 1, 3, 8]) {
+        await h.shoot(tester, TelegramCall(call: h.call(people: others, video: _all, myVideo: true)), 'vt-measure-${size.width.toInt()}-$others', size: size, dir: '../build/video-43');
+        expect(tester.takeException(), isNull);
+        expect(find.byType(CallPeople), findsOneWidget, reason: 'with ${others + 1}: drawn as the layouts');
+        final tiles = [
+          for (final id in ['me', ..._all.where((id) => id != 'me').take(others)]) tester.getSize(find.byKey(ValueKey('call-tile-$id'))),
+        ];
+        expect(tiles, hasLength(others + 1));
+        for (final s in tiles) {
+          final why = 'with ${others + 1} at $size: a tile of ${s.width.toStringAsFixed(1)} by ${s.height.toStringAsFixed(1)}';
+          expect(s.width / s.height, inInclusiveRange(1 - 0.01, 4 / 3 + 0.01), reason: why);
+          // And a picture to look at, not a stamp: with nine in the smallest of these windows still 150 wide.
+          expect(s.width, greaterThanOrEqualTo(150), reason: why);
+        }
+        // One size for everyone in a grid.
+        expect({for (final s in tiles) (s.width.round(), s.height.round())}, hasLength(1), reason: 'with ${others + 1} at $size: $tiles');
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
   });
 
   // The pictures of a call that is not a space's, and of an open space's (CallVideos, lib/ui/voice_screen.dart), are

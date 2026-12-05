@@ -1,4 +1,4 @@
-/// A circle's invite word (Matt, 2026-11-19: "add the custom invite code word as a default feature"): gogho.st/c/bookclub
+/// A circle's invite word (Matt, 2026-11-19: "add the custom invite code word as a default feature"): satellite.im/c/bookclub
 /// in place of the circle's long link, as a Discord server's vanity invite is, for every circle and for nothing.
 ///
 /// The relay keeps it (relay/lib/invite_words.dart) by [inviteWordHash], never the word, with the circle's link sealed
@@ -16,6 +16,7 @@ import 'package:pointycastle/export.dart' show HMac, PBKDF2KeyDerivator, Pbkdf2P
 import '../invites/invite_relay.dart';
 import '../net/fast_gcm.dart';
 import 'circles.dart';
+import '../site.dart';
 
 const _label = 'ghost-invite-word/v1';
 
@@ -25,15 +26,15 @@ const inviteWordRounds = 60000;
 /// Words nobody may take: the site's own places, and the app's name.
 const reservedInviteWords = {
   'admin', 'alpha', 'api', 'app', 'apps', 'beta', 'c', 'docs', 'download', 'feedback', 'files', 'ghost', 'ghostmessaging', 'gogho',
-  'gogh', 'help', 'hub', 'join', 'link', 'mac', 'official', 'pair', 'privacy', 'relay', 'root', 'security', 'staff', 'support',
+  'gogh', 'help', 'hub', 'join', 'link', 'mac', 'official', 'pair', 'privacy', 'relay', 'root', 'satellite', 'security', 'staff', 'support',
   'team', 'terms', 'uplink', 'windows', 'word', 'www',
 };
 
-/// [raw] as a word ("Book Club!" is "book-club"; "gogho.st/c/bookclub" is "bookclub"), or null where it can't be one:
+/// [raw] as a word ("Book Club!" is "book-club"; "satellite.im/c/bookclub" is "bookclub"), or null where it can't be one:
 /// 3 to 32 letters, digits and single hyphens, not at its ends.
 String? tidyInviteWord(String raw) {
   var w = raw.trim().toLowerCase();
-  w = w.replaceFirst(RegExp(r'^(https?://)?(www\.)?gogho\.st/c/'), '');
+  w = w.replaceFirst(RegExp('^(https?://)?(www\\.)?$linkHostPattern/c/'), '');
   w = w.replaceAll(RegExp(r'[\s_]+'), '-').replaceAll(RegExp(r'[^a-z0-9-]'), '').replaceAll(RegExp(r'-{2,}'), '-');
   w = w.replaceAll(RegExp(r'^-+|-+$'), '');
   if (w.length < 3 || w.length > 32) return null;
@@ -48,13 +49,13 @@ String? inviteWordProblem(String raw) {
   return null;
 }
 
-/// gogho.st/c/[word].
-String inviteWordLink(String word) => 'https://gogho.st/c/$word';
+/// satellite.im/c/[word].
+String inviteWordLink(String word) => '$siteUrl/c/$word';
 
-/// The word in [text] where it is a word's link (gogho.st/c/…), else null.
+/// The word in [text] where it is a word's link (satellite.im/c/…, or gogho.st/c/… from before), else null.
 String? inviteWordIn(String? text) {
   if (text == null) return null;
-  final m = RegExp(r'gogho\.st/c/([A-Za-z0-9-]{3,32})').firstMatch(text);
+  final m = RegExp('$linkHostPattern/c/([A-Za-z0-9-]{3,32})').firstMatch(text);
   return m == null ? null : tidyInviteWord(m.group(1)!);
 }
 

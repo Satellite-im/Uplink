@@ -19,7 +19,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- A friend's call shown full screen on a locked phone, as a phone's call is (IncomingCall.kt, GMFB-28). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <!-- The app's own updates, from gogho.st (Updater.kt): the one place it opens a connection to. -->
+    <!-- The app's own updates, from satellite.im (Updater.kt): the one place it opens a connection to. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- So a failed look for an update can say the phone is offline, where it otherwise blames the site. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -118,19 +118,23 @@
                      lib/relay_host): the app asks whether to use it. -->
                 <data android:scheme="ghostmsg" android:host="relay" />
             </intent-filter>
-            <!-- A circle's invite link (https://gogho.st/join/#c.…): the circle's invite in the app. Verified as an App
-                 Link (Matt, 2026-11-17: invites texted to contacts should open the app straight away once it is set
-                 up): gogho.st/.well-known/assetlinks.json names this package and the release key's SHA-256, so Android
-                 opens the app for it without asking. A debug build, signed with another key, is not verified and is
-                 offered only under "Open by default". -->
+            <!-- A circle's invite link (https://satellite.im/join/#c.…): the circle's invite in the app. Verified as an
+                 App Link (Matt, 2026-11-17: invites texted to contacts should open the app straight away once it is set
+                 up): satellite.im/.well-known/assetlinks.json names this package and the release key's SHA-256, so
+                 Android opens the app for it without asking. A debug build, signed with another key, is not verified
+                 and is offered only under "Open by default". The same under gogho.st, the site's name until 2026-12-04,
+                 whose links are still out there and whose box still serves the same file. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="satellite.im" android:pathPrefix="/join" />
+                <!-- A circle's invite word (https://satellite.im/c/bookclub; lib/circles/invite_word.dart). -->
+                <data android:scheme="https" android:host="satellite.im" android:pathPrefix="/c/" />
+                <!-- Someone's add-me link (https://satellite.im/add/maya; lib/friends/add_link.dart, GMFB-34). -->
+                <data android:scheme="https" android:host="satellite.im" android:pathPrefix="/add/" />
                 <data android:scheme="https" android:host="gogho.st" android:pathPrefix="/join" />
-                <!-- A circle's invite word (https://gogho.st/c/bookclub; lib/circles/invite_word.dart). -->
                 <data android:scheme="https" android:host="gogho.st" android:pathPrefix="/c/" />
-                <!-- Someone's add-me link (https://gogho.st/add/maya; lib/friends/add_link.dart, GMFB-34). -->
                 <data android:scheme="https" android:host="gogho.st" android:pathPrefix="/add/" />
             </intent-filter>
             <!-- Shared text from other apps. -->

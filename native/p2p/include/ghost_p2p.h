@@ -77,6 +77,46 @@ void ghost_p2p_drop(uint64_t node);
  */
 void ghost_p2p_finalize(void *token);
 
+/*
+ * Tor (native/p2p/src/tor.rs): Arti behind a SOCKS5 proxy on 127.0.0.1, for the app's "Through Tor" mode. Looked up
+ * apart from the functions above, and outside GHOST_P2P_ABI: a library without them offers no Tor. Nothing of Tor
+ * runs, or is made, until ghost_tor_start is called. Every function may be called from any thread.
+ */
+
+/* What ghost_tor_start answers where it answers no port. */
+#define GHOST_TOR_BAD_ARGUMENT (-1) /* A folder was null, empty or not UTF-8. */
+#define GHOST_TOR_NO_LISTENER (-2)  /* The proxy could not listen on loopback. */
+#define GHOST_TOR_NO_TOR (-3)       /* Tor could not be set up (ghost_tor_problem says why). */
+
+/* What ghost_tor_state answers. */
+#define GHOST_TOR_OFF 0
+#define GHOST_TOR_STARTING 1 /* Bootstrapping: streams asked for wait for it. */
+#define GHOST_TOR_READY 2
+#define GHOST_TOR_FAILED 3   /* Bootstrapping gave up; a stream asked for, or ghost_tor_start again, tries once more. */
+
+/*
+ * Starts Tor once for the process and a SOCKS5 listener on 127.0.0.1 (a port the system picks). Answers the port
+ * (1..65535) at once, before bootstrapping is done (streams asked for meanwhile wait for it, two minutes at most), or
+ * one of the negative codes above. A second call while it runs answers the same port. state_dir and cache_dir:
+ * NUL-terminated UTF-8 paths, made where missing.
+ */
+int32_t ghost_tor_start(const char *state_dir, const char *cache_dir);
+
+/* GHOST_TOR_OFF, _STARTING, _READY or _FAILED. */
+int32_t ghost_tor_state(void);
+
+/* Bootstrap progress, 0..100 (100 only when ready; 0 while off). */
+int32_t ghost_tor_progress(void);
+
+/*
+ * Writes the last problem (UTF-8, no NUL) into buf, at most len bytes; answers its whole length in bytes (0: none).
+ * With buf null or len 0, writes nothing and answers the length.
+ */
+int32_t ghost_tor_problem(uint8_t *buf, int32_t len);
+
+/* Stops Tor and the listener, closing every stream through it. Safe to call when off. Start may be called again after. */
+void ghost_tor_stop(void);
+
 #ifdef __cplusplus
 }
 #endif

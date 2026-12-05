@@ -4,7 +4,7 @@
 /// from any picture, and a screenshot made again as a plain PNG.
 ///
 /// A screenshot is always drawn afresh and encoded here, never passed through: no JPEG's EXIF (where it was taken), no
-/// text chunk, nothing but its pixels ever reaches gogho.st, where everyone can see it once it is listed.
+/// text chunk, nothing but its pixels ever reaches satellite.im, where everyone can see it once it is listed.
 library;
 
 import 'dart:convert';

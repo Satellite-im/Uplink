@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// A circle's invite word (Matt, 2026-11-19: "add the custom invite code word as a default feature"): gogho.st/c/bookclub
+/// A circle's invite word (Matt, 2026-11-19: "add the custom invite code word as a default feature"): satellite.im/c/bookclub
 /// in place of a long link, as a Discord server's vanity invite is, for every circle and for nothing.
 ///
 /// - **Kept by a hash of the word**, never the word: the app and the site's /c/ page send `h`, a SHA-256 of the word

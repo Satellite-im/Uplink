@@ -33,6 +33,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Tor and the relay hop, satellite.im, call views and Mac call sound** (0.13.15, 2026-12-04). Matt: "commit and release
+  a new version with tor". Mask my IP address › Hide it from your relay too goes through Tor (Arti, native/p2p/src/tor.rs;
+  lib/net/tunnel/) or another relay's /hop (relay/lib/hop.dart); usage and wallet lookups go through the relay (/usage,
+  /chain) and no Google STUN is asked (e84afd50). Everything moved to satellite.im, gogho.st still answering old copies
+  (f735c694; relay, Caddy and web app deployed before the release, GHOST_HUB_NAMES left unset so v2 stays off). Also:
+  call layouts and a view button (call-screen), Mac echo cancelling and 48 kHz (aa65dd22), headset notices (f4161b7e),
+  Settings › Plugins and Archive at the foot of Messages (1e5f1ec4), the hover bar by the bubble (c156bcca).
 - **Mask my IP address, and link previews through the relay** (0.13.14, 2026-12-04). Matt: "Close the link preview
   gap" and a mask "even to friends through the relay". The relay's `/peek` (relay/lib/peek.dart) fetches a link's page
   and picture for the app, public internet only, so a link in a chat no longer hands its sender the reader's address
@@ -2761,7 +2768,7 @@ choice (the phone's default SMS SIM is used), and a backup.
 | The Mac app | `macos/`, `lib/desktop/` | The same Flutter project with a macOS runner: `lib/main.dart` goes to `lib/desktop/main.dart` on a computer. `link/` is the sealing (pointycastle), a connection, the relay's socket and `PhoneLink` (pairing, local first, the relay when it fails); `remote.dart` answers the phone's screens' calls from the phone; `ui/` is the wizard, the two panes and Settings; `macos/Runner/DeskChannels.swift` is Bonjour, the Keychain and the Mac's name. |
 | Plugins | `lib/plugins/` | The contract (`plugin.dart`), the registry and the plugins the app ships with (`registry.dart`), the conversations' tags (`tag_store.dart`), what the list of conversations keeps of them (`list.dart`), what a conversation would ask (`conversation.dart`), what is drawn of them (`ui.dart`), their settings for the Marketplace's pages and Settings' search (`settings.dart`), the plugins themselves (`codes.dart`, `kinds.dart`, `spam.dart`, `embeds.dart`, `actions.dart`, `replies.dart`, `day.dart`, `quiet.dart`, `strangers.dart`), and plugins from other developers (`pack/`: the `ghost-plugin/1` format, its phrases, running a pack, review and what is installed). |
 | The Marketplace | `lib/ui/market/`, `lib/market/`, `relay/lib/market.dart` | The ring's place on the rail and its sections: Discover, Added, Updates, Submit a plugin, My submissions, Plugins in development and the review queue (`lib/ui/market`); the client and the catalog's checked state (`lib/market`); the store and its review on the relay (`relay/lib/market.dart`, `market_pack.dart`, `market_store.dart`). `docs/marketplace.md` says how it fits together. |
-| The docs | `docs-src/`, `tool/build-docs.mjs` | gogho.st/docs: each page's body, with mock tags drawn as the app draws itself, built into `site/docs` with the example plugins (`examples/plugins`) copied in (`node tool/build-docs.mjs`; `--check` fails where they differ), and shipped by `tool/deploy-site.mjs`. |
+| The docs | `docs-src/`, `tool/build-docs.mjs` | satellite.im/docs: each page's body, with mock tags drawn as the app draws itself, built into `site/docs` with the example plugins (`examples/plugins`) copied in (`node tool/build-docs.mjs`; `--check` fails where they differ), and shipped by `tool/deploy-site.mjs`. |
 | The relay | `relay/` | A WebSocket server in Dart's own library alone (`relay/README.md`). Not on a server. |
 
 ## Building

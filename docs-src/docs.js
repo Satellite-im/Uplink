@@ -1,4 +1,4 @@
-// gogho.st/docs: the theme switch, the sidebar on a phone, the outline that follows the page, and search over
+// satellite.im/docs: the theme switch, the sidebar on a phone, the outline that follows the page, and search over
 // search.json (tool/build-docs.mjs writes it). Nothing is sent anywhere; the choice of theme stays in this browser.
 (() => {
   const root = document.documentElement;

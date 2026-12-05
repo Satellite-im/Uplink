@@ -223,14 +223,14 @@ void main() {
     expect(_key('plugins-detail-quiet'), findsOneWidget);
   });
 
-  test('Settings no longer lists Plugins: the Marketplace is their place; the section stays, unlisted, for the search', () {
-    // Matt, 2026-11-20: "Move plugins out of settings into a marketplace button on the navigation rail with a
-    // marketplace icon".
+  test('Settings lists Plugins again, its page Plugins\' list of sections; each plugin\'s own section stays unlisted, for the search', () {
+    // Matt, 2026-12-04: "remove shop and rename it to plugins and place it under settings", the Marketplace's ring gone.
     final section = pluginsSection(registry);
-    expect(section.listed, isFalse);
-    expect(section.entry, isNull, reason: 'the band is the Marketplace\'s list\'s now');
-    expect(section.screen, isNull);
-    expect(section.label, 'Marketplace');
+    expect(section.listed, isTrue);
+    expect(section.label, 'Plugins');
+    expect(section.group, 'plugins', reason: 'the group Settings\' list puts first (SettingsSources.around)');
+    expect(section.entry, isNull, reason: 'a row like the others: the band is on its page');
+    expect(section.screen, isNotNull, reason: 'its page is the Marketplace\'s list of sections, renamed');
     final own = pluginPages(registry);
     expect(own, isNotEmpty);
     expect(own.every((s) => !s.listed), isTrue, reason: 'still opened by its id, and searched, but not listed');
@@ -245,8 +245,8 @@ void main() {
     final context = tester.element(find.byType(SectionPage));
     final hits = searchSettings(context, model, [section], 'link previews');
     expect([for (final h in hits) h.setting], contains('Link previews'));
-    // A hit carries the setting it found to the shelves ([SettingsSeek]), which open that plugin: in the app the
-    // Marketplace's Discover (lib/ui/shell.dart, test/marketplace_test.dart).
+    // A hit carries the setting it found to the shelves ([SettingsSeek]), which open that plugin: in the app Discover
+    // in Settings › Plugins (lib/ui/shell.dart, test/marketplace_test.dart).
     await pumpScreen(tester, sheet, SettingsSeek(seek: 'Link previews', child: pluginsScreen(registry)), state);
     expect(find.byType(PluginDetailPage), findsOneWidget);
     expect(_key('plugins-detail-embeds'), findsOneWidget);

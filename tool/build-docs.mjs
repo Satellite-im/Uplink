@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds gogho.st/docs (Matt, 2026-11-19: "Spend time creating a /docs/ page on ghost messaging ... use glacier UI for it
+ * Builds satellite.im/docs (Matt, 2026-11-19: "Spend time creating a /docs/ page on ghost messaging ... use glacier UI for it
  * not the ghost marketing site style, just use the marketing sites color scheme. Please use real mocked elements not
  * screenshots to give users guidance on steps").
  *
@@ -26,12 +26,12 @@
  * width, and stay true when a label changes in one place). Each expands to plain HTML here; nothing runs in the page.
  * They are expanded inside <pre><code> too, so a page escapes <, > and & there by hand.
  *   <m-screen title back caption wide actions="icon,icon">…</m-screen>   a phone's (or, wide, a computer's) screen
- *     rail="messages|circle|new|contacts|archive|marketplace|settings" circles="Name:hue|…" open="Name" railtap="id or Name"
+ *     rail="messages|circle|new|contacts|settings" circles="Name:hue|…" open="Name" railtap="id or Name"
  *                                                                        the rail down its left: Home, the circles, the rest
  *   <m-section title foot>…</m-section>                                  a settings group: a card of rows
  *   <m-row icon hue label hint value chev switch=on|off tap danger/>      a settings row
  *   <m-btn kind=primary|secondary|ghost|danger icon tap>Label</m-btn>     a button
- *   <m-dock active tap/>                                                 the dock: new, messages, contacts, archive, marketplace, settings
+ *   <m-dock active tap/>                                                 the dock: new, messages, contacts, archive, settings
  *   <m-tabs items="A|B|C" active tap/>                                   a segmented toggle
  *   <m-convo name preview time unread mark tap/>                         a conversation's row
  *   <m-bubble from=me|them name time>words</m-bubble>                     a message
@@ -42,7 +42,7 @@
  *   <m-chips items="A|B|C" on="A|C" tap="B"/>                            chips, some chosen (a plugin's tags)
  *   <m-status kind=submitted|in_review|changes_requested|approved|rejected|withdrawn|superseded>Words</m-status>
  *                                                                        a submission's status capsule
- *   <m-plugin name icon hue line by reviewed dev added tap=card|add/>    a plugin's card on a Marketplace shelf: its tile,
+ *   <m-plugin name icon hue line by reviewed dev added tap=card|add/>    a plugin's card on a shelf in Plugins: its tile,
  *                                                                        name, line, "By @x" with the Reviewed mark or
  *                                                                        "In development", and Add or Added at its end
  *   <m-tri label on=deny|inherit|allow tap=…/>                          a space's three-way permission
@@ -123,9 +123,10 @@ const HUES = ['blue', 'teal', 'green', 'amber', 'orange', 'coral', 'rose', 'purp
 const hueOf = (s) => HUES[[...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
 
 // The rail (lib/ui/nav_rail.dart): Home at its head, each circle as its face (a halo in its colour round the one open,
-// as the app draws it since 0.10.0), a circled plus to start or join one, and New, Contacts, Archive, Marketplace and
-// Settings at its foot. The Marketplace ring is the store between Archive and Settings (Matt, 2026-11-20: "Move plugins
-// out of settings into a marketplace button on the navigation rail with a marketplace icon").
+// as the app draws it since 0.10.0), a circled plus to start or join one, and New, Contacts and Settings at its foot.
+// No Archive ring, nor the Marketplace's (Matt, 2026-12-04: "remove archived from the navigation rail", and "remove shop
+// and rename it to plugins and place it under settings"): the archived are a row at the end of Messages, and the plugins
+// Settings › Plugins.
 function rail(a) {
   const ring = (id, ic, label) => `<span class="m-ring${a.rail === id ? ' on' : ''}${a.railtap === id ? ' tap' : ''}" title="${label}">${icon(ic)}</span>`;
   const circles = String(a.circles ?? '').split('|').filter(Boolean).map((c) => {
@@ -133,7 +134,7 @@ function rail(a) {
     const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
     return `<span class="m-rail-circle${a.open === name ? ' open' : ''}" title="${esc(name)}"><span class="m-avatar${a.railtap === name ? ' tap' : ''}" data-hue="${hue ?? hueOf(name)}">${esc(initials)}</span></span>`;
   }).join('');
-  return `<div class="m-rail" role="img" aria-label="The rail: Messages, your circles, New, Contacts, Archive, Marketplace, Settings">${ring('messages', 'message-square', 'Messages')}<span class="m-rail-rule"></span>${circles}${ring('add-circle', 'circle-plus', 'New or join a circle')}<span class="m-rail-gap"></span><span class="m-rail-rule"></span>${ring('new', 'plus', 'New')}${ring('contacts', 'contact-round', 'Contacts')}${ring('archive', 'archive', 'Archive')}${ring('marketplace', 'store', 'Marketplace')}${ring('settings', 'settings', 'Settings')}</div>`;
+  return `<div class="m-rail" role="img" aria-label="The rail: Messages, your circles, New, Contacts, Settings">${ring('messages', 'message-square', 'Messages')}<span class="m-rail-rule"></span>${circles}${ring('add-circle', 'circle-plus', 'New or join a circle')}<span class="m-rail-gap"></span><span class="m-rail-rule"></span>${ring('new', 'plus', 'New')}${ring('contacts', 'contact-round', 'Contacts')}${ring('settings', 'settings', 'Settings')}</div>`;
 }
 
 // Every icon name a plugin may give (docs-src/pages/plugin-format.html): the keys of the app's Lucide.all, read from
@@ -230,8 +231,8 @@ const render = {
   },
   'm-btn': (a, inner) => `<span class="m-btn ${a.kind ?? 'secondary'}${tap(a)}">${a.icon ? icon(a.icon) : ''}${inner ? `<span>${inner}</span>` : ''}</span>`,
   'm-dock': (a) => {
-    const ring = [['new', 'plus', 'New'], ['messages', 'message-circle', 'Messages'], ['contacts', 'contact-round', 'Contacts'], ['archive', 'archive', 'Archive'], ['marketplace', 'store', 'Marketplace'], ['settings', 'settings', 'Settings']];
-    return `<div class="m-dock" role="img" aria-label="The dock: New, Messages, Contacts, Archive, Marketplace, Settings">${ring.map(([id, ic, label]) => `<span class="m-ring${a.active === id ? ' on' : ''}${a.tap === id ? ' tap' : ''}" title="${label}">${icon(ic)}</span>`).join('')}</div>`;
+    const ring = [['new', 'plus', 'New'], ['messages', 'message-circle', 'Messages'], ['contacts', 'contact-round', 'Contacts'], ['archive', 'archive', 'Archive'], ['settings', 'settings', 'Settings']];
+    return `<div class="m-dock" role="img" aria-label="The dock: New, Messages, Contacts, Archive, Settings">${ring.map(([id, ic, label]) => `<span class="m-ring${a.active === id ? ' on' : ''}${a.tap === id ? ' tap' : ''}" title="${label}">${icon(ic)}</span>`).join('')}</div>`;
   },
   'm-tabs': (a) => `<div class="m-tabs">${String(a.items).split('|').map((t) => `<span class="${t === a.active ? 'on' : ''}${t === a.tap ? ' tap' : ''}">${esc(t)}</span>`).join('')}</div>`,
   'm-convo': (a) => `<div class="m-convo${tap(a)}">${render['m-avatar']({ name: a.name, hue: a.hue })}<span class="m-txt"><b>${esc(a.name)}</b><small>${esc(a.preview ?? '')}</small></span><span class="m-end"><small>${esc(a.time ?? '')}</small>${a.unread ? `<span class="m-count">${esc(a.unread)}</span>` : ''}</span></div>`,
@@ -510,13 +511,13 @@ function postmanCollection() {
   return {
     info: {
       name: 'Uplink',
-      description: 'The app\'s API and the relay server\'s HTTP routes. Made by tool/build-docs.mjs from the app\'s own method registry and docs-src/api/relay-routes.mjs; the reference is at https://gogho.st/docs/developer/api/. The hub and pairing channels are WebSockets and are documented at https://gogho.st/docs/developer/hub/.',
+      description: 'The app\'s API and the relay server\'s HTTP routes. Made by tool/build-docs.mjs from the app\'s own method registry and docs-src/api/relay-routes.mjs; the reference is at https://satellite.im/docs/developer/api/. The hub and pairing channels are WebSockets and are documented at https://satellite.im/docs/developer/hub/.',
       schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
     },
     variable: [
       { key: 'app', value: 'http://127.0.0.1:8765', description: 'Where the app serves its API (Settings › API).' },
       { key: 'token', value: '', description: 'The app\'s token (Settings › API › Copy the token).' },
-      { key: 'relay', value: 'https://gogho.st', description: 'The relay server.' },
+      { key: 'relay', value: 'https://satellite.im', description: 'The relay server.' },
       { key: 'filesToken', value: '', description: 'A Files space\'s token.' },
       { key: 'ghostKey', value: '', description: 'A signed route\'s x-ghost-key.' },
       { key: 'ghostTime', value: '', description: 'A signed route\'s x-ghost-time.' },
@@ -527,7 +528,7 @@ function postmanCollection() {
     item: [
       {
         name: 'App API',
-        description: `Version ${appApi.version}. POST {{app}}/api/<method> with the parameters as a JSON object and the token. https://gogho.st/docs/developer/app-api/`,
+        description: `Version ${appApi.version}. POST {{app}}/api/<method> with the parameters as a JSON object and the token. https://satellite.im/docs/developer/app-api/`,
         auth: { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}', type: 'string' }] },
         item: [
           { name: 'Describe every method', request: { method: 'GET', header: [], url: { raw: '{{app}}/api', host: ['{{app}}'], path: ['api'] }, description: 'Everything the API says of itself, as JSON.' } },
@@ -536,7 +537,7 @@ function postmanCollection() {
       },
       {
         name: 'Relay server API',
-        description: 'Plain HTTP on the relay server. https://gogho.st/docs/developer/relay-api/',
+        description: 'Plain HTTP on the relay server. https://satellite.im/docs/developer/relay-api/',
         auth: { type: 'noauth' },
         item: relayApi.map((g) => ({ name: g.title, description: g.summary ?? '', item: g.routes.map(relayItem) })),
       },
@@ -545,7 +546,7 @@ function postmanCollection() {
 }
 written.set('api/ghost-messaging.postman_collection.json', `${JSON.stringify(postmanCollection(), null, 2)}\n`);
 
-// The example plugins, byte for byte (Buffers, never re-encoded), so https://gogho.st/docs/examples/bills.uplinkplugin is
+// The example plugins, byte for byte (Buffers, never re-encoded), so https://satellite.im/docs/examples/bills.uplinkplugin is
 // a link Settings › Developer › Plugins in development can load on every platform once the site is deployed
 // (docs-src/pages/plugin-quick-start.html).
 const EXAMPLES = join(ROOT, 'examples/plugins');

@@ -10,9 +10,9 @@ import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/voice/voice.dart';
 
-/// A Files space on the relay that is really there (relay/lib/files.dart, behind gogho.st/files):
+/// A Files space on the relay that is really there (relay/lib/files.dart, behind satellite.im/files):
 ///
-///     flutter test tool/net/live_files_test.dart --dart-define=FILES=https://gogho.st/files
+///     flutter test tool/net/live_files_test.dart --dart-define=FILES=https://satellite.im/files
 ///
 /// The check run after tool/deploy-relay.mjs and tool/deploy-site.mjs --caddy for Files spaces (Matt, 2026-11-17:
 /// "Deploy and release it all"). Two members made up here: one makes a new space and adds a file, sealed; the other

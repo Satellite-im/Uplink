@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts Matt's pictures for gogho.st into site/art/ (and the site's icons), sized for the web.
+"""Puts Matt's pictures for the site (satellite.im, gogho.st when they were made) into site/art/ (and the site's icons), sized for the web.
 
 Matt, 2026-11-15: "gogho.st assets has been added to desktop wire them and redeploy". The pictures were made from
 ~/Desktop/ghost-messaging-art-prompts.md; their originals stay where Matt keeps them (2048 px PNGs, megabytes each),
@@ -127,7 +127,7 @@ def main():
     draw.text((72, 206), "Uplink", font=font(64), fill=(255, 255, 255))
     draw.text((74, 294), "Private text, voice and video.", font=font(34, bold=False), fill=(225, 250, 246))
     draw.text((74, 340), "In full quality.", font=font(34, bold=False), fill=(225, 250, 246))
-    draw.text((74, 470), "gogho.st", font=font(30), fill=(190, 240, 232))
+    draw.text((74, 470), "satellite.im", font=font(30), fill=(190, 240, 232))
     card.save(ART / "og.jpg", "JPEG", quality=88, optimize=True, progressive=True)
     print(f"ok site/art/og.jpg 1200x630 {(ART / 'og.jpg').stat().st_size // 1024} KB")
 

@@ -21,7 +21,7 @@ deployed.
 | Packs | `lib/plugins/pack/` | The format and its checks (`format.dart`, `manifest.dart`, `canonical.dart`, `png.dart`), the phrase language (`phrases.dart`), a pack as a plugin (`pack_plugin.dart`) and the host its buttons run through (`gated_host.dart`), approvals, withdrawals and retirements (`review.dart`) and the keys this build trusts (`review_keys.dart`), what is installed and loaded (`installed.dart`), Try it and the lints (`trial.dart`) |
 | The store | `relay/lib/market.dart`, `market_pack.dart`, `market_store.dart` | `/market` on the relay: the routes, signed requests and limits; the relay's own checks of a pack; the records, files and the daily sweep |
 | The Marketplace and review | `lib/ui/market/`, `lib/market/`, `lib/ui/plugins_page/`, `lib/ui/admin_page.dart` | The ring's place and its sections, Discover, Added and Updates, Submit a plugin, My submissions, Plugins in development (`dev_plugins.dart`), the review queue, an item and reports; the client (`market_api.dart`) and the catalog's checked state (`market_state.dart`) |
-| The docs | `docs-src/pages/build-a-plugin.html` and the eight pages after it, `plugins.html`; `examples/plugins/` | The "Build a plugin" section of gogho.st/docs, for developers; the two example packs, which `tool/build-docs.mjs` copies to `site/docs/examples/` |
+| The docs | `docs-src/pages/build-a-plugin.html` and the eight pages after it, `plugins.html`; `examples/plugins/` | The "Build a plugin" section of satellite.im/docs, for developers; the two example packs, which `tool/build-docs.mjs` copies to `site/docs/examples/` |
 
 ## Why packs and not code
 
@@ -39,9 +39,9 @@ deployed.
 
 ## The file
 
-The developers' reference is the docs: [The plugin file](https://gogho.st/docs/plugin-format/),
-[Tags, tabs and buttons](https://gogho.st/docs/plugin-rules/), [Phrases and tokens](https://gogho.st/docs/plugin-phrases/)
-and [What a plugin may do](https://gogho.st/docs/plugin-permissions/). What the code relies on:
+The developers' reference is the docs: [The plugin file](https://satellite.im/docs/plugin-format/),
+[Tags, tabs and buttons](https://satellite.im/docs/plugin-rules/), [Phrases and tokens](https://satellite.im/docs/plugin-phrases/)
+and [What a plugin may do](https://satellite.im/docs/plugin-permissions/). What the code relies on:
 
 - **Ids don't collide.** A pack `bills` is `xbills` in the registry; no built-in id starts with `x` (a test holds it).
   Its switch is `plugin_xbills`, its settings `plugin_xbills_<key>` (neither part has a `_`), its sections
@@ -275,10 +275,10 @@ withdrawals had silently stopped reaching devices. Making room means shipping th
 `GHOST_MARKET_BODIES_IN_FLIGHT` (3), `GHOST_MARKET_READS_PER_MINUTE` (240), `GHOST_MARKET_REPORTS_A_DAY` (500),
 `GHOST_MARKET_NEED_VERIFIED` (0) and `GHOST_MARKET_REVIEW_KEYS` (empty: the signed-in admin's own key alone). A value
 that doesn't read keeps its default. Caddy sends `/market` and `/market/*` to the relay beside `/files` and
-`/feedback`, in both the gogho.st and the ghost-sms.com blocks (`tool/deploy-site.mjs`).
+`/feedback`, in the satellite.im, gogho.st and ghost-sms.com blocks (`tool/deploy-site.mjs`).
 
 **Serving.** Packages are `application/octet-stream` attachments named `<id>-<version>.uplinkplugin`; screenshots are
-always PNG; both with `nosniff` and a sandboxing CSP, since gogho.st is also the site's and the docs' origin. Nothing
+always PNG; both with `nosniff` and a sandboxing CSP, since satellite.im is also the site's and the docs' origin. Nothing
 uploaded is ever served as HTML or SVG.
 
 ## Review
@@ -320,7 +320,7 @@ uploaded is ever served as HTML or SVG.
   keep it offline. If the key is ever lost or taken, send it:
 
   ```sh
-  curl -X POST https://gogho.st/market/retire -H 'content-type: application/json' --data @retirement.json
+  curl -X POST https://satellite.im/market/retire -H 'content-type: application/json' --data @retirement.json
   ```
 
   and ship it in `shippedRetirements` in the next release. From then on that key's approvals fail at install and at

@@ -14,11 +14,12 @@ import '../platform_info.dart';
 import '../web/http.dart' show pageHttp;
 import 'crypto.dart';
 import 'hub_carrier.dart' show NetSigner;
+import '../site.dart';
 
 typedef RewardsTransport = Future<({int status, Map<String, String> headers, Uint8List body})> Function(String method, Uri url, Map<String, String> headers, List<int> body, {required int most});
 
 /// Where rewards are kept and paid: Uplink's own relay, whichever relay this app uses (Stardust lives there).
-final Uri rewardsBase = Uri.parse('https://gogho.st/rewards');
+final Uri rewardsBase = Uri.parse('$siteUrl/rewards');
 
 /// The day's rules, as the relay says them.
 @immutable

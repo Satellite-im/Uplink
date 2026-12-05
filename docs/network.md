@@ -22,6 +22,7 @@ and were written so they need not). Here the interface is a **route**.
 | SMS | `lib/net/sms_carrier.dart`, `android/…/NetSms.kt` | The route through the phone network: data texts |
 | The phone's keys | `android/…/Net.kt`, `E2e.kt` | Who this phone is, who it can reach, a signature for a hub |
 | The app's hold on it all | `lib/net/net.dart` (`Net`), `lib/ui/network.dart` | Set up as the app opens; Settings › Network |
+| The way out | `lib/net/tunnel/` | Straight, through another relay, or through Tor: what the relay sees of the device's address ([below](#hiding-the-address-from-the-relay)) |
 
 The **peer-to-peer** route this made room for is built: `p2p`, shown as "Direct" (Matt, 2026-11-22: "p2p delivery
 with the relay as a primary source but have p2p as a secondary back up"). [OPEN_NETWORK.md](OPEN_NETWORK.md) is its
@@ -402,7 +403,7 @@ one; Settings › Network takes its address.
    app with the answer (found in the review of relays that talk). A hub that knows the names it is reached at
    (`GHOST_HUB_NAMES`) says `"v2": true` in its hello, and the app answers `{"id", "key", "sig", "v": 2, "host"}`, the
    signature over `"ghost-hub v2 "`, the length of the host (one byte), the host the app dialled (lower case, its port
-   only where it is not the scheme's own: `gogho.st`, `relay.example.com:8443`), then the 32 bytes. The hub takes it
+   only where it is not the scheme's own: `satellite.im`, `relay.example.com:8443`), then the 32 bytes. The hub takes it
    only for a host in its own names, and from a key that has signed in with v2 it takes no v1 again (kept across
    restarts), so a v1 signature an app of this build gives anywhere else is worth nothing at its own relay. A hub that
    says nothing of v2 is signed v1, as ever; Android's background check (`HubPeek.kt`) signs as the app does. A name
@@ -427,6 +428,39 @@ one; Settings › Network takes its address.
 
 It sees which names talk to which, when and how much. It holds no account, number or name, logs no address, and
 cannot open a packet.
+
+## Hiding the address from the relay
+
+Matt, 2026-12-04: "This branch will be focused on security please look and see if there are places where we can
+integrate a VPN into our app for free or cheap", then "also enable both the relay hop AND an option for Tor through
+Arti (free)". The relay sees the device's network address, as any server it talks to does; "Mask my IP address"
+(`lib/ui/ip_mask.dart`) keeps it from friends, and Settings' "Hide it from your relay too"
+(`lib/ui/hide_from_relay.dart`) from the relay as well. All of it is `lib/net/tunnel/`:
+
+| Part | Where | What |
+| --- | --- | --- |
+| One way out | `tunnel.dart` (`Tunnel`, `TunnelHttpOverrides`) | Every `HttpClient` the app makes gets its connections from `Tunnel.connect` (set as `HttpOverrides.global` on `main`'s first line): through the tunnel where it carries the host, as dart:io would otherwise. The hub's WebSocket among them: dart:io makes its own client once, at the first dial, so after the overrides are set, and the factory asks the tunnel afresh for each connection |
+| SOCKS5 | `socks.dart` | Both ends, on loopback: the app's connections out through a proxy (the name handed on, never an address looked up here, so the device's DNS isn't told either), TLS spoken to the host itself inside, since `connectionFactory` must hand back a TLS socket for https |
+| Through another relay | `hop_bridge.dart`; the relay's `lib/hop.dart` | A SOCKS5 proxy whose every connection is a WebSocket to the hop's `/hop?to=<relay>`. Carries connections to the relay in use and to the relays the hop says it goes to, TLS only; anything else goes as before |
+| Through Tor | `tor_core.dart` (`tor_core_io.dart`, `_web.dart`); the core's `src/tor.rs` | Arti in the Rust core (`native/p2p`), behind five C functions (`ghost_tor_start`, `_state`, `_progress`, `_problem`, `_stop`). Started only when chosen; its SOCKS5 proxy carries everything the app connects to, each host on circuits of its own (the host as SOCKS username, which Arti keeps apart), and a relay whose hub said an onion address (`GHOST_ONION`) is reached there |
+
+Rules it keeps:
+
+- **Fail closed.** With a way chosen but not working (Tor still finding its way in, a hop not open), a host it would
+  carry is not reached at all: `connect` throws, and nothing goes straight in its place. Connections asked for before
+  the choice has been read at start wait for it (ten seconds at most).
+- **Never this device's own network**: loopback, private and link-local addresses, `localhost` and `.local` go as
+  before, whichever way is chosen.
+- **Direct is off while either is on** (`Net.directChosen`), so calls go relay-only and the device's address goes to
+  no friend's device. The routes dial their relay again when the way changes (`Net.tunnelChanged`).
+- **What it doesn't carry.** Calls' media (WebRTC makes its own sockets; Tor can't carry live sound well), so the
+  relay's TURN server sees the device's address for a call it carries. Other networks' chats (TDLib, Signal, Matrix)
+  and the system's push. A browser carries neither way (no loopback proxy there, nor Tor); an iPhone has no core, so
+  no Tor, but can go through another relay.
+- Through a hop, everyone the hop carries is one place at the relay, so a place's limits there are theirs together.
+
+Tested in `test/tunnel_test.dart` (a stand-in proxy, a stand-in hop, an `HttpClient` and a WebSocket over TLS through
+the tunnel, fail-closed), `test/hide_from_relay_test.dart`, and the relay's `test/hop_test.dart`.
 
 ## SMS
 

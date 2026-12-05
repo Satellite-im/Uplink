@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="/icon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!--
-  A circle's invite word (Matt, 2026-11-19: "add the custom invite code word as a default feature"): gogho.st/c/<word>,
+  A circle's invite word (Matt, 2026-11-19: "add the custom invite code word as a default feature"): satellite.im/c/<word>,
   one page for every word (the site's web server sends each /c/<word> here; tool/deploy-site.mjs).
 
   It asks the relay for the circle's link the word holds, by a hash of the word, never the word (relay/lib/invite_words.dart),
@@ -55,7 +55,7 @@
     <div class="u-btns"><a class="u-btn u-btn--solid" href="/"><span>Get Uplink</span></a></div>
   </div>
 </main>
-<p class="foot">Uplink: text, voice and video in one app. <a href="/">gogho.st</a> · <a href="/docs/">Help</a></p>
+<p class="foot">Uplink: text, voice and video in one app. <a href="/">satellite.im</a> · <a href="/docs/">Help</a></p>
 </div>
 <script>
 (async () => {
@@ -84,7 +84,7 @@
     const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: enc.encode(LABEL) }, key, bytes.slice(12));
     const link = new TextDecoder().decode(clear);
     // Only a circle's own link (lib/circles/circles.dart, linkIn): nowhere else.
-    const m = /^https:\/\/gogho\.st\/join\/(#c\.[0-9a-f]{64}(?:\.[A-Za-z0-9_-]*)?(?:\.0[23][0-9a-f]{64})?)$/.exec(link);
+    const m = /^https:\/\/(?:satellite\.im|gogho\.st)\/join\/(#c\.[0-9a-f]{64}(?:\.[A-Za-z0-9_-]*)?(?:\.0[23][0-9a-f]{64})?)$/.exec(link);
     if (!m) throw new Error('it isn’t a circle’s link');
     location.replace(`/join/${m[1]}`);
   } catch (e) {

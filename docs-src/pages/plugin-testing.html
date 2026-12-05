@@ -1,8 +1,8 @@
 <p>Developer mode loads a plugin you're making straight onto your own device, unreviewed, so you can try it, change it and load it again before anyone else sees it. Everything here is in <ui>Settings › Developer › Plugins in development</ui>, and on each plugin's own page there.</p>
 
 <h2 id="developer">Developer mode</h2>
-<p>Turn it on with twelve taps on <ui>Settings › About › Version</ui> (<a href="/docs/plugin-quick-start/#on">how</a>). Plugins in development load only in Developer mode, and run only while it's on: switch it off and they stop, switch it back on and they're there again. While one is on, the list of conversations says so in a quiet line: <b>A plugin in development is on · Settings › Developer</b>. They show in the Marketplace too, under <ui>Marketplace › In development</ui> and as <b>In development · not reviewed</b> on their pages, so one never looks like a reviewed plugin.</p>
-<p>Tap a plugin's row in <ui>Settings › Developer</ui> for its page there: where this copy came from and when, its <b>Problems</b>, what it ran into <b>Lately</b>, <b>Try it</b>, its own settings once it's on, and <b>Reload</b>, <b>Open in the Marketplace</b>, <b>Submit it to the Marketplace</b> and <b>Remove</b>. Its page in the Marketplace leads back here, so changing it, reloading, trying it and reading what went wrong all happen in one place.</p>
+<p>Turn it on with twelve taps on <ui>Settings › About › Version</ui> (<a href="/docs/plugin-quick-start/#on">how</a>). Plugins in development load only in Developer mode, and run only while it's on: switch it off and they stop, switch it back on and they're there again. While one is on, the list of conversations says so in a quiet line: <b>A plugin in development is on · Settings › Developer</b>. They show in Plugins too, under <ui>Settings › Plugins › In development</ui> and as <b>In development · not reviewed</b> on their pages, so one never looks like a reviewed plugin.</p>
+<p>Tap a plugin's row in <ui>Settings › Developer</ui> for its page there: where this copy came from and when, its <b>Problems</b>, what it ran into <b>Lately</b>, <b>Try it</b>, its own settings once it's on, and <b>Reload</b>, <b>Open in Plugins</b>, <b>Submit it to the Marketplace</b> and <b>Remove</b>. Its page in Plugins leads back here, so changing it, reloading, trying it and reading what went wrong all happen in one place.</p>
 
 <h2 id="load">Three ways to load one</h2>
 <table>
@@ -16,7 +16,7 @@
   <li>A link may redirect three times, each to an address the same rule allows. It has 10 seconds to answer and 20 in all, and the file is at most 256 KB.</li>
   <li>Each load says how it went: "Bills loaded", "Bills loaded. Switch it on to agree to what it can do now.", or what was wrong.</li>
   <li>Loading a copy with the same id as one loaded already takes its place, switched on or off as that was.</li>
-  <li>An id a plugin from the Marketplace has on this device is refused: "Bills is installed from the Marketplace. Remove it there first, or give your copy another id."</li>
+  <li>An id a plugin from the Marketplace has on this device is refused: "Bills is installed from the Marketplace. Remove it in Settings › Plugins first, or give your copy another id."</li>
 </ul>
 <pre><code>python3 -m http.server 8080      # on your computer, in your plugin's folder
 adb reverse tcp:8080 tcp:8080    # then load http://127.0.0.1:8080/yours.uplinkplugin on the phone</code></pre>
@@ -161,7 +161,7 @@ curl -s http://localhost:8765/api/plugins.devRemove -H 'Authorization: Bearer &l
 <p>Your copy in development and the Marketplace's copy of the same plugin can't both be on one device. To try your next version:</p>
 <steps>
 <step title="Remove the Marketplace's copy">
-<p>On its page in the Marketplace, tap <b>Remove</b>. Your choices for it are kept.</p>
+<p>On its page in <ui>Settings › Plugins</ui>, tap <b>Remove</b>. Your choices for it are kept.</p>
 </step>
 <step title="Load yours">
 <p>Load your new version in <ui>Settings › Developer › Plugins in development</ui>, and try it as above.</p>

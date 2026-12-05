@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uplink: private text, voice and video in full quality</title>
 <meta name="description" content="Uplink: private text, voice and video in full quality. Chats and calls with friends are sealed on your device, with voice at up to 510 kb/s stereo, video up to 4K and files sent whole, on your phone and your computer.">
-<link rel="canonical" href="https://gogho.st/">
+<link rel="canonical" href="https://satellite.im/">
 <link rel="icon" type="image/png" href="/icon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#040406">
 <meta property="og:title" content="Uplink">
 <meta property="og:site_name" content="Uplink">
 <meta property="og:description" content="Private text, voice and video in full quality, on your phone and your computer.">
-<meta property="og:url" content="https://gogho.st/">
-<meta property="og:image" content="https://gogho.st/art/space/og.jpg?v=2">
+<meta property="og:url" content="https://satellite.im/">
+<meta property="og:image" content="https://satellite.im/art/space/og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Uplink">
 <meta name="twitter:description" content="Private text, voice and video in full quality, on your phone and your computer.">
-<meta name="twitter:image" content="https://gogho.st/art/space/og.jpg?v=2">
+<meta name="twitter:image" content="https://satellite.im/art/space/og.jpg?v=2">
 <!--
   The site as Uplink (Matt, 2026-11-27: "Redo the whole website with branding geared towards uplink, remove the ghost
   images and give me space type images prompts to generate").
@@ -161,6 +161,46 @@
   .install ol { margin: 0; padding-left: 1.1rem; color: var(--u-ink-2); }
   .install li + li { margin-top: .3rem; }
 
+  /* security: the algorithms first, by name, then what each thing gets, a line each. Second band down, then Features,
+     then the press (Matt, 2026-12-04: "the website doesn't mention RSA or whatever encryption algorythm we're using
+     also the section takes up too much space"). */
+  .sec .head { padding-top: 4.5rem; }
+  .sec .after-head { padding-top: 2rem; padding-bottom: 3.5rem; }
+  @media (max-width: 700px) { .sec .head { padding-top: 3.5rem; } }
+  .sec-algos { display: grid; gap: .75rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .sec-algos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .sec-algos .u-sticker { padding: 1.15rem 1.2rem 1.1rem; box-shadow: none; }
+  .sec-algos b { display: block; font-family: var(--u-mono); font-size: clamp(1rem, 1.6vw, 1.2rem); font-weight: 700; letter-spacing: -.01em; margin-bottom: .3rem; }
+  .sec-algos .u-sticker p { font-size: .86rem; line-height: 1.4; }
+  .sec-list { display: grid; gap: .55rem 2rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 1.6rem 0 0; padding: 0; list-style: none; }
+  @media (max-width: 760px) { .sec-list { grid-template-columns: 1fr; } }
+  .sec-list li { display: flex; gap: .65rem; align-items: baseline; color: var(--u-ink-2); font-size: .95rem; line-height: 1.45; }
+  .sec-list li .u-i { width: 1rem; height: 1rem; flex: none; position: relative; top: .15rem; color: var(--u-ink); }
+  .sec-list b { color: var(--u-ink); font-weight: 650; }
+  .sec-soon { display: inline-block; margin-left: .3rem; padding: .05rem .4rem; vertical-align: .1em; font-family: var(--u-mono); font-size: .64rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--u-ink-2); border: 1px dashed var(--u-ink-3); border-radius: var(--u-r-sm); }
+  .sec-more { margin: 1.6rem 0 0; text-align: center; }
+
+  /* in the news: press about Satellite.im, the company that makes Uplink, a card each, newest first. Text only: an
+     outlet's own pictures are theirs, so a card shows its name, the headline as they wrote it, and a line of ours. */
+  .press { position: relative; padding: 0 0 4.5rem; scroll-margin-top: 5rem; }
+  @media (max-width: 700px) { .press { padding-bottom: 3.5rem; } }
+  .press-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 2rem; margin-bottom: 1.8rem; }
+  .press-top .u-h2 { margin: 0; font-size: clamp(1.8rem, 4.2vw, 2.8rem); }
+  .press-top p { margin: 0; max-width: 30rem; color: var(--u-ink-2); }
+  .press-list { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); }
+  .press-card { display: flex; flex-direction: column; gap: .7rem; text-decoration: none; color: inherit; padding: 1.35rem 1.35rem 1.25rem; transition: transform .15s ease; }
+  .press-card:hover { transform: translateY(-3px); }
+  .press-card:focus-visible { outline: 2px solid var(--u-ink); outline-offset: 3px; }
+  .press-out { display: flex; flex-direction: column; gap: .3rem; padding-bottom: .8rem; border-bottom: 1px solid var(--u-rule); }
+  .press-out b { font-family: var(--u-display); font-style: italic; font-weight: 900; font-size: 1.15rem; line-height: 1.1; letter-spacing: .01em; text-transform: uppercase; }
+  .press-out time { font-family: var(--u-mono); font-size: .74rem; color: var(--u-ink-3); white-space: nowrap; }
+  .press-card h3 { margin: 0; font-size: 1.02rem; font-weight: 700; line-height: 1.35; }
+  .press-card p { flex: 1; }
+  .press-go { display: inline-flex; align-items: center; gap: .4rem; font-size: .86rem; font-weight: 600; color: var(--u-ink); }
+  .press-go svg { width: 15px; height: 15px; transition: transform .15s ease; }
+  .press-card:hover .press-go svg { transform: translateX(3px); }
+  @media (prefers-reduced-motion: reduce) { .press-card, .press-go svg { transition: none; } .press-card:hover { transform: none; } }
+
   /* newsletter: a card under the last band (news.js sends it to EmailOctopus) */
   .news { max-width: 48rem; margin: 0 auto 3rem; padding: 2rem clamp(1.25rem, 4vw, 2.5rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem 2.5rem; align-items: center; }
   @media (max-width: 700px) { .news { grid-template-columns: 1fr; margin: 0 .5rem 2.5rem; } }
@@ -237,7 +277,9 @@
       <a href="#calls">Voice and video</a>
       <a href="#inbox">One inbox</a>
       <a href="#desktop">Desktop</a>
+      <a href="#security">Security</a>
       <a href="#privacy">Privacy</a>
+      <a href="#press">News</a>
       <a href="/docs/">Docs</a>
     </nav>
     <button class="u-icon-btn u-push" id="mode" type="button" aria-label="Switch to light mode"><svg class="u-i moon"><use href="#i-moon"/></svg><svg class="u-i sun"><use href="#i-sun"/></svg></button>
@@ -523,6 +565,39 @@
   </div>
 </div>
 
+<!-- Security (Matt, 2026-12-04: "a section ... that mentions what kind of encryption and security we're using including
+     tor and the encryption methods"; "the website doesn't mention RSA or whatever encryption algorythm we're using also
+     the section takes up too much space"). The algorithms are the code's own (no RSA): lib/net/crypto.dart,
+     lib/net/forward_secrecy.dart (docs/FORWARD_SECRECY.md), lib/net/file_seal.dart, lib/circles/circle_keys.dart,
+     lib/ui/ip_mask.dart; calls are WebRTC, whose media is DTLS-SRTP. Tor through Arti and the relay hop shipped in
+     0.13.15 (Settings › Privacy › Mask my IP address › Hide it from your relay too). -->
+<section class="sec" id="security">
+  <div class="head">
+    <div class="u-wrap u-center">
+      <span class="u-kicker">Security</span>
+      <h2 class="u-h2">Encrypted on <em>your device.</em></h2>
+      <p class="u-sub">Standard, well-studied algorithms and nothing homemade. Here’s exactly what protects what, and the app and the relay are fully open source.</p>
+    </div>
+  </div>
+  <div class="u-wrap after-head">
+    <div class="sec-algos">
+      <div class="u-sticker"><b>AES-256-GCM</b><p>Encrypts every message, file and backup.</p></div>
+      <div class="u-sticker"><b>P-256 ECDH</b><p>Lets two devices agree on a key nobody else can work out.</p></div>
+      <div class="u-sticker"><b>HKDF-SHA256</b><p>Turns each shared secret into fresh keys.</p></div>
+      <div class="u-sticker"><b>DTLS-SRTP</b><p>Encrypts voice and video between the devices in a call.</p></div>
+    </div>
+    <ul class="sec-list">
+      <li><svg class="u-i"><use href="#i-lock"/></svg><span><b>Forward secrecy.</b> A one-time key for every message, and each device’s daily key is deleted after 15 days.</span></li>
+      <li><svg class="u-i"><use href="#i-folder"/></svg><span><b>Files and deal rooms.</b> A key per file, sealed in 256 KiB pieces. A deal room’s key never reaches a server.</span></li>
+      <li><svg class="u-i"><use href="#i-user"/></svg><span><b>Circles.</b> Keys only members hold, and a new one whenever someone is banned or kicked.</span></li>
+      <li><svg class="u-i"><use href="#i-key"/></svg><span><b>Really them.</b> A six-digit code pairs your devices; 30-digit safety numbers check a friend.</span></li>
+      <li><svg class="u-i"><use href="#i-shield"/></svg><span><b>Mask my IP address.</b> Calls and link previews go through the relay, so not even friends see where you are.</span></li>
+      <li><svg class="u-i"><use href="#i-globe"/></svg><span><b>Tor, built in.</b> Hide your address from the relay too, through Tor (Arti) or another relay.</span></li>
+    </ul>
+    <p class="sec-more"><a class="u-btn u-btn--line u-btn--sm" href="/docs/privacy/"><span>Read how we handle your data</span></a></p>
+  </div>
+</section>
+
 <section id="features">
   <div class="head">
     <div class="u-slot u-slot--bg u-slot--fade u-stars"><!-- waits for its new picture, /art/space/messages.webp --></div>
@@ -736,6 +811,47 @@
         <span class="ft-hint">Plays by itself. Choose a card to jump to it.</span>
         <button class="u-icon-btn ft-play" type="button" aria-pressed="false" aria-label="Pause the walkthroughs"><svg class="u-i i-pause"><use href="#i-pause"/></svg><svg class="u-i i-play"><use href="#i-play"/></svg></button>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- In the news (Matt, 2026-12-04: "add a news section to the website under the header and include things like this
+     article"): press about Satellite.im, the company that makes Uplink, newest first. Each card links to the story; the
+     headline is the outlet's own, the line under it is ours. Add a story as one more <a class="press-card">. -->
+<section class="press" id="press" aria-labelledby="press-h">
+  <div class="u-wrap">
+    <div class="press-top">
+      <div>
+        <span class="u-kicker">In the news</span>
+        <h2 class="u-h2" id="press-h">What they're <em>saying.</em></h2>
+      </div>
+      <p>Uplink is made by Satellite.im. Here's what the press wrote about us.</p>
+    </div>
+    <div class="press-list">
+      <a class="u-sticker press-card" href="https://www.spacedaily.com/reports/Satellite_IM_welcomes_users_to_first_fully_decentralized_Web3_communications_platform_999.html" target="_blank" rel="noopener">
+        <span class="press-out"><b>SpaceDaily</b><time datetime="2022-09-18">Sep 18, 2022</time></span>
+        <h3>Satellite IM welcomes users to first fully decentralized Web3 communications platform</h3>
+        <p>Our first desktop app launches: message friends, video chat in 4K and send big files, with nobody tracking your data.</p>
+        <span class="press-go">Read on SpaceDaily <svg class="u-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      </a>
+      <a class="u-sticker press-card" href="https://www.crowdfundinsider.com/2022/08/194805-decentralized-communication-platform-satellite-im-finalizes-10-5m-round/" target="_blank" rel="noopener">
+        <span class="press-out"><b>Crowdfund Insider</b><time datetime="2022-08-16">Aug 16, 2022</time></span>
+        <h3>Decentralized Communication Platform Satellite IM Finalizes $10.5M Round</h3>
+        <p>Who backed the round, from Multicoin and Framework to Solana Ventures, Hashed and IDEO CoLab.</p>
+        <span class="press-go">Read on Crowdfund Insider <svg class="u-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      </a>
+      <a class="u-sticker press-card" href="https://techstartups.com/2022/08/11/decentralized-tech-startup-satellite-im-closes-10-5-million-offer-worlds-first-web3-communications-platform-private-messaging/" target="_blank" rel="noopener">
+        <span class="press-out"><b>Tech Startups</b><time datetime="2022-08-11">Aug 11, 2022</time></span>
+        <h3>Decentralized tech startup Satellite IM closes $10.5M to offer the world’s first web3 communications platform with private messaging</h3>
+        <p>What we set out to build: open source, peer-to-peer voice, video and text, with your files spread across the network.</p>
+        <span class="press-go">Read on Tech Startups <svg class="u-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      </a>
+      <a class="u-sticker press-card" href="https://www.theblock.co/news/business/2022-08-11-decentralized-communications-platform-satellite-im-closes-10-5-million-round-162676" target="_blank" rel="noopener">
+        <span class="press-out"><b>The Block</b><time datetime="2022-08-11">Aug 11, 2022</time></span>
+        <h3>Decentralized communications platform Satellite IM closes $10.5 million round</h3>
+        <p>Our $10.5 million seed round, led by Multicoin Capital and Framework Ventures.</p>
+        <span class="press-go">Read on The Block <svg class="u-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      </a>
     </div>
   </div>
 </section>
@@ -995,7 +1111,7 @@
        The card's picture (Matt: "use the "space.png" image on my desktop for this section's background and show
        the background in the phone camera") is shown the other way round, its sun at the left, so that the planet
        is under the two and the dark sky under the words; the phone's camera sees the same picture behind the laptop.
-       The code is a real one, drawn by the app's own encoder: it holds this site's address (https://gogho.st/#get),
+       The code is a real one, drawn by the app's own encoder: it holds this site's address (https://satellite.im/#get),
        so that a phone pointed at this page is sent somewhere worth going. -->
   <div class="c3 p3" id="p3" aria-hidden="true" inert>
     <canvas class="c3-gl"></canvas>
@@ -1011,7 +1127,7 @@
             <div class="p3-wiz__col">
               <div class="p3-wiz__body">
                 <div class="p3-say p3-bit c3-lift" data-z=".45"><h3>Scan this with your phone</h3><p>Point the phone's camera at it and open the link in Uplink. Or, in Uplink on the phone: Settings › Computers › Pair a computer.</p></div>
-                <div class="p3-qrbox"><div class="p3-qr p3-bit c3-lift js-qr" data-z="2.5" data-plain data-rows="11111110101111001000101111111|10000010100100011010101000001|10111010011100100100001011101|10111010101110001011001011101|10111010110100100110001011101|10000010101011010111001000001|11111110101010101010101111111|00000000011010100001100000000|00010010000101100101000111011|10101101110001001001111000101|00101110000010001110101101010|01001100000010110010011000110|11101011110001110001101101000|00011101000011111111110101010|11000111100111010010111000001|01110001010100101010101100001|10010110010110011101110000011|01111001110111110101111001111|10001111000010111000110101011|00000000011110011110100011001|10111110000011010100111111111|00000000111100001011100010011|11111110000110000010101011110|10000010011100111000100010110|10111010000100101000111111000|10111010111111010001111011001|10111010011110110101100010001|10000010010101101100100101010|11111110001111011110110011010"><svg viewBox="0 0 37 37" shape-rendering="crispEdges" aria-hidden="true"><rect width="37" height="37" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM12 4h1v1h-1zM14 4h4v1h-4zM20 4h1v1h-1zM24 4h1v1h-1zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM19 5h2v1h-2zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h3v1h-3zM18 6h1v1h-1zM21 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h3v1h-3zM20 7h1v1h-1zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM15 8h1v1h-1zM18 8h1v1h-1zM21 8h2v1h-2zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h2v1h-2zM19 9h1v1h-1zM21 9h3v1h-3zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM13 11h2v1h-2zM16 11h1v1h-1zM18 11h1v1h-1zM23 11h2v1h-2zM7 12h1v1h-1zM10 12h1v1h-1zM15 12h1v1h-1zM17 12h2v1h-2zM21 12h1v1h-1zM23 12h1v1h-1zM27 12h3v1h-3zM31 12h2v1h-2zM4 13h1v1h-1zM6 13h1v1h-1zM8 13h2v1h-2zM11 13h3v1h-3zM17 13h1v1h-1zM20 13h1v1h-1zM23 13h4v1h-4zM30 13h1v1h-1zM32 13h1v1h-1zM6 14h1v1h-1zM8 14h3v1h-3zM16 14h1v1h-1zM20 14h3v1h-3zM24 14h1v1h-1zM26 14h2v1h-2zM29 14h1v1h-1zM31 14h1v1h-1zM5 15h1v1h-1zM8 15h2v1h-2zM16 15h1v1h-1zM18 15h2v1h-2zM22 15h1v1h-1zM25 15h2v1h-2zM30 15h2v1h-2zM4 16h3v1h-3zM8 16h1v1h-1zM10 16h4v1h-4zM17 16h3v1h-3zM23 16h2v1h-2zM26 16h2v1h-2zM29 16h1v1h-1zM7 17h3v1h-3zM11 17h1v1h-1zM16 17h10v1h-10zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM4 18h2v1h-2zM9 18h4v1h-4zM15 18h3v1h-3zM19 18h1v1h-1zM22 18h1v1h-1zM24 18h3v1h-3zM32 18h1v1h-1zM5 19h3v1h-3zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM18 19h1v1h-1zM20 19h1v1h-1zM22 19h1v1h-1zM24 19h1v1h-1zM26 19h2v1h-2zM32 19h1v1h-1zM4 20h1v1h-1zM7 20h1v1h-1zM9 20h2v1h-2zM13 20h1v1h-1zM15 20h2v1h-2zM19 20h3v1h-3zM23 20h3v1h-3zM31 20h2v1h-2zM5 21h4v1h-4zM11 21h3v1h-3zM15 21h5v1h-5zM21 21h1v1h-1zM23 21h4v1h-4zM29 21h4v1h-4zM4 22h1v1h-1zM8 22h4v1h-4zM16 22h1v1h-1zM18 22h3v1h-3zM24 22h2v1h-2zM27 22h1v1h-1zM29 22h1v1h-1zM31 22h2v1h-2zM13 23h4v1h-4zM19 23h4v1h-4zM24 23h1v1h-1zM28 23h2v1h-2zM32 23h1v1h-1zM4 24h1v1h-1zM6 24h5v1h-5zM16 24h2v1h-2zM19 24h1v1h-1zM21 24h1v1h-1zM24 24h9v1h-9zM12 25h4v1h-4zM20 25h1v1h-1zM22 25h3v1h-3zM28 25h1v1h-1zM31 25h2v1h-2zM4 26h7v1h-7zM15 26h2v1h-2zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h4v1h-4zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h3v1h-3zM18 27h3v1h-3zM24 27h1v1h-1zM28 27h1v1h-1zM30 27h2v1h-2zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM20 28h1v1h-1zM24 28h6v1h-6zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h6v1h-6zM19 29h1v1h-1zM23 29h4v1h-4zM28 29h2v1h-2zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h4v1h-4zM18 30h2v1h-2zM21 30h1v1h-1zM23 30h2v1h-2zM28 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM17 31h2v1h-2zM20 31h2v1h-2zM24 31h1v1h-1zM27 31h1v1h-1zM29 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM14 32h4v1h-4zM19 32h4v1h-4zM24 32h2v1h-2zM28 32h2v1h-2zM31 32h1v1h-1z"/></svg></div></div>
+                <div class="p3-qrbox"><div class="p3-qr p3-bit c3-lift js-qr" data-z="2.5" data-plain data-rows="111111101110000111000001101111111|100000101010100010100100101000001|101110101110111110000111101011101|101110100000101101010011101011101|101110100010000010000110001011101|100000101101010101100111101000001|111111101010101010101010101111111|000000001010011100011111000000000|001110101111000000000011111100111|100101000011001101011111011001001|111110101011001010110100010100010|101101011000000110101111010001111|000001110110100011111100110000000|111001010011100001001011001100101|001010101010100100100010111001110|010000010011000011100110011100110|111101110001010110110001000111101|111110000111101000011101101100000|010010110100100111000110011000111|011110001100110010110101101011101|010000101100001101100010011111011|101011010101110001001100100000101|100111100010101010101110000101100|101001000110001000111100100001110|100111111100000100000100111111010|000000001110101100010000100010011|111111100000111010101011101011110|100000100110110100001001100011111|101110101110011110010110111110011|101110101001000101000001010011010|101110101100001011011110111000000|100000100001111010001100011101000|111111100011100001101101100000110"><svg viewBox="0 0 37 37" shape-rendering="crispEdges" aria-hidden="true"><rect width="37" height="37" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM12 4h1v1h-1zM14 4h4v1h-4zM20 4h1v1h-1zM24 4h1v1h-1zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM19 5h2v1h-2zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h3v1h-3zM18 6h1v1h-1zM21 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h3v1h-3zM20 7h1v1h-1zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM15 8h1v1h-1zM18 8h1v1h-1zM21 8h2v1h-2zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h2v1h-2zM19 9h1v1h-1zM21 9h3v1h-3zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM13 11h2v1h-2zM16 11h1v1h-1zM18 11h1v1h-1zM23 11h2v1h-2zM7 12h1v1h-1zM10 12h1v1h-1zM15 12h1v1h-1zM17 12h2v1h-2zM21 12h1v1h-1zM23 12h1v1h-1zM27 12h3v1h-3zM31 12h2v1h-2zM4 13h1v1h-1zM6 13h1v1h-1zM8 13h2v1h-2zM11 13h3v1h-3zM17 13h1v1h-1zM20 13h1v1h-1zM23 13h4v1h-4zM30 13h1v1h-1zM32 13h1v1h-1zM6 14h1v1h-1zM8 14h3v1h-3zM16 14h1v1h-1zM20 14h3v1h-3zM24 14h1v1h-1zM26 14h2v1h-2zM29 14h1v1h-1zM31 14h1v1h-1zM5 15h1v1h-1zM8 15h2v1h-2zM16 15h1v1h-1zM18 15h2v1h-2zM22 15h1v1h-1zM25 15h2v1h-2zM30 15h2v1h-2zM4 16h3v1h-3zM8 16h1v1h-1zM10 16h4v1h-4zM17 16h3v1h-3zM23 16h2v1h-2zM26 16h2v1h-2zM29 16h1v1h-1zM7 17h3v1h-3zM11 17h1v1h-1zM16 17h10v1h-10zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM4 18h2v1h-2zM9 18h4v1h-4zM15 18h3v1h-3zM19 18h1v1h-1zM22 18h1v1h-1zM24 18h3v1h-3zM32 18h1v1h-1zM5 19h3v1h-3zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM18 19h1v1h-1zM20 19h1v1h-1zM22 19h1v1h-1zM24 19h1v1h-1zM26 19h2v1h-2zM32 19h1v1h-1zM4 20h1v1h-1zM7 20h1v1h-1zM9 20h2v1h-2zM13 20h1v1h-1zM15 20h2v1h-2zM19 20h3v1h-3zM23 20h3v1h-3zM31 20h2v1h-2zM5 21h4v1h-4zM11 21h3v1h-3zM15 21h5v1h-5zM21 21h1v1h-1zM23 21h4v1h-4zM29 21h4v1h-4zM4 22h1v1h-1zM8 22h4v1h-4zM16 22h1v1h-1zM18 22h3v1h-3zM24 22h2v1h-2zM27 22h1v1h-1zM29 22h1v1h-1zM31 22h2v1h-2zM13 23h4v1h-4zM19 23h4v1h-4zM24 23h1v1h-1zM28 23h2v1h-2zM32 23h1v1h-1zM4 24h1v1h-1zM6 24h5v1h-5zM16 24h2v1h-2zM19 24h1v1h-1zM21 24h1v1h-1zM24 24h9v1h-9zM12 25h4v1h-4zM20 25h1v1h-1zM22 25h3v1h-3zM28 25h1v1h-1zM31 25h2v1h-2zM4 26h7v1h-7zM15 26h2v1h-2zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h4v1h-4zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h3v1h-3zM18 27h3v1h-3zM24 27h1v1h-1zM28 27h1v1h-1zM30 27h2v1h-2zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM20 28h1v1h-1zM24 28h6v1h-6zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h6v1h-6zM19 29h1v1h-1zM23 29h4v1h-4zM28 29h2v1h-2zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h4v1h-4zM18 30h2v1h-2zM21 30h1v1h-1zM23 30h2v1h-2zM28 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM17 31h2v1h-2zM20 31h2v1h-2zM24 31h1v1h-1zM27 31h1v1h-1zM29 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM14 32h4v1h-4zM19 32h4v1h-4zM24 32h2v1h-2zM28 32h2v1h-2zM31 32h1v1h-1z"/></svg></div></div>
                 <div class="p3-wait p3-bit c3-lift" data-z=".35"><i class="p3-spin"></i><span>Waiting for the phone: on this network first, then through the relay</span></div>
               </div>
               <div class="p3-wiz__foot">
@@ -1125,7 +1241,7 @@
 
           <!-- the code read: the computer is looked for (computers.dart _waiting) -->
           <div class="c3-page p3-ph" data-page="find">
-            <div class="p3-lead p3-bit c3-lift" data-z=".8"><i class="p3-spin p3-spin--lg"></i><div><b>Looking for Robin's laptop</b><p>On this network first, then through the relay (gogho.st).</p></div></div>
+            <div class="p3-lead p3-bit c3-lift" data-z=".8"><i class="p3-spin p3-spin--lg"></i><div><b>Looking for Robin's laptop</b><p>On this network first, then through the relay (satellite.im).</p></div></div>
             <div class="p3-sec p3-bit c3-lift" data-z=".45" data-at=".08">
               <div class="gm-sec__title">From then on, connect by</div>
               <div class="gm-set">
@@ -1133,7 +1249,7 @@
                 <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#wifi"/></svg><div class="gm-set__text"><span class="gm-set__label">Local network only</span><span class="gm-set__hint">Only while the phone and the computer are on the same network. Nothing leaves it.</span></div><i class="p3-pick"></i></div>
                 <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#cloud"/></svg><div class="gm-set__text"><span class="gm-set__label">Relay only</span><span class="gm-set__hint">Always through the relay, which passes sealed data it cannot read.</span></div><i class="p3-pick"></i></div>
               </div>
-              <div class="gm-sec__desc">The relay is gogho.st. It passes sealed data between the two while both are connected, and keeps none of it.</div>
+              <div class="gm-sec__desc">The relay is satellite.im. It passes sealed data between the two while both are connected, and keeps none of it.</div>
             </div>
             <div class="p3-btn p3-btn--quiet p3-bit c3-lift" data-z=".6" data-at=".14"><svg class="gm-i"><use href="/mock/icons.svg#x"/></svg><span>Cancel</span></div>
           </div>
@@ -1149,7 +1265,7 @@
                 <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#wifi"/></svg><div class="gm-set__text"><span class="gm-set__label">Local network only</span><span class="gm-set__hint">Only while the phone and the computer are on the same network. Nothing leaves it.</span></div><i class="p3-pick"></i></div>
                 <div class="gm-set__row"><svg class="gm-i gm-i--18"><use href="/mock/icons.svg#cloud"/></svg><div class="gm-set__text"><span class="gm-set__label">Relay only</span><span class="gm-set__hint">Always through the relay, which passes sealed data it cannot read.</span></div><i class="p3-pick"></i></div>
               </div>
-              <div class="gm-sec__desc">The relay is gogho.st. It passes sealed data between the two while both are connected, and keeps none of it.</div>
+              <div class="gm-sec__desc">The relay is satellite.im. It passes sealed data between the two while both are connected, and keeps none of it.</div>
             </div>
             <div class="p3-swap">
               <div class="p3-btn p3-bit c3-lift js-match" data-z="1.1" data-at=".15"><svg class="gm-i"><use href="/mock/icons.svg#check"/></svg><span>They match</span></div>

@@ -32,7 +32,7 @@ import '../whats_new.dart' show changelogSeenKey;
 import 'circle_invite_card.dart' show CircleInviteButton, circleLinkElsewhere;
 import 'circle_screen.dart' show CircleRowFace, CircleScreen;
 
-/// The invite word of the circle the banner asks into: gogho.st/c/alphatesters.
+/// The invite word of the circle the banner asks into: satellite.im/c/alphatesters.
 const alphaInviteWord = 'alphatesters';
 
 /// Where an install keeps whether it is to be asked: '' not yet decided, [alphaInviteDue], or [alphaInviteDone].

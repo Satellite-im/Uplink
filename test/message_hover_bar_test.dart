@@ -130,4 +130,61 @@ void main() {
     expect(find.byKey(const ValueKey('hover-edit')), findsOneWidget, reason: 'one\'s own');
     await mouse.removePointer();
   });
+
+  // Matt, 2026-12-04: "hovering over a left aligned message shows the message reaction on the right of the screen it
+  // should hover on the top right of messages recieved and top left of messages sent".
+  for (final (mine, bubbleWidth, says) in [(false, 120.0, 'received'), (true, 120.0, 'sent'), (false, 560.0, 'received, the row too narrow beside it')]) {
+    testWidgets('the bar goes by the bubble: $says', (tester) async {
+      final accents = (await tester.runAsync(AccentSheets.load))!;
+      final app = AppState()..setLook(Look.values.first);
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: GlacierTheme(
+          sheet: accents.of(app),
+          attrs: ghostAttrs(app, 'desktop'),
+          child: Overlay(initialEntries: [
+            OverlayEntry(
+              builder: (_) => Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 80),
+                  child: SizedBox(
+                    width: 600,
+                    child: MessageHoverBar(
+                      quick: const ['👍', '❤️', '😂'],
+                      onReact: (_) {},
+                      onReply: () {},
+                      onMore: () {},
+                      child: Row(mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start, children: [
+                        MessageHoverAnchor(mine: mine, child: SizedBox(key: const ValueKey('bubble'), width: bubbleWidth, height: 40, child: const ColoredBox(color: Color(0xFF888888)))),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('bubble'))));
+      await tester.pump();
+      final bar = tester.getRect(find.byKey(const ValueKey('message-hover-bar')));
+      final bubble = tester.getRect(find.byKey(const ValueKey('bubble')));
+      expect(bar.top, lessThan(bubble.top), reason: 'over the bubble\'s top edge');
+      if (bubbleWidth > 500) {
+        expect(bar.right, lessThan(bubble.right), reason: 'no room beside it: turned back over the bubble\'s top right');
+        expect(bar.right, greaterThan(bubble.right - 40));
+      } else if (mine) {
+        expect(bar.right, lessThan(bubble.left + 20), reason: 'at the sent bubble\'s top left, reaching out to the left');
+        expect(bar.right, greaterThan(bubble.left));
+      } else {
+        expect(bar.left, greaterThan(bubble.right - 20), reason: 'at the received bubble\'s top right, not the row\'s far end');
+        expect(bar.left, lessThan(bubble.right));
+        expect(bar.right, lessThan(500));
+      }
+      await mouse.removePointer();
+    });
+  }
 }
+

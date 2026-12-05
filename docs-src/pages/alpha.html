@@ -111,7 +111,7 @@
     <p class="dl"><a class="m-btn primary" id="open-invite" data-when="device=android" hidden href="#">Open the invite</a> <button type="button" class="m-btn secondary" id="copy-invite"><span>Copy the invite</span></button></p>
   </div>
   <div data-invite="no">
-    <p>Use the invite link you were sent: it starts with <code>gogho.st/join/</code>.</p>
+    <p>Use the invite link you were sent: it starts with <code>satellite.im/join/</code>.</p>
     <ul><li>Tap it on your phone and Uplink opens on the invite: tap <b>Join</b>.</li><li>Or copy it, then in Uplink tap <ui>New › Join a circle by link</ui>, paste it, and tap <b>Join</b>.</li></ul>
   </div>
   <m-screen title="New">
@@ -147,7 +147,7 @@
   // The circle's invite, carried after the # (#c.<seed>.<name>.<owner>, as the circle's link has it after /join/).
   const hash = decodeURIComponent(location.hash.slice(1));
   const m = /^c\.([0-9a-f]{64})(?:\.([A-Za-z0-9_-]*))?(?:\.(0[23][0-9a-f]{64}))?$/.exec(hash);
-  const invite = m ? 'https://gogho.st/join/#' + hash : null;
+  const invite = m ? 'https://satellite.im/join/#' + hash : null;
   if (m && m[2]) {
     try {
       const b64 = m[2].replace(/-/g, '+').replace(/_/g, '/');

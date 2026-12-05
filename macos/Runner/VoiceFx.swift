@@ -1,5 +1,6 @@
 import FlutterMacOS
 import Accelerate
+import CoreAudio
 import Foundation
 import os
 import VoiceFxC
@@ -30,6 +31,16 @@ final class VoiceFx: NSObject, ExternalAudioProcessingDelegate {
     // DeepFilterNet, where this build has it (native/voicefx/deepfilter): its model is built in, made ready once, off
     // the main thread. A build without it answers 0 and offers RNNoise alone.
     DispatchQueue.global(qos: .utility).async { [fx] in _ = voicefx_deepfilter_model(fx, "") }
+  }
+
+  /// WebRTC's audio processing told to work at 48 kHz, before anything of WebRTC's is made (MainFlutterWindow calls
+  /// this ahead of the plugins). Left to itself it works at 32 kHz at most whenever its own echo canceller is on, and
+  /// flutter_webrtc has it hand what a call plays back out of that same buffer, so everyone heard and everything said
+  /// lost all above 16 kHz (measured on a Mac, 2026-12-04, as the echo canceller was put back: a call's playout was
+  /// set up at 32000 Hz with it on, 48000 Hz with it off). The plugin makes the processing as it is registered, with
+  /// the process's own field trials and not its factory's, which is why this is said here and by this call.
+  static func fullBand() {
+    RTCInitFieldTrialDictionary(["WebRTC-ApmEnforce48kHzProcessingRate": "Enabled"])
   }
 
   /// The `ghost/voicefx` channel: modes (what this build can do) and configure (the mode and the gain, 1 for as it is).
@@ -116,6 +127,16 @@ final class VoiceFx: NSObject, ExternalAudioProcessingDelegate {
     // answers on its own thread, and the window is not kept waiting for it. Nothing to tell before the first call.
     let ducking = FlutterMethodChannel(name: "ghost/ducking", binaryMessenger: messenger)
     ducking.setMethodCallHandler { call, result in
+      // Whether a call's microphone is a Bluetooth headset's, the one microphone let go of while muted
+      // (lib/voice/rtc.dart, micLetGoAfter). Asked aside too: the system's sound can keep an asker waiting.
+      if call.method == "headsetMic" {
+        let uid = (call.arguments as? [String: Any])?["uid"] as? String ?? ""
+        DispatchQueue.global(qos: .userInitiated).async {
+          let headset = VoiceFx.headsetMic(uid)
+          DispatchQueue.main.async { result(headset) }
+        }
+        return
+      }
       guard call.method == "set" else { return result(FlutterMethodNotImplemented) }
       let leave = (call.arguments as? [String: Any])?["leaveOthers"] as? Bool ?? true
       guard let sound = FlutterWebRTCPlugin.sharedSingleton()?.peerConnectionFactory?.audioDeviceModule else { return result(0) }
@@ -124,6 +145,14 @@ final class VoiceFx: NSObject, ExternalAudioProcessingDelegate {
         // voice processing is not used at all, since even at its least it turns other apps down; WebRTC's own echo
         // cancelling and noise suppression take its place, as in a browser's call. Asked for, it is used again,
         // with Apple's usual turning down.
+        if leave {
+          // Without it the Mac's sound is one unit, on the pair macOS makes of its own microphone and speaker, and a
+          // unit asked for a device with one direction stops the call's sound for good (lib/voice/rtc.dart,
+          // _systemsOwnOnly). So a microphone or a speaker chosen while Apple's processing ran is let go of before it
+          // goes: this can be told in the middle of a call, as the switch is.
+          sound.inputDevice = RTCIODevice.defaultDevice(with: .input)
+          sound.outputDevice = RTCIODevice.defaultDevice(with: .output)
+        }
         _ = sound.setPlatformVoiceProcessingAllowed(!leave)
         sound.isAdvancedDuckingEnabled = false
         sound.duckingLevel = leave ? .min : .default
@@ -131,6 +160,36 @@ final class VoiceFx: NSObject, ExternalAudioProcessingDelegate {
       }
     }
     self.ducking = ducking
+  }
+
+  /// Whether the microphone a call talks through is a Bluetooth headset's: the one WebRTC calls [id] (its UID, or its
+  /// number), or the system's own for none or for one that is gone, as the call does with it. Such a headset plays
+  /// everything as a phone call for as long as its microphone is open (Apple, support.apple.com/102217), which no
+  /// other microphone does to anything.
+  static func headsetMic(_ id: String) -> Bool {
+    func address(_ s: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+      AudioObjectPropertyAddress(mSelector: s, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    }
+    func transport(_ of: AudioDeviceID) -> UInt32? {
+      var a = address(kAudioDevicePropertyTransportType), v: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+      return AudioObjectGetPropertyData(of, &a, 0, nil, &size, &v) == noErr ? v : nil
+    }
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    var device = AudioDeviceID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    if !id.isEmpty && id != "default" {
+      var a = address(kAudioHardwarePropertyTranslateUIDToDevice), uid = id as CFString
+      let got = withUnsafeMutablePointer(to: &uid) { AudioObjectGetPropertyData(system, &a, UInt32(MemoryLayout<CFString>.size), $0, &size, &device) }
+      if got != noErr || device == kAudioObjectUnknown || transport(device) == nil {
+        device = AudioDeviceID(id).flatMap { transport($0) == nil ? nil : $0 } ?? AudioDeviceID(kAudioObjectUnknown)
+      }
+    }
+    if device == kAudioObjectUnknown {
+      var a = address(kAudioHardwarePropertyDefaultInputDevice)
+      size = UInt32(MemoryLayout<AudioDeviceID>.size)
+      guard AudioObjectGetPropertyData(system, &a, 0, nil, &size, &device) == noErr, device != kAudioObjectUnknown else { return false }
+    }
+    let how = transport(device)
+    return how == kAudioDeviceTransportTypeBluetooth || how == kAudioDeviceTransportTypeBluetoothLE
   }
 
   /// Into flutter_webrtc's capture hook, once.

@@ -21,6 +21,7 @@ import '../kit/picture_decode.dart';
 import '../friends/buddies.dart' show Buddies;
 import '../standalone/chats.dart' show UsernameChats;
 import '../l10n/words.dart';
+import '../site.dart';
 
 /// The page under every screen: the ground, a bar with the way back (or a big title), its actions, and the body.
 class GhostPage extends StatelessWidget implements UsagePage {
@@ -686,33 +687,43 @@ String initials(String label) {
 
 /// A person's face: their contact photo, else their initials on their colour; a group is two faces overlapped.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.people, this.size = 44, this.presence = true});
+  const Avatar({super.key, required this.people, this.size = 44, this.presence = true, this.badge, this.badgeRing});
   final List<Person> people;
   final double size;
+
+  /// The mark of the network a conversation is on (inboxMark), at the face's bottom corner. Where the face also wears
+  /// how someone is, the mark sits behind that dot, a sliver showing, and slides out beside it while the pointer is on
+  /// the face (Matt, 2026-12-04: "stack the logo behind the indicator if it shows and slide them out when hovering").
+  final Widget? badge;
+
+  /// The colour round [badge], the ground it sits on (the row's fill); the page's where null.
+  final Color? badgeRing;
 
   /// A dot on its corner while the one person it shows is online on a network that says so (Telegram's), wherever
   /// the face is drawn (Matt, 2026-11-17: "to be able to tell if a friend is online on a given plaform anywhere the
   /// users avatar is shown"). Off for a face that is not someone's (a group's picture).
   final bool presence;
 
+  /// How wide the mark of how someone is (online, away, busy) is on a face [face] across: a third smaller than the
+  /// 0.45 of it, from 12 to 24, it was (Matt, 2026-12-04: "make the activity indicators twice as big", "go somewhere in
+  /// between", then "too large for status ... decrease the size by 33%"), so 0.3 of it, from 8 to 16. Your own face at
+  /// the rail's foot wears it at the same share (lib/ui/profile_bubble.dart).
+  static double dotOn(double face) => (face * 0.3).clamp(8.0, 16.0);
+
   @override
   Widget build(BuildContext context) {
     final face = _face(context);
-    if (!presence || people.length != 1 || people.first.address.isEmpty) return face;
+    if (!presence || people.length != 1 || people.first.address.isEmpty) {
+      return badge == null ? face : _FaceMarks(size: size, face: face, badge: badge, ring: badgeRing);
+    }
     final address = people.first.address;
     return ListenableBuilder(
       listenable: Presence.changes,
       builder: (context, _) {
         final p = Presence.of(address);
-        if (p == null || !(p.online || p.busy || p.away)) return face;
-        // Half as big again as it was, its middle where it was (Matt, 2026-12-04: "make the activity indicators twice
-        // as big", then "they are too big now, go somewhere in between"): it reaches out past the face's corner as far
-        // as it grew in.
-        final was = (size * 0.3).clamp(8.0, 16.0), dot = was * 1.5, at = size * 0.02 - was / 4;
-        return Stack(clipBehavior: Clip.none, children: [
-          face,
-          PositionedDirectional(top: at, end: at, child: PresenceDot(presence: p, size: dot)),
-        ]);
+        final shown = p != null && (p.online || p.busy || p.away);
+        if (!shown && badge == null) return face;
+        return _FaceMarks(size: size, face: face, presence: shown ? p : null, badge: badge, ring: badgeRing);
       },
     );
   }
@@ -764,6 +775,63 @@ class _Ringed extends StatelessWidget {
 
 /// One person's face: their photo (a file, a web address, or a contact photo asked of the phone), and until it is
 /// there or where there is none, their initials or the person icon on their colour.
+
+/// A face's marks at its bottom corner (the end side: right, or left where the app is drawn right to left): how someone
+/// is ([PresenceDot]) and the network a conversation is on ([Avatar.badge]). With both, the network's mark sits behind
+/// the dot, a sliver of it showing toward the start, and slides out beside it while the pointer is on the face.
+class _FaceMarks extends StatefulWidget {
+  const _FaceMarks({required this.size, required this.face, this.presence, this.badge, this.ring});
+  final double size;
+  final Widget face;
+  final InboxPresence? presence;
+  final Widget? badge;
+  final Color? ring;
+
+  @override
+  State<_FaceMarks> createState() => _FaceMarksState();
+}
+
+class _FaceMarksState extends State<_FaceMarks> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final p = widget.presence;
+    // The dot's middle a little in from the face's corner, reaching past it by a sixth of itself.
+    final dot = Avatar.dotOn(widget.size), at = widget.size * 0.02 - dot / 6;
+    final both = p != null && widget.badge != null;
+    final logo = widget.badge == null
+        ? null
+        : Container(
+            key: const ValueKey('face-network-mark'),
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: widget.ring ?? t.color('glacier-bg')),
+            child: widget.badge,
+          );
+    final stack = Stack(clipBehavior: Clip.none, children: [
+      widget.face,
+      if (logo != null)
+        AnimatedPositionedDirectional(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          // Alone, where it always sat; behind the dot, moved toward the start by a third of the dot, or by all of it
+          // and a little more while the pointer is on the face.
+          end: both ? at + (_over ? dot + 2 : dot / 3) : -3,
+          bottom: both ? at : -3,
+          child: logo,
+        ),
+      if (p != null) PositionedDirectional(end: at, bottom: at, child: PresenceDot(presence: p, size: dot)),
+    ]);
+    if (!both) return stack;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _over = true),
+      onExit: (_) => setState(() => _over = false),
+      child: stack,
+    );
+  }
+}
+
 class _Face extends StatelessWidget {
   const _Face({required this.person, required this.size, this.square = false});
   final Person person;
@@ -1219,10 +1287,10 @@ class _ChoiceSheet extends StatelessWidget implements UsagePage {
 }
 
 
-/// Opens gogho.st's docs at [page] ("pairing", "discord"; the docs' home where empty) in the browser (Matt, 2026-11-19:
+/// Opens satellite.im's docs at [page] ("pairing", "discord"; the docs' home where empty) in the browser (Matt, 2026-11-19:
 /// "Spend time creating a /docs/ page on ghost messaging", linked "In the app": Settings › About and a "?" on screens
 /// that need it).
-void openDocs([String page = '']) => Sms.instance.openLink('https://gogho.st/docs/${page.isEmpty ? '' : '$page/'}');
+void openDocs([String page = '']) => Sms.instance.openLink('$siteUrl/docs/${page.isEmpty ? '' : '$page/'}');
 
 /// The "?" in a screen's header that opens its page in the docs ([openDocs]).
 Widget docsButton(String page, {String label = 'Help with this'}) => IconTap(icon: Lucide.info, label: label, onPressed: () => openDocs(page));

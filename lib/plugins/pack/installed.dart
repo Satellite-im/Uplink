@@ -820,7 +820,7 @@ class InstalledPlugins extends ChangeNotifier {
       if (sha != null) _setPaused(plugin.id, sha);
       _bumpTuned();
       Sms.instance.devLog('plugin', '${plugin.id}: Paused: it was slowing the app down');
-      if (store != null) _notice(PackNotice('paused', id, '${plugin.name} was paused: it was slowing the app down. Turn it back on from its page in the Marketplace.'));
+      if (store != null) _notice(PackNotice('paused', id, '${plugin.name} was paused: it was slowing the app down. Turn it back on from its page in Settings › Plugins.'));
     });
   }
 
@@ -1044,7 +1044,7 @@ class InstalledPlugins extends ChangeNotifier {
     // Not JSON, or no id it could be known by: nothing is kept, and the issues say why.
     if (id == null) return PackOutcome.failed('invalid', parse.errors.firstOrNull?.message ?? 'It isn\'t a plugin.', issues: parse.issues);
     final installed = _store[id];
-    if (installed != null) return PackOutcome.failed('id_installed', '${installed.pack?.name ?? installed.listing['name'] ?? id} is installed from the Marketplace. Remove it there first, or give your copy another id.');
+    if (installed != null) return PackOutcome.failed('id_installed', '${installed.pack?.name ?? installed.listing['name'] ?? id} is installed from the Marketplace. Remove it in Settings › Plugins first, or give your copy another id.');
     final had = _dev[id];
     final now = _now();
     if (pack == null) {

@@ -31,7 +31,7 @@ import { WINDOWS, updateSigner } from './lib/update_sign.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The site's address since 2026-11-15 (tool/deploy-site.mjs); /opt/ghost-sms-* keep their names on the box.
-const HOST_URL = 'https://gogho.st';
+const HOST_URL = 'https://satellite.im';
 const RELEASE = '/opt/ghost-sms-release';
 const BACKUPS = '/opt/ghost-sms-releases';
 const EXE = 'ghost-messaging-setup.exe';

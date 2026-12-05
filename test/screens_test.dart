@@ -42,6 +42,7 @@ import 'package:ghost_messaging/ui/composer_box.dart';
 import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/ripple_avatar.dart';
 import 'package:ghost_messaging/ui/voice_screen.dart';
+import 'package:ghost_messaging/ui/call_layouts.dart';
 import 'package:ghost_messaging/voice/voice.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaDeviceInfo;
 import 'package:ghost_messaging/voice/rtc.dart';
@@ -345,8 +346,8 @@ void _answerChannel() {
       case 'update':
         return _updateWaiting
             // Automatic updates off, so the card says it is out (with them on, nothing shows until it is down).
-            ? {'phase': 'available', 'current': '0.6.1', 'available': '0.6.2', 'auto': false, 'canInstall': true, 'source': 'https://gogho.st'}
-            : {'phase': 'idle', 'current': '0.6.1', 'auto': true, 'canInstall': true, 'source': 'https://gogho.st'};
+            ? {'phase': 'available', 'current': '0.6.1', 'available': '0.6.2', 'auto': false, 'canInstall': true, 'source': 'https://satellite.im'}
+            : {'phase': 'idle', 'current': '0.6.1', 'auto': true, 'canInstall': true, 'source': 'https://satellite.im'};
       case 'ownNumber':
         return '+15551239999';
       // A link pressed in a message: the browser took it.
@@ -401,13 +402,13 @@ void _answerChannel() {
       // Paired computers: one connected over the local network, one last seen yesterday through the relay.
       case 'deskList':
         return [
-          {'id': 'd387c0690aec58b7', 'name': 'Matt\'s MacBook Pro', 'mode': 'both', 'relay': 'wss://gogho.st/relay', 'since': _ago(days: 9), 'seen': _ago(minutes: 1), 'via': 'local'},
-          {'id': '0f1e2d3c4b5a6978', 'name': 'Studio iMac', 'mode': 'relay', 'relay': 'wss://gogho.st/relay', 'since': _ago(days: 30), 'seen': _ago(days: 1, hours: 3), 'via': null},
+          {'id': 'd387c0690aec58b7', 'name': 'Matt\'s MacBook Pro', 'mode': 'both', 'relay': 'wss://satellite.im/relay', 'since': _ago(days: 9), 'seen': _ago(minutes: 1), 'via': 'local'},
+          {'id': '0f1e2d3c4b5a6978', 'name': 'Studio iMac', 'mode': 'relay', 'relay': 'wss://satellite.im/relay', 'since': _ago(days: 30), 'seen': _ago(days: 1, hours: 3), 'via': null},
         ];
       case 'deskState':
         return _pairing;
       case 'deskPeek':
-        return {'name': 'Matt\'s MacBook Pro', 'mode': 'both', 'relay': 'wss://gogho.st/relay'};
+        return {'name': 'Matt\'s MacBook Pro', 'mode': 'both', 'relay': 'wss://satellite.im/relay'};
       case 'deskUnrestricted':
         return false;
       case 'deskAddresses':
@@ -906,13 +907,13 @@ void main() {
       expect(find.textContaining('cannot send data texts'), findsOneWidget);
       expect(find.textContaining('A test was sent to Riley Fox'), findsOneWidget);
       expect(find.text('Invite someone by text'), findsOneWidget);
-      expect(inviteText, contains('https://gogho.st'));
+      expect(inviteText, contains('https://satellite.im'));
       expect(hub.carried, 1, reason: 'the test went by the route that is up');
       expect(sms.carried, 0);
       await tester.runAsync(Net.instance.shutdown);
       // Pairing with a computer, step by step: before a code is scanned, while the computer is looked for, the six
       // digits to compare, and paired.
-      const mac = {'name': 'Matt\'s MacBook Pro', 'mode': 'both', 'offered': 'both', 'relay': 'wss://gogho.st/relay'};
+      const mac = {'name': 'Matt\'s MacBook Pro', 'mode': 'both', 'offered': 'both', 'relay': 'wss://satellite.im/relay'};
       for (final (name, state) in <(String, Map<String, Object?>)>[
         ('start', {'phase': 'none'}),
         ('waiting', {...mac, 'phase': 'waiting'}),
@@ -1527,8 +1528,8 @@ void main() {
     final hangout = VoiceChannel.make('Friday space'), study = VoiceChannel.make('Study room');
     final v = Voice.instance;
     v.own = [hangout, study];
-    // In a group's call, which the Voice page draws itself: the list of who is in it and the dock (a space's call is
-    // its own page, lib/ui/space_designs). Maya is talking, and so, a little, is this phone.
+    // In a group's call, which the Voice page draws itself: who is in it and the dock (a space's call is its own
+    // page, lib/ui/space_designs). Maya is talking, and so, a little, is this phone.
     final s = VoiceSession(channel: VoiceChannel.ofGroup('friday', 'Friday space'), route: _NoRoute(), media: _NoMedia({'a': 0.45, 'me': 0.12}), name: 'Me')
       ..members['a'] = const VoiceMember('a', name: 'Maya Chen', username: 'maya')
       ..members['b'] = const VoiceMember('b', name: 'Sam', muted: true)
@@ -1553,9 +1554,18 @@ void main() {
       // be super simple too just a list of chatters and the call controls").
       expect(find.text('Spaces'.toUpperCase()), findsNothing);
       expect(find.text('Study room'), findsNothing);
-      // A list of who is there, faces rippling while they talk, and no squares: nobody has video on (Matt,
-      // 2026-11-15: "make the voice chats a list of participants don't show the squares unless someone turns on
-      // video"); the buttons in a dock at the foot.
+      // Who is there, faces rippling while they talk, the buttons in a dock at the foot. It was a list, with no
+      // squares while nobody had video on (Matt, 2026-11-15: "make the voice chats a list of participants don't show
+      // the squares unless someone turns on video"); the call "gets cramped very fast" as a list (Matt, 2026-12-04),
+      // and of the layouts drawn for him that fit a lot of people the one a device that never chose has is the one
+      // that picks for itself (asked which is the default: "Automatic"; lib/ui/call_layouts.dart): the four here are
+      // each a tile, their face in it. The list is still there to choose, and is tried in test/call_float_test.dart
+      // and test/call_layouts_test.dart.
+      expect(find.byType(LiveCallPeople), findsOneWidget);
+      expect(find.byType(CallPanel), findsNothing);
+      for (final id in ['me', 'a', 'b', 'c']) {
+        expect(find.byKey(ValueKey('call-tile-$id')), findsOneWidget, reason: id);
+      }
       expect(find.byType(RippleAvatar), findsNWidgets(4));
       expect(find.byType(StreamView), findsNothing);
       expect(find.byType(CallDock), findsOneWidget);
@@ -2248,7 +2258,7 @@ void main() {
       expect(seen(find.text('Dad')), findsOneWidget);
       // The pill's Archive opens the archive in the list's place; a conversation from it opens over it; back
       // closes the conversation first, then leaves the archive.
-      expect(find.textContaining('Archived ('), findsNothing, reason: 'the way to the archive is the pill');
+      expect(find.byKey(const ValueKey('archived-row')), findsNothing, reason: 'the way to the archive is the pill');
       await tester.tap(ring('archive'));
       await _settle(tester);
       await _shootAgain(tester, '11-frame-narrow-archive', dark: dark);
@@ -2295,9 +2305,10 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(tester.getRect(find.byType(SettingsScreen)).right, closeTo(side, 1), reason: 'Settings\' list is the list\'s column');
       expect(seen(find.text('Dad')), findsNothing, reason: 'the conversations have given way to Settings\' sections');
-      // The first section is Me since plugins left Settings for the Marketplace (Matt, 2026-11-20: "Move plugins out of
-      // settings into a marketplace button on the navigation rail"): its page open beside them, and no Plugins page.
-      expect(find.byType(PluginsPage), findsNothing, reason: 'the Marketplace has the plugins');
+      // The first section opened is Me, though Plugins heads the list again (Matt, 2026-12-04: "remove shop and rename it
+      // to plugins and place it under settings"): Me's page open beside them, not Plugins'.
+      expect(row('Plugins'), findsOneWidget);
+      expect(find.byType(PluginsPage), findsNothing, reason: 'what Settings is opened for is your own');
       // Me's page, folded from Me and Friends joining (GMFB-112).
       expect(tester.state<AppShellState>(find.byType(AppShell)).settingsSection.value, 'you');
       // Beside its page too, Settings has a back arrow by its big title (Matt, 2026-11-18: "add a back arrow to the settings
@@ -2376,8 +2387,8 @@ void main() {
       for (final label in ['Emoji', 'Notifications', 'Encryption', 'Blocked', 'Android']) {
         expect(inMenu(label), findsNothing, reason: '$label is a part of another section\'s page');
       }
-      // Plugins are the Marketplace ring's since 2026-11-20, not a section of Settings' menu.
-      expect(inMenu('Plugins'), findsNothing);
+      // Plugins is a section of Settings again since the Marketplace's ring went (2026-12-04), so its menu has it.
+      expect(inMenu('Plugins'), findsOneWidget);
       expect(inMenu('Marketplace'), findsNothing);
       // Its groups are named, in the kit's small capitals.
       for (final group in ['YOU', 'CONVERSATIONS', 'APP']) {

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
@@ -88,18 +89,43 @@ void main() {
     net.presenceChanges.changed();
     await tester.pump();
     expect(find.bySemanticsLabel('Online on Telegram'), findsNothing);
-    // Half as big again as it was (Matt, 2026-12-04: "make the activity indicators twice as big", then "they are too
-    // big now, go somewhere in between"): 0.45 of the face, from 12 to 24, its middle where it was, just in from the
-    // face's top end corner.
+    // A third smaller than it was (Matt, 2026-12-04: "decrease the size by 33% and make sure they all sit at the bottom
+    // right"): 0.3 of the face, from 8 to 16, just in from the face's bottom end corner.
     net.online.add('42');
-    for (final (face, dot) in [(20.0, 12.0), (44.0, 19.8), (80.0, 24.0)]) {
+    for (final (face, dot) in [(20.0, 8.0), (44.0, 13.2), (80.0, 16.0)]) {
       await pumpScreen(tester, sheet, Center(child: Avatar(people: const [Person(address: 'telegram:42', name: 'Jo Park')], size: face)), AppState());
       final f = tester.getRect(find.byType(Avatar)), d = tester.getRect(find.byType(PresenceDot));
       expect(d.width, moreOrLessEquals(dot), reason: 'a $face face');
-      final was = dot / 1.5;
-      expect(d.center.dx, moreOrLessEquals(f.right - face * 0.02 - was / 2), reason: 'a $face face');
-      expect(d.center.dy, moreOrLessEquals(f.top + face * 0.02 + was / 2), reason: 'a $face face');
+      final at = face * 0.02 - dot / 6;
+      expect(d.center.dx, moreOrLessEquals(f.right - at - dot / 2), reason: 'a $face face');
+      expect(d.center.dy, moreOrLessEquals(f.bottom - at - dot / 2), reason: 'a $face face');
     }
+    // With a network's mark too: the mark behind the dot, a third of the dot showing past it toward the start, and slid
+    // out beside it while the pointer is on the face (Matt: "stack the logo behind the indicator if it shows and slide
+    // them out when hovering").
+    const face = 44.0, dot = 13.2;
+    await pumpScreen(tester, sheet, Center(child: Avatar(people: const [Person(address: 'telegram:42', name: 'Jo Park')], size: face, badge: const SizedBox.square(dimension: 16))), AppState());
+    final mark = find.byKey(const ValueKey('face-network-mark'));
+    double gap() => tester.getRect(find.byType(PresenceDot)).right - tester.getRect(mark).right;
+    expect(gap(), moreOrLessEquals(dot / 3));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(Avatar)));
+    await tester.pumpAndSettle();
+    expect(gap(), moreOrLessEquals(dot + 2));
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(gap(), moreOrLessEquals(dot / 3));
+    // A mark alone sits where it always did.
+    net.online.remove('42');
+    net.presenceChanges.changed();
+    await tester.pump();
+    expect(find.byType(PresenceDot), findsNothing);
+    expect(tester.getRect(mark).right, moreOrLessEquals(tester.getRect(find.byType(Avatar)).right + 3));
+    net.online.add('42');
+    net.presenceChanges.changed();
+    await tester.pump();
     // A group's face has none.
     net.online.remove('42');
     net.presenceChanges.changed();

@@ -17,11 +17,12 @@ import 'home_record.dart' show goodRelayHost;
 import 'hub_carrier.dart' show HubRelay;
 import 'hub_link.dart';
 import 'net.dart';
+import '../site.dart';
 
-/// Whether [url] is Uplink's own relay (gogho.st, or ghost-sms.com from before the move).
+/// Whether [url] is Uplink's own relay (satellite.im, or gogho.st or ghost-sms.com from before).
 bool isOwnRelay(String url) {
   final host = Uri.tryParse(url.trim())?.host.toLowerCase() ?? '';
-  return host == 'gogho.st' || host == 'ghost-sms.com' || host == 'www.gogho.st';
+  return isSiteHost(host);
 }
 
 /// The host a link names for the relay at [hubUrl] (an add-me link, lib/friends/add_link.dart): its host, with its
@@ -38,7 +39,7 @@ String? relayHostForLinks(String hubUrl) {
 
 /// The relay in use, in a line for Settings › Routes.
 String relayInUseWords(String hubUrl) {
-  if (hubUrl == Net.defaultHub) return 'Uplink\'s relay (gogho.st)';
+  if (hubUrl == Net.defaultHub) return 'Uplink\'s relay (satellite.im)';
   // A relay hosted from an app (lib/relay_host): this one's own, or someone else's reached over Direct.
   final hosted = GhostRelayAddress.parse(hubUrl);
   if (hosted != null) return hosted.relay == Net.instance.hostedHere ? 'The relay on this device' : 'A relay in someone\'s app (${hosted.relay.substring(0, 8)}), over Direct';

@@ -159,7 +159,7 @@ void main() {
       PendingCircleLink.readClipboard = () async => clip;
     });
 
-    const link = 'https://gogho.st/join/#c.0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.TmlnaHQgT3dscw';
+    const link = 'https://satellite.im/join/#c.0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.TmlnaHQgT3dscw';
 
     test('a link opened before setup is held, then taken once', () async {
       expect(await PendingCircleLink.hold('Join us! $link'), isTrue);
@@ -181,8 +181,8 @@ void main() {
     });
 
     test('the app\'s own scheme is read as the https link', () {
-      expect(DeskLinks.normalise('ghostmsg://join/#c.abc'), 'https://gogho.st/join/#c.abc');
-      expect(DeskLinks.normalise('ghostmsg://join#c.abc'), 'https://gogho.st/join/#c.abc');
+      expect(DeskLinks.normalise('ghostmsg://join/#c.abc'), 'https://satellite.im/join/#c.abc');
+      expect(DeskLinks.normalise('ghostmsg://join#c.abc'), 'https://satellite.im/join/#c.abc');
       expect(DeskLinks.normalise(link), link);
     });
   });

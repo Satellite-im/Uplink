@@ -6,7 +6,7 @@ import 'hosting.dart';
 
 /// The switch, and the line under it while it is off.
 const hostLabel = 'Host a relay on this device';
-const hostOffHint = 'A relay of your own, the same one gogho.st runs, for you and whoever you let use it: devices on this network, and over Direct anyone you give its address to.';
+const hostOffHint = 'A relay of your own, the same one satellite.im runs, for you and whoever you let use it: devices on this network, and over Direct anyone you give its address to.';
 
 /// What whoever runs a relay sees: said before it is switched on.
 const hostSeesWords = 'Whoever runs a relay sees which installs connect to it and when, and who sends to whom. Never what is said: everything is sealed on each device before it leaves. Running this one, that is you.';

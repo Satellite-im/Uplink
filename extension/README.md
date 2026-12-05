@@ -25,7 +25,7 @@ Re-capture is automatic: a few seconds after a service's cookies change in the b
 
 ```
 npm install
-npm run build            # -> dist/chrome, pointed at the live hub (wss://gogho.st/hub)
+npm run build            # -> dist/chrome, pointed at the live hub (wss://satellite.im/hub)
 npm run build:chrome -- --hub=wss://127.0.0.1:8787/hub --out=.verify/ext   # a local relay
 ```
 

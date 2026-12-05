@@ -32,6 +32,7 @@ import 'solana.dart';
 import 'wc/wc_client.dart';
 import 'wc/wc_crypto.dart';
 import 'wc/wc_relay.dart';
+import '../site.dart';
 
 /// Where the connection is kept on this device, as one line of JSON.
 abstract interface class WalletVault {
@@ -152,8 +153,8 @@ class Wallet extends ChangeNotifier {
   static const metadata = <String, Object?>{
     'name': 'Uplink',
     'description': 'Private messages and calls. Sends coins to a friend from your own wallet.',
-    'url': 'https://gogho.st',
-    'icons': ['https://gogho.st/icon.png'],
+    'url': siteUrl,
+    'icons': ['$siteUrl/icon.png'],
   };
 
   final WcRelayConfig config;

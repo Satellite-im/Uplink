@@ -10,7 +10,7 @@ import 'package:ghost_messaging/net/hub_carrier.dart';
 /// Matt, 2026-11-19: "add the verfied by number badge as a default feature"): the check run after the relay is
 /// deployed. A fresh install asks of itself and a username nobody has, and is told no to both; nothing is kept.
 ///
-///     flutter test tool/net/live_badges_test.dart --dart-define=HUB=wss://gogho.st/hub
+///     flutter test tool/net/live_badges_test.dart --dart-define=HUB=wss://satellite.im/hub
 const hub = String.fromEnvironment('HUB');
 
 void main() {

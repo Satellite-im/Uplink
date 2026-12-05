@@ -6,7 +6,7 @@
 ///
 /// More than one may be listed, so a key can be replaced: list the new one beside the old, release, and only then take
 /// the old one out. With none listed, no Windows or Linux copy updates itself: it says a newer version is out and to
-/// download it from gogho.st (the Stage 1 security baseline, 2026-12-01: "Gate or disable unsigned Windows/Linux
+/// download it from satellite.im (the Stage 1 security baseline, 2026-12-01: "Gate or disable unsigned Windows/Linux
 /// automatic installation until independently signed metadata and platform verification exist").
 const updateKeys = <String>[
   '03b47a97f6a438d3ac0e3f3904393837ab7e2eda178d0479a98e8690f014ffdce2',

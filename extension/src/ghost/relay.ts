@@ -9,7 +9,7 @@ const GREETING = 'ghost-hub v1 '; // hub.dart's `greeting`
 // signature says nothing of where it was made, and a relay that has seen the account sign in with v2 takes no v1 from
 // it again, so an extension signing v1 would be refused for good once any app of the account signs v2.
 const GREETING_V2 = 'ghost-hub v2 ';
-const DEFAULT_HUB = 'wss://gogho.st/hub';
+const DEFAULT_HUB = 'wss://satellite.im/hub';
 
 /** The host a v2 sign-in names for `url`: lower case, with its port only where it is not the scheme's own (the app's
  * `HubCarrier.hostOf`). */

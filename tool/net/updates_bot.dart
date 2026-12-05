@@ -23,7 +23,7 @@ import 'package:ghost_messaging/voice/voice.dart';
 /// bugfixes there", then "A bot identity"). Run as the live relay checks are:
 ///
 ///     flutter test tool/net/updates_bot.dart --dart-define=DO=whoami
-///     flutter test tool/net/updates_bot.dart --dart-define=DO=join --dart-define=LINK='https://gogho.st/join/#c.…'
+///     flutter test tool/net/updates_bot.dart --dart-define=DO=join --dart-define=LINK='https://satellite.im/join/#c.…'
 ///     flutter test tool/net/updates_bot.dart --dart-define=DO=read    (the last few messages in SPACE, as the relay keeps them)
 ///     flutter test tool/net/updates_bot.dart --dart-define=DO=check   (whether SPACE is read-only and the bot an admin)
 ///     flutter test tool/net/updates_bot.dart --dart-define=DO=post --dart-define=SPACE=Updates --dart-define=TEXT_FILE=/path/words.txt
@@ -58,7 +58,7 @@ const who = String.fromEnvironment('WHO');
 const pictures = String.fromEnvironment('PICTURES');
 const dry = String.fromEnvironment('DRY');
 const threadOf = String.fromEnvironment('THREAD');
-const hub = String.fromEnvironment('HUB', defaultValue: 'wss://gogho.st/hub');
+const hub = String.fromEnvironment('HUB', defaultValue: 'wss://satellite.im/hub');
 const botName = 'Uplink Bugfixes';
 
 /// Where the bot's key and its circle are kept, and that file read (empty where there is none yet) and written

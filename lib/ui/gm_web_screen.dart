@@ -18,13 +18,14 @@ import '../sms.dart';
 import 'common.dart';
 import '../invites/link_relay.dart';
 import '../l10n/words.dart';
+import '../site.dart';
 
 /// Google Messages' web connection on this phone (android GmWeb.kt; Matt, 2026-11-15: "Can you build the on phone
 /// google messages connection too?"): Google Messages' conversations whole in Uplink, with pictures, reactions and
 /// delivered and read marks, and no need for its notifications.
 ///
 /// Paired by a QR code Google Messages on this phone scans; the phone cannot scan its own screen, so the code is
-/// shown on another: a link (gogho.st/pair) shared from here whose secret, after the #, gives a room on Uplink's relay
+/// shown on another: a link (satellite.im/pair) shared from here whose secret, after the #, gives a room on Uplink's relay
 /// and the key for it. Each new code (one about every half minute) is said there sealed, and the page draws it.
 class GmWebScreen extends StatefulWidget {
   const GmWebScreen({super.key});
@@ -129,7 +130,7 @@ class _GmWebScreenState extends State<GmWebScreen> {
 
   /// The page to open on a computer to see the code: the room's secret is after the #, which is never sent to the
   /// server.
-  String? get _link => _secret == null ? null : LinkRelay.mark('https://gogho.st/pair/#${NetCrypto.hex(_secret!)}');
+  String? get _link => _secret == null ? null : LinkRelay.mark('$siteUrl/pair/#${NetCrypto.hex(_secret!)}');
 
   @override
   Widget build(BuildContext context) {

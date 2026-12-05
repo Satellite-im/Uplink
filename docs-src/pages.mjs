@@ -29,7 +29,7 @@ export const sections = [
     title: 'Plugins',
     pages: [
       // The slug stays `plugins`: the app's docsButton('plugins') and other pages link it.
-      { slug: 'plugins', icon: 'store', title: 'The Marketplace', summary: 'Add plugins for yourself, built in or from other developers, and built-in ones for a whole circle.' },
+      { slug: 'plugins', icon: 'puzzle', title: 'Plugins', summary: 'Add plugins for yourself, built in or from other developers, and built-in ones for a whole circle.' },
       { slug: 'record-call', icon: 'circle-dot', title: 'Record call', summary: 'Record a call to one file with a named track for each voice.' },
       { slug: 'scribe', icon: 'file-text', title: 'Scribe', summary: 'Turn a recorded call into words, on your device.' },
       { slug: 'live-captions', icon: 'type', title: 'Live captions', summary: 'See what everyone in a call says, as they say it.' },
@@ -54,7 +54,7 @@ export const sections = [
     ],
   },
   // Plugins from other developers (Matt, 2026-11-20: "Please include documents on how users can develop plugins"). The
-  // app links build-a-plugin (Marketplace › How to build a plugin), plugin-testing (Settings › Developer),
+  // app links build-a-plugin (Settings › Plugins › How to build a plugin), plugin-testing (Settings › Developer),
   // plugin-guidelines (the submission form) and plugins: those slugs are part of its contract. Each page is Coming soon
   // until the release that carries the Marketplace, which takes `soon` away.
   {

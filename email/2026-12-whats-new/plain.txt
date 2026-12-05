@@ -1,0 +1,119 @@
+UPLINK
+Private text, voice and video. In full quality.
+
+Chats and calls with friends are sealed on your device before they leave it, so our server passes them along and can't read them. Voice at up to 510 kb/s stereo, video up to 4K, and files sent whole, tens of gigabytes at a time. On your phone and your computer.
+
+Get Uplink: https://satellite.im/#get
+Open in browser: https://satellite.im/app/
+
+End-to-end encrypted. No account needed. Open source.
+
+
+STUDIO SOUND, ON EVERY CALL.
+Stereo voice at up to 510 kb/s and video up to 4K, with the noise kept out and your voice left in.
+
+EVERY CHAT APP, BESIDE YOUR TEXTS.
+WhatsApp, Telegram, Signal, Discord and the rest join your texts in one list, each marked with its app.
+
+EVERYTHING ON THE BIG SCREEN.
+Uplink for Mac, Windows and Linux shows every conversation, sends texts through your phone, and joins calls itself.
+
+NOTHING GOES WHERE IT SHOULDN'T.
+No account to make. What travels between friends is sealed on your device first, so our server can't read it.
+
+
+========================================
+NEW IN UPLINK
+Folders that sync. Circles that blend.
+========================================
+
+Four big additions, and a handful of smaller ones.
+
+
+01 / FOLDER SYNC
+A folder on your computer, in step everywhere.
+
+Pick a folder on your Mac, PC or Linux machine and Uplink keeps it in step with My files, or with a circle's shared folder. What you add or change there goes up, and what's added anywhere else comes down. If a file changed on both sides, both are kept.
+
+1. Choose a folder
+2. New files go up
+3. Changes come down
+
+How folder sync works: https://satellite.im/docs/files/#sync-a-folder
+
+
+02 / BLENDS
+Several circles, one room.
+
+Open any space to blend and invite other circles with a code, up to eight in all. Everyone shares one chat and one call, each message tagged with the circle it came from. Each circle keeps the rest of its spaces to itself, and the blend is sealed under a key of its own.
+
+1. Open a space to blend
+2. Invite circles with a code
+3. One chat, one call
+
+See a blend come together: https://satellite.im/#blends
+
+
+03 / SHARED FILES
+Tens of gigabytes, sent whole.
+
+Every circle gets a shared folder. A file goes up whole, sealed on your device before it leaves, and videos start playing straight away.
+
+Files spaces: https://satellite.im/docs/files/
+
+
+04 / RECORDING
+A track for each voice.
+
+Record a call to one file, every voice on a track of its own and named for them. Mute or edit one without the others. Everyone is asked first.
+
+Record a call: https://satellite.im/docs/record-call/
+
+
+========================================
+ALSO NEW THIS MONTH
+========================================
+
+MESSAGES BY RADIO (experimental)
+Plug in a Meshtastic LoRa board and Uplink reaches friends with no internet and no phone signal. It's slow, so it carries what nothing else can.
+Set up a board: https://satellite.im/docs/routes/#lora
+
+* Run a call from another device
+  In a call on your computer? Mute, deafen or leave from your phone, or move the call over.
+
+* Admins-only voice spaces
+  Keep a space's call to the circle's owner and admins. Everyone still sees it, with a lock by its name.
+
+* See who's typing
+  Above the message box in every chat with friends, every space and every thread.
+
+* Updates that fetch themselves
+  A new version comes down by itself. All that's left to press is Relaunch now.
+
+* Straight to your friends
+  On a computer, Uplink now connects straight to your own devices and your friends' when it can, and through the relay when it can't.
+
+* The shop, and Stardust
+  Name effects, picture decorations and profile effects, bought with Stardust. Everyone new starts with 1,000.
+
+
+========================================
+GET UPLINK
+========================================
+
+Free, on your Android phone and your Mac, PC or Linux computer. Or open it in a browser, with nothing to install.
+
+Download: https://satellite.im/#get
+Open in browser: https://satellite.im/app/
+
+Uplink is in alpha: it's released often and things still change. Join the alpha testers and tell us what breaks: https://satellite.im/docs/alpha/
+
+
+satellite.im: https://satellite.im/
+Docs and help: https://satellite.im/docs/
+Source on GitHub: https://github.com/Satellite-im/Uplink
+
+You're getting this because you asked to hear what's next for Uplink.
+Unsubscribe: {{UnsubscribeURL}}
+
+{{SenderInfo}}

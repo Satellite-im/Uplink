@@ -62,8 +62,9 @@ class VoiceSettings {
   /// The tallest picture sent: 2160 (4K), 1080, 720 or 480.
   final int video;
 
-  /// On Windows: whether Windows may lower every other sound on the computer during a call, as it does to talking
-  /// apps unless they say not to. Off unless switched on (Matt, 2026-11-21; lib/voice/ducking.dart).
+  /// Whether other sounds may be turned down in a call: on a Mac, other apps, by Apple's voice processing; on Windows,
+  /// Uplink's own sounds, as Windows turns down the rest by a setting only it can change (Sound › Communications). Off
+  /// unless switched on (Matt, 2026-11-21; lib/voice/ducking.dart).
   final bool duckOthers;
 
   static const kbpsChoices = [510, 256, 128, 64, 32];

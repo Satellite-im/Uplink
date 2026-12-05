@@ -205,7 +205,7 @@ class _MySubmissionsScreenState extends State<MySubmissionsScreen> {
       return [
         if (mine.blocked) ...[const MarketBlock(key: ValueKey('market-mine-blocked'), words: 'This account can\'t submit plugins.', icon: Lucide.ban), gap],
         PaneSection(children: [
-          SettingRow(key: const ValueKey('market-mine-none'), icon: const AppIcon(Lucide.send, size: 18), label: 'Nothing sent yet. Submit a plugin when you\'ve made one.', onPress: AppShell.maybeOf(context) == null ? null : () => AppShell.maybeOf(context)!.marketplace(section: 'submit')),
+          SettingRow(key: const ValueKey('market-mine-none'), icon: const AppIcon(Lucide.send, size: 18), label: 'Nothing sent yet. Submit a plugin when you\'ve made one.', onPress: AppShell.maybeOf(context) == null ? null : () => unawaited(AppShell.pushOver<void>(context, (_) => SubmitPluginScreen(api: widget.api, market: widget.market, hub: widget.hub)))),
         ]),
       ];
     }

@@ -51,7 +51,7 @@ bool FlutterWindow::OnCreate() {
   RegisterSpeech(flutter_controller_->engine()->messenger());
   // The interface sounds (sounds.cpp).
   RegisterSounds(flutter_controller_->engine()->messenger());
-  // Other sounds left as loud as they are in a call, unless chosen otherwise (ducking.cpp).
+  // The app's own sounds left as loud as they are in a call, unless chosen otherwise (ducking.cpp).
   RegisterDucking(flutter_controller_->engine()->messenger());
   // Windows' own default microphone and speaker, which a call's "System default" opens (default_devices.cpp).
   RegisterDefaultDevices(flutter_controller_->engine()->messenger());

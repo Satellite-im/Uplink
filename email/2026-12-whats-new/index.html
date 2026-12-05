@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>Uplink: private text, voice and video. In full quality.</title>
+<!--
+  Uplink's announcement email, December 2026: what Uplink is, then what is new in it.
+
+  Subject:    Uplink: private text, voice and video. In full quality.
+  Preheader:  Now with folder sync, blends, and a call recorder with a track for every voice.
+
+  The look is the site's (site/uplink.css): near-black, white type, Saira italic for headings, outlined "sticker"
+  cards. Built for email: tables, inline styles, no scripts. Where Saira can't load (Gmail, Outlook) the headings
+  fall back to Arial Black.
+
+  The pictures (img/, all drawn by draw.cjs beside this file; none is generated artwork):
+  - hero.jpg is the computer app's own conversations screen (test/shots), on the site's starfield.
+  - screen-*.jpg are folder sync and the blend as the site draws them, at a computer's width and a phone's
+    (the -m ones, shown in their place on a narrow screen).
+  - stk-, badge-, small- and tile- are the app's own icons (lib/art/lucide*.dart), as stickers leaning like the logo.
+
+  Before sending:
+  - Upload the pictures and put their full addresses in place of every src="img/…".
+  - {{UnsubscribeURL}} and {{SenderInfo}} are EmailOctopus's merge tags.
+-->
+<!--[if mso]>
+<xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>
+<style>h1, h2, h3, p, a, td { font-family: Arial, sans-serif !important; }</style>
+<![endif]-->
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@1,800;1,900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; background: #040406; }
+  body { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+  table { border-spacing: 0; mso-table-lspace: 0; mso-table-rspace: 0; }
+  td { padding: 0; }
+  img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+  a { text-decoration: none; }
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+
+  /* The site's outlined second half of a heading, where the mail app can draw it; grey elsewhere. */
+  @supports (-webkit-text-stroke: 1px #fff) {
+    .em { color: transparent !important; -webkit-text-stroke: 1.2px #ffffff; }
+  }
+  /* The site's forward lean on buttons, where the mail app can draw it. */
+  .btn { transform: skewX(-10deg); }
+  .btn a { transform: skewX(10deg); }
+
+  @media only screen and (max-width: 620px) {
+    .gutter { padding-left: 12px !important; padding-right: 12px !important; }
+    .pad { padding-left: 20px !important; padding-right: 20px !important; }
+    .h1 { font-size: 33px !important; }
+    .h2 { font-size: 25px !important; }
+    .lede { font-size: 16px !important; }
+    .col { display: block !important; width: auto !important; }
+    .gap { display: block !important; width: 100% !important; height: 16px !important; line-height: 16px !important; font-size: 0 !important; }
+    .step { display: block !important; width: auto !important; padding: 9px 0 0 !important; }
+    .item { display: block !important; width: auto !important; padding: 0 0 22px !important; }
+    .item-last { padding-bottom: 0 !important; }
+    .btn-col { display: block !important; width: 100% !important; padding: 0 0 12px !important; }
+    .btn-mid table { margin: 0 auto !important; }
+    .idx { font-size: 9px !important; letter-spacing: .06em !important; }
+    .br-d { display: none !important; }
+    /* A screen drawn for a phone takes the place of the one drawn for a computer. */
+    .d-only { display: none !important; }
+    .m-only { display: block !important; max-height: none !important; height: auto !important; }
+  }
+</style>
+</head>
+<body style="margin:0; padding:0; background:#040406;">
+
+<!-- Preheader: the line a mail app shows beside the subject. -->
+<div style="display:none; max-height:0; max-width:0; overflow:hidden; opacity:0; color:transparent; font-size:1px; line-height:1px; mso-hide:all;">
+  Now with folder sync, blends, and a call recorder with a track for every voice.
+  &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#040406" style="background:#040406;">
+<tr><td align="center" style="padding:0 0 44px;">
+
+<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; margin:0 auto;">
+
+  <!-- ============ Bar: the logo, and when ============ -->
+  <tr><td class="gutter" style="padding:26px 16px 14px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td align="left" valign="middle">
+        <a href="https://satellite.im/" style="text-decoration:none;">
+          <img src="img/logo.png" width="84" height="64" alt="Uplink" style="display:block; width:84px; height:auto; border:0;">
+        </a>
+      </td>
+      <td align="right" valign="middle" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#8a8a8f;">
+        December 2026
+      </td>
+    </tr></table>
+  </td></tr>
+
+  <!-- ============ Hero: the site's own ============ -->
+  <tr><td class="gutter pad" style="padding:22px 28px 30px;">
+    <p style="margin:0 0 14px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#f4c869;">Private by design</p>
+    <h1 class="h1" style="margin:0 0 18px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:44px; line-height:.98; letter-spacing:-.01em; text-transform:uppercase; color:#ffffff;">
+      Private text, voice and video. <span class="em" style="color:#b4b4b9;">In full quality.</span>
+    </h1>
+    <p class="lede" style="margin:0 0 26px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:18px; line-height:1.6; color:#c6c6cb;">
+      Chats and calls with friends are sealed on your device before they leave it, so our server passes them along and can&rsquo;t read them. Voice at up to 510&nbsp;kb/s stereo, video up to 4K, and files sent whole, tens of gigabytes at a time. On your phone and your computer.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="btn-col" valign="top" style="padding:0 12px 0 0;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+              <td class="btn" bgcolor="#ffffff" style="background:#ffffff; border:1px solid #ffffff; border-radius:5px;">
+                <a href="https://satellite.im/#get" style="display:inline-block; padding:13px 26px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:16px; line-height:20px; letter-spacing:.03em; text-transform:uppercase; color:#040406; text-decoration:none;">Get Uplink</a>
+              </td>
+            </tr></table>
+      </td>
+      <td class="btn-col" valign="top">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+              <td class="btn" style="border:1px solid #55555c; border-radius:5px;">
+                <a href="https://satellite.im/app/" style="display:inline-block; padding:13px 26px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:16px; line-height:20px; letter-spacing:.03em; text-transform:uppercase; color:#ffffff; text-decoration:none;">Open in browser</a>
+              </td>
+            </tr></table>
+      </td>
+    </tr></table>
+    <p style="margin:22px 0 0; font-size:0; line-height:0;">
+      <span style="display:inline-block; margin:0 8px 8px 0; padding:7px 12px 7px 10px; border:1px solid #2a2a31; border-radius:4px; background:#0d0d12; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:18px; font-weight:600; color:#ffffff; white-space:nowrap;"><img src="img/small-lock.png" width="16" height="16" alt="" style="display:inline-block; vertical-align:-3px; margin-right:7px; border:0;">End-to-end encrypted</span><span style="display:inline-block; margin:0 8px 8px 0; padding:7px 12px 7px 10px; border:1px solid #2a2a31; border-radius:4px; background:#0d0d12; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:18px; font-weight:600; color:#ffffff; white-space:nowrap;"><img src="img/small-user-x.png" width="16" height="16" alt="" style="display:inline-block; vertical-align:-3px; margin-right:7px; border:0;">No account needed</span><span style="display:inline-block; margin:0 8px 8px 0; padding:7px 12px 7px 10px; border:1px solid #2a2a31; border-radius:4px; background:#0d0d12; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:18px; font-weight:600; color:#ffffff; white-space:nowrap;"><img src="img/small-code.png" width="16" height="16" alt="" style="display:inline-block; vertical-align:-3px; margin-right:7px; border:0;">Open source</span>
+    </p>
+  </td></tr>
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <a href="https://satellite.im/" style="text-decoration:none;">
+      <img class="d-only" src="img/hero.jpg" width="568" alt="Uplink on a computer: the list of conversations on the left, and a chat with Maya Chen open beside it." style="display:block; width:100%; max-width:568px; height:auto; border:0; border-radius:14px;">
+      <!--[if !mso]><!--><img class="m-only" src="img/hero-m.jpg" width="366" alt="Uplink on a computer: the list of conversations, and a chat with Maya Chen open beside it." style="display:none; width:100%; max-height:0; overflow:hidden; mso-hide:all; border:0; border-radius:14px;"><!--<![endif]-->
+    </a>
+  </td></tr>
+
+  <!-- ============ What Uplink is, in four ============ -->
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0d0d12" style="background:#0d0d12; border:1px solid #2a2a31; border-radius:14px; border-collapse:separate;">
+      <tr><td class="pad" style="padding:28px 28px 4px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="item" width="50%" valign="top" style="padding:0 14px 24px 0;">
+              <img src="img/badge-audio-lines.png" width="52" height="46" alt="" style="display:block; border:0; margin:0 0 12px -4px;">
+              <p style="margin:0 0 6px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:17px; line-height:1.1; text-transform:uppercase; color:#ffffff;">Studio sound, on every call.</p>
+              <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">Stereo voice at up to 510&nbsp;kb/s and video up to 4K, with the noise kept out and your voice left in.</p>
+            </td>
+            <td class="item" width="50%" valign="top" style="padding:0 0 24px 14px;">
+              <img src="img/badge-message-circle.png" width="52" height="46" alt="" style="display:block; border:0; margin:0 0 12px -4px;">
+              <p style="margin:0 0 6px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:17px; line-height:1.1; text-transform:uppercase; color:#ffffff;">Every chat app, beside your texts.</p>
+              <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">WhatsApp, Telegram, Signal, Discord and the rest join your texts in one list, each marked with its app.</p>
+            </td>
+          </tr>
+          <tr>
+            <td class="item" width="50%" valign="top" style="padding:0 14px 24px 0;">
+              <img src="img/badge-laptop.png" width="52" height="46" alt="" style="display:block; border:0; margin:0 0 12px -4px;">
+              <p style="margin:0 0 6px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:17px; line-height:1.1; text-transform:uppercase; color:#ffffff;">Everything on the big screen.</p>
+              <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">Uplink for Mac, Windows and Linux shows every conversation, sends texts through your phone, and joins calls itself.</p>
+            </td>
+            <td class="item" width="50%" valign="top" style="padding:0 0 24px 14px;">
+              <img src="img/badge-shield-check.png" width="52" height="46" alt="" style="display:block; border:0; margin:0 0 12px -4px;">
+              <p style="margin:0 0 6px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:17px; line-height:1.1; text-transform:uppercase; color:#ffffff;">Nothing goes where it shouldn&rsquo;t.</p>
+              <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">No account to make. What travels between friends is sealed on your device first, so our server can&rsquo;t read it.</p>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- ============ New in Uplink ============ -->
+  <tr><td class="gutter pad" style="padding:30px 28px 26px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="40" height="3" bgcolor="#f4c869" style="width:40px; height:3px; line-height:3px; font-size:0; background:#f4c869;">&nbsp;</td></tr></table>
+    <div style="height:18px; line-height:18px; font-size:0;">&nbsp;</div>
+    <p style="margin:0 0 10px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#f4c869;">New in Uplink</p>
+    <h2 class="h2" style="margin:0 0 12px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:30px; line-height:1.02; letter-spacing:-.01em; text-transform:uppercase; color:#ffffff;">Folders that sync.<br><span class="em" style="color:#b4b4b9;">Circles that blend.</span></h2>
+    <p style="margin:0 0 26px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:16px; line-height:1.6; color:#c6c6cb;">Four big additions, and a handful of smaller ones.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="25%" align="center" valign="top" style="padding:0 2px;">
+          <a href="https://satellite.im/docs/files/#sync-a-folder" style="text-decoration:none;"><img src="img/stk-sync.png" width="68" height="60" alt="" style="display:block; margin:0 auto 8px; border:0;"></a>
+          <p class="idx" style="margin:0; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:10.5px; line-height:14px; letter-spacing:.1em; text-transform:uppercase; color:#c6c6cb;">Folder sync</p>
+        </td>
+        <td width="25%" align="center" valign="top" style="padding:0 2px;">
+          <a href="https://satellite.im/#blends" style="text-decoration:none;"><img src="img/stk-blend.png" width="68" height="60" alt="" style="display:block; margin:0 auto 8px; border:0;"></a>
+          <p class="idx" style="margin:0; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:10.5px; line-height:14px; letter-spacing:.1em; text-transform:uppercase; color:#c6c6cb;">Blends</p>
+        </td>
+        <td width="25%" align="center" valign="top" style="padding:0 2px;">
+          <a href="https://satellite.im/docs/files/" style="text-decoration:none;"><img src="img/stk-files.png" width="68" height="60" alt="" style="display:block; margin:0 auto 8px; border:0;"></a>
+          <p class="idx" style="margin:0; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:10.5px; line-height:14px; letter-spacing:.1em; text-transform:uppercase; color:#c6c6cb;">Shared files</p>
+        </td>
+        <td width="25%" align="center" valign="top" style="padding:0 2px;">
+          <a href="https://satellite.im/docs/record-call/" style="text-decoration:none;"><img src="img/stk-rec.png" width="68" height="60" alt="" style="display:block; margin:0 auto 8px; border:0;"></a>
+          <p class="idx" style="margin:0; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:10.5px; line-height:14px; letter-spacing:.1em; text-transform:uppercase; color:#c6c6cb;">Recording</p>
+        </td>
+    </tr></table>
+  </td></tr>
+
+  <!-- ============ 01 Folder sync ============ -->
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0d0d12" style="background:#0d0d12; border:1px solid #2a2a31; border-radius:14px; border-collapse:separate;">
+      <tr><td style="padding:16px 16px 0;">
+        <a href="https://satellite.im/docs/files/#sync-a-folder" style="text-decoration:none;">
+          <img class="d-only" src="img/screen-sync.jpg" width="534" alt="Folder sync in Uplink: the folder Documents, Trip on a computer beside My files, the same three files in both, marked In step." style="display:block; width:100%; max-width:534px; height:auto; border:0; border-radius:10px;">
+          <!--[if !mso]><!--><img class="m-only" src="img/screen-sync-m.jpg" width="334" alt="Folder sync in Uplink: the folder Documents, Trip on a computer beside My files, the same three files in both, marked In step." style="display:none; width:100%; max-height:0; overflow:hidden; mso-hide:all; border:0; border-radius:10px;"><!--<![endif]-->
+        </a>
+      </td></tr>
+      <tr><td class="pad" style="padding:22px 28px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr>
+          <td valign="middle" style="padding-right:12px;"><img src="img/stk-sync.png" width="48" height="42" alt="" style="display:block; border:0;"></td>
+          <td valign="middle"><p style="margin:0 0 0px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#f4c869;">01 &nbsp;/&nbsp; Folder sync</p></td>
+        </tr></table>
+        <h2 class="h2" style="margin:0 0 14px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:30px; line-height:1.02; letter-spacing:-.01em; text-transform:uppercase; color:#ffffff;">A folder on your computer,<br><span class="em" style="color:#b4b4b9;">in step everywhere.</span></h2>
+        <p style="margin:0 0 20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:16px; line-height:1.6; color:#c6c6cb;">Pick a folder on your Mac, PC or Linux machine and Uplink keeps it in step with My files, or with a circle&rsquo;s shared folder. What you add or change there goes up, and what&rsquo;s added anywhere else comes down. If a file changed on both sides, both are kept.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #2a2a31;"><tr>
+          <td class="step" width="33%" valign="top" style="padding:12px 10px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.4; color:#e9e9ec;"><span style="color:#f4c869; font-weight:700;">1</span>&nbsp; Choose a folder</td>
+          <td class="step" width="33%" valign="top" style="padding:12px 10px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.4; color:#e9e9ec;"><span style="color:#f4c869; font-weight:700;">2</span>&nbsp; New files go up</td>
+          <td class="step" width="34%" valign="top" style="padding:12px 0px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.4; color:#e9e9ec;"><span style="color:#f4c869; font-weight:700;">3</span>&nbsp; Changes come down</td>
+        </tr></table>
+        <p style="margin:22px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.4;"><a href="https://satellite.im/docs/files/#sync-a-folder" style="color:#ffffff; font-weight:700; text-decoration:underline; text-decoration-color:#f4c869; text-underline-offset:4px;">How folder sync works</a><span style="color:#f4c869;">&nbsp;&rarr;</span></p>
+      </td></tr>
+    </table>
+  </td></tr>
+
+
+  <!-- ============ 02 Blends ============ -->
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0d0d12" style="background:#0d0d12; border:1px solid #2a2a31; border-radius:14px; border-collapse:separate;">
+      <tr><td style="padding:16px 16px 0;">
+        <a href="https://satellite.im/#blends" style="text-decoration:none;">
+          <img class="d-only" src="img/screen-blend.jpg" width="534" alt="A blend in Uplink: three circles, Night Owls, Synth Club and Pixel Guild, drawn together as red, green and blue light, and the chat they share, each message tagged with its circle." style="display:block; width:100%; max-width:534px; height:auto; border:0; border-radius:8px;">
+          <!--[if !mso]><!--><img class="m-only" src="img/screen-blend-m.jpg" width="334" alt="A blend in Uplink: three circles, Night Owls, Synth Club and Pixel Guild, drawn together as red, green and blue light, and the chat they share, each message tagged with its circle." style="display:none; width:100%; max-height:0; overflow:hidden; mso-hide:all; border:0; border-radius:8px;"><!--<![endif]-->
+        </a>
+      </td></tr>
+      <tr><td class="pad" style="padding:22px 28px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr>
+          <td valign="middle" style="padding-right:12px;"><img src="img/stk-blend.png" width="48" height="42" alt="" style="display:block; border:0;"></td>
+          <td valign="middle"><p style="margin:0 0 0px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#f4c869;">02 &nbsp;/&nbsp; Blends</p></td>
+        </tr></table>
+        <h2 class="h2" style="margin:0 0 14px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:30px; line-height:1.02; letter-spacing:-.01em; text-transform:uppercase; color:#ffffff;">Several circles,<br><span class="em" style="color:#b4b4b9;">one room.</span></h2>
+        <p style="margin:0 0 20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:16px; line-height:1.6; color:#c6c6cb;">Open any space to blend and invite other circles with a code, up to eight in all. Everyone shares one chat and one call, each message tagged with the circle it came from. Each circle keeps the rest of its spaces to itself, and the blend is sealed under a key of its own.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #2a2a31;"><tr>
+          <td class="step" width="33%" valign="top" style="padding:12px 10px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.4; color:#e9e9ec;"><span style="color:#f4c869; font-weight:700;">1</span>&nbsp; Open a space to blend</td>
+          <td class="step" width="33%" valign="top" style="padding:12px 10px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.4; color:#e9e9ec;"><span style="color:#f4c869; font-weight:700;">2</span>&nbsp; Invite circles with a code</td>
+          <td class="step" width="34%" valign="top" style="padding:12px 0px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.4; color:#e9e9ec;"><span style="color:#f4c869; font-weight:700;">3</span>&nbsp; One chat, one call</td>
+        </tr></table>
+        <p style="margin:22px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.4;"><a href="https://satellite.im/#blends" style="color:#ffffff; font-weight:700; text-decoration:underline; text-decoration-color:#f4c869; text-underline-offset:4px;">See a blend come together</a><span style="color:#f4c869;">&nbsp;&rarr;</span></p>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- ============ 03 Shared files  |  04 Multi-track recording ============ -->
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr>
+      <td class="col" width="276" valign="top" bgcolor="#0d0d12" style="width:276px; background:#0d0d12; border:1px solid #2a2a31; border-radius:14px;">
+        <a href="https://satellite.im/docs/files/" style="text-decoration:none;">
+          <img src="img/tile-files.jpg" width="274" alt="" style="display:block; width:100%; height:auto; border:0; border-radius:13px 13px 0 0;">
+        </a>
+        <div style="padding:20px 20px 22px;">
+          <p style="margin:0 0 8px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#f4c869;">03 &nbsp;/&nbsp; Shared files</p>
+          <h3 style="margin:0 0 10px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:21px; line-height:1.05; text-transform:uppercase; color:#ffffff;">Tens of gigabytes, sent whole.</h3>
+          <p style="margin:0 0 14px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.55; color:#c6c6cb;">Every circle gets a shared folder. A file goes up whole, sealed on your device before it leaves, and videos start playing straight away.</p>
+          <p style="margin:0px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.4;"><a href="https://satellite.im/docs/files/" style="color:#ffffff; font-weight:700; text-decoration:underline; text-decoration-color:#f4c869; text-underline-offset:4px;">Files spaces</a><span style="color:#f4c869;">&nbsp;&rarr;</span></p>
+        </div>
+      </td>
+      <td class="gap" width="16" style="width:16px; font-size:0; line-height:0;">&nbsp;</td>
+      <td class="col" width="276" valign="top" bgcolor="#0d0d12" style="width:276px; background:#0d0d12; border:1px solid #2a2a31; border-radius:14px;">
+        <a href="https://satellite.im/docs/record-call/" style="text-decoration:none;">
+          <img src="img/tile-rec.jpg" width="274" alt="" style="display:block; width:100%; height:auto; border:0; border-radius:13px 13px 0 0;">
+        </a>
+        <div style="padding:20px 20px 22px;">
+          <p style="margin:0 0 8px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#f4c869;">04 &nbsp;/&nbsp; Recording</p>
+          <h3 style="margin:0 0 10px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:21px; line-height:1.05; text-transform:uppercase; color:#ffffff;">A track for each voice.</h3>
+          <p style="margin:0 0 14px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.55; color:#c6c6cb;">Record a call to one file, every voice on a track of its own and named for them. Mute or edit one without the others. Everyone is asked first.</p>
+          <p style="margin:0px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.4;"><a href="https://satellite.im/docs/record-call/" style="color:#ffffff; font-weight:700; text-decoration:underline; text-decoration-color:#f4c869; text-underline-offset:4px;">Record a call</a><span style="color:#f4c869;">&nbsp;&rarr;</span></p>
+        </div>
+      </td>
+    </tr></table>
+  </td></tr>
+
+  <!-- ============ Also new ============ -->
+  <tr><td class="gutter pad" style="padding:26px 28px 18px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="40" height="3" bgcolor="#f4c869" style="width:40px; height:3px; line-height:3px; font-size:0; background:#f4c869;">&nbsp;</td></tr></table>
+    <div style="height:16px; line-height:16px; font-size:0;">&nbsp;</div>
+    <h2 class="h2" style="margin:0 0 0px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:30px; line-height:1.02; letter-spacing:-.01em; text-transform:uppercase; color:#ffffff;">Also new <span class="em" style="color:#b4b4b9;">this month.</span></h2>
+  </td></tr>
+
+  <!-- LoRa radio: one card, its picture beside its words -->
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0d0d12" style="background:#0d0d12; border:1px solid #2a2a31; border-radius:14px; border-collapse:separate;">
+      <tr><td style="padding:20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td class="col" width="250" valign="middle" style="width:250px;">
+            <a href="https://satellite.im/docs/routes/#lora" style="text-decoration:none;">
+              <img src="img/tile-radio.jpg" width="250" alt="" style="display:block; width:100%; height:auto; border:0; border-radius:10px;">
+            </a>
+          </td>
+          <td class="gap" width="24" style="width:24px; font-size:0; line-height:0;">&nbsp;</td>
+          <td class="col" valign="middle">
+            <p style="margin:0 0 8px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; line-height:16px; letter-spacing:.14em; text-transform:uppercase; color:#f4c869;">Experimental</p>
+            <h3 style="margin:0 0 10px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:21px; line-height:1.05; text-transform:uppercase; color:#ffffff;">Messages by radio.</h3>
+            <p style="margin:0 0 14px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.55; color:#c6c6cb;">Plug in a Meshtastic LoRa board and Uplink reaches friends with no internet and no phone signal. It&rsquo;s slow, so it carries what nothing else can.</p>
+            <p style="margin:0px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.4;"><a href="https://satellite.im/docs/routes/#lora" style="color:#ffffff; font-weight:700; text-decoration:underline; text-decoration-color:#f4c869; text-underline-offset:4px;">Set up a board</a><span style="color:#f4c869;">&nbsp;&rarr;</span></p>
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- The smaller ones -->
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0d0d12" style="background:#0d0d12; border:1px solid #2a2a31; border-radius:14px; border-collapse:separate;">
+      <tr><td class="pad" style="padding:26px 28px 6px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="item" width="50%" valign="top" style="padding:0 14px 22px 0;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td width="34" valign="top" style="width:34px; padding-top:1px;"><img src="img/small-smartphone.png" width="22" height="22" alt="" style="display:block; border:0;"></td>
+                <td valign="top">
+                  <p style="margin:0 0 5px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.35; font-weight:700; color:#ffffff;">Run a call from another device</p>
+                  <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">In a call on your computer? Mute, deafen or leave from your phone, or move the call over.</p>
+                </td>
+              </tr></table>
+            </td>
+            <td class="item" width="50%" valign="top" style="padding:0 0 22px 14px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td width="34" valign="top" style="width:34px; padding-top:1px;"><img src="img/small-lock.png" width="22" height="22" alt="" style="display:block; border:0;"></td>
+                <td valign="top">
+                  <p style="margin:0 0 5px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.35; font-weight:700; color:#ffffff;">Admins-only voice spaces</p>
+                  <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">Keep a space&rsquo;s call to the circle&rsquo;s owner and admins. Everyone still sees it, with a lock by its name.</p>
+                </td>
+              </tr></table>
+            </td>
+          </tr>
+          <tr>
+            <td class="item" width="50%" valign="top" style="padding:0 14px 22px 0;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td width="34" valign="top" style="width:34px; padding-top:1px;"><img src="img/small-ellipsis.png" width="22" height="22" alt="" style="display:block; border:0;"></td>
+                <td valign="top">
+                  <p style="margin:0 0 5px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.35; font-weight:700; color:#ffffff;">See who&rsquo;s typing</p>
+                  <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">Above the message box in every chat with friends, every space and every thread.</p>
+                </td>
+              </tr></table>
+            </td>
+            <td class="item" width="50%" valign="top" style="padding:0 0 22px 14px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td width="34" valign="top" style="width:34px; padding-top:1px;"><img src="img/small-download.png" width="22" height="22" alt="" style="display:block; border:0;"></td>
+                <td valign="top">
+                  <p style="margin:0 0 5px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.35; font-weight:700; color:#ffffff;">Updates that fetch themselves</p>
+                  <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">A new version comes down by itself. All that&rsquo;s left to press is Relaunch now.</p>
+                </td>
+              </tr></table>
+            </td>
+          </tr>
+          <tr>
+            <td class="item" width="50%" valign="top" style="padding:0 14px 22px 0;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td width="34" valign="top" style="width:34px; padding-top:1px;"><img src="img/small-network.png" width="22" height="22" alt="" style="display:block; border:0;"></td>
+                <td valign="top">
+                  <p style="margin:0 0 5px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.35; font-weight:700; color:#ffffff;">Straight to your friends</p>
+                  <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">On a computer, Uplink now connects straight to your own devices and your friends&rsquo; when it can, and through the relay when it can&rsquo;t.</p>
+                </td>
+              </tr></table>
+            </td>
+            <td class="item item-last" width="50%" valign="top" style="padding:0 0 22px 14px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td width="34" valign="top" style="width:34px; padding-top:1px;"><img src="img/small-sparkles.png" width="22" height="22" alt="" style="display:block; border:0;"></td>
+                <td valign="top">
+                  <p style="margin:0 0 5px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:15px; line-height:1.35; font-weight:700; color:#ffffff;">The shop, and Stardust</p>
+                  <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.55; color:#a9a9af;">Name effects, picture decorations and profile effects, bought with Stardust. Everyone new starts with 1,000.</p>
+                </td>
+              </tr></table>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- ============ Get Uplink ============ -->
+  <tr><td class="gutter" style="padding:0 16px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0d0d12" style="background:#0d0d12; border:1px solid #2a2a31; border-radius:14px; border-collapse:separate;">
+      <tr><td class="pad" align="center" style="padding:34px 28px 32px; text-align:center;">
+        <a href="https://satellite.im/" style="text-decoration:none;"><img src="img/logo.png" width="104" height="80" alt="Uplink" style="display:block; margin:0 auto 20px; width:104px; height:auto; border:0;"></a>
+        <h2 class="h2" style="margin:0 0 12px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:30px; line-height:1.02; letter-spacing:-.01em; text-transform:uppercase; color:#ffffff;">Get Uplink.</h2>
+        <p style="margin:0 0 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:16px; line-height:1.6; color:#c6c6cb;">Free, on your Android phone and your Mac, PC or Linux computer.<br class="br-d"> Or open it in a browser, with nothing to install.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;"><tr>
+          <td class="btn-col btn-mid" valign="top" style="padding:0 6px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+              <td class="btn" bgcolor="#ffffff" style="background:#ffffff; border:1px solid #ffffff; border-radius:5px;">
+                <a href="https://satellite.im/#get" style="display:inline-block; padding:13px 26px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:16px; line-height:20px; letter-spacing:.03em; text-transform:uppercase; color:#040406; text-decoration:none;">Download</a>
+              </td>
+            </tr></table>
+          </td>
+          <td class="btn-col btn-mid" valign="top" style="padding:0 6px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+              <td class="btn" style="border:1px solid #55555c; border-radius:5px;">
+                <a href="https://satellite.im/app/" style="display:inline-block; padding:13px 26px; font-family:'Saira', 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style:italic; font-weight:900; font-size:16px; line-height:20px; letter-spacing:.03em; text-transform:uppercase; color:#ffffff; text-decoration:none;">Open in browser</a>
+              </td>
+            </tr></table>
+          </td>
+        </tr></table>
+        <p style="margin:24px 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.6; color:#8a8a8f;">
+          Uplink is in alpha: it&rsquo;s released often and things still change.<br class="br-d">
+          <a href="https://satellite.im/docs/alpha/" style="color:#c6c6cb; text-decoration:underline;">Join the alpha testers</a> and tell us what breaks.
+        </p>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- ============ Foot ============ -->
+  <tr><td class="gutter pad" align="center" style="padding:22px 28px 0; text-align:center;">
+    <p style="margin:0 0 12px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; line-height:1.6; color:#8a8a8f;">
+      <a href="https://satellite.im/" style="color:#c6c6cb; text-decoration:underline;">satellite.im</a>
+      &nbsp;&middot;&nbsp;
+      <a href="https://satellite.im/docs/" style="color:#c6c6cb; text-decoration:underline;">Docs and help</a>
+      &nbsp;&middot;&nbsp;
+      <a href="https://github.com/Satellite-im/Uplink" style="color:#c6c6cb; text-decoration:underline;">Source on GitHub</a>
+    </p>
+    <p style="margin:0 0 6px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; line-height:1.6; color:#6f6f75;">
+      You&rsquo;re getting this because you asked to hear what&rsquo;s next for Uplink.
+      <a href="{{UnsubscribeURL}}" style="color:#8a8a8f; text-decoration:underline;">Unsubscribe</a>
+    </p>
+    <p style="margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; line-height:1.6; color:#6f6f75;">
+      {{SenderInfo}}
+    </p>
+  </td></tr>
+
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+
+</td></tr>
+</table>
+</body>
+</html>

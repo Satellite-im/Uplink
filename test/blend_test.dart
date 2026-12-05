@@ -68,7 +68,7 @@ void main() {
       final owner = NetKeys.generate();
       final seed = NetCrypto.hex(NetCrypto.randomBytes(32)), secret = NetCrypto.hex(NetCrypto.randomBytes(32));
       final inv = BlendInvite(seed: seed, secret: secret, hostOwner: NetCrypto.hex(owner.public), hostName: 'Night Owls', hostHue: 'purple', name: 'Lounge', kind: SpaceKind.text);
-      expect(inv.link, startsWith('https://gogho.st/join/#b.'));
+      expect(inv.link, startsWith('https://satellite.im/join/#b.'));
       for (final text in [inv.link, inv.link.substring(inv.link.indexOf('#') + 1), '  ${inv.link}\n']) {
         final back = BlendInvite.parse(text)!;
         expect([back.seed, back.secret, back.hostOwner, back.hostName, back.hostHue, back.name, back.kind], [seed, secret, NetCrypto.hex(owner.public), 'Night Owls', 'purple', 'Lounge', SpaceKind.text]);

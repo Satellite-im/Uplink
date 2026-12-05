@@ -32,7 +32,7 @@ class FilesError implements Exception {
 class FilesApi {
   FilesApi({required this.base, required this.space, required this.token, required this.signer, FilesHttp? http}) : _http = http ?? defaultFilesHttp();
 
-  /// Where the files are served: `https://gogho.st/files` for the relay at `wss://gogho.st/hub`.
+  /// Where the files are served: `https://satellite.im/files` for the relay at `wss://satellite.im/hub`.
   final Uri base;
 
   /// The relay's name for the space's files, and its token (both from the seed: FileSeal.filesRoom / filesToken).

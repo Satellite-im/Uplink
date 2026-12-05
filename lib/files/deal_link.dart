@@ -1,7 +1,7 @@
 /// A deal room's links (Matt, 2026-12-03: "a private deal room"): files of a Files space shared as a link anyone can
-/// open in a browser (gogho.st/d/), which can run out or be turned off, with a list of who opened what.
+/// open in a browser (satellite.im/d/), which can run out or be turned off, with a list of who opened what.
 ///
-/// - **The link** is `https://gogho.st/d/#<id>.<key>` (with `@<host>` for a relay other than gogho.st's). `<key>`, 32
+/// - **The link** is `https://satellite.im/d/#<id>.<key>` (with `@<host>` for a relay other than satellite.im's). `<key>`, 32
 ///   random bytes in base64url, is after the `#`, which a browser never sends: the relay (relay/lib/shares.dart) keeps
 ///   what the link names and when it runs out, and can open none of it.
 /// - **What it says** ([DealManifest]) is sealed with that key: a title, who shared it, whether a viewer is asked who
@@ -29,6 +29,7 @@ import '../net/hub_carrier.dart' show NetSigner;
 import 'files_api.dart' show FilesError;
 import 'files_http.dart';
 import 'files_model.dart';
+import '../site.dart';
 
 /// What every seal of a link is bound to: its description, and each view.
 final _manifestAad = Uint8List.fromList(utf8.encode('uplink-share v1'));
@@ -143,7 +144,7 @@ class DealLink {
   final String id;
   final Uint8List key;
 
-  /// The relay's host where it isn't gogho.st's ('' for gogho.st).
+  /// The relay's host where it isn't satellite.im's ('' for satellite.im).
   final String host;
   final DateTime created;
   final DateTime? expires, last;
@@ -157,22 +158,22 @@ class DealLink {
 
   bool get open => gone == null;
 
-  /// The link to send: the viewer on gogho.st, the link's id and key after the `#`.
+  /// The link to send: the viewer on satellite.im, the link's id and key after the `#`.
   String get url => dealUrl(id, key, host);
 }
 
-/// The link for [id] and [key] on the relay at [host] ('' for gogho.st's).
-String dealUrl(String id, List<int> key, String host) => 'https://gogho.st/d/#$id.${base64Url.encode(key).replaceAll('=', '')}${host.isEmpty ? '' : '@$host'}';
+/// The link for [id] and [key] on the relay at [host] ('' for satellite.im's).
+String dealUrl(String id, List<int> key, String host) => '$siteUrl/d/#$id.${base64Url.encode(key).replaceAll('=', '')}${host.isEmpty ? '' : '@$host'}';
 
-/// The relay's links routes for [filesBase] (`https://gogho.st/files` → `https://gogho.st/share`).
+/// The relay's links routes for [filesBase] (`https://satellite.im/files` → `https://satellite.im/share`).
 Uri dealBase(Uri filesBase) {
   final segments = [...filesBase.pathSegments.where((s) => s.isNotEmpty)];
   if (segments.isNotEmpty && segments.last == 'files') segments.removeLast();
   return filesBase.replace(pathSegments: [...segments, 'share']);
 }
 
-/// The relay's host as a link names it: '' for gogho.st's own (and its old name).
-String dealHost(Uri base) => base.host == 'gogho.st' || base.host == 'ghost-sms.com' ? '' : '${base.host}${base.hasPort && base.port != 443 ? ':${base.port}' : ''}';
+/// The relay's host as a link names it: '' for satellite.im's own (and its old name).
+String dealHost(Uri base) => isSiteHost(base.host) ? '' : '${base.host}${base.hasPort && base.port != 443 ? ':${base.port}' : ''}';
 
 /// Where this device keeps its links' keys: the install's vault (the Keychain, Android's), as one line of JSON.
 abstract interface class DealKeyVault {

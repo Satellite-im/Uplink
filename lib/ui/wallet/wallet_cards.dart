@@ -401,7 +401,7 @@ class WalletAskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = friend.name;
     final title = mine ? 'You asked $name for a wallet address' : '$name asked for your wallet address';
-    final under = mine ? 'When $name shares one, you can send.' : (on ? 'So $name can send you coins. Press to share yours.' : 'So $name can send you coins. Add the Wallet plugin in the Marketplace to answer.');
+    final under = mine ? 'When $name shares one, you can send.' : (on ? 'So $name can send you coins. Press to share yours.' : 'So $name can send you coins. Add the Wallet plugin in Settings › Plugins to answer.');
     final draw = line;
     if (draw != null) return draw('$title. $under');
     return _CardBox(
@@ -438,7 +438,7 @@ class WalletRequestCard extends StatelessWidget {
         ? (mine ? 'Paid. $name\'s payment is in the chat below.' : 'Paid. Your payment is in the chat below.')
         : (mine
             ? 'To your address on ${card.asset.chain.name}. Not paid yet.'
-            : (on ? 'To ${shortAddress(card.to)} on ${card.asset.chain.name}. Press to pay: your wallet asks you first.' : 'Add the Wallet plugin in the Marketplace to pay it.'));
+            : (on ? 'To ${shortAddress(card.to)} on ${card.asset.chain.name}. Press to pay: your wallet asks you first.' : 'Add the Wallet plugin in Settings › Plugins to pay it.'));
     final draw = line;
     if (draw != null) return draw('$title. ${card.note.isEmpty ? '' : '${card.note}. '}$under');
     return _CardBox(

@@ -29,7 +29,7 @@ void main() {
     expect(VoiceSettings.of(app).noise, NoiseMode.deepfilter);
   });
 
-  test('Windows is told to leave other sounds alone in calls unless the person switches the lowering on', () {
+  test('other sounds are left alone in calls (a PC\'s own, as Windows lowers other apps by its own setting) unless the person switches the lowering on', () {
     final app = AppState();
     expect(VoiceSettings.of(app).duckOthers, isFalse);
     app.setFlag('voice_duck_others', true);

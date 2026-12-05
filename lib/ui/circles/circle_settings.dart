@@ -598,14 +598,14 @@ class _SectionBody extends StatelessWidget {
       PaneSection(
         title: 'Invite word',
         description: Text(word == null
-            ? 'A short link to the circle, like gogho.st/c/bookclub, in place of the long one. Anyone who knows the word can join.'
-            : 'Anyone who opens gogho.st/c/$word, or types $word into Join a circle, can join.'),
+            ? 'A short link to the circle, like satellite.im/c/bookclub, in place of the long one. Anyone who knows the word can join.'
+            : 'Anyone who opens satellite.im/c/$word, or types $word into Join a circle, can join.'),
         children: [
           if (word != null)
             SettingRow(
               key: const ValueKey('circle-word-copy'),
               icon: AppIcon(Lucide.link, size: 18),
-              label: 'gogho.st/c/$word',
+              label: 'satellite.im/c/$word',
               value: const Tr('Copy'),
               onPress: () {
                 Clipboard.setData(ClipboardData(text: inviteWordLink(word)));
@@ -618,7 +618,7 @@ class _SectionBody extends StatelessWidget {
               icon: AppIcon(Lucide.pencil, size: 18),
               label: word == null ? 'Choose an invite word' : 'Change the word',
               hint: const Tr('3 to 32 letters, numbers or hyphens.'),
-              onPress: () => askCircleWords(context, title: 'Invite word', initial: word ?? tidyInviteWord(c.name) ?? '', hint: 'gogho.st/c/…', then: (raw) => chooseCircleInviteWord(context, c, raw)),
+              onPress: () => askCircleWords(context, title: 'Invite word', initial: word ?? tidyInviteWord(c.name) ?? '', hint: 'satellite.im/c/…', then: (raw) => chooseCircleInviteWord(context, c, raw)),
             ),
             if (word != null)
               SettingRow(
@@ -1681,7 +1681,7 @@ Future<void> chooseCircleInviteWord(BuildContext context, Circle c, String? raw)
   }
   try {
     await Circles.instance.setInviteWord(c, word);
-    if (context.mounted) toast(context, word == null ? 'Invite word removed' : 'gogho.st/c/$word is ${c.name}\'s now');
+    if (context.mounted) toast(context, word == null ? 'Invite word removed' : 'satellite.im/c/$word is ${c.name}\'s now');
   } catch (e) {
     if (context.mounted) toast(context, e is InviteRelayError ? e.message : (e is StateError ? e.message : 'Couldn\'t set the word: $e'), tone: GlacierToastTone.danger);
   }
