@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP mascherato",
   "wad1c0c98": "Crittografia post-quantistica",
   "wfa3577e9": "Disattivo: solo P-256, i messaggi più piccoli",
-  "wfc8e7ed9": "Passa da un altro relay"
+  "wfc8e7ed9": "Passa da un altro relay",
+  "wfc9e3712": "Un dispositivo che non è nel tuo elenco sta usando il tuo account",
+  "w860ef367": "Controlla i dispositivi con accesso al tuo account in Impostazioni › Io.",
+  "w2ce5f99a": "Non nel tuo elenco",
+  "w6bacfbad": "Un dispositivo non nel tuo elenco",
+  "w1ffe9eeb": "Attivo da {day}",
+  "w0c4e1f30": "Questo dispositivo è tuo?",
+  "w133f8be5": "È mio",
+  "wf5389615": "Questi usano il tuo account ma non hanno effettuato l’accesso. Un computer collegato al tuo telefono che non ha effettuato l’accesso può essere uno di questi: se è tuo, accedi al tuo account su di esso, oppure toccalo e scegli È mio. Se non è tuo, qualcuno potrebbe aver copiato le tue parole di recupero o uno dei tuoi dispositivi, e può leggere ciò che ti viene inviato. Rimuovere un dispositivo non lo esclude, perché ha le tue chiavi."
 }

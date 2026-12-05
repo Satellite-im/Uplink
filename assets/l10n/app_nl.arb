@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP verborgen",
   "wad1c0c98": "Post-quantum-versleuteling",
   "wfa3577e9": "Uit: alleen P-256, de kleinste berichten",
-  "wfc8e7ed9": "Via een andere relay leiden"
+  "wfc8e7ed9": "Via een andere relay leiden",
+  "wfc9e3712": "Een apparaat dat niet op je lijst staat gebruikt je account",
+  "w860ef367": "Bekijk de apparaten die op je account zijn ingelogd in Instellingen › Ik.",
+  "w2ce5f99a": "Niet op je lijst",
+  "w6bacfbad": "Een apparaat dat niet op je lijst staat",
+  "w1ffe9eeb": "Gehoord sinds {day}",
+  "w0c4e1f30": "Is dit apparaat van jou?",
+  "w133f8be5": "Het is van mij",
+  "wf5389615": "Deze gebruiken je account maar zijn er niet op ingelogd. Een computer die aan je telefoon is gekoppeld en niet is ingelogd kan er een zijn: is hij van jou, log er dan in op je account, of tik erop en kies Het is van mij. Is hij niet van jou, dan heeft iemand misschien je herstelwoorden of een van je apparaten gekopieerd en kan hij lezen wat jou wordt gestuurd. Een apparaat verwijderen sluit hem niet buiten, want hij heeft je sleutels."
 }

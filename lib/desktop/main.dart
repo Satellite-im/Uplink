@@ -307,7 +307,9 @@ void _handover(PhoneLink link, LinkCalls calls, DeskOwnCalls? own, Directory own
         await restartApp();
         return;
       }
-      final r = await Sms.instance.handover({'only': 'buddies', 'buddies': own.buddyJson});
+      // With this computer's name on the hub, so the phone doesn't take it for a device using the account that isn't on its
+      // list (lib/account/strangers.dart): it sends the account copies as any device of it does.
+      final r = await Sms.instance.handover({'only': 'buddies', 'buddies': own.buddyJson, if (Net.instance.deviceName.isNotEmpty) 'hd': Net.instance.deviceName});
       final theirs = '${r['buddies'] ?? ''}';
       if (theirs.isNotEmpty) {
         own.takeBuddies(theirs);

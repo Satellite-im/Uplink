@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP disamarkan",
   "wad1c0c98": "Enkripsi pascakuantum",
   "wfa3577e9": "Nonaktif: hanya P-256, pesan terkecil",
-  "wfc8e7ed9": "Lewat relay lain"
+  "wfc8e7ed9": "Lewat relay lain",
+  "wfc9e3712": "Perangkat yang tidak ada di daftar Anda sedang memakai akun Anda",
+  "w860ef367": "Periksa perangkat yang masuk di akun Anda di Setelan › Saya.",
+  "w2ce5f99a": "Tidak ada di daftar Anda",
+  "w6bacfbad": "Perangkat yang tidak ada di daftar Anda",
+  "w1ffe9eeb": "Terdengar sejak {day}",
+  "w0c4e1f30": "Apakah perangkat ini milik Anda?",
+  "w133f8be5": "Ini milik saya",
+  "wf5389615": "Perangkat ini memakai akun Anda tetapi tidak masuk ke akun itu. Komputer yang ditautkan ke ponsel Anda dan belum masuk bisa jadi salah satunya: jika milik Anda, masuklah ke akun Anda di sana, atau ketuk dan pilih Ini milik saya. Jika bukan milik Anda, mungkin seseorang menyalin kata pemulihan atau salah satu perangkat Anda, dan bisa membaca apa yang dikirim kepada Anda. Menghapus perangkat tidak mengeluarkan mereka, karena mereka memegang kunci Anda."
 }

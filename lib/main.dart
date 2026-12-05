@@ -64,7 +64,7 @@ import 'ui/performance_row.dart';
 import 'ui/circles/circle_invite_card.dart' show openCircleLink;
 import 'ui/common.dart' show RightClick, toast;
 import 'ui/dialup/dialup.dart' show RetroSegment, isBevelChrome;
-import 'ui/account_screens.dart' show RestartScreen;
+import 'ui/account_screens.dart' show DevicesScreen, RestartScreen;
 import 'ui/add_me.dart' show askToAdd;
 import 'ui/app_lock_ui.dart' show AppLockGate;
 import 'ui/call_moved_note.dart';
@@ -566,6 +566,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
         final c = Voice.instance.channels.where((x) => x.room == room).firstOrNull;
         if (c != null) shell.openSpace(c);
       }
+    } else if (req.inbox == strangerKey) {
+      // A device using the account that isn't on its list (lib/account/strangers.dart): the account's devices.
+      shell.show(const DevicesScreen());
     } else if (req.inbox != null && req.inbox!.startsWith('space:')) {
       // A mention's notification (lib/voice/mention_alerts.dart): the space it was in, where it is listed.
       final seed = req.inbox!.substring('space:'.length);

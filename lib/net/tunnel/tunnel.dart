@@ -246,11 +246,21 @@ class Tunnel extends ChangeNotifier {
     return h == relayHost().toLowerCase() || _hopTo.contains(h);
   }
 
+  /// The port [uri] is dialled on: its own, or the scheme's. dart:io's WebSocket hands the connection factory a
+  /// `wss://host/hub` as `https://host:0/hub` (a ws or wss address has no default port in Dart's Uri, and the 0 is
+  /// kept), which HttpClient itself would dial on 443 but a factory must make 443 itself. Dialled as 0, it failed at
+  /// once on every phone and computer from 0.13.15 to 0.13.18 ("The relay server could not be reached"; Matt,
+  /// 2026-12-05: "no phones can connect either").
+  static int portOf(Uri uri) {
+    if (uri.port != 0) return uri.port;
+    return uri.scheme == 'https' || uri.scheme == 'wss' ? 443 : 80;
+  }
+
   /// A connection to [uri] for HttpClient ([TunnelHttpOverrides]): through the tunnel where it carries the host,
   /// TLS spoken to the host itself inside for https; else as dart:io would make it. Nothing carried goes any other way.
   Future<ConnectionTask<Socket>> connect(Uri uri, {SecurityContext? context}) async {
     final secure = uri.scheme == 'https' || uri.scheme == 'wss';
-    final host = uri.host, port = uri.port;
+    final host = uri.host, port = portOf(uri);
     if (!_read.isCompleted && !isLocal(host)) await _read.future.timeout(const Duration(seconds: 10), onTimeout: () {});
     if (!carries(host)) {
       return secure ? SecureSocket.startConnect(host, port, context: context) : Socket.startConnect(host, port);

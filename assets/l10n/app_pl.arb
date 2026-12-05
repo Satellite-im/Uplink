@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP ukryty",
   "wad1c0c98": "Szyfrowanie postkwantowe",
   "wfa3577e9": "Wyłączone: tylko P-256, najmniejsze wiadomości",
-  "wfc8e7ed9": "Łącz przez inny serwer przekaźnikowy"
+  "wfc8e7ed9": "Łącz przez inny serwer przekaźnikowy",
+  "wfc9e3712": "Urządzenie spoza Twojej listy używa Twojego konta",
+  "w860ef367": "Sprawdź urządzenia zalogowane na Twoje konto w Ustawienia › Ja.",
+  "w2ce5f99a": "Spoza Twojej listy",
+  "w6bacfbad": "Urządzenie spoza Twojej listy",
+  "w1ffe9eeb": "Aktywne od {day}",
+  "w0c4e1f30": "Czy to Twoje urządzenie?",
+  "w133f8be5": "To moje",
+  "wf5389615": "Te urządzenia używają Twojego konta, ale nie są na nie zalogowane. Może to być komputer połączony z Twoim telefonem, który nie jest zalogowany: jeśli jest Twój, zaloguj się na nim na swoje konto albo dotknij go i wybierz To moje. Jeśli nie jest Twój, ktoś mógł skopiować Twoje słowa odzyskiwania lub jedno z Twoich urządzeń i może czytać to, co jest do Ciebie wysyłane. Usunięcie urządzenia go nie odetnie, bo ma Twoje klucze."
 }

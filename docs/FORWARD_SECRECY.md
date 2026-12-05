@@ -4,12 +4,13 @@ From the Uplink gap review: "Forward secrecy and key rotation for friends and ci
 2026-11-22. This file is the design: what was built, what it protects, what it does not, the wire format, and how it
 works with one account on several devices and with builds from before it.
 
-> **Status.** The friends half (friends and an account's own devices) is on. The circle half is in two switches.
-> `CircleKeys.enabled` (taking part) is **on** since 2026-11-26: every device holds an inbox and says it, takes a key
+> **Status.** The friends half (friends and an account's own devices) is on. The circle half is in two switches,
+> both on. `CircleKeys.enabled` (taking part) since 2026-11-26: every device holds an inbox and says it, takes a key
 > handed to it, asks for one it lacks, and opens and seals under a circle's newest key. `CircleKeys.makes` (making a
-> new key at a ban or kick) is **off**: no device makes one, so in practice circles are still sealed with their
-> seeds' keys and banning someone doesn't change a circle's key yet. The gaps for chat and calls (step 2 of
-> "Switching it on") are closed as of 2026-11-28; `makes` is on since 0.13.13 (2026-12-04); Files spaces under epochs are the step left. See "Switching it on" below.
+> new key at a ban or kick) since 0.13.13 (2026-12-04): banning or kicking someone gives the circle a new key they
+> aren't handed. The gaps for chat and calls (step 2 of "Switching it on") were closed on 2026-11-28. Files spaces
+> under epochs are the step left. See "Switching it on" below. A device using the account that isn't on its list is
+> warned of since 2026-12-05 (see "A device that isn't on your list").
 
 Code: `lib/net/forward_secrecy.dart` (friends and an account's own devices), `lib/circles/circle_keys.dart` (circles),
 with the switchboard (`lib/net/switchboard.dart`), the circle's room (`CircleRoom` in `lib/circles/circles.dart`) and a
@@ -57,8 +58,9 @@ Each device makes a P-256 key pair of its own, called a prekey. It is random, it
 it can't be worked out from the recovery words. A device:
 
 - makes a new prekey every **day** (`rotateEvery`);
-- deletes each prekey's private half **15 days** after making it (`keepFor`). That is 7 days in which others may
-  still seal to it, plus the relay's longest hold of 7 days, plus 1 day of margin;
+- deletes each prekey's private half **38 days** after making it (`keepFor`). That is 7 days in which others may
+  still seal to it, plus the relay's longest hold of 30 days (since 0.13.17; it was 7, and `keepFor` 15), plus 1 day of
+  margin;
 - offers its newest prekey inside every envelope it seals, as `f` in the envelope's JSON:
   `{"d": device, "p": prekey id, "k": public key, "m": made-at}`. A build from before ignores keys it doesn't know.
 
@@ -194,9 +196,8 @@ step.
 
 ## Circles: a new key when someone is put out
 
-Taking part (`CircleKeys.enabled`) is on; making a new key (`CircleKeys.makes`, checked in `Circles.rotateKey`) is
-off. With making off, nothing below that starts at a ban happens; everything a device does with a key it is handed
-does.
+Taking part (`CircleKeys.enabled`) and making a new key (`CircleKeys.makes`, checked in `Circles.rotateKey`) are both
+on, `makes` since 0.13.13 (2026-12-04).
 
 ### Switching it on
 
@@ -334,12 +335,14 @@ epoch key they've held, so earlier messages still open.
   key. Those are not enough to open them, ever. This holds for every envelope kind that goes through the switchboard,
   including friend requests, texts, calls being set up and groups of friends.
 - **The same messages against someone who later takes the device,** once the prekey they were sealed to has been
-  deleted. That happens at most 15 days after the prekey was made, and the prekey was made at most a day before the
+  deleted. That happens at most 38 days after the prekey was made, and the prekey was made at most a day before the
   message in an ongoing conversation.
-- **Passive healing.** Someone who copied a device's secrets but doesn't interfere with traffic loses the ability to
-  read new messages once the device has made a new prekey (within a day) and its friends have heard of it.
-- **Circles: nothing yet.** The circle half is switched off, so circles are sealed with their seeds' keys as before.
-  A banned member who kept the seeds can still read a circle with a changed app.
+- **Passive healing, for friends only.** Someone who copied a device's secrets, and then only records traffic (the
+  relay, or someone who has broken into it), loses the ability to read new messages between friends once the device
+  has made a new prekey (within a day) and its friends have heard of it. This doesn't hold for circles, or for anyone
+  who uses what they copied to sign in as a device: see "Not protected".
+- **Circles: someone put out.** A ban or kick gives the circle a new key the person put out isn't handed, so with a
+  changed app they read nothing said in its spaces after it (see "Circles: a new key when someone is put out").
 - **Replays** of forward-secret packets are acknowledged but not delivered again, even across restarts, while the
   packet is among the newest 5,000 opened or its prekey still exists. After that its prekey is gone, so it can't be
   opened at all.
@@ -362,8 +365,13 @@ epoch key they've held, so earlier messages still open.
   and their device ids. The relay already knows those from the hello.
 - **Encrypted texts with a phone number** (`E2e.kt`, the "Send my key" encryption for SMS) are a separate system and
   are unchanged.
-- **Circles, entirely, for now.** The circle half is switched off (see Status). Once it is on, the design still
-  leaves the following open.
+- **Someone who copied a device and signs in as one.** Every device holds the account's recovery words and identity
+  key. With them, someone can sign in to the relay's hub as one more device of the identity and offer prekeys of their
+  own, which friends then seal to, and nothing heals. Since 2026-12-05 the account's other devices warn of a device
+  that offers them prekeys and isn't on the account's list (see "A device that isn't on your list"). Only a new
+  identity shuts such a device out.
+- **Circles don't heal after a device is copied.** A device's circle inbox is kept until it signs out, and a new key
+  is made only when someone is put out, so a copy of a member's device reads every key the circle makes after it too.
 - **Circles are not forward secret.** Members keep every epoch key they held, and a stolen member's device opens
   every epoch it held. Rotation is about people put out, not about time.
 - **Leaving a circle doesn't change its key.** Leaving can't be told apart from going offline, and anyone who keeps
@@ -382,6 +390,43 @@ epoch key they've held, so earlier messages still open.
   the seed's key, because it can't know better. A device gets the newest manifest as it comes into the circle, so this
   is a device that was away through the change with nobody else online when it came back.
 
+## A device that isn't on your list
+
+Matt, 2026-12-05, of the gap "Keys heal after a device is broken into": "Start with A1". Code:
+`lib/account/strangers.dart`; tests: `test/strangers_test.dart`.
+
+Every device of an account holds its recovery words and identity key, so whoever copies one can sign in to the hub as
+another device of the identity, under a device name they make up. The hub checks only the identity's signature, and
+friends believe a prekey that came in an envelope sealed with the pair's key, so they seal to it too. The account's list
+(Settings › Me › Signed in on these devices) never shows such a device: only an app that lists itself is on it.
+
+The account's own devices can see some of this. Copies of conversations between them carry the sending device's
+prekey, by its name on the hub (`ForwardSecrecy.targets` of the account's own id). Since GMFB-53 the list says each
+device's hub name too (`h`, `AccountDevice.hub`). So each device that keeps the words (not a browser) compares the two,
+every 30 minutes. It asks the relay for the list only when a device it has heard from isn't on the list it already
+has, and at most once an hour. It warns of a device that:
+
+- isn't on the list, isn't the computer linked to this phone, and wasn't marked as the person's own. A linked computer
+  that took on the phone's identity and isn't signed in to the account sends copies like any device, so it says its hub
+  name in each handover (`hd`, lib/friends/handover.dart);
+- was first heard from at least 6 hours ago. A device signing in lists itself well before then;
+- has offered a newer prekey since (each device makes one a day). It is still in use, where a reinstalled device's old
+  name makes no more. Names unheard for 30 days are let go.
+
+Listed devices without a hub name (listed by a build from before GMFB-53) could be any of those heard from. As many of
+them as there are cover as many devices heard from, and nothing is said of those. Each device lists itself again with
+its hub name as it starts (`Account.check`), so these go away.
+
+What the person sees: a notification on Android ("A device that isn't on your list is using your account"); in
+Settings › Me, a row saying it, above "Signed in on these devices"; and on that page, a "Not on your list" section,
+where each device can be marked "It's mine". The page says that removing a device doesn't shut out someone who holds
+the keys.
+
+What it can't see: a copied device that never sends a copy to its own account offers the account's devices no prekey,
+so it is never heard from here. Only the relay's hub knows every device signed in under an identity
+(`relay/lib/hub.dart`, `_here`). Having the hub tell an identity's devices which devices are signed in under it would
+close that, but it needs a relay change.
+
 ## Compatibility rules (summary)
 
 | Sender | Receiver | What happens |
@@ -389,11 +434,11 @@ epoch key they've held, so earlier messages still open.
 | New | Old build | Old sealing. Our prekey goes in `f`, which the old build ignores |
 | Old build | New | Old sealing, accepted as always |
 | New | New, prekey heard within 7 days | Forward-secret sealing for every device of theirs heard from |
-| New | New, one of their devices quiet 7 to 15 days | Old sealing until it answers with a fresh prekey, or is forgotten at 15 days |
+| New | New, one of their devices quiet 7 to 38 days | Sealed for their other devices; it answers with `fsk` and a fresh prekey if it comes back, and is forgotten at 7 days by the sender |
 | New | An account with a device without forward secrecy in the last 7 days | Forward-secret packet plus an old-sealed copy for that device |
 | Any | Acknowledgements and `fsk` | Old sealing, with the prekey |
 | Any | Over data texts (SMS) | Old sealing, nothing added |
-| Circle, new, epoch held (switched off) | Circle, old build | Old build can't read it until it updates and is given the key |
+| Circle, new, epoch held | Circle, old build | Old build can't read it until it updates and is given the key |
 | Circle, old build | Circle, new, no epoch known | Seed's key, accepted |
 | Circle, old build | Circle, new, epoch known | Dropped in spaces and calls, 2 minutes after the device learned of it |
 
@@ -406,7 +451,7 @@ saves passed-on packets from bouncing back. The app works without it.
 ## Not built yet
 
 - One-time prekeys (per-message deletion on the receiving side), or a ratchet per pair of devices. Both would shorten
-  the 15-day window for a stolen device. The multi-device hand-off would need to change for either one.
+  the 38-day window for a stolen device. The multi-device hand-off would need to change for either one.
 - Rotating a circle's seed and links, so a banned member can't come back through an old link.
 - Epochs for circle Files spaces, and for browser guests.
 - Scheduled circle rotation.

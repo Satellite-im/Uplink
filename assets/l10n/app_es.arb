@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP oculta",
   "wad1c0c98": "Cifrado poscuántico",
   "wfa3577e9": "Desactivado: solo P-256, los mensajes más pequeños",
-  "wfc8e7ed9": "Pasar por otro servidor de retransmisión"
+  "wfc8e7ed9": "Pasar por otro servidor de retransmisión",
+  "wfc9e3712": "Un dispositivo que no está en tu lista está usando tu cuenta",
+  "w860ef367": "Revisa los dispositivos con sesión iniciada en tu cuenta en Ajustes › Yo.",
+  "w2ce5f99a": "No está en tu lista",
+  "w6bacfbad": "Un dispositivo que no está en tu lista",
+  "w1ffe9eeb": "Activo desde {day}",
+  "w0c4e1f30": "¿Este dispositivo es tuyo?",
+  "w133f8be5": "Es mío",
+  "wf5389615": "Estos usan tu cuenta pero no han iniciado sesión en ella. Puede ser un ordenador vinculado a tu teléfono que no ha iniciado sesión: si es tuyo, inicia sesión en tu cuenta en él, o tócalo y elige Es mío. Si no es tuyo, puede que alguien haya copiado tus palabras de recuperación o uno de tus dispositivos, y puede leer lo que te envían. Quitar un dispositivo no lo deja fuera, porque tiene tus claves."
 }

@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'account/account.dart';
+import 'account/strangers.dart';
 import 'app_state.dart';
 import 'platform_info.dart';
 import 'snooze.dart';
 import 'sms.dart' show Sms;
 import 'circles/circles.dart';
+import 'l10n/words.dart';
 import 'friends/buddies.dart';
 import 'friends/friends.dart';
 import 'friends/groups.dart';
@@ -33,7 +35,7 @@ import 'voice/channels.dart';
 /// voice and circles are started as a paired computer's (lib/desktop/main.dart).
 void startOwnFriends(AppState app) {
   // Friends' words go by the routes ([Friends]): a friend by username's, here; a number's, still by the phone's texts.
-  Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app)));
+  Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app))).then((_) => _watchStrangers(app));
   Me.instance.start(AppMeStore(app), Net.instance, () => Net.instance.hub, needHub: (yes) => Net.instance.want('me', yes));
   // An Uplink account of this computer's own, under the identity it took on (Matt, 2026-11-18: "there doesn't seem to be
   // a way to login on desktop just to claim a username, i would like to be able to link a session to a new account").
@@ -44,6 +46,26 @@ void startOwnFriends(AppState app) {
   startSnoozed(app);
   _hearBuddies();
 }
+
+/// Looks for a device using the account that isn't on its list (lib/account/strangers.dart), once the routes have
+/// started: where words are kept to ask the list with (not a browser). A notification says so on a phone, and
+/// Settings › Me › Signed in on these devices everywhere.
+void _watchStrangers(AppState app) {
+  if (StrangerWatch.instance != null || !Account.keepsWords) return;
+  final devices = StrangerDevices(AppMeStore(app));
+  (StrangerWatch.instance = StrangerWatch(
+    devices: devices,
+    siblings: () => Account.instance.signedIn ? Net.instance.siblingPrekeys : null,
+    here: () => Net.instance.deviceName,
+    listed: Account.instance.devices,
+    warn: (s) => unawaited(Sms.instance.notifyInbox(strangerKey, network: 'Uplink', title: 'A device that isn\'t on your list is using your account'.t, body: 'Check the devices signed in on your account in Settings › Me.'.t)),
+  ))
+      .start();
+}
+
+/// What the notification of a device not on the account's list is put up under; pressed, it opens the devices
+/// (lib/main.dart).
+const strangerKey = 'account:devices';
 
 /// Friends by username are heard over the hub: it is dialled while there are any, or a username of one's own, and
 /// each friend is watched on it for their presence. Asked again whenever the friends or the username change.
@@ -65,7 +87,7 @@ void _hearBuddies() {
 /// who this is, the account, scheduled messages and friends by username.
 void startPeople(AppState app) {
   // What checks the relay is started quietly: nothing it does can stop groups, voice and the circles starting after it.
-  Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app))).then((_) => Groups.instance.start()).then((_) => Voice.instance.start(app)).then((_) => Circles.instance.start(app));
+  Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app))).then((_) => Groups.instance.start()).then((_) => Voice.instance.start(app)).then((_) => Circles.instance.start(app)).then((_) => _watchStrangers(app));
   // The accounts linked and the handles watched for (Settings › Me): spoken of to the relay server only once one has
   // been.
   Me.instance.start(AppMeStore(app), Net.instance, () => Net.instance.hub, needHub: (yes) => Net.instance.want('me', yes));

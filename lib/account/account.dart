@@ -969,8 +969,13 @@ class AccountRestore {
 
 /// A device signed in to the account, as the relay lists it.
 class AccountDevice {
-  const AccountDevice({required this.id, required this.name, required this.platform, required this.since, required this.seen, this.here = false});
+  const AccountDevice({required this.id, required this.name, required this.platform, required this.since, required this.seen, this.here = false, this.hub = ''});
   final String id;
+
+  /// Its name on the hub (HubCarrier.device), as it said when it was listed; empty for one listed by a build from before
+  /// GMFB-53, or before its routes had started. What the account's other devices know it by in forward secrecy
+  /// (lib/account/strangers.dart).
+  final String hub;
   final String name;
   final String platform;
 
@@ -984,7 +989,7 @@ class AccountDevice {
   /// The relay's [list] as devices; the one whose id is [mine] is marked [here].
   static List<AccountDevice> list(Object? list, String mine) => [
         for (final d in (list as List? ?? const []).whereType<Map>())
-          AccountDevice(id: '${d['d']}', name: '${d['n'] ?? ''}', platform: '${d['p'] ?? ''}', since: '${d['at'] ?? ''}', seen: '${d['seen'] ?? ''}', here: d['d'] == mine),
+          AccountDevice(id: '${d['d']}', name: '${d['n'] ?? ''}', platform: '${d['p'] ?? ''}', since: '${d['at'] ?? ''}', seen: '${d['seen'] ?? ''}', here: d['d'] == mine, hub: d['h'] is String ? d['h'] as String : ''),
       ];
 }
 
@@ -1245,6 +1250,10 @@ class AppAccountProfiles implements AccountProfiles, AccountTakesIn {
     // The history handover's asking and answers are this account's (GMFB-53): the next account signed in here asks
     // for its own, with an asking of its own.
     for (final k in ['history_n', 'history_done', 'history_tries', 'history_last', 'history_answered', 'history_note', 'history_empty', 'history_partial']) {
+      store.set(k, '');
+    }
+    // The devices not on the account's list it noticed, and the linked computer it was told of (lib/account/strangers.dart).
+    for (final k in ['acct_strangers', 'linked_hubs']) {
       store.set(k, '');
     }
     // A device of its own keeps its conversations and spaces at sign-out, and says so (lib/ui/account_screens.dart):

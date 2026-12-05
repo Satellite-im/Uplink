@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP verborgen",
   "wad1c0c98": "Post-Quantum-Verschlüsselung",
   "wfa3577e9": "Aus: nur P-256, die kleinsten Nachrichten",
-  "wfc8e7ed9": "Über ein anderes Relay leiten"
+  "wfc8e7ed9": "Über ein anderes Relay leiten",
+  "wfc9e3712": "Ein Gerät, das nicht auf deiner Liste steht, nutzt dein Konto",
+  "w860ef367": "Sieh dir die bei deinem Konto angemeldeten Geräte unter Einstellungen › Ich an.",
+  "w2ce5f99a": "Nicht auf deiner Liste",
+  "w6bacfbad": "Ein Gerät, das nicht auf deiner Liste steht",
+  "w1ffe9eeb": "Zu hören seit {day}",
+  "w0c4e1f30": "Ist das dein Gerät?",
+  "w133f8be5": "Das ist meins",
+  "wf5389615": "Diese nutzen dein Konto, sind aber nicht bei ihm angemeldet. Ein mit deinem Handy verbundener Computer, der nicht angemeldet ist, kann eines sein: Ist es deins, melde dich darauf bei deinem Konto an, oder tippe es an und wähle Das ist meins. Ist es nicht deins, hat vielleicht jemand deine Wiederherstellungswörter oder eines deiner Geräte kopiert und kann lesen, was dir geschickt wird. Ein Gerät zu entfernen sperrt sie nicht aus, denn sie haben deine Schlüssel."
 }

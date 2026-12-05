@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.19', '2026-12-05', [
+    'Connected again: the app reaches its relay again on every phone and computer. Since 0.13.15 it gave up at once with "The relay server could not be reached", so nobody showed as online and messages to friends and spaces didn\'t go.',
+  ]),
   ReleaseNotes('0.13.18', '2026-12-05', [
     'A month in spaces: a circle\'s space keeps up to a month of messages on your device, there again after a restart, and the relay keeps a month of them for you too.',
     'Quicker catch-up: coming back to a space, the relay hands over only what you missed since you were last there, not all it keeps again.',

@@ -1,0 +1,14 @@
+name: uplink_icons
+description: Uplink's icons in Flutter - Phosphor duotone under Lucide's names, Uplink's own, and Pixelarticons for square-pixel looks - drawn by AppIcon.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  glacier:
+    git: https://github.com/Satellite-im/glacier-flutter.git

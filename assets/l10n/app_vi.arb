@@ -2288,5 +2288,13 @@
   "wab1fefb5": "Đã ẩn IP",
   "wad1c0c98": "Mã hóa hậu lượng tử",
   "wfa3577e9": "Tắt: chỉ P-256, tin nhắn nhỏ nhất",
-  "wfc8e7ed9": "Đi qua máy chủ chuyển tiếp khác"
+  "wfc8e7ed9": "Đi qua máy chủ chuyển tiếp khác",
+  "wfc9e3712": "Một thiết bị không có trong danh sách của bạn đang dùng tài khoản của bạn",
+  "w860ef367": "Xem các thiết bị đã đăng nhập tài khoản của bạn trong Cài đặt › Tôi.",
+  "w2ce5f99a": "Không có trong danh sách",
+  "w6bacfbad": "Một thiết bị không có trong danh sách",
+  "w1ffe9eeb": "Nghe thấy từ {day}",
+  "w0c4e1f30": "Thiết bị này có phải của bạn không?",
+  "w133f8be5": "Của tôi",
+  "wf5389615": "Các thiết bị này dùng tài khoản của bạn nhưng chưa đăng nhập vào đó. Một máy tính liên kết với điện thoại của bạn mà chưa đăng nhập có thể là một trong số đó: nếu là của bạn, hãy đăng nhập tài khoản trên máy đó, hoặc chạm vào và chọn Của tôi. Nếu không phải của bạn, có thể ai đó đã sao chép từ khôi phục hoặc một thiết bị của bạn, và đọc được những gì gửi cho bạn. Gỡ một thiết bị không chặn được họ, vì họ giữ khóa của bạn."
 }

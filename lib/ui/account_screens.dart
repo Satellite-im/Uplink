@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
 import '../account/account.dart';
+import '../account/strangers.dart';
 import '../app_state.dart';
 import '../account/account_crypto.dart';
 import '../analytics/analytics.dart';
@@ -126,6 +127,22 @@ Widget _accountSection(BuildContext context) {
           onPress: () => push(context, (_) => const ChangePasswordScreen()),
         ),
         SettingRow(icon: _icon(Lucide.eye), label: 'Show recovery words', hint: Account.instance.noPasswordYet ? null : const Tr('After your password'), onPress: () => push(context, (_) => const ShowWordsScreen())),
+        // A device using the account that isn't on its list (lib/account/strangers.dart): said first, above the list.
+        if (StrangerWatch.instance case final StrangerWatch w)
+          ListenableBuilder(
+            listenable: w.devices,
+            builder: (context, _) {
+              final warned = w.devices.warned;
+              if (warned.isEmpty) return const SizedBox.shrink();
+              return SettingRow(
+                key: const ValueKey('account-strangers'),
+                icon: AppIcon(Lucide.triangleAlert, size: 18, color: context.tokens.danger),
+                label: 'A device that isn\'t on your list is using your account',
+                hint: Text(DevicesScreen.strangerHint(warned.first)),
+                onPress: () => push(context, (_) => const DevicesScreen()),
+              );
+            },
+          ),
         SettingRow(
           icon: _icon(Lucide.laptop),
           label: 'Signed in on these devices',
@@ -1118,6 +1135,13 @@ class DevicesScreen extends StatefulWidget implements UsagePage {
     return d.platform == 'web' && d.since.isNotEmpty ? 'A browser. $seen, signed in ${dayOf(d.since, now: now)}' : seen;
   }
 
+  /// What a device not on the list says under its name: since when it has been heard from.
+  static String strangerHint(Stranger s, {DateTime? now}) {
+    final first = DateTime.fromMillisecondsSinceEpoch(s.first).toUtc();
+    final ymd = '${first.year.toString().padLeft(4, '0')}-${first.month.toString().padLeft(2, '0')}-${first.day.toString().padLeft(2, '0')}';
+    return 'Heard from since {day}'.tf({'day': dayOf(ymd, now: now)});
+  }
+
   /// What usage events call this page (lib/analytics).
   @override
   String get usagePage => 'account/devices';
@@ -1195,7 +1219,36 @@ class _DevicesScreenState extends State<DevicesScreen> {
     }
     final list = [...?_list]..sort((a, b) => a.here == b.here ? 0 : (a.here ? -1 : 1));
     final keys = _keys;
+    final strangers = StrangerWatch.instance?.devices;
     return _AccountPage(title: 'Devices', children: [
+      // Devices using the account that aren't on this list (lib/account/strangers.dart), first.
+      if (strangers != null)
+        ListenableBuilder(
+          listenable: strangers,
+          builder: (context, _) {
+            final warned = strangers.warned;
+            if (warned.isEmpty) return const SizedBox.shrink();
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              PaneSection(
+                key: const ValueKey('devices-strangers'),
+                title: 'Not on your list',
+                description: const Tr('These use your account but aren\'t signed in to it. A computer linked to your phone that isn\'t signed in can be one: if it\'s yours, sign in to your account on it, or tap it and choose It\'s mine. If it isn\'t yours, someone may have copied your recovery words or one of your devices, and can read what is sent to you. Removing a device doesn\'t shut them out, as they hold your keys.'),
+                children: [
+                  for (final s in warned)
+                    SettingRow(
+                      icon: AppIcon(Lucide.triangleAlert, size: 18, color: context.tokens.danger),
+                      label: 'A device not on your list',
+                      hint: Text(DevicesScreen.strangerHint(s)),
+                      onPress: () => showChoices(context, title: 'Is this device yours?', choices: [
+                        Choice('It\'s mine', Lucide.check, () => strangers.mine(s.hub)),
+                      ]),
+                    ),
+                ],
+              ),
+              _gap(context),
+            ]);
+          },
+        ),
       PaneSection(
         title: 'Signed in on these devices',
         description: const Tr('Each one is your account. Remove one you no longer have. A browser is signed out within a few minutes, or as soon as it is next opened; a phone or a computer the next time it starts. A browser, an iPhone or a computer of its own then deletes everything of your account from itself, its other networks\' sign-ins and call recordings included. An Android phone, or a computer linked to one, is signed out and forgets your recovery words and its keys for circles and forward secrecy, and keeps its username, friends and conversations.'),

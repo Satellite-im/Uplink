@@ -87,7 +87,7 @@ const pages = books.flatMap((b) => b.pages);
 // --- icons: the app's own, Phosphor's duotone under their Lucide names (tool/phosphor.mjs) ----------------------------
 
 const icons = new Map();
-for (const f of ['lib/art/lucide.g.dart', 'lib/art/lucide_more.dart']) {
+for (const f of ['packages/uplink_icons/lib/lucide.g.dart', 'packages/uplink_icons/lib/lucide_more.dart']) {
   const p = join(ROOT, f);
   if (!existsSync(p)) continue;
   for (const m of readFileSync(p, 'utf8').matchAll(/LucideIcon\.phosphor\('([a-z0-9-]+)',\s*'([^']*)',\s*'([^']*)'\)/g)) {
@@ -141,9 +141,9 @@ function rail(a) {
 // lib/art/lucide.g.dart so the list is always the app's own, less the three the app keeps for itself (ghost, its own
 // mark; store, the Marketplace's ring; shield-check, "Can't reach the internet").
 function iconNames() {
-  const src = readFileSync(join(ROOT, 'lib/art/lucide.g.dart'), 'utf8');
+  const src = readFileSync(join(ROOT, 'packages/uplink_icons/lib/lucide.g.dart'), 'utf8');
   const at = src.indexOf('static const Map<String, LucideIcon> all = {');
-  if (at < 0) throw new Error('No Lucide.all in lib/art/lucide.g.dart');
+  if (at < 0) throw new Error('No Lucide.all in packages/uplink_icons/lib/lucide.g.dart');
   const names = [...src.slice(at, src.indexOf('};', at)).matchAll(/^\s*'([a-z0-9-]+)':/gm)].map((m) => m[1]);
   return names.filter((n) => !['ghost', 'store', 'shield-check'].includes(n));
 }

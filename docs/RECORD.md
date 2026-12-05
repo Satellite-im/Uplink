@@ -33,6 +33,20 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **The relay reached again** (0.13.19, 2026-12-05). Matt: "No users are online in the community and sending messages
+  to it or to others on the platform are always saying the following error", then "no phones can connect either".
+  dart:io's WebSocket hands the app's connection factory (installed since 0.13.15 to hide a device's address) a
+  `wss://` relay as port 0, and it was dialled as 0: every app failed at once. `Tunnel.portOf` gives the scheme's port
+  (919cb1cc).
+- **A device that isn't on your list** (not yet released, 2026-12-05). Matt, of the gap "Keys heal after a device is
+  broken into": "Start with A1". Whoever copies a device holds the account's words and identity key, and can sign in to
+  the hub as a device the account's list never shows. Each device that keeps the words now compares the devices it
+  hears prekeys from, in the account's own copies, with the list's hub names. It warns of one that isn't listed, isn't
+  the computer linked to the phone and wasn't marked as the person's own, if it was first heard from at least 6 hours
+  ago and has made a newer prekey since. The warning is a notification on Android, a row in Settings › Me, and a "Not
+  on your list" section on the devices page with "It's mine". A copy that never sends its own account a copy isn't
+  heard. lib/account/strangers.dart, test/strangers_test.dart; docs/FORWARD_SECRECY.md ("A device that isn't on your
+  list", and keepFor of 38 days and circle keys at a ban corrected there).
 - **A space's month, on the relay and on the device** (0.13.18, 2026-12-05). Matt: "cache messages for up to 30 days
   on the relay so circles and spaces don't loose messages", then "Deploy, then files". The relay keeps a month of each
   room on its disk and hands a joining device only what came since it last joined (`after`; 8f0d9fa1, deployed); a

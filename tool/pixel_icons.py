@@ -27,7 +27,7 @@ PIXEL = os.path.join(ROOT, 'build', 'pixelarticons')
 PIXEL_VERSION = '1.2.10'  # @iconify-json/pixelarticons, which is Pixelarticons 2.4.2
 PHOSPHOR = os.path.join(ROOT, 'build', 'phosphor')
 PHOSPHOR_VERSION = '2.1.1'
-OUT = os.path.join(ROOT, 'lib', 'art', 'pixel_icons.g.dart')
+OUT = os.path.join(ROOT, 'packages', 'uplink_icons', 'lib', 'pixel_icons.g.dart')
 GRID = 24
 
 

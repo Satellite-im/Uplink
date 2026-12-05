@@ -271,6 +271,29 @@ void main() {
     });
   });
 
+  test('a wss address is dialled on 443, though dart:io hands the factory port 0 (0.13.15 to 0.13.18 reached no relay)', () {
+    // dart:io's WebSocket hands a connection factory wss://host/hub as https://host:0/hub (Dart 3.11; seen with a
+    // plain dart:io program, since WebSocket's one HttpClient here was made before this test). 0 is the scheme's port.
+    expect(Tunnel.portOf(Uri.parse('https://relay.example:0/hub')), 443);
+    expect(Tunnel.portOf(Uri.parse('http://relay.example:0/hub')), 80);
+    expect(Tunnel.portOf(Uri.parse('wss://relay.example/hub')), 443);
+    expect(Tunnel.portOf(Uri.parse('ws://relay.example/hub')), 80);
+    expect(Tunnel.portOf(Uri.parse('https://relay.example:8443/hub')), 8443);
+    expect(Tunnel.portOf(Uri.parse('http://127.0.0.1:18787/hub')), 18787);
+  });
+
+  test('a ws connection goes through the app\'s own connection factory to the port it names, tunnel off', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final ws = await WebSocketTransformer.upgrade(request);
+      ws.add('hello');
+    });
+    final ws = await HttpOverrides.runZoned(() => WebSocket.connect('ws://127.0.0.1:${server.port}/hub'), createHttpClient: (c) => TunnelHttpOverrides().createHttpClient(c));
+    expect(await ws.first, 'hello');
+    await ws.close();
+    await server.close(force: true);
+  });
+
   test('a hop\'s address as typed, made plain', () {
     expect(Tunnel.hopAddress('Relay.Example.com'), 'relay.example.com');
     expect(Tunnel.hopAddress('https://relay.example.com/hub'), 'relay.example.com');

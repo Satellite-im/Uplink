@@ -101,14 +101,34 @@ if (untar.status !== 0) fail(`tar failed: ${untar.stderr}`);
 /** The files committed at HEAD under [dir], by their paths from it. */
 const listed = (dir) => run('git', ['ls-tree', '-r', '--name-only', '-z', 'HEAD', '.'], { cwd: dir }).split('\0').filter(Boolean);
 
-// The whole app, as committed.
-const tracked = listed(ROOT);
+// The parts that are repositories of their own (Satellite-im's, git submodules here since 2026-12-05: .gitmodules)
+// go into the snapshot as plain files, each at the commit this one pins, so the published copy builds as it is. The
+// published copy names no submodules.
+const parts = run('git', ['ls-tree', '-r', '-z', 'HEAD'], { cwd: ROOT, maxBuffer: 1 << 30 })
+  .split('\0')
+  .filter((line) => line.startsWith('160000 commit '))
+  .map((line) => ({ sha: line.split(' ')[2].split('\t')[0], path: line.split('\t')[1] }));
+const partFiles = [];
+for (const { sha, path } of parts) {
+  const dir = join(ROOT, path);
+  const part = spawnSync('git', ['archive', '--format=tar', sha], { cwd: dir, maxBuffer: 1 << 30 });
+  if (part.status !== 0) fail(`git archive of ${path} at ${sha} failed (git submodule update --init?): ${part.stderr}`);
+  mkdirSync(join(snapshot, path), { recursive: true });
+  const out = spawnSync('tar', ['-x', '-C', join(snapshot, path)], { input: part.stdout });
+  if (out.status !== 0) fail(`tar of ${path} failed: ${out.stderr}`);
+  for (const f of run('git', ['ls-tree', '-r', '--name-only', '-z', sha], { cwd: dir, maxBuffer: 1 << 30 }).split('\0').filter(Boolean)) partFiles.push(`${path}/${f}`);
+}
+rmSync(join(snapshot, '.gitmodules'), { force: true });
+
+// The whole app, as committed, its parts' files in place of their submodules.
+const partPaths = new Set(parts.map((p) => p.path));
+const tracked = [...listed(ROOT).filter((f) => f !== '.gitmodules' && !partPaths.has(f)), ...partFiles];
 if (!tracked.includes('LICENSE')) fail('No LICENSE in messaging/: nothing is published without one.');
 publish('InfamousVague/ghost-messaging', snapshot, tracked, `Uplink ${version}`);
 
 // The sidecar on its own, for those who look for it there.
 const sidecar = join(snapshot, 'sidecar/gmessages');
-const sidecarFiles = listed(join(ROOT, 'sidecar/gmessages')).filter((f) => f !== 'SOURCE_URL');
+const sidecarFiles = tracked.filter((f) => f.startsWith('sidecar/gmessages/')).map((f) => f.slice('sidecar/gmessages/'.length)).filter((f) => f !== 'SOURCE_URL');
 publish('InfamousVague/ghost-gmessages-sidecar', sidecar, sidecarFiles, `As in Uplink ${version}`);
 
 // The app's home under its new name, last (see the top of this file): the whole of it, its workflows too.

@@ -28,7 +28,7 @@ const names = new Set([
 ]);
 
 const icons = new Map();
-for (const file of ['lib/art/lucide.g.dart', 'lib/art/lucide_more.dart']) {
+for (const file of ['packages/uplink_icons/lib/lucide.g.dart', 'packages/uplink_icons/lib/lucide_more.dart']) {
   const src = readFileSync(join(root, file), 'utf8');
   for (const m of src.matchAll(/LucideIcon\.phosphor\('([a-z0-9-]+)',\s*'([^']*)',\s*'([^']*)'\)/g)) {
     if (!icons.has(m[1])) icons.set(m[1], { body: m[2], outline: m[3] });

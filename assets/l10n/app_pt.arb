@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP oculto",
   "wad1c0c98": "Criptografia pós-quântica",
   "wfa3577e9": "Desativado: só P-256, as menores mensagens",
-  "wfc8e7ed9": "Passar por outra retransmissão"
+  "wfc8e7ed9": "Passar por outra retransmissão",
+  "wfc9e3712": "Um dispositivo que não está na sua lista está usando sua conta",
+  "w860ef367": "Confira os dispositivos conectados à sua conta em Configurações › Eu.",
+  "w2ce5f99a": "Fora da sua lista",
+  "w6bacfbad": "Um dispositivo fora da sua lista",
+  "w1ffe9eeb": "Ativo desde {day}",
+  "w0c4e1f30": "Este dispositivo é seu?",
+  "w133f8be5": "É meu",
+  "wf5389615": "Estes usam sua conta, mas não estão conectados a ela. Um computador vinculado ao seu telefone que não está conectado pode ser um deles: se for seu, entre na sua conta nele, ou toque nele e escolha É meu. Se não for seu, alguém pode ter copiado suas palavras de recuperação ou um dos seus dispositivos, e pode ler o que é enviado a você. Remover um dispositivo não o deixa de fora, pois ele tem suas chaves."
 }

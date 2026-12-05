@@ -2288,5 +2288,13 @@
   "wab1fefb5": "IP masquée",
   "wad1c0c98": "Chiffrement post-quantique",
   "wfa3577e9": "Désactivé : P-256 seul, les messages les plus petits",
-  "wfc8e7ed9": "Passer par un autre relais"
+  "wfc8e7ed9": "Passer par un autre relais",
+  "wfc9e3712": "Un appareil qui n’est pas dans votre liste utilise votre compte",
+  "w860ef367": "Vérifiez les appareils connectés à votre compte dans Réglages › Moi.",
+  "w2ce5f99a": "Pas dans votre liste",
+  "w6bacfbad": "Un appareil qui n’est pas dans votre liste",
+  "w1ffe9eeb": "Actif depuis {day}",
+  "w0c4e1f30": "Cet appareil est-il à vous ?",
+  "w133f8be5": "C’est le mien",
+  "wf5389615": "Ceux-ci utilisent votre compte sans y être connectés. Un ordinateur lié à votre téléphone qui n’est pas connecté peut en être un : s’il est à vous, connectez-vous à votre compte dessus, ou touchez-le et choisissez C’est le mien. S’il n’est pas à vous, quelqu’un a peut-être copié vos mots de récupération ou l’un de vos appareils, et peut lire ce qui vous est envoyé. Retirer un appareil ne l’exclut pas, car il détient vos clés."
 }

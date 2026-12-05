@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.18+246
+version: 0.13.19+247
 
 environment:
   sdk: ^3.11.0
@@ -9,9 +9,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # The Glacier UI kit in Flutter, vendored from Ghost.md by way of Ghost Keyboard (packages/glacier/VENDORED.md).
+  # The Glacier UI kit in Flutter: github.com/Satellite-im/glacier-flutter, a git submodule here (its home since
+  # 2026-12-05; before, vendored from Ghost.md, packages/glacier/VENDORED.md).
   glacier:
     path: packages/glacier
+  # The app's icons and AppIcon: github.com/Satellite-im/uplink-icons, a git submodule here (lib/art re-exports them).
+  uplink_icons:
+    path: packages/uplink_icons
   pointycastle: ^4.0.0
   # gzip for the account's backup in a browser, where dart:io's isn't (lib/account/gzip.dart). Already in every build,
   # by way of `image`.
@@ -41,6 +45,11 @@ dependencies:
   # Reached only through lib/relay_host/relay_host.dart's half for a phone or a computer: a browser's build never names it.
   ghost_relay:
     path: relay
+
+# uplink_icons names Glacier by its repository; the app's own submodule is the one used, so both are the same copy.
+dependency_overrides:
+  glacier:
+    path: packages/glacier
 
 dev_dependencies:
   flutter_test:

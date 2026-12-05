@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../account/account.dart';
+import '../account/strangers.dart';
 import '../desktop/own_calls.dart' show DeskOwnCalls;
 import '../me/me.dart';
 import '../net/crypto.dart';
@@ -20,6 +21,10 @@ import 'buddies.dart';
 /// `{"buddies": "<json>"}` in what is asked is the computer's own list: taken in first, so a friend made there is
 /// this phone's too. `{"only": "buddies"}` hands over the list alone (asked each time the two connect).
 Future<Object?> answerHandover(Map<String, Object?> what) async {
+  // The computer's name on the hub: one of the account's own, sending it copies, whether or not it is signed in to the
+  // account (lib/account/strangers.dart).
+  final hd = what['hd'];
+  if (hd is String) (StrangerWatch.instance?.devices ?? StrangerDevices(Account.instance.store)).linked(hd);
   final theirs = what['buddies'];
   final b = Buddies.instance;
   if (theirs is String && theirs.isNotEmpty) {

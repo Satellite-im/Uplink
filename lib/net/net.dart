@@ -970,6 +970,18 @@ class Net extends ChangeNotifier implements PeerBook {
     return fs != null && me != null && fs.loaded && fs.siblingWantsPq(me: me);
   }
 
+  /// The account's other devices this device has heard prekeys from in their copies (ForwardSecrecy.targets of its own
+  /// id), by hub name, with when each one's newest was made (ms); null before forward secrecy has loaded. What
+  /// lib/account/strangers.dart compares with the account's list.
+  Map<String, int>? get siblingPrekeys {
+    final fs = _board?.fs, me = _board?.me;
+    if (fs == null || me == null || !fs.loaded) return null;
+    return {for (final b in fs.targets(me)) b.device: b.made};
+  }
+
+  /// This install's name among its identity's devices (HubCarrier.device); empty before [start].
+  String get deviceName => _device ?? '';
+
   /// The link helpers the relay in use named as the app last signed in to it (HubCarrier.helpers); null until it has
   /// signed in to it once. What Settings › Routes says of Direct before it is on: where the relay names none, devices
   /// link only where they can reach each other as they are.
