@@ -1158,7 +1158,7 @@ class Friends extends ChangeNotifier {
   /// How far back a device's first catching up goes, how often it asks at most, how much earlier than its last
   /// catching up it asks from (clocks differ a little, and an answer takes a moment), and how soon one device is
   /// answered again.
-  static const sinceBack = Duration(days: 14);
+  static const sinceBack = Duration(days: 30);
   static Duration sinceEvery = const Duration(minutes: 10);
   static const sinceMargin = Duration(minutes: 2);
   static const sinceAnswerEvery = Duration(minutes: 2);

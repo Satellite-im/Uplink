@@ -33,7 +33,7 @@
 <p>Using what you learn about someone in a call, such as their address, to find, track or attack them is against our <a href="/docs/terms/#no-abuse">terms</a>.</p>
 
 <h2 id="hide">Hiding your address from the relay</h2>
-<p>The relay sees your device's network address, as any server you connect to does. <ui>Hide it from your relay too</ui>, under <ui>Settings › Privacy › Mask my IP address</ui>, keeps it from the relay as well, in one of two ways:</p>
+<p>The relay sees your device's network address, as any server you connect to does. <ui>Hide it from your relay too</ui>, under <ui>Settings › Security › Mask my IP address</ui>, keeps it from the relay as well, in one of two ways:</p>
 <ul>
   <li><b>Through another relay.</b> Your connection to your relay goes through a second relay first, which passes it on still sealed. The second relay sees your address and that you reached your relay, but never what you say or who you talk to. Your relay sees only the second relay's address. This is worth it when someone other than whoever runs your relay runs the second one. Only connections to relays go through it.</li>
   <li><b>Through Tor.</b> Everything Uplink connects to goes through the Tor network, using Tor built into the app (Arti, the Tor Project's own Tor written in Rust). Each service gets separate routes through Tor, so no server learns where you are, and it gets past networks that block messengers. A relay with an onion address is reached there, so the connection never leaves Tor. It's slower to connect and uses more battery.</li>
@@ -62,7 +62,7 @@
 </ul>
 
 <h2 id="forward">Forward secrecy</h2>
-<p>Messages between friends, and the copies your devices send each other, are sealed so that they stay safe even if your recovery words, your password or your account backup leak later. Each of your devices makes a fresh key every day and deletes it about two weeks later. A message is sealed with a one-off key that is thrown away as soon as it's sent. Someone who saved the scrambled traffic can't open it afterwards, even with your recovery words.</p>
+<p>Messages between friends, and the copies your devices send each other, are sealed so that they stay safe even if your recovery words, your password or your account backup leak later. Each of your devices makes a fresh key every day and deletes it about five weeks later, once the relay server can no longer be holding anything sealed to it (it keeps what waits for you for up to 30 days). A message is sealed with a one-off key that is thrown away as soon as it's sent. Someone who saved the scrambled traffic can't open it afterwards, even with your recovery words.</p>
 <ul>
   <li><b>What it doesn't cover:</b> the messages saved on your devices (whoever has your unlocked phone can read your history), who you talk to and when, and data texts. It also doesn't cover circles yet, or messages to someone who has a device on an older version of Uplink; those use the earlier sealing.</li>
   <li>If your recovery words leak, someone could pretend to be you from then on. Compare <a href="/docs/encryption/#verify">safety numbers</a> if something seems off, and make a new account if your words were exposed.</li>

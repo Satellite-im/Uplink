@@ -373,6 +373,9 @@ class Switchboard {
             c,
       ];
 
+  /// The most a route that takes big packets carries whole: what a post-quantum packet must fit.
+  int get _bigRoom => _carriers.values.fold(0, (most, c) => c.traits.maxPacket > smallRoute && c.traits.maxPacket > most ? c.traits.maxPacket : most);
+
   /// Whether a packet of [size] bytes can go by [c], whole or in pieces.
   static bool _fits(Carrier c, int size) => size <= c.traits.maxPacket || (c.traits.maxParts > 1 && size - Packet.head <= (c.traits.maxPacket - Packet.partHead) * c.traits.maxParts);
 
@@ -398,15 +401,19 @@ class Switchboard {
           await fs.refresh();
         } catch (_) {}
       }
-      final bundle = fs.bundle;
+      // What is offered them: the prekey, and for post-quantum what goes with it there (ForwardSecrecy.bundleFor).
+      final bundle = fs.bundleFor(peer.id, me: me);
       final clear = (bundle == null ? envelope : envelope.withFs(bundle.toJson())).encode();
       final targets = fs.targets(peer.id);
       // The old way: an answer or an ask carries nothing to keep secret; and where one of their devices can't open
       // forward-secret packets (a build from before, or one gone quiet), everything goes so that it can.
       final old = envelope.kind == 'ack' || envelope.kind == fsAsk || targets.isEmpty;
+      // Post-quantum where it is used with them and every device sealed for has offered its ML-KEM key, and the packet,
+      // 1,088 bytes a device bigger, still fits the largest route that takes big packets (docs/POST_QUANTUM.md).
+      final pq = !old && fs.pqReady(peer.id, targets, me: me) && Packet.head + ForwardSecrecy.pqSize(targets.length, clear.length) <= _bigRoom;
       big = old
           ? Packet.wrap(from: me, sealed: true, payload: NetCrypto.seal(key!, clear))
-          : Packet.wrap(from: me, sealed: true, fs: true, payload: await ForwardSecrecy.sealAway(from: me, to: peer.id, pairKey: key!, clear: clear, targets: targets));
+          : Packet.wrap(from: me, sealed: true, fs: true, payload: await ForwardSecrecy.sealAway(from: me, to: peer.id, pairKey: key!, clear: clear, targets: targets, pq: pq));
       // A device of theirs that can't do forward secrecy now: an old-sealed copy besides, for it (third review, item
       // 3). Their other devices take the forward-secret one; the envelope's id drops whichever comes second.
       if (!old && fs.needsOld(peer.id)) oldCopy = Packet.wrap(from: me, sealed: true, payload: NetCrypto.seal(key, clear));

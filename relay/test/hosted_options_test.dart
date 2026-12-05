@@ -63,13 +63,13 @@ String _hex(List<int> b) => [for (final x in b) x.toRadixString(16).padLeft(2, '
 
 void main() {
   group('with none of it set', () {
-    test('the hello and the sign-in are exactly as before: no pass, nothing said of being hosted, 256 MB kept for rooms', () async {
+    test('the hello and the sign-in are exactly as before: no pass, nothing said of being hosted, 2 GB kept for rooms', () async {
       final hub = Hub();
       final s = _Signing(hub);
       final h = await s.hello.future;
       expect(h.keys.toSet(), {'hello', 'peek', 'react', 'adm', 'quiet'}, reason: 'a hub with no options says what it always said');
       expect(await s.signIn(Install()), {'ok': true, 'held': 0});
-      expect([hub.asksPass, hub.hosted, hub.roomKeepBytes], [false, false, 256 * 1024 * 1024]);
+      expect([hub.asksPass, hub.hosted, hub.roomKeepBytes], [false, false, 2 << 30]);
       // A "pass" said to a hub that asks none is passed over, as anything it doesn't know is.
       final t = _Signing(hub);
       expect(await t.signIn(Install(), pass: 'ab' * 32), {'ok': true, 'held': 0});

@@ -74,7 +74,8 @@ void main() {
       addTearDown(model.dispose);
       List<String> find(String q) => [for (final h in searchSettings(context, model, settingsSections, q)) h.setting == null ? h.section.label : '${h.section.label} › ${h.setting}'];
 
-      expect(find('encryption').first, 'Encryption');
+      expect(find('encryption').take(2), unorderedEquals(['Encryption', 'Encryption method']));
+      expect(find('quantum'), contains('Encryption method › Post-quantum'));
       expect(find('enter'), contains('Messages › Enter sends'));
       expect(find('preview'), contains('Notifications › Message previews'));
       expect(find('new key'), contains('Encryption › New key for this phone'));
@@ -88,7 +89,7 @@ void main() {
       expect(find('theme'), contains('Appearance › Custom CSS'));
       expect(find('zzzz'), isEmpty);
       // Found once, as the part's, not again as the page it is drawn on (GMFB-112).
-      expect(find('new key').where((h) => h.startsWith('Privacy ›')), isEmpty);
+      expect(find('new key').where((h) => h.startsWith('Privacy ›') || h.startsWith('Security ›')), isEmpty);
     });
 
     // GMFB-112 (tintin): "Settings - million options, remove things that aren't important, better sorting". Related
@@ -97,15 +98,18 @@ void main() {
       final model = SettingsModel(AppState());
       addTearDown(model.dispose);
       final listed = [for (final s in settingsSections) if (s.listed && settingsHere(s, model) && s.group != 'plugins') s.label];
-      expect(listed, ['Me', 'Appearance', 'Keyboard shortcuts', 'Messages', 'Voice and video', 'Privacy', 'This phone', 'Routes', 'About']);
+      expect(listed, ['Me', 'Appearance', 'Keyboard shortcuts', 'Messages', 'Voice and video', 'Security', 'Privacy', 'This phone', 'Routes', 'About']);
       SettingsSection byId(String id) => settingsSections.firstWhere((s) => s.id == id);
       (String, String?) opened(String id, [String? seek]) {
         final (s, at) = settingsOpenedAt(byId(id), model, seek);
         return (s.id, at);
       }
 
-      expect(opened('encryption'), ('privacy', 'Encryption'));
-      expect(opened('encryption', 'New key for this phone'), ('privacy', 'New key for this phone'));
+      // Security (Matt, 2026-12-05: "add a security section in the app to configure all this in settings").
+      expect(opened('encryption'), ('security', 'Encryption'));
+      expect(opened('encryption', 'New key for this phone'), ('security', 'New key for this phone'));
+      expect([opened('encryption-method'), opened('ip-mask'), opened('app-lock')], [('security', 'Encryption method'), ('security', 'Mask my IP address'), ('security', 'Lock the app')]);
+      expect(opened('usage'), ('privacy', 'Share usage'));
       expect(opened('computers'), ('phone', 'Computers'));
       // Called what its page is: the page's top, with no heading of its own.
       expect(opened('me'), ('you', null));
@@ -119,12 +123,14 @@ void main() {
 
     testWidgets('a folded page draws each part under its heading and a row for each that keeps its own page', (tester) async {
       final h = await SpaceHarness.load(tester);
-      await h.shoot(tester, const SettingsSectionScreen('encryption'), 'settings-privacy', dir: '../build/settings');
+      await h.shoot(tester, const SettingsSectionScreen('encryption'), 'settings-security', dir: '../build/settings');
       expect(find.byType(SettingsPartHeading), findsWidgets);
-      // Share usage only where the app reports usage at all (a build with a PostHog key).
-      for (final id in ['app-lock', 'encryption']) {
-        expect(find.byKey(ValueKey('settings-part-$id')), findsOneWidget, reason: '$id is drawn on Privacy\'s page');
+      for (final id in ['encryption-method', 'ip-mask', 'app-lock', 'encryption']) {
+        expect(find.byKey(ValueKey('settings-part-$id')), findsOneWidget, reason: '$id is drawn on Security\'s page');
       }
+      expect(find.text('Security'), findsWidgets, reason: 'the page is Security\'s');
+      // Share usage only where the app reports usage at all (a build with a PostHog key).
+      await h.shoot(tester, const SettingsSectionScreen('privacy'), 'settings-privacy', dir: '../build/settings');
       for (final id in ['blocked', 'reports', 'archived']) {
         expect(find.byKey(ValueKey('settings-part-$id')), findsOneWidget, reason: '$id is a row on Privacy\'s page');
       }

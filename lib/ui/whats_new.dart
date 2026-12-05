@@ -89,6 +89,12 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['settings in nine'], Lucide.settings),
   (['reactions'], LucideMore.smile),
   (['dates on'], Lucide.calendarDays),
+  // 0.13.17: post-quantum sealing, Settings › Security, nameplates drawn once, space messages kept, a month's catch-up.
+  (['post-quantum'], Lucide.squareRadical),
+  (['security in settings'], Lucide.shieldCheck),
+  (['faster nameplates'], Lucide.gauge),
+  (['nothing lost in spaces'], Lucide.refreshCw),
+  (['longer catch-up'], Lucide.history),
   // 0.13.16: Claude answering in threads, and the account's own messages reaching its other devices.
   (['claude in threads'], Lucide.messageSquareQuote),
   (['messages in sync'], Lucide.refreshCw),

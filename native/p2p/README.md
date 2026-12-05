@@ -13,6 +13,8 @@ Dart, behind `lib/net/p2p/node.dart` (`P2pNode`). `lib/net/p2p/node_ffi.dart` is
     src/wire.rs    commands and events as bytes
     src/ffi.rs     the C interface (include/ghost_p2p.h), and the messages it posts to Dart
     src/tests.rs   nodes in one process, linked over loopback and through a link helper inside the test
+    src/tor.rs     Tor (Arti) behind a SOCKS5 proxy on loopback ("Tor", below)
+    src/mlkem.rs   ML-KEM-768 for forward secrecy's one-off keys ("ML-KEM-768", below)
 
 ## What it never does
 
@@ -159,7 +161,9 @@ start: when Dart first starts a node, it asks Kotlin over the channel `ghost_mes
 through Java and calls it. The library is named (`DT_SONAME libghost_p2p.so`), so the system loads one copy whether
 Kotlin or Dart opens it first, and Dart asks `ghost_p2p_ready` of its own copy before it makes a node. Loading the
 library runs none of its code but one initialiser that Tor's onion service client brings (see "Tor": it links a
-static record into a static list, and starts nothing), so a person who never starts a node runs nothing of it.
+static record into a static list, and starts nothing), so a person who never starts a node runs nothing of it but
+ML-KEM (see "ML-KEM-768"), which forward secrecy calls on for its one-off keys, and which opens the library as a node
+does.
 
 ## Commands
 
@@ -416,6 +420,50 @@ fault. What the check stands for, that no one else can write what Tor keeps, is 
 account's on a desktop; and what is kept is a public directory and which relays this device uses as guards, never a
 key (the onion service client keeps no keys: no keystore is compiled in).
 
+## ML-KEM-768
+
+`src/mlkem.rs` is the third thing this library carries: ML-KEM-768 (NIST FIPS 203), the post-quantum half of
+forward secrecy's one-off keys (`lib/net/forward_secrecy.dart`), by way of Cryspen's
+[libcrux-ml-kem](https://github.com/cryspen/libcrux) 0.0.12. `lib/net/ml_kem.dart` does the same in pure Dart, and
+hands its work here wherever this library is there (`lib/net/ml_kem_native.dart`). The Dart one stays: for a browser,
+an iPhone (whose app carries no library yet) and a library from before these functions, and as the reference this is
+held to, byte for byte (`test/ml_kem_native_test.dart`). It has nothing to do with the nodes or Tor, and shares no
+thread with them: it runs on the caller's.
+
+**Why libcrux.** Its ML-KEM is formally verified (hax and F*: no panics, the answers of FIPS 203's own specification,
+and nothing that branches on a secret or reads memory by one), portable Rust with Neon on arm64 and AVX2 on x86-64
+(used only where the processor has it, which it checks at run time). And it takes what the app gives it: the key pair
+from its 64-byte seed d || z (the app keeps the seed, not the 2400-byte key), the encapsulation with a 32-byte
+message m made by the app's own secure random, and both of FIPS 203 section 7's key checks. No default features: the
+768 parameter set alone, and no `rand`. Pure Rust: no C, and nothing that runs as the library is loaded (Android's
+check of initialisers, "Building", passes as before). Built at opt-level 3 where the rest is `s`: three times as quick
+for 33 KB. In all it adds about 115 KB to the library (macOS arm64, as `cargo build --release` makes it; 108 KB on
+Android arm64, stripped).
+
+| Function | What it does |
+| --- | --- |
+| `int32_t ghost_mlkem768_keypair(const uint8_t seed[64], uint8_t ek[1184], uint8_t dk[2400])` | ML-KEM.KeyGen_internal(d, z), `seed` = d \|\| z: the encapsulation key into `ek`, the decapsulation key (dk_PKE \|\| ek \|\| H(ek) \|\| z) into `dk`. `0`, or `-2` (a pointer null). |
+| `int32_t ghost_mlkem768_encaps(const uint8_t ek[1184], const uint8_t m[32], uint8_t ct[1088], uint8_t ss[32])` | ML-KEM.Encaps_internal(ek, m), after section 7.2's check of `ek` (every coefficient below q): the ciphertext into `ct`, the shared secret into `ss`. `0`, `-1` (`ek` fails the check) or `-2`. |
+| `int32_t ghost_mlkem768_decaps(const uint8_t dk[2400], const uint8_t ct[1088], uint8_t ss[32])` | ML-KEM.Decaps(dk, ct), after section 7.3's hash check of `dk` (the H(ek) it holds is its ek's), every time: the shared secret into `ss`, or for a ciphertext that was changed the implicit rejection value J(z \|\| ct), never an error. `0`, `-1` (`dk` fails the check) or `-2`. |
+
+Each answers `-6` where a bug was caught. On anything but `0` each answer buffer is written with zeros (on `-2`,
+nothing is written). They keep no state and start nothing, and may be called from any thread, from several at once.
+Every input is read whole before anything is written, so an answer may go into the buffer an input came in. Every
+copy of a secret made here (the seed, the message, the decapsulation key, the shared secret, and the key pair as
+libcrux hands it back) is written over before it is let go; what libcrux leaves in its own stack frames is not. They
+are outside `ghost_p2p_abi()`'s number: the Dart side looks them up by themselves, and a library without them leaves
+ML-KEM to the Dart one.
+
+**From Dart.** `lib/net/ml_kem_native_io.dart` opens the library lazily, in each isolate that asks for itself (forward
+secrecy seals and opens on a worker isolate of its own), and looks the three up; a library without one of them is
+taken as none. Each call copies its bytes into memory of its own, and writes zeros over it afterwards.
+`MlKem768.usesNative` says which one an isolate uses; `MlKem768.debugNative = false` has a test's isolate use the
+Dart one even where this is there.
+
+**What it takes**, on an Apple M5, from Dart (and in Rust alone), against the Dart one under `flutter test` (JIT):
+a key pair 11 µs (8.5) against 947; an encapsulation 9 µs (8.5) against 996; a decapsulation 12 µs (13) against
+1175. About a hundred times as quick.
+
 ## Building
 
     sh tool/build-p2p.sh mac        build/p2p/mac/libghost_p2p.dylib            both kinds of Mac in one file
@@ -432,7 +480,8 @@ android` allows exactly that one (Matt, 2026-12-04, "Allow that one entry"): no 
 `DT_INIT_ARRAY` of one entry (8 bytes), and that entry, as the linker's map (`target/aarch64-linux-android/release/
 libghost_p2p.map`, written by the build) names it, `tor_hsclient::keys::_::__CTOR` and nothing else; a second, or
 another crate's in its place, stops the build. The script checks the five `ghost_tor_*` are exported, beside the
-seven of the direct network. Arti adds about 6.8 MB to the library (macOS arm64, 6.9 to 13.7 MB as `cargo build
+seven of the direct network; not yet the three `ghost_mlkem768_*` (a library without them still serves: ML-KEM is
+then the Dart one's). Arti adds about 6.8 MB to the library (macOS arm64, 6.9 to 13.7 MB as `cargo build
 --release` makes it; Android arm64 stripped, 14.6 MB) and about 260 crates to a first build, SQLite's C among them.
 
 ## Tests
@@ -445,6 +494,14 @@ seven of the direct network. Arti adds about 6.8 MB to the library (macOS arm64,
                                                     onion service's answer, and the proxy gone after a stop
     flutter test test/p2p_node_ffi_test.dart        the same essentials from Dart, through the built library
     flutter test test/p2p_node_contract_test.dart   the built library held to what the route's stand-in is held to
+    cargo test --release mlkem                      ML-KEM against Go's vectors (test/vectors/ml_kem_768.json, the
+                                                    file the Dart one is held to), section 7's checks, the C functions
+    cargo test --release mlkem::tests::timings -- --ignored --nocapture
+                                                    what each of the three takes, through the C functions
+    GHOST_P2P_LIB=$PWD/native/p2p/target/release/libghost_p2p.dylib flutter test test/ml_kem_native_test.dart
+                                                    from the repository's root: the library's ML-KEM held to the Dart
+                                                    one, byte for byte, each way, and forward secrecy across the two
+                                                    (GHOST_MLKEM_BENCH=1 times both)
     gh workflow run messaging-p2p-core.yml          cargo test on Linux and Windows
 
 The Dart tests link nodes over this machine's own address on its network (a node dials no loopback address a hint

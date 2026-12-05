@@ -64,7 +64,7 @@ import 'ws_door.dart';
 /// - **What it does not carry:** a call's sound and picture. Those go between the phones directly (or through a
 ///   media relay); the hub carries only what sets a call up.
 class Hub {
-  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 96 << 20, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 256 * 1024 * 1024, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true, this.hops = false, this.onion})
+  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 1 << 30, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 2 << 30, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true, this.hops = false, this.onion})
       : _now = now ?? DateTime.now,
         _started = (now ?? DateTime.now)(),
         _random = random ?? Random.secure(),
@@ -537,9 +537,12 @@ class Hub {
   /// blob of 256 KB, and this has room to spare. One longer ends the connection before a byte of it is held, and so
   /// does a first message (the hello) of more than 16 KB (ws_door.dart).
   static const maxMessage = 1 << 20;
-  static const mailboxFrames = 200;
-  static const mailboxBytes = 1 << 20;
-  static const holdFor = Duration(days: 7);
+  /// A month of what is held for someone away, up to 2,000 packets or 8 MB of them (Matt, 2026-12-04: "allow the relay
+  /// to keep a backlog of messages for up to 30 days and a reasonable file size limit so all messages can be kept in
+  /// sync more cleanly"); a week and 200 packets or 1 MB until then, which a busy account's own copies filled.
+  static const mailboxFrames = 2000;
+  static const mailboxBytes = 8 << 20;
+  static const holdFor = Duration(days: 30);
   static const maxRoom = 64;
   static const maxRooms = 50000;
   static const maxWatched = 500;
@@ -592,10 +595,13 @@ class Hub {
     return to.stamps && device != null && device.isNotEmpty ? stamped(frame, device) : frame;
   }
 
-  /// What a room keeps: its newest [roomKeepFrames], none older than [roomKeepFor], [roomKeepBytes] in all at most (256 MB
-  /// unless the hub is given less: a relay hosted from the app keeps far less, in the app's memory).
-  static const roomKeepFrames = 300;
-  static const roomKeepFor = Duration(days: 7);
+  /// What a room keeps: its newest [roomKeepFrames] and [roomKeepBytesEach], none older than [roomKeepFor], [roomKeepBytes]
+  /// in all at most (2 GB unless the hub is given less: a relay hosted from the app keeps far less, in the app's memory).
+  /// A month of a space, up to 5,000 packets or 32 MB (Matt, 2026-12-04, as [holdFor]); 300 packets and a week until
+  /// then, which a busy General's reactions and edits overran in a day.
+  static const roomKeepFrames = 5000;
+  static const roomKeepBytesEach = 32 << 20;
+  static const roomKeepFor = Duration(days: 30);
   final int roomKeepBytes;
 
   /// Kept packets by room, with the hash of the room's token, so only one who knows it is handed them.
@@ -621,9 +627,11 @@ class Hub {
     if (loaded == null) h.seq = _store?.addKept(name, hash, h.at, frame) ?? 0;
     box.frames.add(h);
     _keptBytes += frame.length;
-    while (box.frames.length > roomKeepFrames) {
+    var bytes = box.frames.fold<int>(0, (n, h) => n + h.frame.length);
+    while (box.frames.length > roomKeepFrames || (bytes > roomKeepBytesEach && box.frames.length > 1)) {
       final gone = box.frames.removeAt(0);
       _keptBytes -= gone.frame.length;
+      bytes -= gone.frame.length;
       _unstore(gone);
     }
     // Over the whole store's cap: the oldest of the busiest room goes first.

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ghost_relay/federation.dart';
-import 'package:ghost_relay/hub.dart';
 import 'package:ghost_relay/p256.dart';
 import 'package:test/test.dart';
 
@@ -234,10 +233,10 @@ void main() {
       net.down.add(b.url);
       net.cut(b.url);
       await net.settle();
-      final toBob = [for (var i = 0; i < 201; i++) eve.send(bob.id, [1])];
+      final toBob = [for (var i = 0; i < Federation.waitingFrames + 1; i++) eve.send(bob.id, [1])];
       await net.settle();
-      expect(eve.answerTo(toBob.last), {'nak': toBob.last, 'err': 'full'}, reason: 'Bob\'s mailbox at b holds 200: no more waits for him');
-      expect(a.fed.waitingFor(b.url), Hub.mailboxFrames);
+      expect(eve.answerTo(toBob.last), {'nak': toBob.last, 'err': 'full'}, reason: 'Federation.waitingFrames wait for Bob at b: no more');
+      expect(a.fed.waitingFor(b.url), Federation.waitingFrames);
       // Eve has her mailbox\'s worth waiting: nothing more of hers, for anyone.
       final toCarol = eve.send(carol.id, [2]);
       await net.settle();
@@ -246,7 +245,7 @@ void main() {
       final n = alice.send(carol.id, [3]);
       await net.settle();
       expect(alice.answerTo(n), {'ack': n, 'here': false, 'fed': true, 'waiting': true});
-      expect(a.fed.waitingFor(b.url), Hub.mailboxFrames + 1);
+      expect(a.fed.waitingFor(b.url), Federation.waitingFrames + 1);
     });
 
     test('relays waited on: one install makes this one dial eight new relays an hour at most, and an address never linked with is given up in a minute', () async {

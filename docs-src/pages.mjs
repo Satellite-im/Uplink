@@ -93,6 +93,8 @@ export const sections = [
     title: 'Privacy and settings',
     pages: [
       { slug: 'privacy', icon: 'eye', title: 'Privacy and safety', summary: 'What is sealed, what the server sees, blocking, reporting, and signing out.' },
+      // Settings › Security › Encryption method (lib/ui/post_quantum.dart, docs/POST_QUANTUM.md; Matt, 2026-12-05).
+      { slug: 'post-quantum', icon: 'square-radical', title: 'Post-quantum encryption', summary: 'Seal messages so a quantum computer can\'t open what is recorded today, and what it costs.' },
       // Agreed to by making an account in the App Store build (lib/standalone/welcome.dart; docs/app-store.md).
       { slug: 'terms', icon: 'file-text', title: 'Terms of use', summary: 'No objectionable content and no abuse, what happens to reports, your account, and reaching us.' },
       { slug: 'settings', icon: 'settings', title: 'Settings, at a glance', summary: 'Every section of Settings, and what it holds.' },

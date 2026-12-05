@@ -13,7 +13,7 @@ releasable at every step. **Status** lines say what is built; everything else is
 | Part | Where | Status (2026-11-23) |
 | --- | --- | --- |
 | Seams: a hub link and a hub socket that are not a WebSocket | `lib/net/hub_link.dart`, `relay/lib/hub.dart` | built, in 0.12.13 |
-| A link helper (iroh's relay server) for direct links | `tool/build-link.sh`, `tool/deploy-link.mjs`, `native/link-check/` | live at `https://satellite.im:7843` (UDP 7842 for address discovery); not yet handed out by satellite.im's relay (`GHOST_LINK_HELPERS` is set when Direct ships) |
+| A link helper (iroh's relay server) for direct links | `tool/build-link.sh`, `tool/deploy-link.mjs`, `native/link-check/` | live at `https://satellite.im:7843` (UDP 7842 for address discovery), handed out by the relay (`GHOST_LINK_HELPERS`) since 2026-12-01, when Direct came on by default on computers; it was `https://gogho.st:7843` until 2026-12-05 |
 | The direct network's core (Rust, iroh 1.5) | `native/p2p/`, `lib/net/p2p/node_ffi*.dart` | built, reviewed, fixed; carried by the Android, Mac, Windows and Linux builds and never opened until Direct is switched on; run end to end between the Android emulator and a Mac through our link helper |
 | The direct route (`p2p`) | `lib/net/p2p/` | built, reviewed twice, fixed; offered in Settings › Routes on Android, the Mac, Windows and Linux, off until the person switches it on (`net_direct`; the default later). The contract it holds the core to is `lib/net/p2p/node.dart`. Next, a review of the core and the route together |
 | Checking the relay: the ledger, the name watch | `lib/net/ledger.dart`, `lib/net/name_watch.dart` | the name watch in 0.12.16; the ledger built, reviewed and fixed, running while Direct is on (it compares over direct links) |

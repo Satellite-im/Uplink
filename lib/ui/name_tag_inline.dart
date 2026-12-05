@@ -310,7 +310,7 @@ class _InlineTagState extends State<_InlineTag> {
       child: RepaintBoundary(
         child: CustomPaint(
           painter: _InlinePainter(s,
-              plate: g.h, capCentre: g.left + g.capW / 2, capWidth: g.capW, right: g.right, left: g.left, start: g.start, end: g.end, f: f, ink: ink, shader: _shader, moving: _moving),
+              plate: g.h, capCentre: g.left + g.capW / 2, capWidth: g.capW, right: g.right, left: g.left, start: g.start, end: g.end, f: f, ink: ink, shader: _shader, moving: _moving, dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1),
           // Left and right, not start and end: the medallion is at the plate's left in every script.
           child: Padding(padding: EdgeInsets.only(left: g.start, right: g.end), child: text),
         ),
@@ -321,7 +321,7 @@ class _InlineTagState extends State<_InlineTag> {
 
 /// Paints an inline plate across the name's box: the plate is as wide as the box and a little taller than it.
 class _InlinePainter extends NameplatePainter {
-  _InlinePainter(super.s, {required super.plate, required super.capCentre, super.capWidth, required super.right, required this.left, required this.start, required this.end, required this.f, required this.ink, this.shader, this.moving = false})
+  _InlinePainter(super.s, {required super.plate, required super.capCentre, super.capWidth, required super.right, required this.left, required this.start, required this.end, required this.f, required this.ink, this.shader, this.moving = false, this.dpr = 1})
       : super(repaint: moving ? IonClock.instance : (s.moves && NameTag.debugTime != null ? NameTag.debugTicks : null));
 
   /// Room at the left (wings), where the name begins and how far from the right it ends, the name's size and its ink.
@@ -331,6 +331,9 @@ class _InlinePainter extends NameplatePainter {
   /// The panel's moving effect, where the plate has one and its shader has loaded, and whether it moves.
   final ui.FragmentShader? shader;
   final bool moving;
+
+  /// The screen's pixels a point, for the picture the plate is kept as (lib/ui/fx_cache.dart).
+  final double dpr;
 
   @override
   double? get motion => NameTag.debugTime ?? (moving ? IonClock.instance.seconds % 1000 : null);
@@ -360,8 +363,17 @@ class _InlinePainter extends NameplatePainter {
     return Paint()..shader = sh;
   }
 
+  /// Drawn once a tick for every copy of this plate at this size (lib/ui/fx_cache.dart); the wings, stars and glow
+  /// reach past the name's box, by up to about its height.
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => FxCache.paint(canvas, size,
+      look: (s, plate, capCentre, capWidth, right, left, start, end, f, ink, shader != null),
+      tick: NameTag.debugTime ?? (moving ? (IonClock.instance.seconds * IonClock.fps).round() : 'still'),
+      dpr: dpr,
+      bleed: EdgeInsets.symmetric(horizontal: size.height * 2, vertical: size.height * 1.5),
+      draw: _draw);
+
+  void _draw(Canvas canvas, Size size) {
     if (s.sig != null) {
       _paintSig(canvas, size);
       return;

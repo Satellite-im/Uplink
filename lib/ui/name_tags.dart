@@ -21,6 +21,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import 'fx_cache.dart';
 import 'ion_name.dart' show IonClock;
 
 import '../art/svg_path.dart';

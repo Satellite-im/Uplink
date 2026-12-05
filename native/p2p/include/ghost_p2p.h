@@ -117,6 +117,47 @@ int32_t ghost_tor_problem(uint8_t *buf, int32_t len);
 /* Stops Tor and the listener, closing every stream through it. Safe to call when off. Start may be called again after. */
 void ghost_tor_stop(void);
 
+/*
+ * ML-KEM-768 (NIST FIPS 203; native/p2p/src/mlkem.rs, Cryspen's libcrux-ml-kem): the post-quantum half of forward
+ * secrecy's one-off keys. Looked up apart from the functions above, and outside GHOST_P2P_ABI: a library without them
+ * leaves the app its own ML-KEM in Dart (lib/net/ml_kem.dart). They keep no state and start nothing; each may be
+ * called from any thread, from several at once. Every input is read whole before anything is written, so an answer
+ * may go into the buffer an input came in. The caller makes the seed and the message from a secure random source.
+ */
+
+/* What ghost_mlkem768_* answer. On anything but GHOST_MLKEM_OK every answer buffer is written with zeros. */
+#define GHOST_MLKEM_OK 0
+#define GHOST_MLKEM_BAD_KEY (-1)   /* The key fails FIPS 203 section 7: 7.2's check of ek, or 7.3's hash check of dk. */
+#define GHOST_MLKEM_MALFORMED (-2) /* A pointer was null. Nothing is written. */
+#define GHOST_MLKEM_PANICKED (-6)  /* A bug in the library was caught. */
+
+/* Sizes, FIPS 203 table 3. */
+#define GHOST_MLKEM768_SEED_BYTES 64 /* d || z */
+#define GHOST_MLKEM768_EK_BYTES 1184
+#define GHOST_MLKEM768_DK_BYTES 2400
+#define GHOST_MLKEM768_CT_BYTES 1088
+#define GHOST_MLKEM768_SS_BYTES 32
+#define GHOST_MLKEM768_M_BYTES 32
+
+/*
+ * ML-KEM.KeyGen_internal(d, z), seed = d || z: the encapsulation key into ek, the decapsulation key
+ * (dk_PKE || ek || H(ek) || z) into dk. GHOST_MLKEM_OK, or _MALFORMED.
+ */
+int32_t ghost_mlkem768_keypair(const uint8_t seed[64], uint8_t ek[1184], uint8_t dk[2400]);
+
+/*
+ * ML-KEM.Encaps_internal(ek, m), after section 7.2's check of ek (every coefficient below q): the ciphertext into ct,
+ * the shared secret into ss. GHOST_MLKEM_OK; _BAD_KEY where ek fails the check; or _MALFORMED.
+ */
+int32_t ghost_mlkem768_encaps(const uint8_t ek[1184], const uint8_t m[32], uint8_t ct[1088], uint8_t ss[32]);
+
+/*
+ * ML-KEM.Decaps(dk, ct), after section 7.3's hash check of dk (the H(ek) it holds is its ek's), every time: the shared
+ * secret into ss, or for a ciphertext that was changed the implicit rejection value J(z || ct), never an error.
+ * GHOST_MLKEM_OK; _BAD_KEY where dk fails the check; or _MALFORMED.
+ */
+int32_t ghost_mlkem768_decaps(const uint8_t dk[2400], const uint8_t ct[1088], uint8_t ss[32]);
+
 #ifdef __cplusplus
 }
 #endif

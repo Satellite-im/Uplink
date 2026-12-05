@@ -1,0 +1,35 @@
+<p>Messages between Uplink friends are sealed on your device with keys agreed using P-256. A quantum computer big enough, if one is ever built, could work those keys out and open messages someone recorded today. <b>Post-quantum</b> adds ML-KEM-768, the US standard for post-quantum encryption (FIPS 203), beside P-256. Opening a message then needs both, so it stays sealed even against a quantum computer, and if ML-KEM ever turned out to be flawed, P-256 would still protect it as it does now.</p>
+
+<h2 id="on">Turn it on</h2>
+<steps>
+<step title="Open Settings › Security">
+<p>Under <b>Encryption method</b> are the two ways a message's key can be agreed.</p>
+</step>
+<step title="Choose Post-quantum">
+<p>From then on, messages with friends and copies to your own devices are sealed with both.</p>
+<m-screen title="Security" back>
+  <m-section title="Method"><m-row icon="lock" hue="green" label="Standard" hint="P-256 key agreement and AES-256-GCM, with forward secrecy. The smallest messages."/><m-row icon="square-radical" hue="purple" label="Post-quantum" hint="Adds ML-KEM-768 beside P-256. Opening a message needs both." tap/></m-section>
+</m-screen>
+</step>
+</steps>
+<ul>
+  <li><b>One of you is enough.</b> When you or a friend turns it on, messages both ways between you use it. One of your devices turning it on is enough for all of them.</li>
+  <li><b>It needs this version.</b> It's used with friends whose devices all have Uplink 0.13.17 or newer. Until then, messages to them go the standard way, and nothing is lost.</li>
+  <li><b>Standard is still strong.</b> Today nobody can open the standard way: post-quantum is for messages that must stay sealed for many years.</li>
+</ul>
+
+<h2 id="cost">What it costs</h2>
+<p>Only with friends it's in use with. Nothing changes for anyone else.</p>
+<table>
+  <tr><td><b>Bigger messages</b></td><td>About 1.1 KB more for each device a message is sealed for. A short text to a friend with a phone and a computer grows from about 0.5 KB to 2.7 KB, and its copy to your other device by 1.1 KB. Still far below the 60 KB the relay carries.</td></tr>
+  <tr><td><b>A key each day</b></td><td>Each of your devices sends each friend a 1.6 KB key once a day, until all their devices have it.</td></tr>
+  <tr><td><b>More data, not slower</b></td><td>A hundred messages a day with such a friend come to about 220 KB more a day. Sealing and opening take a few milliseconds more for each device, in the background, so nothing feels slower.</td></tr>
+</table>
+
+<h2 id="covers">What it covers</h2>
+<ul>
+  <li><b>Covered:</b> texts, friend requests, calls being set up, and groups of friends, and the copies of all of it to your own devices.</li>
+  <li><b>Not yet:</b> circles, the sound and picture of calls (sealed by the call itself, with DTLS-SRTP), and texts over SMS and LoRa, which stay standard.</li>
+  <li><b>Who you are</b> is still proven with P-256, your account's own key. That can't open old messages, and no quantum computer exists today to pretend to be you with it.</li>
+</ul>
+<p>The full design, with the wire format and how it works with older versions, is <a href="https://github.com/Satellite-im/Uplink/blob/main/docs/POST_QUANTUM.md">docs/POST_QUANTUM.md</a> in the source.</p>

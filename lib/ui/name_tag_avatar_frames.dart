@@ -2229,7 +2229,7 @@ class _LotusDecorationState extends State<LotusDecoration> {
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.square(side),
-        painter: _LotusPainter(isOrbitFrame(widget.id) ? orbitFrameOf(widget.id) : lotusFrameOf(widget.id), behind: widget.behind, shader: _shader, moving: _moving),
+        painter: _LotusPainter(isOrbitFrame(widget.id) ? orbitFrameOf(widget.id) : lotusFrameOf(widget.id), id: widget.id, behind: widget.behind, shader: _shader, moving: _moving, dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1),
       ),
     );
   }
@@ -2237,14 +2237,24 @@ class _LotusDecorationState extends State<LotusDecoration> {
 
 /// [AvatarFramePainter] on the app's clock: the moment it draws read as it paints.
 class _LotusPainter extends CustomPainter {
-  _LotusPainter(this.frame, {required this.behind, required this.shader, required this.moving})
+  _LotusPainter(this.frame, {required this.id, required this.behind, required this.shader, required this.moving, this.dpr = 1})
       : super(repaint: moving ? IonClock.instance : (NameTag.debugTime != null ? NameTag.debugTicks : null));
   final AvatarFrame frame;
+  final String id;
   final bool behind, moving;
   final ui.FragmentShader? shader;
+  final double dpr;
 
+  /// Drawn once a tick for every face wearing it at this size (lib/ui/fx_cache.dart).
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => FxCache.paint(canvas, size,
+      look: ('frame', id, behind, shader != null),
+      tick: NameTag.debugTime ?? (moving ? (IonClock.instance.seconds * IonClock.fps).round() : 'still'),
+      dpr: dpr,
+      bleed: EdgeInsets.all(size.shortestSide * 0.15),
+      draw: _draw);
+
+  void _draw(Canvas canvas, Size size) {
     final t = NameTag.debugTime ?? (moving ? IonClock.instance.seconds % plateLoop : null);
     AvatarFramePainter(frame, behind: behind, t: t, shader: shader).paint(canvas, size);
   }

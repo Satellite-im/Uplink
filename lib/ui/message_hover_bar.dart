@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart' show RenderLeaderLayer, PaintingContext;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -58,6 +59,21 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
   BuildContext? _bubble;
   bool _mine = false;
 
+  /// Whether the bar is up. The two links' leaders composite only then: a leader is a layer of its own, so one round
+  /// every message cut the chat's drawing into a picture per bubble on every frame, a phone's included, where no mouse
+  /// ever brings the bar up (Matt, 2026-12-04: "Scrolling on the general chat ... is incredibly laggy").
+  final _shown = ValueNotifier(false);
+
+  void _show() {
+    if (!_portal.isShowing) _portal.show();
+    _shown.value = true;
+  }
+
+  void _hideBar() {
+    if (_portal.isShowing) _portal.hide();
+    _shown.value = false;
+  }
+
   /// Whether the mouse is over the message, and over the bar.
   bool _overMessage = false, _overBar = false;
   Timer? _hide;
@@ -65,24 +81,25 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
   void _update() {
     _hide?.cancel();
     if (_overMessage || _overBar) {
-      if (!_portal.isShowing && mounted) _portal.show();
+      if (mounted) _show();
       return;
     }
     // A moment's grace, for the mouse on its way from the message to the bar.
     _hide = Timer(const Duration(milliseconds: 120), () {
-      if (mounted && !_overMessage && !_overBar && _portal.isShowing) _portal.hide();
+      if (mounted && !_overMessage && !_overBar) _hideBar();
     });
   }
 
   void _close() {
     _hide?.cancel();
     _overMessage = _overBar = false;
-    if (_portal.isShowing) _portal.hide();
+    _hideBar();
   }
 
   @override
   void dispose() {
     _hide?.cancel();
+    _shown.dispose();
     super.dispose();
   }
 
@@ -171,8 +188,9 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
         ),
       );
       },
-      child: CompositedTransformTarget(
-        link: _link,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _shown,
+        builder: (context, shown, child) => _Leader(link: _link, on: shown, child: child),
         child: MouseRegion(
           onEnter: (e) {
             _overMessage = e.kind == PointerDeviceKind.mouse;
@@ -211,7 +229,44 @@ class MessageHoverAnchor extends StatelessWidget {
     bar
       .._mine = mine
       .._bubble = context;
-    return CompositedTransformTarget(link: bar._bubbleLink, child: child);
+    return ValueListenableBuilder<bool>(valueListenable: bar._shown, builder: (context, shown, child) => _Leader(link: bar._bubbleLink, on: shown, child: child), child: child);
+  }
+}
+
+/// A [CompositedTransformTarget] that is a layer of its own only while [on]: off, it draws its child into its parent's
+/// picture as any box does, and a follower of [link] shows nothing (the bar's follower is set not to show unlinked).
+class _Leader extends SingleChildRenderObjectWidget {
+  const _Leader({required this.link, required this.on, super.child});
+  final LayerLink link;
+  final bool on;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderLeader(link: link, on: on);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderLeader renderObject) => renderObject
+    ..link = link
+    ..on = on;
+}
+
+class _RenderLeader extends RenderLeaderLayer {
+  _RenderLeader({required super.link, required bool on}) : _on = on;
+  bool _on;
+  set on(bool value) {
+    if (value == _on) return;
+    _on = value;
+    markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => _on;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_on) return super.paint(context, offset);
+    layer = null;
+    if (child != null) context.paintChild(child!, offset);
   }
 }
 

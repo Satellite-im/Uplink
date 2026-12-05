@@ -62,7 +62,7 @@ void main() {
     expect(w.mac.pastKept['@ben']!.map((r) => r.t), ['while you were closed', 'and my answer from the phone']);
     final ask = w.mac.mineSent.where((e) => e.kind == Friends.sinceAsk).single;
     expect(w.mac.hubOnly.contains(ask.id), isTrue, reason: 'by the hub alone, which says which device asked');
-    expect(ask.body['s'], closeTo(now - Friends.sinceBack.inMilliseconds, 5000), reason: 'a first catching up goes two weeks back');
+    expect(ask.body['s'], closeTo(now - Friends.sinceBack.inMilliseconds, 5000), reason: 'a first catching up goes thirty days back, as far as the relay keeps');
     expect(w.phone.mineSent.where((e) => e.kind == Friends.historyKind && e.body['n'] == ask.body['n']).every((e) => e.body['e'] == null), isTrue, reason: 'parts, with no end said');
     expect(w.phone.pastKept, isEmpty, reason: 'the phone keeps nothing of its own answer');
   });

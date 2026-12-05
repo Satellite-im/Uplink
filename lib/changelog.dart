@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.17', '2026-12-05', [
+    'Post-quantum encryption: in Settings › Security › Encryption method, messages can be sealed with ML-KEM-768 beside today\'s encryption, so what is recorded now stays closed even to a quantum computer later. Each message is about 1.1 KB bigger for each device it goes to, and the page says what it costs.',
+    'Security in Settings: the encryption method, Mask my IP address, the app lock and encryption have a page of their own, and Privacy keeps usage sharing, blocked people, reports and archived chats.',
+    'Faster nameplates: chats where nameplates and profile frames show scroll smoothly, each one drawn once and reused rather than again for every message.',
+    'Nothing lost in spaces: a message written in a circle\'s space while the relay was out of reach goes when you are back, and coming back fills in what you missed.',
+    'Longer catch-up: a device you add gets the last 30 days of your messages from your other devices, up from 14, and keeps the keys to open messages that waited weeks.',
+  ]),
   ReleaseNotes('0.13.16', '2026-12-04', [
     'Claude in threads: in a circle, Claude answers a question in a thread under it instead of a run of messages in the chat.',
     'Messages in sync: what you send on your phone reaches your computer, also when the relay was out of reach as you sent it, and a computer paired with your phone gets the key it needs to show your own messages.',

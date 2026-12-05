@@ -100,6 +100,7 @@ class HangoutRoom extends ChangeNotifier {
     _loadVotes();
     _loadReactions();
     _loadUnsaid();
+    _loadUnsent();
     _loadUsernames();
   }
 
@@ -240,6 +241,52 @@ class HangoutRoom extends ChangeNotifier {
       }
     } catch (_) {}
   }
+
+  /// What was said here while the relay couldn't take it (between connections, or the room not joined again yet), to go
+  /// as soon as the room is joined: it was dropped before, so a phone's messages written while its connection came back
+  /// never reached the others or its own computer (Matt, 2026-12-04: "a lot of messages we send on phone are lost on
+  /// desktop"). Kept with the space's other things (`:o`), so a restart doesn't lose it; a message going twice is taken
+  /// once (by its id).
+  final List<({Map<String, Object?> what, bool reaction})> _unsent = [];
+
+  /// The most kept to go: past it the oldest goes.
+  static const mostUnsent = 200;
+
+  void _keepUnsent() {
+    final st = store;
+    if (st is HangoutVotesStore) (st as HangoutVotesStore).keepVotes('${channel.chatRoom}:o', jsonEncode([for (final w in _unsent) {'w': w.what, 'r': w.reaction}]));
+  }
+
+  void _loadUnsent() {
+    final st = store;
+    if (st is! HangoutVotesStore) return;
+    try {
+      for (final j in jsonDecode((st as HangoutVotesStore).votesOf('${channel.chatRoom}:o') ?? '[]') as List) {
+        if (j is Map && j['w'] is Map) _unsent.add((what: (j['w'] as Map).cast<String, Object?>(), reaction: j['r'] == true));
+      }
+    } catch (_) {}
+  }
+
+  void _notSent(Map<String, Object?> what, {bool reaction = false}) {
+    _unsent.add((what: what, reaction: reaction));
+    if (_unsent.length > mostUnsent) _unsent.removeAt(0);
+    _keepUnsent();
+  }
+
+  /// What couldn't go before goes now, in the order it was said.
+  void _sendUnsent() {
+    if (_unsent.isEmpty) return;
+    final waiting = [..._unsent];
+    _unsent.clear();
+    _keepUnsent();
+    for (final w in waiting) {
+      w.reaction ? _sendReaction(w.what) : _say(w.what, keep: true);
+    }
+  }
+
+  /// How many of what was said here wait to go, for a test.
+  @visibleForTesting
+  int get unsent => _unsent.length;
 
   /// Queues [what] until the circle's key comes.
   void _wait(Map<String, Object?> what, {bool keep = false, bool reaction = false}) {
@@ -389,9 +436,10 @@ class HangoutRoom extends ChangeNotifier {
     }
     onOpened?.call();
     _hi(ask: true);
-    _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0, 'pv': _pin?.version ?? 0});
-    // What waited from before a restart goes now, where the key is here.
+    _askSync();
+    // What waited from before a restart goes now, where the key is here, and what the relay couldn't take before.
     if (_unsaid.isNotEmpty) _keyCame();
+    _sendUnsent();
     notifyListeners();
   }
 
@@ -654,7 +702,9 @@ class HangoutRoom extends ChangeNotifier {
       if (sealed == null) return _wait(what, reaction: true);
       try {
         (r as ReactionRoute).sendReaction(_inRoom ?? hubRoom, sealed);
-      } catch (_) {}
+      } catch (_) {
+        _notSent(what, reaction: true);
+      }
     } else {
       // A relay from before keeps it as any kept packet (and in a read-only room refuses it from a reader).
       _say(what, keep: true);
@@ -1393,7 +1443,8 @@ class HangoutRoom extends ChangeNotifier {
       }
       onOpened?.call();
       _hi(ask: true);
-      _say({'t': 'sync?', 'since': messages.isEmpty ? 0 : messages.last.at, 'v': roster.version, 'av': _about?.version ?? 0, 'pv': _pin?.version ?? 0});
+      _askSync();
+      _sendUnsent();
     } else if (e.came != null) {
       present[e.came!] = HangoutPerson(e.came!);
       // Who is here and what they call themselves, for the newcomer.
@@ -1410,7 +1461,12 @@ class HangoutRoom extends ChangeNotifier {
   /// deletion, the roster, the description), so a phone that was closed when it was said still has it (Matt, 2026-11-18:
   /// "I can't see their messages in spaces within a circle").
   void _say(Map<String, Object?> what, {bool keep = false}) {
-    if (!opened || outOfBlend) return;
+    if (outOfBlend) return;
+    if (!opened) {
+      // Kept for everyone: it goes when the room is next joined ([_unsent]). Anything else is of the moment.
+      if (keep) _notSent(what);
+      return;
+    }
     try {
       final sealed = _seal(utf8.encode(jsonEncode(what)));
       if (sealed == null) return _wait(what, keep: keep);
@@ -1420,7 +1476,41 @@ class HangoutRoom extends ChangeNotifier {
       } else {
         r.send(_inRoom ?? hubRoom, sealed);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (keep) _notSent(what);
+    }
+  }
+
+  /// Asks the one here who answers for what this device lacks: everything newer than its newest message (as a build from
+  /// before reads it), and, for a build that reads them, the ids it holds from its oldest on, so a message missed
+  /// between two it has is sent too. Asked by its newest alone, a gap stayed for good once anything newer came, its own
+  /// message just sent included (Matt, 2026-12-04: "the general chat where a bunch of messages are missing").
+  void _askSync() {
+    _say({
+      't': 'sync?',
+      'since': messages.isEmpty ? 0 : messages.last.at,
+      // From the start where it holds less than it keeps (a new computer): all that the answerer has that it lacks.
+      if (messages.isNotEmpty) 'from': messages.length < keep ? 0 : messages.first.at,
+      if (messages.isNotEmpty) 'have': [for (final m in messages) syncMark(m.id)],
+      'v': roster.version,
+      'av': _about?.version ?? 0,
+      'pv': _pin?.version ?? 0,
+    });
+  }
+
+  /// A message's id as a catching up asks by it: its first 12 characters, enough to tell [keep] of them apart.
+  static String syncMark(String id) => id.length > 12 ? id.substring(0, 12) : id;
+
+  /// What [asker] lacks of what is held here, by what it asked ([_askSync]): the messages from its oldest on that it
+  /// hasn't, where it said which it has; else those newer than its newest.
+  @visibleForTesting
+  static List<HangoutMessage> missedBy(List<HangoutMessage> held, Map<String, dynamic> ask) {
+    final since = ask['since'] is int ? ask['since'] as int : 0;
+    final have = ask['have'];
+    if (have is! List) return [for (final x in held) if (x.at > since) x];
+    final from = ask['from'] is int ? ask['from'] as int : 0;
+    final marks = {for (final h in have) '$h'};
+    return [for (final x in held) if ((x.at >= from || x.at > since) && !marks.contains(syncMark(x.id))) x];
   }
 
   /// Whether this device is the one to answer [asker]: the lowest id of those here besides them.
@@ -1543,11 +1633,11 @@ class HangoutRoom extends ChangeNotifier {
         }
       case 'sync?':
         if (_answers(from)) {
-          final since = m['since'] is int ? m['since'] as int : 0;
-          final missed = [for (final x in messages) if (x.at > since) x];
+          final missed = missedBy(messages, m);
           // In as many packets as it takes: one packet holds 60 KB, and a message with files carries their small
           // pictures, so what was missed all in one could be too big to go at all.
-          for (final lot in histLots(missed.take(keep))) {
+          // The newest it can keep, where it lacks more.
+          for (final lot in histLots(missed.length > keep ? missed.sublist(missed.length - keep) : missed)) {
             _say({'t': 'hist', 'to': from, 'm': lot});
           }
           // Every vote in the polls it has, after them: an older build has no case for `votes` and passes over it.

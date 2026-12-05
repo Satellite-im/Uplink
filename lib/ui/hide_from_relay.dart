@@ -1,5 +1,5 @@
 /// Hiding this device's network address from the relay too (lib/net/tunnel/tunnel.dart; Matt, 2026-12-04: "also enable
-/// both the relay hop AND an option for Tor through Arti (free)"): Settings › Privacy › Mask my IP address, under the
+/// both the relay hop AND an option for Tor through Arti (free)"): Settings › Security › Mask my IP address, under the
 /// mask's own switch. Off, through another relay (a hop), or through Tor, with how the one chosen is coming along.
 ///
 /// Not in a browser: a browser's page can't open the proxy either way needs, nor run Tor.

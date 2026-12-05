@@ -16,6 +16,9 @@ with the switchboard (`lib/net/switchboard.dart`), the circle's room (`CircleRoo
 space's chat (`HangoutRoom` in `lib/voice/hangout.dart`) using them. Tests: `test/forward_secrecy_test.dart`,
 `test/circle_keys_test.dart`.
 
+Post-quantum (ML-KEM-768 beside P-256 in each friends' packet, a choice in Settings › Security › Encryption method since
+2026-12-05) is designed in docs/POST_QUANTUM.md.
+
 ## Where things stood
 
 - **Friends.** A packet between two accounts was sealed with the pair's key (`NetCrypto.netKey`), made by ECDH from

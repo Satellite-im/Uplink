@@ -66,6 +66,8 @@ void main() {
       'lib/web/browser.dart',
       'lib/web/http.dart',
       'lib/net/p2p/node_ffi.dart',
+      // ML-KEM-768 in the direct network's core where it is there (docs/POST_QUANTUM.md); Dart's own in a browser.
+      'lib/net/ml_kem_native.dart',
       'lib/net/kept_files.dart',
       // A Files space in a browser (docs/OPEN_NETWORK.md, part 6).
       'lib/net/file_seal_async.dart',
@@ -115,6 +117,7 @@ void main() {
       'lib/net/p2p/node_ffi_io.dart': 'the direct network\'s core (lib/net/p2p/node_ffi.dart)',
       'lib/perf/cpu_source_io.dart': 'the system\'s count of the processor time the app has used, for the Performance plugin (lib/perf/cpu_source.dart)',
       'lib/net/tunnel/tor_core_io.dart': 'Tor in the direct network\'s core, for "Hide it from your relay too" (lib/net/tunnel/tor_core.dart)',
+      'lib/net/ml_kem_native_io.dart': 'ML-KEM-768 in the direct network\'s core (lib/net/ml_kem_native.dart)',
     };
     final named = RegExp(r'''^\s*(?:import|export)\s+['"](?:dart:ffi|package:ffi/)''');
     final roots = [Directory('lib'), for (final p in Directory('packages').listSync().whereType<Directory>()) Directory('${p.path}/lib')];
@@ -169,6 +172,7 @@ void main() {
     // Where it may, and why.
     const allowed = {
       'lib/net/fast_gcm_64.dart': 'the half of lib/net/fast_gcm.dart for 64-bit integers; a browser gets fast_gcm_web.dart',
+      'lib/net/ml_kem.dart': 'Compress takes a product\'s top bits with >> 32 only off the web (_web); in a browser it divides by 2^32, exact for a double',
     };
     final shift = RegExp(r'(?:<<|>>>?)=?\s*\(?\s*(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2,})\b');
     final found = <String>[];

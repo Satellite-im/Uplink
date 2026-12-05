@@ -671,7 +671,7 @@ class Net extends ChangeNotifier implements PeerBook {
       // Where it can't be read yet (an iPhone's Keychain before its first unlock), tried again every half minute and as
       // the app comes back; until then everything is sealed the old way, with no prekey, which tells friends to do the
       // same (ForwardSecrecy.sawOld), and forward-secret packets are passed on to a sibling device, not answered.
-      final fs = ForwardSecrecy(device: device, secrets: _SecretFsStore(), plain: _ChoiceFsStore(app));
+      final fs = ForwardSecrecy(device: device, secrets: _SecretFsStore(), plain: _ChoiceFsStore(app))..wantsPq = app.choice(postQuantumName, '') == 'on';
       if (!await fs.tryLoad()) _fsAgain(fs);
       // The direct route, where this build has the core and the person has switched Direct on ([directOn]), and had
       // when the people were read (who is a friend is asked only then); otherwise nothing of it is made, the core's
@@ -874,7 +874,7 @@ class Net extends ChangeNotifier implements PeerBook {
     notifyListeners();
   }
 
-  /// The way out was changed (Settings › Privacy: through another relay, through Tor, or neither;
+  /// The way out was changed (Settings › Security: through another relay, through Tor, or neither;
   /// lib/net/tunnel/tunnel.dart): Direct follows ([directChosen]: off while either is on, as chosen once neither is),
   /// and the relay is dialled again, so the connection to it goes the new way at once.
   Future<void> tunnelChanged() async {
@@ -933,11 +933,32 @@ class Net extends ChangeNotifier implements PeerBook {
     notifyListeners();
   }
 
-  /// "Mask my IP address" (Settings › Privacy, the Mac's title strip: lib/ui/ip_mask.dart): no call or direct link to
+  /// "Mask my IP address" (Settings › Security, the Mac's title strip: lib/ui/ip_mask.dart): no call or direct link to
   /// anyone, friends too, goes straight to their device, so none of them learns this device's network address. The same
   /// choice as [helpersOnly], which is what it does to Direct; calls follow it ([callDirectWith]).
   bool get masked => helpersOnly;
   Future<void> setMasked(bool on) => setHelpersOnly(on);
+
+  /// Where this device's choice of encryption method is kept: 'on' for post-quantum (docs/POST_QUANTUM.md; Settings ›
+  /// Encryption method), anything else for standard.
+  static const postQuantumName = 'fs_pq';
+
+  /// This device is set to post-quantum: ML-KEM-768 beside P-256 in what it seals for forward secrecy, with every
+  /// account whose devices can open it (ForwardSecrecy.wantsPq).
+  bool get postQuantum => _app?.choice(postQuantumName, '') == 'on';
+
+  /// Sets this device's encryption method, from the next packet sealed.
+  void setPostQuantum(bool on) {
+    _app?.keep(postQuantumName, on ? 'on' : 'off');
+    _board?.fs?.wantsPq = on;
+    notifyListeners();
+  }
+
+  /// Another device of this account is set to post-quantum, so it is used here too whatever this device's choice.
+  bool get postQuantumElsewhere {
+    final fs = _board?.fs, me = _board?.me;
+    return fs != null && me != null && fs.loaded && fs.siblingWantsPq(me: me);
+  }
 
   /// The link helpers the relay in use named as the app last signed in to it (HubCarrier.helpers); null until it has
   /// signed in to it once. What Settings › Routes says of Direct before it is on: where the relay names none, devices

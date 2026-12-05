@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart' show Layer, ContainerLayer, LeaderLayer;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/accent.dart';
@@ -186,5 +187,57 @@ void main() {
       await mouse.removePointer();
     });
   }
+
+  // Matt, 2026-12-04: "Scrolling on the general chat ... is incredibly laggy" (since 0.13.15 gave each bubble a second
+  // link for the bar): a leader is a layer of its own, cutting the chat's picture apart at every message on every frame.
+  testWidgets('no layer of its own until the mouse brings the bar up, and none again once it has gone', (tester) async {
+    final accents = (await tester.runAsync(AccentSheets.load))!;
+    final app = AppState()..setLook(Look.values.first);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: GlacierTheme(
+        sheet: accents.of(app),
+        attrs: ghostAttrs(app, 'desktop'),
+        child: Overlay(initialEntries: [
+          OverlayEntry(
+            builder: (_) => Column(children: [
+              for (var i = 0; i < 20; i++)
+                SizedBox(
+                  width: 600,
+                  height: 24,
+                  child: MessageHoverBar(
+                    onMore: () {},
+                    child: Row(children: [MessageHoverAnchor(mine: false, child: SizedBox(key: ValueKey('bubble-$i'), width: 120, height: 20, child: const ColoredBox(color: Color(0xFF888888))))]),
+                  ),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    ));
+    int leaders() {
+      var n = 0;
+      void walk(Layer? l) {
+        for (; l != null; l = l.nextSibling) {
+          if (l is LeaderLayer) n++;
+          if (l is ContainerLayer) walk(l.firstChild);
+        }
+      }
+      walk(tester.binding.renderViews.first.debugLayer);
+      return n;
+    }
+
+    expect(leaders(), 0, reason: 'twenty messages, nothing hovered: drawn as one picture');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('bubble-3'))));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsOneWidget);
+    expect(leaders(), 2, reason: 'the hovered message\'s row and bubble, for the bar to follow');
+    await mouse.moveTo(const Offset(700, 590));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing);
+    expect(leaders(), 0);
+    await mouse.removePointer();
+  });
 }
 

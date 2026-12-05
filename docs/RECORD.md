@@ -33,6 +33,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Post-quantum encryption, Settings › Security, and the site's comparison** (0.13.17, 2026-12-05). Matt: "Design it
+  and offer it in settings as an encryption method explain the extra cost", then "add a security section in the app to
+  configure all this in settings", "write the dart implementation for native MLKEM" and "update the website to include
+  these new ML standards". Settings › Security › Encryption method seals forward-secret packets with ML-KEM-768 beside
+  P-256 (`fs_pq`, docs/POST_QUANTUM.md; lib/net/ml_kem.dart, lib/ui/post_quantum.dart; fc53e44f), done in the Rust core
+  by libcrux where it is there and in Dart in a browser and on an iPhone (native/p2p/src/mlkem.rs,
+  lib/net/ml_kem_native.dart; 82104980). The site's Security section names ML-KEM-768 and ECDSA P-256, says where
+  Uplink goes further than Signal and where Signal is ahead, and compares it with six apps (site/index.html #compare;
+  01ad93f2). Also from General: nameplates drawn once a moment (c90e43c2), a space's messages kept until the room is
+  joined (1c43f028), and keys kept 38 days with a 30-day first catch-up (8bfbac64; the relay's own month is committed
+  there but not yet deployed, so the box still holds a week).
 - **Claude in threads, and the phone's own messages on the computer** (0.13.16, 2026-12-04). Matt: "Habe Claude reply
   to Claude messages in a thread" and "a lot of messages we send on phone are lost on desktop". Claude answers in the
   question's thread; a computer handed the account by its phone is handed the account's copies key too, and copies no

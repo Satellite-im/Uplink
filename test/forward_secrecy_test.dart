@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/net/carrier.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/forward_secrecy.dart';
+import 'package:ghost_messaging/net/ml_kem.dart';
 import 'package:ghost_messaging/net/packet.dart';
 import 'package:ghost_messaging/net/switchboard.dart';
 
@@ -896,6 +897,237 @@ void main() {
       expect(o.result, FsResult.opened);
       expect(utf8.decode(o.clear!), 'away');
       expect((await b.fs.openAway(from: from, to: to, pairKey: key, payload: sealed)).result, FsResult.replay);
+    });
+  });
+
+  // ML-KEM-768 beside P-256 (docs/POST_QUANTUM.md; Matt, 2026-12-05: "Design it and offer it in settings as an
+  // encryption method explain the extra cost").
+  group('post-quantum', () {
+    late Clock clock;
+    late Bus bus;
+    late Account alice, bob;
+    final aliceId = _device(), bobId = _device();
+
+    setUp(() {
+      clock = Clock();
+      bus = Bus();
+      alice = Account('Alice');
+      bob = Account('Bob');
+    });
+
+    Future<Phone> phone(Account who, List<Account> friends, {bool pq = false}) async {
+      final p = Phone(who, bus, clock);
+      p.dev.fs.wantsPq = pq;
+      for (final f in friends) {
+        p.befriend(f);
+      }
+      return p.up();
+    }
+
+    Future<Dev> dev({bool pq = false}) async {
+      final d = Dev(clock);
+      d.fs.wantsPq = pq;
+      await d.fs.load();
+      return d;
+    }
+
+    bool isPq(Uint8List packet) {
+      final p = Packet.parse(packet)!;
+      return p.fs && p.payload.first == 0;
+    }
+
+    test('sealed post-quantum it opens on each device it was sealed for and nowhere else, 1,088 bytes a device bigger, and starts with a zero a build from before reads as no devices', () async {
+      final a = await dev(), b1 = await dev(), b2 = await dev();
+      final key = NetCrypto.randomBytes(32), from = _device(), to = _device();
+      final targets = [b1.fs.bundle!, b2.fs.bundle!];
+      final sealed = ForwardSecrecy.seal(from: from, to: to, pairKey: key, clear: utf8.encode('see you at 7'), targets: targets, pq: true);
+      expect(sealed.sublist(0, 3), [0, ForwardSecrecy.pqScheme, 2]);
+      expect(ForwardSecrecy.devicesIn(sealed), [b1.device, b2.device]);
+      for (final d in [b1, b2]) {
+        final o = d.fs.open(from: from, to: to, pairKey: key, payload: sealed);
+        expect(o.result, FsResult.opened);
+        expect(utf8.decode(o.clear!), 'see you at 7');
+      }
+      expect(a.fs.open(from: from, to: to, pairKey: key, payload: sealed).result, FsResult.notForThisDevice);
+      final classic = ForwardSecrecy.seal(from: from, to: to, pairKey: key, clear: utf8.encode('see you at 7'), targets: targets);
+      expect(sealed.length - classic.length, 2 + 2 * MlKem768.ciphertextBytes);
+      expect(ForwardSecrecy.pqSize(2, utf8.encode('see you at 7').length), sealed.length);
+    });
+
+    test('both halves are needed: the right P-256 prekey with another ML-KEM key opens nothing, nor the right ML-KEM key with another P-256 prekey', () async {
+      final b = await dev();
+      final key = NetCrypto.randomBytes(32), from = _device(), to = _device();
+      final sealed = ForwardSecrecy.seal(from: from, to: to, pairKey: key, clear: utf8.encode('only both'), targets: [b.fs.bundle!], pq: true);
+      final kept = [for (final p in jsonDecode(b.secrets.kept[ForwardSecrecy.secretsName]!) as List) Map<String, dynamic>.from(p as Map)];
+      Future<FsResult> openWith(List<Map<String, dynamic>> prekeys) async {
+        final other = Dev(clock, device: b.device, secrets: MemoryFsStore()..kept[ForwardSecrecy.secretsName] = jsonEncode(prekeys));
+        await other.fs.load();
+        return other.fs.open(from: from, to: to, pairKey: key, payload: sealed).result;
+      }
+
+      // What someone with a quantum computer would have: the P-256 prekey worked out from its public half, not the
+      // ML-KEM key.
+      expect(await openWith([for (final p in kept) {...p, 'q': NetCrypto.hex(NetCrypto.randomBytes(MlKem768.seedBytes))}]), FsResult.bad);
+      // And a flaw in ML-KEM alone: its key, not the P-256 prekey.
+      expect(await openWith([for (final p in kept) {...p, 's': NetCrypto.hex(NetKeys.generate().scalar)}]), FsResult.bad);
+      expect(await openWith(kept), FsResult.opened);
+    });
+
+    test('a changed ciphertext, an unknown scheme or no devices is refused', () async {
+      final b = await dev();
+      final key = NetCrypto.randomBytes(32), from = _device(), to = _device();
+      final sealed = ForwardSecrecy.seal(from: from, to: to, pairKey: key, clear: utf8.encode('x'), targets: [b.fs.bundle!], pq: true);
+      Uint8List changed(int at, int to) => Uint8List.fromList(sealed)..[at] = to;
+      expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(36 + 20 + 100, sealed[36 + 20 + 100] ^ 1)).result, FsResult.bad, reason: 'the ML-KEM ciphertext');
+      expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(1, 2)).result, FsResult.bad, reason: 'a scheme this build doesn\'t know');
+      expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(2, 0)).result, FsResult.bad, reason: 'no devices');
+      expect(ForwardSecrecy.devicesIn(changed(1, 2)), isEmpty);
+      expect(b.fs.open(from: from, to: to, pairKey: key, payload: sealed).result, FsResult.opened);
+    });
+
+    test('sealed post-quantum without every device\'s ML-KEM key is refused before anything is sealed', () async {
+      final b = await dev();
+      final bare = FsBundle(device: b.device, prekey: b.fs.bundle!.prekey, key: b.fs.bundle!.key, made: b.fs.bundle!.made);
+      expect(() => ForwardSecrecy.seal(from: _device(), to: _device(), pairKey: NetCrypto.randomBytes(32), clear: [1], targets: [bare], pq: true), throwsArgumentError);
+      expect(b.fs.pqReady(aliceId, [bare], me: bobId), isFalse);
+    });
+
+    test('an ML-KEM key pair is made with each prekey and kept with it in the secret store, and a prekey from before gets one before it is offered', () async {
+      final d = await dev();
+      final kept = (jsonDecode(d.secrets.kept[ForwardSecrecy.secretsName]!) as List).single as Map;
+      expect((kept['q'] as String).length, MlKem768.seedBytes * 2);
+      expect(d.fs.bundle!.kem!.length, MlKem768.encapsulationKeyBytes);
+      // A build from before kept a prekey with no ML-KEM seed.
+      final old = Map<String, dynamic>.from(kept)..remove('q');
+      final again = Dev(clock, device: d.device, secrets: MemoryFsStore()..kept[ForwardSecrecy.secretsName] = jsonEncode([old]));
+      await again.fs.load();
+      expect(again.fs.bundle!.prekey, kept['i'], reason: 'the same prekey');
+      expect(again.fs.bundle!.kem, isNotNull);
+      expect(((jsonDecode(again.secrets.kept[ForwardSecrecy.secretsName]!) as List).single as Map)['q'], isA<String>(), reason: 'kept before it is offered');
+    });
+
+    test('what is offered: nothing new where it isn\'t used; where it is, the ML-KEM key until every device of theirs holds it, which of theirs are held, and the choice', () async {
+      final a = await dev(), b = await dev();
+      expect(a.fs.bundleFor(bobId, me: aliceId)!.toJson().keys, unorderedEquals(['d', 'p', 'k', 'm']));
+      a.fs.wantsPq = true;
+      var fromA = a.fs.bundleFor(bobId, me: aliceId)!.toJson();
+      expect(fromA.keys, unorderedEquals(['d', 'p', 'k', 'm', 'q', 'w']), reason: 'nothing of Bob\'s held yet');
+      b.fs.heard(aliceId, fromA);
+      expect(b.fs.pqWith(aliceId, me: bobId), isTrue, reason: 'Alice is set to it, so Bob does it with her too');
+      var fromB = b.fs.bundleFor(aliceId, me: bobId)!.toJson();
+      expect(fromB['q'], isNotNull, reason: 'Alice holds none of Bob\'s yet');
+      expect(fromB['h'], [a.fs.bundle!.prekey]);
+      expect(fromB.containsKey('w'), isFalse, reason: 'Bob\'s own choice is Standard');
+      a.fs.heard(bobId, fromB);
+      fromA = a.fs.bundleFor(bobId, me: aliceId)!.toJson();
+      expect(fromA.containsKey('q'), isFalse, reason: 'Bob\'s only device said it holds it');
+      expect(fromA['h'], [b.fs.bundle!.prekey]);
+      b.fs.heard(aliceId, fromA);
+      fromB = b.fs.bundleFor(aliceId, me: bobId)!.toJson();
+      expect(fromB.containsKey('q'), isFalse);
+      expect(a.fs.pqReady(bobId, a.fs.targets(bobId), me: aliceId), isTrue);
+      expect(b.fs.pqReady(aliceId, b.fs.targets(aliceId), me: bobId), isTrue);
+      // A new prekey a day later: its ML-KEM key is offered again, until held again.
+      clock.pass(ForwardSecrecy.rotateEvery);
+      await a.fs.refresh();
+      expect(a.fs.bundleFor(bobId, me: aliceId)!.toJson()['q'], isNotNull);
+    });
+
+    test('the same prekey said again keeps its ML-KEM key, and takes what is held and the choice as said last; a key that is no ML-KEM key is left out, never the prekey', () async {
+      final a = await dev(pq: true), b = await dev();
+      b.fs.heard(aliceId, a.fs.bundleFor(bobId, me: aliceId)!.toJson());
+      a.fs.wantsPq = false;
+      final plain = a.fs.bundle!.toJson()
+        ..remove('q')
+        ..remove('w');
+      b.fs.heard(aliceId, plain);
+      final held = b.fs.targets(aliceId).single;
+      expect(held.kem, isNotNull);
+      expect(held.wants, isFalse);
+      expect(b.fs.pqWith(aliceId, me: bobId), isFalse, reason: 'nobody is set to it now');
+      final junk = FsBundle.fromJson({...plain, 'q': base64Encode(List.filled(MlKem768.encapsulationKeyBytes, 0xff)), 'h': ['nothex!!', 7, 'a1b2c3d4']})!;
+      expect(junk.kem, isNull, reason: 'its numbers are not below q');
+      expect(junk.holds, {'a1b2c3d4'});
+      expect(junk.prekey, plain['p']);
+    });
+
+    test('one device of an account set to it is enough for its other devices', () async {
+      final phoneB = await dev(), macB = await dev(pq: true);
+      expect(phoneB.fs.pqWith(aliceId, me: bobId), isFalse);
+      phoneB.fs.heard(bobId, macB.fs.bundleFor(bobId, me: bobId)!.toJson());
+      expect(phoneB.fs.siblingWantsPq(me: bobId), isTrue);
+      expect(phoneB.fs.pqWith(aliceId, me: bobId), isTrue, reason: 'with friends');
+      expect(phoneB.fs.pqWith(bobId, me: bobId), isTrue, reason: 'and for copies to its siblings');
+    });
+
+    test('one side set to it: after the first exchange, messages both ways go post-quantum and arrive', () async {
+      final a = await phone(alice, [bob], pq: true), b = await phone(bob, [alice]);
+      expect((await a.say(bob, 'hi bob')).acked, isTrue);
+      await _tick();
+      expect(bus.carried.any(isPq), isFalse, reason: 'nothing heard of Bob\'s devices before');
+      expect(a.dev.fs.targets(bob.id).single.kem, isNotNull, reason: 'Bob\'s answer brought his ML-KEM key: Alice is set to it');
+      var before = bus.carried.length;
+      expect((await a.say(bob, 'now post-quantum')).acked, isTrue);
+      expect(isPq(bus.carried[before]), isTrue);
+      before = bus.carried.length;
+      expect((await b.say(alice, 'and back')).acked, isTrue);
+      expect(isPq(bus.carried[before]), isTrue, reason: 'Bob does it with Alice, whose choice it is');
+      await _tick();
+      expect(b.words, ['hi bob', 'now post-quantum']);
+      expect(a.words, ['and back']);
+    });
+
+    test('neither side set to it: no ML-KEM key goes anywhere and nothing is post-quantum', () async {
+      final a = await phone(alice, [bob]), b = await phone(bob, [alice]);
+      await a.say(bob, 'one');
+      await b.say(alice, 'two');
+      await a.say(bob, 'three');
+      await _tick();
+      expect(bus.carried.any(isPq), isFalse);
+      expect(a.dev.fs.targets(bob.id).single.kem, isNull);
+      expect(b.dev.fs.targets(alice.id).single.kem, isNull);
+      expect(b.words, ['one', 'three']);
+    });
+
+    test('a device of theirs on a build from before keeps what goes to that account on P-256 alone, and it still arrives', () async {
+      final a = await phone(alice, [bob], pq: true), b = await phone(bob, [alice]);
+      await a.say(bob, 'hi');
+      await _tick();
+      // A second device of Bob's, on a build that offers no ML-KEM key.
+      a.dev.fs.heard(bob.id, FsBundle(device: _device(), prekey: 'a1b2c3d4', key: NetKeys.generate().public, made: clock.now().millisecondsSinceEpoch).toJson());
+      final before = bus.carried.length;
+      expect((await a.say(bob, 'for both his devices')).acked, isTrue);
+      expect(Packet.parse(bus.carried[before])!.fs, isTrue);
+      expect(isPq(bus.carried[before]), isFalse);
+      await _tick();
+      expect(b.words, contains('for both his devices'));
+    });
+
+    test('a message that would no longer fit the relay as post-quantum goes forward secret instead, and arrives', () async {
+      final a = await phone(alice, [bob], pq: true), b = await phone(bob, [alice]);
+      await a.say(bob, 'hi');
+      await b.say(alice, 'hi');
+      await _tick();
+      // About 64.5 KB: under the stand-in relay's 64 KB as before, over it with 1,090 bytes more.
+      final long = 'x' * 64500;
+      final before = bus.carried.length;
+      expect((await a.say(bob, long)).acked, isTrue);
+      expect(Packet.parse(bus.carried[before])!.fs, isTrue);
+      expect(isPq(bus.carried[before]), isFalse);
+      await _tick();
+      expect(b.words.last, long);
+    });
+
+    test('sealed and opened on the worker isolate, post-quantum gives the same bytes back', () async {
+      ForwardSecrecy.offThread = true;
+      addTearDown(() => ForwardSecrecy.offThread = false);
+      final b = await dev();
+      final key = NetCrypto.randomBytes(32), from = _device(), to = _device();
+      final sealed = await ForwardSecrecy.sealAway(from: from, to: to, pairKey: key, clear: utf8.encode('away'), targets: [b.fs.bundle!], pq: true);
+      expect(sealed.first, 0);
+      final o = await b.fs.openAway(from: from, to: to, pairKey: key, payload: sealed);
+      expect(o.result, FsResult.opened);
+      expect(utf8.decode(o.clear!), 'away');
     });
   });
 }

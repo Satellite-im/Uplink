@@ -1007,21 +1007,31 @@ class _CodedCardFrameState extends State<CodedCardFrame> {
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: CustomPaint(
-      painter: _CardFramePainter(starSpineOf(widget.id), behind: widget.behind, shader: _shader, moving: _moving),
+      painter: _CardFramePainter(starSpineOf(widget.id), id: widget.id, behind: widget.behind, shader: _shader, moving: _moving, dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1),
     ),
   );
 }
 
 /// [ProfileFramePainter] round a card the canvas's own size, on the app's clock.
 class _CardFramePainter extends CustomPainter {
-  _CardFramePainter(this.frame, {required this.behind, required this.shader, required this.moving})
+  _CardFramePainter(this.frame, {required this.id, required this.behind, required this.shader, required this.moving, this.dpr = 1})
     : super(repaint: moving ? IonClock.instance : (NameTag.debugTime != null ? NameTag.debugTicks : null));
   final ProfileFrame frame;
+  final String id;
   final bool behind, moving;
   final ui.FragmentShader? shader;
+  final double dpr;
 
+  /// Drawn once a tick at this card's size (lib/ui/fx_cache.dart).
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => FxCache.paint(canvas, size,
+      look: ('card', id, behind, shader != null),
+      tick: NameTag.debugTime ?? (moving ? (IonClock.instance.seconds * IonClock.fps).round() : 'still'),
+      dpr: dpr,
+      bleed: EdgeInsets.all(math.min(size.width, 420) * 0.4),
+      draw: _draw);
+
+  void _draw(Canvas canvas, Size size) {
     final t = NameTag.debugTime ?? (moving ? IonClock.instance.seconds % plateLoop : null);
     final card = Offset.zero & size;
     final shim = AvatarFrame(frame.id, frame.name, frame.approach, (_) {}, moonfae: frame.moonfae);
@@ -1294,9 +1304,9 @@ class _OrbitTagState extends State<OrbitTag> {
       child: RepaintBoundary(
         // Both of the plate's passes under the name: the plate itself is in the front one.
         child: CustomPaint(
-          painter: _OrbitTagPainter(frame, g, behind: true, shader: _shader, moving: _moving),
+          painter: _OrbitTagPainter(frame, g, id: widget.id, behind: true, shader: _shader, moving: _moving, dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1),
           child: CustomPaint(
-            painter: _OrbitTagPainter(frame, g, behind: false, shader: _shader, moving: _moving),
+            painter: _OrbitTagPainter(frame, g, id: widget.id, behind: false, shader: _shader, moving: _moving, dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1),
             // Left and right, not start and end: the plate's core is at its right in every script.
             child: Padding(
               padding: EdgeInsets.only(left: g.start, right: g.end),
@@ -1317,15 +1327,25 @@ class _OrbitTagState extends State<OrbitTag> {
 /// The Orbit plate [frame] across the name's box, behind the name or over it: the plate as wide as the box less its
 /// ends' room and a little taller than it, the orbit, the core and the stars reaching past it.
 class _OrbitTagPainter extends CustomPainter {
-  _OrbitTagPainter(this.frame, this.g, {required this.behind, required this.shader, required this.moving})
+  _OrbitTagPainter(this.frame, this.g, {required this.id, required this.behind, required this.shader, required this.moving, this.dpr = 1})
     : super(repaint: moving ? IonClock.instance : (NameTag.debugTime != null ? NameTag.debugTicks : null));
   final ProfileFrame frame;
   final ({double h, double side, double start, double end}) g;
+  final String id;
   final bool behind, moving;
   final ui.FragmentShader? shader;
+  final double dpr;
 
+  /// Drawn once a tick for every copy at this size (lib/ui/fx_cache.dart); the orbit and stars reach past the box.
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => FxCache.paint(canvas, size,
+      look: ('orbit-plate', id, g, behind, shader != null),
+      tick: NameTag.debugTime ?? (moving ? (IonClock.instance.seconds * IonClock.fps).round() : 'still'),
+      dpr: dpr,
+      bleed: EdgeInsets.symmetric(horizontal: g.h * 1.5, vertical: g.h * 1.5),
+      draw: _draw);
+
+  void _draw(Canvas canvas, Size size) {
     final t = NameTag.debugTime ?? (moving ? IonClock.instance.seconds % plateLoop : null);
     final cy = size.height / 2;
     final plate = Rect.fromLTRB(g.side, cy - g.h / 2, size.width - g.side, cy + g.h / 2);

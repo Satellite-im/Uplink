@@ -284,14 +284,19 @@ class Federation {
   /// most is what other relays had this one keep (whether their relay is linked or not), so no other relay can use up
   /// the room this relay's own people's packets wait in. What is on its way over an open link is counted with it, held
   /// to twice this for everything together, so nothing that waits can stop what can go now. One sender, and one
-  /// recipient, have a mailbox's worth of it at most ([Hub.mailboxFrames], [Hub.mailboxBytes]): no more is ever kept
-  /// for one person at the far end.
+  /// recipient, have [waitingFrames] and [waitingBytes] of it at most.
   final int queuedBytes;
 
   /// What one packet costs held here besides its bytes, counted with them: the packet's own object, its sender's and
   /// recipient's names, when it came, the answer it carries, its place in the queue. About 290 bytes for a packet of
   /// one byte, measured in the review (146 MB for 512,000, when each was counted as 65); counted with room to spare.
   static const perPacket = 384;
+
+  /// What may wait here for one recipient on another relay, or from one sender: 200 packets or 1 MB, the hub's mailbox
+  /// as it was before it grew to a month (Hub.mailboxFrames). What waits to cross goes in moments once linked, and the
+  /// queue it waits in is everyone's: one recipient's month must not fill it.
+  static const waitingFrames = 200;
+  static const waitingBytes = 1 << 20;
 
   /// How many records one signed-in install may have checked in an hour (a check is several milliseconds of
   /// arithmetic), and how many this relay checks in any one second for everyone together. A linked relay at an address
@@ -1103,9 +1108,9 @@ class Federation {
     if (_linkFor(peer) == null && _queued + size > queuedBytes) return 'full';
     // No more for one recipient than their mailbox at the far end holds, and no more from one sender.
     final toThem = peer.byRecipient[out.to];
-    if (toThem != null && (toThem.n >= Hub.mailboxFrames || toThem.bytes + size > Hub.mailboxBytes + Hub.mailboxFrames * perPacket)) return 'full';
+    if (toThem != null && (toThem.n >= waitingFrames || toThem.bytes + size > waitingBytes + waitingFrames * perPacket)) return 'full';
     final fromThem = _waitingFrom[out.from];
-    if (fromThem != null && (fromThem.n >= Hub.mailboxFrames || fromThem.bytes + size > Hub.mailboxBytes + Hub.mailboxFrames * perPacket)) return 'busy';
+    if (fromThem != null && (fromThem.n >= waitingFrames || fromThem.bytes + size > waitingBytes + waitingFrames * perPacket)) return 'busy';
     peer.queue.add(out);
     peer.bytes += size;
     (peer.byRecipient[out.to] ??= _Share()).add(size);

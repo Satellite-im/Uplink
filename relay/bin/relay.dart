@@ -114,7 +114,7 @@ Future<void> _main(List<String> args) async {
   final names = (Platform.environment['GHOST_HUB_NAMES'] ?? '').split(',');
   // What is held for people away, and what rooms keep, kept on disk as well (hub.dart, keepHeld; held_store.dart):
   // GHOST_HUB_KEEP_HELD=1, under the data folder's held/. Off unless set: it puts sealed packets, and who each is for
-  // and from, on this machine's disk for up to a week (README.md, "What it keeps").
+  // and from, on this machine's disk for up to a month (README.md, "What it keeps").
   final keepHeld = Platform.environment['GHOST_HUB_KEEP_HELD'] == '1';
   // Hops to other relays (hop.dart): GHOST_HOP=on carries an app's connection on to the relays in GHOST_HOP_TO
   // (satellite.im and gogho.st unless set), so they see this relay's address and not the device's. Off unless set.

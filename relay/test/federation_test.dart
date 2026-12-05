@@ -93,7 +93,8 @@ void main() {
     });
 
     test('their mailbox is as full for another relay as for anyone: the same limits, and the sender told there is no room', () async {
-      await friends(bobHere: false);
+      // Both relays let more than a mailbox holds cross in the minute (they ship with 1,200 a minute).
+      await friends(bobHere: false, makeA: () => TestRelay(net, 'a.test', seed: 1, packetsAMinute: 4 * (Hub.mailboxFrames + 10)), makeB: () => TestRelay(net, 'b.test', seed: 2, packetsAMinute: 4 * (Hub.mailboxFrames + 10)));
       final sent = [for (var i = 0; i < Hub.mailboxFrames + 1; i++) alice.send(bob.id, [i & 0xff])];
       await net.settle();
       await net.settle();

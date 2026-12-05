@@ -58,8 +58,18 @@ class _Route implements VoiceRoute {
     }
   }
 
+  /// Whether the relay can't be reached: what is sent throws, as HubCarrier.sendRoom does between connections.
+  bool down = false;
+
+  /// Tells this install's room it dropped out, then that it is back in with whoever is there.
+  void dropAndComeBack(String room) {
+    _events.add(RoomEvent(room, closed: true));
+    _events.add(RoomEvent(room, members: [for (final id in hub.rooms[room]?.keys ?? const <String>[]) if (id != me) id]));
+  }
+
   @override
   void send(String room, Uint8List bytes) {
+    if (down) throw StateError('not in that room');
     for (final o in hub.rooms[room]?.values ?? const <_Route>[]) {
       if (o != this) scheduleMicrotask(() => o._packets.add((room: room, from: me, bytes: bytes)));
     }
@@ -871,6 +881,66 @@ void main() {
       expect(many.options, hasLength(PollSpec.most));
       expect(PollSpec.fromJson({'o': ['a', 'b' * 200]})!.options.last.length, PollSpec.optionMost);
       expect(PollSpec.fromJson({'o': ['a', 'b'], 'm': 1})!.multi, isTrue);
+    });
+  });
+
+  // Matt, 2026-12-04: "a lot of messages we send on phone are lost on desktop" and "the general chat where a bunch of
+  // messages are missing".
+  group('nothing said is lost between connections', () {
+    test('a message written while the relay can\'t be reached waits, and goes as soon as the room is joined again', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      owner.route.down = true;
+      expect(o.send('Written on the phone in a tunnel'), isTrue);
+      await _settle();
+      expect(o.messages.map((m) => m.text), ['Written on the phone in a tunnel'], reason: 'shown as written');
+      expect(a.messages, isEmpty);
+      expect(o.unsent, 1);
+      // A restart in between keeps it.
+      expect(owner.room(channel).unsent, 1, reason: 'kept with the space\'s other things');
+      owner.route.down = false;
+      owner.route.dropAndComeBack(hub.rooms.keys.single);
+      await _settle();
+      expect(a.messages.map((m) => m.text), ['Written on the phone in a tunnel']);
+      expect(o.unsent, 0);
+      expect(o.messages.length, 1, reason: 'taken once');
+    });
+
+    test('catching up asks by the ids held, so a message missed between two it has comes too', () {
+      HangoutMessage m(String id, int at) => HangoutMessage(id: id, from: 'x', name: 'X', text: id, at: at);
+      final held = [m('aaaaaaaaaaaaaaaa1', 1), m('bbbbbbbbbbbbbbbb2', 2), m('cccccccccccccccc3', 3), m('dddddddddddddddd4', 4)];
+      final asked = {'since': 4, 'from': 1, 'have': [HangoutRoom.syncMark('aaaaaaaaaaaaaaaa1'), HangoutRoom.syncMark('dddddddddddddddd4')]};
+      expect(HangoutRoom.missedBy(held, asked).map((x) => x.id), ['bbbbbbbbbbbbbbbb2', 'cccccccccccccccc3'], reason: 'the gap, though nothing is newer than its newest');
+      expect(HangoutRoom.missedBy(held, {'since': 2}).map((x) => x.id), ['cccccccccccccccc3', 'dddddddddddddddd4'], reason: 'a build from before asks by its newest alone');
+      expect(HangoutRoom.missedBy(held, {'since': 4, 'from': 3, 'have': [HangoutRoom.syncMark('dddddddddddddddd4')]}).map((x) => x.id), ['cccccccccccccccc3'], reason: 'nothing before its oldest, where it holds all it keeps');
+    });
+
+    test('in the room: a gap left while away is filled when it comes back, after its own message moved past it', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      o.send('one');
+      await _settle();
+      // Ann's phone out of the room: what is said meanwhile never reaches it.
+      final room = hub.rooms.keys.single;
+      final annRoute = hub.rooms[room]!.remove(ann.id)!;
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      o.send('two, missed');
+      await _settle();
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      // Ann writes before she is back in: hers is newer than what she missed.
+      ann.route.down = true;
+      a.send('three, from Ann');
+      await _settle();
+      ann.route.down = false;
+      hub.rooms[room]![ann.id] = annRoute;
+      ann.route.dropAndComeBack(room);
+      await _settle();
+      expect(a.messages.map((m) => m.text), ['one', 'two, missed', 'three, from Ann']);
+      expect(o.messages.map((m) => m.text), ['one', 'two, missed', 'three, from Ann']);
     });
   });
 }

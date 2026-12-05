@@ -1,6 +1,7 @@
-//! The C interface: seven functions (include/ghost_p2p.h), and on Android one more for Kotlin; and five for Tor
+//! The C interface: seven functions (include/ghost_p2p.h), and on Android one more for Kotlin; five for Tor
 //! (`ghost_tor_*`, src/tor.rs), which the Dart side looks up apart from the seven and the interface's number: a
-//! library without them offers no Tor, and is otherwise the same.
+//! library without them offers no Tor, and is otherwise the same; and three for ML-KEM-768 (`ghost_mlkem768_*`,
+//! src/mlkem.rs), looked up apart again: a library without them leaves the app its own ML-KEM in Dart.
 //!
 //! A node is a number. Commands go in as bytes (`ghost_p2p_command`). Events come out as messages posted to the Dart
 //! port the node was made with, through the Dart VM's own `Dart_PostCObject` (which the Dart side hands over as
@@ -23,6 +24,7 @@ use std::{
 };
 
 use tokio::runtime::Runtime;
+use zeroize::Zeroize;
 
 use crate::{node::Node, wire::Event};
 
@@ -356,6 +358,134 @@ pub unsafe extern "C" fn ghost_tor_problem(buf: *mut u8, len: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn ghost_tor_stop() {
     let _ = catch_unwind(crate::tor::stop);
+}
+
+/// Copies `N` bytes the caller handed over into an array of this side's own: read whole before anything is written,
+/// so an answer may go into the same buffer an input came in.
+///
+/// # Safety
+/// `from` must be readable for `N` bytes.
+unsafe fn read_in<const N: usize>(from: *const u8) -> [u8; N] {
+    let mut bytes = [0u8; N];
+    // SAFETY: the caller's word that `N` bytes are there to read; `bytes` is this function's own.
+    unsafe { std::ptr::copy_nonoverlapping(from, bytes.as_mut_ptr(), N) };
+    bytes
+}
+
+/// Copies an answer out to where the caller asked for it.
+///
+/// # Safety
+/// `to` must be writable for `bytes.len()` bytes.
+unsafe fn write_out(bytes: &[u8], to: *mut u8) {
+    // SAFETY: the caller's word on `to`; `bytes` is this side's own, so the two never overlap.
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), to, bytes.len()) };
+}
+
+/// ML-KEM-768's key pair from its 64-byte seed, d || z (FIPS 203's KeyGen_internal; src/mlkem.rs): the 1184-byte
+/// encapsulation key into `ek`, the 2400-byte decapsulation key into `dk`. Answers [`crate::mlkem::OK`], or
+/// [`crate::mlkem::MALFORMED`] where a pointer is null. Every copy of the seed and of `dk` made here is written over.
+///
+/// # Safety
+/// `seed` must be readable for 64 bytes, `ek` writable for 1184 and `dk` for 2400.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_mlkem768_keypair(seed: *const u8, ek: *mut u8, dk: *mut u8) -> i32 {
+    use crate::mlkem::{DECAPSULATION_KEY_BYTES, ENCAPSULATION_KEY_BYTES, MALFORMED, OK, PANICKED, SEED_BYTES};
+    if seed.is_null() || ek.is_null() || dk.is_null() {
+        return MALFORMED;
+    }
+    let answer = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY (each block): the caller's word on the three pointers' lengths.
+        let mut s: [u8; SEED_BYTES] = unsafe { read_in(seed) };
+        let (mut e, mut d) = ([0u8; ENCAPSULATION_KEY_BYTES], [0u8; DECAPSULATION_KEY_BYTES]);
+        crate::mlkem::keypair(&s, &mut e, &mut d);
+        s.zeroize();
+        unsafe {
+            write_out(&e, ek);
+            write_out(&d, dk);
+        }
+        d.zeroize();
+        OK
+    }))
+    .unwrap_or(PANICKED);
+    if answer == PANICKED {
+        // SAFETY: as above. Nothing of a half-made key is left for a caller that reads it anyway.
+        unsafe {
+            write_out(&[0u8; ENCAPSULATION_KEY_BYTES], ek);
+            write_out(&[0u8; DECAPSULATION_KEY_BYTES], dk);
+        }
+    }
+    answer
+}
+
+/// ML-KEM-768's encapsulation to the 1184-byte `ek` with the 32-byte message `m` (FIPS 203's Encaps_internal; the
+/// caller makes m from a secure random source): the 1088-byte ciphertext into `ct`, the 32-byte shared secret into
+/// `ss`. Answers [`crate::mlkem::OK`]; [`crate::mlkem::BAD_KEY`] where `ek` fails section 7.2's check (a coefficient
+/// of q or more), with `ct` and `ss` written with zeros; [`crate::mlkem::MALFORMED`] where a pointer is null.
+///
+/// # Safety
+/// `ek` must be readable for 1184 bytes, `m` for 32, `ct` writable for 1088 and `ss` for 32.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_mlkem768_encaps(ek: *const u8, m: *const u8, ct: *mut u8, ss: *mut u8) -> i32 {
+    use crate::mlkem::{BAD_KEY, CIPHERTEXT_BYTES, ENCAPSULATION_KEY_BYTES, MALFORMED, MESSAGE_BYTES, OK, PANICKED, SHARED_SECRET_BYTES};
+    if ek.is_null() || m.is_null() || ct.is_null() || ss.is_null() {
+        return MALFORMED;
+    }
+    let answer = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY (each block): the caller's word on the four pointers' lengths.
+        let key: [u8; ENCAPSULATION_KEY_BYTES] = unsafe { read_in(ek) };
+        let mut message: [u8; MESSAGE_BYTES] = unsafe { read_in(m) };
+        let (mut c, mut k) = ([0u8; CIPHERTEXT_BYTES], [0u8; SHARED_SECRET_BYTES]);
+        let made = crate::mlkem::encapsulate(&key, &message, &mut c, &mut k);
+        message.zeroize();
+        unsafe {
+            write_out(&c, ct);
+            write_out(&k, ss);
+        }
+        k.zeroize();
+        if made.is_ok() { OK } else { BAD_KEY }
+    }))
+    .unwrap_or(PANICKED);
+    if answer == PANICKED {
+        // SAFETY: as above. Nothing of a half-made answer is left for a caller that reads it anyway.
+        unsafe {
+            write_out(&[0u8; CIPHERTEXT_BYTES], ct);
+            write_out(&[0u8; SHARED_SECRET_BYTES], ss);
+        }
+    }
+    answer
+}
+
+/// ML-KEM-768's decapsulation of the 1088-byte `ct` with the 2400-byte `dk` (FIPS 203's Decaps, with implicit
+/// rejection: a ciphertext that was changed gives J(z || c), not an error): the 32-byte shared secret into `ss`.
+/// Answers [`crate::mlkem::OK`]; [`crate::mlkem::BAD_KEY`] where `dk` fails section 7.3's hash check (the H(ek) it
+/// holds is not its ek's), with `ss` written with zeros; [`crate::mlkem::MALFORMED`] where a pointer is null. Every
+/// copy of `dk` and of the secret made here is written over.
+///
+/// # Safety
+/// `dk` must be readable for 2400 bytes, `ct` for 1088, and `ss` writable for 32.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_mlkem768_decaps(dk: *const u8, ct: *const u8, ss: *mut u8) -> i32 {
+    use crate::mlkem::{BAD_KEY, CIPHERTEXT_BYTES, DECAPSULATION_KEY_BYTES, MALFORMED, OK, PANICKED, SHARED_SECRET_BYTES};
+    if dk.is_null() || ct.is_null() || ss.is_null() {
+        return MALFORMED;
+    }
+    let answer = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY (each block): the caller's word on the three pointers' lengths.
+        let mut key: [u8; DECAPSULATION_KEY_BYTES] = unsafe { read_in(dk) };
+        let c: [u8; CIPHERTEXT_BYTES] = unsafe { read_in(ct) };
+        let mut k = [0u8; SHARED_SECRET_BYTES];
+        let made = crate::mlkem::decapsulate(&key, &c, &mut k);
+        key.zeroize();
+        unsafe { write_out(&k, ss) };
+        k.zeroize();
+        if made.is_ok() { OK } else { BAD_KEY }
+    }))
+    .unwrap_or(PANICKED);
+    if answer == PANICKED {
+        // SAFETY: as above.
+        unsafe { write_out(&[0u8; SHARED_SECRET_BYTES], ss) };
+    }
+    answer
 }
 
 /// Android: hands iroh's DNS the app's context, which it reads the phone's DNS servers through. P2pCore.kt calls it

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'crypto.dart';
 import 'fast_gcm.dart';
+import 'ml_kem.dart';
 
 /// Forward secrecy for what goes between friends, and between an account's own devices (GMFB-26, from the Uplink gap
 /// review: "Forward secrecy and key rotation for friends and circles"). docs/FORWARD_SECRECY.md is the whole design;
@@ -41,6 +42,22 @@ import 'fast_gcm.dart';
 /// Each entry's key: HKDF-SHA256(salt: the pair's key, ikm: ECDH(one-off, prekey), info: "ghost fs v1 wrap" | from |
 /// to | device | prekey | one-off public). The envelope is sealed with AES-256-GCM under the content key, with every
 /// byte before it, from and to as its additional data, so no entry can be swapped for another's.
+///
+/// **Post-quantum** (docs/POST_QUANTUM.md; Matt, 2026-12-05: "Design it and offer it in settings as an encryption
+/// method explain the extra cost"). Each prekey has an ML-KEM-768 key pair beside it (lib/net/ml_kem.dart), made with
+/// it and deleted with it. Where post-quantum is used with an account ([pqWith]: this device's choice, [wantsPq], or
+/// theirs, or a sibling's) and every device sealed for has offered its ML-KEM key, each entry also carries an ML-KEM
+/// ciphertext to that device, and its wrapping key comes from the ECDH secret and the ML-KEM secret together, so a
+/// packet recorded now stays shut to someone who can break P-256 later. Its last field starts with a zero, which a build
+/// from before reads as no devices and drops:
+///
+///     [1: 0][1: scheme, 1][1: n][33: the one-off public key]
+///     n × [16: device][4: prekey][1088: the ML-KEM ciphertext][60: the content key, sealed]
+///     [the envelope, sealed with the content key]
+///
+/// with HKDF-SHA256(salt: the pair's key, ikm: ECDH(one-off, prekey) || ML-KEM secret, info: "ghost fs pq1 wrap" |
+/// from | to | device | prekey | one-off public | SHA-256(ciphertext)), and "ghost fs pq1 key" and "ghost fs pq1" for
+/// the two additional data.
 class ForwardSecrecy {
   ForwardSecrecy({required this.device, required FsStore secrets, required FsStore plain, DateTime Function()? now})
       : _secrets = secrets,
@@ -62,9 +79,10 @@ class ForwardSecrecy {
   /// packet to that device goes sealed the old way (and its answer brings the newer prekey).
   static const useFor = Duration(days: 7);
 
-  /// How long after it is made a prekey's private half is kept: [useFor], then the relay's longest hold (7 days,
-  /// relay/lib/hub.dart holdFor) and a day more. Deleted after; what was sealed to it can't be opened by anyone.
-  static const keepFor = Duration(days: 15);
+  /// How long after it is made a prekey's private half is kept: [useFor], then the relay's longest hold (30 days since
+  /// Matt, 2026-12-04, "allow the relay to keep a backlog of messages for up to 30 days"; relay/lib/hub.dart holdFor) and
+  /// a day more. Deleted after; what was sealed to it can't be opened by anyone.
+  static const keepFor = Duration(days: 38);
 
   /// The most devices of one identity kept for it; the ones heard from longest ago go first.
   static const mostDevices = 8;
@@ -99,6 +117,23 @@ class ForwardSecrecy {
   static final _wrapAad = Uint8List.fromList(utf8.encode('ghost fs v1 key'));
   static final _bodyAad = utf8.encode('ghost fs v1');
   static const _entry = 16 + 4 + 60;
+
+  static final _pqWrapInfo = utf8.encode('ghost fs pq1 wrap');
+  static final _pqWrapAad = Uint8List.fromList(utf8.encode('ghost fs pq1 key'));
+  static final _pqBodyAad = utf8.encode('ghost fs pq1');
+
+  /// The scheme a post-quantum packet's second byte names: ML-KEM-768 beside P-256. Another number is a scheme this
+  /// build doesn't know, and such a packet is taken as bad.
+  static const pqScheme = 1;
+  static const _pqEntry = 16 + 4 + MlKem768.ciphertextBytes + 60;
+
+  /// How many bytes a post-quantum packet's last field takes for [devices] devices and an envelope of [clearLength]
+  /// bytes: what the switchboard holds against the largest route before choosing it.
+  static int pqSize(int devices, int clearLength) => 3 + 33 + devices * _pqEntry + 12 + clearLength + 16;
+
+  /// This device's own choice of post-quantum (Settings › Security › Encryption method, kept by Net as `fs_pq`): said to everyone
+  /// in what it offers (`w`), and used with every account. Set by the app as it starts and as the choice changes.
+  bool wantsPq = false;
 
   final List<_Prekey> _mine = [];
   final Map<String, Map<String, FsBundle>> _peers = {};
@@ -206,7 +241,12 @@ class ForwardSecrecy {
       do {
         id = NetCrypto.hex(NetCrypto.randomBytes(4));
       } while (next.any((p) => p.id == id));
-      next.add(_Prekey(id, NetKeys.generate(), now));
+      // Its ML-KEM key pair made with it, whatever the choice: 64 bytes kept, and offered only where post-quantum is used.
+      next.add(_Prekey(id, NetKeys.generate(), now, MlKem768.generate().seed));
+      changed = true;
+    } else if (newest.kemSeed == null) {
+      // A prekey from a build before post-quantum: given its ML-KEM key pair now, kept before it is ever offered.
+      next[next.indexOf(newest)] = _Prekey(newest.id, newest.keys, newest.made, MlKem768.generate().seed);
       changed = true;
     }
     if (!changed) return;
@@ -229,14 +269,53 @@ class ForwardSecrecy {
   /// Whether a prekey needs making or deleting now: [refresh] has work.
   bool get due {
     final now = _now().millisecondsSinceEpoch, newest = _newest;
-    return newest == null || now - newest.made >= rotateEvery.inMilliseconds || _mine.any((p) => now - p.made >= keepFor.inMilliseconds);
+    return newest == null || newest.kemSeed == null || now - newest.made >= rotateEvery.inMilliseconds || _mine.any((p) => now - p.made >= keepFor.inMilliseconds);
   }
 
-  /// What this device offers: its newest prekey's public half. Null before [load].
+  /// This device's newest prekey with all it can say of it: its public half, its ML-KEM key and this device's choice.
+  /// What a test seals to; what goes to an account is [bundleFor]. Null before [load].
   FsBundle? get bundle {
     final p = _newest;
-    return p == null ? null : FsBundle(device: device, prekey: p.id, key: p.keys.public, made: p.made);
+    return p == null ? null : FsBundle(device: device, prekey: p.id, key: p.keys.public, made: p.made, kem: p.kem?.encapsulationKey, wants: wantsPq);
   }
+
+  /// What this device offers [peer] (an id; this account's own, [me], for its siblings) in [Envelope.fs]: its newest
+  /// prekey's public half, and, where post-quantum is used with them ([pqWith]), its ML-KEM key until every device of
+  /// theirs it knows of has said it holds it, the prekeys of theirs whose ML-KEM keys this device holds (`h`), and its
+  /// own choice (`w`). Where post-quantum isn't used with them, nothing is added to what went before. Null before [load].
+  FsBundle? bundleFor(String peer, {required String me}) {
+    final p = _newest;
+    if (p == null) return null;
+    if (!pqWith(peer, me: me)) return FsBundle(device: device, prekey: p.id, key: p.keys.public, made: p.made);
+    final theirs = targets(peer);
+    final offer = p.kem != null && (theirs.isEmpty || theirs.any((b) => !b.holds.contains(p.id)));
+    return FsBundle(
+      device: device,
+      prekey: p.id,
+      key: p.keys.public,
+      made: p.made,
+      kem: offer ? p.kem!.encapsulationKey : null,
+      holds: {for (final b in theirs) if (b.kem != null) b.prekey},
+      wants: wantsPq,
+    );
+  }
+
+  /// Whether post-quantum is used with [peer] (this account's own, [me], for copies to its siblings): this device is
+  /// set to it, or a device of theirs says it is, or one of this account's other devices does. Either end turning it
+  /// on is enough, both ways, and one device of an account for all of it (docs/POST_QUANTUM.md, "When it is used").
+  bool pqWith(String peer, {required String me}) => wantsPq || _wantsPq(peer) || (peer != me && _wantsPq(me));
+
+  /// Whether another device of this account ([me]) is set to post-quantum: then it is used here too, whatever this
+  /// device's own choice. What Settings says beside the choice.
+  bool siblingWantsPq({required String me}) => _wantsPq(me);
+
+  bool _wantsPq(String id) => targets(id).any((b) => b.wants);
+
+  /// Whether a packet to [peer] for [targets] goes post-quantum: it is used with them, and every one of those devices
+  /// has offered an ML-KEM key with the prekey it is sealed to. One device of theirs on a build from before, or one whose
+  /// key hasn't come yet, and it goes forward secret on P-256 alone, so that device can open it.
+  bool pqReady(String peer, List<FsBundle> targets, {required String me}) =>
+      targets.isNotEmpty && targets.every((t) => t.kem != null) && pqWith(peer, me: me);
 
   /// The names of the prekeys this device still holds the private half of, for a test.
   List<String> get heldPrekeys => [for (final p in _mine) p.id];
@@ -257,6 +336,16 @@ class ForwardSecrecy {
     if (b.made > now + const Duration(days: 1).inMilliseconds) return false;
     final devices = _peers[peer] ??= {};
     final had = devices[b.device];
+    if (had != null && had.made == b.made && had.prekey == b.prekey) {
+      // The same prekey said again: what is said beside it may have changed (which ML-KEM keys it holds, its choice). Its
+      // ML-KEM key is kept when a later word leaves it out, as it is offered only until it is held.
+      final merged = had.withPq(kem: b.kem ?? had.kem, holds: b.holds, wants: b.wants);
+      if (!merged.samePq(had)) {
+        devices[b.device] = merged;
+        unawaited(_savePeers());
+      }
+      return false;
+    }
     if (had != null && had.made >= b.made) return false;
     devices[b.device] = b;
     while (devices.length > mostDevices) {
@@ -296,10 +385,23 @@ class ForwardSecrecy {
 
   /// The device names in a forward-secret packet's header, those it was sealed for; empty for one that isn't one.
   static List<String> devicesIn(List<int> payload) {
-    if (payload.isEmpty) return const [];
-    final n = payload[0];
-    if (payload.length < 1 + 33 + n * _entry) return const [];
-    return [for (var i = 0; i < n; i++) NetCrypto.hex(payload.sublist(34 + i * _entry, 34 + i * _entry + 16))];
+    final l = _layout(payload);
+    if (l == null || payload.length < l.headLength) return const [];
+    return [for (var i = 0; i < l.n; i++) NetCrypto.hex(payload.sublist(l.first + i * l.entry, l.first + i * l.entry + 16))];
+  }
+
+  /// How a forward-secret packet's last field is laid out: post-quantum or not, how many devices, where the one-off key
+  /// and the first entry start, how long an entry is, and the whole header. Null for an empty one, or a post-quantum one
+  /// of a scheme this build doesn't know.
+  static ({bool pq, int n, int once, int first, int entry, int headLength})? _layout(List<int> payload) {
+    if (payload.isEmpty) return null;
+    if (payload[0] != 0) {
+      final n = payload[0];
+      return (pq: false, n: n, once: 1, first: 34, entry: _entry, headLength: 34 + n * _entry);
+    }
+    if (payload.length < 3 || payload[1] != pqScheme || payload[2] == 0) return null;
+    final n = payload[2];
+    return (pq: true, n: n, once: 3, first: 36, entry: _pqEntry, headLength: 36 + n * _pqEntry);
   }
 
   /// The devices of [peer] heard from within [useFor], by name: for this account's own name, its siblings.
@@ -351,41 +453,64 @@ class ForwardSecrecy {
   }
 
   /// [clear] sealed from [from] to [to] (ids) for [targets], under the pair's key [pairKey]. The one-off key is made
-  /// here and dropped as this returns.
-  static Uint8List seal({required String from, required String to, required List<int> pairKey, required List<int> clear, required List<FsBundle> targets}) {
+  /// here and dropped as this returns. [pq]: post-quantum, an ML-KEM ciphertext to each target besides (every one must
+  /// have offered its ML-KEM key: [pqReady]), each one's secret dropped with the one-off key.
+  static Uint8List seal({required String from, required String to, required List<int> pairKey, required List<int> clear, required List<FsBundle> targets, bool pq = false}) {
     if (targets.isEmpty || targets.length > 255) throw ArgumentError('sealed for 1 to 255 devices');
+    if (pq && targets.any((t) => t.kem == null)) throw ArgumentError('sealed post-quantum for a device with no ML-KEM key');
     final once = NetKeys.generate();
     final content = NetCrypto.randomBytes(32);
     final fromB = NetCrypto.unhex(from), toB = NetCrypto.unhex(to);
-    final head = BytesBuilder(copy: false)
+    final head = BytesBuilder(copy: false);
+    if (pq) {
+      head
+        ..addByte(0)
+        ..addByte(pqScheme);
+    }
+    head
       ..addByte(targets.length)
       ..add(once.public);
     for (final t in targets) {
       final shared = NetCrypto.agree(once, t.key);
       if (shared == null) throw ArgumentError('a prekey that is no key');
       final deviceB = NetCrypto.unhex(t.device), prekeyB = NetCrypto.unhex(t.prekey);
-      final k = NetCrypto.hkdf(salt: pairKey, ikm: shared, info: [..._wrapInfo, ...fromB, ...toB, ...deviceB, ...prekeyB, ...once.public]);
+      final Uint8List k;
+      if (pq) {
+        final kem = MlKem768.encapsulate(t.kem!);
+        k = NetCrypto.hkdf(
+          salt: pairKey,
+          ikm: [...shared, ...kem.sharedSecret],
+          info: [..._pqWrapInfo, ...fromB, ...toB, ...deviceB, ...prekeyB, ...once.public, ...NetCrypto.sha256(kem.ciphertext)],
+        );
+        head
+          ..add(deviceB)
+          ..add(prekeyB)
+          ..add(kem.ciphertext);
+      } else {
+        k = NetCrypto.hkdf(salt: pairKey, ikm: shared, info: [..._wrapInfo, ...fromB, ...toB, ...deviceB, ...prekeyB, ...once.public]);
+        head
+          ..add(deviceB)
+          ..add(prekeyB);
+      }
       final nonce = NetCrypto.randomBytes(12);
       head
-        ..add(deviceB)
-        ..add(prekeyB)
         ..add(nonce)
-        ..add(FastGcm(k).seal(nonce, _wrapAad, content));
+        ..add(FastGcm(k).seal(nonce, pq ? _pqWrapAad : _wrapAad, content));
     }
     final header = head.toBytes();
     final nonce = NetCrypto.randomBytes(12);
-    final body = FastGcm(content).seal(nonce, Uint8List.fromList([..._bodyAad, ...fromB, ...toB, ...header]), Uint8List.fromList(clear));
+    final body = FastGcm(content).seal(nonce, Uint8List.fromList([...(pq ? _pqBodyAad : _bodyAad), ...fromB, ...toB, ...header]), Uint8List.fromList(clear));
     return Uint8List.fromList([...header, ...nonce, ...body]);
   }
 
-  /// [seal], on an isolate of its own where [offThread]: a packet for several devices is several EC multiplications.
-  /// On one long-lived worker isolate, in the order asked (second review, A7): never hundreds of isolates at once, and
-  /// a ring and its cancel sealed in the order they were sent.
-  static Future<Uint8List> sealAway({required String from, required String to, required List<int> pairKey, required List<int> clear, required List<FsBundle> targets}) async {
-    if (!offThread) return seal(from: from, to: to, pairKey: pairKey, clear: clear, targets: targets);
-    final out = await _FsWorker.call(['seal', from, to, Uint8List.fromList(pairKey), Uint8List.fromList(clear), [for (final t in targets) t.toJson()]]);
+  /// [seal], on an isolate of its own where [offThread]: a packet for several devices is several EC multiplications
+  /// (and ML-KEM encapsulations). On one long-lived worker isolate, in the order asked (second review, A7): never
+  /// hundreds of isolates at once, and a ring and its cancel sealed in the order they were sent.
+  static Future<Uint8List> sealAway({required String from, required String to, required List<int> pairKey, required List<int> clear, required List<FsBundle> targets, bool pq = false}) async {
+    if (!offThread) return seal(from: from, to: to, pairKey: pairKey, clear: clear, targets: targets, pq: pq);
+    final out = await _FsWorker.call(['seal', from, to, Uint8List.fromList(pairKey), Uint8List.fromList(clear), [for (final t in targets) t.toJson()], pq]);
     // The worker died, timed out or failed: sealed here instead, rather than nothing sent (third review, item 1).
-    return out is Uint8List ? out : seal(from: from, to: to, pairKey: pairKey, clear: clear, targets: targets);
+    return out is Uint8List ? out : seal(from: from, to: to, pairKey: pairKey, clear: clear, targets: targets, pq: pq);
   }
 
   /// Stops the worker isolate (a test's end; the app's lasts as long as it does).
@@ -405,26 +530,34 @@ class ForwardSecrecy {
     final found = _find(payload);
     if (found.result != null) return FsOpened(found.result!);
     final bytes = Uint8List.fromList(payload);
-    final args = (scalar: found.prekey!.keys.scalar, device: device, from: from, to: to, key: Uint8List.fromList(pairKey), payload: bytes, at: found.at!, head: found.headLength!);
-    final clear = offThread ? await _unwrapAway(args) : _unwrap(args.scalar, args.device, from, to, args.key, bytes, args.at, args.head);
+    final kem = found.pq! ? found.prekey!.kem!.decapsulationKey : null;
+    final args = (scalar: found.prekey!.keys.scalar, kem: kem, device: device, from: from, to: to, key: Uint8List.fromList(pairKey), payload: bytes, at: found.at!, head: found.headLength!);
+    final clear = offThread ? await _unwrapAway(args) : _unwrap(args.scalar, kem, args.device, from, to, args.key, bytes, args.at, args.head);
     return _finish(clear, found.prekey!, bytes);
   }
 
   /// [_unwrap] on the worker isolate, in order.
-  static Future<Uint8List?> _unwrapAway(({Uint8List scalar, String device, String from, String to, Uint8List key, Uint8List payload, int at, int head}) a) async {
-    final out = await _FsWorker.call(['open', a.scalar, a.device, a.from, a.to, a.key, a.payload, a.at, a.head]);
+  static Future<Uint8List?> _unwrapAway(({Uint8List scalar, Uint8List? kem, String device, String from, String to, Uint8List key, Uint8List payload, int at, int head}) a) async {
+    final out = await _FsWorker.call(['open', a.scalar, a.device, a.from, a.to, a.key, a.payload, a.at, a.head, a.kem]);
     if (out is Uint8List) return out;
     // Not opened there: the worker died or timed out (opened here instead), or it couldn't be opened (nor here).
-    return out == _FsWorker.failed ? _unwrap(a.scalar, a.device, a.from, a.to, a.key, a.payload, a.at, a.head) : null;
+    return out == _FsWorker.failed ? _unwrap(a.scalar, a.kem, a.device, a.from, a.to, a.key, a.payload, a.at, a.head) : null;
   }
 
   /// What the worker isolate does with one job ([_FsWorker]).
   static Object? work(List job) {
     switch (job[0]) {
       case 'seal':
-        return seal(from: job[1] as String, to: job[2] as String, pairKey: job[3] as Uint8List, clear: job[4] as Uint8List, targets: [for (final t in job[5] as List) ?FsBundle.fromJson(t)]);
+        return seal(
+          from: job[1] as String,
+          to: job[2] as String,
+          pairKey: job[3] as Uint8List,
+          clear: job[4] as Uint8List,
+          targets: [for (final t in job[5] as List) ?FsBundle.fromJson(t)],
+          pq: job.length > 6 && job[6] == true,
+        );
       case 'open':
-        return _unwrap(job[1] as Uint8List, job[2] as String, job[3] as String, job[4] as String, job[5] as Uint8List, job[6] as Uint8List, job[7] as int, job[8] as int);
+        return _unwrap(job[1] as Uint8List, job.length > 9 ? job[9] as Uint8List? : null, job[2] as String, job[3] as String, job[4] as String, job[5] as Uint8List, job[6] as Uint8List, job[7] as int, job[8] as int);
     }
     return null;
   }
@@ -433,48 +566,65 @@ class ForwardSecrecy {
   FsOpened open({required String from, required String to, required List<int> pairKey, required List<int> payload}) {
     final found = _find(payload);
     if (found.result != null) return FsOpened(found.result!);
-    return _finish(_unwrap(found.prekey!.keys.scalar, device, from, to, pairKey, payload, found.at!, found.headLength!), found.prekey!, payload);
+    final kem = found.pq! ? found.prekey!.kem!.decapsulationKey : null;
+    return _finish(_unwrap(found.prekey!.keys.scalar, kem, device, from, to, pairKey, payload, found.at!, found.headLength!), found.prekey!, payload);
   }
 
-  /// Finds this device's entry in [payload]'s header: where it starts ([at]), how long the header is, and the prekey
-  /// it names, where this device still holds it. Else [result] says why the packet can't be opened here.
-  ({FsResult? result, _Prekey? prekey, int? at, int? headLength}) _find(List<int> payload) {
-    if (payload.length < 1 + 33 + 28) return (result: FsResult.bad, prekey: null, at: null, headLength: null);
-    final n = payload[0];
-    final headLength = 1 + 33 + n * _entry;
-    if (n == 0 || payload.length < headLength + 28) return (result: FsResult.bad, prekey: null, at: null, headLength: null);
+  /// Finds this device's entry in [payload]'s header: where it starts ([at]), how long the header is, whether it is
+  /// post-quantum, and the prekey it names, where this device still holds it (with its ML-KEM key, for a post-quantum
+  /// one). Else [result] says why the packet can't be opened here.
+  ({FsResult? result, _Prekey? prekey, int? at, int? headLength, bool? pq}) _find(List<int> payload) {
+    const bad = (result: FsResult.bad, prekey: null, at: null, headLength: null, pq: null);
+    final l = _layout(payload);
+    if (l == null || l.n == 0 || payload.length < l.headLength + 28) return bad;
     final mine = NetCrypto.unhex(device);
     int? at;
-    for (var i = 0; i < n; i++) {
-      final o = 34 + i * _entry;
+    for (var i = 0; i < l.n; i++) {
+      final o = l.first + i * l.entry;
       if (_same(payload, o, mine)) {
         at = o;
         break;
       }
     }
-    if (at == null) return (result: FsResult.notForThisDevice, prekey: null, at: null, headLength: null);
+    if (at == null) return (result: FsResult.notForThisDevice, prekey: null, at: null, headLength: null, pq: null);
     final prekeyName = NetCrypto.hex(payload.sublist(at + 16, at + 20));
     final now = _now().millisecondsSinceEpoch;
     final prekey = _mine.where((p) => p.id == prekeyName && now - p.made < keepFor.inMilliseconds).firstOrNull;
-    if (prekey == null) return (result: FsResult.noPrekey, prekey: null, at: null, headLength: null);
-    return (result: null, prekey: prekey, at: at, headLength: headLength);
+    if (prekey == null) return (result: FsResult.noPrekey, prekey: null, at: null, headLength: null, pq: null);
+    // Sealed post-quantum to a prekey this device made no ML-KEM key for: not one it offered, so not to be opened.
+    if (l.pq && prekey.kem == null) return bad;
+    return (result: null, prekey: prekey, at: at, headLength: l.headLength, pq: l.pq);
   }
 
   /// The arithmetic of opening, with nothing of this object in it (so the worker can run it): agrees a key with the
-  /// packet's one-off key under the prekey's [scalar], unwraps the content key in this device's entry at [at], and
-  /// opens the body with it. Null where any of it does not fit.
-  static Uint8List? _unwrap(Uint8List scalar, String device, String from, String to, List<int> pairKey, List<int> payload, int at, int headLength) {
-    final onceKey = payload.sublist(1, 34);
+  /// packet's one-off key under the prekey's [scalar] (and, for a post-quantum packet, decapsulates its ML-KEM
+  /// ciphertext with the prekey's ML-KEM key, [kem]), unwraps the content key in this device's entry at [at], and opens
+  /// the body with it. Null where any of it does not fit.
+  static Uint8List? _unwrap(Uint8List scalar, Uint8List? kem, String device, String from, String to, List<int> pairKey, List<int> payload, int at, int headLength) {
+    final l = _layout(payload);
+    if (l == null || (l.pq && kem == null)) return null;
+    final onceKey = payload.sublist(l.once, l.once + 33);
     final shared = NetCrypto.agree(NetKeys.fromScalar(scalar), onceKey);
     if (shared == null) return null;
     final mine = NetCrypto.unhex(device);
     final fromB = NetCrypto.unhex(from), toB = NetCrypto.unhex(to);
-    final k = NetCrypto.hkdf(salt: pairKey, ikm: shared, info: [..._wrapInfo, ...fromB, ...toB, ...mine, ...payload.sublist(at + 16, at + 20), ...onceKey]);
+    final prekeyB = payload.sublist(at + 16, at + 20);
     try {
-      final content = FastGcm(k).open(Uint8List.fromList(payload.sublist(at + 20, at + 32)), _wrapAad, Uint8List.fromList(payload.sublist(at + 32, at + _entry)));
+      final Uint8List k;
+      var wrapAt = at + 20;
+      if (l.pq) {
+        final ciphertext = Uint8List.fromList(payload.sublist(wrapAt, wrapAt + MlKem768.ciphertextBytes));
+        // Implicit rejection: a changed ciphertext gives a secret nobody else has, and the wrapped key won't open.
+        final secret = MlKem768.decapsulate(kem!, ciphertext);
+        k = NetCrypto.hkdf(salt: pairKey, ikm: [...shared, ...secret], info: [..._pqWrapInfo, ...fromB, ...toB, ...mine, ...prekeyB, ...onceKey, ...NetCrypto.sha256(ciphertext)]);
+        wrapAt += MlKem768.ciphertextBytes;
+      } else {
+        k = NetCrypto.hkdf(salt: pairKey, ikm: shared, info: [..._wrapInfo, ...fromB, ...toB, ...mine, ...prekeyB, ...onceKey]);
+      }
+      final content = FastGcm(k).open(Uint8List.fromList(payload.sublist(wrapAt, wrapAt + 12)), l.pq ? _pqWrapAad : _wrapAad, Uint8List.fromList(payload.sublist(wrapAt + 12, at + l.entry)));
       if (content == null || content.length != 32) return null;
       final header = payload.sublist(0, headLength);
-      return FastGcm(content).open(Uint8List.fromList(payload.sublist(headLength, headLength + 12)), Uint8List.fromList([..._bodyAad, ...fromB, ...toB, ...header]), Uint8List.fromList(payload.sublist(headLength + 12)));
+      return FastGcm(content).open(Uint8List.fromList(payload.sublist(headLength, headLength + 12)), Uint8List.fromList([...(l.pq ? _pqBodyAad : _bodyAad), ...fromB, ...toB, ...header]), Uint8List.fromList(payload.sublist(headLength + 12)));
     } catch (_) {
       return null;
     }
@@ -484,7 +634,8 @@ class ForwardSecrecy {
   /// else opened, with the key noted as seen.
   FsOpened _finish(Uint8List? clear, _Prekey prekey, List<int> payload) {
     if (clear == null) return const FsOpened(FsResult.bad);
-    final onceKey = payload.sublist(1, 34);
+    final at = _layout(payload)!.once;
+    final onceKey = payload.sublist(at, at + 33);
     // Seen before: the same one-off key, so the same packet, come again (a replay, or a second route's copy).
     final tag = NetCrypto.hex(NetCrypto.sha256(onceKey).sublist(0, 8));
     if (_seen.containsKey(tag)) return FsOpened(FsResult.replay, clear: clear);
@@ -560,15 +711,62 @@ class MemoryFsStore implements FsStore {
   }
 }
 
-/// A device's prekey, as it offers it: whose device, which prekey, its public half (33 bytes), when it was made.
+/// A device's prekey, as it offers it: whose device, which prekey, its public half (33 bytes), when it was made; and,
+/// for post-quantum (docs/POST_QUANTUM.md), its ML-KEM-768 encapsulation key where it was offered ([kem], `q`), the
+/// prekeys of the other side's devices whose ML-KEM keys that device holds ([holds], `h`), and whether that device is
+/// set to post-quantum ([wants], `w`). A build from before reads none of the three, and loses nothing.
 class FsBundle {
-  const FsBundle({required this.device, required this.prekey, required this.key, required this.made});
+  const FsBundle({required this.device, required this.prekey, required this.key, required this.made, this.kem, this.holds = const {}, this.wants = false});
   final String device;
   final String prekey;
   final Uint8List key;
   final int made;
+  final Uint8List? kem;
+  final Set<String> holds;
+  final bool wants;
 
-  Map<String, dynamic> toJson() => {'d': device, 'p': prekey, 'k': base64Encode(key), 'm': made};
+  /// The most prekey names taken in `h`: one for each device an account may have, and as many again.
+  static const mostHolds = ForwardSecrecy.mostDevices * 2;
+
+  Map<String, dynamic> toJson() => {
+    'd': device,
+    'p': prekey,
+    'k': base64Encode(key),
+    'm': made,
+    if (kem != null) 'q': base64Encode(kem!),
+    if (holds.isNotEmpty) 'h': (holds.toList()..sort()),
+    if (wants) 'w': 1,
+  };
+
+  /// The same prekey with what is said beside it for post-quantum changed.
+  FsBundle withPq({Uint8List? kem, Set<String> holds = const {}, bool wants = false}) =>
+      FsBundle(device: device, prekey: prekey, key: key, made: made, kem: kem, holds: holds, wants: wants);
+
+  /// Whether [other] says the same of post-quantum as this: the same ML-KEM key, held keys and choice.
+  bool samePq(FsBundle other) =>
+      wants == other.wants &&
+      holds.length == other.holds.length &&
+      holds.containsAll(other.holds) &&
+      (kem == null ? other.kem == null : other.kem != null && _sameBytes(kem!, other.kem!));
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Whether [ek] is an ML-KEM-768 encapsulation key FIPS 203 (section 7.2) lets a sender use: 1,184 bytes, and each of
+  /// its 768 twelve-bit numbers below q (3329). One that fails is not taken, so sealing never meets it.
+  static bool _kemFits(Uint8List ek) {
+    if (ek.length != MlKem768.encapsulationKeyBytes) return false;
+    for (var i = 0; i < 1152; i += 3) {
+      final a = ek[i] | (ek[i + 1] & 0x0f) << 8, b = ek[i + 1] >> 4 | ek[i + 2] << 4;
+      if (a >= 3329 || b >= 3329) return false;
+    }
+    return true;
+  }
 
   static FsBundle? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -577,28 +775,50 @@ class FsBundle {
     try {
       final key = base64Decode(k);
       if (key.length != 33 || (key[0] != 2 && key[0] != 3)) return null;
-      return FsBundle(device: d, prekey: p, key: key, made: m);
+      // What is said for post-quantum, each part on its own: one that doesn't fit is left out, never the prekey with it.
+      Uint8List? kem;
+      final q = j['q'];
+      if (q is String) {
+        try {
+          final ek = base64Decode(q);
+          if (_kemFits(ek)) kem = ek;
+        } catch (_) {}
+      }
+      final h = j['h'];
+      final holds = <String>{
+        if (h is List)
+          for (final x in h.take(mostHolds))
+            if (x is String && RegExp(r'^[0-9a-f]{8}$').hasMatch(x)) x,
+      };
+      return FsBundle(device: d, prekey: p, key: key, made: m, kem: kem, holds: holds, wants: j['w'] == 1);
     } catch (_) {
       return null;
     }
   }
 }
 
-/// One of this device's prekeys: its name (8 hex digits), its key pair, and when it was made (ms).
+/// One of this device's prekeys: its name (8 hex digits), its key pair, when it was made (ms), and the 64-byte seed of
+/// its ML-KEM-768 key pair (null for one made by a build before post-quantum), kept with it in the secret store and
+/// deleted with it.
 class _Prekey {
-  _Prekey(this.id, this.keys, this.made);
+  _Prekey(this.id, this.keys, this.made, [this.kemSeed]);
   final String id;
   final NetKeys keys;
   final int made;
+  final Uint8List? kemSeed;
 
-  Map<String, Object> toJson() => {'i': id, 's': NetCrypto.hex(keys.scalar), 'm': made};
+  /// Its ML-KEM key pair, made from [kemSeed] the first time it is asked for and kept in memory after.
+  late final MlKemKeyPair? kem = kemSeed == null ? null : MlKem768.keyPairFromSeed(kemSeed!);
+
+  Map<String, Object> toJson() => {'i': id, 's': NetCrypto.hex(keys.scalar), 'm': made, if (kemSeed != null) 'q': NetCrypto.hex(kemSeed!)};
 
   static _Prekey? fromJson(Object? j) {
     if (j is! Map) return null;
-    final i = j['i'], s = j['s'], m = j['m'];
+    final i = j['i'], s = j['s'], m = j['m'], q = j['q'];
     if (i is! String || s is! String || s.length != 64 || m is! int) return null;
     try {
-      return _Prekey(i, NetKeys.fromScalar(NetCrypto.unhex(s)), m);
+      final seed = q is String && q.length == MlKem768.seedBytes * 2 ? NetCrypto.unhex(q) : null;
+      return _Prekey(i, NetKeys.fromScalar(NetCrypto.unhex(s)), m, seed);
     } catch (_) {
       return null;
     }

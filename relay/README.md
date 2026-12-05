@@ -435,7 +435,7 @@ lives ten minutes and is never written.
 deletions, roster and reactions), are held in memory, and a restart loses them, unless the relay's keeper sets
 `GHOST_HUB_KEEP_HELD=1` (off by default; `lib/held_store.dart`). Then they are on the machine's disk too, under
 `<data>/held/` (`/var/lib/ghost-relay/held` on the box), for as long as the hub holds them: until handed over, and
-never more than seven days. Each is kept exactly as sealed by the apps, which the relay cannot open, with what is
+never more than thirty days. Each is kept exactly as sealed by the apps, which the relay cannot open, with what is
 needed to hand it over: for a packet held for someone, **whose name it is for, whose name sent it** (as the hub
 stamped it), when it came, and, for one an account sent to its own name, which of its devices sent it; for a room's,
 the room's name, the SHA-256 of its token and when it came. Nothing else: no address, no username, no number. So
@@ -447,9 +447,9 @@ or a `kill -9` loses at most the last fifth of a second, and a file torn half wa
 passed over. Whatever is handed over, expires, or is pushed out by a limit is marked gone on the disk too, and the
 oldest file is written again into the newest (what still stands in it) and deleted whenever the files hold more than
 twice what stands plus 16 MB: the disk holds about twice what is held, at most, and what is held has the same limits
-as in memory (200 packets or 1 MB a person, 96 MB in all with 256 bytes counted for each, rooms 300 packets and
-256 MB), which are kept again as the
-hub starts, with anything past seven days dropped. A packet handed over in the last fifth of a second before a crash
+as in memory (2,000 packets or 8 MB a person, 1 GB in all with 256 bytes counted for each, a room 5,000 packets or
+32 MB and 2 GB for all rooms), which are kept again as the
+hub starts, with anything past thirty days dropped. A packet handed over in the last fifth of a second before a crash
 may be handed over again after it (the apps pass over a packet they have had already: the app's
 `lib/net/switchboard.dart` and `forward_secrecy.dart`). Holding a packet costs about 5 µs
 more with it on, and writing what waits about 2 ms a megabyte (`dart run tool/held_store_bench.dart`); a packet to

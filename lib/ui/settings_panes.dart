@@ -55,6 +55,7 @@ import 'encryption.dart';
 import 'hide_from_relay.dart';
 import 'ip_mask.dart';
 import 'me.dart';
+import 'post_quantum.dart';
 import 'network.dart';
 import 'settings.dart';
 import 'settings_shortcuts.dart';
@@ -128,10 +129,16 @@ List<SettingsSection> _ownSections() {
     own('shortcuts'),
     settingsFolded(id: 'conversations', label: 'Messages', icon: _icon(Lucide.messageSquare), hue: 'blue', group: 'messages', parts: [part('messages', 'conversations'), part('receipts', 'conversations'), part('notifications', 'conversations')]),
     own('voice'),
+    // Security: how messages are sealed, who can see where you are, and the app's own lock, on one page (Matt,
+    // 2026-12-05: "add a security section in the app to configure all this in settings"). Privacy keeps what is shared
+    // and with whom.
+    settingsFolded(id: 'security', label: 'Security', icon: _icon(Lucide.shieldCheck), hue: 'purple', group: 'messages', parts: [
+      part('encryption-method', 'security'),
+      part('ip-mask', 'security'),
+      part('app-lock', 'security'),
+      part('encryption', 'security'),
+    ]),
     settingsFolded(id: 'privacy', label: 'Privacy', icon: _icon(Lucide.lock), hue: 'green', group: 'messages', parts: [
-      part('app-lock', 'privacy'),
-      part('encryption', 'privacy'),
-      part('ip-mask', 'privacy'),
       part('usage', 'privacy'),
       part('blocked', 'privacy', apart: true),
       part('reports', 'privacy', apart: true),
@@ -326,6 +333,17 @@ List<SettingsSection> _sectionsEach() => [
       return [if (on > 0) 'On with $on ${on == 1 ? 'person' : 'people'}', if (waiting > 0) '$waiting waiting'].join(' · ');
     },
     page: _encryption,
+  ),
+  // How a message's key is agreed: P-256, or ML-KEM-768 beside it (lib/ui/post_quantum.dart, docs/POST_QUANTUM.md;
+  // Matt, 2026-12-05).
+  SettingsSection(
+    id: 'encryption-method',
+    label: 'Encryption method',
+    icon: _icon(Lucide.squareRadical),
+    hue: 'purple',
+    group: 'privacy',
+    summary: (m) => encryptionMethodSummary(),
+    page: (context, m) => encryptionMethodPage(),
   ),
   // Masking this device's network address from everyone, friends too (lib/ui/ip_mask.dart; Matt, 2026-12-04).
   SettingsSection(
@@ -536,7 +554,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.16';
+const appVersion = '0.13.17';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 

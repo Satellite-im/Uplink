@@ -23,6 +23,7 @@ import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
 import '../me/cosmetics.dart';
+import 'fx_cache.dart';
 import 'ion_name.dart' show IonClock;
 
 /// The cycle a profile effect runs, in seconds, as the shaders have it (life() in each): played at its fullest, wound
@@ -150,7 +151,7 @@ class _ShaderCosmeticState extends State<ShaderCosmetic> {
     final paint = RepaintBoundary(
       child: CustomPaint(
         size: decoration ? Size.square(ShaderCosmetic.boxOf(widget.face)) : Size.infinite,
-        painter: _ShaderCosmeticPainter(shader: _for == _asset ? _shader : null, moving: _moving, began: _began, decoration: decoration),
+        painter: _ShaderCosmeticPainter(shader: _for == _asset ? _shader : null, moving: _moving, began: _began, decoration: decoration, asset: _asset, dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1),
       ),
     );
     return IgnorePointer(child: paint);
@@ -158,8 +159,13 @@ class _ShaderCosmeticState extends State<ShaderCosmetic> {
 }
 
 class _ShaderCosmeticPainter extends CustomPainter {
-  _ShaderCosmeticPainter({required this.shader, required this.moving, required this.began, required this.decoration})
+  _ShaderCosmeticPainter({required this.shader, required this.moving, required this.began, required this.decoration, this.asset = '', this.dpr = 1})
       : super(repaint: moving ? IonClock.instance : null);
+
+  /// The shader's asset, and the screen's pixels a point: a decoration is drawn once a tick for every face wearing it
+  /// at this size and that picture stamped on each (lib/ui/fx_cache.dart), not its shader run over every face a frame.
+  final String asset;
+  final double dpr;
 
   final ui.FragmentShader? shader;
   final bool moving;
@@ -168,6 +174,13 @@ class _ShaderCosmeticPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (shader == null || size.isEmpty) return;
+    if (!decoration || ShaderCosmetic.holdAt != null) return _draw(canvas, size);
+    FxCache.paint(canvas, size,
+        look: ('decoration', asset), tick: moving ? (IonClock.instance.seconds * IonClock.fps).round() : 'still', dpr: dpr, bleed: EdgeInsets.zero, draw: _draw);
+  }
+
+  void _draw(Canvas canvas, Size size) {
     final s = shader;
     if (s == null || size.isEmpty) return;
     final now = IonClock.instance.seconds;
