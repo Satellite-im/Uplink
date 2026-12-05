@@ -787,8 +787,8 @@ class Account extends ChangeNotifier {
     store.set('acct_pw_auto', '');
     await port.secretKeep(_words, '');
     await port.secretKeep(_pwKey, '');
-    // What a browser keeps in the words' place.
-    if (!keepsWords) await port.secretKeep(Me.mineSecret, '');
+    // What a browser keeps in the words' place, and a computer its phone handed it.
+    await port.secretKeep(Me.mineSecret, '');
     // Out of the account, this install is no longer whoever it was before signing in either (Voice.carryOver).
     await port.secretKeep(Voice.wasKey, '');
     // And this device's forward-secrecy prekeys and what it knew of others' (GMFB-26): nothing of the account left.

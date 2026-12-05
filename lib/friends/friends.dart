@@ -230,12 +230,15 @@ class Friends extends ChangeNotifier {
     _port.changed.addListener(_changed);
     _loadOut();
     _loadReadOut();
+    _loadCopiesOut();
     _watchOut();
     await refresh();
     unawaited(_askHistory());
     unawaited(_askSince());
     // What was read and not told before the app closed, or before this started.
     if (_readOut.isNotEmpty) _readSoon = Timer(readSettle, () => unawaited(_sendRead()));
+    // And the copies of messages no route took before it closed.
+    if (_copiesOut.isNotEmpty) unawaited(_sendCopies());
     // A request that never got an answer is said again, by a route that costs nothing: either was lost.
     for (final s in _by.values.where((s) => s.on && s.friend == 'asked' && _actsOn(s))) {
       _say(s.address, 'ask');
@@ -255,6 +258,7 @@ class Friends extends ChangeNotifier {
     _readSoon?.cancel();
     _readSoon = null;
     _readOut.clear();
+    _copiesOut.clear();
     _sinceLater?.cancel();
     _sinceLater = null;
     _wasAway = false;
@@ -285,6 +289,8 @@ class Friends extends ChangeNotifier {
       if (_port.internet) _resend(all: true);
       // And what was read while no route would take it ([noteRead]).
       if (_port.internet && _readOut.isNotEmpty) unawaited(_sendRead());
+      // And the copies of messages for the account's other devices that no route took.
+      if (_copiesOut.isNotEmpty) unawaited(_sendCopies());
       // Away from the relay, whatever the account's other devices said or read was handed to them alone
       // ([_askSince] asks for it, even where it has only just asked).
       if (!_port.internet) _wasAway = true;
@@ -668,9 +674,60 @@ class Friends extends ChangeNotifier {
   /// friends by username: a phone-number friend's messages are the phone's, and its computer shows the phone's.
   Future<void> _copy(String address, String id, String words, int at, {required bool out, bool fresh = false}) async {
     if (!address.startsWith('@')) return;
+    final body = <String, Object?>{'a': address, 't': words, 'i': id, 'at': at, 'o': out, if (fresh) 'n': 1};
+    if (!await _sendCopy(body)) _holdCopy(body);
+  }
+
+  /// Copies no route took (no relay, a full mailbox, no key yet): kept with the app's choices and sent again as the
+  /// routes change, oldest first. Sent once and forgotten, a message written on the phone with the relay out of reach
+  /// never showed on the computer (Matt, 2026-12-04: "a lot of messages we send on phone are lost on desktop").
+  final List<Map<String, Object?>> _copiesOut = [];
+
+  /// The most copies kept to send again; the oldest go past it.
+  static const copiesMost = 300;
+
+  Future<bool> _sendCopy(Map<String, Object?> body) async {
     try {
-      await _port.sendMine(Envelope(kind: copyKind, body: {'a': address, 't': words, 'i': id, 'at': at, 'o': out, if (fresh) 'n': 1}));
+      return (await _port.sendMine(Envelope(kind: copyKind, body: body))).sent;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _holdCopy(Map<String, Object?> body) {
+    if (_copiesOut.any((x) => x['i'] == body['i'])) return;
+    _copiesOut.add(body);
+    if (_copiesOut.length > copiesMost) _copiesOut.removeRange(0, _copiesOut.length - copiesMost);
+    _keepCopiesOut();
+  }
+
+  void _keepCopiesOut() => _app?.keep('copies_out', _copiesOut.isEmpty ? '' : jsonEncode(_copiesOut));
+
+  void _loadCopiesOut() {
+    try {
+      final kept = jsonDecode(_app?.choice('copies_out', '') ?? '');
+      if (kept is! List) return;
+      for (final b in kept) {
+        if (b is Map && b['i'] is String && !_copiesOut.any((x) => x['i'] == b['i'])) _copiesOut.add(b.cast<String, Object?>());
+      }
     } catch (_) {}
+  }
+
+  bool _copying = false;
+
+  /// The copies held ([_holdCopy]) sent again; those no route takes still wait.
+  Future<void> _sendCopies() async {
+    if (_copying || _copiesOut.isEmpty) return;
+    _copying = true;
+    try {
+      for (final body in List.of(_copiesOut)) {
+        if (!await _sendCopy(body)) break;
+        _copiesOut.remove(body);
+        _keepCopiesOut();
+      }
+    } finally {
+      _copying = false;
+    }
   }
 
   /// A copy from another device of this account: kept with the conversation, once, and passed on.

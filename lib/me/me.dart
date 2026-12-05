@@ -669,12 +669,12 @@ class Me extends ChangeNotifier {
   /// The key this account's devices seal the copies of their conversations to each other with (GMFB-21; Friends
   /// copyKind): from the account's words, as the blob's is, so every device signed in to the account has it and
   /// nobody else does. Null where no account is signed in to here. A page in a browser keeps no words, only this key,
-  /// made from them as it signed in ([mineSecret], lib/account/account.dart).
+  /// made from them as it signed in ([mineSecret], lib/account/account.dart); and so does a computer that is its
+  /// phone's identity, handed the key by the phone (lib/friends/handover.dart).
   Future<Uint8List?> mineKey() async {
     try {
       final typed = await Sms.instance.secretRead('account_words');
       if (typed == null || typed.trim().isEmpty) {
-        if (!Sms.browser) return null;
         final kept = await Sms.instance.secretRead(mineSecret);
         return kept != null && kept.length == 64 ? NetCrypto.unhex(kept) : null;
       }

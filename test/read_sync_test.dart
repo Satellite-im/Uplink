@@ -274,6 +274,36 @@ void main() {
       expect(w.mac.cameFresh, [false, true]);
     });
 
+    // Matt, 2026-12-04: "a lot of messages we send on phone are lost on desktop".
+    test('a copy of what the phone sends that no route took waits and goes when one is back', () async {
+      final w = await pair();
+      w.phone.mineRefused = true;
+      expect(await w.onPhone.sendText('@ben', 'sent with no relay'), isTrue);
+      await settled();
+      bool onMac() => w.mac.rows.values.any((r) => r.words == 'sent with no relay' && r.state == 'sent');
+      expect(onMac(), isFalse);
+      w.phone.mineRefused = false;
+      w.phone.bump();
+      await until(onMac);
+      expect(w.mac.rows.values.where((r) => r.words == 'sent with no relay'), hasLength(1));
+    });
+
+    test('a copy still waiting when the app closes is sent the next time it opens', () async {
+      final app = AppState();
+      final w = await pair(phoneApp: app);
+      w.phone.mineRefused = true;
+      expect(await w.onPhone.sendText('@ben', 'before closing'), isTrue);
+      await settled();
+      expect(app.choice('copies_out', ''), contains('before closing'));
+      await w.onPhone.shutdown();
+      w.phone.mineRefused = false;
+      final again = Friends(w.phone);
+      addTearDown(again.shutdown);
+      await again.start(app);
+      await until(() => w.mac.rows.values.any((r) => r.words == 'before closing'));
+      await until(() => app.choice('copies_out', '').isEmpty);
+    });
+
     test('a copy that says nothing (passed on, or from a build before read marks) is not said to be news', () async {
       final w = await pair();
       await w.phone.sendMine(Envelope(kind: Friends.copyKind, body: {'a': '@ben', 't': 'from last week', 'i': 'a' * 32, 'at': now - 7 * 24 * hour, 'o': false}));

@@ -313,6 +313,19 @@ void _handover(PhoneLink link, LinkCalls calls, DeskOwnCalls? own, Directory own
       }
       // The phone's account, as it is now (a phone from before says nothing, and what was known stays).
       if (r.containsKey('account')) own.takePhoneAccount(r['account']);
+      // The account's key for copies, where the phone handed it and this computer is still the phone's identity: what
+      // is sent on either then shows on the other. Taken back where the phone is in no account now.
+      final acct = r['account'], who = r['me'];
+      if (acct is Map && who is Map && who['id'] != null && who['id'] == Net.instance.id) {
+        final m = '${acct['m'] ?? ''}';
+        if (m.length == 64) {
+          await Sms.instance.secretKeep(Me.mineSecret, m);
+          await Net.instance.rereadMine();
+        } else if ('${acct['a'] ?? ''}'.isEmpty) {
+          await Sms.instance.secretKeep(Me.mineSecret, '');
+          await Net.instance.rereadMine();
+        }
+      }
       // And who this is, as the phone says it, where this computer has none: one lost here comes back, and a username
       // taken on the phone after the handover is this computer's too. One changed here is left as it is.
       // Only while this computer is still the phone's identity (not one signed in to another account here).

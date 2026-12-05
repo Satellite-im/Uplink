@@ -89,6 +89,9 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['settings in nine'], Lucide.settings),
   (['reactions'], LucideMore.smile),
   (['dates on'], Lucide.calendarDays),
+  // 0.13.16: Claude answering in threads, and the account's own messages reaching its other devices.
+  (['claude in threads'], Lucide.messageSquareQuote),
+  (['messages in sync'], Lucide.refreshCw),
   // 0.13.15: Tor and the relay hop, the leaks closed, satellite.im, call views, Mac call sound, headsets, Plugins, the hover bar.
   (['hide from your relay'], Lucide.eyeOff),
   (['fewer leaks'], Lucide.lock),

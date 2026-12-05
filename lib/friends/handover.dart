@@ -31,6 +31,14 @@ Future<Object?> answerHandover(Map<String, Object?> what) async {
   // the computer asks to be signed in to the same one, and warns before another, which would make the two different
   // people (Matt, 2026-11-18: "i would like to be able to link a session to a new account").
   final account = {'a': Account.instance.address ?? '', 'u': Account.instance.address == null ? '' : (Me.instance.username ?? '')};
+  // And the key the account's devices seal copies of their conversations to each other with (made from the words; it
+  // opens none of the account's other keys): without it the computer could neither send its own messages on to the
+  // phone nor open the phone's, so what was sent on the phone never showed there (Matt, 2026-12-04: "a lot of messages
+  // we send on phone are lost on desktop we only see the messages others send us syncing").
+  if (Account.instance.address != null) {
+    final mine = await Me.instance.mineKey();
+    if (mine != null) account['m'] = NetCrypto.hex(mine);
+  }
   final me = Me.instance;
   // Who this is, with each sync too: the computer is the same person, by the same username and name.
   final who = {'u': me.username ?? '', 'n': me.displayName, 'b': me.bio, if (Net.instance.id != null) 'id': Net.instance.id};

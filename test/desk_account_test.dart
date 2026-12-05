@@ -11,7 +11,7 @@ import 'package:ghost_messaging/desktop/remote.dart';
 import 'package:ghost_messaging/desktop/store.dart';
 import 'package:ghost_messaging/kit/settings_css.dart';
 import 'package:ghost_messaging/looks.dart';
-import 'package:ghost_messaging/me/me.dart' show MemoryMeStore;
+import 'package:ghost_messaging/me/me.dart' show Me, MemoryMeStore;
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/settings.dart' show SettingsSectionScreen;
@@ -107,6 +107,18 @@ void main() {
     expect(Sms.followsPhone, isFalse);
     // Its identity is the phone's: an account made here keeps it (bound) rather than taking the words' own.
     expect(AppAccountProfiles().fresh, isFalse);
+  });
+
+  // Matt, 2026-12-04: "a lot of messages we send on phone are lost on desktop": a computer handed the account by its
+  // phone had no words, so no key to open (or send) the copies the account's devices pass each other.
+  test('the copies\' key the phone hands over is kept on the computer and read as the account\'s', () async {
+    await adopted(NetKeys.generate());
+    expect(await Me.instance.mineKey(), isNull);
+    final key = Me.mineKeyOf(List.filled(12, 'abandon'));
+    await Sms.instance.secretKeep(Me.mineSecret, NetCrypto.hex(key));
+    expect(await Me.instance.mineKey(), key);
+    await Sms.instance.secretKeep(Me.mineSecret, '');
+    expect(await Me.instance.mineKey(), isNull);
   });
 
   test('an account\'s calls are answered on the computer, never passed to the phone', () async {

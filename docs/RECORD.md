@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Claude in threads, and the phone's own messages on the computer** (0.13.16, 2026-12-04). Matt: "Habe Claude reply
+  to Claude messages in a thread" and "a lot of messages we send on phone are lost on desktop". Claude answers in the
+  question's thread; a computer handed the account by its phone is handed the account's copies key too, and copies no
+  route took wait and go again (51f75ac9). Still open: the relay holds a name's frames only while none of its devices is
+  connected, so a closed computer misses copies sent while the phone is online.
 - **Tor and the relay hop, satellite.im, call views and Mac call sound** (0.13.15, 2026-12-04). Matt: "commit and release
   a new version with tor". Mask my IP address › Hide it from your relay too goes through Tor (Arti, native/p2p/src/tor.rs;
   lib/net/tunnel/) or another relay's /hop (relay/lib/hop.dart); usage and wallet lookups go through the relay (/usage,

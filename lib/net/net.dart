@@ -574,6 +574,12 @@ class Net extends ChangeNotifier implements PeerBook {
   /// The key this account's devices seal copies to each other with (GMFB-21; Friends.copyKind), once read.
   Uint8List? _mineKey;
 
+  /// The account's key read again ([mine]): one the phone has just handed this computer, or taken back.
+  Future<void> rereadMine() async {
+    _mineKey = null;
+    await mine();
+  }
+
   /// This account's own other devices, as one peer: this install's name and the account's key. Null where no Uplink
   /// account is signed in to here (or the routes aren't set up).
   Future<Peer?> mine() async {

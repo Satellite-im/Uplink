@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.16', '2026-12-04', [
+    'Claude in threads: in a circle, Claude answers a question in a thread under it instead of a run of messages in the chat.',
+    'Messages in sync: what you send on your phone reaches your computer, also when the relay was out of reach as you sent it, and a computer paired with your phone gets the key it needs to show your own messages.',
+  ]),
   ReleaseNotes('0.13.15', '2026-12-04', [
     'Hide from your relay: in Settings › Privacy › Mask my IP address, "Hide it from your relay too" sends your connection through Tor or through another relay, so not even Uplink\'s relay learns your network address.',
     'Fewer leaks: usage counts and wallet lookups go through the relay, and calls no longer ask Google\'s servers where you are.',

@@ -264,6 +264,26 @@ void main() {
     expect(CirclePerm.of('a'), CirclePerm.claude);
     expect(CirclePerm.inSpace(SpaceKind.text), contains(CirclePerm.claude));
   });
+  // Matt, 2026-12-04: "Have Claude reply to Claude messages in a thread instead of a list of messages in the main chat".
+  test('Claude answers in a thread: one started on a question asked in the chat, the thread a question was asked in', () async {
+    final c = await circle(host: owner.id);
+    final q = said('@Claude tell me a long story', mentions: const [Mention(0, 7, claudeMentionId)]);
+    final room = roomOf(c, owner, [q]);
+    final h = hostWith(answer: '${'word ' * 1200}\n\n${'more ' * 1200}');
+    h.host.heard(room, [q]);
+    await settle();
+    final parts = [for (final m in room.messages) if (ClaudeCircle.isAnswer(m, room.channel)) m];
+    expect(parts.length, greaterThan(1), reason: 'a long answer comes in pieces');
+    expect(parts.map((m) => m.thread).toSet(), {q.id}, reason: 'every piece in the question\'s thread, none in the chat');
+    // Asked in a thread, answered in that thread.
+    final threaded = HangoutMessage(id: 'tq', from: member.id, name: 'Maya', text: '@Claude and then?', at: now(), mentions: const [Mention(0, 7, claudeMentionId)], thread: 'root');
+    final room2 = roomOf(c, owner, [threaded]);
+    final h2 = hostWith(answer: 'The end.');
+    h2.host.heard(room2, [threaded]);
+    await settle();
+    expect(room2.messages.last.thread, 'root');
+  });
+
   // Matt, 2026-12-01: "Claude should also have context of the messages sent earlier in chat history".
   test('the chat\'s whole held history goes with a question, oldest first, dated, with its thread\'s and not another thread\'s', () async {
     final c = await circle(host: owner.id);
@@ -279,6 +299,12 @@ void main() {
     expect(lines.where((l) => l.contains('another thread')), isEmpty);
     final inThread = HangoutMessage(id: 'tq', from: member.id, name: 'Kim', text: '@claude and here?', at: now(), thread: 'm3');
     expect(ClaudeHost.historyFor(room, inThread), contains(endsWith('(in the thread): in another thread')));
+    // Claude's earlier answers, in their questions' threads, go with a question asked in the chat.
+    final earlier = said('@claude who won?', id: 'eq', at: t0 + 122 * 60000);
+    final answered = HangoutMessage(id: 'ea', from: owner.id, name: claudeName, text: 'Jo won.', at: t0 + 123 * 60000, thread: 'eq');
+    final withAnswer = roomOf(c, owner, [...had, other, earlier, answered, q]);
+    expect(ClaudeHost.historyFor(withAnswer, q), contains(endsWith('(in the thread): Jo won.')));
+    expect(ClaudeHost.historyFor(withAnswer, q).where((l) => l.contains('another thread')), isEmpty);
     // Kept to a size: the newest kept where it is long.
     final long = roomOf(c, owner, [for (var i = 0; i < 200; i++) said('x' * 1500, id: 'l$i', at: t0 + i), q]);
     expect(ClaudeHost.historyFor(long, q).join('\n').length, lessThanOrEqualTo(ClaudeHost.historyMost + 200));
