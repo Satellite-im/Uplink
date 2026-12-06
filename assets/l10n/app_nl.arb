@@ -2314,5 +2314,16 @@
   "wb4c69303": "Ze geven berichten aan elkaar door, dus vrienden op elk van hen bereiken je. Tik op een om hem te gebruiken.",
   "wb5827b49": "{up} van {all} verbindingen tussen de relays actief",
   "wf79070b7": "{ms} ms",
-  "wfd2ec4f4": "Uplinks relays"
+  "wfd2ec4f4": "Uplinks relays",
+  "w002b96bc": "Relay toegevoegd",
+  "w1461d29c": "Je relays",
+  "w25e9d1ce": "Relays die anderen draaien, toegevoegd met hun adres. Tik er een aan om die te gebruiken.",
+  "w4773e11d": "In gebruik",
+  "w578fbbc0": "Antwoordt niet",
+  "w606f8d62": "Een relay toevoegen",
+  "w66ca6f1b": "Hij wordt hier pas bewaard als er een Uplink-relay op het adres antwoordt. Toevoegen zet je er niet op over.",
+  "w8a21e903": "Niet verbonden met andere relays",
+  "wb34b122b": "Antwoordt in {ms} ms",
+  "wd4afed1c": "Verbonden met andere relays",
+  "wf9cf22fe": "Bezig met vragen…"
 }

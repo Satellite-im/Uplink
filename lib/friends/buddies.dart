@@ -553,6 +553,47 @@ class Buddies extends ChangeNotifier {
     return homes != null && h is List && h.isNotEmpty && !homes.namesHere(h.whereType<String>());
   }
 
+  /// Whether [b] is on this app's network: here, or on another of Uplink's official relays while this app is on one
+  /// (Homes.sameNetwork). Such a friend is named by their username alone, never `name@relay` (Matt, 2026-12-06: "All
+  /// official relays should work together in a mesh so usernames are not suffixed"); [elsewhere] still says which
+  /// relay they are on underneath, for what only goes within one relay.
+  bool sameNetwork(Buddy b) {
+    if (!elsewhere(b)) return true;
+    final homes = _homes, h = b.home?['h'];
+    return homes != null && h is List && homes.sameNetwork(h.whereType<String>());
+  }
+
+  /// Who has the plain username [name]: asked of this relay's directory, or from another of Uplink's official relays,
+  /// of the box's through this relay's link to it (Homes.directoryHost), so `maya` is the same person from any relay of
+  /// the network.
+  Future<({String id, String key})?> _whoisPlain(String name) async {
+    final homes = _homes, dir = homes?.directoryHost;
+    if (homes == null || dir == null) return _port.whois(name);
+    try {
+      final found = await homes.whois(name, dir);
+      return found == null ? null : (id: found.id, key: found.key);
+    } on HomeError catch (e) {
+      throw MeError(e.message);
+    }
+  }
+
+  /// Friends kept as `name@relay` for a relay of this app's network ([sameNetwork]) named by `name` alone again: those
+  /// labelled while the official relays were apart (a Mac on New Jersey had its friends on the box as
+  /// `kevin@deepspaceshipping.co`, and nothing written to them went). Their conversations under the label join their own
+  /// (UsernameChats.joinRelabelled), every message kept.
+  void _plainOnNetwork() {
+    final homes = _homes;
+    if (homes == null || !homes.onOfficial) return;
+    var changed = false;
+    for (final b in all.toList()) {
+      final at = splitUsername(b.username);
+      if (at.relay == null || !homes.sameNetworkHost(at.relay!)) continue;
+      _put(b.copyWith(username: at.name));
+      changed = true;
+    }
+    if (changed) unawaited(_save());
+  }
+
   /// Whether this app's relay passes messages to other relays, as it said itself.
   bool get relayTalks => _homes?.relayTalks ?? false;
 
@@ -583,6 +624,7 @@ class Buddies extends ChangeNotifier {
     if (homes == null) return;
     _loadTold(homes.signer.id);
     homes.beforeLeaving = _tellBeforeLeaving;
+    _plainOnNetwork();
     if (!identical(homes, _givenTo)) {
       _givenTo = homes;
       for (final b in all) {
@@ -723,10 +765,10 @@ class Buddies extends ChangeNotifier {
     final held = had.home == null ? null : HomeRecord.check(had.home, forId: from, forKey: had.key, now: DateTime.fromMillisecondsSinceEpoch(had.home!['t'] as int? ?? 0));
     if (rec != null && (held == null || rec.newerThan(held))) {
       var b = had.copyWith(home: rec.toJson());
-      // Labelled by where they live now: name@their relay, or the bare name where that is this app's.
-      if (had.username.contains('@') || elsewhere(b)) {
+      // Labelled by where they live now: name@their relay, or the bare name where that is on this app's network.
+      if (had.username.contains('@') || !sameNetwork(b)) {
         final bare = splitUsername(had.username).name;
-        final host = elsewhere(b) ? b.homeHost : '';
+        final host = sameNetwork(b) ? '' : b.homeHost;
         b = Buddy(username: host.isEmpty ? bare : '$bare@$host', id: b.id, key: b.key, name: b.name, bio: b.bio, state: b.state, at: b.at, picture: b.picture, status: b.status, links: b.links, cosmetics: b.cosmetics, home: b.home, banner: b.banner, own: b.own);
       }
       _put(b);
@@ -755,13 +797,18 @@ class Buddies extends ChangeNotifier {
 
   /// What the directory says of [username] for the install [id] ([Buddy.check]): `ok`, `other`, `nobody`, or '' where
   /// the relay can't be asked now (or answered about another name: Me.whois).
-  Future<String> _lookUp(String username, String id, {bool dial = false}) async => (await _lookUpWhy(username, id, dial: dial)).said;
+  Future<String> _lookUp(String username, String id, {bool dial = false, Buddy? who}) async => (await _lookUpWhy(username, id, dial: dial, who: who)).said;
 
   /// [_lookUp], and whether the relay refused it as one too many in the hour: then nothing more is looked up of the
   /// app's own accord for a while, the name watch's lookups included ([_lookups]).
-  Future<({String said, bool refused})> _lookUpWhy(String username, String id, {bool dial = false}) async {
+  ///
+  /// [who], where given, is the friend asked about with what is held of them: one on another relay of this app's network
+  /// ([sameNetwork]), named plainly, is looked up on the relay their own record names, as one labelled `name@relay` was,
+  /// since each relay still keeps its own usernames.
+  Future<({String said, bool refused})> _lookUpWhy(String username, String id, {bool dial = false, Buddy? who}) async {
     try {
-      final at = splitUsername(username);
+      var at = splitUsername(username);
+      if (at.relay == null && who != null && elsewhere(who) && sameNetwork(who) && who.homeHost.isNotEmpty) at = (name: at.name, relay: who.homeHost);
       if (at.relay != null) {
         // A name on another relay: asked of that relay through this app's own; dialled itself only where the person
         // pressed Accept ([dial]), never of this phone's own accord for a stranger's request (lib/net/relay_ask.dart).
@@ -770,7 +817,7 @@ class Buddies extends ChangeNotifier {
         final found = await homes.whois(at.name, at.relay!, dial: dial);
         return (said: found == null ? 'nobody' : (found.id == id ? 'ok' : 'other'), refused: false);
       }
-      final found = await _port.whois(tidyHandle(username));
+      final found = await _whoisPlain(tidyHandle(username));
       return (said: found == null ? 'nobody' : (found.id == id ? 'ok' : 'other'), refused: false);
     } catch (e) {
       final refused = LookupBudget.isRefusal(e);
@@ -798,7 +845,7 @@ class Buddies extends ChangeNotifier {
   Future<String?> _lookUpOwn(Buddy b) async {
     final what = '${b.id}:${b.username}';
     if (!_mayLookUp(what)) return null;
-    final said = await _lookUp(b.username, b.id);
+    final said = await _lookUp(b.username, b.id, who: b);
     if (said.isNotEmpty) _answered[what] = DateTime.now();
     return said;
   }
@@ -1263,7 +1310,7 @@ class Buddies extends ChangeNotifier {
       if (!dialableRelayHost(typed.relay!)) return BuddyLookup.nobody;
       return BuddyLookup.elsewhere;
     } else {
-      foundId = (await _port.whois(typed.name))?.id;
+      foundId = (await _whoisPlain(typed.name))?.id;
     }
     if (foundId == null) return BuddyLookup.nobody;
     if (foundId == (await _port.me()).id) return BuddyLookup.you;
@@ -1307,11 +1354,13 @@ class Buddies extends ChangeNotifier {
         // reaches nobody elsewhere, whatever their app.
         if (!found.talks) throw MeError('@$name is on $host, which doesn\'t pass messages to other relays.');
         if (rec == null) throw MeError('@$name@$host can\'t be reached from another relay yet. They need a newer version of Uplink.');
-        name = '$name@$host';
+        // Named by the relay only off this app's network: on Uplink's official relays a username is the same person on
+        // every one of them.
+        if (!homes.sameNetworkHost(host)) name = '$name@$host';
       }
       home = rec?.toJson();
     } else {
-      final found = await _port.whois(name);
+      final found = await _whoisPlain(name);
       if (found == null) throw MeError('Nobody has the username @$name.');
       id = found.id;
       key = found.key;
@@ -1374,7 +1423,7 @@ class Buddies extends ChangeNotifier {
     Analytics.instance.capture(UsageEvent.friendAccepted);
     var it = b;
     if (b.state == 'invited' && !b.checked) {
-      final (:said, :refused) = await _lookUpWhy(b.username, b.id, dial: true);
+      final (:said, :refused) = await _lookUpWhy(b.username, b.id, dial: true, who: b);
       if (said != 'ok') {
         final now = byId(b.id);
         if (said.isNotEmpty && now != null && now.state == 'invited' && now.username == b.username && now.check != said) {
@@ -1506,11 +1555,11 @@ class Buddies extends ChangeNotifier {
     // not checked, says so, and is asked about again (checkRequests), or when Accept is pressed.
     // Someone on another relay is checked, and kept, as name@relay, by the relay their own record names.
     final probe = Buddy(username: '', id: from, key: key, home: home ?? had?.home);
-    final host = elsewhere(probe) ? probe.homeHost : '';
+    final host = sameNetwork(probe) ? '' : probe.homeHost;
     final claimed = host.isEmpty ? tidyHandle(username) : '${tidyHandle(username)}@$host';
     var check = had?.state == 'invited' && had!.username == claimed ? had.check : '';
     if (check != 'ok') {
-      final dir = await _lookUpOwn(Buddy(username: claimed, id: from, key: key));
+      final dir = await _lookUpOwn(Buddy(username: claimed, id: from, key: key, home: probe.home));
       // Answered meanwhile (accepted, blocked, or asked from here): that stands.
       final now = byId(from);
       if (now != null && now.state != 'invited') return;

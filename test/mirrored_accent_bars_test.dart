@@ -27,7 +27,12 @@ void main() {
       );
 
   /// What [widget] draws its wash and its bar on: the box its decoration is painted in.
-  Rect boxOf(WidgetTester tester, Finder widget) => tester.getRect(find.descendant(of: widget, matching: find.byType(DecoratedBox)).first);
+  /// A quote paints its own (QuoteGround, lib/ui/flat_line.dart): the box is its painter's.
+  Rect boxOf(WidgetTester tester, Finder widget) {
+    final quote = find.descendant(of: widget, matching: find.byType(QuoteGround), matchRoot: true);
+    if (quote.evaluate().isNotEmpty) return tester.getRect(find.descendant(of: quote, matching: find.byType(CustomPaint)).first);
+    return tester.getRect(find.descendant(of: widget, matching: find.byType(DecoratedBox)).first);
+  }
 
   /// Whether [box] has a bar down its left edge and down its right, as drawn: a dot in the 3 at the edge that is not
   /// the colour of the dots just past them, half way down (where a corner's curve is not, and the words are further in).

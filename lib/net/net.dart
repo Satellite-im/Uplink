@@ -134,6 +134,9 @@ class Net extends ChangeNotifier implements PeerBook {
   static String homeHub = const String.fromEnvironment('GHOST_HUB', defaultValue: defaultHub);
 
   AppState? _app;
+
+  /// The app's choices, for what keeps its own beside `net_hub` (lib/net/added_relays.dart); null before [start].
+  AppState? get app => _app;
   Switchboard? _board;
   HubCarrier? _hub;
   SmsCarrier? _sms;

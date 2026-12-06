@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.22** (2026-12-06). Matt: "Release a new version to test the fix", then "Updates go direct". Carries
+  updates fetched outside Tor or a hop with relay pings through it (47d656be; profiled, 0.13.21 came down through Arti at
+  about 500 KB/s), the relay map over the world's land at the top of Routes (6d1648fb), the official relays as one network for names
+  with relabelled friends' conversations joined (31727406; Matt, "Fix it, then release"), relays added by hand
+  (a452ecef), quotes' bars painted (09b3f390) and smaller dots in the conversation list (06113ff8).
 - **Uplink 0.13.21** (2026-12-06). Matt: "after you commit build and tag a new release". Carries prekeys made every 6
   hours (ff9a464c) with the site's comparison saying Partly for keys healing, the backend at deepspaceshipping.co with
   the relay pill on the Mac and the relays' web on Routes (118c6fb5), and status dots twice as big (aa1f43c9).

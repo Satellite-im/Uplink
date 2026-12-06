@@ -2314,5 +2314,16 @@
   "wb4c69303": "Ils se transmettent les messages, donc vos amis sur n'importe lequel vous joignent. Touchez-en un pour l'utiliser.",
   "wb5827b49": "{up} liaisons sur {all} actives entre les relais",
   "wf79070b7": "{ms} ms",
-  "wfd2ec4f4": "Relais d'Uplink"
+  "wfd2ec4f4": "Relais d'Uplink",
+  "w002b96bc": "Relais ajouté",
+  "w1461d29c": "Vos relais",
+  "w25e9d1ce": "Des relais tenus par d'autres, ajoutés par leur adresse. Appuyez sur l'un d'eux pour l'utiliser.",
+  "w4773e11d": "Utilisé",
+  "w578fbbc0": "Ne répond pas",
+  "w606f8d62": "Ajouter un relais",
+  "w66ca6f1b": "Il n'est gardé ici qu'une fois qu'un relais Uplink répond à cette adresse. L'ajouter ne vous y fait pas passer.",
+  "w8a21e903": "Non relié aux autres relais",
+  "wb34b122b": "Répond en {ms} ms",
+  "wd4afed1c": "Relié aux autres relais",
+  "wf9cf22fe": "Question en cours…"
 }

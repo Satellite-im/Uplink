@@ -191,6 +191,23 @@ void main() {
       expect(echoed, isEmpty);
     });
 
+    test('the app\'s own updates go straight out, never through it (Matt, 2026-12-06: "Updates go direct")', () async {
+      Tunnel.torStarter = () async => throw StateError('Tor isn\'t in this build of Uplink.');
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      await Tunnel.instance.choose(TunnelWay.tor);
+      await HttpOverrides.runWithHttpOverrides(() async {
+        final url = Uri.parse('https://updates.invalid/mac.json');
+        // Any other client is held back by the tunnel that isn't ready…
+        final held = HttpClient();
+        await expectLater(held.getUrl(url), throwsA(isA<SocketException>().having((e) => e.osError?.message, 'why', 'tunnel not ready')));
+        held.close(force: true);
+        // …and the updates' goes as dart:io would: here, to a name that is nobody's.
+        final direct = directClient();
+        await expectLater(direct.getUrl(url), throwsA(isA<SocketException>().having((e) => e.osError?.message, 'why', isNot('tunnel not ready'))));
+        direct.close(force: true);
+      }, TunnelHttpOverrides());
+    });
+
     test('Direct is off while it is on, as the person chose once it is off again', () async {
       Tunnel.torStarter = () async => (port: 1, core: null);
       await Tunnel.instance.useForApp(AppState(), install: false);

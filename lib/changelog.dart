@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.22', '2026-12-06', [
+    'Quicker updates: on a computer, updates come straight from Uplink\'s server even while Tor or a relay hop hides your address, in seconds instead of minutes.',
+    'Relay map: Settings › Routes shows Uplink\'s relays on a map of the world, and while Tor or a hop is on, relays are timed through it so your address stays hidden.',
+    'One network: Uplink\'s relays act as one, so a friend on any of them is named by their username alone and messages reach them from whichever relay you pick. Friends who had picked up a relay after their name lose it, and their conversation stays whole.',
+    'Your own relays: add another Uplink relay by its address under Settings › Routes › Relay server, and move to it with a press.',
+    'Reply quotes: the bar beside a quoted message is drawn cleanly at every corner, and the dots in the list of conversations are a little smaller.',
+  ]),
   ReleaseNotes('0.13.21', '2026-12-06', [
     'Relay status: on the Mac a pill in the title bar shows the relay you use and how quickly it answers; hover it to see every official relay and pick one, and Settings › Routes › Relay server shows the relays as a web.',
     'Fresher conversation keys: your device makes a new key for your chats every 6 hours instead of once a day, so a copy taken of it stops opening new messages sooner.',

@@ -102,6 +102,15 @@ void main() {
       expect(d.center.dx, moreOrLessEquals(f.right - at - dot / 2), reason: 'a $face face');
       expect(d.center.dy, moreOrLessEquals(f.bottom - at - dot / 2), reason: 'a $face face');
     }
+    // In the list of conversations a little smaller, 0.44 of the face (Matt, 2026-12-06: "the status dots look great in
+    // the member list now but in the sidebar they're just a bit large"), at the same corner.
+    for (final face in [24.0, 52.0]) {
+      final dot = face * 0.44;
+      await pumpScreen(tester, sheet, Center(child: Avatar(people: const [Person(address: 'telegram:42', name: 'Jo Park')], size: face, inSidebar: true)), AppState());
+      final f = tester.getRect(find.byType(Avatar)), d = tester.getRect(find.byType(PresenceDot));
+      expect(d.width, moreOrLessEquals(dot), reason: 'a $face face in the sidebar');
+      expect(d.center.dx, moreOrLessEquals(f.right - (face * 0.02 - dot / 6) - dot / 2), reason: 'a $face face in the sidebar');
+    }
     // With a network's mark too: the mark behind the dot, a third of the dot showing past it toward the start, and slid
     // out beside it while the pointer is on the face (Matt: "stack the logo behind the indicator if it shows and slide
     // them out when hovering").

@@ -274,6 +274,33 @@ void main() {
     expect(homes.namesHere(['wss://relay.example.com/hub']), isFalse);
   });
 
+  // Since 2026-12-05 the box links with the other official relays and says its own name, wss://deepspaceshipping.co/hub,
+  // in its hello. An app that took Uplink's other names as this relay only where it said none (0.13.20 and before) took
+  // every friend whose record named satellite.im or gogho.st for one on another relay: they were relabelled
+  // @matt@satellite.im and their messages started a chat of their own (Matt, 2026-12-06: "for some reason my friends
+  // are getting messages from @matt@satellite.im now and it's a fresh chat").
+  test('Uplink\'s own relay is one relay under all its names where it names itself as one of them too', () async {
+    for (final dialled in ['wss://satellite.im/hub', 'wss://deepspaceshipping.co/hub', 'wss://gogho.st/hub']) {
+      final signer = KeysSigner(NetKeys.generate());
+      final relay = NetKeys.generate();
+      final link = _Script(card: {'id': relay.id, 'key': base64Encode(relay.public), 'url': 'wss://deepspaceshipping.co/hub', 'fed': true});
+      final hub = HubCarrier(url: dialled, signer: signer, dial: (_) async => link);
+      final homes = Homes(signer: signer, read: (_) => '', write: (_, _) {})..attach(hub);
+      await hub.start();
+      link.start();
+      await until(() => hub.state.value == CarrierState.up, 'never signed in');
+      expect(
+        [for (final x in ['wss://satellite.im/hub', 'wss://gogho.st/hub', 'wss://deepspaceshipping.co/hub', 'wss://ghost-sms.com/hub']) homes.namesHere([x])],
+        [true, true, true, true],
+        reason: 'dialling $dialled',
+      );
+      expect([homes.isHere('satellite.im'), homes.isHere('gogho.st'), homes.isHere('relay.example.com')], [true, true, false], reason: 'dialling $dialled');
+      expect(homes.namesHere(['wss://relay.example.com/hub']), isFalse, reason: 'dialling $dialled');
+      homes.dispose();
+      await hub.stop();
+    }
+  });
+
   test('Me.whois takes only the answer for the name asked here, never one asked of another relay', () async {
     final signer = KeysSigner(NetKeys.generate());
     final relay = NetKeys.generate();

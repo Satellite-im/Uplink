@@ -8,6 +8,8 @@ import 'carrier.dart';
 import 'home_record.dart';
 import 'hub_carrier.dart';
 import 'hub_link.dart';
+import '../site.dart';
+import 'official_relays.dart';
 import 'relay_ask.dart';
 import 'relay_choice.dart';
 
@@ -222,6 +224,32 @@ class Homes extends ChangeNotifier {
     final url = hubOfHost(host);
     return hub != null && url != null && (url == here || url == canonicalHub(hub.url) || (_ownRelayByAlias && isOwnRelay(url)));
   }
+
+  /// Whether this app uses one of Uplink's official relays (lib/net/official_relays.dart): the box under any of its
+  /// names, or one of the others. All of them are one network (Matt, 2026-12-06: "All official relays should work
+  /// together in a mesh so usernames are not suffixed and all users can be on different relays and still part of the
+  /// same overall network").
+  bool get onOfficial {
+    final hub = _hub;
+    return hub != null && officialRelayAt(hub.url) != null;
+  }
+
+  /// Whether a home record's [addresses] are on this app's network: this relay ([namesHere]), or, from an official
+  /// relay, any official relay. Only for how a friend is named, never for what goes by which relay: a friend on the
+  /// network may still be on another relay of it underneath (Buddies.elsewhere).
+  bool sameNetwork(Iterable<String> addresses) => namesHere(addresses) || (onOfficial && addresses.any((x) => officialRelayAt(x) != null));
+
+  /// Whether the relay at [host] (as written after a username's `@`) is on this app's network ([sameNetwork]).
+  bool sameNetworkHost(String host) {
+    if (isHere(host)) return true;
+    final url = hubOfHost(host);
+    return onOfficial && url != null && officialRelayAt(url) != null;
+  }
+
+  /// Where a plain username is asked from here: null for this relay's own directory; the box's name where this app is
+  /// on another official relay. Uplink's usernames are kept on the box, so `maya` is the same person from any relay of
+  /// the network; the box is asked through this relay's link to it ([whois]).
+  String? get directoryHost => onOfficial && !isHere(backendHost) ? backendHost : null;
 
   /// What is said first at each sign-in: this account's record where it names this relay, then each friend's who
   /// lives on another.

@@ -2314,5 +2314,16 @@
   "wb4c69303": "Si passano i messaggi a vicenda, così gli amici su uno qualsiasi ti raggiungono. Toccane uno per usarlo.",
   "wb5827b49": "{up} collegamenti su {all} tra i relay attivi",
   "wf79070b7": "{ms} ms",
-  "wfd2ec4f4": "Relay di Uplink"
+  "wfd2ec4f4": "Relay di Uplink",
+  "w002b96bc": "Relay aggiunto",
+  "w1461d29c": "I tuoi relay",
+  "w25e9d1ce": "Relay gestiti da altri, aggiunti col loro indirizzo. Premine uno per usarlo.",
+  "w4773e11d": "In uso",
+  "w578fbbc0": "Non risponde",
+  "w606f8d62": "Aggiungi un relay",
+  "w66ca6f1b": "Viene tenuto qui solo quando un relay di Uplink risponde all'indirizzo. Aggiungerlo non ti sposta lì.",
+  "w8a21e903": "Non collegato ad altri relay",
+  "wb34b122b": "Risponde in {ms} ms",
+  "wd4afed1c": "Collegato ad altri relay",
+  "wf9cf22fe": "Richiesta in corso…"
 }

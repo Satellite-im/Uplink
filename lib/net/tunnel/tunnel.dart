@@ -54,6 +54,12 @@ class TunnelHttpOverrides extends HttpOverrides {
 /// HttpClient as dart:io makes it, with nothing in between: what reaches the hop itself.
 class _Plain extends HttpOverrides {}
 
+/// An HttpClient that goes straight out, never through the tunnel: for the app's own updates alone (Matt, 2026-12-06,
+/// shown a Mac bringing 0.13.21 down through Tor at 500 KB/s, eight minutes where the box gives it in ten seconds:
+/// "Updates go direct"). What it shows the box is that this address fetched an update; nothing it brings is believed
+/// on the box's word, the files being held to the signed description (lib/desktop/updates.dart).
+HttpClient directClient() => HttpOverrides.runWithHttpOverrides(() => HttpClient(), _Plain());
+
 class Tunnel extends ChangeNotifier {
   Tunnel._();
   static final Tunnel instance = Tunnel._();
@@ -321,7 +327,7 @@ class Tunnel extends ChangeNotifier {
 
   /// Where the hop at [at] says it goes (`GET /hop`): the hosts, or null where it carries no hops or didn't answer.
   Future<Set<String>?> _askHop(String at) async {
-    final client = HttpOverrides.runWithHttpOverrides(() => HttpClient(), _Plain())..connectionTimeout = const Duration(seconds: 8);
+    final client = directClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final req = await client.getUrl(Uri.parse('${_plainHop(at) ? 'http' : 'https'}://$at/hop')).timeout(const Duration(seconds: 10));
       final res = await req.close().timeout(const Duration(seconds: 10));

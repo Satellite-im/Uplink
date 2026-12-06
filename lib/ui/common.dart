@@ -687,9 +687,12 @@ String initials(String label) {
 
 /// A person's face: their contact photo, else their initials on their colour; a group is two faces overlapped.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.people, this.size = 44, this.presence = true, this.badge, this.badgeRing});
+  const Avatar({super.key, required this.people, this.size = 44, this.presence = true, this.badge, this.badgeRing, this.inSidebar = false});
   final List<Person> people;
   final double size;
+
+  /// A face in the list of conversations (the sidebar), whose mark of how someone is is [dotInSidebarOn], not [dotOn].
+  final bool inSidebar;
 
   /// The mark of the network a conversation is on (inboxMark), at the face's bottom corner. Where the face also wears
   /// how someone is, the mark sits behind that dot, a sliver showing, and slides out beside it while the pointer is on
@@ -718,6 +721,11 @@ class Avatar extends StatelessWidget {
   /// than standard in the member list"), where a long column of them would otherwise speckle.
   static double dotInListOn(double face) => face * 0.52;
 
+  /// The mark on a face in the list of conversations, smaller than [dotOn] (Matt, 2026-12-06: "the status dots look
+  /// great in the member list now but in the sidebar they're just a bit large"): its faces are bigger than the members
+  /// list's, so the same share read large there.
+  static double dotInSidebarOn(double face) => face * 0.44;
+
   /// Where a mark of [dot] sits on a face [face] across: at its corner, a sixth of it over the edge.
   static double dotAt(double face, double dot) => face * 0.02 - dot / 6;
 
@@ -729,7 +737,7 @@ class Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final face = _face(context);
     if (!presence || people.length != 1 || people.first.address.isEmpty) {
-      return badge == null ? face : _FaceMarks(size: size, face: face, badge: badge, ring: badgeRing);
+      return badge == null ? face : _FaceMarks(size: size, face: face, badge: badge, ring: badgeRing, inSidebar: inSidebar);
     }
     final address = people.first.address;
     return ListenableBuilder(
@@ -738,7 +746,7 @@ class Avatar extends StatelessWidget {
         final p = Presence.of(address);
         final shown = p != null && (p.online || p.busy || p.away);
         if (!shown && badge == null) return face;
-        return _FaceMarks(size: size, face: face, presence: shown ? p : null, badge: badge, ring: badgeRing);
+        return _FaceMarks(size: size, face: face, presence: shown ? p : null, badge: badge, ring: badgeRing, inSidebar: inSidebar);
       },
     );
   }
@@ -795,7 +803,8 @@ class _Ringed extends StatelessWidget {
 /// is ([PresenceDot]) and the network a conversation is on ([Avatar.badge]). With both, the network's mark sits behind
 /// the dot, a sliver of it showing toward the start, and slides out beside it while the pointer is on the face.
 class _FaceMarks extends StatefulWidget {
-  const _FaceMarks({required this.size, required this.face, this.presence, this.badge, this.ring});
+  const _FaceMarks({required this.size, required this.face, this.presence, this.badge, this.ring, this.inSidebar = false});
+  final bool inSidebar;
   final double size;
   final Widget face;
   final InboxPresence? presence;
@@ -814,7 +823,7 @@ class _FaceMarksState extends State<_FaceMarks> {
     final t = context.tokens;
     final p = widget.presence;
     // The dot's middle a little in from the face's corner, reaching past it by a sixth of itself.
-    final dot = Avatar.dotOn(widget.size), at = Avatar.dotAt(widget.size, dot);
+    final dot = widget.inSidebar ? Avatar.dotInSidebarOn(widget.size) : Avatar.dotOn(widget.size), at = Avatar.dotAt(widget.size, dot);
     final both = p != null && widget.badge != null;
     final logo = widget.badge == null
         ? null

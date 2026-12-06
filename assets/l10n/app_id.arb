@@ -2314,5 +2314,16 @@
   "wb4c69303": "Relay saling meneruskan pesan, jadi teman di relay mana pun bisa menjangkaumu. Tekan salah satu untuk memakainya.",
   "wb5827b49": "{up} dari {all} tautan antar-relay aktif",
   "wf79070b7": "{ms} md",
-  "wfd2ec4f4": "Relay Uplink"
+  "wfd2ec4f4": "Relay Uplink",
+  "w002b96bc": "Relay ditambahkan",
+  "w1461d29c": "Relay Anda",
+  "w25e9d1ce": "Relay yang dijalankan orang lain, ditambahkan lewat alamatnya. Tekan salah satu untuk memakainya.",
+  "w4773e11d": "Sedang dipakai",
+  "w578fbbc0": "Tidak menjawab",
+  "w606f8d62": "Tambahkan relay",
+  "w66ca6f1b": "Relay hanya disimpan di sini setelah relay Uplink menjawab di alamat itu. Menambahkannya tidak memindahkan Anda ke sana.",
+  "w8a21e903": "Tidak tertaut ke relay lain",
+  "wb34b122b": "Menjawab dalam {ms} ms",
+  "wd4afed1c": "Tertaut ke relay lain",
+  "wf9cf22fe": "Bertanya…"
 }

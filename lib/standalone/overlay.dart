@@ -74,6 +74,8 @@ abstract class UsernameOverlay implements SmsCalls {
     } catch (_) {
       _buddies = const [];
     }
+    // A friend no longer labelled by their relay: their conversation under that label joins their own.
+    chats.joinRelabelled();
   }
 
   Future<void> _last = Future.value();

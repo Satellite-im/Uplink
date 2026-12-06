@@ -73,6 +73,37 @@ class UsernameChats {
 
   Map<String, Object?> toJson() => {'next': _nextRow, 'threads': [for (final t in threads.values) t.toJson()]};
 
+  /// Joins each conversation kept under `@name@relay` into `@name`'s where the friend is kept as plain `name` now and
+  /// nobody as `name@relay` (Matt, 2026-12-06, as Uplink's official relays became one network and friends there lost
+  /// the relay after their name: "also make sure all old messages and stuff still load and history and whatnot"). A
+  /// friend labelled by their relay for a while wrote into a conversation of that name, and their history before it is
+  /// under the plain one: both are one conversation again, every message kept, in the order written. True where any
+  /// was joined.
+  bool joinRelabelled() {
+    final plain = {for (final b in buddies()) if (!b.username.contains('@')) b.username.toLowerCase()};
+    final labelled = {for (final b in buddies()) if (b.username.contains('@')) b.username.toLowerCase()};
+    var joined = false;
+    for (final t in threads.values.toList()) {
+      if (!isUsername(t.address)) continue;
+      final name = t.address.substring(1).toLowerCase();
+      final at = name.indexOf('@');
+      if (at <= 0 || labelled.contains(name) || !plain.contains(name.substring(0, at))) continue;
+      final into = threadWith(addressOf(name.substring(0, at)));
+      if (identical(into, t)) continue;
+      into.rows
+        ..addAll(t.rows)
+        ..sort((a, b) => a.at.compareTo(b.at));
+      into.unread = into.unread || t.unread;
+      if (t.readAt > into.readAt) into.readAt = t.readAt;
+      into.pinned = into.pinned || t.pinned;
+      into.draft ??= t.draft;
+      threads.remove(t.id);
+      joined = true;
+    }
+    if (joined) _changed(-1);
+    return joined;
+  }
+
   /// Whether a conversation or a row is one of these, not the phone's own: how OverlayCalls decides who answers.
   bool ownsThread(int id) => threads.containsKey(id);
   bool ownsRow(int id) => _threadOfRow(id) != null;

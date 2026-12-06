@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -24,6 +25,7 @@ import '../net/p2p/p2p.dart';
 import '../net/p2p/p2p_carrier.dart' show P2pCarrier;
 import '../net/switchboard.dart' show RouteUse, Switchboard;
 import '../net/relay_choice.dart';
+import 'added_relays_section.dart';
 import 'common.dart';
 import 'community_relays.dart';
 import 'compose.dart';
@@ -601,7 +603,7 @@ String routesStateWords({Net? net}) {
 /// The routes' own switch, which the summary holds, and the line under it, as Settings' search finds it.
 const routesOnLabel = 'Reach other phones with the app directly';
 
-/// Settings › Routes: a summary of how the routes stand, with the routes' own switch, then a short row with a switch for each route, and rows to
+/// Settings › Routes: a summary of how the routes stand, over the map of Uplink's relays, with the routes' own switch, then a short row with a switch for each route, and rows to
 /// what the routes do besides (checking the relay, a relay of this device's own, the people reached, what went lately).
 /// Each row opens its own page, where what it is, its finer choices and its details are; nothing more is on this one.
 /// The rows are the kit's, so Settings' search finds each.
@@ -724,6 +726,12 @@ List<Widget> routesRelayPage(BuildContext context, SettingsModel m) {
         description: const Tr('They pass messages to each other, so friends on any of them reach you. Press one to use it.'),
         children: const [SettingRowBox(key: ValueKey('relay-web'), child: RelayWeb())],
       ),
+    // Relays added by hand: a community relay someone runs (lib/ui/added_relays_section.dart).
+    PaneSection(
+      title: 'Your relays',
+      description: const Tr('Relays other people run, added by their address. Press one to use it.'),
+      children: const [SettingRowBox(key: ValueKey('added-relays'), child: AddedRelaysBox())],
+    ),
     if (net.board != null && net.hub != null) relaySection(context, net),
   ];
 }
@@ -974,7 +982,15 @@ class RoutesSummary extends StatelessWidget implements PaneFindable {
           child: DecoratedBox(
               key: const ValueKey('routes-summary'),
               decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.radius('lg'))),
-              child: Padding(
+              // Uplink's relays on the world (Matt, 2026-12-06: "show the relay map over a SVG of the world map and show
+              // it on the main routes page at the top"): the relay in use ringed and its links, the relay server's page
+              // having the whole web. Behind the summary's end where the card is wide (a computer), where the words
+              // leave the room; under them on a phone, whose card is too narrow to have them over it. Not in a browser,
+              // which can't ask the relays.
+              child: LayoutBuilder(builder: (context, box) {
+                final wide = box.maxWidth >= 560;
+                const map = RelayWeb.behind(key: ValueKey('routes-relay-map'));
+                final summary = Padding(
                 padding: EdgeInsets.all(t.space(4)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                   Row(children: [
@@ -1018,8 +1034,15 @@ class RoutesSummary extends StatelessWidget implements PaneFindable {
                   ],
                   SizedBox(height: t.space(2)),
                   Text(routesOnLabel.t, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+                  if (!kIsWeb && !wide) ...[SizedBox(height: t.space(3)), const IgnorePointer(child: SizedBox(height: 112, child: map))],
                 ]),
-              ),
+              );
+                if (kIsWeb || !wide) return summary;
+                return Stack(children: [
+                  Positioned.fill(child: Padding(padding: EdgeInsets.all(t.space(2)), child: const IgnorePointer(child: map))),
+                  summary,
+                ]);
+              }),
           ),
         );
       },

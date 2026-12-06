@@ -17,20 +17,42 @@ import '../l10n/words.dart';
 import '../net/net.dart';
 import '../net/official_relays.dart';
 import 'relay_pill.dart' show pickRelay, pingWords, relayHue;
+import 'world_land.dart';
 
-/// The part of the world the web draws, in degrees: wide enough for every relay with room for its name.
-const _west = -140.0, _east = 170.0, _north = 62.0, _south = -42.0;
+/// The part of the world the web draws, in degrees: the whole of it from Alaska east, from the Arctic shores to Cape
+/// Horn, so the land reads as the world.
+const _world = MapFrame(west: -168, east: 180, north: 74, south: -50);
+
+/// The small map's: the polar seas left off, so it is low enough for the top of Routes with the world's own shape.
+const _band = MapFrame(west: -168, east: 180, north: 60, south: -40);
+
+/// A part of the world in degrees, and where a longitude and latitude fall in a box drawn of it.
+class MapFrame {
+  const MapFrame({required this.west, required this.east, required this.north, required this.south});
+  final double west, east, north, south;
+  double get aspect => (east - west) / (north - south);
+  Offset at(double lon, double lat, Size size) => Offset((lon - west) / (east - west) * size.width, (north - lat) / (north - south) * size.height);
+}
 
 /// Whether a relay's name goes under its dot, so near neighbours (Frankfurt and Warsaw) don't cover each other.
 const _nameBelow = {'ewr', 'sao', 'fra', 'jnb', 'bom', 'syd'};
 
-/// Where [r] is in a box [size]: x from the longitude, y from the latitude, within [_west].. and [_north]...
-Offset relayAt(OfficialRelay r, Size size) => Offset((r.lon - _west) / (_east - _west) * size.width, (_north - r.lat) / (_north - _south) * size.height);
+/// Where [r] is in a box [size] of the whole map: x from the longitude, y from the latitude.
+Offset relayAt(OfficialRelay r, Size size, [MapFrame frame = _world]) => frame.at(r.lon, r.lat, size);
 
 class RelayWeb extends StatelessWidget {
-  const RelayWeb({super.key, this.relays, this.net});
+  const RelayWeb({super.key, this.relays, this.net}) : _small = false;
+
+  /// The map behind the summary at the top of Settings › Routes (Matt, 2026-12-06: "show the relay map over a SVG of
+  /// the world map and show it on the main routes page at the top"): as large as the space it is given allows, to the
+  /// end of it (the right, mirrored the left), each relay a dot with no name, only the links of the one in use, no
+  /// grid and nothing to press, so what is drawn over it reads as before.
+  const RelayWeb.behind({super.key, this.relays, this.net}) : _small = true;
+
   final OfficialRelays? relays;
   final Net? net;
+  final bool _small;
+  MapFrame get _frame => _small ? _band : _world;
 
   @override
   Widget build(BuildContext context) {
@@ -43,45 +65,95 @@ class RelayWeb extends StatelessWidget {
         final here = officialRelayAt(n.hubUrl);
         final links = rs.links;
         final up = links.where((l) => l.up).length;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          LayoutBuilder(builder: (context, outer) => AspectRatio(
-            // Taller on a phone, so near relays' names have room above and below each other.
-            aspectRatio: outer.maxWidth < 520 ? 1.35 : 2.2,
-            child: LayoutBuilder(builder: (context, box) {
-              final size = Size(box.maxWidth, box.maxHeight);
-              return Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    key: const ValueKey('relay-web-lines'),
-                    painter: _WebPainter(
-                      links: [
-                        for (final l in links) (a: relayAt(_byCode(l.a), size), b: relayAt(_byCode(l.b), size), up: l.up),
+        final map = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LayoutBuilder(
+              builder: (context, outer) => AspectRatio(
+                // Taller on a phone, so near relays' names have room above and below each other; the small one, with no
+                // names, as wide as the world is.
+                aspectRatio: _small ? _band.aspect : (outer.maxWidth < 520 ? 1.35 : 2.2),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final size = Size(box.maxWidth, box.maxHeight);
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            key: const ValueKey('relay-web-lines'),
+                            painter: _WebPainter(
+                              links: [
+                                for (final l in links)
+                                  if (!_small || l.a == here?.code || l.b == here?.code) (a: relayAt(_byCode(l.a), size, _frame), b: relayAt(_byCode(l.b), size, _frame), up: l.up),
+                              ],
+                              line: t.color('app-ink-3'),
+                              down: t.danger,
+                              grid: _small ? null : t.color('app-rule'),
+                              land: t.color('app-ink').withValues(alpha: 0.07),
+                              frame: _frame,
+                            ),
+                          ),
+                        ),
+                        for (final r in officialRelays)
+                          _small ? _dot(context, r, relayAt(r, size, _frame), rs.statusOf(r), r == here) : _node(context, r, relayAt(r, size), rs.statusOf(r), r == here, n),
                       ],
-                      line: t.color('app-ink-3'),
-                      down: t.danger,
-                      grid: t.color('app-rule'),
-                    ),
-                  ),
+                    );
+                  },
                 ),
-                for (final r in officialRelays) _node(context, r, relayAt(r, size), rs.statusOf(r), r == here, n),
-              ]);
-            }),
-          )),
-          SizedBox(height: t.space(3)),
-          Text(
-            [
-              if (here != null) 'Using {city}'.tf({'city': here.city}),
-              !rs.asked ? 'Asking each relay how it stands…'.t : '{up} of {all} links between the relays up'.tf({'up': up, 'all': officialRelays.length * (officialRelays.length - 1) ~/ 2}),
-            ].join(' · '),
-            key: const ValueKey('relay-web-said'),
-            style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')),
+              ),
+            ),
+            if (!_small) SizedBox(height: t.space(3)),
+            if (!_small)
+              Text(
+                [
+                  if (here != null) 'Using {city}'.tf({'city': here.city}),
+                  !rs.asked ? 'Asking each relay how it stands…'.t : '{up} of {all} links between the relays up'.tf({'up': up, 'all': officialRelays.length * (officialRelays.length - 1) ~/ 2}),
+                ].join(' · '),
+                key: const ValueKey('relay-web-said'),
+                style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')),
+              ),
+          ],
+        );
+        if (!_small) return map;
+        // Behind: the map whole within the space, at its end.
+        return ExcludeSemantics(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final w = math.min(box.maxWidth, box.maxHeight * _band.aspect);
+              return Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: SizedBox(width: w, height: w / _band.aspect, child: map),
+              );
+            },
           ),
-        ]);
+        );
       },
     );
   }
 
   static OfficialRelay _byCode(String code) => officialRelays.firstWhere((r) => r.code == code);
+
+  /// A relay on the small map: its dot alone, in the colour of how it stands, the one in use larger and ringed.
+  Widget _dot(BuildContext context, OfficialRelay r, Offset at, RelayStatus? s, bool inUse) {
+    final t = context.tokens;
+    final dot = inUse ? 12.0 : 8.0;
+    return Positioned(
+      key: ValueKey('relay-web-${r.code}'),
+      left: at.dx - dot / 2,
+      top: at.dy - dot / 2,
+      width: dot,
+      height: dot,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: relayHue(t, s),
+          border: Border.all(color: inUse ? t.online.withValues(alpha: 0.35) : t.color('app-paper'), width: inUse ? 3 : 1.5),
+        ),
+      ),
+    );
+  }
 
   Widget _node(BuildContext context, OfficialRelay r, Offset at, RelayStatus? s, bool inUse, Net n) {
     final t = context.tokens;
@@ -89,10 +161,24 @@ class RelayWeb extends StatelessWidget {
     final below = _nameBelow.contains(r.code);
     final dot = inUse ? 14.0 : 10.0;
     const w = 96.0;
-    final words = Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(r.city, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: pageText(t, t.fontSize('xs'), weight: inUse ? 'bold' : 'semibold', color: t.color('app-ink'))),
-      Text(pingWords(s), maxLines: 1, textAlign: TextAlign.center, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-    ]);
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          r.city,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: pageText(t, t.fontSize('xs'), weight: inUse ? 'bold' : 'semibold', color: t.color('app-ink')),
+        ),
+        Text(
+          pingWords(s),
+          maxLines: 1,
+          textAlign: TextAlign.center,
+          style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3')),
+        ),
+      ],
+    );
     return Positioned(
       left: at.dx - w / 2,
       top: below ? at.dy - dot / 2 : at.dy - dot / 2 - 34,
@@ -101,43 +187,59 @@ class RelayWeb extends StatelessWidget {
         key: ValueKey('relay-web-${r.code}'),
         semanticLabel: '${r.city}, ${pingWords(s)}${inUse ? ', ${'in use'.t}' : ''}',
         onPressed: inUse ? null : () => unawaited(pickRelay(context, r, net: n)),
-        builder: (context, press) => Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!below) SizedBox(height: 34, child: Align(alignment: Alignment.bottomCenter, child: words)),
-          Container(
-            width: dot,
-            height: dot,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: hue,
-              border: Border.all(color: inUse ? t.online.withValues(alpha: 0.35) : t.color('app-paper'), width: inUse ? 4 : 2),
-              boxShadow: press.hovered ? [BoxShadow(color: hue.withValues(alpha: 0.5), blurRadius: 8)] : null,
+        builder: (context, press) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!below)
+              SizedBox(
+                height: 34,
+                child: Align(alignment: Alignment.bottomCenter, child: words),
+              ),
+            Container(
+              width: dot,
+              height: dot,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: hue,
+                border: Border.all(color: inUse ? t.online.withValues(alpha: 0.35) : t.color('app-paper'), width: inUse ? 4 : 2),
+                boxShadow: press.hovered ? [BoxShadow(color: hue.withValues(alpha: 0.5), blurRadius: 8)] : null,
+              ),
             ),
-          ),
-          if (below) words,
-        ]),
+            if (below) words,
+          ],
+        ),
       ),
     );
   }
 }
 
 class _WebPainter extends CustomPainter {
-  _WebPainter({required this.links, required this.line, required this.down, required this.grid});
+  _WebPainter({required this.links, required this.line, required this.down, required this.grid, required this.land, required this.frame});
   final List<({Offset a, Offset b, bool up})> links;
-  final Color line, down, grid;
+  final Color line, down, land;
+  final Color? grid;
+  final MapFrame frame;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The world's land under it all (lib/ui/world_land.dart), so each relay is seen where it stands.
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.drawPath(worldPath((lon, lat) => frame.at(lon, lat, size)), Paint()..color = land);
+    canvas.restore();
     // A faint grid of meridians and parallels, every 30 degrees, for a sense of the world.
-    final g = Paint()
-      ..color = grid
-      ..strokeWidth = 1;
-    for (var lon = -120.0; lon <= _east; lon += 30) {
-      final x = (lon - _west) / (_east - _west) * size.width;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), g);
-    }
-    for (var lat = -30.0; lat <= _north; lat += 30) {
-      final y = (_north - lat) / (_north - _south) * size.height;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), g);
+    if (grid != null) {
+      final g = Paint()
+        ..color = grid!
+        ..strokeWidth = 1;
+      for (var lon = -150.0; lon <= frame.east; lon += 30) {
+        final x = frame.at(lon, 0, size).dx;
+        canvas.drawLine(Offset(x, 0), Offset(x, size.height), g);
+      }
+      for (var lat = -30.0; lat <= frame.north; lat += 30) {
+        final y = frame.at(0, lat, size).dy;
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), g);
+      }
     }
     // Each link as a gentle arc, as a route on a map is drawn: solid while up, dashed in the danger colour while down.
     for (final l in links) {

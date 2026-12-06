@@ -252,6 +252,8 @@ class StandaloneCalls implements SmsCalls {
         return restart();
       case 'buddiesKeep':
         _buddies = (a['json'] as String?) ?? '[]';
+        // A friend no longer labelled by their relay: their conversation under that label joins their own.
+        chats.joinRelabelled();
         _save();
         Sms.instance.prefsChanged.add(null);
         return null;

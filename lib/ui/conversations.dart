@@ -2073,9 +2073,9 @@ class ConversationRow extends StatelessWidget {
                 else if (this.face != null)
                   this.face!(face)
                 else if (badge != null)
-                  SizedBox.square(dimension: face, child: Avatar(people: c.people, size: face, badge: badge, badgeRing: fill))
+                  SizedBox.square(dimension: face, child: Avatar(people: c.people, size: face, badge: badge, badgeRing: fill, inSidebar: true))
                 else
-                  Avatar(people: c.people, size: face),
+                  Avatar(people: c.people, size: face, inSidebar: true),
                 SizedBox(width: t.space(3)),
                 Expanded(
                   child: Column(
@@ -2198,7 +2198,7 @@ class ConversationRow extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: selecting ? Padding(padding: const EdgeInsets.all(2), child: DialupCheck(checked: selected)) : (face?.call(24) ?? Avatar(people: c.people, size: 24)),
+                  child: selecting ? Padding(padding: const EdgeInsets.all(2), child: DialupCheck(checked: selected)) : (face?.call(24) ?? Avatar(people: c.people, size: 24, inSidebar: true)),
                 ),
                 const SizedBox(width: 8),
                 Expanded(

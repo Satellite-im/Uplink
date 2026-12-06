@@ -2314,5 +2314,16 @@
   "wb4c69303": "Eles passam mensagens entre si, então amigos em qualquer um deles chegam até você. Toque em um para usá-lo.",
   "wb5827b49": "{up} de {all} ligações entre os servidores ativas",
   "wf79070b7": "{ms} ms",
-  "wfd2ec4f4": "Servidores de retransmissão do Uplink"
+  "wfd2ec4f4": "Servidores de retransmissão do Uplink",
+  "w002b96bc": "Retransmissão adicionada",
+  "w1461d29c": "As suas retransmissões",
+  "w25e9d1ce": "Servidores de retransmissão de outras pessoas, adicionados pelo endereço. Toque num para o usar.",
+  "w4773e11d": "Em uso",
+  "w578fbbc0": "Não responde",
+  "w606f8d62": "Adicionar uma retransmissão",
+  "w66ca6f1b": "Só fica guardada aqui quando uma retransmissão Uplink responde nesse endereço. Adicioná-la não o muda para ela.",
+  "w8a21e903": "Sem ligação a outras retransmissões",
+  "wb34b122b": "Responde em {ms} ms",
+  "wd4afed1c": "Ligada a outras retransmissões",
+  "wf9cf22fe": "A perguntar…"
 }

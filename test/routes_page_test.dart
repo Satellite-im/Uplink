@@ -55,6 +55,8 @@ void main() {
       for (final way in TextDirection.values) {
         await h.shoot(tester, Directionality(textDirection: way, child: const SettingsSectionScreen('network')), 'settings-routes-$where-${way.name}', size: size, dir: '../build/settings');
         expect(find.byKey(const ValueKey('routes-summary')), findsOneWidget);
+        // Uplink's relays on the world: under the summary's words on a phone, behind its end on a Mac.
+        expect(find.descendant(of: find.byKey(const ValueKey('routes-summary')), matching: find.byKey(const ValueKey('routes-relay-map'))), findsOneWidget);
         expect(find.text('Connected'), findsOneWidget);
         expect(find.text('2 of 2 routes ready'), findsOneWidget);
         for (final key in ['route-hub', 'route-sms', 'route-lora', 'routes-check', 'routes-people']) {

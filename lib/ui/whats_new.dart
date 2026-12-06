@@ -91,6 +91,12 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['dates on'], Lucide.calendarDays),
   // 0.13.19: the relay reached again.
   (['connected again'], Lucide.refreshCw),
+  // 0.13.22: updates past Tor, the relay map, relays added by hand, quotes' bars.
+  (['quicker updates'], LucideMore.download),
+  (['relay map'], Lucide.globe),
+  (['one network'], Lucide.network),
+  (['your own relays'], Lucide.mapPin),
+  (['reply quotes'], Lucide.textQuote),
   // 0.13.21: the relay pill and web, 6-hour prekeys, the dots twice as big.
   (['relay status'], Lucide.network),
   (['fresher conversation keys'], Lucide.keyRound),

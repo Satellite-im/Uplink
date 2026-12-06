@@ -2314,5 +2314,16 @@
   "wb4c69303": "Sie reichen Nachrichten untereinander weiter, sodass Freunde auf jedem von ihnen dich erreichen. Tippe auf einen, um ihn zu verwenden.",
   "wb5827b49": "{up} von {all} Verbindungen zwischen den Relays stehen",
   "wf79070b7": "{ms} ms",
-  "wfd2ec4f4": "Uplinks Relays"
+  "wfd2ec4f4": "Uplinks Relays",
+  "w002b96bc": "Relay hinzugefügt",
+  "w1461d29c": "Deine Relays",
+  "w25e9d1ce": "Relays, die andere betreiben, über ihre Adresse hinzugefügt. Tippe eines an, um es zu verwenden.",
+  "w4773e11d": "In Verwendung",
+  "w578fbbc0": "Antwortet nicht",
+  "w606f8d62": "Relay hinzufügen",
+  "w66ca6f1b": "Es wird hier erst gespeichert, wenn unter der Adresse ein Uplink-Relay antwortet. Das Hinzufügen wechselt dich nicht dorthin.",
+  "w8a21e903": "Nicht mit anderen Relays verbunden",
+  "wb34b122b": "Antwortet in {ms} ms",
+  "wd4afed1c": "Mit anderen Relays verbunden",
+  "wf9cf22fe": "Wird gefragt…"
 }

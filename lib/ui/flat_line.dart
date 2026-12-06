@@ -235,14 +235,11 @@ class FlatQuote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
+    return QuoteGround(
+      fill: ink.withValues(alpha: 0.07),
+      bar: t.color('app-accent'),
+      radius: 4,
       padding: EdgeInsetsDirectional.fromSTEB(t.space(2), 2, t.space(2), 2),
-      decoration: BoxDecoration(
-        color: ink.withValues(alpha: 0.07),
-        // On the side the words start from: the right where the app is drawn right to left.
-        border: BorderDirectional(start: BorderSide(color: t.color('app-accent'), width: 3)),
-        borderRadius: BorderRadius.circular(4),
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (who.isNotEmpty) Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-accent'))),
         // Record call's line with its icon, not its emoji (GMFB-43).
@@ -250,6 +247,55 @@ class FlatQuote extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// A quote's ground: a rounded fill with a bar [barWidth] wide down the side the words start from (the right where the
+/// app is drawn right to left), the bar clipped to the fill's corners. Drawn here rather than as a one-sided border
+/// with rounded corners, which Flutter paints as one rounded box cut out of another sharing three of its edges: the Mac
+/// app's renderer (Impeller) flashed the whole window white on a redraw while one was on the screen (Matt, 2026-12-05:
+/// "it seems to only start flashing after replying to a message then when replies are off the screen it stops").
+class QuoteGround extends StatelessWidget {
+  const QuoteGround({super.key, required this.fill, required this.bar, required this.radius, required this.padding, required this.child, this.barWidth = 3, this.margin});
+  final Color fill;
+  final Color bar;
+  final double radius;
+  final double barWidth;
+  final EdgeInsetsDirectional padding;
+  final EdgeInsetsGeometry? margin;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    Widget ground = CustomPaint(
+      painter: _QuoteGroundPainter(fill: fill, bar: bar, radius: radius, barWidth: barWidth, rtl: rtl),
+      child: Padding(padding: padding.add(EdgeInsetsDirectional.only(start: barWidth)), child: child),
+    );
+    if (margin != null) ground = Padding(padding: margin!, child: ground);
+    return ground;
+  }
+}
+
+class _QuoteGroundPainter extends CustomPainter {
+  const _QuoteGroundPainter({required this.fill, required this.bar, required this.radius, required this.barWidth, required this.rtl});
+  final Color fill;
+  final Color bar;
+  final double radius;
+  final double barWidth;
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius));
+    canvas.drawRRect(box, Paint()..color = fill);
+    canvas.save();
+    canvas.clipRRect(box);
+    canvas.drawRect(Rect.fromLTWH(rtl ? size.width - barWidth : 0, 0, barWidth, size.height), Paint()..color = bar);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_QuoteGroundPainter old) => old.fill != fill || old.bar != bar || old.radius != radius || old.barWidth != barWidth || old.rtl != rtl;
 }
 
 /// "(edited)" after a message's words, small and faint, changed by its writer since (Matt, 2026-11-20: "I'd like to be

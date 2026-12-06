@@ -1856,15 +1856,14 @@ class InboxQuote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
+    // The bar on the side the words start from, painted as QuoteGround does rather than as a one-sided border with
+    // rounded corners (which flashed the Mac's window white on a redraw; lib/ui/flat_line.dart).
+    return QuoteGround(
       margin: EdgeInsets.only(bottom: t.space(2)),
       padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(1), t.space(2), t.space(1)),
-      decoration: BoxDecoration(
-        color: ink.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(t.lenOf('0.5rem')),
-        // On the side the words start from: the right where the app is drawn right to left.
-        border: BorderDirectional(start: BorderSide(color: ink.withValues(alpha: 0.5), width: 3)),
-      ),
+      fill: ink.withValues(alpha: 0.08),
+      radius: t.lenOf('0.5rem'),
+      bar: ink.withValues(alpha: 0.5),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (sender != null && sender!.isNotEmpty) Text(sender!, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: ink)),
         Text((text ?? '').trim().isEmpty ? 'A message' : text!.trim(), maxLines: 2, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: ink.withValues(alpha: 0.8))),

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:pointycastle/digests/sha256.dart';
 
 import '../net/crypto.dart';
+import '../net/tunnel/tunnel.dart' show directClient;
 import 'linux_voice.dart' show findProgram;
 import 'update_keys.dart';
 import '../site.dart';
@@ -26,6 +27,8 @@ import '../site.dart';
 ///   Developer ID.
 /// - **When it is in place** the app says so ([MacUpdatePhase.ready]): Restart to update swaps it in and opens it,
 ///   and so does quitting the app, so the next launch is the new version either way.
+/// - **Straight to the box**, never through Tor or a hop ([directClient]): Matt chose speed for updates (2026-12-06), the
+///   files being believed only for what they are, never for where they came from.
 /// - **Looked for** as the app opens and every six hours after, and from Settings when asked.
 ///
 /// Windows and Linux have no Developer ID to ask of what came down, so there the description itself must be signed with
@@ -228,7 +231,7 @@ class MacUpdates extends ChangeNotifier {
   MacUpdates({Uri? feed, UpdateHost? host, HttpClient Function()? client, this.every = const Duration(hours: 6), this.restartWhenReady = false, this.part, this.keys = updateKeys})
       : feed = feed ?? Uri.parse(macFeed),
         _host = host ?? const ChannelUpdateHost(),
-        _client = client ?? HttpClient.new;
+        _client = client ?? directClient;
 
   /// As it would stand with [installed] and a newer [release] at [phase]: for a picture of what the app says of it.
   @visibleForTesting
@@ -239,7 +242,7 @@ class MacUpdates extends ChangeNotifier {
         part = null,
         keys = updateKeys,
         _host = host ?? const ChannelUpdateHost(),
-        _client = HttpClient.new {
+        _client = directClient {
     _installed = installed;
     _phase = phase;
     _release = release;

@@ -1,0 +1,36 @@
+# The relay as a program for Windows (and the others, to check them), as people download it: bin/relay.dart compiled to
+# one native program. Dart compiles for Windows only on Windows; the Mac and Linux ones are also built (and the Mac one
+# signed and notarised) on the Mac by the app's tool/build-relay.mjs. Run by hand, or on a tag.
+name: Relay programs
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64, exe: uplink-relay.exe }
+          - { os: ubuntu-latest, name: linux-x64, exe: uplink-relay }
+          - { os: macos-13, name: macos-x64, exe: uplink-relay }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.11.6
+      - run: dart pub get
+      - run: dart test test/settings_file_test.dart
+      - run: dart compile exe bin/relay.dart -o out/${{ matrix.exe }}
+      - name: First start writes relay.env with the standard settings
+        shell: bash
+        run: |
+          mkdir try && cd try
+          ../out/${{ matrix.exe }} init --public relay.example.com
+          grep -q '^GHOST_FED=list' relay.env
+          grep -q '^GHOST_PUBLIC_HUB=wss://relay.example.com/hub' relay.env
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uplink-relay-${{ matrix.name }}
+          path: out/${{ matrix.exe }}
