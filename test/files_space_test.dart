@@ -599,19 +599,19 @@ void main() {
       late Circle c;
       late VoiceChannel inCircle;
       setUp(() async {
-        CircleKeys.files = true;
         circles = Circles.forTest(signer: maya, route: FakeRoute(hub, maya.id));
         c = (await circles.make(name: 'Book club'))!;
         inCircle = VoiceChannel(seed: space.seed, name: 'Drop box', kind: SpaceKind.files, owner: space.owner, circle: c.seed);
       });
       tearDown(() async {
-        CircleKeys.files = false;
+        CircleKeys.files = true; // as it ships
         await circles.clear();
       });
 
       Future<CircleInbox> inboxOf(CircleKeys k, KeysSigner who) async => CircleKeys.inboxOf(c.seed, who.id, await k.inboxSaid(c.seed, who))!;
 
       test('files from before a new key and after it read by a member; someone put out, holding the seed, reads none after', () async {
+        expect(CircleKeys.files, isTrue, reason: 'on as it ships (Matt, 2026-12-06: "Turn them on")');
         final mayaKeys = CircleKeys.fresh(), samKeys = CircleKeys.fresh(), eveKeys = CircleKeys.fresh();
         final eve = KeysSigner(NetKeys.generate());
         // Epoch 1, Sam and Eve both handed it.

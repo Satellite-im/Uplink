@@ -960,6 +960,10 @@ class Buddies extends ChangeNotifier {
   /// This account's name and key, once [start] asked.
   ({String id, String key})? _me;
 
+  /// This account's own id and identity key, once read; null on a computer showing its phone's friends: what a
+  /// friend's safety number is made from (lib/friends/safety_number.dart).
+  ({String id, String key})? get me => _me;
+
   /// Whether vouching is done here: not on a computer that speaks through its phone, where the phone's friends are.
   bool get vouchesHere => !_remote && _port is BuddiesSigner;
 

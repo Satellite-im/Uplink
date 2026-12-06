@@ -627,6 +627,15 @@ class HubCarrier implements Carrier, QuietSender {
       signedInAt = heardAt = _now().millisecondsSinceEpoch;
       final relayNow = m['now'], since = m['since'];
       relayStartedAt = relayNow is int && since is int && since <= relayNow ? signedInAt - (relayNow - since) : 0;
+      // Where this connection's rooms are, as the relay says it: a rooms' relay's address, or '' for the relay itself
+      // (relay/lib/hub.dart; absent from a relay with no rooms' relay, or one from before). A join's `after` is from the
+      // copy of the room it was told by, so the times kept for another place are forgotten here.
+      final rooms = m['rooms'];
+      final at = rooms is String && rooms.length <= 300 ? (rooms.isEmpty ? url : rooms) : null;
+      if (at != roomsAt) {
+        roomsAt = at;
+        _joinedAt.clear();
+      }
       // Said before anyone hears the route is up, so nothing can be sent ahead of it.
       try {
         for (final first in onSignIn?.call() ?? const <Map<String, Object?>>[]) {
@@ -846,6 +855,10 @@ class HubCarrier implements Carrier, QuietSender {
   /// month it keeps (relay/lib/hub.dart keptFor; Matt, 2026-12-05: "cache messages for up to 30 days on the relay so
   /// circles and spaces don't loose messages"). A room never joined here asks from the start of what is kept.
   final Map<String, int> _joinedAt = {};
+
+  /// Where this connection's rooms are, as the relay said as it signed in: a rooms' relay's hub address, this relay's
+  /// own, or null where it said nothing (a relay with no rooms' relay, or one from before 0.13.25's relay).
+  String? roomsAt;
   int? Function(String room)? recallJoinedAt;
   void Function(String room, int at)? rememberJoinedAt;
 

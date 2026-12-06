@@ -41,16 +41,23 @@ const _nameBelow = {'ewr', 'sao', 'fra', 'jnb', 'bom', 'syd'};
 Offset relayAt(OfficialRelay r, Size size, [MapFrame frame = _world]) => frame.at(r.lon, r.lat, size);
 
 class RelayWeb extends StatelessWidget {
-  const RelayWeb({super.key, this.relays, this.net}) : _small = false;
+  const RelayWeb({super.key, this.relays, this.net, this.onPick, this.trueShape = false}) : _small = false;
 
   /// The map behind the summary at the top of Settings › Routes (Matt, 2026-12-06: "show the relay map over a SVG of
   /// the world map and show it on the main routes page at the top"): as large as the space it is given allows, to the
   /// end of it (the right, mirrored the left), each relay a dot with no name, only the links of the one in use, no
   /// grid and nothing to press, so what is drawn over it reads as before.
-  const RelayWeb.behind({super.key, this.relays, this.net}) : _small = true;
+  const RelayWeb.behind({super.key, this.relays, this.net}) : _small = true, onPick = null, trueShape = true;
 
   final OfficialRelays? relays;
   final Net? net;
+
+  /// What pressing a relay does where the map stands above the app's pages (the title bar's popunder,
+  /// lib/ui/relay_pill.dart), whose own context can't ask; [pickRelay] here where null.
+  final void Function(OfficialRelay relay)? onPick;
+
+  /// The world's own proportions however narrow the space (the title bar's popunder); otherwise taller where under 520.
+  final bool trueShape;
   final bool _small;
   MapFrame get _frame => _small ? _band : _world;
 
@@ -65,15 +72,19 @@ class RelayWeb extends StatelessWidget {
         final here = officialRelayAt(n.hubUrl);
         final links = rs.links;
         final up = links.where((l) => l.up).length;
+        bool tall(double width) => !_small && !trueShape && width < 520;
         final map = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             LayoutBuilder(
-              builder: (context, outer) => AspectRatio(
-                // Taller on a phone, so near relays' names have room above and below each other; the small one, with no
-                // names, as wide as the world is.
-                aspectRatio: _small ? _band.aspect : (outer.maxWidth < 520 ? 1.35 : 2.2),
+              builder: (context, outer) => Padding(
+                // Room under the map for the names below its southernmost relays (Sydney), which hang past its foot.
+                padding: EdgeInsets.only(bottom: _small || tall(outer.maxWidth) ? 0 : 28),
+                child: AspectRatio(
+                // As wide as the world is, so the land isn't stretched (Matt, 2026-12-06: "the relay pill card map is
+                // stretched out"); taller only on a phone, where near relays' names need room above and below each other.
+                aspectRatio: _small ? _band.aspect : (tall(outer.maxWidth) ? 1.35 : _world.aspect),
                 child: LayoutBuilder(
                   builder: (context, box) {
                     final size = Size(box.maxWidth, box.maxHeight);
@@ -102,6 +113,7 @@ class RelayWeb extends StatelessWidget {
                     );
                   },
                 ),
+              ),
               ),
             ),
             if (!_small) SizedBox(height: t.space(3)),
@@ -186,7 +198,7 @@ class RelayWeb extends StatelessWidget {
       child: GlacierPressable(
         key: ValueKey('relay-web-${r.code}'),
         semanticLabel: '${r.city}, ${pingWords(s)}${inUse ? ', ${'in use'.t}' : ''}',
-        onPressed: inUse ? null : () => unawaited(pickRelay(context, r, net: n)),
+        onPressed: inUse ? null : () => onPick != null ? onPick!(r) : unawaited(pickRelay(context, r, net: n)),
         builder: (context, press) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [

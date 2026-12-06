@@ -2,6 +2,7 @@ import '../../ui/souls.dart' show SoulsChip, showSouls;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../../app_state.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../kit/settings_type.dart';
@@ -122,9 +123,10 @@ class DeskTitleBar extends StatelessWidget {
             ),
           ),
           for (final make in extras) Padding(padding: EdgeInsetsDirectional.only(start: room), child: make(context, navigator)),
-          // The relay in use, its city and ping, hovered for every official relay and pressed to move (lib/ui/relay_pill.dart;
+          // The relay in use, its city and ping, pressed for the map of every official relay, to move or to take it off the
+          // strip (lib/ui/relay_pill.dart;
           // Matt, 2026-12-05: "add a status pill to the titlebar that we can hover to see all the offical relay status").
-          if (!PlatformInfo.isWeb) Padding(padding: EdgeInsetsDirectional.only(start: room), child: RelayPill(side: 28, under: () => navigator.currentContext)),
+          if (!PlatformInfo.isWeb && relayPillShown(AppState.maybeOf(context))) Padding(padding: EdgeInsetsDirectional.only(start: room), child: RelayPill(side: 28, under: () => navigator.currentContext)),
           // Tor, as its onion: faint while off, pressed to go through it (lib/ui/tor_chip.dart; Matt, 2026-12-05: "also
           // add the Tor bubble to the titlebar on mac through an icon find a tor icon that fits our pack").
           if (TorChip.offered()) Padding(padding: EdgeInsetsDirectional.only(start: room), child: TorChip(side: 28, under: () => navigator.currentContext)),

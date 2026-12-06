@@ -70,6 +70,13 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.25: missed circle messages fetched, safety numbers, post-quantum circles, sealed circle files, the relay map's
+  // popunder, decorations kept, the date for older builds.
+  (['missed messages fetched'], Lucide.refreshCw),
+  (['safety numbers'], Lucide.shieldCheck),
+  (['circle files sealed'], Lucide.folder),
+  (['decorations kept'], Lucide.wandSparkles),
+  (['update older devices'], Lucide.calendarX),
   // 0.13.24: Uplink's relays as one network.
   (['circles across relays'], Lucide.users),
   (['one network'], Lucide.globe),

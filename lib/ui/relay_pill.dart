@@ -1,15 +1,20 @@
 /// The relay pill on the Mac's title strip (Matt, 2026-12-05: "add a status pill to the titlebar that we can hover to
 /// see all the offical relay status with pings and pick which relay we want to use"): a dot in the colour of how the
-/// relay in use stands, its city and how far it is. Hovered or pressed, a card lists every official relay
-/// (lib/net/official_relays.dart) with its ping, the one in use marked; pressing another moves this account to it, as
-/// Settings › Routes › Relay server does (Net.useRelay, asked first with what moving means).
+/// relay in use stands, its city and how far it is. Pressed, a popunder (Matt, 2026-12-06: "open a popunder that shows
+/// the relay map and the option to turn it off or switch to different relays") draws every official relay on the map
+/// (lib/ui/relay_web.dart) with its ping and links, the one in use ringed; pressing another moves this account to it,
+/// as Settings › Routes › Relay server does (Net.useRelay, asked first with what moving means), and its switch takes
+/// the pill off the strip.
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../kit/semantic_colors.dart';
@@ -22,6 +27,7 @@ import '../net/relay_choice.dart' show relayInUseWords, tidyRelayAddress;
 import 'common.dart';
 import 'added_relays_section.dart' show useAddedRelay;
 import 'relay_host_section.dart' show decideRelay;
+import 'relay_web.dart';
 
 /// How a ping reads: "42 ms", or a dash where the relay didn't answer.
 String pingWords(RelayStatus? s) => s == null ? '…' : (!s.up ? 'Down'.t : (s.ms == null ? '' : '{ms} ms'.tf({'ms': s.ms})));
@@ -49,8 +55,15 @@ Future<void> pickRelay(BuildContext context, OfficialRelay relay, {Net? net}) as
   toast(context, r.problem ?? 'Using {relay}'.tf({'relay': officialRelayWords(relay)}), tone: r.problem == null ? GlacierToastTone.neutral : GlacierToastTone.danger);
 }
 
+/// Where it is kept whether the pill is on the title strip (on unless the popunder's switch turned it off; Settings ›
+/// Routes › Relay server turns it on again).
+const relayPillKey = 'title_relay_pill';
+
+/// Whether the pill is shown on the title strip.
+bool relayPillShown(AppState? app) => app?.flag(relayPillKey) ?? true;
+
 class RelayPill extends StatefulWidget {
-  const RelayPill({super.key, this.side = 28, required this.under, this.relays, this.added, this.net});
+  const RelayPill({super.key, this.side = 28, required this.under, this.relays, this.added, this.net, this.app});
   final double side;
 
   /// The context under the strip, for the sheet and the toasts: the strip stands above the app's navigator.
@@ -63,42 +76,51 @@ class RelayPill extends StatefulWidget {
   final AddedRelays? added;
   final Net? net;
 
+  /// Where the popunder's switch keeps the pill off; the app's own where null.
+  final AppState? app;
+
   @override
   State<RelayPill> createState() => _RelayPillState();
 }
 
 class _RelayPillState extends State<RelayPill> {
-  final _portal = OverlayPortalController(debugLabel: 'relay card');
+  final _portal = OverlayPortalController(debugLabel: 'relay popunder');
   final _link = LayerLink();
-  Timer? _closing;
-  Timer? _opening;
 
   OfficialRelays get _relays => widget.relays ?? OfficialRelays.instance;
   AddedRelays get _added => widget.added ?? AddedRelays.instance;
   Net get _net => widget.net ?? Net.instance;
 
-  @override
-  void dispose() {
-    _closing?.cancel();
-    _opening?.cancel();
-    super.dispose();
+  void _toggle() {
+    if (_portal.isShowing) {
+      setState(_portal.hide);
+    } else if (Overlay.maybeOf(context) != null) {
+      setState(_portal.show);
+    }
   }
 
-  void _open({bool now = false}) {
-    _closing?.cancel();
-    if (_portal.isShowing) return;
-    _opening?.cancel();
-    _opening = Timer(now ? Duration.zero : const Duration(milliseconds: 250), () {
-      if (mounted && Overlay.maybeOf(context) != null) setState(_portal.show);
-    });
+  void _hide() {
+    if (mounted && _portal.isShowing) setState(_portal.hide);
   }
 
-  void _close() {
-    _opening?.cancel();
-    _closing?.cancel();
-    _closing = Timer(const Duration(milliseconds: 200), () {
-      if (mounted && _portal.isShowing) setState(_portal.hide);
-    });
+  /// Off the title strip, said where it comes back.
+  void _turnOff() {
+    _hide();
+    final app = widget.app ?? AppState.maybeOf(context) ?? Net.instance.app;
+    final c = widget.under() ?? context;
+    app?.set(relayPillKey, 'off');
+    if (c.mounted) toast(c, 'Relay hidden from the title bar. Settings › Routes › Relay server shows it again.'.t);
+  }
+
+  /// The card as wide as the map wants (the world's own proportions, so its land isn't stretched), or the room
+  /// between the pill's end and the window's far edge where a narrow window has less.
+  double _cardWidth(BuildContext overlay) {
+    final box = context.findRenderObject() as RenderBox?;
+    final screen = MediaQuery.sizeOf(overlay).width;
+    if (box == null || !box.hasSize) return 600;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final room = rtl ? screen - box.localToGlobal(Offset.zero).dx : box.localToGlobal(box.size.bottomRight(Offset.zero)).dx;
+    return math.max(360, math.min(600, room - 12));
   }
 
   @override
@@ -116,9 +138,12 @@ class _RelayPillState extends State<RelayPill> {
         final name = here?.city ?? (Uri.tryParse(hub)?.host ?? hub);
         final ping = here == null && added == null ? '' : pingWords(status);
         final label = ping.isEmpty ? name : '$name · $ping';
-        return MouseRegion(
-          onEnter: (_) => _open(),
-          onExit: (_) => _close(),
+        // Pressed, a popunder under it (Matt, 2026-12-06: "setup the ping indicator in the titlebar to open a popunder
+        // that shows the relay map and the option to turn it off or switch to different relays"); a press anywhere
+        // else, or Escape, puts it away.
+        return TapRegion(
+          groupId: _portal,
+          onTapOutside: (_) => _hide(),
           child: OverlayPortal(
             controller: _portal,
             overlayChildBuilder: (context) => PositionedDirectional(
@@ -130,23 +155,32 @@ class _RelayPillState extends State<RelayPill> {
                 targetAnchor: AlignmentDirectional.bottomEnd.resolve(Directionality.of(context)),
                 followerAnchor: AlignmentDirectional.topEnd.resolve(Directionality.of(context)),
                 offset: Offset(0, t.space(1)),
-                child: MouseRegion(
-                  onEnter: (_) => _open(now: true),
-                  onExit: (_) => _close(),
-                  child: RelayCard(
-                    relays: _relays,
-                    added: _added,
-                    hubUrl: hub,
-                    onPick: (r) {
-                      setState(_portal.hide);
-                      final c = widget.under() ?? context;
-                      unawaited(pickRelay(c, r, net: _net));
-                    },
-                    onPickAdded: (url) {
-                      setState(_portal.hide);
-                      final c = widget.under() ?? context;
-                      unawaited(useAddedRelay(c, url, net: _net));
-                    },
+                child: TapRegion(
+                  groupId: _portal,
+                  onTapOutside: (_) => _hide(),
+                  child: CallbackShortcuts(
+                    bindings: {const SingleActivator(LogicalKeyboardKey.escape): _hide},
+                    child: Focus(
+                      autofocus: true,
+                      child: RelayCard(
+                        width: _cardWidth(context),
+                        relays: _relays,
+                        added: _added,
+                        net: _net,
+                        hubUrl: hub,
+                        onPick: (r) {
+                          _hide();
+                          final c = widget.under() ?? context;
+                          unawaited(pickRelay(c, r, net: _net));
+                        },
+                        onPickAdded: (url) {
+                          _hide();
+                          final c = widget.under() ?? context;
+                          unawaited(useAddedRelay(c, url, net: _net));
+                        },
+                        onTurnOff: _turnOff,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -156,7 +190,7 @@ class _RelayPillState extends State<RelayPill> {
               child: GlacierPressable(
                 key: const ValueKey('relay-pill'),
                 semanticLabel: 'Relay: {relay}'.tf({'relay': label}),
-                onPressed: () => _portal.isShowing ? setState(_portal.hide) : _open(now: true),
+                onPressed: _toggle,
                 builder: (context, press) => GlacierFocusRing(
                   visible: press.focused,
                   radius: t.radius('full'),
@@ -164,7 +198,7 @@ class _RelayPillState extends State<RelayPill> {
                     height: widget.side,
                     padding: EdgeInsets.symmetric(horizontal: t.space(3)),
                     decoration: BoxDecoration(
-                      color: t.color(press.pressed ? 'app-paper-3' : 'app-paper-2'),
+                      color: t.color(press.pressed || _portal.isShowing ? 'app-paper-3' : (press.hovered ? 'app-paper-3' : 'app-paper-2')),
                       borderRadius: BorderRadius.circular(widget.side / 2),
                       border: Border.all(color: status != null && !status.up ? hue.withValues(alpha: 0.6) : t.color('app-rule')),
                     ),
@@ -187,24 +221,30 @@ class _RelayPillState extends State<RelayPill> {
   }
 }
 
-/// The card under the pill: every official relay with its ping, then those added by hand, the one in use marked, each
-/// pressed to move to it.
+/// The popunder under the pill: Uplink's relays on the map of the world with their pings and links (lib/ui/relay_web.dart),
+/// each pressed to move to it; those added by hand under it; and a switch that takes the pill off the title strip.
 class RelayCard extends StatelessWidget {
-  const RelayCard({super.key, required this.relays, this.added, required this.hubUrl, required this.onPick, this.onPickAdded});
+  const RelayCard({super.key, this.width = 600, required this.relays, this.added, this.net, required this.hubUrl, required this.onPick, this.onPickAdded, this.onTurnOff});
+  final double width;
   final OfficialRelays relays;
   final AddedRelays? added;
+  final Net? net;
   final String hubUrl;
   final void Function(OfficialRelay relay) onPick;
   final void Function(String url)? onPickAdded;
 
+  /// Takes the pill off the title strip; no switch where null.
+  final VoidCallback? onTurnOff;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final head = pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-ink-3'));
     return ListenableBuilder(
       listenable: Listenable.merge([relays, ?added]),
       builder: (context, _) => Container(
         key: const ValueKey('relay-card'),
-        width: 280,
+        width: width,
         padding: EdgeInsets.symmetric(vertical: t.space(2)),
         decoration: BoxDecoration(
           color: t.color('app-paper'),
@@ -215,19 +255,32 @@ class RelayCard extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), t.space(2)),
-            child: Text('Uplink\'s relays'.t, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-ink-3'))),
+            child: Text('Uplink\'s relays'.t, style: head),
           ),
-          for (final r in officialRelays) _row(context, r),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: t.space(3)),
+            child: RelayWeb(key: const ValueKey('relay-card-map'), relays: relays, net: net, onPick: onPick, trueShape: true),
+          ),
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(2), t.space(3), t.space(1)),
-            child: Text('They pass messages to each other, so friends on any of them reach you.'.t, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), height: 1.35)),
+            child: Text('They pass messages to each other, so friends on any of them reach you. Press one to use it.'.t, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), height: 1.35)),
           ),
           if (added != null && added!.urls.isNotEmpty) ...[
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(3), t.space(3), t.space(2)),
-              child: Text('Your relays'.t, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-ink-3'))),
+              child: Text('Your relays'.t, style: head),
             ),
             for (final url in added!.urls) _addedRow(context, url),
+          ],
+          if (onTurnOff != null) ...[
+            Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: Container(height: 1, color: t.color('app-rule'))),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space(3)),
+              child: Row(children: [
+                Expanded(child: Text('Show in the title bar'.t, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink')))),
+                GlacierSwitch(key: const ValueKey('relay-card-show'), checked: true, onCheckedChange: (on) => on ? null : onTurnOff!(), ariaLabel: 'Show in the title bar'.t),
+              ]),
+            ),
           ],
         ]),
       ),
@@ -251,31 +304,6 @@ class RelayCard extends StatelessWidget {
             Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: relayHue(t, s))),
             SizedBox(width: t.space(2)),
             Expanded(child: Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: inUse ? 'semibold' : 'regular', color: t.color('app-ink')))),
-            Text(pingWords(s), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
-            SizedBox(width: t.space(2)),
-            SizedBox(width: 16, child: inUse ? AppIcon(Lucide.check, size: 15, color: t.online) : null),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _row(BuildContext context, OfficialRelay r) {
-    final t = context.tokens;
-    final s = relays.statusOf(r);
-    final inUse = r.isAt(hubUrl);
-    return GlacierPressable(
-      key: ValueKey('relay-row-${r.code}'),
-      semanticLabel: '${r.city}, ${pingWords(s)}${inUse ? ', ${'in use'.t}' : ''}',
-      onPressed: inUse ? null : () => onPick(r),
-      builder: (context, press) => Container(
-        color: press.hovered || press.pressed ? t.color('app-paper-2') : null,
-        padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(1) + 2),
-        child: ExcludeSemantics(
-          child: Row(children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: relayHue(t, s))),
-            SizedBox(width: t.space(2)),
-            Expanded(child: Text(r.city, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: inUse ? 'semibold' : 'regular', color: t.color('app-ink')))),
             Text(pingWords(s), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
             SizedBox(width: t.space(2)),
             SizedBox(width: 16, child: inUse ? AppIcon(Lucide.check, size: 15, color: t.online) : null),

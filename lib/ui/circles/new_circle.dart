@@ -671,6 +671,10 @@ List<CirclePerson> circlePeople(Circle c) {
       final says = p.status.isNotEmpty ? p.status : (p.game?.name.isNotEmpty == true ? '${p.game!.music ? 'Listening to' : 'Playing'} ${p.game!.name}' : '');
       if (says.isNotEmpty) saying.putIfAbsent(p.id, () => says);
     }
+    // And what each wore when last in it, for whoever isn't in one just now (HangoutRoom.worn).
+    for (final e in room.worn.entries) {
+      if (e.value.nameplate.isNotEmpty && !room.present.containsKey(e.key)) plates.putIfAbsent(e.key, () => e.value.nameplate);
+    }
     for (final msg in room.messages) {
       ids.add(msg.from);
       if (msg.name.isNotEmpty) names.putIfAbsent(msg.from, () => msg.name);

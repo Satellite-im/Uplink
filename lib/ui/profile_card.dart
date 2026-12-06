@@ -163,7 +163,7 @@ _Ghost _ghostOf(ProfileSubject who) {
     pictureHash: here?.pictureHash ?? '',
     me: me,
     game: me ? GameActivities.instance.mine : (GameActivities.instance.of(buddy?.id ?? who.id) ?? here?.game),
-    cosmetics: me ? Me.instance.cosmetics : (buddy != null && !buddy.cosmetics.isEmpty ? buddy.cosmetics : (here?.cosmetics ?? Cosmetics.none)),
+    cosmetics: me ? Me.instance.cosmetics : (buddy != null && !buddy.cosmetics.isEmpty ? buddy.cosmetics : (who.id.isNotEmpty ? who.room?.wornBy(who.id) : null) ?? Cosmetics.none),
   );
 }
 

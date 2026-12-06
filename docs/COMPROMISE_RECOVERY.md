@@ -376,7 +376,7 @@ All of these are new phrases in all 28 languages, counted per the l10n test (and
 
 | Stage | What | Ships when |
 | --- | --- | --- |
-| 0 | Safety numbers for friends by username (60 digits and a QR from both identity keys), in chat settings | first, on its own |
+| 0 | Safety numbers for friends by username (60 digits and a QR from both identity keys), in chat settings. **Built 2026-12-06** (lib/friends/safety_number.dart) | first, on its own |
 | 1 | **Read side**: every build verifies move statements, takes the first seen, folds old into new for friends, circles and own devices, shows the lines, contests; owner and admin devices ban and re-admit; `owner-move` judged. Nothing makes a move | with stage 0 or the release after |
 | 2 | **Relay**: `moves.json`, refusing and closing the old id, `moved` to senders, username and kept things moved, `acct-move` and the tombstone, the window and "This wasn't me", federation by home record. Deployed to the box and the eight official relays | 2 to 4 weeks after stage 1, once most active builds have it (PostHog's version counts) |
 | 3 | **Write side** behind a switch (`Recovery.on`, off as `CircleKeys.renews` shipped): the flow, the drive copy, re-pairing, re-addressing local history | after stage 2 is on every official relay |

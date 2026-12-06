@@ -20,6 +20,8 @@ import 'background_picker.dart';
 import 'blocking.dart' show askBlockGhost, askUnblockGhost;
 import 'common.dart';
 import 'encryption.dart';
+import 'safety_number_ui.dart';
+import '../friends/safety_number.dart';
 import 'export_ui.dart';
 import '../l10n/words.dart';
 
@@ -335,6 +337,18 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                           _ => '${people.first.label} has Uplink too. Friends chat over the internet, encrypted, not by text.',
                         }),
                         onPress: () => _friend(people.first),
+                      ),
+                    // The safety number with a friend by username (docs/COMPROMISE_RECOVERY.md, stage 0): sixty digits from
+                    // both identity keys, compared in person or by scanning, and marked once they match.
+                    if (buddy != null && Buddies.instance.me != null)
+                      SettingRow(
+                        key: const ValueKey('chat-safety-number'),
+                        icon: AppIcon(SafetyNumber.verified(app, id: buddy.id, key: buddy.key) ? Lucide.shieldCheck : Lucide.hash, size: 18),
+                        label: 'Safety number',
+                        hint: Text(SafetyNumber.verified(app, id: buddy.id, key: buddy.key)
+                            ? 'Verified: you compared it with {name}.'.tf({'name': people.first.label})
+                            : 'Compare it with {name} to be sure nobody is in the middle.'.tf({'name': people.first.label})),
+                        onPress: () => showFriendSafetyNumber(context, buddy, onChanged: () => setState(() {})),
                       ),
                     // Block (App Review 1.2): the friend this conversation is with, in one step, as from their card.
                     if (buddy != null)

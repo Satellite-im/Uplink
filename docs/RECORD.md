@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.25** (2026-12-06). Matt: "Release 0.13.25", then "Wait for the fix" for the lost circle messages.
+  Carries the missed circle and space messages fetched once (General's b08cf6ac; its relay half ce103bf not deployed
+  yet), safety numbers for friends by username (4c623cd1), post-quantum circle keys (556babfa), a circle's Files spaces
+  under its keys (fc7a207c), the old-sealed copies' end on 2026-12-20 (9e60817e, e3e37841), the title bar's relay map
+  popunder (53cedcb8, 9d76b9ed, 50d765c1) and what members last wore kept in a circle (562890d7).
 - **Uplink 0.13.24** (2026-12-06). Matt: "Once all sessions are done please deploy to all relays and tag a release and
   push it to all devices". Uplink's relays as one network (9af3f905): Files, circle pictures, souls and feedback to the
   box from any official relay (sharedHubFor), sign-in and add-me links treating them all as the box; relay fc3cef8,
@@ -46,6 +51,41 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   each week in circles, on (707a0c89), with the site's row saying circles heal within about 2 weeks (2394612c); also the
   hover bar's half-second wait (ac0e596e), smaller status dots on your own face (55f49bb5) and quotes drawn unclipped
   (d51092c5).
+- **Safety numbers for friends by username** (not yet released, 2026-12-06). Matt: "Start, safety numbers first"
+  (through Crypto Plugin; stage 0 of docs/COMPROMISE_RECOVERY.md). A friend's conversation settings have a Safety
+  number row: sixty digits from both identity keys (each half 5,200 rounds of SHA-512, as Signal's; the halves in
+  order, so both phones show the same), in twelve groups of five read left to right in every language, and a QR code
+  ('uplink-safety:1:' and the digits). Compared in person or on a trusted call, or by scanning the other phone's code on
+  Android (the camera screen pairing uses). Marked as verified by hand or by a matching scan, kept on the device by
+  friend and key, so a friend whose key changes is no longer marked. Not on a computer showing its phone's friends.
+  lib/friends/safety_number.dart, lib/ui/safety_number_ui.dart, lib/ui/chat_settings.dart; test/safety_number_test.dart;
+  13 phrases in all 28 languages.
+- **Post-quantum for circles** (not yet released, 2026-12-06). Matt: "enable post quantum encryption on circles and
+  spaces" (through Crypto Plugin). Each device's circle inbox has an ML-KEM-768 key pair beside it, made, kept (38
+  days once put away) and renewed weekly with it; the inbox says its ML-KEM key in the room, signed by the identity with
+  the inbox. A new key is boxed to such an inbox hybrid, the ECDH and ML-KEM secrets together into the box's key, using
+  the Rust core's libcrux where it is built and the Dart one elsewhere; an inbox from a build from before or a device
+  set to Standard still gets a P-256 box, and past 2,000 member devices every box is P-256 (the relay's room). Since
+  everything else in a circle is symmetric (epoch keys, seeds), its room, spaces' chat, call setup and Files spaces are
+  covered under every key handed out that way. A post-quantum box is about 1,700 bytes, so a new key each week now stops
+  at 1,000 member devices (14 days up to 10,000): 1,000 devices are about 1.7 MB in 36 kept messages. Boxes go into
+  messages by size as well as count. lib/circles/circle_keys.dart, lib/net/net.dart (the setting reaches circles);
+  test/circle_keys_test.dart ("post-quantum"); docs/POST_QUANTUM.md ("Circles"), docs/FORWARD_SECRECY.md.
+- **No old-sealed copies for builds from before forward secrecy, from 2026-12-20** (not yet released, 2026-12-06).
+  Matt: "Turn them on" (D9, through Crypto Plugin), then picked "2026-12-20" (through General).
+  `ForwardSecrecy.oldBuildsCopiedUntil`: from the start of 2026-12-20, UTC, an account with a build from before
+  2026-11-22 beside newer devices no longer gets an old-sealed copy of everything for a week, a copy the long-term keys
+  open, so a copied device's key no longer reads it forever. That old build reads nothing new sent
+  to the account until it updates; what it sends is still read. Still old-sealed, as before: everything to a device that
+  said `nofs` (an iPhone before its first unlock) until it offers a prekey, everything to an account none of whose
+  devices has offered one, acks, `fsk`, and data texts by SMS. lib/net/forward_secrecy.dart; test/forward_secrecy_test.dart;
+  docs/FORWARD_SECRECY.md.
+- **A circle's Files spaces under its keys, switched on** (not yet released, 2026-12-06). Matt: "Turn them on" (D10
+  and D9, through Crypto Plugin). `CircleKeys.files` on: in a circle's Files space each entry (and so each file's own
+  key and small picture) is sealed under the circle's newest key, so someone put out, who still holds the seed, can't
+  open files added after. Builds from before 0.13.23 stop seeing files added there by updated devices once the circle
+  has a key, until they update; files from before stay readable, and what they upload is still read. lib/circles/
+  circle_keys.dart; test/files_space_test.dart checks it on as it ships, with off still covered; docs/FORWARD_SECRECY.md.
 - **A new key each week in circles, switched on** (not yet released, 2026-12-06). Matt: "Turn on B5". `CircleKeys.renews`
   on: the device of a circle's owner or an admin, online with its room open, makes the circle a new key once the newest
   is a week old (14 days past 2,000 member devices, 30 past 10,000) and something has been said under it, so a copy of

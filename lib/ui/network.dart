@@ -30,7 +30,7 @@ import 'common.dart';
 import 'community_relays.dart';
 import 'compose.dart';
 import 'relay_host_section.dart';
-import 'relay_pill.dart' show officialRelayWords;
+import 'relay_pill.dart' show officialRelayWords, relayPillKey, relayPillShown;
 import 'relay_web.dart';
 import '../net/official_relays.dart';
 import '../platform_info.dart';
@@ -38,6 +38,7 @@ import '../relay_host/words.dart' show hostLabel, hostStateWords, joinHostedWord
 import 'settings.dart';
 import 'settings_panes.dart' show settingsSections;
 import 'shell.dart';
+import 'window_chrome.dart' show MacChrome;
 import '../l10n/words.dart';
 
 /// What one of the people the routes reach is called in Settings › Network: their name, else their address, else (no
@@ -724,7 +725,18 @@ List<Widget> routesRelayPage(BuildContext context, SettingsModel m) {
       PaneSection(
         title: 'Uplink\'s relays',
         description: const Tr('They pass messages to each other, so friends on any of them reach you. Press one to use it.'),
-        children: const [SettingRowBox(key: ValueKey('relay-web'), child: RelayWeb())],
+        children: [
+          const SettingRowBox(key: ValueKey('relay-web'), child: RelayWeb()),
+          // The pill on the Mac's title strip, which its popunder can take off (lib/ui/relay_pill.dart).
+          if (MacChrome.stripEnabled)
+            SettingRow(
+              key: const ValueKey('relay-pill-shown'),
+              icon: const AppIcon(Lucide.activity, size: 18),
+              label: 'Show in the title bar',
+              hint: const Tr('The relay in use and its ping, pressed for this map.'),
+              control: GlacierSwitch(checked: relayPillShown(m.app), onCheckedChange: (v) => m.app.set(relayPillKey, v ? 'on' : 'off'), ariaLabel: 'Show in the title bar'),
+            ),
+        ],
       ),
     // Relays added by hand: a community relay someone runs (lib/ui/added_relays_section.dart).
     PaneSection(

@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/net/net.dart';
 import 'package:ghost_messaging/net/official_relays.dart';
 import 'package:ghost_messaging/net/relay_choice.dart';
@@ -62,31 +64,52 @@ void main() {
     expect(quiet.links, isEmpty, reason: 'relays from before say no links');
   });
 
-  testWidgets('the pill says the relay in use and its ping; hovered, every relay with its own', (tester) async {
+  testWidgets('the pill says the relay in use and its ping; pressed, a popunder with the map, and a switch to hide it', (tester) async {
     final h = await SpaceHarness.load(tester);
     final relays = OfficialRelays(ask: ask);
     await tester.runAsync(relays.refresh);
+    final app = AppState();
     final strip = Align(
       alignment: Alignment.topRight,
-      child: Padding(padding: const EdgeInsets.all(12), child: RelayPill(under: () => null, relays: relays)),
+      child: Padding(padding: const EdgeInsets.all(12), child: RelayPill(under: () => null, relays: relays, app: app)),
     );
-    await h.shoot(tester, strip, 'relay-pill', size: const Size(420, 520), dir: '../build/relays');
+    await h.shoot(tester, strip, 'relay-pill', size: const Size(700, 520), dir: '../build/relays');
     expect(find.text('Seattle · 20 ms'), findsOneWidget);
+    // A mouse resting on it opens nothing: a press does.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('relay-pill'))));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('relay-card')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('relay-pill')));
+    await tester.pump();
     await h.again(tester, 'relay-pill-card', dir: '../build/relays');
     expect(find.byKey(const ValueKey('relay-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('relay-card-map')), findsOneWidget);
     for (final r in officialRelays) {
-      expect(find.byKey(ValueKey('relay-row-${r.code}')), findsOneWidget, reason: r.code);
+      expect(find.byKey(ValueKey('relay-web-${r.code}')), findsOneWidget, reason: r.code);
     }
     expect(find.text('Sydney'), findsOneWidget);
     expect(find.text('260 ms'), findsOneWidget, reason: 'Sydney\'s, the ninth');
-    // Away from both, it goes.
-    await mouse.moveTo(Offset.zero);
-    await tester.pump(const Duration(milliseconds: 300));
+    // A press away from it puts it away; pressed again, it is back.
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('relay-card')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('relay-pill')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('relay-card')), findsOneWidget);
+    // Escape puts it away too.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('relay-card')), findsNothing);
+    // Its switch takes the pill off the title strip.
+    expect(relayPillShown(app), isTrue);
+    await tester.tap(find.byKey(const ValueKey('relay-pill')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('relay-card-show')));
+    await tester.pump(const Duration(seconds: 4));
+    expect(relayPillShown(app), isFalse);
     expect(find.byKey(const ValueKey('relay-card')), findsNothing);
   });
 

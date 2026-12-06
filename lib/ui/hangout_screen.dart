@@ -1883,14 +1883,14 @@ class _Message extends StatelessWidget {
           if (first && !mine)
             Padding(
               // Room above and below a plate that draws past its box, so it keeps off the bubble (as lib/ui/flat_line.dart).
-              padding: _claude || !NameTag.standsOutOf(room.present[m.from]?.cosmetics.nameplate ?? '')
+              padding: _claude || !NameTag.standsOutOf(room.wornBy(m.from).nameplate)
                   ? EdgeInsetsDirectional.only(start: faceGap + t.space(3), bottom: 2)
                   : EdgeInsetsDirectional.only(start: faceGap + t.space(3), top: t.space(1), bottom: t.space(2)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 // On their nameplate where they wear one, as in the members list (Matt, 2026-12-02: "The plate should
                 // also show in spaces chats").
                 Flexible(
-                  child: _toPerson(switch (_claude ? '' : (room.present[m.from]?.cosmetics.nameplate ?? '')) {
+                  child: _toPerson(switch (_claude ? '' : (room.wornBy(m.from).nameplate)) {
                     final plate when plate.isNotEmpty && nameplateStyle(plate) != null =>
                       FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: NameTag(name, key: ValueKey('space-plate-${m.id}'), id: plate, style: pageText(t, t.fontSize('sm'), weight: 'semibold'))),
                     _ => Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: _claude ? claudeClay : (spaceNameInk(t, room, m.from) ?? t.color('app-accent')))),
@@ -1986,8 +1986,8 @@ extension on _Message {
     final name = mine ? (own.isEmpty ? 'You' : own) : (m.name.isEmpty ? Voice.instance.nameOf(m.from) : m.name);
     return FlatLine(
       name: name,
-      nameEffect: mine ? Me.instance.cosmetics.name : (room.present[m.from]?.cosmetics.name ?? ''),
-      nameplate: _claude ? '' : (mine ? Me.instance.cosmetics.nameplate : (room.present[m.from]?.cosmetics.nameplate ?? '')),
+      nameEffect: mine ? Me.instance.cosmetics.name : room.wornBy(m.from).name,
+      nameplate: _claude ? '' : (mine ? Me.instance.cosmetics.nameplate : (room.wornBy(m.from).nameplate)),
       at: DateTime.fromMillisecondsSinceEpoch(m.at),
       first: first,
       face: (size) => _claude ? ClaudeFace(size: size) : ChatFace(room: room, id: m.from, name: name, size: size),
@@ -2813,7 +2813,7 @@ class _ChatFaceState extends State<ChatFace> {
   Widget build(BuildContext context) {
     final w = widget;
     final face = SpaceFace(room: w.room, id: w.id, name: w.name, size: w.size);
-    final worn = w.id == w.room.me ? Me.instance.cosmetics.decoration : (w.room.present[w.id]?.cosmetics.decoration ?? '');
+    final worn = w.id == w.room.me ? Me.instance.cosmetics.decoration : w.room.wornBy(w.id).decoration;
     if (AppState.maybeOf(context)?.flag(ChatFace.framesKey) ?? true) {
       if (worn.isEmpty) return face;
       return DressedFace(key: ValueKey('chat-face-dressed-${w.id}'), size: w.size, cosmetics: Cosmetics(decoration: worn), face: face);

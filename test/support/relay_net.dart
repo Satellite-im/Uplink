@@ -58,12 +58,15 @@ class RelayNet {
   /// none of it at all, as one from before; [handles] false one that keeps no usernames either.
   /// [names] are the hosts the hub takes a sign-in bound to (relay/lib/hub.dart greetingV2); with none it takes v1
   /// alone, as every relay did before.
-  MemoryHub relay(String host, {FedMode mode = FedMode.open, bool federation = true, bool handles = true, Set<String> block = const {}, int? maxOthers, int checksASecond = 1000, Set<String> names = const {}}) {
+  /// [keep] are the relays it keeps linked always (GHOST_FED_KEEP), and [roomHome] the one of them its people's rooms
+  /// are on (GHOST_ROOM_HOME); with [keep] its federation is started, so it dials them.
+  MemoryHub relay(String host, {FedMode mode = FedMode.open, bool federation = true, bool handles = true, Set<String> block = const {}, int? maxOthers, int checksASecond = 1000, Set<String> names = const {}, List<String> keep = const [], String roomHome = ''}) {
     final url = 'wss://$host/hub';
     final seed = _seeds[url] ??= ++_seed * 10;
-    final fed = federation ? Federation(config: FedConfig(mode: mode, publicHub: url, block: block), dial: fedDial, now: now, random: Random(seed), checksASecond: checksASecond, hellosAMinute: 1000, homes: maxOthers == null ? null : HomeBook(maxOthers: maxOthers)) : null;
+    final fed = federation ? Federation(config: FedConfig(mode: mode, publicHub: url, block: block, keep: keep, roomHome: roomHome), dial: fedDial, now: now, random: Random(seed), checksASecond: checksASecond, hellosAMinute: 1000, homes: maxOthers == null ? null : HomeBook(maxOthers: maxOthers)) : null;
     final hub = Hub(handles: handles ? (Handles(random: Random(seed + 1))..load()) : null, federation: fed, random: Random(seed + 2), names: names);
     if (fed != null) feds[url] = fed;
+    if (fed != null && keep.isNotEmpty) fed.start();
     return byUrl[url] = MemoryHub(hub, url);
   }
 

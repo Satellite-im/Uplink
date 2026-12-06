@@ -112,6 +112,36 @@ void main() {
     expect([y.socket.isOpen, y.socket.other.code], [false, 1012]);
   });
 
+  test('the sign-in answer says where the rooms are: the rooms\' relay\'s address on the near relay, nothing on the rooms\' relay itself', () async {
+    final (_, home, near) = await twoRelays();
+    final x = Install(), y = Install();
+    expect(await x.signIn(near), containsPair('rooms', 'wss://home.test/hub'));
+    expect((await y.signIn(home)).containsKey('rooms'), isFalse);
+  });
+
+  test('a connection left in this relay\'s own rooms while the rooms\' relay is linked is closed by the half-minute check', () async {
+    final net = FakeNet();
+    final urls = ['wss://home.test/hub', 'wss://near.test/hub'];
+    net.down.add(urls.first);
+    final near = TestRelay(net, 'near.test', seed: 2, keep: urls, roomHome: urls.first);
+    // The link's coming goes unheard here, as if its word were lost: only the check puts it right.
+    near.fed.onRoomHome = () {};
+    final y = Install();
+    expect(await y.signIn(near), containsPair('rooms', ''), reason: 'its rooms are here while the link is down');
+    TestRelay(net, 'home.test', seed: 1, keep: urls);
+    net.down.remove(urls.first);
+    await net.pass(const Duration(minutes: 11));
+    await net.settle();
+    expect(near.fed.roomsAway, isTrue);
+    expect(y.socket.isOpen, isTrue, reason: 'nothing closed it yet');
+    expect(near.hub.checkRoomHome(), 1);
+    await net.settle();
+    expect([y.socket.isOpen, y.socket.other.code], [false, 1012]);
+    final z = Install();
+    expect(await z.signIn(near), containsPair('rooms', 'wss://home.test/hub'), reason: 'back, its rooms are on the rooms\' relay');
+    expect(near.hub.checkRoomHome(), 0, reason: 'where they belong, nothing more is closed');
+  });
+
   test('who is here is one across the two: watched from either, someone on the near relay comes, is away and goes', () async {
     final (net, home, near) = await twoRelays();
     final x = Install(), y = Install(), w = Install();

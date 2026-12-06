@@ -153,11 +153,23 @@ class Hub {
   /// The link to the rooms' relay came or went: every connection that has been in a room is closed, and its app, coming
   /// back at once, is in them where they are now (here while the link is down, there once it is up). A room's members
   /// are never split between the two.
-  void _roomHomeMoved() {
+  void _roomHomeMoved() => checkRoomHome();
+
+  /// Closes every connection whose rooms are not where they are now (1012, 'rooms moved'), and says how many: run as the
+  /// link to the rooms' relay comes or goes, and every half minute besides ([start]), so a connection left in this
+  /// relay's own rooms while the rooms' relay is linked is never left there (Matt, 2026-12-06: "messages are still
+  /// getting lost on circles": a phone on New Jersey sat in New Jersey's own copy of a circle's chat for hours, its
+  /// messages reaching nobody on Seattle and theirs never reaching it).
+  int checkRoomHome() {
     final away = federation?.roomsAway ?? false;
+    var moved = 0;
     for (final e in _here.values.expand((d) => d).toList()) {
-      if (e.atHome != away) e.ws.close(1012, 'rooms moved');
+      if (e.atHome != away) {
+        moved++;
+        e.ws.close(1012, 'rooms moved');
+      }
     }
+    return moved;
   }
 
   /// On the rooms' relay: what a connection on the relay linked by link [link] said about rooms.
@@ -1103,6 +1115,7 @@ class Hub {
   // The most rooms one connection may look at.
   static const maxLooks = 200;
   Timer? _sweeper;
+  Timer? _roomChecker;
 
   // Open WebSockets, signed in or not yet: what maxConnections is held against. `connected` counts the signed in.
   int _open = 0;
@@ -1133,6 +1146,10 @@ class Hub {
     words?.load();
     accounts?.load();
     federation?.start();
+    _roomChecker ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      final moved = checkRoomHome();
+      if (moved > 0) print('rooms: $moved connection(s) were not where their rooms are, closed to come back to them');
+    });
     _sweeper ??= Timer.periodic(const Duration(minutes: 10), (_) {
       sweep();
       handles?.sweep();
@@ -1151,6 +1168,8 @@ class Hub {
     final nothingInMemoryAlone = (federation?.waiting ?? 0) == 0;
     _sweeper?.cancel();
     _sweeper = null;
+    _roomChecker?.cancel();
+    _roomChecker = null;
     for (final t in _refusalsHeld) {
       t.cancel();
     }
@@ -1521,7 +1540,14 @@ class Hub {
         for (final h in held) {
           if (!h.at.isAfter(cutoff)) _unstore(h);
         }
-        _tell(socket, {'ok': true, 'held': fresh.length, 'now': _now().millisecondsSinceEpoch, 'since': started.millisecondsSinceEpoch, if (helpers.isNotEmpty) 'helpers': helpers});
+        // Its rooms, and who is here, on the rooms' relay where this relay has one linked now: it is here there too. A
+        // relay with a rooms' relay says in the answer where they are (`rooms`: that relay's address, or '' for here while
+        // the link is down), so the app keeps when it last joined each room by where the room is and not by this relay
+        // (lib/net/net.dart): what one copy of a room kept is not what the other did.
+        _goesHome(made);
+        final home = federation?.config.roomHome ?? '';
+        final roomsAt = home.isEmpty ? null : (made.atHome ? home : '');
+        _tell(socket, {'ok': true, 'held': fresh.length, 'now': _now().millisecondsSinceEpoch, 'since': started.millisecondsSinceEpoch, if (helpers.isNotEmpty) 'helpers': helpers, 'rooms': ?roomsAt});
         // Handed over as fast as the device takes them; what isn't written by the time it goes is kept again.
         // Each one written is off the disk too; one not written stays there, held again.
         var given = 0;
@@ -1529,8 +1555,6 @@ class Hub {
         // A mode said with the hello holds from the first moment: someone invisible never shows as come.
         final asked = hello?['mode'];
         if (first && asked is String && (asked == 'busy' || asked == 'invisible')) _mode[made.id] = asked;
-        // Its rooms, and who is here, on the rooms' relay where this relay has one linked now: it is here there too.
-        _goesHome(made);
         if (made.atHome) _roomsAway(made, jsonEncode({'present': true, 'mode': ?(asked is String ? asked : null), 'key': base64Encode(key)}));
         if (first && _shown(made.id)) {
           for (final w in [...?_watching[made.id]]) {

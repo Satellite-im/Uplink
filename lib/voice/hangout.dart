@@ -103,6 +103,7 @@ class HangoutRoom extends ChangeNotifier {
     _loadUnsaid();
     _loadUnsent();
     _loadUsernames();
+    _loadWorn();
   }
 
   /// The most messages a device keeps of one space's chat: a month of it, as the relay keeps (relay/lib/hub.dart
@@ -396,6 +397,43 @@ class HangoutRoom extends ChangeNotifier {
     try {
       final kept = jsonDecode((s as HangoutVotesStore).votesOf('${channel.chatRoom}:n') ?? '{}');
       if (kept is Map) usernames.addAll({for (final e in kept.entries) if (e.value is String && (e.value as String).isNotEmpty) '${e.key}': e.value as String});
+    } catch (_) {}
+  }
+
+  /// What each install here last said its profile wears, kept after it leaves (Matt, 2026-12-06, of a circle with
+  /// people on other relays: "users decorations like nametags and more aren't carrying across relays"). Their
+  /// decorations were drawn only from the greeting of someone in the space just now, so whoever had left, or was in
+  /// another of the circle's spaces, showed none: their nameplate over their lines, the frame round their face, their
+  /// card. Kept with the usernames, under a key of its own; nothing kept for someone who wears nothing.
+  final Map<String, Cosmetics> worn = {};
+
+  /// What [id] wears, as far as this space knows: their last greeting heard here, now or before. [worn] has each
+  /// greeting as it comes, so it goes first: someone the relay says came is present before their greeting is heard,
+  /// wearing nothing yet.
+  Cosmetics wornBy(String id) => worn[id] ?? present[id]?.cosmetics ?? Cosmetics.none;
+
+  void _heardWorn(String from, Cosmetics c) {
+    final was = worn[from];
+    if (was == c || (was == null && c.isEmpty)) return;
+    worn.remove(from);
+    if (!c.isEmpty) worn[from] = c;
+    while (worn.length > usernamesKept) {
+      worn.remove(worn.keys.first);
+    }
+    final s = store;
+    if (s is HangoutVotesStore) (s as HangoutVotesStore).keepVotes('${channel.chatRoom}:cx', jsonEncode({for (final e in worn.entries) e.key: e.value.toJson()}));
+  }
+
+  void _loadWorn() {
+    final s = store;
+    if (s is! HangoutVotesStore) return;
+    try {
+      final kept = jsonDecode((s as HangoutVotesStore).votesOf('${channel.chatRoom}:cx') ?? '{}');
+      if (kept is! Map) return;
+      for (final e in kept.entries) {
+        final c = Cosmetics.fromJson(e.value);
+        if (c != null && !c.isEmpty) worn['${e.key}'] = c;
+      }
     } catch (_) {}
   }
 
@@ -1618,6 +1656,7 @@ class HangoutRoom extends ChangeNotifier {
         final tag = channel.blend ? BlendTag.fromJson(m['cb']) : null;
         if (tag != null) blendTags[from] = tag;
         if (m['u'] is String && (m['u'] as String).isNotEmpty) _heardUsername(from, m['u'] as String);
+        _heardWorn(from, present[from]!.cosmetics);
         notifyListeners();
         // Come in asking who is here (a person's second device, whom the relay announces to nobody): told, once.
         if (m['q'] == true) _greet(from);

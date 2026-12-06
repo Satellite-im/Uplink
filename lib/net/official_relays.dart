@@ -74,6 +74,11 @@ OfficialRelay? officialRelayAt(String hubUrl) {
 /// the box keeps Files spaces, circle pictures and souls, and [hubUrl] itself on a relay of someone's own.
 String sharedHubFor(String hubUrl) => officialRelayAt(hubUrl) != null ? officialRelays.first.hub : hubUrl;
 
+/// Where the rooms of a connection to [hubUrl] are, for keeping when each was last joined (lib/net/net.dart): where the
+/// relay said they are as it signed in ([roomsAt], HubCarrier.roomsAt), else the box for Uplink's relays, which all keep
+/// their rooms there, and [hubUrl] itself for a relay of someone's own.
+String roomsKeptAt(String hubUrl, String? roomsAt) => roomsAt ?? sharedHubFor(hubUrl);
+
 /// How one relay answered: whether it did, the time there and back in milliseconds, and its links to the others by
 /// code, each with whether it is up and its own last ping where it said one.
 @immutable

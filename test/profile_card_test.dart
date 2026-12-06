@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/friends/buddies.dart';
+import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/pictures.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
@@ -190,5 +191,34 @@ void main() {
     final again = HangoutRoom(channel: c, route: _Route(hub, 'me-id'), name: 'Sam', store: store);
     expect(again.present, isEmpty);
     expect(again.usernames['beau-id'], 'beau_1');
+  });
+
+  test('what someone wears is drawn after they leave a space, and on the next visit (Matt, 2026-12-06: decorations missing in circles)', () async {
+    final hub = _Hub();
+    final c = VoiceChannel.make('General', kind: SpaceKind.text);
+    final store = MemoryHangoutStore();
+    final mine = HangoutRoom(channel: c, route: _Route(hub, 'me-id'), name: 'Sam', store: store);
+    await mine.open();
+    final cleo = _Route(hub, 'cleo-id');
+    await cleo.join(c.chatRoom, c.chatToken);
+    void say(Map<String, Object?> what) => cleo.send(c.chatRoom, NetCrypto.seal(c.key, utf8.encode(jsonEncode(what))));
+    say({'t': 'hi', 'n': 'Cleo', 'cx': {'np': 'galaxy', 'd': 'ring-one'}});
+    await _until(() => mine.present['cleo-id']?.name == 'Cleo');
+    expect(mine.wornBy('cleo-id').toJson(), {'d': 'ring-one', 'np': 'galaxy'});
+    // Gone from the space: still drawn in what she wore.
+    mine.present.remove('cleo-id');
+    expect(mine.wornBy('cleo-id').nameplate, 'galaxy');
+    await mine.close();
+    final again = HangoutRoom(channel: c, route: _Route(hub, 'me-id'), name: 'Sam', store: store);
+    expect(again.present, isEmpty);
+    expect(again.wornBy('cleo-id').nameplate, 'galaxy', reason: 'kept for the next visit');
+    expect(again.wornBy('nobody'), Cosmetics.none);
+    // Taking it all off is kept too: nothing drawn for her after.
+    await again.open();
+    say({'t': 'hi', 'n': 'Cleo', 'st': 'plain today'});
+    await _until(() => again.present['cleo-id']?.status == 'plain today');
+    again.present.remove('cleo-id');
+    expect(again.wornBy('cleo-id'), Cosmetics.none);
+    await again.close();
   });
 }

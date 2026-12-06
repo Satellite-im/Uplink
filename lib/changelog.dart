@@ -25,6 +25,15 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.25', '2026-12-06', [
+    'Missed messages fetched: circle and space messages that never reached a device on another of Uplink\'s relays are fetched once after updating.',
+    'Safety numbers: compare a sixty-digit safety number with any friend by username, in person or by scanning their code on Android, and mark them as verified.',
+    'Post-quantum circles: each new circle key is handed to members\' devices under ML-KEM-768 as well as P-256, so a circle recorded today can\'t be opened later by a quantum computer. Devices on older builds or set to Standard still get P-256.',
+    'Circle files sealed: files added to a circle\'s Files space are sealed under the circle\'s weekly key, so someone removed from the circle can\'t open new ones. Members on builds from before 0.13.23 won\'t see newly added files until they update.',
+    'Relay map in the title bar: on a Mac, pressing the relay and its ping in the title bar opens a map of Uplink\'s relays with each one\'s ping; press one to move to it, or take the pill off the title bar.',
+    'Decorations kept: a circle shows the nameplate, name effect and frame each member last wore, even once they have left a space or are in another one.',
+    'Update older devices: from 20 December, a device on a build from before 22 November, on an account with newer devices, stops reading new messages until it updates.',
+  ]),
   ReleaseNotes('0.13.24', '2026-12-06', [
     'Circles across relays: whichever of Uplink\'s relays you and your friends are on, a circle shows who is online, its rooms and calls are shared, and usernames, souls and invites are the same everywhere.',
     'One network: files, circle pictures, souls and feedback reach Uplink\'s relay in Seattle from any of Uplink\'s relays, and signing in or sharing your add-me link works the same on all of them.',

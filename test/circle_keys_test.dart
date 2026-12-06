@@ -9,6 +9,7 @@ import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/forward_secrecy.dart' show MemoryFsStore;
 import 'package:ghost_messaging/net/hub_carrier.dart';
+import 'package:ghost_messaging/net/ml_kem.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/voice.dart';
 
@@ -412,7 +413,7 @@ void main() {
       expect(utf8.encode(jsonEncode(said.first)).length, lessThan(64 * 1024));
     });
 
-    test('a new key for 1,000 member devices: 5 messages under 64 KB, about 240 bytes a box; large circles less often', () async {
+    test('a new key for 1,000 member devices on P-256 alone (builds from before): 5 messages under 64 KB, about 240 bytes a box; large circles less often', () async {
       final inboxes = [for (var i = 0; i < 1000; i++) CircleInbox(id: NetCrypto.hex(NetCrypto.randomBytes(16)), device: NetCrypto.hex(NetCrypto.randomBytes(16)), key: NetKeys.generate().public)];
       final said = (await mine.keys!.rotate(c, KeysSigner(owner), inboxes))!;
       expect(said, hasLength(5));
@@ -422,9 +423,134 @@ void main() {
       expect(total, lessThan(1000 * 260), reason: 'about 240 bytes a box: $total in all');
       expect(total, greaterThan(1000 * 150));
       expect(CircleKeys.renewEveryFor(1000), const Duration(days: 7));
-      expect(CircleKeys.renewEveryFor(2000), const Duration(days: 7));
-      expect(CircleKeys.renewEveryFor(2001), const Duration(days: 14));
+      expect(CircleKeys.renewEveryFor(1001), const Duration(days: 14));
+      expect(CircleKeys.renewEveryFor(10000), const Duration(days: 14));
       expect(CircleKeys.renewEveryFor(10001), const Duration(days: 30));
+    });
+
+    // Post-quantum for circles (Matt, 2026-12-06: "enable post quantum encryption on circles and spaces";
+    // docs/POST_QUANTUM.md, "Circles").
+    group('post-quantum', () {
+      tearDown(() => CircleKeys.postQuantum = true);
+
+      test('an inbox says its ML-KEM key, signed with it; a key handed to it is sealed with both secrets and opens', () async {
+        expect(CircleKeys.postQuantum, isTrue, reason: 'on as it ships');
+        final mayaKeys = CircleKeys.fresh();
+        final said = await mayaKeys.inboxSaid(c.seed, KeysSigner(maya));
+        expect(said['q'], isA<String>());
+        final inbox = CircleKeys.inboxOf(c.seed, maya.id, said)!;
+        expect(inbox.kem, hasLength(MlKem768.encapsulationKeyBytes));
+        final rk = (await mine.keys!.rotate(c, KeysSigner(owner), [inbox]))!.single;
+        final box = (rk['x'] as List).single as Map;
+        expect(base64Decode(box['c'] as String), hasLength(MlKem768.ciphertextBytes));
+        expect(mayaKeys.take(c, maya.id, rk), isTrue);
+        final sealed = mine.keys!.seal(c.seed, c.key, 'space', utf8.encode('under a key handed post-quantum'))!;
+        expect(utf8.decode(mayaKeys.open(c.seed, c.key, 'space', sealed).clear!), 'under a key handed post-quantum');
+      });
+
+      test('the box opens only whole: without its ciphertext, or with another, it is no key; nor is it taken on P-256 alone', () async {
+        final mayaKeys = CircleKeys.fresh();
+        final rk = (await mine.keys!.rotate(c, KeysSigner(owner), [await inboxOf(mayaKeys, maya)]))!.single;
+        final box = Map<String, Object?>.from((rk['x'] as List).single as Map);
+        Map<String, Object?> withBox(Map<String, Object?> b) => {...rk, 'x': [b]};
+        expect(mayaKeys.take(c, maya.id, withBox({...box}..remove('c'))), isFalse, reason: 'P-256 alone opens nothing');
+        final other = MlKem768.encapsulate(MlKem768.generate().keys.encapsulationKey).ciphertext;
+        expect(mayaKeys.take(c, maya.id, withBox({...box, 'c': base64Encode(other)})), isFalse, reason: 'another ciphertext');
+        expect(mayaKeys.take(c, maya.id, withBox({...box, 'c': 'not base64!'})), isFalse);
+        expect(mayaKeys.take(c, maya.id, withBox(box)), isTrue);
+      });
+
+      test('an ML-KEM key said under someone else\'s signature, or changed, is not used: the inbox is boxed on P-256', () async {
+        final mayaKeys = CircleKeys.fresh(), samKeys = CircleKeys.fresh();
+        final hers = await mayaKeys.inboxSaid(c.seed, KeysSigner(maya));
+        final his = await samKeys.inboxSaid(c.seed, KeysSigner(sam));
+        expect(CircleKeys.inboxOf(c.seed, maya.id, {...hers, 'q': his['q']})!.kem, isNull, reason: 'Sam\'s key beside her inbox');
+        expect(CircleKeys.inboxOf(c.seed, maya.id, {...hers, 'sq': his['sq']})!.kem, isNull);
+        final bad = base64Decode(hers['q'] as String)..[0] ^= 1;
+        expect(CircleKeys.inboxOf(c.seed, maya.id, {...hers, 'q': base64Encode(bad)})!.kem, isNull);
+        final unfit = Uint8List(MlKem768.encapsulationKeyBytes)..fillRange(0, 3, 0xff);
+        expect(CircleKeys.kemFits(unfit), isFalse, reason: 'a number past q');
+      });
+
+      test('a mixed circle: an inbox from a build from before (no ML-KEM key) gets a P-256 box in the same change, and both read', () async {
+        final mayaKeys = CircleKeys.fresh(), oldSam = CircleKeys.fresh();
+        final samSaid = await oldSam.inboxSaid(c.seed, KeysSigner(sam))
+          ..remove('q')
+          ..remove('sq');
+        final rk = (await mine.keys!.rotate(c, KeysSigner(owner), [await inboxOf(mayaKeys, maya), CircleKeys.inboxOf(c.seed, sam.id, samSaid)!]))!.single;
+        final boxes = {for (final b in rk['x'] as List) (b as Map)['i']: b};
+        expect(boxes[maya.id]!.containsKey('c'), isTrue);
+        expect(boxes[sam.id]!.containsKey('c'), isFalse, reason: 'P-256 alone, as a build from before opens it');
+        expect(mayaKeys.take(c, maya.id, rk), isTrue);
+        expect(oldSam.take(c, sam.id, rk), isTrue);
+        // A device set to Standard says no ML-KEM key, and is boxed the same way.
+        CircleKeys.postQuantum = false;
+        expect((await oldSam.inboxSaid(c.seed, KeysSigner(sam))).containsKey('q'), isFalse);
+      });
+
+      test('a copy of the device without its ML-KEM secret (a build from before took it) opens no box sealed post-quantum', () async {
+        final store = MemoryFsStore();
+        final k = CircleKeys(secrets: store);
+        await k.load();
+        await k.flushed();
+        final kept = jsonDecode((await store.read(CircleKeys.secretsName))!) as Map;
+        expect(kept['iq'], isA<String>(), reason: 'kept in the secret store with the inbox');
+        // The thief holds the inbox's P-256 key only.
+        final copied = MemoryFsStore();
+        await copied.write(CircleKeys.secretsName, jsonEncode({...kept}..remove('iq')));
+        final thief = CircleKeys(secrets: copied);
+        await thief.load();
+        expect(NetCrypto.hex(thief.inboxKey), NetCrypto.hex(k.inboxKey));
+        final rk = (await mine.keys!.rotate(c, KeysSigner(owner), [await inboxOf(k, maya)]))!.single;
+        expect(thief.take(c, maya.id, rk), isFalse);
+        expect(k.take(c, maya.id, rk), isTrue);
+      });
+
+      test('kept from a build from before: the inbox gets an ML-KEM key at once; renewed, the old one is kept with it 38 days', () async {
+        var now = DateTime.utc(2026, 12, 6).millisecondsSinceEpoch;
+        const day = 24 * 3600 * 1000;
+        final store = MemoryFsStore();
+        await store.write(CircleKeys.secretsName, jsonEncode({'d': 'a' * 32, 'i': NetCrypto.hex(NetKeys.generate().scalar), 'im': now, 'c': {}}));
+        final k = CircleKeys(secrets: store)..clock = () => now;
+        await k.load();
+        await k.flushed();
+        expect((jsonDecode((await store.read(CircleKeys.secretsName))!) as Map)['iq'], isA<String>());
+        final before = await inboxOf(k, maya);
+        expect(before.kem, isNotNull);
+        now += 7 * day;
+        expect(k.renewInbox(), isTrue);
+        final after = await inboxOf(k, maya);
+        expect(NetCrypto.hex(after.kem!), isNot(NetCrypto.hex(before.kem!)), reason: 'a new ML-KEM key with the new inbox');
+        // Kept across a start: a box sealed to the one before still opens.
+        await k.flushed();
+        final again = CircleKeys(secrets: store)..clock = () => now;
+        await again.load();
+        expect(again.take(c, maya.id, (await mine.keys!.rotate(c, KeysSigner(owner), [before]))!.single), isTrue);
+        expect(again.take(c, maya.id, (await mine.keys!.rotate(c, KeysSigner(owner), [after]))!.single), isTrue);
+      });
+
+      test('the cost: 1,000 member devices post-quantum are about 1,700 bytes a box in messages under 64 KB; past 2,000, P-256 alone', () async {
+        CircleInbox inbox() => CircleInbox(
+              id: NetCrypto.hex(NetCrypto.randomBytes(16)),
+              device: NetCrypto.hex(NetCrypto.randomBytes(16)),
+              key: NetKeys.generate().public,
+              kem: MlKem768.generate().keys.encapsulationKey,
+            );
+        final said = (await mine.keys!.rotate(c, KeysSigner(owner), [for (var i = 0; i < 1000; i++) inbox()]))!;
+        final sizes = [for (final m in said) utf8.encode(jsonEncode(m)).length];
+        expect(sizes.every((n) => n < 64 * 1024), isTrue, reason: '$sizes');
+        final total = sizes.fold(0, (a, b) => a + b);
+        expect(total, inInclusiveRange(1000 * 1600, 1000 * 1800), reason: 'about 1,700 bytes a box: $total in all');
+        expect(said.length, inInclusiveRange(30, 40), reason: '${said.length} messages');
+        expect(said.first['t'], 'rk');
+        expect(said.skip(1).every((m) => m['t'] == 'kb'), isTrue);
+        expect([for (final m in said) ...(m['x'] as List)], hasLength(1000));
+        // Past [pqBoxesMost], none is post-quantum: the relay's room couldn't keep them.
+        final one = MlKem768.generate().keys.encapsulationKey;
+        final many = [for (var i = 0; i <= CircleKeys.pqBoxesMost; i++) CircleInbox(id: NetCrypto.hex(NetCrypto.randomBytes(16)), device: NetCrypto.hex(NetCrypto.randomBytes(16)), key: NetKeys.generate().public, kem: one)];
+        final big = (await mine.keys!.rotate(c, KeysSigner(owner), many))!;
+        expect([for (final m in big) ...(m['x'] as List)].any((b) => (b as Map).containsKey('c')), isFalse);
+      });
     });
 
     test('only talk since the newest key was made counts, and it is kept across a start', () async {

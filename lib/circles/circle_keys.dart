@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import '../net/crypto.dart';
 import '../net/fast_gcm.dart';
 import '../net/forward_secrecy.dart' show FsStore, MemoryFsStore;
+import '../net/ml_kem.dart';
 import '../net/hub_carrier.dart' show NetSigner;
 import 'circle.dart';
 
@@ -46,6 +47,7 @@ class CircleKeys {
   /// Ready at once, kept in memory: for a test.
   factory CircleKeys.fresh({String? device}) => CircleKeys(secrets: MemoryFsStore(), device: device)
     .._inbox = NetKeys.generate()
+    .._inboxKem = MlKem768.generate().seed
     .._inboxMade = DateTime.now().millisecondsSinceEpoch
     .._loaded = true;
 
@@ -78,9 +80,10 @@ class CircleKeys {
   /// "Switching it on"). Each file's own key and its small picture travel in its log entry, so someone put out, who
   /// still holds the seed, can't open the entries written after and so neither the files added after. Every build
   /// with this opens entries either way, under any key of the circle it holds, old ones too, so files from before
-  /// stay readable. Off: builds from before this can't open an entry under an epoch's key and would not see files
-  /// added after it, so it is staged as [makes] was. Matt's call to switch on.
-  static bool files = false;
+  /// stay readable. Built off and staged as [makes] was, since builds from before this (before 0.13.23) can't open an
+  /// entry under an epoch's key and so don't see files added to a circle's Files space after its first key. On since
+  /// 2026-12-06 (Matt: "Turn them on").
+  static bool files = true;
 
   final FsStore _secrets;
 
@@ -94,9 +97,25 @@ class CircleKeys {
   /// When [_inbox] was made (ms, by [clock]).
   int _inboxMade = 0;
 
-  /// The inboxes this device had before [_inbox], each with when it was put away (ms): a box sealed to one before its
-  /// members heard of the new one (an admin who hadn't yet, a box the relay kept) still opens, for [inboxKeepFor].
-  final List<({NetKeys keys, int retired})> _oldInboxes = [];
+  /// The seed of the ML-KEM-768 key pair beside [_inbox] (docs/POST_QUANTUM.md, "Circles"): made with it, renewed with
+  /// it, kept with it in the secrets store and never in a backup. A key handed to an inbox that says its ML-KEM key is
+  /// sealed with both secrets, so a quantum computer that later breaks P-256 still can't open the box it recorded.
+  late Uint8List _inboxKem;
+
+  /// The ML-KEM key pairs made from seeds, by the seed's hex: making one is the slow part.
+  final Map<String, MlKemKeyPair> _kemPairs = {};
+  MlKemKeyPair _kemOf(Uint8List seed) => _kemPairs[NetCrypto.hex(seed)] ??= MlKem768.keyPairFromSeed(seed);
+
+  /// Whether this device says its inbox's ML-KEM key, so keys handed to it are sealed post-quantum: the device's
+  /// Encryption method (Settings › Security), Post-quantum by default (Net.postQuantumIn). Set by Net as it starts
+  /// and when it is changed. Whatever it is, boxes this device makes for others are post-quantum wherever their inbox
+  /// says an ML-KEM key, as one side's choice covers both for friends.
+  static bool postQuantum = true;
+
+  /// The inboxes this device had before [_inbox], each with when it was put away (ms) and its ML-KEM seed: a box sealed
+  /// to one before its members heard of the new one (an admin who hadn't yet, a box the relay kept) still opens, for
+  /// [inboxKeepFor].
+  final List<({NetKeys keys, Uint8List? kem, int retired})> _oldInboxes = [];
 
   /// How often a device makes a new inbox (Matt, 2026-12-05, of "Keys heal after a device is broken into": "Yes, B4
   /// next"). Someone who copied a device holds its inbox, so every key a circle makes afterwards is boxed to them too,
@@ -167,8 +186,18 @@ class CircleKeys {
   static final _magic = utf8.encode('GE1');
   static const _head = 3 + 4 + 4;
 
-  /// The most boxes said in one message: each is about 240 bytes as JSON, and a packet on the hub at most 64 KB.
+  /// The most boxes said in one message: each is about 240 bytes as JSON (1,700 post-quantum), and a packet on the hub
+  /// at most 64 KB.
   static const boxesPerMessage = 200;
+
+  /// About how many bytes of boxes go in one message: room left in a 64 KB packet for its header and sealing, and 200
+  /// P-256 boxes (247 bytes each) as before.
+  static const boxBytesPerMessage = 50000;
+
+  /// The most member devices a new key is boxed post-quantum for: past it, every box is P-256 alone, as before. At
+  /// 2,000 that is about 3.4 MB in some 70 messages the relay keeps in the circle's room; at 10,000 it would be some 350,
+  /// more than the room keeps.
+  static const pqBoxesMost = 2000;
 
   Uint8List get inboxKey => _inbox.public;
 
@@ -182,16 +211,21 @@ class CircleKeys {
     _said.clear();
     _saidKept.clear();
     NetKeys? inbox;
+    Uint8List? kem;
     if (kept != null && kept.isNotEmpty) {
       final j = jsonDecode(kept) as Map;
       if (j['d'] is String && RegExp(r'^[0-9a-f]{32}$').hasMatch(j['d'] as String)) device = j['d'] as String;
       if (j['i'] is String && (j['i'] as String).length == 64) inbox = NetKeys.fromScalar(NetCrypto.unhex(j['i'] as String));
+      if (j['iq'] is String && (j['iq'] as String).length == MlKem768.seedBytes * 2) kem = NetCrypto.unhex(j['iq'] as String);
       // Kept by a build from before inboxes were renewed: counted from now, so devices that update don't all make a new
       // one at once.
       _inboxMade = j['im'] is int ? j['im'] as int : clock();
       _oldInboxes.clear();
       for (final o in (j['io'] as List? ?? const [])) {
-        if (o is Map && o['s'] is String && (o['s'] as String).length == 64 && o['r'] is int) _oldInboxes.add((keys: NetKeys.fromScalar(NetCrypto.unhex(o['s'] as String)), retired: o['r'] as int));
+        if (o is Map && o['s'] is String && (o['s'] as String).length == 64 && o['r'] is int) {
+          final q = o['q'] is String && (o['q'] as String).length == MlKem768.seedBytes * 2 ? NetCrypto.unhex(o['q'] as String) : null;
+          _oldInboxes.add((keys: NetKeys.fromScalar(NetCrypto.unhex(o['s'] as String)), kem: q, retired: o['r'] as int));
+        }
       }
       for (final e in ((j['c'] as Map?) ?? const {}).entries) {
         final seed = '${e.key}', v = e.value;
@@ -212,8 +246,11 @@ class CircleKeys {
     final made = inbox == null;
     _inbox = inbox ?? NetKeys.generate();
     if (made) _inboxMade = clock();
+    // An inbox kept by a build from before post-quantum gets its ML-KEM key now, kept before it is ever said.
+    final kemMade = made || kem == null;
+    _inboxKem = made ? MlKem768.generate().seed : kem ?? MlKem768.generate().seed;
     _loaded = true;
-    if (made || _dropOldInboxes()) await _save();
+    if (kemMade || _dropOldInboxes()) await _save();
   }
 
   /// Keeps everything, as [load] reads it; writes go one after another.
@@ -221,8 +258,11 @@ class CircleKeys {
     final text = jsonEncode({
       'd': device,
       'i': NetCrypto.hex(_inbox.scalar),
+      'iq': NetCrypto.hex(_inboxKem),
       'im': _inboxMade,
-      'io': [for (final o in _oldInboxes) {'s': NetCrypto.hex(o.keys.scalar), 'r': o.retired}],
+      'io': [
+        for (final o in _oldInboxes) {'s': NetCrypto.hex(o.keys.scalar), 'r': o.retired, if (o.kem != null) 'q': NetCrypto.hex(o.kem!)},
+      ],
       'c': {
         for (final seed in {..._epochs.keys, ..._keys.keys})
           seed: {
@@ -363,8 +403,9 @@ class CircleKeys {
       if (dropped) unawaited(_save());
       return false;
     }
-    _oldInboxes.add((keys: _inbox, retired: now));
+    _oldInboxes.add((keys: _inbox, kem: _inboxKem, retired: now));
     _inbox = NetKeys.generate();
+    _inboxKem = MlKem768.generate().seed;
     _inboxMade = now;
     unawaited(_save());
     _renewed.add(null);
@@ -375,6 +416,7 @@ class CircleKeys {
   bool _dropOldInboxes() {
     final now = clock(), before = _oldInboxes.length;
     _oldInboxes.removeWhere((o) => now - o.retired >= inboxKeepFor.inMilliseconds);
+    if (_oldInboxes.length != before) _kemPairs.removeWhere((seed, _) => seed != NetCrypto.hex(_inboxKem) && !_oldInboxes.any((o) => o.kem != null && NetCrypto.hex(o.kem!) == seed));
     return _oldInboxes.length != before;
   }
 
@@ -402,7 +444,9 @@ class CircleKeys {
     _said.clear();
     _saidKept.clear();
     _oldInboxes.clear();
+    _kemPairs.clear();
     _inbox = NetKeys.generate();
+    _inboxKem = MlKem768.generate().seed;
     _inboxMade = clock();
     await _save();
   }
@@ -410,10 +454,12 @@ class CircleKeys {
   // --- a new key on a schedule ---------------------------------------------------------------------------------------
 
   /// How often a circle with [devices] member devices heard (their inboxes) is given a new key ([renews]): weekly up to
-  /// 2,000, every two weeks up to 10,000, monthly past that. Each new key is a box of about 200 bytes for each device,
-  /// kept by the relay, and an EC key made and multiplied for each on the admin's device, on an isolate of its own:
-  /// 2,000 devices are about 480 KB in 10 kept messages a week.
-  static Duration renewEveryFor(int devices) => devices <= 2000
+  /// 1,000, every two weeks up to 10,000, monthly past that. Each new key is a box for each device, kept by the relay,
+  /// made on the admin's device on an isolate of its own: about 1,700 bytes post-quantum (an EC key and an ML-KEM
+  /// encapsulation), about 240 on P-256 alone (an older build, or past [pqBoxesMost] devices). So 1,000 devices are
+  /// about 1.7 MB in some 35 kept messages a week; 2,000 about 3.4 MB in 70 every two weeks; 10,000, on P-256, about
+  /// 2.4 MB in 50 every two weeks. Before post-quantum (0.13.24) it was weekly up to 2,000, at about 480 KB.
+  static Duration renewEveryFor(int devices) => devices <= 1000
       ? const Duration(days: 7)
       : devices <= 10000
           ? const Duration(days: 14)
@@ -452,17 +498,30 @@ class CircleKeys {
   /// What a device's identity signs to say an inbox is its own: the circle, the device and the inbox's key.
   static List<int> inboxMessage(String seed, String device, List<int> inbox) => utf8.encode('ghost-circle inbox v1|$seed|$device|${NetCrypto.hex(inbox)}');
 
+  /// What a device's identity signs to say an inbox's ML-KEM key is its own too: the inbox's message and the
+  /// key's SHA-256, so it can't be said beside someone else's inbox.
+  static List<int> inboxPqMessage(String seed, String device, List<int> inbox, List<int> kem) =>
+      utf8.encode('ghost-circle inbox pq1|$seed|$device|${NetCrypto.hex(inbox)}|${NetCrypto.hex(NetCrypto.sha256(kem))}');
+
   /// What this device says in [seed]'s circle's room so that a new key can be sealed to it: its inbox, signed by
-  /// [signer] (its identity).
-  Future<Map<String, Object?>> inboxSaid(String seed, NetSigner signer) async => {
-        't': 'ik',
-        'k': NetCrypto.hex(signer.publicKey),
-        'd': device,
-        'b': NetCrypto.hex(_inbox.public),
-        'sig': NetCrypto.hex(await signer.sign(inboxMessage(seed, device, _inbox.public))),
-      };
+  /// [signer] (its identity); with [postQuantum], its ML-KEM key (`q`) besides, signed with the inbox (`sq`). A build
+  /// from before reads `k`, `d`, `b` and `sig` as ever and passes the rest over.
+  Future<Map<String, Object?>> inboxSaid(String seed, NetSigner signer) async {
+    final kem = _kemOf(_inboxKem).encapsulationKey;
+    return {
+      't': 'ik',
+      'k': NetCrypto.hex(signer.publicKey),
+      'd': device,
+      'b': NetCrypto.hex(_inbox.public),
+      'sig': NetCrypto.hex(await signer.sign(inboxMessage(seed, device, _inbox.public))),
+      if (postQuantum) 'q': base64Encode(kem),
+      if (postQuantum) 'sq': NetCrypto.hex(await signer.sign(inboxPqMessage(seed, device, _inbox.public, kem))),
+    };
+  }
 
   /// The inbox [said] in [seed]'s circle's room by [from] (as the relay stamped it), where it is theirs; null otherwise.
+  /// Its ML-KEM key where one is said, signed with it and fit to seal to (FIPS 203's check); without, an inbox all the
+  /// same, boxed on P-256 alone.
   static CircleInbox? inboxOf(String seed, String from, Object? said) {
     if (said is! Map) return null;
     final k = said['k'], d = said['d'], b = said['b'], sig = said['sig'];
@@ -471,7 +530,26 @@ class CircleKeys {
     final key = NetCrypto.unhex(k), inbox = NetCrypto.unhex(b);
     if (NetCrypto.idOf(key) != from) return null;
     if (!NetCrypto.verifyOnce(key, inboxMessage(seed, d, inbox), NetCrypto.unhex(sig))) return null;
-    return CircleInbox(id: from, device: d, key: inbox);
+    Uint8List? kem;
+    final q = said['q'], sq = said['sq'];
+    if (q is String && sq is String && sq.length == 128 && RegExp(r'^[0-9a-f]+$').hasMatch(sq)) {
+      try {
+        final ek = base64Decode(q);
+        if (kemFits(ek) && NetCrypto.verifyOnce(key, inboxPqMessage(seed, d, inbox, ek), NetCrypto.unhex(sq))) kem = ek;
+      } catch (_) {}
+    }
+    return CircleInbox(id: from, device: d, key: inbox, kem: kem);
+  }
+
+  /// Whether [ek] is an ML-KEM-768 encapsulation key FIPS 203 (section 7.2) lets a sender use: 1,184 bytes, and each of
+  /// its 768 twelve-bit numbers below q (3329). One that fails is not taken, so sealing never meets it.
+  static bool kemFits(Uint8List ek) {
+    if (ek.length != MlKem768.encapsulationKeyBytes) return false;
+    for (var i = 0; i < 1152; i += 3) {
+      final a = ek[i] | (ek[i + 1] & 0x0f) << 8, b = ek[i + 1] >> 4 | ek[i + 2] << 4;
+      if (a >= 3329 || b >= 3329) return false;
+    }
+    return true;
   }
 
   // --- a new key --------------------------------------------------------------------------------------------------------
@@ -496,12 +574,32 @@ class CircleKeys {
     _learned[c.seed] = clock();
     _madeHere.add('${c.seed}:${header.name}');
     unawaited(_save());
-    // Each box is an EC key made and multiplied: built on an isolate of their own, off the screens' (finding 9).
-    final boxes = await _boxesAway(c.key, c.seed, header, key, [for (final i in to) if (!(i.id == signer.id && i.device == device)) i]);
+    // Each box is an EC key made and multiplied, and an ML-KEM encapsulation where post-quantum: built on an isolate of
+    // their own, off the screens' (finding 9). Post-quantum only up to [pqBoxesMost] devices (the relay's room).
+    final inboxes = [for (final i in to) if (!(i.id == signer.id && i.device == device)) i];
+    final boxes = await _boxesAway(c.key, c.seed, header, key, inboxes, pq: inboxes.length <= pqBoxesMost);
+    return messagesOf(header, boxes);
+  }
+
+  /// [boxes] put into messages: the first `rk`, any more `kb`, each at most [boxesPerMessage] boxes and about
+  /// [boxBytesPerMessage] of them (a post-quantum box is about 1,700 bytes, a P-256 one about 240).
+  static List<Map<String, Object?>> messagesOf(CircleEpoch header, List<Map<String, Object?>> boxes) {
     final out = <Map<String, Object?>>[];
-    for (var i = 0; i == 0 || i < boxes.length; i += boxesPerMessage) {
-      out.add({'t': i == 0 ? 'rk' : 'kb', 'h': header.toJson(), 'x': boxes.sublist(i, i + boxesPerMessage > boxes.length ? boxes.length : i + boxesPerMessage)});
+    var batch = <Map<String, Object?>>[];
+    var bytes = 0;
+    void put() {
+      out.add({'t': out.isEmpty ? 'rk' : 'kb', 'h': header.toJson(), 'x': batch});
+      batch = [];
+      bytes = 0;
     }
+
+    for (final b in boxes) {
+      final size = jsonEncode(b).length + 1;
+      if (batch.isNotEmpty && (batch.length >= boxesPerMessage || bytes + size > boxBytesPerMessage)) put();
+      batch.add(b);
+      bytes += size;
+    }
+    if (batch.isNotEmpty || out.isEmpty) put();
     return out;
   }
 
@@ -521,7 +619,7 @@ class CircleKeys {
     final out = <Map<String, Object?>>[];
     final list = _trusted(c.seed).where((h) => h.epoch > since && h.at > after && held.containsKey(h.name)).toList()..sort((a, b) => a.epoch.compareTo(b.epoch));
     for (final h in list) {
-      final box = _box(c.key, c.seed, h, held[h.name]!, to);
+      final box = CircleKeys.box(c.key, c.seed, h, held[h.name]!, to);
       if (box != null) out.add({'t': 'kb', 'h': h.toJson(), 'x': [box]});
     }
     return out;
@@ -530,22 +628,38 @@ class CircleKeys {
   /// What a box's key is bound to: the circle, the epoch and its commitment, and the one device it is for.
   static List<int> _boxInfo(String seed, CircleEpoch h, String id, String device) => utf8.encode('ghost-circle box v1|$seed|${h.epoch}|${h.commit}|$id|$device');
 
+  /// What a post-quantum box's key is bound to: the same, and the SHA-256 of its ML-KEM ciphertext, so the ciphertext
+  /// can't be swapped.
+  static List<int> _boxPqInfo(String seed, CircleEpoch h, String id, String device, List<int> ciphertext) =>
+      utf8.encode('ghost-circle box pq1|$seed|${h.epoch}|${h.commit}|$id|$device|${NetCrypto.hex(NetCrypto.sha256(ciphertext))}');
+
   /// An epoch's [key] sealed to one device's inbox: a key pair made for this box alone agrees a secret with the inbox,
-  /// and the box carries its public half (`o`) with the sealed key (`s`). Null where the inbox's key is no key.
-  static Map<String, Object?>? _box(Uint8List circleKey, String seed, CircleEpoch h, Uint8List key, CircleInbox to) {
+  /// and the box carries its public half (`o`) with the sealed key (`s`). Where the inbox says an ML-KEM key and [pq],
+  /// an encapsulation to it gives a second secret, both go into the box's key, and its ciphertext goes too (`c`): such
+  /// a box opens only with both of the inbox's private keys. Null where the inbox's key is no key.
+  static Map<String, Object?>? box(Uint8List circleKey, String seed, CircleEpoch h, Uint8List key, CircleInbox to, {bool pq = true}) {
     final once = NetKeys.generate();
     final shared = NetCrypto.agree(once, to.key);
     if (shared == null) return null;
-    final k = NetCrypto.hkdf(salt: circleKey, ikm: shared, info: _boxInfo(seed, h, to.id, to.device));
-    return {'i': to.id, 'd': to.device, 'o': NetCrypto.hex(once.public), 's': base64Encode(NetCrypto.seal(k, key))};
+    final kem = pq && to.kem != null ? MlKem768.encapsulate(to.kem!) : null;
+    final k = kem == null
+        ? NetCrypto.hkdf(salt: circleKey, ikm: shared, info: _boxInfo(seed, h, to.id, to.device))
+        : NetCrypto.hkdf(salt: circleKey, ikm: [...shared, ...kem.sharedSecret], info: _boxPqInfo(seed, h, to.id, to.device, kem.ciphertext));
+    return {
+      'i': to.id,
+      'd': to.device,
+      'o': NetCrypto.hex(once.public),
+      if (kem != null) 'c': base64Encode(kem.ciphertext),
+      's': base64Encode(NetCrypto.seal(k, key)),
+    };
   }
 
   /// Whether boxes are built on an isolate of their own.
   static bool offThread = true;
 
   /// A box for each of [to], built off the screens' isolate where there is more than one.
-  static Future<List<Map<String, Object?>>> _boxesAway(Uint8List circleKey, String seed, CircleEpoch h, Uint8List key, List<CircleInbox> to) async {
-    List<Map<String, Object?>> make() => [for (final i in to) ?_box(circleKey, seed, h, key, i)];
+  static Future<List<Map<String, Object?>>> _boxesAway(Uint8List circleKey, String seed, CircleEpoch h, Uint8List key, List<CircleInbox> to, {bool pq = true}) async {
+    List<Map<String, Object?>> make() => [for (final i in to) ?box(circleKey, seed, h, key, i, pq: pq)];
     if (!offThread || to.length < 2) return make();
     return runAside(make);
   }
@@ -571,11 +685,27 @@ class CircleKeys {
         // The inbox held, then those put away and still kept, newest first: sealed by a member who hadn't yet heard of
         // the new one, or kept by the relay from before it.
         final now = clock();
-        for (final inbox in [_inbox, for (final o in _oldInboxes.reversed) if (now - o.retired < inboxKeepFor.inMilliseconds) o.keys]) {
+        Uint8List? ciphertext;
+        try {
+          ciphertext = b['c'] is String ? base64Decode(b['c'] as String) : null;
+        } catch (_) {
+          continue;
+        }
+        if (ciphertext != null && ciphertext.length != MlKem768.ciphertextBytes) continue;
+        for (final (inbox, kemSeed) in [(_inbox, _inboxKem), for (final o in _oldInboxes.reversed) if (now - o.retired < inboxKeepFor.inMilliseconds) (o.keys, o.kem)]) {
           try {
             final shared = NetCrypto.agree(inbox, NetCrypto.unhex(b['o'] as String));
             if (shared == null) continue;
-            final k = NetCrypto.hkdf(salt: c.key, ikm: shared, info: _boxInfo(c.seed, h, me, device));
+            // Post-quantum: both secrets, the ML-KEM one from the inbox's own key (implicit rejection: a wrong one
+            // gives a secret that opens nothing, never an error).
+            if (ciphertext != null && kemSeed == null) continue;
+            final k = ciphertext == null
+                ? NetCrypto.hkdf(salt: c.key, ikm: shared, info: _boxInfo(c.seed, h, me, device))
+                : NetCrypto.hkdf(
+                    salt: c.key,
+                    ikm: [...shared, ...MlKem768.decapsulate(_kemOf(kemSeed!).decapsulationKey, ciphertext)],
+                    info: _boxPqInfo(c.seed, h, me, device, ciphertext),
+                  );
             final key = NetCrypto.open(k, base64Decode(b['s'] as String));
             // Only the key the header's signer committed to: nobody else's.
             if (key == null || key.length != 32 || commitOf(c.seed, h.epoch, key) != h.commit) continue;
@@ -645,10 +775,13 @@ class CircleKeys {
 
 /// A member's device's inbox in a circle: who (their id), which device, its public key.
 class CircleInbox {
-  const CircleInbox({required this.id, required this.device, required this.key});
+  const CircleInbox({required this.id, required this.device, required this.key, this.kem});
   final String id;
   final String device;
   final Uint8List key;
+
+  /// Its ML-KEM-768 encapsulation key, where it said one: what is handed to it is sealed post-quantum.
+  final Uint8List? kem;
 }
 
 /// A circle's key epoch, as its owner or an admin signed it: which circle, its number, a commitment to its key, who
