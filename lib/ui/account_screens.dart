@@ -27,6 +27,7 @@ import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart' show Me, tidyHandle;
 import '../net/net.dart' show Net;
+import '../net/official_relays.dart' show sharedHubFor;
 import '../net/relay_choice.dart' show relayInUseWords;
 import '../platform_info.dart';
 import '../relay_host/words.dart' show signOutHostWords;
@@ -654,19 +655,20 @@ String _relayHost(String hubUrl) {
 
 /// On the sign-in screen while the app uses a relay other than Uplink's own (GMFB-25: "Sign-in works only on
 /// the relay the account was made on", and nothing said which relay was asked): which relay is asked, and where an
-/// account made elsewhere is signed in to. Null on Uplink's relay, where there is nothing to say.
-String? signInRelayWords(String hubUrl) => hubUrl == Net.defaultHub
+/// account made elsewhere is signed in to. Null on any of Uplink's relays, which keep accounts as one (the box holds
+/// them, relay/lib/hub.dart's room home), where there is nothing to say.
+String? signInRelayWords(String hubUrl) => sharedHubFor(hubUrl) == Net.defaultHub
     ? null
     : 'You are signing in on ${relayInUseWords(hubUrl).replaceFirst('Your own relay: ', 'your own relay, ')}. An account is kept on the relay it was made on: to sign in to one made on Uplink\'s relay, go back to it first in Settings › Routes.';
 
 /// "No account has that username", saying which relay was asked where it is not Uplink's own.
-String noAccountWords(String hubUrl) => hubUrl == Net.defaultHub
+String noAccountWords(String hubUrl) => sharedHubFor(hubUrl) == Net.defaultHub
     ? 'No account has that username.'
     : 'No account has that username on ${_relayHost(hubUrl)}. If yours was made on Uplink\'s relay or another, sign in there: go back to it first in Settings › Routes.';
 
 /// What follows "no backup of it was found on the server" where the server is a relay other than Uplink's:
 /// which one, and that the account may be on another.
-String noBackupHereWords(String hubUrl) => hubUrl == Net.defaultHub ? '' : ' (${_relayHost(hubUrl)}; if your account was made on another relay, go back and change the relay in Settings › Routes first, or it is made anew here without its friends and circles)';
+String noBackupHereWords(String hubUrl) => sharedHubFor(hubUrl) == Net.defaultHub ? '' : ' (${_relayHost(hubUrl)}; if your account was made on another relay, go back and change the relay in Settings › Routes first, or it is made anew here without its friends and circles)';
 
 class SignInScreen extends StatefulWidget implements UsagePage {
   const SignInScreen({super.key, this.words = false, this.phone = false, this.needsCode = false, this.needsPassword = false, this.username = ''});

@@ -74,7 +74,9 @@ Future<void> _main(List<String> args) async {
     return;
   }
   // A first start with nothing set: Uplink's standard settings written, so a downloaded relay joins the network as it is.
-  if (!file.existsSync() && !args.contains('--config') && !environmentSaysAnything(Platform.environment)) {
+  // Only for a start with no arguments at all, as a downloaded program is run: a service set up by hand (`--host`,
+  // `--port`, `--data`) or a test is never handed a file it didn't ask for.
+  if (args.isEmpty && !file.existsSync() && !environmentSaysAnything(Platform.environment)) {
     file.writeAsStringSync(standardSettings());
     stdout.writeln('relay: first start, so ${file.path} was written with Uplink\'s standard settings (linked with Uplink\'s relays). Set GHOST_PUBLIC_HUB in it to your relay\'s address.');
   }

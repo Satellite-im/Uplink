@@ -69,6 +69,11 @@ OfficialRelay? officialRelayAt(String hubUrl) {
   return null;
 }
 
+/// Where what is kept for everyone goes when the relay in use is [hubUrl] (Matt, 2026-12-06: "circles and everything
+/// like files and whatnot should all work as if it's one network"): the box's hub on any of Uplink's relays, since only
+/// the box keeps Files spaces, circle pictures and souls, and [hubUrl] itself on a relay of someone's own.
+String sharedHubFor(String hubUrl) => officialRelayAt(hubUrl) != null ? officialRelays.first.hub : hubUrl;
+
 /// How one relay answered: whether it did, the time there and back in milliseconds, and its links to the others by
 /// code, each with whether it is up and its own last ping where it said one.
 @immutable

@@ -18,6 +18,7 @@ import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart';
 import '../net/net.dart';
+import '../net/official_relays.dart' show sharedHubFor;
 import '../platform_info.dart';
 import '../sms.dart';
 import '../voice/channels.dart';
@@ -49,11 +50,13 @@ Future<String> sendFeedbackLive(FeedbackReport report) {
   final hub = Net.instance.hub;
   final signer = hub?.signer ?? Voice.instance.signer;
   if (signer == null) return Future.error(FeedbackError('Couldn\'t reach the server. Try again in a moment.'));
-  return sendFeedbackOrOurs(hubUrl: hub?.url ?? Net.instance.hubUrl, ours: Net.defaultHub, mayLeave: !PlatformInfo.isWeb, send: (url) => sendFeedback(report, signer: signer, hubUrl: url));
+  final inUse = hub?.url ?? Net.instance.hubUrl;
+  // From any of Uplink's relays it goes to the box's board, the one Uplink reads ([sharedHubFor]).
+  return sendFeedbackOrOurs(hubUrl: PlatformInfo.isWeb ? inUse : sharedHubFor(inUse), ours: Net.defaultHub, mayLeave: !PlatformInfo.isWeb, send: (url) => sendFeedback(report, signer: signer, hubUrl: url));
 }
 
 /// Under Send: who the feedback goes to. On a relay of someone's own it goes to that relay's own board where it has one.
-String feedbackGoesWords(String hubUrl) => hubUrl == Net.defaultHub || PlatformInfo.isWeb ? 'It goes to the Uplink team.' : 'It goes to your relay\'s own feedback board where it has one, and to the Uplink team where it doesn\'t.';
+String feedbackGoesWords(String hubUrl) => sharedHubFor(hubUrl) == Net.defaultHub || PlatformInfo.isWeb ? 'It goes to the Uplink team.' : 'It goes to your relay\'s own feedback board where it has one, and to the Uplink team where it doesn\'t.';
 
 /// The Share feedback button: a small round button like Mark all read beside it, its words in a tip while a pointer
 /// rests on it; under Dial-Up one of the bar's tool buttons.

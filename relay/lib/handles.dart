@@ -880,9 +880,14 @@ class Handles {
   /// the connection that said it (hub.dart passes each its own), else to the one _here holds for [id]. So the answer to a
   /// sign-in reaches the device that asked, and two devices on one identity (a computer that became the same you as its
   /// phone) each have their own.
-  Future<void> said(String id, Map said, [void Function(Map<String, Object?>)? asking]) async {
+  ///
+  /// [key]: the install's public key in base64, given where it is not connected here: a username message another of
+  /// Uplink's relays passed on to this one, the one directory (federation.dart, GHOST_DIR_FOR), with the key that
+  /// relay saw it prove.
+  Future<void> said(String id, Map said, [void Function(Map<String, Object?>)? asking, String? key]) async {
     final tell = asking ?? _here[id];
     if (tell == null) return;
+    final givenKey = key;
     final network = said['p'];
     void err(String why) => tell({'dir': 'err', 'about': said['dir'], 'p': network, 'err': why});
     final known = network is String && networks.contains(network);
@@ -958,7 +963,7 @@ class Handles {
           // Takes a username for this install, giving up the one it had; refused as taken where another holds it.
           final name = said['name'];
           if (name is! String || !goodName(name)) return err('A username is 3 to 20 letters, numbers, dots or underscores.');
-          final key = _keys[id];
+          final key = _keys[id] ?? givenKey;
           if (key == null) return err('Connect again, then try.');
           final k = nameKey(name);
           final held = _names[k];
@@ -1321,6 +1326,9 @@ class Handles {
 
   /// Who holds the username [name] here, their name and key: what another relay is told when one of its people asks
   /// (federation.dart, which counts how often that relay asks). Null where nobody does.
+  /// The public key [id] proved as it connected here (base64), while any of its connections is here.
+  String? provedKey(String id) => _keys[id];
+
   ({String id, String key})? holder(String name) {
     if (!goodName(name)) return null;
     final found = _names[nameKey(name)];

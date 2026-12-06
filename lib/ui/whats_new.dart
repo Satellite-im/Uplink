@@ -70,6 +70,9 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.24: Uplink's relays as one network.
+  (['circles across relays'], Lucide.users),
+  (['one network'], Lucide.globe),
   // 0.13.23: circle keys renewed weekly and by hand, a friend's new device said, the phone link's keys, the hover delay.
   (['circle keys renewed'], Lucide.keyRound),
   (["a friend's new device"], Lucide.smartphone),

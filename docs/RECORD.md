@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.24** (2026-12-06). Matt: "Once all sessions are done please deploy to all relays and tag a release and
+  push it to all devices". Uplink's relays as one network (9af3f905): Files, circle pictures, souls and feedback to the
+  box from any official relay (sharedHubFor), sign-in and add-me links treating them all as the box; relay fc3cef8,
+  deployed to the box and the eight first, keeping a circle's rooms, who is here, accounts, invites and every username,
+  souls and linked-account message on the box (GHOST_ROOM_HOME and General's GHOST_DIR_VIA on the eight, held
+  messages on disk there with GHOST_HUB_KEEP_HELD=1).
 - **Uplink 0.13.23** (2026-12-06). Matt: "Release 0.13.23" (through Crypto Plugin). Carries the steps of the gap "Keys
   heal after a device is broken into": a friend's new device said in their conversation (bed87bc2), a fresh key for a
   computer's link to its phone each connection (72a76a90), renewing a circle's key by hand (77ae5cb2), circles' Files

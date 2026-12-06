@@ -22,6 +22,7 @@ import '../me/me.dart';
 import '../net/crypto.dart';
 import '../net/file_seal.dart';
 import '../net/hub_carrier.dart' show NetSigner;
+import '../net/official_relays.dart' show sharedHubFor;
 import '../voice/channels.dart';
 import '../voice/roles.dart';
 import '../voice/hangout.dart' show ChatUploads, OutgoingFile;
@@ -100,7 +101,7 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
         base: () {
           final r = Voice.instance.route;
           final hub = r is HubVoiceRoute ? r.hub.url : null;
-          return hub == null ? null : FilesApi.baseFor(hub);
+          return hub == null ? null : FilesApi.baseFor(sharedHubFor(hub));
         },
         signer: () => Voice.instance.signer,
         me: () => Voice.instance.me,

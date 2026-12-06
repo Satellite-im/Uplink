@@ -4,8 +4,8 @@
 /// environment is taken over the file's, so a service's own settings still win.
 ///
 /// `relay init` writes the file with [standardSettings]: linked with Uplink's official relays and with nobody else,
-/// kept linked to the box, and what is held for people away kept on disk. The first start with no file, no `--config`
-/// and no `GHOST_` variable set writes it too, so a downloaded relay joins the network as it is.
+/// kept linked to the box, and what is held for people away kept on disk. The first start with no arguments, no file and
+/// no `GHOST_` variable set writes it too, so a downloaded relay joins the network as it is.
 library;
 
 import 'dart:io';

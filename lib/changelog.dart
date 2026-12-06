@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.24', '2026-12-06', [
+    'Circles across relays: whichever of Uplink\'s relays you and your friends are on, a circle shows who is online, its rooms and calls are shared, and usernames, souls and invites are the same everywhere.',
+    'One network: files, circle pictures, souls and feedback reach Uplink\'s relay in Seattle from any of Uplink\'s relays, and signing in or sharing your add-me link works the same on all of them.',
+  ]),
   ReleaseNotes('0.13.23', '2026-12-06', [
     'Circle keys renewed: every circle gets a new key each week, made by an owner\'s or admin\'s device, so a copy taken of a member\'s device stops reading the circle within about two weeks; owners and admins can also renew a circle\'s key at once from its Overview. Members on builds from before late November need to update to keep reading circles.',
     'A friend\'s new device: when a friend\'s account gains a device, their conversation says so, so a copied phone can\'t listen in unseen.',

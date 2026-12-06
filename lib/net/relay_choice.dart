@@ -27,11 +27,11 @@ bool isOwnRelay(String url) {
 }
 
 /// The host a link names for the relay at [hubUrl] (an add-me link, lib/friends/add_link.dart): its host, with its
-/// port where that is not the scheme's own. Null for Uplink's own (a link that names none means ours), and for
+/// port where that is not the scheme's own. Null for Uplink's own, any of them (a link that names none means ours), and for
 /// a relay nobody elsewhere could dial by a host's name: one hosted from an app, or one at a plain `ws://` address on a
 /// local network.
 String? relayHostForLinks(String hubUrl) {
-  if (hubUrl == Net.defaultHub || isOwnRelay(hubUrl)) return null;
+  if (hubUrl == Net.defaultHub || isOwnRelay(hubUrl) || officialRelayAt(hubUrl) != null) return null;
   final u = Uri.tryParse(hubUrl);
   if (u == null || u.scheme != 'wss' || u.host.isEmpty) return null;
   final host = '${u.host.toLowerCase()}${u.hasPort && u.port != 443 ? ':${u.port}' : ''}';

@@ -28,6 +28,7 @@ import '../app_state.dart';
 import '../net/crypto.dart';
 import '../net/hub_carrier.dart';
 import '../net/net.dart';
+import '../net/official_relays.dart' show sharedHubFor;
 import '../platform_info.dart';
 import '../web/http.dart' show pageHttp;
 
@@ -135,10 +136,10 @@ class SoulsApi {
       : _transport = transport ?? (PlatformInfo.isWeb ? pageHttp : _http),
         _now = now ?? DateTime.now;
 
-  /// This account's own relay, where its souls are kept, signed with its hub key.
+  /// The relay where this account's souls are kept (the box, on any of Uplink's relays: [sharedHubFor]), signed with its hub key.
   factory SoulsApi.live() {
     final hub = Net.instance.hub;
-    return SoulsApi(hubUrl: hub?.url ?? Net.instance.hubUrl, signer: hub?.signer);
+    return SoulsApi(hubUrl: sharedHubFor(hub?.url ?? Net.instance.hubUrl), signer: hub?.signer);
   }
 
   final String hubUrl;
