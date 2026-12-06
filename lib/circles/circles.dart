@@ -175,13 +175,16 @@ class Circles extends ChangeNotifier {
   Circles._();
   static final Circles instance = Circles._();
 
-  /// For a test: a manager of its own, with no device choices.
+  /// For a test: a manager of its own, with no device choices. [keys] kept where a test keeps them (the live relay
+  /// check's users, test/live_alpha_test.dart, who keep the circle keys they were handed between runs), fresh ones
+  /// otherwise; [name] what it says it is called as it comes into a circle, the app's own name otherwise.
   @visibleForTesting
-  factory Circles.forTest({NetSigner? signer, VoiceRoute? route, AppState? app}) {
+  factory Circles.forTest({NetSigner? signer, VoiceRoute? route, AppState? app, CircleKeys? keys, String? name}) {
     final c = Circles._()
       ..signerOverride = signer
+      .._nameOverride = name
       .._route = route;
-    if (CircleKeys.enabled) c._wireKeys(CircleKeys.fresh());
+    if (CircleKeys.enabled) c._wireKeys(keys ?? CircleKeys.fresh());
     if (app != null) {
       c._app = app;
       c._load(app);
@@ -192,6 +195,9 @@ class Circles extends ChangeNotifier {
 
   AppState? _app;
   VoiceRoute? _route;
+
+  /// For a test: the name said as this comes into a circle ([Circles.forTest]); the app's own where null.
+  String? _nameOverride;
 
   /// Blends: spaces shared with other circles (lib/circles/blends.dart).
   late final CircleBlends blends = CircleBlends._(this);
@@ -1952,7 +1958,7 @@ class Circles extends ChangeNotifier {
     if (!await room.joined.timeout(const Duration(seconds: 30), onTimeout: () => false)) return;
     final seed = room.circle.seed;
     if (!_announce.remove(seed)) return;
-    final name = Voice.instance.myName;
+    final name = _nameOverride ?? Voice.instance.myName;
     room.sayJoined(name, _joinedAt[seed] ?? DateTime.now().millisecondsSinceEpoch);
     _app?.set('circles_announce', jsonEncode([..._announce]));
   }

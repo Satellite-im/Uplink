@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.27** (2026-12-06). Matt: "Yes, release it", of the fix for chats that went quiet after moving relays.
+  Carries a space's chat following the app to another relay (d5295ed8: Channels' chats kept the route over the relay
+  left behind, so after a move by hand, or to the fastest relay 8 s after start, nothing went or came in them until a
+  restart), a DM's pictures, files, Stardust, calls and circle invites to a friend on another official relay (General's
+  c50a01c5), the live relay check in Alpha Testers (test/live_alpha_test.dart), the relay wall (376deca6) and the site's
+  relay map with pings (5b5a4a56). Relay unchanged (a04e230).
 - **Uplink 0.13.26** (2026-12-06). Matt: "Ship the next update version once the windows session is done it's work".
   Carries the Windows title strip (b5aaac93), the move to the fastest relay (General's e22df545), eleven more official relays (a6b70f5c, 6db09c38), the relay map from map tiles
   (65f0ca91), the Mac title strip's relay map opening, with a Relay settings row (757a77c1), the read side of starting

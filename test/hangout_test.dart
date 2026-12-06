@@ -223,6 +223,37 @@ void main() {
       expect(a.present[claude.id]?.pictureHash, isEmpty);
     });
 
+    test('a chat open as the app moves to another relay is in its room there: heard, and heard from, without a restart', () async {
+      // Matt, 2026-12-06: "you can see that only the seattle relay messages are coming through". Ann's app opened the
+      // chat on one relay and moved to the one everyone else is on (by hand, or to the fastest 8 s after start); the
+      // chat kept the route over the relay left behind, and nothing went either way until the app was started again.
+      final left = _Hub();
+      final o = owner.room(channel);
+      final a = HangoutRoom(channel: channel, route: _Route(left, ann.id), name: 'Ann', signer: KeysSigner(ann.keys), store: ann.store);
+      await o.open();
+      await a.open();
+      await _settle();
+      expect(o.send('Anyone on another relay?'), isTrue);
+      await _settle();
+      expect(a.messages.map((m) => m.text), isNot(contains('Anyone on another relay?')), reason: 'apart, before the move');
+      await a.useRoute(ann.route);
+      await _settle();
+      expect(left.rooms[channel.chatRoom], isEmpty, reason: 'out of the room on the relay left behind');
+      expect(a.opened, isTrue);
+      expect(o.present[ann.id]?.name, 'Ann', reason: 'come, on the new relay');
+      expect(a.messages.map((m) => m.text), contains('Anyone on another relay?'), reason: 'what was missed, asked for as it came in');
+      expect(a.send('Here now'), isTrue);
+      await _settle();
+      expect(o.messages.map((m) => m.text), contains('Here now'));
+      // A chat that wasn't open stays shut, and opens on the new route.
+      final b = HangoutRoom(channel: channel, route: _Route(left, bob.id), name: 'Bob', signer: KeysSigner(bob.keys), store: bob.store);
+      await b.useRoute(bob.route);
+      expect(b.opened, isFalse);
+      await b.open();
+      await _settle();
+      expect(o.present[bob.id]?.name, 'Bob');
+    });
+
     test('the whole hangout sees what is written, and someone coming in later gets what they missed', () async {
       final o = owner.room(channel), a = ann.room(channel);
       await o.open();

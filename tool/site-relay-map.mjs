@@ -83,7 +83,11 @@ const svg = `<svg class="rm-map" viewBox="0 0 ${W} ${H}" role="img" aria-labelle
 
 // The tiled map (site/map/relay-map.js) draws over the drawn one where the browser can: the relays it puts on the world,
 // from the same list, and the flat map stays for a browser without WebGL or scripts.
-const tiledRelays = relays.map((r) => ({ code: r.code, city: r.city, lon: r.lon, lat: r.lat, side: side(r.code) }));
+// Each relay's own address, as OfficialRelay.host has it (the box at backendHost, the others at <code>.backendHost), for
+// the page to time its /mesh from the visitor's browser.
+const backend = /const backendHost = '([^']+)'/.exec(readFileSync(join(ROOT, 'lib/site.dart'), 'utf8'))[1];
+const home = /const homeCode = '(\w+)'/.exec(relaysDart)[1];
+const tiledRelays = relays.map((r) => ({ code: r.code, city: r.city, lon: r.lon, lat: r.lat, side: side(r.code), host: r.code === home ? backend : `${r.code}.${backend}` }));
 const attr = (s) => s.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
 const tiled = `<div class="rm-tiles" id="rm-tiles" aria-hidden="true" data-relays='${attr(JSON.stringify(tiledRelays))}'></div>`;
 const out = svg + tiled;

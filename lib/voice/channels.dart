@@ -536,6 +536,11 @@ class Voice extends ChangeNotifier {
     }
     _subs.clear();
     final route = _route = HubVoiceRoute(hub);
+    // Every chat made already, on the new relay too: kept for as long as the app runs ([hangoutFor]), each held the
+    // route it was made with, over a relay left behind.
+    for (final room in _hangouts.values) {
+      unawaited(room.useRoute(route));
+    }
     _subs.add(route.looks.listen((l) {
       _in[l.room] = l.members;
       movedAway.looked(l.room, l.members);

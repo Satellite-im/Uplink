@@ -1289,9 +1289,10 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// users"). Throws with the reason where they did not go.
   Future<void> _sendFilesToFriend(String address, List<String> picks) async {
     Analytics.instance.capture(UsageEvent.fileShared, {'chat': 'friend', 'count': picks.length});
-    // The files are kept on this device's relay, and a friend who lives on another asks their own for them.
+    // The files are kept on the box for every one of Uplink's relays (FilesStore, sharedHubFor), so a friend on any of
+    // them fetches them there; one on a relay beyond Uplink's would ask their own, which doesn't have them.
     final friend = _soulsFriend;
-    if (friend != null && Buddies.instance.elsewhere(friend)) throw _NotSent('${friend.shown} is on another relay. Pictures and files can only be sent to friends on yours for now');
+    if (friend != null && Buddies.instance.beyond(friend)) throw _NotSent('${friend.shown} is on another relay. Pictures and files can only be sent to friends on yours for now');
     final mineKey = await Me.instance.mineKey();
     if (mineKey == null) throw _NotSent('pictures and files to a friend need an Uplink account on this device');
     final seed = FileCard.seedOf(mineKey);
@@ -1385,8 +1386,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   Future<void> _sendSouls() async {
     final b = _soulsFriend;
     if (b == null) return;
-    // Souls are kept by one relay and stay on it: a friend who lives on another has no count here to add to.
-    if (Buddies.instance.elsewhere(b)) {
+    // Souls are kept by the box for all of Uplink's relays: a friend who lives on a relay beyond them has no count here
+    // to add to.
+    if (Buddies.instance.beyond(b)) {
       toast(context, '${b.shown} is on another relay. Stardust can only be sent to friends on yours.');
       return;
     }

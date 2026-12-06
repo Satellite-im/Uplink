@@ -283,7 +283,7 @@ class Buddies extends ChangeNotifier {
 
   /// [shownFriends] who can come into a room on this app's relay: a circle's, a space's, a call's. Rooms don't cross
   /// relays yet, so a friend on another relay is not offered for one (found in the review, 2026-11-23).
-  List<Buddy> get roomFriends => [for (final b in shownFriends) if (!elsewhere(b)) b];
+  List<Buddy> get roomFriends => [for (final b in shownFriends) if (!beyond(b)) b];
 
   /// [list] with one [Buddy] for each username (letters' case aside), the latest ([Buddy.at]) of each, in [list]'s order.
   static List<Buddy> onePerUsername(List<Buddy> list) {
@@ -695,6 +695,13 @@ class Buddies extends ChangeNotifier {
     return homes != null && h is List && homes.sameNetwork(h.whereType<String>());
   }
 
+  /// Whether [b] is off this app's network ([sameNetwork]): on a relay of someone's own, or this app is. What Uplink's
+  /// relays keep on the box for all of them (pictures and files, Stardust, who is here, rooms and calls: lib/net/
+  /// official_relays.dart sharedHubFor, relay/lib/hub.dart) reaches a friend on another of them as it does one here
+  /// (Matt, 2026-12-06, of a friend's picture to him in a DM: "it said that i'm on a different relay"); only a friend
+  /// beyond is out of reach of those.
+  bool beyond(Buddy b) => !sameNetwork(b);
+
   /// Who has the plain username [name]: asked of this relay's directory, or from another of Uplink's official relays,
   /// of the box's through this relay's link to it (Homes.directoryHost), so `maya` is the same person from any relay of
   /// the network.
@@ -729,10 +736,10 @@ class Buddies extends ChangeNotifier {
   /// Whether this app's relay passes messages to other relays, as it said itself.
   bool get relayTalks => _homes?.relayTalks ?? false;
 
-  /// Whether [b] is on another relay as far as who is here and calls go: [elsewhere], and only where this app's relay
-  /// talks to others. Where it doesn't, a friend can be reached through it only on it, so in doubt (a relay known by
+  /// Whether [b] is on another relay as far as who is here and calls go: [beyond] this app's network (another of Uplink's
+  /// relays is not apart: its rooms and who is here are the box's too), and only where this app's relay talks to others. Where it doesn't, a friend can be reached through it only on it, so in doubt (a relay known by
   /// more than one name) they are taken to be here (found in the review, 2026-11-23).
-  bool apart(Buddy b) => elsewhere(b) && (_homes?.relayTalks ?? false);
+  bool apart(Buddy b) => beyond(b) && (_homes?.relayTalks ?? false);
 
   /// The relay [b] is on where it isn't this app's (`relay.example`), for their card; '' where it is, or isn't known.
   String relayOf(Buddy b) => elsewhere(b) ? b.homeHost : '';

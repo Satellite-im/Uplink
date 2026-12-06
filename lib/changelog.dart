@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.27', '2026-12-06', [
+    'Chats on another relay: a circle or space chat keeps sending and receiving after Uplink moves to another relay, by itself or because you chose one, without starting the app again.',
+    'Pictures to friends on other relays: pictures, files, Stardust, calls and circle invites reach a friend on another of Uplink\'s relays.',
+  ]),
   ReleaseNotes('0.13.26', '2026-12-06', [
     'Title bar on Windows: the Windows app has the Mac\'s title strip, with back and forward, the relay and its ping, Tor, IP masking, Stardust and Share feedback, and its own minimise, maximise and close buttons.',
     'Fastest relay: Uplink moves to the fastest of its relays by itself, unless you chose one or run your own.',

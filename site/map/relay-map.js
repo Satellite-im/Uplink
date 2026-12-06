@@ -6,7 +6,11 @@
  * from Alaska east and from the Arctic to Cape Horn as the app's is, with each relay where lib/net/official_relays.dart
  * puts it and every pair linked along the shortest way round the world where that stays on the map.
  *
- * Nothing is fetched from anyone else: the tiles, the library and its worker are all this site's. The page's own
+ * Nothing is fetched from anyone else: the tiles, the library and its worker are all this site's. The only other
+ * addresses asked are our own relays', each relay's /mesh timed from the visitor's browser for its ping (Matt,
+ * 2026-12-06: "add real ping to each relay on the map on the website", "unless it would DDoS them"): /mesh is answered
+ * from the relay's memory (1.7 KB, no disk), and a visit asks each at most three times, four relays at a time, only once
+ * the map is on screen, the answers kept for five minutes in the tab, so a visit costs a relay less than the app does. The page's own
  * colours paint it (dark and light, following html[data-theme]); no names come from the tiles, so no fonts are needed.
  * The pointer moves nothing (no tilt, no drag, no zoom): the map stands still.
  * index.html loads this once the section is near and the browser has WebGL; until then, and wherever it fails, the
@@ -146,14 +150,25 @@ async function start() {
   });
 
   // Each relay a white dot that breathes, its name above or below as the app places it.
+  // The names are markers of their own, laid after every dot, so a name always reads over a neighbour's dot.
+  const pins = [], names = [];
   relays.forEach((r, i) => {
     const pin = document.createElement('div');
-    pin.className = `rm-pin rm-pin--${r.side || 'above'}`;
+    pin.className = 'rm-pin';
     pin.style.setProperty('--i', i);
     pin.dataset.code = r.code;
-    pin.innerHTML = '<i class="rm-pin-halo"></i><i class="rm-pin-dot"></i><span></span>';
-    pin.querySelector('span').textContent = r.city;
+    pin.innerHTML = '<i class="rm-pin-halo"></i><i class="rm-pin-dot"></i>';
     new maplibregl.Marker({ element: pin, anchor: 'center' }).setLngLat([r.lon, r.lat]).addTo(map);
+    const name = document.createElement('div');
+    name.className = `rm-pin rm-pin--${r.side || 'above'}`;
+    name.dataset.code = r.code;
+    name.innerHTML = '<span><b></b><small></small></span>';
+    name.querySelector('b').textContent = r.city;
+    pins.push(pin);
+    names.push(name);
+  });
+  relays.forEach((r, i) => {
+    new maplibregl.Marker({ element: names[i], anchor: 'center' }).setLngLat([r.lon, r.lat]).addTo(map);
   });
 
   // The page's colours again when the theme is switched.
@@ -173,12 +188,14 @@ async function start() {
 
   // A name is left off where it would cover a name already placed or another relay's dot, as the app does, so Europe
   // shows the names that fit; the dot stays. In the list's order, west to east.
-  const pins = [...el.querySelectorAll('.rm-pin')];
-  const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  // Two boxes meet where they cross by more than 5 px each way: a name grazing a dot's edge still reads (names lie over
+  // the dots).
+  const give = 5;
+  const overlap = (a, b) => a.left + give < b.right && b.left + give < a.right && a.top + give < b.bottom && b.top + give < a.bottom;
   const tidy = () => {
     const dots = pins.map((p) => p.querySelector('.rm-pin-dot').getBoundingClientRect());
     const kept = [];
-    pins.forEach((p, i) => {
+    names.forEach((p, i) => {
       const name = p.querySelector('span');
       name.style.visibility = '';
       const box = name.getBoundingClientRect();
@@ -192,8 +209,68 @@ async function start() {
     tidy();
     frame.classList.add('is-tiled-ready');
   });
+
+  // Each relay's ping from here, under its name, once the map is seen.
+  const seen = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    seen.disconnect();
+    pings(relays, (code, ms) => {
+      const i = relays.findIndex((r) => r.code === code);
+      if (i < 0) return;
+      names[i].querySelector('small').textContent = ms == null ? 'No answer' : `${ms} ms`;
+      pins[i].classList.toggle('rm-pin--down', ms == null);
+      tidy();
+    });
+  });
+  seen.observe(el);
   map.on('error', (e) => console.warn('relay map', e.error || e));
 
+}
+
+/** How long [host]'s /mesh takes to answer from this browser: asked once to open the connection (its name looked up, its
+ * TLS made), then twice more, each timed to its answer's head, the lesser kept, as the app times it. Null where it
+ * doesn't answer within four seconds. */
+async function ping(host) {
+  const ask = async () => {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 4000);
+    try {
+      const t0 = performance.now();
+      const res = await fetch(`https://${host}/mesh`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop.signal });
+      const took = performance.now() - t0;
+      await res.arrayBuffer();
+      return res.ok ? took : null;
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  if ((await ask()) == null) return null;
+  const a = await ask(), b = await ask();
+  const best = [a, b].filter((v) => v != null);
+  return best.length ? Math.round(Math.min(...best)) : null;
+}
+
+/** Every relay's ping, four at a time, each said to [said] as it comes; kept five minutes in the tab. */
+async function pings(list, said) {
+  const KEY = 'rm-pings', KEEP = 5 * 60 * 1000;
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) {}
+  if (kept && Date.now() - kept.at < KEEP) {
+    for (const r of list) if (r.code in kept.ms) said(r.code, kept.ms[r.code]);
+    return;
+  }
+  const ms = {};
+  const queue = [...list];
+  const worker = async () => {
+    for (let r = queue.shift(); r; r = queue.shift()) {
+      ms[r.code] = await ping(r.host);
+      said(r.code, ms[r.code]);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), ms })); } catch (_) {}
 }
 
 start().catch((e) => {

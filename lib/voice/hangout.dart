@@ -90,8 +90,9 @@ class HangoutRoom extends ChangeNotifier {
   /// lib/circles/claude_voice.dart), never the device owner's.
   final bool bare;
 
-  HangoutRoom({required this.channel, required this.route, required this.name, this.username, this.signer, HangoutStore? store, this.bare = false})
-      : store = store ?? MemoryHangoutStore() {
+  HangoutRoom({required this.channel, required VoiceRoute route, required this.name, this.username, this.signer, HangoutStore? store, this.bare = false})
+      : _route = route,
+        store = store ?? MemoryHangoutStore() {
     roster = this.store.roster(channel.chatRoom) ?? Roster.first(channel.owner, kind: channel.kind);
     // A kept roster for another owner is not this space's: start from the first.
     if (roster.owner != channel.owner) roster = Roster.first(channel.owner, kind: channel.kind);
@@ -139,7 +140,10 @@ class HangoutRoom extends ChangeNotifier {
 
   /// The space: replaced, same seed, when the circle it is in changes its kind ([updateChannel]).
   VoiceChannel channel;
-  final VoiceRoute route;
+
+  /// The way to the relay: replaced when the app moves to another relay ([useRoute]).
+  VoiceRoute get route => _route;
+  VoiceRoute _route;
   final HangoutStore store;
 
   /// What this install signs rosters with; null where it can't (it then changes nothing).
@@ -518,6 +522,19 @@ class HangoutRoom extends ChangeNotifier {
     if (_unsaid.isNotEmpty) _keyCame();
     _sendUnsent();
     notifyListeners();
+  }
+
+  /// The app moved to another relay (Channels' route followed it): this chat on the new one, in its room there where it
+  /// was open (Matt, 2026-12-06: "you can see that only the seattle relay messages are coming through"). Before, a chat
+  /// made before the move kept the route over the relay left behind, whose connection had stopped, so after moving
+  /// relays (by hand, or the fastest relay chosen 8 s after start) nothing was sent from it or heard in it until the
+  /// app was started again, while circles, which follow the route, showed everyone come.
+  Future<void> useRoute(VoiceRoute r) async {
+    if (identical(r, _route)) return;
+    final was = opened;
+    if (was) await close();
+    _route = r;
+    if (was) await open();
   }
 
   /// Leaves the chat room. What is held (messages, roster) stays, for the list and the next [open].
