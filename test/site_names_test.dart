@@ -32,17 +32,21 @@ void main() {
       expect(isSiteHost(h), isFalse, reason: h);
     }
     expect(siteUrl, 'https://satellite.im');
+    // The backend's name since 2026-12-05 is the same box's: its own and its sea. name, but not the other relays'.
+    expect([isSiteHost('deepspaceshipping.co'), isSiteHost('sea.deepspaceshipping.co'), isSiteHost('fra.deepspaceshipping.co')], [true, true, false]);
+    expect(backendUrl, 'https://deepspaceshipping.co');
   });
 
-  test('the relay the app uses where none is chosen is satellite.im\'s; one kept from before at gogho.st is the same', () {
-    expect(Net.defaultHub, 'wss://satellite.im/hub');
+  test('the relay the app uses where none is chosen is deepspaceshipping.co\'s; one kept from before at satellite.im or gogho.st is the same', () {
+    expect(Net.defaultHub, 'wss://deepspaceshipping.co/hub');
+    expect(Net.isFormerDefaultHub('wss://satellite.im/hub'), isTrue);
     expect(Net.isFormerDefaultHub('wss://gogho.st/hub'), isTrue);
     expect(Net.isFormerDefaultHub('wss://ghost-sms.com/hub'), isTrue);
     expect(Net.isFormerDefaultHub('wss://www.gogho.st/hub'), isTrue);
-    for (final u in ['wss://satellite.im/hub', 'wss://relay.example.com/hub', 'wss://gogho.st:8443/hub', 'ws://gogho.st/hub', 'wss://gogho.st/other', '']) {
+    for (final u in ['wss://deepspaceshipping.co/hub', 'wss://relay.example.com/hub', 'wss://gogho.st:8443/hub', 'ws://gogho.st/hub', 'wss://gogho.st/other', '']) {
       expect(Net.isFormerDefaultHub(u), isFalse, reason: u);
     }
-    for (final u in ['wss://satellite.im/hub', 'wss://gogho.st/hub', 'wss://ghost-sms.com/hub']) {
+    for (final u in ['wss://deepspaceshipping.co/hub', 'wss://satellite.im/hub', 'wss://gogho.st/hub', 'wss://ghost-sms.com/hub']) {
       expect(isOwnRelay(u), isTrue, reason: u);
       expect(marketIsOwn(u), isTrue, reason: u);
       expect(relayHostForLinks(u), isNull, reason: 'a link names no relay for Uplink\'s own ($u)');
@@ -50,8 +54,8 @@ void main() {
     expect(isOwnRelay('wss://relay.example.com/hub'), isFalse);
     expect(relayInUseWords(Net.defaultHub), 'Uplink\'s relay (satellite.im)');
     expect(relayInUseWords('wss://gogho.st/hub'), 'Uplink\'s relay (gogho.st)');
-    // A v2 sign-in names the host dialled: the relay must have satellite.im among its names (GHOST_HUB_NAMES).
-    expect(HubCarrier.hostOf(Net.defaultHub), 'satellite.im');
+    // A v2 sign-in names the host dialled: the relay must have deepspaceshipping.co among its names (GHOST_HUB_NAMES).
+    expect(HubCarrier.hostOf(Net.defaultHub), 'deepspaceshipping.co');
   });
 
   test('the links the app makes are satellite.im\'s', () {
@@ -66,7 +70,8 @@ void main() {
     expect(addMeLink('maya', id: 'a' * 32), 'https://satellite.im/add/maya#${'a' * 32}');
     expect(inviteWordLink('bookclub'), 'https://satellite.im/c/bookclub');
     expect(dealUrl('a' * 32, List.filled(32, 1), ''), startsWith('https://satellite.im/d/#${'a' * 32}.'));
-    expect([macFeed, windowsFeed, linuxFeed], ['https://satellite.im/mac.json', 'https://satellite.im/windows.json', 'https://satellite.im/linux.json']);
+    // Updates come from the backend's name (the same box, which still answers them under satellite.im for builds from before).
+    expect([macFeed, windowsFeed, linuxFeed], ['https://deepspaceshipping.co/mac.json', 'https://deepspaceshipping.co/windows.json', 'https://deepspaceshipping.co/linux.json']);
   });
 
   test('links made under gogho.st, and the same under satellite.im, still open', () {
@@ -98,7 +103,7 @@ void main() {
   test('the phone app: satellite.im\'s relay and updates, and its links under both names open the app', () {
     const kt = 'android/app/src/main/kotlin/com/infamousvague/ghostmessaging';
     expect(File('$kt/HubPeek.kt').readAsStringSync(), contains('const val DEFAULT_HUB = "${Net.defaultHub}"'));
-    expect(File('$kt/Updater.kt').readAsStringSync(), contains('const val BASE = "$siteUrl"'));
+    expect(File('$kt/Updater.kt').readAsStringSync(), contains('const val BASE = "$backendUrl"'));
     final main = File('$kt/MainActivity.kt').readAsStringSync();
     expect(main, contains('host == "satellite.im" || host == "gogho.st"'));
     expect(main, isNot(contains('link.host == "gogho.st"')), reason: 'each link checks both names, through ownHost');

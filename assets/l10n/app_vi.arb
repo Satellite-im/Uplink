@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Chưa chỉ định bo mạch nào",
   "wce8efe97": "Gần đây chưa gửi gì",
-  "we0657394": "Không hoạt động trên thiết bị này"
+  "we0657394": "Không hoạt động trên thiết bị này",
+  "w1d0f433e": "Đang hỏi tình trạng từng máy chủ chuyển tiếp…",
+  "w2079bf29": "Chuyển tiếp: {relay}",
+  "w40fbbac2": "Đang dùng {relay}",
+  "w414a409b": "Chúng chuyển tin nhắn cho nhau, nên bạn bè ở máy chủ nào cũng liên lạc được với bạn.",
+  "w6ab557eb": "Máy chủ chuyển tiếp của Uplink tại {city}",
+  "w8c1d26f0": "Đang dùng {city}",
+  "wa4995035": "Ngừng hoạt động",
+  "wb4c69303": "Chúng chuyển tin nhắn cho nhau, nên bạn bè ở máy chủ nào cũng liên lạc được với bạn. Nhấn vào một máy chủ để dùng.",
+  "wb5827b49": "{up}/{all} liên kết giữa các máy chủ đang hoạt động",
+  "wf79070b7": "{ms} ms",
+  "wfd2ec4f4": "Máy chủ chuyển tiếp của Uplink"
 }

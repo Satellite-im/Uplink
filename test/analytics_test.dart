@@ -29,7 +29,7 @@ void main() {
     Analytics.instance.sendWith = (url, body) async {
       // Through the relay in use, never to PostHog straight (relay/lib/usage_pass.dart; Matt, 2026-12-04: "Close the
       // three leaks").
-      expect(url.toString(), 'https://satellite.im/usage');
+      expect(url.toString(), 'https://deepspaceshipping.co/usage');
       if (refuse != null) throw refuse!;
       sent.add((jsonDecode(body) as Map).cast<String, Object?>());
     };

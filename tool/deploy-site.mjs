@@ -195,7 +195,7 @@ ${RENAMES}
 	# (60 s for the whole of one, 30 s without a byte), for the same reason. 10MiB, not 10MB: Caddy reads MB as 1,000,000 bytes, and
 	# the relay holds Files' pieces and the market's bodies to 10 << 20 = 10,485,760 bytes, which a body between the two
 	# passed there and was cut here (review, 2026-11-20).
-	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain /mesh
 	handle @files {
 		request_body {
 			max_size 10MiB
@@ -301,7 +301,7 @@ ${RENAMES}
 	handle @relay {
 		reverse_proxy 127.0.0.1:18787
 	}
-	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain /mesh
 	handle @files {
 		request_body {
 			max_size 10MiB
@@ -361,7 +361,7 @@ ${RENAMES}
 		reverse_proxy 127.0.0.1:18787
 	}
 	# Files, feedback and the Marketplace (relay/lib/market.dart), as above; a body that stops coming is the market's to end.
-	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain /mesh
 	handle @files {
 		request_body {
 			max_size 10MiB
@@ -387,13 +387,16 @@ www.${OLD} {
 }
 `;
 
-// One of the site's other names (ALSO): the site's own pages, its docs and the release's files, under that name and
-// with nothing sent on. What can only be satellite.im's goes there: the app in a browser (its page's policy, and the
-// account a browser keeps, are satellite.im's), the pages an app's link opens (an invite, an add-me link, a circle's
-// word, a pairing code: the apps write those links with satellite.im, and the pages speak to the relay from it), and the
-// relay itself. Not the matcher's name the blocks above share, and nothing passed to the relay from here.
+// One of the site's other names (ALSO). deepspaceshipping.co is where the apps reach the backend (Matt, 2026-12-05:
+// "deepspaceshipping.co which will be the domain name for all backend actions and updates"; lib/site.dart backendHost):
+// the relay's hub and pairing channels, its plain HTTP (Files, the Marketplace, rewards and the rest), the Discord bot
+// and the release's files, all passed to the same services as ${DOMAIN}'s block passes them, not sent on (a WebSocket
+// can't follow a redirect). sea.<name> is this box under the name the other relays' (<code>.<name>) go by. What can
+// only be ${DOMAIN}'s goes there: the app in a browser (its page's policy, and the account a browser keeps, are
+// ${DOMAIN}'s) and the pages an app's link opens (an invite, an add-me link, a circle's word, a pairing code: the apps
+// write those links with ${DOMAIN}). Anything else is the site's own page under the name.
 const alsoBlock = (name) => `
-${name} {
+${name}, sea.${name} {
 	encode zstd gzip
 ${RENAMES}
 	@release path ${RELEASED}
@@ -402,7 +405,28 @@ ${RENAMES}
 		header Cache-Control "no-cache"
 		file_server
 	}
-	@main path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /hub /relay/* /link/* /word/* /market /market/* /files /files/* /share /share/* /rewards /rewards/* /d /d/* /feedback /bounty /souls/* /peek /peek/* /usage /chain /hop /discord /discord/*
+	@relay path /hub /hop /relay/* /link/* /word/*
+	handle @relay {
+		reverse_proxy 127.0.0.1:18787
+	}
+	@files path /files /files/* /share /share/* /rewards /rewards/* /feedback /bounty /souls/* /market /market/* /peek /peek/* /usage /chain /mesh
+	handle @files {
+		request_body {
+			max_size 10MiB
+		}
+		reverse_proxy 127.0.0.1:18787 {
+			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 2m
+			}
+		}
+	}
+	@discord path /discord /discord/*
+	handle @discord {
+		reverse_proxy 127.0.0.1:18788
+	}
+	@main path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /d /d/*
 	handle @main {
 		redir https://${DOMAIN}{uri}
 	}
@@ -550,7 +574,7 @@ echo "ok backup $BACKUP"
 # What installed copies update from, under the names copies from before know. Where it answered before, it must answer after.
 feeds() { for h in ${OLD} ${FORMER}; do for p in /apk.json /${APK}; do curl -s -o /dev/null -w "$h$p %{http_code}\\n" -I --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h$p" || true; done; done; }
 FEEDS=$(feeds)
-BEFORE=$(probe | grep -v -E '^(www[.])?${dom} ' || true)
+BEFORE=$(probe | grep -v -E '^((www|sea)[.])?${dom} ' || true)
 echo "before:"; echo "$BEFORE" | sed 's/^/  /'
 restore() { echo "x $1: putting $BACKUP back"; $SUDO cp -a "$BACKUP" "$CF"; $SUDO systemctl reload caddy || true; exit 1; }
 # The domain's own blocks out, if they are there - each from its first line to the next brace at the start of a line -
@@ -574,7 +598,7 @@ echo "the new blocks:"; $SUDO awk -v start='^(www[.])?${dom}[ ,{]' '$0 ~ start {
 $SUDO caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || restore "caddy validate refused it"
 $SUDO systemctl reload caddy || restore "caddy would not reload"
 sleep 4
-AFTER=$(probe | grep -v -E '^(www[.])?${dom} ' || true)
+AFTER=$(probe | grep -v -E '^((www|sea)[.])?${dom} ' || true)
 echo "after:"; echo "$AFTER" | sed 's/^/  /'
 [ "$BEFORE" = "$AFTER" ] || restore "a site answers differently after the reload"
 if ! printf '%s\\n' "$FEEDS" | grep -qv ' 200$'; then

@@ -40,11 +40,11 @@ import '../site.dart';
 /// can be walked through with no hand on the app (docs/desktop.md, "Updating itself").
 
 /// Where an installed Mac app reads of a newer one.
-const macFeed = '$siteUrl/mac.json';
+const macFeed = '$backendUrl/mac.json';
 
 /// Where an installed Windows app reads of a newer one: tool/release-windows.mjs's description of the installer
 /// beside it (Matt, 2026-11-15: "also we need an auto updated for windows").
-const windowsFeed = '$siteUrl/windows.json';
+const windowsFeed = '$backendUrl/windows.json';
 
 /// The build number a Windows build was made with (`--dart-define=GHOST_BUILD=…` in
 /// .github/workflows/messaging-windows.yml); 0 for a build made any other way, which never updates itself.
@@ -53,7 +53,7 @@ const windowsBuild = int.fromEnvironment('GHOST_BUILD');
 /// Where an installed Linux app reads of a newer one: tool/release-linux.mjs's linux.json (GMFB-32, from the Uplink gap
 /// review: "Linux auto-update"). It describes the .deb at its top and the folder's .tar.gz under `tar`; which one this
 /// copy takes is [LinuxUpdateHost.part]'s to say. The workflow builds with the same `GHOST_BUILD` as Windows'.
-const linuxFeed = '$siteUrl/linux.json';
+const linuxFeed = '$backendUrl/linux.json';
 
 /// A release, as its description gives it.
 class MacRelease {

@@ -71,6 +71,8 @@ void main() {
       'lib/net/kept_files.dart',
       // A Files space in a browser (docs/OPEN_NETWORK.md, part 6).
       'lib/net/file_seal_async.dart',
+      // Uplink's official relays asked how they stand (lib/net/official_relays.dart): not from a browser.
+      'lib/net/official_relays.dart',
       'lib/files/files_http.dart',
       'lib/files/file_sink.dart',
       'lib/files/browser_files.dart',

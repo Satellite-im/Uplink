@@ -39,7 +39,7 @@ import java.util.concurrent.Executors
  * ([restore]).
  */
 object Updater {
-    const val BASE = "https://satellite.im"
+    const val BASE = "https://deepspaceshipping.co"
     private const val ACTION_INSTALLED = "com.infamousvague.ghostmessaging.INSTALL_STATUS"
     private const val PREFS = "updates"
     private const val CHECKED_AT = "checked_at"

@@ -272,11 +272,10 @@ class CircleMemberRow extends StatelessWidget {
     final p = person;
     // A little larger than they were at 34 (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces and the
     // sidebar user list").
-    // The dot at the same share of the face as anyone's face wears it (Avatar.dotOn), at its corner as theirs is: it
-    // was half the face, missed when those were made a third smaller (Matt, 2026-12-05: "the indicators are still a
-    // little too big").
+    // The dot a little under the share anyone's face wears it at (Avatar.dotInListOn), at its corner as theirs is (Matt,
+    // 2026-12-06: "make them a bit smaller than standard in the member list").
     const face = 38.0;
-    final dot = Avatar.dotOn(face), dotAt = face * 0.02 - dot / 6;
+    final dot = Avatar.dotInListOn(face), dotAt = Avatar.dotAt(face, dot);
     final ground = t.color('app-paper-2');
     final bevel = isBevelChrome(t);
     final ink = circleRoleInk(t, p) ?? (bevel ? DialupColors.of(t).ink : t.color('app-ink'));

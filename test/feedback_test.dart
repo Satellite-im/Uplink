@@ -181,7 +181,7 @@ void main() {
   // GMFB-25 ("features that only exist on satellite.im ... fall back cleanly"): on a relay of someone's own with no board
   // set up, feedback was answered "Feedback isn't set up on this server yet" and went nowhere.
   test('a relay of someone\'s own that takes no feedback: it goes to Uplink\'s instead; any other refusal is that relay\'s to say', () async {
-    const own = 'wss://relay.example.com/hub', ours = 'wss://satellite.im/hub';
+    const own = 'wss://relay.example.com/hub', ours = 'wss://deepspaceshipping.co/hub';
     final asked = <String>[];
     Future<String> Function(String) sender(Map<String, Object> answers) => (url) async {
           asked.add(url);

@@ -81,7 +81,8 @@ void main() {
       final face = tester.getRect(_key('profile-bubble-face')), mark = tester.getRect(_key('profile-bubble-mode-online'));
       expect(face.width, closeTo(ring, 0.01));
       expect(mark.width, closeTo(Avatar.dotOn(ring), 0.01));
-      expect(mark.width, lessThan(face.width / 2), reason: 'under half the face');
+      // Over half the face since Matt chose bigger marks on every face (2026-12-06: "B: everywhere", 0.58 of it).
+      expect(mark.width, lessThan(face.width * 0.6), reason: 'no bigger than every face wears it');
       expect(face.right - mark.center.dx, closeTo(5, 0.01));
       expect(face.bottom - mark.center.dy, closeTo(5, 0.01));
     });

@@ -706,15 +706,24 @@ class Avatar extends StatelessWidget {
 
   /// How wide the mark of how someone is (online, away, busy) is on a face [face] across: a third smaller than the
   /// 0.45 of it, from 12 to 24, it was (Matt, 2026-12-04: "make the activity indicators twice as big", "go somewhere in
-  /// between", then "too large for status ... decrease the size by 33%"), so 0.3 of it, from 8 to 16; then a sixth
-  /// smaller again, a quarter of it, from 8 to 13 (Matt, 2026-12-05: "the indicators are still a little too big").
-  /// Your own face at the rail's foot and a circle's members list wear it at the same share
-  /// (lib/ui/profile_bubble.dart, lib/ui/circles/members_drawer.dart).
-  static double dotOn(double face) => (face * 0.25).clamp(8.0, 13.0);
+  /// between", then "too large for status ... decrease the size by 33%"), so 0.3 of it, then a quarter. Both were too
+  /// small (Matt, 2026-12-06: "The status dots are too small ... make sure their size is relative to the avatar and
+  /// scales on all", then "the dots in that screeshot are two times too small", choosing from pictures of both "B:
+  /// everywhere"), so 0.58 of it, with no least or most: the mark grows and shrinks with every face. Your own face at
+  /// the rail's foot and on your profile card wear it at the same share (lib/ui/profile_bubble.dart); a circle's
+  /// members list a little less ([dotInListOn]).
+  static double dotOn(double face) => face * 0.58;
 
-  /// How wide the ring of the page's colour round a mark is, so it reads as cut into the face: 0.18 of the mark,
-  /// from 1.5 to 2.5.
-  static double dotEdge(double dot) => (dot * 0.18).clamp(1.5, 2.5);
+  /// The mark in a circle's members list, a little smaller than [dotOn] (Matt, 2026-12-06: "make them a bit smaller
+  /// than standard in the member list"), where a long column of them would otherwise speckle.
+  static double dotInListOn(double face) => face * 0.52;
+
+  /// Where a mark of [dot] sits on a face [face] across: at its corner, a sixth of it over the edge.
+  static double dotAt(double face, double dot) => face * 0.02 - dot / 6;
+
+  /// How wide the ring of the page's colour round a mark is, so it reads as cut into the face: 0.18 of the mark, never
+  /// under a pixel.
+  static double dotEdge(double dot) => math.max(1.0, dot * 0.18);
 
   @override
   Widget build(BuildContext context) {
@@ -805,7 +814,7 @@ class _FaceMarksState extends State<_FaceMarks> {
     final t = context.tokens;
     final p = widget.presence;
     // The dot's middle a little in from the face's corner, reaching past it by a sixth of itself.
-    final dot = Avatar.dotOn(widget.size), at = widget.size * 0.02 - dot / 6;
+    final dot = Avatar.dotOn(widget.size), at = Avatar.dotAt(widget.size, dot);
     final both = p != null && widget.badge != null;
     final logo = widget.badge == null
         ? null

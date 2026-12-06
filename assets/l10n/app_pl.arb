@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Nie podano jeszcze płytki",
   "wce8efe97": "Ostatnio nic nie wysłano",
-  "we0657394": "Nie działa na tym urządzeniu"
+  "we0657394": "Nie działa na tym urządzeniu",
+  "w1d0f433e": "Pytamy każdy przekaźnik o stan…",
+  "w2079bf29": "Przekaźnik: {relay}",
+  "w40fbbac2": "Używany: {relay}",
+  "w414a409b": "Przekazują sobie wiadomości, więc znajomi na którymkolwiek z nich do ciebie dotrą.",
+  "w6ab557eb": "Przekaźnik Uplink: {city}",
+  "w8c1d26f0": "Używany: {city}",
+  "wa4995035": "Nie działa",
+  "wb4c69303": "Przekazują sobie wiadomości, więc znajomi na którymkolwiek z nich do ciebie dotrą. Naciśnij jeden, aby go używać.",
+  "wb5827b49": "Działa {up} z {all} połączeń między przekaźnikami",
+  "wf79070b7": "{ms} ms",
+  "wfd2ec4f4": "Przekaźniki Uplink"
 }

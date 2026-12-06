@@ -18,8 +18,9 @@ import '../site.dart';
 
 typedef RewardsTransport = Future<({int status, Map<String, String> headers, Uint8List body})> Function(String method, Uri url, Map<String, String> headers, List<int> body, {required int most});
 
-/// Where rewards are kept and paid: Uplink's own relay, whichever relay this app uses (Stardust lives there).
-final Uri rewardsBase = Uri.parse('$siteUrl/rewards');
+/// Where rewards are kept and paid: Uplink's own relay, whichever relay this app uses (Stardust lives there). At
+/// [backendHost]; in a browser at [siteHost], the one name the page's policy lets it speak to (tool/deploy-site.mjs).
+final Uri rewardsBase = Uri.parse('${kIsWeb ? siteUrl : backendUrl}/rewards');
 
 /// The day's rules, as the relay says them.
 @immutable

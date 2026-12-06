@@ -57,10 +57,13 @@ Each device makes a P-256 key pair of its own, called a prekey. It is random, it
 (the Keychain, or Android's vault, where the account's words are kept), it never goes into the account backup, and
 it can't be worked out from the recovery words. A device:
 
-- makes a new prekey every **day** (`rotateEvery`);
+- makes a new prekey every **6 hours** (`rotateEvery`; it was a day until 2026-12-05), and only as it sends something:
+  the switchboard checks `due` before sealing a packet, an ack included, so a device that only receives still moves
+  on, and one asleep makes none;
 - deletes each prekey's private half **38 days** after making it (`keepFor`). That is 7 days in which others may
   still seal to it, plus the relay's longest hold of 30 days (since 0.13.17; it was 7, and `keepFor` 15), plus 1 day of
-  margin;
+  margin. At 6 hours that is at most 153 prekeys kept, each about 240 bytes in the secret store with its ML-KEM seed:
+  under 37 KB (it was about 9 KB at a day). What a peer keeps doesn't grow: only each device's newest prekey;
 - offers its newest prekey inside every envelope it seals, as `f` in the envelope's JSON:
   `{"d": device, "p": prekey id, "k": public key, "m": made-at}`. A build from before ignores keys it doesn't know.
 
@@ -392,11 +395,11 @@ after `enabled` without `renews` takes the new keys like any other and never mak
   key. Those are not enough to open them, ever. This holds for every envelope kind that goes through the switchboard,
   including friend requests, texts, calls being set up and groups of friends.
 - **The same messages against someone who later takes the device,** once the prekey they were sealed to has been
-  deleted. That happens at most 38 days after the prekey was made, and the prekey was made at most a day before the
+  deleted. That happens at most 38 days after the prekey was made, and the prekey was made at most 6 hours before the
   message in an ongoing conversation.
 - **Passive healing, for friends only.** Someone who copied a device's secrets, and then only records traffic (the
   relay, or someone who has broken into it), loses the ability to read new messages between friends once the device
-  has made a new prekey (within a day) and its friends have heard of it. This doesn't hold for circles, or for anyone
+  has made a new prekey (within 6 hours of talking) and its friends have heard of it. This doesn't hold for circles, or for anyone
   who uses what they copied to sign in as a device: see "Not protected".
 - **Circles: someone put out.** A ban or kick gives the circle a new key the person put out isn't handed, so with a
   changed app they read nothing said in its spaces after it (see "Circles: a new key when someone is put out").
@@ -472,7 +475,7 @@ has, and at most once an hour. It warns of a device that:
   that took on the phone's identity and isn't signed in to the account sends copies like any device, so it says its hub
   name in each handover (`hd`, lib/friends/handover.dart);
 - was first heard from at least 6 hours ago. A device signing in lists itself well before then;
-- has offered a newer prekey since (each device makes one a day). It is still in use, where a reinstalled device's old
+- has offered a newer prekey since (each device makes one every 6 hours as it talks). It is still in use, where a reinstalled device's old
   name makes no more. Names unheard for 30 days are let go.
 
 Listed devices without a hub name (listed by a build from before GMFB-53) could be any of those heard from. As many of

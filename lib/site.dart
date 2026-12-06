@@ -13,14 +13,25 @@ const siteHost = 'satellite.im';
 /// The site's address, with no slash after it.
 const siteUrl = 'https://$siteHost';
 
+/// Where the apps reach the backend (Matt, 2026-12-05: "deepspaceshipping.co which will be the domain name for all
+/// backend actions and updates"): the relay's hub and pairing channels, its plain HTTP, the Discord bot and the update
+/// feeds. The same box as [siteHost] (tool/deploy-site.mjs), which still answers all of it for copies from before; the
+/// other official relays are `<code>.deepspaceshipping.co` (lib/net/official_relays.dart). Links people open stay
+/// under [siteHost].
+const backendHost = 'deepspaceshipping.co';
+
+/// The backend's address, with no slash after it.
+const backendUrl = 'https://$backendHost';
+
 /// The names the site had before, newest first.
 const formerSiteHosts = ['gogho.st', 'ghost-sms.com'];
 
-/// Whether [host] is one of Uplink's own names, now or before, with `www.` or without, in any case.
+/// Whether [host] is one of Uplink's own names for this box, now or before ([backendHost] too), with `www.` or without,
+/// in any case.
 bool isSiteHost(String host) {
   var h = host.trim().toLowerCase();
   if (h.startsWith('www.')) h = h.substring(4);
-  return h == siteHost || formerSiteHosts.contains(h);
+  return h == siteHost || h == backendHost || h == 'sea.$backendHost' || formerSiteHosts.contains(h);
 }
 
 /// The hosts a link the app reads may be under, as part of a pattern: satellite.im, and gogho.st for links made

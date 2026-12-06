@@ -29,7 +29,7 @@ enum FedMode {
 /// What federation reads from the server's environment (bin/relay.dart); every one has a default, and the default is
 /// off.
 class FedConfig {
-  const FedConfig({this.mode = FedMode.off, this.allow = const {}, this.block = const {}, this.publicHub = '', this.via = '', this.packetsAMinute = 1200, this.bytesADay = 512 << 20, this.lookupsAnHour = 600, this.ports = const {}, this.plain = false, this.standingOpen = false, this.standing = const {}, this.problems = const []});
+  const FedConfig({this.mode = FedMode.off, this.allow = const {}, this.block = const {}, this.publicHub = '', this.via = '', this.packetsAMinute = 1200, this.bytesADay = 512 << 20, this.lookupsAnHour = 600, this.ports = const {}, this.plain = false, this.standingOpen = false, this.standing = const {}, this.keep = const [], this.problems = const []});
 
   /// Reads `GHOST_FED`, the other `GHOST_FED_*` settings and `GHOST_PUBLIC_HUB` from [env]. Nothing typed wrong stops
   /// the relay: it is read as its default or passed over, and said in [problems].
@@ -104,6 +104,18 @@ class FedConfig {
         }
       }
     }
+    // Relays kept linked all the time (Matt, 2026-12-05: "all relays should talk to each other"): hubs' addresses or
+    // hosts, commas between, each dialled as this relay starts and again whenever its link is down, never let go for
+    // being idle, and pinged, so /mesh says how far each is.
+    final keep = <String>[];
+    for (final part in said('GHOST_FED_KEEP').split(',').map((p) => p.trim()).where((p) => p.isNotEmpty)) {
+      final url = canonicalHub(part.contains('://') ? part : 'wss://$part/hub');
+      if (url != null && url.endsWith('/hub')) {
+        if (!keep.contains(url)) keep.add(url);
+      } else {
+        problems.add('GHOST_FED_KEEP: "$part" is not a hub\'s address or a host, and is passed over');
+      }
+    }
     return FedConfig(
       mode: mode,
       allow: names('GHOST_FED_ALLOW'),
@@ -118,6 +130,7 @@ class FedConfig {
       plain: said('GHOST_FED_PLAIN') == '1',
       standingOpen: standingOpen,
       standing: standing,
+      keep: keep,
       problems: problems,
     );
   }
@@ -160,6 +173,11 @@ class FedConfig {
   /// it is for relays hosted from the app, and switched on deliberately.
   final bool standingOpen;
   final Set<String> standing;
+
+  /// The relays this one stays linked to all the time (`GHOST_FED_KEEP`), by their hubs' addresses: dialled whenever
+  /// the link is down, never closed for being idle, and pinged ([Federation.mesh]). This relay's own address among
+  /// them is passed over.
+  final List<String> keep;
 
   /// What in the environment could not be read, in words, for the keeper to see as the relay starts.
   final List<String> problems;
@@ -912,6 +930,33 @@ class Federation {
 
   /// How many links are open, and whether one is with the relay named [relay].
   int get links => _links.length;
+
+  /// How often a link this relay keeps ([FedConfig.keep]) is pinged.
+  static const pingEvery = Duration(seconds: 20);
+
+  /// Whether [link] is with one of the relays this one keeps linked ([FedConfig.keep]).
+  bool _kept(_Link link) => link.url != null && config.keep.contains(link.url);
+
+  /// How this relay stands with the relays it keeps linked ([FedConfig.keep]), as `/mesh` says it to anyone (the app's
+  /// network web, lib/net/official_relays.dart): its own name and address, and for each kept relay its address, its
+  /// name once linked, whether the link is up, and the last ping's time there and back in milliseconds. Nothing about
+  /// anyone's people. Null where federation is off.
+  Map<String, Object?>? get mesh {
+    if (!on) return null;
+    return {
+      'id': id,
+      'url': config.publicHub,
+      'links': [
+        for (final url in config.keep)
+          if (!_isSelfUrl(url))
+            () {
+              final peer = _peers['u:$url'];
+              final link = peer == null ? null : _linkFor(peer);
+              return {'url': url, 'id': ?(link?.id ?? peer?.relay), 'up': link != null, 'ms': ?link?.ms};
+            }(),
+      ],
+    };
+  }
   bool linkedWith(String relay) => _links.any((l) => l.id == relay && l.socket.isOpen);
 
   /// How it stands with the relay this one stays linked to ([FedConfig.via]), for whoever runs it to see (a relay hosted
@@ -1754,6 +1799,15 @@ class Federation {
     } catch (_) {}
     if (m == null) return;
     if (m.containsKey('ack') || m.containsKey('nak')) return _answered(link, m);
+    if (m.containsKey('pong')) {
+      // The answer to a ping this relay sent on a link it keeps ([tick]): how long the way there and back took.
+      final p = m['pong'];
+      if (p is int && p == link.pingSent) {
+        link.ms = _now().difference(DateTime.fromMillisecondsSinceEpoch(p)).inMilliseconds;
+        link.pingSent = null;
+      }
+      return;
+    }
     if (m.containsKey('ping')) {
       // A link kept open says so now and then: answered where it is a small number and not too often.
       final p = m['ping'];
@@ -1875,7 +1929,7 @@ class Federation {
         continue;
       }
       final stuck = link.flying.values.any((o) => o.sentAt != null && now.difference(o.sentAt!) >= stuckAfter);
-      final idle = !link.standing && !link.isVia && link.flying.isEmpty && link.asked.isEmpty && now.difference(link.used) >= idleFor;
+      final idle = !link.standing && !link.isVia && !_kept(link) && link.flying.isEmpty && link.asked.isEmpty && now.difference(link.used) >= idleFor;
       if (stuck || idle) {
         link.socket.close(1000, stuck ? 'stuck' : 'idle');
         _lost(link);
@@ -1914,6 +1968,23 @@ class Federation {
     if (on && config.via.isNotEmpty && !_stopped) {
       final via = _peerAt(config.via);
       if (via != null && _linkFor(via) == null) _wantLink(via);
+    }
+    // The relays kept linked (GHOST_FED_KEEP): each dialled whenever its link is down, and pinged every pingEvery.
+    if (on && config.publicHub.isNotEmpty && !_stopped) {
+      for (final url in config.keep) {
+        if (_isSelfUrl(url)) continue;
+        final peer = _peerAt(url);
+        if (peer == null) continue;
+        peer.lastUsed = now;
+        final link = _linkFor(peer);
+        if (link == null) {
+          _wantLink(peer);
+        } else if (link.pingAt == null || now.difference(link.pingAt!) >= pingEvery) {
+          link.pingAt = now;
+          link.pingSent = now.millisecondsSinceEpoch;
+          _tell(link, {'ping': link.pingSent});
+        }
+      }
     }
     _selfUrls.removeWhere((_, at) => now.difference(at) >= believedFor);
     _seenAt.removeWhere((_, seen) => now.difference(seen.at) >= believedFor);
@@ -2056,6 +2127,12 @@ class _Link {
 
   /// The pings it has had answered lately.
   final pings = _Count();
+
+  /// On a link this relay keeps ([FedConfig.keep]): when it last pinged, the number that ping carried while it is
+  /// unanswered, and the last answer's time there and back in milliseconds.
+  DateTime? pingAt;
+  int? pingSent;
+  int? ms;
 }
 
 /// A relay something waits for: by its hub's address, or for one with no address by its name.

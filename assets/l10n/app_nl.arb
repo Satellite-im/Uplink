@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Nog geen board opgegeven",
   "wce8efe97": "Onlangs niets verstuurd",
-  "we0657394": "Werkt niet op dit apparaat"
+  "we0657394": "Werkt niet op dit apparaat",
+  "w1d0f433e": "Elke relay vragen hoe hij ervoor staat…",
+  "w2079bf29": "Relay: {relay}",
+  "w40fbbac2": "Gebruikt {relay}",
+  "w414a409b": "Ze geven berichten aan elkaar door, dus vrienden op elk van hen bereiken je.",
+  "w6ab557eb": "Uplinks relay in {city}",
+  "w8c1d26f0": "Gebruikt {city}",
+  "wa4995035": "Onbereikbaar",
+  "wb4c69303": "Ze geven berichten aan elkaar door, dus vrienden op elk van hen bereiken je. Tik op een om hem te gebruiken.",
+  "wb5827b49": "{up} van {all} verbindingen tussen de relays actief",
+  "wf79070b7": "{ms} ms",
+  "wfd2ec4f4": "Uplinks relays"
 }

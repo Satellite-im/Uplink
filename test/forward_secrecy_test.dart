@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,7 +266,7 @@ void main() {
       expect(b1.secrets.writes + b1.plain.writes + a.secrets.writes + a.plain.writes, writes, reason: 'sealing keeps nothing');
     });
 
-    test('a new prekey every day; the old one still opens what was sealed to it until it is deleted, then nothing does', () async {
+    test('a new prekey every 6 hours; the old one still opens what was sealed to it until it is deleted, then nothing does', () async {
       final first = b1.fs.bundle!;
       final early = sealFor([b1], 'sealed to the first prekey');
       clock.pass(const Duration(days: 1, minutes: 1));
@@ -284,6 +285,51 @@ void main() {
       expect(b1.secrets.kept[ForwardSecrecy.secretsName]!, isNot(contains(first.prekey)));
       final again = await b1.restart();
       expect(again.open(from: from, to: to, pairKey: pairKey, payload: early).result, FsResult.noPrekey);
+    });
+
+    test('a new prekey every 6 hours and not before (Matt, 2026-12-05, "Yes, D8 next"; it was a day)', () async {
+      expect(ForwardSecrecy.rotateEvery, const Duration(hours: 6));
+      final first = b1.fs.bundle!.prekey;
+      clock.pass(const Duration(hours: 5, minutes: 59));
+      expect(b1.fs.due, isFalse);
+      await b1.fs.refresh();
+      expect(b1.fs.bundle!.prekey, first);
+      clock.pass(const Duration(minutes: 1));
+      expect(b1.fs.due, isTrue);
+      await b1.fs.refresh();
+      expect(b1.fs.bundle!.prekey, isNot(first));
+      expect(b1.fs.heldPrekeys, hasLength(2));
+    });
+
+    test('a device talking all through keepFor keeps at most about 153 prekeys, under 40 KB with their ML-KEM seeds', () async {
+      var most = 0, mostText = 0;
+      for (var h = 0; h < 40 * 24; h++) {
+        clock.pass(const Duration(hours: 1));
+        if (b1.fs.due) await b1.fs.refresh();
+        most = max(most, b1.fs.heldPrekeys.length);
+        mostText = max(mostText, b1.secrets.kept[ForwardSecrecy.secretsName]!.length);
+      }
+      final bound = ForwardSecrecy.keepFor.inHours ~/ ForwardSecrecy.rotateEvery.inHours + 1;
+      expect(bound, 153);
+      expect(most, lessThanOrEqualTo(bound));
+      expect(most, greaterThan(bound - 3), reason: 'it does reach about that many');
+      expect(mostText, lessThan(40 * 1024));
+      // The newest is still offered with its ML-KEM key.
+      expect(b1.fs.bundle!.kem, isNotNull);
+    });
+
+    test('someone who copied a device\'s secrets opens what was sealed before its next prekey, and nothing sealed after a friend has heard of it', () async {
+      final before = sealFor([b1], 'sealed before the copy was 6 hours old');
+      final stolen = MemoryFsStore()..kept.addAll(b1.secrets.kept);
+      clock.pass(ForwardSecrecy.rotateEvery);
+      await b1.fs.refresh();
+      // The friend has heard of the new prekey (an envelope from b1 carried it): what it seals now goes to that one.
+      final after = sealFor([b1], 'sealed after');
+      expect(b1.fs.open(from: from, to: to, pairKey: pairKey, payload: after).result, FsResult.opened);
+      final thief = Dev(clock, device: b1.device, secrets: stolen);
+      await thief.fs.load();
+      expect(thief.fs.open(from: from, to: to, pairKey: pairKey, payload: before).result, FsResult.opened, reason: 'what it copied it holds');
+      expect(thief.fs.open(from: from, to: to, pairKey: pairKey, payload: after).result, FsResult.noPrekey);
     });
 
     test('a packet opened once is a replay after, also once the app has started again', () async {

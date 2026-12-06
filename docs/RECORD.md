@@ -33,6 +33,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.21** (2026-12-06). Matt: "after you commit build and tag a new release". Carries prekeys made every 6
+  hours (ff9a464c) with the site's comparison saying Partly for keys healing, the backend at deepspaceshipping.co with
+  the relay pill on the Mac and the relays' web on Routes (118c6fb5), and status dots twice as big (aa1f43c9).
+- **A new one-to-one prekey every 6 hours** (not yet released, 2026-12-05). Matt, of the gap "Keys heal after a device
+  is broken into": "Yes, D8 next". A device made a new prekey once a day; it now makes one every 6 hours, as it sends
+  something. So someone who copied a device's secrets and then only keeps its packets reads what friends seal to it
+  for 6 hours of talking at most, until they hear of the next one, not a day. At most 153 prekeys are kept over the 38
+  days, under 37 KB with their ML-KEM seeds (it was about 9 KB), and the ML-KEM key goes to each friend talked with
+  four times a day until held, about 6 KB more a day. Nothing else assumed a day: prekeys travel inside envelopes, and
+  the relay keeps no announcement of them. lib/net/forward_secrecy.dart (rotateEvery); test/forward_secrecy_test.dart;
+  docs/FORWARD_SECRECY.md, docs/POST_QUANTUM.md.
 - **A circle's key made anew each week, switched off** (not yet released, 2026-12-05). Matt, of the gap "Keys heal
   after a device is broken into": "Yes, B5 next". Behind `CircleKeys.renews`, which ships off, staged as `makes` was;
   switching it on is Matt's call. With it on, the device of a circle's owner or an admin makes the circle a new key

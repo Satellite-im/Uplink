@@ -124,7 +124,7 @@ class Net extends ChangeNotifier implements PeerBook {
   bool callDirectWith(String id, {required bool Function(String id) isFriend}) => directChosen && !helpersOnly && isFriend(id);
 
   /// The relay server the app is given: ours. Anyone can run their own (relay/README.md) and put its address here.
-  static const defaultHub = 'wss://$siteHost/hub';
+  static const defaultHub = 'wss://$backendHost/hub';
 
   /// The relay server an install uses where the person has chosen none: ours ([defaultHub]) on every phone and
   /// computer. A page in a browser may speak only to the address it came from, so there it is that address's own hub,
@@ -564,11 +564,12 @@ class Net extends ChangeNotifier implements PeerBook {
     return own.isEmpty || isFormerDefaultHub(own) ? homeHub : own;
   }
 
-  /// Whether [url] is Uplink's own relay at a name it had before (wss://gogho.st/hub, wss://ghost-sms.com/hub), kept
-  /// as a choice: it is the relay this install uses where none is chosen, at the name it has now ([defaultHub]).
+  /// Whether [url] is Uplink's own relay at a name it had before (wss://satellite.im/hub, wss://gogho.st/hub,
+  /// wss://ghost-sms.com/hub), kept as a choice: it is the relay this install uses where none is chosen, at the name it
+  /// has now ([defaultHub], on [backendHost] since 2026-12-05).
   static bool isFormerDefaultHub(String url) {
     final u = Uri.tryParse(url.trim());
-    return u != null && u.scheme == 'wss' && !u.hasPort && u.path == '/hub' && !u.hasQuery && u.host.toLowerCase() != siteHost && isSiteHost(u.host);
+    return u != null && u.scheme == 'wss' && !u.hasPort && u.path == '/hub' && !u.hasQuery && u.host.toLowerCase() != backendHost && isSiteHost(u.host);
   }
 
   @override

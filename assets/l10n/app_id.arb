@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Belum ada papan yang disebutkan",
   "wce8efe97": "Tidak ada yang dikirim akhir-akhir ini",
-  "we0657394": "Tidak berfungsi di perangkat ini"
+  "we0657394": "Tidak berfungsi di perangkat ini",
+  "w1d0f433e": "Menanyakan keadaan setiap relay…",
+  "w2079bf29": "Relay: {relay}",
+  "w40fbbac2": "Memakai {relay}",
+  "w414a409b": "Relay saling meneruskan pesan, jadi teman di relay mana pun bisa menjangkaumu.",
+  "w6ab557eb": "Relay Uplink di {city}",
+  "w8c1d26f0": "Memakai {city}",
+  "wa4995035": "Mati",
+  "wb4c69303": "Relay saling meneruskan pesan, jadi teman di relay mana pun bisa menjangkaumu. Tekan salah satu untuk memakainya.",
+  "wb5827b49": "{up} dari {all} tautan antar-relay aktif",
+  "wf79070b7": "{ms} md",
+  "wfd2ec4f4": "Relay Uplink"
 }

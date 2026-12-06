@@ -10,7 +10,7 @@ import 'updates.dart';
 import '../site.dart';
 
 /// Where the relay would be once it is on a server (docs/desktop.md): the address the wizard starts with.
-const defaultRelay = 'wss://$siteHost/relay';
+const defaultRelay = 'wss://$backendHost/relay';
 
 /// The Mac app's own parts, handed down to its screens: the link to the phone, what answers the phone's screens,
 /// and what is kept on this Mac.

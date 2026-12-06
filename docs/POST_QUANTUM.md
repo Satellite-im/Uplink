@@ -71,7 +71,7 @@ covers both directions (below), Standard saves data only with friends who chose 
   of that account's devices.
 - Doing post-quantum with an account, a device offers its ML-KEM key in what it sends there (`q`), until every device
   of that account it knows of has said it holds it (`h`: the prekeys whose ML-KEM keys a device holds). Then it stops
-  sending the key: a new prekey (each day) is offered once more the same way.
+  sending the key: a new prekey (every 6 hours since 2026-12-05; it was each day) is offered once more the same way.
 - A packet is sealed post-quantum when the device does post-quantum with that account **and every device of theirs it
   seals for has offered an ML-KEM key with its current prekey**, and the packet still fits the largest route that
   carries forward-secret packets (60 KB). Otherwise it goes forward secret as before. A device of theirs still on a
@@ -84,12 +84,12 @@ Measured against a forward-secret packet as before:
 | What | Extra bytes | How often |
 | --- | --- | --- |
 | A packet sealed post-quantum | 1,088 for each device it is sealed for, and 2 | every message, call setup, and copy to your own devices |
-| The ML-KEM key offered | 1,587 (1,184 bytes, base64 in the envelope) | in what a device sends an account until all its devices hold it: about once a day per friend |
+| The ML-KEM key offered | 1,587 (1,184 bytes, base64 in the envelope) | in what a device sends an account until all its devices hold it: about once every 6 hours per friend that is talked with |
 | Saying which keys are held, and the choice | about 34 for two devices | in what goes to accounts it is used with |
 
 Measured on 2026-12-05, whole packets as the relay carries them:
 
-| A text of | Devices sealed for | Standard | Post-quantum | With the day's key offer |
+| A text of | Devices sealed for | Standard | Post-quantum | With a key offer |
 | --- | --- | --- | --- | --- |
 | 38 characters | 1 | 392 B | 1,516 B (+1,124) | 3,103 B |
 | 38 characters | 2 | 472 B | 2,684 B (+2,212) | 4,271 B |
@@ -97,9 +97,10 @@ Measured on 2026-12-05, whole packets as the relay carries them:
 
 So a short text to a friend with a phone and a computer goes from about 0.5 KB to 2.7 KB, and its copy to your own
 other device grows by 1.1 KB. Still far below the relay's 60 KB. A hundred messages a day with such a friend come to
-about 220 KB a day more. Messages the relay keeps for a device that is away are bigger by the same amount.
+about 220 KB a day more, and the key offered with each new prekey about 6 KB (four a day, each until held).
+Messages the relay keeps for a device that is away are bigger by the same amount.
 
-Time: one ML-KEM encapsulation for each device sealed for, one decapsulation to open, and one key generation a day.
+Time: one ML-KEM encapsulation for each device sealed for, one decapsulation to open, and one key generation every 6 hours.
 On a computer and on Android the app's Rust core does it (libcrux, native/p2p/README.md): about 10 µs each on an
 Apple M5, a hundred times as quick as Dart, so the added time is lost beside P-256's. Where the core isn't there (a
 browser, an iPhone, whose app carries no core yet) the Dart one does it: on an M-series Mac each takes 0.6 to 0.7 ms

@@ -59,7 +59,7 @@ class ApiRemote {
   static String relayBase() {
     if (relayOverride != null) return relayOverride!;
     final hub = Net.instance.hubUrl;
-    return hub.endsWith('/hub') ? '${hub.substring(0, hub.length - 4)}/relay' : 'wss://$siteHost/relay';
+    return hub.endsWith('/hub') ? '${hub.substring(0, hub.length - 4)}/relay' : 'wss://$backendHost/relay';
   }
 
   /// Brings the link in line with the person's choices: closed where off, made again where the secret or the relay

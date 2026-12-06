@@ -10,7 +10,9 @@ import '../../ui/nav_history.dart';
 import '../../ui/dialup/bevel.dart' show DialupColors, isBevelChrome;
 import '../../ui/feedback_screen.dart';
 import '../../ui/ip_mask.dart';
+import '../../ui/relay_pill.dart';
 import '../../ui/tor_chip.dart';
+import '../../platform_info.dart';
 import '../../ui/window_chrome.dart';
 import '../../ui/window_title.dart';
 
@@ -120,6 +122,9 @@ class DeskTitleBar extends StatelessWidget {
             ),
           ),
           for (final make in extras) Padding(padding: EdgeInsetsDirectional.only(start: room), child: make(context, navigator)),
+          // The relay in use, its city and ping, hovered for every official relay and pressed to move (lib/ui/relay_pill.dart;
+          // Matt, 2026-12-05: "add a status pill to the titlebar that we can hover to see all the offical relay status").
+          if (!PlatformInfo.isWeb) Padding(padding: EdgeInsetsDirectional.only(start: room), child: RelayPill(side: 28, under: () => navigator.currentContext)),
           // Tor, as its onion: faint while off, pressed to go through it (lib/ui/tor_chip.dart; Matt, 2026-12-05: "also
           // add the Tor bubble to the titlebar on mac through an icon find a tor icon that fits our pack").
           if (TorChip.offered()) Padding(padding: EdgeInsetsDirectional.only(start: room), child: TorChip(side: 28, under: () => navigator.currentContext)),

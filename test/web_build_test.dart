@@ -198,13 +198,17 @@ void main() {
     // and its old block taken out only then.
     // satellite.im has been the site's own name since 2026-12-04, so it is DOMAIN now, and not among these.
     expect(script, contains("const ALSO = ['deepspaceshipping.co'];"));
-    final also = RegExp(r'const alsoBlock = \(name\) => `\n(\$\{name\} \{\n[\s\S]*?\n\})\n`;').firstMatch(script)?.group(1);
+    // deepspaceshipping.co is where the apps reach the backend since 2026-12-05 (lib/site.dart backendHost), so its block
+    // passes the relay's paths on as satellite.im's does (a WebSocket can't follow a redirect), with sea.<name> beside it,
+    // and sends on only the pages an app's link opens, which are satellite.im's.
+    final also = RegExp(r'const alsoBlock = \(name\) => `\n(\$\{name\}, sea\.\$\{name\} \{\n[\s\S]*?\n\})\n`;').firstMatch(script)?.group(1);
     expect(also, isNotNull, reason: 'tool/deploy-site.mjs has no alsoBlock written as this reads it');
     expect(also, contains('\thandle {\n\t\troot * \${SITE}\n'));
     expect(also, contains('\t@release path \${RELEASED}\n'));
-    expect(also, isNot(contains('reverse_proxy')));
+    expect(also, contains('\t@relay path /hub /hop /relay/* /link/* /word/*\n\thandle @relay {\n\t\treverse_proxy 127.0.0.1:18787\n'));
     expect(RegExp(r'\bredir ').allMatches(also!), hasLength(1), reason: 'only what is satellite.im\'s alone is sent there');
     expect(also, contains(r'redir https://${DOMAIN}{uri}'));
+    expect(also, contains('@main path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /d /d/*\n'));
     expect(script, contains(r'''if points "$n"; then ALSO_IN="$ALSO_IN $n";'''));
     expect(script, contains(r'''for n in $ALSO_IN; do NAMES="$NAMES|$(printf '%s' "$n" | sed 's/[.]/[.]/g')"; done'''));
   });

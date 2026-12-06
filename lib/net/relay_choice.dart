@@ -17,6 +17,7 @@ import 'home_record.dart' show goodRelayHost;
 import 'hub_carrier.dart' show HubRelay;
 import 'hub_link.dart';
 import 'net.dart';
+import 'official_relays.dart';
 import '../site.dart';
 
 /// Whether [url] is Uplink's own relay (satellite.im, or gogho.st or ghost-sms.com from before).
@@ -40,6 +41,9 @@ String? relayHostForLinks(String hubUrl) {
 /// The relay in use, in a line for Settings › Routes.
 String relayInUseWords(String hubUrl) {
   if (hubUrl == Net.defaultHub) return 'Uplink\'s relay (satellite.im)';
+  // One of Uplink's other official relays (official_relays.dart), by its city.
+  final official = officialRelayAt(hubUrl);
+  if (official != null && !official.home) return 'Uplink\'s relay in ${official.city}';
   // A relay hosted from an app (lib/relay_host): this one's own, or someone else's reached over Direct.
   final hosted = GhostRelayAddress.parse(hubUrl);
   if (hosted != null) return hosted.relay == Net.instance.hostedHere ? 'The relay on this device' : 'A relay in someone\'s app (${hosted.relay.substring(0, 8)}), over Direct';

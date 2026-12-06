@@ -94,7 +94,7 @@ void main() {
       await b.up();
       expect(host.connections, 2);
       // The hub's hello: hosted from an app, and the relay it stays linked to, which a home record names it by.
-      expect([a.carrier.hosted, a.carrier.asksPass, a.carrier.relay?.id, a.carrier.relay?.via, a.carrier.relay?.url], [true, false, host.relayId, 'wss://satellite.im/hub', null]);
+      expect([a.carrier.hosted, a.carrier.asksPass, a.carrier.relay?.id, a.carrier.relay?.via, a.carrier.relay?.url], [true, false, host.relayId, Net.defaultHub, null]);
       // Signed in bound to the relay's own name (v2), which only this relay takes.
       expect(host.hub!.signsV2(a.id), isTrue);
       final handed = await a.carrier.send(Peer(id: b.id), Uint8List.fromList([7, 7, 7]));
@@ -404,7 +404,7 @@ void main() {
       await host.setOn(true);
       await w.until(() => host.directUrl != null, 'the relay never had an address over Direct');
       final address = GhostRelayAddress.parse(host.directUrl!)!;
-      expect([address.relay, address.node, address.via], [host.relayId, hostDevice.p2p.nodeId, 'wss://satellite.im/hub']);
+      expect([address.relay, address.node, address.via], [host.relayId, hostDevice.p2p.nodeId, Net.defaultHub]);
       expect(hostDevice.node.calls['openToAll'], greaterThan(0));
       // Over Direct: the joiner's node opens a stream on channel 1 to the host's, which lets anyone in on it.
       final jo = HubCarrier(url: host.directUrl!, signer: KeysSigner(joiner.account.keys), retry: const Duration(hours: 1), now: w.clock.now, dial: (url) => dialOverDirect(joiner.p2p, GhostRelayAddress.parse(url)!));

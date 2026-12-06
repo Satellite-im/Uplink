@@ -62,9 +62,9 @@ void main() {
   tearDown(() => Net.instance.shutdown());
 
   group('the defaults are as they were', () {
-    test('ours is satellite.im, and an install that never chose stays on it', () async {
-      expect(Net.defaultHub, 'wss://satellite.im/hub');
-      expect(defaultRelay, 'wss://satellite.im/relay');
+    test('ours is deepspaceshipping.co (satellite.im before 2026-12-05), and an install that never chose stays on it', () async {
+      expect(Net.defaultHub, 'wss://deepspaceshipping.co/hub');
+      expect(defaultRelay, 'wss://deepspaceshipping.co/relay');
       final app = AppState();
       await Net.instance.start(app);
       expect(Net.instance.hubUrl, Net.defaultHub);
@@ -104,7 +104,9 @@ void main() {
       expect(tidyRelayAddress('wss://relay.example.com/ghost'), 'wss://relay.example.com/ghost/hub');
       expect(tidyRelayAddress('http://192.168.1.20:8787'), 'ws://192.168.1.20:8787/hub');
       expect(tidyRelayAddress('wss://relay.example.com:8443/hub?x=1#y'), 'wss://relay.example.com:8443/hub');
-      expect(tidyRelayAddress('satellite.im'), Net.defaultHub);
+      expect(tidyRelayAddress('deepspaceshipping.co'), Net.defaultHub);
+      expect(tidyRelayAddress('satellite.im'), 'wss://satellite.im/hub');
+      expect(Net.isFormerDefaultHub(tidyRelayAddress('satellite.im')!), isTrue, reason: 'the box under the name it had before');
       expect(tidyRelayAddress('gogho.st'), 'wss://gogho.st/hub');
       expect(Net.isFormerDefaultHub(tidyRelayAddress('gogho.st')!), isTrue, reason: 'typed, it is ours again (useRelay)');
     });

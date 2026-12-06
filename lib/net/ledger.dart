@@ -8,6 +8,7 @@ import 'forward_secrecy.dart' show FsStore;
 import 'hub_carrier.dart';
 import 'p2p/p2p.dart';
 import 'packet.dart';
+import '../site.dart';
 import 'switchboard.dart';
 
 /// What makes a timer: `Timer.new`, or a test's clock.
@@ -1192,7 +1193,8 @@ class LedgerCheck extends ChangeNotifier {
       return t;
     }
 
-    return tidy(a) == tidy(b);
+    bool own(String u) => isSiteHost(Uri.tryParse(u.trim())?.host ?? '');
+    return tidy(a) == tidy(b) || (own(a) && own(b));
   }
 
   /// Answers a `dif`: what [account]'s device says never came, that this device did send it and still holds, is sent

@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.21', '2026-12-06', [
+    'Relay status: on the Mac a pill in the title bar shows the relay you use and how quickly it answers; hover it to see every official relay and pick one, and Settings › Routes › Relay server shows the relays as a web.',
+    'Fresher conversation keys: your device makes a new key for your chats every 6 hours instead of once a day, so a copy taken of it stops opening new messages sooner.',
+    'Bigger status dots: the dots on faces are about twice as big and grow with each face, a little smaller in a circle\'s members list.',
+  ]),
   ReleaseNotes('0.13.20', '2026-12-06', [
     'Routes in settings: Settings › Routes is one short page like Security\'s, a summary at the top and a switch for each way of reaching people, with each one\'s details on a page of its own.',
     'Faster post-quantum: sealing and opening post-quantum messages is about 25 times quicker where the app does it itself, on the web and on iPhone.',

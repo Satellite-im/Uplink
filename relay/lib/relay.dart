@@ -297,6 +297,17 @@ class Relay {
     // Usage events passed on to PostHog (usage_pass.dart), and a wallet's questions to a chain (chain_pass.dart).
     if (!upgrade && _usage(segments)) return usage!.handle(request);
     if (!upgrade && segments.length == 1 && segments.first == 'chain' && chain != null) return chain!.handle(request);
+    // How this relay stands with the relays it keeps linked (federation.dart mesh; GHOST_FED_KEEP): GET /mesh, JSON
+    // anyone may read, the app's network web among them. Nothing about anyone's people is in it.
+    if (!upgrade && segments.length == 1 && segments.first == 'mesh' && request.method == 'GET' && hub?.federation?.mesh != null) {
+      request.response
+        ..headers.contentType = ContentType.json
+        ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+        ..headers.set('access-control-allow-origin', '*')
+        ..write(jsonEncode(hub!.federation!.mesh));
+      await request.response.close();
+      return;
+    }
     // A hop to another relay (hop.dart): what it goes to, or, as a WebSocket, the hop itself.
     if (segments.length == 1 && segments.first == 'hop' && hop != null) return hop!.handle(request);
     if (!upgrade || !_hex(name, 32)) {

@@ -446,11 +446,12 @@ class Voice extends ChangeNotifier {
   String get pairedHubUrl => _phoneHub ?? Net.defaultHub;
 
   /// What a phone's answer names as its relay, as a hub's address this computer can dial; null where it names none, or
-  /// what it says is no such address (then Uplink's is used, as it always was).
+  /// what it says is no such address (then Uplink's is used, as it always was). Uplink's own under a name it had
+  /// before (a phone from before 2026-12-05 says satellite.im) is Uplink's.
   static String? hubFromPhone(Object? said) {
     if (said is! String || said.length > 300) return null;
     final url = tidyRelayAddress(said);
-    return url == null || url.isEmpty || url == Net.defaultHub || !url.startsWith('ws') ? null : url;
+    return url == null || url.isEmpty || url == Net.defaultHub || Net.isFormerDefaultHub(url) || !url.startsWith('ws') ? null : url;
   }
 
   /// The phone said which relay it uses ([said], its answer's `hub`): a computer's spaces were on Uplink's

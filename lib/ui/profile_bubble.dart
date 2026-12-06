@@ -75,7 +75,7 @@ class _ProfileBubbleState extends State<ProfileBubble> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final ring = t.len('app-rail-ring');
-    // How you are shown, at the same share of your face as the mark on anyone's face (Avatar.dotOn): a quarter of it. Half
+    // How you are shown, at the same share of your face as the mark on anyone's face (Avatar.dotOn): 0.58 of it. Half
     // as big again as its own 14 it was over half of the rail's small face, two thirds on a computer (Matt,
     // 2026-12-04: "The online offline etc indicator is too large on the navigation rail").
     final mark = Avatar.dotOn(ring);
@@ -305,8 +305,13 @@ class _PeekState extends State<_Peek> {
                     decoration: BoxDecoration(color: ground, shape: BoxShape.circle),
                     child: DressedFace(size: face, cosmetics: dress, face: ProfileFace(name: name, picture: me.pictureOwn, size: face)),
                   ),
-                  // Half as big again as it was, its middle where it was (Matt, 2026-12-04).
-                  PositionedDirectional(end: ringW - 7.5, bottom: ringW - 7.5, child: ModeMark(key: ValueKey('profile-peek-mark-$mode'), mode: mode, size: 33)),
+                  // At the share and corner of anyone's face (Avatar.dotOn, dotAt), so it scales with the face (Matt,
+                  // 2026-12-06: "make sure their size is relative to the avatar and scales on all"); it was a fixed 33.
+                  PositionedDirectional(
+                    end: ringW + Avatar.dotAt(face, Avatar.dotOn(face)),
+                    bottom: ringW + Avatar.dotAt(face, Avatar.dotOn(face)),
+                    child: ModeMark(key: ValueKey('profile-peek-mark-$mode'), mode: mode, size: Avatar.dotOn(face)),
+                  ),
                 ]),
               ),
             ]),

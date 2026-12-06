@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Nessuna scheda indicata finora",
   "wce8efe97": "Niente inviato di recente",
-  "we0657394": "Non funziona su questo dispositivo"
+  "we0657394": "Non funziona su questo dispositivo",
+  "w1d0f433e": "Chiedo a ogni relay come sta…",
+  "w2079bf29": "Relay: {relay}",
+  "w40fbbac2": "In uso {relay}",
+  "w414a409b": "Si passano i messaggi a vicenda, così gli amici su uno qualsiasi ti raggiungono.",
+  "w6ab557eb": "Relay di Uplink a {city}",
+  "w8c1d26f0": "In uso {city}",
+  "wa4995035": "Non attivo",
+  "wb4c69303": "Si passano i messaggi a vicenda, così gli amici su uno qualsiasi ti raggiungono. Toccane uno per usarlo.",
+  "wb5827b49": "{up} collegamenti su {all} tra i relay attivi",
+  "wf79070b7": "{ms} ms",
+  "wfd2ec4f4": "Relay di Uplink"
 }

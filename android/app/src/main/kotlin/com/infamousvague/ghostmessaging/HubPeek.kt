@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 object HubPeek {
     private const val JOB = 0x6870 // "hp"
     private const val NOTIFICATION = 0x68706b
-    const val DEFAULT_HUB = "wss://satellite.im/hub"
+    const val DEFAULT_HUB = "wss://deepspaceshipping.co/hub"
     private const val GREETING = "ghost-hub v1 "
 
     /**

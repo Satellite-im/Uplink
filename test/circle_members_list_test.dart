@@ -102,9 +102,11 @@ void main() {
     expect(find.text('OFFLINE — 3'), findsOneWidget);
     expect(find.text('Playing Hades II'), findsOneWidget);
     expect(find.byKey(const ValueKey('circle-member-dot-a1')), findsOneWidget);
-    // At the share of the face anyone's face wears it (Matt, 2026-12-05: "the indicators are still a little too big"),
-    // and away a grey disc with no grey outline ("remove the border from the offline indicator circle").
-    expect(tester.getSize(find.byKey(const ValueKey('circle-member-dot-a1'))), Size.square(Avatar.dotOn(38)));
+    // A little under the share anyone's face wears it (Matt, 2026-12-06: "make them a bit smaller than standard in the
+    // member list"), and away a grey disc with no grey outline (2026-12-05: "remove the border from the offline
+    // indicator circle").
+    expect(tester.getSize(find.byKey(const ValueKey('circle-member-dot-a1'))), Size.square(Avatar.dotInListOn(38)));
+    expect(Avatar.dotInListOn(38), lessThan(Avatar.dotOn(38)));
     final away = tester.widget<Container>(find.byKey(const ValueKey('circle-member-dot-m2'))).decoration! as BoxDecoration;
     final ground = tester.element(find.byKey(const ValueKey('circle-member-dot-m2'))).tokens.color('app-paper-2');
     expect(away.color, isNot(ground), reason: 'filled, not a ring');

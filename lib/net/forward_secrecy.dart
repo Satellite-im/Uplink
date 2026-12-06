@@ -72,8 +72,12 @@ class ForwardSecrecy {
   final FsStore _plain;
   final DateTime Function() _now;
 
-  /// How often a device makes a new prekey.
-  static const rotateEvery = Duration(days: 1);
+  /// How often a device makes a new prekey: every 6 hours (a day until Matt, 2026-12-05, of "Keys heal after a device is
+  /// broken into": "Yes, D8 next"), so someone who copied a device's secrets and then only keeps its packets can open
+  /// what is sealed to it for 6 hours and a friend's next envelope at most, not a day. Over [keepFor] that is at most
+  /// about 153 kept prekeys, some 240 bytes each with their ML-KEM seed (37 KB in the secret store). A new one is made
+  /// only as a packet goes out ([due], Switchboard.send), so a device asleep or not talking makes none.
+  static const rotateEvery = Duration(hours: 6);
 
   /// How long after a prekey is made others still seal to it, where they have heard nothing newer. Past this a
   /// packet to that device goes sealed the old way (and its answer brings the newer prekey).

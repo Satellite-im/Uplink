@@ -28,6 +28,10 @@ import 'common.dart';
 import 'community_relays.dart';
 import 'compose.dart';
 import 'relay_host_section.dart';
+import 'relay_pill.dart' show officialRelayWords;
+import 'relay_web.dart';
+import '../net/official_relays.dart';
+import '../platform_info.dart';
 import '../relay_host/words.dart' show hostLabel, hostStateWords, joinHostedWords;
 import 'settings.dart';
 import 'settings_panes.dart' show settingsSections;
@@ -713,6 +717,13 @@ List<Widget> routesRelayPage(BuildContext context, SettingsModel m) {
   final net = Net.instance;
   return [
     ..._routeHead(net, 'hub'),
+    // Uplink's relays as a web: how this device reaches them, and how they reach each other (lib/ui/relay_web.dart).
+    if (!PlatformInfo.isWeb)
+      PaneSection(
+        title: 'Uplink\'s relays',
+        description: const Tr('They pass messages to each other, so friends on any of them reach you. Press one to use it.'),
+        children: const [SettingRowBox(key: ValueKey('relay-web'), child: RelayWeb())],
+      ),
     if (net.board != null && net.hub != null) relaySection(context, net),
   ];
 }
@@ -1084,6 +1095,8 @@ String movingWords(String from) {
 /// The relay in use, in a line: as [relayInUseWords] names it, but one on a network that said it runs in someone's app
 /// is not "your own".
 String relayInUseLabel(Net net) {
+  final official = officialRelayAt(net.hubUrl);
+  if (official != null && !official.home) return officialRelayWords(official);
   final words = relayInUseWords(net.hubUrl);
   final hub = net.hub;
   if (hub == null || !hub.hosted || !words.startsWith('Your own relay: ')) return words;

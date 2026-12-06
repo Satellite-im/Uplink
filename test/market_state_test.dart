@@ -91,10 +91,10 @@ void main() {
     final good = await signRevocation(reviewer, plugin: 'bills', sha256: sha256Hex(packBytes(bills)), why: 'It copied texts it shouldn\'t have');
     final forged = await signRevocation(KeysSigner(NetKeys.generate()), plugin: 'bills', sha256: 'f' * 64, why: 'Nobody pinned signed this');
     // The market's own relay keeps it back; Uplink's says it.
-    relay.revokedOf['satellite.im'] = {'ok': true, 'v': 1, 'at': 0, 'revoked': [good.toJson(), forged.toJson()], 'retired': []};
+    relay.revokedOf['deepspaceshipping.co'] = {'ok': true, 'v': 1, 'at': 0, 'revoked': [good.toJson(), forged.toJson()], 'retired': []};
     final m = market();
     await m.refresh(force: true);
-    expect(relay.paths, containsAll(['GET https://relay.test/market/revoked', 'GET https://satellite.im/market/revoked']));
+    expect(relay.paths, containsAll(['GET https://relay.test/market/revoked', 'GET https://deepspaceshipping.co/market/revoked']));
     expect([for (final r in installed.revocations) r.why], ['It copied texts it shouldn\'t have'], reason: 'only what a pinned key signed is kept');
     expect(installed.storeOf('bills')!.problem, 'revoked');
     expect(PluginRegistry.instance.plugins.any((p) => p.id == 'xbills'), isFalse, reason: 'withdrawn, it is off');

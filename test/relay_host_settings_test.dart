@@ -137,7 +137,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final words = textOf(tester, const ValueKey('host-words'));
-    for (final said in [hostSeesWords, hostRunsWords(phone: false), lanSeenWords, firewallWords('macos', 7787), 'satellite.im doesn\'t take links from relays hosted from an app yet']) {
+    for (final said in [hostSeesWords, hostRunsWords(phone: false), lanSeenWords, firewallWords('macos', 7787), 'deepspaceshipping.co doesn\'t take links from relays hosted from an app yet']) {
       expect(words, contains(said));
     }
     expect(host.on, isFalse, reason: 'nothing changes until the person says so');

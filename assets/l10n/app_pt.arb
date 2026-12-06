@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Nenhuma placa indicada ainda",
   "wce8efe97": "Nada enviado ultimamente",
-  "we0657394": "Não funciona neste dispositivo"
+  "we0657394": "Não funciona neste dispositivo",
+  "w1d0f433e": "Perguntando a cada servidor de retransmissão como está…",
+  "w2079bf29": "Retransmissão: {relay}",
+  "w40fbbac2": "Usando {relay}",
+  "w414a409b": "Eles passam mensagens entre si, então amigos em qualquer um deles chegam até você.",
+  "w6ab557eb": "Servidor de retransmissão do Uplink em {city}",
+  "w8c1d26f0": "Usando {city}",
+  "wa4995035": "Fora do ar",
+  "wb4c69303": "Eles passam mensagens entre si, então amigos em qualquer um deles chegam até você. Toque em um para usá-lo.",
+  "wb5827b49": "{up} de {all} ligações entre os servidores ativas",
+  "wf79070b7": "{ms} ms",
+  "wfd2ec4f4": "Servidores de retransmissão do Uplink"
 }

@@ -90,10 +90,11 @@ void main() {
     await tester.pump();
     expect(find.bySemanticsLabel('Online on Telegram'), findsNothing);
     // A third smaller than it was (Matt, 2026-12-04: "decrease the size by 33% and make sure they all sit at the bottom
-    // right"), then a sixth smaller again (Matt, 2026-12-05: "the indicators are still a little too big"): a quarter of
-    // the face, from 8 to 13, just in from the face's bottom end corner.
+    // right"): 0.58 of the face, 0.3 and a quarter having been too small (Matt, 2026-12-06: "make sure their size is
+    // relative to the avatar and scales on all", then "two times too small", "B: everywhere"), at every size with no
+    // least or most, just in from the face's bottom end corner.
     net.online.add('42');
-    for (final (face, dot) in [(20.0, 8.0), (44.0, 11.0), (80.0, 13.0)]) {
+    for (final (face, dot) in [(20.0, 11.6), (44.0, 25.52), (80.0, 46.4), (120.0, 69.6)]) {
       await pumpScreen(tester, sheet, Center(child: Avatar(people: const [Person(address: 'telegram:42', name: 'Jo Park')], size: face)), AppState());
       final f = tester.getRect(find.byType(Avatar)), d = tester.getRect(find.byType(PresenceDot));
       expect(d.width, moreOrLessEquals(dot), reason: 'a $face face');
@@ -104,7 +105,7 @@ void main() {
     // With a network's mark too: the mark behind the dot, a third of the dot showing past it toward the start, and slid
     // out beside it while the pointer is on the face (Matt: "stack the logo behind the indicator if it shows and slide
     // them out when hovering").
-    const face = 44.0, dot = 11.0;
+    const face = 44.0, dot = face * 0.58;
     await pumpScreen(tester, sheet, Center(child: Avatar(people: const [Person(address: 'telegram:42', name: 'Jo Park')], size: face, badge: const SizedBox.square(dimension: 16))), AppState());
     final mark = find.byKey(const ValueKey('face-network-mark'));
     double gap() => tester.getRect(find.byType(PresenceDot)).right - tester.getRect(mark).right;

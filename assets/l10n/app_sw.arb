@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Bado hakuna bodi iliyotajwa",
   "wce8efe97": "Hakuna kilichotumwa hivi karibuni",
-  "we0657394": "Haifanyi kazi kwenye kifaa hiki"
+  "we0657394": "Haifanyi kazi kwenye kifaa hiki",
+  "w1d0f433e": "Tunauliza kila seva ya kupitisha hali yake…",
+  "w2079bf29": "Seva ya kupitisha: {relay}",
+  "w40fbbac2": "Inatumia {relay}",
+  "w414a409b": "Hupitishiana ujumbe, kwa hivyo marafiki walio kwenye yoyote wanakufikia.",
+  "w6ab557eb": "Seva ya kupitisha ya Uplink huko {city}",
+  "w8c1d26f0": "Inatumia {city}",
+  "wa4995035": "Haifanyi kazi",
+  "wb4c69303": "Hupitishiana ujumbe, kwa hivyo marafiki walio kwenye yoyote wanakufikia. Bonyeza moja ili kuitumia.",
+  "wb5827b49": "Viungo {up} kati ya {all} kati ya seva vinafanya kazi",
+  "wf79070b7": "ms {ms}",
+  "wfd2ec4f4": "Seva za kupitisha za Uplink"
 }

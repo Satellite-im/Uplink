@@ -114,7 +114,7 @@ class DiscordServers extends ChangeNotifier {
   static final instance = DiscordServers._();
 
   /// Where the bot's service answers.
-  static const defaultBase = '$siteUrl/discord';
+  static const defaultBase = '$backendUrl/discord';
   String base = defaultBase;
 
   /// Stands in for the network (a test's server).

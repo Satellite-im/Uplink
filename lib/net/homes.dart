@@ -198,12 +198,14 @@ class Homes extends ChangeNotifier {
   /// (for a relay hosted from an app) its name.
   bool livesHere(HomeRecord rec) => namesHere(rec.h);
 
-  /// Whether this app uses Uplink's own relay, which is reached by more than one name and says none of its
-  /// own: any of those names is this relay (found in the review, 2026-11-23: a friend whose record named
-  /// ghost-sms.com was "on another relay" to one who dialled gogho.st).
+  /// Whether this app uses Uplink's own relay, which is reached by more than one name: any of those names is this relay
+  /// (found in the review, 2026-11-23: a friend whose record named ghost-sms.com was "on another relay" to one who
+  /// dialled gogho.st). Where it names itself, it is still so while that name is one of its own too (deepspaceshipping.co
+  /// since 2026-12-05, while records from before name satellite.im or gogho.st).
   bool get _ownRelayByAlias {
     final hub = _hub;
-    return hub != null && hub.relay?.url == null && isOwnRelay(hub.url);
+    final own = hub?.relay?.url;
+    return hub != null && isOwnRelay(hub.url) && (own == null || isOwnRelay(own));
   }
 
   /// Whether one of [addresses] (a home record's) is the relay this app uses.

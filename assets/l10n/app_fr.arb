@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Aucune carte indiquée pour l'instant",
   "wce8efe97": "Rien d'envoyé récemment",
-  "we0657394": "Ne fonctionne pas sur cet appareil"
+  "we0657394": "Ne fonctionne pas sur cet appareil",
+  "w1d0f433e": "Interrogation de chaque relais…",
+  "w2079bf29": "Relais : {relay}",
+  "w40fbbac2": "Utilise {relay}",
+  "w414a409b": "Ils se transmettent les messages, donc vos amis sur n'importe lequel vous joignent.",
+  "w6ab557eb": "Relais d'Uplink à {city}",
+  "w8c1d26f0": "Utilise {city}",
+  "wa4995035": "Hors service",
+  "wb4c69303": "Ils se transmettent les messages, donc vos amis sur n'importe lequel vous joignent. Touchez-en un pour l'utiliser.",
+  "wb5827b49": "{up} liaisons sur {all} actives entre les relais",
+  "wf79070b7": "{ms} ms",
+  "wfd2ec4f4": "Relais d'Uplink"
 }

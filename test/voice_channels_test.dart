@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/net/net.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/voice/channels.dart';
@@ -536,17 +537,18 @@ void main() {
     // What a computer takes from the answer: a hub's address it can dial, or ours.
     expect(Voice.hubFromPhone('wss://relay.example.com/hub'), 'wss://relay.example.com/hub');
     expect(Voice.hubFromPhone('relay.example.com'), 'wss://relay.example.com/hub');
-    expect(Voice.hubFromPhone('wss://satellite.im/hub'), isNull, reason: 'ours is the one used with nothing said');
+    expect(Voice.hubFromPhone(Net.defaultHub), isNull, reason: 'ours is the one used with nothing said');
+    expect(Voice.hubFromPhone('wss://satellite.im/hub'), isNull, reason: 'ours under its name before, from a phone from before');
     for (final not in [null, 7, '', 'not an address at all', 'ghost-relay://${'a' * 32}?n=${'b' * 64}', 'wss://${'x' * 400}.example.com/hub']) {
       expect(Voice.hubFromPhone(not), isNull, reason: '$not');
     }
     addTearDown(() => v.takePhoneHub(null));
-    expect(v.pairedHubUrl, 'wss://satellite.im/hub');
+    expect(v.pairedHubUrl, Net.defaultHub);
     v.takePhoneHub('wss://relay.example.com/hub');
     expect(v.pairedHubUrl, 'wss://relay.example.com/hub');
     // A phone from before, or back on Uplink's relay, says none: ours again.
     v.takePhoneHub(null);
-    expect(v.pairedHubUrl, 'wss://satellite.im/hub');
+    expect(v.pairedHubUrl, Net.defaultHub);
   });
 
   // Matt, 2026-11-24: "please see what you can do about the high CPU usage on the app". A paired computer asks for

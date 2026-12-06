@@ -2303,5 +2303,16 @@
   "w73894f81": "LoRa",
   "wc49e7555": "Henüz kart belirtilmedi",
   "wce8efe97": "Son zamanlarda bir şey gönderilmedi",
-  "we0657394": "Bu cihazda çalışmıyor"
+  "we0657394": "Bu cihazda çalışmıyor",
+  "w1d0f433e": "Her aktarma sunucusuna durumu soruluyor…",
+  "w2079bf29": "Aktarma: {relay}",
+  "w40fbbac2": "{relay} kullanılıyor",
+  "w414a409b": "Mesajları birbirlerine iletirler, böylece herhangi birindeki arkadaşların sana ulaşır.",
+  "w6ab557eb": "Uplink'in {city} aktarma sunucusu",
+  "w8c1d26f0": "{city} kullanılıyor",
+  "wa4995035": "Çalışmıyor",
+  "wb4c69303": "Mesajları birbirlerine iletirler, böylece herhangi birindeki arkadaşların sana ulaşır. Kullanmak için birine dokun.",
+  "wb5827b49": "Sunucular arasındaki {all} bağlantının {up} tanesi açık",
+  "wf79070b7": "{ms} ms",
+  "wfd2ec4f4": "Uplink'in aktarma sunucuları"
 }

@@ -331,6 +331,7 @@ for all of it.
 | `GHOST_FED_PLAIN` | `0` | `1` lets `ws://` (no TLS) be dialled: only between machines you run yourself |
 | `GHOST_FED_VIA` | none | For a relay with no address of its own: the public relay it dials and stays linked to |
 | `GHOST_FED_STANDING` | `off` | Which relays with no address may stay linked to this one, their people reached and their packets passed on under this relay's name: `open`, or relays' names, commas between. For relays hosted from the app |
+| `GHOST_FED_KEEP` | none | Relays this one stays linked to all the time: hosts or hubs' addresses, commas between. Each is dialled as the relay starts and whenever its link is down, never closed for being idle, and pinged; `GET /mesh` says, as JSON anyone may read, this relay's name and address and each kept relay's address, name, whether the link is up and the last ping in milliseconds |
 | `GHOST_HUB_NAMES` | none | The hosts the hub is reached at, commas between: with them it takes a sign-in bound to the host dialled ("Signing in", above) |
 
 What it adds to what a relay can see: which of its people talk to people on which other relay, and when. Never what.

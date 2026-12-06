@@ -212,9 +212,9 @@ void main() {
     expect(updates.phase, MacUpdatePhase.idle);
     expect(zipAsked, 0);
     expect(MacUpdates.fromEnvironment(const {'GHOST_DESK_UPDATES': 'off'}), isNull);
-    expect(MacUpdates.fromEnvironment(const {})!.feed, Uri.parse('https://satellite.im/mac.json'));
+    expect(MacUpdates.fromEnvironment(const {})!.feed, Uri.parse('https://deepspaceshipping.co/mac.json'));
     expect(MacUpdates.fromEnvironment(const {'GHOST_DESK_UPDATES': 'http://127.0.0.1:8123/mac.json'})!.feed, Uri.parse('http://127.0.0.1:8123/mac.json'));
-    expect(MacUpdates.fromEnvironment(const {'GHOST_DESK_UPDATES': 'nonsense'})!.feed, Uri.parse('https://satellite.im/mac.json'));
+    expect(MacUpdates.fromEnvironment(const {'GHOST_DESK_UPDATES': 'nonsense'})!.feed, Uri.parse('https://deepspaceshipping.co/mac.json'));
     expect(MacUpdates.fromEnvironment(const {})!.restartWhenReady, isFalse);
     expect(MacUpdates.fromEnvironment(const {'GHOST_DESK_UPDATE_RESTART': 'now'})!.restartWhenReady, isTrue);
   });
