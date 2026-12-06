@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Ce n'est pas le code d'un numéro de sécurité.",
   "wd23d8a68": "La caméra a été refusée. Comparez plutôt les chiffres, ou autorisez la caméra sur la page de l'app dans Android.",
   "w224f77df": "Marquer comme non vérifié",
-  "wf6e89d11": "Ils correspondent : marquer comme vérifié"
+  "wf6e89d11": "Ils correspondent : marquer comme vérifié",
+  "w5c908b12": "Comparer les nouvelles clés {n}",
+  "w82499f26": "{name} a recommencé avec de nouvelles clés. Les messages vont maintenant aux nouvelles. Comparez le numéro de sécurité pour être sûr que c'est {name}.",
+  "w9bb35f6d": "Les anciennes clés de {name} ont été déplacées deux fois",
+  "wd0d9f7ec": "Ils correspondent : ce sont celles de {name}",
+  "wd0f583c7": "Les anciennes clés de {name} ont été déplacées deux fois, vers deux nouvelles clés différentes. L'une d'elles n'est pas {name}. Vérifiez avec {name} en personne laquelle est la sienne. D'ici là, rien n'est envoyé à aucune.",
+  "wfbabdac2": "{name} est sur les clés que vous avez comparées. Les autres sont bloquées.",
+  "w13aedd1d": "Donner le rôle d'administrateur",
+  "w6a02eb17": "Reconnectez-vous sur cet appareil avec vos nouveaux mots de récupération.",
+  "w959c0f1f": "Votre compte est passé à de nouvelles clés",
+  "wcd90f399": "Il est passé depuis un autre appareil, {day}. Reconnectez-vous sur cet appareil avec vos nouveaux mots de récupération. D'ici là, il n'envoie ni ne reçoit rien.",
+  "we0b32981": "{name} a recommencé avec de nouvelles clés. Donner aux nouvelles clés son rôle d'administrateur ?",
+  "w9f7c92d3": "Réglages du relais",
+  "wf0ffec5d": "Réduire",
+  "w604e45af": "Agrandir",
+  "w0ff87f71": "Niveau inférieur",
+  "w2c54a718": "Utiliser le relais le plus rapide",
+  "w93f634f6": "Passe tout seul au relais d'Uplink le plus proche. En choisir un désactive cette option."
 }

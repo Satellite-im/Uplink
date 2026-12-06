@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Đây không phải mã của một mã an toàn.",
   "wd23d8a68": "Camera bị từ chối. Hãy so sánh các chữ số thay vào đó, hoặc cho phép camera trên trang của ứng dụng trong Android.",
   "w224f77df": "Đánh dấu chưa xác minh",
-  "wf6e89d11": "Trùng khớp: đánh dấu đã xác minh"
+  "wf6e89d11": "Trùng khớp: đánh dấu đã xác minh",
+  "w5c908b12": "So sánh khóa mới {n}",
+  "w82499f26": "{name} đã bắt đầu lại với khóa mới. Tin nhắn giờ gửi đến khóa mới. Hãy so sánh mã an toàn để chắc chắn đó là {name}.",
+  "w9bb35f6d": "Khóa cũ của {name} đã bị chuyển hai lần",
+  "wd0d9f7ec": "Trùng khớp: đây là của {name}",
+  "wd0f583c7": "Khóa cũ của {name} đã bị chuyển hai lần, sang hai khóa mới khác nhau. Một trong số đó không phải {name}. Hãy kiểm tra trực tiếp với {name} xem khóa nào là của họ. Cho đến lúc đó, không gửi gì đến khóa nào cả.",
+  "wfbabdac2": "{name} đang dùng khóa bạn đã so sánh. Các khóa khác đã bị chặn.",
+  "w13aedd1d": "Cấp vai trò quản trị viên",
+  "w6a02eb17": "Hãy đăng nhập lại trên thiết bị này bằng các từ khôi phục mới của bạn.",
+  "w959c0f1f": "Tài khoản của bạn đã chuyển sang khóa mới",
+  "wcd90f399": "Đã được chuyển từ một thiết bị khác, {day}. Hãy đăng nhập lại trên thiết bị này bằng các từ khôi phục mới của bạn. Cho đến lúc đó, thiết bị này không gửi hay nhận gì.",
+  "we0b32981": "{name} đã bắt đầu lại với khóa mới. Cấp vai trò quản trị viên cho khóa mới?",
+  "w9f7c92d3": "Cài đặt chuyển tiếp",
+  "wf0ffec5d": "Thu nhỏ",
+  "w604e45af": "Phóng to",
+  "w0ff87f71": "Khôi phục",
+  "w2c54a718": "Dùng máy chủ chuyển tiếp nhanh nhất",
+  "w93f634f6": "Tự chuyển sang máy chủ chuyển tiếp gần nhất của Uplink. Chọn một máy chủ sẽ tắt tùy chọn này."
 }

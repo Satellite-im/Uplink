@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Questo non è il codice di un numero di sicurezza.",
   "wd23d8a68": "La fotocamera è stata rifiutata. Confronta invece le cifre, oppure consenti la fotocamera nella pagina dell'app su Android.",
   "w224f77df": "Segna come non verificato",
-  "wf6e89d11": "Corrispondono: segna come verificato"
+  "wf6e89d11": "Corrispondono: segna come verificato",
+  "w5c908b12": "Confronta le nuove chiavi {n}",
+  "w82499f26": "{name} ha ricominciato con nuove chiavi. I messaggi ora vanno alle nuove. Confronta il numero di sicurezza per essere sicuro che sia {name}.",
+  "w9bb35f6d": "Le vecchie chiavi di {name} sono state spostate due volte",
+  "wd0d9f7ec": "Corrispondono: queste sono di {name}",
+  "wd0f583c7": "Le vecchie chiavi di {name} sono state spostate due volte, su due nuove chiavi diverse. Una di queste non è {name}. Verifica con {name} di persona quale sia la sua. Fino ad allora non viene inviato nulla a nessuna.",
+  "wfbabdac2": "{name} è sulle chiavi che hai confrontato. Le altre sono bloccate.",
+  "w13aedd1d": "Dai il ruolo di amministratore",
+  "w6a02eb17": "Accedi di nuovo su questo dispositivo con le tue nuove parole di recupero.",
+  "w959c0f1f": "Il tuo account è passato a nuove chiavi",
+  "wcd90f399": "È passato da un altro dispositivo, {day}. Accedi di nuovo su questo dispositivo con le tue nuove parole di recupero. Fino ad allora non invia né riceve nulla.",
+  "we0b32981": "{name} ha ricominciato con nuove chiavi. Dare alle nuove chiavi il suo ruolo di amministratore?",
+  "w9f7c92d3": "Impostazioni relay",
+  "wf0ffec5d": "Riduci a icona",
+  "w604e45af": "Ingrandisci",
+  "w0ff87f71": "Ripristina",
+  "w2c54a718": "Usa il relay più veloce",
+  "w93f634f6": "Passa da solo al relay di Uplink più vicino. Sceglierne uno lo disattiva."
 }

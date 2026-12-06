@@ -28,6 +28,8 @@ import 'common.dart';
 import 'added_relays_section.dart' show useAddedRelay;
 import 'relay_host_section.dart' show decideRelay;
 import 'relay_web.dart';
+import 'settings.dart' show SettingsSectionScreen;
+import 'shell.dart' show AppShell, AppShellState;
 
 /// How a ping reads: "42 ms", or a dash where the relay didn't answer.
 String pingWords(RelayStatus? s) => s == null ? '…' : (!s.up ? 'Down'.t : (s.ms == null ? '' : '{ms} ms'.tf({'ms': s.ms})));
@@ -53,6 +55,14 @@ Future<void> pickRelay(BuildContext context, OfficialRelay relay, {Net? net}) as
   final r = await n.useRelay(relay.home ? '' : relay.hub, decide: (url, check) => decideRelay(context, url, check));
   if (!context.mounted || r.declined) return;
   toast(context, r.problem ?? 'Using {relay}'.tf({'relay': officialRelayWords(relay)}), tone: r.problem == null ? GlacierToastTone.neutral : GlacierToastTone.danger);
+}
+
+/// Opens Settings › Routes › Relay server (Matt, 2026-12-06: "a button to open relay settings" in the pill's popunder):
+/// in the app's frame where there is one, over [context]'s pages where not.
+void openRelaySettings(BuildContext context) {
+  final shell = AppShell.maybeOf(context) ?? AppShellState.live;
+  if (shell != null && shell.mounted) return shell.settings('routes-relay');
+  if (context.mounted) push<void>(context, (_) => const SettingsSectionScreen('routes-relay'));
 }
 
 /// Where it is kept whether the pill is on the title strip (on unless the popunder's switch turned it off; Settings ›
@@ -86,6 +96,16 @@ class RelayPill extends StatefulWidget {
 class _RelayPillState extends State<RelayPill> {
   final _portal = OverlayPortalController(debugLabel: 'relay popunder');
   final _link = LayerLink();
+  // The card's own focus, asked for as it opens: on the Mac's title strip it is drawn in the window's overlay, above the
+  // navigator, whose page holds the focus, so autofocus alone would leave Escape with the page. Given back as it goes.
+  final _focus = FocusNode(debugLabel: 'relay popunder');
+  FocusNode? _before;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   OfficialRelays get _relays => widget.relays ?? OfficialRelays.instance;
   AddedRelays get _added => widget.added ?? AddedRelays.instance;
@@ -93,14 +113,22 @@ class _RelayPillState extends State<RelayPill> {
 
   void _toggle() {
     if (_portal.isShowing) {
-      setState(_portal.hide);
+      _hide();
     } else if (Overlay.maybeOf(context) != null) {
+      _before = FocusManager.instance.primaryFocus;
       setState(_portal.show);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _portal.isShowing) _focus.requestFocus();
+      });
     }
   }
 
   void _hide() {
-    if (mounted && _portal.isShowing) setState(_portal.hide);
+    if (!mounted || !_portal.isShowing) return;
+    setState(_portal.hide);
+    final before = _before;
+    _before = null;
+    if (_focus.hasFocus && before != null && before.context != null) before.requestFocus();
   }
 
   /// Off the title strip, said where it comes back.
@@ -161,6 +189,7 @@ class _RelayPillState extends State<RelayPill> {
                   child: CallbackShortcuts(
                     bindings: {const SingleActivator(LogicalKeyboardKey.escape): _hide},
                     child: Focus(
+                      focusNode: _focus,
                       autofocus: true,
                       child: RelayCard(
                         width: _cardWidth(context),
@@ -179,6 +208,11 @@ class _RelayPillState extends State<RelayPill> {
                           unawaited(useAddedRelay(c, url, net: _net));
                         },
                         onTurnOff: _turnOff,
+                        onSettings: () {
+                          _hide();
+                          final c = widget.under() ?? context;
+                          if (c.mounted) openRelaySettings(c);
+                        },
                       ),
                     ),
                   ),
@@ -224,7 +258,7 @@ class _RelayPillState extends State<RelayPill> {
 /// The popunder under the pill: Uplink's relays on the map of the world with their pings and links (lib/ui/relay_web.dart),
 /// each pressed to move to it; those added by hand under it; and a switch that takes the pill off the title strip.
 class RelayCard extends StatelessWidget {
-  const RelayCard({super.key, this.width = 600, required this.relays, this.added, this.net, required this.hubUrl, required this.onPick, this.onPickAdded, this.onTurnOff});
+  const RelayCard({super.key, this.width = 600, required this.relays, this.added, this.net, required this.hubUrl, required this.onPick, this.onPickAdded, this.onTurnOff, this.onSettings});
   final double width;
   final OfficialRelays relays;
   final AddedRelays? added;
@@ -235,6 +269,9 @@ class RelayCard extends StatelessWidget {
 
   /// Takes the pill off the title strip; no switch where null.
   final VoidCallback? onTurnOff;
+
+  /// Opens Settings › Routes › Relay server; no row where null.
+  final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -272,8 +309,26 @@ class RelayCard extends StatelessWidget {
             ),
             for (final url in added!.urls) _addedRow(context, url),
           ],
+          if (onTurnOff != null || onSettings != null) Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: Container(height: 1, color: t.color('app-rule'))),
+          if (onSettings != null)
+            GlacierPressable(
+              key: const ValueKey('relay-card-settings'),
+              semanticLabel: 'Relay settings'.t,
+              onPressed: onSettings,
+              builder: (context, press) => Container(
+                color: press.hovered || press.pressed ? t.color('app-paper-2') : null,
+                padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(2)),
+                child: ExcludeSemantics(
+                  child: Row(children: [
+                    AppIcon(Lucide.settings, size: 16, color: t.color('app-ink-2')),
+                    SizedBox(width: t.space(2)),
+                    Expanded(child: Text('Relay settings'.t, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink')))),
+                    AppIcon(Lucide.chevronRight, size: 15, color: t.color('app-ink-3')),
+                  ]),
+                ),
+              ),
+            ),
           if (onTurnOff != null) ...[
-            Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: Container(height: 1, color: t.color('app-rule'))),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: t.space(3)),
               child: Row(children: [

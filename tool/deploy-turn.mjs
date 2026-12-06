@@ -38,8 +38,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOMAIN = 'satellite.im';
 const MIN_PORT = 49160;
 const MAX_PORT = 49400;
-// The box's public address (149.248.47.151 on enp1s0f0, 2026-11-21): what coturn listens and relays on.
-const PUBLIC_IP = '149.248.47.151';
+// The relay server's public address: what coturn listens and relays on. 149.248.47.151 (the bare-metal box) until
+// 2026-12-06, then uplink-main, a Vultr cloud instance in Seattle.
+const PUBLIC_IP = '149.248.35.3';
 const args = process.argv.slice(2);
 const printOnly = args.includes('--print');
 // Says what is wrong and ends the script; and the value after --name on the command line, or null.

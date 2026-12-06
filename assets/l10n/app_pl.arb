@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "To nie jest kod numeru bezpieczeństwa.",
   "wd23d8a68": "Odmówiono dostępu do aparatu. Zamiast tego porównaj cyfry albo zezwól na aparat na stronie aplikacji w Androidzie.",
   "w224f77df": "Oznacz jako niezweryfikowany",
-  "wf6e89d11": "Zgadzają się: oznacz jako zweryfikowany"
+  "wf6e89d11": "Zgadzają się: oznacz jako zweryfikowany",
+  "w5c908b12": "Porównaj nowe klucze {n}",
+  "w82499f26": "{name} zaczyna od nowa z nowymi kluczami. Wiadomości trafiają teraz do nowych. Porównaj numer bezpieczeństwa, aby upewnić się, że to {name}.",
+  "w9bb35f6d": "Stare klucze {name} przeniesiono dwa razy",
+  "wd0d9f7ec": "Zgadzają się: to klucze {name}",
+  "wd0f583c7": "Stare klucze {name} przeniesiono dwa razy, do dwóch różnych nowych kluczy. Jeden z nich to nie {name}. Sprawdź osobiście z {name}, który jest jego. Do tego czasu nic nie jest wysyłane do żadnego z nich.",
+  "wfbabdac2": "{name} korzysta z kluczy, które porównano. Pozostałe są zablokowane.",
+  "w13aedd1d": "Nadaj rolę administratora",
+  "w6a02eb17": "Zaloguj się ponownie na tym urządzeniu nowymi słowami odzyskiwania.",
+  "w959c0f1f": "Twoje konto przeniesiono na nowe klucze",
+  "wcd90f399": "Przeniesiono je z innego urządzenia, {day}. Zaloguj się ponownie na tym urządzeniu nowymi słowami odzyskiwania. Do tego czasu nic nie wysyła ani nie odbiera.",
+  "we0b32981": "{name} zaczyna od nowa z nowymi kluczami. Nadać nowym kluczom rolę administratora?",
+  "w9f7c92d3": "Ustawienia przekaźnika",
+  "wf0ffec5d": "Minimalizuj",
+  "w604e45af": "Maksymalizuj",
+  "w0ff87f71": "Przywróć",
+  "w2c54a718": "Używaj najszybszego przekaźnika",
+  "w93f634f6": "Sam przechodzi na najbliższy przekaźnik Uplink. Wybranie jednego wyłącza tę opcję."
 }

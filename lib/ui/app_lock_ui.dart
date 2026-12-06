@@ -18,6 +18,7 @@ import '../sms.dart';
 import '../voice/channels.dart';
 import 'common.dart';
 import 'computers.dart' show PairButton;
+import '../desktop/ui/windows_caption.dart';
 import 'window_chrome.dart';
 import '../l10n/words.dart';
 
@@ -395,6 +396,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
             ),
           ),
           if (widget.dragStrip) const PositionedDirectional(start: 0, end: 0, top: 0, height: 40, child: WindowDragArea(child: SizedBox.expand())),
+          // On Windows the window's own buttons too, which the strip under the lock has (lib/desktop/ui/windows_caption.dart).
+          if (widget.dragStrip && MacChrome.stripEnabled && MacChrome.windowsButtons) ...[
+            PositionedDirectional(end: 0, top: 0, child: WindowsCaptionButtons(height: 40, ink: t.color('app-ink-2'))),
+            const Positioned(left: 0, right: 0, top: 0, child: WindowsTopEdge()),
+          ],
           PositionedDirectional(start: 0, end: 0, top: 0, child: _CallStrip(top: pad.top)),
         ]),
       ),

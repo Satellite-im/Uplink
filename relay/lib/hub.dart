@@ -155,7 +155,7 @@ class Hub {
   /// are never split between the two.
   void _roomHomeMoved() => checkRoomHome();
 
-  /// Closes every connection whose rooms are not where they are now (1012, 'rooms moved'), and says how many: run as the
+  /// Closes every connection whose rooms are not where they are now (4012, 'rooms moved'), and says how many: run as the
   /// link to the rooms' relay comes or goes, and every half minute besides ([start]), so a connection left in this
   /// relay's own rooms while the rooms' relay is linked is never left there (Matt, 2026-12-06: "messages are still
   /// getting lost on circles": a phone on New Jersey sat in New Jersey's own copy of a circle's chat for hours, its
@@ -166,7 +166,11 @@ class Hub {
     for (final e in _here.values.expand((d) => d).toList()) {
       if (e.atHome != away) {
         moved++;
-        e.ws.close(1012, 'rooms moved');
+        // 4012, of the codes left to applications: dart:io refuses 1012 as reserved, throwing before it closes
+        // anything, and the throw ended this loop too, so no connection was ever moved (0.13.25's relays).
+        try {
+          unawaited(e.ws.close(4012, 'rooms moved').catchError((_) {}));
+        } catch (_) {}
       }
     }
     return moved;

@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Das ist nicht der Code einer Sicherheitsnummer.",
   "wd23d8a68": "Die Kamera wurde verweigert. Vergleiche stattdessen die Ziffern oder erlaube die Kamera auf der Android-Seite der App.",
   "w224f77df": "Als nicht bestätigt markieren",
-  "wf6e89d11": "Sie stimmen überein: als bestätigt markieren"
+  "wf6e89d11": "Sie stimmen überein: als bestätigt markieren",
+  "w5c908b12": "Neue Schlüssel {n} vergleichen",
+  "w82499f26": "{name} hat mit neuen Schlüsseln neu angefangen. Nachrichten gehen jetzt an die neuen. Vergleiche die Sicherheitsnummer, um sicherzugehen, dass es {name} ist.",
+  "w9bb35f6d": "Die alten Schlüssel von {name} wurden zweimal umgezogen",
+  "wd0d9f7ec": "Sie stimmen überein: Das sind die von {name}",
+  "wd0f583c7": "Die alten Schlüssel von {name} wurden zweimal umgezogen, zu zwei verschiedenen neuen Schlüsseln. Einer davon ist nicht {name}. Kläre mit {name} persönlich, welcher es ist. Bis dahin wird an keinen etwas gesendet.",
+  "wfbabdac2": "{name} ist auf den Schlüsseln, die du verglichen hast. Die anderen sind blockiert.",
+  "w13aedd1d": "Admin-Rolle geben",
+  "w6a02eb17": "Melde dich auf diesem Gerät mit deinen neuen Wiederherstellungswörtern erneut an.",
+  "w959c0f1f": "Dein Konto ist zu neuen Schlüsseln umgezogen",
+  "wcd90f399": "Es ist von einem anderen Gerät umgezogen, {day}. Melde dich auf diesem Gerät mit deinen neuen Wiederherstellungswörtern erneut an. Bis dahin sendet und empfängt es nichts.",
+  "we0b32981": "{name} hat mit neuen Schlüsseln neu angefangen. Den neuen Schlüsseln die Admin-Rolle geben?",
+  "w9f7c92d3": "Relay-Einstellungen",
+  "wf0ffec5d": "Minimieren",
+  "w604e45af": "Maximieren",
+  "w0ff87f71": "Wiederherstellen",
+  "w2c54a718": "Schnellstes Relay verwenden",
+  "w93f634f6": "Wechselt von selbst zum nächstgelegenen Relay von Uplink. Wer eines auswählt, schaltet das aus."
 }

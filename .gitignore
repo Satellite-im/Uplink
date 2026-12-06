@@ -80,3 +80,5 @@ app.*.map.json
 
 # The phone the landing page's hero shows: a model that is not ours to pass on (tool/hero3d-model.py).
 /site/model/
+# The world's map tiles for the relay globe (tool/map-tiles.mjs), laid over the site from the private folder as the models are.
+/site/map/*.pmtiles

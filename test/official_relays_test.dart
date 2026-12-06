@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/looks.dart' show ghostAttrs;
+import 'package:ghost_messaging/main.dart' show ghostTypography;
 import 'package:ghost_messaging/net/net.dart';
 import 'package:ghost_messaging/net/official_relays.dart';
 import 'package:ghost_messaging/net/relay_choice.dart';
@@ -37,7 +39,7 @@ void main() {
     }
     expect(officialRelayAt('wss://fra.deepspaceshipping.co/hub')?.city, 'Frankfurt');
     expect(officialRelayAt('wss://relay.example.com/hub'), isNull);
-    expect(officialRelays.map((r) => r.host).toSet(), hasLength(9));
+    expect(officialRelays.map((r) => r.host).toSet(), hasLength(20));
     expect(relayInUseWords('wss://fra.deepspaceshipping.co/hub'), 'Uplink\'s relay in Frankfurt');
     expect(Net.isFormerDefaultHub('wss://satellite.im/hub'), isTrue, reason: 'kept as a choice from before the move, it is ours at its name now');
     expect(Net.isFormerDefaultHub('wss://fra.deepspaceshipping.co/hub'), isFalse, reason: 'another relay, chosen');
@@ -56,7 +58,7 @@ void main() {
     final relays = OfficialRelays(ask: ask);
     await relays.refresh();
     expect(relays.statusOf(officialRelays.first)!.ms, 20);
-    expect(relays.links, hasLength(36));
+    expect(relays.links, hasLength(190));
     expect(relays.links.where((l) => !l.up).map((l) => '${l.a}-${l.b}'), ['sao-syd']);
     final quiet = OfficialRelays(ask: (r) async => r.code == 'jnb' ? null : (ms: 50, mesh: null));
     await quiet.refresh();
@@ -91,7 +93,7 @@ void main() {
       expect(find.byKey(ValueKey('relay-web-${r.code}')), findsOneWidget, reason: r.code);
     }
     expect(find.text('Sydney'), findsOneWidget);
-    expect(find.text('260 ms'), findsOneWidget, reason: 'Sydney\'s, the ninth');
+    expect(find.text('${20 + 30 * officialRelays.indexWhere((r) => r.code == "syd")} ms'), findsOneWidget, reason: 'Sydney\'s, from its place in the list');
     // A press away from it puts it away; pressed again, it is back.
     await tester.tapAt(const Offset(4, 4));
     await tester.pump();
@@ -113,6 +115,68 @@ void main() {
     expect(find.byKey(const ValueKey('relay-card')), findsNothing);
   });
 
+  testWidgets('on the Mac\'s title strip, above the app\'s navigator, a press opens the map; its row opens relay settings', (tester) async {
+    // The window as lib/desktop/main.dart makes it on a Mac: the strip in a column above the app's navigator, so the
+    // navigator's overlay is under the pill, not over it (0.13.25: a press opened nothing in the real window, though
+    // the test above, with the pill inside a page, passed). The window's own overlay over both is what it opens in.
+    final h = await SpaceHarness.load(tester);
+    final relays = OfficialRelays(ask: ask);
+    await tester.runAsync(relays.refresh);
+    final nav = GlobalKey<NavigatorState>();
+    Widget window({required bool overlay}) {
+      final state = AppState()..setTheme('light');
+      return AppScope(
+        state: state,
+        child: WidgetsApp(
+          navigatorKey: nav,
+          color: const Color(0xFF4F5BD5),
+          pageRouteBuilder: <T>(RouteSettings s, WidgetBuilder b) => PageRouteBuilder<T>(settings: s, pageBuilder: (c, _, _) => b(c)),
+          builder: (context, child) {
+            final strip = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Align(alignment: Alignment.centerRight, child: RelayPill(under: () => nav.currentContext, relays: relays, app: state)),
+              Expanded(child: child!),
+            ]);
+            return GlacierTheme(
+              sheet: h.sheet,
+              attrs: ghostAttrs(state, 'desktop'),
+              typography: ghostTypography('noto'),
+              child: GlacierToastProvider(child: overlay ? Overlay.wrap(child: strip) : strip),
+            );
+          },
+          home: const SizedBox.expand(),
+        ),
+      );
+    }
+
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    // Without the window's overlay, as 0.13.25 shipped: nothing to open in.
+    await tester.pumpWidget(window(overlay: false));
+    await tester.tap(find.byKey(const ValueKey('relay-pill')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('relay-card')), findsNothing);
+    // With it, as the window is made now: the map, over the pages.
+    await tester.pumpWidget(window(overlay: true));
+    await tester.tap(find.byKey(const ValueKey('relay-pill')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('relay-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('relay-card-map')), findsOneWidget);
+    expect(find.byKey(const ValueKey('relay-card-settings')), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('relay-card'))).dy, greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('relay-pill'))).dy), reason: 'under the pill');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('relay-card')), findsNothing);
+
+    // The card's row: pressed, it says so and the card can go.
+    var opened = 0;
+    await h.shoot(tester, Align(alignment: Alignment.topCenter, child: RelayCard(relays: relays, hubUrl: Net.defaultHub, onPick: (_) {}, onSettings: () => opened++, onTurnOff: () {})), 'relay-card-settings', size: const Size(700, 640), dir: '../build/relays');
+    expect(find.text('Relay settings'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('relay-card-settings')));
+    await tester.pump();
+    expect(opened, 1);
+  });
+
   testWidgets('the web: every relay where it is, the links between them, the one in use said', (tester) async {
     final h = await SpaceHarness.load(tester);
     final relays = OfficialRelays(ask: ask);
@@ -122,7 +186,7 @@ void main() {
       for (final r in officialRelays) {
         expect(find.byKey(ValueKey('relay-web-${r.code}')), findsOneWidget, reason: r.code);
       }
-      expect(find.text('Using Seattle · 35 of 36 links between the relays up'), findsOneWidget);
+      expect(find.text('Using Seattle · 189 of 190 links between the relays up'), findsOneWidget);
       // Each relay's name inside the picture.
       final box = tester.getRect(find.byType(RelayWeb));
       for (final r in officialRelays) {

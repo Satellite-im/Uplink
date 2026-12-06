@@ -34,6 +34,7 @@ import 'p2p/p2p.dart';
 import 'p2p/p2p_carrier.dart' show P2pCarrier;
 import 'packet.dart';
 import 'official_relays.dart' show roomsKeptAt;
+import 'auto_relay.dart';
 import 'relay_choice.dart';
 import 'routes_kept.dart';
 import 'sms_carrier.dart';
@@ -609,6 +610,9 @@ class Net extends ChangeNotifier implements PeerBook {
   // Android a member of a group is among them under whatever address the group's admin wrote: a friend's number, or
   // "@friend". The first address that matched sent a friend's words to that member. Who an address is, is the record
   // for it to say (Friends.idOf, by the id its key makes), and the routes are asked by that id ([byId]).
+
+  /// Notes something done to the routes from outside (the fastest relay picked, lib/net/auto_relay.dart).
+  void noted(String words) => _note(words);
 
   /// Notes something the routes did, for Settings › Network; the newest thirty are kept.
   void _note(String words, {String? via}) {
@@ -1462,10 +1466,14 @@ class Net extends ChangeNotifier implements PeerBook {
     final url = tidyRelayAddress(typed);
     if (url == null) return (problem: 'That isn\'t a relay server\'s address. It looks like relay.example.com or wss://relay.example.com/hub.', declined: false);
     if (url.isEmpty || url == defaultHub || isFormerDefaultHub(url)) {
+      _choseRelay();
       if (!onDefaultHub) await setHub('');
       return (problem: null, declined: false);
     }
-    if (url == hubUrl) return (problem: null, declined: false);
+    if (url == hubUrl) {
+      _choseRelay();
+      return (problem: null, declined: false);
+    }
     if (askFirst != null && !await askFirst(url)) return (problem: null, declined: true);
     final check = await checkRelay(url, connect: connect, timeout: timeout);
     if (!check.ok) return (problem: check.problem, declined: false);
@@ -1478,9 +1486,14 @@ class Net extends ChangeNotifier implements PeerBook {
       return (problem: null, declined: true);
     }
     if (check.asksPass && (pass == null || pass.isEmpty) && !(_host?.isMine(url) ?? false)) return (problem: 'This relay asks for a pass phrase: whoever runs it can give it to you.', declined: false);
+    _choseRelay();
     await setHub(url, relay: check.relay, pass: pass);
     return (problem: null, declined: false);
   }
+
+  /// A relay chosen by hand: the app no longer picks the fastest itself (lib/net/auto_relay.dart) until Settings ›
+  /// Routes › Relay server says to again.
+  void _choseRelay() => _app?.set(AutoRelay.choice, 'off');
 
   /// Uses another relay server ([url] empty: ours again). The route is taken out and one for the new address put
   /// in its place: the rest of the app does not know. Settings › Routes goes through [useRelay], which checks first.

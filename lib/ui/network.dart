@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
@@ -32,6 +34,7 @@ import 'compose.dart';
 import 'relay_host_section.dart';
 import 'relay_pill.dart' show officialRelayWords, relayPillKey, relayPillShown;
 import 'relay_web.dart';
+import '../net/auto_relay.dart';
 import '../net/official_relays.dart';
 import '../platform_info.dart';
 import '../relay_host/words.dart' show hostLabel, hostStateWords, joinHostedWords;
@@ -727,6 +730,21 @@ List<Widget> routesRelayPage(BuildContext context, SettingsModel m) {
         description: const Tr('They pass messages to each other, so friends on any of them reach you. Press one to use it.'),
         children: [
           const SettingRowBox(key: ValueKey('relay-web'), child: RelayWeb()),
+          // The fastest relay picked by itself (lib/net/auto_relay.dart): on until someone chooses one.
+          SettingRow(
+            key: const ValueKey('relay-auto'),
+            icon: const AppIcon(Lucide.gauge, size: 18),
+            label: 'Use the fastest relay',
+            hint: const Tr('Moves to the nearest of Uplink\'s relays by itself. Choosing one turns this off.'),
+            control: GlacierSwitch(
+              checked: AutoRelay.onIn(m.app),
+              onCheckedChange: (v) {
+                m.app.set(AutoRelay.choice, v ? 'on' : 'off');
+                if (v) unawaited(AutoRelay.instance.look());
+              },
+              ariaLabel: 'Use the fastest relay',
+            ),
+          ),
           // The pill on the Mac's title strip, which its popunder can take off (lib/ui/relay_pill.dart).
           if (MacChrome.stripEnabled)
             SettingRow(
@@ -785,7 +803,8 @@ PaneSection relaySection(BuildContext context, Net net) {
           label: 'Friends on other relays can\'t reach you',
           hint: Text(net.homes!.problem!),
         ),
-      if (!net.onDefaultHub)
+      // Not on another of Uplink's own relays (the fastest, picked by itself or pressed on the map): only away from them.
+      if (officialRelayAt(net.hubUrl) == null)
         SettingRow(
           key: const ValueKey('relay-use-default'),
           icon: icon(Lucide.undo2),

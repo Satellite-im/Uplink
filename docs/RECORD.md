@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.26** (2026-12-06). Matt: "Ship the next update version once the windows session is done it's work".
+  Carries the Windows title strip (b5aaac93), the move to the fastest relay (General's e22df545), eleven more official relays (a6b70f5c, 6db09c38), the relay map from map tiles
+  (65f0ca91), the Mac title strip's relay map opening, with a Relay settings row (757a77c1), the read side of starting
+  over with new keys (ed6a4eb2; nothing makes a move yet) and relay a04e230, already deployed to all 16 relays and
+  the box, whose rooms check closed nothing (1012, which dart:io refuses) so circle messages split between relays.
 - **Uplink 0.13.25** (2026-12-06). Matt: "Release 0.13.25", then "Wait for the fix" for the lost circle messages.
   Carries the missed circle and space messages fetched once (General's b08cf6ac; its relay half ce103bf not deployed
   yet), safety numbers for friends by username (4c623cd1), post-quantum circle keys (556babfa), a circle's Files spaces
@@ -51,6 +56,22 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   each week in circles, on (707a0c89), with the site's row saying circles heal within about 2 weeks (2394612c); also the
   hover bar's half-second wait (ac0e596e), smaller status dots on your own face (55f49bb5) and quotes drawn unclipped
   (d51092c5).
+- **Starting over with new keys, the read side** (not yet released, 2026-12-06). Matt: "Start, safety numbers first"
+  (through Crypto Plugin), then the stages of docs/COMPROMISE_RECOVERY.md in order; this is stage 1, which every build
+  has before anyone can move, and nothing in it makes a move. A move statement (an old identity retired in favour of a
+  new one, signed by both: lib/net/move_statement.dart, test/vectors/move_v1.json) is checked and kept by
+  lib/net/moves.dart: the first seen for an old id wins, another new id for it makes it contested, a move is final, a
+  chain is followed up to 8. Friends: the record moves to the new id and key, history and username kept, vouches and
+  A2's devices for the old id dropped; a contested friend is sent nothing until this person compares a safety number
+  with each claimant and picks (the other blocked); lines in the conversation. Circles: an owner or admin device bans
+  the old id (a new epoch the old inbox doesn't get) and lets the new id in with its roles; a moved admin's role comes
+  back only when the owner presses; a circle's owner moves by a manifest field (`om`), taken first seen, the old
+  owner's manifests refused at any version, a competing one freezing the circle. The routes seal nothing to an id that
+  moved and drop what it sends; a device whose own identity moved sends nothing and says to sign in again. Moves come
+  from the relay (stage 2 says them), an envelope of kind `moved`, a home record's `m`, or a circle room's `was`.
+  The app also reads what stage 2's relay will say (relay branch `moves`, not deployed): a frozen username finds nobody,
+  and a device of an account that moved keeps everything though the account's list is gone. test/move_statement_test.dart,
+  friends_move_test.dart, circles_move_test.dart, own_move_test.dart; 11 phrases in all 28 languages.
 - **Safety numbers for friends by username** (not yet released, 2026-12-06). Matt: "Start, safety numbers first"
   (through Crypto Plugin; stage 0 of docs/COMPROMISE_RECOVERY.md). A friend's conversation settings have a Safety
   number row: sixty digits from both identity keys (each half 5,200 rounds of SHA-512, as Signal's; the halves in

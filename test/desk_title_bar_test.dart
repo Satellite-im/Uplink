@@ -3,8 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ghost_messaging/ui/window_chrome.dart' show MacChrome;
+import 'package:flutter/services.dart';
+import 'package:ghost_messaging/ui/window_chrome.dart' show MacChrome, WindowFrame;
 import 'package:ghost_messaging/desktop/ui/desk_title_bar.dart';
+import 'package:ghost_messaging/desktop/ui/windows_caption.dart';
 import 'package:ghost_messaging/ui/feedback_screen.dart';
 
 import 'support/space_call_harness.dart';
@@ -61,6 +63,59 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(FeedbackScreen), findsOneWidget, reason: 'opened on the app\'s navigator, under the strip');
     expect(tester.getRect(find.byType(FeedbackScreen)).top, greaterThanOrEqualTo(DeskTitleBar.height));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  // On Windows the strip is where Windows' title bar was (Matt, 2026-12-06: "Bring the titlebar Mac has over to the
+  // windows app ... ideally just shift windows buttons down over the titlebar"): the window's three buttons at its
+  // right end, full height, after the pills; Back at its start with no room left for the Mac's buttons; each button
+  // asks the window (windows/runner/title_strip.cpp); maximise turns to restore, and goes while the window can't be.
+  testWidgets('on Windows the strip ends with minimise, maximise and close, which ask the window', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    final nav = GlobalKey<NavigatorState>();
+    final was = MacChrome.windowsButtons;
+    MacChrome.windowsButtons = true;
+    addTearDown(() {
+      MacChrome.windowsButtons = was;
+      MacChrome.frame.value = const WindowFrame();
+    });
+    final asked = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_desktop/window'), (call) async {
+      asked.add(call.method);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_desktop/window'), null));
+    await h.shoot(
+      tester,
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        DeskTitleBar(navigator: nav),
+        Expanded(child: Navigator(key: nav, onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Center(child: Text('The app')))))
+      ]),
+      'desk-title-bar-windows',
+      size: const Size(1100, 700),
+    );
+    final close = tester.getRect(find.byKey(const ValueKey('win-close')));
+    final max = tester.getRect(find.byKey(const ValueKey('win-maximize')));
+    final min = tester.getRect(find.byKey(const ValueKey('win-minimize')));
+    expect(close.right, 1100, reason: 'at the very end, as Windows has it');
+    expect(close.top, 0);
+    expect(close.height, DeskTitleBar.height - 1, reason: 'the strip\'s full height, above its rule');
+    expect(max.right, close.left);
+    expect(min.right, max.left);
+    expect(tester.getRect(find.byKey(const ValueKey('share-feedback'))).right, lessThanOrEqualTo(min.left), reason: 'the pills before the buttons');
+    expect(tester.getRect(find.byKey(const ValueKey('desk-back'))).left, lessThan(MacChrome.lightsRoom), reason: 'no room kept for the Mac\'s buttons');
+
+    for (final key in ['win-minimize', 'win-maximize', 'win-close']) {
+      await tester.tap(find.byKey(ValueKey(key)));
+    }
+    expect(asked, containsAllInOrder(['minimize', 'zoom', 'close']));
+
+    MacChrome.frame.value = const WindowFrame(maximized: true);
+    await tester.pump();
+    expect(find.descendant(of: find.byKey(const ValueKey('win-maximize')), matching: find.text(WindowsCaptionButton.restoreGlyph)), findsOneWidget, reason: 'maximised, it restores');
+    MacChrome.frame.value = const WindowFrame(maximizable: false);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('win-maximize')), findsNothing, reason: 'none while the window can\'t be larger');
     await tester.pump(const Duration(seconds: 1));
   });
 }

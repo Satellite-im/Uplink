@@ -23,6 +23,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../net/crypto.dart';
+import '../net/move_statement.dart';
 import '../voice/voice.dart';
 import '../invites/link_relay.dart';
 import 'blend.dart';
@@ -807,6 +808,62 @@ class CircleManifest {
     return canSign(by);
   }
 
+  // --- the owner starting over (docs/COMPROMISE_RECOVERY.md, section 6, "A circle the person owns") -----------------
+  // The owner is the key in every link and every manifest is judged by it, so a thief holding the old key would stay
+  // the owner for ever. The new owner's manifests carry `om`: the move statement (lib/net/move_statement.dart) and the
+  // old owner's signature handing this circle to the new key, one hop, or a list oldest first where the owner moved
+  // more than once. A manifest naming a new owner is believed for a circle held under an older one only where its hops
+  // lead there from that older key ([ownerChainFrom]); Matt chose this field over making a new circle (2026-12-05).
+
+  /// The body's field for the owner's moves.
+  static const ownerMoveField = 'om';
+
+  /// The most hops an owner's moves are followed, as Moves.maxHops.
+  static const ownerMovesMost = 8;
+
+  /// What the old owner signs to hand the circle with [seed] (32 bytes in hex) to [newOwner] (33 bytes): the words
+  /// `ghost-circle-owner v1` and a newline, the seed's 32 bytes, then the new owner's key.
+  static Uint8List ownerMoveMessage(String seed, List<int> newOwner) => Uint8List.fromList([...utf8.encode('ghost-circle-owner v1\n'), ...NetCrypto.unhex(seed), ...newOwner]);
+
+  /// One hop of `om` as it is written: the move statement and the old owner's signature ([ownerMoveMessage]) in hex.
+  static Map<String, Object> ownerMoveHop(MoveStatement mv, List<int> sig) => {'mv': mv.toJson(), 's': NetCrypto.hex(sig)};
+
+  /// Whether the body says the owner moved (checked or not).
+  bool get hasOwnerMove => extra[ownerMoveField] is Map || extra[ownerMoveField] is List;
+
+  /// The owner's moves `om` says, oldest first, for the circle with [seed]: each a valid move statement ([now] its
+  /// clock), signed over by the key it moves from, each starting at the key the one before ended at, and the last
+  /// ending at this manifest's owner. Null where any of that isn't so, or there are none.
+  List<MoveStatement>? ownerMoves(String seed, {DateTime? now}) {
+    final om = extra[ownerMoveField];
+    final hops = om is Map ? [om] : (om is List ? om : null);
+    if (hops == null || hops.isEmpty || hops.length > ownerMovesMost) return null;
+    final out = <MoveStatement>[];
+    for (final h in hops) {
+      if (h is! Map || h['s'] is! String || (h['s'] as String).length > 200) return null;
+      final m = MoveStatement.check(h['mv'], now: now);
+      if (m == null || (out.isNotEmpty && out.last.newKeyHex != m.oldKeyHex)) return null;
+      try {
+        if (!NetCrypto.verifyOnce(m.ok, ownerMoveMessage(seed, m.nk), NetCrypto.unhex(h['s'] as String))) return null;
+      } catch (_) {
+        return null;
+      }
+      out.add(m);
+    }
+    return out.last.newKeyHex == owner ? out : null;
+  }
+
+  /// The owner's moves from [from] (an owner key this circle had, as a link from before names it) to this manifest's
+  /// owner: none where it is [from]'s already, null where `om` doesn't lead from [from] to here.
+  List<MoveStatement>? ownerChainFrom(String from, String seed, {DateTime? now}) {
+    if (from == owner) return const [];
+    if (from.isEmpty) return null;
+    final all = ownerMoves(seed, now: now);
+    if (all == null) return null;
+    final i = all.indexWhere((m) => m.oldKeyHex == from);
+    return i < 0 ? null : all.sublist(i);
+  }
+
   /// Whether this may take [current]'s place in a circle owned by [owner]: newer, to be believed, and, signed by an
   /// admin, naming the same admins (only the owner makes or unmakes them).
   ///
@@ -909,7 +966,16 @@ class Circle {
 
   /// This circle with [incoming] as its manifest, where it may follow the one held ([CircleManifest.follows]); null
   /// where it may not.
-  Circle? merged(CircleManifest incoming) => incoming.follows(manifest, owner) ? copyWith(manifest: incoming) : null;
+  ///
+  /// One naming another owner is taken where it is believed for that owner and its owner's moves lead there from this
+  /// circle's ([CircleManifest.ownerChainFrom]): the circle is then that owner's, judged by them from here on, so
+  /// nothing the old owner key signs is taken again, at any version. Which of two such claims is believed, and that
+  /// the first seen is kept, is lib/circles/circles.dart's.
+  Circle? merged(CircleManifest incoming) {
+    if (incoming.owner == owner || owner.isEmpty || incoming.owner.isEmpty) return incoming.follows(manifest, owner) ? copyWith(manifest: incoming) : null;
+    if (!incoming.trustedFor(incoming.owner) || incoming.version >= CircleManifest.versionCap || incoming.ownerChainFrom(owner, seed) == null) return null;
+    return Circle(seed: seed, owner: incoming.owner, manifest: incoming, mine: mine);
+  }
 
   /// A link to the circle, for anyone to open in the app (site/join explains it in a browser). The `c.` tells it from a
   /// space's link; the seed is after the #, which a browser never sends to any server. The owner's key follows the

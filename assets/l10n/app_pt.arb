@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Esse não é o código de um número de segurança.",
   "wd23d8a68": "A câmera foi recusada. Compare os dígitos em vez disso, ou permita a câmera na página do app no Android.",
   "w224f77df": "Marcar como não verificado",
-  "wf6e89d11": "Eles coincidem: marcar como verificado"
+  "wf6e89d11": "Eles coincidem: marcar como verificado",
+  "w5c908b12": "Comparar as novas chaves {n}",
+  "w82499f26": "{name} recomeçou com novas chaves. As mensagens agora vão para as novas. Compare o número de segurança para ter certeza de que é {name}.",
+  "w9bb35f6d": "As chaves antigas de {name} foram movidas duas vezes",
+  "wd0d9f7ec": "Eles coincidem: estas são as de {name}",
+  "wd0f583c7": "As chaves antigas de {name} foram movidas duas vezes, para duas novas chaves diferentes. Uma delas não é de {name}. Confira com {name} pessoalmente qual é a dela. Até lá, nada é enviado a nenhuma delas.",
+  "wfbabdac2": "{name} está nas chaves que você comparou. As outras foram bloqueadas.",
+  "w13aedd1d": "Dar o papel de administrador",
+  "w6a02eb17": "Entre de novo neste dispositivo com suas novas palavras de recuperação.",
+  "w959c0f1f": "Sua conta passou para novas chaves",
+  "wcd90f399": "Ela passou de outro dispositivo, {day}. Entre de novo neste dispositivo com suas novas palavras de recuperação. Até lá, ele não envia nem recebe nada.",
+  "we0b32981": "{name} recomeçou com novas chaves. Dar às novas chaves o papel de administrador?",
+  "w9f7c92d3": "Configurações de retransmissão",
+  "wf0ffec5d": "Minimizar",
+  "w604e45af": "Maximizar",
+  "w0ff87f71": "Restaurar",
+  "w2c54a718": "Usar o servidor de retransmissão mais rápido",
+  "w93f634f6": "Muda sozinho para o servidor de retransmissão do Uplink mais próximo. Escolher um desativa isto."
 }

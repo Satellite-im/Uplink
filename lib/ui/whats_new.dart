@@ -70,6 +70,12 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.26: the title strip on Windows, eleven more relays, the map from tiles, the Mac's relay map opening again.
+  (['title bar on windows'], Lucide.panelLeft),
+  (['fastest relay'], Lucide.gauge),
+  (['eleven more relays'], Lucide.network),
+  (['real map'], Lucide.mapPin),
+  (['relay map opens'], Lucide.mapPinned),
   // 0.13.25: missed circle messages fetched, safety numbers, post-quantum circles, sealed circle files, the relay map's
   // popunder, decorations kept, the date for older builds.
   (['missed messages fetched'], Lucide.refreshCw),

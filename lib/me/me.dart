@@ -19,6 +19,7 @@ import '../invites/text_invites.dart';
 import '../inbox/curl_sync.dart';
 import '../kept_lists.dart';
 import '../net/carrier.dart';
+import '../net/moves.dart';
 import '../net/crypto.dart';
 import '../net/hub_carrier.dart';
 import '../net/net.dart';
@@ -1181,6 +1182,16 @@ class Me extends ChangeNotifier {
   Future<({String id, String key})?> _lookUp(String want) async {
     final got = await _ask({'dir': 'whois', 'name': want}, 'whois', key: _lookingFor(want));
     if (got['name'] != want || got.containsKey('at')) throw MeError('The relay server can\'t be asked about @$want right now.');
+    // A name that came with a move to new keys, and one frozen while two new keys claim it (relay/lib/handles.dart,
+    // stage 2 of docs/COMPROMISE_RECOVERY.md): the moves are taken where they check (lib/net/moves.dart); a frozen name
+    // finds nobody until one claimant gives it up.
+    if (got['move'] != null) Moves.instance.take(got['move']);
+    if (got['moves'] is List) {
+      for (final m in got['moves'] as List) {
+        Moves.instance.take(m);
+      }
+    }
+    if (got['contested'] == true) return null;
     if (got['none'] == true || got['id'] is! String || got['key'] is! String) return null;
     return (id: got['id'] as String, key: got['key'] as String);
   }

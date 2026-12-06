@@ -16,6 +16,7 @@ import '../../ui/tor_chip.dart';
 import '../../platform_info.dart';
 import '../../ui/window_chrome.dart';
 import '../../ui/window_title.dart';
+import 'windows_caption.dart';
 
 /// The Mac window's title strip (Matt, 2026-11-19: "I want the top bar where we drag like the window titlebar to house
 /// these buttons we can roll a custom titlebar if we need to that's a bit thicker to fit the content"): across the
@@ -99,12 +100,12 @@ class DeskTitleBar extends StatelessWidget {
     final ground = dialup ? DialupColors.of(t).chrome : t.color('glacier-bg');
     MacChrome.sayStrip(height: height, dark: ground.computeLuminance() < 0.4);
     final room = t.space(1);
-    return WindowDragArea(
-      child: Container(
-        key: const ValueKey('desk-title-bar'),
-        height: height,
-        decoration: BoxDecoration(color: ground, border: Border(bottom: BorderSide(color: t.color('app-rule')))),
-        padding: EdgeInsetsDirectional.only(start: MacChrome.lightsRoom, end: t.space(2)),
+    // On Windows the window's own three buttons at the end, the full height of the strip, and outside the part that
+    // drags the window (lib/desktop/ui/windows_caption.dart); with them the strip starts with Back, a gap before it.
+    final buttons = MacChrome.windowsButtons;
+    final row = WindowDragArea(
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(start: buttons ? t.space(2) : MacChrome.stripStart, end: t.space(2)),
         child: Row(children: [
           _arrows(context),
           Expanded(
@@ -156,6 +157,23 @@ class DeskTitleBar extends StatelessWidget {
           ),
         ]),
       ),
+    );
+    return Container(
+      key: const ValueKey('desk-title-bar'),
+      height: height,
+      decoration: BoxDecoration(color: ground, border: Border(bottom: BorderSide(color: t.color('app-rule')))),
+      child: !buttons
+          ? row
+          : Stack(children: [
+              Positioned.fill(
+                child: Row(children: [
+                  Expanded(child: row),
+                  WindowsCaptionButtons(height: height - 1, ink: dialup ? DialupColors.of(t).onChrome : t.color('app-ink-2')),
+                ]),
+              ),
+              // The top edge resizes the window, over the buttons too, as Windows' title bar's did.
+              const Positioned(left: 0, right: 0, top: 0, child: WindowsTopEdge()),
+            ]),
     );
   }
 }

@@ -8,6 +8,11 @@
  *
  *   node tool/site-relay-map.mjs          writes the map into site/index.html, between its relay-map markers
  *   node tool/site-relay-map.mjs --print  prints the SVG and writes nothing
+ *
+ * Beside the drawn SVG it writes the tiled map's place (#rm-tiles) with the relays as data: site/map/relay-map.js
+ * draws them on a flat map of the world's own map tiles (Matt, 2026-12-06: "the map on the website is very low poly and
+ * looks terrible ... use something like mapbox tiles", choosing tiles served from our own box, then "I want them on a
+ * flat map, not a globe"), and the SVG is what a browser without WebGL or scripts still shows.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -29,9 +34,13 @@ function coasts(name) {
 
 const relays = [...relaysDart.matchAll(/OfficialRelay\('(\w+)', '([^']+)', lon: (-?[\d.]+), lat: (-?[\d.]+)\)/g)].map((m) => ({ code: m[1], city: m[2], lon: +m[3], lat: +m[4] }));
 if (relays.length < 2) throw new Error('no relays found in official_relays.dart');
-const frame = /const _world = MapFrame\(west: (-?[\d.]+), east: (-?[\d.]+), north: (-?[\d.]+), south: (-?[\d.]+)\)/.exec(webDart);
+const frame = /const _world = (?:MapFrame|WorldBox)\(west: (-?[\d.]+), east: (-?[\d.]+), north: (-?[\d.]+), south: (-?[\d.]+)\)/.exec(webDart);
 const [west, east, north, south] = frame.slice(1).map(Number);
-const below = new Set([.../const _nameBelow = \{([^}]*)\}/.exec(webDart)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]));
+/** One of relay_web.dart's sets of relay codes (`const _nameBelow = {'sao', …};`); empty where it has none. */
+const codes = (name) => new Set([...(new RegExp(`const ${name} = \\{([^}]*)\\}`).exec(webDart)?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1]));
+const below = codes('_nameBelow'), left = codes('_nameLeft'), right = codes('_nameRight');
+/** Where a relay's name goes beside its dot, as the app places it. */
+const side = (code) => (left.has(code) ? 'left' : right.has(code) ? 'right' : below.has(code) ? 'below' : 'above');
 
 // A unit of the drawing per tenth of a degree of longitude, so the map keeps the app's proportions.
 const W = Math.round((east - west) * 4);
@@ -64,15 +73,23 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const dots = relays
   .map((r, i) => {
     const [x, y] = at(r.lon, r.lat).map(n);
-    const ty = below.has(r.code) ? y + 30 : y - 18;
-    return `<g class="rm-relay" style="--i:${i}"><circle class="rm-halo" cx="${x}" cy="${y}" r="14"/><circle class="rm-dot" cx="${x}" cy="${y}" r="6.5"/><text x="${x}" y="${n(ty)}">${esc(r.city)}</text></g>`;
+    const place = side(r.code);
+    const [tx, ty, anchor] = place === 'left' ? [x - 14, y + 6, 'end'] : place === 'right' ? [x + 14, y + 6, 'start'] : place === 'below' ? [x, y + 30, 'middle'] : [x, y - 18, 'middle'];
+    return `<g class="rm-relay" style="--i:${i}"><circle class="rm-halo" cx="${x}" cy="${y}" r="14"/><circle class="rm-dot" cx="${x}" cy="${y}" r="6.5"/><text x="${n(tx)}" y="${n(ty)}"${anchor === 'middle' ? '' : ` style="text-anchor:${anchor}"`}>${esc(r.city)}</text></g>`;
   })
   .join('');
 
 const svg = `<svg class="rm-map" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="rm-title"><title id="rm-title">Uplink's ${relays.length} relays on a map of the world: ${relays.map((r) => r.city).join(', ')}, each linked to every other</title><path class="rm-land" d="${landPath}" fill-rule="evenodd"/><g class="rm-links">${links.join('')}</g>${dots}</svg>`;
 
+// The tiled map (site/map/relay-map.js) draws over the drawn one where the browser can: the relays it puts on the world,
+// from the same list, and the flat map stays for a browser without WebGL or scripts.
+const tiledRelays = relays.map((r) => ({ code: r.code, city: r.city, lon: r.lon, lat: r.lat, side: side(r.code) }));
+const attr = (s) => s.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+const tiled = `<div class="rm-tiles" id="rm-tiles" aria-hidden="true" data-relays='${attr(JSON.stringify(tiledRelays))}'></div>`;
+const out = svg + tiled;
+
 if (process.argv.includes('--print')) {
-  console.log(svg);
+  console.log(out);
 } else {
   const page = join(ROOT, 'site/index.html');
   const html = readFileSync(page, 'utf8');
@@ -81,6 +98,6 @@ if (process.argv.includes('--print')) {
   const a = html.indexOf(start);
   const b = html.indexOf(stop);
   if (a < 0 || b < a) throw new Error(`site/index.html has no ${start} … ${stop} markers`);
-  writeFileSync(page, html.slice(0, a + start.length) + svg + html.slice(b));
-  console.log(`ok the map of ${relays.length} relays and ${links.length} links is in site/index.html (${svg.length} bytes)`);
+  writeFileSync(page, html.slice(0, a + start.length) + out + html.slice(b));
+  console.log(`ok the map of ${relays.length} relays and ${links.length} links is in site/index.html (${out.length} bytes)`);
 }

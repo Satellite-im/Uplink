@@ -11,6 +11,7 @@
 #include "default_devices.h"
 #include "links.h"
 #include "splash.h"
+#include "title_strip.h"
 #include "music_sink.h"
 #include "spotify.h"
 
@@ -98,6 +99,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (result) {
       return *result;
     }
+  }
+
+  // The app's title strip where Windows' title bar was, while it is up (title_strip.cpp).
+  if (std::optional<LRESULT> strip = TitleStripMessage(hwnd, message, wparam, lparam)) {
+    return *strip;
   }
 
   switch (message) {

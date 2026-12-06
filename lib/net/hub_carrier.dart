@@ -8,6 +8,7 @@ import 'carrier.dart';
 import 'crypto.dart';
 import 'hub_link.dart';
 import 'hub_pass.dart';
+import 'moves.dart';
 import 'tunnel/tunnel.dart' show Tunnel;
 
 /// Who this install is to a hub: its name, its public key, and a way to sign with the private one, which stays
@@ -616,6 +617,15 @@ class HubCarrier implements Carrier, QuietSender {
           _lost(m['err'] is String ? m['err'] as String : 'This relay asks for a pass phrase.', again: kind == 'busy' ? busyFor : null);
           return;
         }
+        // This identity started over with new keys elsewhere (docs/COMPROMISE_RECOVERY.md, sections 4 and 7): the relay
+        // refuses it and says the move, which is taken where it checks (lib/net/moves.dart). Not tried again: every try
+        // would be refused the same; the account's page says what to do.
+        if (m['err'] == 'moved' && Moves.instance.take(m['move'], forOld: signer.id) != MoveTake.refused) {
+          problem = 'This account started over with new keys on another device.';
+          state.value = CarrierState.down;
+          _again?.cancel();
+          return;
+        }
         _lost('The relay server refused this app: ${m['err'] ?? 'no reason given'}');
         return;
       }
@@ -663,6 +673,14 @@ class HubCarrier implements Carrier, QuietSender {
       // Home records have a listener of their own; a relay from before answers them "no such thing", if at all.
       final dir = m['dir'], about = m['about'];
       (dir == 'home' || dir == 'home?' || (dir == 'err' && (about == 'home' || about == 'home?')) ? _homes : _handles).add(m);
+    } else if (m['moved'] is String && m.containsKey('move')) {
+      // Someone this device wrote to started over with new keys (docs/COMPROMISE_RECOVERY.md, section 4): the relay
+      // doesn't keep packets for the old id and says the move once a connection, which is taken where it checks.
+      final old = m['moved'] as String;
+      if (Moves.instance.take(m['move'], forOld: old) != MoveTake.refused) {
+        waitingFor.remove(old);
+        refusedWhy[old] = 'they started over with new keys';
+      }
     } else if (m.containsKey('ack')) {
       final to = _sentTo.remove(m['ack']);
       if (to != null) {
@@ -689,6 +707,9 @@ class HubCarrier implements Carrier, QuietSender {
         'refused' => 'their relay would not take it',
         'home' => 'your relay didn\'t know where you live yet; it has been told, and it goes again',
         'busy' => 'you have sent a lot to other relays just now; it goes again in a while',
+        // They started over with new keys (docs/COMPROMISE_RECOVERY.md, section 4): the relay keeps nothing for the old
+        // id, and says the move in a frame of its own.
+        'moved' || 'retired' => 'they started over with new keys',
         _ => 'the relay server would not take it',
       };
       if (to != null) {

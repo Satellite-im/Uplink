@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.26', '2026-12-06', [
+    'Title bar on Windows: the Windows app has the Mac\'s title strip, with back and forward, the relay and its ping, Tor, IP masking, Stardust and Share feedback, and its own minimise, maximise and close buttons.',
+    'Fastest relay: Uplink moves to the fastest of its relays by itself, unless you chose one or run your own.',
+    'Eleven more relays: Seoul, Singapore, Toronto, London, Amsterdam, Stockholm, Tel Aviv, Mexico City, Madrid, Paris and Santiago join Uplink\'s relays, twenty in all.',
+    'Real map: the map of Uplink\'s relays in Settings › Routes and in the title bar is drawn from real map tiles, flat, served from Uplink\'s own server.',
+    'Relay map opens: on a Mac, pressing the relay in the title bar opens its map again, now with a Relay settings row.',
+  ]),
   ReleaseNotes('0.13.25', '2026-12-06', [
     'Missed messages fetched: circle and space messages that never reached a device on another of Uplink\'s relays are fetched once after updating.',
     'Safety numbers: compare a sixty-digit safety number with any friend by username, in person or by scanning their code on Android, and mark them as verified.',

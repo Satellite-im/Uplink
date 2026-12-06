@@ -27,6 +27,8 @@ import '../net/crypto.dart';
 import '../net/fast_gcm.dart';
 import '../net/forward_secrecy.dart' show FsStore;
 import '../net/hub_carrier.dart';
+import '../net/move_statement.dart';
+import '../net/moves.dart';
 import '../net/net.dart';
 import '../net/packet.dart';
 import '../net/switchboard.dart';
@@ -118,6 +120,57 @@ String? capName(String? words) {
 
 /// The app's circles: those held, the invites waiting, each circle's room, and every change made to one (the top of
 /// this file says how they are kept, gossiped and shared). Listeners are told when any of it changes.
+/// A moved admin waiting for the owner's word (docs/COMPROMISE_RECOVERY.md, section 6, "A circle the person
+/// administers"): [old] was an admin of the circle with [seed] and started over as [now]; [roles] are the roles of
+/// theirs that change the circle, held back with the grant. Until the owner gives it ([Circles.giveAdminRole]), [now] is
+/// an ordinary member.
+@immutable
+class CircleAdminAsk {
+  const CircleAdminAsk({required this.seed, required this.old, required this.now, this.roles = const []});
+  final String seed, old, now;
+  final List<String> roles;
+
+  Map<String, Object> toJson() => {'s': seed, 'o': old, 'n': now, if (roles.isNotEmpty) 'r': roles};
+
+  static CircleAdminAsk? fromJson(Object? j) {
+    if (j is! Map || j['s'] is! String || j['o'] is! String || j['n'] is! String) return null;
+    return CircleAdminAsk(seed: j['s'] as String, old: j['o'] as String, now: j['n'] as String, roles: [for (final r in (j['r'] is List ? j['r'] as List : const [])) if (r is String) r]);
+  }
+
+  @override
+  bool operator ==(Object other) => other is CircleAdminAsk && other.seed == seed && other.old == old && other.now == now;
+  @override
+  int get hashCode => Object.hash(seed, old, now);
+}
+
+/// What this device has taken of a circle's owner starting over (CircleManifest.ownerMoves): the owner's moves it
+/// went by (the `om` hops, oldest first), other new owners claimed for a key in them, each with the manifest that
+/// claimed it where one came (null where only Moves heard of it), and owner keys this device's person turned down.
+class _OwnerMoves {
+  final List<Map<String, Object?>> hops = [];
+  final Map<String, Object?> others = {};
+  final Set<String> refused = {};
+
+  /// Each moved owner key to the one it went to, as the hops this device went by say.
+  Map<String, String> get path {
+    final far = DateTime.utc(9999);
+    return {for (final h in hops) if (MoveStatement.check(h['mv'], now: far) case final m?) m.oldKeyHex: m.newKeyHex};
+  }
+
+  Map<String, Object> toJson() => {'h': hops, if (others.isNotEmpty) 'x': others, if (refused.isNotEmpty) 'r': [...refused]};
+
+  static _OwnerMoves fromJson(Object? j) {
+    final o = _OwnerMoves();
+    if (j is! Map) return o;
+    for (final h in (j['h'] is List ? j['h'] as List : const [])) {
+      if (h is Map) o.hops.add(h.cast<String, Object?>());
+    }
+    if (j['x'] is Map) o.others.addAll((j['x'] as Map).map((k, v) => MapEntry('$k', v)));
+    o.refused.addAll((j['r'] is List ? j['r'] as List : const []).whereType<String>());
+    return o;
+  }
+}
+
 class Circles extends ChangeNotifier {
   Circles._();
   static final Circles instance = Circles._();
@@ -133,6 +186,7 @@ class Circles extends ChangeNotifier {
       c._app = app;
       c._load(app);
     }
+    c._listenMoves();
     return c;
   }
 
@@ -276,6 +330,8 @@ class Circles extends ChangeNotifier {
     } catch (_) {}
     // Who a message's writer is now, for an edit to be theirs from any of their devices (lib/voice/hangout.dart).
     HangoutRoom.sameAs = sameAs;
+    _listenMoves();
+    unawaited(foldMoves());
     Net.instance.listen(_received);
     Voice.instance.addListener(_follow);
     _changed(keep: false);
@@ -303,6 +359,13 @@ class Circles extends ChangeNotifier {
         _joins['${e.key}'] = {for (final p in ((e.value as Map?) ?? const {}).entries) '${p.key}': p.value is int ? p.value as int : 0};
       }
       _announce.addAll((jsonDecode(app.choice('circles_announce', '[]')) as List).whereType<String>());
+    } catch (_) {}
+    try {
+      _movesDone.addAll((jsonDecode(app.choice('circles_moves_done', '[]')) as List).whereType<String>());
+      adminAsks.value = [for (final j in jsonDecode(app.choice('circles_admin_asks', '[]')) as List) ?CircleAdminAsk.fromJson(j)];
+      for (final e in (jsonDecode(app.choice('circles_owner_moves', '{}')) as Map).entries) {
+        _ownerMoves['${e.key}'] = _OwnerMoves.fromJson(e.value);
+      }
     } catch (_) {}
     blends._load(app);
     try {
@@ -370,6 +433,9 @@ class Circles extends ChangeNotifier {
   /// A 'was' heard in [seed]'s circle: taken only for an id that means something there (seen in it, its owner or an
   /// admin), so nobody can fill this device with ids of keys made for the purpose; and at most [_wasKept] in all.
   void _heardWas(String seed, String old, String now) {
+    // An id that started over is no one now, whatever its old key signs (docs/COMPROMISE_RECOVERY.md, section 2: "A
+    // move is final"): a copy of it can't say it is someone else's here.
+    if (Moves.instance.retired(old)) return;
     final c = bySeed(seed);
     final known = (_seen[seed]?.containsKey(old) ?? false) || (c != null && (c.manifest.ownerId == old || c.manifest.granted(old)));
     if (!known || (_was.length >= _wasKept && !_was.containsKey(old))) return;
@@ -970,7 +1036,7 @@ class Circles extends ChangeNotifier {
     }
     final signed = await draft.signedBy(s.id, s.publicKey, s.sign);
     if (!signed.fitsAPacket) return false;
-    final next = have.merged(signed);
+    final next = _merge(have, signed);
     if (next == null) return false;
     _put(next);
     _rooms[next.seed]?.say(next.manifest);
@@ -999,6 +1065,300 @@ class Circles extends ChangeNotifier {
     return done;
   }
 
+  // --- starting over with new keys (docs/COMPROMISE_RECOVERY.md, section 6; stage 1, the read side) -----------------
+  // Someone who thinks a device of theirs was copied starts over under a new identity, and the old one signs that it
+  // moved (lib/net/move_statement.dart). Every device folds the old id into the new for names; an owner or admin device
+  // also bans the old id, whose inbox the copier holds, and lets the new one in as the same member. "The old key must
+  // lose its powers, not only share them."
+
+  /// The Moves this manager listens to (Moves.instance as it was when it started; a test makes its own).
+  Moves? _moves;
+
+  void _listenMoves() {
+    final m = Moves.instance;
+    if (identical(m, _moves)) return;
+    _moves?.removeListener(_movesChanged);
+    _moves = m..addListener(_movesChanged);
+  }
+
+  void _movesChanged() => unawaited(foldMoves());
+
+  /// Each circle and old id this device has finished with (`circles_moves_done`, `seed|old`): folded, and banned where
+  /// it was this device's to do, so a move is acted on once per circle however often Moves tells of a change.
+  final Set<String> _movesDone = {};
+
+  /// Moved admins waiting for their circle's owner to give the new keys the admin role (Matt chose asking over doing it
+  /// automatically, 2026-12-05). Kept (`circles_admin_asks`).
+  final ValueNotifier<List<CircleAdminAsk>> adminAsks = ValueNotifier(const []);
+
+  /// Those of [adminAsks] for [c] (by its seed), where this device is its owner.
+  List<CircleAdminAsk> adminAsksIn(Circle c) {
+    final have = bySeed(c.seed) ?? c;
+    if (signer?.id != have.manifest.ownerId) return const [];
+    return [for (final a in adminAsks.value) if (a.seed == c.seed) a];
+  }
+
+  /// The name [a]'s person goes by in its circle, '' where none was seen.
+  String adminAskName(CircleAdminAsk a) {
+    final c = bySeed(a.seed);
+    if (c == null) return '';
+    final seen = seenIn(c);
+    final n = seen[a.now] ?? '';
+    return n.isNotEmpty ? n : (seen[a.old] ?? '');
+  }
+
+  /// The owner gives [a]'s new keys the admin role, with any role of the old id's that changes the circle: signed by the
+  /// owner as every grant is. False where this device isn't the owner or the change couldn't be made.
+  Future<bool> giveAdminRole(CircleAdminAsk a) async {
+    final c = bySeed(a.seed);
+    if (c == null || signer?.id != c.manifest.ownerId) return false;
+    final m = c.manifest;
+    final roles = [for (final r in m.roles) if (a.roles.contains(r.id)) r.id];
+    // A role that changes the circle is given with the owner's grant (setRolesOf, then _grantsFor); with none, the grant
+    // alone, as an admin made by hand.
+    final ok = roles.isEmpty ? await grantAdmin(c, a.now) : await setRolesOf(c, a.now, {...m.roleAssignments[a.now] ?? const <String>[], ...roles}.toList());
+    if (ok && !(bySeed(a.seed)?.manifest.granted(a.now) ?? false)) await grantAdmin(bySeed(a.seed)!, a.now);
+    if (ok) _setAdminAsks([for (final x in adminAsks.value) if (x != a) x]);
+    return ok;
+  }
+
+  /// The owner says no to [a] (or will do it by hand): the new keys stay an ordinary member, and the prompt goes.
+  void dismissAdminAsk(CircleAdminAsk a) => _setAdminAsks([for (final x in adminAsks.value) if (x != a) x]);
+
+  void _setAdminAsks(List<CircleAdminAsk> next) {
+    adminAsks.value = next;
+    _app?.set('circles_admin_asks', jsonEncode([for (final a in next) a.toJson()]));
+    notifyListeners();
+  }
+
+  /// Every id [c] knows: seen in it, said they came, its owner, its admins, anyone given a role.
+  Set<String> _knownIn(Circle c) {
+    final m = c.manifest;
+    return {
+      ...?_seen[c.seed]?.keys,
+      ...?_joins[c.seed]?.keys,
+      ...?_lastJoin[c.seed]?.keys,
+      for (final id in m.adminGrants.keys) if (m.granted(id)) id,
+      ...m.roleAssignments.keys,
+      if (m.ownerId.isNotEmpty) m.ownerId,
+    };
+  }
+
+  /// A 'was' heard in [seed]'s circle carrying the whole move statement [m], said by its new identity: taken (Moves),
+  /// where the old id means something there, as a bare 'was' is ([_heardWas]). What follows is [foldMoves]'s.
+  void _heardMove(String seed, MoveStatement m) {
+    final c = bySeed(seed);
+    if (c == null || !_knownIn(c).contains(m.o)) return;
+    _listenMoves();
+    Moves.instance.take(m);
+  }
+
+  Future<int> _folding = Future.value(0);
+
+  /// Acts on every move heard (Moves.instance) for an id known in a circle here, whose move isn't contested, once per
+  /// circle and old id: the old id folded into the new for names ([sameAs]) and its seen entry copied to the new id (so
+  /// the new id's inbox may be handed keys, [mayHaveKey]); then, on a device that is the circle's owner or an admin and
+  /// may remove the old id, its roles carried to the new id and the old id banned ([removeMember], a new key boxed to
+  /// every inbox but the old id's). A moved admin's grant is asked of the owner ([adminAsks]), never given here. A
+  /// contested old id is left alone: nothing is taken from either claimant. How many were finished.
+  Future<int> foldMoves() => _folding = _folding.then((_) => _foldMoves()).catchError((_) => 0);
+
+  Future<int> _foldMoves() async {
+    final moves = Moves.instance;
+    final found = <({String seed, String old, String now})>[];
+    for (final c in [...all]) {
+      for (final old in _knownIn(c)) {
+        if (!moves.retired(old) || moves.contested(old) || _movesDone.contains('${c.seed}|$old')) continue;
+        final now = moves.current(old);
+        if (now == null || now == old) continue;
+        found.add((seed: c.seed, old: old, now: now));
+      }
+    }
+    if (found.isEmpty) return 0;
+    // The new id seen wherever the old one was known, with its name, before the old id's rows are folded away.
+    for (final f in found) {
+      final people = _seen.putIfAbsent(f.seed, () => {});
+      final name = people[f.old] ?? '';
+      if ((people[f.now] ?? '').isEmpty) people[f.now] = name;
+    }
+    _app?.keep('circles_seen', jsonEncode(_seen));
+    for (final f in found) {
+      _takeWas(f.old, f.now);
+    }
+    var done = 0;
+    for (final f in found) {
+      if (!await _carryMove(f.seed, f.old, f.now)) continue;
+      _movesDone.add('${f.seed}|${f.old}');
+      done++;
+    }
+    if (done > 0) _app?.set('circles_moves_done', jsonEncode([..._movesDone]));
+    notifyListeners();
+    return done;
+  }
+
+  /// What this device does in [seed]'s circle for [old], who started over as [now]; true once there is nothing more
+  /// for it to do there, false to look again on the next change (the move of the circle's owner itself, which is the
+  /// manifest's to say, `om`; or a change that couldn't be made).
+  Future<bool> _carryMove(String seed, String old, String now) async {
+    final c = bySeed(seed);
+    if (c == null) return true;
+    final m = c.manifest;
+    final s = signer;
+    // The owner's own key: the circle moves only by the new owner's manifest ([_merge]). Looked at again once it has,
+    // when the old key is a member here like any other.
+    if (old == m.ownerId) return false;
+    // Not this device's to do (a member, or an admin facing another admin, whom only the owner removes).
+    if (s == null || !m.isSigned || !m.mayRemove(s.id, old)) return true;
+    final wasAdmin = m.granted(old);
+    final theirs = m.rolesOf(old);
+    // Roles that change the circle come with the owner's grant, so are held back with it; the rest are carried.
+    final held = [for (final r in theirs) if (r.signs) r.id];
+    final carried = [for (final r in theirs) if (!r.signs && can(c, CirclePerm.roles) && mayManageRole(c, r.id)) r.id];
+    if (carried.isNotEmpty && (m.roleAssignments[now] ?? const []).isEmpty) {
+      await _publish(c, (x) => x.next(extra: x.withRoles(assignments: {for (final e in x.roleAssignments.entries) if (e.key != old) e.key: e.value, now: carried})));
+    }
+    final have = bySeed(seed) ?? c;
+    if (!have.manifest.removed.contains(old) && !await removeMember(have, old)) return false;
+    if ((wasAdmin || held.isNotEmpty) && s.id == m.ownerId && !(bySeed(seed)?.manifest.granted(now) ?? false)) {
+      final ask = CircleAdminAsk(seed: seed, old: old, now: now, roles: held);
+      if (!adminAsks.value.contains(ask)) _setAdminAsks([...adminAsks.value, ask]);
+    }
+    return true;
+  }
+
+  // The owner starting over: a manifest naming a new owner, with the old owner's moves to it (CircleManifest.ownerMoves,
+  // `om`). The first valid one seen for a circle is kept; from then on the circle is judged by the new owner (Circle.merged)
+  // and nothing the old key signs is taken, at any version. A different one for the same old owner makes the circle
+  // contested: it takes no manifest change from anyone until this device's person picks ([chooseOwner]).
+
+  /// Each circle's owner moves taken here, by seed (`circles_owner_moves`).
+  final Map<String, _OwnerMoves> _ownerMoves = {};
+
+  /// Whether [seed]'s circle has two new owners claimed and this device's person hasn't picked one: it takes no
+  /// manifest change meanwhile.
+  bool ownerContested(String seed) => _ownerMoves[seed]?.others.isNotEmpty ?? false;
+
+  /// The owner keys claiming [seed]'s circle while it is contested: the one it went by first, then the others.
+  List<String> ownerClaims(String seed) {
+    final o = _ownerMoves[seed];
+    if (o == null || o.others.isEmpty) return const [];
+    return [?bySeed(seed)?.owner, ...o.others.keys];
+  }
+
+  /// This device's person, having compared a safety number with the circle's owner, says [ownerKey] is the owner who
+  /// really started over: the circle goes by that owner from now on (by the manifest that claimed it, where it wasn't
+  /// the one held), and the other claims are turned down. False where no manifest of [ownerKey]'s was heard.
+  bool chooseOwner(String seed, String ownerKey) {
+    final o = _ownerMoves[seed];
+    final c = bySeed(seed);
+    if (o == null || c == null || !ownerContested(seed)) return false;
+    if (ownerKey != c.owner) {
+      final m = CircleManifest.fromJson(o.others[ownerKey]);
+      if (m == null || m.owner != ownerKey || !m.trustedFor(ownerKey)) return false;
+      final hops = m.ownerMoves(seed, now: DateTime.utc(9999));
+      if (hops == null) return false;
+      o.refused.add(c.owner);
+      o.hops
+        ..clear()
+        ..addAll(_hopsOf(m));
+      _choose(hops);
+      o.refused.addAll(o.others.keys.where((k) => k != ownerKey));
+      o.others.clear();
+      _keepOwnerMoves();
+      final next = Circle(seed: seed, owner: ownerKey, manifest: m, mine: c.mine);
+      _put(next);
+      _toPhone(next);
+      unawaited(foldMoves());
+      return true;
+    }
+    _choose(_ownerMoves[seed]!.hops.map((h) => MoveStatement.check(h['mv'], now: DateTime.utc(9999))).nonNulls);
+    o.refused.addAll(o.others.keys);
+    o.others.clear();
+    _keepOwnerMoves();
+    _changed();
+    return true;
+  }
+
+  /// Tells Moves which new id each of [hops]' old ids went to, where it had them contested.
+  void _choose(Iterable<MoveStatement> hops) {
+    for (final h in hops) {
+      if (!Moves.instance.contested(h.o)) continue;
+      try {
+        Moves.instance.choose(h.o, h.n);
+      } catch (_) {}
+    }
+  }
+
+  /// [m]'s `om` hops as written, oldest first.
+  static List<Map<String, Object?>> _hopsOf(CircleManifest m) {
+    final om = m.extra[CircleManifest.ownerMoveField];
+    final list = om is Map ? [om] : (om is List ? om : const []);
+    return [for (final h in list) if (h is Map) h.cast<String, Object?>()];
+  }
+
+  void _keepOwnerMoves() => _app?.set('circles_owner_moves', jsonEncode({for (final e in _ownerMoves.entries) e.key: e.value.toJson()}));
+
+  /// [have] with [m] as its manifest where it may be taken: newer and believed (Circle.merged), not while the circle's
+  /// owner is contested, and, naming a new owner, the first such seen ([_tookOwner]); one naming yet another new owner
+  /// for a key this device has seen move is a competing claim ([_claimSeen]). Every manifest taken into a held circle
+  /// comes through here.
+  Circle? _merge(Circle have, CircleManifest m) {
+    final seed = have.seed;
+    if (m.owner != have.owner && m.hasOwnerMove) {
+      if (_ownerMoves[seed]?.refused.contains(m.owner) ?? false) return null;
+      if (!ownerContested(seed)) {
+        final next = have.merged(m);
+        if (next != null) return _tookOwner(have, next);
+      }
+      _claimSeen(have, m);
+      return null;
+    }
+    if (ownerContested(seed)) return null;
+    return have.merged(m);
+  }
+
+  /// [next], the circle under a new owner whose moves lead from [have]'s: the hops kept, each move taken (Moves), and
+  /// the circle frozen where Moves had heard another new id for one of those old ids first. Gives back [next].
+  Circle _tookOwner(Circle have, Circle next) {
+    final o = _ownerMoves.putIfAbsent(have.seed, _OwnerMoves.new);
+    final had = o.path;
+    for (final h in _hopsOf(next.manifest)) {
+      final m = MoveStatement.check(h['mv'], now: DateTime.utc(9999));
+      if (m != null && !had.containsKey(m.oldKeyHex)) o.hops.add(h);
+    }
+    _listenMoves();
+    for (final m in next.manifest.ownerChainFrom(have.owner, have.seed, now: DateTime.utc(9999)) ?? const <MoveStatement>[]) {
+      if (Moves.instance.take(m) != MoveTake.contested) continue;
+      // Heard of with another new id first (from the relay, a friend): nothing switches silently.
+      for (final other in Moves.instance.claims(m.o)) {
+        if (other.n != m.n) o.others.putIfAbsent(other.newKeyHex, () => null);
+      }
+    }
+    _keepOwnerMoves();
+    unawaited(foldMoves());
+    return next;
+  }
+
+  /// [m] names an owner this circle didn't go to, by moves from a key it has seen move elsewhere: a competing claim,
+  /// kept (the newest manifest of each claimant), which freezes the circle until its person picks ([chooseOwner]).
+  void _claimSeen(Circle have, CircleManifest m) {
+    final o = _ownerMoves[have.seed];
+    if (o == null || m.owner == have.owner || !m.trustedFor(m.owner)) return;
+    final hops = m.ownerMoves(have.seed);
+    if (hops == null) return;
+    final path = o.path;
+    if (!hops.any((h) => path.containsKey(h.oldKeyHex) && path[h.oldKeyHex] != h.newKeyHex)) return;
+    final had = CircleManifest.fromJson(o.others[m.owner]);
+    if (had != null && had.isSigned && !m.follows(had, m.owner)) return;
+    o.others[m.owner] = m.toJson();
+    _listenMoves();
+    for (final h in hops) {
+      Moves.instance.take(h);
+    }
+    _keepOwnerMoves();
+    notifyListeners();
+  }
+
   // --- joining and leaving ------------------------------------------------------------------------------------------
 
   /// Comes into [c]: kept, its room joined (where its manifest comes from, if this one is only what a link said), and
@@ -1009,7 +1369,7 @@ class Circles extends ChangeNotifier {
     if (invites.any((i) => i.seed == c.seed)) _setInvites([for (final i in invites) if (i.seed != c.seed) i]);
     final have = bySeed(c.seed);
     if (have != null) {
-      final next = have.merged(c.manifest);
+      final next = _merge(have, c.manifest);
       if (next != null) _put(next);
       return bySeed(c.seed)!;
     }
@@ -1250,6 +1610,8 @@ class Circles extends ChangeNotifier {
     final c = bySeed(seed);
     if (c == null) return false;
     final m = c.manifest;
+    // An id that started over is never handed a key again: whoever copied its device holds its inbox (section 6).
+    if (Moves.instance.retired(id)) return false;
     final who = sameAs(id);
     if (m.removed.contains(id) || m.removed.contains(who)) return false;
     final seen = id == signer?.id || m.canSign(id) || m.canSign(who) || [id, who].any((x) => (_seen[seed]?.containsKey(x) ?? false) || (_joins[seed]?.containsKey(x) ?? false) || (_lastJoin[seed]?.containsKey(x) ?? false));
@@ -1413,7 +1775,7 @@ class Circles extends ChangeNotifier {
       all = [...all, c.copyWith(mine: true)];
       _changed();
     } else {
-      final next = have.merged(c.manifest);
+      final next = _merge(have, c.manifest);
       if (next != null) _put(next);
     }
     return {'ok': true};
@@ -1454,7 +1816,7 @@ class Circles extends ChangeNotifier {
         all = [...all, c];
         changed = true;
       } else {
-        final next = have.merged(c.manifest);
+        final next = _merge(have, c.manifest);
         if (next != null) {
           all = [for (final x in all) x.seed == c.seed ? next : x];
           _rooms[c.seed]?.circle = next;
@@ -1488,7 +1850,7 @@ class Circles extends ChangeNotifier {
         taken++;
         changed = true;
       } else {
-        final next = have.merged(c.manifest);
+        final next = _merge(have, c.manifest);
         if (next != null) {
           all = [for (final x in all) x.seed == c.seed ? next : x];
           _rooms[c.seed]?.circle = next;
@@ -1537,6 +1899,7 @@ class Circles extends ChangeNotifier {
         route: route,
         onManifest: _heard,
         onWas: (old, now) => _heardWas(c.seed, old, now),
+        onMove: (m) => _heardMove(c.seed, m),
         onJoined: (from, name, at) => _heardJoined(c.seed, from, name, at),
         keys: keys,
         signerOf: () => signer,
@@ -1634,7 +1997,7 @@ class Circles extends ChangeNotifier {
   /// A newer manifest heard in a circle's room.
   void _heard(Circle c, CircleManifest m) {
     final have = bySeed(c.seed);
-    final next = have?.merged(m);
+    final next = have == null ? null : _merge(have, m);
     if (next == null) return;
     _put(next);
     _toPhone(next);
@@ -1659,6 +2022,9 @@ class Circles extends ChangeNotifier {
     _lastJoin.clear();
     _announce.clear();
     _notes.clear();
+    _movesDone.clear();
+    _ownerMoves.clear();
+    adminAsks.value = const [];
     blends._clear();
     Voice.instance.setCircled(const []);
     notifyListeners();
@@ -1680,7 +2046,7 @@ class Circles extends ChangeNotifier {
 ///   one that has it as `sync?` is. These four are sealed with the seed's key, since they are what a device without the
 ///   newest key must read; everything else is sealed with the newest key held ([CircleKeys.seal]).
 class CircleRoom {
-  CircleRoom({required this.circle, required this.route, required this.onManifest, this.onWas, this.onJoined, this.keys, this.signerOf, this.mayHaveKey, this.onOut, this.onSplit, this.epochsAfter});
+  CircleRoom({required this.circle, required this.route, required this.onManifest, this.onWas, this.onMove, this.onJoined, this.keys, this.signerOf, this.mayHaveKey, this.onOut, this.onSplit, this.epochsAfter});
 
   /// For an id: only keys whose header was made after this (ms) may be handed to them (someone kicked who came back:
   /// when they came); 0 for any.
@@ -1743,6 +2109,9 @@ class CircleRoom {
 
   /// Told an id that was someone else's before they spoke as their identity, and theirs now (`was`).
   final void Function(String old, String now)? onWas;
+
+  /// Told a whole move statement said with a `was` by the identity it moved to (docs/COMPROMISE_RECOVERY.md, section 6).
+  final void Function(MoveStatement move)? onMove;
 
   /// Told someone said they joined the circle: their id (stamped by the relay), the name they gave, and when (ms).
   final void Function(String from, String name, int at)? onJoined;
@@ -1903,7 +2272,9 @@ class CircleRoom {
   void say(CircleManifest m) => _sayPlain({'t': 'circle', 'm': m.toJson()}, keep: true);
 
   /// Asks for a newer manifest, saying which of the circle's key epochs this device holds (`ke`, GMFB-26).
-  void _ask() => _sayPlain({'t': 'sync?', 'v': circle.manifest.version, 'gv': circle.manifest.grantsVersion, if (keys != null) 'ke': keys!.current(circle.seed)?.epoch ?? 0});
+  /// With the owner key it goes by (`o`), so a device holding the manifest of an owner who started over answers one
+  /// still under the old owner, however high the old owner numbered theirs.
+  void _ask() => _sayPlain({'t': 'sync?', 'v': circle.manifest.version, 'gv': circle.manifest.grantsVersion, 'o': circle.owner, if (keys != null) 'ke': keys!.current(circle.seed)?.epoch ?? 0});
 
   /// Whether this device's manifest is newer than one at [gv] and [v], as CircleManifest.follows orders them: the admin
   /// list's generation first (a new admin list numbers its versions again from 1), then the version.
@@ -1918,6 +2289,11 @@ class CircleRoom {
   /// Says that [oldKey]'s id is this device's identity's now, with [sig] by [oldKey] ([wasMessage]): kept by the hub,
   /// so whoever comes in later folds the two together too.
   void sayWas(Uint8List oldKey, Uint8List sig) => _say({'t': 'was', 'k': NetCrypto.hex(oldKey), 'sig': NetCrypto.hex(sig)}, keep: true);
+
+  /// Says that this device's identity is the one [move] moved an old identity to: a `was` carrying the whole statement
+  /// (`mv`), and, where [sig] is given (the old key over [wasMessage]), its old/new pair as builds that know only `was`
+  /// read it (docs/COMPROMISE_RECOVERY.md, section 9). Kept by the hub.
+  void sayMove(MoveStatement move, {Uint8List? sig}) => _say({'t': 'was', 'mv': move.toJson(), if (sig != null) 'k': NetCrypto.hex(move.ok), if (sig != null) 'sig': NetCrypto.hex(sig)}, keep: true);
 
   /// Says this device's person came into the circle as [name] at [at] (ms): kept by the hub, so whoever is away is told
   /// when they are back.
@@ -2120,7 +2496,10 @@ class CircleRoom {
         final v = m['v'] is int ? m['v'] as int : 0;
         // Without 'gv' (an older build), the generation it has is taken to be this one's, as it always was.
         final gv = m['gv'] is int ? m['gv'] as int : circle.manifest.grantsVersion;
-        if (!circle.manifest.isSigned || !_newerThan(gv, v)) return;
+        // One still under an owner this circle's has moved from: answered whatever the numbers (section 6).
+        final theirs = m['o'];
+        final behind = theirs is String && theirs != circle.owner && circle.manifest.ownerChainFrom(theirs, circle.seed) != null;
+        if (!circle.manifest.isSigned || !(behind || _newerThan(gv, v))) return;
         // The lowest id of those here answers at once, the next a step later, and so on.
         final ids = [me, ...present.where((id) => id != from && id != me)]..sort();
         final wait = step * ids.indexOf(me).clamp(0, 12);
@@ -2135,13 +2514,24 @@ class CircleRoom {
         // Answered by someone else, as new as what this device would say: no need to say it too.
         final to = m['to'];
         if (to is String && to != me && !_newerThan(got.grantsVersion, got.version)) _answering.remove(to)?.cancel();
-        if (got.follows(circle.manifest, circle.owner)) onManifest(circle, got);
+        // One naming a new owner, with the old owner's moves, is the manager's to judge (Circles._merge): the first seen
+        // is taken, a competing one freezes the circle.
+        if (got.follows(circle.manifest, circle.owner) || (got.owner != circle.owner && got.hasOwnerMove)) onManifest(circle, got);
       case 'joined':
         final at = m['at'] is int ? m['at'] as int : 0;
         onJoined?.call(from, m['n'] is String ? m['n'] as String : '', at);
         // Someone who came (back) openly may be let have the key now: told of the newest header, so they ask.
         _hint(from, 0);
       case 'was':
+        // Carrying the whole move statement (stage 1 of docs/COMPROMISE_RECOVERY.md): taken as a move where it is valid
+        // and its new identity is [from], who said it; its old/new pair is then not read on its own.
+        if (m['mv'] != null) {
+          final mv = MoveStatement.check(m['mv']);
+          if (mv != null && mv.n == from) {
+            onMove?.call(mv);
+            return;
+          }
+        }
         // An id that was [from]'s before it spoke as its identity: taken only on the old key's own word, which names
         // [from] (stamped by the relay) and this circle.
         final k = m['k'], sig = m['sig'];

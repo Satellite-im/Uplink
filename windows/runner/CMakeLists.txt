@@ -23,6 +23,7 @@ add_executable(${BINARY_NAME} WIN32
   "default_devices.cpp"
   "links.cpp"
   "splash.cpp"
+  "title_strip.cpp"
   "spotify.cpp"
   "spotify_sound.cpp"
   "music_sink.cpp"

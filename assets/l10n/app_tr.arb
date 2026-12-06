@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Bu bir güvenlik numarası kodu değil.",
   "wd23d8a68": "Kamera reddedildi. Bunun yerine rakamları karşılaştır veya Android'de uygulamanın sayfasından kameraya izin ver.",
   "w224f77df": "Doğrulanmadı olarak işaretle",
-  "wf6e89d11": "Eşleşiyor: doğrulandı olarak işaretle"
+  "wf6e89d11": "Eşleşiyor: doğrulandı olarak işaretle",
+  "w5c908b12": "Yeni anahtarları karşılaştır {n}",
+  "w82499f26": "{name} yeni anahtarlarla baştan başladı. Mesajlar artık yenilerine gidiyor. {name} olduğundan emin olmak için güvenlik numarasını karşılaştır.",
+  "w9bb35f6d": "{name} kişisinin eski anahtarları iki kez taşındı",
+  "wd0d9f7ec": "Eşleşiyor: bunlar {name} kişisinin",
+  "wd0f583c7": "{name} kişisinin eski anahtarları iki kez, iki farklı yeni anahtara taşındı. Bunlardan biri {name} değil. Hangisinin ona ait olduğunu {name} ile yüz yüze kontrol et. O zamana kadar hiçbirine bir şey gönderilmez.",
+  "wfbabdac2": "{name} karşılaştırdığın anahtarlarda. Diğerleri engellendi.",
+  "w13aedd1d": "Yönetici rolünü ver",
+  "w6a02eb17": "Bu cihazda yeni kurtarma kelimelerinle yeniden giriş yap.",
+  "w959c0f1f": "Hesabın yeni anahtarlara taşındı",
+  "wcd90f399": "Başka bir cihazdan taşındı, {day}. Bu cihazda yeni kurtarma kelimelerinle yeniden giriş yap. O zamana kadar hiçbir şey göndermez ve almaz.",
+  "we0b32981": "{name} yeni anahtarlarla baştan başladı. Yeni anahtarlara yönetici rolü verilsin mi?",
+  "w9f7c92d3": "Aktarma ayarları",
+  "wf0ffec5d": "Simge durumuna küçült",
+  "w604e45af": "Ekranı kapla",
+  "w0ff87f71": "Önceki boyut",
+  "w2c54a718": "En hızlı aktarma sunucusunu kullan",
+  "w93f634f6": "Kendiliğinden Uplink'in en yakın aktarma sunucusuna geçer. Birini seçmek bunu kapatır."
 }

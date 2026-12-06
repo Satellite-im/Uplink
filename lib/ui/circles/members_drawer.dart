@@ -8,6 +8,7 @@
 /// window). Add people at its top closes it and opens that drawer in its place.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -240,6 +241,8 @@ class CircleMembersList extends StatelessWidget {
           shrinkWrap: true,
           padding: EdgeInsetsDirectional.fromSTEB(DrawerHead.gutter(t) - t.space(2), t.space(3), DrawerHead.gutter(t) - t.space(2), t.space(4)),
           children: [
+            // A moved admin, asked of the owner (docs/COMPROMISE_RECOVERY.md, section 6): quiet, above the list.
+            for (final a in circles.adminAsksIn(c)) _AdminAsk(key: ValueKey('circle-admin-ask-${a.now}'), ask: a),
             for (final g in groups) ...[
               Padding(
                 padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(2), t.space(2), 0),
@@ -252,6 +255,41 @@ class CircleMembersList extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// An admin of the circle who started over with new keys, as its owner sees it (Matt chose asking over doing it
+/// automatically, 2026-12-05): the new keys are an ordinary member until Give admin role is pressed; Not now puts the
+/// question away.
+class _AdminAsk extends StatelessWidget {
+  const _AdminAsk({super.key, required this.ask});
+  final CircleAdminAsk ask;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final circles = Circles.instance;
+    final name = circles.adminAskName(ask);
+    Widget action(String key, String words, VoidCallback onPressed, {bool strong = false}) => GlacierPressable(
+          key: ValueKey(key),
+          onPressed: onPressed,
+          semanticLabel: words,
+          builder: (context, state) => Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(0, t.space(1), t.space(4), t.space(1)),
+            child: Text(words, style: pageText(t, t.fontSize('sm'), weight: strong ? 'bold' : 'regular', color: t.color(state.pressed ? 'app-ink-3' : (strong ? 'app-ink' : 'app-ink-2')))),
+          ),
+        );
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(1), t.space(2), t.space(3)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('{name} started over with new keys. Give the new keys their admin role?'.tf({'name': ownWords(name.isEmpty ? 'Someone'.t : name)}), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
+        SizedBox(height: t.space(1)),
+        Wrap(children: [
+          action('circle-admin-ask-give', 'Give admin role'.t, () => unawaited(circles.giveAdminRole(ask)), strong: true),
+          action('circle-admin-ask-later', 'Not now'.t, () => circles.dismissAdminAsk(ask)),
+        ]),
+      ]),
     );
   }
 }

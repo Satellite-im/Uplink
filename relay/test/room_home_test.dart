@@ -90,7 +90,7 @@ void main() {
     await net.settle();
     await net.pass(const Duration(seconds: 1));
     await net.settle();
-    expect([y.socket.isOpen, y.socket.other.code], [false, 1012], reason: 'its rooms were on the other relay');
+    expect([y.socket.isOpen, y.socket.other.code], [false, 4012], reason: 'its rooms were on the other relay');
     expect(x.said.any((m) => m['room'] == room && m['went'] == y.id), isTrue, reason: 'the rooms\' relay let it go with the link');
   });
 
@@ -109,7 +109,7 @@ void main() {
     await net.pass(const Duration(minutes: 11));
     await net.settle();
     expect(near.fed.roomsAway, isTrue);
-    expect([y.socket.isOpen, y.socket.other.code], [false, 1012]);
+    expect([y.socket.isOpen, y.socket.other.code], [false, 4012]);
   });
 
   test('the sign-in answer says where the rooms are: the rooms\' relay\'s address on the near relay, nothing on the rooms\' relay itself', () async {
@@ -136,7 +136,7 @@ void main() {
     expect(y.socket.isOpen, isTrue, reason: 'nothing closed it yet');
     expect(near.hub.checkRoomHome(), 1);
     await net.settle();
-    expect([y.socket.isOpen, y.socket.other.code], [false, 1012]);
+    expect([y.socket.isOpen, y.socket.other.code], [false, 4012]);
     final z = Install();
     expect(await z.signIn(near), containsPair('rooms', 'wss://home.test/hub'), reason: 'back, its rooms are on the rooms\' relay');
     expect(near.hub.checkRoomHome(), 0, reason: 'where they belong, nothing more is closed');

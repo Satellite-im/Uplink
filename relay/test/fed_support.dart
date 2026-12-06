@@ -69,6 +69,11 @@ class MemSocket implements HubSocket {
 
   @override
   Future<void> close([int? code, String? reason]) async {
+    // As dart:io's WebSocket does, a reserved code is refused before anything is closed: 1012 was, and the relay's
+    // rooms check closed nothing (relay: unhandled WebSocketException: Reserved status code 1012).
+    if (code != null && (code < 1000 || code == 1004 || code == 1005 || code == 1006 || (code > 1011 && code < 3000))) {
+      throw WebSocketException('Reserved status code $code');
+    }
     if (!_open) return;
     this.code = code;
     this.reason = reason;

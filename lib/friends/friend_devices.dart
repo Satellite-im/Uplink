@@ -179,7 +179,15 @@ class FriendDevices extends ChangeNotifier {
     return NewDeviceNote(peer: peer, at: at);
   }
 
-  /// Everything forgotten: signed out.
+  /// [peer] forgotten: they started over with new keys (lib/net/moves.dart), and every device of their new id is new,
+  /// so it starts again, silent for its first day.
+  void forget(String peer) {
+    if (_peers.remove(peer) == null) return;
+    _write();
+    notifyListeners();
+  }
+
+    /// Everything forgotten: signed out.
   void clear() {
     _peers.clear();
     store.set(keptName, '');

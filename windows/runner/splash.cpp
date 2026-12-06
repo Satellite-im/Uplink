@@ -4,6 +4,8 @@
 // update and loads; "splash" false gives it the size main.cpp asked for, centred on the same screen.
 #include "splash.h"
 
+#include "title_strip.h"
+
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
@@ -91,6 +93,8 @@ bool EnterMini(int width, int height) {
   GetMonitorInfo(MonitorFromWindow(g_window, MONITOR_DEFAULTTONEAREST), &info);
   const RECT& work = info.rcWork;
   const int margin = MulDiv(16, dpi, 96);
+  // Windows' own title bar while it is small: the app's strip is not shown in the mini window (title_strip.cpp).
+  TitleStripSuspend(true);
   SetWindowPos(g_window, HWND_TOPMOST, work.right - w - margin, work.top + margin, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
   g_mini = true;
   return true;
@@ -101,6 +105,7 @@ void LeaveMini() {
   if (!g_mini || g_window == nullptr) return;
   g_mini = false;
   SetWindowLongPtr(g_window, GWL_STYLE, g_mini_style);
+  TitleStripSuspend(false);
   SetWindowPos(g_window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
   SetWindowPlacement(g_window, &g_mini_place);
 }
@@ -131,7 +136,7 @@ bool OnOf(const flutter::EncodableValue* args) {
 }  // namespace
 
 // Makes the window the splash at once, before it is shown, and answers "ghost_desktop/window": `splash`, `compact` and
-// `mini`.
+// `mini`, and the title strip's calls (title_strip.cpp).
 void RegisterSplash(flutter::BinaryMessenger* messenger, HWND window) {
   g_window = window;
   g_style = GetWindowLongPtr(window, GWL_STYLE);
@@ -139,6 +144,7 @@ void RegisterSplash(flutter::BinaryMessenger* messenger, HWND window) {
   g_splash = true;
   Centre(window, kSplashWidth, kSplashHeight);
   g_channel = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(messenger, "ghost_desktop/window", &flutter::StandardMethodCodec::GetInstance());
+  TitleStripAttach(window, g_channel.get());
   g_channel->SetMethodCallHandler([](const flutter::MethodCall<flutter::EncodableValue>& call, std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
     if (call.method_name() == "splash") {
       const auto* on = std::get_if<bool>(call.arguments());
@@ -162,7 +168,12 @@ void RegisterSplash(flutter::BinaryMessenger* messenger, HWND window) {
         result->Success(flutter::EncodableValue(true));
       }
     } else {
-      result->NotImplemented();
+      flutter::EncodableValue reply;
+      if (TitleStripCall(call.method_name(), call.arguments(), &reply)) {
+        result->Success(reply);
+      } else {
+        result->NotImplemented();
+      }
     }
   });
 }

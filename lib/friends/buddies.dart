@@ -14,6 +14,8 @@ import '../me/pictures.dart';
 import '../net/carrier.dart';
 import '../net/crypto.dart';
 import '../net/home_record.dart';
+import '../net/move_statement.dart';
+import '../net/moves.dart';
 import '../net/homes.dart';
 import '../net/name_watch.dart';
 import '../net/net.dart';
@@ -21,6 +23,7 @@ import '../net/packet.dart';
 import '../net/switchboard.dart';
 import '../sms.dart';
 import '../sounds.dart';
+import 'friend_devices.dart';
 import 'vouches.dart';
 import '../analytics/analytics.dart';
 
@@ -28,7 +31,7 @@ import '../analytics/analytics.dart';
 /// "create a profile and username under "me" to register a username and add friends on the platform").
 @immutable
 class Buddy {
-  const Buddy({required this.username, required this.id, required this.key, this.name = '', this.bio = '', this.state = 'yes', this.at = 0, this.picture = '', this.status = '', this.links = const {}, this.cosmetics = Cosmetics.none, this.home, this.check = '', this.banner = '', this.own = const []});
+  const Buddy({required this.username, required this.id, required this.key, this.name = '', this.bio = '', this.state = 'yes', this.at = 0, this.picture = '', this.status = '', this.links = const {}, this.cosmetics = Cosmetics.none, this.home, this.check = '', this.banner = '', this.own = const [], this.was = const []});
 
   /// Their username, as the relay server's directory has it: `maya`, or `maya@relay.example` for someone who was
   /// added on another relay (lib/net/home_record.dart, splitUsername).
@@ -86,6 +89,11 @@ class Buddy {
   /// The links they typed for their profile (lib/me/own_links.dart), as they last said: theirs by their word alone.
   final List<OwnLink> own;
 
+  /// The ids they had before they started over with new keys (lib/net/moves.dart; docs/COMPROMISE_RECOVERY.md,
+  /// section 5), the oldest first: packets and circle members under them fold into this person, and nothing is sealed
+  /// to them.
+  final List<String> was;
+
   /// What the relay's directory last said of [username], for a request (found in review, 2026-11-23): `ok`, it gives
   /// [id] for it; `other`, it gives it to another install; `nobody`, it knows no such name (it may be another relay's);
   /// '' not asked yet, or the relay couldn't be asked. A request names its own username, and anyone can send one: an
@@ -97,10 +105,10 @@ class Buddy {
   /// The directory gives [username] for this install ([check]).
   bool get checked => check == 'ok';
 
-  Buddy copyWith({String? username, String? name, String? bio, String? state, String? picture, String? status, Map<String, String>? links, Cosmetics? cosmetics, Map<String, Object?>? home, String? check, String? banner, List<OwnLink>? own}) => Buddy(
+  Buddy copyWith({String? username, String? id, String? key, String? name, String? bio, String? state, String? picture, String? status, Map<String, String>? links, Cosmetics? cosmetics, Map<String, Object?>? home, String? check, String? banner, List<OwnLink>? own, List<String>? was}) => Buddy(
       username: username ?? this.username,
-      id: id,
-      key: key,
+      id: id ?? this.id,
+      key: key ?? this.key,
       name: name ?? this.name,
       bio: bio ?? this.bio,
       state: state ?? this.state,
@@ -112,9 +120,10 @@ class Buddy {
       home: home ?? this.home,
       check: check ?? this.check,
       banner: banner ?? this.banner,
-      own: own ?? this.own);
+      own: own ?? this.own,
+      was: was ?? this.was);
 
-  Map<String, Object> toJson() => {'u': username, 'i': id, 'k': key, 'n': name, 'b': bio, 's': state, 'a': at, if (picture.isNotEmpty) 'p': picture, if (status.isNotEmpty) 'st': status, if (links.isNotEmpty) 'l': links, if (!cosmetics.isEmpty) 'cx': cosmetics.toJson(), 'h': ?home, if (check.isNotEmpty) 'ck': check, if (banner.isNotEmpty) 'bp': banner, if (own.isNotEmpty) 'ol': [for (final l in own) l.toJson()]};
+  Map<String, Object> toJson() => {'u': username, 'i': id, 'k': key, 'n': name, 'b': bio, 's': state, 'a': at, if (picture.isNotEmpty) 'p': picture, if (status.isNotEmpty) 'st': status, if (links.isNotEmpty) 'l': links, if (!cosmetics.isEmpty) 'cx': cosmetics.toJson(), 'h': ?home, if (check.isNotEmpty) 'ck': check, if (banner.isNotEmpty) 'bp': banner, if (own.isNotEmpty) 'ol': [for (final l in own) l.toJson()], if (was.isNotEmpty) 'w': was};
 
   /// Links as sent or kept: network to handle, short strings only; null where none were said.
   static Map<String, String>? _linksOf(Object? l) {
@@ -129,7 +138,7 @@ class Buddy {
     if (u is! String || i is! String || k is! String) return null;
     final p = j['p'] is String && (j['p'] as String).length <= ProfilePictures.most ? j['p'] as String : '';
     final ck = j['ck'];
-    return Buddy(username: u, id: i, key: k, name: '${j['n'] ?? ''}', bio: '${j['b'] ?? ''}', state: '${j['s'] ?? 'yes'}', at: (j['a'] as num?)?.toInt() ?? 0, picture: p, status: '${j['st'] ?? ''}', links: _linksOf(j['l']) ?? const {}, cosmetics: Cosmetics.fromJson(j['cx']) ?? Cosmetics.none, home: j['h'] is Map ? (j['h'] as Map).cast<String, Object?>() : null, check: ck == true ? 'ok' : (const {'ok', 'other', 'nobody'}.contains(ck) ? ck as String : ''), banner: _bannerOf(j['bp']) ?? '', own: OwnLink.listOf(j['ol']) ?? const []);
+    return Buddy(username: u, id: i, key: k, name: '${j['n'] ?? ''}', bio: '${j['b'] ?? ''}', state: '${j['s'] ?? 'yes'}', at: (j['a'] as num?)?.toInt() ?? 0, picture: p, status: '${j['st'] ?? ''}', links: _linksOf(j['l']) ?? const {}, cosmetics: Cosmetics.fromJson(j['cx']) ?? Cosmetics.none, home: j['h'] is Map ? (j['h'] as Map).cast<String, Object?>() : null, check: ck == true ? 'ok' : (const {'ok', 'other', 'nobody'}.contains(ck) ? ck as String : ''), banner: _bannerOf(j['bp']) ?? '', own: OwnLink.listOf(j['ol']) ?? const [], was: j['w'] is List ? [for (final w in (j['w'] as List).take(Moves.maxHops)) if (w is String) w] : const []);
   }
 
   /// A banner picture as sent or kept: '' for none or one that can't be one; null where nothing was said.
@@ -333,6 +342,126 @@ class Buddies extends ChangeNotifier {
     await _save();
   }
 
+  // --- starting over with new keys (docs/COMPROMISE_RECOVERY.md, section 5; stage 1, the read side) ----------------
+  //
+  // A friend who thinks a device of theirs was copied starts over: new words, a new identity, and a move statement
+  // signed by both (lib/net/move_statement.dart). Whatever way it comes (the relay, an envelope of kind `moved`, a home
+  // record, a circle room), it goes to Moves, which keeps the first seen for each old id; this folds what Moves holds
+  // into the list: the friend's record keeps their username, name and everything they said, under the new id and key,
+  // with the old id in [Buddy.was]. Their conversation is by username, so it is the same conversation. A friend whose
+  // old keys were moved twice, to two different new keys, is `contested`: sent nothing under either until this person
+  // compares a safety number and picks one ([chooseMove]).
+
+  /// The kind of envelope a move statement comes in: `{"m": the statement}`. It is safe in the clear.
+  static const movedKind = 'moved';
+
+  Moves get _moves => Moves.instance;
+  Moves? _movesHeard;
+
+  /// A move statement [from] passed on: taken where its old id is someone on the list (or this account's own, for
+  /// lib/account to act on), so a stranger can't fill the moves kept here.
+  void _heardMove(String from, Map body) {
+    final m = MoveStatement.check(body['m']);
+    if (m == null) return;
+    if (byId(m.o) == null && !all.any((b) => b.was.contains(m.o)) && m.o != _me?.id) return;
+    _moves.take(m);
+  }
+
+  void _listenToMoves() {
+    if (identical(_movesHeard, _moves)) return;
+    _movesHeard?.removeListener(_movesChanged);
+    _movesHeard = _moves..addListener(_movesChanged);
+  }
+
+  void _movesChanged() => unawaited(foldMoves());
+
+  /// Folds every move Moves holds into the list ([Buddy.was]), marks the friends whose move is contested, and keeps the
+  /// list where anything changed. How many records changed.
+  Future<int> foldMoves() async {
+    if (_remote) return 0;
+    final moves = _moves;
+    var changed = 0;
+    for (final b in [...all]) {
+      final olds = [...b.was, b.id].where(moves.retired).toList();
+      if (olds.isEmpty) continue;
+      if (olds.any(moves.contested)) {
+        // Contested: nobody is taken as them, and a friend is sent nothing until this person picks.
+        if (b.state == 'yes') {
+          _replace(b.copyWith(state: contestedState));
+          changed++;
+        }
+        continue;
+      }
+      final now = moves.current(olds.first), key = moves.currentKey(olds.first);
+      if (now == null || key == null) continue;
+      if (now == b.id) {
+        // Picked after a contest, the record already under the one picked.
+        if (b.state == contestedState) {
+          _replace(b.copyWith(state: 'yes'));
+          changed++;
+        }
+        continue;
+      }
+      final already = byId(now);
+      final state = b.state == contestedState ? 'yes' : b.state;
+      final was = {...b.was, b.id, ...moves.foldedInto(now)}.where((w) => w != now).take(Moves.maxHops).toList();
+      // Their home record was signed by the old key: they say a new one under the new key.
+      final folded = Buddy(username: b.username, id: now, key: base64Encode(NetCrypto.unhex(key)), name: b.name, bio: b.bio, state: already?.state == 'blocked' ? 'blocked' : state, at: b.at, picture: b.picture, status: b.status, links: b.links, cosmetics: b.cosmetics, check: b.check, banner: b.banner, own: b.own, was: was);
+      all = [for (final o in all) if (o.id != b.id && o.id != now) o, folded];
+      ProfilePictures.instance.keep(now, b.picture);
+      // Vouches were for the old key, which the copier holds too; A2's devices start again with the new id.
+      _dropVouches(b.id);
+      _homes?.forget(b.id);
+      FriendDevices.instance?.forget(b.id);
+      GameActivities.instance.heard(b.id, null);
+      _unreached.remove(b.id);
+      changed++;
+    }
+    if (changed > 0) await _save();
+    return changed;
+  }
+
+  /// The state of a friend whose old keys were moved twice, to two different new keys ([foldMoves]): kept, shown, and
+  /// sent nothing (android Buddies.kt and Chats.peersOf take only `asked`, `invited` and `yes`).
+  static const contestedState = 'contested';
+
+  /// The friend a conversation by username is with ([address] `@maya`, or `@maya@relay`): of every record under that
+  /// username, a friend first, then one contested; null where there is none.
+  Buddy? byAddress(String address) {
+    if (!address.startsWith('@')) return null;
+    final name = address.substring(1).toLowerCase();
+    final under = [for (final b in all) if (b.username.toLowerCase() == name) b];
+    return under.where((b) => b.state == 'yes').lastOrNull ?? under.where((b) => b.state == contestedState).lastOrNull;
+  }
+
+  /// Those whose move is contested, waiting for this person to pick.
+  List<Buddy> get contested => [for (final b in all) if (b.state == contestedState) b];
+
+  /// The old id of [b]'s whose move is contested, or null.
+  String? _contestedOld(Buddy b) => [...b.was, b.id].where(_moves.contested).firstOrNull;
+
+  /// The new keys claimed for contested [b]: each claimant's id and key (base64), the first heard first.
+  List<({String id, String key})> claimsFor(Buddy b) {
+    final old = _contestedOld(b);
+    return old == null ? const [] : [for (final m in _moves.claims(old)) (id: m.n, key: base64Encode(m.nk))];
+  }
+
+  /// This person compared a safety number with [b] and says [newId] is really them: [b] becomes that id, and every
+  /// other claimant is blocked.
+  Future<void> chooseMove(Buddy b, String newId) async {
+    final old = _contestedOld(b);
+    if (old == null) return;
+    final others = [for (final c in claimsFor(b)) if (c.id != newId) c];
+    _moves.choose(old, newId);
+    await foldMoves();
+    for (final c in others) {
+      await block(c.id, username: b.username, key: c.key);
+    }
+  }
+
+  /// Contested [b] as claimant [c] would be: what a safety number is compared against.
+  Buddy claimant(Buddy b, ({String id, String key}) c) => b.copyWith(id: c.id, key: c.key);
+
   Buddy? byId(String id) {
     for (final b in all) {
       if (b.id == id) return b;
@@ -477,6 +606,9 @@ class Buddies extends ChangeNotifier {
     } catch (_) {}
     _subs.add(_port.greetings.listen((g) => unawaited(_greeting(g.from, g.envelope))));
     _subs.add(_port.received.listen((r) => _sealed(r.from, r.envelope)));
+    // Friends who started over with new keys (lib/net/moves.dart): folded now, and whenever another move is heard.
+    _listenToMoves();
+    unawaited(foldMoves());
     // A part of the profile changed here: the account's other devices are told, a little after (Me.ownChanged).
     _subs.add(Me.instance.ownChanged.listen(_ownProfileSoon));
     // Home records: friends' are given to the relay, and friends are told this account's when they need it.
@@ -759,6 +891,8 @@ class Buddies extends ChangeNotifier {
   /// at most. So a friend who first hears this account's, or one who moved, always ends up holding it, and one on an
   /// app from before is sent it once and no more (found in the review, 2026-11-23).
   void _heardHome(String from, Object? said, Object? has) {
+    // A home record that carries a move (`m`, docs/COMPROMISE_RECOVERY.md, section 2): said by the old identity.
+    if (said is Map && said['m'] != null) _heardMove(from, {'m': said['m']});
     final had = byId(from);
     if (had == null || had.state == 'blocked') return;
     final rec = HomeRecord.check(said, forId: from, forKey: had.key);
@@ -769,7 +903,7 @@ class Buddies extends ChangeNotifier {
       if (had.username.contains('@') || !sameNetwork(b)) {
         final bare = splitUsername(had.username).name;
         final host = sameNetwork(b) ? '' : b.homeHost;
-        b = Buddy(username: host.isEmpty ? bare : '$bare@$host', id: b.id, key: b.key, name: b.name, bio: b.bio, state: b.state, at: b.at, picture: b.picture, status: b.status, links: b.links, cosmetics: b.cosmetics, home: b.home, banner: b.banner, own: b.own);
+        b = Buddy(username: host.isEmpty ? bare : '$bare@$host', id: b.id, key: b.key, name: b.name, bio: b.bio, state: b.state, at: b.at, picture: b.picture, status: b.status, links: b.links, cosmetics: b.cosmetics, home: b.home, banner: b.banner, own: b.own, was: b.was);
       }
       _put(b);
       if (_routed(b)) _homes?.give(rec.toJson());
@@ -1519,6 +1653,9 @@ class Buddies extends ChangeNotifier {
   /// A friend request from someone not yet a peer, which comes in the clear as a greeting: checked against the key
   /// the hub knows them by before anything is kept or answered.
   Future<void> _greeting(String from, Envelope e) async {
+    if (e.kind == movedKind) return _heardMove(from, e.body);
+    // An identity that started over is no one now (lib/net/moves.dart): its friend requests are dropped.
+    if (_moves.retired(from)) return;
     if (e.body['buddy'] != 'ask') return;
     final key = e.body['k'], username = e.body['u'];
     if (key is! String || username is! String || !Me.goodUsername(username)) return;
@@ -1584,6 +1721,7 @@ class Buddies extends ChangeNotifier {
 
   /// A sealed `buddy` envelope from someone on the list: their yes, no or end, a changed profile, or their game.
   void _sealed(String from, Envelope e) {
+    if (e.kind == movedKind) return _heardMove(from, e.body);
     // Where a friend lives, as they signed it (kind `home`).
     if (e.kind == 'home') return _heardHome(from, e.body['rec'], e.body['has']);
     // A friend's vouch for this account, or its taking back (lib/friends/vouches.dart).

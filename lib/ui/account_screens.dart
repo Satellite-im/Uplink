@@ -15,6 +15,7 @@ import 'package:glacier/glacier.dart';
 
 import '../account/account.dart';
 import '../account/strangers.dart';
+import '../net/moves.dart';
 import '../app_state.dart';
 import '../account/account_crypto.dart';
 import '../analytics/analytics.dart';
@@ -128,6 +129,22 @@ Widget _accountSection(BuildContext context) {
           onPress: () => push(context, (_) => const ChangePasswordScreen()),
         ),
         SettingRow(icon: _icon(Lucide.eye), label: 'Show recovery words', hint: Account.instance.noPasswordYet ? null : const Tr('After your password'), onPress: () => push(context, (_) => const ShowWordsScreen())),
+        // This account's identity moved to new keys from another device (lib/net/moves.dart; docs/COMPROMISE_RECOVERY.md,
+        // section 7): this device sends and receives nothing until it signs in again with the new words.
+        ListenableBuilder(
+          listenable: Moves.instance,
+          builder: (context, _) {
+            final me = Net.instance.id;
+            final at = me == null ? null : Moves.instance.of(me) == null ? null : DateTime.fromMillisecondsSinceEpoch(Moves.instance.of(me)!.t);
+            if (at == null) return const SizedBox.shrink();
+            return SettingRow(
+              key: const ValueKey('account-moved'),
+              icon: AppIcon(Lucide.keyRound, size: 18, color: context.tokens.danger),
+              label: 'Your account moved to new keys',
+              hint: Text('It moved from another device, {day}. Sign in again on this device with your new recovery words. Until then it sends and receives nothing.'.tf({'day': DevicesScreen.dayOf(at.toUtc().toIso8601String().substring(0, 10))})),
+            );
+          },
+        ),
         // A device using the account that isn't on its list (lib/account/strangers.dart): said first, above the list.
         if (StrangerWatch.instance case final StrangerWatch w)
           ListenableBuilder(

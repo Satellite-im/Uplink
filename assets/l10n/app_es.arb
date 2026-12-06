@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Ese no es el código de un número de seguridad.",
   "wd23d8a68": "Se rechazó la cámara. Compara los dígitos en su lugar, o permite la cámara en la página de la app en Android.",
   "w224f77df": "Marcar como no verificado",
-  "wf6e89d11": "Coinciden: marcar como verificado"
+  "wf6e89d11": "Coinciden: marcar como verificado",
+  "w5c908b12": "Comparar las claves nuevas {n}",
+  "w82499f26": "{name} empezó de nuevo con claves nuevas. Los mensajes ahora van a las nuevas. Compara el número de seguridad para asegurarte de que es {name}.",
+  "w9bb35f6d": "Las claves antiguas de {name} se movieron dos veces",
+  "wd0d9f7ec": "Coinciden: estas son las de {name}",
+  "wd0f583c7": "Las claves antiguas de {name} se movieron dos veces, a dos claves nuevas distintas. Una de ellas no es de {name}. Comprueba con {name} en persona cuál es la suya. Hasta entonces no se envía nada a ninguna.",
+  "wfbabdac2": "{name} está en las claves que comparaste. Las demás están bloqueadas.",
+  "w13aedd1d": "Dar el rol de administrador",
+  "w6a02eb17": "Vuelve a iniciar sesión en este dispositivo con tus nuevas palabras de recuperación.",
+  "w959c0f1f": "Tu cuenta pasó a claves nuevas",
+  "wcd90f399": "Pasó desde otro dispositivo, {day}. Vuelve a iniciar sesión en este dispositivo con tus nuevas palabras de recuperación. Hasta entonces no envía ni recibe nada.",
+  "we0b32981": "{name} empezó de nuevo con claves nuevas. ¿Dar a las claves nuevas su rol de administrador?",
+  "w9f7c92d3": "Ajustes de retransmisión",
+  "wf0ffec5d": "Minimizar",
+  "w604e45af": "Maximizar",
+  "w0ff87f71": "Restaurar",
+  "w2c54a718": "Usar el servidor de retransmisión más rápido",
+  "w93f634f6": "Cambia por sí solo al servidor de retransmisión de Uplink más cercano. Elegir uno lo desactiva."
 }

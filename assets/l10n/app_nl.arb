@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Dat is geen code van een veiligheidsnummer.",
   "wd23d8a68": "De camera is geweigerd. Vergelijk in plaats daarvan de cijfers, of sta de camera toe op de pagina van de app in Android.",
   "w224f77df": "Markeren als niet geverifieerd",
-  "wf6e89d11": "Ze komen overeen: markeren als geverifieerd"
+  "wf6e89d11": "Ze komen overeen: markeren als geverifieerd",
+  "w5c908b12": "Nieuwe sleutels {n} vergelijken",
+  "w82499f26": "{name} is opnieuw begonnen met nieuwe sleutels. Berichten gaan nu naar de nieuwe. Vergelijk het veiligheidsnummer om zeker te weten dat het {name} is.",
+  "w9bb35f6d": "De oude sleutels van {name} zijn twee keer verhuisd",
+  "wd0d9f7ec": "Ze komen overeen: dit zijn die van {name}",
+  "wd0f583c7": "De oude sleutels van {name} zijn twee keer verhuisd, naar twee verschillende nieuwe sleutels. Een ervan is niet {name}. Controleer persoonlijk met {name} welke van hen is. Tot die tijd wordt er naar geen van beide iets gestuurd.",
+  "wfbabdac2": "{name} zit op de sleutels die je hebt vergeleken. De andere zijn geblokkeerd.",
+  "w13aedd1d": "Beheerdersrol geven",
+  "w6a02eb17": "Log op dit apparaat opnieuw in met je nieuwe herstelwoorden.",
+  "w959c0f1f": "Je account is verhuisd naar nieuwe sleutels",
+  "wcd90f399": "Het is verhuisd vanaf een ander apparaat, {day}. Log op dit apparaat opnieuw in met je nieuwe herstelwoorden. Tot die tijd verstuurt en ontvangt het niets.",
+  "we0b32981": "{name} is opnieuw begonnen met nieuwe sleutels. De nieuwe sleutels hun beheerdersrol geven?",
+  "w9f7c92d3": "Relayinstellingen",
+  "wf0ffec5d": "Minimaliseren",
+  "w604e45af": "Maximaliseren",
+  "w0ff87f71": "Vorig formaat",
+  "w2c54a718": "Snelste relay gebruiken",
+  "w93f634f6": "Gaat vanzelf naar de dichtstbijzijnde relay van Uplink. Kies je er zelf een, dan gaat dit uit."
 }

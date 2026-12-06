@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'carrier.dart';
 import 'crypto.dart';
 import 'forward_secrecy.dart';
+import 'moves.dart';
 import 'packet.dart';
 
 /// What became of something sent.
@@ -388,6 +389,12 @@ class Switchboard {
   /// it: nothing is dialled or started for it.
   Future<Delivery> send(Peer peer, Envelope envelope, {bool metered = false, bool urgent = false, bool sealed = true, Set<String>? only, Arrived? answering, bool linksOnly = false}) async {
     if (answering != null) only = {answering.carrier};
+    // An identity that started over with new keys (lib/net/moves.dart) is no one now: whoever still holds its key is
+    // likely the one who copied it (docs/COMPROMISE_RECOVERY.md, section 5).
+    if (Moves.instance.retired(peer.id)) return Delivery(envelope.id, tried: const ['they started over with new keys']);
+    // And this device's own identity, moved from another device: it sends nothing until it signs in again with the new
+    // words (section 7), since its key is one the copier holds too.
+    if (Moves.instance.retired(me)) return Delivery(envelope.id, tried: const ['this account started over with new keys on another device']);
     final key = peer.key;
     if (sealed && key == null) return Delivery(envelope.id, tried: const ['no key is held for them, and it was to be sealed']);
     // The packet for routes that carry big ones: with this device's prekey, and sealed for forward secrecy where the
@@ -773,6 +780,9 @@ class Switchboard {
       }
       return;
     }
+    // From an identity that started over with new keys: dropped unanswered, whatever it looks like, but for a move
+    // statement passed on (lib/friends/buddies.dart, Buddies.movedKind), which checks itself.
+    if (Moves.instance.retired(peer.id) && envelope.kind != 'moved') return;
     // Answered every time it comes, since the first answer may be the thing that was lost; passed on once.
     if (envelope.ack) {
       unawaited(send(peer, Envelope(kind: 'ack', body: {'i': envelope.id}, ack: false), answering: a).catchError((_) => Delivery(envelope.id)));

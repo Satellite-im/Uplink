@@ -465,7 +465,10 @@ class _DesktopAppState extends State<DesktopApp> {
                     // window while the window is that (GMFB-41, lib/ui/call_mini.dart), and is kept under it.
                     child: CallMiniFrame(
                       child: MacChrome.stripEnabled
-                          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [DeskTitleBar(navigator: _navigator), Expanded(child: PerformanceUnder(navigator: _navigator, child: _recorded(child!)))])
+                          // An overlay of the window's own over the strip and the pages, so what the strip's
+                          // buttons open under themselves (the relay pill's map, lib/ui/relay_pill.dart) is drawn
+                          // over the pages: the strip stands above the app's navigator and its overlay.
+                          ? Overlay.wrap(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [DeskTitleBar(navigator: _navigator), Expanded(child: PerformanceUnder(navigator: _navigator, child: _recorded(child!)))]))
                           : PerformanceUnder(navigator: _navigator, child: _recorded(child!)),
                     ),
                   ),

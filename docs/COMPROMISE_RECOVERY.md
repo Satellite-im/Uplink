@@ -4,7 +4,8 @@ Matt, 2026-12-05, of the gap "Keys heal after a device is broken into" (the comp
 `site/index.html`): items A, B and D of the plan close what a copier who only records traffic can read, and make a
 ghost device visible. Item C, the full recovery, "gets designed separately". This file is that design: what a person
 does when they think a device of theirs was copied, what changes for them, their friends, their circles, the relay and
-their files, how a thief who races them is handled, what older builds see, and how it ships. Nothing here is built yet.
+their files, how a thief who races them is handled, what older builds see, and how it ships. Stage 0 (safety numbers)
+and stage 1 (the read side) are built; see "What stage 1 built" at the end. Nothing yet makes a move.
 
 Code it touches: `lib/account/account.dart` (words, identity, the account's list), `lib/account/handover.dart` (a new
 device signed in by QR), `lib/friends/handover.dart` and `lib/desktop/link/` (the paired computer),
@@ -149,7 +150,7 @@ the old id (4), friends stop sealing to it (5), circles stop handing it keys (6)
 ## 4. The relay: retiring the old id, moving the username and the account
 
 All of this is new relay code (`relay/lib/hub.dart`, `accounts.dart`, `handles.dart`, federation), and **every
-official relay** (the box and the eight Vultr relays, `~/.config/uplink`) must run it before step 3 of the rollout,
+official relay** (the box and every relay listed in `~/.config/uplink`, more than eight since 2026-12-06) must run it before step 3 of the rollout,
 since a thief could otherwise sign in through one that doesn't.
 
 - **Retired ids** (`moves.json`, kept like `handles.json`): old id to its move, listed or not, contested or not, and
@@ -378,7 +379,7 @@ All of these are new phrases in all 28 languages, counted per the l10n test (and
 | --- | --- | --- |
 | 0 | Safety numbers for friends by username (60 digits and a QR from both identity keys), in chat settings. **Built 2026-12-06** (lib/friends/safety_number.dart) | first, on its own |
 | 1 | **Read side**: every build verifies move statements, takes the first seen, folds old into new for friends, circles and own devices, shows the lines, contests; owner and admin devices ban and re-admit; `owner-move` judged. Nothing makes a move | with stage 0 or the release after |
-| 2 | **Relay**: `moves.json`, refusing and closing the old id, `moved` to senders, username and kept things moved, `acct-move` and the tombstone, the window and "This wasn't me", federation by home record. Deployed to the box and the eight official relays | 2 to 4 weeks after stage 1, once most active builds have it (PostHog's version counts) |
+| 2 | **Relay**: `moves.json`, refusing and closing the old id, `moved` to senders, username and kept things moved, `acct-move` and the tombstone, the window and "This wasn't me", federation by home record. Deployed to the box and every official relay | 2 to 4 weeks after stage 1, once most active builds have it (PostHog's version counts) |
 | 3 | **Write side** behind a switch (`Recovery.on`, off as `CircleKeys.renews` shipped): the flow, the drive copy, re-pairing, re-addressing local history | after stage 2 is on every official relay |
 | 4 | The switch on for Matt's own test accounts, then for everyone; the site's table row and docs/FORWARD_SECRECY.md updated ("Only a new identity shuts such a device out" now has a way) | after stage 3 has run on test accounts end to end |
 
@@ -436,3 +437,64 @@ Matt answered the open questions the same day, each with the choice this design 
 9. **Safety numbers for friends by username** (stage 0) are built now, before A3.
 10. **The site's table**, once stage 4 ships, says "Yes, by starting over", with a note that Files spaces in circles
     wait for D10.
+
+## What stage 1 built (2026-12-06)
+
+Every build reads moves and nothing makes one; the relay doesn't say them until stage 2.
+
+- **The statement**: `lib/net/move_statement.dart` (`MoveStatement.make`, `check`), held to `test/vectors/move_v1.json`
+  (`test/move_statement_test.dart` writes it; the relay's tests are to read it in stage 2).
+- **The rules**: `lib/net/moves.dart` (`Moves`): first seen wins, repeats, contested, final, chains of up to 8; kept in
+  the app's choices (`net_moves`) and put back before any route starts (`lib/people.dart`).
+- **Friends**: `Buddies.foldMoves` (`lib/friends/buddies.dart`) moves a friend's record to the new id and key, the old
+  ids in `Buddy.was` (`w`), username, name and conversation kept, vouches and A2's devices for the old id dropped; a
+  contested friend is `contested`, sent nothing, until `chooseMove` after comparing (the claimant not picked is
+  blocked). A move comes in an envelope of kind `moved` (in the clear or sealed), in a home record's `m`, or from the
+  relay (`lib/net/hub_carrier.dart`: the hello refused with `moved`, and `{"moved", "move"}` to a sender). The lines in
+  the conversation: `lib/ui/thread.dart` (`moved`, `contested`), pressed to compare (`lib/ui/safety_number_ui.dart`,
+  `showContestedFriend`).
+- **The routes**: `Switchboard` (`lib/net/switchboard.dart`) seals nothing to an id that moved and drops what comes from
+  one (a `moved` envelope aside), and sends nothing once this device's own identity has moved.
+- **This device's own identity moved**: a notification once, and Settings › Me says to sign in again with the new
+  words (`lib/ui/account_screens.dart`). Signing in again, and "This wasn't me", come with stages 2 and 3.
+- **Circles**: see `lib/circles/` and `test/circles_move_test.dart`.
+
+Tests: `test/move_statement_test.dart`, `test/friends_move_test.dart`, `test/own_move_test.dart`,
+`test/circles_move_test.dart`.
+
+
+## What stage 2 built (2026-12-06, not deployed)
+
+The relay's branch `moves` (relay at b9455ac, from ce103bf; not pushed, not deployed: Matt, 2026-12-06, "go ahead and
+prep stage 2 as well, we'll deploy it after we fix the missing messages issue"). relay/lib/move.dart checks statements
+against the same vectors (relay/test/vectors/move_v1.json, a copy of test/vectors/move_v1.json: copy it again when the
+app's changes); relay/lib/moves.dart keeps them (`moves.json`).
+
+What the relay says, and the app reads:
+
+- A move handed in: `{"dir":"move","move":…}` from the new id; `{"dir":"move","ok":true,"o","n","listed","contested"}`
+  or `{"ok":false,"err":"bad"|"not yours"|"late"|"taken"}`. Listed: `d` on the old account's list, and the
+  connection's hello `device` its `h` where the list has one. (Stage 3 sends it.)
+- The old id's hello: `{"ok":false,"err":"moved","move":…}`, closed with 4410; every connection of it closed when the
+  move is taken, on every relay that learns it. lib/net/hub_carrier.dart takes it and stops dialling.
+- A packet to the old id: `{"nak":seq,"err":"moved"}`, then `{"moved":old,"move":…}` once a connection; nothing kept for
+  it, what was held dropped. lib/net/hub_carrier.dart says "they started over with new keys".
+- `whois`: with `"move"` for a name that came with a move; `{"contested":true,"old","claims":[{"id","key"}],"moves":[…]}`
+  and no id for a frozen name. lib/me/me.dart takes the moves and finds nobody for a frozen name. A claimant's
+  `{"dir":"release"}` gives its claim up.
+- "This wasn't me": `{"dir":"acct-wasnt","body":{op:"wasnt",a,by,at,d},"sig"}` by the old account key, within 24 hours,
+  from a listed device. (Stage 3 offers it.)
+- `acct-move`: `{"dir":"acct-move","body":{op:"move",a,to,by,at,move},"sig","sig2"}` by the old and new account keys;
+  the old account a tombstone `{a,to,day,move}`, its blobs and list deleted. Asked of the old account afterwards:
+  `{"dir":"err","err":"This account moved to new keys on <day>. …","moved":<tombstone>}`; acct-hello adds `"moved"`,
+  which lib/account/account.dart takes without forgetting anything on the device.
+- Between relays: `{"fed":"move","entry":…}` to every link (the last 31 days as one links); a home record may carry
+  `"m"`, outside its signed bytes. The box ignores a near relay's frames for a retired id (joins, room packets,
+  presence), so a moved id can't read circle rooms through a near relay's link to the box. Rooms are joined by token, so
+  a copier under a fresh identity with copied tokens is kept out by the circles' new epoch (stage 1), not by the relay.
+- Usernames, claimed day, previous names, handles and phone move at once (back to the old id, frozen, while
+  contested); souls, badges, items and rewards' claims once the 24 hours close with no contest (settled every 10
+  minutes and at start).
+
+Not moved: the Marketplace's records and push tokens (nothing is held for the old id). Every official relay must run it
+before stage 3.

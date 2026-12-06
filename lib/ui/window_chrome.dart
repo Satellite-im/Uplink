@@ -37,15 +37,27 @@ class MacChrome {
   /// headers as they are. Not with [own], which folds the buttons into each page's header instead.
   static const bool strip = true;
 
-  /// Only in the Mac app, and not under `flutter test`.
-  static bool stripEnabled = strip && !own && PlatformInfo.isMacOS && !PlatformInfo.environment.containsKey('FLUTTER_TEST');
+  /// Only in the Mac app and the Windows app, and not under `flutter test`. On Windows the strip is where Windows' own
+  /// title bar was, the window's three buttons drawn at its right (Matt, 2026-12-06: "Bring the titlebar Mac has over
+  /// to the windows app where it shows the pills for stardust, ip masking, the relay etc"; windows/runner/title_strip.cpp,
+  /// lib/desktop/ui/windows_caption.dart).
+  static bool stripEnabled = strip && !own && (PlatformInfo.isMacOS || PlatformInfo.isWindows) && !PlatformInfo.environment.containsKey('FLUTTER_TEST');
+
+  /// Whether the strip draws the window's buttons itself, at its right, as Windows' title bar has them: in the Windows
+  /// app. The Mac's own three are left where they are, at its left.
+  static bool windowsButtons = PlatformInfo.isWindows;
+
+  /// What the strip leaves at its start before Back: the Mac's three buttons, or nothing where they are drawn at its end.
+  static double get stripStart => windowsButtons ? 0 : lightsRoom;
 
   /// Whether a top bar drags the window: with either kind of the app's own top bar.
   static bool get draggable => enabled || stripEnabled;
 
   /// Tells the window the title strip's height (the three buttons are centred in it) and whether the look is dark.
+  /// On Windows it tells the window the strip is up, and Windows' own title bar goes (windows/runner/title_strip.cpp).
   static void sayStrip({required double height, required bool dark}) {
     if (!stripEnabled) return;
+    listenFrame();
     final now = (height: height, dark: dark);
     if (_said == now) return;
     _said = now;
@@ -84,6 +96,53 @@ class MacChrome {
 
   static void drag() => _channel.invokeMethod('drag').catchError((_) => null);
   static void zoom() => _channel.invokeMethod('zoom').catchError((_) => null);
+
+  /// The rest of what the Windows title bar did, which the strip does there (windows/runner/title_strip.cpp): its
+  /// buttons, its top edge's resizing ([edge]: top, topLeft or topRight), and the window menu a right click opens.
+  static void minimize() => _channel.invokeMethod('minimize').catchError((_) => null);
+  static void close() => _channel.invokeMethod('close').catchError((_) => null);
+  static void resize(String edge) => _channel.invokeMethod('resize', edge).catchError((_) => null);
+  static void menu() => _channel.invokeMethod('menu').catchError((_) => null);
+
+  /// The Windows window's state, as its strip draws its buttons by: maximised or not, whether it can be (not while
+  /// signing in), whether its top edge resizes it, and whether it is the active window (its buttons fade when not).
+  static final ValueNotifier<WindowFrame> frame = ValueNotifier<WindowFrame>(const WindowFrame());
+  static bool _listening = false;
+
+  /// Hears the window's state from the Windows app, from the first strip on: once.
+  static void listenFrame() {
+    if (_listening || !stripEnabled || !windowsButtons) return;
+    _listening = true;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'frame') frame.value = WindowFrame.of(call.arguments);
+      return null;
+    });
+    _channel.invokeMethod<Object?>('frame').then((v) => frame.value = WindowFrame.of(v), onError: (_) {});
+  }
+}
+
+/// The Windows window as its title strip needs it ([MacChrome.frame]).
+@immutable
+class WindowFrame {
+  const WindowFrame({this.maximized = false, this.maximizable = true, this.resizable = true, this.active = true});
+  final bool maximized;
+  final bool maximizable;
+  final bool resizable;
+  final bool active;
+
+  /// From the map the Windows app says it with; as it is where a part isn't said.
+  static WindowFrame of(Object? said) {
+    if (said is! Map) return const WindowFrame();
+    bool b(String k, bool or) => said[k] is bool ? said[k] as bool : or;
+    return WindowFrame(maximized: b('maximized', false), maximizable: b('maximizable', true), resizable: b('resizable', true), active: b('active', true));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is WindowFrame && other.maximized == maximized && other.maximizable == maximizable && other.resizable == resizable && other.active == active;
+
+  @override
+  int get hashCode => Object.hash(maximized, maximizable, resizable, active);
 }
 
 /// A top bar's ground: a press that moves on it drags the window, a double click zooms it (or does what the Mac is set
@@ -108,6 +167,11 @@ class _WindowDragAreaState extends State<WindowDragArea> {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (e) {
+        // A right click opens the window menu, as on Windows' own title bar.
+        if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryMouseButton && MacChrome.windowsButtons && !_onButton(e.position)) {
+          MacChrome.menu();
+          return;
+        }
         if (e.kind != PointerDeviceKind.mouse || e.buttons != kPrimaryMouseButton) return;
         _down = e.position;
         _dragged = false;

@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.25+253
+version: 0.13.26+254
 
 environment:
   sdk: ^3.11.0
@@ -45,6 +45,11 @@ dependencies:
   # Reached only through lib/relay_host/relay_host.dart's half for a phone or a computer: a browser's build never names it.
   ghost_relay:
     path: relay
+  flutter_map: ^7.0.2
+  vector_map_tiles: ^8.0.0
+  vector_map_tiles_pmtiles: ^1.5.0
+  latlong2: ^0.9.1
+  vector_tile_renderer: ^5.2.1
 
 # uplink_icons names Glacier by its repository; the app's own submodule is the one used, so both are the same copy.
 dependency_overrides:

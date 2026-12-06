@@ -2349,5 +2349,22 @@
   "wc6bd0da6": "Itu bukan kode nomor keamanan.",
   "wd23d8a68": "Kamera ditolak. Cocokkan angkanya saja, atau izinkan kamera di halaman aplikasi di Android.",
   "w224f77df": "Tandai belum diverifikasi",
-  "wf6e89d11": "Cocok: tandai terverifikasi"
+  "wf6e89d11": "Cocok: tandai terverifikasi",
+  "w5c908b12": "Cocokkan kunci baru {n}",
+  "w82499f26": "{name} memulai lagi dengan kunci baru. Pesan sekarang dikirim ke kunci baru. Cocokkan nomor keamanan untuk memastikan itu {name}.",
+  "w9bb35f6d": "Kunci lama {name} dipindahkan dua kali",
+  "wd0d9f7ec": "Cocok: ini milik {name}",
+  "wd0f583c7": "Kunci lama {name} dipindahkan dua kali, ke dua kunci baru yang berbeda. Salah satunya bukan {name}. Periksa langsung dengan {name} mana yang miliknya. Sampai saat itu, tidak ada yang dikirim ke keduanya.",
+  "wfbabdac2": "{name} ada di kunci yang kamu cocokkan. Yang lain diblokir.",
+  "w13aedd1d": "Berikan peran admin",
+  "w6a02eb17": "Masuk lagi di perangkat ini dengan kata pemulihan barumu.",
+  "w959c0f1f": "Akunmu pindah ke kunci baru",
+  "wcd90f399": "Pindah dari perangkat lain, {day}. Masuk lagi di perangkat ini dengan kata pemulihan barumu. Sampai saat itu, perangkat ini tidak mengirim atau menerima apa pun.",
+  "we0b32981": "{name} memulai lagi dengan kunci baru. Berikan peran admin mereka ke kunci baru?",
+  "w9f7c92d3": "Setelan relay",
+  "wf0ffec5d": "Minimalkan",
+  "w604e45af": "Maksimalkan",
+  "w0ff87f71": "Pulihkan",
+  "w2c54a718": "Gunakan relay tercepat",
+  "w93f634f6": "Pindah sendiri ke relay Uplink terdekat. Memilih salah satu akan mematikan ini."
 }

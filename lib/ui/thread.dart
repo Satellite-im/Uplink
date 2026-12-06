@@ -70,6 +70,8 @@ import '../voice/voice.dart';
 import '../voice/channels.dart';
 import '../voice/friend_calls.dart';
 import '../friends/buddies.dart';
+import '../net/moves.dart';
+import 'safety_number_ui.dart';
 import '../net/net.dart' show Net;
 import '../souls/souls_send.dart' show SoulsCard;
 import 'souls_send.dart';
@@ -342,6 +344,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     Friends.instance.addListener(_friendsChanged);
     Groups.instance.addListener(_groupsChanged);
     FriendDevices.instance?.addListener(_devicesChanged);
+    Moves.instance.addListener(_devicesChanged);
     _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
     _text.addListener(() {
       // The composer draws itself again as the words change (it listens to them): the messages above are not
@@ -367,6 +370,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     Friends.instance.removeListener(_friendsChanged);
     Groups.instance.removeListener(_groupsChanged);
     FriendDevices.instance?.removeListener(_devicesChanged);
+    Moves.instance.removeListener(_devicesChanged);
     _changes?.cancel();
     _voiceStopped?.cancel();
     _draftSave?.cancel();
@@ -583,6 +587,34 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     if (mounted) _load();
   }
 
+  /// The friend by username this conversation is with, where it is with one: who started over with new keys is said
+  /// here (lib/net/moves.dart).
+  Buddy? get _movedFriend => _people.length == 1 ? Buddies.instance.byAddress(_people.first.address) : null;
+
+  /// [messages] (newest first) with a line for each time the friend started over with new keys, and one where their old
+  /// keys were moved twice and this person is to pick, where each falls among them (docs/COMPROMISE_RECOVERY.md,
+  /// section 5).
+  List<Message> _withMoveLines(List<Message> messages, {required bool whole}) {
+    final b = _movedFriend;
+    if (b == null) return messages;
+    final moves = Moves.instance;
+    final notes = <({int at, String body, String notice})>[
+      for (final old in b.was)
+        if (moves.heardAt(old) case final at?) (at: at.millisecondsSinceEpoch, body: old, notice: 'moved'),
+      for (final old in [...b.was, b.id])
+        if (moves.contestedAt(old) case final at?) (at: at.millisecondsSinceEpoch, body: old, notice: 'contested'),
+    ];
+    if (notes.isEmpty) return messages;
+    final oldest = messages.isEmpty ? null : messages.last.date.millisecondsSinceEpoch;
+    final lines = [
+      for (final n in notes)
+        if (whole || oldest == null || n.at >= oldest)
+          Message(id: -n.at - 1, kind: n.notice, address: _people.first.address, body: n.body, date: DateTime.fromMillisecondsSinceEpoch(n.at), outgoing: false, state: 'sent', notice: n.notice),
+    ];
+    if (lines.isEmpty) return messages;
+    return [...messages, ...lines]..sort((a, b) => b.date.compareTo(a.date));
+  }
+
   /// [messages] (newest first) with a line for each time the friend's account was seen using a new device, where it
   /// falls among them: among those read, or before them all where [whole] says nothing older is left to read.
   List<Message> _withDeviceLines(List<Message> messages, {required bool whole}) {
@@ -620,7 +652,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       // As many as were asked for: there may be more behind them.
       _older = list.length >= asked;
       _settlePending(list);
-      final shown = _withDeviceLines(folded.messages, whole: !_older);
+      final shown = _withMoveLines(_withDeviceLines(folded.messages, whole: !_older), whole: !_older);
       _folded = _pending.isEmpty ? Folded(messages: shown, reactions: folded.reactions) : Folded(messages: [..._pending, ...shown], reactions: folded.reactions);
       _corrected = edits.corrected;
     });
@@ -1311,6 +1343,27 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     );
   }
 
+  /// The line for a friend who started over with new keys ([_withMoveLines]), pressed to compare the safety number with
+  /// the new keys; or, where their old keys were moved twice, to compare each and pick.
+  Widget _moveLine(Message m, {required bool busy}) {
+    final b = _movedFriend;
+    final who = _people.isEmpty ? '' : _people.first.label;
+    final contested = m.notice == 'contested';
+    return _Notice(
+      key: ValueKey('${m.notice}-line-${m.date.millisecondsSinceEpoch}'),
+      icon: contested ? Lucide.triangleAlert : Lucide.keyRound,
+      text: contested
+          ? '{name}\'s old keys were moved twice, to two different new keys. One of them isn\'t {name}. Check with {name} in person which is theirs. Until then nothing is sent to either.'.tf({'name': who})
+          : '{name} started over with new keys. Messages now go to the new ones. Compare the safety number to be sure it\'s {name}.'.tf({'name': who}),
+      busy: busy,
+      onTap: b == null
+          ? null
+          : contested
+              ? (b.state == Buddies.contestedState ? () => showContestedFriend(context, b) : null)
+              : () => showFriendSafetyNumber(context, b),
+    );
+  }
+
   Widget _fileCard(Tokens t, FileCard card, Message m, {required double maxWidth, required Color ground, required Color ink}) {
     return GestureDetector(
       key: ValueKey('file-card-${m.key}'),
@@ -1680,6 +1733,12 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
         if (older == null || !_sameDay(older.date, m.date)) items.add(_DayHeading(date: m.date, busy: busy));
         return items;
       }
+      if (m.notice == 'moved' || m.notice == 'contested') {
+        // A friend who started over with new keys (lib/net/moves.dart): pressed to compare the safety number.
+        items.add(_moveLine(m, busy: busy));
+        if (older == null || !_sameDay(older.date, m.date)) items.add(_DayHeading(date: m.date, busy: busy));
+        return items;
+      }
       if (m.notice == 'device') {
         // A friend's account using a device not seen before (A2): quiet, and pressed, where there is a safety number
         // with them, it opens to compare.
@@ -1930,7 +1989,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
 
   /// Drawn as a line in the conversation, not a bubble: a text that carried a key or a chat background.
-  static bool _isLine(Message m) => m.notice == 'key' || m.notice == 'background' || m.notice == 'group' || m.notice == 'call' || m.notice == 'device';
+  static bool _isLine(Message m) => m.notice == 'key' || m.notice == 'background' || m.notice == 'group' || m.notice == 'call' || m.notice == 'device' || m.notice == 'moved' || m.notice == 'contested';
 
   static const _evenLeading = TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even);
 

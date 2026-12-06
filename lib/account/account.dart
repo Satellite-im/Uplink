@@ -16,6 +16,7 @@ import '../inbox/inbox.dart' show Inbox, InboxNetwork;
 import '../me/lookup_budget.dart';
 import '../me/me.dart';
 import '../net/carrier.dart';
+import '../net/moves.dart';
 import '../net/crypto.dart';
 import '../net/forward_secrecy.dart' show ForwardSecrecy;
 import '../net/hub_carrier.dart';
@@ -713,6 +714,15 @@ class Account extends ChangeNotifier {
       // Signed in before devices kept when they joined: from now (a removal signed before it is an old one).
       if (store.choice('acct_joined', '').isEmpty) store.set('acct_joined', '${DateTime.now().millisecondsSinceEpoch}');
       final m = await relay.ask({'dir': 'acct-hello', 'a': address, 'd': device, if (HubCarrier.device.isNotEmpty) 'h': HubCarrier.device});
+      // The account moved to new keys from another device (relay/lib/accounts.dart, stage 2 of
+      // docs/COMPROMISE_RECOVERY.md): its list is gone with it, so this device isn't on it, but it is very likely the
+      // person's own, with history worth keeping. Nothing is forgotten; the move is taken (lib/net/moves.dart), and
+      // Settings › Me says to sign in again with the new words.
+      final moved = m['moved'];
+      if (moved is Map) {
+        Moves.instance.take(moved['move']);
+        return;
+      }
       // Listed from before its hub name was kept (or under another): listed again with it, where this device can sign
       // (not a browser, which keeps no account key: it is listed with it as it signs in). GMFB-53.
       if (m['known'] == true && m['hm'] == false && keepsWords) {

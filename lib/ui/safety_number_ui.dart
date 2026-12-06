@@ -17,7 +17,10 @@ import 'common.dart';
 /// the sixty digits and their QR code, a way to scan the friend's code where the phone has a camera for it, and the
 /// mark that says they were compared. [onChanged] is called after the mark changes. Nothing is shown where this
 /// account's own key isn't known here (a computer showing its phone's friends).
-Future<void> showFriendSafetyNumber(BuildContext context, Buddy friend, {VoidCallback? onChanged}) async {
+///
+/// With [onPick], this is one claimant of a friend whose old keys were moved twice (lib/net/moves.dart): instead of the
+/// mark, a choice says these are the friend's keys, and a matching scan says so too.
+Future<void> showFriendSafetyNumber(BuildContext context, Buddy friend, {VoidCallback? onChanged, VoidCallback? onPick}) async {
   final me = Buddies.instance.me;
   final digits = me == null ? null : SafetyNumber.of(myId: me.id, myKey: me.key, theirId: friend.id, theirKey: friend.key);
   if (digits == null) return;
@@ -40,6 +43,7 @@ Future<void> showFriendSafetyNumber(BuildContext context, Buddy friend, {VoidCal
     if (text == null) return;
     switch (SafetyNumber.compare(text, digits)) {
       case SafetyScan.same:
+        if (onPick != null) return onPick();
         mark(true);
         toast(context, 'They match: {name} is verified.'.tf({'name': name}));
       case SafetyScan.other:
@@ -54,8 +58,11 @@ Future<void> showFriendSafetyNumber(BuildContext context, Buddy friend, {VoidCal
     title: 'Safety number with {name}'.tf({'name': name}),
     header: FriendSafetyNumber(digits: digits, name: name),
     choices: [
-      Choice(verified ? 'Mark as not verified'.t : 'They match: mark as verified'.t, verified ? Lucide.x : Lucide.shieldCheck, () => mark(!verified)),
-      if (canScanSafetyCode) Choice('Scan their code', LucideMore.qrCode, () => scan()),
+      if (onPick != null)
+        Choice('They match: these are {name}\'s'.tf({'name': name}), Lucide.shieldCheck, onPick)
+      else
+        Choice(verified ? 'Mark as not verified'.t : 'They match: mark as verified'.t, verified ? Lucide.x : Lucide.shieldCheck, () => mark(!verified)),
+      if (canScanSafetyCode) Choice('Scan their code'.t, LucideMore.qrCode, () => scan()),
     ],
   );
 }
@@ -105,4 +112,26 @@ class FriendSafetyNumber extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// A friend whose old keys were moved twice, to two different new keys (lib/net/moves.dart; docs/COMPROMISE_RECOVERY.md,
+/// section 5): each claimant's safety number to compare, and, once one matches, that one becomes the friend and the
+/// others are blocked.
+Future<void> showContestedFriend(BuildContext context, Buddy friend, {Buddies? buddies}) async {
+  final list = buddies ?? Buddies.instance;
+  final claims = list.claimsFor(friend);
+  final name = friend.name.isEmpty ? friend.username : friend.name;
+  await showChoices(
+    context,
+    title: '{name}\'s old keys were moved twice'.tf({'name': name}),
+    choices: [
+      for (var i = 0; i < claims.length; i++)
+        Choice('Compare new keys {n}'.tf({'n': i + 1}), Lucide.hash, () async {
+          await showFriendSafetyNumber(context, list.claimant(friend, claims[i]), onPick: () async {
+            await list.chooseMove(friend, claims[i].id);
+            if (context.mounted) toast(context, '{name} is on the keys you compared. The others are blocked.'.tf({'name': name}));
+          });
+        }),
+    ],
+  );
 }
