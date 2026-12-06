@@ -128,8 +128,10 @@ Future<TokenSheet> loadSheet(WidgetTester tester) async {
   return sheet;
 }
 
-/// Draws [screen] as the app would, on a phone's screen, with [state] for the person's choices.
-Future<void> pumpScreen(WidgetTester tester, TokenSheet sheet, Widget screen, AppState state, {Size size = const Size(412, 892), String platform = 'mobile'}) async {
+/// Draws [screen] as the app would, on a phone's screen, with [state] for the person's choices; right to left with
+/// [direction] rtl, round the whole app as lib/main.dart's builder does, so its cards and menus read that way too.
+Future<void> pumpScreen(WidgetTester tester, TokenSheet sheet, Widget screen, AppState state,
+    {Size size = const Size(412, 892), String platform = 'mobile', TextDirection? direction}) async {
   tester.view.physicalSize = size * 2.0;
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.reset);
@@ -139,11 +141,14 @@ Future<void> pumpScreen(WidgetTester tester, TokenSheet sheet, Widget screen, Ap
       color: const Color(0xFF4F5BD5),
       debugShowCheckedModeBanner: false,
       pageRouteBuilder: <T>(RouteSettings s, WidgetBuilder b) => PageRouteBuilder<T>(settings: s, pageBuilder: (c, _, _) => b(c)),
-      builder: (context, child) => GlacierTheme(
-        sheet: sheet,
-        attrs: {'theme': 'light', ...ghostAttrs(state, platform)},
-        child: InkOverrides(child: GlacierToastProvider(child: child!)),
-      ),
+      builder: (context, child) {
+        final app = GlacierTheme(
+          sheet: sheet,
+          attrs: {'theme': 'light', ...ghostAttrs(state, platform)},
+          child: InkOverrides(child: GlacierToastProvider(child: child!)),
+        );
+        return direction == null ? app : Directionality(textDirection: direction, child: app);
+      },
       home: screen,
     ),
   ));

@@ -2325,5 +2325,14 @@
   "w8a21e903": "Sin enlace con otros servidores de retransmisión",
   "wb34b122b": "Responde en {ms} ms",
   "wd4afed1c": "Enlazado con otros servidores de retransmisión",
-  "wf9cf22fe": "Preguntando…"
+  "wf9cf22fe": "Preguntando…",
+  "w335c0daa": "La cuenta de {name} tiene un dispositivo nuevo",
+  "we1ed7cf4": "La cuenta de {name} tiene {n} dispositivos nuevos",
+  "wdad58336": "Toca para comparar el número de seguridad",
+  "w242bdc5f": "La app de cada miembro recibe la clave nueva. Los mensajes anteriores se siguen leyendo.",
+  "w522750ce": "Creando una clave nueva…",
+  "w62b178cf": "Renovar la clave de este círculo",
+  "w72293424": "Lo que se dice en {circle} está sellado con la clave del círculo. Una clave nueva deja fuera a quien tenga una copia de una antigua: un dispositivo robado o alguien a quien se quitó.",
+  "w8c16bda9": "No se pudo crear una clave nueva",
+  "wf8e0e1f7": "{circle} tiene una clave nueva"
 }

@@ -177,6 +177,15 @@ it is set, and `bin/relay.dart` sets none of them: a relay on a server, satellit
 - `trustsProxy: false`: `X-Forwarded-For` is not believed (the place a connection counts as, above): with nothing in
   front of the hub, anyone on its network could write anything there, and be a new place each time they tried.
 
+**Devices not on their account's list** (stage 1 of the app's "Keys heal after a device is broken into", 2026-12-06).
+Whoever copies a phone holds its identity key, and can sign in to the hub as one more device of it under a device name
+of their own. Where a name has an Uplink account here whose list names its devices' hub names (`h`, said by each device
+as it signs in), a connection sending packets from a device name the list doesn't have is noticed: written to the
+program's output once a day each, as `hub unlisted device: <first 8 of the name>… sends from <first 8 of the device>…,
+not on its account's list (n packets since …)`, and kept in memory, the 1,000 seen last (`Hub.unlistedDevices`). Nothing
+is refused for it, and nothing else is written: a later stage may warn the account's devices or refuse. A name with no
+account here, or whose account lists no hub names (all signed in from builds from before them), is not judged.
+
 ## Other relays
 
 Relays that pass sealed packets to each other, so two people whose apps use different relays can be friends and talk

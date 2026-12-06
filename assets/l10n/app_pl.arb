@@ -2325,5 +2325,14 @@
   "w8a21e903": "Niepołączony z innymi przekaźnikami",
   "wb34b122b": "Odpowiada w {ms} ms",
   "wd4afed1c": "Połączony z innymi przekaźnikami",
-  "wf9cf22fe": "Pytanie…"
+  "wf9cf22fe": "Pytanie…",
+  "w335c0daa": "Konto {name} ma nowe urządzenie",
+  "we1ed7cf4": "Konto {name} ma nowe urządzenia: {n}",
+  "wdad58336": "Naciśnij, aby porównać numer bezpieczeństwa",
+  "w242bdc5f": "Aplikacja każdego członka dostaje nowy klucz. Wcześniejsze wiadomości nadal da się czytać.",
+  "w522750ce": "Tworzenie nowego klucza…",
+  "w62b178cf": "Odnów klucz tego kręgu",
+  "w72293424": "To, co mówi się w {circle}, jest zapieczętowane kluczem kręgu. Nowy klucz zatrzymuje każdego, kto ma kopię starego: zabrane urządzenie lub kogoś usuniętego.",
+  "w8c16bda9": "Nie udało się utworzyć nowego klucza",
+  "wf8e0e1f7": "{circle} ma nowy klucz"
 }

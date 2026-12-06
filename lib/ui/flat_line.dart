@@ -286,12 +286,17 @@ class _QuoteGroundPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final box = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius));
-    canvas.drawRRect(box, Paint()..color = fill);
-    canvas.save();
-    canvas.clipRRect(box);
-    canvas.drawRect(Rect.fromLTWH(rtl ? size.width - barWidth : 0, 0, barWidth, size.height), Paint()..color = bar);
-    canvas.restore();
+    canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)), Paint()..color = fill);
+    // The bar as a shape of its own, its outer corners following the fill's, with no clip: clipping inside the painter
+    // still flashed the Mac's window white on every redraw after a reply (Matt, 2026-12-06: "if you reply to a message
+    // every message after flashes the screen at you").
+    final w = math.min(barWidth, size.width);
+    final corner = Radius.elliptical(w, math.min(radius, size.height / 2));
+    final strip = Rect.fromLTWH(rtl ? size.width - w : 0, 0, w, size.height);
+    canvas.drawRRect(
+      rtl ? RRect.fromRectAndCorners(strip, topRight: corner, bottomRight: corner) : RRect.fromRectAndCorners(strip, topLeft: corner, bottomLeft: corner),
+      Paint()..color = bar,
+    );
   }
 
   @override

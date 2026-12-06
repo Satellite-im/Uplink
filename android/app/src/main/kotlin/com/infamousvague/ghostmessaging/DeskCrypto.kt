@@ -148,6 +148,20 @@ object DeskCrypto {
         return E2eCrypto.hmac(prk, "d2p".toByteArray() + byteArrayOf(1)) to E2eCrypto.hmac(prk, "p2d".toByteArray() + byteArrayOf(1))
     }
 
+    /**
+     * The key the next connection is made under (D7, 2026-12-06): from this one's key, both one-time keys' agreement
+     * and both nonces, as lib/desktop/link/crypto.dart's sessionKeys makes `next`. Both sides keep it, so a copy of
+     * the pairing taken before stops opening anything once the two have connected again.
+     */
+    fun nextLink(pairKey: ByteArray, deskNonce: ByteArray, phoneNonce: ByteArray, mine: PrivateKey, theirs: ByteArray): ByteArray? {
+        val shared = agree(mine, theirs) ?: return null
+        val prk = E2eCrypto.hmac(deskNonce + phoneNonce, pairKey + shared)
+        return hkdf(pairKey, E2eCrypto.hmac(prk, "next".toByteArray() + byteArrayOf(1)), "ghost-desk link v2".toByteArray())
+    }
+
+    /** A short name for a link key, which the computer's hello says (`g`): eight hex digits that tell nothing of it. */
+    fun gen(linkKey: ByteArray): String = hex(derive(linkKey, "gen").copyOf(4))
+
     /** One side of a connection: what it seals goes out under [sendKey], what arrives is opened under [receiveKey]. */
     class Channel(private val sendKey: ByteArray, private val receiveKey: ByteArray) {
         private var sent = 0L

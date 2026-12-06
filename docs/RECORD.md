@@ -33,6 +33,67 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.23** (2026-12-06). Matt: "Release 0.13.23" (through Crypto Plugin). Carries the steps of the gap "Keys
+  heal after a device is broken into": a friend's new device said in their conversation (bed87bc2), a fresh key for a
+  computer's link to its phone each connection (72a76a90), renewing a circle's key by hand (77ae5cb2), circles' Files
+  under their keys built and off (13305aae), the relay noticing unlisted devices (13c5f2c3, relay c0d67d1) and a new key
+  each week in circles, on (707a0c89), with the site's row saying circles heal within about 2 weeks (2394612c); also the
+  hover bar's half-second wait (ac0e596e), smaller status dots on your own face (55f49bb5) and quotes drawn unclipped
+  (d51092c5).
+- **A new key each week in circles, switched on** (not yet released, 2026-12-06). Matt: "Turn on B5". `CircleKeys.renews`
+  on: the device of a circle's owner or an admin, online with its room open, makes the circle a new key once the newest
+  is a week old (14 days past 2,000 member devices, 30 past 10,000) and something has been said under it, so a copy of
+  a member's device reads a circle for at most about two weeks. Builds from before circle keys took part (2026-11-26)
+  stop reading every circle where anything is said within about a week, until they update. lib/circles/circle_keys.dart;
+  test/circle_keys_test.dart covers it on as it ships and off; docs/FORWARD_SECRECY.md.
+- **The relay notices a device not on its account's list, stage 1** (relay c0d67d1, pushed and deployed to the box,
+  2026-12-06; Matt: "Push and deploy A3", "Yes, push A3"). Matt, of the gap "Keys heal after a device is broken into", A3 stage 1 ("Start any
+  remaining work now"). A copied phone can sign in to the hub as one more device of its identity under a device name
+  of its own. The hub now notices a connection sending under a name whose account lists its devices' hub names, from
+  a device the list doesn't have: one log line a day each (first 8 hex of the name and device, and a count), the last
+  1,000 kept in memory; nothing refused. relay/lib/hub.dart (`unlistedDevices`, `_noteUnlisted`), relay/lib/accounts.dart
+  (`listsDevice`, `generation`); relay/test/accounts_test.dart; relay/README.md; docs/FORWARD_SECRECY.md.
+- **A circle's Files spaces under its keys, built and switched off** (not yet released, 2026-12-06). Matt, of the gap
+  "Keys heal after a device is broken into", D10 ("Start any remaining work now"). Each file's own key and its small
+  picture travel in its log entry; with `CircleKeys.files` on, a circle's Files space seals those entries under the
+  circle's newest key (purpose `files`), so someone put out, who still holds the seed, can't open what is added after.
+  Every build with this reads entries under any of the circle's keys, old ones too, or the old way, so files from
+  before a new key stay readable; a device told of a newer key than it holds reads the log no further until the key
+  comes, and writes nothing meanwhile ("Waiting for keys…"); an entry under a key no signed manifest names is skipped,
+  so nobody can stop the list with one. Ships off because builds from before can't open such entries: Matt's call to
+  switch on. lib/circles/circle_keys.dart (`files`), lib/files/files_store.dart (_sealEntry, _openEntry,
+  FilesSpace.waitingForKey); tests in files_space_test ("in a circle, under its keys"); docs/FORWARD_SECRECY.md ("Files
+  spaces").
+- **Renew this circle's key** (not yet released, 2026-12-06). Matt, of the gap "Keys heal after a device is broken
+  into", B6 ("Start any remaining work now"). A circle's owner and admins have it on the circle's Overview: pressed, a
+  new key is made at once and handed sealed to every member's device that may have it, so a copy of an old key (a
+  device that was taken, someone removed) reads nothing said after. Uses B5's machinery but not its switch: a press
+  always makes one (`CircleKeys.makes` only). One at a time per circle, shared with the schedule. An admin whose roles
+  don't change the circle still sees the Overview for it. Six new phrases in every language. lib/circles/circles.dart
+  (mayRenewKey, renewingKey, renewKeyNow), lib/ui/circles/circle_settings.dart (CircleRenewKeySection); tests in
+  circle_keys_test and circle_settings_test (right to left in ar, fa, he, ur); docs/FORWARD_SECRECY.md ("Renew this
+  circle's key").
+- **A new key for the Mac's link to the phone each connection** (not yet released, 2026-12-06). Matt, of the gap
+  "Keys heal after a device is broken into", D7 ("Start any remaining work now"). The key a Mac and its phone were
+  paired under never changed, so a copy of it passed for the Mac until they were paired again. Each connection with a
+  phone that can now makes the key the next one is made under, kept by both: the phone holds it beside the old one
+  until the Mac says it kept it (`rekeyed`), and a hello naming no key gets the pairing's own only while the two never
+  changed it. The pairing's id, relay channel, code and the Mac's cache stay on the pairing's own key. Old phones and
+  old Macs go on as before (`"r": 1` beside `"v": 1`). lib/desktop/link/crypto.dart, session.dart, link.dart,
+  lib/desktop/store.dart; android DeskCrypto.kt, DeskSession.kt (DeskLinks), Desk.kt; tool/desk_vectors.mjs and
+  test/desk_vectors.json; tests in desk_crypto_test, desk_link_test, DeskCryptoTest.kt, DeskSessionTest.kt;
+  docs/desktop.md ("A new key each connection"), docs/FORWARD_SECRECY.md.
+- **A friend's new device said in their conversation** (not yet released, 2026-12-06). Matt, of the gap "Keys heal
+  after a device is broken into": "Yes, A2 next". Whoever copies a phone can connect as one more device of its account,
+  and friends' apps sealed to it without a word. Each app now keeps the device names each friend's account offers
+  prekeys under, and when one not seen before appears it says so quietly in that conversation: "Maya's account has a
+  new device", folded within a day ("… 2 new devices"), and where the conversation has a safety number, pressed to
+  compare it. Nothing is said in the first day an account is heard from (this build's first day included), for a device
+  that may be an old build updated, or for one restored from the backup of a device of the account's own, which now
+  says which it replaced (`r`) for 30 days; those two are held and said if the device they may be is still in use.
+  lib/friends/friend_devices.dart, lib/net/forward_secrecy.dart (onDevice, FsBundle.replaces), lib/net/net.dart,
+  lib/people.dart, lib/ui/thread.dart; test/friend_devices_test.dart; docs/FORWARD_SECRECY.md ("A friend's new
+  device"). Three phrases in every language.
 - **Uplink 0.13.22** (2026-12-06). Matt: "Release a new version to test the fix", then "Updates go direct". Carries
   updates fetched outside Tor or a hop with relay pings through it (47d656be; profiled, 0.13.21 came down through Arti at
   about 500 KB/s), the relay map over the world's land at the top of Routes (6d1648fb), the official relays as one network for names

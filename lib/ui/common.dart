@@ -726,6 +726,15 @@ class Avatar extends StatelessWidget {
   /// list's, so the same share read large there.
   static double dotInSidebarOn(double face) => face * 0.44;
 
+  /// The mark on your own face at the rail's foot (lib/ui/profile_bubble.dart), well under [dotOn] (Matt, 2026-12-06:
+  /// "the activity indicator is humungous on profiles and in the navigation rail"): alone at the foot of a narrow
+  /// column, the share a list's faces wear read as a second face. Near its own 14 of old on the rail's face.
+  static double dotInRailOn(double face) => face * 0.36;
+
+  /// The mark on the big face of a profile card (yours, from the rail's foot), a third of it at most (the same day,
+  /// the same words): the share a list's small faces need is a disc half the face on a card's big one.
+  static double dotOnProfile(double face) => face * 0.3;
+
   /// Where a mark of [dot] sits on a face [face] across: at its corner, a sixth of it over the edge.
   static double dotAt(double face, double dot) => face * 0.02 - dot / 6;
 

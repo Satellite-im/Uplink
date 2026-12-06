@@ -53,6 +53,11 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message'))));
     await tester.pump();
+    // Matt, 2026-12-05: "make it so you have to hover a message for a half second before the reaction and actions bar
+    // shows up".
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing, reason: 'not before the mouse has rested half a second');
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.byKey(const ValueKey('message-hover-bar')), findsOneWidget);
     final bar = tester.getRect(find.byKey(const ValueKey('message-hover-bar')));
     final message = tester.getRect(find.byKey(const ValueKey('message')));
@@ -66,7 +71,7 @@ void main() {
 
     for (final (key, said) in [('hover-react-❤️', 'react ❤️'), ('hover-reply', 'reply'), ('hover-thread', 'thread'), ('hover-edit', 'edit'), ('hover-more', 'more')]) {
       await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('message'))));
-      await tester.pump();
+      await tester.pump(MessageHoverBar.showAfter);
       await tester.tap(find.byKey(ValueKey(key)), kind: PointerDeviceKind.mouse);
       await tester.pump();
       expect(done.last, said);
@@ -79,6 +84,38 @@ void main() {
     await mouse.moveTo(const Offset(5, 400));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing);
+    await mouse.removePointer();
+  });
+
+  // Matt, 2026-12-05: "make it so you have to hover a message for a half second before the reaction and actions bar
+  // shows up": a mouse passing over messages on its way elsewhere brings none up.
+  testWidgets('a mouse passing over brings up nothing', (tester) async {
+    final accents = (await tester.runAsync(AccentSheets.load))!;
+    final app = AppState()..setLook(Look.values.first);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: GlacierTheme(
+        sheet: accents.of(app),
+        attrs: ghostAttrs(app, 'desktop'),
+        child: Overlay(initialEntries: [
+          OverlayEntry(
+            builder: (_) => Column(children: [
+              for (var i = 0; i < 6; i++) SizedBox(width: 300, height: 40, child: MessageHoverBar(onMore: () {}, child: ColoredBox(key: ValueKey('message-$i'), color: const Color(0xFF888888)))),
+            ]),
+          ),
+        ]),
+      ),
+    ));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message-0'))));
+    for (var i = 1; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+      await mouse.moveTo(tester.getCenter(find.byKey(ValueKey('message-$i'))));
+      expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing, reason: 'message ${i - 1} only passed over');
+    }
+    await mouse.moveTo(const Offset(5, 590));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('message-hover-bar')), findsNothing, reason: 'the mouse gone before the last one\'s half second');
     await mouse.removePointer();
   });
 
@@ -120,14 +157,14 @@ void main() {
     await show();
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message'))));
-    await tester.pump();
+    await tester.pump(MessageHoverBar.showAfter);
     expect(find.byKey(const ValueKey('message-hover-bar')), findsOneWidget);
     expect(find.byKey(const ValueKey('hover-edit')), findsNothing, reason: 'someone else\'s');
     await mouse.removePointer();
     await tester.pumpWidget(const SizedBox());
     await show(onEdit: () {});
     await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message'))));
-    await tester.pump();
+    await tester.pump(MessageHoverBar.showAfter);
     expect(find.byKey(const ValueKey('hover-edit')), findsOneWidget, reason: 'one\'s own');
     await mouse.removePointer();
   });
@@ -169,7 +206,7 @@ void main() {
       ));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('bubble'))));
-      await tester.pump();
+      await tester.pump(MessageHoverBar.showAfter);
       final bar = tester.getRect(find.byKey(const ValueKey('message-hover-bar')));
       final bubble = tester.getRect(find.byKey(const ValueKey('bubble')));
       expect(bar.top, lessThan(bubble.top), reason: 'over the bubble\'s top edge');
@@ -230,7 +267,7 @@ void main() {
     expect(leaders(), 0, reason: 'twenty messages, nothing hovered: drawn as one picture');
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('bubble-3'))));
-    await tester.pump();
+    await tester.pump(MessageHoverBar.showAfter);
     expect(find.byKey(const ValueKey('message-hover-bar')), findsOneWidget);
     expect(leaders(), 2, reason: 'the hovered message\'s row and bubble, for the bar to follow');
     await mouse.moveTo(const Offset(700, 590));

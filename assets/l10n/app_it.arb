@@ -2325,5 +2325,14 @@
   "w8a21e903": "Non collegato ad altri relay",
   "wb34b122b": "Risponde in {ms} ms",
   "wd4afed1c": "Collegato ad altri relay",
-  "wf9cf22fe": "Richiesta in corso…"
+  "wf9cf22fe": "Richiesta in corso…",
+  "w335c0daa": "L’account di {name} ha un nuovo dispositivo",
+  "we1ed7cf4": "L’account di {name} ha {n} nuovi dispositivi",
+  "wdad58336": "Tocca per confrontare il numero di sicurezza",
+  "w242bdc5f": "L’app di ogni membro riceve la nuova chiave. I messaggi di prima restano leggibili.",
+  "w522750ce": "Creazione di una nuova chiave…",
+  "w62b178cf": "Rinnova la chiave di questa cerchia",
+  "w72293424": "Ciò che si dice in {circle} è sigillato con la chiave della cerchia. Una nuova chiave tiene fuori chiunque abbia una copia di una vecchia: un dispositivo sottratto, o qualcuno rimosso.",
+  "w8c16bda9": "Impossibile creare una nuova chiave",
+  "wf8e0e1f7": "{circle} ha una nuova chiave"
 }

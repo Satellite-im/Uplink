@@ -2325,5 +2325,14 @@
   "w8a21e903": "Nicht mit anderen Relays verbunden",
   "wb34b122b": "Antwortet in {ms} ms",
   "wd4afed1c": "Mit anderen Relays verbunden",
-  "wf9cf22fe": "Wird gefragt…"
+  "wf9cf22fe": "Wird gefragt…",
+  "w335c0daa": "{name}s Konto hat ein neues Gerät",
+  "we1ed7cf4": "{name}s Konto hat {n} neue Geräte",
+  "wdad58336": "Tippe, um die Sicherheitsnummer zu vergleichen",
+  "w242bdc5f": "Die App jedes Mitglieds erhält den neuen Schlüssel. Ältere Nachrichten bleiben lesbar.",
+  "w522750ce": "Neuer Schlüssel wird erstellt…",
+  "w62b178cf": "Schlüssel dieses Kreises erneuern",
+  "w72293424": "Was in {circle} gesagt wird, ist mit dem Schlüssel des Kreises versiegelt. Ein neuer Schlüssel sperrt alle aus, die eine Kopie eines alten haben: ein entwendetes Gerät oder jemand, der entfernt wurde.",
+  "w8c16bda9": "Neuer Schlüssel konnte nicht erstellt werden",
+  "wf8e0e1f7": "{circle} hat einen neuen Schlüssel"
 }

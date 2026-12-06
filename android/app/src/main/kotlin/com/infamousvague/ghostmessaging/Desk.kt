@@ -41,7 +41,10 @@ object Desk : DeskHost {
      * A computer paired with this phone: its name, the key the two share, how it may reach the phone ([mode], one of
      * DeskCrypto.MODES), the relay it was paired with, and when it was paired and last seen (milliseconds).
      */
-    class Pairing(val id: String, var name: String, val key: ByteArray, var mode: String, var relay: String, val since: Long, var seen: Long)
+    class Pairing(val id: String, var name: String, val key: ByteArray, var mode: String, var relay: String, val since: Long, var seen: Long, link: ByteArray? = null, next: ByteArray? = null) {
+        /** The keys its connections are made under (D7): see [DeskLinks]. */
+        val links = DeskLinks(key, link, next)
+    }
 
     /** A pairing being made: the code was scanned, and the two have yet to say their six digits match. */
     class Pending(val offer: DeskCrypto.Offer, @Volatile var mode: String, val phonePublic: ByteArray, val key: ByteArray, val started: Long) {
@@ -140,7 +143,8 @@ object Desk : DeskHost {
         for (i in 0 until all.length()) {
             val o = all.optJSONObject(i) ?: continue
             try {
-                val p = Pairing(o.getString("id"), o.optString("name", "A computer"), unwrap(o.getString("key")), o.optString("mode", "both"), o.optString("relay"), o.optLong("since"), o.optLong("seen"))
+                val p = Pairing(o.getString("id"), o.optString("name", "A computer"), unwrap(o.getString("key")), o.optString("mode", "both"), o.optString("relay"), o.optLong("since"), o.optLong("seen"),
+                    link = o.optString("link").takeIf { it.isNotEmpty() }?.let { unwrap(it) }, next = o.optString("next").takeIf { it.isNotEmpty() }?.let { unwrap(it) })
                 pairings[p.id] = p
             } catch (e: Exception) {
                 // A key that no longer opens (the Keystore's key is gone): that computer is paired again.
@@ -153,7 +157,10 @@ object Desk : DeskHost {
     private fun save() {
         val all = JSONArray()
         for (p in pairings.values) {
-            all.put(JSONObject().put("id", p.id).put("name", p.name).put("key", wrap(p.key)).put("mode", p.mode).put("relay", p.relay).put("since", p.since).put("seen", p.seen))
+            val o = JSONObject().put("id", p.id).put("name", p.name).put("key", wrap(p.key)).put("mode", p.mode).put("relay", p.relay).put("since", p.since).put("seen", p.seen)
+            p.links.link?.let { o.put("link", wrap(it)) }
+            p.links.next?.let { o.put("next", wrap(it)) }
+            all.put(o)
         }
         prefs().edit().putString("pairings", all.toString()).apply()
     }
@@ -347,6 +354,26 @@ object Desk : DeskHost {
         get() = try { context().packageManager.getPackageInfo(context().packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
 
     @Synchronized override fun pairKey(id: String): ByteArray? = pairings[id]?.key
+
+    // A new key each connection (D7): see DeskHost.linkKey. A computer naming no key is let in under the pairing's own
+    // only while the two never changed it, so a copy of the pairing can't pass for a computer from before.
+    @Synchronized override fun linkKey(id: String, gen: String?): ByteArray? {
+        val links = pairings[id]?.links ?: return null
+        val before = links.link
+        val key = links.forHello(gen)
+        if (links.link !== before) save()
+        return key
+    }
+
+    @Synchronized override fun holdNext(id: String, next: ByteArray) {
+        val links = pairings[id]?.links ?: return
+        links.next = next
+        save()
+    }
+
+    @Synchronized override fun rekeyed(id: String) {
+        if (pairings[id]?.links?.rekeyed() == true) save()
+    }
 
     override fun pending(pairingId: String): DeskPending? {
         val p = pending ?: return null

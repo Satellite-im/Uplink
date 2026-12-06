@@ -92,6 +92,17 @@ class DeskCryptoTest {
     }
 
     @Test
+    fun theNextConnectionsKeyAndALinkKeysNameAreTheExamples() {
+        // D7: a new key each connection, the same from both sides.
+        val next = DeskCrypto.nextLink(pairKey, given("deskNonce"), given("phoneNonce"), DeskCrypto.privateFromScalar(given("phoneEphemeral")), bytes("deskEphemeralPublic"))!!
+        assertEquals(v.getString("nextLink"), DeskCrypto.hex(next))
+        val fromTheComputer = DeskCrypto.nextLink(pairKey, given("deskNonce"), given("phoneNonce"), DeskCrypto.privateFromScalar(given("deskEphemeral")), bytes("phoneEphemeralPublic"))!!
+        assertArrayEquals(next, fromTheComputer)
+        assertEquals(v.getString("gen"), DeskCrypto.gen(pairKey))
+        assertEquals(v.getString("nextGen"), DeskCrypto.gen(next))
+    }
+
+    @Test
     fun aConnectionsKeysAndFramesAreTheExamples() {
         val phoneEphemeral = DeskCrypto.privateFromScalar(given("phoneEphemeral"))
         val keys = DeskCrypto.sessionKeys(pairKey, given("deskNonce"), given("phoneNonce"), phoneEphemeral, bytes("deskEphemeralPublic"))!!

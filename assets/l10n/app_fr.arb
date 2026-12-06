@@ -2325,5 +2325,14 @@
   "w8a21e903": "Non relié aux autres relais",
   "wb34b122b": "Répond en {ms} ms",
   "wd4afed1c": "Relié aux autres relais",
-  "wf9cf22fe": "Question en cours…"
+  "wf9cf22fe": "Question en cours…",
+  "w335c0daa": "Le compte de {name} a un nouvel appareil",
+  "we1ed7cf4": "Le compte de {name} a {n} nouveaux appareils",
+  "wdad58336": "Touchez pour comparer le numéro de sécurité",
+  "w242bdc5f": "L’app de chaque membre reçoit la nouvelle clé. Les messages d’avant restent lisibles.",
+  "w522750ce": "Création d’une nouvelle clé…",
+  "w62b178cf": "Renouveler la clé de ce cercle",
+  "w72293424": "Ce qui se dit dans {circle} est scellé avec la clé du cercle. Une nouvelle clé tient à l’écart quiconque détient une copie d’une ancienne : un appareil volé, ou quelqu’un qui a été retiré.",
+  "w8c16bda9": "Impossible de créer une nouvelle clé",
+  "wf8e0e1f7": "{circle} a une nouvelle clé"
 }

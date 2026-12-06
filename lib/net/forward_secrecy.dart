@@ -91,6 +91,24 @@ class ForwardSecrecy {
   /// The most devices of one identity kept for it; the ones heard from longest ago go first.
   static const mostDevices = 8;
 
+  /// How long a device restored from another's backup says which device it took the place of ([replaced]).
+  static const replacedFor = Duration(days: 30);
+
+  /// The device of this account this one took the place of, and when (ms): set by Net.start where this install was
+  /// restored from another's backup. Said with each prekey ([FsBundle.replaces]) for [replacedFor].
+  String? replaced;
+  int replacedAt = 0;
+
+  String? get _replacesNow => replaced != null && _now().millisecondsSinceEpoch - replacedAt < replacedFor.inMilliseconds ? replaced : null;
+
+  /// Told of each prekey taken from a device of another account ([heard]) that is newer than what was held: the
+  /// account, the prekey, and whether that account had, freshly, a device of a build from before forward secrecy that
+  /// can't say its name ([sawOld] with no device), which this one may be. lib/friends/friend_devices.dart listens.
+  void Function(String peer, FsBundle b, {required bool unnamedOld})? onDevice;
+
+  /// Told when a device of another account is seen sending the old way with no name ([sawOld] with no device).
+  void Function(String peer)? onUnnamedOld;
+
   /// The most one-off keys remembered, to tell a packet seen before ([open]'s replay).
   static const mostSeen = 5000;
 
@@ -280,7 +298,7 @@ class ForwardSecrecy {
   /// What a test seals to; what goes to an account is [bundleFor]. Null before [load].
   FsBundle? get bundle {
     final p = _newest;
-    return p == null ? null : FsBundle(device: device, prekey: p.id, key: p.keys.public, made: p.made, kem: p.kem?.encapsulationKey, wants: wantsPq);
+    return p == null ? null : FsBundle(device: device, prekey: p.id, key: p.keys.public, made: p.made, kem: p.kem?.encapsulationKey, wants: wantsPq, replaces: _replacesNow);
   }
 
   /// What this device offers [peer] (an id; this account's own, [me], for its siblings) in [Envelope.fs]: its newest
@@ -290,7 +308,7 @@ class ForwardSecrecy {
   FsBundle? bundleFor(String peer, {required String me}) {
     final p = _newest;
     if (p == null) return null;
-    if (!pqWith(peer, me: me)) return FsBundle(device: device, prekey: p.id, key: p.keys.public, made: p.made);
+    if (!pqWith(peer, me: me)) return FsBundle(device: device, prekey: p.id, key: p.keys.public, made: p.made, replaces: _replacesNow);
     final theirs = targets(peer);
     final offer = p.kem != null && (theirs.isEmpty || theirs.any((b) => !b.holds.contains(p.id)));
     return FsBundle(
@@ -301,6 +319,7 @@ class ForwardSecrecy {
       kem: offer ? p.kem!.encapsulationKey : null,
       holds: {for (final b in theirs) if (b.kem != null) b.prekey},
       wants: wantsPq,
+      replaces: _replacesNow,
     );
   }
 
@@ -329,6 +348,7 @@ class ForwardSecrecy {
   bool heard(String peer, Object? said) {
     final b = FsBundle.fromJson(said);
     if (b == null || b.device == device) return false;
+    final unnamedOld = (_old[peer]?[''] ?? 0) > _now().millisecondsSinceEpoch - oldDeviceFor.inMilliseconds;
     // It can do forward secrecy now: no longer sent an old copy.
     if (_old[peer]?.remove(b.device) != null) {
       if (_old[peer]!.isEmpty) _old.remove(peer);
@@ -356,6 +376,7 @@ class ForwardSecrecy {
       devices.remove(devices.values.reduce((x, y) => y.made < x.made ? y : x).device);
     }
     unawaited(_savePeers());
+    onDevice?.call(peer, b, unnamedOld: unnamedOld);
     return true;
   }
 
@@ -370,6 +391,7 @@ class ForwardSecrecy {
     final devices = _old[peer] ??= {};
     final had = devices[device];
     devices[device] = now;
+    if (device.isEmpty) onUnnamedOld?.call(peer);
     // Written at most once an hour per device: it is a matter of days.
     if (had == null || now - had > const Duration(hours: 1).inMilliseconds) _saveOld();
   }
@@ -720,7 +742,7 @@ class MemoryFsStore implements FsStore {
 /// prekeys of the other side's devices whose ML-KEM keys that device holds ([holds], `h`), and whether that device is
 /// set to post-quantum ([wants], `w`). A build from before reads none of the three, and loses nothing.
 class FsBundle {
-  const FsBundle({required this.device, required this.prekey, required this.key, required this.made, this.kem, this.holds = const {}, this.wants = false});
+  const FsBundle({required this.device, required this.prekey, required this.key, required this.made, this.kem, this.holds = const {}, this.wants = false, this.replaces});
   final String device;
   final String prekey;
   final Uint8List key;
@@ -728,6 +750,12 @@ class FsBundle {
   final Uint8List? kem;
   final Set<String> holds;
   final bool wants;
+
+  /// The device of the same account this one took the place of (`r`): said for [ForwardSecrecy.replacedFor] by a device
+  /// restored from another's backup (Net.start), so a friend's app needn't take it for a device added
+  /// (lib/friends/friend_devices.dart). Only a claim: the friend's app believes it only while the device named stays
+  /// quiet. A build from before neither says nor reads it.
+  final String? replaces;
 
   /// The most prekey names taken in `h`: one for each device an account may have, and as many again.
   static const mostHolds = ForwardSecrecy.mostDevices * 2;
@@ -740,11 +768,12 @@ class FsBundle {
     if (kem != null) 'q': base64Encode(kem!),
     if (holds.isNotEmpty) 'h': (holds.toList()..sort()),
     if (wants) 'w': 1,
+    if (replaces != null) 'r': replaces,
   };
 
   /// The same prekey with what is said beside it for post-quantum changed.
   FsBundle withPq({Uint8List? kem, Set<String> holds = const {}, bool wants = false}) =>
-      FsBundle(device: device, prekey: prekey, key: key, made: made, kem: kem, holds: holds, wants: wants);
+      FsBundle(device: device, prekey: prekey, key: key, made: made, kem: kem, holds: holds, wants: wants, replaces: replaces);
 
   /// Whether [other] says the same of post-quantum as this: the same ML-KEM key, held keys and choice.
   bool samePq(FsBundle other) =>
@@ -794,7 +823,8 @@ class FsBundle {
           for (final x in h.take(mostHolds))
             if (x is String && RegExp(r'^[0-9a-f]{8}$').hasMatch(x)) x,
       };
-      return FsBundle(device: d, prekey: p, key: key, made: m, kem: kem, holds: holds, wants: j['w'] == 1);
+      final r = j['r'];
+      return FsBundle(device: d, prekey: p, key: key, made: m, kem: kem, holds: holds, wants: j['w'] == 1, replaces: r is String && r != d && RegExp(r'^[0-9a-f]{32}$').hasMatch(r) ? r : null);
     } catch (_) {
       return null;
     }

@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.23', '2026-12-06', [
+    'Circle keys renewed: every circle gets a new key each week, made by an owner\'s or admin\'s device, so a copy taken of a member\'s device stops reading the circle within about two weeks; owners and admins can also renew a circle\'s key at once from its Overview. Members on builds from before late November need to update to keep reading circles.',
+    'A friend\'s new device: when a friend\'s account gains a device, their conversation says so, so a copied phone can\'t listen in unseen.',
+    'Phone link keys: a computer and its phone agree a fresh key every time they connect.',
+    'Hover delay: a message\'s reactions and actions come up once the mouse has rested on it half a second, not as it passes.',
+    'Smaller status dots: the dot on your own face in the rail and on your profile card is smaller, and replying no longer makes the Mac\'s window flash.',
+  ]),
   ReleaseNotes('0.13.22', '2026-12-06', [
     'Quicker updates: on a computer, updates come straight from Uplink\'s server even while Tor or a relay hop hides your address, in seconds instead of minutes.',
     'Relay map: Settings › Routes shows Uplink\'s relays on a map of the world, and while Tor or a hop is on, relays are timed through it so your address stays hidden.',

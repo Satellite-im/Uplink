@@ -1358,6 +1358,51 @@ class Hub {
     }, onDone: leave, onError: (_) => leave(), cancelOnError: true);
   }
 
+  /// Devices sending under a name whose Uplink account doesn't list them, by `name|device` (A3 stage 1 of the app's
+  /// "Keys heal after a device is broken into", Matt, 2026-12-06: "the relay notices packets for an account-backed
+  /// identity from a device not on its device list, and only logs or flags them"). Whoever copies a phone holds its
+  /// identity key and can sign in to the hub as one more device of it, with a device name they make up; the account's
+  /// list (accounts.dart, each device's hub name `h`, said as it signs in) doesn't have it. Nothing is refused for it
+  /// yet: each is written to the log once a day ([log]) and kept here, the [unlistedMost] seen last, for a later
+  /// stage to warn the account's devices or refuse. Names with no account here, or whose account lists no device's hub
+  /// name (all signed in from builds from before them), are not judged.
+  Map<String, UnlistedDevice> get unlistedDevices => Map.unmodifiable(_unlisted);
+  final Map<String, UnlistedDevice> _unlisted = {};
+  static const unlistedMost = 1000;
+
+  /// Where a device not on its account's list is written: the program's output, unless a test gives its own.
+  void Function(String line) log = stdout.writeln;
+
+  void _noteUnlisted(_End e) {
+    final a = accounts;
+    if (a == null) return;
+    // Asked again only when the accounts changed (a device added or removed, an account made): a packet costs a look
+    // at a number, not at the list.
+    if (e.listedAt != a.generation) {
+      e.listedAt = a.generation;
+      e.unlisted = a.listsDevice(e.id, e.device) == false;
+    }
+    if (!e.unlisted) return;
+    final now = _now();
+    final key = '${e.id}|${e.device}';
+    var u = _unlisted.remove(key);
+    if (u == null) {
+      while (_unlisted.length >= unlistedMost) {
+        _unlisted.remove(_unlisted.keys.first);
+      }
+      u = UnlistedDevice(e.id, e.device, now);
+    }
+    // Last in the map: the one seen longest ago goes first.
+    _unlisted[key] = u;
+    u.packets++;
+    u.last = now;
+    final day = now.toUtc().toIso8601String().substring(0, 10);
+    if (u._logged != day) {
+      u._logged = day;
+      log('${now.toIso8601String()} hub unlisted device: ${e.id.substring(0, 8)}… sends from ${e.device.isEmpty ? 'no device name' : '${e.device.substring(0, min(8, e.device.length))}…'}, not on its account\'s list (${u.packets} packets since ${u.first.toIso8601String()})');
+    }
+  }
+
   /// A binary message from [from], routed by its first byte ([toPeer], [toRoom], [toRoomKept], [toRoomReaction]). What
   /// is passed on has the sender's name (16 bytes) put in by the hub, so nobody can send under another's. A packet to
   /// one person is answered `{ack: seq, here: bool}` or `{nak: seq, err: 'full'}`; a packet to a room is not answered.
@@ -1366,6 +1411,7 @@ class Hub {
       from.ws.close(WebSocketStatus.messageTooBig, 'too big');
       return;
     }
+    _noteUnlisted(from);
     if ((data[0] == toPeer || data[0] == toPeerQuiet) && data.length > 21) {
       // [1 or 8][a number the sender made, 4 bytes][to, 16 bytes][the packet]
       final quiet = data[0] == toPeerQuiet;
@@ -1807,11 +1853,33 @@ class _End {
   /// Whether this device has the app put away.
   bool away = false;
 
+  /// Whether its name's account lists it ([Hub._noteUnlisted]), as of the accounts' [Accounts.generation] in [listedAt]
+  /// (-1: not asked yet).
+  bool unlisted = false;
+  int listedAt = -1;
+
   /// Says something to this connection, as JSON.
   final void Function(Map<String, Object?>) tell;
   final Set<String> rooms = {};
   final Set<String> watches = {};
   final Set<String> looks = {};
+}
+
+/// A device sending under a name whose account doesn't list it ([Hub.unlistedDevices], A3 stage 1): the name, the
+/// device as its hello said it ('' from a build from before devices), when it was first and last seen sending, and how
+/// many packets it sent.
+class UnlistedDevice {
+  UnlistedDevice(this.id, this.device, this.first) : last = first;
+  final String id;
+  final String device;
+  final DateTime first;
+  DateTime last;
+  int packets = 0;
+
+  /// The day (UTC, yyyy-mm-dd) it was last written to the log: once a day each.
+  String _logged = '';
+
+  Map<String, Object?> toJson() => {'id': id, 'device': device, 'first': first.toIso8601String(), 'last': last.toIso8601String(), 'packets': packets};
 }
 
 /// A packet held for someone away or kept by a room, as it will be handed over, and when it came.

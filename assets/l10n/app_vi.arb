@@ -2325,5 +2325,14 @@
   "w8a21e903": "Không liên kết với máy chủ chuyển tiếp khác",
   "wb34b122b": "Trả lời trong {ms} ms",
   "wd4afed1c": "Liên kết với máy chủ chuyển tiếp khác",
-  "wf9cf22fe": "Đang hỏi…"
+  "wf9cf22fe": "Đang hỏi…",
+  "w335c0daa": "Tài khoản của {name} có một thiết bị mới",
+  "we1ed7cf4": "Tài khoản của {name} có {n} thiết bị mới",
+  "wdad58336": "Nhấn để so sánh mã an toàn",
+  "w242bdc5f": "Ứng dụng của mỗi thành viên được trao khóa mới. Tin nhắn trước đó vẫn đọc được.",
+  "w522750ce": "Đang tạo khóa mới…",
+  "w62b178cf": "Làm mới khóa của vòng kết nối này",
+  "w72293424": "Những gì nói trong {circle} được niêm phong bằng khóa của vòng kết nối. Khóa mới chặn bất kỳ ai giữ bản sao của khóa cũ: một thiết bị bị lấy mất, hoặc một người đã bị xóa.",
+  "w8c16bda9": "Không thể tạo khóa mới",
+  "wf8e0e1f7": "{circle} có khóa mới"
 }

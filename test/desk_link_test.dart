@@ -765,6 +765,55 @@ void main() {
     expect((await again.request('conversations') as List).length, 2);
   });
 
+  test('a new key each connection with a phone that can (D7): kept on both, and a copy of the pairing taken before is refused', () async {
+    phone.rekeys = true;
+    final store = MemoryStore();
+    await pair(mac(store), 'local');
+    // The connection that paired goes on under the pairing's key; the next one changes it.
+    expect(store.kept!.link, isNull);
+    links.removeLast().dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final second = mac(store);
+    await second.start();
+    await until(() => second.online && store.kept!.link != null && phone.linkNow.isNotEmpty, what: 'the key never changed');
+    final copied = PairedPhone(id: store.kept!.id, name: 'Fold', key: store.kept!.key, mode: 'local', relay: '', since: DateTime.now(), link: Uint8List.fromList(store.kept!.link!));
+    final first = Uint8List.fromList(store.kept!.link!);
+    expect(phone.linkNow.values.single, first);
+    expect(store.kept!.id, DeskCrypto.id(store.kept!.key), reason: 'the pairing keeps its name: its id, relay channel and cache key are the pairing\'s own key\'s');
+    links.removeLast().dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final again = mac(store);
+    await again.start();
+    await until(() => again.online, what: 'never connected under the new key');
+    await until(() => !_same(store.kept!.link!, first), what: 'it changed again');
+    expect(phone.linkNow.values.single, store.kept!.link);
+    expect((await again.request('conversations') as List).length, 2);
+    links.removeLast().dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    // The copy taken after the first connection: refused, and so is the pairing's own key, which a build from before
+    // would use.
+    final hellos = phone.hellos.length;
+    final thief = mac(MemoryStore()..kept = copied);
+    await thief.start();
+    await until(() => phone.hellos.length > hellos, what: 'the copy never tried');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(thief.online, isFalse);
+    links.removeLast().dispose();
+    final asBefore = mac(MemoryStore()..kept = PairedPhone(id: copied.id, name: 'Fold', key: copied.key, mode: 'local', relay: '', since: DateTime.now()));
+    await asBefore.start();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(asBefore.online, isFalse);
+  });
+
+  test('a phone from before: the pairing\'s key goes on as it was', () async {
+    final store = MemoryStore();
+    await pair(mac(store), 'local');
+    expect(store.kept!.link, isNull);
+    expect((await links.last.request('conversations') as List).length, 2);
+  });
+
   test('a pressed link that is not a web address is not handed to the computer to open', () async {
     // What the Mac does with `openLink` (lib/desktop/remote.dart): only an http or https address with a host goes
     // to `open`. Each of these is refused before anything is run, so nothing opens on the machine the test is on.
@@ -858,3 +907,5 @@ void main() {
     expect(link.phone, isNull);
   });
 }
+
+bool _same(List<int> a, List<int> b) => a.length == b.length && Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);

@@ -124,6 +124,23 @@ class Accounts {
   /// The address of [id]'s account, or null.
   String? accountOf(String id) => _byId[id];
 
+  /// How many times what is kept has changed: a cache of [listsDevice] is good while this stays the same.
+  int get generation => _generation;
+  int _generation = 0;
+
+  /// Whether [device] (a hub hello's `device`) is one of the devices [id]'s account lists by their hub names (`h`,
+  /// said as each device signs in, [acct-devices]): null where [id] has no account here, or its account names none of
+  /// its devices' hub names (all signed in from builds from before them, so nothing can be told). For the hub's watch
+  /// on devices that aren't on their account's list (Hub.unlistedDevices, A3 stage 1).
+  bool? listsDevice(String id, String device) {
+    final address = _byId[id];
+    final list = address == null ? null : _accounts[address]?['devices'];
+    if (list is! List) return null;
+    final named = {for (final d in list) if (d is Map && d['h'] is String) d['h'] as String};
+    if (named.isEmpty) return null;
+    return named.contains(device);
+  }
+
   void _say(String what) {
     if (verbose) stdout.writeln('${_now().toIso8601String()} accounts $what');
   }
@@ -155,6 +172,7 @@ class Accounts {
         _byId[e.value['id'] as String] = e.key;
         _bytes += _sizeOf(e.value);
       }
+      _generation++;
     } catch (e) {
       _unreadable = true;
       stderr.writeln('accounts.json could not be read ($e): accounts are not answered, and the file is not written, until it is put right and the relay started again.');
@@ -183,6 +201,7 @@ class Accounts {
   /// time, and a burst of writes would otherwise write it for each.
   void _changed() {
     _dirty = true;
+    _generation++;
     final now = DateTime.now();
     final last = _savedAt;
     if (last == null || now.difference(last) >= const Duration(seconds: 5)) {

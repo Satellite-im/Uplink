@@ -547,6 +547,54 @@ void main() {
       await a.ws.close();
     });
 
+    // A3 stage 1 (the app's "Keys heal after a device is broken into"): a device sending under a name whose account
+    // doesn't list it is noticed and written to the log, and nothing is refused for it.
+    test('a device not on its account\'s list is noticed and logged once, still served; listed ones, and names with no account or no hub names, are not', () async {
+      final hub = Hub(handles: handles, accounts: accounts);
+      final logged = <String>[];
+      hub.log = logged.add;
+      relay = Relay(hub: hub);
+      final url = 'ws://127.0.0.1:${await relay.start(port: 0)}/hub';
+      final maya = Who(), sam = Who(), theo = Who();
+      await claim(maya, 'maya');
+      await ask(maya.id, maya.put(maya.id));
+      final phone = 'a' * 32, thief = 'f' * 32;
+      // Theo has an account whose devices signed in from builds from before hub names: nothing to judge by.
+      await claim(theo, 'theo');
+      await ask(theo.id, theo.put(theo.id));
+      await ask(theo.id, theo.signed('acct-devices', 'devices', theo.id, {'add': {'d': 'e' * 32, 'n': 'Old', 'p': 'ios'}}));
+      // Before Maya's list names any hub name, nothing is judged either.
+      final early = await _Install.connect(url, as: maya, device: thief);
+      expect(await early.send(sam.id), containsPair('ack', 1));
+      expect(hub.unlistedDevices, isEmpty);
+      await early.ws.close();
+      await ask(maya.id, maya.signed('acct-devices', 'devices', maya.id, {'add': {'d': 'b' * 32, 'n': 'Phone', 'p': 'android', 'h': phone}}));
+
+      final real = await _Install.connect(url, as: maya, device: phone);
+      final copy = await _Install.connect(url, as: maya, device: thief);
+      final none = await _Install.connect(url, as: maya);
+      final other = await _Install.connect(url, as: sam, device: thief);
+      final old = await _Install.connect(url, as: theo, device: thief);
+      for (final i in [real, copy, copy, none, other, old]) {
+        expect(await i.send(sam.id), containsPair('ack', isA<int>()), reason: 'served all the same');
+      }
+      expect(hub.unlistedDevices.keys.toSet(), {'${maya.id}|$thief', '${maya.id}|'});
+      final u = hub.unlistedDevices['${maya.id}|$thief']!;
+      expect(u.packets, 2);
+      expect(u.toJson(), allOf(containsPair('id', maya.id), containsPair('device', thief), containsPair('packets', 2)));
+      expect(logged, hasLength(2), reason: 'once a day each');
+      expect(logged.first, allOf(contains('unlisted device'), contains(maya.id.substring(0, 8)), contains('ffffffff'), isNot(contains(maya.id))));
+      expect(logged.last, contains('no device name'));
+
+      // The account adds it (a device signing in as it should): no longer noticed.
+      await ask(maya.id, maya.signed('acct-devices', 'devices', maya.id, {'add': {'d': 'c' * 32, 'n': 'Tablet', 'p': 'android', 'h': thief}}));
+      expect(await copy.send(sam.id), containsPair('ack', isA<int>()));
+      expect(hub.unlistedDevices['${maya.id}|$thief']!.packets, 2);
+      for (final i in [real, copy, none, other, old]) {
+        await i.ws.close();
+      }
+    });
+
     test('a hub without accounts says so, as one without invites does', () async {
       relay = Relay(hub: Hub(handles: Handles()));
       final url = 'ws://127.0.0.1:${await relay.start(port: 0)}/hub';
@@ -574,18 +622,30 @@ class _Install {
   final WebSocket ws;
   final StreamIterator<Map> _said;
 
-  static Future<_Install> connect(String url) async {
-    final scalar = _bytes(32);
+  static Future<_Install> connect(String url, {Who? as, String? device}) async {
+    final scalar = as?.identity ?? _bytes(32);
     final key = P256.publicOf(scalar);
     final ws = await WebSocket.connect(url);
     final said = StreamIterator(ws.where((d) => d is String).map((d) => jsonDecode(d as String) as Map));
     await said.moveNext();
     final nonce = _unhex(said.current['hello'] as String);
     final sig = P256.sign(scalar, [...utf8.encode(Hub.greeting), ...nonce], _bytes(32));
-    ws.add(jsonEncode({'id': Hub.nameOf(key), 'key': base64Encode(key), 'sig': base64Encode(sig)}));
+    ws.add(jsonEncode({'id': Hub.nameOf(key), 'key': base64Encode(key), 'sig': base64Encode(sig), 'device': ?device}));
     await said.moveNext();
     expect(said.current['ok'], isTrue);
     return _Install._(ws, said);
+  }
+
+  int _seq = 0;
+
+  /// A packet to [to], and the hub's answer to it.
+  Future<Map> send(String to) async {
+    final seq = ++_seq;
+    ws.add([Hub.toPeer, (seq >> 24) & 0xff, (seq >> 16) & 0xff, (seq >> 8) & 0xff, seq & 0xff, ..._unhex(to), 1, 2, 3]);
+    for (;;) {
+      final m = await next();
+      if (m['ack'] == seq || m['nak'] == seq) return m;
+    }
   }
 
   Future<Map> next() async {

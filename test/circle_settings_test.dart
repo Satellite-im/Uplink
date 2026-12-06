@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/invites/invite_relay.dart' show InviteRelayError;
+import 'package:ghost_messaging/l10n/words.dart';
 import 'package:ghost_messaging/circles/invite_word.dart';
 import 'package:ghost_messaging/kit/settings_css.dart';
 import 'package:ghost_messaging/kit/settings_kit.dart';
@@ -18,6 +19,7 @@ import 'package:ghost_messaging/ui/circles/perm_toggle.dart';
 import 'package:ghost_messaging/voice/voice.dart';
 import 'package:glacier/glacier.dart';
 
+import '../tool/l10n.dart' as l10n;
 import 'support/list_harness.dart' show settle;
 
 /// A circle's settings as Discord's server settings (Matt, 2026-11-18: "The roles and settings in circles can be cleaned
@@ -326,6 +328,59 @@ void main() {
   });
 
   // The pictures: light and dark, a phone and a wide window.
+  // B6 (Matt, 2026-12-06): "Renew this circle's key", on the Overview for the owner and admins only.
+  group('renew this circle\'s key', () {
+    setUp(() => Circles.instance.keys = CircleKeys.fresh());
+    tearDown(() => Circles.instance.keys = null);
+    final row = find.byKey(const ValueKey('circle-renew-key'));
+
+    testWidgets('the owner has it; pressed, a new key is made and said', (tester) async {
+      final cast = _Cast();
+      final c = await join(tester, cast);
+      await pump(tester, CircleSettingsPage(seed: c.seed), size: const Size(1180, 1400));
+      expect(row, findsOneWidget);
+      expect(find.text('Renew this circle\'s key'), findsOneWidget);
+      final was = Circles.instance.keys!.newest(c.seed)?.epoch ?? 0;
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(row);
+      await _until(tester, () => (Circles.instance.keys!.newest(c.seed)?.epoch ?? 0) > was && !Circles.instance.renewingKey(c));
+      await settle(tester);
+      expect(Circles.instance.keys!.newest(c.seed)!.epoch, was + 1);
+      expect(find.text('Book Club has a new key'), findsOneWidget);
+    });
+
+    testWidgets('an admin whose roles don\'t change the circle still sees the Overview, for it; a member neither', (tester) async {
+      final cast = _Cast();
+      final c = await join(tester, cast, as: cast.maya);
+      expect(Circles.instance.can(c, CirclePerm.circle), isFalse, reason: 'her Leads role doesn\'t change the circle');
+      expect(circleSettingsShown(c), contains(CircleSettingsSection.overview));
+      await pump(tester, CircleSettingsPage(seed: c.seed), size: const Size(1180, 1400));
+      expect(row, findsOneWidget);
+      Circles.instance.signerOverride = KeysSigner(NetKeys.generate());
+      expect(Circles.instance.mayRenewKey(c), isFalse);
+      expect(circleSettingsShown(c), isNot(contains(CircleSettingsSection.overview)));
+    });
+
+    for (final lang in ['ar', 'fa', 'he', 'ur']) {
+      testWidgets('$lang: translated and drawn right to left', (tester) async {
+        final cast = _Cast();
+        final c = await join(tester, cast);
+        final en = l10n.readArb(File('assets/l10n/app_en.arb')), there = l10n.readArb(File('assets/l10n/app_$lang.arb'));
+        Words.instance.setForTest(lang, {for (final e in there.entries) if (en[e.key] != null) en[e.key]!: e.value});
+        addTearDown(() => Words.instance.setForTest('en', const {}));
+        await pump(tester, Directionality(textDirection: TextDirection.rtl, child: CircleSettingsPage(seed: c.seed)), size: const Size(1180, 1400));
+        final words = 'Renew this circle\'s key'.t;
+        expect(words, isNot('Renew this circle\'s key'));
+        expect(find.text(words), findsOneWidget);
+        // Its icon on the right of its words, where a line starts in these languages.
+        final icon = find.descendant(of: row, matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'AppIcon'));
+        expect(tester.getCenter(icon.first).dx, greaterThan(tester.getRect(find.text(words)).right - 1));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   testWidgets('pictures of the settings', (tester) async {
     final cast = _Cast();
     final c = await join(tester, cast);

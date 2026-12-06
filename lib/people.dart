@@ -11,6 +11,7 @@ import 'sms.dart' show Sms;
 import 'circles/circles.dart';
 import 'l10n/words.dart';
 import 'friends/buddies.dart';
+import 'friends/friend_devices.dart';
 import 'friends/friends.dart';
 import 'friends/groups.dart';
 import 'me/lookup_budget.dart';
@@ -35,6 +36,7 @@ import 'voice/channels.dart';
 /// voice and circles are started as a paired computer's (lib/desktop/main.dart).
 void startOwnFriends(AppState app) {
   // Friends' words go by the routes ([Friends]): a friend by username's, here; a number's, still by the phone's texts.
+  FriendDevices.instance ??= FriendDevices(AppMeStore(app));
   Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app))).then((_) => _watchStrangers(app));
   Me.instance.start(AppMeStore(app), Net.instance, () => Net.instance.hub, needHub: (yes) => Net.instance.want('me', yes));
   // An Uplink account of this computer's own, under the identity it took on (Matt, 2026-11-18: "there doesn't seem to be
@@ -87,6 +89,9 @@ void _hearBuddies() {
 /// who this is, the account, scheduled messages and friends by username.
 void startPeople(AppState app) {
   // What checks the relay is started quietly: nothing it does can stop groups, voice and the circles starting after it.
+  // A friend's new device said in their conversation (lib/friends/friend_devices.dart), ready before the routes bring
+  // any prekey.
+  FriendDevices.instance ??= FriendDevices(AppMeStore(app));
   Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app))).then((_) => Groups.instance.start()).then((_) => Voice.instance.start(app)).then((_) => Circles.instance.start(app)).then((_) => _watchStrangers(app));
   // The accounts linked and the handles watched for (Settings › Me): spoken of to the relay server only once one has
   // been.

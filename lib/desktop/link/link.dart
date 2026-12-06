@@ -48,13 +48,18 @@ abstract class PeerFinder {
 
 /// The phone this Mac is paired with, as the Mac keeps it.
 class PairedPhone {
-  PairedPhone({required this.id, required this.name, required this.key, required this.mode, required this.relay, required this.since, this.host, this.port});
+  PairedPhone({required this.id, required this.name, required this.key, required this.mode, required this.relay, required this.since, this.host, this.port, this.link});
   /// The pairing's id, made from its key ([DeskCrypto.id]): what the Mac says first so the phone knows which key.
   final String id;
   String name;
 
-  /// The pairing's key: with it, and only with it, the two can talk. Kept in the Keychain (lib/desktop/store.dart).
+  /// The pairing's key: what its id, relay channel, code and this Mac's cache key are made from. Kept in the Keychain
+  /// (lib/desktop/store.dart). Connections are made under it until the two first change [link].
   final Uint8List key;
+
+  /// The key connections are made under now (D7): made anew at each connection with a phone that can, and kept by
+  /// both, so a copy of the pairing taken before stops opening anything. Null until the first; kept beside [key].
+  Uint8List? link;
 
   /// both, local, relay.
   String mode;
@@ -310,7 +315,20 @@ class PhoneLink extends ChangeNotifier {
     if (_pairing) {
       await session.open(id: DeskCrypto.pairingId(a!.offer.secret), pairing: a.keyPair, secret: a.offer.secret, name: name, app: app, timeout: helloTimeout);
     } else {
-      await session.open(id: phone!.id, pairKey: phone!.key, name: name, app: app, timeout: helloTimeout);
+      final p = phone!;
+      await session.open(
+        id: p.id,
+        pairKey: p.key,
+        link: p.link,
+        // The next connection's key, kept before the phone is told it was.
+        onNext: (next) async {
+          p.link = next;
+          await store.save(p);
+        },
+        name: name,
+        app: app,
+        timeout: helloTimeout,
+      );
     }
     return session;
   }

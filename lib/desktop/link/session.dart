@@ -164,11 +164,18 @@ class LinkSession {
 
   Stream<({String name, Map<String, dynamic> args})> get events => _events.stream;
 
-  /// Opens the connection under the pairing [id] names. A paired phone: [pairKey]. While pairing: [pairing] and
-  /// [secret], the Mac's key pair and the sixteen bytes its QR code showed, and [id] the QR code's own.
+  /// Opens the connection under the pairing [id] names. A paired phone: [pairKey], and [link], the key connections are
+  /// made under since the two last changed it (null: the pairing's own). While pairing: [pairing] and [secret], the
+  /// Mac's key pair and the sixteen bytes its QR code showed, and [id] the QR code's own.
+  ///
+  /// A new key each connection (D7, Matt, 2026-12-06): where the phone says it can (`r` in its hello and its `ready`),
+  /// [onNext] is given the key the next connection is made under, and once it has kept it the phone is told
+  /// (`rekeyed`) and keeps it too. A phone from before says neither, and the pairing's key goes on as it was.
   Future<void> open({
     required String id,
     Uint8List? pairKey,
+    Uint8List? link,
+    Future<void> Function(Uint8List next)? onNext,
     DeskKeyPair? pairing,
     Uint8List? secret,
     required String name,
@@ -181,10 +188,12 @@ class LinkSession {
       final nonce = DeskCrypto.randomBytes(16);
       final ephemeral = DeskCrypto.newKeyPair();
       _helloBack = Completer<Uint8List>();
-      _say(DeskCrypto.hello, utf8.encode(jsonEncode({'v': 1, 'id': id, if (pairing != null) 'pair': true, 'n': base64.encode(nonce), 'e': base64.encode(ephemeral.public)})));
+      // `v` stays 1: a phone from before refuses any other. What this Mac can do more is said beside it (`r`), and which
+      // link key it holds (`g`), where it holds one of its own.
+      _say(DeskCrypto.hello, utf8.encode(jsonEncode({'v': 1, 'id': id, if (pairing != null) 'pair': true, if (pairing == null) 'r': 1, if (pairing == null && link != null) 'g': DeskCrypto.gen(link), 'n': base64.encode(nonce), 'e': base64.encode(ephemeral.public)})));
       final back = jsonDecode(utf8.decode(await _helloBack!.future.timeout(timeout))) as Map<String, dynamic>;
       if (back['err'] != null) throw LinkRefused('${back['err']}');
-      var under = pairKey;
+      var under = link ?? pairKey;
       if (pairing != null) {
         // The phone's public key for the pairing came in the clear. If it was swapped on the way, the key made here
         // is not the phone's, and the `ready` that follows does not open there.
@@ -192,11 +201,19 @@ class LinkSession {
       }
       final keys = under == null ? null : DeskCrypto.sessionKeys(under, nonce, base64.decode(back['n'] as String), ephemeral, base64.decode(back['e'] as String));
       if (under == null || keys == null) throw const LinkRefused('a key that is no key');
-      key = under;
+      // The pairing's own key: what its id, relay channel and code are made from, whichever key this connection is under.
+      key = pairing != null ? under : pairKey;
       _channel = DeskChannel(sendKey: keys.desk, receiveKey: keys.phone);
+      final rekeys = pairing == null && onNext != null && back['r'] == 1;
       _readyBack = Completer<Map<String, dynamic>>();
-      _send({'t': 'ready', 'name': name, 'app': app, 'proto': 1});
+      _send({'t': 'ready', 'name': name, 'app': app, 'proto': 1, if (rekeys) 'r': 1});
       ready = await _readyBack!.future.timeout(timeout);
+      if (rekeys && ready['r'] == 1) {
+        // Kept here before the phone is told: should this end between the two, the phone still holds the key this
+        // connection was under beside the new one, and takes whichever the next hello names.
+        await onNext(keys.next);
+        _send({'t': 'rekeyed'});
+      }
       _live = true;
     } catch (e) {
       await close();

@@ -2325,5 +2325,14 @@
   "w8a21e903": "Niet verbonden met andere relays",
   "wb34b122b": "Antwoordt in {ms} ms",
   "wd4afed1c": "Verbonden met andere relays",
-  "wf9cf22fe": "Bezig met vragen…"
+  "wf9cf22fe": "Bezig met vragen…",
+  "w335c0daa": "Het account van {name} heeft een nieuw apparaat",
+  "we1ed7cf4": "Het account van {name} heeft {n} nieuwe apparaten",
+  "wdad58336": "Tik om het veiligheidsnummer te vergelijken",
+  "w242bdc5f": "De app van elk lid krijgt de nieuwe sleutel. Eerdere berichten blijven leesbaar.",
+  "w522750ce": "Nieuwe sleutel maken…",
+  "w62b178cf": "Sleutel van deze kring vernieuwen",
+  "w72293424": "Wat in {circle} gezegd wordt, is verzegeld met de sleutel van de kring. Een nieuwe sleutel houdt iedereen buiten die een kopie van een oude heeft: een apparaat dat is meegenomen, of iemand die is verwijderd.",
+  "w8c16bda9": "Kan geen nieuwe sleutel maken",
+  "wf8e0e1f7": "{circle} heeft een nieuwe sleutel"
 }

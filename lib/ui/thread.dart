@@ -15,7 +15,6 @@ import 'package:glacier/glacier.dart';
 import '../art/app_icon.dart';
 import '../app_state.dart';
 import '../mentions.dart';
-import '../l10n/words.dart' show ownDirection;
 import 'circles/blend_invite.dart' show BlendLinkCard, blendLinkIn, blendLinkLabel, openBlendInvite;
 import '../desktop/platform.dart' show MacPlatform;
 import '../art/lucide.g.dart';
@@ -27,6 +26,8 @@ import 'flat_line.dart' show FlatQuote;
 import 'picture_overlay.dart' show showPictureOverlay;
 import '../backgrounds.dart';
 import '../effects.dart';
+import '../friends/friend_devices.dart';
+import '../l10n/words.dart';
 import '../friends/friends.dart';
 import '../friends/groups.dart';
 import '../edits.dart';
@@ -340,6 +341,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     // Friends (lib/friends/friends.dart): a request that came or was answered, or a relay server found to answer.
     Friends.instance.addListener(_friendsChanged);
     Groups.instance.addListener(_groupsChanged);
+    FriendDevices.instance?.addListener(_devicesChanged);
     _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
     _text.addListener(() {
       // The composer draws itself again as the words change (it listens to them): the messages above are not
@@ -364,6 +366,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     Sms.instance.setOpenThread(null);
     Friends.instance.removeListener(_friendsChanged);
     Groups.instance.removeListener(_groupsChanged);
+    FriendDevices.instance?.removeListener(_devicesChanged);
     _changes?.cancel();
     _voiceStopped?.cancel();
     _draftSave?.cancel();
@@ -572,6 +575,30 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     });
   }
 
+  /// A friend's account using a device not seen before (lib/friends/friend_devices.dart; A2): the friend's id, where
+  /// this is a conversation with one friend.
+  String? get _friendId => _people.length == 1 && Friends.instance.isFriend(_people.first.address) ? Friends.instance.idOf(_people.first.address) : null;
+
+  void _devicesChanged() {
+    if (mounted) _load();
+  }
+
+  /// [messages] (newest first) with a line for each time the friend's account was seen using a new device, where it
+  /// falls among them: among those read, or before them all where [whole] says nothing older is left to read.
+  List<Message> _withDeviceLines(List<Message> messages, {required bool whole}) {
+    final id = _friendId;
+    final notes = id == null ? const <NewDeviceNote>[] : FriendDevices.instance?.notesFor(id) ?? const <NewDeviceNote>[];
+    if (notes.isEmpty) return messages;
+    final oldest = messages.isEmpty ? null : messages.last.date.millisecondsSinceEpoch;
+    final lines = [
+      for (final n in notes)
+        if (whole || oldest == null || n.at >= oldest)
+          Message(id: -n.at, kind: 'device', address: _people.first.address, body: '${n.count}', date: DateTime.fromMillisecondsSinceEpoch(n.at), outgoing: false, state: 'sent', notice: 'device'),
+    ];
+    if (lines.isEmpty) return messages;
+    return [...messages, ...lines]..sort((a, b) => b.date.compareTo(a.date));
+  }
+
   /// The messages from others, newest first, for the down arrow to count what came while the person was reading back.
   Iterable<Object> get _incoming => _folded.messages.where((m) => !m.outgoing && !_isLine(m)).map((m) => m.key);
 
@@ -593,7 +620,8 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       // As many as were asked for: there may be more behind them.
       _older = list.length >= asked;
       _settlePending(list);
-      _folded = _pending.isEmpty ? folded : Folded(messages: [..._pending, ...folded.messages], reactions: folded.reactions);
+      final shown = _withDeviceLines(folded.messages, whole: !_older);
+      _folded = _pending.isEmpty ? Folded(messages: shown, reactions: folded.reactions) : Folded(messages: [..._pending, ...shown], reactions: folded.reactions);
       _corrected = edits.corrected;
     });
     _playReactions();
@@ -1266,6 +1294,23 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
   /// A card's files as a space's chat draws a message's (lib/ui/space_chat_files.dart): pictures as pictures, a chip
   /// for each other file, fetched and opened from the space the card names.
+  /// The line for a friend's account seen using a new device ([_withDeviceLines]): how many, and, where this
+  /// conversation has a safety number, pressed to compare it (the safety number covers the phones' keys, which a copied
+  /// device holds too; comparing still shows who is on the other end).
+  Widget _deviceLine(Message m, {required bool busy}) {
+    final n = int.tryParse(m.body) ?? 1;
+    final who = _people.isEmpty ? '' : _people.first.label;
+    final said = n == 1 ? '{name}\'s account has a new device'.tf({'name': who}) : '{name}\'s account has {n} new devices'.tf({'name': who, 'n': n});
+    final safety = _e2e.safety != null && _e2e.safety!.isNotEmpty && _people.isNotEmpty;
+    return _Notice(
+      key: ValueKey('device-line-${m.date.millisecondsSinceEpoch}'),
+      icon: Lucide.smartphone,
+      text: safety ? '$said. ${'Press to compare the safety number'.t}' : said,
+      busy: busy,
+      onTap: safety ? () => showSafetyNumber(context, _people.first, _e2e, _loadE2e) : null,
+    );
+  }
+
   Widget _fileCard(Tokens t, FileCard card, Message m, {required double maxWidth, required Color ground, required Color ink}) {
     return GestureDetector(
       key: ValueKey('file-card-${m.key}'),
@@ -1635,6 +1680,13 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
         if (older == null || !_sameDay(older.date, m.date)) items.add(_DayHeading(date: m.date, busy: busy));
         return items;
       }
+      if (m.notice == 'device') {
+        // A friend's account using a device not seen before (A2): quiet, and pressed, where there is a safety number
+        // with them, it opens to compare.
+        items.add(_deviceLine(m, busy: busy));
+        if (older == null || !_sameDay(older.date, m.date)) items.add(_DayHeading(date: m.date, busy: busy));
+        return items;
+      }
       if (_isLine(m)) {
         // A text that carried an encryption key, or a chat background: a line saying so, where its letters would
         // have been a bubble.
@@ -1878,7 +1930,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
 
   /// Drawn as a line in the conversation, not a bubble: a text that carried a key or a chat background.
-  static bool _isLine(Message m) => m.notice == 'key' || m.notice == 'background' || m.notice == 'group' || m.notice == 'call';
+  static bool _isLine(Message m) => m.notice == 'key' || m.notice == 'background' || m.notice == 'group' || m.notice == 'call' || m.notice == 'device';
 
   static const _evenLeading = TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even);
 
@@ -2348,10 +2400,11 @@ class _DayHeading extends StatelessWidget {
 
 /// A line in the conversation that is not a message's words: a text that carried an encryption key.
 class _Notice extends StatelessWidget {
-  const _Notice({required this.icon, required this.text, this.onLongPress, this.busy = false});
+  const _Notice({super.key, required this.icon, required this.text, this.onLongPress, this.onTap, this.busy = false});
   final LucideIcon icon;
   final String text;
   final VoidCallback? onLongPress;
+  final VoidCallback? onTap;
   final bool busy;
 
   @override
@@ -2359,6 +2412,7 @@ class _Notice extends StatelessWidget {
     final t = context.tokens;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTap: onTap,
       onLongPress: onLongPress,
       onSecondaryTap: onLongPress,
       child: Padding(

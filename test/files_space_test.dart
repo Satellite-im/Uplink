@@ -7,6 +7,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/circles/circle_keys.dart';
+import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/files/files_api.dart';
 import 'package:ghost_messaging/files/files_store.dart';
 import 'package:ghost_messaging/net/crypto.dart';
@@ -589,6 +591,107 @@ void main() {
       expect(a.of(space).files, isEmpty);
       await a.cancel(a.transfers.single);
       expect(a.transfers, isEmpty);
+    });
+
+    // D10 (Matt, 2026-12-06, of "Keys heal after a device is broken into"): a circle's Files space under its keys.
+    group('in a circle, under its keys', () {
+      late Circles circles;
+      late Circle c;
+      late VoiceChannel inCircle;
+      setUp(() async {
+        CircleKeys.files = true;
+        circles = Circles.forTest(signer: maya, route: FakeRoute(hub, maya.id));
+        c = (await circles.make(name: 'Book club'))!;
+        inCircle = VoiceChannel(seed: space.seed, name: 'Drop box', kind: SpaceKind.files, owner: space.owner, circle: c.seed);
+      });
+      tearDown(() async {
+        CircleKeys.files = false;
+        await circles.clear();
+      });
+
+      Future<CircleInbox> inboxOf(CircleKeys k, KeysSigner who) async => CircleKeys.inboxOf(c.seed, who.id, await k.inboxSaid(c.seed, who))!;
+
+      test('files from before a new key and after it read by a member; someone put out, holding the seed, reads none after', () async {
+        final mayaKeys = CircleKeys.fresh(), samKeys = CircleKeys.fresh(), eveKeys = CircleKeys.fresh();
+        final eve = KeysSigner(NetKeys.generate());
+        // Epoch 1, Sam and Eve both handed it.
+        final one = (await mayaKeys.rotate(c, maya, [await inboxOf(samKeys, sam), await inboxOf(eveKeys, eve)]))!;
+        expect(samKeys.take(c, sam.id, one.single), isTrue);
+        expect(eveKeys.take(c, eve.id, one.single), isTrue);
+        final a = device(maya, 'Maya')..circleKeys = mayaKeys;
+        final b = device(sam, 'Sam')..circleKeys = samKeys;
+        final e = device(eve, 'Eve')..circleKeys = eveKeys;
+        // One written the old way first, as a build from before writes: still read.
+        final old = FilesStore.forTest(base: base, signer: maya, data: Directory('${dir.path}/Old'), piece: 2);
+        stores.add(old);
+        old.upload(space, [fileOf('old.txt', bytesOf(10, 1)).path]);
+        await until(() => old.of(space).files.values.any((f) => f.name == 'old.txt'), reason: '${old.transfers.lastOrNull?.error}');
+        a.upload(inCircle, [fileOf('before.txt', bytesOf(3000, 2)).path]);
+        await until(() => a.of(inCircle).files.values.any((f) => f.name == 'before.txt'), reason: '${a.transfers.lastOrNull?.error}');
+        await e.open(inCircle);
+        expect(e.of(inCircle).files.values.map((f) => f.name).toSet(), {'old.txt', 'before.txt'}, reason: 'Eve is still in');
+        // Eve put out: epoch 2, handed to Sam only.
+        final two = (await mayaKeys.rotate(c, maya, [await inboxOf(samKeys, sam)]))!;
+        expect(samKeys.take(c, sam.id, two.single), isTrue);
+        a.upload(inCircle, [fileOf('after.txt', bytesOf(4000, 3)).path]);
+        await until(() => a.of(inCircle).files.values.any((f) => f.name == 'after.txt'), reason: '${a.transfers.lastOrNull?.error}');
+        await b.open(inCircle);
+        expect(b.of(inCircle).files.values.map((f) => f.name).toSet(), {'old.txt', 'before.txt', 'after.txt'});
+        expect(b.of(inCircle).waitingForKey, isFalse);
+        // Both of Maya's come down whole on Sam's device: the file's own key is in its entry, whatever epoch that was.
+        final before = b.of(inCircle).files.values.firstWhere((f) => f.name == 'before.txt');
+        final after = b.of(inCircle).files.values.firstWhere((f) => f.name == 'after.txt');
+        expect(await File(await b.fetch(inCircle, before)).readAsBytes(), bytesOf(3000, 2));
+        expect(await File(await b.fetch(inCircle, after)).readAsBytes(), bytesOf(4000, 3));
+        // Eve still holds the seed and reaches the log, but can open nothing written after: the entry is skipped, and
+        // her list goes on (she was told of no newer key, so she isn't held up either).
+        await e.of(inCircle).refresh();
+        expect(e.of(inCircle).files.values.map((f) => f.name).toSet(), {'old.txt', 'before.txt'});
+        expect(e.of(inCircle).waitingForKey, isFalse);
+        // The entry is in her log, unopened: sealed under epoch 2's key, not the space's files key she holds.
+        expect(e.of(inCircle).log.last.op, isNull);
+      });
+
+      test('a member told of a newer key reads no further until it comes, then reads on; nothing sealed under an old key meanwhile', () async {
+        final mayaKeys = CircleKeys.fresh(), samKeys = CircleKeys.fresh();
+        final a = device(maya, 'Maya')..circleKeys = mayaKeys;
+        final b = device(sam, 'Sam')..circleKeys = samKeys;
+        final one = (await mayaKeys.rotate(c, maya, [await inboxOf(samKeys, sam)]))!;
+        a.upload(inCircle, [fileOf('first.txt', bytesOf(100, 5)).path]);
+        await until(() => a.of(inCircle).files.values.any((f) => f.name == 'first.txt'), reason: '${a.transfers.lastOrNull?.error}');
+        // Sam has heard that epoch 1 exists (the manifest says so) but not been handed it yet.
+        expect(samKeys.hint(c.seed, 1), isTrue);
+        await b.open(inCircle);
+        expect(b.of(inCircle).waitingForKey, isTrue);
+        expect(b.of(inCircle).files, isEmpty);
+        // Nor does he write under the seed's key meanwhile: his upload waits, as for a relay away.
+        b.upload(inCircle, [fileOf('his.txt', bytesOf(10, 6)).path]);
+        await until(() => b.transfers.single.state == TransferState.waiting);
+        expect(b.transfers.single.error, 'Waiting for keys…');
+        // The key comes: he reads on by himself.
+        expect(samKeys.take(c, sam.id, one.single), isTrue);
+        await until(() => b.of(inCircle).files.isNotEmpty);
+        expect(b.of(inCircle).files.values.single.name, 'first.txt');
+        expect(b.of(inCircle).waitingForKey, isFalse);
+      });
+
+      test('switched off, entries go up the old way and are still read by a device that has it on', () async {
+        final mayaKeys = CircleKeys.fresh(), samKeys = CircleKeys.fresh();
+        final one = (await mayaKeys.rotate(c, maya, [await inboxOf(samKeys, sam)]))!;
+        expect(samKeys.take(c, sam.id, one.single), isTrue);
+        CircleKeys.files = false;
+        final a = device(maya, 'Maya')..circleKeys = mayaKeys;
+        a.upload(inCircle, [fileOf('plain.txt', bytesOf(50, 7)).path]);
+        await until(() => a.of(inCircle).files.values.any((f) => f.name == 'plain.txt'), reason: '${a.transfers.lastOrNull?.error}');
+        // A device with no circle keys at all (a build from before) reads it.
+        final plain = device(sam, 'Plain');
+        await plain.open(space);
+        expect(plain.of(space).files.values.single.name, 'plain.txt');
+        CircleKeys.files = true;
+        final b = device(sam, 'Sam')..circleKeys = samKeys;
+        await b.open(inCircle);
+        expect(b.of(inCircle).files.values.single.name, 'plain.txt');
+      });
     });
 
     test('with the relay away, the list is what was kept and an upload waits', () async {

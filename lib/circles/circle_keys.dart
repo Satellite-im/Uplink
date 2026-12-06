@@ -68,10 +68,19 @@ class CircleKeys {
   /// [renewEveryFor] old and something has been said under it since ([renewDue], [Circles.lookRenewKeys]; Matt,
   /// 2026-12-05, of "Keys heal after a device is broken into": "Yes, B5 next"). With it, a copy of a member's device
   /// reads what is said in the circle only until the next new key after its inbox was made anew ([renewInbox]), at
-  /// most a week or so, where until now it read until someone was put out. Off: staged as [makes] was, since the
-  /// first new key a circle has locks out of it every build from before [enabled] (2026-11-26), and with this every
-  /// circle where anything is said gets one within a week. Matt's call to switch on.
-  static bool renews = false;
+  /// most a week or so, where until now it read until someone was put out. On since 2026-12-06 (Matt: "Turn on B5");
+  /// built off and staged as [makes] was, since the first new key a circle has locks out of it every build from before
+  /// [enabled] (2026-11-26), and with this every circle where anything is said gets one within a week.
+  static bool renews = true;
+
+  /// Whether this device seals what it writes to a circle's Files space's log under the circle's newest key, as its
+  /// chat is (D10, Matt, 2026-12-06, of "Keys heal after a device is broken into"; step 4 of docs/FORWARD_SECRECY.md's
+  /// "Switching it on"). Each file's own key and its small picture travel in its log entry, so someone put out, who
+  /// still holds the seed, can't open the entries written after and so neither the files added after. Every build
+  /// with this opens entries either way, under any key of the circle it holds, old ones too, so files from before
+  /// stay readable. Off: builds from before this can't open an entry under an epoch's key and would not see files
+  /// added after it, so it is staged as [makes] was. Matt's call to switch on.
+  static bool files = false;
 
   final FsStore _secrets;
 

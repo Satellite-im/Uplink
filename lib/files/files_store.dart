@@ -1,6 +1,8 @@
 import '../app_seen.dart';
 import 'video_frame.dart';
 import '../circles/circles.dart' show Circles, CirclePerm;
+import '../circles/circle_keys.dart' show CircleKeys;
+import '../l10n/words.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -188,6 +190,44 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
   /// drive (lib/files/drive.dart, GMFB-37), which every device of the account writes to with the one key the drive's
   /// seed makes, so the relay knows them all as the drive's owner.
   NetSigner? _signerOf(VoiceChannel c) => Drive.signerOf(c) ?? _signer();
+
+  /// The circle keys a circle's Files space's log is sealed under (D10): the app's own unless a test gives its own.
+  CircleKeys? get circleKeys => _circleKeys ?? CircleKeys.app;
+  set circleKeys(CircleKeys? k) => _circleKeys = k;
+  CircleKeys? _circleKeys;
+
+  /// [op] sealed for [c]'s log: in a circle's Files space with [CircleKeys.files] on, under the circle's newest key
+  /// (purpose `files`), as its chat is; otherwise, and in a circle whose key this device holds none of, with the
+  /// space's files key alone, as before (FileOp.seal). Where a newer key of the circle is known than this device
+  /// holds, nothing is sealed under an older one someone put out may hold: it asks for the key and throws as a relay
+  /// out of reach does, so an upload waits and is tried again by itself.
+  Uint8List _sealEntry(VoiceChannel c, Uint8List key, Map<String, Object?> op) {
+    final circle = c.circle, k = circleKeys;
+    if (circle == null || k == null || c.blend || !CircleKeys.files) return FileOp.seal(key, op);
+    final sealed = k.seal(circle, key, 'files', utf8.encode(jsonEncode(op)));
+    if (sealed != null) return sealed;
+    k.missing(circle);
+    throw FilesError(0, 'Waiting for keys…'.t);
+  }
+
+  /// An entry of [c]'s log opened (D10): in a circle's Files space under whichever of the circle's keys it was sealed
+  /// with, old ones too (a file from before a new key stays readable), or the old way with the files key alone; on
+  /// every build with this, whether or not [CircleKeys.files] is on, so entries a device with it on wrote are read.
+  /// [waiting] where it was sealed under a key of the circle this device doesn't hold yet and a newer key is known
+  /// than it holds (named in the circle's signed manifest): the log is read no further until the key comes. An entry
+  /// under a key no signed manifest names is skipped as one that doesn't open, so nobody holding the seed can stop
+  /// the log with one.
+  ({Map<String, Object?>? op, bool waiting}) _openEntry(VoiceChannel c, Uint8List key, List<int> sealed) {
+    final circle = c.circle, k = circleKeys;
+    if (circle == null || k == null || c.blend) return (op: FileOp.open(key, sealed), waiting: false);
+    final o = k.open(circle, key, 'files', sealed);
+    if (o.clear == null) return (op: null, waiting: o.unknown && k.lacking(circle));
+    try {
+      return (op: (jsonDecode(utf8.decode(o.clear!)) as Map).cast<String, Object?>(), waiting: false);
+    } catch (_) {
+      return (op: null, waiting: false);
+    }
+  }
   String? _meOf(VoiceChannel c) => Drive.signerOf(c)?.id ?? _me();
 
   /// [c]'s rules: its roster's, but for an account's drive, which has no room and no roster: every device of the
@@ -607,7 +647,7 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
     Future<Uint8List> sealed(Map<String, Object?> o, int rv) async {
       final last = s._log.lastOrNull;
       final ph = last != null && last.seq == s.seq ? last.sh ?? '' : '';
-      return FileOp.seal(key, await FileOp.sign(o, space: room, prev: s.seq, prevHash: ph, rv: rv, publicKey: signer.publicKey, sign: signer.sign));
+      return _sealEntry(c, key, await FileOp.sign(o, space: room, prev: s.seq, prevHash: ph, rv: rv, publicKey: signer.publicKey, sign: signer.sign));
     }
 
     var wrote = 0;
@@ -2108,7 +2148,8 @@ class FilesSpace {
     final key = FileSeal.filesKey(channel.seed);
     var fresh = <LoggedOp>[];
     var more = true;
-    while (more) {
+    var waiting = false;
+    while (more && !waiting) {
       final page = await api.log(after: seq);
       if (page.seq < seq) {
         // Behind what this device kept: the relay's list started again.
@@ -2125,11 +2166,18 @@ class FilesSpace {
         } catch (_) {
           sealed = const [];
         }
+        // Under a key of the circle not here yet (D10): read no further, so nothing after it is taken out of order,
+        // and read again from here once the key comes.
+        final opened = _store._openEntry(channel, key, sealed);
+        if (opened.waiting) {
+          waiting = true;
+          break;
+        }
         fresh.add(LoggedOp(
           seq: s,
           by: '${o['by']}',
           at: (o['at'] as num?)?.toInt() ?? 0,
-          op: FileOp.open(key, sealed),
+          op: opened.op,
           relayRv: (o['rv'] as num?)?.toInt(),
           sh: FileOp.sealedHash(sealed),
           cas: o['c'] == 1,
@@ -2138,6 +2186,7 @@ class FilesSpace {
       }
       more = page.more && page.ops.isNotEmpty;
     }
+    _waitKey(waiting);
     // Each entry's signature, author and place checked as it comes (FileOp.check): a few at once here, a page of them
     // on another isolate.
     final room = FileSeal.filesRoom(channel.seed);
@@ -2150,6 +2199,24 @@ class FilesSpace {
     if (fresh.isNotEmpty) _log = [..._log, ...fresh];
     // Heard for the first time that this relay takes `?after=`: from here on, a signed entry out of its place was moved.
     if (info!.cas && _strictAfter == null) _strictAfter = seq;
+  }
+
+  /// Whether the log is read no further just now for a key of the circle this device doesn't hold yet (D10); the
+  /// list kept is shown meanwhile, and the log read on from there once the key comes.
+  bool get waitingForKey => _keySub != null;
+  StreamSubscription<String>? _keySub;
+
+  void _waitKey(bool waiting) {
+    final circle = channel.circle, k = _store.circleKeys;
+    if (!waiting || circle == null || k == null) {
+      _keySub?.cancel();
+      _keySub = null;
+      return;
+    }
+    k.missing(circle);
+    _keySub ??= k.taken.where((s) => s == circle).listen((_) {
+      if (!_gone) unawaited(refresh());
+    });
   }
 
   /// Listens in the space's chat room for others saying the log has grown.
@@ -2177,6 +2244,7 @@ class FilesSpace {
     _gone = true;
     _poller?.cancel();
     _sub?.cancel();
+    _keySub?.cancel();
     if (!_store.browser) _writer.cancel();
   }
 

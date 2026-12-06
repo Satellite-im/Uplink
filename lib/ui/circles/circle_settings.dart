@@ -92,7 +92,8 @@ enum CircleSettingsSection {
 /// member who may change none sees only Leave circle (Matt, 2026-12-03: "Only what they can use").
 List<CircleSettingsSection> circleSettingsShown(Circle c) => [
       for (final s in CircleSettingsSection.values)
-        if (_isOwner(c) || Circles.instance.can(c, s.perm)) s,
+        // Overview also to an admin whose roles don't let them change the circle: Renew this circle's key is there (B6).
+        if (_isOwner(c) || Circles.instance.can(c, s.perm) || (s == CircleSettingsSection.overview && Circles.instance.mayRenewKey(c))) s,
     ];
 
 /// How wide a window must be for the sidebar and a section side by side.
@@ -466,6 +467,7 @@ class _SectionBody extends StatelessWidget {
         gap,
         PaneSection(title: 'Icon', children: [SettingRowBox(child: CircleIconPicker(hue: c.hue, value: c.icon, onChanged: (i) => circles.edit(c, icon: i)))]),
       ],
+      if (circles.mayRenewKey(c)) ...[gap, CircleRenewKeySection(circle: c)],
     ];
   }
 
@@ -1684,5 +1686,47 @@ Future<void> chooseCircleInviteWord(BuildContext context, Circle c, String? raw)
     if (context.mounted) toast(context, word == null ? 'Invite word removed' : 'satellite.im/c/$word is ${c.name}\'s now');
   } catch (e) {
     if (context.mounted) toast(context, e is InviteRelayError ? e.message : (e is StateError ? e.message : 'Couldn\'t set the word: $e'), tone: GlacierToastTone.danger);
+  }
+}
+
+/// "Renew this circle's key", for its owner and admins (B6, Matt, 2026-12-06, of "Keys heal after a device is broken
+/// into"): a new key made now and handed to every member's device that may have it (Circles.renewKeyNow), so whoever
+/// holds a copy of an old one (a device that was taken, someone removed) can't read what is said after. Pressed, it
+/// always makes one, whether or not the schedule does (CircleKeys.renews).
+class CircleRenewKeySection extends StatelessWidget {
+  const CircleRenewKeySection({super.key, required this.circle});
+
+  final Circle circle;
+
+  @override
+  Widget build(BuildContext context) {
+    final circles = Circles.instance;
+    return ListenableBuilder(
+      listenable: circles,
+      builder: (context, _) {
+        final c = circles.bySeed(circle.seed) ?? circle;
+        final busy = circles.renewingKey(c);
+        return PaneSection(
+          title: 'Encryption',
+          description: Text('What\'s said in {circle} is sealed with the circle\'s key. A new key keeps out anyone holding a copy of an old one: a device that was taken, or someone removed.'.tf({'circle': c.name})),
+          children: [
+            SettingRow(
+              key: const ValueKey('circle-renew-key'),
+              icon: AppIcon(Lucide.keyRound, size: 18),
+              label: busy ? 'Making a new key…'.t : 'Renew this circle\'s key'.t,
+              hint: const Tr('Every member\'s app is handed the new key. Messages from before stay readable.'),
+              disabled: busy,
+              onPress: busy
+                  ? null
+                  : () async {
+                      final ok = await circles.renewKeyNow(c);
+                      if (!context.mounted) return;
+                      toast(context, ok ? '{circle} has a new key'.tf({'circle': c.name}) : 'Couldn\'t make a new key'.t, tone: ok ? GlacierToastTone.neutral : GlacierToastTone.danger);
+                    },
+            ),
+          ],
+        );
+      },
+    );
   }
 }

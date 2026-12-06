@@ -90,6 +90,15 @@ class DeskSessionTest {
         override val name = "Fold"
         override val app = "0.7.0"
         override fun pairKey(id: String) = keys[id]
+
+        /** The link keys, as Desk.kt keeps them (DeskLinks), once a computer first changed them. */
+        val links = HashMap<String, DeskLinks>()
+        override fun linkKey(id: String, gen: String?): ByteArray? {
+            val held = links[id] ?: return keys[id]?.takeIf { gen == null || DeskCrypto.gen(it) == gen }
+            return held.forHello(gen)
+        }
+        override fun holdNext(id: String, next: ByteArray) { links.getOrPut(id) { DeskLinks(keys[id]!!) }.next = next }
+        override fun rekeyed(id: String) { links[id]?.rekeyed() }
         override fun pending(pairingId: String) = pendings[pairingId]
         override fun mode(session: DeskSession) = "both"
         override fun call(session: DeskSession, method: String, args: JSONObject) = calls.call(method, args)
@@ -99,7 +108,10 @@ class DeskSessionTest {
     }
 
     /** The computer's side of one connection. */
-    private inner class Computer(val host: Host, val pairKey: ByteArray?, val id: String, val pairing: Boolean = false, val secret: ByteArray? = null, val deskPrivate: java.security.PrivateKey? = null, val deskPublic: ByteArray? = null) {
+    private inner class Computer(val host: Host, val pairKey: ByteArray?, val id: String, val pairing: Boolean = false, val secret: ByteArray? = null, val deskPrivate: java.security.PrivateKey? = null, val deskPublic: ByteArray? = null, val link: ByteArray? = null, val rekeys: Boolean = false) {
+        /** The next connection's key, where the phone said it changes it (D7). */
+        var nextLink: ByteArray? = null
+        var phoneRekeys = false
         val fromPhone = ArrayList<ByteArray>()
         val session = DeskSession(host, "local", { fromPhone += it })
         var channel: DeskCrypto.Channel? = null
@@ -112,13 +124,18 @@ class DeskSessionTest {
             val nonce = ByteArray(16).also { random.nextBytes(it) }
             val hello = JSONObject().put("v", 1).put("id", id).put("n", b64(nonce)).put("e", b64(E2eCrypto.publicBytes(eph.public)))
             if (pairing) hello.put("pair", true)
+            if (rekeys) hello.put("r", 1)
+            if (link != null) hello.put("g", DeskCrypto.gen(link))
             session.receive(byteArrayOf(DeskCrypto.HELLO) + hello.toString().toByteArray())
             val reply = fromPhone.removeAt(0)
             assertEquals(DeskCrypto.HELLO, reply[0])
             val o = JSONObject(String(reply, 1, reply.size - 1))
             if (o.has("err")) { refused = o.getString("err"); return }
             if (pairing) key = DeskCrypto.pairKey(deskPrivate!!, deskPublic!!, Base64.getDecoder().decode(o.getString("k")), secret!!)
-            val keys = DeskCrypto.sessionKeys(key!!, nonce, Base64.getDecoder().decode(o.getString("n")), eph.private, Base64.getDecoder().decode(o.getString("e")))!!
+            val under = link ?: key!!
+            val keys = DeskCrypto.sessionKeys(under, nonce, Base64.getDecoder().decode(o.getString("n")), eph.private, Base64.getDecoder().decode(o.getString("e")))!!
+            phoneRekeys = o.optInt("r") == 1
+            if (rekeys && phoneRekeys) nextLink = DeskCrypto.nextLink(under, nonce, Base64.getDecoder().decode(o.getString("n")), eph.private, Base64.getDecoder().decode(o.getString("e")))
             channel = DeskCrypto.Channel(sendKey = keys.first, receiveKey = keys.second)
         }
 
@@ -130,7 +147,12 @@ class DeskSessionTest {
             return JSONObject(channel!!.open(frame.copyOfRange(1, frame.size))!!)
         }
 
-        fun ready(): JSONObject { say(JSONObject().put("t", "ready").put("name", "Matt's MacBook").put("proto", 1)); return hear() }
+        fun ready(): JSONObject {
+            val m = JSONObject().put("t", "ready").put("name", "Matt's MacBook").put("proto", 1)
+            if (rekeys && phoneRekeys) m.put("r", 1)
+            say(m)
+            return hear()
+        }
 
         fun ask(method: String, args: JSONObject = JSONObject()): JSONObject {
             val call = next++
@@ -509,5 +531,84 @@ class DeskSessionTest {
         val theirs = DeskCrypto.pairKey(desk.private, deskPublic, E2eCrypto.publicBytes(eve.public), secret)!!
         assertFalse(theirs.contentEquals(phoneKey))
         assertNull(host.pairKey(DeskCrypto.id(theirs)))
+    }
+
+    // --- a new key each connection (D7) ------------------------------------------------------------------------------
+
+    @Test
+    fun aComputerThatCanChangesTheKeyEachConnectionAndACopyTakenBeforeIsRefused() {
+        val (host, _) = paired()
+        val key = host.keys.values.single()
+        val id = DeskCrypto.id(key)
+        val mac = Computer(host, key, id, rekeys = true)
+        mac.hello()
+        assertTrue(mac.phoneRekeys)
+        val ready = mac.ready()
+        assertEquals(1, ready.getInt("r"))
+        val next = mac.nextLink!!
+        assertArrayEquals(next, host.links[id]!!.next)
+        assertNull("the old one is still the one now until the computer says it kept the new one", host.links[id]!!.link)
+        mac.say(JSONObject().put("t", "rekeyed"))
+        assertArrayEquals(next, host.links[id]!!.link)
+        assertNull(host.links[id]!!.next)
+        assertTrue(mac.ask("conversations").getBoolean("ok"))
+
+        // The next connection is under the new key, and changes it again.
+        val again = Computer(host, key, id, link = next, rekeys = true)
+        again.hello()
+        assertNull(again.refused)
+        again.ready()
+        assertTrue(again.nextLink != null)
+
+        // A copy of the pairing taken before: as a computer from before (no key named) and naming the old key, refused.
+        val copy = Computer(host, key, id)
+        copy.hello()
+        assertEquals("unknown", copy.refused)
+        val copyNaming = Computer(host, key, id, link = key, rekeys = true)
+        copyNaming.hello()
+        assertEquals("unknown", copyNaming.refused)
+    }
+
+    @Test
+    fun aConnectionEndingBeforeRekeyedLeavesBothKeysAndTheNextHelloSettlesIt() {
+        val (host, _) = paired()
+        val key = host.keys.values.single()
+        val id = DeskCrypto.id(key)
+        val mac = Computer(host, key, id, rekeys = true)
+        mac.hello()
+        mac.ready()
+        val next = mac.nextLink!!
+        // It ends here: the computer kept the new key (or didn't), and never said so.
+        val kept = Computer(host, key, id, link = next, rekeys = true)
+        kept.hello()
+        assertNull("the computer kept it: the next one is taken on", kept.refused)
+        assertArrayEquals(next, host.links[id]!!.link)
+
+        // Another pairing, where the computer didn't keep it: the old key still opens, and a new next replaces the held one.
+        val (host2, _) = paired()
+        val key2 = host2.keys.values.single()
+        val id2 = DeskCrypto.id(key2)
+        val first = Computer(host2, key2, id2, rekeys = true)
+        first.hello()
+        first.ready()
+        val lost = first.nextLink!!
+        val forgot = Computer(host2, key2, id2, rekeys = true)
+        forgot.hello()
+        assertNull(forgot.refused)
+        forgot.ready()
+        assertFalse(lost.contentEquals(host2.links[id2]!!.next!!))
+    }
+
+    @Test
+    fun aComputerFromBeforeGoesOnUnderThePairingsKey() {
+        val (host, mac) = paired()
+        mac.hello()
+        assertFalse("it didn't say it can, so the phone says nothing of it", mac.phoneRekeys)
+        val ready = mac.ready()
+        assertFalse(ready.has("r"))
+        assertTrue(host.links.isEmpty())
+        val again = Computer(host, mac.pairKey, mac.id)
+        again.hello()
+        assertNull(again.refused)
     }
 }

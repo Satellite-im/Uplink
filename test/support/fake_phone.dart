@@ -25,6 +25,25 @@ class FakePhone {
   /// things, and says so in the words the real one does.
   bool old = false;
 
+  /// A phone that changes the key each connection with a computer that can (D7; android DeskLinks): the link key
+  /// now and the next one held, by pairing.
+  bool rekeys = false;
+  final linkNow = <String, Uint8List>{};
+  final linkNext = <String, Uint8List>{};
+
+  /// The key for a hello under the pairing [id] naming the link key [gen], as android DeskLinks.forHello chooses it.
+  Uint8List? keyFor(String id, String? gen) {
+    final key = keys[id];
+    if (key == null) return null;
+    final now = linkNow[id];
+    if (gen == null) return now == null ? key : null;
+    if (DeskCrypto.gen(now ?? key) == gen) return now ?? key;
+    final n = linkNext[id];
+    if (n == null || DeskCrypto.gen(n) != gen) return null;
+    linkNow[id] = linkNext.remove(id)!;
+    return n;
+  }
+
   /// What the Mac handed over in pieces and had sent, whole: pictures, a voice recording, a sticker.
   final uploads = <String, BytesBuilder>{};
   final handed = <({String what, String name, String body, List<Uint8List> bytes})>[];
@@ -359,6 +378,8 @@ class _Session {
   bool live = false;
   bool closed = false;
   DeskChannel? channel;
+  bool rekeys = false;
+  Uint8List? next;
 
   void receive(Uint8List frame) {
     if (closed || frame.isEmpty) return;
@@ -369,7 +390,7 @@ class _Session {
       final name = o['id'] as String;
       final wantsPairing = o['pair'] == true;
       final pending = wantsPairing && phone.pending?.pid == name ? phone.pending : null;
-      final key = wantsPairing ? pending?.key : phone.keys[name];
+      final key = wantsPairing ? pending?.key : (phone.rekeys ? phone.keyFor(name, o['g'] as String?) : phone.keys[name]);
       phone.hellos.add(via);
       if (key == null) {
         out(Uint8List.fromList([DeskCrypto.hello, ...utf8.encode(jsonEncode({'v': 1, 'err': 'unknown'}))]));
@@ -381,7 +402,9 @@ class _Session {
       channel = DeskChannel(sendKey: keys.phone, receiveKey: keys.desk);
       id = name;
       pairing = wantsPairing;
-      out(Uint8List.fromList([DeskCrypto.hello, ...utf8.encode(jsonEncode({'v': 1, 'n': base64.encode(nonce), 'e': base64.encode(mine.public), if (pending != null) 'k': base64.encode(pending.public)}))]));
+      rekeys = phone.rekeys && !wantsPairing && o['r'] == 1;
+      if (rekeys) next = keys.next;
+      out(Uint8List.fromList([DeskCrypto.hello, ...utf8.encode(jsonEncode({'v': 1, 'n': base64.encode(nonce), 'e': base64.encode(mine.public), if (pending != null) 'k': base64.encode(pending.public), if (rekeys) 'r': 1}))]));
       return;
     }
     final text = channel?.open(body);
@@ -390,7 +413,12 @@ class _Session {
     switch (m['t']) {
       case 'ready':
         live = true;
-        _send({'t': 'ready', 'name': phone.name, 'app': '0.7.0', 'proto': 1, 'mode': pairing ? phone.pendingMode : (phone.modes[id] ?? 'both')});
+        final changes = rekeys && m['r'] == 1 && next != null;
+        if (changes) phone.linkNext[id] = next!;
+        _send({'t': 'ready', 'name': phone.name, 'app': '0.7.0', 'proto': 1, 'mode': pairing ? phone.pendingMode : (phone.modes[id] ?? 'both'), if (changes) 'r': 1});
+      case 'rekeyed':
+        final n = phone.linkNext.remove(id);
+        if (n != null) phone.linkNow[id] = n;
       case 'ev':
         if (!live) return close();
         final name = m['m'] as String;

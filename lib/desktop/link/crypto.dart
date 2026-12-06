@@ -138,13 +138,20 @@ class DeskCrypto {
 
   // --- one connection --------------------------------------------------------------------------------------------------
 
-  /// The two keys of one connection, the Mac's (what it seals with) and the phone's.
-  static ({Uint8List desk, Uint8List phone})? sessionKeys(List<int> pairKey, List<int> deskNonce, List<int> phoneNonce, DeskKeyPair mine, List<int> theirs) {
+  /// The two keys of one connection, the Mac's (what it seals with) and the phone's, and the key the next connection
+  /// is made under ([next]; D7): from this one's key, both one-time keys' agreement and both nonces, so the two hold a
+  /// new key after every connection and one copied before stops working (docs/desktop.md, "A new key each connection").
+  static ({Uint8List desk, Uint8List phone, Uint8List next})? sessionKeys(List<int> pairKey, List<int> deskNonce, List<int> phoneNonce, DeskKeyPair mine, List<int> theirs) {
     final shared = _agree(mine, theirs);
     if (shared == null) return null;
     final prk = hmac(concat([deskNonce, phoneNonce]), concat([pairKey, shared]));
-    return (desk: hmac(prk, concat([utf8.encode('d2p'), [1]])), phone: hmac(prk, concat([utf8.encode('p2d'), [1]])));
+    Uint8List expand(String label) => hmac(prk, concat([utf8.encode(label), [1]]));
+    return (desk: expand('d2p'), phone: expand('p2d'), next: hkdf(pairKey, expand('next'), 'ghost-desk link v2'));
   }
+
+  /// A short name for a link key, which the Mac's hello says (`g`) so the phone knows which of the keys it holds the
+  /// connection is under: eight hex digits, which tell nothing of the key.
+  static String gen(List<int> linkKey) => hex(derive(linkKey, 'gen').sublist(0, 4));
 
   /// A frame's twelve-byte nonce: four zero bytes, then its counter, most significant byte first.
   static Uint8List _nonce(int counter) {

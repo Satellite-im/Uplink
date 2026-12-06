@@ -51,6 +51,29 @@ Everything after pairing is sealed, on the local network as much as through the 
 - The first sealed frame each way is `ready`: it is what shows each side that the other holds the key. Nothing is
   answered before it.
 
+### A new key each connection
+
+Matt, 2026-12-06, of the gap "Keys heal after a device is broken into" (D7). A pairing's key never changed, so a copy
+of it (from the Mac's Keychain, or the phone's preferences) let someone pass for the Mac for as long as the two stayed
+paired. Now each connection with a phone that can makes the key the next one is made under:
+
+- Both make it in the connection, from the key it was under, both one-time keys' agreement and both nonces
+  (`sessionKeys(...).next`, `DeskCrypto.nextLink` in Kotlin): HKDF with that key as the salt and the connection's
+  secret as the input, `ghost-desk link v2`. Examples both sides are held to: `nextLink`, `gen` and `nextGen` in
+  `test/desk_vectors.json`.
+- The pairing's own key still names it: its id, its relay channel and token, its six digits and the Mac's cache key
+  come from it, so nothing else moves. The key connections are made under is the link key (`PairedPhone.link`, Keychain
+  item `pairing-link`; the phone's `Pairing.links`, `DeskLinks`).
+- Each side says it can: `"r": 1` in the hello beside `"v": 1` (a phone from before refuses any other `v`), and in the
+  `ready`. The Mac's hello names the link key it holds by eight hex digits of a value made from it (`g`).
+- The order: the phone keeps the next key beside the one now before it answers `ready`; the Mac keeps it and then
+  says `rekeyed`; only then does the phone let the old one go. A connection that ends in between leaves the phone with
+  both, and it takes whichever the next hello names.
+- A hello that names no link key (a Mac from before) gets the pairing's own key only while the two have never changed
+  it. So someone holding a copy taken before can't pass for an old Mac, and once the real Mac has connected again the
+  copy opens nothing. If the copy connects first, it is the real Mac that is refused next, and is paired again.
+- The connection that pairs goes on under the pairing's key; the first change is at the next connection.
+
 ## What they say to each other
 
 JSON inside the seal, shaped like `lib/sms.dart`'s channel: on the Mac the phone's own screens run, and their calls

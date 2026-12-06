@@ -75,10 +75,10 @@ class _ProfileBubbleState extends State<ProfileBubble> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final ring = t.len('app-rail-ring');
-    // How you are shown, at the same share of your face as the mark on anyone's face (Avatar.dotOn): 0.58 of it. Half
-    // as big again as its own 14 it was over half of the rail's small face, two thirds on a computer (Matt,
-    // 2026-12-04: "The online offline etc indicator is too large on the navigation rail").
-    final mark = Avatar.dotOn(ring);
+    // How you are shown, at the rail's own share of your face (Avatar.dotInRailOn), well under anyone's face in a list
+    // (Matt, 2026-12-04: "The online offline etc indicator is too large on the navigation rail"; then, at 0.58 of it,
+    // 2026-12-06: "the activity indicator is humungous on profiles and in the navigation rail").
+    final mark = Avatar.dotInRailOn(ring);
     final screen = MediaQuery.sizeOf(context);
     // As wide as Discord's, less where the window has no room beside the rail (a phone).
     final width = math.max(t.lenOf('15rem'), math.min(t.lenOf('20rem'), screen.width - NavRail.width(t) - t.space(6)));
@@ -305,12 +305,13 @@ class _PeekState extends State<_Peek> {
                     decoration: BoxDecoration(color: ground, shape: BoxShape.circle),
                     child: DressedFace(size: face, cosmetics: dress, face: ProfileFace(name: name, picture: me.pictureOwn, size: face)),
                   ),
-                  // At the share and corner of anyone's face (Avatar.dotOn, dotAt), so it scales with the face (Matt,
-                  // 2026-12-06: "make sure their size is relative to the avatar and scales on all"); it was a fixed 33.
+                  // At a profile's share of the face (Avatar.dotOnProfile), at anyone's corner (dotAt), so it scales
+                  // with the face (Matt, 2026-12-06: "make sure their size is relative to the avatar and scales on
+                  // all"); it was a fixed 33, then anyone's 0.58, "humungous" (the same day).
                   PositionedDirectional(
-                    end: ringW + Avatar.dotAt(face, Avatar.dotOn(face)),
-                    bottom: ringW + Avatar.dotAt(face, Avatar.dotOn(face)),
-                    child: ModeMark(key: ValueKey('profile-peek-mark-$mode'), mode: mode, size: Avatar.dotOn(face)),
+                    end: ringW + Avatar.dotAt(face, Avatar.dotOnProfile(face)),
+                    bottom: ringW + Avatar.dotAt(face, Avatar.dotOnProfile(face)),
+                    child: ModeMark(key: ValueKey('profile-peek-mark-$mode'), mode: mode, size: Avatar.dotOnProfile(face)),
                   ),
                 ]),
               ),

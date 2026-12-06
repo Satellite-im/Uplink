@@ -2325,5 +2325,14 @@
   "w8a21e903": "Diğer aktarma sunucularına bağlı değil",
   "wb34b122b": "{ms} ms'de yanıt veriyor",
   "wd4afed1c": "Diğer aktarma sunucularına bağlı",
-  "wf9cf22fe": "Soruluyor…"
+  "wf9cf22fe": "Soruluyor…",
+  "w335c0daa": "{name} hesabında yeni bir cihaz var",
+  "we1ed7cf4": "{name} hesabında {n} yeni cihaz var",
+  "wdad58336": "Güvenlik numarasını karşılaştırmak için dokun",
+  "w242bdc5f": "Her üyenin uygulamasına yeni anahtar verilir. Önceki mesajlar okunabilir kalır.",
+  "w522750ce": "Yeni anahtar oluşturuluyor…",
+  "w62b178cf": "Bu çevrenin anahtarını yenile",
+  "w72293424": "{circle} içinde söylenenler çevrenin anahtarıyla mühürlenir. Yeni bir anahtar, eski bir anahtarın kopyasını tutan herkesi dışarıda bırakır: alınmış bir cihaz ya da çıkarılmış biri.",
+  "w8c16bda9": "Yeni anahtar oluşturulamadı",
+  "wf8e0e1f7": "{circle} yeni bir anahtara sahip"
 }

@@ -70,6 +70,11 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.23: circle keys renewed weekly and by hand, a friend's new device said, the phone link's keys, the hover delay.
+  (['circle keys renewed'], Lucide.keyRound),
+  (["a friend's new device"], Lucide.smartphone),
+  (['phone link keys'], Lucide.laptop),
+  (['hover delay'], Lucide.hourglass),
   // Before the plainer words below: an open space is not any space, and a line of fixes names many things.
   (['open space'], Lucide.compass),
   // Blends, spaces shared by several circles (Matt, 2026-11-29): a group of groups.

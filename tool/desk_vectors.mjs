@@ -49,6 +49,11 @@ const prk = hmac(Buffer.concat([Buffer.from(input.deskNonce, 'hex'), Buffer.from
 const expand = (label) => hmac(prk, Buffer.concat([Buffer.from(label), Buffer.from([1])]));
 const deskKey = expand('d2p');
 const phoneKey = expand('p2d');
+// Since protocol r1 (D7, 2026-12-06): the key the next connection is made under, from this one's, so a key copied
+// before stops working once the two have connected again; and a short name for a link key, which the Mac's hello says
+// so the phone knows which of the two it holds is meant.
+const nextLink = hkdf(pairKey, expand('next'), 'ghost-desk link v2');
+const gen = (key) => hex(derive(key, 'gen').subarray(0, 4));
 
 /** One frame sealed with AES-256-GCM: the nonce is the frame's counter in its last eight bytes; the tag follows. */
 function seal(key, counter, text) {
@@ -84,6 +89,9 @@ console.log(JSON.stringify({
   phoneEphemeralPublic: hex(pe.pub),
   deskKey: hex(deskKey),
   phoneKey: hex(phoneKey),
+  nextLink: hex(nextLink),
+  gen: gen(pairKey),
+  nextGen: gen(nextLink),
   offer,
   offerText: 'GHOSTPAIR1:' + Buffer.from(JSON.stringify(offer), 'utf8').toString('base64url'),
   // The same, as the link the Mac's QR code holds, which a phone's own camera can open in the app.

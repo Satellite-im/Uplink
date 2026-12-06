@@ -20,6 +20,7 @@ class DeskStore implements LinkStore {
 
   /// The name the pairing's key is kept under in the Keychain.
   static const _account = 'pairing-key';
+  static const _linkAccount = 'pairing-link';
 
   /// The app's own folder: inside its sandbox container on a Mac, the person's AppData on Windows.
   static Directory defaultDir() {
@@ -89,6 +90,8 @@ class DeskStore implements LinkStore {
       final o = jsonDecode(await _pairing.readAsString()) as Map<String, dynamic>;
       final key = (o['key'] as String?) ?? (keychain ? await MacPlatform.keyRead(_account) : null);
       if (key == null) return null;
+      // The key connections are made under now (D7), where the two have changed it: beside the pairing's.
+      final link = (o['link'] as String?) ?? (keychain && o['linked'] == true ? await MacPlatform.keyRead(_linkAccount) : null);
       return PairedPhone(
         id: o['id'] as String,
         name: (o['name'] as String?) ?? 'Your phone',
@@ -98,6 +101,7 @@ class DeskStore implements LinkStore {
         since: DateTime.fromMillisecondsSinceEpoch((o['since'] as num?)?.toInt() ?? 0),
         host: o['host'] as String?,
         port: (o['port'] as num?)?.toInt(),
+        link: link == null || link.isEmpty ? null : base64.decode(link),
       );
     } catch (_) {
       return null;
@@ -108,16 +112,23 @@ class DeskStore implements LinkStore {
   Future<void> save(PairedPhone p) async {
     final key = base64.encode(p.key);
     final kept = keychain && await MacPlatform.keyWrite(_account, key);
+    final link = p.link == null ? null : base64.encode(p.link!);
+    final linkKept = link != null && keychain && await MacPlatform.keyWrite(_linkAccount, link);
     await _write(_pairing, {
       'id': p.id, 'name': p.name, 'mode': p.mode, 'relay': p.relay, 'since': p.since.millisecondsSinceEpoch, 'host': p.host, 'port': p.port,
       // In the file only where the Keychain did not take it.
       if (!kept) 'key': key,
+      if (linkKept) 'linked': true,
+      if (link != null && !linkKept) 'link': link,
     }, private: true);
   }
 
   @override
   Future<void> clear() async {
-    if (keychain) await MacPlatform.keyDelete(_account);
+    if (keychain) {
+      await MacPlatform.keyDelete(_account);
+      await MacPlatform.keyDelete(_linkAccount);
+    }
     try {
       if (await _pairing.exists()) await _pairing.delete();
     } catch (_) {}

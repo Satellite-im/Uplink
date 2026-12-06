@@ -71,6 +71,15 @@ void main() {
     expect(DeskOffer.parse('GHOSTPAIR1:!!!'), isNull);
   });
 
+  test('the next connection\'s key and a link key\'s name are the examples\' (D7), the same from both sides', () {
+    final keys = DeskCrypto.sessionKeys(pairKey, given('deskNonce'), given('phoneNonce'), DeskCrypto.keyPairFrom(given('deskEphemeral')), bytes('phoneEphemeralPublic'))!;
+    expect(DeskCrypto.hex(keys.next), v['nextLink']);
+    final fromThePhone = DeskCrypto.sessionKeys(pairKey, given('deskNonce'), given('phoneNonce'), DeskCrypto.keyPairFrom(given('phoneEphemeral')), bytes('deskEphemeralPublic'))!;
+    expect(DeskCrypto.hex(fromThePhone.next), v['nextLink']);
+    expect(DeskCrypto.gen(pairKey), v['gen']);
+    expect(DeskCrypto.gen(keys.next), v['nextGen']);
+  });
+
   test('a connection\'s keys and frames are the examples\'', () {
     final keys = DeskCrypto.sessionKeys(pairKey, given('deskNonce'), given('phoneNonce'), DeskCrypto.keyPairFrom(given('deskEphemeral')), bytes('phoneEphemeralPublic'))!;
     expect(DeskCrypto.hex(keys.desk), v['deskKey']);

@@ -428,8 +428,7 @@ void main() {
     });
 
     test('only talk since the newest key was made counts, and it is kept across a start', () async {
-      CircleKeys.renews = true;
-      addTearDown(() => CircleKeys.renews = false);
+      expect(CircleKeys.renews, isTrue, reason: 'on as it ships');
       var now = DateTime.now().millisecondsSinceEpoch;
       final store = MemoryFsStore();
       final k = CircleKeys(secrets: store)..clock = () => now;
@@ -730,10 +729,39 @@ void main() {
       expect(hers.keys!.current(c.seed)!.epoch, 2);
     });
 
+    // B6 (Matt, 2026-12-06): "Renew this circle's key", pressed by the owner or an admin, whatever the schedule says.
+    test('the owner renews the key with a press, schedule off: Maya takes it, reads under it, and may not press herself', () async {
+      CircleKeys.renews = false;
+      addTearDown(() => CircleKeys.renews = true);
+      final ownerSpace = await space(mine, owner, 'Owner'), hersSpace = await space(hers, maya, 'Maya');
+      expect(ownerSpace.send('before'), isTrue);
+      await _until(() => hersSpace.messages.any((m) => m.text == 'before'));
+      final was = mine.keys!.newest(c.seed)?.epoch ?? 0;
+      expect(mine.mayRenewKey(mine.bySeed(c.seed)!), isTrue);
+      expect(hers.mayRenewKey(hers.bySeed(c.seed)!), isFalse, reason: 'not the owner or an admin');
+      expect(await hers.renewKeyNow(hers.bySeed(c.seed)!), isFalse);
+      final pressed = mine.renewKeyNow(mine.bySeed(c.seed)!);
+      expect(mine.renewingKey(c), isTrue);
+      expect(await mine.renewKeyNow(mine.bySeed(c.seed)!), isFalse, reason: 'one at a time');
+      expect(await pressed, isTrue);
+      expect(mine.renewingKey(c), isFalse);
+      expect(mine.keys!.newest(c.seed)!.epoch, was + 1);
+      await _until(() => hers.keys!.current(c.seed)?.epoch == was + 1);
+      await _until(() => !hersSpace.waitingForKey);
+      expect(ownerSpace.send('after the press'), isTrue);
+      await _until(() => hersSpace.messages.any((m) => m.text == 'after the press'));
+      expect(hersSpace.messages.map((m) => m.text), containsAll(['before', 'after the press']));
+      // A build that makes no keys can't.
+      CircleKeys.makes = false;
+      addTearDown(() => CircleKeys.makes = true);
+      expect(mine.mayRenewKey(mine.bySeed(c.seed)!), isFalse);
+    });
+
     // B5 (Matt, 2026-12-05, of "Keys heal after a device is broken into": "Yes, B5 next"): a new key on a schedule.
     group('a new key each week', () {
+      // On as it ships (Matt, 2026-12-06: "Turn on B5"); each test that turns it off puts it back.
       setUp(() => CircleKeys.renews = true);
-      tearDown(() => CircleKeys.renews = false);
+      tearDown(() => CircleKeys.renews = true);
       const day = Duration(days: 1);
 
       test('with talk under the newest key, the owner makes a new one once it is a week old; without talk, none', () async {
@@ -789,7 +817,7 @@ void main() {
         expect(away.keys!.current(c.seed)!.epoch, 1);
       });
 
-      test('switched off (as it ships), or for a key that can\'t be made, nothing is made however long it has been', () async {
+      test('switched off (as it shipped until 2026-12-06), or for a key that can\'t be made, nothing is made however long it has been', () async {
         var now = DateTime.now().millisecondsSinceEpoch;
         mine.keys!.clock = () => now;
         final ownerSpace = await space(mine, owner, 'Owner');

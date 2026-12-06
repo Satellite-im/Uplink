@@ -228,6 +228,32 @@ class Circles extends ChangeNotifier {
     return begun;
   }
 
+  /// Whether this device may give [c] a new key now, pressed ("Renew this circle's key", B6): it makes circle keys
+  /// (CircleKeys.makes), holds the circle's keys and an identity, and is the circle's owner or an admin. Not tied to
+  /// [CircleKeys.renews], which is only the schedule: a press always makes one.
+  bool mayRenewKey(Circle c) {
+    final s = signer;
+    return keys != null && s != null && CircleKeys.makes && (bySeed(c.seed) ?? c).manifest.canSign(s.id);
+  }
+
+  /// Whether a new key is being made for [c] just now, on the schedule or pressed.
+  bool renewingKey(Circle c) => _renewing.contains(c.seed);
+
+  /// Gives [c] a new key now, as its owner or an admin pressed (B6, Matt, 2026-12-06, of "Keys heal after a device is
+  /// broken into"): the same as the schedule's ([lookRenewKeys]), handed sealed to each member's device that may have
+  /// it ([mayHaveKey]), so a device copied or taken, or anyone removed, holds only keys from before. False where this
+  /// device may not ([mayRenewKey]), one is being made already, or it could not be made.
+  Future<bool> renewKeyNow(Circle c) async {
+    if (!mayRenewKey(c) || !_renewing.add(c.seed)) return false;
+    notifyListeners();
+    try {
+      return await rotateKey(bySeed(c.seed) ?? c);
+    } finally {
+      _renewing.remove(c.seed);
+      notifyListeners();
+    }
+  }
+
   bool removed(String seed) => _gone.contains(seed);
 
   /// Reads what was kept, listens for friends' invites and follows Voice's relay. Once: later calls do nothing.

@@ -44,6 +44,11 @@ class MessageHoverBar extends StatefulWidget {
   /// Off, the message is drawn alone (a message being written, one not sent yet).
   final bool enabled;
 
+  /// How long the mouse rests on a message before its bar comes up (Matt, 2026-12-05: "make it so you have to hover a
+  /// message for a half second before the reaction and actions bar shows up"), so a mouse passing over the chat on its
+  /// way elsewhere brings up nothing. Once up, the bar stays while the mouse is on the message or on it.
+  static const showAfter = Duration(milliseconds: 500);
+
   @override
   State<MessageHoverBar> createState() => _MessageHoverBarState();
 }
@@ -76,14 +81,20 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
 
   /// Whether the mouse is over the message, and over the bar.
   bool _overMessage = false, _overBar = false;
-  Timer? _hide;
+  Timer? _hide, _wait;
 
   void _update() {
     _hide?.cancel();
     if (_overMessage || _overBar) {
-      if (mounted) _show();
+      if (_shown.value) return;
+      _wait ??= Timer(MessageHoverBar.showAfter, () {
+        _wait = null;
+        if (mounted && (_overMessage || _overBar)) _show();
+      });
       return;
     }
+    _wait?.cancel();
+    _wait = null;
     // A moment's grace, for the mouse on its way from the message to the bar.
     _hide = Timer(const Duration(milliseconds: 120), () {
       if (mounted && !_overMessage && !_overBar) _hideBar();
@@ -92,6 +103,8 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
 
   void _close() {
     _hide?.cancel();
+    _wait?.cancel();
+    _wait = null;
     _overMessage = _overBar = false;
     _hideBar();
   }
@@ -99,6 +112,7 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
   @override
   void dispose() {
     _hide?.cancel();
+    _wait?.cancel();
     _shown.dispose();
     super.dispose();
   }

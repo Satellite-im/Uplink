@@ -39,6 +39,10 @@ class DeskSession(private val host: DeskHost, val via: String, private val out: 
     @Volatile var onClosed: (() -> Unit)? = null
 
     private var channel: DeskCrypto.Channel? = null
+
+    /** The key the next connection is made under, where the computer can change it (D7): kept once both said so. */
+    private var next: ByteArray? = null
+    private var rekeys = false
     private val sendLock = Any()
 
     /**
@@ -78,7 +82,10 @@ class DeskSession(private val host: DeskHost, val via: String, private val out: 
         if (theirNonce.size != 16 || theirKey.size != 33) return close()
 
         val pending = if (wantsPairing) host.pending(name) else null
-        val key = if (wantsPairing) pending?.key else host.pairKey(name)
+        // Which key: the pairing's while it is made; once paired, the link key the hello names (`g`), or, where it
+        // names none (a computer from before), the pairing's own key while the two have never changed it.
+        val gen = if (o.has("g")) o.optString("g") else null
+        val key = if (wantsPairing) pending?.key else host.linkKey(name, gen)
         if (key == null) return refuse("unknown")
 
         val mine = E2eCrypto.newKeyPair()
@@ -87,12 +94,15 @@ class DeskSession(private val host: DeskHost, val via: String, private val out: 
         channel = DeskCrypto.Channel(sendKey = keys.second, receiveKey = keys.first)
         id = name
         pairing = wantsPairing
+        rekeys = !wantsPairing && o.optInt("r") == 1
+        if (rekeys) next = DeskCrypto.nextLink(key, theirNonce, nonce, mine.private, theirKey)
         val reply = JSONObject().put("v", 1)
             .put("n", Base64.getEncoder().encodeToString(nonce))
             .put("e", Base64.getEncoder().encodeToString(E2eCrypto.publicBytes(mine.public)))
         // While pairing the computer does not have the phone's public key yet: it travels here, in the clear. Swapped
         // on the way, it makes a key the swapper cannot (the QR code's secret is in it), and the codes will not match.
         if (pending != null) reply.put("k", Base64.getEncoder().encodeToString(pending.phonePublic))
+        if (rekeys) reply.put("r", 1)
         out(byteArrayOf(DeskCrypto.HELLO) + reply.toString().toByteArray())
     }
 
@@ -106,13 +116,23 @@ class DeskSession(private val host: DeskHost, val via: String, private val out: 
             if (live) return close()
             live = true
             peerName = m.optString("name").take(60)
-            send(JSONObject().put("t", "ready").put("name", host.name).put("app", host.app).put("proto", 1).put("mode", host.mode(this)))
+            val ready = JSONObject().put("t", "ready").put("name", host.name).put("app", host.app).put("proto", 1).put("mode", host.mode(this))
+            // The next connection's key kept here beside the one this is under before the computer is told: it keeps
+            // the new one, says `rekeyed`, and only then is the old one let go.
+            val n = next
+            if (rekeys && m.optInt("r") == 1 && n != null) {
+                host.holdNext(id, n)
+                ready.put("r", 1)
+            }
+            send(ready)
             host.event(this, "ready", m)
             return
         }
         if (!live) return close()
         when (type) {
             "ev" -> host.event(this, m.optString("m"), m.optJSONObject("a") ?: JSONObject())
+            // The computer kept the next connection's key: the one this connection is under is let go.
+            "rekeyed" -> if (next != null) host.rekeyed(id)
             "req" -> {
                 val call = m.optInt("id")
                 if (pairing) { send(JSONObject().put("t", "res").put("id", call).put("ok", false).put("e", "Not paired yet")); return }
@@ -179,6 +199,39 @@ class DeskSession(private val host: DeskHost, val via: String, private val out: 
     }
 }
 
+/**
+ * The keys a paired computer's connections are made under (D7, Matt, 2026-12-06, of "Keys heal after a device is
+ * broken into"): the pairing's own [key] (what its id, relay channel and code come from), the [link] key connections
+ * are made under since the two first changed it, and the [next] one, made in a connection and kept here before the
+ * computer said it kept it too. A copy of the pairing taken before a connection stops opening anything after it.
+ */
+class DeskLinks(val key: ByteArray, var link: ByteArray? = null, var next: ByteArray? = null) {
+    /**
+     * The key for a hello naming the link key [gen] (DeskCrypto.gen): the one now, or the next one, which then becomes
+     * the one now (the computer kept it, and the connection ended before it said so). A hello naming none (a computer
+     * from before) gets the pairing's own key only while the two have never changed it, so a copy of the pairing
+     * can't pass for an old computer. Null for anything else.
+     */
+    fun forHello(gen: String?): ByteArray? {
+        val now = link
+        if (gen == null) return if (now == null) key else null
+        if (DeskCrypto.gen(now ?: key) == gen) return now ?: key
+        val n = next ?: return null
+        if (DeskCrypto.gen(n) != gen) return null
+        link = n
+        next = null
+        return n
+    }
+
+    /** The computer said it kept the next key: the one now. True where that changed anything. */
+    fun rekeyed(): Boolean {
+        val n = next ?: return false
+        link = n
+        next = null
+        return true
+    }
+}
+
 /** A pairing in progress, as a session needs it: the key both sides will keep, and the phone's public half of it. */
 class DeskPending(val key: ByteArray, val phonePublic: ByteArray)
 
@@ -190,6 +243,19 @@ interface DeskHost {
 
     /** The key of the paired computer [id] names, or null: unpaired, or never paired. */
     fun pairKey(id: String): ByteArray?
+
+    /**
+     * The key a connection to the paired computer [id] is made under (D7): the link key whose short name is [gen]
+     * (DeskCrypto.gen), the one now or the next one held, taking that one on; with no [gen] (a computer from before),
+     * the pairing's own key, only while the two have never changed it. Null for anything else.
+     */
+    fun linkKey(id: String, gen: String?): ByteArray? = pairKey(id)?.takeIf { gen == null || DeskCrypto.gen(it) == gen }
+
+    /** Keeps [next], the key the next connection to [id] is made under, beside the one now. */
+    fun holdNext(id: String, next: ByteArray) {}
+
+    /** The computer kept the next key: it is the one now, and the one before is let go. */
+    fun rekeyed(id: String) {}
 
     /** The pairing in progress the QR code's [pairingId] names, or null. */
     fun pending(pairingId: String): DeskPending?

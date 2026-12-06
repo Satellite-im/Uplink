@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
 import '../friends/buddies.dart' show Buddy;
+import '../friends/friend_devices.dart';
 import '../me/me.dart' show Me;
 import '../platform_info.dart';
 import '../relay_host/address.dart';
@@ -631,6 +632,9 @@ class Net extends ChangeNotifier implements PeerBook {
     // kept where the install keeps its keys and does not come with a backup, while the node id made from it does.
     var device = app.choice('hub_device', '');
     if (device.length == 32 && await _restoredHere(app)) {
+      // Which device it took the place of, said to friends for a while with each prekey (FsBundle.replaces), so their
+      // apps needn't take it for a device added (lib/friends/friend_devices.dart).
+      app.set(replacedName, '$device:${DateTime.now().millisecondsSinceEpoch}');
       device = '';
       // What the other device said of its own place on the direct network is not this one's.
       for (final name in [P2p.idName, P2p.cardName, P2p.toldName]) {
@@ -679,6 +683,21 @@ class Net extends ChangeNotifier implements PeerBook {
       // the app comes back; until then everything is sealed the old way, with no prekey, which tells friends to do the
       // same (ForwardSecrecy.sawOld), and forward-secret packets are passed on to a sibling device, not answered.
       final fs = ForwardSecrecy(device: device, secrets: _SecretFsStore(), plain: _ChoiceFsStore(app))..wantsPq = postQuantumIn(app.choice(postQuantumName, ''));
+      final was = app.choice(replacedName, '').split(':');
+      if (was.length == 2 && was[0].length == 32 && int.tryParse(was[1]) != null) {
+        fs
+          ..replaced = was[0]
+          ..replacedAt = int.parse(was[1]);
+      }
+      // A friend's account using a device not seen before: a quiet line in their conversation (A2). This account's own
+      // devices are the strangers watch's (lib/account/strangers.dart).
+      fs
+        ..onDevice = (peer, b, {required unnamedOld}) {
+          if (peer != id) FriendDevices.instance?.heard(peer, b.device, replaces: b.replaces, unnamedOld: unnamedOld);
+        }
+        ..onUnnamedOld = (peer) {
+          if (peer != id) FriendDevices.instance?.sawUnnamedOld(peer);
+        };
       if (!await fs.tryLoad()) _fsAgain(fs);
       // The direct route, where this build has the core and the person has switched Direct on ([directOn]), and had
       // when the people were read (who is a friend is asked only then); otherwise nothing of it is made, the core's
@@ -742,6 +761,9 @@ class Net extends ChangeNotifier implements PeerBook {
     }
     notifyListeners();
   }
+
+  /// The device this install took the place of, where it was restored from another's backup, and when: `<name>:<ms>`.
+  static const replacedName = 'hub_device_was';
 
   /// Whether the choices came here from another device: they say a node id was made here, and no node key is kept
   /// here. A secret store that can't be read says nothing either way.
