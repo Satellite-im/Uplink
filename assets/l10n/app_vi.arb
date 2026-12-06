@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Nghe thấy từ {day}",
   "w0c4e1f30": "Thiết bị này có phải của bạn không?",
   "w133f8be5": "Của tôi",
-  "wf5389615": "Các thiết bị này dùng tài khoản của bạn nhưng chưa đăng nhập vào đó. Một máy tính liên kết với điện thoại của bạn mà chưa đăng nhập có thể là một trong số đó: nếu là của bạn, hãy đăng nhập tài khoản trên máy đó, hoặc chạm vào và chọn Của tôi. Nếu không phải của bạn, có thể ai đó đã sao chép từ khôi phục hoặc một thiết bị của bạn, và đọc được những gì gửi cho bạn. Gỡ một thiết bị không chặn được họ, vì họ giữ khóa của bạn."
+  "wf5389615": "Các thiết bị này dùng tài khoản của bạn nhưng chưa đăng nhập vào đó. Một máy tính liên kết với điện thoại của bạn mà chưa đăng nhập có thể là một trong số đó: nếu là của bạn, hãy đăng nhập tài khoản trên máy đó, hoặc chạm vào và chọn Của tôi. Nếu không phải của bạn, có thể ai đó đã sao chép từ khôi phục hoặc một thiết bị của bạn, và đọc được những gì gửi cho bạn. Gỡ một thiết bị không chặn được họ, vì họ giữ khóa của bạn.",
+  "w29092645": "{n}/{total} tuyến sẵn sàng",
+  "w5e152baa": "SMS",
+  "w73727cef": "Đang khởi động…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Chưa chỉ định bo mạch nào",
+  "wce8efe97": "Gần đây chưa gửi gì",
+  "we0657394": "Không hoạt động trên thiết bị này"
 }

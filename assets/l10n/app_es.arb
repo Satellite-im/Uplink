@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Activo desde {day}",
   "w0c4e1f30": "¿Este dispositivo es tuyo?",
   "w133f8be5": "Es mío",
-  "wf5389615": "Estos usan tu cuenta pero no han iniciado sesión en ella. Puede ser un ordenador vinculado a tu teléfono que no ha iniciado sesión: si es tuyo, inicia sesión en tu cuenta en él, o tócalo y elige Es mío. Si no es tuyo, puede que alguien haya copiado tus palabras de recuperación o uno de tus dispositivos, y puede leer lo que te envían. Quitar un dispositivo no lo deja fuera, porque tiene tus claves."
+  "wf5389615": "Estos usan tu cuenta pero no han iniciado sesión en ella. Puede ser un ordenador vinculado a tu teléfono que no ha iniciado sesión: si es tuyo, inicia sesión en tu cuenta en él, o tócalo y elige Es mío. Si no es tuyo, puede que alguien haya copiado tus palabras de recuperación o uno de tus dispositivos, y puede leer lo que te envían. Quitar un dispositivo no lo deja fuera, porque tiene tus claves.",
+  "w29092645": "{n} de {total} rutas listas",
+  "w5e152baa": "SMS",
+  "w73727cef": "Iniciando…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Aún no se ha indicado ninguna placa",
+  "wce8efe97": "Nada enviado últimamente",
+  "we0657394": "No funciona en este dispositivo"
 }

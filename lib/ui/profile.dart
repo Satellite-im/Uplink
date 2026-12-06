@@ -694,7 +694,8 @@ class PastPictures extends StatelessWidget {
       ]);
 }
 
-/// The mark a mode shows on a face (PresenceDot), and Invisible's own: a hollow grey ring.
+/// The mark a mode shows on a face (PresenceDot), and Invisible's own: a grey disc, ringed in the page's colour as the
+/// others are. It was a hollow grey ring (Matt, 2026-12-05: "remove the border from the offline indicator circle").
 class ModeMark extends StatelessWidget {
   const ModeMark({super.key, required this.mode, this.size = 16});
   final String mode;
@@ -704,7 +705,11 @@ class ModeMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     if (mode == 'invisible') {
-      return Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t.color('app-ink-3'), width: size * 0.22)));
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: t.color('app-ink-3'), border: Border.all(color: t.color('glacier-bg'), width: Avatar.dotEdge(size))),
+      );
     }
     return PresenceDot(presence: InboxPresence(network: 'Uplink', online: mode == 'online', away: mode == 'away', busy: mode == 'busy'), size: size);
   }

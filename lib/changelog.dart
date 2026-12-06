@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.20', '2026-12-06', [
+    'Routes in settings: Settings › Routes is one short page like Security\'s, a summary at the top and a switch for each way of reaching people, with each one\'s details on a page of its own.',
+    'Faster post-quantum: sealing and opening post-quantum messages is about 25 times quicker where the app does it itself, on the web and on iPhone.',
+    'Weekly circle keys: a circle hands its new keys to a mailbox your device makes anew each week, so a copy taken of your device stops getting them.',
+    'Smaller status dots: the dots on faces are a sixth smaller and all one size, and offline is a plain grey dot with no outline.',
+    'Tor bubble: on the Mac the Tor onion in the title bar looks like the Mask my IP bubble beside it, ringed in the warning colour only while it connects or can\'t.',
+  ]),
   ReleaseNotes('0.13.19', '2026-12-05', [
     'Connected again: the app reaches its relay again on every phone and computer. Since 0.13.15 it gave up at once with "The relay server could not be reached", so nobody showed as online and messages to friends and spaces didn\'t go.',
   ]),

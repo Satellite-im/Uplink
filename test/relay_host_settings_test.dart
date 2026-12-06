@@ -66,7 +66,7 @@ void main() {
         pageRouteBuilder: <T>(RouteSettings s, WidgetBuilder b) => PageRouteBuilder<T>(settings: s, pageBuilder: (c, _, _) => b(c)),
         builder: (context, child) => GlacierTheme(sheet: sheet, attrs: ghostAttrs(state, 'mobile'), child: InkOverrides(child: GlacierToastProvider(child: child!))),
         // Every row built, as a column that scrolls: what a test taps is brought into view first ([tap]).
-        home: ListenableBuilder(listenable: Net.instance, builder: (context, _) => SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: networkPane(context, model)))),
+        home: ListenableBuilder(listenable: Net.instance, builder: (context, _) => SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...routesHostPage(context, model), ...routesRelayPage(context, model)]))),
       ),
     ));
     await tester.pump(const Duration(milliseconds: 50));

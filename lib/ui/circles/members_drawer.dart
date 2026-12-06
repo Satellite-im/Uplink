@@ -24,6 +24,7 @@ import '../../kit/semantic_colors.dart';
 import '../../kit/settings_type.dart';
 import '../../l10n/words.dart';
 import '../../voice/channels.dart' show Voice;
+import '../common.dart' show Avatar;
 import '../dialup/bevel.dart';
 import '../verified_badge.dart';
 import '../drawer_head.dart';
@@ -255,7 +256,7 @@ class CircleMembersList extends StatelessWidget {
   }
 }
 
-/// One person in the members list: their face with a dot at its corner (filled while they are on, a ring while away),
+/// One person in the members list: their face with a dot at its corner (green while they are on, grey while away),
 /// their name in their role's colour, and what they say of themselves under it. Someone away is drawn fainter.
 class CircleMemberRow extends StatelessWidget {
   const CircleMemberRow({super.key, required this.person, required this.onPress});
@@ -271,9 +272,11 @@ class CircleMemberRow extends StatelessWidget {
     final p = person;
     // A little larger than they were at 34 (Matt, 2026-12-03: "bump the size of profile pictures a bit in spaces and the
     // sidebar user list").
-    // The dot half as big again as it was, its middle where it was (Matt, 2026-12-04: "make the activity indicators
-    // twice as big", then "they are too big now, go somewhere in between").
-    const face = 38.0, dot = 18.0, dotAt = -2.0 - dot / 6;
+    // The dot at the same share of the face as anyone's face wears it (Avatar.dotOn), at its corner as theirs is: it
+    // was half the face, missed when those were made a third smaller (Matt, 2026-12-05: "the indicators are still a
+    // little too big").
+    const face = 38.0;
+    final dot = Avatar.dotOn(face), dotAt = face * 0.02 - dot / 6;
     final ground = t.color('app-paper-2');
     final bevel = isBevelChrome(t);
     final ink = circleRoleInk(t, p) ?? (bevel ? DialupColors.of(t).ink : t.color('app-ink'));
@@ -303,9 +306,11 @@ class CircleMemberRow extends StatelessWidget {
                     height: dot,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      // A ring of the drawer's own ground round it, so it reads as cut into the face.
-                      color: p.here ? t.online : ground,
-                      border: Border.all(color: p.here ? ground : t.color('app-ink-3'), width: 2),
+                      // A ring of the drawer's own ground round it, so it reads as cut into the face. Away is a grey
+                      // disc, no longer a grey outline (Matt, 2026-12-05: "remove the border from the offline
+                      // indicator circle").
+                      color: p.here ? t.online : t.color('app-ink-3'),
+                      border: Border.all(color: ground, width: Avatar.dotEdge(dot)),
                     ),
                   ),
                 ),

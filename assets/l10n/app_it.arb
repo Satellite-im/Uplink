@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Attivo da {day}",
   "w0c4e1f30": "Questo dispositivo è tuo?",
   "w133f8be5": "È mio",
-  "wf5389615": "Questi usano il tuo account ma non hanno effettuato l’accesso. Un computer collegato al tuo telefono che non ha effettuato l’accesso può essere uno di questi: se è tuo, accedi al tuo account su di esso, oppure toccalo e scegli È mio. Se non è tuo, qualcuno potrebbe aver copiato le tue parole di recupero o uno dei tuoi dispositivi, e può leggere ciò che ti viene inviato. Rimuovere un dispositivo non lo esclude, perché ha le tue chiavi."
+  "wf5389615": "Questi usano il tuo account ma non hanno effettuato l’accesso. Un computer collegato al tuo telefono che non ha effettuato l’accesso può essere uno di questi: se è tuo, accedi al tuo account su di esso, oppure toccalo e scegli È mio. Se non è tuo, qualcuno potrebbe aver copiato le tue parole di recupero o uno dei tuoi dispositivi, e può leggere ciò che ti viene inviato. Rimuovere un dispositivo non lo esclude, perché ha le tue chiavi.",
+  "w29092645": "{n} percorsi su {total} pronti",
+  "w5e152baa": "SMS",
+  "w73727cef": "Avvio in corso…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Nessuna scheda indicata finora",
+  "wce8efe97": "Niente inviato di recente",
+  "we0657394": "Non funziona su questo dispositivo"
 }

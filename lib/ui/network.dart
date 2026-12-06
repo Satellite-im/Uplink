@@ -6,6 +6,7 @@ import '../art/lucide.g.dart';
 import '../friends/buddies.dart';
 import '../friends/groups.dart';
 import '../kit/settings_kit.dart';
+import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
 import '../net/carrier.dart';
 import '../net/hub_link.dart';
@@ -27,8 +28,9 @@ import 'common.dart';
 import 'community_relays.dart';
 import 'compose.dart';
 import 'relay_host_section.dart';
-import '../relay_host/words.dart' show joinHostedWords;
+import '../relay_host/words.dart' show hostLabel, hostStateWords, joinHostedWords;
 import 'settings.dart';
+import 'settings_panes.dart' show settingsSections;
 import 'shell.dart';
 import '../l10n/words.dart';
 
@@ -61,7 +63,7 @@ String networkSummary() {
 const inviteText = 'Join me on Uplink: calls and private chats straight between our phones. Get it at https://satellite.im';
 
 /// Each route's icon in Settings › Routes.
-LucideIcon _routeIcon(String id) => switch (id) { 'hub' => Lucide.globe, 'sms' => Lucide.messageSquare, 'lan' => Lucide.wifi, P2pCarrier.routeId => Lucide.link2, _ => Lucide.network };
+LucideIcon _routeIcon(String id) => switch (id) { 'hub' => Lucide.globe, 'sms' => Lucide.messageSquare, 'lan' => Lucide.wifi, P2pCarrier.routeId => Lucide.link2, LoraCarrier.routeId => Lucide.waves, _ => Lucide.network };
 
 /// How one route stands, for under its name: [on] is the network's own switch, [off] the route's switched off, and
 /// [anyone] whether there is somebody to reach yet.
@@ -198,14 +200,15 @@ PaneSection directOffSection(BuildContext context, Net net) {
 
 /// Settings › Routes' row for Direct while its route is not made (switched off; switched on a moment ago; or on, and it
 /// could not be made): the same name, words and switch as the route's own row, drawn from no route at all.
-Widget _directOffRow(Net net, {required Widget icon}) {
+Widget _directOffRow(Net net, {required Widget icon, VoidCallback? onPress, String keyed = 'route-'}) {
   final on = net.directOn;
   return SettingRow(
-    key: const ValueKey('route-${P2pCarrier.routeId}'),
+    key: ValueKey('$keyed${P2pCarrier.routeId}'),
     icon: icon,
     label: P2pCarrier.label,
-    hint: Text('${!net.on || !on ? 'Off' : net.directProblem != null ? 'Not working on this device' : 'Starting…'}\n${P2pCarrier.aboutWords}'),
+    hint: Text(!net.on || !on ? 'Off'.t : net.directProblem != null ? 'Not working on this device'.t : 'Starting…'.t),
     control: GlacierSwitch(checked: on, onCheckedChange: (v) => net.setRoute(P2pCarrier.routeId, v), ariaLabel: P2pCarrier.label),
+    onPress: onPress,
   );
 }
 
@@ -521,17 +524,321 @@ PaneSection relayCheckSection(BuildContext context, {required Ledger? ledger, re
   );
 }
 
-/// Settings › Network: the app's routes (Matt, 2026-11-14: "implement a full relay system for the app that's
-/// replacable and swappable ... The goal will be to have multiple sources to feed data to eachother from wifi
-/// locally, p2p, internet, sms, etc"). Each route with how it stands and a switch, the relay server's address, the
-/// people the routes reach with a test to each, and what the routes last did.
+// --- The page (Matt, 2026-12-05: "clean up the routes settings page with better iconography and make it cleaner like
+// the security tab it's a lot to scroll through as is") --------------------------------------------------------------
+
+/// The pages Settings › Routes' rows open, each a section of its own inside Routes (settings_panes.dart): unlisted,
+/// opened by its id, and searched.
+const routesPageIds = ['routes-relay', 'routes-direct', 'routes-lan', 'routes-sms', 'routes-lora', 'routes-host', 'routes-check', 'routes-people', 'routes-lately'];
+
+/// The page a route's row opens, by the route's id; null for a route with no page of its own.
+String? routePageOf(String id) => switch (id) {
+      'hub' => 'routes-relay',
+      P2pCarrier.routeId => 'routes-direct',
+      LanCarrier.routeId => 'routes-lan',
+      'sms' => 'routes-sms',
+      LoraCarrier.routeId => 'routes-lora',
+      _ => null,
+    };
+
+/// Opens one of Routes' own pages by its id, where it is there as things stand.
+void _openRoutesPage(BuildContext context, SettingsModel m, String id) {
+  final s = settingsSections.where((s) => s.id == id && settingsHere(s, m)).firstOrNull;
+  if (s != null) push<void>(context, (context) => SectionPage(section: s, model: m));
+}
+
+/// How a route stands as the summary over the routes draws it.
+enum RouteMarkState { ready, coming, trouble, off }
+
+/// One route as the summary draws it: its id, name as written, and how it stands.
+class RouteMark {
+  const RouteMark(this.id, this.label, this.state);
+  final String id;
+  final String label;
+  final RouteMarkState state;
+}
+
+/// Each route listed, as it stands: those on the switchboard, and Direct where it is offered and not made.
+List<RouteMark> routeMarks({Net? net}) {
+  final n = net ?? Net.instance;
+  final board = n.board;
+  if (board == null) return const [];
+  return [
+    for (final id in _routeIds(board, standIn: n.directOffered))
+      if (board.carrier(id) case final c?)
+        RouteMark(
+          id,
+          c.name,
+          !n.on || board.off.contains(id)
+              ? RouteMarkState.off
+              : switch (c.state.value) {
+                  CarrierState.up => RouteMarkState.ready,
+                  CarrierState.connecting => RouteMarkState.coming,
+                  CarrierState.down => RouteMarkState.trouble,
+                  CarrierState.off => RouteMarkState.off,
+                },
+        )
+      else
+        RouteMark(id, P2pCarrier.label, !n.on || !n.directOn ? RouteMarkState.off : n.directProblem != null ? RouteMarkState.trouble : RouteMarkState.coming),
+  ];
+}
+
+/// The summary's title: how the routes stand as a whole.
+String routesStateWords({Net? net}) {
+  final n = net ?? Net.instance;
+  if (n.error != null) return 'Not set up';
+  if (!n.on) return 'Off';
+  final marks = routeMarks(net: n);
+  if (marks.any((r) => r.state == RouteMarkState.ready)) return 'Connected';
+  if (marks.any((r) => r.state == RouteMarkState.coming)) return 'Connecting…';
+  return 'Not connected';
+}
+
+/// The routes' own switch, which the summary holds, and the line under it, as Settings' search finds it.
+const routesOnLabel = 'Reach other phones with the app directly';
+
+/// Settings › Routes: a summary of how the routes stand, with the routes' own switch, then a short row with a switch for each route, and rows to
+/// what the routes do besides (checking the relay, a relay of this device's own, the people reached, what went lately).
+/// Each row opens its own page, where what it is, its finer choices and its details are; nothing more is on this one.
+/// The rows are the kit's, so Settings' search finds each.
 List<Widget> networkPane(BuildContext context, SettingsModel m) {
   final net = Net.instance;
   final board = net.board;
   Widget icon(LucideIcon i) => AppIcon(i, size: 18);
-  final anyone = net.people.isNotEmpty;
+  void open(String id) => _openRoutesPage(context, m, id);
   // What this build has no route for, under the list of routes.
   final routesNote = routesFooter(directOffered: net.directOffered, lanOffered: net.lan != null, lanMissing: lanGroundMissing());
+  final host = board == null ? null : net.relayHost;
+  final people = net.people;
+  final lately = net.recent.isNotEmpty || (board?.used.isNotEmpty ?? false);
+
+  return [
+    const RoutesSummary(),
+    PaneSection(
+      footer: board == null || routesNote == null ? null : Text(routesNote),
+      children: [
+        if (net.error != null) SettingRow(key: const ValueKey('routes-error'), icon: icon(Lucide.circleAlert), label: 'The routes could not be set up', hint: Text(net.error!)),
+        if (board != null) ...[
+          // Direct among them wherever the build offers it: its route's own row once it is made, else the same row
+          // drawn from nothing, switched off (or on and not working), until the person switches it on.
+          for (final id in _routeIds(board, standIn: net.directOffered))
+            if (board.carrier(id) case final c?)
+              _routeRow(net, c, onPress: routePageOf(id) == null ? null : () => open(routePageOf(id)!))
+            else
+              _directOffRow(net, icon: icon(_routeIcon(id)), onPress: () => open('routes-direct')),
+          // LoRa is a route only once a Meshtastic board is named (docs/LORA.md): until then its row leads to where
+          // one is named.
+          if (board.carrier(LoraCarrier.routeId) == null) _loraStandIn(net, onPress: () => open('routes-lora')),
+        ],
+      ],
+    ),
+    PaneSection(children: [
+      if (board != null)
+        SettingRow(key: const ValueKey('routes-check'), icon: icon(Lucide.shieldCheck), label: 'Checking the relay', hint: Text(_checkLine(net)), onPress: () => open('routes-check')),
+      if (host != null)
+        SettingRow(
+          key: const ValueKey('routes-host'),
+          icon: icon(Lucide.hardDrive),
+          label: hostLabel,
+          hint: Text(host.on ? hostStateWords(host) : 'Off'.t),
+          control: GlacierSwitch(checked: host.on, onCheckedChange: (v) => v ? askToHost(context, host) : askToStopHosting(context, host), ariaLabel: hostLabel),
+          onPress: () => open('routes-host'),
+        ),
+      SettingRow(
+        key: const ValueKey('routes-people'),
+        icon: icon(Lucide.users),
+        label: 'People you can reach',
+        hint: Text(people.isEmpty ? 'Nobody to reach yet'.t : people.length <= 2 ? people.map(peerLabel).join(', ') : '{n} people'.tf({'n': people.length})),
+        onPress: () => open('routes-people'),
+      ),
+      if (lately)
+        SettingRow(
+          key: const ValueKey('routes-lately'),
+          icon: icon(Lucide.history),
+          label: 'Lately',
+          hint: Text(net.recent.isEmpty ? 'Which route each conversation is on'.t : '${net.recent.first.words} · ${_ago(net.recent.first.at)}'),
+          onPress: () => open('routes-lately'),
+        ),
+    ]),
+  ];
+}
+
+/// One route's row: its icon, name, how it stands and its switch. [keyed] goes before its id in its key: a route's
+/// own page draws the same row as Routes' list.
+Widget _routeRow(Net net, Carrier c, {VoidCallback? onPress, String keyed = 'route-'}) {
+  final board = net.board!;
+  return SettingRow(
+    key: ValueKey('$keyed${c.id}'),
+    icon: AppIcon(_routeIcon(c.id), size: 18),
+    label: c.name,
+    hint: Text(_routeLine(c, on: net.on, anyone: net.people.isNotEmpty, off: board.off.contains(c.id))),
+    control: GlacierSwitch(checked: !board.off.contains(c.id), onCheckedChange: (v) => net.setRoute(c.id, v), ariaLabel: c.name),
+    onPress: onPress,
+  );
+}
+
+/// LoRa's row before there is a route for it: where its board is, or that none is named; no switch, as there is
+/// nothing to switch until a board is named.
+Widget _loraStandIn(Net net, {VoidCallback? onPress}) => SettingRow(
+      key: const ValueKey('route-lora'),
+      icon: AppIcon(_routeIcon(LoraCarrier.routeId), size: 18),
+      label: 'LoRa',
+      hint: Text(net.loraBoard.isEmpty ? 'No board named yet'.t : net.loraBoard),
+      onPress: onPress,
+    );
+
+/// The line under "Checking the relay": when it was last compared, else what the name watch does.
+String _checkLine(Net net) {
+  final r = net.ledger?.relays[net.hubUrl];
+  final now = DateTime.now().millisecondsSinceEpoch;
+  if (net.check != null && r != null && r.lastChecked > 0) return relayCheckedWords(r.lastChecked, r.devices, now: now);
+  final watch = NameWatch.instance;
+  return watch == null ? relayCheckedWords(0, 0, now: now) : nameWatchWords(watch.watching);
+}
+
+/// The top of a route's own page: what the route is, and its row with its switch, as on Routes' list.
+List<Widget> _routeHead(Net net, String id) {
+  final board = net.board;
+  if (board == null) return const [];
+  final c = board.carrier(id);
+  if (c != null) return [PaneSection(description: Text(c.about), children: [_routeRow(net, c, keyed: 'route-page-')])];
+  if (id == P2pCarrier.routeId && net.directOffered) {
+    return [PaneSection(description: const Text(P2pCarrier.aboutWords), children: [_directOffRow(net, icon: AppIcon(_routeIcon(id), size: 18), keyed: 'route-page-')])];
+  }
+  return const [];
+}
+
+/// Settings › Routes › Relay server: the route, the relay in use and moving to another, and Stardust for running one.
+List<Widget> routesRelayPage(BuildContext context, SettingsModel m) {
+  final net = Net.instance;
+  return [
+    ..._routeHead(net, 'hub'),
+    if (net.board != null && net.hub != null) relaySection(context, net),
+  ];
+}
+
+/// The relay in use, and another's address to move to (GMFB-25).
+PaneSection relaySection(BuildContext context, Net net) {
+  Widget icon(LucideIcon i) => AppIcon(i, size: 18);
+  return PaneSection(
+    description: const Tr('It sees which installs talk and when, never what they say. You can run your own and use it here instead of ours.'),
+    footer: const Text(relayLimitsWords),
+    children: [
+      SettingRow(
+        key: const ValueKey('relay-in-use'),
+        icon: icon(Lucide.globe),
+        label: relayInUseLabel(net),
+        hint: Text('In use · ${_hubLine(net)}'),
+      ),
+      // A relay that runs in someone else's app (it said so in its hello; lib/relay_host): what its keeper sees, said
+      // for as long as this app is on it, not only as it joined.
+      if (net.hub!.hosted && !(net.relayHost?.isMine(net.hubUrl) ?? false))
+        SettingRow(key: const ValueKey('relay-hosted'), icon: icon(Lucide.info), label: 'It runs in someone\'s app', hint: const Text(joinHostedWords)),
+      // Whether this relay passes messages to other relays, as it said itself the last time the app signed in.
+      if (net.hub!.state.value == CarrierState.up)
+        SettingRow(
+          key: const ValueKey('relay-talks'),
+          icon: icon(Lucide.network),
+          label: relayTalksWords(net.hub!.relay).$1,
+          hint: Text(relayTalksWords(net.hub!.relay).$2),
+        ),
+      // The relay asked for a pass phrase and none was given, or the one given was wrong (a relay hosted from someone's
+      // app, lib/relay_host): asked for here, and the relay asked again with it.
+      if (net.hub!.passRefused != null) SettingRowBox(child: RelayPassBox(net: net)),
+      // A record of where this account lives that couldn't be made, said rather than swallowed (found in the
+      // review of relays that talk, 2026-11-23): without one nobody on another relay can reach this account.
+      if (net.homes?.problem != null)
+        SettingRow(
+          key: const ValueKey('relay-home-problem'),
+          icon: icon(Lucide.triangleAlert),
+          label: 'Friends on other relays can\'t reach you',
+          hint: Text(net.homes!.problem!),
+        ),
+      if (!net.onDefaultHub)
+        SettingRow(
+          key: const ValueKey('relay-use-default'),
+          icon: icon(Lucide.undo2),
+          label: 'Go back to Uplink\'s relay',
+          hint: const Tr('satellite.im, where everyone else is.'),
+          onPress: () async {
+            await net.useRelay('');
+            if (context.mounted) toast(context, 'Using Uplink\'s relay again');
+          },
+        ),
+      SettingRowBox(child: RelayAddressField(net: net)),
+      // Stardust for keeping a relay of one's own linked with Uplink's (lib/ui/community_relays.dart).
+      SettingRow(
+        key: const ValueKey('relay-earn'),
+        icon: icon(Lucide.sparkles),
+        label: 'Run a relay, earn Stardust',
+        hint: const Tr('Keep a relay of your own on a server, and it\'s paid in Stardust each day for being up and for what it carries.'),
+        onPress: () => push<void>(context, (_) => const CommunityRelaysScreen()),
+      ),
+    ],
+  );
+}
+
+/// Settings › Routes › Direct: the route, then what it knows and holds now and its one choice; before it is on, what
+/// switching it on means; where its core could not be started, why there is no Direct.
+List<Widget> routesDirectPage(BuildContext context, SettingsModel m) {
+  final net = Net.instance;
+  final board = net.board;
+  if (board == null) return const [];
+  return [
+    ..._routeHead(net, P2pCarrier.routeId),
+    if (net.p2p != null) directSection(context, net.p2p!),
+    // Offered and not on: what switching it on means, before it is.
+    if (net.p2p == null && net.directOffered && net.directProblem == null) directOffSection(context, net),
+    // A build with the direct route whose core could not be started (a library missing, or built for another machine):
+    // the other routes go on, and this says why there is no Direct among them.
+    if (net.p2p == null && net.directProblem != null)
+      PaneSection(children: [
+        SettingRow(key: const ValueKey('direct-problem'), icon: AppIcon(Lucide.circleAlert, size: 18), label: 'Direct isn\'t working on this device', hint: Text(net.directProblem!)),
+      ]),
+  ];
+}
+
+/// Settings › Routes › Local network (GMFB-24): the route, and while it is on, who is seen and linked on this network.
+List<Widget> routesLanPage(BuildContext context, SettingsModel m) {
+  final net = Net.instance;
+  return [
+    ..._routeHead(net, LanCarrier.routeId),
+    if (net.board != null && net.lan != null && net.lanOn) lanSection(context, net.lan!, nameOf: _usedName),
+  ];
+}
+
+/// Settings › Routes › SMS: the route as it stands, and what it costs.
+List<Widget> routesSmsPage(BuildContext context, SettingsModel m) => _routeHead(Net.instance, 'sms');
+
+/// Settings › Routes › LoRa (docs/LORA.md): the route once there is one, and where its Meshtastic board is.
+List<Widget> routesLoraPage(BuildContext context, SettingsModel m) {
+  final net = Net.instance;
+  if (net.board == null) return const [];
+  return [
+    ..._routeHead(net, LoraCarrier.routeId),
+    PaneSection(children: [SettingRowBox(child: LoraBoardBox(key: const ValueKey('lora-board'), net: net))]),
+  ];
+}
+
+/// Settings › Routes › Host a relay on this device (lib/relay_host).
+List<Widget> routesHostPage(BuildContext context, SettingsModel m) => Net.instance.board == null ? const [] : relayHostSections(context, Net.instance);
+
+/// Settings › Routes › Checking the relay: what comparing over direct links found, and the name watch, which needs no
+/// direct route.
+List<Widget> routesCheckPage(BuildContext context, SettingsModel m) {
+  final net = Net.instance;
+  if (net.board == null) return const [];
+  return [
+    relayCheckSection(context, ledger: net.ledger, check: net.check, watch: NameWatch.instance, relay: net.hubUrl, directOn: net.p2p?.on ?? false, directOffered: net.directOffered && net.directProblem == null, nameOf: _friendName),
+  ];
+}
+
+/// Settings › Routes › People you can reach: an invitation by text, each person with a test of the way to them, and
+/// the name this phone goes by.
+List<Widget> routesPeoplePage(BuildContext context, SettingsModel m) {
+  final net = Net.instance;
+  final board = net.board;
+  Widget icon(LucideIcon i) => AppIcon(i, size: 18);
 
   // Sends a test to one person (by the route [only], where named) and says how it went.
   Future<void> test(Peer p, {String? only}) async {
@@ -554,121 +861,32 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
 
   return [
     PaneSection(
+      description: net.people.isEmpty ? null : const Tr('Press one to send a test and see which route carries it.'),
       footer: const Tr('It works with the people encryption is on with: exchanging keys by text is what introduces two phones. Nothing is sent anywhere until there is one. Everything that crosses is sealed between the two phones.'),
       children: [
-        SettingRow(
-          icon: icon(Lucide.network),
-          label: 'Reach other phones with the app directly',
-          hint: const Tr('For calls, and for what a text cannot carry.'),
-          control: GlacierSwitch(checked: net.on, onCheckedChange: net.setOn, ariaLabel: 'Reach other phones with the app directly'),
-        ),
+        if (net.people.isEmpty) SettingRow(key: const ValueKey('people-none'), icon: icon(Lucide.users), label: 'Nobody to reach yet'),
+        for (final p in net.people)
+          SettingRow(
+            icon: icon(Lucide.userRound),
+            label: peerLabel(p),
+            hint: Text(board == null ? '' : 'By ${board.routes(p, metered: true).map((c) => c.name).join(', ').ifEmpty('no route now')}'),
+            pressIsMenu: true,
+            onPress: () => showChoices(context, title: 'Test the way to ${peerLabel(p)}', choices: [
+              Choice('Send a test', Lucide.send, () => test(p)),
+              if (board?.carrier('hub') != null) Choice('By the relay server only', Lucide.globe, () => test(p, only: 'hub')),
+              if (board?.carrier('p2p') != null) Choice('By a direct link only', Lucide.link2, () => test(p, only: 'p2p')),
+              if (board?.carrier('lan') != null && net.lanOn) Choice('By the local network only', Lucide.wifi, () => test(p, only: 'lan')),
+              if (board?.carrier('sms') != null) Choice('By SMS only (one text on your plan)', Lucide.messageSquare, () => test(p, only: 'sms')),
+            ]),
+          ),
       ],
     ),
-    if (net.error != null)
-      PaneSection(title: 'Not set up', children: [
-        SettingRow(icon: icon(Lucide.circleAlert), label: 'The routes could not be set up', hint: Text(net.error!)),
-      ]),
-    if (board != null)
-      PaneSection(
-        title: 'Routes',
-        description: const Tr('The ways this phone reaches another, tried from the top. One that fails or gets no answer gives way to the next.'),
-        footer: routesNote == null ? null : Text(routesNote),
-        children: [
-          // Direct among them wherever the build offers it: its route's own row once it is made, else the same row
-          // drawn from nothing, switched off (or on and not working), until the person switches it on.
-          for (final id in _routeIds(board, standIn: net.directOffered))
-            if (board.carrier(id) case final c?)
-              SettingRow(
-                key: ValueKey('route-${c.id}'),
-                icon: icon(_routeIcon(c.id)),
-                label: c.name,
-                hint: Text('${_routeLine(c, on: net.on, anyone: anyone, off: board.off.contains(c.id))}\n${c.about}'),
-                control: GlacierSwitch(checked: !board.off.contains(c.id), onCheckedChange: (v) => net.setRoute(c.id, v), ariaLabel: c.name),
-              )
-            else
-              _directOffRow(net, icon: icon(_routeIcon(id))),
-          // Where the LoRa route's Meshtastic board is (docs/LORA.md): the route is there only once this names one.
-          SettingRowBox(child: LoraBoardBox(key: const ValueKey('lora-board'), net: net)),
-        ],
-      ),
-    if (board != null && net.p2p != null) directSection(context, net.p2p!),
-    // Offered and not on: what switching it on means, before it is.
-    if (board != null && net.p2p == null && net.directOffered && net.directProblem == null) directOffSection(context, net),
-    // A build with the direct route whose core could not be started (a library missing, or built for another machine):
-    // the other routes go on, and this says why there is no Direct among them.
-    if (board != null && net.p2p == null && net.directProblem != null)
-      PaneSection(title: 'Direct', children: [
-        SettingRow(key: const ValueKey('direct-problem'), icon: icon(Lucide.circleAlert), label: 'Direct isn\'t working on this device', hint: Text(net.directProblem!)),
-      ]),
-    // The local network route, while it is on: who is seen and linked on this network now (GMFB-24).
-    if (board != null && net.lan != null && net.lanOn) lanSection(context, net.lan!, nameOf: _usedName),
-    // Checking the relay: what comparing over direct links found, and the name watch, which needs no direct route.
-    if (board != null) relayCheckSection(context, ledger: net.ledger, check: net.check, watch: NameWatch.instance, relay: net.hubUrl, directOn: net.p2p?.on ?? false, directOffered: net.directOffered && net.directProblem == null, nameOf: _friendName),
-    if (board != null && net.hub != null)
-      PaneSection(
-        title: 'Relay server',
-        description: const Tr('It sees which installs talk and when, never what they say. You can run your own and use it here instead of ours.'),
-        footer: const Text(relayLimitsWords),
-        children: [
-          SettingRow(
-            key: const ValueKey('relay-in-use'),
-            icon: icon(Lucide.globe),
-            label: relayInUseLabel(net),
-            hint: Text('In use · ${_hubLine(net)}'),
-          ),
-          // A relay that runs in someone else's app (it said so in its hello; lib/relay_host): what its keeper sees, said
-          // for as long as this app is on it, not only as it joined.
-          if (net.hub!.hosted && !(net.relayHost?.isMine(net.hubUrl) ?? false))
-            SettingRow(key: const ValueKey('relay-hosted'), icon: icon(Lucide.info), label: 'It runs in someone\'s app', hint: const Text(joinHostedWords)),
-          // Whether this relay passes messages to other relays, as it said itself the last time the app signed in.
-          if (net.hub!.state.value == CarrierState.up)
-            SettingRow(
-              key: const ValueKey('relay-talks'),
-              icon: icon(Lucide.network),
-              label: relayTalksWords(net.hub!.relay).$1,
-              hint: Text(relayTalksWords(net.hub!.relay).$2),
-            ),
-          // The relay asked for a pass phrase and none was given, or the one given was wrong (a relay hosted from someone's
-          // app, lib/relay_host): asked for here, and the relay asked again with it.
-          if (net.hub!.passRefused != null) SettingRowBox(child: RelayPassBox(net: net)),
-          // A record of where this account lives that couldn't be made, said rather than swallowed (found in the
-          // review of relays that talk, 2026-11-23): without one nobody on another relay can reach this account.
-          if (net.homes?.problem != null)
-            SettingRow(
-              key: const ValueKey('relay-home-problem'),
-              icon: icon(Lucide.triangleAlert),
-              label: 'Friends on other relays can\'t reach you',
-              hint: Text(net.homes!.problem!),
-            ),
-          if (!net.onDefaultHub)
-            SettingRow(
-              key: const ValueKey('relay-use-default'),
-              icon: icon(Lucide.undo2),
-              label: 'Go back to Uplink\'s relay',
-              hint: const Tr('satellite.im, where everyone else is.'),
-              onPress: () async {
-                await net.useRelay('');
-                if (context.mounted) toast(context, 'Using Uplink\'s relay again');
-              },
-            ),
-          SettingRowBox(child: RelayAddressField(net: net)),
-          // Stardust for keeping a relay of one's own linked with Uplink's (lib/ui/community_relays.dart).
-          SettingRow(
-            key: const ValueKey('relay-earn'),
-            icon: icon(Lucide.sparkles),
-            label: 'Run a relay, earn Stardust',
-            hint: const Tr('Keep a relay of your own on a server, and it\'s paid in Stardust each day for being up and for what it carries.'),
-            onPress: () => push<void>(context, (_) => const CommunityRelaysScreen()),
-          ),
-        ],
-      ),
-    // A relay of this device's own (lib/relay_host): on the Mac, Windows, Linux and Android.
-    if (board != null) ...relayHostSections(context, net),
     PaneSection(
       title: 'Invite',
       footer: const Tr('Once they have the app and you text each other, it offers to turn encryption on between you. From then they are someone the routes reach.'),
       children: [
         SettingRow(
+          key: const ValueKey('routes-invite'),
           icon: icon(Lucide.userPlus),
           label: 'Invite someone by text',
           hint: const Tr('Opens a new chat with an invitation written. Choose who, change the words if you like, and send it as any text.'),
@@ -684,41 +902,6 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
         ),
       ],
     ),
-    if (anyone)
-      PaneSection(
-        title: 'People you can reach',
-        description: const Tr('Press one to send a test and see which route carries it.'),
-        children: [
-          for (final p in net.people)
-            SettingRow(
-              icon: icon(Lucide.userRound),
-              label: peerLabel(p),
-              hint: Text(board == null ? '' : 'By ${board.routes(p, metered: true).map((c) => c.name).join(', ').ifEmpty('no route now')}'),
-              pressIsMenu: true,
-              onPress: () => showChoices(context, title: 'Test the way to ${peerLabel(p)}', choices: [
-                Choice('Send a test', Lucide.send, () => test(p)),
-                if (board?.carrier('hub') != null) Choice('By the relay server only', Lucide.globe, () => test(p, only: 'hub')),
-                if (board?.carrier('p2p') != null) Choice('By a direct link only', Lucide.link2, () => test(p, only: 'p2p')),
-                if (board?.carrier('lan') != null && net.lanOn) Choice('By the local network only', Lucide.wifi, () => test(p, only: 'lan')),
-                if (board?.carrier('sms') != null) Choice('By SMS only (one text on your plan)', Lucide.messageSquare, () => test(p, only: 'sms')),
-              ]),
-            ),
-        ],
-      ),
-    // Which route each conversation is on: what the switchboard saw, this run and the week before it (GMFB-24).
-    if (board != null && board.used.isNotEmpty) routesUsedSection(context, board.used, nameOf: _usedName, groups: Groups.instance.all),
-    if (net.recent.isNotEmpty)
-      PaneSection(
-        title: 'Lately',
-        children: [
-          for (final e in net.recent.take(8))
-            SettingRow(
-              icon: icon(Lucide.clock),
-              label: e.words,
-              hint: Text('${e.via == null ? '' : '${board?.carrier(e.via!)?.name ?? e.via} · '}${_ago(e.at)}'),
-            ),
-        ],
-      ),
     if (net.id != null)
       PaneSection(
         title: 'This phone',
@@ -728,6 +911,138 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
         ],
       ),
   ];
+}
+
+/// Settings › Routes › Lately: which route each conversation is on (GMFB-24), and what the routes last did.
+List<Widget> routesLatelyPage(BuildContext context, SettingsModel m) {
+  final net = Net.instance;
+  final board = net.board;
+  Widget icon(LucideIcon i) => AppIcon(i, size: 18);
+  return [
+    PaneSection(
+      footer: const Tr('The ways this phone reaches another, tried from the top. One that fails or gets no answer gives way to the next.'),
+      children: [
+        if (net.recent.isEmpty) SettingRow(key: const ValueKey('lately-none'), icon: icon(Lucide.clock), label: 'Nothing sent lately'),
+        for (final e in net.recent.take(8))
+            SettingRow(
+              icon: icon(Lucide.clock),
+              label: e.words,
+            hint: Text('${e.via == null ? '' : '${board?.carrier(e.via!)?.name ?? e.via} · '}${_ago(e.at)}'),
+          ),
+      ],
+    ),
+    // What the switchboard saw, this run and the week before it.
+    if (board != null && board.used.isNotEmpty) routesUsedSection(context, board.used, nameOf: _usedName, groups: Groups.instance.all),
+  ];
+}
+
+/// The summary over Settings › Routes' switches: how the routes stand as a whole, how many are ready, a mark for each,
+/// lit while it is ready, and the routes' own switch, as a VPN app's is.
+class RoutesSummary extends StatelessWidget implements PaneFindable {
+  const RoutesSummary({super.key});
+
+  @override
+  List<(String, String)> get findable => [('Reach other phones with the app directly'.t, 'For calls, and for what a text cannot carry.'.t)];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ListenableBuilder(
+      listenable: Net.instance,
+      builder: (context, _) {
+        final net = Net.instance;
+        final marks = routeMarks(net: net);
+        final ready = marks.where((r) => r.state == RouteMarkState.ready).length;
+        final title = routesStateWords(net: net);
+        final count = '{n} of {total} routes ready'.tf({'n': ready, 'total': marks.length});
+        final whole = net.on && marks.isNotEmpty && ready > 0;
+        final hue = settingsHue(t);
+        final side = t.lenOf('3.25rem');
+        return SettingsFindableMark(
+          name: routesOnLabel.t,
+          child: DecoratedBox(
+              key: const ValueKey('routes-summary'),
+              decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(t.radius('lg'))),
+              child: Padding(
+                padding: EdgeInsets.all(t.space(4)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Semantics(
+                        container: true,
+                        label: marks.isEmpty ? title.t : '${title.t}. $count',
+                        child: ExcludeSemantics(
+                          child: Row(children: [
+                    Container(
+                      width: side,
+                      height: side,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: settingsHueWash(t),
+                        border: Border.all(color: hue.withValues(alpha: whole ? 0.9 : 0.35), width: t.lenOf('0.15rem')),
+                      ),
+                      alignment: Alignment.center,
+                      child: AppIcon(Lucide.network, size: side * 0.48, color: whole ? hue : t.color('app-ink-3')),
+                    ),
+                    SizedBox(width: t.space(3)),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(title.t, key: const ValueKey('routes-state'), style: pageText(t, t.fontSize('xl'), weight: 'semibold', color: t.color('app-ink'))),
+                        if (marks.isNotEmpty) ...[
+                          SizedBox(height: t.lenOf('0.15rem')),
+                          Text(count, key: const ValueKey('routes-count'), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
+                        ],
+                      ]),
+                    ),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: t.space(2)),
+                    GlacierSwitch(key: const ValueKey('routes-on'), checked: net.on, onCheckedChange: net.setOn, ariaLabel: routesOnLabel),
+                  ]),
+                  if (marks.isNotEmpty) ...[
+                    SizedBox(height: t.space(3)),
+                    ExcludeSemantics(child: Wrap(spacing: t.space(2), runSpacing: t.space(2), children: [for (final r in marks) _RouteMarkChip(r)])),
+                  ],
+                  SizedBox(height: t.space(2)),
+                  Text(routesOnLabel.t, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+                ]),
+              ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One route's mark in the summary: its icon and name, in the section's hue while ready, the warning colour on its
+/// way, the danger colour where it isn't working, faint while off.
+class _RouteMarkChip extends StatelessWidget {
+  const _RouteMarkChip(this.r);
+  final RouteMark r;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final lit = r.state == RouteMarkState.ready;
+    final ink = switch (r.state) {
+      RouteMarkState.ready => settingsHue(t),
+      RouteMarkState.coming => t.warn,
+      RouteMarkState.trouble => t.danger,
+      RouteMarkState.off => t.color('app-ink-3'),
+    };
+    return Container(
+      key: ValueKey('routes-mark-${r.id}'),
+      padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(1)),
+      decoration: BoxDecoration(color: lit ? settingsHueWash(t) : t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('full'))),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        r.state == RouteMarkState.coming ? const GhostSpinner(size: 14) : AppIcon(_routeIcon(r.id), size: 14, color: ink),
+        SizedBox(width: t.space(1)),
+        Text(r.label.t, style: pageText(t, t.fontSize('sm'), weight: 'medium', color: r.state == RouteMarkState.off ? t.color('app-ink-3') : t.color('app-ink'))),
+      ]),
+    );
+  }
 }
 
 extension on String {

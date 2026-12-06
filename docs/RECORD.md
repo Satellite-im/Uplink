@@ -33,11 +33,31 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **A circle's key made anew each week, switched off** (not yet released, 2026-12-05). Matt, of the gap "Keys heal
+  after a device is broken into": "Yes, B5 next". Behind `CircleKeys.renews`, which ships off, staged as `makes` was;
+  switching it on is Matt's call. With it on, the device of a circle's owner or an admin makes the circle a new key
+  once its newest is 7 days old and a message has been said in its spaces since. It is 14 days past 2,000 member
+  devices and 30 past 10,000. The owner and admins take turns an hour apart, and two at once settle as any two do. The
+  key goes out as a ban's does, so a device that was away asks for it. 1,000 members with 2 devices each cost about
+  480 KB on the relay a week, and the boxes are made off the screens' isolate. Builds from before `enabled` stop
+  reading every active circle within a week. lib/circles/circle_keys.dart (renewDue, noteSaid),
+  lib/circles/circles.dart (lookRenewKeys), lib/voice/hangout.dart; test/circle_keys_test.dart;
+  docs/FORWARD_SECRECY.md ("A new key each week").
+- **A circle inbox made anew each week** (not yet released, 2026-12-05). Matt, of the gap "Keys heal after a device is
+  broken into": "Yes, B4 next". Whoever copies a device holds its circle inbox, and every key a circle made after was
+  boxed to it too, until the device signed out. A device now makes a new inbox once its own is 7 days old. It checks
+  as circles start and every 6 hours, and says the new inbox in every circle's room at once, where it takes the old
+  one's place, so keys made after are boxed to it alone. The old one is kept 38 days for boxes still on their way.
+  Nothing changes on the wire. lib/circles/circle_keys.dart (renewInbox), lib/circles/circles.dart;
+  test/circle_keys_test.dart; docs/FORWARD_SECRECY.md ("Inboxes").
 - **The relay reached again** (0.13.19, 2026-12-05). Matt: "No users are online in the community and sending messages
   to it or to others on the platform are always saying the following error", then "no phones can connect either".
   dart:io's WebSocket hands the app's connection factory (installed since 0.13.15 to hide a device's address) a
   `wss://` relay as port 0, and it was dialled as 0: every app failed at once. `Tunnel.portOf` gives the scheme's port
   (919cb1cc).
+- **Uplink 0.13.20** (2026-12-06). Matt: "Can you deploy all of this and commit and release". Carries Settings › Routes
+  as one short page (6cce4bd1), ML-KEM-768 about 25 times faster on its own Keccak (4d68c512, fb00552d), the weekly
+  circle inbox (4bb26185), smaller status dots (dde58aaa) and the Mac's Tor bubble matching Mask my IP (cabf30ae).
 - **A device that isn't on your list** (not yet released, 2026-12-05). Matt, of the gap "Keys heal after a device is
   broken into": "Start with A1". Whoever copies a device holds the account's words and identity key, and can sign in to
   the hub as a device the account's list never shows. Each device that keeps the words now compares the devices it

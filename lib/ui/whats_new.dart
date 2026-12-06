@@ -91,6 +91,9 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['dates on'], Lucide.calendarDays),
   // 0.13.19: the relay reached again.
   (['connected again'], Lucide.refreshCw),
+  (['routes in settings'], Lucide.route),
+  (['weekly circle keys'], Lucide.keyRound),
+  (['tor bubble'], Lucide.shieldCheck),
   // 0.13.18: a space's month kept on the device, and the relay handing over only what was missed.
   (['a month in spaces'], Lucide.history),
   (['quicker catch-up'], Lucide.gauge),

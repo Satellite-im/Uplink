@@ -8,6 +8,7 @@ import 'package:ghost_messaging/me/pictures.dart' show ProfilePictures;
 import 'package:ghost_messaging/net/packet.dart' show Envelope;
 import 'package:ghost_messaging/ui/hangout_screen.dart' show SpacePicture;
 import 'package:ghost_messaging/ui/circles/members_drawer.dart';
+import 'package:ghost_messaging/ui/common.dart' show Avatar;
 import 'package:ghost_messaging/ui/circles/new_circle.dart' show CirclePerson;
 import 'package:ghost_messaging/ui/drawer_head.dart';
 import 'package:ghost_messaging/ui/name_tags.dart' show GalaxyFrame, GalaxyWings, NameTag, galaxyId, galaxyTop;
@@ -101,9 +102,13 @@ void main() {
     expect(find.text('OFFLINE — 3'), findsOneWidget);
     expect(find.text('Playing Hades II'), findsOneWidget);
     expect(find.byKey(const ValueKey('circle-member-dot-a1')), findsOneWidget);
-    // Half as big again as it was (Matt, 2026-12-04: "make the activity indicators twice as big", then "they are too
-    // big now, go somewhere in between").
-    expect(tester.getSize(find.byKey(const ValueKey('circle-member-dot-a1'))), const Size(18, 18));
+    // At the share of the face anyone's face wears it (Matt, 2026-12-05: "the indicators are still a little too big"),
+    // and away a grey disc with no grey outline ("remove the border from the offline indicator circle").
+    expect(tester.getSize(find.byKey(const ValueKey('circle-member-dot-a1'))), Size.square(Avatar.dotOn(38)));
+    final away = tester.widget<Container>(find.byKey(const ValueKey('circle-member-dot-m2'))).decoration! as BoxDecoration;
+    final ground = tester.element(find.byKey(const ValueKey('circle-member-dot-m2'))).tokens.color('app-paper-2');
+    expect(away.color, isNot(ground), reason: 'filled, not a ring');
+    expect((away.border! as Border).top.color, ground, reason: 'ringed only in the drawer\'s own ground, as the green one is');
     await tester.tap(find.byKey(const ValueKey('circle-member-t2')));
     expect(pressed, ['t2']);
   });

@@ -174,6 +174,7 @@ void main() {
     // Where it may, and why.
     const allowed = {
       'lib/net/fast_gcm_64.dart': 'the half of lib/net/fast_gcm.dart for 64-bit integers; a browser gets fast_gcm_web.dart',
+      'lib/net/keccak.dart': 'its 64-bit lanes (Int64List, << 32 and >>> 63) are used only off the web (_web); a browser runs _permute32 on 32-bit halves',
       'lib/net/ml_kem.dart': 'Compress takes a product\'s top bits with >> 32 only off the web (_web); in a browser it divides by 2^32, exact for a double',
     };
     final shift = RegExp(r'(?:<<|>>>?)=?\s*\(?\s*(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2,})\b');

@@ -146,6 +146,13 @@ class HangoutRoom extends ChangeNotifier {
 
   /// The circle keys a circle's space is sealed with (GMFB-26, lib/circles/circle_keys.dart): the app's own unless a
   /// test gives its own. A space of no circle, or none here, is sealed with its seed's key alone, as before.
+  /// A message was said here (sent, or heard as it came): a circle's key is made anew on its schedule only where
+  /// something has been said under it (CircleKeys.noteSaid, CircleKeys.renews).
+  void _noteSaid() {
+    final circle = channel.circle;
+    if (circle != null && !channel.blend) circleKeys?.noteSaid(circle);
+  }
+
   CircleKeys? get circleKeys => _circleKeys ?? CircleKeys.app;
   set circleKeys(CircleKeys? k) => _circleKeys = k;
   CircleKeys? _circleKeys;
@@ -638,6 +645,7 @@ class HangoutRoom extends ChangeNotifier {
     ));
     _add([m]);
     _say({'t': 'msg', ...m.toJson()}, keep: true);
+    _noteSaid();
     return true;
   }
 
@@ -663,6 +671,7 @@ class HangoutRoom extends ChangeNotifier {
     final m = HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: me, name: name, text: q, at: DateTime.now().millisecondsSinceEpoch, poll: poll, circle: channel.blend ? blendTag?.call() : null);
     _add([m]);
     _say({'t': 'msg', ...m.toJson()}, keep: true);
+    _noteSaid();
     return true;
   }
 
@@ -1633,6 +1642,7 @@ class HangoutRoom extends ChangeNotifier {
         if (msg != null && roster.can(from, Perm.chat) && _posts(from)) {
           if (msg.circle != null) blendTags[from] = msg.circle!;
           _add([msg]);
+          _noteSaid();
         }
       case 'vote':
         if (_posts(from)) _heardVote(from, m);

@@ -706,9 +706,15 @@ class Avatar extends StatelessWidget {
 
   /// How wide the mark of how someone is (online, away, busy) is on a face [face] across: a third smaller than the
   /// 0.45 of it, from 12 to 24, it was (Matt, 2026-12-04: "make the activity indicators twice as big", "go somewhere in
-  /// between", then "too large for status ... decrease the size by 33%"), so 0.3 of it, from 8 to 16. Your own face at
-  /// the rail's foot wears it at the same share (lib/ui/profile_bubble.dart).
-  static double dotOn(double face) => (face * 0.3).clamp(8.0, 16.0);
+  /// between", then "too large for status ... decrease the size by 33%"), so 0.3 of it, from 8 to 16; then a sixth
+  /// smaller again, a quarter of it, from 8 to 13 (Matt, 2026-12-05: "the indicators are still a little too big").
+  /// Your own face at the rail's foot and a circle's members list wear it at the same share
+  /// (lib/ui/profile_bubble.dart, lib/ui/circles/members_drawer.dart).
+  static double dotOn(double face) => (face * 0.25).clamp(8.0, 13.0);
+
+  /// How wide the ring of the page's colour round a mark is, so it reads as cut into the face: 0.18 of the mark,
+  /// from 1.5 to 2.5.
+  static double dotEdge(double dot) => (dot * 0.18).clamp(1.5, 2.5);
 
   @override
   Widget build(BuildContext context) {
@@ -1308,7 +1314,7 @@ class PresenceDot extends StatelessWidget {
     final t = context.tokens;
     final p = presence;
     final ring = t.color('glacier-bg');
-    final edge = (size * 0.18).clamp(1.5, 2.5);
+    final edge = Avatar.dotEdge(size);
     final (colour, label) = p.busy
         ? (const Color(0xFFED4245), 'Busy')
         : p.online

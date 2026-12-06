@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Gehoord sinds {day}",
   "w0c4e1f30": "Is dit apparaat van jou?",
   "w133f8be5": "Het is van mij",
-  "wf5389615": "Deze gebruiken je account maar zijn er niet op ingelogd. Een computer die aan je telefoon is gekoppeld en niet is ingelogd kan er een zijn: is hij van jou, log er dan in op je account, of tik erop en kies Het is van mij. Is hij niet van jou, dan heeft iemand misschien je herstelwoorden of een van je apparaten gekopieerd en kan hij lezen wat jou wordt gestuurd. Een apparaat verwijderen sluit hem niet buiten, want hij heeft je sleutels."
+  "wf5389615": "Deze gebruiken je account maar zijn er niet op ingelogd. Een computer die aan je telefoon is gekoppeld en niet is ingelogd kan er een zijn: is hij van jou, log er dan in op je account, of tik erop en kies Het is van mij. Is hij niet van jou, dan heeft iemand misschien je herstelwoorden of een van je apparaten gekopieerd en kan hij lezen wat jou wordt gestuurd. Een apparaat verwijderen sluit hem niet buiten, want hij heeft je sleutels.",
+  "w29092645": "{n} van {total} routes klaar",
+  "w5e152baa": "sms",
+  "w73727cef": "Starten…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Nog geen board opgegeven",
+  "wce8efe97": "Onlangs niets verstuurd",
+  "we0657394": "Werkt niet op dit apparaat"
 }

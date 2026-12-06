@@ -262,8 +262,8 @@ void main() {
       await tester.runAsync(() => Net.instance.start(state, carriers: [PlainCarrier('hub'), PlainCarrier('sms')]));
       final model = SettingsModel(state);
       addTearDown(model.dispose);
-      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => networkPane(context, model));
-      expect(_words(tester, 'route-lan'), ['Local network', 'Off\n${LanCarrier.aboutWords}']);
+      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => [...networkPane(context, model), ...routesLanPage(context, model)]);
+      expect(_words(tester, 'route-lan'), ['Local network', 'Off']);
       expect(tester.widget<GlacierSwitch>(find.descendant(of: find.byKey(const ValueKey('route-lan')), matching: find.byType(GlacierSwitch))).checked, isFalse);
       expect(find.text('LOCAL NETWORK'), findsNothing, reason: 'no section of its own while it is off');
       expect(find.byKey(const ValueKey('lan-seen')), findsNothing);
@@ -278,7 +278,7 @@ void main() {
       });
       await tester.pump(const Duration(milliseconds: 50));
       expect(state.choice(Net.lanName, ''), 'on');
-      expect(_words(tester, 'route-lan').last, 'Ready\n${LanCarrier.aboutWords}');
+      expect(_words(tester, 'route-lan').last, 'Ready');
       expect(find.text('LOCAL NETWORK'), findsOneWidget);
       expect(_words(tester, 'lan-seen').first, 'Nobody\'s device found on this network yet');
       expect(_words(tester, 'lan-linked'), ['Not linked to any now']);

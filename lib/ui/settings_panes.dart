@@ -66,6 +66,7 @@ import 'nav_style.dart';
 import '../summaries.dart';
 import '../keep_running.dart';
 import '../net/net.dart' show Net;
+import '../relay_host/words.dart' show hostLabel;
 import '../net/tunnel/tunnel.dart' show Tunnel, TunnelWay;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
@@ -146,7 +147,9 @@ List<SettingsSection> _ownSections() {
       part('archived', 'privacy', apart: true),
     ]),
     settingsFolded(id: 'phone', label: 'This phone', icon: _icon(LucideMore.smartphone), hue: 'lime', group: 'app', parts: [part('texts', 'phone'), part('android', 'phone'), part('keyboard', 'phone'), part('computers', 'phone')]),
-    own('network'),
+    // Routes: a short page of switches, each route's row opening its own page (Matt, 2026-12-05: "clean up the routes
+    // settings page with better iconography and make it cleaner like the security tab"; lib/ui/network.dart).
+    settingsFolded(id: 'network', label: 'Routes', icon: _icon(Lucide.network), hue: 'blue', group: 'app', parts: [part('routes-switches', 'network')]),
     settingsFolded(id: 'about-app', label: 'About', icon: _icon(Lucide.info), hue: 'graphite', group: 'app', parts: [part('about', 'about-app'), part('updates', 'about-app')]),
     own('developer'),
     own('api'),
@@ -156,6 +159,10 @@ List<SettingsSection> _ownSections() {
   // still opened by their ids, and searched.
   for (final id in ['encryption-method', 'ip-mask', 'app-lock']) {
     part(id, 'security', apart: true);
+  }
+  // The same for Routes' rows (network.dart).
+  for (final id in routesPageIds) {
+    part(id, 'network', apart: true);
   }
   assert(each.isEmpty, 'a section left out of Settings: ${each.keys}');
   return [...listed, ...parts, ...each.values];
@@ -477,13 +484,13 @@ List<SettingsSection> _sectionsEach() => [
     page: computersPane,
   ),
   SettingsSection(
-    id: 'network',
+    id: 'routes-switches',
     // The routes run wherever the app's own network does: the phone, and a computer or an iPhone of its own, or one
     // paired that took the phone's identity for its own network (Sms.ownNetwork). A computer that only follows its
     // phone speaks through it and has none. It was the phone's alone, so a computer that runs its routes (Direct on by
     // default since 0.12.87, LoRa by USB since 0.12.88) could neither see nor switch them (Matt, 2026-12-01: "routes
     // doesn't show up on desktop"). Not in a browser, whose routes aren't the person's to choose.
-    when: (m) => Sms.ownNetwork && !Sms.browser,
+    when: _routesHere,
     // "Routes", not "Network": Connections is your linked accounts, and this is how messages travel (Matt, 2026-11-19:
     // "Rename 'Network' to 'Routes'").
     label: 'Routes',
@@ -493,6 +500,16 @@ List<SettingsSection> _sectionsEach() => [
     summary: (m) => networkSummary(),
     page: networkPane,
   ),
+  // Routes' own pages, each opened by its row there (lib/ui/network.dart).
+  SettingsSection(id: 'routes-relay', label: 'Relay server', icon: _icon(Lucide.globe), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board?.carrier('hub') != null, page: routesRelayPage),
+  SettingsSection(id: 'routes-direct', label: 'Direct', icon: _icon(Lucide.link2), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && (Net.instance.directOffered || Net.instance.board?.carrier('p2p') != null), page: routesDirectPage),
+  SettingsSection(id: 'routes-lan', label: 'Local network', icon: _icon(Lucide.wifi), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board?.carrier('lan') != null, page: routesLanPage),
+  SettingsSection(id: 'routes-sms', label: 'SMS', icon: _icon(Lucide.messageSquare), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board?.carrier('sms') != null, page: routesSmsPage),
+  SettingsSection(id: 'routes-lora', label: 'LoRa', icon: _icon(Lucide.waves), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board != null, page: routesLoraPage),
+  SettingsSection(id: 'routes-host', label: hostLabel, icon: _icon(Lucide.hardDrive), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board != null && Net.instance.relayHost != null, page: routesHostPage),
+  SettingsSection(id: 'routes-check', label: 'Checking the relay', icon: _icon(Lucide.shieldCheck), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board != null, page: routesCheckPage),
+  SettingsSection(id: 'routes-people', label: 'People you can reach', icon: _icon(Lucide.users), hue: 'blue', group: 'app', when: _routesHere, page: routesPeoplePage),
+  SettingsSection(id: 'routes-lately', label: 'Lately', icon: _icon(Lucide.history), hue: 'blue', group: 'app', when: _routesHere, page: routesLatelyPage),
   SettingsSection(
     id: 'updates',
     // The phone app's updates; a computer's are under "This Mac".
@@ -571,7 +588,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.19';
+const appVersion = '0.13.20';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -1260,6 +1277,9 @@ List<Widget> _blocked(BuildContext context, SettingsModel m) => const [BlockedLi
 
 /// Opens [id]'s own page over the one drawn, at [seek] where given: a part with a page of its own, from a row on its
 /// section's page that leads there (Security's switches).
+/// Whether Routes is there: wherever the app's own network runs, but not in a browser.
+bool _routesHere(SettingsModel m) => Sms.ownNetwork && !Sms.browser;
+
 void _openSection(BuildContext context, SettingsModel m, String id, {String? seek}) {
   final s = settingsSections.where((s) => s.id == id && settingsHere(s, m)).firstOrNull;
   if (s != null) push<void>(context, (context) => SectionPage(section: s, model: m, seek: seek));

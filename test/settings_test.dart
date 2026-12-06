@@ -6,6 +6,7 @@ import 'package:ghost_messaging/backgrounds.dart';
 import 'package:ghost_messaging/kit/settings_css.dart';
 import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/settings.dart';
+import 'package:ghost_messaging/ui/network.dart' show routesPageIds;
 import 'package:ghost_messaging/ui/settings_panes.dart';
 import 'package:glacier/glacier.dart';
 
@@ -122,6 +123,13 @@ void main() {
       expect(opened('encryption'), ('encryption', null));
       expect(opened('encryption', 'New key for this phone'), ('encryption', 'New key for this phone'));
       expect([opened('encryption-method'), opened('ip-mask'), opened('app-lock')], [('encryption-method', null), ('ip-mask', null), ('app-lock', null)]);
+      // Routes, the same way (Matt, 2026-12-05: "clean up the routes settings page ... like the security tab"): its page
+      // is the switches, and each row's page is one of its own.
+      expect(opened('routes-switches'), ('network', null));
+      for (final id in routesPageIds) {
+        expect(opened(id), (id, null), reason: id);
+        expect(byId(id).inside, 'network', reason: id);
+      }
       expect(opened('usage'), ('privacy', 'Share usage'));
       expect(opened('computers'), ('phone', 'Computers'));
       // Called what its page is: the page's top, with no heading of its own.

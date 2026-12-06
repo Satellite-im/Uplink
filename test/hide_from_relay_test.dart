@@ -129,6 +129,37 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  // Matt, 2026-12-05: "Make the tor button match the mask ip button it's a bit different right now".
+  testWidgets('the Tor bubble is drawn as the IP bubble beside it: the same fill and quiet ring once through, the same warning ring while stuck', (tester) async {
+    await show(tester, Center(child: Row(mainAxisSize: MainAxisSize.min, children: [TorChip(under: () => null), IpMaskChip(under: () => null)])));
+    BoxDecoration ring(Finder chip) => tester
+        .widgetList<Container>(find.descendant(of: chip, matching: find.byType(Container)))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .firstWhere((d) => d.border != null);
+    final tor = find.byKey(const ValueKey('tor-chip'));
+    final ip = find.byKey(const ValueKey('ip-mask-chip'));
+    final rest = ring(tor);
+
+    await tester.runAsync(() => Tunnel.instance.choose(TunnelWay.tor));
+    await tester.pump();
+    expect(find.text('Masked'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tor-chip-through')), findsOneWidget);
+    expect(ring(tor).color, ring(ip).color, reason: 'the same fill as "Masked", not a green tint');
+    expect((ring(tor).border! as Border).top.color, (ring(ip).border! as Border).top.color, reason: 'the same quiet ring as "Masked"');
+    expect((ring(tor).border! as Border).top.color, (rest.border! as Border).top.color, reason: 'through, the ring is the one it has at rest');
+
+    Tunnel.torStarter = () async => throw StateError('no Tor here');
+    await tester.runAsync(() => Tunnel.instance.choose(TunnelWay.tor));
+    await tester.pump();
+    expect(find.text('Not connected'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tor-chip-stuck')), findsOneWidget);
+    expect((ring(tor).border! as Border).top.color, (ring(ip).border! as Border).top.color, reason: 'stuck, both ringed in the warning colour');
+    expect((ring(tor).border! as Border).top.color, isNot((rest.border! as Border).top.color));
+    await tester.runAsync(() => Tunnel.instance.choose(TunnelWay.off));
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('no Tor in the build, no bubble', (tester) async {
     Tunnel.torStarter = null;
     await show(tester, Center(child: TorChip(under: () => null)));

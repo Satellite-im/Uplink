@@ -4,6 +4,11 @@
 /// in the colour of being online once it does, and in the warning colour while it finds its way in or can't. Pressed
 /// while off it goes through Tor; while on, a sheet says how it stands and stops it. Not drawn where this build of
 /// Uplink has no Tor.
+///
+/// It is drawn as the IP bubble beside it is (Matt, 2026-12-05: "Make the tor button match the mask ip button it's a
+/// bit different right now"): the same plain fill, pressed or not, the same 15-point icon, and the same quiet ring
+/// once through, where it was tinted and ringed green; the warning ring only while Tor finds its way in or can't, as
+/// the IP bubble's "Connecting…" and "Not connected" have.
 library;
 
 import 'dart:async';
@@ -62,6 +67,9 @@ class TorChip extends StatelessWidget {
         if (!offered(tu)) return const SizedBox.shrink();
         final state = torChipState(tu);
         final on = state != TorChipState.off;
+        // Ringed in the warning colour only while it needs looking at, as the IP bubble is: through, the onion's
+        // colour says so on the same plain fill and ring as "Masked".
+        final warns = state == TorChipState.coming || state == TorChipState.stuck;
         final hue = switch (state) {
           TorChipState.through => t.online,
           TorChipState.coming || TorChipState.stuck => t.warn,
@@ -97,11 +105,11 @@ class TorChip extends StatelessWidget {
                 height: side,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: state == TorChipState.through ? hue.withValues(alpha: 0.14) : t.color(press.pressed ? 'app-paper-3' : 'app-paper-2'),
-                  border: Border.all(color: on ? hue.withValues(alpha: 0.6) : t.color('app-rule')),
+                  color: t.color(press.pressed ? 'app-paper-3' : 'app-paper-2'),
+                  border: Border.all(color: warns ? hue.withValues(alpha: 0.6) : t.color('app-rule')),
                 ),
                 alignment: Alignment.center,
-                child: ExcludeSemantics(child: AppIcon(Lucide.onion, size: 16, color: hue)),
+                child: ExcludeSemantics(child: AppIcon(Lucide.onion, size: 15, color: hue)),
               ),
             ),
           ),

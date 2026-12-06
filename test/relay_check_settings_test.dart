@@ -138,7 +138,7 @@ void main() {
       });
       final model = SettingsModel(state);
       addTearDown(model.dispose);
-      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => networkPane(context, model));
+      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => routesCheckPage(context, model));
     }
 
     testWidgets('no core: the relay is checked by the name watch alone, which says what it found; nothing to dial, no ledger kept', (tester) async {

@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "{day} tarihinden beri duyuluyor",
   "w0c4e1f30": "Bu cihaz senin mi?",
   "w133f8be5": "Benim",
-  "wf5389615": "Bunlar hesabını kullanıyor ama hesapta oturum açmamış. Telefonuna bağlı, oturum açmamış bir bilgisayar bunlardan biri olabilir: seninse, onda hesabına oturum aç ya da ona dokunup Benim seçeneğini seç. Senin değilse, biri kurtarma sözcüklerini ya da cihazlarından birini kopyalamış olabilir ve sana gönderilenleri okuyabilir. Anahtarların onda olduğu için bir cihazı kaldırmak onu dışarıda bırakmaz."
+  "wf5389615": "Bunlar hesabını kullanıyor ama hesapta oturum açmamış. Telefonuna bağlı, oturum açmamış bir bilgisayar bunlardan biri olabilir: seninse, onda hesabına oturum aç ya da ona dokunup Benim seçeneğini seç. Senin değilse, biri kurtarma sözcüklerini ya da cihazlarından birini kopyalamış olabilir ve sana gönderilenleri okuyabilir. Anahtarların onda olduğu için bir cihazı kaldırmak onu dışarıda bırakmaz.",
+  "w29092645": "{total} yoldan {n} tanesi hazır",
+  "w5e152baa": "SMS",
+  "w73727cef": "Başlatılıyor…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Henüz kart belirtilmedi",
+  "wce8efe97": "Son zamanlarda bir şey gönderilmedi",
+  "we0657394": "Bu cihazda çalışmıyor"
 }

@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Aktywne od {day}",
   "w0c4e1f30": "Czy to Twoje urządzenie?",
   "w133f8be5": "To moje",
-  "wf5389615": "Te urządzenia używają Twojego konta, ale nie są na nie zalogowane. Może to być komputer połączony z Twoim telefonem, który nie jest zalogowany: jeśli jest Twój, zaloguj się na nim na swoje konto albo dotknij go i wybierz To moje. Jeśli nie jest Twój, ktoś mógł skopiować Twoje słowa odzyskiwania lub jedno z Twoich urządzeń i może czytać to, co jest do Ciebie wysyłane. Usunięcie urządzenia go nie odetnie, bo ma Twoje klucze."
+  "wf5389615": "Te urządzenia używają Twojego konta, ale nie są na nie zalogowane. Może to być komputer połączony z Twoim telefonem, który nie jest zalogowany: jeśli jest Twój, zaloguj się na nim na swoje konto albo dotknij go i wybierz To moje. Jeśli nie jest Twój, ktoś mógł skopiować Twoje słowa odzyskiwania lub jedno z Twoich urządzeń i może czytać to, co jest do Ciebie wysyłane. Usunięcie urządzenia go nie odetnie, bo ma Twoje klucze.",
+  "w29092645": "Gotowe trasy: {n} z {total}",
+  "w5e152baa": "SMS",
+  "w73727cef": "Uruchamianie…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Nie podano jeszcze płytki",
+  "wce8efe97": "Ostatnio nic nie wysłano",
+  "we0657394": "Nie działa na tym urządzeniu"
 }

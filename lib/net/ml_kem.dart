@@ -1,8 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:pointycastle/export.dart';
-
 import 'crypto.dart';
+import 'keccak.dart';
 import 'ml_kem_native.dart';
 
 /// ML-KEM-768, the key encapsulation of NIST FIPS 203 (August 2024; the final standard, not round-3 Kyber), in
@@ -13,13 +12,13 @@ import 'ml_kem_native.dart';
 /// Written from the standard's own algorithms, with its names: K-PKE.KeyGen, Encrypt and Decrypt (algorithms 13 to
 /// 15) under ML-KEM's KeyGen_internal, Encaps_internal and Decaps_internal (16 to 18), the input checks of section 7,
 /// and implicit rejection: a ciphertext that was changed decapsulates to J(z || c), a secret no one else knows,
-/// never to an error an attacker could learn from. SHA3-256, SHA3-512, SHAKE-128 and SHAKE-256 are pointycastle's;
-/// everything above them is here.
+/// never to an error an attacker could learn from. SHA3-256, SHA3-512, SHAKE-128 and SHAKE-256 are lib/net/keccak.dart's
+/// (pointycastle's until 2026-12-05, and most of the time then); everything above them is here.
 ///
 /// It must run in a browser too (the web build), where Dart's integers are JavaScript's numbers: exact only to 2^53,
 /// and `<<`, `>>` and `&` keep 32 bits of them. So no value here goes past 2^44 and no shift or mask is used on one
-/// past 2^31, except where [_web] picks a division by 2^32 instead; and no 64-bit Keccak is written here (that is
-/// pointycastle's, built for both).
+/// past 2^31, except where [_web] picks a division by 2^32 instead; and the 64-bit Keccak is lib/net/keccak.dart's,
+/// written for both.
 ///
 /// test/ml_kem_test.dart holds it to two implementations made apart from it: Go 1.26's crypto/mlkem, whose keys,
 /// ciphertexts, shared secrets and rejection values from fixed seeds tool/ml_kem_vectors.go writes to
@@ -181,27 +180,19 @@ class MlKem768 {
   /// Whether this was compiled to JavaScript, where an integer is a double: there `1` and `1.0` are the same object.
   static const bool _web = identical(1, 1.0);
 
-  // The hashes of section 4.1, all pointycastle's. G = SHA3-512 (split in two by its callers), H = SHA3-256,
+  // The hashes of section 4.1, lib/net/keccak.dart's. G = SHA3-512 (split in two by its callers), H = SHA3-256,
   // J(s) = SHAKE256(s, 32 bytes), PRF_η(s, b) = SHAKE256(s || b, 64η bytes).
-  static Uint8List _g(Uint8List a, Uint8List b) {
-    final digest = SHA3Digest(512)
-      ..update(a, 0, a.length)
-      ..update(b, 0, b.length);
-    final out = Uint8List(64);
-    digest.doFinal(out, 0);
-    return out;
-  }
+  static Uint8List _g(Uint8List a, Uint8List b) => (Keccak.sha3_512()
+        ..absorb(a)
+        ..absorb(b))
+      .read(64);
 
-  static Uint8List _h(Uint8List a) => SHA3Digest(256).process(a);
+  static Uint8List _h(Uint8List a) => Keccak.sha3_256Of(a);
 
-  static Uint8List _shake256(Uint8List a, Uint8List b, int length) {
-    final xof = SHAKEDigest(256)
-      ..update(a, 0, a.length)
-      ..update(b, 0, b.length);
-    final out = Uint8List(length);
-    xof.doFinalRange(out, 0, length); // not doFinal, which writes at an offset of 32 in pointycastle 4.0.0
-    return out;
-  }
+  static Uint8List _shake256(Uint8List a, Uint8List b, int length) => (Keccak.shake256()
+        ..absorb(a)
+        ..absorb(b))
+      .read(length);
 
   static Uint8List _prf(Uint8List s, int b) => _shake256(s, Uint8List.fromList([b]), 64 * 2);
 
@@ -215,18 +206,18 @@ class MlKem768 {
   /// SampleNTT (algorithm 7): a polynomial in the NTT domain from SHAKE128(ρ || j || i), taking 12 bits at a time
   /// and keeping those below q. The XOF is read a block (168 bytes, 56 three-byte groups) at a time for as long as
   /// it takes. Three blocks are nearly always enough, but one entry in 120 needs a fourth (one key in 14, with nine
-  /// entries), so there is no cap. pointycastle's SHAKE carries on from where the last read stopped
+  /// entries), so there is no cap. lib/net/keccak.dart's SHAKE carries on from where the last read stopped
   /// (test/ml_kem_test.dart reads one in pieces against Go's, and holds a key that needs a fourth block to Go's).
   static Uint16List _sampleNtt(Uint8List rho, int j, int i) {
-    final xof = SHAKEDigest(128)
-      ..update(rho, 0, rho.length)
-      ..updateByte(j)
-      ..updateByte(i);
+    final xof = Keccak.shake128()
+      ..absorb(rho)
+      ..absorbByte(j)
+      ..absorbByte(i);
     final a = Uint16List(256);
     final block = Uint8List(168);
     var n = 0;
     while (n < 256) {
-      xof.doOutput(block, 0, block.length);
+      xof.squeeze(block);
       for (var at = 0; at < block.length && n < 256; at += 3) {
         final d1 = block[at] | (block[at + 1] & 0x0f) << 8;
         final d2 = block[at + 1] >> 4 | block[at + 2] << 4;

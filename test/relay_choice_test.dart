@@ -225,7 +225,7 @@ void main() {
           color: const Color(0xFF000000),
           pageRouteBuilder: <T>(RouteSettings s, WidgetBuilder b) => PageRouteBuilder<T>(settings: s, pageBuilder: (c, _, _) => b(c)),
           builder: (context, child) => GlacierTheme(sheet: sheet, attrs: ghostAttrs(state, 'mobile'), child: InkOverrides(child: GlacierToastProvider(child: child!))),
-          home: ListenableBuilder(listenable: Net.instance, builder: (context, _) => ListView(children: networkPane(context, model))),
+          home: ListenableBuilder(listenable: Net.instance, builder: (context, _) => ListView(children: routesRelayPage(context, model))),
         ),
       ));
       await tester.pump(const Duration(milliseconds: 50));

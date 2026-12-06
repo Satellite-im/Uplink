@@ -75,7 +75,7 @@ class _ProfileBubbleState extends State<ProfileBubble> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final ring = t.len('app-rail-ring');
-    // How you are shown, at the same share of your face as the mark on anyone's face (Avatar.dotOn): 0.45 of it. Half
+    // How you are shown, at the same share of your face as the mark on anyone's face (Avatar.dotOn): a quarter of it. Half
     // as big again as its own 14 it was over half of the rail's small face, two thirds on a computer (Matt,
     // 2026-12-04: "The online offline etc indicator is too large on the navigation rail").
     final mark = Avatar.dotOn(ring);

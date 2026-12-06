@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Zu hören seit {day}",
   "w0c4e1f30": "Ist das dein Gerät?",
   "w133f8be5": "Das ist meins",
-  "wf5389615": "Diese nutzen dein Konto, sind aber nicht bei ihm angemeldet. Ein mit deinem Handy verbundener Computer, der nicht angemeldet ist, kann eines sein: Ist es deins, melde dich darauf bei deinem Konto an, oder tippe es an und wähle Das ist meins. Ist es nicht deins, hat vielleicht jemand deine Wiederherstellungswörter oder eines deiner Geräte kopiert und kann lesen, was dir geschickt wird. Ein Gerät zu entfernen sperrt sie nicht aus, denn sie haben deine Schlüssel."
+  "wf5389615": "Diese nutzen dein Konto, sind aber nicht bei ihm angemeldet. Ein mit deinem Handy verbundener Computer, der nicht angemeldet ist, kann eines sein: Ist es deins, melde dich darauf bei deinem Konto an, oder tippe es an und wähle Das ist meins. Ist es nicht deins, hat vielleicht jemand deine Wiederherstellungswörter oder eines deiner Geräte kopiert und kann lesen, was dir geschickt wird. Ein Gerät zu entfernen sperrt sie nicht aus, denn sie haben deine Schlüssel.",
+  "w29092645": "{n} von {total} Routen bereit",
+  "w5e152baa": "SMS",
+  "w73727cef": "Wird gestartet…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Noch kein Board angegeben",
+  "wce8efe97": "Zuletzt nichts gesendet",
+  "we0657394": "Funktioniert auf diesem Gerät nicht"
 }

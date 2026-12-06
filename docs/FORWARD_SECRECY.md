@@ -287,7 +287,19 @@ epoch key they've held, so earlier messages still open.
 - Every member's device has a random inbox key pair for circle keys. It is kept in the secret store and isn't made
   from the recovery words. The device announces it in each circle's room as `ik`, signed by its identity, with
   `idOf(key) == from`.
-- The inbox is said to be kept by the relay at most once a day per circle. Otherwise it is said live, so the room's
+- **A new inbox every week** (`CircleKeys.renewInbox`, `inboxRenewEvery`; Matt, 2026-12-05, "Yes, B4 next"). Whoever
+  copies a device holds its inbox, so every key a circle makes afterwards would be boxed to them too, for as long as
+  the device keeps that inbox. Until 2026-12-05 that meant until it signed out. Now a device makes a new inbox once
+  the one it holds is 7 days old. It checks as circles start (before any room is joined) and every 6 hours, and says
+  the new inbox in every circle's room at once, to be kept by the relay whenever it last was. Members keep inboxes by
+  `id:device`, so the new one takes the old one's place, and a key made after they hear it is boxed only to the new
+  one. The inbox put away is kept for 38 days (`inboxKeepFor`: as long as a prekey, the relay's month of a room and a
+  week's margin), so a box sealed to it by an admin who hadn't heard yet, or kept by the relay, still opens. A box is
+  tried with the inbox held first, then those put away, newest first. An inbox kept by a build from before has no
+  time with it and is counted from the update, so devices don't all make a new one the same day. Signing out drops
+  every inbox. Nothing changes on the wire, so builds from before seal to whatever inbox they last heard, which is
+  kept long enough.
+- The inbox is said to be kept by the relay at most once a day per circle, and again as soon as it is new. Otherwise it is said live, so the room's
   300 kept packets don't fill with inboxes. At most 8 inboxes are kept for one id.
 - A device that knows of a newer epoch than it holds a key for asks with `k?`, its inbox and `ke` (the newest epoch it
   holds). It learns of newer epochs from kept `rk` and `kb` messages, from a packet it can't open, or from a header
@@ -315,6 +327,51 @@ epoch key they've held, so earlier messages still open.
   signed by that device and valid for 10 minutes, that this id is banned. Their app leaves, as it did before.
 - `inbox`, `rk`, `kb`, `k?` and `out` are sealed with the seed's key, because a device without the newest key has to be able
   to read them. They contain only public keys, signatures and boxes.
+
+### A new key each week
+
+Matt, 2026-12-05, of the gap "Keys heal after a device is broken into": "Yes, B5 next". Behind
+`CircleKeys.renews`, which ships **off**, staged as `makes` was. Code: `CircleKeys.renewDue`, `CircleKeys.noteSaid`,
+`Circles.lookRenewKeys`, with HangoutRoom noting messages. Tests: `test/circle_keys_test.dart`, "a new key each week".
+
+Every 30 minutes, the device of a circle's owner or an admin, with the circle's room open, looks whether the circle is
+due a new key:
+
+- **Something has been said under the newest key since it was made.** That means a message sent from this device, or
+  heard as it came, in one of the circle's spaces (`noteSaid`). It doesn't mean what a space says of itself (catching
+  up, presence, typing) or a message read again from what the relay kept. Nobody gains from a new key in a quiet
+  circle, and without this every circle would cost a new key a week. When a message was last said is kept with the
+  keys, written at most once an hour.
+- **The newest key is old enough** (`renewEveryFor`, by the number of member devices whose inboxes it has heard):
+  7 days up to 2,000 devices, 14 days up to 10,000, and 30 days past that. A circle that has never had a key of its
+  own gets its first once something is said.
+- **It is this device's turn.** The owner and admins in the room are taken in order of their ids, an hour apart
+  (`renewTurn`). Each device of one identity is a further part of half an hour behind, by its device name. So
+  usually one makes the key and the others hear it before their turn. Two who make one at once settle it as any two
+  do: the lower commitment wins, and the device that made the other changes it again (`shouldChangeAgain`,
+  `onSplit`). Nothing is made while two keys of one epoch are being settled.
+
+The new key goes out exactly as a ban's does (`Circles.rotateKey`): boxes for every member device it may hand the key
+to, in `rk` and `kb` messages the relay keeps, and the new epoch named in the manifest (`ke`). So everything about
+coming in later applies unchanged:
+
+- a device that was away asks with `k?` as it comes, and is handed every epoch after its own;
+- a brand-new device learns of the key from the manifest and asks;
+- what a member writes while it lacks the key waits for it.
+
+**Cost.** A box is about 240 bytes as JSON, one for each member device:
+
+- **On the relay:** a circle of 1,000 members with 2 devices each is about 480 KB in 10 kept messages a week. That
+  is small beside a room's month of 5,000 packets or 32 MB. Circles past 2,000 devices get a new key less often, as
+  above.
+- **On the admin's device:** each box is an EC key made and multiplied. They are made on an isolate of their own
+  (`runAside`), not the screens', so 2,000 boxes take a few seconds in the background.
+- **On members' devices:** one box opened each, and a new manifest.
+
+**Builds from before `enabled`** (2026-11-26) can't read anything under an epoch's key. With `renews` on, they stop
+reading every circle where anything is said within about a week, not only the circles that ban someone. Once they
+update, they ask and are given the keys. This is why it ships off, and switching it on is Matt's call. A build from
+after `enabled` without `renews` takes the new keys like any other and never makes one on the schedule.
 
 ### Mixed versions in circles
 
@@ -370,12 +427,17 @@ epoch key they've held, so earlier messages still open.
   own, which friends then seal to, and nothing heals. Since 2026-12-05 the account's other devices warn of a device
   that offers them prekeys and isn't on the account's list (see "A device that isn't on your list"). Only a new
   identity shuts such a device out.
-- **Circles don't heal after a device is copied.** A device's circle inbox is kept until it signs out, and a new key
-  is made only when someone is put out, so a copy of a member's device reads every key the circle makes after it too.
+- **Circles heal only partly after a device is copied.** A copy holds every key the circle had, and the device's
+  inbox as it was then. A new inbox is made each week (see "Inboxes"), so a key made after the members hear the new
+  one is closed to the copy. But while `CircleKeys.renews` is off (as it ships), a new key is made only when someone
+  is put out, so until then the copy reads everything under the key it holds. With it on, a new key comes within
+  about a week of talk (see "A new key each week"), so a copy reads a circle for at most about two weeks: until its
+  inbox is made anew, then the next key after that. And someone who uses the copied identity to say an inbox of their
+  own is handed keys like any device of the member's.
 - **Circles are not forward secret.** Members keep every epoch key they held, and a stolen member's device opens
-  every epoch it held. Rotation is about people put out, not about time.
+  every epoch it held. A new key keeps a copy out of what comes after it, not out of what came before.
 - **Leaving a circle doesn't change its key.** Leaving can't be told apart from going offline, and anyone who keeps
-  the link can come back. A scheduled rotation isn't built either.
+  the link can come back.
 - **A banned member can still see the circle's traffic:** who is in its rooms, and when and how much is said. They can
   also come back openly under a new identity through the link, if they still have it. Members see them join, and
   can ban them again. Links themselves can't be revoked yet.
@@ -454,5 +516,6 @@ saves passed-on packets from bouncing back. The app works without it.
   the 38-day window for a stolen device. The multi-device hand-off would need to change for either one.
 - Rotating a circle's seed and links, so a banned member can't come back through an old link.
 - Epochs for circle Files spaces, and for browser guests.
-- Scheduled circle rotation.
+- Scheduled circle rotation is built but switched off (`CircleKeys.renews`); calls with no messages in a space don't
+  count as talk for it.
 - A way to see, in Settings, which friends' devices get forward-secret messages.

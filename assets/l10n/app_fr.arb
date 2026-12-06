@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Actif depuis {day}",
   "w0c4e1f30": "Cet appareil est-il à vous ?",
   "w133f8be5": "C’est le mien",
-  "wf5389615": "Ceux-ci utilisent votre compte sans y être connectés. Un ordinateur lié à votre téléphone qui n’est pas connecté peut en être un : s’il est à vous, connectez-vous à votre compte dessus, ou touchez-le et choisissez C’est le mien. S’il n’est pas à vous, quelqu’un a peut-être copié vos mots de récupération ou l’un de vos appareils, et peut lire ce qui vous est envoyé. Retirer un appareil ne l’exclut pas, car il détient vos clés."
+  "wf5389615": "Ceux-ci utilisent votre compte sans y être connectés. Un ordinateur lié à votre téléphone qui n’est pas connecté peut en être un : s’il est à vous, connectez-vous à votre compte dessus, ou touchez-le et choisissez C’est le mien. S’il n’est pas à vous, quelqu’un a peut-être copié vos mots de récupération ou l’un de vos appareils, et peut lire ce qui vous est envoyé. Retirer un appareil ne l’exclut pas, car il détient vos clés.",
+  "w29092645": "{n} routes sur {total} prêtes",
+  "w5e152baa": "SMS",
+  "w73727cef": "Démarrage…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Aucune carte indiquée pour l'instant",
+  "wce8efe97": "Rien d'envoyé récemment",
+  "we0657394": "Ne fonctionne pas sur cet appareil"
 }

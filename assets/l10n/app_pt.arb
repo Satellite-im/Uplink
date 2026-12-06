@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Ativo desde {day}",
   "w0c4e1f30": "Este dispositivo é seu?",
   "w133f8be5": "É meu",
-  "wf5389615": "Estes usam sua conta, mas não estão conectados a ela. Um computador vinculado ao seu telefone que não está conectado pode ser um deles: se for seu, entre na sua conta nele, ou toque nele e escolha É meu. Se não for seu, alguém pode ter copiado suas palavras de recuperação ou um dos seus dispositivos, e pode ler o que é enviado a você. Remover um dispositivo não o deixa de fora, pois ele tem suas chaves."
+  "wf5389615": "Estes usam sua conta, mas não estão conectados a ela. Um computador vinculado ao seu telefone que não está conectado pode ser um deles: se for seu, entre na sua conta nele, ou toque nele e escolha É meu. Se não for seu, alguém pode ter copiado suas palavras de recuperação ou um dos seus dispositivos, e pode ler o que é enviado a você. Remover um dispositivo não o deixa de fora, pois ele tem suas chaves.",
+  "w29092645": "{n} de {total} rotas prontas",
+  "w5e152baa": "SMS",
+  "w73727cef": "Iniciando…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Nenhuma placa indicada ainda",
+  "wce8efe97": "Nada enviado ultimamente",
+  "we0657394": "Não funciona neste dispositivo"
 }

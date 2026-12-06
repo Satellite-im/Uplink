@@ -901,12 +901,19 @@ void main() {
       await tester.runAsync(() => Net.instance.start(AppState(), carriers: [hub, sms]));
       expect(Net.instance.people.map((p) => p.name), ['Riley Fox', 'Noor Haddad']);
       await tester.runAsync(() => Net.instance.test(Net.instance.people.first));
+      // A summary over a switch for each route (Matt, 2026-12-05: "make it cleaner like the security tab"); each row
+      // opens its own page.
       await _shoot(tester, sheet, const SettingsSectionScreen('network'), '5-settings-network', dark: dark);
+      expect(find.byKey(const ValueKey('routes-summary')), findsOneWidget);
       expect(find.text('Relay server'), findsWidgets);
       expect(find.textContaining('Ready'), findsOneWidget);
       expect(find.textContaining('cannot send data texts'), findsOneWidget);
-      expect(find.textContaining('A test was sent to Riley Fox'), findsOneWidget);
+      await _shoot(tester, sheet, const SettingsSectionScreen('routes-relay'), '5-settings-network-relay', dark: dark);
+      expect(find.byKey(const ValueKey('route-page-hub')), findsOneWidget);
+      await _shoot(tester, sheet, const SettingsSectionScreen('routes-people'), '5-settings-network-people', dark: dark);
       expect(find.text('Invite someone by text'), findsOneWidget);
+      await _shoot(tester, sheet, const SettingsSectionScreen('routes-lately'), '5-settings-network-lately', dark: dark);
+      expect(find.textContaining('A test was sent to Riley Fox'), findsOneWidget);
       expect(inviteText, contains('https://satellite.im'));
       expect(hub.carried, 1, reason: 'the test went by the route that is up');
       expect(sms.carried, 0);
@@ -2449,6 +2456,8 @@ void main() {
       // Settings › Network's invitation opens a new chat beside the list; choosing who opens the conversation with
       // the invitation written in its message field, to send as any text.
       tester.state<AppShellState>(find.byType(AppShell)).settings('network');
+      await _settle(tester);
+      await tester.tap(find.text('People you can reach'));
       await _settle(tester);
       await tester.tap(find.text('Invite someone by text'));
       await _settle(tester);

@@ -157,7 +157,7 @@ void main() {
       });
       final model = SettingsModel(state);
       addTearDown(model.dispose);
-      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => networkPane(context, model));
+      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => [...networkPane(context, model), ...routesDirectPage(context, model), ...routesCheckPage(context, model)]);
     }
 
     // GMFB-24: "Settings shows which route each conversation is using."
@@ -176,7 +176,7 @@ void main() {
       });
       final model = SettingsModel(AppState());
       addTearDown(model.dispose);
-      await _pump(tester, AppState(), Listenable.merge([Net.instance, Net.instance.routesUsed]), (context) => networkPane(context, model));
+      await _pump(tester, AppState(), Listenable.merge([Net.instance, Net.instance.routesUsed]), (context) => routesLatelyPage(context, model));
       expect(find.text('WHICH ROUTE EACH CONVERSATION IS ON'), findsOneWidget);
       expect(_words(tester, 'used-${sam.id}'), ['@sam', 'Last sent by Relay server, just now; last came by SMS, just now.']);
       // What they send next by the relay is what is shown, as it comes.
@@ -211,7 +211,7 @@ void main() {
       Net.p2pNode = FakeP2pMesh.broken(StateError('libghost_p2p.so could not be loaded'));
       await open(tester, AppState()..set(Net.directName, 'on'));
       expect(find.byKey(const ValueKey('route-hub')), findsOneWidget);
-      expect(_words(tester, 'route-p2p'), ['Direct', 'Not working on this device\n${P2pCarrier.aboutWords}']);
+      expect(_words(tester, 'route-p2p'), ['Direct', 'Not working on this device']);
       expect(tester.widget<GlacierSwitch>(_switchIn('route-p2p')).checked, isTrue);
       expect(_words(tester, 'direct-problem'), ['Direct isn\'t working on this device', 'The direct route could not be started on this device (Bad state: libghost_p2p.so could not be loaded). The other routes work as before.']);
       for (final key in ['direct-known', 'direct-linked', 'direct-helpers-only']) {
@@ -224,7 +224,7 @@ void main() {
       await _flip(tester, 'route-p2p', false);
       await _until(tester, () => !Net.instance.directOn);
       expect([Net.instance.directProblem, find.byKey(const ValueKey('direct-problem')).evaluate().length], [null, 0]);
-      expect(_words(tester, 'route-p2p').last, startsWith('Off\n'));
+      expect(_words(tester, 'route-p2p').last, 'Off');
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -239,13 +239,16 @@ void main() {
       await open(tester, state);
       List<String> routes() => [for (final e in find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('route-')).evaluate()) (e.widget.key as ValueKey<String>).value];
       // Among the routes, after the relay's, switched off: its name and what switching it on means. Nothing of it made.
-      expect(routes(), ['route-hub', 'route-p2p', 'route-sms']);
-      expect(_words(tester, 'route-p2p'), ['Direct', 'Off\n${P2pCarrier.aboutWords}']);
+      expect(routes(), ['route-hub', 'route-p2p', 'route-sms', 'route-lora', 'route-page-p2p']);
+      expect(_words(tester, 'route-p2p'), ['Direct', 'Off']);
       expect(tester.widget<GlacierSwitch>(_switchIn('route-p2p')).checked, isFalse);
       expect([made, Net.instance.p2p], [0, null]);
+      // Its own page says what it is, over the same row and switch.
+      expect(find.text(P2pCarrier.aboutWords), findsOneWidget);
+      expect(_words(tester, 'route-page-p2p'), ['Direct', 'Off']);
       expect(find.textContaining('a peer-to-peer one'), findsNothing);
       // (No local network route under a test: it would open ports on this machine. test/lan_net_test.dart has it.)
-      expect(find.text('No local network route here: this build has none.'), findsOneWidget);
+      expect(find.textContaining('No local network route here: this build has none.'), findsOneWidget);
       // Its section says it too, before it is on, and offers "Only through link helpers" first.
       expect(find.text('DIRECT'), findsOneWidget);
       expect(find.text(directOffWords), findsOneWidget);
@@ -261,8 +264,8 @@ void main() {
       await _flip(tester, 'route-p2p', true);
       await _until(tester, () => Net.instance.p2p?.card != null);
       expect([made, state.choice(Net.directName, ''), state.choice('net_off', 'x')], [1, 'on', 'x']);
-      expect(routes(), ['route-hub', 'route-p2p', 'route-sms']);
-      expect(_words(tester, 'route-p2p'), ['Direct', 'Ready\n${P2pCarrier.aboutWords}']);
+      expect(routes(), ['route-hub', 'route-p2p', 'route-sms', 'route-lora', 'route-page-p2p']);
+      expect(_words(tester, 'route-p2p'), ['Direct', 'Ready']);
       expect(tester.widget<GlacierSwitch>(_switchIn('route-p2p')).checked, isTrue);
       expect(find.text(directOnWords), findsOneWidget);
       expect(_words(tester, 'direct-known'), ['No friend\'s device known yet', directKnownHint(0)]);
@@ -287,8 +290,8 @@ void main() {
       await _flip(tester, 'route-p2p', false);
       await _until(tester, () => Net.instance.p2p == null && Net.instance.board!.off.contains('p2p'));
       expect([state.choice(Net.directName, ''), state.choice('net_off', 'x'), Net.instance.board!.off], ['off', 'x', {'p2p'}]);
-      expect(routes(), ['route-hub', 'route-p2p', 'route-sms']);
-      expect(_words(tester, 'route-p2p'), ['Direct', 'Off\n${P2pCarrier.aboutWords}']);
+      expect(routes(), ['route-hub', 'route-p2p', 'route-sms', 'route-lora', 'route-page-p2p']);
+      expect(_words(tester, 'route-p2p'), ['Direct', 'Off']);
       expect(tester.widget<GlacierSwitch>(_switchIn('route-p2p')).checked, isFalse);
       expect(find.text(directOffWords), findsOneWidget);
       expect(find.byKey(const ValueKey('direct-known')), findsNothing);
@@ -296,7 +299,7 @@ void main() {
       // And on again: the same node.
       await _flip(tester, 'route-p2p', true);
       await _until(tester, () => Net.instance.p2p?.card != null);
-      expect([made, _words(tester, 'route-p2p').last], [1, startsWith('Ready\n')]);
+      expect([made, _words(tester, 'route-p2p').last], [1, 'Ready']);
       // Everything that was started is stopped before the page goes.
       await tester.runAsync(() => Net.instance.shutdown());
       await tester.pumpWidget(const SizedBox());
@@ -321,7 +324,7 @@ void main() {
       expect(Net.instance.relayHelpers, isEmpty, reason: 'signed in, and named none');
       final model = SettingsModel(state);
       addTearDown(model.dispose);
-      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => networkPane(context, model));
+      await _pump(tester, state, Listenable.merge([Net.instance, Net.instance.direct]), (context) => [...networkPane(context, model), ...routesDirectPage(context, model)]);
       expect(_words(tester, 'direct-no-helpers'), [directNoHelperLabel, directNoHelperHint(helpersOnly: false)]);
       // Chosen before Direct is on: kept with the choices, as the direct network keeps it.
       await tester.tap(_switchIn('direct-helpers-only'));

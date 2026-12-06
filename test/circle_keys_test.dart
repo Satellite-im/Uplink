@@ -334,12 +334,122 @@ void main() {
       expect(NetCrypto.hex(mine.keys!.inboxKey), isNot(inbox));
     });
 
+    // B4 (Matt, 2026-12-05, of "Keys heal after a device is broken into": "Yes, B4 next").
+    test('an inbox is made anew each week: a copy of the device taken before gets no key made after, and a box sealed to the one before still opens for 38 days', () async {
+      var now = DateTime.utc(2026, 12, 5).millisecondsSinceEpoch;
+      const day = 24 * 3600 * 1000;
+      final store = MemoryFsStore();
+      final k = CircleKeys(secrets: store)..clock = () => now;
+      await k.load();
+      await k.flushed();
+      // Someone copies the device: its secrets as they are now.
+      final copied = MemoryFsStore();
+      await copied.write(CircleKeys.secretsName, (await store.read(CircleKeys.secretsName))!);
+      final thief = CircleKeys(secrets: copied)..clock = () => now;
+      await thief.load();
+      final before = await inboxOf(k, maya);
+      var renewed = 0;
+      k.renewed.listen((_) => renewed++);
+      now += 6 * day;
+      expect(k.renewInbox(), isFalse, reason: 'six days old');
+      now += day;
+      expect(k.renewInbox(), isTrue, reason: 'a week old');
+      await _settle(5);
+      expect(renewed, 1);
+      expect(NetCrypto.hex(k.inboxKey), isNot(NetCrypto.hex(before.key)));
+      expect(k.oldInboxes, 1);
+      expect(k.renewInbox(), isFalse, reason: 'just made');
+      // An admin who hadn't heard of the new one yet: the box to the one before still opens here (and for the copy).
+      final late = (await mine.keys!.rotate(c, KeysSigner(owner), [before]))!.single;
+      expect(k.take(c, maya.id, late), isTrue);
+      // Keys made once the new one is heard are boxed to it: the copy holds the one before only.
+      final next = (await mine.keys!.rotate(c, KeysSigner(owner), [await inboxOf(k, maya)]))!.single;
+      expect(thief.take(c, maya.id, next), isFalse, reason: 'the copy opens nothing boxed to the new inbox');
+      expect(k.take(c, maya.id, next), isTrue);
+      expect(k.current(c.seed)!.epoch, 2);
+      // Kept across a start, the one before with it.
+      await k.flushed();
+      final again = CircleKeys(secrets: store)..clock = () => now;
+      await again.load();
+      expect(NetCrypto.hex(again.inboxKey), NetCrypto.hex(k.inboxKey));
+      expect(again.inboxMade, k.inboxMade);
+      expect(again.oldInboxes, 1);
+      // 38 days after it was put away (and a new one made in each week between), the one before is let go.
+      for (var w = 0; w < 6; w++) {
+        now += 7 * day;
+        expect(again.renewInbox(), isTrue);
+      }
+      expect(again.oldInboxes, 6, reason: '42 days on: the first put away is gone');
+      final tooLate = (await mine.keys!.rotate(c, KeysSigner(owner), [before]))!.single;
+      expect(again.take(c, maya.id, tooLate), isFalse);
+    });
+
+    test('a new inbox is to be kept by the relay at once, whenever the last was; one kept by a build from before is counted from now', () async {
+      var now = DateTime.utc(2026, 12, 5).millisecondsSinceEpoch;
+      final k = CircleKeys(secrets: MemoryFsStore())..clock = () => now;
+      await k.load();
+      k.keptInbox(c.seed);
+      expect(k.keepInboxNow(c.seed), isFalse);
+      now += 7 * 24 * 3600 * 1000;
+      k.keptInbox(c.seed);
+      now += 60000;
+      expect(k.renewInbox(), isTrue);
+      expect(k.keepInboxNow(c.seed), isTrue, reason: 'kept today, but before the new one');
+      // A build from before kept no time with its inbox: it isn't made anew the day the device updates.
+      final old = MemoryFsStore();
+      await old.write(CircleKeys.secretsName, jsonEncode({'d': 'a' * 32, 'i': NetCrypto.hex(NetKeys.generate().scalar), 'c': {}}));
+      final updated = CircleKeys(secrets: old)..clock = () => now;
+      await updated.load();
+      expect(updated.inboxMade, now);
+      expect(updated.renewInbox(), isFalse);
+    });
+
     test('many members: the boxes go in several messages, each with the header', () async {
       final inboxes = [for (var i = 0; i < CircleKeys.boxesPerMessage + 5; i++) CircleInbox(id: NetCrypto.hex(NetCrypto.randomBytes(16)), device: NetCrypto.hex(NetCrypto.randomBytes(16)), key: NetKeys.generate().public)];
       final said = (await mine.keys!.rotate(c, KeysSigner(owner), inboxes))!;
       expect(said.map((m) => m['t']), ['rk', 'kb']);
       expect([for (final m in said) (m['x'] as List).length], [CircleKeys.boxesPerMessage, 5]);
       expect(utf8.encode(jsonEncode(said.first)).length, lessThan(64 * 1024));
+    });
+
+    test('a new key for 1,000 member devices: 5 messages under 64 KB, about 240 bytes a box; large circles less often', () async {
+      final inboxes = [for (var i = 0; i < 1000; i++) CircleInbox(id: NetCrypto.hex(NetCrypto.randomBytes(16)), device: NetCrypto.hex(NetCrypto.randomBytes(16)), key: NetKeys.generate().public)];
+      final said = (await mine.keys!.rotate(c, KeysSigner(owner), inboxes))!;
+      expect(said, hasLength(5));
+      final sizes = [for (final m in said) utf8.encode(jsonEncode(m)).length];
+      expect(sizes.every((n) => n < 64 * 1024), isTrue, reason: '$sizes');
+      final total = sizes.fold(0, (a, b) => a + b);
+      expect(total, lessThan(1000 * 260), reason: 'about 240 bytes a box: $total in all');
+      expect(total, greaterThan(1000 * 150));
+      expect(CircleKeys.renewEveryFor(1000), const Duration(days: 7));
+      expect(CircleKeys.renewEveryFor(2000), const Duration(days: 7));
+      expect(CircleKeys.renewEveryFor(2001), const Duration(days: 14));
+      expect(CircleKeys.renewEveryFor(10001), const Duration(days: 30));
+    });
+
+    test('only talk since the newest key was made counts, and it is kept across a start', () async {
+      CircleKeys.renews = true;
+      addTearDown(() => CircleKeys.renews = false);
+      var now = DateTime.now().millisecondsSinceEpoch;
+      final store = MemoryFsStore();
+      final k = CircleKeys(secrets: store)..clock = () => now;
+      await k.load();
+      expect(k.renewDue(c.seed, devices: 3), isFalse, reason: 'nothing said');
+      k.noteSaid(c.seed);
+      expect(k.renewDue(c.seed, devices: 3), isTrue, reason: 'said, and no key yet');
+      now += 60000;
+      mine.keys!.clock = () => now;
+      final said = (await mine.keys!.rotate(c, KeysSigner(owner), [await inboxOf(k, maya)]))!;
+      expect(k.take(c, maya.id, said.single), isTrue);
+      now += const Duration(days: 8).inMilliseconds;
+      expect(k.renewDue(c.seed, devices: 3), isFalse, reason: 'nothing said since it was made');
+      k.noteSaid(c.seed);
+      expect(k.renewDue(c.seed, devices: 3), isTrue);
+      expect(k.renewDue(c.seed, devices: 3000), isFalse, reason: 'a large circle: every two weeks');
+      await k.flushed();
+      final again = CircleKeys(secrets: store)..clock = () => now;
+      await again.load();
+      expect(again.renewDue(c.seed, devices: 3), isTrue, reason: 'kept');
     });
 
     test('a manifest naming a key it hasn\'t heard the header of: known, nothing sealed under the seed, kept', () async {
@@ -618,6 +728,141 @@ void main() {
       expect(mine.keys!.newest(c.seed)!.epoch, 2);
       expect(mine.keys!.split(c.seed), isFalse);
       expect(hers.keys!.current(c.seed)!.epoch, 2);
+    });
+
+    // B5 (Matt, 2026-12-05, of "Keys heal after a device is broken into": "Yes, B5 next"): a new key on a schedule.
+    group('a new key each week', () {
+      setUp(() => CircleKeys.renews = true);
+      tearDown(() => CircleKeys.renews = false);
+      const day = Duration(days: 1);
+
+      test('with talk under the newest key, the owner makes a new one once it is a week old; without talk, none', () async {
+        var now = DateTime.now().millisecondsSinceEpoch;
+        mine.keys!.clock = () => now;
+        final ownerSpace = await space(mine, owner, 'Owner'), hersSpace = await space(hers, maya, 'Maya');
+        // A circle that never had a key of its own: the first talk gives it one.
+        expect(mine.lookRenewKeys(), 0, reason: 'nothing said yet');
+        expect(ownerSpace.send('first words'), isTrue);
+        await _until(() => hersSpace.messages.any((m) => m.text == 'first words'));
+        // Half an hour on: past this device's own turn (a part of half an hour by its name).
+        now += const Duration(minutes: 31).inMilliseconds;
+        expect(mine.lookRenewKeys(), 1);
+        await _until(() => hers.keys!.current(c.seed)?.epoch == 1);
+        expect(hers.keys!.current(c.seed)!.epoch, 1);
+        // Eight days on, nothing said under it: no new key.
+        now += (day * 8).inMilliseconds;
+        expect(mine.lookRenewKeys(), 0, reason: 'nothing said since it was made');
+        // Said under it, six days after it was made: not yet.
+        now = mine.keys!.newest(c.seed)!.at + (day * 6).inMilliseconds;
+        expect(ownerSpace.send('a week of talk'), isTrue);
+        await _until(() => hersSpace.messages.any((m) => m.text == 'a week of talk'));
+        expect(mine.lookRenewKeys(), 0, reason: 'six days old');
+        // A week and an hour: a new one, which Maya takes, and the talk goes on under it.
+        now = mine.keys!.newest(c.seed)!.at + (day * 7 + const Duration(hours: 1)).inMilliseconds;
+        expect(mine.lookRenewKeys(), 1);
+        expect(mine.lookRenewKeys(), 0, reason: 'once, while it is being made');
+        await _until(() => hers.keys!.current(c.seed)?.epoch == 2);
+        expect(hers.keys!.current(c.seed)!.epoch, 2);
+        expect(mine.bySeed(c.seed)!.manifest.keyEpoch, 2, reason: 'named in the manifest too');
+        await _until(() => !hersSpace.waitingForKey);
+        expect(ownerSpace.send('under the new key'), isTrue);
+        await _until(() => hersSpace.messages.any((m) => m.text == 'under the new key'));
+        expect(hersSpace.messages.map((m) => m.text), contains('under the new key'));
+        // Maya isn't an admin: she never makes one.
+        hers.keys!.clock = () => now + (day * 30).inMilliseconds;
+        expect(hers.lookRenewKeys(), 0);
+      });
+
+      test('a device that was away when the key was made asks for it as it comes, and is handed it', () async {
+        var now = DateTime.now().millisecondsSinceEpoch;
+        mine.keys!.clock = () => now;
+        final ownerSpace = await space(mine, owner, 'Owner');
+        expect(ownerSpace.send('talk'), isTrue);
+        now += const Duration(minutes: 31).inMilliseconds;
+        expect(mine.lookRenewKeys(), 1);
+        await _until(() => mine.bySeed(c.seed)!.manifest.keyEpoch == 1);
+        // Maya's other device, away until now: it knows the key from the manifest, asks, and is answered.
+        final away = Circles.forTest(signer: KeysSigner(maya), route: _Route(hub, maya.id));
+        closing.add(away.clear);
+        away.join(_copy(mine.bySeed(c.seed)!));
+        await _until(() => away.keys!.current(c.seed)?.epoch == 1);
+        expect(away.keys!.current(c.seed)!.epoch, 1);
+      });
+
+      test('switched off (as it ships), or for a key that can\'t be made, nothing is made however long it has been', () async {
+        var now = DateTime.now().millisecondsSinceEpoch;
+        mine.keys!.clock = () => now;
+        final ownerSpace = await space(mine, owner, 'Owner');
+        expect(ownerSpace.send('talk'), isTrue);
+        now += (day * 60).inMilliseconds;
+        CircleKeys.renews = false;
+        expect(mine.lookRenewKeys(), 0);
+        expect(mine.keys!.renewDue(c.seed, devices: 2), isFalse);
+        CircleKeys.renews = true;
+        CircleKeys.makes = false;
+        try {
+          expect(mine.keys!.renewDue(c.seed, devices: 2), isFalse);
+        } finally {
+          CircleKeys.makes = true;
+        }
+        expect(mine.keys!.renewDue(c.seed, devices: 2), isTrue);
+      });
+
+      test('two admins due at once: both make one, and it settles past both, as any two do', () async {
+        final admin = NetKeys.generate();
+        expect(await mine.grantAdmin(mine.bySeed(c.seed)!, admin.id), isTrue);
+        final theirs = Circles.forTest(signer: KeysSigner(admin), route: _Route(hub, admin.id));
+        closing.add(theirs.clear);
+        theirs.join(_copy(mine.bySeed(c.seed)!));
+        await _until(() => (theirs.bySeed(c.seed)?.manifest.canSign(admin.id) ?? false) && mine.roomOf(c)!.inboxes.length == 3);
+        // Something said that both heard, and both far past their turns.
+        final ownerSpace = await space(mine, owner, 'Owner'), theirSpace = await space(theirs, admin, 'Admin');
+        expect(ownerSpace.send('talk'), isTrue);
+        await _until(() => theirSpace.messages.any((m) => m.text == 'talk'));
+        final later = DateTime.now().add(const Duration(days: 9)).millisecondsSinceEpoch;
+        mine.keys!.clock = () => later;
+        theirs.keys!.clock = () => later;
+        expect(mine.lookRenewKeys() + theirs.lookRenewKeys(), 2);
+        await _until(() => (mine.keys!.newest(c.seed)?.epoch ?? 0) >= 2 && !mine.keys!.split(c.seed) && (hers.keys!.current(c.seed)?.epoch ?? 0) >= 2);
+        expect(mine.keys!.newest(c.seed)!.epoch, 2);
+        expect(mine.keys!.split(c.seed), isFalse);
+        expect(hers.keys!.current(c.seed)!.epoch, 2);
+      });
+
+      test('the owner and admins here take turns an hour apart, by their ids', () async {
+        final admin = NetKeys.generate();
+        expect(await mine.grantAdmin(mine.bySeed(c.seed)!, admin.id), isTrue);
+        final theirs = Circles.forTest(signer: KeysSigner(admin), route: _Route(hub, admin.id));
+        closing.add(theirs.clear);
+        theirs.join(_copy(mine.bySeed(c.seed)!));
+        await _until(() => (theirs.bySeed(c.seed)?.manifest.canSign(admin.id) ?? false) && mine.roomOf(c)!.present.contains(admin.id) && theirs.roomOf(c)!.present.contains(owner.id));
+        final ownerSpace = await space(mine, owner, 'Owner'), theirSpace = await space(theirs, admin, 'Admin');
+        expect(ownerSpace.send('talk'), isTrue);
+        await _until(() => theirSpace.messages.any((m) => m.text == 'talk'));
+        // A circle's first key: just past the longest of a device's own half hour after the talk, only the first by id
+        // is due; the next is an hour behind.
+        final at = DateTime.now().add(const Duration(minutes: 31)).millisecondsSinceEpoch;
+        mine.keys!.clock = () => at;
+        theirs.keys!.clock = () => at;
+        final ownerFirst = owner.id.compareTo(admin.id) < 0;
+        expect([mine.lookRenewKeys(), theirs.lookRenewKeys()], ownerFirst ? [1, 0] : [0, 1]);
+      });
+    });
+
+    test('a new inbox is said in the circle\'s room at once, and the next key is boxed to it', () async {
+      final room = mine.roomOf(c)!;
+      final was = NetCrypto.hex(room.inboxes.values.firstWhere((i) => i.id == maya.id).key);
+      expect(was, NetCrypto.hex(hers.keys!.inboxKey));
+      final now = DateTime.now().add(const Duration(days: 8)).millisecondsSinceEpoch;
+      hers.keys!.clock = () => now;
+      expect(hers.keys!.renewInbox(), isTrue);
+      final fresh = NetCrypto.hex(hers.keys!.inboxKey);
+      await _until(() => NetCrypto.hex(room.inboxes.values.firstWhere((i) => i.id == maya.id).key) == fresh);
+      expect(NetCrypto.hex(room.inboxes.values.firstWhere((i) => i.id == maya.id).key), fresh);
+      expect(room.inboxes.values.where((i) => i.id == maya.id), hasLength(1), reason: 'in the place of the one before');
+      expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
+      await _until(() => hers.keys!.current(c.seed) != null);
+      expect(hers.keys!.current(c.seed)!.epoch, 1);
     });
 
     test('inboxes: no more than eight kept for one id', () async {

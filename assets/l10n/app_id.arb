@@ -2296,5 +2296,12 @@
   "w1ffe9eeb": "Terdengar sejak {day}",
   "w0c4e1f30": "Apakah perangkat ini milik Anda?",
   "w133f8be5": "Ini milik saya",
-  "wf5389615": "Perangkat ini memakai akun Anda tetapi tidak masuk ke akun itu. Komputer yang ditautkan ke ponsel Anda dan belum masuk bisa jadi salah satunya: jika milik Anda, masuklah ke akun Anda di sana, atau ketuk dan pilih Ini milik saya. Jika bukan milik Anda, mungkin seseorang menyalin kata pemulihan atau salah satu perangkat Anda, dan bisa membaca apa yang dikirim kepada Anda. Menghapus perangkat tidak mengeluarkan mereka, karena mereka memegang kunci Anda."
+  "wf5389615": "Perangkat ini memakai akun Anda tetapi tidak masuk ke akun itu. Komputer yang ditautkan ke ponsel Anda dan belum masuk bisa jadi salah satunya: jika milik Anda, masuklah ke akun Anda di sana, atau ketuk dan pilih Ini milik saya. Jika bukan milik Anda, mungkin seseorang menyalin kata pemulihan atau salah satu perangkat Anda, dan bisa membaca apa yang dikirim kepada Anda. Menghapus perangkat tidak mengeluarkan mereka, karena mereka memegang kunci Anda.",
+  "w29092645": "{n} dari {total} rute siap",
+  "w5e152baa": "SMS",
+  "w73727cef": "Memulai…",
+  "w73894f81": "LoRa",
+  "wc49e7555": "Belum ada papan yang disebutkan",
+  "wce8efe97": "Tidak ada yang dikirim akhir-akhir ini",
+  "we0657394": "Tidak berfungsi di perangkat ini"
 }
