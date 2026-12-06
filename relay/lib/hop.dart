@@ -14,6 +14,11 @@
 /// [Peek.isPublic]) and the connection is made to the address looked at: a hop is never a way into this relay's own
 /// network, nor a general proxy for the internet.
 ///
+/// **To a circle relay** (docs/CIRCLE_RELAYS.md in the app, section 4). A WebSocket at `/hop?relay=<relay name>`: the
+/// same, to the hub of a circle relay that has no address, over the link it keeps with this relay ([toRelay],
+/// hop_link.dart). The circle relay sees this relay in place of the device, and the device never learns where the
+/// circle relay is; this relay never learns which circle it is for.
+///
 /// **How much.** Each place ([Hub.clientOf]) may have [mostEach] hops open at once and open [mostAMinute] a minute;
 /// [mostAtOnce] run in all. One that carries nothing either way for [idle] is closed.
 library;
@@ -22,15 +27,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'hop_link.dart';
 import 'hub.dart';
 import 'peek.dart';
+import 'traffic.dart';
 import 'ws_door.dart';
 
 /// Looks a host up: the addresses it names (a test gives its own).
 typedef HopLookup = Future<List<InternetAddress>> Function(String host);
 
 class Hop {
-  Hop({Set<String>? to, HopLookup? lookup, this.port = 443, this.allowPrivate = false, DateTime Function()? now, this.idle = const Duration(minutes: 5)})
+  Hop({Set<String>? to, HopLookup? lookup, this.port = 443, this.allowPrivate = false, DateTime Function()? now, this.idle = const Duration(minutes: 5), this.traffic})
       : to = to ?? const {'satellite.im', 'gogho.st'},
         _lookup = lookup ?? InternetAddress.lookup,
         _now = now ?? DateTime.now;
@@ -47,13 +54,29 @@ class Hop {
   /// How long a hop that carries nothing either way stays open.
   final Duration idle;
 
+  /// A circle relay's caps and counts (traffic.dart): each byte a hop carries comes in and goes out, so it waits its turn
+  /// under both caps and counts both ways; hops are counted, never who or where to, and none is opened at the month's
+  /// cap. None on the official relays.
+  final Traffic? traffic;
+
   final HopLookup _lookup;
   final DateTime Function() _now;
+
+  /// Two hops, for someone who asked for them (`/hop?to=<host>&hops=2`; docs/CIRCLE_RELAYS.md in the app, section 8):
+  /// carries [ws] on to [host] through a public relay and the official relay at [host] (federation.dart,
+  /// [Federation.secondHopVia]), the public relay seeing neither this device's address nor where it goes in the end.
+  /// True where it was carried; false where no public relay could be had now. Set where stage 3's hops over links are
+  /// wired in; until then a second hop is refused (503), never quietly made a single one.
+  Future<bool> Function(String host, WebSocket ws)? secondHop;
 
   static const mostEach = 16, mostAMinute = 60, mostAtOnce = 2000;
 
   /// The longest WebSocket message taken from an app: a TCP read's worth, with room.
   static const messageMost = 256 * 1024;
+
+  /// A hop to the circle relay of that name, over its link (federation.dart, [Federation.hopTo]); null where this relay
+  /// carries none.
+  HopPipe? Function(String relay)? toRelay;
 
   final Map<String, int> _open = {};
   final Map<String, ({int minute, int count})> _opened = {};
@@ -80,7 +103,7 @@ class Hop {
       }
       res.headers.contentType = ContentType.json;
       res.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
-      res.write(jsonEncode({'hop': true, 'to': to.toList()..sort()}));
+      res.write(jsonEncode({'hop': to.isNotEmpty, 'to': to.toList()..sort(), if (toRelay != null) 'relays': true}));
       return res.close();
     }
     Future<void> refuse(int status) async {
@@ -88,11 +111,17 @@ class Hop {
       await request.response.close();
     }
 
+    final relay = request.uri.queryParameters['relay'];
     final host = (request.uri.queryParameters['to'] ?? '').trim().toLowerCase();
-    if (!to.contains(host)) return refuse(HttpStatus.forbidden);
+    if (relay != null ? (toRelay == null || !RegExp(r'^[0-9a-f]{32}$').hasMatch(relay)) : !to.contains(host)) return refuse(HttpStatus.forbidden);
     final place = Hub.clientOf(request.connectionInfo?.remoteAddress, request.headers.value('x-forwarded-for'));
     if ((_open[place] ?? 0) >= mostEach || !_mayOpen(place)) return refuse(HttpStatus.tooManyRequests);
     if (_running >= mostAtOnce) return refuse(HttpStatus.serviceUnavailable);
+    if (traffic?.capped ?? false) return refuse(HttpStatus.serviceUnavailable);
+    if (relay != null) return _toRelay(request, relay, place);
+    final hops = request.uri.queryParameters['hops'];
+    if (hops != null && hops != '1' && hops != '2') return refuse(HttpStatus.badRequest);
+    if (hops == '2') return _twoHops(request, host, place);
     final address = await _publicAddressOf(host);
     if (address == null) return refuse(HttpStatus.badGateway);
     final Socket out;
@@ -108,8 +137,76 @@ class Hop {
     }
     _open[place] = (_open[place] ?? 0) + 1;
     _running++;
+    traffic?.hopOpened();
     try {
       await _carry(ws, out);
+    } finally {
+      _running--;
+      traffic?.hopClosed();
+      final left = (_open[place] ?? 1) - 1;
+      if (left <= 0) {
+        _open.remove(place);
+      } else {
+        _open[place] = left;
+      }
+    }
+  }
+
+  /// A hop to the circle relay named [relay], over its link: refused where there is none.
+  Future<void> _toRelay(HttpRequest request, String relay, String place) async {
+    final far = toRelay?.call(relay);
+    if (far == null) {
+      request.response.statusCode = HttpStatus.notFound;
+      return request.response.close();
+    }
+    final ws = await upgradeGuarded(request, most: messageMost, first: messageMost);
+    if (ws == null) return far.end();
+    _open[place] = (_open[place] ?? 0) + 1;
+    _running++;
+    final done = Completer<void>();
+    final near = StreamPipe(ws, ws, () => ws.close());
+    if (far.ended) {
+      near.end();
+      _running--;
+      _open[place] = (_open[place] ?? 1) - 1;
+      if ((_open[place] ?? 0) <= 0) _open.remove(place);
+      return;
+    }
+    splice(near, far);
+    // Whichever ends first ends the other ([splice]); either way it is no longer counted.
+    for (final p in [near, far]) {
+      final then = p.onEnd;
+      p.onEnd = () {
+        then?.call();
+        if (!done.isCompleted) done.complete();
+      };
+    }
+    try {
+      await done.future;
+    } finally {
+      _running--;
+      final left = (_open[place] ?? 1) - 1;
+      if (left <= 0) {
+        _open.remove(place);
+      } else {
+        _open[place] = left;
+      }
+    }
+  }
+
+  /// A hop asked for with a second ([secondHop]): refused where there is none to be had.
+  Future<void> _twoHops(HttpRequest request, String host, String place) async {
+    final second = secondHop;
+    if (second == null) {
+      request.response.statusCode = HttpStatus.serviceUnavailable;
+      return request.response.close();
+    }
+    final ws = await upgradeGuarded(request, most: messageMost, first: messageMost);
+    if (ws == null) return;
+    _open[place] = (_open[place] ?? 0) + 1;
+    _running++;
+    try {
+      if (!await second(host, ws)) await ws.close(4503, 'no second hop').catchError((_) {});
     } finally {
       _running--;
       final left = (_open[place] ?? 1) - 1;
@@ -157,8 +254,17 @@ class Hop {
       onError: (_) => finish(),
       cancelOnError: true,
     );
-    unawaited(out.addStream(fromApp.stream).catchError((_) {}).whenComplete(finish));
-    final toAppDone = ws.addStream(toApp.stream).catchError((_) {}).whenComplete(() async {
+    final t = traffic;
+    Stream<List<int>> paced(Stream<List<int>> s) => t == null
+        ? s
+        : s.asyncMap((b) async {
+            await t.into(b.length);
+            await t.out(b.length);
+            t.kind(TrafficKind.hops, b.length * 2);
+            return b;
+          });
+    unawaited(out.addStream(paced(fromApp.stream)).catchError((_) {}).whenComplete(finish));
+    final toAppDone = ws.addStream(paced(toApp.stream)).catchError((_) {}).whenComplete(() async {
       finish();
       await ws.close().catchError((_) {});
     });

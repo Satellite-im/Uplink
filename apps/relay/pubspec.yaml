@@ -1,0 +1,45 @@
+name: uplink_relay
+description: "Uplink Relay: a circle relay with a window of its own (docs/CIRCLE_RELAYS.md, section 7)."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The app itself, for the relay it hosts (lib/relay_host) and, once stage 1 is in, its Host Relay wizard and
+  # dashboard: the same code, not a copy. It brings the app's plugins and assets into this build too, which a package
+  # of the relay host and its screens alone would not (see apps/relay/README.md).
+  ghost_messaging:
+    path: ../..
+  ghost_relay:
+    path: ../../relay
+  glacier:
+    path: ../../packages/glacier
+  # The half with no window (headless/): its choices file and one-copy lock are the window's too.
+  uplink_relay_headless:
+    path: headless
+  # The menu bar or tray icon and its menu, the window kept or hidden, and starting with the computer.
+  tray_manager: ^0.8.3
+  window_manager: ^0.6.0
+  launch_at_startup: ^0.5.1
+
+# As the app's own pubspec: uplink_icons names Glacier by its repository, and the app's submodule is the one used.
+dependency_overrides:
+  glacier:
+    path: ../../packages/glacier
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: false
+  assets:
+    # The menu bar's icon (a template on the Mac), the tray's on Linux, and Windows' .ico: Uplink's mark.
+    - assets/tray_mac.png
+    - assets/tray.png
+    - assets/tray.ico

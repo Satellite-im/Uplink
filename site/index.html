@@ -387,6 +387,7 @@
       <a href="/docs/">Docs</a>
     </nav>
     <button class="u-icon-btn u-push" id="mode" type="button" aria-label="Switch to light mode"><svg class="u-i moon"><use href="#i-moon"/></svg><svg class="u-i sun"><use href="#i-sun"/></svg></button>
+    <a class="u-btn u-btn--line u-btn--sm u-bar-relay" href="/docs/host-relay/#download"><span>Get the relay</span></a>
     <a class="u-btn u-btn--solid u-btn--sm" href="#get"><span>Get Uplink</span></a>
   </div>
 </header>
@@ -398,6 +399,12 @@
   @media (max-width: 920px) { .u-nav { display: none; } .u-bar .u-push { margin-left: auto; } }
   :root[data-theme="light"] .u-icon-btn .sun { display: block; }
   :root[data-theme="light"] .u-icon-btn .moon { display: none; }
+  /* Uplink Relay beside Get Uplink (Matt, 2026-12-06: "offer the download for the relay on the main header"); on a phone
+     the bar keeps Get Uplink alone, and the relay is in the Relays section's sticker. */
+  .u-bar .u-bar-relay { margin-right: .5rem; }
+  .u-bar .u-btn--sm { white-space: nowrap; }
+  @media (max-width: 1080px) and (min-width: 921px) { .u-bar .u-bar-relay { display: none; } }
+  @media (max-width: 560px) { .u-bar .u-bar-relay { display: none; } }
   @media (max-width: 400px) { .u-bar .u-btn--sm { padding: .45rem .75rem; font-size: .88rem; } .u-brand img { height: 2.3rem; } }
 </style>
 
@@ -757,7 +764,7 @@
       <div class="u-sticker"><b><svg class="u-i"><use href="#i-zap"/></svg>Nearest is fastest</b><p>Each relay’s ping is in Settings and on the Mac’s title bar. One press moves you to another.</p></div>
       <div class="u-sticker"><b><svg class="u-i"><use href="#i-globe"/></svg>One network</b><p>Circles, who’s online, usernames, files and invites work the same whichever relay you and your friends are on.</p></div>
       <div class="u-sticker"><b><svg class="u-i"><use href="#i-lock"/></svg>Sealed in transit</b><p>A relay passes along what your device sealed and can’t read it. A space’s last month waits there, still sealed, for whoever was away.</p></div>
-      <div class="u-sticker"><b><svg class="u-i"><use href="#i-code"/></svg>Run your own</b><p>The relay is open source. Run it on your own server, then add it by address in Settings › Routes. <a href="https://github.com/Satellite-im/uplink-relay" rel="noopener">Get the relay</a></p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-code"/></svg>Run your own</b><p>Give your circles some of your drive and connection with <a href="/docs/host-relay/">Uplink Relay</a>, on a Mac or a server, even behind a home router. The relay is open source too: <a href="https://github.com/Satellite-im/uplink-relay" rel="noopener">run a whole one of your own</a>.</p></div>
     </div>
   </div>
 </section>

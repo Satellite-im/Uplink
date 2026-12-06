@@ -21,11 +21,13 @@ import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
 import '../l10n/words.dart';
 import '../net/added_relays.dart';
+import '../net/circle_fallback.dart';
 import '../net/net.dart';
 import '../net/official_relays.dart';
 import '../net/relay_choice.dart' show relayInUseWords, tidyRelayAddress;
 import 'common.dart';
 import 'added_relays_section.dart' show useAddedRelay;
+import 'circle_fallback_ui.dart';
 import 'relay_host_section.dart' show decideRelay;
 import 'relay_web.dart';
 import 'settings.dart' show SettingsSectionScreen;
@@ -73,7 +75,7 @@ const relayPillKey = 'title_relay_pill';
 bool relayPillShown(AppState? app) => app?.flag(relayPillKey) ?? true;
 
 class RelayPill extends StatefulWidget {
-  const RelayPill({super.key, this.side = 28, required this.under, this.relays, this.added, this.net, this.app});
+  const RelayPill({super.key, this.side = 28, required this.under, this.relays, this.added, this.net, this.app, this.fallback});
   final double side;
 
   /// The context under the strip, for the sheet and the toasts: the strip stands above the app's navigator.
@@ -88,6 +90,9 @@ class RelayPill extends StatefulWidget {
 
   /// Where the popunder's switch keeps the pill off; the app's own where null.
   final AppState? app;
+
+  /// Whether the app is on a circle's relays (lib/net/circle_fallback.dart); the app's own where null.
+  final CircleFallback? fallback;
 
   @override
   State<RelayPill> createState() => _RelayPillState();
@@ -110,6 +115,7 @@ class _RelayPillState extends State<RelayPill> {
   OfficialRelays get _relays => widget.relays ?? OfficialRelays.instance;
   AddedRelays get _added => widget.added ?? AddedRelays.instance;
   Net get _net => widget.net ?? Net.instance;
+  CircleFallback get _fallback => widget.fallback ?? CircleFallback.instance;
 
   void _toggle() {
     if (_portal.isShowing) {
@@ -155,17 +161,20 @@ class _RelayPillState extends State<RelayPill> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return ListenableBuilder(
-      listenable: Listenable.merge([_relays, _added, _net]),
+      listenable: Listenable.merge([_relays, _added, _net, _fallback]),
       builder: (context, _) {
         final hub = _net.hubUrl;
         final here = officialRelayAt(hub);
         // A relay added by hand is timed as the official ones are, while the pill is shown.
         final added = here == null ? _added.urls.where((u) => u == hub || u == tidyRelayAddress(hub)).firstOrNull : null;
         final status = here != null ? _relays.statusOf(here) : (added != null ? addedStatus(_added.statusOf(added)) : null);
-        final hue = here == null && added == null ? t.color('app-ink-3') : relayHue(t, status);
+        // On a circle's relays while none of Uplink's answers (docs/CIRCLE_RELAYS.md, section 6): said, in the colour of
+        // a warning, as "On Book club's relays".
+        final circle = _fallback.on;
+        final hue = circle != null ? t.warn : (here == null && added == null ? t.color('app-ink-3') : relayHue(t, status));
         final name = here?.city ?? (Uri.tryParse(hub)?.host ?? hub);
         final ping = here == null && added == null ? '' : pingWords(status);
-        final label = ping.isEmpty ? name : '$name · $ping';
+        final label = circle != null ? onCircleRelaysWords(circle) : (ping.isEmpty ? name : '$name · $ping');
         // Pressed, a popunder under it (Matt, 2026-12-06: "setup the ping indicator in the titlebar to open a popunder
         // that shows the relay map and the option to turn it off or switch to different relays"); a press anywhere
         // else, or Escape, puts it away.
@@ -197,6 +206,7 @@ class _RelayPillState extends State<RelayPill> {
                         added: _added,
                         net: _net,
                         hubUrl: hub,
+                        onCircle: circle,
                         onPick: (r) {
                           _hide();
                           final c = widget.under() ?? context;
@@ -258,7 +268,7 @@ class _RelayPillState extends State<RelayPill> {
 /// The popunder under the pill: Uplink's relays on the map of the world with their pings and links (lib/ui/relay_web.dart),
 /// each pressed to move to it; those added by hand under it; and a switch that takes the pill off the title strip.
 class RelayCard extends StatelessWidget {
-  const RelayCard({super.key, this.width = 600, required this.relays, this.added, this.net, required this.hubUrl, required this.onPick, this.onPickAdded, this.onTurnOff, this.onSettings});
+  const RelayCard({super.key, this.width = 600, required this.relays, this.added, this.net, required this.hubUrl, required this.onPick, this.onPickAdded, this.onTurnOff, this.onSettings, this.onCircle});
   final double width;
   final OfficialRelays relays;
   final AddedRelays? added;
@@ -272,6 +282,9 @@ class RelayCard extends StatelessWidget {
 
   /// Opens Settings › Routes › Relay server; no row where null.
   final VoidCallback? onSettings;
+
+  /// Where the app is while on a circle's relays: said at the top, with what doesn't work meanwhile.
+  final OnCircleRelays? onCircle;
 
   @override
   Widget build(BuildContext context) {
@@ -290,6 +303,20 @@ class RelayCard extends StatelessWidget {
           boxShadow: [BoxShadow(color: const Color(0x33000000), blurRadius: 24, offset: const Offset(0, 8))],
         ),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (onCircle != null)
+            Padding(
+              key: const ValueKey('relay-card-circle'),
+              padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), t.space(3)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: t.warn)),
+                  SizedBox(width: t.space(2)),
+                  Expanded(child: Text(onCircleRelaysWords(onCircle!), style: pageText(t, t.fontSize('sm'), weight: 'semibold', color: t.color('app-ink')))),
+                ]),
+                SizedBox(height: t.space(1)),
+                Text(circleRelaysLimits(), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-2'), height: 1.35)),
+              ]),
+            ),
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), t.space(2)),
             child: Text('Uplink\'s relays'.t, style: head),

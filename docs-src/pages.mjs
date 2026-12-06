@@ -102,6 +102,8 @@ export const sections = [
       { slug: 'keyboard-shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', summary: 'Jump to a conversation, format what you write, mute a call, and change any shortcut\'s keys.' },
       { slug: 'routes', icon: 'globe', title: 'Routes', summary: 'How messages travel between Uplink apps: the relay, your own relay, Direct, the local network, LoRa radio, texts, and testing them.' },
       // For whoever runs the server (GMFB-25, "Self-hosting the relay, documented"): docs/SELF_HOSTING.md as a page of the site.
+      // The circle relay as people download it (Matt, 2026-12-06: "offer the download for the relay on the main header"): in Uplink, Uplink Relay on a Mac, the server program, and pairing.
+      { slug: 'host-relay', icon: 'hard-drive', title: 'Host a relay for your circles', summary: 'Give your circles drive space and traffic: in Uplink, in Uplink Relay with Uplink closed, or on a server behind a home router. Downloads and pairing.' },
       { slug: 'self-hosting', icon: 'hard-drive', title: 'Run your own relay', summary: 'Run the relay on a server of your own: what you give up, Docker or a single program, TLS, TURN for calls, and its settings.' },
       { slug: 'coming-soon', icon: 'clock', title: 'Coming soon', summary: 'What is built but not out yet.', soon: true },
     ],

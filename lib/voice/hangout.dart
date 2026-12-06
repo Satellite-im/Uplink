@@ -494,6 +494,7 @@ class HangoutRoom extends ChangeNotifier {
     final circle = channel.circle, keys = circleKeys;
     if (circle != null && keys != null) _subs.add(keys.taken.where((s) => s == circle).listen((_) => _keyCame()));
     _subs.add(blendKeys.taken.where((s) => s == channel.seed).listen((_) => _keyCame()));
+    if (channel.blend) _subs.add(blendKeys.replaced.where((s) => s == channel.seed).listen((_) => _keySettled()));
     _subs.add(route.packets.where((p) => p.room == at).listen((p) => _heard(p.from, p.bytes)));
     _subs.add(route.events.where((e) => e.room == at).listen(_event));
     // Reactions as packets of their own (relay/lib/hub.dart toRoomReaction): nothing else is taken from one.
@@ -521,7 +522,24 @@ class HangoutRoom extends ChangeNotifier {
     // What waited from before a restart goes now, where the key is here, and what the relay couldn't take before.
     if (_unsaid.isNotEmpty) _keyCame();
     _sendUnsent();
+    if (channel.blend) _keySettled();
     notifyListeners();
+  }
+
+  /// The most of this device's own messages said again once a blend's key is settled ([_keySettled]), newest first.
+  static const resaidMost = 100;
+
+  /// A blend's key replaced by the one the host's record names (BlendKeys.take's settle): what this device said under
+  /// the one it had reached nobody, and what the others said under the right one never opened here. Its own messages of
+  /// the relay's month go again (taken once each by their id), and what was missed is asked for.
+  void _keySettled() {
+    if (!_in || !blendKeys.settled(channel.seed)) return;
+    final since = DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch;
+    final mine = [for (final m in messages) if (m.from == me && m.at >= since) m];
+    for (final m in mine.length > resaidMost ? mine.sublist(mine.length - resaidMost) : mine) {
+      _say({'t': 'msg', ...m.toJson()}, keep: true);
+    }
+    _askSync();
   }
 
   /// The app moved to another relay (Channels' route followed it): this chat on the new one, in its room there where it
@@ -1541,6 +1559,7 @@ class HangoutRoom extends ChangeNotifier {
       _hi(ask: true);
       _askSync();
       _sendUnsent();
+      if (channel.blend) _keySettled();
     } else if (e.came != null) {
       present[e.came!] = HangoutPerson(e.came!);
       // Who is here and what they call themselves, for the newcomer.

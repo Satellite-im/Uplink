@@ -79,6 +79,23 @@ void main() {
     await ws.close();
   });
 
+  test('two hops: refused unless a second can be had, never made a single one; carried by the second where it can', () async {
+    expect(await refusal('relay.test&hops=2'), 503);
+    expect(await refusal('relay.test&hops=3'), 400);
+    expect(heard, isEmpty);
+    final asked = <String>[];
+    relay.hop!.secondHop = (host, ws) async {
+      asked.add(host);
+      ws.add(utf8.encode('second'));
+      await ws.close();
+      return true;
+    };
+    final ws = await open('relay.test&hops=2');
+    expect(utf8.decode(await ws.first as List<int>), 'second');
+    expect(asked, ['relay.test']);
+    expect(heard, isEmpty, reason: 'nothing went straight to the relay');
+  });
+
   test('only to a relay on the list', () async {
     expect(await refusal('elsewhere.example'), 403);
     expect(await refusal(''), 403);

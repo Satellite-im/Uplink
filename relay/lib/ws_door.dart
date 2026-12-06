@@ -6,6 +6,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'sha1.dart';
+import 'traffic.dart';
 
 /// A WebSocket's doors, with a ceiling on a message's length in front of Dart's own parser (found in the review of
 /// relays that talk, 2026-11-22). Dart's WebSocket holds a whole message in memory before anything can look at its
@@ -273,7 +274,11 @@ class FrameGuard {
 /// broadcast had its list of members changed under it). Its numbers are the relay's settings
 /// ([WireBudget.fromEnvironment]).
 class WireBudget {
-  WireBudget({this.most = 64 << 20, this.eachOut = 8 << 20, this.stallFor = const Duration(seconds: 10), this.inStallFor = const Duration(seconds: 20), this.minStall = const Duration(seconds: 2), DateTime Function()? now}) : _now = now ?? DateTime.now;
+  WireBudget({this.most = 64 << 20, this.eachOut = 8 << 20, this.stallFor = const Duration(seconds: 10), this.inStallFor = const Duration(seconds: 20), this.minStall = const Duration(seconds: 2), DateTime Function()? now, this.traffic}) : _now = now ?? DateTime.now;
+
+  /// A circle relay's bandwidth caps and counts (traffic.dart), for every connection that holds a share of this budget:
+  /// a read waits before the next, a write before it goes. None where null, as on the official relays.
+  final Traffic? traffic;
 
   /// The budget every door uses unless given another: the whole process's (bin/relay.dart makes it from the settings
   /// before anything is opened).
@@ -618,7 +623,8 @@ class GuardedSocket extends Stream<Uint8List> implements Socket {
   GuardedSocket(this._socket, this.guard, {Stream<Uint8List>? incoming, WireBudget? budget}) : _incoming = incoming ?? _socket {
     // Destroyed a moment after the budget ends it: never in the middle of the hub's loop over a room's members, which
     // the destroying would change under it (found in the third review, 2026-11-23).
-    _hold = (budget ?? WireBudget.shared).open(() => scheduleMicrotask(_socket.destroy));
+    _budget = budget ?? WireBudget.shared;
+    _hold = _budget.open(() => scheduleMicrotask(_socket.destroy));
     _socket.done.then((_) => _hold.close(), onError: (_) => _hold.close());
   }
 
@@ -626,6 +632,7 @@ class GuardedSocket extends Stream<Uint8List> implements Socket {
   final FrameGuard guard;
   final Stream<Uint8List> _incoming;
   late final WireHold _hold;
+  late final WireBudget _budget;
 
   /// Its share of the budget.
   WireHold get hold => _hold;
@@ -648,7 +655,11 @@ class GuardedSocket extends Stream<Uint8List> implements Socket {
             if (ended) return;
             final out = guard.pass(data);
             if (out != null && _hold.incoming(guard.holding)) {
-              if (out.isNotEmpty) passed.add(out);
+              if (_budget.traffic == null) {
+                if (out.isNotEmpty) passed.add(out);
+              } else {
+                _throttleIn(data.length, out, passed);
+              }
               return;
             }
             ended = true;
@@ -681,8 +692,41 @@ class GuardedSocket extends Stream<Uint8List> implements Socket {
       _reading?.pause();
     } else if (_readingHeld && waiting < WireBudget.readAgainBelow) {
       _readingHeld = false;
-      _reading?.resume();
+      if (!_throttled) _reading?.resume();
     }
+  }
+
+  /// Over a circle relay's download cap ([WireBudget.traffic]): what came is passed on only once its turn has come,
+  /// in order, and nothing more is read meanwhile.
+  bool _throttled = false;
+  final Queue<Uint8List> _late = Queue();
+  Timer? _lateTimer;
+  DateTime _due = DateTime.fromMillisecondsSinceEpoch(0);
+  void _throttleIn(int n, Uint8List out, StreamController<Uint8List> passed) {
+    final wait = _budget.traffic!.inWait(n);
+    if (wait == Duration.zero && !_throttled) {
+      if (out.isNotEmpty) passed.add(out);
+      return;
+    }
+    _late.add(out);
+    if (!_throttled) {
+      _throttled = true;
+      _reading?.pause();
+    }
+    // A read already on its way when reading paused waits behind the rest: the bucket's debt says how long.
+    final due = DateTime.now().add(wait);
+    if (!due.isAfter(_due) && _lateTimer != null) return;
+    _due = due;
+    _lateTimer?.cancel();
+    _lateTimer = Timer(wait, () {
+      _lateTimer = null;
+      _throttled = false;
+      while (_late.isNotEmpty) {
+        final b = _late.removeFirst();
+        if (b.isNotEmpty && !passed.isClosed) passed.add(b);
+      }
+      if (!_readingHeld) _reading?.resume();
+    });
   }
 
   /// What the WebSocket writes (Dart's WebSocket gives its socket one stream of frames, pongs among them). It is read
@@ -710,7 +754,14 @@ class GuardedSocket extends Stream<Uint8List> implements Socket {
         if (!waiting.isClosed) waiting.close();
       },
     );
-    return _socket.addStream(waiting.stream.map((chunk) {
+    final traffic = _budget.traffic;
+    // Over a circle relay's upload cap, each chunk waits its turn, still counted as waiting until the socket takes it.
+    final paced = traffic == null ? waiting.stream : waiting.stream.asyncMap((chunk) async {
+      final wait = traffic.outWait(chunk.length);
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      return chunk;
+    });
+    return _socket.addStream(paced.map((chunk) {
       _hold.sent(chunk.length);
       _readOrNot();
       return chunk;

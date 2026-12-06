@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'moves.dart';
 import 'sha256.dart';
 import 'texts.dart';
 
@@ -149,6 +150,10 @@ class Handles {
   /// out bug bounties properly"): a ticket filed under a name since given up still finds its person.
   final Map<String, List<String>> _was = {};
   static const wasKept = 10;
+
+  /// Retired identities (moves.dart): a username whose holder moved and is contested is frozen, `whois` says so, and a
+  /// claimant gives it up with `release`. Set by bin/relay.dart and the hub's tests; null, nobody has moved.
+  Moves? moves;
 
   /// The Uplink account an install's identity belongs to (relay/lib/accounts.dart, Accounts.accountOf), for the admin page:
   /// the same person across a reinstall or another device, where they signed back in to it. Set by bin/relay.dart.
@@ -984,6 +989,13 @@ class Handles {
           tell({'dir': 'claim', 'name': tidyName(name), 'ok': true, 'k': k});
           _welcome(id);
         case 'release':
+          // A claimant of a contested move giving up its claim to the old id's username (docs/COMPROMISE_RECOVERY.md in
+          // the app, section 3): the other claimant has it from now on, or nobody where there is none (moves.dart).
+          final m = moves;
+          if (m != null && m.claims(id)) {
+            final gave = m.release(id);
+            return tell({'dir': 'released', 'claims': [for (final e in gave) e.o]});
+          }
           // Gives up this install's username: anyone may claim it from now on.
           final k = _nameOf.remove(id);
           if (k != null) {
@@ -1003,7 +1015,14 @@ class Handles {
           // Looked up in words: the admin page can name its holder from now on, an install on an older app that never
           // says its own name too.
           learnName(name);
-          tell({'dir': 'whois', 'name': tidyName(name), 'id': found['id'], 'key': found['key']});
+          // Its holder moved and two claim it (or a device on the account said "This wasn't me"): frozen, and said so
+          // with every claim, until one gives it up.
+          final holder = found['id']!;
+          final frozen = moves?.frozen(holder);
+          if (frozen != null) return tell(contestedWhois(tidyName(name), frozen));
+          // Its holder came by it in a move: the move goes with it, so whoever had the old id learns of it.
+          final came = moves?.cameBy(holder);
+          tell({'dir': 'whois', 'name': tidyName(name), 'id': holder, 'key': found['key'], 'move': ?came?.claims.single.json});
         case 'badges':
           // Which of these verified a phone number by a texted code: the verified-number badge beside people in spaces
           // and circles (Matt, 2026-11-19: "add the verfied by number badge as a default feature"). Only yes or no, never
@@ -1333,8 +1352,155 @@ class Handles {
     if (!goodName(name)) return null;
     final found = _names[nameKey(name)];
     final id = found?['id'], key = found?['key'];
+    if (id != null && moves?.frozen(id) != null) return null;
     return id == null || key == null ? null : (id: id, key: key);
   }
+
+  /// `whois` for [name], frozen by the contested move [e]: `contested`, the old id, each claim's new id and key (`claims`,
+  /// the first first), the statements themselves (`moves`), and `wasnt` where a device on the account said "This wasn't
+  /// me". No `id` or `key`: an app from before stage 2 finds nobody, and writes to neither claimant.
+  static Map<String, Object?> contestedWhois(String name, MoveEntry e) => {
+        'dir': 'whois',
+        'name': name,
+        'contested': true,
+        'old': e.o,
+        'claims': [for (final s in e.claims) {'id': s.n, 'key': s.newKey}],
+        'moves': [for (final s in e.claims) s.json],
+        if (e.wasnt != null) 'wasnt': true,
+      };
+
+  // --- moving to new keys (moves.dart; the app's docs/COMPROMISE_RECOVERY.md, section 4) -----------------------------
+
+  /// Moves who [from] is here to [to], whose public key is [toKey] (base64): its username, keeping the day it was first
+  /// claimed and the names it held before, its linked handles and verified number, its listing, its watch list and
+  /// what waited for it. Done as a move is taken, and again as a contest freezes the username (back to the old id) or
+  /// is given up (to the claimant left). A username [to] held already is given up for it (kept with its names before):
+  /// the person's name is the one they had.
+  void moveIdentity(String from, String to, String toKey) {
+    if (from == to) return;
+    final k = _nameOf.remove(from);
+    if (k != null) {
+      final theirs = _nameOf[to];
+      if (theirs != null && theirs != k) {
+        _remember(to, theirs);
+        _names.remove(theirs);
+        _shown.remove(theirs);
+      }
+      final held = _names[k];
+      _names[k] = {'id': to, 'key': toKey, 'at': held?['at'] ?? _now().toUtc().toIso8601String().substring(0, 10)};
+      _nameOf[to] = k;
+    }
+    final was = _was.remove(from);
+    if (was != null) {
+      final list = _was[to] ??= [];
+      final merged = [...was.where((n) => !list.contains(n)), ...list];
+      _was[to] = merged.length > wasKept ? merged.sublist(merged.length - wasKept) : merged;
+    }
+    final links = _links.remove(from);
+    if (links != null) {
+      final mine = _links[to] ??= {};
+      for (final e in links.entries) {
+        mine.putIfAbsent(e.key, () => e.value);
+      }
+      for (final e in mine.entries) {
+        final a = e.value['a'];
+        if (a != null && _account[a] == from) _account[a] = to;
+      }
+    }
+    if (_listed.remove(from)) _listed.add(to);
+    final watch = _watch.remove(from);
+    if (watch != null) {
+      final mine = _watch[to] ??= {};
+      for (final w in watch) {
+        if (mine.length >= maxWatch) break;
+        mine.add(w);
+        _watchers[w]?.remove(from);
+        (_watchers[w] ??= {}).add(to);
+      }
+    }
+    final pending = _pending.remove(from);
+    if (pending != null) (_pending[to] ??= []).addAll(pending.where((p) => !(_pending[to]?.contains(p) ?? false)));
+    final done = _done.remove(from);
+    if (done != null) (_done[to] ??= []).addAll(done);
+    // Its welcome came with the old id: not again for the new one.
+    if (_welcomed.contains(from)) _welcomed.add(to);
+    _changed();
+    _say('${from.substring(0, 6)} moved to ${to.substring(0, 6)}');
+  }
+
+  /// The username [old] holds, given up: a contested move whose claimants all gave it up, so it is no one's.
+  void releaseFrozen(String old) {
+    final k = _nameOf.remove(old);
+    if (k == null) return;
+    _remember(old, k);
+    _names.remove(k);
+    _shown.remove(k);
+    _changed();
+  }
+
+  /// Moves what [from] has here that is counted per hub id to [to]: souls, special badges and the one shown, cosmetic
+  /// packs given, what was bought, gifts not yet shown. Done once a move's window has closed with no contest
+  /// (moves.dart, settle). The sealed blobs (`keep`, `curl-keep`) are the app's to seal again under the new key, and
+  /// are left where they are.
+  void moveKept(String from, String to) {
+    if (from == to) return;
+    final souls = _souls.remove(from) ?? 0;
+    if (souls != 0) {
+      _souls[to] = soulsOf(to) + souls;
+      _grant(to, {'souls': souls, 'why': 'Moved from ${from.substring(0, 8)}', 'by': 'move'});
+    }
+    final special = _special.remove(from);
+    if (special != null) {
+      final mine = _special[to] ??= [];
+      for (final b in special) {
+        if (!mine.contains(b)) mine.add(b);
+      }
+    }
+    final shown = _showcase.remove(from);
+    if (shown != null) _showcase.putIfAbsent(to, () => shown);
+    final packs = _packs.remove(from);
+    if (packs != null) {
+      final mine = _packs[to] ??= [];
+      for (final p in packs) {
+        if (!mine.contains(p)) mine.add(p);
+      }
+    }
+    final owned = _owned.remove(from);
+    if (owned != null) {
+      final mine = _owned[to] ??= [];
+      for (final i in owned) {
+        if (!mine.contains(i)) mine.add(i);
+      }
+    }
+    final unseen = _unseen.remove(from);
+    if (unseen != null) {
+      final mine = _unseen[to] ??= [];
+      mine.addAll(unseen);
+      while (mine.length > unseenKept) {
+        mine.removeAt(0);
+      }
+    }
+    if (_welcomed.contains(from)) _welcomed.add(to);
+    _changed();
+    _here[to]?.call(_soulsMessage(to));
+    _say('${from.substring(0, 6)}\'s souls and things moved to ${to.substring(0, 6)}');
+  }
+
+  /// The username [id] holds and the day it was first claimed, the names it held before, its linked networks, whether
+  /// it verified a number, its souls and what it bought: for a test of a move.
+  Map<String, Object?> standingOf(String id) => {
+        'name': ?usernameOf(id),
+        'k': ?_nameOf[id],
+        'at': ?(_nameOf[id] == null ? null : _names[_nameOf[id]]?['at']),
+        'key': ?(_nameOf[id] == null ? null : _names[_nameOf[id]]?['key']),
+        'was': ?_was[id],
+        'links': [...?_links[id]?.keys],
+        'phone': phoneKeyOf(id) != null,
+        'listed': _listed.contains(id),
+        'souls': soulsOf(id),
+        'special': specialOf(id),
+        'owned': ownedOf(id),
+      };
 
   /// Whether [id] holds a username here: someone who has signed in here (federation.dart keeps packets from other
   /// relays only for such names).

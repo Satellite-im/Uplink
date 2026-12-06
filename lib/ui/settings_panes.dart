@@ -57,6 +57,7 @@ import 'ip_mask.dart';
 import 'me.dart';
 import 'post_quantum.dart';
 import 'security_page.dart';
+import 'host_relay.dart' show hostRelayPage, hostRelaySummary;
 import 'network.dart';
 import 'settings.dart';
 import 'settings_shortcuts.dart';
@@ -66,7 +67,6 @@ import 'nav_style.dart';
 import '../summaries.dart';
 import '../keep_running.dart';
 import '../net/net.dart' show Net;
-import '../relay_host/words.dart' show hostLabel;
 import '../net/tunnel/tunnel.dart' show Tunnel, TunnelWay;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
@@ -150,6 +150,9 @@ List<SettingsSection> _ownSections() {
     // Routes: a short page of switches, each route's row opening its own page (Matt, 2026-12-05: "clean up the routes
     // settings page with better iconography and make it cleaner like the security tab"; lib/ui/network.dart).
     settingsFolded(id: 'network', label: 'Routes', icon: _icon(Lucide.network), hue: 'blue', group: 'app', parts: [part('routes-switches', 'network')]),
+    // Host Relay: a circle relay on this device, its wizard and its dashboard (docs/CIRCLE_RELAYS.md, section 1), in
+    // place of Routes › Host a relay on this device.
+    own('host-relay'),
     settingsFolded(id: 'about-app', label: 'About', icon: _icon(Lucide.info), hue: 'graphite', group: 'app', parts: [part('about', 'about-app'), part('updates', 'about-app')]),
     own('developer'),
     own('api'),
@@ -506,7 +509,10 @@ List<SettingsSection> _sectionsEach() => [
   SettingsSection(id: 'routes-lan', label: 'Local network', icon: _icon(Lucide.wifi), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board?.carrier('lan') != null, page: routesLanPage),
   SettingsSection(id: 'routes-sms', label: 'SMS', icon: _icon(Lucide.messageSquare), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board?.carrier('sms') != null, page: routesSmsPage),
   SettingsSection(id: 'routes-lora', label: 'LoRa', icon: _icon(Lucide.waves), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board != null, page: routesLoraPage),
-  SettingsSection(id: 'routes-host', label: hostLabel, icon: _icon(Lucide.hardDrive), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board != null && Net.instance.relayHost != null, page: routesHostPage),
+  // Settings › Host Relay (lib/ui/host_relay.dart; docs/CIRCLE_RELAYS.md, section 1; Matt, 2026-12-06: "a new section in
+  // the settings called "Host Relay""): the Mac, Windows, Linux and Android, where the app makes a relay host; never an
+  // iPhone or a browser.
+  SettingsSection(id: 'host-relay', label: 'Host Relay', icon: _icon(Lucide.hardDrive), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board != null && Net.instance.relayHost != null, summary: (m) => hostRelaySummary(Net.instance.relayHost), page: hostRelayPage),
   SettingsSection(id: 'routes-check', label: 'Checking the relay', icon: _icon(Lucide.shieldCheck), hue: 'blue', group: 'app', when: (m) => _routesHere(m) && Net.instance.board != null, page: routesCheckPage),
   SettingsSection(id: 'routes-people', label: 'People you can reach', icon: _icon(Lucide.users), hue: 'blue', group: 'app', when: _routesHere, page: routesPeoplePage),
   SettingsSection(id: 'routes-lately', label: 'Lately', icon: _icon(Lucide.history), hue: 'blue', group: 'app', when: _routesHere, page: routesLatelyPage),
@@ -588,7 +594,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.27';
+const appVersion = '0.13.28';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 

@@ -68,6 +68,9 @@ class Tunnel extends ChangeNotifier {
   /// addresses as their hellos said them (a JSON object, host to onion).
   static const wayName = 'net_tunnel', hopName = 'net_hop', onionsName = 'net_onions';
 
+  /// Two hops, where the way is a hop (`net_hops`, `2` or nothing): see [HopBridge.twoHops].
+  static const hopsName = 'net_hops';
+
   /// The host of the relay in use: what a hop always carries. The relay chosen (`net_hub`, as lib/net/net.dart reads
   /// it), or Uplink's; a test gives its own.
   static String Function()? relayHostForTest;
@@ -92,6 +95,7 @@ class Tunnel extends ChangeNotifier {
 
   TunnelWay _way = TunnelWay.off;
   String _hop = '';
+  bool _twoHops = false;
   int? _port;
   HopBridge? _bridge;
   TorCore? _tor;
@@ -115,6 +119,19 @@ class Tunnel extends ChangeNotifier {
   /// The hop's address, as chosen.
   String get hop => _hop;
 
+  /// Whether a hop goes on through a second relay, one shared with everyone on Uplink ([HopBridge.twoHops]).
+  bool get twoHops => _twoHops;
+
+  /// Chooses two hops or one: kept, and the next connection through the hop goes so.
+  void setTwoHops(bool on) {
+    if (on == _twoHops) return;
+    _twoHops = on;
+    _bridge?.twoHops = on;
+    _app?.keep(hopsName, on ? '2' : '');
+    notifyListeners();
+    unawaited(onChanged?.call());
+  }
+
   /// Whether this build has Tor in it.
   bool get torOffered => (torStarter != null) || TorCore.open() != null;
 
@@ -135,6 +152,7 @@ class Tunnel extends ChangeNotifier {
     _app = app;
     if (install && !kIsWeb) HttpOverrides.global = TunnelHttpOverrides();
     _hop = app.choice(hopName, '');
+    _twoHops = app.choice(hopsName, '') == '2';
     _onions
       ..clear()
       ..addAll(_readOnions(app.choice(onionsName, '')));
@@ -184,7 +202,9 @@ class Tunnel extends ChangeNotifier {
         final at = hopAddress(_hop);
         if (at == null) throw StateError('no hop chosen');
         final bridge = _bridge = await HopBridge.open(at, dial: directDial, plain: _plainHop(at));
-        bridge.onProblem = notifyListeners;
+        bridge
+          ..onProblem = notifyListeners
+          ..twoHops = _twoHops;
         _port = bridge.port;
         // Where else it goes, asked again each start; the relay in use is carried whatever it answers.
         unawaited(_askHop(at).then((to) {

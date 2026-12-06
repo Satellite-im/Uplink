@@ -35,9 +35,11 @@ import 'relay_host_section.dart';
 import 'relay_pill.dart' show officialRelayWords, relayPillKey, relayPillShown;
 import 'relay_web.dart';
 import '../net/auto_relay.dart';
+import '../net/circle_fallback.dart';
+import 'circle_fallback_ui.dart';
 import '../net/official_relays.dart';
 import '../platform_info.dart';
-import '../relay_host/words.dart' show hostLabel, hostStateWords, joinHostedWords;
+import '../relay_host/words.dart' show joinHostedWords;
 import 'settings.dart';
 import 'settings_panes.dart' show settingsSections;
 import 'shell.dart';
@@ -539,7 +541,7 @@ PaneSection relayCheckSection(BuildContext context, {required Ledger? ledger, re
 
 /// The pages Settings › Routes' rows open, each a section of its own inside Routes (settings_panes.dart): unlisted,
 /// opened by its id, and searched.
-const routesPageIds = ['routes-relay', 'routes-direct', 'routes-lan', 'routes-sms', 'routes-lora', 'routes-host', 'routes-check', 'routes-people', 'routes-lately'];
+const routesPageIds = ['routes-relay', 'routes-direct', 'routes-lan', 'routes-sms', 'routes-lora', 'routes-check', 'routes-people', 'routes-lately'];
 
 /// The page a route's row opens, by the route's id; null for a route with no page of its own.
 String? routePageOf(String id) => switch (id) {
@@ -618,7 +620,6 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
   void open(String id) => _openRoutesPage(context, m, id);
   // What this build has no route for, under the list of routes.
   final routesNote = routesFooter(directOffered: net.directOffered, lanOffered: net.lan != null, lanMissing: lanGroundMissing());
-  final host = board == null ? null : net.relayHost;
   final people = net.people;
   final lately = net.recent.isNotEmpty || (board?.used.isNotEmpty ?? false);
 
@@ -645,15 +646,6 @@ List<Widget> networkPane(BuildContext context, SettingsModel m) {
     PaneSection(children: [
       if (board != null)
         SettingRow(key: const ValueKey('routes-check'), icon: icon(Lucide.shieldCheck), label: 'Checking the relay', hint: Text(_checkLine(net)), onPress: () => open('routes-check')),
-      if (host != null)
-        SettingRow(
-          key: const ValueKey('routes-host'),
-          icon: icon(Lucide.hardDrive),
-          label: hostLabel,
-          hint: Text(host.on ? hostStateWords(host) : 'Off'.t),
-          control: GlacierSwitch(checked: host.on, onCheckedChange: (v) => v ? askToHost(context, host) : askToStopHosting(context, host), ariaLabel: hostLabel),
-          onPress: () => open('routes-host'),
-        ),
       SettingRow(
         key: const ValueKey('routes-people'),
         icon: icon(Lucide.users),
@@ -723,6 +715,8 @@ List<Widget> routesRelayPage(BuildContext context, SettingsModel m) {
   final net = Net.instance;
   return [
     ..._routeHead(net, 'hub'),
+    // On a circle's relays while none of Uplink's answers (lib/net/circle_fallback.dart): which, and what doesn't work.
+    const CircleRelaysSection(),
     // Uplink's relays as a web: how this device reaches them, and how they reach each other (lib/ui/relay_web.dart).
     if (!PlatformInfo.isWeb)
       PaneSection(
@@ -871,7 +865,6 @@ List<Widget> routesLoraPage(BuildContext context, SettingsModel m) {
 }
 
 /// Settings › Routes › Host a relay on this device (lib/relay_host).
-List<Widget> routesHostPage(BuildContext context, SettingsModel m) => Net.instance.board == null ? const [] : relayHostSections(context, Net.instance);
 
 /// Settings › Routes › Checking the relay: what comparing over direct links found, and the name watch, which needs no
 /// direct route.
@@ -1372,5 +1365,34 @@ class _LoraBoardBoxState extends State<LoraBoardBox> {
       SizedBox(height: t.space(2)),
       SettingRow(key: const ValueKey('lora-board-use'), icon: const AppIcon(Lucide.check, size: 18), label: 'Use this board', onPress: _use),
     ]);
+  }
+}
+
+/// Settings › Routes › Relay server while on a circle's relays (docs/CIRCLE_RELAYS.md, section 6): "On Book club's
+/// relays", and plainly what doesn't work until Uplink's relays answer again. Nothing while on Uplink's.
+class CircleRelaysSection extends StatelessWidget {
+  const CircleRelaysSection({super.key, this.fallback});
+
+  /// The app's own where null.
+  final CircleFallback? fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = fallback ?? CircleFallback.instance;
+    return ListenableBuilder(
+      listenable: f,
+      builder: (context, _) {
+        final on = f.on;
+        if (on == null) return const SizedBox.shrink();
+        return PaneSection(children: [
+          SettingRow(
+            key: const ValueKey('relay-circle-fallback'),
+            icon: AppIcon(Lucide.users, size: 18, color: context.tokens.warn),
+            label: onCircleRelaysWords(on),
+            hint: Text(circleRelaysLimits()),
+          ),
+        ]);
+      },
+    );
   }
 }

@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.27+255
+version: 0.13.28+256
 
 environment:
   sdk: ^3.11.0
@@ -24,6 +24,9 @@ dependencies:
   crypto: ^3.0.6
   image: ^4.13.1
   qr: ^4.0.1
+  # @immutable without Flutter, for what Uplink Relay's headless half shares with the app (lib/relay_host/relay_stats.dart,
+  # lib/relay_host/manage.dart): already in every build, by way of Flutter.
+  meta: ^1.15.0
   # Voice and video channels and group calls (lib/voice; Matt, 2026-11-14: "jump in audio chats like discord has
   # always open voice channels"): WebRTC, the sound and picture going between the phones directly.
   flutter_webrtc: 1.6.3

@@ -1,0 +1,25 @@
+name: uplink_relay_headless
+description: "Uplink Relay with no window: the circle relay as a service on a server with no screen (docs/CIRCLE_RELAYS.md, section 9)."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.0
+
+# Pure Dart, no Flutter imported: `dart build cli` makes one program of bin/uplink_relay.dart. The app is named for its
+# Flutter-free files (lib/relay_host/handover.dart, manage.dart, relay_stats.dart, lib/net/crypto.dart); the tray and
+# window plugins Uplink Relay's window uses are not here, so no native library of theirs is built for a server.
+dependencies:
+  ghost_messaging:
+    path: ../../..
+  ghost_relay:
+    path: ../../../relay
+  # The pairing code as a QR code in the terminal.
+  qr: ^4.0.1
+
+dependency_overrides:
+  glacier:
+    path: ../../../packages/glacier
+
+dev_dependencies:
+  test: any

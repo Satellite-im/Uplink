@@ -186,6 +186,43 @@ not on its account's list (n packets since …)`, and kept in memory, the 1,000 
 is refused for it, and nothing else is written: a later stage may warn the account's devices or refuse. A name with no
 account here, or whose account lists no hub names (all signed in from builds from before them), is not judged.
 
+**Identities that moved to new keys** (stage 2 of the app's `docs/COMPROMISE_RECOVERY.md`; `lib/move.dart`,
+`lib/moves.dart`). Someone who thinks a device was copied starts over with a new identity, and the old one signs that it
+moved (a move statement, the new key countersigning; held to `test/vectors/move_v1.json`, which the app writes). The
+relay keeps the first valid move for each old id in `moves.json`, for good, and from then on:
+
+- the app hands it in first, signed in as the new id: `{"dir": "move", "move": <statement>}`, answered `{"dir": "move",
+  "ok": true, "o", "n", "listed", "contested", "again"?}` or `{"dir": "move", "ok": false, "err": "bad" | "not yours" |
+  "late" | "taken"}`. Listed: its `d` is on the old account's device list and, where that entry names its hub name, the
+  connection's hello device is it. Like every `dir` message it goes to the rooms' relay where there is one;
+- the old id's hello is refused, `{"ok": false, "err": "moved", "move": <statement>}`, closed 4410, and every connection
+  it has is closed (4410) as the move is taken, on this relay and on the rooms' relay for those held for another;
+- a packet to it is answered `{"nak": n, "err": "moved"}`, and its sender told once a connection `{"moved": <old id>,
+  "move": <statement>}`; nothing is kept for it, and what was held for it is dropped;
+- its username (the day claimed and the names before kept), linked handles, verified number, listing and watch list go
+  to the new id at once; souls, badges, packs and what was bought (and, on satellite.im, the relays its keeper claimed
+  for rewards) once 24 hours have passed with no contest;
+- within those 24 hours a move to another new id contests it (a listed one ranks ahead of an unlisted one), and so does
+  `{"dir": "acct-wasnt", body, sig}` (body `{op: "wasnt", a, by, at, d}`, signed by the old account key, `d` another
+  device on its list, from a connection whose hello device is that device's listed hub name), answered `{"dir":
+  "acct-wasnt", "a", "ok": true, "o", "again"?}`. Contested, the username is frozen: `whois` answers `{"dir": "whois",
+  "name", "contested": true, "old", "claims": [{"id", "key"}], "moves": [<statements>], "wasnt"?}` with no `id` or
+  `key`, and nobody can claim it until a claimant says `{"dir": "release"}` (answered `{"dir": "released", "claims":
+  [<old ids>]}`). After 24 hours another move is refused here (`late`);
+- `whois` for a username that came with a move carries it (`"move"`);
+- `{"dir": "acct-move", body, sig, sig2}` (body `{op: "move", a: old address, to: new address, by, at, move}`, `sig` the
+  old account key's and `sig2` the new one's, both EIP-191 over the body) leaves the old account a tombstone `{a, to,
+  day, move}`: both blobs and the device list go. `acct-seed`, `acct-get`, `acct-text`, `acct-devices` and `acct-put`
+  for it are answered `{"dir": "err", "about", "err": "This account moved to new keys on <day>. Sign in with your new
+  recovery words or your new password.", "moved": <tombstone>}`, `acct-hello` and `acct-leave` carry `"moved"`, and
+  `acct-find` by its username `{"dir": "acct-find", "name", "moved": <tombstone>}`; where the username's account is the
+  new one, `acct-find` adds `"was": {day, kdf}` (the old password's settings), and an `acct-get` whose proof is the old
+  password's is answered moved;
+- other relays are told: `{"fed": "move", "entry": …}` to every linked relay as it changes and, as a relay links, those
+  of the last month; a home record may carry `"m"` (not in its signed bytes; it checks itself); a packet passed on for
+  the old id is refused `retired` after the move is said. A relay kept linked (`GHOST_FED_KEEP`) is believed in all of
+  it, the rooms' relay's order of two claims taken over its own; any other only in the statements themselves.
+
 ## Other relays
 
 Relays that pass sealed packets to each other, so two people whose apps use different relays can be friends and talk
@@ -442,6 +479,12 @@ the relay; `deploy-relay.mjs --env` replaces the whole file, so give it everythi
 used. No frame is written or held; no address is logged. It can see that two addresses share a channel, when, and
 how much they send. A pairing's channel is removed by unpairing or after ninety days unused; a pairing-time channel
 lives ten minutes and is never written.
+
+**Identities that moved** (`moves.json`): for each old id its move statement and any that contests it, whether it was
+listed, when it was taken, "This wasn't me" with the device id it came from, who gave up a claim, and whether the
+souls and the rest have moved. Kept for good, a few hundred bytes each; nothing else about anyone. An account that
+moved keeps a tombstone in `accounts.json` (its address and the new one, the day, the move, its password's proof and
+settings, and its devices' numbers until the 24 hours are out), never its blobs.
 
 **The hub's packets for people who are away**, and what a room keeps for whoever joins later (a space's words,
 deletions, roster and reactions), are held in memory, and a restart loses them, unless the relay's keeper sets

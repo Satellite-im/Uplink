@@ -623,11 +623,42 @@ class BlendKeys {
   /// The key of [epoch] for [seed], where held.
   Uint8List? keyOf(String seed, int epoch) => _keys[seed]?[epoch];
 
-  /// Takes [key] as [seed]'s for [epoch]; true where it was new. A key for an epoch already held is never replaced.
-  bool take(String seed, int epoch, List<int> key) {
+  /// The blends whose key for an epoch was replaced by the one the host's record names ([take] with `settle`), until
+  /// their chat has said again what this device said under the one it had ([settled]). Kept with the keys, so a
+  /// restart before the chat opens loses nothing.
+  final Set<String> _settled = {};
+
+  /// Whether [seed]'s key was replaced since its chat last said again what this device said under the old one; asking
+  /// clears it (HangoutRoom does, once in its room).
+  bool settled(String seed) {
+    if (!_settled.remove(seed)) return false;
+    onChange?.call();
+    return true;
+  }
+
+  /// Told of each blend whose key was replaced ([take] with `settle`).
+  final _replaced = StreamController<String>.broadcast();
+  Stream<String> get replaced => _replaced.stream;
+
+  /// Takes [key] as [seed]'s for [epoch]; true where it was new. A key for an epoch already held is replaced only where
+  /// [settle] says the key comes from the host's own record (its circle's manifest, or a list the host signed): two of
+  /// the host's devices making a new key at once each held their own under the same epoch, the circle's record kept one
+  /// of them, and the other device sealed under the one it had for good, heard by nobody (Matt, 2026-12-06: "messages
+  /// that it's sending to Alpha Testers gneeral still are not making it there on my desktop": his Fold's epoch 3 was
+  /// not his Mac's).
+  bool take(String seed, int epoch, List<int> key, {bool settle = false}) {
     if (epoch < 1 || key.length != 32) return false;
     final held = _keys.putIfAbsent(seed, () => {});
-    if (held.containsKey(epoch)) return false;
+    final had = held[epoch];
+    if (had != null) {
+      if (!settle || _same(had, key)) return false;
+      held[epoch] = Uint8List.fromList(key);
+      _settled.add(seed);
+      onChange?.call();
+      _replaced.add(seed);
+      _taken.add(seed);
+      return true;
+    }
     final wasNewest = newest(seed);
     held[epoch] = Uint8List.fromList(key);
     // Older ones beyond a few are let go: what was said under them was said again under the newest.
@@ -640,9 +671,19 @@ class BlendKeys {
     return true;
   }
 
+  static bool _same(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var d = 0;
+    for (var i = 0; i < a.length; i++) {
+      d |= a[i] ^ b[i];
+    }
+    return d == 0;
+  }
+
   /// Forgets [seed]'s keys (the space left, or no longer a blend).
   void forget(String seed) {
-    if (_keys.remove(seed) != null) onChange?.call();
+    final had = _keys.remove(seed) != null;
+    if (_settled.remove(seed) || had) onChange?.call();
     _newestAt.remove(seed);
   }
 
@@ -692,11 +733,15 @@ class BlendKeys {
   Map<String, Object> toJson() => {
         for (final e in _keys.entries)
           if (e.value.isNotEmpty) e.key: {for (final k in e.value.entries) '${k.key}': NetCrypto.hex(k.value)},
+        // Not a seed, so a build from before passes over it.
+        if (_settled.isNotEmpty) 'settled': [..._settled],
       };
 
   /// Takes back what [toJson] wrote; what can't be read is passed over. Nothing is told.
   void load(Object? j) {
     if (j is! Map) return;
+    final settled = j['settled'];
+    if (settled is List) _settled.addAll(settled.whereType<String>().where((x) => _isHex(x, 64)));
     for (final e in j.entries) {
       if (e.value is! Map || !_isHex(e.key, 64)) continue;
       final held = _keys.putIfAbsent('${e.key}', () => {});
@@ -711,5 +756,6 @@ class BlendKeys {
   void clear() {
     _keys.clear();
     _newestAt.clear();
+    _settled.clear();
   }
 }

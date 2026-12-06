@@ -17,12 +17,14 @@ import 'package:ghost_messaging/relay_host/relay_host_web.dart' as web;
 import 'package:ghost_messaging/relay_host/words.dart';
 import 'package:ghost_messaging/ui/account_screens.dart' show askSignOut;
 import 'package:ghost_messaging/ui/network.dart';
+import 'package:ghost_messaging/ui/relay_host_section.dart' show relayHostSections;
 import 'package:ghost_messaging/ui/settings.dart' show SettingsModel;
 import 'package:glacier/glacier.dart';
 
 import 'support/host_support.dart';
 
-/// Settings › Routes › Host a relay on this device (lib/ui/relay_host_section.dart; lib/relay_host): off unless switched
+/// The relay on this device's own sections (lib/ui/relay_host_section.dart; lib/relay_host; Settings › Host Relay draws
+/// them under its dashboard): off unless switched
 /// on, and said before it is (what the host sees, how long it runs, what the network sees and the firewall's question,
 /// and that satellite.im won't take its link yet); while it runs, how it stands, this app on it, its addresses, its pass
 /// phrase; and on the other side, the relay picker asking for a hosted relay's pass phrase and saying who sees what.
@@ -66,7 +68,7 @@ void main() {
         pageRouteBuilder: <T>(RouteSettings s, WidgetBuilder b) => PageRouteBuilder<T>(settings: s, pageBuilder: (c, _, _) => b(c)),
         builder: (context, child) => GlacierTheme(sheet: sheet, attrs: ghostAttrs(state, 'mobile'), child: InkOverrides(child: GlacierToastProvider(child: child!))),
         // Every row built, as a column that scrolls: what a test taps is brought into view first ([tap]).
-        home: ListenableBuilder(listenable: Net.instance, builder: (context, _) => SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...routesHostPage(context, model), ...routesRelayPage(context, model)]))),
+        home: ListenableBuilder(listenable: Net.instance, builder: (context, _) => SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...relayHostSections(context, Net.instance), ...routesRelayPage(context, model)]))),
       ),
     ));
     await tester.pump(const Duration(milliseconds: 50));

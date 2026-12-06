@@ -5,6 +5,7 @@ import '../circles/pending_link.dart';
 import '../desktop/links.dart' show DeskLinks;
 import '../desktop/platform.dart' show MacPlatform;
 import 'add_me.dart' show askToAdd;
+import 'circle_fallback_ui.dart' show askCircleRelayDirect;
 import '../circles/invite_word.dart';
 import '../invites/invite_relay.dart' show InviteRelayError;
 import 'whats_new.dart' show showWhatsNewIfUpdated;
@@ -42,6 +43,7 @@ import '../art/loading_logo.dart';
 import '../art/lucide.g.dart';
 import '../kit/settings_type.dart';
 import '../friends/buddies.dart';
+import '../net/circle_fallback.dart';
 import '../net/name_watch.dart';
 import 'name_watch_words.dart';
 import '../sms.dart';
@@ -608,6 +610,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   void initState() {
     super.initState();
     live = this;
+    // Asked here, over the app's pages, before a circle's only relay up is reached straight from this device
+    // (lib/net/circle_fallback.dart).
+    CircleFallback.instance.confirm = (host) async => mounted && await askCircleRelayDirect(context, host);
     // Told once this frame is drawn: the title strip, which listens, is being built with it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) NavHistory.live.value = history;

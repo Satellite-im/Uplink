@@ -1,0 +1,71 @@
+<p>A relay of yours gives the circles you're in some of your drive and your connection. It keeps a month of their chats so members who were away catch up, carries their messages, DMs and files (and carries on when Uplink's relays are down), adds room to their Files spaces, and passes connections on so no member sees another's address. Everything it carries is sealed on the sender's device: you see how much each circle uses, never what anyone says.</p>
+
+<p>There are three ways to run it. They are the same relay with the same key, so you can move it from one to another and your circles don't notice.</p>
+
+<div class="cards">
+  <a href="#in-uplink"><svg class="i"><use href="/docs/icons.svg#laptop"/></svg><b>In Uplink</b><small>Settings › Host Relay. It runs while Uplink is open.</small></a>
+  <a href="#uplink-relay"><svg class="i"><use href="/docs/icons.svg#hard-drive"/></svg><b>Uplink Relay, on a Mac</b><small>In the menu bar, running with Uplink closed.</small></a>
+  <a href="#server"><svg class="i"><use href="/docs/icons.svg#globe"/></svg><b>On a server</b><small>Linux or a Mac with no screen, behind a home router too.</small></a>
+</div>
+
+<h2 id="download">Download</h2>
+<table>
+  <tr><th>For</th><th>Download</th></tr>
+  <tr><td>A Mac, in the menu bar (Apple silicon, macOS 12 or later)</td><td><a href="/uplink-relay-mac.dmg">uplink-relay-mac.dmg</a></td></tr>
+  <tr><td>A Linux server, x64</td><td><a href="/uplink-relay-server-linux-x64.tar.gz">uplink-relay-server-linux-x64.tar.gz</a></td></tr>
+  <tr><td>A Linux server, arm64 (a Raspberry Pi 4 or 5, most NAS boxes)</td><td><a href="/uplink-relay-server-linux-arm64.tar.gz">uplink-relay-server-linux-arm64.tar.gz</a></td></tr>
+  <tr><td>A Mac with no screen (Apple silicon)</td><td><a href="/uplink-relay-server-macos-arm64.zip">uplink-relay-server-macos-arm64.zip</a></td></tr>
+</table>
+<p>Each file's size and SHA-256 are in <a href="/relay-apps.json">relay-apps.json</a>. Uplink Relay for Windows, and with a window on Linux, are coming; until then, host it in Uplink on those computers.</p>
+
+<h2 id="in-uplink">In Uplink</h2>
+<steps>
+<step title="Open Host Relay">
+<p>In Uplink on a computer, or an Android phone, open <ui>Settings › Host Relay</ui>.</p>
+</step>
+<step title="Choose what to give">
+<p>Pick a drive and how much of it, how fast it may upload and download, and how much a month. It never takes more than you choose, and pausing it gives the space back to you.</p>
+</step>
+<step title="Offer it to your circles">
+<p>Choose which of your circles get it. Their members' apps start using it by themselves.</p>
+</step>
+</steps>
+<p>It runs while Uplink is open. To keep it running with Uplink closed, move it to Uplink Relay.</p>
+
+<h2 id="uplink-relay">Uplink Relay, on a Mac</h2>
+<steps>
+<step title="Install it">
+<p>Open <a href="/uplink-relay-mac.dmg">uplink-relay-mac.dmg</a> and drag Uplink Relay to Applications. Or, from Uplink: <ui>Settings › Host Relay › Uplink Relay › Download Uplink Relay</ui>.</p>
+</step>
+<step title="Move the relay to it">
+<p>In Uplink, <ui>Settings › Host Relay › Uplink Relay › Run it in Uplink Relay</ui>. Uplink hands the relay over (its key, its choices and its pass phrase) and stops running it; Uplink Relay opens in the menu bar and carries on. To bring it back, press <b>Run it in Uplink instead</b> in either.</p>
+</step>
+<step title="Start it with the Mac, if you like">
+<p>Switch on <b>Start with this computer</b> in Uplink Relay's window. Closing the window leaves it running in the menu bar.</p>
+</step>
+</steps>
+
+<h2 id="server">On a server</h2>
+<p>For a computer that stays on, such as a home server or a NAS. Nothing listens on it: it keeps one link out to Uplink's relays, and your circles and your phone reach it through that, so a home router or CGNAT changes nothing.</p>
+<pre><code>tar xzf uplink-relay-server-linux-x64.tar.gz
+cd uplink-relay-server-linux-x64
+bin/uplink_relay run        # prints a pairing code and its QR code
+bin/uplink_relay install    # runs it as a service from now on</code></pre>
+<p><code>install</code> writes a systemd user unit on Linux (run <code>loginctl enable-linger</code> once, so it runs with nobody logged in) or a LaunchAgent on a Mac; <code>install --system</code> writes a system service instead. <code>bin/uplink_relay help</code> lists everything else: <code>pair</code> for a new code, <code>status</code>, <code>managers</code> and <code>unpair</code>.</p>
+
+<h2 id="pair">Manage it from Uplink</h2>
+<steps>
+<step title="Get a code">
+<p>A new relay prints a pairing code when it first runs; <code>bin/uplink_relay pair</code> prints another. Each lasts 30 minutes.</p>
+</step>
+<step title="Pair">
+<p>In Uplink, <ui>Settings › Host Relay › Manage a relay on another device</ui>, type the code or scan its QR code, and press <b>Pair</b>.</p>
+</step>
+<step title="Use the dashboard">
+<p>The same dashboard as for a relay in Uplink: what it holds and carries for each circle, its limits, and pause. Your requests travel through the Uplink relay it is linked to, signed by your device, and only devices you paired are listened to (eight at most).</p>
+</step>
+</steps>
+
+<note title="Your own relay server is something else">
+<p>This relay helps the circles you're in, beside Uplink's relays. To run a whole relay of your own that apps connect to instead of Uplink's, see <a href="/docs/self-hosting/">Run your own relay</a>.</p>
+</note>

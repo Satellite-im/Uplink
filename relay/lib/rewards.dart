@@ -84,6 +84,21 @@ class Rewards {
     } catch (_) {}
   }
 
+  /// A keeper moved to new keys (moves.dart, once the move's window closed with no contest): the relays they claimed are
+  /// theirs under the new id, paid to it from now on. Their relay may go on saying the old id at `/reward` until they set
+  /// GHOST_REWARD_TO again, and is still counted up meanwhile. How many moved.
+  int moveKeeper(String old, String next) {
+    var n = 0;
+    for (final r in _relays.values) {
+      if (r.to != old) continue;
+      r.was = old;
+      r.to = next;
+      n++;
+    }
+    if (n > 0) _save();
+    return n;
+  }
+
   /// Bytes passed to or taken from the relay named [relay] over a link (federation.dart): counted where it is claimed.
   void carried(String relay, int bytes) {
     final r = _relays[relay];
@@ -126,7 +141,7 @@ class Rewards {
       _roll(r);
       r.probes++;
       final said = await _ask(r.host);
-      if (said != null && said.relay == r.relay && said.to == r.to) r.up++;
+      if (said != null && said.relay == r.relay && (said.to == r.to || (r.was != null && said.to == r.was))) r.up++;
     }
     _save();
   }
@@ -263,13 +278,18 @@ class Rewards {
 /// A claimed relay and its day so far.
 class _Claimed {
   _Claimed({required this.relay, required this.host, required this.to, required this.since, this.day = ''});
-  final String relay, to;
+  final String relay;
+  String to;
+
+  /// The keeper's id before they moved to new keys ([Rewards.moveKeeper]): their relay may say it until they set it again.
+  String? was;
   String host, day;
   final int since;
   int probes = 0, up = 0, bytes = 0, paid = 0, lastPaid = 0;
 
-  Map<String, Object?> toJson() => {'relay': relay, 'host': host, 'to': to, 'since': since, 'day': day, 'probes': probes, 'up': up, 'bytes': bytes, 'paid': paid, 'last': lastPaid};
+  Map<String, Object?> toJson() => {'relay': relay, 'host': host, 'to': to, 'since': since, 'day': day, 'probes': probes, 'up': up, 'bytes': bytes, 'paid': paid, 'last': lastPaid, 'was': ?was};
   factory _Claimed.fromJson(Map j) => _Claimed(relay: j['relay'] as String, host: j['host'] as String, to: j['to'] as String, since: (j['since'] as num).toInt(), day: (j['day'] as String?) ?? '')
+    ..was = j['was'] is String ? j['was'] as String : null
     ..probes = (j['probes'] as num?)?.toInt() ?? 0
     ..up = (j['up'] as num?)?.toInt() ?? 0
     ..bytes = (j['bytes'] as num?)?.toInt() ?? 0

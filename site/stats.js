@@ -6,7 +6,7 @@
    - $pageview for each page: the address without its #fragment (a deal room's or an invite's key lives there) and
      without its query beyond utm_* and ref, with a username or a circle's word in the path put as * (/add/*, /c/*);
      the referring page as its origin and path only.
-   - site_download {platform, where}, site_web_app_open {where}, site_docs_click {where}, site_outbound {domain}: a
+   - site_download {platform, where}, site_relay_download {kind, file, where}, site_web_app_open {where}, site_docs_click {where}, site_outbound {domain}: a
      click on such a link, found by its address alone.
    - Whatever a page's own script names with window.uplinkStats(event, props): the newsletter card's outcome (never the
      address), a deal room's opening (never its id, title, sender or files' names).
@@ -131,6 +131,11 @@
     [/\/(ghost-messaging|uplink)-linux-x64\.tar\.gz$/, 'linux-tar'],
     [/\/(ghost-messaging|uplink)-keys\.zip$/, 'extension'],
   ];
+  // Uplink Relay (docs/host-relay): an event of its own, so the "get Uplink" funnel counts the app alone.
+  const RELAY_FILES = [
+    [/\/uplink-relay-mac\.dmg$/, 'mac'],
+    [/\/uplink-relay-server-(macos-arm64|linux-x64|linux-arm64)\.(zip|tar\.gz)$/, 'server'],
+  ];
   // Where on the page: the hero's button, the footer's, a docs page, or elsewhere.
   const where = (a) => (a.closest('.hero') ? 'hero' : a.closest('#press') ? 'press' : a.closest('footer') ? 'footer' : a.closest('[data-getit]') ? 'getit' : location.pathname.startsWith('/docs') ? 'docs' : 'page');
   document.addEventListener('click', (e) => {
@@ -143,6 +148,8 @@
     if (u.origin === location.origin || /(^|\.)(gogho\.st|satellite\.im)$/.test(u.hostname)) {
       const file = FILES.find(([re]) => re.test(u.pathname));
       if (file) return send('site_download', { platform: file[1], where: w, main });
+      const relay = RELAY_FILES.find(([re]) => re.test(u.pathname));
+      if (relay) return send('site_relay_download', { kind: relay[1], file: u.pathname.slice(1, 60), where: w });
       if (/^\/app(\/|$)/.test(u.pathname)) return send('site_web_app_open', { where: w, main });
       if (/^\/docs(\/|$)/.test(u.pathname) && !location.pathname.startsWith('/docs')) return send('site_docs_click', { where: w, to: u.pathname.slice(0, 60) });
       return;

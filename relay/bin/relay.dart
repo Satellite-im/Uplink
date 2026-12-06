@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:ghost_relay/accounts.dart';
 import 'package:ghost_relay/bounty.dart';
 import 'package:ghost_relay/federation.dart';
+import 'package:ghost_relay/public_relays.dart';
 import 'package:ghost_relay/feedback.dart';
 import 'package:ghost_relay/files.dart';
 import 'package:ghost_relay/rewards.dart';
@@ -14,8 +15,10 @@ import 'package:ghost_relay/hub.dart';
 import 'package:ghost_relay/invites.dart';
 import 'package:ghost_relay/invite_words.dart';
 import 'package:ghost_relay/market.dart';
+import 'package:ghost_relay/moves.dart';
 import 'package:ghost_relay/chain_pass.dart';
 import 'package:ghost_relay/hop.dart';
+import 'package:ghost_relay/hop_link.dart';
 import 'package:ghost_relay/peek.dart';
 import 'package:ghost_relay/usage_pass.dart';
 import 'package:ghost_relay/relay.dart';
@@ -101,7 +104,11 @@ Future<void> _main(List<String> args) async {
   final invites = Invites(dataDir: data, phoneKeyOf: handles.phoneKeyOf, whoOf: handles.whoOf, verbose: verbose);
   // Uplink accounts' sealed backups, by address (accounts.dart; Matt, 2026-11-17: "We need to have a way to login to
   // existing accounts"): usernames and the texted code for a verified number are handles'.
-  final accounts = Accounts(dataDir: data, handles: handles, verbose: verbose);
+  // Identities that moved to new keys (moves.dart; the app's docs/COMPROMISE_RECOVERY.md): kept in moves.json, read by
+  // the hub (the hello, packets), the usernames (a contested one frozen) and the accounts (acct-move, "This wasn't me").
+  final moves = Moves(dataDir: data);
+  handles.moves = moves;
+  final accounts = Accounts(dataDir: data, handles: handles, moves: moves, verbose: verbose);
   // The account each identity belongs to, on the admin page (handles.dart, accountOf).
   handles.accountOf = accounts.accountOf;
   // The app's Share feedback, filed in a Notion board (feedback.dart): the integration's secret and the board from the
@@ -132,6 +139,9 @@ Future<void> _main(List<String> args) async {
   // open or list; off there is no federation at all (no key made, no record kept, the hub exactly as before).
   final fedConfig = FedConfig.fromEnvironment(env);
   final federation = fedConfig.mode == FedMode.off ? null : Federation(dataDir: data, config: fedConfig, verbose: verbose);
+  // Sharing with everyone on Uplink (public_relays.dart; GHOST_FED_SHARE_PUBLIC=on, set by the app from limits.json's
+  // "public"): what the official relays give it is kept in public/ in the data folder, within GHOST_FED_PUBLIC_DISK.
+  if (federation != null && fedConfig.public.share) federation.publicStore = PublicStore(capacity: fedConfig.public.disk, dir: Directory('${data.path}/public'));
   if (federation == null) {
     for (final p in fedConfig.problems) {
       stderr.writeln('relay: $p');
@@ -146,11 +156,17 @@ Future<void> _main(List<String> args) async {
   final keepHeld = env['GHOST_HUB_KEEP_HELD'] == '1';
   // Hops to other relays (hop.dart): GHOST_HOP=on carries an app's connection on to the relays in GHOST_HOP_TO
   // (satellite.im and gogho.st unless set), so they see this relay's address and not the device's. Off unless set.
-  final hop = Hop.fromEnvironment(env);
+  final hostsHop = Hop.fromEnvironment(env);
+  // Hops to circle relays over their links (hop.dart, `/hop?relay=`; docs/CIRCLE_RELAYS.md in the app, section 4): on a
+  // relay that links circle relays (GHOST_FED_CIRCLES=on) and on a circle relay (GHOST_FED_GRANTS), whether or not it
+  // carries hops to hosts. Neither set, nothing changes.
+  final circleHops = federation != null && (fedConfig.circles || fedConfig.grantsFile.isNotEmpty);
+  final hop = circleHops ? (hostsHop ?? Hop(to: const {})) : hostsHop;
+  if (circleHops) hop!.toRelay = federation.hopTo;
   // This relay's onion address, where its keeper runs an onion service for it (GHOST_ONION; README.md, "Through Tor"):
   // said in the hello, so an app going through Tor reaches it there.
   final onion = RegExp(r'^[a-z2-7]{56}\.onion$').hasMatch((env['GHOST_ONION'] ?? '').trim()) ? env['GHOST_ONION']!.trim() : null;
-  final hub = Hub(verbose: verbose, handles: handles, pushes: pushes, invites: invites, accounts: accounts, words: words, turn: turn, helpers: helpers, federation: federation, names: names, dataDir: data, keepHeld: keepHeld, hops: hop != null, onion: onion);
+  final hub = Hub(verbose: verbose, handles: handles, pushes: pushes, invites: invites, accounts: accounts, words: words, turn: turn, helpers: helpers, federation: federation, names: names, dataDir: data, keepHeld: keepHeld, hops: hostsHop != null, onion: onion, moves: moves);
   // The app in a browser (web_app.dart): the folder `flutter build web` made, where one is named (--web, or
   // GHOST_WEB_DIR); without it there is no /app/. The page and the hub are then one address, as a browser needs.
   final webDir = option('web', env['GHOST_WEB_DIR'] ?? '');
@@ -163,6 +179,8 @@ Future<void> _main(List<String> args) async {
   // own relay, with GHOST_FED on: it says at /reward whose it is, so they can claim it in the app.
   final rewards = env['GHOST_REWARDS'] == '1' ? Rewards(dataDir: data, give: handles.giveBounty, here: (r) => federation?.linkedTo(r) ?? false) : null;
   if (rewards != null) federation?.onCarried = rewards.carried;
+  // A keeper who moved to new keys: their claimed relays go to the new id once the move's window closes.
+  if (rewards != null) hub.onSettled.add(rewards.moveKeeper);
   final rewardCard = RewardCard.from(env, federation == null ? null : () => federation.id);
   // What the app asks of others, passed on so they see this relay's address and not the device's: usage events to
   // PostHog (usage_pass.dart; GHOST_USAGE=off for none, GHOST_USAGE_HOST, GHOST_USAGE_KEYS) and a wallet's questions
@@ -171,7 +189,15 @@ Future<void> _main(List<String> args) async {
   final chain = ChainPass.fromEnvironment(env);
   final relay = Relay(dataDir: data, verbose: verbose, hub: hub, files: files, shares: Shares(dir: Directory('${data.path}/shares'), files: files), rewards: rewards, rewardCard: rewardCard, feedback: feedback, market: market, bounty: Bounty(key: Bounty.keyFrom(env), give: handles.giveBounty), souls: SoulsSend(send: handles.sendSouls, receiptOf: handles.soulsReceipt, soulsOf: handles.soulsOf), peek: Peek(), usage: usage, chain: chain, hop: hop, web: web, appOrigin: appOrigin);
   final got = await relay.start(host: host, port: port);
-  stdout.writeln('Uplink relay listening on ws://$host:$got (${relay.channelCount} pairings kept; ${handles.linked} handles linked; ${files.spaces} Files spaces; ${market.listed} plugins listed; call relay: ${turn.on ? turn.urls.join(' ') : 'off'}; link helpers: ${hub.helpers.isEmpty ? 'none' : hub.helpers.join(' ')}; connections hold at most ${WireBudget.shared.most >> 20} MB together; the app in a browser: ${web == null ? 'off' : (web.there ? '/app/' : 'no index.html in $webDir')}${appOrigin == null ? '' : ', and at $appOrigin'}; sign-ins bound to: ${hub.names.isEmpty ? 'none' : hub.names.join(' ')}; held for people away: ${keepHeld ? 'kept on disk too' : 'in memory'}; passed on: usage ${usage == null ? 'off' : 'to ${usage.host}'}, chains ${chain == null ? 'off' : 'to ${chain.hosts.length} servers'}; hops: ${hop == null ? 'off' : 'to ${hop.to.join(' ')}'}; onion: ${onion ?? 'none'}; other relays: ${federation == null ? 'off' : '${fedConfig.mode.name}, this one is ${federation.id}'}; sign-ins: ${handles.ways.entries.where((e) => e.value == 'signin').map((e) => e.key).join(', ').padRight(1, '-')})');
+  // A circle relay: a hop that reaches it over a link is a connection to its own hub, made here.
+  if (federation != null && fedConfig.grantsFile.isNotEmpty) {
+    final self = host == '0.0.0.0' || host == '::' ? InternetAddress.loopbackIPv4.address : host;
+    federation.hopHere = () async {
+      final s = await Socket.connect(self, got, timeout: const Duration(seconds: 5));
+      return StreamPipe(s, s, () async => s.destroy());
+    };
+  }
+  stdout.writeln('Uplink relay listening on ws://$host:$got (${relay.channelCount} pairings kept; ${handles.linked} handles linked; ${files.spaces} Files spaces; ${market.listed} plugins listed; call relay: ${turn.on ? turn.urls.join(' ') : 'off'}; link helpers: ${hub.helpers.isEmpty ? 'none' : hub.helpers.join(' ')}; connections hold at most ${WireBudget.shared.most >> 20} MB together; the app in a browser: ${web == null ? 'off' : (web.there ? '/app/' : 'no index.html in $webDir')}${appOrigin == null ? '' : ', and at $appOrigin'}; sign-ins bound to: ${hub.names.isEmpty ? 'none' : hub.names.join(' ')}; held for people away: ${keepHeld ? 'kept on disk too' : 'in memory'}; passed on: usage ${usage == null ? 'off' : 'to ${usage.host}'}, chains ${chain == null ? 'off' : 'to ${chain.hosts.length} servers'}; hops: ${hostsHop == null ? 'off' : 'to ${hostsHop.to.join(' ')}'}${circleHops ? ', and to circle relays' : ''}; onion: ${onion ?? 'none'}; other relays: ${federation == null ? 'off' : '${fedConfig.mode.name}, this one is ${federation.id}'}; sign-ins: ${handles.ways.entries.where((e) => e.value == 'signin').map((e) => e.key).join(', ').padRight(1, '-')})');
   for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
     signal.watch().listen((_) async {
       await relay.stop();

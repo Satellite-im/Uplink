@@ -29,6 +29,12 @@ class HopBridge {
   /// Whether the hop is reached without TLS: only a test's, on this machine.
   bool plain = false;
 
+  /// Two hops (docs/CIRCLE_RELAYS.md, section 8): the hop carries the connection on through a relay someone shares
+  /// with everyone on Uplink, and that one on to the relay, so the hop knows this device's address and the relay it is
+  /// going to only as far as the next relay; neither the shared relay nor the relay sees this device's address. The hop
+  /// refuses where it has no second to give (`hops=2`, relay/lib/hop.dart), never quietly making it one.
+  bool twoHops = false;
+
   /// The SOCKS5 proxy's port on loopback.
   int get port => _server.port;
 
@@ -57,7 +63,7 @@ class HopBridge {
   }
 
   /// Where the WebSocket for a connection to [host] goes.
-  Uri hopFor(String host) => Uri.parse('${plain ? 'ws' : 'wss'}://$hop/hop').replace(queryParameters: {'to': host});
+  Uri hopFor(String host) => Uri.parse('${plain ? 'ws' : 'wss'}://$hop/hop').replace(queryParameters: {'to': host, if (twoHops) 'hops': '2'});
 
   Future<void> _took(Socket app) async {
     if (_open.length >= 64) return app.destroy();

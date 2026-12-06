@@ -85,8 +85,11 @@ const OLD = 'ghost-sms.com';
 // it became the site's first address (DOMAIN, 2026-12-04). A name's DNS has to point at the box (as satellite.im's does)
 // before Caddy can get it a certificate, so each gets its block only once it does (alsoBlock, and ALSO_IN on the box).
 const ALSO = ['deepspaceshipping.co'];
+// Uplink Relay, the circle relay that runs with Uplink closed (tool/release-relay-apps.mjs --publish puts them beside the
+// release's own): the Mac's window, the server program for a Mac and Linux, and what they are.
+const RELAY_APPS = '/uplink-relay-mac.dmg /uplink-relay-server-macos-arm64.zip /uplink-relay-server-linux-x64.tar.gz /uplink-relay-server-linux-arm64.tar.gz /relay-apps.json';
 // The release's own files, as every block that serves them names them.
-const RELEASED = `/${APK} /apk.json /${MAC_ZIP} /${MAC_DMG} /mac.json /ghost-messaging-setup.exe /windows.json /ghost-messaging-linux.deb /ghost-messaging-linux-x64.tar.gz /linux.json`;
+const RELEASED = `/${APK} /apk.json /${MAC_ZIP} /${MAC_DMG} /mac.json /ghost-messaging-setup.exe /windows.json /ghost-messaging-linux.deb /ghost-messaging-linux-x64.tar.gz /linux.json ${RELAY_APPS}`;
 // The downloads by Uplink's name (GMFB-121, tintin: "for windows it downloads ghost-messaging-setup.exe should be renamed
 // to uplink setup"; Matt, 2026-12-03: "All downloads"): each the same file as its old name, which the release scripts
 // still write and installed copies still update from. A browser names a download after its address, so these are what

@@ -25,6 +25,14 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.28', '2026-12-06', [
+    'Host a relay for your circles: Settings › Host Relay gives the circles you choose some of your drive and your connection. It keeps a month of their chats, carries their messages and files, and no member sees another\'s address.',
+    'Uplink Relay: on a Mac, the relay keeps running in the menu bar with Uplink closed. Download it from Settings › Host Relay or satellite.im.',
+    'Relay on a server: run the same relay on a Linux server or a NAS, behind a home router too, and manage it from Uplink by pairing.',
+    'Circles when relays are down: if none of Uplink\'s relays answer, a circle\'s members still reach each other through their circles\' own relays.',
+    'Relay for everyone: a relay you host can also help everyone on Uplink, not only your circles.',
+    'Blend messages delivered: a blend\'s messages sent from the host\'s phone reach everyone again.',
+  ]),
   ReleaseNotes('0.13.27', '2026-12-06', [
     'Chats on another relay: a circle or space chat keeps sending and receiving after Uplink moves to another relay, by itself or because you chose one, without starting the app again.',
     'Pictures to friends on other relays: pictures, files, Stardust, calls and circle invites reach a friend on another of Uplink\'s relays.',

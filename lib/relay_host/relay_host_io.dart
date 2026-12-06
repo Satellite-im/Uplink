@@ -2,12 +2,17 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:ghost_relay/fed_dial.dart' show DialRefused;
 import 'package:ghost_relay/federation.dart';
+import 'package:ghost_relay/files.dart';
 import 'package:ghost_relay/home_record.dart' show HomeBook;
+import 'package:ghost_relay/host_limits.dart' as relay show HostLimits, HostUsage;
 import 'package:ghost_relay/hub.dart';
+import 'package:ghost_relay/traffic.dart';
+import 'package:ghost_relay/public_relays.dart' show PublicConfig, PublicStore;
 import 'package:ghost_relay/ws_door.dart' show WireBudget, WireHold;
 
 import '../account/account.dart' show AppAccountProfiles;
@@ -22,12 +27,47 @@ import '../platform_info.dart';
 import '../sms.dart';
 import 'address.dart';
 import 'direct_link.dart' show DirectFrames;
+import 'handover.dart';
 import 'hosting.dart';
 import 'lan_door.dart';
+import 'public_share.dart';
+import 'limits.dart';
+import 'relay_stats.dart';
+
+/// The file in the relay's folder [dir] that keeps its limits (lib/relay_host/limits.dart), and the month's count beside
+/// it: read and written here, where the relay is.
+File relayLimitsFile(Directory dir) => File('${dir.path}${PlatformInfo.pathSeparator}${HostLimits.fileName}');
+File relayUsageFile(Directory dir) => File('${dir.path}${PlatformInfo.pathSeparator}${HostLimits.usageFileName}');
+
+/// The limits kept in the relay's folder [dir]; null where none are, or they can't be read.
+HostLimits? readRelayLimits(Directory dir) {
+  try {
+    final f = relayLimitsFile(dir);
+    return f.existsSync() ? HostLimits.decode(f.readAsStringSync()) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Keeps [limits] in the relay's folder [dir]: written beside it first and moved over it, so a crash never leaves half.
+void writeRelayLimits(Directory dir, HostLimits limits) {
+  dir.createSync(recursive: true);
+  final f = relayLimitsFile(dir), tmp = File('${f.path}.tmp');
+  tmp.writeAsStringSync(limits.encode(), flush: true);
+  tmp.renameSync(f.path);
+}
+
+/// The relay's own reading of [limits], the same JSON (relay/lib/host_limits.dart).
+relay.HostLimits _forRelay(HostLimits limits) => relay.HostLimits.fromJson(limits.toJson())!;
 
 /// This device's relay host (lib/relay_host/relay_host.dart): one where the device can host one (the Mac, Windows,
-/// Linux, Android), none on an iPhone.
-RelayHosting? makeRelayHost() => RelayHost.canHost ? RelayHost() : null;
+/// Linux, Android), none on an iPhone. On a computer it shares its relay with Uplink Relay (apps/relay), which may run
+/// it instead where the person chose (lib/relay_host/handover.dart); a phone has no Uplink Relay.
+RelayHosting? makeRelayHost() {
+  if (!RelayHost.canHost) return null;
+  if (PlatformInfo.isAndroid) return RelayHost();
+  return RelayHost(handover: RelayHandover(folder: RelayHost.defaultFolder, side: RelaySide.app));
+}
 
 /// A relay hosted from the app (docs/OPEN_NETWORK.md, section 5; Matt, 2026-11-22: "i'd like everyone to be able to host
 /// a relay from their client"): the same hub satellite.im runs (relay/lib/hub.dart), in the app.
@@ -50,7 +90,12 @@ RelayHosting? makeRelayHost() => RelayHost.canHost ? RelayHost() : null;
 /// - **Up while the app runs:** on a computer as long as it is open; on Android while the app is in use (stopped a
 ///   minute after it is put away, started as it comes back). Stopping closes every connection (their apps see their
 ///   relay gone and try again by themselves) and loses what it kept in memory; what it keeps in its folder stays.
-class RelayHost extends ChangeNotifier implements RelayHosting {
+/// - **A circle relay, once its host set it up** (docs/CIRCLE_RELAYS.md, sections 1 and 2; Settings › Host Relay):
+///   its limits in `limits.json` ([LimitsFile]) in place of the small ones. The disk the host gave is split 20/70/10
+///   between rooms' history, Files spaces' files and DMs held for people away, each kept on the chosen drive (`held/`,
+///   `files/`); every connection, Files and hops pass through the host's caps ([Traffic]), counted for the month in
+///   `usage.json`; no new file is taken within 5% of a full drive. Its counts every [lookEvery] are [stats].
+class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, SharedWithUplinkRelay {
   RelayHost({
     String Function(String key)? read,
     void Function(String key, String value)? write,
@@ -72,7 +117,10 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
     void Function(String url)? forgetHub,
     void Function()? passChanged,
     bool Function()? routesDirect,
-  })  : _read = read ?? Net.instance.recall,
+    this.handover,
+    Future<List<DriveChoice>> Function()? drives,
+  })  : _drives = drives,
+        _read = read ?? Net.instance.recall,
         _write = write ?? Net.instance.remember,
         _secretRead = secretRead ?? Sms.instance.secretRead,
         _secretKeep = secretKeep ?? Sms.instance.secretKeep,
@@ -120,6 +168,28 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
   final void Function(String url) _forgetHub;
   final void Function() _passChanged;
   final bool Function() _routesDirect;
+  final Future<List<DriveChoice>> Function()? _drives;
+
+  /// How this relay is shared with the other program that may run it (Uplink, or Uplink Relay: lib/relay_host/handover.dart):
+  /// only the side the person chose runs it, holding the folder's lock while it does; the other hands it over at its next
+  /// look. None: this one alone runs it, as before there was Uplink Relay.
+  final RelayHandover? handover;
+
+  /// The other side runs it now, as the person chose ([handover]): not a problem, so not [HostState.failed].
+  @override
+  bool get handedAway => _handedAway;
+  bool _handedAway = false;
+
+  /// How long the side the person moved it to waits for the other to let it go: the other's next look
+  /// ([lookEvery]) and its stop.
+  static const handoverWait = Duration(seconds: 15);
+
+  /// The choices that move with the relay from one side to the other (with its pass phrase); its key and what it keeps
+  /// are in the folder both use.
+  static const movedKeys = [lanKey, portKey, viaKey, helpersKey, idKey];
+
+  /// The last move ([RelayHandover.homeAt]) this side handed its choices over for, where it wasn't running it.
+  static const givenKey = 'relay_host_given';
 
   /// Ports besides 443 the public relay may be dialled at, and whether `ws://` may be (a local relay, for a test).
   final Set<int> viaPorts;
@@ -142,6 +212,10 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
   /// relay this app used before it moved onto this one, the relay's name once known, the link helpers its people's
   /// direct links use, and the pass phrase.
   static const onKey = 'relay_host_on', lanKey = 'relay_host_lan', portKey = 'relay_host_port', beforeKey = 'relay_host_before', idKey = 'relay_host_id', helpersKey = 'relay_host_helpers', viaKey = 'relay_host_via', passKey = 'relay_host_pass';
+
+  /// A circle relay's choices kept with the app's: the circles chosen (room hashes), what happened lately, and its limits
+  /// where it has no folder to keep them in (under a test).
+  static const circlesKey = 'relay_host_circles', activityKey = 'relay_host_activity', limitsKey = 'relay_host_limits';
 
   /// The port devices on the same network reach it at, unless the person chose another.
   static const defaultPort = 7787;
@@ -203,6 +277,8 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
 
   Hub? _hub;
   Federation? _fed;
+  Files? _files;
+  Traffic? _traffic;
   HttpServer? _server;
   LanDoor? _lanDoor;
   Future<void>? _starting;
@@ -262,6 +338,49 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
   @visibleForTesting
   Federation? get federation => _fed;
 
+  // --- sharing with everyone on Uplink (public_share.dart) ---------------------------------------------------------
+
+  bool _sharePublic = false;
+
+  /// The relay's limits.json, as stage 1 writes it in its folder; empty where there is none or it can't be read.
+  Future<Map<String, Object?>> _limitsMap(Directory? dir) async {
+    if (dir == null) return {};
+    try {
+      final m = jsonDecode(await File('${dir.path}/limits.json').readAsString());
+      return m is Map ? Map<String, Object?>.from(m) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  @override
+  bool get sharePublic => _sharePublic;
+
+  @override
+  Future<void> setSharePublic(bool on) async {
+    final dir = await _folder();
+    if (dir != null) {
+      await dir.create(recursive: true);
+      await File('${dir.path}/limits.json').writeAsString(jsonEncode(limitsWithPublic(await _limitsMap(dir), on)), flush: true);
+    }
+    _sharePublic = on;
+    // Asked of the official relay as the link is made: it starts again, and its circles' members reconnect by
+    // themselves.
+    if (_hub != null) {
+      await _stop();
+      await _start();
+    }
+    notifyListeners();
+  }
+
+  @override
+  PublicShareView get publicShare {
+    final fed = _fed;
+    if (fed == null || _state != HostState.up) return const PublicShareView();
+    final s = fed.publicShare, kept = fed.publicStore?.counts;
+    return PublicShareView(state: s.state, wait: s.wait, chunks: kept?.chunks ?? 0, copies: kept?.copies ?? 0, bytes: kept?.bytes ?? 0);
+  }
+
   @override
   String? get ownUrl {
     final id = relayId;
@@ -316,7 +435,98 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
   // --- starting and stopping ---------------------------------------------------------------------------------------
 
   @override
-  Future<void> startIfOn() => on ? _start() : Future.value();
+  Future<void> startIfOn() async {
+    if (handover != null) await lookAtHandover();
+    // Started, the limits are read as it starts; never held up by them, so a slow folder holds up no route (the second
+    // review, 2026-11-23).
+    if (on) {
+      await _start();
+    } else {
+      await _loadLimits();
+    }
+  }
+
+  /// Where the person moved the relay to the other side and this one isn't running it, hands this side's choices over,
+  /// once for each move; where something was handed to this side while it runs it, takes it. Called as it starts, and
+  /// at each look while it runs; the window or the app may call it more often.
+  Future<void> lookAtHandover() async {
+    final seat = handover;
+    if (seat == null || _handing) return;
+    _handing = true;
+    try {
+      final home = await seat.home();
+      if (home != seat.side) {
+        _handedAway = true;
+        _lookAgain();
+        if (_hub != null) {
+          // Handed over before it stops, read only once the lock is let go: the other side waits for the lock.
+          await seat.give(_movedChoices(), _pass);
+          _write(givenKey, '${await seat.homeAt()}');
+          await _stop();
+        } else if (_starting == null) {
+          // Only after a move the person made, and only from a side that has run it: a side that never has holds no
+          // choices of the relay's, and would reset the other's (found running Uplink Relay the first time).
+          final at = '${await seat.homeAt()}';
+          if (at != '0' && _read(idKey).isNotEmpty && _read(givenKey) != at) {
+            if (!_passRead) await _readPass();
+            await seat.give(_movedChoices(), _pass);
+            _write(givenKey, at);
+            notifyListeners();
+          }
+        }
+        return;
+      }
+      if (_handedAway) {
+        // Moved back to this side: started where the person has it on.
+        _handedAway = false;
+        notifyListeners();
+        if (on && _hub == null) unawaited(_start());
+      }
+      // The other side, not running it, handed its choices over while this one runs it: started again with them.
+      if (_hub != null && seat.holding && await _takeHanded(seat)) {
+        await _stop();
+        await _start();
+      }
+    } finally {
+      _handing = false;
+    }
+  }
+
+  bool _handing = false;
+
+  /// While the other side has it, looked at again every [lookEvery]: moved back, this side starts it; and this side's
+  /// choices are handed over for each move. Stopped as the routes go ([shutdown]).
+  Timer? _awayLook;
+
+  void _lookAgain() {
+    _awayLook ??= _timer(lookEvery, () {
+      _awayLook = null;
+      if (_handedAway) unawaited(lookAtHandover());
+    });
+  }
+
+  Map<String, String> _movedChoices() => {for (final k in movedKeys) k: _read(k)};
+
+  Future<void> _readPass() async {
+    final kept = await _secretRead(passKey).catchError((Object _) => null);
+    _pass = (kept ?? '').isEmpty ? null : kept;
+    _passRead = true;
+  }
+
+  /// What the other side handed this one, kept as this side's own: true where anything was.
+  Future<bool> _takeHanded(RelayHandover seat) async {
+    final h = await seat.receive();
+    if (h == null) return false;
+    for (final k in movedKeys) {
+      final v = h.settings[k];
+      if (v != null) _write(k, v);
+    }
+    final p = (h.pass ?? '').trim();
+    await _secretKeep(passKey, p).catchError((Object _) {});
+    _pass = p.isEmpty ? null : p;
+    _passRead = true;
+    return true;
+  }
 
   Future<void> _start() {
     if (_hub != null) return Future.value();
@@ -330,16 +540,38 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
     try {
       final dir = await _folder();
       if (dir != null) await dir.create(recursive: true);
-      if (!_passRead) {
-        final kept = await _secretRead(passKey).catchError((Object _) => null);
-        _pass = (kept ?? '').isEmpty ? null : kept;
-        _passRead = true;
+      final seat = handover;
+      if (seat != null) {
+        if (await seat.home() != seat.side) {
+          // The person chose the other side: it runs it, or will once it is opened.
+          _handedAway = true;
+          _lookAgain();
+          _state = HostState.off;
+          notifyListeners();
+          return;
+        }
+        _handedAway = false;
+        if (!await seat.takeWithin(handoverWait)) {
+          throw _StillThere(seat.side.other);
+        }
+        await _takeHanded(seat);
       }
+      await _loadLimits();
+      final limits = _limits;
+      // A circle relay keeps its history and files on the drive its host chose, its own folder unless another.
+      final data = limits == null ? null : (limits.drive.isEmpty ? dir : Directory(limits.drive));
+      if (data != null) await data.create(recursive: true);
+      final traffic = limits == null ? null : Traffic(limits: _forRelay(limits), usageFile: dir == null ? null : relayUsageFile(dir), drivePath: data?.path);
+      traffic?.circles(_circleRooms);
+      if (!_passRead) await _readPass();
       // Linked to the public relay as a relay with no address is: it dials out and asks to stay, and links with no
-      // other (list mode, with nobody on the list: its via is always let).
+      // other (list mode, with nobody on the list: its via is always let). Shared with everyone where limits.json says
+      // so (public_share.dart): it asks the official relay for public standing too.
+      final limitsJson = await _limitsMap(dir);
+      final share = limitsJson['public'] == true;
       final fed = Federation(
         dataDir: dir,
-        config: FedConfig(mode: FedMode.list, via: canonicalVia, plain: viaPlain, ports: viaPorts),
+        config: FedConfig(mode: FedMode.list, via: canonicalVia, plain: viaPlain, ports: viaPorts, public: PublicConfig(share: share, disk: publicDiskOf(limitsJson))),
         dial: _viaDial,
         queueBytes: viaQueue,
         queuedBytes: viaQueue,
@@ -352,13 +584,17 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
         federation: fed,
         dataDir: dir,
         maxConnections: maxConnections,
-        heldBytes: heldBytes,
-        roomKeepBytes: roomKeepBytes,
+        // A circle relay's share of its disk for DMs held and rooms' history, on disk too; else the small ones, in
+        // memory.
+        heldBytes: limits?.heldBytes ?? heldBytes,
+        roomKeepBytes: limits?.historyBytes ?? roomKeepBytes,
+        keepHeld: limits != null && data != null,
+        heldDir: data == null ? null : Directory('${data.path}${PlatformInfo.pathSeparator}held'),
         // The v2 keys it keeps, and how many new ones an hour, sized for the few who use it (a server's are 200,000 and
         // 5,000: found in the second review, 2026-11-23).
         maxSignsV2: maxSignsV2,
         newV2AnHourAll: newV2AnHourAll,
-        wire: WireBudget(most: wireMost, eachOut: wireEach),
+        wire: WireBudget(most: wireMost, eachOut: wireEach, traffic: traffic),
         pass: _pass,
         // Its key salted with this relay's own name: guesses made into keys for another relay are no use here.
         passSalt: fed.id,
@@ -369,9 +605,24 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
         // Direct are added as they open.
         names: [fed.id],
       );
+      if (share) fed.publicStore = PublicStore(capacity: publicDiskOf(limitsJson), dir: dir == null ? null : Directory('${dir.path}/public'));
+      _sharePublic = share;
       hub.start();
+      // A circle relay's Files spaces, on its drive, as much as its share of the disk.
+      Files? files;
+      if (limits != null && data != null) {
+        final share = limits.filesBytes;
+        files = Files(dir: Directory('${data.path}${PlatformInfo.pathSeparator}files'), config: FilesConfig(maxFile: min(const FilesConfig().maxFile, share), spaceQuota: share, total: share, roomy: const {}), traffic: traffic);
+        await files.start();
+      }
+      traffic?.start();
       _fed = fed;
       _hub = hub;
+      _files = files;
+      _traffic = traffic;
+      _since = DateTime.now();
+      _log(RelayEvent.started);
+      if (limits != null && (limits.wifiOnly || phone)) _watchNetwork();
       if (_read(idKey) != fed.id) _write(idKey, fed.id);
       _state = HostState.up;
       if (lan) await _openLan();
@@ -406,6 +657,7 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
     _away = null;
     final starting = _starting;
     if (starting != null) await starting;
+    if (_hub != null) _log(RelayEvent.paused);
     await _teardown();
     _state = HostState.off;
     _problem = null;
@@ -418,9 +670,13 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
   Future<void> _teardown() async {
     _look?.cancel();
     _look = null;
-    final hub = _hub, server = _server;
+    final hub = _hub, server = _server, files = _files, traffic = _traffic;
     _hub = null;
     _fed = null;
+    _files = null;
+    _traffic = null;
+    _since = null;
+    _stats.value = RelayStats.none;
     _server = null;
     _lanDoor = null;
     _lanUrls = const [];
@@ -430,7 +686,11 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
     }
     _pairs.clear();
     hub?.stop();
+    files?.stop();
+    traffic?.close();
     await server?.close(force: true);
+    // Let go once what it keeps is written: the other side may start it the moment it is.
+    await handover?.release();
   }
 
   // --- the local network's door ------------------------------------------------------------------------------------
@@ -495,6 +755,9 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
     final hub = _hub;
     final upgrade = WebSocketTransformer.isUpgradeRequest(r);
     if (hub != null && upgrade && r.uri.path.endsWith('/hub')) return hub.accept(r);
+    // A circle relay's Files spaces (relay/lib/files.dart): plain HTTP under /files/.
+    final files = _files;
+    if (files != null && !upgrade && r.uri.pathSegments.firstOrNull == 'files') return files.handle(r);
     r.response
       ..persistentConnection = false
       ..statusCode = upgrade ? HttpStatus.notFound : HttpStatus.ok
@@ -642,6 +905,9 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
       if (_looks % (addressesEvery.inSeconds ~/ lookEvery.inSeconds) == 0) unawaited(_lookAtAddresses());
       // Direct looked at again: a node that couldn't come up a moment ago (what it keeps not read yet) is tried again.
       if (_direct != null) _directChanged();
+      // Moved to the other side by the person: handed over and stopped.
+      if (handover != null) unawaited(lookAtHandover());
+      _lookAtStats();
       _notifyIfChanged();
       _watch();
     });
@@ -797,10 +1063,329 @@ class RelayHost extends ChangeNotifier implements RelayHosting {
 
   @override
   Future<void> shutdown() async {
+    _awayLook?.cancel();
+    _awayLook = null;
+    _netWatch?.cancel();
+    _netWatch = null;
     await _stop();
     _direct?.removeListener(_directChanged);
     _direct = null;
   }
+
+  // --- a circle relay ----------------------------------------------------------------------------------------------
+
+  HostLimits? _limits;
+  bool _limitsRead = false;
+  DateTime? _since;
+  final _stats = ValueNotifier<RelayStats>(RelayStats.none);
+
+  @override
+  HostLimits? get limits => _limits;
+
+  @override
+  bool get setUp => _limits != null || on;
+
+  @override
+  ValueListenable<RelayStats> get stats => _stats;
+
+  @override
+  DateTime? get runningSince => _since;
+
+  /// The relay's counts, while it runs, for a test to look at.
+  @visibleForTesting
+  Traffic? get traffic => _traffic;
+
+  /// Its Files spaces, while it runs as a circle relay, for a test to look at.
+  @visibleForTesting
+  Files? get files => _files;
+
+  /// Reads its limits once: from its folder, or from the app's choices where it has none (under a test).
+  Future<void> _loadLimits() async {
+    if (_limitsRead) return;
+    _limitsRead = true;
+    final dir = await _folder();
+    _limits = dir != null ? readRelayLimits(dir) : HostLimits.decode(_read(limitsKey));
+    notifyListeners();
+  }
+
+  // --- Uplink Relay ---------------------------------------------------------------------------------------------------
+
+  @override
+  bool get mayHandOver => handover != null && handover!.side == RelaySide.app && !phone;
+
+  @override
+  Future<void> runIn({required bool uplinkRelay}) async {
+    final seat = handover;
+    if (seat == null) return;
+    await seat.setHome(uplinkRelay ? seat.side.other : seat.side);
+    await lookAtHandover();
+    notifyListeners();
+  }
+
+  /// The folder, once known: [noteCircles] and [notedCircles] are called as the screens draw, so never wait for it.
+  Directory? _known;
+  String _noted = '';
+
+  @override
+  void noteCircles(List<HostCircle> circles) {
+    final chosen = [
+      for (final c in circles)
+        if (circlesChosen.contains(c.room)) {'room': c.room, 'name': c.name, 'members': c.members, 'owner': c.owner, 'mine': c.mine, 'rooms': c.rooms.toList()..sort()},
+    ];
+    final text = jsonEncode({'v': 1, 'circles': chosen});
+    if (text == _noted) return;
+    _noted = text;
+    unawaited(() async {
+      final dir = _known ??= await _folder();
+      if (dir == null) return;
+      try {
+        await dir.create(recursive: true);
+        final f = File('${dir.path}/circles.json');
+        await File('${f.path}.new').writeAsString(text, flush: true);
+        await File('${f.path}.new').rename(f.path);
+      } catch (_) {}
+    }());
+  }
+
+  @override
+  List<HostCircle> notedCircles() {
+    final dir = _known;
+    if (dir == null) {
+      unawaited(_folder().then((d) {
+        if (d != null && _known == null) {
+          _known = d;
+          notifyListeners();
+        }
+      }));
+      return const [];
+    }
+    try {
+      final j = jsonDecode(File('${dir.path}/circles.json').readAsStringSync()) as Map;
+      return [
+        for (final c in (j['circles'] as List).cast<Map>())
+          HostCircle(
+            room: '${c['room']}',
+            name: '${c['name'] ?? ''}',
+            members: (c['members'] as num?)?.toInt() ?? 0,
+            owner: '${c['owner'] ?? ''}',
+            mine: c['mine'] == true,
+            rooms: {for (final r in (c['rooms'] as List? ?? const [])) '$r'},
+          ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<HostLimits?> loadLimits() async {
+    await _loadLimits();
+    return _limits;
+  }
+
+  @override
+  Future<String?> setLimits(HostLimits limits) async {
+    await _loadLimits();
+    final was = _limits;
+    if (was == limits) return null;
+    try {
+      final dir = await _folder();
+      if (dir != null) {
+        writeRelayLimits(dir, limits);
+      } else {
+        _write(limitsKey, limits.encode());
+      }
+    } catch (e) {
+      return 'Its limits couldn\'t be kept: ${'$e'.split('\n').first}';
+    }
+    _limits = limits;
+    if (was != null) _log(RelayEvent.limitsChanged);
+    // Rates, the month's cap and its day change in place; the disk and the drive are the hub's and Files' own from their
+    // start, so a running relay starts again with them (and one running with no limits at all, to take them).
+    final traffic = _traffic;
+    if (_hub != null && (traffic == null || was == null || was.disk != limits.disk || was.drive != limits.drive)) {
+      await _stop();
+      await _start();
+    } else {
+      traffic?.setLimits(_forRelay(limits));
+      _lookAtStats();
+    }
+    notifyListeners();
+    return null;
+  }
+
+  @override
+  Future<void> forgetLimits() async {
+    await _loadLimits();
+    if (on) await setOn(false);
+    final dir = await _folder();
+    if (dir != null) {
+      try {
+        final f = relayLimitsFile(dir);
+        if (f.existsSync()) f.deleteSync();
+      } catch (_) {}
+    } else {
+      _write(limitsKey, '');
+    }
+    _limits = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<List<DriveChoice>> drives() async {
+    final given = _drives;
+    if (given != null) return given();
+    final dir = await _folder();
+    final own = dir?.path ?? Directory.systemTemp.path;
+    final here = await DriveSpace.of(own);
+    // Android keeps it in the app's files: no other drive is offered there.
+    final others = PlatformInfo.isAndroid ? const <DriveSpace>[] : await DriveSpace.all();
+    return [
+      if (here != null) DriveChoice(mount: here.mount, path: own, total: here.total, free: here.free, own: true),
+      for (final d in others)
+        if (d.mount != here?.mount && d.total > 0 && !(here != null && d.mount == '/System/Volumes/Data'))
+          DriveChoice(mount: d.mount, path: '${d.mount.endsWith(PlatformInfo.pathSeparator) ? d.mount : '${d.mount}${PlatformInfo.pathSeparator}'}Uplink Relay', total: d.total, free: d.free),
+    ];
+  }
+
+  // What happened lately ([activity]): kept with the app's choices, the newest first.
+  List<RelayActivity>? _activity;
+
+  @override
+  List<RelayActivity> get activity => _activity ??= RelayActivity.readAll(_read(activityKey));
+
+  void _log(RelayEvent e, [String? circle]) {
+    final all = [RelayActivity(DateTime.now(), e, circle), ...activity];
+    _activity = all.take(RelayActivity.most).toList();
+    _write(activityKey, RelayActivity.writeAll(_activity!));
+  }
+
+  @override
+  Set<String> get circlesChosen {
+    try {
+      return {for (final h in jsonDecode(_read(circlesKey)) as List) if (h is String && h.length == 64) h};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  @override
+  void chooseCircle(String room, bool on, {required String name}) {
+    final now = {...circlesChosen};
+    if (on ? !now.add(room) : !now.remove(room)) return;
+    _write(circlesKey, jsonEncode(now.toList()..sort()));
+    _log(on ? RelayEvent.circleOn : RelayEvent.circleOff, name);
+    notifyListeners();
+  }
+
+  @override
+  HostCircleState circleState(String room) => HostCircleState.chosen;
+
+  @override
+  bool get remote => false;
+
+  Map<String, Set<String>> _circleRooms = const {};
+
+  @override
+  void circleRooms(Map<String, Set<String>> byCircle) {
+    _circleRooms = {for (final e in byCircle.entries) e.key: {...e.value}};
+    _traffic?.circles(_circleRooms);
+  }
+
+  // Only on Wi-Fi or Ethernet (always, on a phone): with no address on a local network it pauses, and starts again
+  // once it has one, while it is still switched on.
+  Timer? _netWatch;
+  bool _offNetwork = false;
+
+  void _watchNetwork() {
+    _netWatch ??= Timer.periodic(addressesEvery, (_) => unawaited(_lookAtNetwork()));
+  }
+
+  Future<void> _lookAtNetwork() async {
+    final l = _limits;
+    if (!on || l == null || !(l.wifiOnly || phone)) {
+      _netWatch?.cancel();
+      _netWatch = null;
+      _offNetwork = false;
+      return;
+    }
+    final found = await _addresses();
+    if (found.isEmpty && _hub != null) {
+      _offNetwork = true;
+      _log(RelayEvent.offNetwork);
+      await _stop();
+    } else if (found.isNotEmpty && _offNetwork && _hub == null) {
+      _offNetwork = false;
+      _log(RelayEvent.backOnNetwork);
+      await _start();
+    }
+  }
+
+  bool _wasCapped = false, _wasLow = false;
+  String _monthSeen = '';
+
+  /// The relay's counts as they stand, for [stats]; what rooms keep given to the month's count, and what changed for
+  /// the activity log (the month's cap reached, a new month, the drive nearly full or not).
+  void _lookAtStats() {
+    final hub = _hub, traffic = _traffic;
+    if (hub == null) return;
+    if (traffic == null) {
+      _stats.value = RelayStats(connections: hub.connected);
+      return;
+    }
+    final files = _files;
+    traffic.roomsKeep({...hub.keptByRoom(), ...?files?.usedBySpace()});
+    final u = traffic.usage, l = traffic.limits, k = traffic.kinds, d = traffic.drive;
+    if (traffic.capped && !_wasCapped) _log(RelayEvent.capReached);
+    if (_monthSeen.isNotEmpty && u.month != _monthSeen) _log(RelayEvent.monthStarted);
+    if (traffic.diskLow != _wasLow) _log(traffic.diskLow ? RelayEvent.diskLow : RelayEvent.diskOk);
+    _wasCapped = traffic.capped;
+    _wasLow = traffic.diskLow;
+    _monthSeen = u.month;
+    final (up, down) = traffic.rate;
+    _stats.value = RelayStats(
+      up: up,
+      down: down,
+      minute: traffic.series(TrafficSpan.minute),
+      hour: traffic.series(TrafficSpan.hour),
+      day: traffic.series(TrafficSpan.day),
+      month: u.month,
+      monthUp: u.up,
+      monthDown: u.down,
+      monthCap: l.month,
+      resets: relay.HostUsage.nextReset(u.month, l.resetDay),
+      messages: k[TrafficKind.messages] ?? 0,
+      files: k[TrafficKind.files] ?? 0,
+      hops: k[TrafficKind.hops] ?? 0,
+      history: k[TrafficKind.history] ?? 0,
+      given: l.disk,
+      historyBytes: hub.keptBytes,
+      filesBytes: files?.used ?? 0,
+      heldBytes: hub.heldNow,
+      oldestKept: hub.oldestKept,
+      diskByRoom: {for (final e in u.byRoom.entries) if (e.value.disk > 0) e.key: e.value.disk},
+      trafficByRoom: {for (final e in u.byRoom.entries) if (e.value.up + e.value.down > 0) e.key: e.value.up + e.value.down},
+      hopsNow: traffic.hopsNow,
+      hopsAll: traffic.hopsAll,
+      driveFree: d?.free,
+      driveTotal: d?.total,
+      diskLow: traffic.diskLow,
+      capped: traffic.capped,
+      connections: hub.connected,
+    );
+  }
+
+  /// Looks at the counts now, for a test (the screen looks every [lookEvery]).
+  @visibleForTesting
+  void lookAtStats() => _lookAtStats();
+}
+
+/// The other side still holds the relay's lock after [RelayHost.handoverWait]: said as the problem.
+class _StillThere implements Exception {
+  const _StillThere(this.side);
+  final RelaySide side;
+  @override
+  String toString() => '${side.words} still runs it. Quit the relay there, or try again in a moment.';
 }
 
 /// A hub connection over the direct network, as the hub holds it ([HubSocket]): each message one frame of the stream

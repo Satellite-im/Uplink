@@ -566,7 +566,8 @@ class CircleBlends {
     _hold(r);
     for (final g in guestsOf(r.seed)) {
       final k = r.keyFor(g.guest.secret);
-      if (k != null) keys.take(r.seed, r.epoch, k);
+      // A device of the host circle goes by its circle's record alone ([_sync]); a guest's by the newest list.
+      if (k != null) keys.take(r.seed, r.epoch, k, settle: hostOf(r.seed) == null);
     }
     _keep();
     _c._tell();
@@ -671,7 +672,7 @@ class CircleBlends {
         if (host == null && guest == null) continue;
         seeds.add(s.seed);
         if (host != null) {
-          keys.take(s.seed, host.epoch, NetCrypto.unhex(host.key));
+          keys.take(s.seed, host.epoch, NetCrypto.unhex(host.key), settle: true);
           await _sayRoster(c, s, host);
         } else if (guest != null) {
           await _sayHi(c, s, guest);

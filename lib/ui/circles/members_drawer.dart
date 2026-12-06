@@ -35,6 +35,7 @@ import '../hangout_screen.dart' show SpacePicture;
 import '../ripple_avatar.dart';
 import 'circle_face.dart';
 import 'circle_invite.dart';
+import 'circle_relays_ui.dart';
 import 'new_circle.dart';
 
 /// Raises the members drawer over everything: [title] and [subtitle] at its top, then Add people, then [list] (a
@@ -243,6 +244,8 @@ class CircleMembersList extends StatelessWidget {
           children: [
             // A moved admin, asked of the owner (docs/COMPROMISE_RECOVERY.md, section 6): quiet, above the list.
             for (final a in circles.adminAsksIn(c)) _AdminAsk(key: ValueKey('circle-admin-ask-${a.now}'), ask: a),
+            // A circle relay offered, waiting for the owner or an admin (lib/ui/circles/circle_relays_ui.dart).
+            ...circleRelayOffers(c),
             for (final g in groups) ...[
               Padding(
                 padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(2), t.space(2), 0),
@@ -252,6 +255,8 @@ class CircleMembersList extends StatelessWidget {
               for (final p in g.people) CircleMemberRow(key: ValueKey('circle-member-${p.id}'), person: p, onPress: () => circlePersonMenu(context, c, p)),
               SizedBox(height: t.space(3)),
             ],
+            // The relays serving the circle, by their hosts.
+            ...circleRelayRows(context, c),
           ],
         );
       },

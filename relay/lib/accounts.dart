@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'handles.dart';
+import 'move.dart';
+import 'moves.dart';
 import 'p256.dart';
 import 'secp256k1.dart';
 import 'sha256.dart';
@@ -34,7 +36,11 @@ import 'sha256.dart';
 /// An app from before this (0.9.4 and earlier) never says any `acct-` message, and nothing it does say is answered
 /// differently: the hub sends these here and everything else where it went before.
 class Accounts {
-  Accounts({this.dataDir, this.handles, DateTime Function()? now, this.verbose = false}) : _now = now ?? DateTime.now;
+  Accounts({this.dataDir, this.handles, this.moves, DateTime Function()? now, this.verbose = false}) : _now = now ?? DateTime.now;
+
+  /// Retired identities (moves.dart): an account moves with its identity (`acct-move`), and "This wasn't me" is said
+  /// here (`acct-wasnt`), being signed by the account. None where null: neither is answered.
+  final Moves? moves;
 
   final Directory? dataDir;
 
@@ -44,7 +50,74 @@ class Accounts {
   final DateTime Function() _now;
 
   /// What this answers.
-  static const dirs = {'acct-put', 'acct-find', 'acct-text', 'acct-get', 'acct-seed', 'acct-devices', 'acct-hello', 'acct-leave', 'acct-delete'};
+  static const dirs = {'acct-put', 'acct-find', 'acct-text', 'acct-get', 'acct-seed', 'acct-devices', 'acct-hello', 'acct-leave', 'acct-delete', 'acct-move', 'acct-wasnt'};
+
+  // --- accounts that moved to new keys (the app's docs/COMPROMISE_RECOVERY.md, section 4) ------------------------------
+
+  /// Tombstones, by the old address: an account that moved (`acct-move`) keeps only {a: its address, to: the new one,
+  /// id: its old identity, day, move: the statement}, and, for the window alone ([Moves.window], `until`), its devices'
+  /// numbers and hub names, so "This wasn't me" can still be checked; and its password's proof and settings (`pwv`,
+  /// `kdf`), never its blobs, so a sign-in with the old password is told it moved rather than that it is wrong. Both
+  /// blobs and the device list go.
+  final Map<String, Map<String, Object?>> _tombs = {};
+
+  /// The old identity of each tombstone, and the new address of each, to its old address.
+  final Map<String, String> _tombById = {};
+  final Map<String, String> _tombTo = {};
+
+  /// A tombstone as it is said: {a, to, day, move}.
+  static Map<String, Object?> _tombSaid(Map<String, Object?> t) => {'a': t['a'], 'to': t['to'], 'day': t['day'], 'move': t['move']};
+
+  /// What a sign-in to an account that moved is told.
+  static String movedWords(Object? day) => 'This account moved to new keys on $day. Sign in with your new recovery words or your new password.';
+
+  /// The tombstone of the account at [address], as it is said; null where it didn't move.
+  Map<String, Object?>? tombOf(String address) {
+    final t = _tombs[address.toLowerCase()];
+    return t == null ? null : _tombSaid(t);
+  }
+
+  /// What says the account of the identity [id] moved, where it did: its tombstone, else (the identity moved and its
+  /// account was never moved with `acct-move`) the account's address and the day of the identity's move.
+  Map<String, Object?>? _movedFor(String id) {
+    final tomb = _tombById[id];
+    if (tomb != null) return _tombSaid(_tombs[tomb]!);
+    final e = moves?.of(id);
+    final address = _byId[id];
+    if (e == null || address == null) return null;
+    return {'a': address, 'to': null, 'day': DateTime.fromMillisecondsSinceEpoch(e.move.t, isUtc: true).toIso8601String().substring(0, 10), 'move': e.move.json};
+  }
+
+  /// Whether a move of [o]'s made on account device [d] and said from the hub device name [device] is listed: [d] is on
+  /// the device list of [o]'s account (or its tombstone's, within the window), and where that entry names its hub name
+  /// (`h`, GMFB-53), the move was said from it. A device listed before builds said their hub names is taken by its
+  /// number alone.
+  bool listedMove(String o, String d, String device) {
+    if (d.isEmpty) return false;
+    final address = _byId[o] ?? _tombById[o];
+    if (address == null) return false;
+    final list = _accounts[address]?['devices'] ?? _tombDevices(address);
+    if (list is! List) return false;
+    for (final x in list) {
+      if (x is Map && x['d'] == d) return x['h'] is! String || x['h'] == device;
+    }
+    return false;
+  }
+
+  /// A tombstone's devices while its window lasts; null after (they are let go then).
+  List? _tombDevices(String address) {
+    final t = _tombs[address];
+    if (t == null) return null;
+    final until = t['until'];
+    if (until is! int || _now().millisecondsSinceEpoch >= until) {
+      if (t.remove('devices') != null) {
+        t.remove('until');
+        _changed();
+      }
+      return null;
+    }
+    return t['devices'] as List?;
+  }
 
   /// A sealed blob as the app makes it: the backup is a few hundred bytes, friends and circles gzipped beside it.
   static const maxBlob = 64 * 1024;
@@ -172,6 +245,16 @@ class Accounts {
         _byId[e.value['id'] as String] = e.key;
         _bytes += _sizeOf(e.value);
       }
+      final tombs = (jsonDecode(f.readAsStringSync()) as Map)['tombs'];
+      if (tombs is Map) {
+        for (final e in tombs.entries) {
+          final t = (e.value as Map).cast<String, Object?>();
+          if (t['id'] is! String || t['to'] is! String) continue;
+          _tombs[e.key as String] = t;
+          _tombById[t['id'] as String] = e.key as String;
+          _tombTo[t['to'] as String] = e.key as String;
+        }
+      }
       _generation++;
     } catch (e) {
       _unreadable = true;
@@ -186,7 +269,7 @@ class Accounts {
     if (f == null || !_dirty || _unreadable) return;
     try {
       f.parent.createSync(recursive: true);
-      final tmp = File('${f.path}.tmp')..writeAsStringSync(jsonEncode({'v': 1, 'accounts': _accounts}));
+      final tmp = File('${f.path}.tmp')..writeAsStringSync(jsonEncode({'v': 1, 'accounts': _accounts, if (_tombs.isNotEmpty) 'tombs': _tombs}));
       tmp.renameSync(f.path);
       _dirty = false;
     } catch (e) {
@@ -295,9 +378,12 @@ class Accounts {
   // --- what an install says --------------------------------------------------------------------------------------------
 
   /// Something [id] (the hub's name for the connection) said that starts `{"dir": "acct-…"}`; answered with [tell].
-  Future<void> said(String id, Map said, void Function(Map<String, Object?>) tell) async {
+  /// [device]: the device name the connection's hello gave (`acct-move` and `acct-wasnt` are held to it).
+  Future<void> said(String id, Map said, void Function(Map<String, Object?>) tell, {String device = ''}) async {
     final dir = said['dir'];
     void err(String why) => tell({'dir': 'err', 'about': dir, 'err': why});
+    // An account that moved: said so, with its tombstone, where its words or its old password are tried.
+    void moved(Map<String, Object?> tomb) => tell({'dir': 'err', 'about': dir, 'err': movedWords(tomb['day']), 'moved': tomb});
     final now = _now();
     // What this server kept of its accounts can't be read: it says so, and not that an account or a device isn't here.
     if (_unreadable) return err('This server can\'t read the accounts it keeps just now. Nothing has been changed: try again later.');
@@ -324,6 +410,9 @@ class Accounts {
           if (pwv == null || pwv.length != 32 || _kdfOf(pw) == null) return err('That backup is not one this server can keep. Update the app and try again.');
           if (identity is! String || key == null || bind == null || !P256.isKey(key) || hexOf(sha256(key).sublist(0, 16)) != identity) return err('That is not an Uplink identity.');
           if (!P256.verify(key, utf8.encode('ghost-account bind v1|$address'), bind)) return err('That identity did not agree to this account.');
+          final tombed = _tombs[address];
+          if (tombed != null) return moved(_tombSaid(tombed));
+          if (moves?.retired(identity) ?? false) return err('That Uplink identity moved to new keys. Sign in with your new recovery words.');
           final had = _accounts[address];
           if (had != null && had['id'] != identity) return err('That account belongs to another Uplink identity.');
           final other = _byId[identity];
@@ -357,14 +446,27 @@ class Accounts {
           final name = said['name'];
           if (!_room(_finds, id, now, findsAnHour)) return err('Too many lookups. Try again in a while.');
           final account = name is String ? _ofName(name) : null;
-          if (account == null) return tell({'dir': 'acct-find', 'name': name, 'none': true});
-          tell({'dir': 'acct-find', 'name': name, 'phone': _phoneOf(account.$2) != null, 'kdf': ?_kdfOf(account.$2['pw'])});
+          if (account == null) {
+            // The username's account moved: said so, with its tombstone (no `kdf`, nothing to sign in to there).
+            final gone = name is String ? _movedOfName(name) : null;
+            if (gone != null) return tell({'dir': 'acct-find', 'name': name, 'moved': gone});
+            return tell({'dir': 'acct-find', 'name': name, 'none': true});
+          }
+          // The account this one moved from, where it did: its password's settings (`was`), so an app whose password is
+          // not this account's can see whether it is the old one's, and say the account moved (acct-get, below).
+          final from = _tombTo[account.$1];
+          final was = from == null ? null : _tombs[from];
+          tell({'dir': 'acct-find', 'name': name, 'phone': _phoneOf(account.$2) != null, 'kdf': ?_kdfOf(account.$2['pw']), if (was != null && was['kdf'] != null) 'was': {'day': was['day'], 'kdf': was['kdf']}});
         case 'acct-text':
           // Texts a code to the account's verified number, for acct-get to check.
           final name = said['name'];
           final account = name is String ? _ofName(name) : null;
           final h = handles;
-          if (account == null || h == null) return err('There is no account with that username.');
+          if (account == null || h == null) {
+            final gone = name is String ? _movedOfName(name) : null;
+            if (gone != null) return moved(gone);
+            return err('There is no account with that username.');
+          }
           final phone = _phoneOf(account.$2);
           if (phone == null) return err('That account has no verified number.');
           final number = said['number'] is String ? Handles.tidyNumber(said['number'] as String) : '';
@@ -379,7 +481,11 @@ class Accounts {
           // SHA-256 is the account's `pwv`); first a texted code where the account has a verified number.
           final name = said['name'];
           final account = name is String ? _ofName(name) : null;
-          if (account == null) return err('There is no account with that username.');
+          if (account == null) {
+            final gone = name is String ? _movedOfName(name) : null;
+            if (gone != null) return moved(gone);
+            return err('There is no account with that username.');
+          }
           final phone = _phoneOf(account.$2);
           final passedKey = '$id|${account.$1}';
           final passed = _passed[passedKey];
@@ -397,7 +503,13 @@ class Accounts {
           final auth = _unhex(said['auth']);
           final pwv = _unhex(account.$2['pwv']);
           if (pwv == null) return err('Sign in to this account with its recovery words.');
-          if (auth == null || auth.length != 32 || !_same(sha256(auth), pwv)) return err('That password isn\'t right.');
+          if (auth == null || auth.length != 32 || !_same(sha256(auth), pwv)) {
+            // The password of the account this one moved from (made with its settings, `was` in acct-find): said so.
+            final from = _tombTo[account.$1];
+            final oldPwv = from == null ? null : _unhex(_tombs[from]!['pwv']);
+            if (auth != null && auth.length == 32 && oldPwv != null && _same(sha256(auth), oldPwv)) return moved(_tombSaid(_tombs[from]!));
+            return err('That password isn\'t right.');
+          }
           _passed.remove(passedKey);
           _say('${account.$1.substring(0, 8)} handed out by username');
           tell({'dir': 'acct-get', 'name': name, 'a': account.$1, 'blob': account.$2['pw']});
@@ -408,7 +520,11 @@ class Accounts {
           if (body == null) return err(why!);
           final address = (body['a'] as String).toLowerCase();
           final a = _accounts[address];
+          final tombed = _tombs[address];
+          if (a == null && tombed != null) return moved(_tombSaid(tombed));
           if (a == null) return tell({'dir': 'acct-seed', 'a': address, 'none': true});
+          final gone = _movedFor(a['id'] as String);
+          if (gone != null) return moved(gone);
           tell({'dir': 'acct-seed', 'a': address, 'blob': a['seed'], 'pw': a['pw']});
         case 'acct-devices':
           // The devices signed in to the account: listed, one added (the device signing in), or one removed.
@@ -418,6 +534,7 @@ class Accounts {
           if (body == null) return err(why!);
           final address = (body['a'] as String).toLowerCase();
           final a = _accounts[address];
+          if (a == null && _tombs[address] != null) return moved(_tombSaid(_tombs[address]!));
           if (a == null) return err('There is no such account.');
           final list = [for (final d in (a['devices'] as List? ?? const [])) (d as Map).cast<String, Object?>()];
           final add = body['add'], remove = body['remove'];
@@ -485,7 +602,8 @@ class Accounts {
           // answer is as it always was.
           final h = said['h'];
           final hm = h is String && mine != null && mine['h'] == h;
-          tell({'dir': 'acct-hello', 'a': address, 'known': mine != null, 'account': _accounts.containsKey(address), if (proof != null) 'removed': proof, if (h is String) 'hm': hm, if (hm) 'n': mine['n']});
+          // The account moved to new keys: its tombstone (`moved`), whichever device asks.
+          tell({'dir': 'acct-hello', 'a': address, 'known': mine != null, 'account': _accounts.containsKey(address), if (proof != null) 'removed': proof, if (h is String) 'hm': hm, if (hm) 'n': mine['n'], 'moved': ?(tombOf(address) ?? (_accounts[address] == null ? null : _movedFor(_accounts[address]!['id'] as String)))});
         case 'acct-leave':
           // A device taking itself off the account's list as it signs out: a page in a browser, which keeps no account
           // key to sign with (the app's lib/account/account.dart). No signature, as for `acct-hello`: the device's own
@@ -502,7 +620,79 @@ class Accounts {
             _changed();
             _say('${address.substring(0, 8)} a device left');
           }
-          tell({'dir': 'acct-leave', 'a': address, 'gone': gone});
+          tell({'dir': 'acct-leave', 'a': address, 'gone': gone, 'moved': ?tombOf(address)});
+        case 'acct-move':
+          // The account moving with its identity (docs/COMPROMISE_RECOVERY.md in the app, sections 2 and 4): a body naming
+          // both addresses (`a` the old, `to` the new) and carrying the move statement (`move`), signed by the old account
+          // key (`sig`) and the new one (`sig2`), both EIP-191 over the same body. The old account keeps only a
+          // tombstone; both its blobs and its device list go. Answered {a, ok, moved: tombstone}.
+          final m = moves;
+          if (m == null) return err('This server doesn\'t take moves.');
+          if (!_room(_writes, id, now, writesAnHour)) return err('Too many changes this hour. Try again later.');
+          final (body, why) = _signed(said, 'move', id);
+          if (body == null) return err(why!);
+          final address = (body['a'] as String).toLowerCase();
+          final to = body['to'] is String ? (body['to'] as String).toLowerCase() : '';
+          if (!_address.hasMatch(to) || to == address) return err('That is not an account to move to.');
+          final sig2 = _unhex(said['sig2']);
+          if (sig2 == null || Secp256k1.signer(utf8.encode(said['body'] as String), sig2) != to) return err('That is not signed by the new account.');
+          final already = _tombs[address];
+          if (already != null) {
+            if (already['to'] == to) return tell({'dir': 'acct-move', 'a': address, 'ok': true, 'moved': _tombSaid(already)});
+            return moved(_tombSaid(already));
+          }
+          final a = _accounts[address];
+          if (a == null) return err('There is no such account.');
+          final stmt = MoveStatement.check(body['move'], now: now);
+          if (stmt == null || stmt.o != a['id']) return err('That move is not this account\'s identity\'s.');
+          final next = _accounts[to];
+          if (next != null && next['id'] != stmt.n) return err('The new account belongs to another Uplink identity.');
+          // The identity's move, where this relay hadn't taken it: taken now, listed by the list as it stands.
+          final took = m.take(stmt.json, listed: listedMove(stmt.o, stmt.d, device));
+          if (took.take == MoveTake.bad || took.entry == null || (took.entry!.move.n != stmt.n && took.entry!.contest?.n != stmt.n)) return err('That move was not taken: ${took.take.name}.');
+          final day = now.toUtc().toIso8601String().substring(0, 10);
+          final tomb = <String, Object?>{
+            'a': address,
+            'to': to,
+            'id': a['id'],
+            'day': day,
+            'move': stmt.json,
+            'pwv': ?a['pwv'],
+            'kdf': ?_kdfOf(a['pw']),
+            'devices': [
+              for (final d in (a['devices'] as List? ?? const []))
+                if (d is Map) {'d': d['d'], 'h': ?d['h']},
+            ],
+            'until': took.entry!.at + Moves.window.inMilliseconds,
+          };
+          _bytes -= _sizeOf(a);
+          _accounts.remove(address);
+          _byId.remove(a['id']);
+          _tombs[address] = tomb;
+          _tombById[a['id'] as String] = address;
+          _tombTo[to] = address;
+          _changed();
+          _say('${address.substring(0, 8)} moved to ${to.substring(0, 8)}');
+          tell({'dir': 'acct-move', 'a': address, 'ok': true, 'moved': _tombSaid(tomb)});
+        case 'acct-wasnt':
+          // "This wasn't me" (docs/COMPROMISE_RECOVERY.md in the app, section 3): within the window after the account's
+          // identity moved, another device on its list says so, signed by the account key, naming its own device number
+          // (`d`), from a connection whose hello's device is that device's listed hub name where the list has one. The
+          // move is contested from then on. Answered {a, ok, o}.
+          final m = moves;
+          if (m == null) return err('This server doesn\'t take moves.');
+          if (!_room(_writes, id, now, writesAnHour)) return err('Too many changes this hour. Try again later.');
+          final (body, why) = _signed(said, 'wasnt', id);
+          if (body == null) return err(why!);
+          final address = (body['a'] as String).toLowerCase();
+          final d = body['d'];
+          final o = _accounts[address]?['id'] ?? _tombs[address]?['id'];
+          if (o is! String) return err('There is no such account.');
+          if (d is! String || !listedMove(o, d, device)) return err('That device isn\'t on this account\'s list.');
+          final said2 = m.wasnt(o, d);
+          if (said2 == 'none') return err('This account\'s identity hasn\'t moved.');
+          if (said2 == 'late') return err('It is more than a day since this account moved: it can\'t be undone here now. Compare safety numbers with your friends.');
+          tell({'dir': 'acct-wasnt', 'a': address, 'ok': true, 'o': o, if (said2 == 'again') 'again': true});
         case 'acct-delete':
           // The account and both its blobs gone, signed by the account; one that was never here is ok too.
           if (!_room(_writes, id, now, writesAnHour)) return err('Too many changes this hour. Try again later.');
@@ -537,6 +727,18 @@ class Accounts {
     final address = holder == null ? null : _byId[holder];
     final a = address == null ? null : _accounts[address];
     return a == null ? null : (address!, a);
+  }
+
+  /// What says the account of the username [name]'s holder moved, where it did: the holder's own (an old identity still
+  /// holding it, its move contested), or that of the identity the holder moved from (the username came with a move and
+  /// the new identity has no account here yet).
+  Map<String, Object?>? _movedOfName(String name) {
+    final holder = handles?.holderOf(name);
+    if (holder == null) return null;
+    final own = _movedFor(holder);
+    if (own != null) return own;
+    final came = moves?.cameBy(holder);
+    return came == null ? null : _movedFor(came.o);
   }
 
   /// Why [number] will not do for the account at [address] whose verified number hashes to [phone], or null where it

@@ -558,6 +558,54 @@ void main() {
       }
     });
 
+    test('two keys under one epoch: the host\'s record settles it, and what was said under the other goes again', () async {
+      // Matt, 2026-12-06: his Fold's lines in Alpha Testers' General reached nobody. Two of the host's devices made
+      // epoch 3 at once; the circle's record kept the Mac's, and the Fold sealed under its own for good.
+      final hub = _Hub();
+      final seed = NetCrypto.hex(NetCrypto.randomBytes(32));
+      final fold = NetKeys.generate(), mac = NetKeys.generate();
+      final foldKeys = BlendKeys(), macKeys = BlendKeys();
+      final right = NetCrypto.randomBytes(32), wrong = NetCrypto.randomBytes(32);
+      foldKeys.take(seed, 3, wrong);
+      macKeys.take(seed, 3, right);
+      HangoutRoom room(NetKeys who, BlendKeys keys) =>
+          HangoutRoom(channel: VoiceChannel(seed: seed, name: 'General', kind: SpaceKind.text, circle: 'c', blend: true), route: _Route(hub, who.id), name: 'x', signer: KeysSigner(who))..blendKeys = keys;
+      final f = room(fold, foldKeys), m = room(mac, macKeys);
+      await f.open();
+      await m.open();
+      await _settle();
+      f.send('from the Fold');
+      m.send('from the Mac');
+      await _settle();
+      expect(m.messages.any((x) => x.text == 'from the Fold'), isFalse, reason: 'the split, as it was');
+      expect(f.messages.any((x) => x.text == 'from the Mac'), isFalse);
+
+      // Not from anything but the record: a key held for an epoch stays.
+      expect(foldKeys.take(seed, 3, right), isFalse);
+      expect(foldKeys.settled(seed), isFalse);
+      // From the record: replaced, and the chat says its own again and asks for what it missed.
+      expect(foldKeys.take(seed, 3, right, settle: true), isTrue);
+      expect(foldKeys.take(seed, 3, right, settle: true), isFalse, reason: 'the same key is nothing new');
+      await _settle();
+      expect(m.messages.where((x) => x.text == 'from the Fold').length, 1);
+      expect(f.messages.where((x) => x.text == 'from the Mac').length, 1);
+      f.send('after');
+      await _settle();
+      expect(m.messages.any((x) => x.text == 'after'), isTrue);
+      await f.close();
+      await m.close();
+    });
+
+    test('a key replaced before the chat opens is settled once it does, through a restart', () async {
+      final seed = NetCrypto.hex(NetCrypto.randomBytes(32));
+      final keys = BlendKeys()..take(seed, 3, NetCrypto.randomBytes(32));
+      expect(keys.take(seed, 3, NetCrypto.randomBytes(32), settle: true), isTrue);
+      final again = BlendKeys()..load(jsonDecode(jsonEncode(keys.toJson())));
+      expect(again.newest(seed), 3);
+      expect(again.settled(seed), isTrue);
+      expect(again.settled(seed), isFalse, reason: 'once');
+    });
+
     test('the blend\'s own words come to the circles only sealed with the seed\'s key', () async {
       final hub = _Hub();
       final seed = NetCrypto.hex(NetCrypto.randomBytes(32));

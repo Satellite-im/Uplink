@@ -463,10 +463,11 @@ Tests: `test/move_statement_test.dart`, `test/friends_move_test.dart`, `test/own
 `test/circles_move_test.dart`.
 
 
-## What stage 2 built (2026-12-06, not deployed)
+## What stage 2 built (2026-12-06, deployed)
 
-The relay's branch `moves` (relay at b9455ac, from ce103bf; not pushed, not deployed: Matt, 2026-12-06, "go ahead and
-prep stage 2 as well, we'll deploy it after we fix the missing messages issue"). relay/lib/move.dart checks statements
+Relay 490d1dc (stage 2 on top of a04e230), prepared at Matt's "go ahead and prep stage 2 as well, we'll deploy it
+after we fix the missing messages issue" and deployed the same day to uplink-main and every listed relay (Matt: "ship
+the relay part"). relay/lib/move.dart checks statements
 against the same vectors (relay/test/vectors/move_v1.json, a copy of test/vectors/move_v1.json: copy it again when the
 app's changes); relay/lib/moves.dart keeps them (`moves.json`).
 

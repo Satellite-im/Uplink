@@ -191,6 +191,14 @@ class _HideFromRelaySectionState extends State<HideFromRelaySection> {
                   if (_problem != null && _starting == null && _typing) ...[SizedBox(height: t.space(2)), said(_problem!, bad: true, key: const ValueKey('tunnel-problem'))],
                 ]),
               ),
+            if (way == TunnelWay.hop)
+              SettingRow(
+                key: const ValueKey('tunnel-two-hops'),
+                icon: const AppIcon(Lucide.route, size: 18),
+                label: 'Two hops',
+                hint: const Tr('The relay you go through passes your connection on through a relay someone shares with everyone on Uplink first. It never sees your address or what you say; the first relay sees your address, but not where it ends up. Slower, and it stops working while no shared relay is there.'),
+                control: GlacierSwitch(checked: _tunnel.twoHops, ariaLabel: 'Two hops'.t, onCheckedChange: _tunnel.setTwoHops),
+              ),
             if (showField)
               SettingRow(
                 key: const ValueKey('tunnel-hop-use'),

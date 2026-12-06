@@ -75,7 +75,7 @@ const directNoHelperWords = 'No link helper is known yet, which devices far away
 const directNoneWords = 'Reaching it from anywhere, over Direct, comes with Direct, which this build doesn\'t have yet.';
 
 /// How it stands, in a line.
-String hostStateWords(RelayHosting h) => switch (h.state) {
+String hostStateWords(ManagedRelay h) => switch (h.state) {
       HostState.off => h.on ? 'Stopped while the app is put away: it starts again when you come back' : 'Off',
       HostState.starting => 'Starting…',
       HostState.up => '${h.connections == 1 ? '1 install connected' : '${h.connections} installs connected'}, of 200',

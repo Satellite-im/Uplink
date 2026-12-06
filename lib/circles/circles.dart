@@ -32,6 +32,7 @@ import '../net/moves.dart';
 import '../net/net.dart';
 import '../net/packet.dart';
 import '../net/switchboard.dart';
+import '../relay_host/address.dart' show GhostRelayAddress;
 import '../sms.dart';
 import '../voice/channels.dart';
 import '../voice/hangout.dart' show HangoutRoom;
@@ -54,6 +55,7 @@ export 'circle.dart';
 export 'circle_keys.dart';
 
 part 'blends.dart';
+part 'circle_relays.dart';
 
 /// Someone who has come into a circle (Circles.joined): its id, and the name they gave ('' where none).
 @immutable
@@ -202,6 +204,16 @@ class Circles extends ChangeNotifier {
   /// Blends: spaces shared with other circles (lib/circles/blends.dart).
   late final CircleBlends blends = CircleBlends._(this);
 
+  /// Circle relays offered and granted (lib/circles/circle_relays.dart).
+  late final CircleRelays relays = CircleRelays._(this);
+
+  /// The relays serving [circle] now: its live grants, each with the relay's name and address
+  /// (docs/CIRCLE_RELAYS.md, "Circle relay list"). For Files storage and falling back (stages 4 and 5).
+  List<CircleRelay> relaysOf(Circle circle) => relays.liveOf(circle);
+
+  /// A relay was offered, granted or withdrawn in one of the circles.
+  void _changedRelays() => notifyListeners();
+
   /// The circles this device is in, in the order they were joined.
   List<Circle> all = [];
 
@@ -256,6 +268,7 @@ class Circles extends ChangeNotifier {
 
   /// Looks every [renewKeysLookEvery] whether a circle this device may change is due a new key (CircleKeys.renews).
   Timer? _renewKeysLook;
+  Timer? _renewRelaysLook;
   static const renewKeysLookEvery = Duration(minutes: 30);
 
   /// How much later than the one before it each owner or admin in a circle's room makes its new key, by their ids'
@@ -333,6 +346,8 @@ class Circles extends ChangeNotifier {
         // A circle's key made anew on a schedule, where this device is its owner or an admin (CircleKeys.renews).
         _renewKeysLook ??= Timer.periodic(renewKeysLookEvery, (_) => lookRenewKeys());
       }
+      // Grants this identity signed, signed again before they run out (CircleRelays.renew).
+      _renewRelaysLook ??= Timer.periodic(renewLookEvery, (_) => unawaited(relays.renew()));
     } catch (_) {}
     // Who a message's writer is now, for an edit to be theirs from any of their devices (lib/voice/hangout.dart).
     HangoutRoom.sameAs = sameAs;
@@ -374,6 +389,7 @@ class Circles extends ChangeNotifier {
       }
     } catch (_) {}
     blends._load(app);
+    relays._load(app);
     try {
       for (final e in (jsonDecode(app.choice('circles_system', '{}')) as Map).entries) {
         _notes['${e.key}'] = [for (final j in (e.value is List ? e.value as List : const [])) ?CircleSystemNote.fromJson(j)];
@@ -1515,6 +1531,7 @@ class Circles extends ChangeNotifier {
 
   /// Notes [seed] as left, newest last, so the paired phone or computer doesn't hand the circle back.
   void _markGone(String seed) {
+    relays._forget(seed);
     _gone.remove(seed);
     _gone.add(seed);
     if (_gone.length > _goneKept) _gone.removeRange(0, _gone.length - _goneKept);
@@ -1913,8 +1930,10 @@ class Circles extends ChangeNotifier {
         onOut: () => _bannedFrom(c.seed),
         onSplit: () => unawaited(rotateKey(bySeed(c.seed) ?? c)),
         epochsAfter: (id) => _epochsAfter(c.seed, id),
+        onRelay: (from, m) => relays._heardIn(bySeed(c.seed) ?? c, from, m),
+        onAsked: (from) => relays._asked(bySeed(c.seed) ?? c, _rooms[c.seed]!, from),
       );
-      unawaited(room.open().catchError((_) {}));
+      unawaited(room.open().then((_) => relays.renew()).catchError((_) => 0));
       if (_announce.contains(c.seed)) unawaited(_sayJoined(room));
     }
   }
@@ -2032,6 +2051,7 @@ class Circles extends ChangeNotifier {
     _ownerMoves.clear();
     adminAsks.value = const [];
     blends._clear();
+    relays._clear();
     Voice.instance.setCircled(const []);
     notifyListeners();
     for (final r in rooms) {
@@ -2052,7 +2072,14 @@ class Circles extends ChangeNotifier {
 ///   one that has it as `sync?` is. These four are sealed with the seed's key, since they are what a device without the
 ///   newest key must read; everything else is sealed with the newest key held ([CircleKeys.seal]).
 class CircleRoom {
-  CircleRoom({required this.circle, required this.route, required this.onManifest, this.onWas, this.onMove, this.onJoined, this.keys, this.signerOf, this.mayHaveKey, this.onOut, this.onSplit, this.epochsAfter});
+  CircleRoom({required this.circle, required this.route, required this.onManifest, this.onWas, this.onMove, this.onJoined, this.keys, this.signerOf, this.mayHaveKey, this.onOut, this.onSplit, this.epochsAfter, this.onRelay, this.onAsked});
+
+  /// Told a circle relay's offer, grant or withdraw (lib/circles/circle_relays.dart), or such records said again.
+  final void Function(String from, Map<String, dynamic> m)? onRelay;
+
+  /// Told someone came in and asked for what they lack (`sync?`), so what this device holds of the circle's relays may
+  /// be said to them.
+  final void Function(String from)? onAsked;
 
   /// For an id: only keys whose header was made after this (ms) may be handed to them (someone kicked who came back:
   /// when they came); 0 for any.
@@ -2323,7 +2350,15 @@ class CircleRoom {
   }
 
   /// What the room says under the seed's key alone ([sayPlain]), so is taken from it after a change too.
-  static const _plainKinds = {'ik', 'rk', 'kb', 'k?', 'sync?', 'circle', 'joined', 'out'};
+  static const _plainKinds = {'ik', 'rk', 'kb', 'k?', 'sync?', 'circle', 'joined', 'out', ..._relayKinds};
+
+  /// A circle relay's words (lib/circles/circle_relays.dart): each signed, so said under the seed's key, for a member
+  /// who came in after the circle's key changed must read the grants still standing.
+  static const _relayKinds = {'relay-offer', 'relay-grant', 'relay-withdraw', 'relays'};
+
+  /// Says a circle relay's offer, grant or withdraw (or such records again, to someone who asked), kept by the hub for
+  /// members who are away.
+  void sayRelay(Map<String, Object?> what, {bool keep = true}) => _sayPlain(what, keep: keep);
 
   /// Says [what], sealed with the seed's key alone: what a device without the newest key must read (an inbox, a new key
   /// in boxes, asking for it).
@@ -2483,7 +2518,10 @@ class CircleRoom {
           }
           if (handed.isEmpty && after > 0 && circle.manifest.canSign(me)) onSplit?.call();
         });
+      case 'relay-offer' || 'relay-grant' || 'relay-withdraw' || 'relays':
+        onRelay?.call(from, m);
       case 'sync?':
+        onAsked?.call(from);
         // Banned and asking (come back by the link): told so, signed, since the manifest that says so is sealed under a
         // key they are no longer given. At most once a minute each.
         final s = signer;
