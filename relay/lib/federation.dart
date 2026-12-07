@@ -7,6 +7,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'circle_link.dart';
+import 'circle_relays.dart';
 import 'fed_dial.dart';
 import 'handles.dart';
 import 'home_record.dart';
@@ -801,12 +802,23 @@ class Federation {
         final room = m['room'];
         if (room is String && _ownGrants.any((g) => g['room'] == room)) {
           _ownWithdrawn.add(room);
+          // What it kept for that circle goes with it (section 3).
+          circleStore?.dropRoom(room);
           _say('a grant was withdrawn: no longer shown');
           // Every relay it stays with is shown what is left, so none keeps it on the one it was withdrawn at.
           for (final l in _links) {
             if (l.outbound && l.circleStays && l.socket.isOpen) _tell(l, {'t': 'grants', 'grants': _ownGrants});
           }
         }
+      case 'chunk-ans' when link.circle:
+        link.used = _now();
+        final id = m['id'];
+        if (id is int) link.publicAsks.remove(id)?.complete(m);
+      case final String t when link.outbound && link.circleStays && ChunkFrames.asked.contains(t):
+        link.used = _now();
+        final id = m['id'];
+        final answer = circleStore?.answer(m) ?? (id is int ? <String, Object?>{'t': 'chunk-ans', 'id': id, 'a': 'full', 'left': 0} : null);
+        if (answer != null) _tell(link, answer);
       case 'hop-open':
         _hopOpened(link, m);
       case 'hop-close':
@@ -887,6 +899,10 @@ class Federation {
 
   /// Whether this relay is a circle relay: it has grants to show.
   bool get _circle => _ownGrants.isNotEmpty;
+
+  /// On a circle relay: the room hashes of the circles it shows a grant for now, what its [circleStore] keeps shares
+  /// for.
+  Iterable<String> get ownGrantRooms => {for (final g in _ownGrants) if (g['room'] is String) g['room'] as String};
 
   /// The grants this circle relay shows, those withdrawn left out.
   List<Map<String, Object?>> get _ownGrants => [for (final g in _grantsFile?.grants ?? const <Map<String, Object?>>[]) if (!_ownWithdrawn.contains(g['room'])) g];
@@ -1037,6 +1053,11 @@ class Federation {
   /// On a relay sharing with everyone: what it keeps for them (bin/relay.dart makes it, in `public/` in its folder).
   PublicStore? publicStore;
 
+  /// On a circle relay: its circles' Files chunks (stage 4; docs/CIRCLE_RELAYS.md in the app, section 5), each circle's
+  /// within its share of the disk (bin/relay.dart or the app makes it). A chunk frame from an official relay finds
+  /// `full` where there is none.
+  CircleStore? circleStore;
+
   /// On a relay sharing with everyone: carries a second hop the official relay at [from] opened on to the official
   /// relay named [to] (stage 3's hop frames; set where they are wired in). Null, and second hops are refused.
   void Function(String from, Map open, String to)? secondHop;
@@ -1051,6 +1072,9 @@ class Federation {
   /// an official relay that answered its asking.
   bool _publicLink(_Link link) => link.public || (link.outbound && link.publicState != null);
 
+  /// A circle relay's link, at either end: stage 4's chunk frames go over it, a chunk (1 MB) in base64 in each.
+  bool _circleLink(_Link link) => link.circle || (link.outbound && link.circleStays);
+
   /// Whether [m], said on a link that is a public one, is sharing's to answer ([_publicSaid]) rather than a circle
   /// relay's ([_circleSaid]): a relay that serves circles and shares with everyone has one link to each official relay
   /// for both. A circle relay's words are its grants, a withdrawal, managing it, and the hops a circle relay opens or
@@ -1058,6 +1082,9 @@ class Federation {
   bool _publicFrame(_Link link, Map m) {
     final t = m['t'];
     if (!(link.circle || link.circleStays)) return true;
+    // Stage 4's frames to a circle relay are marked as such ([askCircle]): one that also shares with everyone keeps
+    // its circles' chunks apart from the public's.
+    if (m['c'] == 1) return false;
     if (const {'grants', 'withdrawn', 'manage', 'manage-back', 'hop-close'}.contains(t)) return false;
     if (t == 'hop-open') return link.outbound && m['to'] is String;
     return true;
@@ -1183,6 +1210,45 @@ class Federation {
       return null;
     });
   }
+
+  /// On an official relay: asks the circle relay named [relay] [frame] (one of [ChunkFrames]) over its link, marked as a
+  /// circle's (`"c": 1`), and gives its answer; null where it isn't linked here as a circle relay or doesn't answer in
+  /// [publicAnswerWithin].
+  Future<Map?> askCircle(String relay, Map<String, Object?> frame) {
+    _Link? link;
+    for (final l in _links.reversed) {
+      if (l.id == relay && l.circle && l.socket.isOpen) {
+        link = l;
+        break;
+      }
+    }
+    if (link == null) return Future.value(null);
+    final id = ++link.publicSeq;
+    final c = Completer<Map?>();
+    link.publicAsks[id] = c;
+    _tell(link, {...frame, 'c': 1, 'id': id});
+    final l = link;
+    return c.future.timeout(publicAnswerWithin, onTimeout: () {
+      l.publicAsks.remove(id);
+      return null;
+    });
+  }
+
+  /// On an official relay: the circle relays linked here with a live grant for the circle whose room hash is [room],
+  /// each with the grant's owner and disk: what the Files store places a circle's chunks on ([Files.circles]).
+  List<CircleRelayOffer> circleRelaysFor(String room) {
+    final out = <String, CircleRelayOffer>{};
+    for (final l in _circleLinks) {
+      final g = l.grants[room];
+      if (g == null) continue;
+      final owner = g.json['owner'], disk = g.json['disk'];
+      if (owner is String && disk is int) out[l.id] = CircleRelayOffer(relay: l.id, owner: owner, disk: disk);
+    }
+    return out.values.toList();
+  }
+
+  /// Stage 4's chunk frames to circle relays, as the official relay's Files store takes them ([Files.circles]).
+  late final CircleRelayLink circleLink = FramedCircleRelayLink(send: askCircle, relaysFor: circleRelaysFor);
 
   /// Stage 4's chunk frames to public relays, as a [ChunkMover] for the official relay's Files store.
   late final ChunkMover publicMover = _PublicMover(this);
@@ -2655,7 +2721,7 @@ class Federation {
   void _heard(_Link link, Object? data) {
     link.heardAt = _now();
     // Far past anything a link carries: not a relay that keeps the rules, and nothing more is read from it.
-    if ((data is List<int> && data.length > Hub.maxPacket + 256) || (data is String && data.length > (_publicLink(link) ? publicFrameMost : 65536))) {
+    if ((data is List<int> && data.length > Hub.maxPacket + 256) || (data is String && data.length > (_publicLink(link) || _circleLink(link) ? publicFrameMost : 65536))) {
       link.socket.close(WebSocketStatus.messageTooBig, 'too big');
       return _lost(link);
     }
@@ -2672,7 +2738,7 @@ class Federation {
     Map? m;
     try {
       // A circle relay's grants may be longer than anything else said on a link (an admin's carries the roster).
-      if (data is String && (data.length <= 8192 || (link.circle && data.startsWith('{"t":"grants"')) || _publicLink(link))) m = jsonDecode(data) as Map;
+      if (data is String && (data.length <= 8192 || (link.circle && data.startsWith('{"t":"grants"')) || _publicLink(link) || _circleLink(link))) m = jsonDecode(data) as Map;
     } catch (_) {}
     if (m == null) return;
     if (m['t'] is String) return _publicLink(link) && _publicFrame(link, m) ? _publicSaid(link, m) : _circleSaid(link, m);

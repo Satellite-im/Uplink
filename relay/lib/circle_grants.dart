@@ -203,3 +203,39 @@ class CircleGrantBook {
     return [for (final g in _grants.values) if (relay == null || g.relay == relay) g];
   }
 }
+
+/// The official relay's checks of what circle relays show it (stage 2's verifier, wired into [Federation] as its
+/// `grantCheck` and `withdrawCheck`): a grant is believed where [CircleGrant.check] passes for the relay showing it
+/// and its admin list is no older than the newest believed for its room; a withdraw where it ends a grant believed here
+/// (signed by the circle's owner, or an admin that grant's list names). The same grant shown again, as a relay dials
+/// again, is believed again.
+class CircleGrantChecks {
+  final Map<String, CircleGrant> _held = {};
+  final Map<String, int> _generation = {};
+
+  /// The circle's room hash where [grant] is good for [relay] at [now], else null.
+  String? grant(Map grant, {required String relay, required DateTime now}) {
+    final g = CircleGrant.check(grant, now: now);
+    if (g == null || g.relay != relay) return null;
+    if (g.by != g.owner) {
+      if (g.generation < (_generation[g.room] ?? 0)) return null;
+      _generation[g.room] = g.generation;
+    }
+    _held['$relay|${g.room}'] = g;
+    while (_held.length > 100000) {
+      _held.remove(_held.keys.first);
+    }
+    return g.room;
+  }
+
+  /// The circle's room hash where [withdraw] ends [relay]'s grant believed here, else null.
+  String? withdraw(Map withdraw, {required String relay}) {
+    final room = withdraw['room'];
+    if (room is! String) return null;
+    final key = '$relay|$room';
+    final g = _held[key];
+    if (g == null || !g.withdrawnBy(withdraw)) return null;
+    _held.remove(key);
+    return room;
+  }
+}

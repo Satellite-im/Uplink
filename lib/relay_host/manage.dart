@@ -25,8 +25,8 @@ import '../platform_info.dart';
 /// - **Over the link** ([ManageOverLink]): the official relay hands a request on as `{"t":"manage","h":n,"m":<request>}`
 ///   and takes back `{"t":"manage-said","h":n,"m":<answer>}`, `h` its own handle for the device that asked.
 abstract final class ManageOp {
-  static const pair = 'pair', getLimits = 'get-limits', setLimits = 'set-limits', stats = 'stats', pause = 'pause', resume = 'resume';
-  static const all = {pair, getLimits, setLimits, stats, pause, resume};
+  static const pair = 'pair', getLimits = 'get-limits', setLimits = 'set-limits', stats = 'stats', pause = 'pause', resume = 'resume', setGrants = 'set-grants';
+  static const all = {pair, getLimits, setLimits, stats, pause, resume, setGrants};
 }
 
 /// How old (or how far ahead) a request may be, and how many nonces are remembered against a replay.
@@ -354,6 +354,10 @@ abstract class ManagedRelay {
   Future<void> pause();
   Future<void> resume();
 
+  /// Keeps the grants its circles signed for it (each as signed), which it shows the official relay it stays linked to
+  /// (stage 4): nothing where a relay doesn't take them.
+  Future<void> setGrants(List<Map<String, Object?>> grants) async {}
+
   /// Told of a device paired, or a request refused, for the console.
   void said(String line) {}
 }
@@ -416,6 +420,11 @@ class ManageServer {
       case ManageOp.resume:
         await relay.resume();
         return _yes(request, {'paused': relay.paused});
+      case ManageOp.setGrants:
+        final g = body['grants'];
+        if (g is! List || g.length > 32) return _no(request, 'no grants');
+        await relay.setGrants([for (final x in g) if (x is Map) x.cast<String, Object?>()]);
+        return _yes(request, const {});
     }
     return _no(request, 'unknown op');
   }

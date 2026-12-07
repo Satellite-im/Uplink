@@ -7,6 +7,7 @@ import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/relay_host/handover.dart';
 import 'package:ghost_messaging/relay_host/manage.dart';
 import 'package:ghost_messaging/relay_host/relay_stats.dart';
+import 'package:ghost_relay/circle_relays.dart' show CircleStore;
 import 'package:ghost_relay/federation.dart';
 import 'package:ghost_relay/files.dart';
 import 'package:ghost_relay/home_record.dart' show HomeBook;
@@ -159,7 +160,8 @@ class HeadlessRelay extends ManagedRelay {
       final pass = await prefs.secretRead(passKey);
       final fed = Federation(
         dataDir: relayDir,
-        config: FedConfig(mode: FedMode.list, via: via, plain: viaPlain, ports: viaPorts),
+        // Its circles' grants, as a paired device sends them ([setGrants]) or Uplink on the same computer writes them.
+        config: FedConfig(mode: FedMode.list, via: via, plain: viaPlain, ports: viaPorts, grantsFile: _at(grantsFileName).path),
         dial: viaDial,
         queueBytes: viaQueue,
         queuedBytes: viaQueue,
@@ -186,6 +188,16 @@ class HeadlessRelay extends ManagedRelay {
         names: [fed.id],
       );
       hub.start();
+      // Its circles' Files chunks, placed here by the official relays (stage 4): in circles/ on its drive, within the
+      // disk given to files, divided by limits.json's shares.
+      if (limits != null && data != null) {
+        fed.circleStore = CircleStore(
+          dir: Directory('${data.path}${Platform.pathSeparator}circles'),
+          disk: () => _limits()?.filesBytes ?? 0,
+          circles: () => fed.ownGrantRooms,
+          shares: () => _limits()?.shares ?? const {},
+        );
+      }
       Files? files;
       if (limits != null && data != null) {
         final share = limits.filesBytes;
@@ -245,6 +257,22 @@ class HeadlessRelay extends ManagedRelay {
   }
 
   File _at(String name) => File('${relayDir.path}${Platform.pathSeparator}$name');
+
+  /// The file its circles' grants are kept in: Uplink's own name for it (lib/relay_host/relay_host_io.dart).
+  static const grantsFileName = 'grants.json';
+
+  @override
+  Future<void> setGrants(List<Map<String, Object?>> grants) async {
+    final text = jsonEncode({'grants': grants});
+    final f = _at(grantsFileName);
+    try {
+      if (f.existsSync() && f.readAsStringSync() == text) return;
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(f.path);
+      _log('Holds ${grants.length} circle ${grants.length == 1 ? 'grant' : 'grants'} now.');
+    } catch (_) {}
+  }
 
   HostLimits? _limits() {
     try {

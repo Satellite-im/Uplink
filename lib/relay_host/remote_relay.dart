@@ -250,6 +250,20 @@ class RemoteRelay extends ChangeNotifier implements ManagedRelay {
     return _limits;
   }
 
+  /// The grants last sent, as JSON: the same ones aren't sent again.
+  String? _grantsSent;
+
+  /// Sends the grants its circles signed for it (each as signed) to keep and show the official relay it stays linked to
+  /// (stage 4), where they changed since last sent; tried again next time where it wasn't reached.
+  Future<void> setGrants(List<Map<String, Object?>> grants) async {
+    final text = jsonEncode(grants);
+    if (text == _grantsSent) return;
+    try {
+      await _ask('set-grants', {'grants': grants});
+      _grantsSent = text;
+    } catch (_) {}
+  }
+
   @override
   Future<String?> setLimits(HostLimits limits) async {
     try {

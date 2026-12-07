@@ -70,6 +70,8 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.30: a circle relay's room counted in its circles' Files spaces.
+  (['circle relay storage'], Lucide.hardDrive),
   // 0.13.29: a hosted relay offered to its circles, its dashboard, and one left waiting on Uplink Relay.
   (['relay offered to your circles'], Lucide.circleCheck),
   (['relay dashboard'], Lucide.layoutGrid),

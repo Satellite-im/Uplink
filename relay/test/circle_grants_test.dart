@@ -88,4 +88,18 @@ void main() {
     expect(book.withdraw(owner.sign(w)), isTrue);
     expect(book.live(), isEmpty);
   });
+
+  test('the official relay\'s checks: a signed grant believed for the relay showing it, again as it dials again; a withdraw ends it', () {
+    final checks = CircleGrantChecks();
+    final g = owner.sign(body());
+    expect(checks.grant(g, relay: relay, now: now), room);
+    expect(checks.grant(g, relay: relay, now: now), room, reason: 'the same grant shown again on a new link');
+    expect(checks.grant(g, relay: 'ef' * 16, now: now), isNull, reason: 'another relay showing it');
+    expect(checks.grant({...g, 'disk': 1 << 40}, relay: relay, now: now), isNull, reason: 'changed after signing');
+    expect(checks.grant(member.sign(body()), relay: relay, now: now), isNull, reason: 'a member grants nothing');
+    final w = {'t': 'relay-withdraw', 'v': 1, 'relay': relay, 'room': room, 'at': now.millisecondsSinceEpoch};
+    expect(checks.withdraw(member.sign(w), relay: relay), isNull);
+    expect(checks.withdraw(owner.sign(w), relay: relay), room);
+    expect(checks.withdraw(owner.sign(w), relay: relay), isNull, reason: 'nothing left to end');
+  });
 }

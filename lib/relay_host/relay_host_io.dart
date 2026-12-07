@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:ghost_relay/circle_relays.dart' show CircleStore;
 import 'package:ghost_relay/fed_dial.dart' show DialRefused;
 import 'package:ghost_relay/federation.dart';
 import 'package:ghost_relay/files.dart';
@@ -585,7 +586,9 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
       final share = limitsJson['public'] == true;
       final fed = Federation(
         dataDir: dir,
-        config: FedConfig(mode: FedMode.list, via: canonicalVia, plain: viaPlain, ports: viaPorts, public: PublicConfig(share: share, disk: publicDiskOf(limitsJson))),
+        // Its circles' grants, as the app writes them ([setGrants]): shown to the official relay it stays linked to, so
+        // it is linked as their circle relay and their Files spaces' chunks are placed on it.
+        config: FedConfig(mode: FedMode.list, via: canonicalVia, plain: viaPlain, ports: viaPorts, grantsFile: dir == null ? '' : '${dir.path}${PlatformInfo.pathSeparator}$grantsFileName', public: PublicConfig(share: share, disk: publicDiskOf(limitsJson))),
         dial: _viaDial,
         queueBytes: viaQueue,
         queuedBytes: viaQueue,
@@ -619,6 +622,18 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
         // Direct are added as they open.
         names: [fed.id],
       );
+      // Its circles' Files chunks, placed here by the official relays (stage 4; docs/CIRCLE_RELAYS.md, section 5): in
+      // circles/ on the drive the host chose, within the disk given to files, divided between the circles by the
+      // shares in limits.json.
+      if (limits != null && data != null) {
+        fed.circleStore = CircleStore(
+          dir: Directory('${data.path}${PlatformInfo.pathSeparator}circles'),
+          disk: () => _limits?.filesBytes ?? 0,
+          circles: () => fed.ownGrantRooms,
+          shares: () => _limits?.shares ?? const {},
+          public: () => _sharePublic,
+        );
+      }
       if (share) fed.publicStore = PublicStore(capacity: publicDiskOf(limitsJson), dir: dir == null ? null : Directory('${dir.path}/public'));
       _sharePublic = share;
       hub.start();
@@ -1226,6 +1241,23 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
     }
     notifyListeners();
     return null;
+  }
+
+  /// The file in the relay's folder its circles' grants are written to, which Uplink Relay reads too.
+  static const grantsFileName = 'grants.json';
+
+  @override
+  Future<void> setGrants(List<Map<String, Object?>> grants) async {
+    final dir = await _folder();
+    if (dir == null) return;
+    final text = jsonEncode({'grants': grants});
+    try {
+      final f = File('${dir.path}${PlatformInfo.pathSeparator}$grantsFileName');
+      if (f.existsSync() && f.readAsStringSync() == text) return;
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(f.path);
+    } catch (_) {}
   }
 
   @override

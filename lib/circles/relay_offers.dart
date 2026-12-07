@@ -111,6 +111,16 @@ class RelayOffers {
         if (await relays.withdraw(c, a.relay)) done++;
       }
     }
+    // The grants its circles signed for it, where the relay on this device reads them (stage 4): it shows them to the
+    // official relay it stays linked to, which places those circles' Files chunks on it and counts its room in their
+    // spaces' limits.
+    final grants = [
+      for (final c in circles.all)
+        for (final r in relays.liveOf(c))
+          if (r.relay == a.relay) r.grant,
+    ];
+    if (host is RelayHosting) await host.setGrants(grants);
+    if (host is RemoteRelay) await host.setGrants(grants);
     return done;
   }
 

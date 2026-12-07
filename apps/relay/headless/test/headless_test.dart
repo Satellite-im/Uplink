@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -242,6 +243,18 @@ void main() {
       final resumed = await ask(ManageOp.resume);
       expect((resumed['body'] as Map)['paused'], isFalse);
       await waitFor(() => _log.last.contains('running, linked'), 'resumed');
+
+      // Its circles' grants, sent by the paired device (stage 4): kept in grants.json, which the relay shows the
+      // official relay it stays linked to.
+      final grant = {'t': 'relay-grant', 'v': 1, 'relay': name, 'room': '1' * 64};
+      final given = await ask(ManageOp.setGrants, {
+        'grants': [grant],
+      });
+      expect(given['ok'], isTrue, reason: '${given['err']}');
+      final kept = jsonDecode(File('${relayDir.path}/grants.json').readAsStringSync()) as Map;
+      expect(kept['grants'], [grant]);
+      expect(_log.last, contains('Holds 1 circle grant'));
+      expect((await ask(ManageOp.setGrants, {'grants': 'none'}))['err'], 'no grants');
     });
 
     test('a request said twice is answered once, and an unpaired device\'s never', () async {

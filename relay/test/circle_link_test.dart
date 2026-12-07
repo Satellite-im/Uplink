@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ghost_relay/circle_link.dart';
+import 'package:ghost_relay/circle_relays.dart';
+import 'package:ghost_relay/sha256.dart';
 import 'package:ghost_relay/federation.dart';
 import 'package:ghost_relay/hub.dart';
 import 'package:ghost_relay/manage_link.dart';
@@ -350,6 +352,83 @@ void main() {
       final c = FedConfig.fromEnvironment(const {'GHOST_FED': 'open', 'GHOST_FED_CIRCLES': 'on', 'GHOST_FED_CIRCLES_EACH': '3', 'GHOST_FED_CIRCLES_ALL': '40', 'GHOST_FED_GRANTS': '/data/grants.json'});
       expect([c.circles, c.grantsFile, c.circleLimits.each, c.circleLimits.all], [true, '/data/grants.json', 3, 40]);
       expect(FedConfig.fromEnvironment(const {'GHOST_FED_CIRCLES': 'yes'}).problems.single, contains('GHOST_FED_CIRCLES'));
+    });
+  });
+
+  group('chunks over the link (stage 4)', () {
+    /// A circle relay keeping its circles' chunks, [disk] bytes between them.
+    void keepChunks(TestRelay c, {int disk = 4 << 20}) {
+      c.fed.circleStore = CircleStore(dir: Directory('${dir.path}/${c.host}-chunks')..createSync(), disk: () => disk, circles: () => c.fed.ownGrantRooms);
+    }
+
+    String hashOf(List<int> b) => sha256(b).map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+    test('the official relay finds a circle relay by its grant, and puts, gets and deletes a chunk on it', () async {
+      final o = official('o.test');
+      final c = circleRelay('c.test', o);
+      keepChunks(c);
+      await start(c, [grant(c.id, room('1'))]);
+      await net.pass(const Duration(seconds: 10));
+      expect(o.fed.linkedWith(c.id), isTrue);
+      final offers = o.fed.circleRelaysFor(room('1'));
+      expect([for (final x in offers) (x.relay, x.owner, x.disk)], [(c.id, 'a' * 32, 1 << 30)]);
+      expect(o.fed.circleRelaysFor(room('2')), isEmpty);
+
+      final link = o.fed.circleLink;
+      Future<T> go<T>(Future<T> f) async {
+        await net.settle();
+        await net.pass(const Duration(milliseconds: 10));
+        await net.settle();
+        return f;
+      }
+
+      final r = await go(link.room(c.id, room('1')));
+      expect([r.status, r.left, r.share], [ChunkStatus.ok, 4 << 20, 4 << 20]);
+      // A chunk of a megabyte, in base64 in its frame: past what a link takes from any other relay.
+      final bytes = List<int>.generate(1 << 20, (i) => i * 7 & 0xff);
+      final hash = hashOf(bytes);
+      expect(await go(link.put(c.id, room('1'), hash, bytes)), ChunkStatus.ok);
+      expect(c.fed.circleStore!.chunksOf(room('1')), 1 << 20);
+      final (s, got) = await go(link.get(c.id, room('1'), hash));
+      expect([s, got?.length, got == null ? null : hashOf(got)], [ChunkStatus.ok, 1 << 20, hash]);
+      // Not a circle it holds a grant for: no room.
+      expect(await go(link.put(c.id, room('2'), hash, bytes)), ChunkStatus.full);
+      expect(await go(link.del(c.id, room('1'), hash)), ChunkStatus.ok);
+      expect(c.fed.circleStore!.chunksOf(room('1')), 0);
+    });
+
+    test('a circle relay keeping no chunks says it has no room, and one not linked here is gone', () async {
+      final o = official('o.test');
+      final c = circleRelay('c.test', o);
+      await start(c, [grant(c.id, room('1'))]);
+      await net.pass(const Duration(seconds: 10));
+      final f = o.fed.circleLink.room(c.id, room('1'));
+      await net.settle();
+      await net.pass(const Duration(milliseconds: 10));
+      await net.settle();
+      expect((await f).status, ChunkStatus.full);
+      expect((await o.fed.circleLink.room('9' * 32, room('1'))).status, ChunkStatus.gone);
+    });
+
+    test('a grant withdrawn takes what was kept for that circle with it', () async {
+      final o = official('o.test');
+      final c = circleRelay('c.test', o);
+      keepChunks(c);
+      await start(c, [grant(c.id, room('1')), grant(c.id, room('2'))]);
+      await net.pass(const Duration(seconds: 10));
+      final bytes = List<int>.filled(1000, 3);
+      final f = o.fed.circleLink.put(c.id, room('1'), hashOf(bytes), bytes);
+      await net.settle();
+      await net.pass(const Duration(milliseconds: 10));
+      await net.settle();
+      expect(await f, ChunkStatus.ok);
+      expect(o.fed.withdraw({'t': 'relay-withdraw', 'v': 1, 'relay': c.id, 'room': room('1'), 'by': 'a' * 32, 'key': '02${'b' * 64}', 'at': 1, 'sig': 'c2ln'}), isTrue);
+      await net.settle();
+      await net.pass(const Duration(milliseconds: 10));
+      await net.settle();
+      expect(c.fed.circleStore!.chunksOf(room('1')), 0);
+      expect(o.fed.circleRelaysFor(room('1')), isEmpty);
+      expect(o.fed.circleRelaysFor(room('2')).single.relay, c.id);
     });
   });
 }

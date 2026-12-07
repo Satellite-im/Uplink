@@ -115,9 +115,11 @@ class FilesApi {
 
   /// Makes the space on the relay, or finds it: [owner] (the space owner's public key, hex) may remove anyone's file.
   /// [rv], from the owner's or an admin's device, says the space's newest roster revision (FilesStore._statement), so the
-  /// relay refuses an older roster shown to it later; signed with the rest of the request.
-  Future<FilesInfo> ensure({String owner = '', Map<String, Object?>? rv}) async =>
-      FilesInfo.from(await _call('PUT', '', body: utf8.encode(jsonEncode({'owner': owner, 'rv': ?rv})), sign: true));
+  /// relay refuses an older roster shown to it later; signed with the rest of the request. [circle], the hash of the
+  /// space's circle's room (relay/lib/circle_relays.dart's roomHashOf), lets the relay add the room the circle's own
+  /// relays give it to the space's limit and place its files' chunks on them; the relay takes it from the owner only.
+  Future<FilesInfo> ensure({String owner = '', Map<String, Object?>? rv, String? circle}) async =>
+      FilesInfo.from(await _call('PUT', '', body: utf8.encode(jsonEncode({'owner': owner, 'rv': ?rv, 'circle': ?circle})), sign: true));
 
   /// What the relay says of the space now.
   Future<FilesInfo> info() async => FilesInfo.from(await _call('GET', ''));

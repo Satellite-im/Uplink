@@ -2083,14 +2083,20 @@ class FilesSpace {
     // it has believed and refuses an older one, so a demoted moderator's old roster is refused (files_roster.dart).
     if (_ensured && rv <= _toldRv) return;
     final said = roster == null ? null : _store._statement(channel, roster);
+    // The circle the space is in, by its room's hash (the relay takes it only from the space's owner): the relay counts
+    // the room the circle's own relays give it (docs/CIRCLE_RELAYS.md, section 5). Not for a blend, whose files are no
+    // one circle's.
+    final seed = channel.circle;
+    final circle = seed == null || channel.blend ? null : Circles.instance.bySeed(seed);
+    final circleRoom = circle == null ? null : NetCrypto.hex(NetCrypto.sha256(utf8.encode(circle.room)));
     FilesInfo got;
     try {
-      got = await api.ensure(owner: channel.owner, rv: said);
+      got = await api.ensure(owner: channel.owner, rv: said, circle: circleRoom);
     } on FilesError catch (e) {
       // A relay from before rosters takes at most 4 KB here, and may say so by closing the connection rather than with
       // a 413: asked again without it.
       if (said == null || !(e.status == HttpStatus.requestEntityTooLarge || e.offline)) rethrow;
-      got = await api.ensure(owner: channel.owner);
+      got = await api.ensure(owner: channel.owner, circle: circleRoom);
     }
     info = got;
     // The relay names the owner only from the owner's own request; one that names someone else is not this space's.

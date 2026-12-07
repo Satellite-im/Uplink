@@ -131,6 +131,14 @@ Every connection to a circle relay goes through a hop kept by someone else, so n
   upload and download from the official relay as now. The official relay places a sealed file's chunks on the circle's
   relays with room (each chunk on two, where there are two), keeps the index, and fetches through its link when
   someone downloads. A space's limit grows by what its circle's relays have offered. Members switch nothing.
+  As built (2026-12-06, Matt: "my relay is connected offering 30gb to both spaces but they still say they only have
+  5gb of storage"): the host's app writes the grants its circles signed into `grants.json` in the relay's folder
+  (`RelayOffers.sync` → `RelayHosting.setGrants`; a paired server gets them by the `set-grants` manage request), which
+  the relay shows as it dials (`GHOST_FED_GRANTS`). The official relay checks them with `CircleGrantChecks`
+  (circle_grants.dart; before this every grant was refused), and with `GHOST_FED_CIRCLES=on` hands its Files store
+  `Federation.circleLink`: chunk frames over the circle relay's link, marked `"c":1`, answered by the relay's
+  `CircleStore` (`circles/` on its drive, within the disk given to files, divided by `shares`). A space learns its
+  circle from its owner's app, which sends the circle's room hash as it opens the space (`FilesApi.ensure`).
 - **A second copy of history.** Each circle relay keeps the month of its circles' rooms, written as the official relay
   passes it on. A member who has been away can catch up from either.
 - **DMs between members.** Held DMs between two people who share a circle are also held, sealed, on that circle's

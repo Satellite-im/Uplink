@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:ghost_relay/circle_grants.dart';
+import 'package:ghost_relay/circle_relays.dart';
 import 'package:ghost_relay/accounts.dart';
 import 'package:ghost_relay/bounty.dart';
 import 'package:ghost_relay/federation.dart';
@@ -96,9 +98,20 @@ Future<void> _main(List<String> args) async {
   // Waking a closed iPhone (pushes.dart): Apple's key from the environment (GHOST_APNS_KEY_FILE and the rest);
   // without it tokens are kept and nothing is sent.
   final pushes = Pushes(dataDir: data, config: ApnsConfig.fromEnvironment(env));
+  // Relays that talk to each other (federation.dart; Matt, 2026-11-22: "I'd like the relays to be able to talk to each
+  // other"): this relay's own key (relay-key.json, made the first time) and the home records its people give it
+  // (homes.json), both in the data folder. Whether it links with other relays is GHOST_FED: off, unless it is set to
+  // open or list; off there is no federation at all (no key made, no record kept, the hub exactly as before).
+  final fedConfig = FedConfig.fromEnvironment(env);
+  // With circles on (GHOST_FED_CIRCLES), circle relays' grants and withdraws are checked by their signatures
+  // (circle_grants.dart); otherwise none is taken.
+  final grantChecks = CircleGrantChecks();
+  final federation = fedConfig.mode == FedMode.off ? null : Federation(dataDir: data, config: fedConfig, verbose: verbose, grantCheck: fedConfig.circles ? grantChecks.grant : null, withdrawCheck: fedConfig.circles ? grantChecks.withdraw : null);
   // Files spaces' sealed files, under the data folder; their limits from the environment (GHOST_FILES_MAX_FILE and the
-  // rest: files.dart), each with a default where it is not set.
-  final files = Files(dir: Directory('${data.path}/files'), config: FilesConfig.fromEnvironment(env), verbose: verbose);
+  // rest: files.dart), each with a default where it is not set. With circles on (GHOST_FED_CIRCLES), a circle's
+  // spaces also have its circle relays' room, their files' chunks placed on them over their links (circle_relays.dart;
+  // the app's docs/CIRCLE_RELAYS.md, section 5).
+  final files = Files(dir: Directory('${data.path}/files'), config: FilesConfig.fromEnvironment(env), verbose: verbose, circles: federation != null && fedConfig.circles ? federation.circleLink : null);
   // Invites waiting for someone not on the app yet, kept by a hash of their number and taken only by the install that
   // verified it (invites.dart; Matt, 2026-11-17: "a link that eventually follows through after they setup their account").
   final invites = Invites(dataDir: data, phoneKeyOf: handles.phoneKeyOf, whoOf: handles.whoOf, verbose: verbose);
@@ -133,15 +146,16 @@ Future<void> _main(List<String> args) async {
   for (final p in wireProblems) {
     stderr.writeln('relay: $p');
   }
-  // Relays that talk to each other (federation.dart; Matt, 2026-11-22: "I'd like the relays to be able to talk to each
-  // other"): this relay's own key (relay-key.json, made the first time) and the home records its people give it
-  // (homes.json), both in the data folder. Whether it links with other relays is GHOST_FED: off, unless it is set to
-  // open or list; off there is no federation at all (no key made, no record kept, the hub exactly as before).
-  final fedConfig = FedConfig.fromEnvironment(env);
-  final federation = fedConfig.mode == FedMode.off ? null : Federation(dataDir: data, config: fedConfig, verbose: verbose);
   // Sharing with everyone on Uplink (public_relays.dart; GHOST_FED_SHARE_PUBLIC=on, set by the app from limits.json's
   // "public"): what the official relays give it is kept in public/ in the data folder, within GHOST_FED_PUBLIC_DISK.
   if (federation != null && fedConfig.public.share) federation.publicStore = PublicStore(capacity: fedConfig.public.disk, dir: Directory('${data.path}/public'));
+  // A circle relay run as a server (GHOST_FED_GRANTS): its circles' Files chunks in circles/ in the data folder, the
+  // disk given them in GHOST_FED_CIRCLE_DISK (bytes; none unless set) divided evenly between the circles it holds a
+  // grant for.
+  final circleDisk = int.tryParse(env['GHOST_FED_CIRCLE_DISK'] ?? '') ?? 0;
+  if (federation != null && fedConfig.grantsFile.isNotEmpty && circleDisk > 0) {
+    federation.circleStore = CircleStore(dir: Directory('${data.path}/circles'), disk: () => circleDisk, circles: () => federation.ownGrantRooms);
+  }
   if (federation == null) {
     for (final p in fedConfig.problems) {
       stderr.writeln('relay: $p');

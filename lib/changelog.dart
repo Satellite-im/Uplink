@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.30', '2026-12-06', [
+    'Circle relay storage: a relay you host for your circles adds its room to their Files spaces, and keeps their files.',
+  ]),
   ReleaseNotes('0.13.29', '2026-12-06', [
     'Relay offered to your circles: each circle you turn on in Settings › Host Relay gets an offer in its chat, accepted at once where you\'re its owner or an admin, and its members start using your relay. Turn one off and the offer is withdrawn.',
     'Relay dashboard: Host Relay fits on one screen, with its state at a glance, the numbers in a grid, each circle\'s offer marked, and the limits behind Edit.',

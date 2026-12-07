@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:ghost_relay/circle_grants.dart' as rg;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:ghost_messaging/circles/circles.dart';
@@ -62,6 +63,11 @@ class _Hosted extends ChangeNotifier implements RelayHosting {
   Set<String> get circlesChosen => chosen;
   @override
   String? get directUrl => null;
+
+  /// The grants last written where the relay reads them.
+  List<Map<String, Object?>> grants = const [];
+  @override
+  Future<void> setGrants(List<Map<String, Object?>> grants) async => this.grants = grants;
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -343,15 +349,22 @@ void main() {
     final o = ana.relays.waiting(c).single;
     expect([o.relay, o.addr, o.disk, o.up, o.down, o.by], [relay, _addr(relay), 30 * _gb, 4 * _mb, 0, hal.id], reason: 'its whole disk, the only circle');
 
+    expect(host.grants, isEmpty, reason: 'only offered: nothing for the relay to show');
     expect(await ana.relays.accept(c, relay), isTrue);
     await _until(() => offers.stateOf(host, roomHashOf(c)) == HostCircleState.accepted, 'Hal never heard it accepted');
     host.limits = const HostLimits(disk: 10 * _gb);
     expect(await offers.sync(host), 0, reason: 'accepted: the grant keeps the terms it was given');
+    // The grant, exactly as Ana signed it, where the relay reads it and shows it to the official relay (stage 4).
+    expect(host.grants.single, hal.circles.relaysOf(c).single.grant);
+    expect(host.grants.single, allOf(containsPair('t', 'relay-grant'), containsPair('relay', relay), containsPair('room', roomHashOf(c))));
+    // And the official relay believes it, by its signature and Ana's standing (relay/lib/circle_grants.dart).
+    expect(rg.CircleGrantChecks().grant(host.grants.single, relay: relay, now: DateTime.now()), roomHashOf(c));
 
     host.chosen = {};
     expect(await offers.sync(host), 1);
     await _until(() => ana.circles.relaysOf(c).isEmpty, 'the withdrawal never reached Ana');
     expect(offers.stateOf(host, roomHashOf(c)), HostCircleState.chosen);
+    expect(host.grants, isEmpty, reason: 'withdrawn: no longer shown');
   });
 
   test('the owner\'s own relay is accepted as it is offered; a relay with no name yet offers nothing', () async {
