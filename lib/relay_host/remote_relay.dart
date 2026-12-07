@@ -137,6 +137,7 @@ class RemoteRelay extends ChangeNotifier implements ManagedRelay {
   bool _limitsRead = false;
   List<RelayActivity> _activity = const [];
   DriveChoice? _drive;
+  List<DriveChoice> _drives = const [];
   final _stats = ValueNotifier<RelayStats>(RelayStats.none);
 
   Future<Map<String, Object?>> _ask(String op, [Map<String, Object?> body = const {}]) {
@@ -174,6 +175,16 @@ class RemoteRelay extends ChangeNotifier implements ManagedRelay {
     _connections = s.connections;
     _stats.value = s;
     _activity = a['activity'] is List ? [for (final j in a['activity'] as List) ?RelayActivity.fromJson(j)] : const [];
+    // The drives it may keep its files on, as it lists them (ManagedRelay.drives): every one, an 8 TB drive plugged
+    // into it too, where it says; else none, and the storage step offers up to 100 GB.
+    final ds = a['drives'];
+    _drives = ds is List
+        ? [
+            for (final d in ds)
+              if (d is Map && d['mount'] is String && d['path'] is String && d['total'] is num && d['free'] is num)
+                DriveChoice(mount: d['mount'] as String, path: d['own'] == true ? '' : d['path'] as String, total: (d['total'] as num).toInt(), free: (d['free'] as num).toInt(), own: d['own'] == true, kept: d['kept'] is num ? (d['kept'] as num).toInt() : 0),
+          ]
+        : const [];
     final d = a['drive'];
     _drive = d is Map && d['total'] is num && d['free'] is num
         ? DriveChoice(mount: d['mount'] is String ? d['mount'] as String : '', path: _limits?.drive ?? '', total: (d['total'] as num).toInt(), free: (d['free'] as num).toInt(), own: true, kept: s.used)
@@ -283,7 +294,10 @@ class RemoteRelay extends ChangeNotifier implements ManagedRelay {
   Future<void> forgetLimits() async {}
 
   @override
-  Future<List<DriveChoice>> drives() async => [?_drive];
+  Future<List<DriveChoice>> drives() async {
+    if (!_reached) await refresh();
+    return _drives.isNotEmpty ? _drives : [?_drive];
+  }
 
   @override
   Set<String> get circlesChosen {

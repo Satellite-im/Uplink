@@ -10,6 +10,7 @@ import 'platform_info.dart';
 import 'snooze.dart';
 import 'sms.dart' show Sms;
 import 'circles/circles.dart';
+import 'circles/relay_offers.dart';
 import 'l10n/words.dart';
 import 'friends/buddies.dart';
 import 'friends/friend_devices.dart';
@@ -21,6 +22,7 @@ import 'net/carrier.dart';
 import 'net/home_record.dart' show splitUsername;
 import 'net/hub_carrier.dart';
 import 'net/auto_relay.dart';
+import 'relay_host/remote_relay.dart';
 import 'net/circle_fallback.dart';
 import 'net/name_watch.dart';
 import 'net/net.dart';
@@ -124,7 +126,7 @@ void startPeople(AppState app) {
   // any prekey.
   FriendDevices.instance ??= FriendDevices(AppMeStore(app));
   _startMoves(app);
-  Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app))).then((_) => Groups.instance.start()).then((_) => Voice.instance.start(app)).then((_) => Circles.instance.start(app)).then((_) => _watchStrangers(app));
+  Net.instance.start(app).then((_) => Friends.instance.start(app)).then((_) => quietly(() => _checkRelay(app))).then((_) => Groups.instance.start()).then((_) => Voice.instance.start(app)).then((_) => Circles.instance.start(app)).then((_) => _watchStrangers(app)).then((_) => RelayOffers.instance.watch(here: () => Net.instance.relayHost, remotes: RemoteRelays.instance));
   // The fastest of Uplink's relays, used by itself unless someone chose one (lib/net/auto_relay.dart); not mid-call.
   AutoRelay.instance.start(app, busy: () => Voice.instance.session != null);
   // Onto a circle's relays where none of Uplink's answers for 30 s, and back as one does (lib/net/circle_fallback.dart).

@@ -351,6 +351,12 @@ abstract class ManagedRelay {
   /// The dashboard's stats (RelayStats.toJson).
   Future<Map<String, Object?>> stats();
 
+  /// The drives it may keep its files on, for the device that manages it to choose from (Matt, 2026-12-07: "I want to be
+  /// able to set my home relay to allow the full 8tb drive i have connected but it's not working it's only letting me
+  /// set up to 100gb"): each `mount`, `path` (the folder it would use there), `total`, `free`, and `own` for the drive
+  /// its own folder is on. None where a relay doesn't say.
+  Future<List<Map<String, Object?>>> drives() async => const [];
+
   Future<void> pause();
   Future<void> resume();
 
@@ -413,7 +419,7 @@ class ManageServer {
         return problem == null ? _yes(request, {'limits': await relay.limits(), 'paused': relay.paused}) : _no(request, problem);
       case ManageOp.stats:
         // As the dashboard reads a relay on this device: on, and up, unless paused (lib/relay_host/remote_relay.dart).
-        return _yes(request, {'stats': await relay.stats(), 'paused': relay.paused, 'on': !relay.paused, 'state': relay.paused ? 'off' : 'up', 'via': 'stays'});
+        return _yes(request, {'stats': await relay.stats(), 'paused': relay.paused, 'on': !relay.paused, 'state': relay.paused ? 'off' : 'up', 'via': 'stays', 'drives': await relay.drives()});
       case ManageOp.pause:
         await relay.pause();
         return _yes(request, {'paused': relay.paused});

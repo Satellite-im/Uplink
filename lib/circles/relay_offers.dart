@@ -57,6 +57,51 @@ class RelayOffers {
     return CircleRelayLimits(disk: disk, up: l.up, down: l.down, directWhenDown: l.directWhenDown);
   }
 
+  Timer? _every;
+  Timer? _soon;
+  ManagedRelay? Function()? _here;
+  RemoteRelays? _remotes;
+
+  /// Keeps the relays this device hosts or manages in step with their circles without Settings › Host Relay open (Matt,
+  /// 2026-12-06: "The circle briefly showed the 50gb from the relay but it doesnt stick"; the grants reached a relay
+  /// only while its page was drawn): [here], the relay on this device, and each of [remotes]' relays on other devices,
+  /// synced as the app starts, whenever a circle's relays change, and every ten minutes.
+  void watch({required ManagedRelay? Function() here, RemoteRelays? remotes}) {
+    if (_every != null) return;
+    _here = here;
+    _remotes = remotes;
+    circles.relays.addListener(_syncSoon);
+    _every = Timer.periodic(const Duration(minutes: 10), (_) => _syncSoon());
+    _syncSoon();
+  }
+
+  void _syncSoon() {
+    _soon?.cancel();
+    _soon = Timer(const Duration(seconds: 2), () => unawaited(_syncAll()));
+  }
+
+  Future<void> _syncAll() async {
+    try {
+      final host = _here?.call();
+      if (host != null) {
+        await host.loadLimits();
+        if (host.setUp) await sync(host);
+      }
+      final remotes = _remotes;
+      if (remotes == null) return;
+      for (final p in remotes.all) {
+        final r = remotes.open(p);
+        try {
+          await r.loadLimits();
+          if (r.limits != null) await sync(r);
+        } finally {
+          // Stopped, not disposed: the first ask it made as it was opened may still answer.
+          r.close();
+        }
+      }
+    } catch (_) {}
+  }
+
   final Set<ManagedRelay> _busy = {};
   final Set<ManagedRelay> _again = {};
 

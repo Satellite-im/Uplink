@@ -70,6 +70,10 @@ class _Hosted extends ChangeNotifier implements RelayHosting {
   @override
   Future<void> setGrants(List<Map<String, Object?>> grants) async => this.grants = grants;
   @override
+  Future<HostLimits?> loadLimits() async => limits;
+  @override
+  bool get setUp => limits != null;
+  @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 const _limits = CircleRelayLimits(disk: 20 * _gb, up: 5 * _mb, down: 2 * _mb);
@@ -387,5 +391,15 @@ void main() {
     expect(offers.stateOf(host, roomHashOf(c)), HostCircleState.accepted);
     await _until(() => sam.circles.relaysOf(c).length == 1, 'the grant never reached Sam');
     expect(sam.circles.relaysOf(c).single.host, ana.id);
+  });
+
+  test('the relay on this device offered and handed its grants with Host Relay never opened', () async {
+    // Matt, 2026-12-06: "The circle briefly showed the 50gb from the relay but it doesnt stick": the grants reached the
+    // relay only while Settings › Host Relay was drawn.
+    final (c, ana, _, _, _) = await bookClub();
+    final host = _Hosted(_relayName(12), chosen: {roomHashOf(c)});
+    RelayOffers(ana.circles).watch(here: () => host);
+    await _until(() => host.grants.length == 1, 'the grant never reached the relay');
+    expect(CircleGrant.check(host.grants.single)?.room, roomHashOf(c));
   });
 }

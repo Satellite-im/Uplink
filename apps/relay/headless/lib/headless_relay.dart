@@ -309,7 +309,15 @@ class HeadlessRelay extends ManagedRelay {
   Future<String?> setLimits(Map<String, Object?> limits) async {
     final l = HostLimits.fromJson(limits);
     if (l == null) return 'Those aren\'t limits this relay takes.';
-    if (l.drive.isNotEmpty && !await Directory(l.drive).exists()) return 'There is no folder ${l.drive} on the relay\'s computer.';
+    if (l.drive.isNotEmpty && !await Directory(l.drive).exists()) {
+      // A drive chosen from those it listed ([drives]) names a folder that isn't made yet: made, where the drive is there.
+      if (!await Directory(l.drive).parent.exists()) return 'There is no folder ${l.drive} on the relay\'s computer.';
+      try {
+        await Directory(l.drive).create();
+      } catch (_) {
+        return 'The relay can\'t write to ${l.drive}.';
+      }
+    }
     final was = _limits();
     final f = _at('limits.json'), tmp = File('${f.path}.tmp');
     await tmp.writeAsString(jsonEncode(l.toJson()), flush: true);
@@ -357,6 +365,26 @@ class HeadlessRelay extends ManagedRelay {
   /// What Settings › Host Relay's dashboard draws, as lib/relay_host/relay_host_io.dart makes it (`_lookAtStats`).
   @override
   Future<Map<String, Object?>> stats() async => statsNow().toJson();
+
+  /// The drive its own folder is on, and every other drive mounted where second and removable drives are, each with
+  /// the folder it would keep its files in there (`Uplink Relay`, or the one its limits name).
+  @override
+  Future<List<Map<String, Object?>>> drives() async {
+    final l = _limits();
+    final used = _files?.used ?? 0;
+    final here = await DriveSpace.of(relayDir.path);
+    final inUse = l == null || l.drive.isEmpty ? here?.mount : (await DriveSpace.of(l.drive))?.mount;
+    final out = <Map<String, Object?>>[
+      if (here != null) {'mount': here.mount, 'path': relayDir.path, 'total': here.total, 'free': here.free, 'own': true, 'kept': here.mount == inUse ? used : 0},
+    ];
+    for (final d in await DriveSpace.all()) {
+      if (d.mount == here?.mount || d.total <= 0 || (here != null && d.mount == '/System/Volumes/Data')) continue;
+      final sep = Platform.pathSeparator;
+      final path = l != null && l.drive.isNotEmpty && l.drive.startsWith(d.mount) ? l.drive : '${d.mount.endsWith(sep) ? d.mount : '${d.mount}$sep'}Uplink Relay';
+      out.add({'mount': d.mount, 'path': path, 'total': d.total, 'free': d.free, 'own': false, 'kept': d.mount == inUse ? used : 0});
+    }
+    return out;
+  }
 
   RelayStats statsNow() {
     final hub = _hub, traffic = _traffic;

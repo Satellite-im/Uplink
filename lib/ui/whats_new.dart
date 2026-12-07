@@ -70,6 +70,9 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.32: grants kept up to date in the background, a remote relay's drives.
+  (['grants kept up to date'], Lucide.refreshCw),
+  (['every drive on a relay'], Lucide.hardDrive),
   // 0.13.31: relay offers said in the circle, a remote relay's first circle kept, pairing by name and code, Save.
   (['relay offers in the circle'], Lucide.megaphone),
   (['circles for a relay on another device'], Lucide.circleCheck),

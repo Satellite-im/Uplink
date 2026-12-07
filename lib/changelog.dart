@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.32', '2026-12-07', [
+    'Your relay\'s grants kept up to date: the relays you host or manage get their circles\' grants as Uplink starts and whenever they change, with Host Relay closed.',
+    'Every drive on a relay on another device: setting up a home server offers each drive plugged into it, its whole size, not 100 GB at most.',
+  ]),
   ReleaseNotes('0.13.31', '2026-12-06', [
     'Relay offers in the circle: a circle relay offered, accepted or withdrawn is said in the circle\'s system space, named by its host.',
     'Circles for a relay on another device: the first circle you turn on for it is kept and offered. Before, nothing happened.',
