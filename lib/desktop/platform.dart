@@ -67,6 +67,40 @@ class MacPlatform {
     } catch (_) {}
   }
 
+  // --- the Mac's own notifications (macos/Runner/DeskChannels.swift `DeskNotices`; lib/desktop/notices.dart) -----------
+
+  /// Shows a notification of [title] over [body] under [key], in place of any shown under it before. True where
+  /// macOS showed it: not while the app is in front, nor where the person has the app's notifications off.
+  static Future<bool> notice(String key, {required String title, required String body}) async {
+    try {
+      return await _system.invokeMethod<bool>('notice', {'key': key, 'title': title, 'body': body}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Takes away the notification shown under [key].
+  static Future<void> noticeClear(String key) async {
+    try {
+      await _system.invokeMethod('noticeClear', {'key': key});
+    } catch (_) {}
+  }
+
+  /// Starts hearing the app's notifications pressed, each told to [pressed] by its key, and has macOS asked (the
+  /// first time) whether the app may show any. Answers with the key of one pressed before this was listening: the
+  /// app may have been opened by pressing it.
+  static Future<String?> noticesReady(void Function(String key) pressed) async {
+    _noticePressed = pressed;
+    _listen();
+    try {
+      return await _system.invokeMethod<String>('noticesReady');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static void Function(String key)? _noticePressed;
+
   /// "Matt's MacBook Pro", or the host's name where macOS will not say.
   static Future<String> computerName() async {
     try {
@@ -256,13 +290,14 @@ class MacPlatform {
   static void Function(Map state)? _heard;
   static void Function(String? token, bool sandbox)? _pushToken;
 
-  /// One listener for all the native side tells (a channel has room for one): the voice being played, and the
-  /// iPhone's push token.
+  /// One listener for all the native side tells (a channel has room for one): the voice being played, the iPhone's
+  /// push token, and a Mac's notification pressed.
   static void _listen() {
     _system.setMethodCallHandler((call) async {
       final a = call.arguments;
       if (call.method == 'voice' && a is Map) _heard?.call(a);
       if (call.method == 'pushToken' && a is Map) _pushToken?.call(a['token'] as String?, a['sandbox'] != false);
+      if (call.method == 'noticeOpened' && a is Map && a['key'] is String) _noticePressed?.call(a['key'] as String);
       return null;
     });
   }

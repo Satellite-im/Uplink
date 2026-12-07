@@ -16,6 +16,7 @@ import 'gm_web.dart';
 import 'link/crypto.dart';
 import 'link/link.dart';
 import 'link/session.dart';
+import 'notices.dart';
 import 'platform.dart';
 import 'store.dart';
 import 'updates.dart';
@@ -310,10 +311,19 @@ class LinkCalls implements SmsCalls, CapableCalls {
   /// newer than any heard: a text came in. Not for one muted, nor for what was there before the app opened.
   void _heard(int thread, Map c) {
     final date = (c['date'] as num?)?.toInt() ?? 0;
+    // Read on the phone since (or on another computer): what this Mac's notifications said of it goes.
+    if (c['unread'] != true) DeskNotices.instance?.read(thread);
     if (c['unread'] != true || c['muted'] == true || c['archived'] == true) return;
     if (date <= (_soundedUpTo[thread] ?? _since)) return;
     _soundedUpTo[thread] = date;
     Sounds.instance.play(UiSound.messageIn);
+    // And said by the Mac's own notifications, where the app is not in front (lib/desktop/notices.dart): who wrote,
+    // and the conversation's newest line. Until 2026-12-07 the sound and the dock's number were all there was.
+    try {
+      DeskNotices.instance?.text(Conversation.from(c));
+    } catch (_) {
+      // A line of the list that can't be read as a conversation: the sound alone, as before.
+    }
   }
 
   /// Reads one conversation's line in the list from the phone again, and plays the message sound where a text came
@@ -467,6 +477,8 @@ class LinkCalls implements SmsCalls, CapableCalls {
   /// Google Messages on this computer (lib/desktop/gm_web.dart), where it is paired: its conversations are folded
   /// into the list, and what is asked of one of them is answered by it, not the phone.
   Future<dynamic> _call(String method, Map<String, dynamic> a) async {
+    // Read here: the Mac's own notification of the conversation goes (lib/desktop/notices.dart), whoever is told.
+    if (method == 'markRead' && a['thread'] is num) DeskNotices.instance?.read((a['thread'] as num).toInt());
     final gm = GmWeb.instance;
     // Not paired, or another session (the phone's) has Google Messages for now: the phone's list has it all.
     if (!gm.paired || gm.inactive) return _phoneCall(method, a);

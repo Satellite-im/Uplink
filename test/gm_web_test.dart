@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/desktop/gm_web.dart';
+import 'package:ghost_messaging/sms.dart';
 
 /// Google Messages on the computer (lib/desktop/gm_web.dart; Matt, 2026-11-15: "Yes, mautrix sidecar"): its
 /// conversations folded into the desktop's, and what is asked of one answered by it. The sidecar itself is stood in
@@ -83,6 +84,35 @@ void main() {
     expect(gm.convFor(['+15551112222']), 'c3');
     final folded = gm.fold([{'id': 5, 'date': 1, 'people': [{'address': '(555) 111-2222'}], 'snippet': 'texts with Riley', 'group': null}]);
     expect(folded.where((c) => (c as Map)['snippet'] == 'texts with Riley'), isEmpty, reason: 'the phone\'s copy is the same conversation');
+  });
+
+  test('a business that writes by RCS is one conversation however its id is written, and goes by its name', () {
+    // Google Messages gives a business's id where a person's number would be; the phone's own database keeps the
+    // chat under that id in base32. The two stood as two conversations, named by the id and by the code. (A made-up
+    // id, and its base32 as any encoder gives it.)
+    const id = 'acme_bank_4x7k2m9q_agent@rbm.goog';
+    const standIn = 'mfrw2zk7mjqw4227gr4do2zsnu4xcx3bm5sw45caojrg2lthn5xwo@bot.rcs.google.com';
+    expect(GmWeb.businessKey(id), 'acme_bank_4x7k2m9q_agent');
+    expect(GmWeb.businessKey(standIn), GmWeb.businessKey(id));
+    expect(GmWeb.businessKey('${standIn.split('@').first.toUpperCase()}===@bot.rcs.google.com'), GmWeb.businessKey(id), reason: 'padded or not, in either case');
+    expect(GmWeb.businessKey('a1b8@bot.rcs.google.com'), 'a1b8', reason: 'a stand-in that cannot be read is still a business');
+    for (final other in ['+15551230001', '28849', 'AMAZON', 'maya@example.com', '', 'ijxw62zamnwhkyq7fmytknjvgaytama7mfrggmjsgm@rcs.google.com']) {
+      expect(GmWeb.businessKey(other), isNull, reason: other);
+    }
+    expect(GmWeb.peopleKey([standIn]), GmWeb.peopleKey([id]));
+    // An id with a number's digits in it is still nobody's number.
+    expect(GmWeb.peopleKey(['shop_5551230001_agent@rbm.goog']), isNot(GmWeb.peopleKey(['+1 (555) 123-0001'])));
+
+    gm.conversations['c4'] = conv('c4', [{'id': 'b1', 'name': 'Acme Bank', 'number': id}], time: 9500, name: 'Acme Bank');
+    final row = gm.row(gm.conversations['c4']!);
+    expect(row['people'], [{'address': id, 'name': null, 'business': 'Acme Bank'}], reason: 'called by its name, and nobody\'s contact');
+    expect(Conversation.from(row).title, 'Acme Bank');
+    final folded = gm.fold([
+      {'id': 9, 'date': 9400, 'people': [{'address': standIn, 'name': null, 'business': 'Acme Bank'}], 'snippet': 'the phone\'s copy of the notice', 'group': null},
+    ]);
+    expect(folded.where((c) => (c as Map)['snippet'] == 'the phone\'s copy of the notice'), isEmpty, reason: 'the phone\'s copy is the same conversation');
+    expect(folded.where((c) => (c as Map)['snippet'] == 'last of c4'), hasLength(1));
+    expect(gm.convFor([standIn]), 'c4', reason: 'what is written to the phone\'s row goes to the one conversation');
   });
 
   test('not paired, the phone\'s list stands as it is', () {

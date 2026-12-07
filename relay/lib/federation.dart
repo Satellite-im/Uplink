@@ -2615,6 +2615,28 @@ class Federation {
   /// Whether this relay's people's rooms are on another relay that is linked now: what they say of rooms goes there.
   bool get roomsAway => _homeLink != null;
 
+  /// The number of the link to the rooms' relay a connection signing in now goes there over; null where none is up.
+  ///
+  /// Two relays that keep each other each dial the other, so there are two links between them, made at different
+  /// moments and lost at different moments. The rooms' relay holds a connection under the link it first spoke over
+  /// ([onGuest]), so everything a connection says goes over that one link for as long as it is connected ([roomTo]), and
+  /// the hub closes it where that link goes ([homeLinkOpen]). Before, each word went over whichever link was newest: a
+  /// second link made after someone joined took what they said to the rooms' relay as a stranger in no room, and it
+  /// reached nobody, while they went on hearing the room (Matt, 2026-12-07: "sending messages in general on one device
+  /// from NJ relay and not seeing it show up on another device on the NJ relay").
+  int? get homeLinkNumber => _homeLink?.n;
+
+  /// Whether the link numbered [n] is one to the rooms' relay and up.
+  bool homeLinkOpen(int n) => config.roomHome.isNotEmpty && _links.any((l) => l.n == n && l.url == config.roomHome && l.socket.isOpen);
+
+  _Link? _homeLinkNumbered(int n) {
+    if (config.roomHome.isEmpty) return null;
+    for (final l in _links) {
+      if (l.n == n && l.url == config.roomHome && l.socket.isOpen) return l;
+    }
+    return null;
+  }
+
   /// Whether the link numbered [n] is up, for a connection on it ([onGuest]).
   bool guestLinkOpen(int n) => _links.any((l) => l.n == n && l.socket.isOpen);
 
@@ -2632,10 +2654,10 @@ class Federation {
   static List<int> _u(int u) => [(u >> 24) & 255, (u >> 16) & 255, (u >> 8) & 255, u & 255];
   static int _uOf(List<int> b) => (b[1] << 24) | (b[2] << 16) | (b[3] << 8) | b[4];
 
-  /// What the connection numbered [u] here ([id], its [device]) said about rooms, sent to the rooms' relay. False where
-  /// it isn't linked: the hub then keeps the room itself.
-  bool roomTo(int u, String id, String device, Object data) {
-    final link = _homeLink;
+  /// What the connection numbered [u] here ([id], its [device]) said about rooms, sent to the rooms' relay over the
+  /// link numbered [over], the one it signed in over ([homeLinkNumber]). False where that link is gone.
+  bool roomTo(int u, String id, String device, Object data, {required int over}) {
+    final link = _homeLinkNumbered(over);
     if (link == null) return false;
     final dev = utf8.encode(device);
     if (dev.length > 255) return false;
@@ -2649,8 +2671,8 @@ class Federation {
   }
 
   /// The connection numbered [u] here closed: the rooms' relay lets it go.
-  void roomEnded(int u) {
-    final link = _homeLink;
+  void roomEnded(int u, {required int over}) {
+    final link = _homeLinkNumbered(over);
     if (link == null) return;
     try {
       link.socket.add(Uint8List.fromList([roomGone, ..._u(u)]));

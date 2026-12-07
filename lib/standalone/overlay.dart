@@ -5,11 +5,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../me/me.dart' show Me;
-import '../friends/file_card.dart';
 import '../friends/buddies.dart';
 import '../friends/friends.dart' show Friends;
 import '../sms.dart';
-import '../wallet/pay_card.dart' show walletPreview;
+import 'chat_notice.dart';
 import 'chats.dart';
 
 /// On the Android phone: its friends by username, beside its texts (Matt, 2026-11-15: "Yes, Android next", so an
@@ -97,19 +96,40 @@ abstract class UsernameOverlay implements SmsCalls {
   /// A friend's notification's button (GMFB-133, tintin: "quick buttons: reply, mark as read, mute"; android
   /// Notifier.chat): [text] sent to them and the conversation read, the conversation read, or muted. Nothing for a
   /// conversation not kept here.
+  ///
+  /// The reply is offered until the relay is reached ([replyTries], [UsernameChats.send]): a notification is answered
+  /// with the app out of sight, where Android has cut it off or it has only now been started.
   Future<void> chatAction(String what, int thread, String text) async {
     final t = chats.threads[thread];
     if (t == null) return;
     switch (what) {
       case 'reply' when text.trim().isNotEmpty:
         chats.markRead(thread);
-        await chats.send(t.address, text.trim());
+        await chats.send(t.address, text.trim(), tries: replyTries, every: replyEvery);
       case 'read':
         chats.markRead(thread);
       case 'mute':
         chats.flag('muted', thread, true);
     }
   }
+
+  /// How often a notification's reply is offered to the routes before it is kept as not sent, and how far apart: half
+  /// a minute, where the relay is reached again in a second or two (android HubPeek.act keeps the app running so long).
+  static const replyTries = 30;
+  @visibleForTesting
+  static Duration replyEvery = const Duration(seconds: 1);
+
+  /// A friend's notification: what it says and when ([ChatNotice]), said by [sayNotice].
+  late final ChatNotice notices = ChatNotice(chats, say: (n) => unawaited(sayNotice(n).catchError((_) {})));
+
+  /// Says a friend's notification on this device ([ChatNotice.of]'s map), and [dropNotice] takes it away once the
+  /// conversation is read: the phone's own, which sees only Android's store and so is told (android Notifier.chat). A
+  /// computer with friends of its own says its own (lib/desktop/own_calls.dart).
+  @protected
+  Future<void> sayNotice(Map<String, Object?> notice) async => inner.invokeMethod('notifyChat', notice);
+
+  @protected
+  Future<void> dropNotice(int thread) async => inner.invokeMethod('cancelChat', {'thread': thread});
 
   @override
   Future<T?> invokeMethod<T>(String method, [dynamic arguments]) async {
@@ -158,7 +178,7 @@ abstract class UsernameOverlay implements SmsCalls {
         // Read on another device: its notification here goes, as it does when it is read here.
         if (moved) {
           final t = chats.threadWith(a['address'] as String);
-          if (!t.unread) unawaited(inner.invokeMethod('cancelChat', {'thread': t.id}).catchError((_) => null));
+          if (!t.unread) unawaited(dropNotice(t.id).catchError((_) {}));
         }
         return moved;
       case 'netTextIn' when _isName(a['address']):
@@ -167,10 +187,7 @@ abstract class UsernameOverlay implements SmsCalls {
         // Android's notifications see only its own store: told of this one (android Notifier.chat). Not of a copy
         // the account has read already on another device.
         final t = chats.threadWith(address);
-        if (!t.muted && t.unread) {
-          final name = chats.person(address)['name'] as String? ?? address;
-          unawaited(inner.invokeMethod('notifyChat', {'thread': t.id, 'who': name, 'body': FileCard.preview(walletPreview(body))}).catchError((_) => null));
-        }
+        if (!t.muted && t.unread) notices.soon(t, body);
         return null;
       case 'netTextState' when row != null && chats.ownsRow(row):
         chats.textState(row, '${a['state']}');
@@ -219,7 +236,7 @@ abstract class UsernameOverlay implements SmsCalls {
         return [chats.person(chats.threads[thread]!.address)];
       case 'markRead' when ours:
         chats.markRead(thread);
-        unawaited(inner.invokeMethod('cancelChat', {'thread': thread}).catchError((_) => null));
+        unawaited(dropNotice(thread).catchError((_) {}));
         return null;
       case 'archive' when ours:
         chats.archive(thread, a['archived'] == true);

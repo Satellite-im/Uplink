@@ -51,7 +51,7 @@ object GhostWidgets {
         items.filter { it["archived"] != true && it["blocked"] != true }.take(limit).map { c ->
             @Suppress("UNCHECKED_CAST")
             val people = (c["people"] as? List<Map<String, Any?>>).orEmpty()
-            val names = people.map { (it["name"] as? String)?.takeIf { n -> n.isNotBlank() } ?: (it["address"] as? String ?: "") }
+            val names = people.map { Store.shown(it) }
             Chat(
                 thread = c["id"] as Long,
                 name = (c["name"] as? String)?.takeIf { it.isNotBlank() } ?: names.joinToString(", ").ifBlank { "Conversation" },

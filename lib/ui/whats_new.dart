@@ -70,6 +70,15 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.36: notifications that say who wrote and what (a closed Android phone, the Mac), RCS business chats, and
+  // the relays' lost space messages.
+  (['notifications that say who wrote'], Lucide.bell),
+  (['every unread message'], Lucide.listChecks),
+  (['reply from a notification'], LucideMore.reply),
+  (['notifications on a mac'], Lucide.laptop),
+  (['message sound for friends'], Lucide.volume2),
+  (['business chats over rcs'], Lucide.store),
+  (['space messages that reached nobody'], Lucide.messageSquare),
   // 0.13.35: the Mac's dock count, and news bringing an archived conversation back.
   (['dock count'], Lucide.bell),
   (['new message in an archived chat'], Lucide.archiveRestore),

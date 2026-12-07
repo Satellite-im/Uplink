@@ -25,6 +25,15 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.36', '2026-12-07', [
+    'Notifications that say who wrote: with Uplink closed on Android, a friend\'s message shows their name, their picture and what they wrote, with Reply, Mark as read and Mute. Before, it said only "New message".',
+    'Every unread message in a notification: a friend\'s notification lists all their unread messages, not only the newest.',
+    'Reply from a notification: a reply typed on a friend\'s notification is sent with Uplink closed. Before, it waited until you opened the app.',
+    'Notifications on a Mac: a friend\'s message, or a text on your paired phone, shows who wrote and what while Uplink is behind another window. Click it to open the conversation.',
+    'Message sound for friends: on a computer, a friend\'s message plays the new-message sound, as a text does.',
+    'Business chats over RCS: a business that writes through Google Messages is one conversation under its name. Before, it could appear two or three times in your list, each named by an id.',
+    'Space messages that reached nobody: in a circle\'s space, what you wrote sometimes reached no one while you still saw everyone else\'s messages. Uplink\'s relays are fixed.',
+  ]),
   ReleaseNotes('0.13.35', '2026-12-07', [
     'Dock count that wouldn\'t clear: on a Mac, the dock icon counts only what your navigation shows. Unread conversations in the archive no longer leave a number there that Mark all read can\'t clear.',
     'New message in an archived chat: it brings the conversation back to your list when it arrives through Google Messages (RCS, or any text while Google Messages is your default app), and in your chats with friends on Uplink. Before, it stayed in the archive unread.',

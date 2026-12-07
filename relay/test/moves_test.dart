@@ -629,8 +629,8 @@ void main() {
       expect(member.said.any((m) => m['room'] == room && m['went'] == old.id), isTrue);
       expect(old.socket.isOpen, isFalse, reason: 'and closed where it is, once the near relay hears');
       // A near relay that hasn't heard (said by hand over its link): nothing is taken from the old id.
-      near.fed.roomTo(99, old.id, '', jsonEncode({'join': room, 'token': token}));
-      near.fed.roomTo(99, old.id, '', Uint8List.fromList([Hub.toRoomKept, ...unhex(room), 5, 5]));
+      near.fed.roomTo(99, old.id, '', jsonEncode({'join': room, 'token': token}), over: near.fed.homeLinkNumber!);
+      near.fed.roomTo(99, old.id, '', Uint8List.fromList([Hub.toRoomKept, ...unhex(room), 5, 5]), over: near.fed.homeLinkNumber!);
       await net.settle();
       expect(box.hub.guestsOf(old.id), 0);
       expect(member.frames.where((f) => f.length > 33 && f.sublist(33).join(',') == '5,5'), isEmpty);

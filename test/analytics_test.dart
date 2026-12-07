@@ -82,6 +82,30 @@ void main() {
     expect(app.choice('analytics_queue', ''), '');
   });
 
+  // Matt, 2026-12-07 ("I'd like to have better notifications in the app"): a closed phone that finds something held
+  // for it starts the app with no screen to say who wrote (android MainActivity.startScreenless). That is nobody
+  // opening the app.
+  test('an app started with no screen says nothing until someone opens it, and then that it opened', () async {
+    final app = AppState()..keep('analytics_version', '1.0.0');
+    Analytics.instance.useForTest(app, version: '1.0.0', opened: false);
+    Analytics.instance.capture(UsageEvent.messageSent, {'kind': 'friend'});
+    Analytics.instance.wentAway();
+    await Analytics.instance.flush();
+    expect(sent, isEmpty, reason: 'no opening, no session, nothing of what it did in the background');
+    expect(app.choice('analytics_queue', ''), '');
+    // A screen at last.
+    Analytics.instance.cameBack();
+    await Analytics.instance.flush();
+    expect(names(), ['app_opened']);
+    // From here on it is an app in use, as any.
+    Analytics.instance.capture(UsageEvent.messageSent, {'kind': 'friend'});
+    Analytics.instance.wentAway();
+    Analytics.instance.cameBack();
+    await Analytics.instance.flush();
+    expect(names().where((n) => n == 'app_opened'), hasLength(1), reason: 'opened once');
+    expect(names(), contains('message_sent'));
+  });
+
   group('nothing is lost', () {
     test('what could not be sent before the app closed goes at the next launch, once', () async {
       final app = AppState();

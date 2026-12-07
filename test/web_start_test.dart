@@ -16,6 +16,7 @@ import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/net.dart';
 import 'package:ghost_messaging/platform_info.dart';
 import 'package:ghost_messaging/sms.dart';
+import 'package:ghost_messaging/standalone/chat_notice.dart';
 import 'package:ghost_messaging/standalone/standalone.dart';
 import 'package:ghost_messaging/standalone/store.dart' show StoreLost;
 import 'package:ghost_messaging/standalone/welcome.dart' show welcomeNote;
@@ -49,6 +50,10 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(c), (_) async => null);
     }
   });
+  // A friend's message is told of a moment after it comes (ChatNotice.soon), and nothing here is about that: at once
+  // in these tests, so no wait for it outlives one ("A Timer is still pending even after the widget tree was disposed").
+  setUp(() => ChatNotice.after = Duration.zero);
+  tearDown(ChatNotice.resetTiming);
 
   group('what the page keeps', () {
     Future<StandaloneCalls> page(MemoryBrowserProfile profile) async {

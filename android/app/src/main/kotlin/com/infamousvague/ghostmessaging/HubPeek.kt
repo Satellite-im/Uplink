@@ -20,7 +20,14 @@ import java.util.concurrent.TimeUnit
  * friends by username write goes by the relay server's hub (lib/net/hub_carrier.dart), which holds it while the app
  * is not connected; nothing on the phone hears it until the app opens. So every fifteen minutes or so, as Android
  * allows, this signs in to the hub only to look (relay/lib/hub.dart `peek`): told how much is held, nothing is
- * handed over or taken, and the app gets it all when it opens. Where something new is held, "New message" is shown.
+ * handed over or taken, and the app gets it all when it opens.
+ *
+ * Where something new is held, the app is started with no screen to take it (Matt, 2026-12-07: "I don't see stuff like
+ * "new message from tintin" with a message preview or anything", "they're all hid behind "someone has sent you a
+ * message""; MainActivity.startScreenless, Screenless.kt): it signs in as it does when opened, is handed what was
+ * held, opens it and says it itself, with who wrote, their words and Reply, Mark as read and Mute (Notifier.chat), and
+ * says nothing of what it wouldn't have said open (a muted conversation). Only where the app could not be started, or
+ * did not reach the hub in time, is the old line shown: "New message. A friend wrote. Open Uplink to read it."
  *
  * No Google services, no library: Android's own JobScheduler, which keeps the schedule across restarts, and the
  * app's own WebSocket client ([WsClient]). Nothing is done while there is no friend by username, or while the app is
@@ -28,6 +35,7 @@ import java.util.concurrent.TimeUnit
  */
 object HubPeek {
     private const val JOB = 0x6870 // "hp"
+    const val JOB_NOW = 0x6871
     private const val NOTIFICATION = 0x68706b
     const val DEFAULT_HUB = "wss://deepspaceshipping.co/hub"
     private const val GREETING = "ghost-hub v1 "
@@ -127,14 +135,16 @@ object HubPeek {
     }
 
     /**
-     * Looks, and shows "New message" where more is held than when it last said so. Nothing while a computer of the
-     * account is signed in (GMFB-119, tintin: "it shouldn't happen if there is a desktop client opened"): what is held
-     * then is said once none is, if it is still held (Matt, 2026-12-03: "Quiet, catch up later").
+     * Looks, and where more is held than when it last said so has the app take it and say it ([fetch]), or shows "New
+     * message" where the app could not. Nothing while a computer of the account is signed in (GMFB-119, tintin: "it
+     * shouldn't happen if there is a desktop client opened"): what is held then is said once none is, if it is still
+     * held (Matt, 2026-12-03: "Quiet, catch up later").
      */
     fun check(context: Context) {
         if (MainActivity.inFront || !anyFriends(context)) return
         val pub = E2e.myPublic(context)
-        val (held, here) = lookHere(hubUrl(context), Net.idOf(pub), pub, { Net.sign(context, it) }) ?: return
+        val look = { wait: Long -> lookHere(hubUrl(context), Net.idOf(pub), pub, { Net.sign(context, it) }, wait) }
+        val (held, here) = look(20) ?: return
         val state = context.getSharedPreferences("hub_peek", Context.MODE_PRIVATE)
         val told = state.getInt("told", 0)
         if (held == 0) {
@@ -142,10 +152,115 @@ object HubPeek {
             if (told != 0) state.edit().putInt("told", 0).apply()
             return
         }
-        if (held <= told || here) return
+        if (held <= told || here) {
+            // Signed in, and the app is running here: it may be the app itself, which Android lets reach the relay
+            // only while this look runs (it is cut off seconds after it leaves the screen, and tries again the moment
+            // it is let). Left to finish taking and saying what it was handed before the look ends and it is cut off
+            // again part way.
+            if (here && MainActivity.running()) settle()
+            return
+        }
         state.edit().putInt("told", held).apply()
+        // Each look for whether the app has them yet waits less than the first: there are many, and the job is Android's
+        // for ten minutes at most.
+        if (fetch(context) { look(6) }) {
+            // The app has them: nothing is held, so whatever is held next is new, however little.
+            state.edit().putInt("told", 0).apply()
+            return
+        }
         notify(context)
     }
+
+    /**
+     * Has the app take what is held: started with no screen (or, still running, told to connect again), then looked
+     * for at the hub until it is there ([taken]), then left a moment to open what it was handed and say it
+     * ([settle]). True where it took them; what it then says, or doesn't, is its own to decide, as when it is open.
+     */
+    private fun fetch(context: Context, look: () -> Pair<Int, Boolean>?): Boolean {
+        val before = Notifier.said
+        if (!MainActivity.startScreenless(context)) return false
+        if (!taken(look, said = { Notifier.said != before })) {
+            DevLog.add(context, "wake", "the app did not reach the hub in time: said as New message")
+            return false
+        }
+        settle()
+        // What an earlier look could only call "New message" is said properly now.
+        named(context)
+        return true
+    }
+
+    /**
+     * The app has said a friend's message itself, by their name (Notifier.chat): "New message" from a look that could
+     * not have it fetched, if it is still up, goes, since it stood for the same message.
+     */
+    fun named(context: Context) {
+        runCatching { context.getSystemService(android.app.NotificationManager::class.java).cancel(NOTIFICATION) }
+    }
+
+    /**
+     * Whether the app took what was held, looked for every [every] ms, [tries] times at most: a look that finds
+     * nothing held, or the account signed in (the app itself: [check] goes no further while a computer is), says it
+     * has; so does the app putting a message's notification up ([said]), which it can only have done with what it was
+     * handed (it may use another relay than the look does). A look that could not be made is tried again.
+     */
+    fun taken(look: () -> Pair<Int, Boolean>?, said: () -> Boolean = { false }, tries: Int = 15, every: Long = 3000, pause: (Long) -> Unit = { Thread.sleep(it) }): Boolean {
+        repeat(tries) {
+            pause(every)
+            if (said()) return true
+            val found = look() ?: return@repeat
+            if (found.first == 0 || found.second) return true
+        }
+        return false
+    }
+
+    /**
+     * Waits while the app opens what it was handed and says it: [least] ms at least, then until [quiet] ms have passed
+     * since it last put a notification up ([lastSaid], Notifier.said), [most] ms at most. What it answers (that each
+     * arrived) goes in the same time; Android may hold the app back again once the look is over.
+     */
+    fun settle(lastSaid: () -> Long = { Notifier.said }, now: () -> Long = { android.os.SystemClock.elapsedRealtime() }, least: Long = 5000, quiet: Long = 3000, most: Long = 20000, pause: (Long) -> Unit = { Thread.sleep(it) }) {
+        val began = now()
+        while (true) {
+            val at = now()
+            if (at - began >= most) return
+            if (at - began >= least && at - lastSaid() >= quiet) return
+            pause(500)
+        }
+    }
+
+    /**
+     * Something the app has to do now with no screen: a notification's Reply, Mark as read or Mute pressed while
+     * nothing of the app was listening (Notifier.kt, ChatActions). Asked of Android as a job, so the app is let run
+     * for as long as it takes ([act]).
+     */
+    fun soon(context: Context) {
+        try {
+            val js = context.getSystemService(JobScheduler::class.java) ?: return
+            js.schedule(
+                JobInfo.Builder(JOB_NOW, ComponentName(context, HubPeekJob::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setOverrideDeadline(0)
+                    .build()
+            )
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * [soon]'s job: the app started with no screen (or told to connect again), and left running until Dart has heard
+     * what was asked and had [LONG_ENOUGH] to do it: a reply goes to the relay, which takes a connection first, and
+     * Dart offers it until the relay is reached (lib/standalone/chats.dart `send`). On the emulator the relay was
+     * reached a second and a half after the app was told, and three seconds after a start from nothing.
+     */
+    fun act(context: Context, heard: () -> Boolean = { ChatActions.listener != null }, pause: (Long) -> Unit = { Thread.sleep(it) }) {
+        if (MainActivity.inFront) return
+        if (!MainActivity.startScreenless(context)) return
+        var waited = 0L
+        while (!heard() && waited < 30000) { pause(500); waited += 500 }
+        pause(LONG_ENOUGH)
+    }
+
+    /** How long [act] leaves the app running once Dart has heard what was asked. */
+    const val LONG_ENOUGH = 20000L
 
     private fun notify(context: Context) {
         val open = PendingIntent.getActivity(context, NOTIFICATION, Intent(context, MainActivity::class.java).apply {
@@ -176,7 +291,7 @@ object HubPeek {
 class HubPeekJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread({
-            try { HubPeek.check(applicationContext) } catch (_: Exception) {}
+            try { if (params.jobId == HubPeek.JOB_NOW) HubPeek.act(applicationContext) else HubPeek.check(applicationContext) } catch (_: Exception) {}
             jobFinished(params, false)
         }, "hub-peek-job").start()
         return true

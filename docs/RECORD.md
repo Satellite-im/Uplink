@@ -33,6 +33,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.36** (2026-12-07). Matt: "Release it", of the notifications that say who wrote and what. Carries
+  them (92be6a48: a closed Android phone starting the app with no screen to take what the relay held and say it by
+  name, a friend's notification with every unread line, a reply sent from a closed app, and the Mac's own
+  notifications; seen on two emulators, the Mac's compiled and unit-tested and never run), a business that writes by
+  RCS as one conversation under its name (25e4328a; unit-tested, never run on a phone: the phone's Developer log, tag
+  "bridge", says whether a doubled chat came together), and relay 943c366 (d5d722c1: a connection's rooms over the
+  one link it signed in over), already on uplink-main and the 19 regional relays.
 - **Uplink 0.13.35** (2026-12-07). Matt: "Release 0.13.35", of the fix for two stuck notifications on the Mac's dock.
   Carries the dock counting only what the navigation shows, and news that comes by way of Google Messages (or from a
   friend, in Uplink's own chats) bringing an archived conversation back to the list (13c5a4e7; the phone's side
@@ -68,6 +75,49 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   each week in circles, on (707a0c89), with the site's row saying circles heal within about 2 weeks (2394612c); also the
   hover bar's half-second wait (ac0e596e), smaller status dots on your own face (55f49bb5) and quotes drawn unclipped
   (d51092c5).
+- **Notifications that say who wrote and what** (not yet released, 2026-12-07). Matt: "Please rework the
+  notifications I don't see stuff like "new message from tintin" with a mesasge preview or anything I'd like to have
+  better notifications in the app they're all hid behind "someone has sent you a message"". The line he saw was a
+  closed Android phone's look (android HubPeek.kt): "New message. A friend wrote. Open Uplink to read it." The look
+  could only count what the relay held, since opening a message is Dart's work and Dart ran only under a screen.
+  - **A closed Android phone.** Where the look finds something new held, the app is started with no screen
+    (`MainActivity.startScreenless`, Screenless.kt: MainActivity never shown, answering Dart's channels as a screen
+    does and refusing what needs one), signs in as it does when opened, takes what was held and says it itself. Two
+    things kept such a start from ever reaching the relay: Flutter leaves `flutter/platform` calls unanswered for good
+    with no screen, and the start waits on one (`Screenless.answerPlatform` answers them with nothing); and Android
+    has the app detached, so no frame is drawn and the first page, which starts the network, was never built
+    (lib/main.dart asks for the one frame). The look waits until the app has them (`HubPeek.taken`) and has finished
+    saying them (`settle`), and shows the old line only where the app could not be started or did not reach the relay
+    in three quarters of a minute. Such a start says it is put away, asks none of Android's questions until a screen
+    comes (they are owed, and asked then), looks for no update and counts no opening (`Analytics.start(opened:)`).
+  - **A friend's notification** (android `Notifier.chat`, told by lib/standalone/chat_notice.dart `ChatNotice`):
+    every line still unread, the newest eight, each with when it was written (a second message took the first one's
+    place), their picture or letter, how many are unread, a place among Android's conversations, and a name of its
+    own ("chat"): a friend's thread is numbered from 2^40 and a notification by an int, so the fourth friend's
+    notification was the fourth text conversation's. What comes in a burst is one notification, 0.3 s after the last
+    and 1.2 s at most after the first: Android drops an app's updates past a few a second, the newest among them.
+  - **Reply, Mark as read and Mute with the app closed**: the press starts the app with no screen in a job of its
+    own (`HubPeek.soon`, `act`), and a reply is offered until a route takes it (`UsernameChats.send(tries:)`, half a
+    minute). Offered once, it was kept as not sent a second before the relay was reached.
+  - **The Mac** had no notifications at all: a sound and the dock's number. Now Notification Center says them
+    (macos/Runner/DeskChannels.swift `DeskNotices`, lib/desktop/notices.dart): a friend's name over their unread
+    lines (the newest four) where their conversations are the Mac's own (lib/standalone/standalone.dart,
+    lib/desktop/own_calls.dart), and a conversation's name over its newest line for a text on the paired phone
+    (lib/desktop/remote.dart `_heard`). Never while the app is in front, "New message" where previews are off or the
+    app is locked, pressed it opens its conversation, and it goes once read here, on the phone or on another device,
+    and when the app is brought forward. A friend's message plays the message sound on a computer now (only a text
+    did), once in two seconds at most; on Windows and Linux that sound is all.
+  - **Seen** on two Android 16 emulators against a local relay: the app closed, the look forced, "tintin" over
+    every held line with the three buttons three to six seconds later; a reply typed on it delivered with the app
+    closed, and with it held back; Mark as read; a press opening the conversation over the app started with no
+    screen, Android's questions asked then. **Not seen**: the Mac's notifications (compiled, unit-tested, never run:
+    a test copy shares the installed app's data and macOS would ask its question of it), and a real phone.
+  - **Not done**: the look is still Android's, a quarter of an hour apart at best (at once only with Settings ›
+    Notifications › "Ring when the app is closed"); an iPhone's push while closed still says "New message"
+    (relay/lib/pushes.dart: the relay cannot read what it holds, and iOS has no extension to open it); the networks
+    and mentions say nothing on a computer; Windows and Linux show no notification of their own.
+  - test/overlay_test.dart, desk_notices_test.dart, standalone_test.dart, desk_own_test.dart, desk_link_test.dart,
+    analytics_test.dart; android HubPeekTest.kt, ChatNoticeTest.kt.
 - **Starting over with new keys, switched on for everyone** (not yet released, 2026-12-07). Matt: "go ahead", then,
   asked whether that meant test accounts first, "On for everyone now". `Recovery.on` is true: Settings › Security offers
   "Start over with new keys" on every device. Friends on builds before 0.13.25 are not sent a friend request from the

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../friends/buddies.dart';
 import '../net/crypto.dart';
 import '../sms.dart';
+import '../standalone/chat_notice.dart';
 import '../standalone/chats.dart';
 import '../standalone/overlay.dart';
 import 'desk.dart' show restartApp;
@@ -41,6 +42,16 @@ class DeskOwnCalls extends UsernameOverlay implements CapableCalls, OwnNetworkCa
 
   /// The link to the phone, which answers everything this does not.
   LinkCalls get link => inner as LinkCalls;
+
+  /// A friend's notification is this computer's to say, where it has any (a Mac: lib/desktop/notices.dart), and to
+  /// take away once read. Asked of the link to the phone, as an Android phone asks its own side, both were refused
+  /// ("That is done on the phone."), so a friend's message here came with nothing said (Matt, 2026-12-07: "I don't
+  /// see stuff like "new message from tintin"").
+  @override
+  Future<void> sayNotice(Map<String, Object?> notice) async => ChatNotice.onComputer?.call(notice);
+
+  @override
+  Future<void> dropNotice(int thread) async => ChatNotice.offComputer?.call(thread);
 
   /// Opens the app again ('restartApp'): a new copy, as desk.dart does; false under a test, which sets its own.
   Future<bool> Function() restart = _restartHere;

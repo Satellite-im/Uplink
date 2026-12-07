@@ -179,18 +179,23 @@ object GmWeb {
         val outgoing = c.optString("outgoing")
         val store = Store(app)
         val own = try { store.ownNumbers() } catch (_: Exception) { emptySet() }
+        val called = ArrayList<String>()
         for (i in 0 until ps.length()) {
             val p = ps.getJSONObject(i)
             people["$conv/${p.optString("id")}"] = p
             val number = p.optString("number")
             val me = p.optBoolean("me") || (outgoing.isNotEmpty() && p.optString("id") == outgoing) || (number.isNotBlank() && store.isOwn(number, own))
-            if (!me && number.isNotBlank() && addresses.none { Store.sameNumber(it, number) }) addresses += number
+            if (!me && number.isNotBlank() && addresses.none { Store.sameNumber(it, number) }) { addresses += number; called += p.optString("name") }
         }
         val group = c.optBoolean("group")
-        val title = c.optString("name").ifBlank { null }
+        // A business that writes by RCS has an id where a person has a number (RcsBusiness), and no contact: what
+        // Google Messages calls it is its name here too, the conversation's or else its one person's.
+        val title = c.optString("name").ifBlank { null } ?: if (RcsBusiness.of(group, addresses) != null) called.firstOrNull { it.isNotBlank() } else null
         val read = GmBridge.Read(conv, title, group, addresses, emptyList())
         val thread = GmBridge.threadFor(app, read)
-        GmBridge.Db.get(app).keepWebConversation(conv, thread, title, group, addresses)
+        // A business's other conversations (its notifications', one kept under its other writing) come into the thread
+        // with it.
+        GmBridge.withBusiness(app, read, thread) { GmBridge.Db.get(app).keepWebConversation(conv, thread, title, group, addresses) }
         threads[conv] = thread
         if (group && c.optBoolean("rcs")) rcsGroups += conv else rcsGroups -= conv
         unreadIn[conv] = c.optBoolean("unread")

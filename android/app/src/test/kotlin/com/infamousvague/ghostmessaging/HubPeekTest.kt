@@ -2,6 +2,7 @@ package com.infamousvague.ghostmessaging
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -129,6 +130,53 @@ class HubPeekTest {
         val held = HubPeek.look(url, "ab".repeat(16), ByteArray(33), { ByteArray(64) }, waitSeconds = 3)
         t.join(3000)
         assertNull(held)
+    }
+
+    // Matt, 2026-12-07: "I don't see stuff like "new message from tintin" with a message preview or anything". The look
+    // has the app take what is held and say it by name; these are how it knows the app has.
+    @Test
+    fun theAppHasTakenThemOnceNothingIsHeldOrItIsSignedIn() {
+        val waits = mutableListOf<Long>()
+        // Still held, then a look that could not be made, then nothing held.
+        val looks = ArrayDeque(listOf<Pair<Int, Boolean>?>(Pair(2, false), null, Pair(0, false)))
+        assertTrue(HubPeek.taken({ looks.removeFirst() }, tries = 5, every = 3000, pause = { waits += it }))
+        assertEquals("a wait before each look, and no look after the one that found nothing", listOf(3000L, 3000L, 3000L), waits)
+        assertTrue("the account signed in is the app itself", HubPeek.taken({ Pair(2, true) }, tries = 1, pause = {}))
+    }
+
+    @Test
+    fun aNotificationPutUpSaysTheAppHasThemWhateverALookSays() {
+        var looked = 0
+        var said = false
+        // The app on another relay than the look's: still held there, and said all the same.
+        assertTrue(HubPeek.taken({ looked++; said = true; Pair(1, false) }, said = { said }, tries = 5, pause = {}))
+        assertEquals("looked once, then heard of the notification before looking again", 1, looked)
+    }
+
+    @Test
+    fun anAppThatNeverTakesThemIsGivenUpOn() {
+        var looked = 0
+        assertFalse(HubPeek.taken({ looked++; Pair(1, false) }, tries = 4, pause = {}))
+        assertEquals(4, looked)
+        assertFalse("nor one whose relay can't be asked", HubPeek.taken({ null }, tries = 3, pause = {}))
+    }
+
+    @Test
+    fun theLookWaitsWhileTheAppIsStillSayingWhatItTook() {
+        // A clock that moves only as the wait pauses.
+        var clock = 100_000L
+        val pauses = { ms: Long -> clock += ms }
+        // Nothing said: the least, and no more.
+        HubPeek.settle(lastSaid = { 0L }, now = { clock }, least = 5000, quiet = 3000, most = 20000, pause = pauses)
+        assertEquals(105_000L, clock)
+        // Said four seconds in and again at six: until three quiet seconds after the last.
+        clock = 200_000L
+        HubPeek.settle(lastSaid = { if (clock >= 206_000L) 206_000L else if (clock >= 204_000L) 204_000L else 0L }, now = { clock }, least = 5000, quiet = 3000, most = 20000, pause = pauses)
+        assertEquals(209_000L, clock)
+        // Never quiet: the most, and then the job is given back to Android.
+        clock = 300_000L
+        HubPeek.settle(lastSaid = { clock }, now = { clock }, least = 5000, quiet = 3000, most = 20000, pause = pauses)
+        assertEquals(320_000L, clock)
     }
 
     @Test

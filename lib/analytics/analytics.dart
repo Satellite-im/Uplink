@@ -111,11 +111,14 @@ class Analytics {
   /// The page in front, as it names itself ([UsagePage]): what a press happened on.
   String screen = '';
 
-  /// A test's [AppState] and version, with nothing listened to and nothing read from what was kept.
+  /// A test's [AppState] and version, with nothing listened to and nothing read from what was kept. [opened] false:
+  /// as an app started with no screen ([start]).
   @visibleForTesting
-  void useForTest(AppState app, {String version = '0.0.0'}) {
+  void useForTest(AppState app, {String version = '0.0.0', bool opened = true}) {
     _app = app;
     _version = version;
+    _unopened = !opened;
+    _awaySince = null;
     _named = _usernameKept;
     _queue.clear();
     _timer?.cancel();
@@ -146,7 +149,12 @@ class Analytics {
 
   /// Starts listening: every press ([GlacierPressable.onAnyPress]), the username as it comes and goes, and the app
   /// going to the background (which sends what waits). What an earlier launch left unsent is taken up first.
-  void start(AppState app, {required String appVersion, AssetBundle? bundle}) {
+  ///
+  /// [opened] false: the app was started with no screen, to take what the relay held for a closed phone
+  /// (Sms.noScreen). Nobody opened it, so what a launch says of itself ([begin]) waits until someone does
+  /// ([cameBack]), and nothing is recorded until then ([capture]): a phone that looks every quarter of an hour would
+  /// otherwise count as opened, and in use, as often.
+  void start(AppState app, {required String appVersion, AssetBundle? bundle, bool opened = true}) {
     _app = app;
     _version = appVersion;
     _ci = PlatformInfo.environment['GITHUB_ACTIONS'] == 'true';
@@ -157,8 +165,15 @@ class Analytics {
     _wasOn = app.flag(shareKey);
     unawaited(_loadWords(bundle ?? rootBundle));
     _watchErrors();
-    begin();
+    if (opened) {
+      begin();
+    } else {
+      _unopened = true;
+    }
   }
+
+  /// Started with no screen and not opened since ([start]).
+  bool _unopened = false;
 
   /// Hears what goes wrong, after whoever heard it before (the phone's own log, lib/main.dart): a computer and a
   /// browser's page had nobody listening.
@@ -272,7 +287,8 @@ class Analytics {
 
   void capture(String event, [Map<String, Object?> props = const {}]) {
     heard?.call(event);
-    if (!enabled) return;
+    // Started with no screen and not opened since ([start]): nobody is using the app, and nothing is said of it.
+    if (!enabled || _unopened) return;
     final at = now();
     final sheet = _sheet;
     _queue.add({
@@ -544,6 +560,13 @@ class Analytics {
 
   /// The app is in front again.
   void cameBack() {
+    // In front for the first time, over a start with no screen: this is the launch.
+    if (_unopened) {
+      _unopened = false;
+      _awaySince = null;
+      begin();
+      return;
+    }
     final since = _awaySince;
     if (since == null) return;
     _awaySince = null;

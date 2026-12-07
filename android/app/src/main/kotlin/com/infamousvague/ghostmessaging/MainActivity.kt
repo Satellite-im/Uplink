@@ -35,6 +35,56 @@ open class MainActivity : FlutterActivity() {
          * not listened to afresh, so it speaks through the sink the first one was given.
          */
         @Volatile private var sharedEvents: EventChannel.EventSink? = null
+
+        /**
+         * The app started with no screen, or one already running told to connect again (Matt, 2026-12-07: "I don't see
+         * stuff like "new message from tintin" with a message preview"): what the look for something held while the
+         * app is closed does when it finds something (HubPeek.kt), so the app itself takes what is held, opens it and
+         * says who wrote and what, as it does while it is open. There is no engine once Android has ended the process,
+         * so one is made here exactly as a screen makes it ([provideFlutterEngine]) and its channels are answered by a
+         * host with no screen ([Screenless]); a screen opened later takes the running app up, as it does one kept past
+         * the screen. Where an engine is there already (the process was only held back), Dart is told `wake`, and makes
+         * its connection to the relay again (lib/sms.dart).
+         *
+         * Called off the main thread; the engine is made on it. True where the app's Dart is running after it.
+         */
+        fun startScreenless(context: android.content.Context): Boolean {
+            val app = context.applicationContext
+            val done = java.util.concurrent.CountDownLatch(1)
+            var running = false
+            Handler(Looper.getMainLooper()).post {
+                try {
+                    if (FlutterEngineCache.getInstance().get(ENGINE) != null) {
+                        sharedEvents?.success(mapOf("type" to "wake"))
+                    } else {
+                        val host = Screenless(app)
+                        val engine = host.provideFlutterEngine(app)!!
+                        // Both before Dart's first call can be heard: it is answered on this thread, after this.
+                        Screenless.answerPlatform(engine)
+                        host.wire(engine)
+                        DevLog.add(app, "wake", "started with no screen")
+                    }
+                    running = true
+                } catch (e: Throwable) {
+                    DevLog.add(app, "wake", "could not start with no screen: ${e.javaClass.simpleName}: ${e.message ?: ""}")
+                }
+                done.countDown()
+            }
+            done.await(30, java.util.concurrent.TimeUnit.SECONDS)
+            return running
+        }
+
+        /** Whether the app's Dart is running in this process, under a screen or none. */
+        fun running(): Boolean = FlutterEngineCache.getInstance().get(ENGINE) != null
+
+        /**
+         * What asks the person something on a screen of Android's (a role, a permission, a file to choose, a
+         * fingerprint): with no screen ([Screenless]) there is nobody to ask, and each is refused.
+         */
+        private val NEEDS_SCREEN = setOf(
+            "requestDefault", "requestSms", "requestPermissions", "pickImages", "pickFiles", "saveFile", "deskScan",
+            "lockBioAsk", "voiceStart", "bridgeAccess", "askBattery",
+        )
         // Request codes: which of Android's screens an answer in onActivityResult or a permission result is from.
         private const val ROLE_REQUEST = 41
         private const val PERMS_REQUEST = 42
@@ -50,6 +100,9 @@ open class MainActivity : FlutterActivity() {
      * open conversation and its place in front, and starts none of the app's background work.
      */
     protected open val bubble: Boolean = false
+
+    /** This host has no screen ([Screenless]): the app was started in the background to take what was held for it. */
+    protected open val screenless: Boolean = false
 
     private val io = Executors.newSingleThreadExecutor()
 
@@ -132,8 +185,16 @@ open class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        wire(flutterEngine)
+    }
+
+    /**
+     * The app's own channels on [flutterEngine], answered by this host: a screen's ([configureFlutterEngine]), a
+     * bubble's, or none's ([startScreenless]), which has no intent to open anything with and no window.
+     */
+    internal fun wire(flutterEngine: FlutterEngine) {
         store = Store(applicationContext)
-        try { contentResolver.registerContentObserver(android.provider.ContactsContract.Contacts.CONTENT_URI, true, contactsWatcher) } catch (_: Exception) {}
+        if (!screenless) try { contentResolver.registerContentObserver(android.provider.ContactsContract.Contacts.CONTENT_URI, true, contactsWatcher) } catch (_: Exception) {}
         if (bubble) return configureBubble(flutterEngine)
         // Over an engine already running (the screen closed and opened again, by a notification): Dart has asked for
         // its first open request long ago, so what this screen was opened for is told as an event.
@@ -180,7 +241,7 @@ open class MainActivity : FlutterActivity() {
         // A call's picture in picture (CallPip.kt, lib/ui/call_pip.dart; GMFB-64), with what Dart last said set again
         // on this screen.
         CallPip.register(this, messenger)
-        CallPip.apply(this)
+        if (!screenless) CallPip.apply(this)
         // Words from a recorded call, by the phone's own speech recognition (Scribe.kt, lib/voice/scribe.dart).
         Scribe.register(applicationContext, messenger)
         // A call's captions: this phone's own voice written out as it is said (LiveCaptions.kt, lib/voice/captions.dart).
@@ -260,8 +321,11 @@ open class MainActivity : FlutterActivity() {
                 if (timed) android.util.Log.v("GhostPerf", "${call.method} ${android.os.SystemClock.elapsedRealtime() - began} ms")
             }
             fun bg(work: () -> Any?) = on(io, work)
+            if (screenless && call.method in NEEDS_SCREEN) { result.error("no-screen", "Open Uplink first.", null); return@setMethodCallHandler }
             when (call.method) {
                 "status" -> result.success(status())
+                // Whether this start has a screen: none where the app was started to take what was held ([startScreenless]).
+                "screen" -> result.success(!screenless)
                 // Android's own question whether the app may run while the phone sleeps (Reach.kt, GMFB-28).
                 "askBattery" -> result.success(Reach.ask(this))
                 "requestDefault" -> requestDefault(result)
@@ -348,7 +412,13 @@ open class MainActivity : FlutterActivity() {
                 // A friend by username wrote (lib/standalone/overlay.dart keeps their words in Dart): said as a
                 // text from a contact would be, unless that conversation is on the screen.
                 "notifyChat" -> bg {
-                    Notifier.chat(applicationContext, call.argument<Number>("thread")!!.toLong(), call.argument<String>("who") ?: "", call.argument<String>("body") ?: "")
+                    // The conversation's unread lines, each with when it was written, and their own picture's bytes.
+                    val lines = (call.argument<List<Map<String, Any?>>>("lines") ?: emptyList()).mapNotNull { l ->
+                        val words = l["body"] as? String ?: return@mapNotNull null
+                        words to ((l["at"] as? Number)?.toLong() ?: System.currentTimeMillis())
+                    }
+                    Notifier.chat(applicationContext, call.argument<Number>("thread")!!.toLong(), call.argument<String>("who") ?: "", call.argument<String>("body") ?: "",
+                        lines = lines, unread = call.argument<Number>("unread")?.toInt() ?: 0, picture = call.argument<ByteArray>("picture"))
                     null
                 }
                 "cancelChat" -> bg { Notifier.seen(applicationContext, call.argument<Number>("thread")!!.toLong()); null }

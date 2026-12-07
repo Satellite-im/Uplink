@@ -129,6 +129,9 @@ Future<void> main() async {
   // On a computer this is the companion to the phone's app (lib/desktop): the same screens, asking the phone.
   if (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) return desktopMain();
   WidgetsFlutterBinding.ensureInitialized();
+  // Started with no screen (android MainActivity.startScreenless): a closed phone found something held for it at the
+  // relay, and the app runs to take it and say who wrote and what. Known before anything below counts an opening.
+  Sms.noScreen = !await Sms.instance.hasScreen();
   // A right click remembered, so the menu it asks for opens beside the pointer (GMFB-140).
   RightClick.watch();
   // The direct network's core, where this platform's builds carry it (an Android phone's; an iPhone's carries none
@@ -205,8 +208,11 @@ Future<void> main() async {
   // to develop and submit their own plugins to our plugin marketplace"): read from this phone's folder and each checked
   // again before any screen or the API asks the registry. At most three seconds; a slower disk finishes after.
   await InstalledPlugins.instance.load(state, appVersion: appVersion);
+  // Someone opened the app while it was still reading, started with no screen: an ordinary start from here.
+  if (_screenIsHere) _nowOnScreen();
   // Usage events to PostHog, under the username (lib/analytics): on unless switched off, and only in a build with a key.
-  Analytics.instance.start(state, appVersion: appVersion);
+  // A start with no screen is nobody opening the app: that is said once someone does.
+  Analytics.instance.start(state, appVersion: appVersion, opened: !Sms.noScreen);
   // Which plugins are on, synced across the Uplink account's devices (GMFB-9: lib/plugins/plugin_sync.dart): the
   // person's switches heard from here on; the account's list is met once the relay is reached.
   PluginSync.instance.start(state);
@@ -227,11 +233,28 @@ Future<void> main() async {
   // they come before it (lib/desktop/links.dart). Android's come with what the app was opened to show (OpenRequest).
   if (PlatformInfo.isIOS) unawaited(DeskLinks.start());
   launch.open(GhostMessagingApp(sheet: sheet, state: state, accents: accents));
+  // With no screen Android has the app detached, and nothing is drawn while it is (the scheduler asks for no frame):
+  // the app put under the splash would never be built, and it is the app's first page that starts its network and
+  // friends ([_HomeState._check]). Seen on the emulator, 2026-12-07: started with none, everything above read in a
+  // fifth of a second, and the relay never reached. So the app is built now, in a frame asked for here as the very
+  // first one is ([runApp]), which waits on no screen; nothing more is drawn until there is one.
+  if (Sms.noScreen) WidgetsBinding.instance.scheduleWarmUpFrame();
   // How the start went, in the log beside each frame's times for a performance pass (GHOST_FRAME_LOG, above): how
   // long the reading took, when the logo was first seen and when the splash was gone, each from when it went up.
   if (const bool.fromEnvironment('GHOST_FRAME_LOG')) {
     unawaited(launch.left.then((_) => debugPrint('GLAUNCH read=${launch.took?.inMilliseconds} seen=${launch.seenAt?.inMilliseconds} left=${launch.leftAt?.inMilliseconds}')));
   }
+}
+
+/// Whether a screen has come to an app started with none ([Sms.noScreen]): Android says the app is in front.
+bool get _screenIsHere => Sms.noScreen && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+/// A screen came to an app started with none: from here it is an app someone opened. What only a screen can be asked
+/// is asked of it now, since the start's own asking went to no one (android Screenless.answerPlatform): Android's bars
+/// drawn over the app's own page, as [main] asks of a screen it starts under.
+void _nowOnScreen() {
+  Sms.noScreen = false;
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
 }
 
 /// A conversation's bubble on the side of the screen (android BubbleActivity.kt; GMFB-8): an engine of its own, started
@@ -362,6 +385,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   /// Joins in circles, notified (once for the app's life).
   static StreamSubscription<CircleJoin>? _circleJoins;
 
+  /// The phone's look waking an app Android held back (Sms.wakes), heard once for the app's life.
+  static StreamSubscription<void>? _wakes;
+
   /// The default SMS app, or beside Google Messages (SmsStatus.usable); null until asked.
   bool? _isDefault;
   StreamSubscription<OpenRequest>? _opens;
@@ -370,6 +396,8 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Opened before this page was first built, started with no screen: nothing here heard the screen come.
+    if (_screenIsHere) _nowOnScreen();
     _check(first: true);
     _opens = Sms.instance.opens.stream.listen(_open);
     // An iPhone of its own that deleted everything of its account (signed out with everything, or removed from another
@@ -393,9 +421,24 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   /// When the app last left the screen: how long it was away decides whether the relay connection is trusted.
   DateTime? _left;
 
+  /// The person is owed Android's questions (contacts, notifications): the app started with no screen to ask them on.
+  bool _owedQuestions = false;
+
+  /// A screen at last, over an app started with none (Sms.noScreen): opened now, as far as anything that counts
+  /// openings goes, and what the start left for a screen is done, the look for an update and Android's questions.
+  void _screenCame() {
+    _nowOnScreen();
+    if (!StoreBuild.on) Sms.instance.updateBackground();
+    if (_owedQuestions) {
+      _owedQuestions = false;
+      unawaited(Sms.instance.requestPermissions().then<void>((_) {}).catchError((_) {}));
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) _left ??= DateTime.now();
+    if (state == AppLifecycleState.resumed && Sms.noScreen) _screenCame();
     // Friends watching on our own system see the app put away, or back in use (lib/presence.dart).
     Net.instance.setAway(state != AppLifecycleState.resumed, hostAway: hostAwayIn(state));
     if (state != AppLifecycleState.resumed) return;
@@ -438,8 +481,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     final allowed = s.usable || skipped;
     setState(() => _isDefault = allowed);
     if (first && allowed) {
-      // The app's own updates: a look at most twice a day, as it opens. Never in the App Store build.
-      if (!StoreBuild.on) Sms.instance.updateBackground();
+      // The app's own updates: a look at most twice a day, as it opens. Never in the App Store build, nor as the app
+      // is started with no screen, which is nobody opening it ([_screenCame] looks once someone does).
+      if (!StoreBuild.on && !Sms.noScreen) Sms.instance.updateBackground();
       // The app's routes to other phones with it (lib/net/net.dart): set up once, as the app opens.
       // And friends, who are reached by them (lib/friends/friends.dart).
       final app = AppState.of(context);
@@ -447,6 +491,11 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
       Sounds.instance.start(app);
       // The keyboard's commands and push to talk (lib/keys.dart).
       Keys.instance.start(app);
+      // With no screen (Sms.noScreen) the app is put away from its first word to the relay: friends watching see
+      // nobody come back, only their message arrive. And an app Android held back, still running, is told when the
+      // phone's look finds something held for it: its connection to the relay, long dead, is made again at once.
+      if (Sms.noScreen) Net.instance.setAway(true);
+      _wakes ??= Sms.instance.wakes.stream.listen((_) => Net.instance.resume(const Duration(hours: 1)));
       // The app's own network, friends, groups, voice and circles, and friends by username (lib/people.dart).
       startPeople(app);
       // Files spaces' files (lib/files/files_store.dart): what was going up when the app closed goes on, and files
@@ -519,7 +568,14 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
         if (tg is! Telegram) throw StateError('Telegram isn\'t in this build of the app.');
         return tg.answerComputer(args);
       });
-      if (!s.contacts || !s.notifications) await Sms.instance.requestPermissions();
+      // Android's questions need a screen to be asked on: owed until there is one.
+      if (!s.contacts || !s.notifications) {
+        if (Sms.noScreen) {
+          _owedQuestions = true;
+        } else {
+          await Sms.instance.requestPermissions();
+        }
+      }
       final req = await Sms.instance.openRequest();
       if (req != null) _open(req);
     }

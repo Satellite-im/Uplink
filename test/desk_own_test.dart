@@ -8,6 +8,7 @@ import 'package:ghost_messaging/desktop/remote.dart';
 import 'package:ghost_messaging/desktop/store.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/sms.dart';
+import 'package:ghost_messaging/standalone/chat_notice.dart';
 import 'package:ghost_messaging/standalone/overlay.dart';
 
 /// A computer paired with a phone, with friends and circles of its own (Matt, 2026-11-18: "I want desktop to be able to
@@ -94,6 +95,49 @@ void main() {
     // A text to a number is the phone's.
     expect(await own.invokeMethod<int>('send', {'addresses': ['+15550001'], 'body': 'hi'}), 99);
     expect(phone.asked, contains('send'));
+  });
+
+  // Matt, 2026-12-07: "I'd like to have better notifications in the app". A paired computer keeps its friends'
+  // conversations itself, so their notifications are its own to say (lib/desktop/notices.dart), never the phone's:
+  // `notifyChat` was asked of the link to the phone, which refuses it, and nothing was shown anywhere.
+  test('a friend\'s message is said by this computer\'s own notifications, a text\'s read by the phone\'s', () async {
+    final said = <Map<String, Object?>>[], gone = <int>[];
+    ChatNotice.after = Duration.zero;
+    ChatNotice.onComputer = said.add;
+    ChatNotice.offComputer = gone.add;
+    addTearDown(() {
+      ChatNotice.resetTiming();
+      ChatNotice.onComputer = null;
+      ChatNotice.offComputer = null;
+    });
+    final dir = Directory('${root.path}/own');
+    await DeskOwnCalls.adopt(
+      dir,
+      {
+        'scalar': NetCrypto.hex(NetKeys.generate().scalar),
+        'buddies': jsonEncode([
+          {'u': 'kevin', 'i': 'k1', 'k': base64Encode(NetKeys.generate().public), 'n': 'Kevin', 'b': '', 's': 'yes', 'a': 0},
+        ]),
+      },
+      keychain: false,
+    );
+    final phone = _Phone(root);
+    final own = DeskOwnCalls(phone, dir, keychain: false);
+    await own.load();
+    await own.invokeMethod('netTextIn', {'address': '@kevin', 'body': 'You there?', 'at': 5});
+    final thread = (await own.invokeMethod<int>('threadFor', {'addresses': ['@kevin']}))!;
+    expect(said.single['thread'], thread);
+    expect(said.single['who'], 'Kevin');
+    expect([for (final l in said.single['lines'] as List) (l as Map)['body']], ['You there?']);
+    expect(phone.asked, isNot(contains('notifyChat')));
+
+    await own.invokeMethod('markRead', {'thread': thread});
+    expect(gone, [thread]);
+    expect(phone.asked, isNot(contains('cancelChat')));
+    expect(phone.asked, isNot(contains('markRead')), reason: 'a friend\'s conversation is this computer\'s');
+    // A text's conversation is the phone's to mark read.
+    await own.invokeMethod('markRead', {'thread': 7});
+    expect(phone.asked, contains('markRead'));
   });
 
   test('each side\'s friends are taken in by the other, the further along kept', () {

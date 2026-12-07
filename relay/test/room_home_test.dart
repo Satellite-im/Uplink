@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -12,6 +13,7 @@ import 'fed_support.dart';
 /// rooms' relay serves them only for the relays it keeps linked.
 void main() {
   const room = '0123456789abcdef0123456789abcdef';
+  const urls2 = ['wss://near.test/hub', 'wss://home.test/hub'];
   final token = 'ab' * 32;
 
   List<int> roomPacket(List<int> bytes) => [Hub.toRoomKept, ...unhex(room), ...bytes];
@@ -110,6 +112,65 @@ void main() {
     await net.settle();
     expect(near.fed.roomsAway, isTrue);
     expect([y.socket.isOpen, y.socket.other.code], [false, 4012]);
+  });
+
+  // Matt, 2026-12-07: "I'm sending messages in general on one device from NJ relay and not seeing it show up on another
+  // device on the NJ relay". Each of two relays that keep each other dials the other, so there are two links between
+  // them, made at different moments; a connection is held on the rooms' relay under the link it signed in over.
+  test('a second link to the rooms\' relay made after someone joined: what they say still reaches the room', () async {
+    final (net, home, near) = await twoRelays();
+    // The rooms' relay's own link to the near relay goes, and its next dial is under way until let go: only the near
+    // relay's link is up, as when the two start a moment apart.
+    final wait = net.held[near.url] = Completer<void>();
+    net.cut(near.url);
+    await net.pass(const Duration(seconds: 1));
+    await net.settle();
+    expect(near.fed.roomsAway, isTrue);
+    final x = Install(), y = Install();
+    await x.signIn(home);
+    await y.signIn(near);
+    x.say({'join': room, 'token': token});
+    y.say({'join': room, 'token': token});
+    await net.settle();
+    expect(near.fed.links, 1);
+    // The second link comes.
+    net.held.remove(near.url);
+    wait.complete();
+    await net.pass(const Duration(minutes: 11));
+    await net.settle();
+    expect(near.fed.links, 2);
+    y.socket.add(Uint8List.fromList([Hub.toRoom, ...unhex(room), 9, 9]));
+    x.socket.add(Uint8List.fromList([Hub.toRoom, ...unhex(room), 7, 7]));
+    await net.settle();
+    if (y.socket.isOpen) {
+      expect(x.frames.any((f) => f[0] == Hub.toRoom && f.sublist(33).join(',') == '9,9'), isTrue, reason: 'what y said reached the room');
+      expect(y.frames.any((f) => f[0] == Hub.toRoom && f.sublist(33).join(',') == '7,7'), isTrue);
+    } else {
+      expect(y.socket.other.code, 4012, reason: 'or it was closed to come back');
+    }
+  });
+
+  test('one of the two links to the rooms\' relay going, the one someone joined over: closed to come back, never left in no room', () async {
+    final (net, home, near) = await twoRelays();
+    expect(near.fed.links, 2);
+    final x = Install(), y = Install();
+    await x.signIn(home);
+    await y.signIn(near);
+    x.say({'join': room, 'token': token});
+    y.say({'join': room, 'token': token});
+    await net.settle();
+    // Each link in turn: whichever y's rooms went over, y is either still in the room or closed to come back.
+    for (final url in urls2) {
+      net.cut(url);
+      await net.settle();
+      if (!y.socket.isOpen) break;
+      x.socket.add(Uint8List.fromList([Hub.toRoom, ...unhex(room), 7, url.length]));
+      await net.settle();
+      expect(y.frames.any((f) => f[0] == Hub.toRoom && f.sublist(33).join(',') == '7,${url.length}'), isTrue, reason: 'still in the room after the link by $url went');
+      await net.pass(const Duration(seconds: 1));
+      await net.settle();
+    }
+    if (!y.socket.isOpen) expect(y.socket.other.code, 4012);
   });
 
   test('the sign-in answer says where the rooms are: the rooms\' relay\'s address on the near relay, nothing on the rooms\' relay itself', () async {

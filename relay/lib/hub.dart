@@ -242,8 +242,10 @@ class Hub {
   /// then), and kept for as long as it is connected ([_roomHomeMoved] closes it where that stops being so).
   void _goesHome(_End e) {
     final fed = federation;
-    if (fed == null || !fed.roomsAway) return;
+    final over = fed?.homeLinkNumber;
+    if (fed == null || over == null) return;
     e.atHome = true;
+    e.awayOver = over;
     final u = e.awayAs = ++_awayMade;
     _awayEnds[u] = e;
   }
@@ -251,10 +253,10 @@ class Hub {
   /// What [e] said ([data], words or a room packet), sent to the rooms' relay where its rooms are there; false where
   /// they are here, and it is done here.
   bool _roomsAway(_End e, Object data) {
-    final u = e.awayAs;
-    if (!e.atHome || u == null) return false;
-    // Not linked a moment: dropped, as a connection going would drop it; the link's going closes [e] in a moment.
-    federation?.roomTo(u, e.id, e.device, data);
+    final u = e.awayAs, over = e.awayOver;
+    if (!e.atHome || u == null || over == null) return false;
+    // Its link gone a moment: dropped, as a connection going would drop it; the link's going closes [e] in a moment.
+    federation?.roomTo(u, e.id, e.device, data, over: over);
     return true;
   }
 
@@ -278,10 +280,15 @@ class Hub {
   /// getting lost on circles": a phone on New Jersey sat in New Jersey's own copy of a circle's chat for hours, its
   /// messages reaching nobody on Seattle and theirs never reaching it).
   int checkRoomHome() {
-    final away = federation?.roomsAway ?? false;
+    final fed = federation;
+    final away = fed?.roomsAway ?? false;
     var moved = 0;
     for (final e in _here.values.expand((d) => d).toList()) {
-      if (e.atHome != away) {
+      // On the rooms' relay it is held under the link it signed in over: with that link gone it is in no room there,
+      // whatever other link to the rooms' relay is up.
+      final over = e.awayOver;
+      final cut = e.atHome && (over == null || !(fed?.homeLinkOpen(over) ?? false));
+      if (e.atHome != away || cut) {
         moved++;
         // 4012, of the codes left to applications: dart:io refuses 1012 as reserved, throwing before it closes
         // anything, and the throw ended this loop too, so no connection was ever moved (0.13.25's relays).
@@ -1566,7 +1573,8 @@ class Hub {
       end = null;
       _outOfRooms(e);
       final away = e.awayAs;
-      if (away != null && _awayEnds.remove(away) != null) federation?.roomEnded(away);
+      final over = e.awayOver;
+      if (away != null && _awayEnds.remove(away) != null && over != null) federation?.roomEnded(away, over: over);
       for (final id in e.watches.toList()) {
         final set = _watching[id];
         set?.remove(e);
@@ -2353,6 +2361,9 @@ class _End {
   /// signs in), and the number it goes there under.
   bool atHome = false;
   int? awayAs;
+
+  /// The number of the link to the rooms' relay it signed in over, which everything it says of rooms goes over.
+  int? awayOver;
 
   /// The identities that moved this connection has been told of, once each ([Hub._toldMoved]).
   final Set<String> toldMoved = {};

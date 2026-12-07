@@ -4,6 +4,8 @@ import '../notes_to_self.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../friends/buddies.dart';
 import '../friends/friends.dart';
 import '../net/crypto.dart';
@@ -464,13 +466,31 @@ class UsernameChats {
     return fresh.length;
   }
 
+  /// What offers [body] to the routes for the friend at [address], true where one took it: [Friends.sendText]. A
+  /// test's own, where it has no routes.
+  @visibleForTesting
+  Future<bool> Function(String address, String body) sendBy = (address, body) => Friends.instance.sendText(address, body);
+
   /// To a friend by username: by the routes ([Friends.sendText] keeps it here as it goes). Pictures and groups are not
   /// carried this way yet.
-  Future<int> send(String address, String body) async {
+  ///
+  /// [tries] is more than one where the app may not be reaching its relay as this is asked, though it is about to:
+  /// a reply written on a friend's notification with the app out of sight (lib/standalone/overlay.dart). Android cuts
+  /// an app off the network seconds after it leaves the screen and lets it back only while it is given a moment's
+  /// work (android HubPeek.soon), and an app started with no screen for the reply has not dialled yet. Offered once,
+  /// such a reply was taken by no route and kept as not sent, a second before the relay was reached again (seen on
+  /// the emulator, 2026-12-07). So it is offered again [every] so often until a route takes it, and kept as not sent
+  /// only where none did in [tries]. Counted in tries, not time: Android may stop the app's clock between them.
+  Future<int> send(String address, String body, {int tries = 1, Duration every = const Duration(seconds: 1)}) async {
     if (body.isEmpty) throw StateError('Only words can be sent to a friend by username yet');
     final t = threadWith(address);
+    var taken = await sendBy(address, body);
+    for (var n = 1; !taken && n < tries; n++) {
+      await Future<void>.delayed(every);
+      taken = await sendBy(address, body);
+    }
     // Not taken by any route: nothing was kept on the way, so a failed row is kept here for it to show.
-    if (!await Friends.instance.sendText(address, body)) {
+    if (!taken) {
       t.rows.add(ChatRow(id: _nextRow++, body: body, at: DateTime.now().millisecondsSinceEpoch, out: true, state: 'failed'));
       _changed(t.id);
     }

@@ -12,6 +12,7 @@ import '../friends/buddies.dart';
 import '../friends/friends.dart' show Friends;
 import '../net/crypto.dart';
 import '../sms.dart';
+import 'chat_notice.dart';
 import 'chats.dart';
 import 'store.dart';
 import 'store_files.dart';
@@ -57,6 +58,11 @@ class StandaloneCalls implements SmsCalls {
 
   /// The conversations: every one an iPhone has is with a friend by username.
   late final UsernameChats chats;
+
+  /// A friend's notification: what it says and when ([ChatNotice]), said by the computer's own notifications where it
+  /// has them (a Mac: lib/desktop/notices.dart). An iPhone of its own shows none while it is open, and is woken by a
+  /// push while it is closed (lib/standalone/wake.dart).
+  late final ChatNotice notices = ChatNotice(chats, say: (n) => ChatNotice.onComputer?.call(n));
 
   /// Starts the app again: on a Mac a new copy of the app is opened and this one ends; an iPhone cannot, and says so
   /// (false), and the person is asked to. Never under a test.
@@ -280,14 +286,25 @@ class StandaloneCalls implements SmsCalls {
         chats.callNote('${a['address']}', '${a['body']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, out: a['out'] == true);
         return null;
       case 'netTextIn':
-        chats.textIn('${a['address']}', '${a['body']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false);
+        final address = '${a['address']}', body = '${a['body']}';
+        chats.textIn(address, body, (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false);
+        // Said by the computer's own notifications, where it has them ([notices]). Not of a copy the account has
+        // read already on another device, nor in a conversation that is muted or open in front of the person.
+        final t = chats.threadWith(address);
+        if (!t.muted && t.unread) notices.soon(t, body);
         return null;
 
       // Read marks, to and from this account's other devices (Friends.readKind).
       case 'netReadMarks':
         return chats.readMarks();
       case 'netReadKeep':
-        return chats.readUpTo('${a['address']}', (a['at'] as num?)?.toInt() ?? 0);
+        final moved = chats.readUpTo('${a['address']}', (a['at'] as num?)?.toInt() ?? 0);
+        // Read on another device: its notification here goes, as it does when it is read here.
+        if (moved) {
+          final t = chats.threadWith('${a['address']}');
+          if (!t.unread) ChatNotice.offComputer?.call(t.id);
+        }
+        return moved;
 
       // A new device's history (GMFB-53): what is held here for it, and what another device held, taken.
       case 'netHistory':
@@ -329,6 +346,7 @@ class StandaloneCalls implements SmsCalls {
         return chats.send(addresses.first, '${a['body'] ?? ''}');
       case 'markRead':
         chats.markRead(thread());
+        ChatNotice.offComputer?.call(thread());
         return null;
       case 'setOpenThread':
         chats.open = (a['thread'] as num?)?.toInt() ?? -1;

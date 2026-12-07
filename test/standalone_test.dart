@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/sms.dart';
+import 'package:ghost_messaging/standalone/chat_notice.dart';
 import 'package:ghost_messaging/standalone/standalone.dart';
 
 /// An iPhone of its own (lib/standalone; Matt, 2026-11-15: "roll a version of the app that works without sms"): who
@@ -83,6 +84,68 @@ void main() {
     await a.flushed();
     final back = await install('a');
     expect([for (final m in (await back.invokeMethod<List>('messages', {'thread': bee, 'limit': 50}))!) (m as Map)['body']], ['second', 'first']);
+  });
+
+  // Matt, 2026-12-07: "I don't see stuff like "new message from tintin" with a message preview or anything". A
+  // computer of its own had no notification of a friend's message at all; now it is told what an Android phone's
+  // notification says (lib/standalone/chat_notice.dart), and shows it where it can (a Mac: lib/desktop/notices.dart).
+  test('a friend\'s message is said by the computer\'s own notifications, and taken away once read', () async {
+    final said = <Map<String, Object?>>[], gone = <int>[];
+    ChatNotice.after = Duration.zero;
+    ChatNotice.onComputer = said.add;
+    ChatNotice.offComputer = gone.add;
+    addTearDown(() {
+      ChatNotice.resetTiming();
+      ChatNotice.onComputer = null;
+      ChatNotice.offComputer = null;
+    });
+    final a = await install('a'), b = await install('b');
+    await a.invokeMethod('buddiesKeep', {'json': jsonEncode([{...buddy('bee', (await b.invokeMethod<Map>('netIdentity'))!, 'yes'), 'n': 'Bee'}])});
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': 'first', 'at': 1000});
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': '**second**', 'at': 2000});
+    final bee = (await a.invokeMethod<int>('threadFor', {'addresses': ['@bee']}))!;
+    expect(said, hasLength(2));
+    expect(said.last['thread'], bee);
+    expect(said.last['who'], 'Bee', reason: 'who wrote, by the name they go by here');
+    expect([for (final l in said.last['lines'] as List) (l as Map)['body']], ['first', '**second**'], reason: 'every line still unread, oldest first');
+    expect(said.last['unread'], 2);
+
+    // Read here: its notification goes.
+    await a.invokeMethod('markRead', {'thread': bee});
+    expect(gone, [bee]);
+    // Read on another of the account's devices: gone here too, and only where that read it all.
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': 'third', 'at': 3000});
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': 'fourth', 'at': 4000});
+    expect([for (final l in said.last['lines'] as List) (l as Map)['body']], ['third', 'fourth'], reason: 'what was read is not said again');
+    await a.invokeMethod('netReadKeep', {'address': '@bee', 'at': 3000});
+    expect(gone, [bee], reason: 'the newest is still unread');
+    await a.invokeMethod('netReadKeep', {'address': '@bee', 'at': 4000});
+    expect(gone, [bee, bee]);
+
+    // A muted conversation says nothing, nor does a copy of what the account has read already, nor the conversation
+    // open in front of the person.
+    final before = said.length;
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': 'an old copy', 'at': 3500, 'fresh': false});
+    await a.invokeMethod('setOpenThread', {'thread': bee});
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': 'seen as it comes', 'at': 5000});
+    await a.invokeMethod('setOpenThread', {'thread': -1});
+    await a.invokeMethod('threadFlag', {'name': 'muted', 'thread': bee, 'on': true});
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': 'unheard', 'at': 6000});
+    expect(said, hasLength(before));
+    await a.flushed();
+    await b.flushed();
+  });
+
+  test('an iPhone of its own, which has no such notifications, is told nothing and loses nothing', () async {
+    expect(ChatNotice.onComputer, isNull);
+    ChatNotice.after = Duration.zero;
+    addTearDown(ChatNotice.resetTiming);
+    final a = await install('a');
+    await a.invokeMethod('netTextIn', {'address': '@bee', 'body': 'first', 'at': 1000});
+    final bee = (await a.invokeMethod<int>('threadFor', {'addresses': ['@bee']}))!;
+    expect(Conversation.from((await a.invokeMethod<Map>('conversation', {'thread': bee}))!).unread, isTrue);
+    await a.invokeMethod('markRead', {'thread': bee});
+    await a.flushed();
   });
 
   // lib/account/account.dart: signed out with everything deleted, or removed from the account from another device, an

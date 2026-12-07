@@ -4,6 +4,7 @@ import AVFoundation
 import Security
 import LocalAuthentication
 import UniformTypeIdentifiers
+import UserNotifications
 
 /// What the Mac app asks of macOS itself (lib/desktop/platform.dart): the Mac's name, the Keychain for the pairing's
 /// key, and Bonjour to find the phone on the local network. Everything else, the sealing and the connections, is
@@ -22,6 +23,9 @@ final class DeskChannels: NSObject, FlutterStreamHandler, NetServiceBrowserDeleg
     found.setStreamHandler(self)
     // Where the voice message being played has got to, told to the screens as the phone tells its own.
     DeskSound.shared.heard = { [weak self] state in self?.system.invokeMethod("voice", arguments: state) }
+    // A notification of the app's pressed (DeskNotices, below): Dart opens the conversation it was about.
+    DeskNotices.shared.tell = { [weak self] key in self?.system.invokeMethod("noticeOpened", arguments: ["key": key]) }
+    DeskNotices.shared.attach()
     system.setMethodCallHandler { [weak self] call, result in
       let args = call.arguments as? [String: Any] ?? [:]
       switch call.method {
@@ -113,6 +117,16 @@ final class DeskChannels: NSObject, FlutterStreamHandler, NetServiceBrowserDeleg
       case "badge":
         let count = args["count"] as? Int ?? 0
         NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
+        result(nil)
+      // The Mac's own notifications (DeskNotices, below; lib/desktop/notices.dart): Dart is listening for one pressed
+      // (and macOS is asked, the first time, whether the app may show any), one shown, one taken away.
+      case "noticesReady":
+        DeskNotices.shared.ask { _ in }
+        result(DeskNotices.shared.takePending())
+      case "notice":
+        DeskNotices.shared.show(key: args["key"] as? String ?? "", title: args["title"] as? String ?? "", body: args["body"] as? String ?? "") { result($0) }
+      case "noticeClear":
+        DeskNotices.shared.clear(key: args["key"] as? String ?? "")
         result(nil)
       case "browse":
         self?.browse()
@@ -327,4 +341,106 @@ func videoFrameImage(_ path: String) -> CGImage? {
 func videoFramePNG(_ path: String) -> Data? {
   guard let cg = videoFrameImage(path) else { return nil }
   return NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])
+}
+
+/// The Mac's own notifications for the app (lib/desktop/notices.dart; Matt, 2026-12-07: "I don't see stuff like "new
+/// message from tintin" with a message preview or anything I'd like to have better notifications in the app"). The Mac
+/// app told of a new message with its sound and the number on its dock icon alone: nothing said who wrote or what,
+/// and with the window out of sight nothing was seen at all.
+///
+/// Shown by Notification Center, one per conversation (a newer one takes the older one's place, by its key). Never
+/// while the app is in front, where the message is on the screen. With no sound of its own: the app plays its own
+/// (lib/sounds.dart), which the person can change or switch off. Pressed, the app comes forward and Dart is told
+/// which one, to open that conversation. What Notification Center still holds goes once the app is brought forward.
+final class DeskNotices: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = DeskNotices()
+
+  /// Tells Dart a notification was pressed, by its key: set once the channel to Dart is up (DeskChannels).
+  var tell: ((String) -> Void)?
+
+  /// Whether Dart has asked for what was pressed before it was listening ("noticesReady"): from then on it is told
+  /// as it happens. Until then the newest one pressed is kept, since the app may have been opened by pressing it.
+  private var ready = false
+  private var pending: String?
+  private var attached = false
+
+  /// Notification Center, where this is the app in its bundle: it has none to give a bare program (a test's).
+  private var center: UNUserNotificationCenter? {
+    Bundle.main.bundleIdentifier == nil ? nil : UNUserNotificationCenter.current()
+  }
+
+  /// Listens for a notification pressed, from the app's start: macOS hands a press that opened the app to the
+  /// delegate it finds as the app finishes starting. And clears what is still shown each time the app is brought
+  /// forward: it is all in front of the person then.
+  func attach() {
+    guard !attached, let center else { return }
+    attached = true
+    center.delegate = self
+    NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.center?.removeAllDeliveredNotifications()
+    }
+  }
+
+  /// Asks macOS whether the app may show notifications: its own question the first time, and after that its answer
+  /// as it stands in System Settings › Notifications. [done] is told on the main thread.
+  func ask(_ done: @escaping (Bool) -> Void) {
+    guard let center else { return done(false) }
+    center.requestAuthorization(options: [.alert]) { granted, _ in
+      DispatchQueue.main.async { done(granted) }
+    }
+  }
+
+  /// Shows [title] over [body] under [key]. [done] is told false where nothing was shown: the app is in front, or
+  /// the person has its notifications off.
+  func show(key: String, title: String, body: String, done: @escaping (Bool) -> Void) {
+    if key.isEmpty || NSApp.isActive { return done(false) }
+    ask { [weak self] granted in
+      guard granted, let center = self?.center else { return done(false) }
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = body
+      content.threadIdentifier = key
+      content.userInfo = ["key": key]
+      center.add(UNNotificationRequest(identifier: key, content: content, trigger: nil)) { error in
+        DispatchQueue.main.async { done(error == nil) }
+      }
+    }
+  }
+
+  /// Takes away what was shown under [key], and what is about to be.
+  func clear(key: String) {
+    center?.removePendingNotificationRequests(withIdentifiers: [key])
+    center?.removeDeliveredNotifications(withIdentifiers: [key])
+  }
+
+  /// Dart is listening: the key of one pressed before it was, if any.
+  func takePending() -> String? {
+    ready = true
+    defer { pending = nil }
+    return pending
+  }
+
+  /// macOS asks how to show one that comes while the app is running: as a banner and in Notification Center, and
+  /// not at all while the app is in front ([show] sends none then; one may come as the app is brought forward).
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    DispatchQueue.main.async { completionHandler(NSApp.isActive ? [] : [.banner, .list]) }
+  }
+
+  /// One was pressed (not put away): the app comes forward with its window, and Dart is told which, now or once it
+  /// is listening.
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+    let key = response.notification.request.content.userInfo["key"] as? String
+    let pressed = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+    DispatchQueue.main.async {
+      if pressed, let key {
+        NSApp.activate(ignoringOtherApps: true)
+        if let window = NSApp.windows.first(where: { $0 is MainFlutterWindow }) {
+          if window.isMiniaturized { window.deminiaturize(nil) }
+          window.makeKeyAndOrderFront(nil)
+        }
+        if self.ready, let tell = self.tell { tell(key) } else { self.pending = key }
+      }
+      completionHandler()
+    }
+  }
 }

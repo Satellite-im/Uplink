@@ -326,8 +326,59 @@ class GmWeb extends ChangeNotifier {
 
   String? convOf(int thread) => _conv[thread];
 
-  /// An address as two writings of it are compared: a number's last ten digits, anything else in lower case.
+  /// A business that writes by RCS, by what both writings of it share (android RcsBusiness.key): the id Google Messages
+  /// gives where a person's number would be ("acme_bank_4x7k2m9q_agent@rbm.goog"), and the stand-in the phone's own
+  /// database keeps it under, that id in base32 at bot.rcs.google.com. Null for anyone else. The phone's row of a
+  /// business chat has the stand-in and Google Messages' own has the id: they are one conversation, and were two.
+  static String? businessKey(String address) {
+    final a = address.trim();
+    const standIn = '@bot.rcs.google.com';
+    String? key(String s) {
+      final k = s.split('@').first.trim().toLowerCase();
+      return k.isEmpty ? null : k;
+    }
+
+    if (a.toLowerCase().endsWith(standIn)) {
+      final code = a.substring(0, a.length - standIn.length);
+      final said = _base32(code)?.split('\u001f').where((x) => x.trim().isNotEmpty).firstOrNull;
+      // One that is not base32 after all is still a business, known by its code.
+      return key(said ?? code);
+    }
+    final at = a.lastIndexOf('@');
+    if (at <= 0) return null;
+    final host = a.substring(at + 1).toLowerCase();
+    return host == 'goog' || host.endsWith('.goog') ? key(a) : null;
+  }
+
+  /// Base32 (RFC 4648, either case, padded or not) as text; null for what is not base32, or not text.
+  static String? _base32(String code) {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    final bytes = <int>[];
+    var buffer = 0, bits = 0;
+    for (final ch in code.trim().replaceAll(RegExp(r'=+$'), '').toUpperCase().split('')) {
+      final v = alphabet.indexOf(ch);
+      if (v < 0) return null;
+      buffer = ((buffer << 5) | v) & 0xfff;
+      bits += 5;
+      if (bits >= 8) {
+        bits -= 8;
+        bytes.add((buffer >> bits) & 0xff);
+      }
+    }
+    try {
+      final text = utf8.decode(bytes);
+      final plain = text.trim().isNotEmpty && !text.runes.any((r) => r != 0x1f && (r < 0x20 || (r >= 0x7f && r < 0xa0)));
+      return plain ? text : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// An address as two writings of it are compared: a number's last ten digits, a business by its id whichever way it
+  /// is written (an id has digits in it too, and is nobody's number), anything else in lower case.
   static String _digits(String address) {
+    final business = businessKey(address);
+    if (business != null) return 'business:$business';
     final d = address.replaceAll(RegExp(r'[^0-9]'), '');
     return d.length >= 7 ? (d.length > 10 ? d.substring(d.length - 10) : d) : address.trim().toLowerCase();
   }
@@ -357,7 +408,12 @@ class GmWeb extends ChangeNotifier {
       'date': (c['time'] as num?)?.toInt() ?? 0,
       'count': 1,
       'people': [
-        for (final p in others) {'address': '${p['number'] ?? ''}', 'name': (p['name'] as String?)?.isNotEmpty == true ? p['name'] : null},
+        for (final p in others)
+          // A business that writes by RCS is called what Google Messages calls it, and is nobody's contact (Person.business).
+          if (businessKey('${p['number'] ?? ''}') != null)
+            {'address': '${p['number'] ?? ''}', 'name': null, 'business': (p['name'] as String?)?.isNotEmpty == true ? p['name'] : ('${c['name'] ?? ''}'.isNotEmpty ? c['name'] : null)}
+          else
+            {'address': '${p['number'] ?? ''}', 'name': (p['name'] as String?)?.isNotEmpty == true ? p['name'] : null},
       ],
       'snippet': '${c['snippet'] ?? ''}',
       'unread': c['unread'] == true,

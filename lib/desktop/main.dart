@@ -39,6 +39,7 @@ import '../ui/settings_panes.dart' show appVersion;
 import '../analytics/analytics.dart';
 import 'desk.dart';
 import 'link/link.dart';
+import 'notices.dart';
 import 'platform.dart';
 import 'remote.dart';
 import '../voice/channels.dart';
@@ -197,6 +198,10 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   // Voice channels (lib/voice): the computer's own connection to the hub, made once it has a channel.
   // The interface sounds (lib/sounds.dart) read the person's choices from here.
   Sounds.instance.start(state);
+  // A Mac's own notifications (lib/desktop/notices.dart; Matt, 2026-12-07: "I'd like to have better notifications in
+  // the app"): who wrote and what, said by Notification Center while the app is out of sight. Before anything that
+  // brings messages in is started, below.
+  DeskNotices.start(state);
   // The keyboard's commands and push to talk (lib/keys.dart).
   Keys.instance.start(state);
   // What game runs on this computer, told to friends and spaces while Game activity is added (lib/games).

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/account/account.dart';
 import 'package:ghost_messaging/account/account_crypto.dart';
+import 'package:ghost_messaging/account/bip39_words.dart';
 import 'package:ghost_messaging/circles/circle_keys.dart' show CircleKeys;
 import 'package:ghost_messaging/files/files_store.dart' show FilesStore;
 import 'package:ghost_messaging/inbox/inbox.dart' show InboxNetwork;
@@ -327,7 +328,13 @@ void main() {
     await handles.said(phone.connection, {'dir': 'text', 'p': 'phone', 'handle': '+14155550100'});
     await handles.said(phone.connection, {'dir': 'code', 'p': 'phone', 'handle': '+14155550100', 'code': texts.sent['+14155550100']});
     final fresh = Device(accounts, handles);
-    await expectLater(fresh.account.signInWithWords([...draft.words.sublist(0, 11), draft.words[0] == 'zoo' ? 'abandon' : 'zoo']), throwsA(isA<AccountError>()));
+    // Eleven of its words and a twelfth that does not add up. Not just any other word: the twelfth carries the check, so
+    // one other word in sixteen adds up as well, and words that add up are an account of their own, opened with no
+    // backup and no error. Written with "zoo" for the twelfth, this failed about one run in sixteen (seen 2026-12-07,
+    // under the whole suite before 0.13.36).
+    final eleven = draft.words.sublist(0, 11);
+    final wrong = [...eleven, bip39English.firstWhere((w) => !AccountCrypto.validWords([...eleven, w]))];
+    await expectLater(fresh.account.signInWithWords(wrong), throwsA(isA<AccountError>()));
     final restore = await fresh.account.signInWithWords(draft.words);
     expect(restore.backedUp, isTrue);
     await fresh.account.finish(restore);

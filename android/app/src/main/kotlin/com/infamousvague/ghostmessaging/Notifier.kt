@@ -87,6 +87,26 @@ object Notifier {
     private const val GROUP = "texts"
 
     /**
+     * When a message's notification was last put up (the phone's clock since it started, ms): the look that starts the
+     * app with no screen waits on it, to know the app has said what it was handed (HubPeek.settle).
+     */
+    @Volatile var said = 0L
+
+    private fun saidNow() { said = android.os.SystemClock.elapsedRealtime() }
+
+    /**
+     * Where a friend by username's conversations begin (lib/standalone/overlay.dart, 2^40): far past any thread
+     * Android hands out, but a notification is numbered by an int, so the two met (the fourth friend's notification was
+     * the fourth text conversation's, and each took the other's place and opened the other's conversation).
+     */
+    const val CHAT_BASE = 1L shl 40
+
+    /** The name a friend's conversation's notification is kept under, apart from a text's of the same number. */
+    private const val CHAT_TAG = "chat"
+
+    fun tagOf(thread: Long): String? = if (thread >= CHAT_BASE) CHAT_TAG else null
+
+    /**
      * The conversation's shortcut, which makes its notification a conversation's (Matt, 2026-11-14: "can we make it
      * a seperate notification chain", of the paired-computer notification beside the texts): Android puts a
      * notification with a long-lived conversation shortcut in the shade's Conversations section, at its top and
@@ -97,12 +117,16 @@ object Notifier {
      * The face Android shows for a conversation's notification: the contact's photo, or the first letter of their
      * name on a colour of its own (the app's avatars' way), drawn here since the shade cannot read the contacts.
      */
-    private fun face(context: Context, name: String, photo: String?): Icon {
+    private fun face(context: Context, name: String, photo: String?, picture: ByteArray? = null): Icon {
         val side = 192
         if (photo != null) try {
             context.contentResolver.openInputStream(Uri.parse(photo))?.use { stream ->
                 BitmapFactory.decodeStream(stream)?.let { return Icon.createWithAdaptiveBitmap(squareOf(it, side)) }
             }
+        } catch (_: Exception) {}
+        // A friend by username's own picture, as they set it (lib/me/pictures.dart): its bytes, from Dart.
+        if (picture != null && picture.isNotEmpty()) try {
+            BitmapFactory.decodeByteArray(picture, 0, picture.size)?.let { return Icon.createWithAdaptiveBitmap(squareOf(it, side)) }
         } catch (_: Exception) {}
         val hues = intArrayOf(0xFF4F5BD5.toInt(), 0xFF2A9D4B.toInt(), 0xFFE0662A.toInt(), 0xFFB04CC8.toInt(), 0xFF1E88C8.toInt(), 0xFFD6455D.toInt())
         // Adaptive: a square drawn larger than it is shown, its middle two thirds the part in sight.
@@ -151,10 +175,15 @@ object Notifier {
         null
     }
 
-    /** A press that opens the app at [thread]. */
+    /**
+     * A press that opens the app at [thread]. A friend by username's is told apart from a text conversation's of the
+     * same number ([CHAT_BASE]) by an address of its own, which the app reads nothing from: two presses that differ
+     * only in what they carry are one to Android, and the later would open its conversation from both.
+     */
     private fun open(context: Context, thread: Long): PendingIntent =
         PendingIntent.getActivity(context, thread.toInt(), Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
+            if (thread >= CHAT_BASE) data = Uri.fromParts("uplink-chat", thread.toString(), null)
             putExtra(EXTRA_THREAD, thread)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -191,7 +220,7 @@ object Notifier {
         // message from jade not from the group chat").
         val bridgedGroup = if (thread >= 0) null else try { GmBridge.Db.get(context).conversations().firstOrNull { it.thread == thread && it.group } } catch (_: Exception) { null }
         val group = people.size > 1 || bridgedGroup != null
-        val title = store.threadName(thread) ?: bridgedGroup?.title?.takeIf { it.isNotBlank() } ?: people.joinToString(", ") { (it["name"] as String?) ?: (it["address"] as String) }
+        val title = store.threadName(thread) ?: bridgedGroup?.title?.takeIf { it.isNotBlank() } ?: people.joinToString(", ") { Store.shown(it) }
         val me = Person.Builder().setName("You").build()
         val senders = LinkedHashMap<String, Person>()
         val style = Notification.MessagingStyle(me).setGroupConversation(group)
@@ -199,7 +228,7 @@ object Notifier {
         for (m in unread) {
             val addr = (m["address"] as String).ifEmpty { (people.firstOrNull()?.get("address") as String?) ?: "" }
             val c = store.contact(addr)
-            val sender = Person.Builder().setName((c["name"] as String?) ?: addr).setKey(addr).build()
+            val sender = Person.Builder().setName(Store.shown(c).ifEmpty { addr }).setKey(addr).build()
             senders[addr] = sender
             var body = m["body"] as String
             when (m["notice"]) {
@@ -248,7 +277,7 @@ object Notifier {
             .setGroup(GROUP)
             .setShortcutId(shortcut(context, thread, title, people.map { p ->
                 val a = p["address"] as String
-                senders[a] ?: Person.Builder().setName((p["name"] as String?) ?: a).setKey(a).build()
+                senders[a] ?: Person.Builder().setName(Store.shown(p)).setKey(a).build()
             }, avatar))
             // The conversation as a bubble on the side of the screen (GMFB-8; Bubbles.kt), where Settings ›
             // Notifications › Bubbles is on and Android lets this conversation bubble.
@@ -270,7 +299,7 @@ object Notifier {
         val n = builder.build()
         // The home screen's widgets count it too (GhostWidgets.kt).
         GhostWidgets.refresh(context)
-        return try { manager(context).notify(thread.toInt(), n); true } catch (_: SecurityException) { false }
+        return try { manager(context).notify(thread.toInt(), n); saidNow(); true } catch (_: SecurityException) { false }
     }
 
     private const val CHANNEL_QUIET = "quiet"
@@ -333,18 +362,26 @@ object Notifier {
     }
 
     /**
-     * A friend by username wrote (lib/standalone/overlay.dart): their name and words, opening the conversation.
-     * Their words are kept in Dart, not Android's store, so this is told them rather than reading them itself. Not
-     * while that conversation is on the screen; "New message" where previews are off. Reply, Mark as read and Mute
-     * under it, as a text has (GMFB-133, tintin: "maybe add a username, message and quick buttons: reply, mark as
-     * read, mute"): each handed to Dart, which keeps the conversation ([ChatActions]).
+     * A friend by username wrote (lib/standalone/overlay.dart): their name, their face and their words, opening the
+     * conversation. Their words are kept in Dart, not Android's store, so this is told them rather than reading them
+     * itself. Not while that conversation is on the screen; "New message" where previews are off. Reply, Mark as read
+     * and Mute under it, as a text has (GMFB-133, tintin: "maybe add a username, message and quick buttons: reply,
+     * mark as read, mute"): each handed to Dart, which keeps the conversation ([ChatActions]).
+     *
+     * As a text's notification is (Matt, 2026-12-07: "I'd like to have better notifications in the app"): every
+     * unread line of the conversation in it ([lines], oldest first, each with when it was written; it held only the
+     * newest, so a second message took the first one's place), how many are unread in all ([unread]) for a launcher
+     * that numbers the app's icon, their own picture ([picture], a PNG's bytes) or their letter, and a place among
+     * Android's conversations ([shortcut]). [body] alone where Dart gives no lines (a build from before).
      */
-    fun chat(context: Context, thread: Long, who: String, body: String) {
+    fun chat(context: Context, thread: Long, who: String, body: String, lines: List<Pair<String, Long>> = emptyList(), unread: Int = 0, picture: ByteArray? = null) {
         if (MainActivity.openThread == thread && MainActivity.inFront) { Sounds.messageIn(context); return }
         val previews = wordsShown(context)
-        val sender = Person.Builder().setName(who).setKey(who).build()
+        val avatar = face(context, who, null, picture)
+        val sender = Person.Builder().setName(who).setKey(who).setIcon(avatar).build()
         val style = Notification.MessagingStyle(Person.Builder().setName("You").build())
-            .addMessage(Notification.MessagingStyle.Message(if (previews) MarkdownPlain.strip(body) else "New message", System.currentTimeMillis(), sender))
+        val shown = chatLines(body, lines, previews, System.currentTimeMillis())
+        for ((words, at) in shown) style.addMessage(Notification.MessagingStyle.Message(words, at, sender))
         val n = Notification.Builder(context, channel(context))
             .setSmallIcon(R.drawable.ic_stat_ghost)
             .setStyle(style)
@@ -353,11 +390,27 @@ object Notifier {
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setColor(0xFF4F5BD5.toInt())
             .setGroup(GROUP)
+            .setShortcutId(shortcut(context, thread, who, listOf(sender), avatar))
+            .setNumber(maxOf(unread, shown.size))
             .addAction(chatAction(context, thread, NotificationActionReceiver.CHAT_REPLY, "Reply", android.R.drawable.ic_menu_send, reply = true))
             .addAction(chatAction(context, thread, NotificationActionReceiver.CHAT_READ, "Mark as read", android.R.drawable.ic_menu_view))
             .addAction(chatAction(context, thread, NotificationActionReceiver.CHAT_MUTE, "Mute", android.R.drawable.ic_lock_silent_mode))
             .build()
-        try { manager(context).notify(thread.toInt(), n) } catch (_: SecurityException) {}
+        try { manager(context).notify(tagOf(thread), thread.toInt(), n); saidNow(); HubPeek.named(context) } catch (_: SecurityException) {}
+    }
+
+    /** The most lines one notification lists, as a text's does. */
+    private const val MOST_LINES = 8
+
+    /**
+     * What a friend's notification lists: the newest [MOST_LINES] of [lines] (their words, when written), or [body]
+     * alone where there are none; "New message" once, at the newest one's time, where [previews] are off. Words with
+     * nothing to read in them once their formatting is off (a picture alone) are "New message" too.
+     */
+    fun chatLines(body: String, lines: List<Pair<String, Long>>, previews: Boolean, now: Long, plain: (String) -> String = MarkdownPlain::strip): List<Pair<String, Long>> {
+        val all = if (lines.isEmpty()) listOf(body to now) else lines.takeLast(MOST_LINES)
+        if (!previews) return listOf("New message" to all.last().second)
+        return all.map { (words, at) -> plain(words).ifBlank { "New message" } to at }
     }
 
     /** One of a friend's notification's buttons ([chat]): [reply] takes words typed in the notification. */
@@ -414,7 +467,7 @@ object Notifier {
             .setColor(0xFF4F5BD5.toInt())
             .setGroup(GROUP)
             .build()
-        try { manager(context).notify(INBOX_TAG, key.hashCode(), n) } catch (_: SecurityException) {}
+        try { manager(context).notify(INBOX_TAG, key.hashCode(), n); saidNow() } catch (_: SecurityException) {}
     }
 
     fun cancelInbox(context: Context, key: String) {
@@ -423,7 +476,7 @@ object Notifier {
 
     /** Takes down the notification of [thread]'s new messages. */
     fun cancel(context: Context, thread: Long) {
-        context.getSystemService(NotificationManager::class.java).cancel(thread.toInt())
+        context.getSystemService(NotificationManager::class.java).cancel(tagOf(thread), thread.toInt())
         GhostWidgets.refresh(context)
     }
 
@@ -433,7 +486,8 @@ object Notifier {
      * (Bubbles.quieten). A conversation deleted is [cancel]led, bubble and all.
      */
     fun seen(context: Context, thread: Long) {
-        if (!Bubbles.quieten(context, thread)) cancel(context, thread)
+        // A friend by username's conversation has no bubble; a text conversation of the same number may ([CHAT_BASE]).
+        if (thread >= CHAT_BASE || !Bubbles.quieten(context, thread)) cancel(context, thread)
     }
 
     /**
@@ -446,7 +500,7 @@ object Notifier {
         // The conversation is open in front: it says so itself, over its message field.
         if (MainActivity.openThread == thread && MainActivity.inFront) return
         val people = Store(context).threadPeople(thread)
-        val who = people.joinToString(", ") { (it["name"] as String?) ?: (it["address"] as String) }.ifEmpty { "Someone" }
+        val who = people.joinToString(", ") { Store.shown(it) }.ifEmpty { "Someone" }
         val n = Notification.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_ghost)
             .setContentTitle("$who sent a text that isn't encrypted")
@@ -462,7 +516,7 @@ object Notifier {
     fun failed(context: Context, thread: Long) {
         if (thread < 0) return
         val people = Store(context).threadPeople(thread)
-        val who = people.joinToString(", ") { (it["name"] as String?) ?: (it["address"] as String) }
+        val who = people.joinToString(", ") { Store.shown(it) }
         val n = Notification.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_ghost)
             .setContentTitle("Message not sent")
@@ -513,6 +567,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
             ChatActions.deliver(context, mapOf("type" to "chatAction", "do" to chat, "thread" to thread, "text" to text))
             // Answered, read or muted: the notification goes, as a text's does.
             Notifier.seen(context, thread)
+            // The app does it, and may be closed, or held back by Android with its connection gone: started with no
+            // screen where it has to be, and let run until the reply has left (HubPeek.soon). A reply typed under a
+            // closed app's notification used to wait until the app was next opened.
+            if (!MainActivity.inFront) HubPeek.soon(context.applicationContext)
             return
         }
         val store = Store(context)

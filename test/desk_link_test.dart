@@ -7,6 +7,7 @@ import 'package:ghost_messaging/files/file_kinds.dart' show readsHeic;
 import 'package:ghost_messaging/desktop/link/crypto.dart';
 import 'package:ghost_messaging/desktop/link/link.dart';
 import 'package:ghost_messaging/desktop/link/session.dart';
+import 'package:ghost_messaging/desktop/notices.dart';
 import 'package:ghost_messaging/desktop/remote.dart';
 import 'package:ghost_messaging/desktop/store.dart';
 import 'package:ghost_messaging/me/me.dart';
@@ -509,6 +510,62 @@ void main() {
     expect((await Sms.instance.messages(7, limit: 720)).length, 200);
     expect(phone.askedMessages.length, asks);
     await sub.cancel();
+  });
+
+  // Matt, 2026-12-07: "I don't see stuff like "new message from tintin" with a message preview or anything". A text
+  // on the paired phone played the Mac's message sound and nothing else (lib/desktop/notices.dart).
+  test('a text that comes on the phone is said by the Mac\'s own notifications, and goes when it is read on either', () async {
+    final shown = <(String, String, String)>[], cleared = <String>[];
+    DeskNotices.use(DeskNotices(
+      show: (key, {required title, required body}) async {
+        shown.add((key, title, body));
+        return true;
+      },
+      clear: (key) async => cleared.add(key),
+      words: () => true,
+    ));
+    addTearDown(() => DeskNotices.use(null));
+    final link = mac(MemoryStore());
+    await pair(link, 'local');
+    final bridge = LinkCalls(link, DeskStore(Directory.systemTemp.createTempSync('ghost-desk-test'), keychain: false));
+    await bridge.init();
+    Sms.calls = bridge;
+    await Sms.instance.conversations();
+    expect(shown, isEmpty, reason: 'what was unread before the app opened is not news');
+
+    // Dad writes.
+    final dad = phone.conversations.firstWhere((c) => c['id'] == 9);
+    dad
+      ..['date'] = DateTime.now().millisecondsSinceEpoch + 60000
+      ..['snippet'] = 'Call me when you land'
+      ..['unread'] = true;
+    phone.changed(9);
+    await until(() => shown.isNotEmpty, what: 'the text was never said');
+    expect(shown.single, ('chat:9', 'Dad', 'Call me when you land'));
+    // The phone saying it changed again, with nothing newer in it, says nothing again.
+    phone.changed(9);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(shown, hasLength(1));
+
+    // Read on the phone: what the Mac said of it goes.
+    dad['unread'] = false;
+    phone.changed(9);
+    await until(() => cleared.contains('chat:9'), what: 'read on the phone, it stayed');
+    // Read on the Mac: gone at once, whatever the phone can be told.
+    cleared.clear();
+    await Sms.instance.markRead(7);
+    expect(cleared, ['chat:7']);
+
+    // A muted conversation's text says nothing.
+    final maya = phone.conversations.firstWhere((c) => c['id'] == 7);
+    maya
+      ..['date'] = DateTime.now().millisecondsSinceEpoch + 120000
+      ..['snippet'] = 'Unheard'
+      ..['unread'] = true
+      ..['muted'] = true;
+    phone.changed(7);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(shown, hasLength(1));
   });
 
   test('what is kept is sealed on the disk, is there when the app opens with the phone away, and goes with the pairing', () async {

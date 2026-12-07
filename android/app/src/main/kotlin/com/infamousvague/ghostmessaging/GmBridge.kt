@@ -247,6 +247,7 @@ object GmBridge {
         val conv = n.shortcutId ?: sbn.tag ?: "${sbn.id}"
         val addresses = LinkedHashSet<String>()
         val heard = ArrayList<Heard>()
+        var unnamed: Person? = null
         for (p in messages) {
             val b = p as? Bundle ?: continue
             val text = b.getCharSequence("text")?.toString() ?: continue
@@ -259,7 +260,7 @@ object GmBridge {
             // A message with no sender is the person's own (MessagingStyle's way of saying "me").
             val out = person == null && b.getCharSequence("sender") == null || (me != null && person != null && samePerson(me, person))
             val address = if (out) null else person?.let { addressOf(context, it) }
-            if (address != null) addresses += address
+            if (address != null) addresses += address else if (!out && person != null) unnamed = person
             // A picture's message names what it carries ("type", "uri"): its words are then a stand-in, or its caption.
             val mime = b.getString("type")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && !it.startsWith("text/") }
             @Suppress("DEPRECATION") val uri = if (mime == null) null else (b.getParcelable<Uri>("uri"))?.toString()
@@ -272,6 +273,10 @@ object GmBridge {
         val group = looksLikeGroup(flagged, title, heard.filter { !it.out }.mapNotNull { it.sender })
         // One to one, with no address from the people in it: the title may be the number itself.
         if (addresses.isEmpty() && !group && title != null) ContactKey.of(title)?.let { addresses += ContactKey.main(title) }
+        // One to one and still nobody's address (a business that writes by RCS, mostly: its notification says who wrote,
+        // not from where, and it is then found by its name, threadFor). What its person does carry is noted once, in
+        // kind only, so the developer log can say what Google Messages gives of such a sender.
+        unnamed?.let { if (addresses.isEmpty() && !group && unaddressed.add(conv)) DevLog.add(context, "bridge", "a one-to-one notification gave no address: ${carried(it)}") }
         // One to one: whoever is not you is the one other person.
         val other = if (!group && addresses.size == 1) addresses.first() else null
         val filled = if (other == null) heard else heard.map { if (!it.out && it.senderAddress == null) it.copy(senderAddress = other) else it }
@@ -298,15 +303,32 @@ object GmBridge {
     private fun samePerson(a: Person, b: Person): Boolean =
         (a.key != null && a.key == b.key) || (a.uri != null && a.uri == b.uri)
 
-    /** A person's number: from a tel: or mailto: address, or from the contact the address names. */
+    /**
+     * A person's number: from a tel: or mailto: address, or from the contact the address names. A business that writes
+     * by RCS has no number: its id or its stand-in (RcsBusiness), where the person carries either.
+     */
     private fun addressOf(context: Context, p: Person): String? {
-        val uri = p.uri ?: return p.key?.let { k -> ContactKey.of(k)?.let { ContactKey.main(k) } }
+        val uri = p.uri ?: return p.key?.let { k -> ContactKey.of(k)?.let { ContactKey.main(k) } ?: k.takeIf { RcsBusiness.key(it) != null } }
         return when {
             uri.startsWith("tel:") -> Uri.decode(uri.removePrefix("tel:")).takeIf { it.isNotBlank() }
             uri.startsWith("mailto:") -> Uri.decode(uri.removePrefix("mailto:"))
             uri.startsWith("content://com.android.contacts") -> numberOfContact(context, Uri.parse(uri))
-            else -> null
+            else -> Uri.decode(uri.substringAfter(':')).takeIf { RcsBusiness.key(it) != null } ?: p.key?.takeIf { RcsBusiness.key(it) != null }
         }
+    }
+
+    /** The conversations whose notification gave no address, noted in the developer log once each while this process lives. */
+    private val unaddressed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** What a notification's person carries, in kind only and never who: for the developer log. */
+    private fun carried(p: Person): String {
+        fun kind(s: String?) = when {
+            s.isNullOrBlank() -> "nothing"
+            s.contains('@') -> "an address at ${s.substringAfterLast('@').take(40)}"
+            ContactKey.of(s) != null -> "a number"
+            else -> "something else, ${s.length} long"
+        }
+        return "its uri is ${p.uri?.substringBefore(':')?.take(20) ?: "none"} (${kind(p.uri?.substringAfter(':'))}), its key ${kind(p.key)}"
     }
 
     /** The number of the contact a contacts address names: the one marked primary first, else the first listed. */
@@ -351,7 +373,7 @@ object GmBridge {
         // group chat").
         val named = if (!r.group) null else r.title?.let { db.webGroupNamed(it, r.conv) } ?: groupThreadNear(context, sbn.postTime, senders)
         val thread = pickThread(r.group, named, syntheticThread(r.conv)) { threadFor(context, r) }
-        db.keepConversation(r, thread)
+        withBusiness(context, r, thread) { db.keepConversation(r, thread) }
         var fresh = false
         var incoming = false
         for (m in r.messages) if (db.keepMessage(r.conv, m, mediaOf(context, r.conv, m))) { fresh = true; if (!m.out) incoming = true }
@@ -408,14 +430,71 @@ object GmBridge {
     /**
      * The conversation's thread in Android's database where its people are known: the same thread its texts are in,
      * so its RCS and its SMS are one conversation in Uplink. Where they are not known, a thread of its own below zero.
+     *
+     * A business that writes by RCS is in Android's database under a stand-in address, not under the id Google
+     * Messages' own connection gives for it, and a notification of it names nobody at all (RcsBusiness). Asked for by
+     * the id, Android had no thread, so the chat was kept in one of the bridge's own beside Android's, and in another
+     * for its notifications. It is one conversation: Android's where Android has it, else one thread of the bridge's
+     * for the business, whichever way it is heard of.
      */
     fun threadFor(context: Context, r: Read): Long {
+        RcsBusiness.of(r.group, r.addresses)?.let { return businessThread(context, it) }
         if (r.addresses.isNotEmpty()) {
             try {
                 return Telephony.Threads.getOrCreateThreadId(context, r.addresses.toSet())
             } catch (_: Exception) {}
+        } else if (!r.group) {
+            // One to one, and nobody named: the business of this name the bridge keeps, where it keeps one.
+            try { r.title?.takeIf { it.isNotBlank() }?.let { Db.get(context).businessNamed(it, r.conv) }?.let { return it } } catch (_: Exception) {}
         }
         return syntheticThread(r.conv)
+    }
+
+    /** Android's stand-in addresses for businesses as last read, and when: a reading of Google Messages asks of every business in turn. */
+    @Volatile private var standIns: Pair<Long, List<String>>? = null
+
+    /**
+     * The one thread of the business [key] (RcsBusiness.key): Android's, where Google Messages keeps its conversation
+     * there (found by its stand-in address, which says the same id); else a thread of the bridge's, named by the
+     * business and not by which of Google Messages' conversations told of it.
+     */
+    fun businessThread(context: Context, key: String): Long {
+        try {
+            val now = System.currentTimeMillis()
+            val known = standIns?.takeIf { now - it.first in 0..30_000 }?.second ?: Store(context).businessAddresses().also { standIns = now to it }
+            RcsBusiness.standInAmong(key, known)?.let { return Telephony.Threads.getOrCreateThreadId(context, setOf(it)) }
+        } catch (_: Exception) {}
+        return syntheticThread("business:$key")
+    }
+
+    /**
+     * Keeps a conversation ([keep], which writes [r] down as being in [thread]) and, where it is a business's, brings
+     * every other conversation the bridge keeps of that business into the thread with it: the one its on-phone
+     * connection reads and the one its notifications named, which were each kept in a thread of their own. The
+     * threads of the bridge's left with nothing in them hand on what was chosen for them (Store.threadsJoined). So
+     * what stood doubled becomes one conversation the next time Google Messages is read, where it was.
+     */
+    fun <T> withBusiness(context: Context, r: Read, thread: Long, keep: () -> T): T {
+        val key = RcsBusiness.of(r.group, r.addresses) ?: return keep()
+        val db = Db.get(context)
+        // Where it was before, if it was a conversation the list showed (one with nothing in it is not listed).
+        val was = try { db.threadOfConv(r.conv)?.takeIf { db.holdsMessages(r.conv) } } catch (_: Exception) { null }
+        // Nothing was in the thread before this: it takes the place of the ones that become it.
+        val fresh = try { thread < 0 && db.webConvsOf(thread).isEmpty() } catch (_: Exception) { false }
+        val out = keep()
+        try {
+            val store = Store(context)
+            // The threads that are no conversation any more: the bridge's own, or one of Android's that held nothing
+            // but what the bridge showed in it.
+            val left = (db.gatherBusiness(key, r.title, thread) + listOfNotNull(was)).filterTo(HashSet()) { it != thread && db.webConvsOf(it).isEmpty() && (it < 0 || !store.hasMessages(it)) }
+            if (left.isNotEmpty()) {
+                store.threadsJoined(left, thread, fresh)
+                // Which it was, for Settings › Developer (no name and no id): the phone is the only place that can say.
+                DevLog.add(context, "bridge", "a business's chat was kept in ${left.size} more ${if (left.size == 1) "thread" else "threads"} of its own: now one conversation, ${if (thread > 0) "the one Android's database has for it" else "the bridge's (Android's database has none for it)"}")
+                Bus.changed(-1)
+            }
+        } catch (e: Exception) { DevLog.add(context, "bridge", "a business's conversations not brought together: ${e.javaClass.simpleName}") }
+        return out
     }
 
     /** The thread of the text Android was given most recently, within two minutes of [at]; null where none. */
@@ -530,12 +609,17 @@ object GmBridge {
         }
     } catch (_: Exception) { null }
 
-    /** The bridged conversation [addresses] are: the same people, or, for one known only by its title, that title. */
+    /**
+     * The bridged conversation [addresses] are: the same people, or, for one known only by its title, that title; or
+     * the same business, under whichever of its two writings each has it (RcsBusiness).
+     */
     private fun convFor(db: Db, addresses: List<String>): Conv? {
         val keys = addresses.mapNotNull { ContactKey.of(it) }.toSet()
+        val business = RcsBusiness.of(false, addresses)
         return db.conversations().firstOrNull { c ->
             (keys.isNotEmpty() && c.addresses.mapNotNull { a -> ContactKey.of(a) }.toSet() == keys) ||
-                (addresses.size == 1 && c.title != null && c.title == addresses[0])
+                (addresses.size == 1 && c.title != null && c.title == addresses[0]) ||
+                (business != null && RcsBusiness.of(c.group, c.addresses) == business)
         }
     }
 
@@ -646,6 +730,51 @@ object GmBridge {
                 put("conv", conv); put("thread", thread); put("title", title); put("grp", if (group) 1 else 0)
                 put("addresses", addresses.joinToString("\u001f")); put("updated", System.currentTimeMillis())
             }, SQLiteDatabase.CONFLICT_REPLACE)
+            names = null
+        }
+
+        /** The thread [conv] is kept in; null for one not kept yet. */
+        fun threadOfConv(conv: String): Long? = readableDatabase.rawQuery("SELECT thread FROM conv WHERE conv = ?", arrayOf(conv)).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else null
+        }
+
+        // --- businesses that write by RCS (RcsBusiness) -------------------------------------------------------------
+
+        /** What Google Messages calls each business, as last worked out from the conversations kept; null once one is written. */
+        @Volatile private var names: Map<String, String>? = null
+
+        /** Every conversation kept, oldest first, with the thread and the id of each, for RcsBusiness' rules. */
+        private fun kept(): List<Triple<String, Long, RcsBusiness.Kept>> = readableDatabase.rawQuery("SELECT conv, thread, title, grp, addresses FROM conv ORDER BY updated", null).use { c ->
+            buildList {
+                while (c.moveToNext()) add(Triple(c.getString(0), c.getLong(1), RcsBusiness.Kept(c.getString(2), c.getInt(3) == 1, (c.getString(4) ?: "").split('\u001f').filter { it.isNotEmpty() })))
+            }
+        }
+
+        /**
+         * What Google Messages calls each business a conversation is kept with, by RcsBusiness.key: what the list and
+         * the notifications call it, in place of its id (Store.contact).
+         */
+        fun businessNames(): Map<String, String> = names ?: RcsBusiness.names(kept().map { it.third }).also { names = it }
+
+        /** The thread of the business called [title], where a conversation with it is kept other than [except]. */
+        fun businessNamed(title: String, except: String): Long? =
+            kept().lastOrNull { (conv, _, c) -> conv != except && RcsBusiness.of(c.group, c.addresses) != null && RcsBusiness.isName(c.title, c.addresses.single()) && c.title!!.trim() == title.trim() }?.second
+
+        /** Whether [conv] holds any message: one that holds none is not a conversation the list shows. */
+        fun holdsMessages(conv: String): Boolean = readableDatabase.rawQuery("SELECT 1 FROM msg WHERE conv = ? LIMIT 1", arrayOf(conv)).use { c -> c.moveToFirst() }
+
+        /**
+         * Brings every conversation kept of the business [key], called [name], into [thread] (RcsBusiness.isOf says
+         * which are its own). The threads they were in, of those the list showed (the ones holding messages).
+         */
+        fun gatherBusiness(key: String, name: String?, thread: Long): Set<Long> {
+            val from = HashSet<Long>()
+            for ((conv, was, c) in kept()) {
+                if (was == thread || !RcsBusiness.isOf(key, name, c)) continue
+                moveConversation(conv, thread)
+                if (holdsMessages(conv)) from += was
+            }
+            return from
         }
 
         /**
@@ -720,6 +849,7 @@ object GmBridge {
                 put("conv", r.conv); put("thread", thread); put("title", r.title); put("grp", if (r.group) 1 else 0)
                 put("addresses", r.addresses.joinToString("\u001f")); put("updated", System.currentTimeMillis())
             }, SQLiteDatabase.CONFLICT_REPLACE)
+            names = null
         }
 
         /** True where it is new. An outgoing message seen twice (sent here, then shown back by Google Messages) is one. */
@@ -795,6 +925,7 @@ object GmBridge {
         fun forget(thread: Long) {
             writableDatabase.execSQL("DELETE FROM msg WHERE conv IN (SELECT conv FROM conv WHERE thread = ?)", arrayOf(thread))
             writableDatabase.execSQL("DELETE FROM conv WHERE thread = ?", arrayOf(thread))
+            names = null
         }
     }
 
