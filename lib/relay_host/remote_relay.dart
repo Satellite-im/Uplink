@@ -296,7 +296,10 @@ class RemoteRelay extends ChangeNotifier implements ManagedRelay {
 
   @override
   void chooseCircle(String room, bool on, {required String name}) {
-    final now = circlesChosen;
+    // A copy: with none chosen yet, circlesChosen is a constant set, and adding to it threw, so the first circle
+    // chosen for a relay on another device was never kept nor offered (Matt, 2026-12-06: "when i try to offer the
+    // server to alpha testers nothing happens").
+    final now = {...circlesChosen};
     on ? now.add(room) : now.remove(room);
     _write('${circlesKey}_${paired.relay}', jsonEncode(now.toList()));
     notifyListeners();

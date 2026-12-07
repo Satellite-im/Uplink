@@ -262,6 +262,9 @@ class CircleSystemLine extends StatelessWidget {
       // A blend's circles coming and going, and a blend added to the circle or left (lib/circles/blends.dart).
       SystemNoteKind.blendIn || SystemNoteKind.blendAdded => Lucide.circleCheck,
       SystemNoteKind.blendOut || SystemNoteKind.blendLeft => Lucide.circleMinus,
+      // A circle relay offered, accepted, or let go (lib/circles/circle_relays.dart).
+      SystemNoteKind.relayOffered || SystemNoteKind.relayAccepted => Lucide.hardDrive,
+      SystemNoteKind.relayWithdrawn || SystemNoteKind.relayDeclined => Lucide.circleMinus,
     };
     final at = DateTime.fromMillisecondsSinceEpoch(note.at);
     final time = '${at.hour}:${at.minute.toString().padLeft(2, '0')}';

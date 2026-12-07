@@ -284,8 +284,10 @@ class _HostRelayWizardState extends State<HostRelayWizard> {
           back: _step == 0 ? widget.onCancel : () => setState(() => _step--),
           backLabel: _step == 0 ? 'Cancel' : 'Back',
           next: _step < steps - 1 ? () => setState(() => _step++) : (_busy ? null : _finish),
-          nextLabel: _step < steps - 1 ? 'Next' : 'Start relay',
-          strong: _step == steps - 1,
+          // Save where it is already running (opened again from the dashboard, or a paired relay that's up; Matt,
+          // 2026-12-06: "the last step of setting limits says 'start relay' even if the relay is already started").
+          nextLabel: _step < steps - 1 ? 'Next' : (widget.host.on ? 'Save' : 'Start relay'),
+          strong: _step == steps - 1 && !widget.host.on,
         ),
       ],
     );

@@ -123,7 +123,8 @@ void _showPairing(String relay, String code, {String via = ''}) {
   final link = RelayPairing.link(relay, code, via: via);
   print('');
   print('To manage this relay from Uplink on another device: Settings › Host Relay › Manage a relay on another device,');
-  print('then scan this, or type the code. Good for 30 minutes and once; uplink-relay pair makes another.');
+  print('then scan this, or paste the Link line below (or type the Relay and Code lines, with a space between).');
+  print('Good for 30 minutes and once; uplink-relay pair makes another.');
   print('');
   print(_qr(link));
   print('  Relay  $relay');

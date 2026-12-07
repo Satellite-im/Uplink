@@ -70,6 +70,11 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.31: relay offers said in the circle, a remote relay's first circle kept, pairing by name and code, Save.
+  (['relay offers in the circle'], Lucide.megaphone),
+  (['circles for a relay on another device'], Lucide.circleCheck),
+  (['pairing a relay on another device'], Lucide.link),
+  (['relay setup ends on save'], Lucide.settings),
   // 0.13.30: a circle relay's room counted in its circles' Files spaces.
   (['circle relay storage'], Lucide.hardDrive),
   // 0.13.29: a hosted relay offered to its circles, its dashboard, and one left waiting on Uplink Relay.

@@ -16,7 +16,14 @@ import 'remote_relay.dart';
 /// none was named, else a connection of its own to it, made with the app's key as it is first needed.
 RelayManageLink? makeManageLink() => HubManageLink();
 
-String? pairingVia(String typed) => RelayPairing.viaOf(typed);
+/// The official relay a relay on another device dials unless told another: the headless relay's own default
+/// (apps/relay/headless/lib/headless_relay.dart, `HeadlessRelay.defaultVia`).
+const relayDefaultVia = 'wss://deepspaceshipping.co/hub';
+
+/// The official relay to ask a relay through, by what was typed to pair with it: the one its link names; where only
+/// its name and code were typed, the one relays dial unless told another (Matt, 2026-12-06: the name and code alone
+/// said "It can't be reached just now", asked of the app's own official relay, which hadn't the relay's link).
+String? pairingVia(String typed) => RelayPairing.viaOf(typed) ?? (RelayPairing.parse(typed) != null ? relayDefaultVia : null);
 
 class HubManageLink implements RelayManageLink {
   HubManageLink({HubCarrier? Function()? own, NetSigner? Function()? signer, this.wait = const Duration(seconds: 20)})
@@ -39,7 +46,7 @@ class HubManageLink implements RelayManageLink {
   Future<({String relay, String label})> pair(String code) async {
     final p = RelayPairing.parse(code);
     if (p == null) throw const RelayManageError(badCode);
-    final a = await _ask(p.$1, ManageOp.pair, {'code': p.$2, 'name': 'Uplink'}, RelayPairing.viaOf(code) ?? '');
+    final a = await _ask(p.$1, ManageOp.pair, {'code': p.$2, 'name': 'Uplink'}, pairingVia(code) ?? '');
     if (a.ok) return (relay: p.$1, label: 'Relay ${p.$1.substring(0, 6)}');
     throw RelayManageError(a.err);
   }

@@ -194,6 +194,7 @@ class CircleRelays extends ChangeNotifier {
     if (m['t'] != 'relay-withdraw' && (m['addr'] is! String || !RelayCanon.isAddr(m['addr'] as String, relay))) return false;
     if (m['direct'] != null && (m['direct'] is! String || !RelayCanon.isNode(m['direct'] as String))) return false;
     final r = (_heard[c.seed] ??= {})[relay] ??= _RelayRecord();
+    final was = r.offer == null ? null : _statusOf(c, r);
     switch (m['t']) {
       case 'relay-offer':
         final o = CircleRelayOffer._of(m);
@@ -213,10 +214,34 @@ class CircleRelays extends ChangeNotifier {
       default:
         return false;
     }
+    _noteChange(c, relay, r, was);
     _changed();
     // A grant this device signed may be due again (one heard from another of its devices, say).
     if (m['t'] == 'relay-grant') unawaited(renew());
     return true;
+  }
+
+  /// A line in [c]'s system space where [relay] now stands otherwise than it did ([was]): offered, accepted, withdrawn
+  /// or declined, named by its host (Matt, 2026-12-06: "the offer isn't making it to the circle chat", then "And then
+  /// release"). A grant renewed, or an offer made again with new terms while it waits, says nothing new.
+  void _noteChange(Circle c, String relay, _RelayRecord r, CircleRelayStatus? was) {
+    final o = r.offer;
+    if (o == null) return;
+    final now = _statusOf(c, r);
+    if (now == was) return;
+    final kind = switch (now) {
+      CircleRelayStatus.offered => SystemNoteKind.relayOffered,
+      CircleRelayStatus.accepted => SystemNoteKind.relayAccepted,
+      CircleRelayStatus.withdrawn => SystemNoteKind.relayWithdrawn,
+      CircleRelayStatus.declined => SystemNoteKind.relayDeclined,
+    };
+    final g = r.grant, w = r.withdraw;
+    final at = switch (now) {
+      CircleRelayStatus.offered => o.at,
+      CircleRelayStatus.accepted => g == null ? o.at : g.until - const Duration(days: grantDays).inMilliseconds,
+      CircleRelayStatus.withdrawn || CircleRelayStatus.declined => w?.at ?? o.at,
+    };
+    _c._note(c.seed, [CircleSystemNote(kind: kind, id: relay, name: _c._nameIn(c, o.by), at: at)]);
   }
 
   /// Whether [g] is a grant to believe for [c] now (the top of the file says when).

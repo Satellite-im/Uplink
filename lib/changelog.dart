@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.31', '2026-12-06', [
+    'Relay offers in the circle: a circle relay offered, accepted or withdrawn is said in the circle\'s system space, named by its host.',
+    'Circles for a relay on another device: the first circle you turn on for it is kept and offered. Before, nothing happened.',
+    'Pairing a relay on another device: its name and code pair it as well as its link, and the server says to paste the link.',
+    'Relay setup ends on Save where the relay is already running, not Start relay.',
+  ]),
   ReleaseNotes('0.13.30', '2026-12-06', [
     'Circle relay storage: a relay you host for your circles adds its room to their Files spaces, and keeps their files.',
   ]),

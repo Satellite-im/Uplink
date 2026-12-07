@@ -173,7 +173,14 @@ enum SystemNoteKind {
 
   /// In a circle's system space: a blend another circle hosts was added to the circle, or the circle left one.
   blendAdded('ba'),
-  blendLeft('bl');
+  blendLeft('bl'),
+
+  /// A circle relay offered to the circle, accepted, withdrawn by its host or the circle, or declined (the id is the
+  /// relay's name, the name its host's: lib/circles/circle_relays.dart).
+  relayOffered('ro'),
+  relayAccepted('ra'),
+  relayWithdrawn('rw'),
+  relayDeclined('rd');
 
   const SystemNoteKind(this.wire);
 
@@ -213,6 +220,10 @@ class CircleSystemNote {
       SystemNoteKind.blendOut => '${name.isEmpty ? 'A circle' : name} left the blend',
       SystemNoteKind.blendAdded => '${name.isEmpty ? 'A space' : name} was added: a blend with ${more.isEmpty ? 'another circle' : more}',
       SystemNoteKind.blendLeft => 'The circle left ${name.isEmpty ? 'a blend' : name}${more.isEmpty ? '' : ', the blend with $more'}',
+      SystemNoteKind.relayOffered => '$who offered a circle relay',
+      SystemNoteKind.relayAccepted => '$who\'s circle relay was accepted',
+      SystemNoteKind.relayWithdrawn => '$who\'s circle relay was withdrawn',
+      SystemNoteKind.relayDeclined => '$who\'s circle relay was declined',
     };
   }
 

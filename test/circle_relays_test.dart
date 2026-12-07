@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/circles/relay_offers.dart';
+import 'package:ghost_messaging/circles/welcome.dart' show SystemNoteKind;
 import 'package:ghost_messaging/relay_host/hosting.dart';
 import 'package:ghost_messaging/relay_host/limits.dart' show HostLimits;
 import 'package:ghost_messaging/relay_host/relay_stats.dart' show HostCircleState;
@@ -138,6 +139,15 @@ void main() {
     expect(g, isNotNull);
     expect([g!.relay, g.room, g.owner, g.by], [relay, roomHashOf(c), ana.id, ana.id]);
     expect(g.room, NetCrypto.hex(NetCrypto.sha256(utf8.encode(c.room))));
+
+    // Said in the circle's system space, as everyone heard it (Matt, 2026-12-06: "the offer isn't making it to the
+    // circle chat"): offered, then accepted, each once.
+    List<SystemNoteKind> said(_Person p) => [for (final n in p.circles.systemNotesIn(c)) if (n.id == relay) n.kind];
+    await _until(() => said(sam).length == 2, 'Sam\'s system space never said both');
+    for (final p in [ana, hal, sam]) {
+      expect(said(p), [SystemNoteKind.relayOffered, SystemNoteKind.relayAccepted]);
+    }
+    expect(sam.circles.systemNotesIn(c).where((n) => n.id == relay).first.line, contains('offered a circle relay'));
   });
 
   test('Ben, an admin, declines one offer and accepts another; the relay believes his grant through the owner\'s list', () async {
