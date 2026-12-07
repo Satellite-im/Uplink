@@ -31,8 +31,7 @@ import 'nav_bar.dart' show HoverTip;
 /// How Tor stands for the bubble: off (or going through another relay), finding its way in, through, or stuck.
 enum TorChipState { off, coming, through, stuck }
 
-/// [tunnel]'s Tor as the bubble draws it.
-@visibleForTesting
+/// [tunnel]'s Tor as the bubble and the relay pill's popunder (lib/ui/relay_pill.dart PrivacyRows) draw it.
 TorChipState torChipState(Tunnel tunnel) {
   if (tunnel.way != TunnelWay.tor) return TorChipState.off;
   if (tunnel.trouble != null || tunnel.torState == TorState.failed) return TorChipState.stuck;

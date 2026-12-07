@@ -307,9 +307,11 @@ void main() {
         child: Padding(padding: const EdgeInsets.all(12), child: RelayPill(under: () => null, relays: relays, app: AppState(), fallback: f)),
       );
       await h.shoot(tester, strip, 'relay-pill-circle', size: const Size(700, 620), dir: '../build/relays');
-      expect(find.text('On Book club\'s relays'), findsOneWidget);
+      // Closed, the shield alone, ringed in the warning colour; open, the pill and the card say where it is.
+      expect(find.text('On Book club\'s relays'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('relay-pill')));
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('On Book club\'s relays'), findsNWidgets(2));
       await h.again(tester, 'relay-pill-circle-card', dir: '../build/relays');
       expect(find.byKey(const ValueKey('relay-card-circle')), findsOneWidget);
       expect(find.textContaining('signing up, usernames, notifications'), findsOneWidget);

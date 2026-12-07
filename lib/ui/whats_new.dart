@@ -70,6 +70,8 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.38: the title strip's shield (lib/ui/relay_pill.dart).
+  (['privacy behind one shield'], Lucide.shieldCheck),
   // 0.13.37: the least version let on (lib/net/required_version.dart).
   (['updates when they\'re needed'], Lucide.download),
   // 0.13.36: notifications that say who wrote and what (a closed Android phone, the Mac), RCS business chats, and

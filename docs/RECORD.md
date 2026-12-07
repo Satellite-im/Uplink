@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.38** (2026-12-07). Matt: "Release 0.13.38", after the title strip's shield ("move ip masking, onion
+  router and the relay into one popunder that has a shield icon"; "it should just be a shield icon"; "when clicking it
+  can expand the pill"). Carries addb84be and 21daa19d: the relay pill a shield alone, growing to say the relay while
+  its popunder is open, which holds Mask my IP address and Route through Tor over the relay map; the IP and Tor
+  bubbles off the strip. Widget-tested with masking only (a test build has no Tor); never run in the real window.
 - **Uplink 0.13.37** (2026-12-07). Matt: "Release 0.13.37", after the forced update was built ("Is there a way to
   force update all users"; "Yes, build it"). Carries the least version let on (c286a773): each update feed may say
   `minVersion` (tool/require-version.mjs), and a copy older than it covers itself and updates; computers look every

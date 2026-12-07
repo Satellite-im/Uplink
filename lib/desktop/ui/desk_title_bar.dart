@@ -10,9 +10,7 @@ import '../../l10n/words.dart';
 import '../../ui/nav_history.dart';
 import '../../ui/dialup/bevel.dart' show DialupColors, isBevelChrome;
 import '../../ui/feedback_screen.dart';
-import '../../ui/ip_mask.dart';
 import '../../ui/relay_pill.dart';
-import '../../ui/tor_chip.dart';
 import '../../platform_info.dart';
 import '../../ui/window_chrome.dart';
 import '../../ui/window_title.dart';
@@ -124,16 +122,12 @@ class DeskTitleBar extends StatelessWidget {
             ),
           ),
           for (final make in extras) Padding(padding: EdgeInsetsDirectional.only(start: room), child: make(context, navigator)),
-          // The relay in use, its city and ping, pressed for the map of every official relay, to move or to take it off the
+          // A shield, then the relay in use, its city and ping, pressed for privacy's switches and the map of every official relay, to move or to take it off the
           // strip (lib/ui/relay_pill.dart;
           // Matt, 2026-12-05: "add a status pill to the titlebar that we can hover to see all the offical relay status").
           if (!PlatformInfo.isWeb && relayPillShown(AppState.maybeOf(context))) Padding(padding: EdgeInsetsDirectional.only(start: room), child: RelayPill(side: 28, under: () => navigator.currentContext)),
-          // Tor, as its onion: faint while off, pressed to go through it (lib/ui/tor_chip.dart; Matt, 2026-12-05: "also
-          // add the Tor bubble to the titlebar on mac through an icon find a tor icon that fits our pack").
-          if (TorChip.offered()) Padding(padding: EdgeInsetsDirectional.only(start: room), child: TorChip(side: 28, under: () => navigator.currentContext)),
-          // Whether this device's network address is masked, pressed to mask it (lib/ui/ip_mask.dart; Matt, 2026-12-04:
-          // "a bubble on mac at the topbar that says "not masked" and users click it to turn on IP masking").
-          Padding(padding: EdgeInsetsDirectional.only(start: room), child: IpMaskChip(side: 28, under: () => navigator.currentContext)),
+          // IP masking and Tor are in the relay pill's popunder, behind its shield (Matt, 2026-12-07: "move ip masking,
+          // onion router and the relay into one popunder that has a shield icon").
           // Souls, with their flame, beside Share feedback (lib/ui/souls.dart; Matt, 2026-11-19).
           Padding(
             padding: EdgeInsetsDirectional.only(start: room),
