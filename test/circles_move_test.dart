@@ -278,6 +278,58 @@ void main() {
     });
   });
 
+  group('the write side (Circles.sayMoved)', () {
+    test('a member who starts over says it in every room once, and the owner bans the old id and lets the new one in', () async {
+      hers = device(mayaNew);
+      hers.join(_copy(mine.bySeed(c.seed)!));
+      await _until(() => mine.roomOf(c)!.inboxes.keys.any((k) => k.startsWith(mayaNew.id)));
+      final mv = await MoveStatement.make(maya, mayaNew);
+      final done = <String>{};
+      expect(await hers.sayMoved(maya, mv, done), (told: 1, of: 1));
+      expect(done, {c.seed});
+      await _until(() => mine.bySeed(c.seed)!.manifest.removed.contains(maya.id));
+      expect(mine.mayHaveKey(c.seed, mayaNew.id), isTrue);
+      await _until(() => his.sameAs(maya.id) == mayaNew.id);
+      final said = _heardIn(ear, c).where((x) => x['t'] == 'was').length;
+      expect(said, 1);
+      expect(await hers.sayMoved(maya, mv, done), (told: 1, of: 1));
+      await _settle();
+      expect(_heardIn(ear, c).where((x) => x['t'] == 'was').length, said, reason: 'said once a circle');
+    });
+
+    test('an owner who starts over hands the circle to the new keys: admins granted again by the new owner, the old key banned, and a new key it isn\'t given', () async {
+      final ownerNew = KeysSigner(NetKeys.generate());
+      expect(await mine.grantAdmin(mine.bySeed(c.seed)!, sam.id), isTrue);
+      await _until(() => his.bySeed(c.seed)!.manifest.granted(sam.id));
+      final theirs = device(ownerNew);
+      theirs.join(_copy(mine.bySeed(c.seed)!));
+      await _until(() => mine.roomOf(c)!.inboxes.keys.any((k) => k.startsWith(ownerNew.id)));
+      final before = _heardIn(ear, c).length;
+      final mv = await MoveStatement.make(owner, ownerNew);
+      Moves.instance.take(mv);
+      expect(await theirs.sayMoved(owner, mv, <String>{}), (told: 1, of: 1));
+      expect(theirs.bySeed(c.seed)!.owner, NetCrypto.hex(ownerNew.publicKey));
+      await _until(() => his.bySeed(c.seed)!.owner == NetCrypto.hex(ownerNew.publicKey));
+      await _until(() => his.bySeed(c.seed)!.manifest.removed.contains(owner.id));
+      final m = his.bySeed(c.seed)!.manifest;
+      expect(m.ownerId, ownerNew.id);
+      expect(m.granted(sam.id), isTrue, reason: 'granted again by the new owner');
+      expect(m.removed, contains(owner.id));
+      await _until(() => theirs.keys!.current(c.seed) != null);
+      final boxes = [
+        for (final x in _heardIn(ear, c).skip(before))
+          if (x['t'] == 'rk' || x['t'] == 'kb')
+            for (final b in (x['x'] as List? ?? const [])) (b as Map)['i'],
+      ];
+      expect(boxes, isNot(contains(owner.id)), reason: 'the copier holding the old key gets no box');
+      // Sam's device, not heard by the new owner's before, has the new key as it asks for it.
+      final epoch = theirs.keys!.current(c.seed)!.epoch;
+      await _until(() => his.keys!.current(c.seed)?.epoch == epoch);
+      expect(his.keys!.current(c.seed)!.epoch, epoch);
+      expect(mine.keys!.current(c.seed)?.epoch, isNot(epoch), reason: 'nor does the old owner\'s device');
+    });
+  });
+
   group('the owner', () {
     late KeysSigner ownerNew;
     setUp(() => ownerNew = KeysSigner(NetKeys.generate()));

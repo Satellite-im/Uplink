@@ -5,7 +5,8 @@ Matt, 2026-12-05, of the gap "Keys heal after a device is broken into" (the comp
 ghost device visible. Item C, the full recovery, "gets designed separately". This file is that design: what a person
 does when they think a device of theirs was copied, what changes for them, their friends, their circles, the relay and
 their files, how a thief who races them is handled, what older builds see, and how it ships. Stage 0 (safety numbers)
-and stage 1 (the read side) are built; see "What stage 1 built" at the end. Nothing yet makes a move.
+and stage 1 (the read side) are built, stage 2 (the relay) is on every official relay, and stage 3 (the write side) is
+built; `Recovery.on` turned on for everyone 2026-12-07 (stage 4); see "What stage 1 built" and after at the end.
 
 Code it touches: `lib/account/account.dart` (words, identity, the account's list), `lib/account/handover.dart` (a new
 device signed in by QR), `lib/friends/handover.dart` and `lib/desktop/link/` (the paired computer),
@@ -380,8 +381,8 @@ All of these are new phrases in all 28 languages, counted per the l10n test (and
 | 0 | Safety numbers for friends by username (60 digits and a QR from both identity keys), in chat settings. **Built 2026-12-06** (lib/friends/safety_number.dart) | first, on its own |
 | 1 | **Read side**: every build verifies move statements, takes the first seen, folds old into new for friends, circles and own devices, shows the lines, contests; owner and admin devices ban and re-admit; `owner-move` judged. Nothing makes a move | with stage 0 or the release after |
 | 2 | **Relay**: `moves.json`, refusing and closing the old id, `moved` to senders, username and kept things moved, `acct-move` and the tombstone, the window and "This wasn't me", federation by home record. Deployed to the box and every official relay | 2 to 4 weeks after stage 1, once most active builds have it (PostHog's version counts) |
-| 3 | **Write side** behind a switch (`Recovery.on`, off as `CircleKeys.renews` shipped): the flow, the drive copy, re-pairing, re-addressing local history | after stage 2 is on every official relay |
-| 4 | The switch on for Matt's own test accounts, then for everyone; the site's table row and docs/FORWARD_SECRECY.md updated ("Only a new identity shuts such a device out" now has a way) | after stage 3 has run on test accounts end to end |
+| 3 | **Write side** behind a switch (`Recovery.on`, off as `CircleKeys.renews` shipped): the flow, the drive copy, re-pairing, re-addressing local history. **Built 2026-12-07**, off | after stage 2 is on every official relay |
+| 4 | The switch on for Matt's own test accounts, then for everyone. **On for everyone 2026-12-07** (Matt chose it over test accounts first, before an end-to-end run on real accounts); the site's table row and docs/FORWARD_SECRECY.md updated ("Only a new identity shuts such a device out" now has a way) | after stage 3 has run on test accounts end to end |
 
 The read side costs nothing until someone moves, so it can ship early and wait.
 
@@ -499,3 +500,41 @@ What the relay says, and the app reads:
 
 Not moved: the Marketplace's records and push tokens (nothing is held for the old id). Every official relay must run it
 before stage 3.
+
+## What stage 3 built (2026-12-07, behind `Recovery.on`, off)
+
+Matt, 2026-12-07, relayed by Crypto Plugin: "start it now". Nothing is offered until `Recovery.on` (stage 4).
+
+- **The flow** (`lib/account/recovery.dart`, `Recovery`, a part of `lib/account/account.dart`): `begin` makes the new
+  words' identity, a new password and the move statement (`d` this device's number on the old account), and keeps them
+  with the old words, identity and number in the secure store (`recovery`). Then, through the old identity's connection,
+  the new account is put on the relay (`acct-put`) and this device listed under it with a new number; forward secrecy's
+  prekeys and the circle inbox are wiped (`RecoveryWorld.wipeIdentityKeys`); the new words, password key and identity
+  are made this install's; the app starts again. `run` (from `Recovery.start` in `lib/people.dart`, then every two
+  minutes) hands the move to the relay from the new identity (`dir: move`) before anything else, then `acct-move` signed
+  by both account keys, takes its own move into `Moves`, and tells friends, circles, computers and the drive, each part
+  kept as it is done. Once all are done the old words and identity are deleted. A start cut short before the identity
+  switched is finished as the app starts; one where the relay says the old keys were moved first (`late`, `taken`) goes
+  on as `beaten`, contested wherever it is heard.
+- **Friends** (`Buddies.tellMoved`): a `moved` envelope to each friend, **in the clear**, not sealed as section 2 had it:
+  a friend can open nothing sealed by the new identity until they know its key, and the statement is what carries it.
+- **Circles** (`Circles.sayMoved`): the statement said in each room as a `was`, signed by the old key. A circle the old
+  key owns is first handed over (`_handOver`): a manifest under the new owner carrying `om` (after any earlier hops),
+  every admin's grant signed again by the new owner a generation up, then the old id banned, which makes a new key boxed
+  to everyone but the copier's inbox.
+- **Computers** (`AppRecoveryWorld.forgetComputers`): every pairing on an Android phone forgotten.
+- **My files** (`DriveMove` in `lib/account/recovery_world.dart`): folders made on the new drive, each file brought down
+  and put in the upload queue, and removed from the old drive once the new one lists a file of the same name, size and
+  folder.
+- **The person's other devices**: "This wasn't me" (`Account.wasntMe`, `acct-wasnt`), offered from Settings › Me's
+  "Your account moved to new keys" row within the day.
+- **The pages** (`lib/ui/start_over_screens.dart`): Settings › Security's row while `Recovery.on`, then what it does, the
+  device's lock (fingerprint or face, or the app's PIN) and the password now, the new words and three of them typed, a
+  new password; then a page that ticks off each step and the done page.
+
+Left from the design, for a later pass: the hub device name is kept, not made anew, so the relay counts the move as made
+from a listed device (`listedMove` checks the connection's device against the old list); no friend request is sent for
+friends on builds before stage 1 (nothing tells the app which they are); Files spaces outside circles aren't offered a
+new space and copy; friends by number on Android aren't sent a new key; a friend isn't asked to vouch again. Tests:
+`test/recovery_flow_test.dart` (against the relay's own accounts and moves), `test/start_over_ui_test.dart`, and the
+write side's cases in `test/friends_move_test.dart` and `test/circles_move_test.dart`.

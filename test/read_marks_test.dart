@@ -281,6 +281,106 @@ void main() {
     });
   });
 
+  // Matt, 2026-12-07: "all is marked as read but i still see two notifications": two archived conversations with
+  // something new in them that nothing had brought back to the list. On a phone a text brings its conversation back
+  // (Store.setArchived in Messaging.kt, Store.backFromArchive beside Google Messages); here nothing did.
+  group('news brings an archived conversation back', () {
+    bool archived(UsernameChats c, String address) => c.conversation(c.threadWith(address))['archived'] == true;
+
+    /// A conversation with [address] that has been read up to 2000 and put in the archive.
+    ({UsernameChats chats, List<({String address, int at})> told}) put(String address) {
+      final d = device();
+      d.chats.textIn(address, 'see you there', 1000);
+      d.chats.textOut(address, 'see you', at: 2000);
+      d.chats.archive(d.chats.threadWith(address).id, true);
+      expect(archived(d.chats, address), isTrue);
+      expect(d.chats.sorted().map((t) => t.address), isNot(contains(address)));
+      expect(d.chats.sorted(archived: true).map((t) => t.address), contains(address));
+      return d;
+    }
+
+    test('what the friend writes next: back in the list, unread', () {
+      final d = put('@ben');
+      d.chats.textIn('@ben', 'running late', 3000);
+      expect(archived(d.chats, '@ben'), isFalse);
+      expect(unread(d.chats, '@ben'), isTrue);
+      expect(d.chats.sorted().map((t) => t.address), contains('@ben'));
+      expect(d.chats.sorted(archived: true), isEmpty);
+    });
+
+    test('whatever their clock says: what has just come is news', () {
+      final d = put('@ben');
+      // Stamped before what was read here (their clock runs behind): kept just after it, and news all the same.
+      d.chats.textIn('@ben', 'running late', 1500);
+      expect(archived(d.chats, '@ben'), isFalse);
+      expect(unread(d.chats, '@ben'), isTrue);
+    });
+
+    test('a call missed from them: back in the list; a call one made leaves it put away', () {
+      final d = put('@ben');
+      d.chats.callNote('@ben', 'Called', 2500, out: true);
+      expect(archived(d.chats, '@ben'), isTrue);
+      d.chats.callNote('@ben', 'Missed call', 3000, out: false);
+      expect(archived(d.chats, '@ben'), isFalse);
+      expect(unread(d.chats, '@ben'), isTrue);
+    });
+
+    test('open in front of the person as it comes: read, and back in the list', () {
+      final d = put('@ben');
+      d.chats.open = d.chats.threadWith('@ben').id;
+      d.chats.textIn('@ben', 'running late', 3000);
+      expect(archived(d.chats, '@ben'), isFalse);
+      expect(unread(d.chats, '@ben'), isFalse);
+    });
+
+    test('a copy of what the account has read already leaves it put away', () {
+      final d = put('@ben');
+      d.chats.textIn('@ben', 'from last week', 500, fresh: false);
+      d.chats.textIn('@ben', 'see you there', 2000, fresh: false);
+      expect(archived(d.chats, '@ben'), isTrue);
+      expect(unread(d.chats, '@ben'), isFalse);
+      // A copy of something newer than anything read is news here too.
+      d.chats.textIn('@ben', 'running late', 3000, fresh: false);
+      expect(archived(d.chats, '@ben'), isFalse);
+      expect(unread(d.chats, '@ben'), isTrue);
+    });
+
+    test('what one writes oneself, here or on another device, leaves it put away', () {
+      final d = put('@ben');
+      d.chats.textOut('@ben', 'on my way');
+      d.chats.textOut('@ben', 'nearly there', at: 4000);
+      expect(archived(d.chats, '@ben'), isTrue);
+    });
+
+    test('handed over by a device coming back: what was read nowhere brings it back, what was read does not', () {
+      final read = put('@ben');
+      read.chats.keepHistory('@ben', [(t: 'an old one', at: 1500, o: false)], readAt: 2000);
+      expect(archived(read.chats, '@ben'), isTrue, reason: 'older than what the account has read');
+      read.chats.keepHistory('@ben', [(t: 'running late', at: 3000, o: false)], readAt: 3000);
+      expect(archived(read.chats, '@ben'), isTrue, reason: 'read on the device that hands it over');
+      expect(unread(read.chats, '@ben'), isFalse);
+
+      final news = put('@amy');
+      news.chats.keepHistory('@amy', [(t: 'running late', at: 3000, o: false)], readAt: 2000);
+      expect(archived(news.chats, '@amy'), isFalse, reason: 'read nowhere');
+      expect(unread(news.chats, '@amy'), isTrue);
+    });
+
+    test('a mark from another device moves nothing out of the archive', () {
+      final d = put('@ben');
+      d.chats.readUpTo('@ben', 5000);
+      expect(archived(d.chats, '@ben'), isTrue);
+    });
+
+    test('kept: back in the list after the app is opened again', () {
+      final d = put('@ben');
+      d.chats.textIn('@ben', 'running late', 3000);
+      final again = device()..chats.load(jsonDecode(jsonEncode(d.chats.toJson())) as Map);
+      expect(archived(again.chats, '@ben'), isFalse);
+      expect(unread(again.chats, '@ben'), isTrue);
+    });
+  });
+
   group('kept', () {
     test('a mark is written with the conversation and read back', () {
       final d = device();

@@ -70,6 +70,11 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.35: the Mac's dock count, and news bringing an archived conversation back.
+  (['dock count'], Lucide.bell),
+  (['new message in an archived chat'], Lucide.archiveRestore),
+  // 0.13.34: starting over with new keys.
+  (['start over with new keys'], Lucide.keyRound),
   // 0.13.33: a big drive given to circles' files.
   (['big drives for circles'], Lucide.hardDrive),
   // 0.13.32: grants kept up to date in the background, a remote relay's drives.

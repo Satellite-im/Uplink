@@ -141,20 +141,31 @@ object GmWeb {
         } catch (_: Exception) {}
     }
 
-    /** Conversations, and the newest messages of the newest of them, read again. */
+    /**
+     * Conversations, and the newest messages of the newest of them, read again. When the reading before this one began
+     * is kept ([synced]), so that what this one finds new is told apart: newer than that, it came while Uplink was not
+     * listening; older, it is a conversation's history, read for the first time.
+     */
     private fun sync() {
         if (!paired) return
         try {
+            val began = System.currentTimeMillis()
+            val before = synced()
             val list = ask("conversations", mapOf("count" to 100)).optJSONArray("items") ?: return
             for (i in 0 until list.length()) keepConversation(list.getJSONObject(i))
             for (i in 0 until minOf(list.length(), 25)) {
                 val conv = list.getJSONObject(i).getString("id")
                 val ms = ask("messages", mapOf("conv" to conv, "count" to 30)).optJSONArray("items") ?: continue
-                for (j in 0 until ms.length()) keepMessage(ms.getJSONObject(j), notify = false)
+                for (j in 0 until ms.length()) keepMessage(ms.getJSONObject(j), notify = false, before = before)
             }
             Bus.changed(-1)
+            // Read through to the end: the next reading counts from when this one began.
+            app.getSharedPreferences("ghost", Context.MODE_PRIVATE).edit().putLong("gmweb_synced", began).apply()
         } catch (_: Exception) {}
     }
+
+    /** When the last whole reading of Google Messages began ([sync]), kept across restarts; 0 before the first. */
+    private fun synced(): Long = try { app.getSharedPreferences("ghost", Context.MODE_PRIVATE).getLong("gmweb_synced", 0L) } catch (_: Exception) { 0L }
 
     private val people = ConcurrentHashMap<String, JSONObject>()
 
@@ -209,7 +220,11 @@ object GmWeb {
     fun isRcsGroup(thread: Long): Boolean = threads.any { (conv, t) -> t == thread && conv in rcsGroups }
     private val unreadIn = ConcurrentHashMap<String, Boolean>()
 
-    private fun keepMessage(m: JSONObject, notify: Boolean) {
+    /**
+     * Keeps a message: one told of as it came ([notify]), or one found as Google Messages is read whole ([sync], which
+     * says when the reading before it began, [before]).
+     */
+    private fun keepMessage(m: JSONObject, notify: Boolean, before: Long = 0L) {
         // Google Messages' own lines about the conversation are not texts: its tombstones ("Texting with Katelynn
         // (SMS/MMS)", a switch to or from RCS, someone joining) and a message with nothing in it at all (Matt,
         // 2026-11-17: a thread full of "Texting with Jade (SMS/MMS)" with a time and an empty line each).
@@ -264,9 +279,18 @@ object GmWeb {
         // Read where Google Messages has the conversation read and this is not newer than what was read.
         val read = out || unreadIn[conv] == false
         val fresh = db.keepWebMessage(conv, thread, m.getString("id"), text, time, from?.optString("name")?.ifBlank { null }, from?.optString("number")?.ifBlank { null }, out, m.optString("status"), if (parts.length() > 0) parts.toString() else null, reactions, read)
+        val justNow = notify && fresh && !out && System.currentTimeMillis() - time < 5 * 60_000
+        // News from them brings an archived conversation back, as a text delivered to Uplink does (Store.backFromArchive):
+        // before the screens are told, so they read it in its place. What a reading finds is news only where it came
+        // since the reading before and the conversation has not been read here since: the rest is its history, which
+        // a phone just paired reads whole and which is to bring nothing back.
+        if (Store.isNews(fresh, out, read, justNow)) try {
+            val store = Store(app)
+            if (notify || (Store.cameSince(time, before) && time > (store.readThreads()[thread] ?: -1L))) store.backFromArchive(thread)
+        } catch (e: Exception) { DevLog.add(app, "gmweb", "back from the archive: ${e.message}") }
         Bus.changed(thread)
         // A new message of theirs, just now: Uplink's notification (Google Messages' own may be off altogether).
-        if (notify && fresh && !out && System.currentTimeMillis() - time < 5 * 60_000) {
+        if (justNow) {
             unreadIn[conv] = true
             try { Notifier.incoming(app, thread) } catch (e: Exception) { DevLog.add(app, "gmweb", "notification: ${e.message}") }
         }

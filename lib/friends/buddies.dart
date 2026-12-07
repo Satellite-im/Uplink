@@ -272,6 +272,9 @@ class Buddies extends ChangeNotifier {
   List<Buddy> all = [];
   bool _started = false;
 
+  /// Whether the list has been read in ([start]).
+  bool get started => _started;
+
   /// Those who said yes, or were said yes to.
   List<Buddy> get friends => [for (final b in all) if (b.state == 'yes') b];
 
@@ -365,6 +368,21 @@ class Buddies extends ChangeNotifier {
     if (m == null) return;
     if (byId(m.o) == null && !all.any((b) => b.was.contains(m.o)) && m.o != _me?.id) return;
     _moves.take(m);
+  }
+
+  /// This account started over with new keys (lib/account/recovery.dart, the write side): [mv] said to each friend not in
+  /// [done], in the clear as a hello is, since a friend can open nothing sealed by the new keys until they know them and
+  /// the statement carries them (docs/COMPROMISE_RECOVERY.md, section 2). Each told is added to [done]. How many of how
+  /// many friends are told.
+  Future<({int told, int of})> tellMoved(MoveStatement mv, Set<String> done) async {
+    final to = [for (final b in all) if (b.state == 'yes' || b.state == contestedState) b.id];
+    for (final id in to) {
+      if (done.contains(id)) continue;
+      try {
+        if (await _port.send(id, Envelope(kind: movedKind, body: {'m': mv.toJson()}), sealed: false)) done.add(id);
+      } catch (_) {}
+    }
+    return (told: to.where(done.contains).length, of: to.length);
   }
 
   void _listenToMoves() {

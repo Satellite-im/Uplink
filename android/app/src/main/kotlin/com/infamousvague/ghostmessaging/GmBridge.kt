@@ -355,6 +355,10 @@ object GmBridge {
         var fresh = false
         var incoming = false
         for (m in r.messages) if (db.keepMessage(r.conv, m, mediaOf(context, r.conv, m))) { fresh = true; if (!m.out) incoming = true }
+        // News from them brings an archived conversation back, as a text delivered to Uplink does (Store.backFromArchive).
+        // A notification is of what has not been read, and this is the only word of a message where the on-phone
+        // connection is not up; with it up, whichever of the two hears first brings it back.
+        if (incoming) try { Store(context).backFromArchive(thread) } catch (e: Exception) { DevLog.add(context, "bridge", "back from the archive: ${e.javaClass.simpleName}") }
         return Kept(thread, fresh, incoming, hidden = r.messages.isEmpty(), conv = r.conv, group = r.group, senders = senders)
     }
 
@@ -840,6 +844,9 @@ class GmListener : NotificationListenerService() {
                             Bus.changed(-1)
                             thread = found
                         }
+                        // Its thread known only now (a text Android hid, a group just written to its database): that one
+                        // comes back from the archive, where heard() could not say which it was.
+                        try { Store(context).backFromArchive(thread) } catch (_: Exception) {}
                         shown = try { Notifier.incoming(context, thread) } catch (e: Exception) {
                             DevLog.add(context, "bridge", "Uplink's notification could not be shown: ${e.javaClass.simpleName}: ${e.message}"); false
                         }

@@ -52,6 +52,8 @@ void startOwnFriends(AppState app) {
   // An Uplink account of this computer's own, under the identity it took on (Matt, 2026-11-18: "there doesn't seem to be
   // a way to login on desktop just to claim a username, i would like to be able to link a session to a new account").
   Account.instance.start(AppMeStore(app));
+  // A start over with new keys made here and not finished (lib/account/recovery.dart): gone on with.
+  unawaited(Recovery.instance.start());
   // Messages scheduled from Send (lib/scheduled.dart): sent as their times come, and any that came while closed.
   Scheduled.instance.start(app);
   // Conversations snoozed from Messages (lib/snooze.dart): back at the top as their times come, with a notification.
@@ -137,6 +139,8 @@ void startPeople(AppState app) {
   // An Uplink account (lib/account; Matt, 2026-11-17: "We need to have a way to login to existing accounts"): where this
   // device is signed in to one, the relay is asked whether it still is.
   Account.instance.start(AppMeStore(app));
+  // A start over with new keys made here and not finished (lib/account/recovery.dart): gone on with.
+  unawaited(Recovery.instance.start());
   // Messages scheduled from Send (lib/scheduled.dart): sent as their times come, and any that came while closed.
   Scheduled.instance.start(app);
   // Conversations snoozed from Messages (lib/snooze.dart): back at the top as their times come, with a notification.

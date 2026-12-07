@@ -137,11 +137,14 @@ Widget _accountSection(BuildContext context) {
             final me = Net.instance.id;
             final at = me == null ? null : Moves.instance.of(me) == null ? null : DateTime.fromMillisecondsSinceEpoch(Moves.instance.of(me)!.t);
             if (at == null) return const SizedBox.shrink();
+            // Within the relay's day for it (section 3): "This wasn't me", said with the old words still kept here.
+            final recent = DateTime.now().difference(at) < const Duration(hours: 24) && Account.keepsWords;
             return SettingRow(
               key: const ValueKey('account-moved'),
               icon: AppIcon(Lucide.keyRound, size: 18, color: context.tokens.danger),
               label: 'Your account moved to new keys',
               hint: Text('It moved from another device, {day}. Sign in again on this device with your new recovery words. Until then it sends and receives nothing.'.tf({'day': DevicesScreen.dayOf(at.toUtc().toIso8601String().substring(0, 10))})),
+              onPress: recent ? () => askWasntMe(context) : null,
             );
           },
         ),
@@ -205,6 +208,23 @@ Widget _accountSection(BuildContext context) {
       ],
     );
 }
+
+/// "This wasn't me" (docs/COMPROMISE_RECOVERY.md, section 3): the account moved to new keys from another device within
+/// the day, and its person didn't do it. Said to the relay (Account.wasntMe), which marks the move contested.
+Future<void> askWasntMe(BuildContext context) => showChoices(
+      context,
+      title: 'Did you start over with new keys on another device? If you didn\'t, say so now: your friends will see that two new keys were claimed for your account, and should check with you in person which is yours.',
+      choices: [
+        Choice('This wasn\'t me', Lucide.triangleAlert, () async {
+          try {
+            await Account.instance.wasntMe();
+            if (context.mounted) toast(context, 'Said. Your friends will be asked to check with you in person.'.t);
+          } on AccountError catch (e) {
+            if (context.mounted) toast(context, e.message.t, tone: GlacierToastTone.danger);
+          }
+        }, danger: true),
+      ],
+    );
 
 /// What deleting the account does, said before it is done, and the one choice that does it (Account.deleteAccount).
 Future<void> askDeleteAccount(BuildContext context) => showChoices(

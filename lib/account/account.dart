@@ -16,6 +16,7 @@ import '../inbox/inbox.dart' show Inbox, InboxNetwork;
 import '../me/lookup_budget.dart';
 import '../me/me.dart';
 import '../net/carrier.dart';
+import '../net/move_statement.dart';
 import '../net/moves.dart';
 import '../net/crypto.dart';
 import '../net/forward_secrecy.dart' show ForwardSecrecy;
@@ -27,6 +28,9 @@ import '../net/p2p/p2p.dart';
 import '../sms.dart';
 import '../voice/channels.dart' show Voice;
 import 'account_crypto.dart';
+import 'recovery_world.dart';
+
+part 'recovery.dart';
 
 /// An Uplink account on this install (Matt, 2026-11-17: "We need to have a way to login to existing accounts. We might
 /// need to add password based authentication as well as SMS verification for verified numbers"; "I like your
@@ -628,6 +632,14 @@ class Account extends ChangeNotifier {
   Future<List<AccountDevice>> devices({AccountKeys? keys}) async {
     final m = await relay.ask(_signed('acct-devices', 'devices', keys?._keys ?? await _keys(), const {}));
     return AccountDevice.list(m['list'], device);
+  }
+
+  /// "This wasn't me" (docs/COMPROMISE_RECOVERY.md, section 3): this account's identity moved to new keys from another
+  /// device, and its person says they didn't do it. Said to the relay with the words still kept here (`acct-wasnt`,
+  /// signed by the old account key and naming this device's number on the old list), within a day of the move; the move
+  /// is contested from then on, so friends see two new keys and compare. Throws [AccountError] with the relay's words.
+  Future<void> wasntMe() async {
+    await relay.ask(_signed('acct-wasnt', 'wasnt', await _keys(), {'d': device}));
   }
 
   /// Signs the device [d] out of the account, and answers the devices left; [keys] as [devices]'.

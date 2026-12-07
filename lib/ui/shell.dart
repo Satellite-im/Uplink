@@ -561,11 +561,28 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// Everything in the archive marked read, as the Archive ring's menu does: for the Archived row's menu beside the rail.
   Future<void> markArchiveRead() => _archiveRead();
 
-  /// The Mac's dock icon badge: how many things are unread across messages, circles and the archive. Sent only when
-  /// the number changes: what it listens to (calls among them) tells of far more than unread counts.
+  /// Whether the navigation as last drawn has an Archive ring, which wears the archive's unread count: the pills
+  /// have, the rail has not (Matt, 2026-12-04: "remove archived from the navigation rail"). The rail's answer until
+  /// the frame is first drawn, the rail being what a device that never chose has ([NavStyle.fallback]).
+  bool _archiveRing = NavStyle.fallback != NavStyle.rail;
+
+  /// The number for the Mac's dock icon: the numbers the navigation wears, added up, so that whatever the dock counts
+  /// can be seen in the app. What is unread in Messages and in every circle, and what is unread in the archive only
+  /// where an Archive ring says so ([_archiveRing]).
+  ///
+  /// Beside the rail the archive was counted too, though nothing there shows it but the Archived row under the last
+  /// conversation of Messages: two archived texts nobody had read stood on the dock with Messages and every circle
+  /// read, and Mark all read, which is Messages' own, could not clear them (Matt, 2026-12-07: "all is marked as read
+  /// but i still see two notifications"). An archived conversation is put away: it makes no notification and no sound
+  /// either (lib/desktop/remote.dart, lib/inbox/alerts.dart), and its row still says how many of them are unread.
+  @visibleForTesting
+  int get dockCount => messagesUnread.value + (_archiveRing ? _archiveBadge : 0) + Circles.instance.all.fold<int>(0, (n, c) => n + Circles.instance.unread(c));
+
+  /// The Mac's dock icon badge ([dockCount]). Sent only when the number changes: what it listens to (calls among
+  /// them) tells of far more than unread counts.
   void _updateBadge() {
     if (!PlatformInfo.isMacOS) return;
-    final n = messagesUnread.value + _archiveBadge + Circles.instance.all.fold<int>(0, (n, c) => n + Circles.instance.unread(c));
+    final n = dockCount;
     if (n == _badgeShown) return;
     _badgeShown = n;
     unawaited(MacPlatform.setBadge(n));
@@ -1684,6 +1701,14 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // and the pane to its right; on a phone a page opened over the list covers it too.
       final style = _style;
       final railed = style == NavStyle.rail;
+      // The dock icon counts the archive only beside an Archive ring ([dockCount]): counted again, after this frame,
+      // where the navigation chosen is another.
+      if (_archiveRing == railed) {
+        _archiveRing = !railed;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _updateBadge();
+        });
+      }
       final railW = railed ? NavRail.width(t) + MediaQuery.paddingOf(context).left : 0.0;
       final room = box.maxWidth - railW;
       // The list put away (KeyCommand.toggleSidebar): the pane takes its room. With nothing open the list comes back,

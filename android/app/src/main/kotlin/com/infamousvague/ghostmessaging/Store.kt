@@ -1360,6 +1360,21 @@ class Store(private val context: Context) {
     }
 
     /**
+     * Something new has come into [thread] from the other side by way of Google Messages (GmWeb, GmBridge): where the
+     * conversation is archived it comes back to the list, as it does when a text is delivered to Uplink itself
+     * (Messaging.kt, Friends.kt). Beside Google Messages nothing brought it back: an RCS message, or any text while
+     * Google Messages is the default app, stayed in the archive unread, where a paired computer makes no notification
+     * for it and shows it nowhere but in its archive (Matt, 2026-12-07, of two archived texts: "all is marked as
+     * read but i still see two notifications"). True where it was archived. One not archived is left as it
+     * is, with nothing asked of Google Messages.
+     */
+    fun backFromArchive(thread: Long): Boolean {
+        if (!comesBack(thread, archivedThreads())) return false
+        setArchived(thread, false)
+        return true
+    }
+
+    /**
      * The newest message of conversations left out of the list for another's sake (an RCS group's stand-in thread, its
      * messages shown in its group's): [into] gives each one's row its newest words and time where they are newer.
      */
@@ -1421,6 +1436,27 @@ class Store(private val context: Context) {
             best?.let { used += it }
             return best
         }
+
+        /**
+         * Whether a message just kept is news that brings its conversation back from the archive ([backFromArchive]):
+         * one not kept before ([fresh]) and theirs (not [out]), that either came just now ([justNow]: what Uplink
+         * notifies of) or is unread where it came from (not [read]: it came late, or while Uplink was not listening,
+         * which [cameSince] says of one found at a reading). Yours, one told of again (an edit, a reaction, a
+         * delivery), and what Google Messages has read already bring nothing back.
+         */
+        fun isNews(fresh: Boolean, out: Boolean, read: Boolean, justNow: Boolean): Boolean = fresh && !out && (justNow || !read)
+
+        /**
+         * Whether a message of [time], found new as Google Messages is read whole (GmWeb's sync) and not told of as it
+         * came, came since the reading before, which began at [synced]: while Uplink was not listening, then, and no
+         * part of a conversation's history read for the first time. Nothing did where there was no reading before
+         * (0): a phone just paired reads history alone. Five minutes are allowed between Google Messages' clock and
+         * the phone's.
+         */
+        fun cameSince(time: Long, synced: Long): Boolean = synced > 0L && time > synced - 5 * 60_000L
+
+        /** Whether [thread] is a conversation, not "the list" (-1), and among the [archived]. */
+        fun comesBack(thread: Long, archived: Set<Long>): Boolean = thread != -1L && thread in archived
 
         /** [rows] (conversations, newest message's time in `date`) read at [read]'s times, by id: unread no more if nothing newer came. */
         fun readHere(rows: MutableList<Map<String, Any?>>, read: Map<Long, Long>) {

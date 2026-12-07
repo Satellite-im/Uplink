@@ -1087,6 +1087,70 @@ class Circles extends ChangeNotifier {
     return done;
   }
 
+  /// This account started over with new keys (lib/account/recovery.dart; docs/COMPROMISE_RECOVERY.md, section 6, the
+  /// write side): [mv] said in each circle's room not in [done] (by seed) as a 'was' carrying the statement, signed by
+  /// [old] as a 'was' is, so builds that know only 'was' fold the old id too. A circle [old] owns is first handed to the
+  /// new keys ([_handOver]). Each room is waited for, as in [carryOver]; each circle done is added to [done]. How many
+  /// of how many circles are told.
+  Future<({int told, int of})> sayMoved(NetSigner old, MoveStatement mv, Set<String> done) async {
+    final s = signer;
+    final circles = [...all];
+    if (s == null || s.id != mv.n) return (told: 0, of: circles.length);
+    final oldKey = NetCrypto.hex(old.publicKey);
+    for (final c in circles) {
+      if (done.contains(c.seed)) continue;
+      final room = _rooms[c.seed];
+      if (room == null || !await room.joined.timeout(const Duration(seconds: 20), onTimeout: () => false)) continue;
+      final have = bySeed(c.seed) ?? c;
+      if (have.owner == oldKey && !await _handOver(have, old, mv)) continue;
+      room.sayMove(mv, sig: await old.sign(CircleRoom.wasMessage(c.seed, mv.n)));
+      done.add(c.seed);
+    }
+    return (told: circles.where((c) => done.contains(c.seed)).length, of: circles.length);
+  }
+
+  /// [c], owned by [old], handed to this device's new keys: a manifest naming the new owner, carrying [mv] and [old]'s
+  /// signature over the circle and the new key (`om`, after any earlier hops), with every admin's grant signed again by
+  /// the new owner one generation up (section 6, "A circle the person owns"). Then the old id is banned, which makes the
+  /// circle a new key boxed to everyone but the copier's inbox. True once the circle is the new keys'.
+  Future<bool> _handOver(Circle c, NetSigner old, MoveStatement mv) async {
+    final s = signer!;
+    final m = c.manifest;
+    final owner = NetCrypto.hex(s.publicKey);
+    final grants = <String, String>{
+      for (final id in m.adminGrants.keys)
+        if (m.granted(id) && id != mv.o && id != s.id) id: NetCrypto.hex(await s.sign(CircleManifest.grantMessage(owner, id))),
+    };
+    final gv = m.grantsVersion + 1;
+    final before = m.ownerMoves(c.seed, now: DateTime.utc(9999)) == null ? const <Object?>[] : (m.extra[CircleManifest.ownerMoveField] is List ? m.extra[CircleManifest.ownerMoveField] as List : [m.extra[CircleManifest.ownerMoveField]]);
+    final hop = CircleManifest.ownerMoveHop(mv, await old.sign(CircleManifest.ownerMoveMessage(c.seed, s.publicKey)));
+    final draft = CircleManifest(
+      owner: owner,
+      version: 1,
+      name: m.name,
+      hue: m.hue,
+      icon: m.icon,
+      picture: m.picture,
+      spaces: m.spaces,
+      adminGrants: grants,
+      grantsVersion: gv,
+      grantsSig: NetCrypto.hex(await s.sign(CircleManifest.grantsMessage(owner, gv, grants))),
+      extra: {...m.extra, CircleManifest.ownerMoveField: before.isEmpty ? hop : [...before, hop]},
+    );
+    final signed = await draft.signedBy(s.id, s.publicKey, s.sign);
+    if (!signed.fitsAPacket) return false;
+    final next = _merge(c, signed);
+    if (next == null || next.owner != owner) return false;
+    _put(next);
+    _rooms[next.seed]?.say(next.manifest);
+    _toPhone(next);
+    // The copier's old id out, and the circle a new key they aren't given.
+    final now = bySeed(c.seed) ?? next;
+    if (!now.manifest.removed.contains(mv.o)) await removeMember(now, mv.o);
+    unawaited(foldMoves());
+    return true;
+  }
+
   // --- starting over with new keys (docs/COMPROMISE_RECOVERY.md, section 6; stage 1, the read side) -----------------
   // Someone who thinks a device of theirs was copied starts over under a new identity, and the old one signs that it
   // moved (lib/net/move_statement.dart). Every device folds the old id into the new for names; an owner or admin device

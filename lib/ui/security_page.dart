@@ -28,6 +28,7 @@ import 'common.dart';
 import 'hide_from_relay.dart';
 import 'ip_mask.dart';
 import 'post_quantum.dart';
+import 'start_over_screens.dart' show startOverSection;
 
 /// The protections the page has switches for, as they stand on this device: each on, off, or on its way (Tor finding
 /// its way in).
@@ -72,6 +73,8 @@ Listenable get _everything => Listenable.merge([Net.instance, Tunnel.instance, i
 List<Widget> securityPage(BuildContext context, {required void Function(String id, {String? seek}) open}) => [
       const SecurityShield(),
       PaneLive(listenable: _everything, cards: () => _switches(context, open)),
+      // Starting over with new keys (docs/COMPROMISE_RECOVERY.md, section 10): while Recovery.on, or once one is made.
+      startOverSection(context),
     ];
 
 Widget _icon(LucideIcon icon) => AppIcon(icon, size: 18);

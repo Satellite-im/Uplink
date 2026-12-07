@@ -343,7 +343,13 @@ class UsernameChats {
 
   /// Something from the friend came into [t], written at [at]: read as it comes where the conversation is open in
   /// front of the person (and the account's other devices are told), unread where it is newer than the mark.
+  ///
+  /// News, which is whatever is newer than the mark, brings an archived conversation back to the list, as a text
+  /// brings one back on a phone (Store.setArchived in Messaging.kt, Store.backFromArchive): here nothing did, and a
+  /// friend's answer in an archived conversation stayed in the archive unread. What the account has read already (a
+  /// copy another device passes on) leaves it where it was put.
   void _came(ChatThread t, int at) {
+    if (at > t.readAt) t.archived = false;
     if (t.id == open) {
       if (t.readTo(at)) onRead?.call(t.address, t.readAt);
       return;

@@ -124,6 +124,25 @@ void main() {
     });
   });
 
+  group('telling friends (the write side)', () {
+    test('each friend is sent the move in the clear, once; someone blocked or only asked is not', () async {
+      final sam = KeysSigner(NetKeys.generate()), stranger = KeysSigner(NetKeys.generate());
+      await start([
+        friend(maya),
+        Buddy(username: 'sam', id: sam.id, key: b64(sam), name: 'Sam', bio: '', state: 'yes', at: 5),
+        Buddy(username: 'x', id: stranger.id, key: b64(stranger), name: 'X', bio: '', state: 'blocked', at: 5),
+      ]);
+      final mv = await MoveStatement.make(me, KeysSigner(NetKeys.generate()));
+      final done = <String>{};
+      expect(await buddies.tellMoved(mv, done), (told: 2, of: 2));
+      expect(port.sent.map((s) => s.to), unorderedEquals([maya.id, sam.id]));
+      expect(port.sent.every((s) => s.envelope.kind == Buddies.movedKind && !s.sealed), isTrue);
+      expect(MoveStatement.check(port.sent.first.envelope.body['m'])?.n, mv.n);
+      expect(await buddies.tellMoved(mv, done), (told: 2, of: 2));
+      expect(port.sent.length, 2, reason: 'nobody told twice');
+    });
+  });
+
   group('the line in the conversation', () {
     const person = Person(address: '@maya', name: 'Maya Chen');
     setUp(_phone);
@@ -237,8 +256,13 @@ class _Port implements BuddiesPort {
   Future<void> keep(String json) async => list = json;
   @override
   Future<String> kept() async => list;
+  /// What was sent, to whom, sealed or not.
+  final sent = <({String to, Envelope envelope, bool sealed})>[];
   @override
-  Future<bool> send(String id, Envelope envelope, {bool sealed = true}) async => true;
+  Future<bool> send(String id, Envelope envelope, {bool sealed = true}) async {
+    sent.add((to: id, envelope: envelope, sealed: sealed));
+    return true;
+  }
   @override
   Stream<({String from, Envelope envelope})> get received => _in.stream;
   @override

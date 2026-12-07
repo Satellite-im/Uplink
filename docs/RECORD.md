@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.35** (2026-12-07). Matt: "Release 0.13.35", of the fix for two stuck notifications on the Mac's dock.
+  Carries the dock counting only what the navigation shows, and news that comes by way of Google Messages (or from a
+  friend, in Uplink's own chats) bringing an archived conversation back to the list (13c5a4e7; the phone's side
+  unit-tested, not tried on a phone). 0.13.34 (starting over with new keys, de2f6265, switched on in b0d703b3) had
+  gone out for Android alone, its release stopped midway, so this is its first release for the Mac, Windows, Linux
+  and the web app too. Relay unchanged (1c43ee4).
 - **Uplink 0.13.27** (2026-12-06). Matt: "Yes, release it", of the fix for chats that went quiet after moving relays.
   Carries a space's chat following the app to another relay (d5295ed8: Channels' chats kept the route over the relay
   left behind, so after a move by hand, or to the fastest relay 8 s after start, nothing went or came in them until a
@@ -62,6 +68,23 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
   each week in circles, on (707a0c89), with the site's row saying circles heal within about 2 weeks (2394612c); also the
   hover bar's half-second wait (ac0e596e), smaller status dots on your own face (55f49bb5) and quotes drawn unclipped
   (d51092c5).
+- **Starting over with new keys, switched on for everyone** (not yet released, 2026-12-07). Matt: "go ahead", then,
+  asked whether that meant test accounts first, "On for everyone now". `Recovery.on` is true: Settings › Security offers
+  "Start over with new keys" on every device. Friends on builds before 0.13.25 are not sent a friend request from the
+  new keys yet.
+- **Starting over with new keys, the write side** (not yet released, 2026-12-07). Matt: "start it now" (through
+  Crypto Plugin), stage 3 of docs/COMPROMISE_RECOVERY.md, built behind `Recovery.on` and shipped off. Settings ›
+  Security › "Start over with new keys" (lib/ui/start_over_screens.dart) says what it does, makes new recovery words
+  (shown, three checked) and a new password, then lib/account/recovery.dart does the move as resumable steps kept in
+  the keychain: new keys and account made, this device switched to them through the old connection (forward-secrecy
+  and circle keys wiped, the hub device name kept so the relay counts the move as listed), the relay told (`dir move`,
+  `acct-move`), friends told by a `moved` envelope (in the clear), circles told (a member's `was`; an owner hands each
+  circle over with `om` and re-signed grants, then leaves), a phone's paired computers forgotten, My files copied to
+  the new words' drive and removed from the old (lib/account/recovery_world.dart), the old secrets deleted last. A
+  progress page ticks each off; a contested or beaten move asks friends to check in person. Within 24 h of an
+  account-moved line, "This wasn't me" sends the relay `acct-wasnt`. Not done: Files spaces outside circles, Android
+  friends by number, vouch re-asks, friends on builds before stage 1. test/recovery_flow_test.dart,
+  start_over_ui_test.dart, friends_move_test.dart, circles_move_test.dart; 47 phrases in all 28 languages.
 - **Starting over with new keys, the read side** (not yet released, 2026-12-06). Matt: "Start, safety numbers first"
   (through Crypto Plugin), then the stages of docs/COMPROMISE_RECOVERY.md in order; this is stage 1, which every build
   has before anyone can move, and nothing in it makes a move. A move statement (an old identity retired in favour of a

@@ -1434,7 +1434,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
               ),
               Text(' ($archivedCount)', key: const ValueKey('archived-row-count'), maxLines: 1, softWrap: false, style: said(state.pressed)),
               // How many of them are unread, in the red count the Archive ring wore (GMFB-14, GMFB-17): beside the
-              // rail this row is where it is seen, the Mac's dock counting them too.
+              // rail this row is the one place it is seen, so the Mac's dock does not count them there
+              // (AppShellState.dockCount).
               if (shell != null)
                 ValueListenableBuilder<int>(
                   valueListenable: shell.archivedUnread,
