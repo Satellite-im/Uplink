@@ -70,6 +70,10 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.29: a hosted relay offered to its circles, its dashboard, and one left waiting on Uplink Relay.
+  (['relay offered to your circles'], Lucide.circleCheck),
+  (['relay dashboard'], Lucide.layoutGrid),
+  (['relay left waiting'], Lucide.play),
   // 0.13.28: circle relays (hosted, in Uplink Relay, on a server, as the fallback, shared with everyone), blends fixed.
   (['host a relay'], Lucide.hardDrive),
   (['uplink relay'], Lucide.menu),

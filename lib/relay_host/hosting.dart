@@ -104,6 +104,10 @@ abstract class SharedWithUplinkRelay {
   /// Uplink Relay runs it now, as the person chose.
   bool get handedAway;
 
+  /// Where it is handed away: whether Uplink Relay is running it now (it holds the relay's lock), looked at every few
+  /// seconds. False where Uplink Relay isn't open, when nothing runs the relay.
+  bool get otherSideRuns;
+
   /// Moves it to Uplink Relay ([uplinkRelay]) or back to Uplink: the same key, folder and choices, so its circles notice
   /// nothing. This side hands over and stops, or takes it back, at once.
   Future<void> runIn({required bool uplinkRelay});

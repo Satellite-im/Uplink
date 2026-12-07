@@ -122,6 +122,9 @@ class CircleRelays extends ChangeNotifier {
     return out..sort((a, b) => a.relay.compareTo(b.relay));
   }
 
+  /// The offer of [relay] heard in [circle] (this identity's own among them); null where none was.
+  CircleRelayOffer? offerOf(Circle circle, String relay) => _heard[(_c.bySeed(circle.seed) ?? circle).seed]?[relay]?.offer;
+
   /// [relay]'s standing in [circle]; null where nothing of it was heard.
   CircleRelayStatus? statusIn(Circle circle, String relay) {
     final c = _c.bySeed(circle.seed) ?? circle;

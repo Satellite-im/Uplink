@@ -44,6 +44,13 @@ class UplinkRelaySection extends StatefulWidget {
     return Directory('/Applications/Uplink Relay.app').existsSync() || (home.isNotEmpty && Directory('$home/Applications/Uplink Relay.app').existsSync());
   }
 
+  /// Opens Uplink Relay on a Mac (`open -a`).
+  static Future<void> openApp() async {
+    try {
+      await Process.run('open', ['-a', 'Uplink Relay']);
+    } catch (_) {}
+  }
+
   @override
   State<UplinkRelaySection> createState() => _UplinkRelaySectionState();
 }
@@ -56,9 +63,7 @@ class _UplinkRelaySectionState extends State<UplinkRelaySection> {
   Future<void> _openRelay() async {
     final open = widget.open;
     if (open != null) return open();
-    try {
-      await Process.run('open', ['-a', 'Uplink Relay']);
-    } catch (_) {}
+    await UplinkRelaySection.openApp();
   }
 
   Future<void> _link(String url) async => (widget.openLink ?? MacPlatform.openLink)(url);

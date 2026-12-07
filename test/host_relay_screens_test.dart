@@ -157,6 +157,8 @@ class _Shared extends _Host implements SharedWithUplinkRelay {
   @override
   bool handedAway = false;
   @override
+  bool otherSideRuns = false;
+  @override
   Future<void> runIn({required bool uplinkRelay}) async {
     moves.add(uplinkRelay);
     handedAway = uplinkRelay;
@@ -246,6 +248,10 @@ void main() {
       ..limits = const HostLimits(disk: 6000 * _gb, public: true, shares: {'public': 2})
       ..driveList = const [DriveChoice(mount: '/srv', path: '/srv/uplink-relay', total: 8000 * _gb, free: 7900 * _gb, own: true)];
     await h.shoot(tester, _page(HostRelayDashboard(host: host, circles: _circles, now: () => _at, reach: false)), 'host-dashboard-8tb-mac', size: const Size(1280, 3000), dir: _dir);
+    // The limits as a line until Edit opens them.
+    expect(find.byKey(const ValueKey('host-shares')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('host-limits-edit')));
+    await h.again(tester, 'host-dashboard-8tb-mac-limits', dir: _dir);
     expect(find.text('of 7.9 TB'), findsOneWidget, reason: 'all that is free and what it keeps there, the 20 GB it keeps');
     String sizeOf(String key) => tester.widget<Text>(find.byKey(ValueKey('host-share-size-$key'))).data!;
     // Everyone 2, three circles 1 each: 6 TB in fifths.

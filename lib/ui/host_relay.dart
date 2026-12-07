@@ -7,6 +7,7 @@ import 'package:glacier/glacier.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../circles/circles.dart' hide roomHashOf;
+import '../circles/relay_offers.dart';
 import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../l10n/words.dart';
@@ -17,6 +18,7 @@ import '../relay_host/limits.dart';
 import '../relay_host/relay_stats.dart';
 import '../relay_host/words.dart';
 import 'circles/new_circle.dart' show circlePeople;
+import 'nav_bar.dart' show HoverTip;
 import 'common.dart';
 import 'relay_host_section.dart';
 import 'remote_relay_ui.dart';
@@ -61,8 +63,11 @@ List<HostCircle> hostCirclesNow() => [
 
 /// The page: the wizard or the dashboard, once its limits are read.
 class HostRelayPane extends StatefulWidget {
-  const HostRelayPane({super.key, required this.host, this.circles = hostCirclesNow, this.now});
+  const HostRelayPane({super.key, required this.host, this.circles = hostCirclesNow, this.now, this.offers});
   final ManagedRelay host;
+
+  /// What puts the host's choice of circles into the circles; the app's own unless a test gives one.
+  final RelayOffers? offers;
 
   /// The circles listed; the device's own unless a test gives others.
   final List<HostCircle> Function() circles;
@@ -90,14 +95,18 @@ class _HostRelayPaneState extends State<HostRelayPane> {
   @override
   Widget build(BuildContext context) {
     if (!_read) return const SizedBox.shrink();
+    final offers = widget.offers ?? RelayOffers.instance;
     return ListenableBuilder(
-      listenable: widget.host,
+      listenable: Listenable.merge([widget.host, offers.circles.relays]),
       builder: (context, _) {
         final host = widget.host;
         final circles = widget.circles();
         // Which rooms are each chosen circle's, so the relay keeps their data under its share: only members know.
         host.circleRooms({for (final c in circles) if (host.circlesChosen.contains(c.room)) c.room: c.rooms});
         if (host is SharedWithUplinkRelay && (host as SharedWithUplinkRelay).mayHandOver) (host as SharedWithUplinkRelay).noteCircles(circles);
+        // The choice put into the circles themselves: an offer for each turned on, withdrawn for each turned off. After
+        // this frame, as it may say something in a circle's room.
+        if (host.setUp) Future.microtask(() => offers.sync(host)).ignore();
         if (!host.setUp || _again) {
           return HostRelayWizard(
             key: const ValueKey('host-wizard'),
@@ -108,7 +117,7 @@ class _HostRelayPaneState extends State<HostRelayPane> {
             onCancel: _again ? () => setState(() => _again = false) : null,
           );
         }
-        return HostRelayDashboard(key: const ValueKey('host-dashboard'), host: host, circles: circles, now: widget.now, onSetUpAgain: () => setState(() => _again = true));
+        return HostRelayDashboard(key: const ValueKey('host-dashboard'), host: host, circles: circles, now: widget.now, stateOf: (room) => offers.stateOf(host, room), onSetUpAgain: () => setState(() => _again = true));
       },
     );
   }
@@ -716,7 +725,7 @@ class HostSharesBox extends StatelessWidget {
 /// hops; the limits, changed in place; and what happened lately. Then how it is reached (the local network, Direct,
 /// its pass phrase), as Settings › Routes had it.
 class HostRelayDashboard extends StatefulWidget {
-  const HostRelayDashboard({super.key, required this.host, required this.circles, this.now, this.onSetUpAgain, this.reach = true});
+  const HostRelayDashboard({super.key, required this.host, required this.circles, this.now, this.onSetUpAgain, this.reach = true, this.stateOf, this.openUplinkRelay});
   final ManagedRelay host;
   final List<HostCircle> circles;
   final DateTime Function()? now;
@@ -724,6 +733,13 @@ class HostRelayDashboard extends StatefulWidget {
 
   /// Whether how it is reached is drawn below (the routes' own sections; a test's pictures leave them out).
   final bool reach;
+
+  /// How a circle stands with the relay, by its room hash: the circles' own answers ([RelayOffers.stateOf]) unless a
+  /// test gives its own; the host's where neither does.
+  final HostCircleState Function(String room)? stateOf;
+
+  /// Opens Uplink Relay, where the relay was moved to it; `open -a` unless a test gives its own.
+  final Future<void> Function()? openUplinkRelay;
 
   @override
   State<HostRelayDashboard> createState() => _HostRelayDashboardState();
@@ -733,8 +749,11 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
   TrafficView _span = TrafficView.minute;
   HostLimits? _draft;
   List<DriveChoice> _drives = const [];
+  bool _editLimits = false, _allActivity = false, _reach = false, _moving = false;
 
   DateTime get _now => widget.now?.call() ?? DateTime.now();
+
+  HostCircleState _stateOf(String room) => (widget.stateOf ?? widget.host.circleState)(room);
 
   @override
   void initState() {
@@ -745,13 +764,18 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
   }
 
   /// The circles it serves or is offered to: chosen, and not declined.
-  List<HostCircle> get _served => [for (final c in widget.circles) if (widget.host.circlesChosen.contains(c.room) && widget.host.circleState(c.room) != HostCircleState.declined) c];
+  List<HostCircle> get _served => [for (final c in widget.circles) if (widget.host.circlesChosen.contains(c.room) && _stateOf(c.room) != HostCircleState.declined) c];
 
   /// The drive its files are on, with what it keeps there: the most it may be given is all of that.
   DriveChoice? _driveOf(HostLimits l) {
     final d = _drives.where((x) => l.drive.isEmpty ? x.own : x.path == l.drive).firstOrNull;
     if (d == null) return null;
     return DriveChoice(mount: d.mount, path: d.path, total: d.total, free: d.free, own: d.own, kept: widget.host.stats.value.used);
+  }
+
+  SharedWithUplinkRelay? get _shared {
+    final h = widget.host;
+    return h is SharedWithUplinkRelay ? h as SharedWithUplinkRelay : null;
   }
 
   @override
@@ -761,15 +785,15 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
     return ValueListenableBuilder<RelayStats>(
       valueListenable: host.stats,
       builder: (context, s, _) {
+        final away = _shared?.handedAway ?? false;
         final sections = [
-          _top(context, s),
-          _trafficSection(context, s),
-          _storageSection(context, s),
+          away ? _awayTop(context) : _top(context, s),
+          if (!away) _tiles(context, s),
+          if (!away) _trafficSection(context, s),
           _circlesSection(context, s),
-          _hopsSection(context, s),
           ..._limitsSections(context),
-          _activitySection(context),
-          if (widget.reach && host is RelayHosting) ...relayHostMoreSections(context, Net.instance, via: true),
+          if (!away) _activitySection(context),
+          if (widget.reach && host is RelayHosting && !away) ..._reachSections(context),
         ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -782,17 +806,52 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
 
   Widget _icon(LucideIcon i) => AppIcon(i, size: 18);
 
+  /// Where the person moved the relay to Uplink Relay: whether it runs there, and the ways to open it or take it back,
+  /// in place of the counts this app doesn't have.
+  Widget _awayTop(BuildContext context) {
+    final t = context.tokens;
+    final shared = _shared!;
+    final runs = shared.otherSideRuns;
+    Future<void> open() => (widget.openUplinkRelay ?? UplinkRelaySection.openApp)();
+    Future<void> back() async {
+      if (_moving) return;
+      setState(() => _moving = true);
+      try {
+        await shared.runIn(uplinkRelay: false);
+      } finally {
+        if (mounted) setState(() => _moving = false);
+      }
+    }
+
+    return PaneSection(children: [
+      PaneHero(
+        key: const ValueKey('host-hero'),
+        glyph: AppIcon(runs ? Lucide.laptop : Lucide.triangleAlert, size: 22),
+        title: runs ? 'Running in Uplink Relay'.t : 'Uplink Relay isn\'t open'.t,
+        meta: Text(runs ? 'It keeps going with Uplink closed. Its counts are in Uplink Relay\'s window.'.t : 'The relay is set to run there, so nothing runs it now. Open Uplink Relay, or run it here.'.t),
+        status: runs ? PaneHeroStatus('In the menu bar'.t, pulse: true) : null,
+      ),
+      SettingRowBox(
+        child: Wrap(spacing: t.space(2), runSpacing: t.space(2), children: [
+          InkButton(key: const ValueKey('host-away-open'), label: 'Open Uplink Relay', icon: Lucide.externalLink, quiet: !runs ? false : true, onPressed: () => unawaited(open())),
+          InkButton(key: const ValueKey('host-away-back'), label: 'Run it here', icon: Lucide.undo2, quiet: true, onPressed: _moving ? null : () => unawaited(back())),
+        ]),
+      ),
+    ]);
+  }
+
   Widget _top(BuildContext context, RelayStats s) {
+    final t = context.tokens;
     final host = widget.host;
     final up = host.state == HostState.up;
     final since = host.runningSince;
-    final drive = s.driveFree == null ? null : '{free} free of {total}'.tf({'free': sizeWords(s.driveFree!), 'total': sizeWords(s.driveTotal ?? 0)});
     final via = host.viaLink.kind;
+    final linkOk = via == ViaKind.stays || via == ViaKind.linkedOnly;
     return PaneSection(
       children: [
         PaneHero(
           key: const ValueKey('host-hero'),
-          glyph: const AppIcon(Lucide.hardDrive, size: 22),
+          glyph: AppIcon(up ? Lucide.hardDrive : (host.state == HostState.failed ? Lucide.triangleAlert : Lucide.pause), size: 22),
           title: up ? 'Running'.t : (host.on ? hostStateWords(host).t : 'Paused'.t),
           meta: Text(up && since != null ? 'For {time}'.tf({'time': _forWords(_now.difference(since))}) : (host.on ? (host.problem ?? '').t : 'Your circles carry on through Uplink\'s relays.'.t)),
           status: s.capped ? PaneHeroStatus('Month\'s cap reached: trickling until it starts again'.t) : (s.diskLow ? PaneHeroStatus('Drive nearly full: no new files'.t) : (up ? PaneHeroStatus('{n} connected'.tf({'n': s.connections}), pulse: true) : null)),
@@ -804,36 +863,78 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
             onPressed: () => unawaited(host.setOn(!host.on)),
           ),
         ),
-        SettingRow(
-          key: const ValueKey('host-health-link'),
-          icon: _icon(Lucide.globe),
-          label: 'Link to Uplink\'s relays',
-          hint: Text(switch (via) {
-            ViaKind.stays => 'Linked: its circles reach it through them.'.t,
-            ViaKind.linkedOnly => 'Linked, not yet taken as a circle relay.'.t,
-            ViaKind.linking => 'Linking…'.t,
-            ViaKind.refused => 'Refused for now.'.t,
-            ViaKind.down => 'Can\'t reach them just now.'.t,
-            ViaKind.off => 'While it runs.'.t,
-          }),
-          value: _Dot(ok: via == ViaKind.stays || via == ViaKind.linkedOnly, warn: via == ViaKind.linking),
-        ),
-        SettingRow(
-          key: const ValueKey('host-health-reach'),
-          icon: _icon(Lucide.route),
-          label: 'Reachable',
-          hint: Text(up ? 'Through its own link out: no port opened on your network.'.t : 'While it runs.'.t),
-          value: _Dot(ok: up && via != ViaKind.down && via != ViaKind.refused),
-        ),
-        SettingRow(
-          key: const ValueKey('host-health-disk'),
-          icon: _icon(Lucide.hardDrive),
-          label: 'Disk',
-          hint: Text(s.diskLow ? 'Nearly full: it takes no new files until there is room.'.t : (drive ?? 'While it runs.'.t)),
-          value: _Dot(ok: !s.diskLow && s.driveFree != null, warn: s.diskLow),
+        SettingRowBox(
+          child: Wrap(spacing: t.space(2), runSpacing: t.space(2), children: [
+            _Health(
+              key: const ValueKey('host-health-link'),
+              icon: Lucide.globe,
+              label: 'Linked'.t,
+              hint: switch (via) {
+                ViaKind.stays => 'Linked: its circles reach it through them.'.t,
+                ViaKind.linkedOnly => 'Linked, not yet taken as a circle relay.'.t,
+                ViaKind.linking => 'Linking…'.t,
+                ViaKind.refused => 'Refused for now.'.t,
+                ViaKind.down => 'Can\'t reach them just now.'.t,
+                ViaKind.off => 'While it runs.'.t,
+              },
+              ok: linkOk,
+              warn: via == ViaKind.linking,
+            ),
+            _Health(
+              key: const ValueKey('host-health-reach'),
+              icon: Lucide.route,
+              label: 'Reachable'.t,
+              hint: up ? 'Through its own link out: no port opened on your network.'.t : 'While it runs.'.t,
+              ok: up && via != ViaKind.down && via != ViaKind.refused,
+            ),
+            _Health(
+              key: const ValueKey('host-health-disk'),
+              icon: Lucide.hardDrive,
+              label: s.driveFree == null ? 'Disk'.t : '{free} free'.tf({'free': sizeWords(s.driveFree!)}),
+              hint: s.diskLow ? 'Nearly full: it takes no new files until there is room.'.t : (s.driveFree == null ? 'While it runs.'.t : '{free} free of {total}'.tf({'free': sizeWords(s.driveFree!), 'total': sizeWords(s.driveTotal ?? 0)})),
+              ok: !s.diskLow && s.driveFree != null,
+              warn: s.diskLow,
+            ),
+          ]),
         ),
       ],
     );
+  }
+
+  /// The counts at a glance, in tiles: the rates, the month, storage, connections and hops.
+  Widget _tiles(BuildContext context, RelayStats s) {
+    final t = context.tokens;
+    final given = s.given == 0 ? (widget.host.limits?.disk ?? 0) : s.given;
+    final tiles = [
+      _Tile(icon: Lucide.arrowUp, label: 'Upload'.t, value: rateWords(s.up), sub: 'Now'.t),
+      _Tile(icon: Lucide.arrowDown, label: 'Download'.t, value: rateWords(s.down), sub: 'Now'.t),
+      _Tile(
+        key: const ValueKey('host-month-used'),
+        icon: Lucide.calendarDays,
+        label: 'This month'.t,
+        value: sizeWords(s.monthTotal),
+        sub: s.monthCap == 0 ? (s.resets == null ? 'No monthly cap'.t : 'Starts again on {date}'.tf({'date': _dayWords(s.resets!)})) : 'of {cap}'.tf({'cap': sizeWords(s.monthCap)}),
+        part: s.monthCap == 0 ? null : (math.min(s.monthTotal, s.monthCap) / math.max(1, s.monthCap)),
+        warn: s.capped,
+      ),
+      _Tile(
+        key: const ValueKey('host-storage-used'),
+        icon: Lucide.database,
+        label: 'Storage'.t,
+        value: sizeWords(s.used),
+        sub: 'of {given}'.tf({'given': sizeWords(given)}),
+        part: given == 0 ? 0 : math.min(1.0, s.used / given),
+        warn: s.diskLow,
+      ),
+      _Tile(icon: Lucide.users, label: 'Connected'.t, value: '${s.connections}', sub: 'Installs signed in'.t),
+      _Tile(key: const ValueKey('host-hops-now'), icon: Lucide.route, label: 'Hops now'.t, value: '${s.hopsNow}', sub: '{n} in all'.tf({'n': s.hopsAll})),
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      final cols = box.maxWidth >= 900 ? 6 : (box.maxWidth >= 560 ? 3 : 2);
+      final gap = t.space(2);
+      final w = (box.maxWidth - gap * (cols - 1)) / cols;
+      return Wrap(spacing: gap, runSpacing: gap, children: [for (final tile in tiles) SizedBox(width: w, child: tile)]);
+    });
   }
 
   Widget _trafficSection(BuildContext context, RelayStats s) {
@@ -849,10 +950,10 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
       TrafficView.day => 900,
     };
     final kinds = [
-      ('Messages', s.messages, Lucide.messageSquare),
-      ('Files', s.files, Lucide.folder),
-      ('Hops', s.hops, Lucide.route),
-      ('History catch-up', s.history, Lucide.history),
+      ('Messages'.t, s.messages, Lucide.messageSquare),
+      ('Files'.t, s.files, Lucide.folder),
+      ('Hops'.t, s.hops, Lucide.route),
+      ('History catch-up'.t, s.history, Lucide.history),
     ];
     final allKinds = math.max(1, kinds.fold<int>(0, (n, k) => n + k.$2));
     return PaneSection(
@@ -861,13 +962,11 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
       children: [
         SettingRowBox(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            // The rates and the span side by side, or the span under them where there isn't room (a phone).
-            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: t.space(5), runSpacing: t.space(3), children: [
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                _Rate(icon: Lucide.arrowUp, words: rateWords(s.up), label: 'Up'.t),
-                SizedBox(width: t.space(5)),
-                _Rate(icon: Lucide.arrowDown, words: rateWords(s.down), label: 'Down'.t, quiet: true),
-              ]),
+            Row(children: [
+              _Legend(color: t.color('app-ink'), label: 'Up'.t),
+              SizedBox(width: t.space(3)),
+              _Legend(color: t.color('app-ink-3'), label: 'Down'.t),
+              const Spacer(),
               SizedBox(
                 width: t.lenOf('13rem'),
                 child: GlacierSegmentedControl(
@@ -886,53 +985,14 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
               ),
             ]),
             SizedBox(height: t.space(3)),
-            SizedBox(height: t.lenOf('9rem'), child: TrafficChart(key: const ValueKey('host-chart'), series: series, stepSecs: stepSecs, slots: switch (_span) { TrafficView.minute => 60, TrafficView.hour => 60, TrafficView.day => 96 })),
-          ]),
-        ),
-        SettingRowBox(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(child: Text('This month'.t, style: pageText(t, t.fontSize('md'), weight: 'medium'))),
-              Text(s.monthCap == 0 ? sizeWords(s.monthTotal) : '{used} of {cap}'.tf({'used': sizeWords(s.monthTotal), 'cap': sizeWords(s.monthCap)}), key: const ValueKey('host-month-used'), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
+            SizedBox(height: t.lenOf('8rem'), child: TrafficChart(key: const ValueKey('host-chart'), series: series, stepSecs: stepSecs, slots: switch (_span) { TrafficView.minute => 60, TrafficView.hour => 60, TrafficView.day => 96 })),
+            SizedBox(height: t.space(3)),
+            // This month by kind, as a legend under the chart: one line, not a row each.
+            Wrap(spacing: t.space(4), runSpacing: t.space(2), children: [
+              for (final (name, bytes, icon) in kinds) _Kind(icon: icon, label: name, value: sizeWords(bytes), part: bytes / allKinds),
             ]),
-            if (s.monthCap > 0) ...[
-              SizedBox(height: t.space(2)),
-              GlacierProgressBar(value: math.min(s.monthTotal, s.monthCap).toDouble(), max: math.max(1, s.monthCap).toDouble(), size: GlacierProgressBarSize.sm, tone: s.capped ? GlacierProgressBarTone.warning : GlacierProgressBarTone.accent, ariaLabel: 'This month'.t),
-            ],
-            if (s.resets != null) ...[
-              SizedBox(height: t.space(2)),
-              Text('Starts again on {date}'.tf({'date': _dayWords(s.resets!)}), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
-            ],
           ]),
         ),
-        for (final (name, bytes, icon) in kinds)
-          SettingRow(icon: _icon(icon), label: name, value: Text(sizeWords(bytes)), hint: _Share(part: bytes, of: allKinds)),
-      ],
-    );
-  }
-
-  Widget _storageSection(BuildContext context, RelayStats s) {
-    final t = context.tokens;
-    final given = s.given == 0 ? (widget.host.limits?.disk ?? 0) : s.given;
-    final byCircle = [for (final c in widget.circles) if (widget.host.circlesChosen.contains(c.room) || s.diskOf(c.rooms) > 0) (c, s.diskOf(c.rooms))]..sort((a, b) => b.$2.compareTo(a.$2));
-    return PaneSection(
-      title: 'Storage',
-      footer: s.oldestKept == null ? null : Text('Oldest kept: {date}'.tf({'date': _dayWords(s.oldestKept!)})),
-      children: [
-        SettingRowBox(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(child: Text('Used'.t, style: pageText(t, t.fontSize('md'), weight: 'medium'))),
-              Text('{used} of {given}'.tf({'used': sizeWords(s.used), 'given': sizeWords(given)}), key: const ValueKey('host-storage-used'), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
-            ]),
-            SizedBox(height: t.space(2)),
-            GlacierProgressBar(value: math.min(s.used, math.max(1, given)).toDouble(), max: math.max(1, given).toDouble(), size: GlacierProgressBarSize.sm, ariaLabel: 'Storage used'.t),
-          ]),
-        ),
-        SettingRow(icon: _icon(Lucide.history), label: 'History', value: Text(sizeWords(s.historyBytes))),
-        SettingRow(icon: _icon(Lucide.folder), label: 'Files', value: Text(sizeWords(s.filesBytes))),
-        SettingRow(icon: _icon(Lucide.mail), label: 'Held DMs', value: Text(sizeWords(s.heldBytes))),
-        for (final (c, bytes) in byCircle) SettingRow(key: ValueKey('host-storage-${_short(c.room)}'), icon: _icon(Lucide.users), label: c.name, value: Text(sizeWords(bytes)), hint: _Share(part: bytes, of: math.max(1, s.used))),
       ],
     );
   }
@@ -943,19 +1003,19 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
     final others = [for (final c in widget.circles) if (!host.circlesChosen.contains(c.room)) c];
     return PaneSection(
       title: 'Circles',
-      description: const Tr('Turn one off and its members stop using the relay; what it kept for them is deleted.'),
+      description: const Tr('Each one you turn on gets an offer in its chat; where you\'re its owner or an admin it is accepted at once. Turn one off and its members stop using the relay.'),
       children: [
-        if (chosen.isEmpty) SettingRow(icon: _icon(Lucide.users), label: 'Not offered to any circle yet'),
+        if (chosen.isEmpty) SettingRow(icon: _icon(Lucide.users), label: 'Not offered to any circle yet', hint: const Tr('Offer it to one below.')),
         for (final c in chosen)
           SettingRow(
             key: ValueKey('host-dash-circle-${_short(c.room)}'),
-            icon: _icon(Lucide.users),
+            icon: _icon(_circleIcon(_stateOf(c.room))),
             label: c.name,
-            labelAfter: Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: _StatePill(state: host.circleState(c.room))),
+            labelAfter: Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: _StatePill(state: _stateOf(c.room))),
             hint: Text('{traffic} this month · {disk} kept'.tf({'traffic': sizeWords(s.trafficOf(c.rooms)), 'disk': sizeWords(s.diskOf(c.rooms))})),
             control: GlacierSwitch(checked: true, ariaLabel: c.name, onCheckedChange: (_) => host.chooseCircle(c.room, false, name: c.name)),
           ),
-        if (others.isNotEmpty) SettingRow(key: const ValueKey('host-offer-more'), icon: _icon(Lucide.plus), label: 'Offer it to another circle', onPress: () => _offerMore(context, others)),
+        if (others.isNotEmpty) SettingRow(key: const ValueKey('host-offer-more'), icon: _icon(Lucide.plus), label: 'Offer it to another circle', hint: Text('{n} more you\'re in'.tf({'n': others.length})), onPress: () => _offerMore(context, others)),
         if (host.limits case final kept?) directWhenDownRow(kept.directWhenDown, (v) => host.setLimits(kept.copyWith(directWhenDown: v))),
       ],
     );
@@ -965,15 +1025,6 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
         context,
         title: 'Offer your relay to'.t,
         choices: [for (final c in others) Choice(c.name, Lucide.users, () => widget.host.chooseCircle(c.room, true, name: c.name), hint: _circleLine(c))],
-      );
-
-  Widget _hopsSection(BuildContext context, RelayStats s) => PaneSection(
-        title: 'Hops',
-        description: const Tr('Members\' connections it passes on for other relays, so no one sees another\'s address. Counts only: never who or where to.'),
-        children: [
-          SettingRow(key: const ValueKey('host-hops-now'), icon: _icon(Lucide.route), label: 'Carrying now', value: Text('${s.hopsNow}')),
-          SettingRow(key: const ValueKey('host-hops-all'), icon: _icon(Lucide.history), label: 'In all', value: Text('${s.hopsAll}')),
-        ],
       );
 
   List<Widget> _limitsSections(BuildContext context) {
@@ -986,7 +1037,39 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
     }
     final draft = _draft ?? kept;
     final changed = draft != kept;
+    String cap(int v) => v == 0 ? 'No cap'.t : rateWords(v);
+    final summary = PaneSection(
+      title: 'Limits',
+      children: [
+        SettingRowBox(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Wrap(spacing: t.space(4), runSpacing: t.space(2), children: [
+                _Kind(icon: Lucide.hardDrive, label: 'Disk'.t, value: sizeWords(kept.disk)),
+                _Kind(icon: Lucide.arrowUp, label: 'Upload'.t, value: cap(kept.up)),
+                _Kind(icon: Lucide.arrowDown, label: 'Download'.t, value: cap(kept.down)),
+                _Kind(icon: Lucide.calendarDays, label: 'Month'.t, value: kept.month == 0 ? 'No cap'.t : sizeWords(kept.month)),
+                if (kept.public) _Kind(icon: Lucide.globe, label: 'Everyone'.t, value: 'Shared'.t),
+              ]),
+            ),
+            SizedBox(width: t.space(3)),
+            InkButton(
+              key: const ValueKey('host-limits-edit'),
+              label: _editLimits ? 'Done' : 'Edit',
+              icon: _editLimits ? Lucide.check : Lucide.slidersHorizontal,
+              quiet: true,
+              onPressed: () => setState(() {
+                _editLimits = !_editLimits;
+                if (!_editLimits) _draft = null;
+              }),
+            ),
+          ]),
+        ),
+      ],
+    );
+    if (!_editLimits) return [summary];
     return [
+      summary,
       HostDiskBox(limits: draft, drive: _driveOf(draft), phone: widget.host.phone, onChanged: (l) => setState(() => _draft = l)),
       HostSharesBox(limits: draft, circles: _served, used: widget.host.stats.value.diskByRoom, onChanged: (l) => setState(() => _draft = l)),
       HostTrafficBox(limits: draft, phone: widget.host.phone || PlatformInfo.isAndroid, onChanged: (l) => setState(() => _draft = l)),
@@ -1002,7 +1085,10 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
               onPressed: () async {
                 final problem = await widget.host.setLimits(draft);
                 if (!context.mounted) return;
-                setState(() => _draft = null);
+                setState(() {
+                  _draft = null;
+                  if (problem == null) _editLimits = false;
+                });
                 toast(context, problem ?? 'Its new limits are in place'.t, tone: problem == null ? GlacierToastTone.neutral : GlacierToastTone.danger);
               },
             ),
@@ -1013,13 +1099,172 @@ class _HostRelayDashboardState extends State<HostRelayDashboard> {
 
   Widget _activitySection(BuildContext context) {
     final all = widget.host.activity.take(12).toList();
+    final shown = _allActivity ? all : all.take(4).toList();
     return PaneSection(
       title: 'Activity',
       children: [
         if (all.isEmpty) SettingRow(icon: _icon(Lucide.history), label: 'Nothing yet'),
-        for (final (i, a) in all.indexed) SettingRow(key: ValueKey('host-activity-$i'), icon: _icon(_activityIcon(a.event)), label: activityWords(a), value: Text(_whenWords(a.at, _now))),
+        for (final (i, a) in shown.indexed) SettingRow(key: ValueKey('host-activity-$i'), icon: _icon(_activityIcon(a.event)), label: activityWords(a), value: Text(_whenWords(a.at, _now))),
+        if (all.length > 4)
+          SettingRow(
+            key: const ValueKey('host-activity-more'),
+            icon: _icon(_allActivity ? Lucide.chevronUp : Lucide.chevronDown),
+            label: _allActivity ? 'Show less'.t : 'Show all {n}'.tf({'n': all.length}),
+            onPress: () => setState(() => _allActivity = !_allActivity),
+          ),
       ],
     );
+  }
+
+  /// How it is reached (the local network, Direct, its pass phrase), folded away: set once, rarely looked at again.
+  List<Widget> _reachSections(BuildContext context) => [
+        PaneSection(children: [
+          SettingRow(
+            key: const ValueKey('host-reach-more'),
+            icon: _icon(Lucide.network),
+            label: 'How it\'s reached',
+            hint: const Tr('The local network, Direct and its pass phrase.'),
+            onPress: () => setState(() => _reach = !_reach),
+          ),
+        ]),
+        if (_reach) ...relayHostMoreSections(context, Net.instance, via: true),
+      ];
+}
+
+LucideIcon _circleIcon(HostCircleState s) => switch (s) {
+      HostCircleState.accepted => Lucide.circleCheck,
+      HostCircleState.waiting => Lucide.hourglass,
+      HostCircleState.declined => Lucide.circleX,
+      HostCircleState.chosen => Lucide.users,
+    };
+
+/// A count at a glance: its icon in the pane's hue, the number large, what it is under it, and a bar where it has a
+/// limit.
+class _Tile extends StatelessWidget {
+  const _Tile({super.key, required this.icon, required this.label, required this.value, this.sub, this.part, this.warn = false});
+  final LucideIcon icon;
+  final String label, value;
+  final String? sub;
+  final double? part;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final inPane = SettingsPaneScope.maybeOf(context) != null;
+    final hue = warn ? t.color('app-warn') : (inPane ? settingsHue(t) : t.color('app-ink'));
+    final big = t.fontSize('xl');
+    return Semantics(
+      label: '$label $value${sub == null ? '' : ', $sub'}',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: EdgeInsets.all(t.space(3)),
+          decoration: BoxDecoration(
+            color: t.color('app-paper-2'),
+            borderRadius: BorderRadius.circular(t.radius('lg')),
+            border: (t.raw('app-bubble-rim') ?? '').isEmpty ? null : Border.all(color: t.color('glacier-border-subtle'), width: t.len('glacier-hairline')),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: inPane ? settingsHueWash(t) : t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('md'))),
+                child: AppIcon(icon, size: 15, color: hue),
+              ),
+              SizedBox(width: t.space(2)),
+              Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2')))),
+            ]),
+            SizedBox(height: t.space(2)),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, big, weight: 'semibold', height: 1.1).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+            // Every tile keeps room for the line under its number and for a bar, so tiles side by side are one height.
+            SizedBox(height: t.lenOf('0.15rem')),
+            Text(sub ?? ' ', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+            SizedBox(height: t.space(2)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: SizedBox(
+                height: 4,
+                child: part == null
+                    ? null
+                    : Stack(children: [
+                        Container(color: t.color('app-paper-3')),
+                        FractionallySizedBox(widthFactor: part!.clamp(0.0, 1.0), child: Container(color: hue)),
+                      ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A health check as a chip: its icon, a word, and a dot (well, waiting, or not); the longer words as its tooltip.
+class _Health extends StatelessWidget {
+  const _Health({super.key, required this.icon, required this.label, required this.hint, required this.ok, this.warn = false});
+  final LucideIcon icon;
+  final String label, hint;
+  final bool ok, warn;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      label: '$label: $hint',
+      child: ExcludeSemantics(
+        child: HoverTip(
+          message: hint,
+          below: true,
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(2)),
+            decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(999)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              AppIcon(icon, size: 14, color: t.color('app-ink-2')),
+              SizedBox(width: t.space(2)),
+              Text(label, style: pageText(t, t.fontSize('sm'), weight: 'medium')),
+              SizedBox(width: t.space(2)),
+              _Dot(ok: ok, warn: warn),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One kind in a legend: its icon, its name, its size, and where it has one, a short bar of its part.
+class _Kind extends StatelessWidget {
+  const _Kind({required this.icon, required this.label, required this.value, this.part});
+  final LucideIcon icon;
+  final String label, value;
+  final double? part;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      AppIcon(icon, size: 15, color: t.color('app-ink-2')),
+      SizedBox(width: t.space(1)),
+      Text(label, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
+      SizedBox(width: t.space(2)),
+      Text(value, style: pageText(t, t.fontSize('sm'), weight: 'semibold').copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+      if (part != null) ...[
+        SizedBox(width: t.space(2)),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: SizedBox(
+            width: 28,
+            height: 4,
+            child: Stack(children: [
+              Container(color: t.color('app-paper-3')),
+              FractionallySizedBox(widthFactor: part!.clamp(0.0, 1.0), child: Container(color: t.color('app-ink-2'))),
+            ]),
+          ),
+        ),
+      ],
+    ]);
   }
 }
 
@@ -1069,48 +1314,20 @@ String _whenWords(DateTime at, DateTime now) {
   return _dayWords(at);
 }
 
-/// A rate with its arrow: up in ink, down quieter.
-class _Rate extends StatelessWidget {
-  const _Rate({required this.icon, required this.words, required this.label, this.quiet = false});
-  final LucideIcon icon;
-  final String words, label;
-  final bool quiet;
+/// A line's key under a chart: a short stroke in its colour, and its name.
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
+  final Color color;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final ink = quiet ? t.color('app-ink-3') : t.color('app-ink');
-    return Semantics(
-      label: '$label $words',
-      child: ExcludeSemantics(
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          AppIcon(icon, size: 14, color: ink),
-          SizedBox(width: t.space(1)),
-          Text(words, style: pageText(t, t.fontSize('md'), weight: 'semibold', color: quiet ? t.color('app-ink-2') : t.color('app-ink')).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-        ]),
-      ),
-    );
-  }
-}
-
-/// A thin bar under a row: its part of the whole.
-class _Share extends StatelessWidget {
-  const _Share({required this.part, required this.of});
-  final int part, of;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final f = (part / of).clamp(0.0, 1.0);
-    return Padding(
-      padding: EdgeInsets.only(top: t.space(1)),
-      child: LayoutBuilder(builder: (context, box) {
-        return Stack(alignment: AlignmentDirectional.centerStart, children: [
-          Container(height: 4, decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(2))),
-          Container(width: box.maxWidth * f, height: 4, decoration: BoxDecoration(color: t.color('app-ink-2'), borderRadius: BorderRadius.circular(2))),
-        ]);
-      }),
-    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 14, height: 2.5, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+      SizedBox(width: t.space(1)),
+      Text(label, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
+    ]);
   }
 }
 

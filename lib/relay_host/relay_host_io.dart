@@ -180,6 +180,19 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
   bool get handedAway => _handedAway;
   bool _handedAway = false;
 
+  @override
+  bool get otherSideRuns => _handedAway && _otherRuns;
+  bool _otherRuns = false;
+
+  /// Whether Uplink Relay holds the lock now, noted at each look while it has the relay.
+  Future<void> _lookAtRunner(RelayHandover seat) async {
+    final runs = await seat.runner() == seat.side.other;
+    if (runs != _otherRuns) {
+      _otherRuns = runs;
+      notifyListeners();
+    }
+  }
+
   /// How long the side the person moved it to waits for the other to let it go: the other's next look
   /// ([lookEvery]) and its stop.
   static const handoverWait = Duration(seconds: 15);
@@ -458,6 +471,7 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
       if (home != seat.side) {
         _handedAway = true;
         _lookAgain();
+        await _lookAtRunner(seat);
         if (_hub != null) {
           // Handed over before it stops, read only once the lock is let go: the other side waits for the lock.
           await seat.give(_movedChoices(), _pass);

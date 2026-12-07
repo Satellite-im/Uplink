@@ -1,7 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:ghost_messaging/circles/circles.dart';
+import 'package:ghost_messaging/circles/relay_offers.dart';
+import 'package:ghost_messaging/relay_host/hosting.dart';
+import 'package:ghost_messaging/relay_host/limits.dart' show HostLimits;
+import 'package:ghost_messaging/relay_host/relay_stats.dart' show HostCircleState;
 import 'package:ghost_messaging/net/carrier.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
@@ -41,6 +46,25 @@ String _addr(String relay) => 'ghost-relay://$relay?via=wss%3A%2F%2Fbox.test%2Fh
 String _relayName(int n) => n.toRadixString(16).padLeft(32, 'a');
 
 const _gb = 1000 * 1000 * 1000, _mb = 1000 * 1000;
+
+/// A relay hosted from Settings › Host Relay, as [RelayOffers] reads it: its name, the official relay it stays
+/// linked to, its limits and the circles chosen.
+class _Hosted extends ChangeNotifier implements RelayHosting {
+  _Hosted(this.relayId, {this.chosen = const {}});
+  @override
+  final String? relayId;
+  @override
+  String get via => 'wss://box.test/hub';
+  @override
+  HostLimits? limits = const HostLimits(disk: 30 * _gb, up: 4 * _mb, down: 0);
+  Set<String> chosen;
+  @override
+  Set<String> get circlesChosen => chosen;
+  @override
+  String? get directUrl => null;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 const _limits = CircleRelayLimits(disk: 20 * _gb, up: 5 * _mb, down: 2 * _mb);
 
 void main() {
@@ -301,5 +325,44 @@ void main() {
     await _until(() => sam.circles.relaysOf(c).isNotEmpty, 'the grant never reached Sam');
     expect(sam.circles.relaysOf(c).single.direct, node);
     expect(CircleGrant.check(sam.circles.relaysOf(c).single.grant)?.direct, node);
+  });
+
+  test('Settings › Host Relay\'s circles put into the circles: offered, accepted by an admin, and withdrawn when turned off', () async {
+    final (c, ana, _, hal, _) = await bookClub();
+    final relay = _relayName(10);
+    final host = _Hosted(relay);
+    final offers = RelayOffers(hal.circles);
+    expect(await offers.sync(host), 0, reason: 'nothing chosen, nothing said');
+    expect(offers.stateOf(host, roomHashOf(c)), HostCircleState.chosen);
+
+    host.chosen = {roomHashOf(c)};
+    expect(await offers.sync(host), 1);
+    expect(offers.stateOf(host, roomHashOf(c)), HostCircleState.waiting, reason: 'Hal is a member: Ana or Ben answers');
+    expect(await offers.sync(host), 0, reason: 'offered once, not again while nothing changed');
+    await _until(() => ana.relays.waiting(c).isNotEmpty, 'the offer never reached Ana');
+    final o = ana.relays.waiting(c).single;
+    expect([o.relay, o.addr, o.disk, o.up, o.down, o.by], [relay, _addr(relay), 30 * _gb, 4 * _mb, 0, hal.id], reason: 'its whole disk, the only circle');
+
+    expect(await ana.relays.accept(c, relay), isTrue);
+    await _until(() => offers.stateOf(host, roomHashOf(c)) == HostCircleState.accepted, 'Hal never heard it accepted');
+    host.limits = const HostLimits(disk: 10 * _gb);
+    expect(await offers.sync(host), 0, reason: 'accepted: the grant keeps the terms it was given');
+
+    host.chosen = {};
+    expect(await offers.sync(host), 1);
+    await _until(() => ana.circles.relaysOf(c).isEmpty, 'the withdrawal never reached Ana');
+    expect(offers.stateOf(host, roomHashOf(c)), HostCircleState.chosen);
+  });
+
+  test('the owner\'s own relay is accepted as it is offered; a relay with no name yet offers nothing', () async {
+    final (c, ana, _, _, sam) = await bookClub();
+    final offers = RelayOffers(ana.circles);
+    expect(await offers.sync(_Hosted(null, chosen: {roomHashOf(c)})), 0, reason: 'never started: no name to offer');
+    final relay = _relayName(11);
+    final host = _Hosted(relay, chosen: {roomHashOf(c)});
+    expect(await offers.sync(host), 2, reason: 'the offer, and Ana\'s own grant');
+    expect(offers.stateOf(host, roomHashOf(c)), HostCircleState.accepted);
+    await _until(() => sam.circles.relaysOf(c).length == 1, 'the grant never reached Sam');
+    expect(sam.circles.relaysOf(c).single.host, ana.id);
   });
 }

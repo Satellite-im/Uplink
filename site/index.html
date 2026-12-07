@@ -396,14 +396,16 @@
   /* Nine sections in the header (Relays added 2026-12-06): each on one line, closer together where the bar is narrow. */
   .u-nav a { white-space: nowrap; }
   @media (max-width: 1180px) { .u-nav { gap: 1rem; font-size: .88rem; } }
-  @media (max-width: 920px) { .u-nav { display: none; } .u-bar .u-push { margin-left: auto; } }
+  @media (max-width: 960px) { .u-nav { display: none; } .u-bar .u-push { margin-left: auto; } }
   :root[data-theme="light"] .u-icon-btn .sun { display: block; }
   :root[data-theme="light"] .u-icon-btn .moon { display: none; }
   /* Uplink Relay beside Get Uplink (Matt, 2026-12-06: "offer the download for the relay on the main header"); on a phone
      the bar keeps Get Uplink alone, and the relay is in the Relays section's sticker. */
   .u-bar .u-bar-relay { margin-right: .5rem; }
   .u-bar .u-btn--sm { white-space: nowrap; }
-  @media (max-width: 1080px) and (min-width: 921px) { .u-bar .u-bar-relay { display: none; } }
+  /* Between 961 and 1080 px the nine sections close up so Get the relay still fits (Matt, 2026-12-06: "I dont see the
+     new relay binary available for download on the website"; it was hidden there). */
+  @media (max-width: 1080px) and (min-width: 961px) { .u-nav { gap: .5rem; font-size: .78rem; } .u-bar .u-btn--sm { padding-left: .8rem; padding-right: .8rem; font-size: .85rem; } }
   @media (max-width: 560px) { .u-bar .u-bar-relay { display: none; } }
   @media (max-width: 400px) { .u-bar .u-btn--sm { padding: .45rem .75rem; font-size: .88rem; } .u-brand img { height: 2.3rem; } }
 </style>
@@ -427,6 +429,8 @@
           <span data-feed="linux" hidden><a class="getit-item" role="menuitem" href="/uplink-linux-x64.tar.gz" data-feed="linux-tar"><svg class="u-i"><use href="#i-monitor"/></svg><span>Linux · any, as .tar.gz<small>Unpack it and run ghost-messaging</small></span></a></span>
           <a class="getit-item" role="menuitem" href="/app/" target="_blank" rel="noopener" data-os="web"><svg class="u-i"><use href="#i-globe"/></svg><span>Open in browser<small>No download, nothing to install</small></span></a>
           <a class="getit-item" role="menuitem" href="/uplink-keys.zip" download><svg class="u-i"><use href="#i-puzzle"/></svg><span>Chrome extension<small>Link your chat networks once</small></span></a>
+          <a class="getit-item" role="menuitem" href="/uplink-relay-mac.dmg"><svg class="u-i"><use href="#i-cloud"/></svg><span>Uplink Relay for Mac<small>Host a relay for your circles, in the menu bar</small></span></a>
+          <a class="getit-item" role="menuitem" href="/docs/host-relay/#download"><svg class="u-i"><use href="#i-monitor"/></svg><span>Uplink Relay for a server<small>Linux or a Mac with no screen</small></span></a>
         </div>
       </div>
       <p class="note"><span><svg class="u-i"><use href="#i-lock"/></svg>End-to-end encrypted</span><span><svg class="u-i"><use href="#i-user"/></svg>No account needed</span><span><svg class="u-i"><use href="#i-code"/></svg>Open source</span></p>
@@ -1614,6 +1618,8 @@
       <span data-feed="linux" hidden><a class="getit-item" role="menuitem" href="/uplink-linux-x64.tar.gz" data-feed="linux-tar"><svg class="u-i"><use href="#i-monitor"/></svg><span>Linux · any, as .tar.gz<small>Unpack it and run ghost-messaging</small></span></a></span>
       <a class="getit-item" role="menuitem" href="/app/" target="_blank" rel="noopener" data-os="web"><svg class="u-i"><use href="#i-globe"/></svg><span>Open in browser<small>No download, nothing to install</small></span></a>
       <a class="getit-item" role="menuitem" href="/uplink-keys.zip" download><svg class="u-i"><use href="#i-puzzle"/></svg><span>Chrome extension<small>Link your chat networks once</small></span></a>
+      <a class="getit-item" role="menuitem" href="/uplink-relay-mac.dmg"><svg class="u-i"><use href="#i-cloud"/></svg><span>Uplink Relay for Mac<small>Host a relay for your circles, in the menu bar</small></span></a>
+      <a class="getit-item" role="menuitem" href="/docs/host-relay/#download"><svg class="u-i"><use href="#i-monitor"/></svg><span>Uplink Relay for a server<small>Linux or a Mac with no screen</small></span></a>
     </div>
   </div>
   <div class="install">

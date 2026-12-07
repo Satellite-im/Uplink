@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.29', '2026-12-06', [
+    'Relay offered to your circles: each circle you turn on in Settings › Host Relay gets an offer in its chat, accepted at once where you\'re its owner or an admin, and its members start using your relay. Turn one off and the offer is withdrawn.',
+    'Relay dashboard: Host Relay fits on one screen, with its state at a glance, the numbers in a grid, each circle\'s offer marked, and the limits behind Edit.',
+    'Relay left waiting: when the relay is set to run in Uplink Relay and Uplink Relay isn\'t open, Host Relay says so and runs it in Uplink with one press.',
+  ]),
   ReleaseNotes('0.13.28', '2026-12-06', [
     'Host a relay for your circles: Settings › Host Relay gives the circles you choose some of your drive and your connection. It keeps a month of their chats, carries their messages and files, and no member sees another\'s address.',
     'Uplink Relay: on a Mac, the relay keeps running in the menu bar with Uplink closed. Download it from Settings › Host Relay or satellite.im.',
