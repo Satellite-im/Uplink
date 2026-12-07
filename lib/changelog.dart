@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.33', '2026-12-07', [
+    'Big drives for circles\' files: a relay keeps at most 100 GB for history and 50 GB for held DMs, and gives the rest of its drive to its circles\' files.',
+  ]),
   ReleaseNotes('0.13.32', '2026-12-07', [
     'Your relay\'s grants kept up to date: the relays you host or manage get their circles\' grants as Uplink starts and whenever they change, with Host Relay closed.',
     'Every drive on a relay on another device: setting up a home server offers each drive plugged into it, its whole size, not 100 GB at most.',

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show min;
 
 import 'sha256.dart';
 
@@ -72,10 +73,16 @@ class HostLimits {
   /// [j]'s weights: each a whole number, 0 or more, keyed by a string; anything else left out.
   static Map<String, int> sharesOf(Object? j) => j is Map ? {for (final e in j.entries) if (e.key is String && e.value is num && (e.value as num).isFinite && (e.value as num) >= 0) e.key as String: (e.value as num).toInt()} : const {};
 
-  /// Its split of [disk]: history 20%, Files 70%, held DMs 10%.
-  int get historyBytes => disk * 20 ~/ 100;
-  int get filesBytes => disk * 70 ~/ 100;
-  int get heldBytes => disk - historyBytes - filesBytes;
+  /// Its split of [disk]: history 20% and held DMs 10%, at most [historyMost] and [heldMost], and Files the rest, so a
+  /// big drive goes to its circles' files (Matt, 2026-12-07: "I want you to carry over any work that's needed to get the
+  /// full 8tb drive available on the Uplink Alpha Testers"; 8 TB kept 2.4 TB back for chats a month of which is a
+  /// few GB).
+  int get historyBytes => min(disk * 20 ~/ 100, historyMost);
+  int get heldBytes => min(disk * 10 ~/ 100, heldMost);
+  int get filesBytes => disk - historyBytes - heldBytes;
+
+  /// The most kept for history and for held DMs, however big the disk.
+  static const historyMost = 100000000000, heldMost = 50000000000;
 
   Map<String, Object?> toJson() => {'v': version, 'disk': disk, 'up': up, 'down': down, 'month': month, 'resetDay': resetDay, 'wifiOnly': wifiOnly, 'drive': drive, 'directWhenDown': directWhenDown, 'public': public, 'shares': {for (final k in shares.keys.toList()..sort()) k: shares[k]}};
 

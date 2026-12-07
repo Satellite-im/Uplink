@@ -894,7 +894,11 @@ class Files {
   int _extraOf(_Space s) {
     final relays = _relaysOf(s);
     if (relays.isEmpty) return 0;
-    final offered = relays.fold<int>(0, (n, o) => n + (_rooms['${o.relay} ${s.circle}']?.room.share ?? o.disk)) ~/ min(copies, relays.length);
+    // Over the copies each chunk is placed in, but never less than the biggest relay's share: a second copy goes only
+    // where there is room for it, so one big relay holds everything by itself (Matt, 2026-12-07: "the full 8tb drive
+    // available on the Uplink Alpha Testers", beside a small relay of 30 GB that halved it).
+    final shares = [for (final o in relays) _rooms['${o.relay} ${s.circle}']?.room.share ?? o.disk];
+    final offered = max(shares.fold<int>(0, (n, x) => n + x) ~/ min(copies, relays.length), shares.reduce(max));
     final others = (_placedIn[s.circle] ?? 0) - _placedOf(s);
     return max(0, offered - others);
   }

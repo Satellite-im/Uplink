@@ -70,6 +70,8 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.33: a big drive given to circles' files.
+  (['big drives for circles'], Lucide.hardDrive),
   // 0.13.32: grants kept up to date in the background, a remote relay's drives.
   (['grants kept up to date'], Lucide.refreshCw),
   (['every drive on a relay'], Lucide.hardDrive),

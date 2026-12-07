@@ -92,6 +92,9 @@ void main() {
       expect(HostLimits.decode(jsonEncode({...j}..remove('directWhenDown')))!.directWhenDown, isFalse, reason: 'off unless chosen');
       expect([l.historyBytes, l.filesBytes, l.heldBytes], [10 * _gb, 35 * _gb, 5 * _gb]);
       expect(l.historyBytes + l.filesBytes + l.heldBytes, l.disk);
+      // A big drive goes to files: history and held DMs stop at 100 GB and 50 GB (Matt, 2026-12-07: "the full 8tb").
+      const big = HostLimits(disk: 8000 * _gb, up: 0, down: 0);
+      expect([big.historyBytes, big.filesBytes, big.heldBytes], [100 * _gb, 7850 * _gb, 50 * _gb]);
       for (final bad in [
         {...j, 'v': 2},
         {...j, 'disk': _gb - 1},

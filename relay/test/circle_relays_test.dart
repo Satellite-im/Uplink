@@ -158,17 +158,17 @@ void main() {
 
   File local(String id) => File('${dir.path}/files/$space/blobs/$id');
 
-  test('a space\'s limit grows by what its circle\'s relays offer, over the two copies, and only for its owner\'s circle', () async {
+  test('a space\'s limit grows by what its circle\'s relays offer, over the two copies but never below the biggest one\'s, and only for its owner\'s circle', () async {
     mem.relay('ana', dir, room: circle, owner: owner.id, disk: 10 * mb);
     mem.relay('ben', dir, room: circle, owner: owner.id, disk: 20 * mb);
     // Granted by someone else's circle: no part of this space's.
     mem.relay('cal', dir, room: circle, owner: maya.id, disk: 50 * mb);
     await boot();
     expect((await call('PUT', '/files/$space', as: maya, body: json({'circle': circle}))).json['quota'], 2 * mb, reason: 'not the owner: no circle taken');
-    expect((await open())['quota'], 2 * mb + 30 * mb ~/ 2, reason: 'each relay\'s whole disk is this circle\'s share');
+    expect((await open())['quota'], 2 * mb + 20 * mb, reason: 'each relay\'s whole disk is this circle\'s share; 30 MB over two copies is less than Ben\'s 20 alone');
     // Another circle's hash, without relays: back to its own.
     expect((await open(room: 'e' * 64))['quota'], 2 * mb);
-    expect((await open())['quota'], 2 * mb + 30 * mb ~/ 2);
+    expect((await open())['quota'], 2 * mb + 20 * mb);
     expect(mem.sent.where((f) => f['t'] == 'chunk-room'), isNotEmpty, reason: 'the shares learnt from chunk-room');
   });
 
