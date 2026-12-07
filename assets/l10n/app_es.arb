@@ -2634,5 +2634,7 @@
   "wf0b864b3": "Al menos {n} caracteres.",
   "wf453ad43": "Archivos copiados: {n} de {total}",
   "wf81767c4": "Esperando al servidor de retransmisión",
-  "wfcad956a": "Ese PIN no es correcto."
+  "wfcad956a": "Ese PIN no es correcto.",
+  "w045da5c9": "Actualiza Uplink para seguir",
+  "w9d576780": "Esta versión ya no funciona con los servidores de Uplink. Actualiza para seguir enviando y recibiendo mensajes."
 }

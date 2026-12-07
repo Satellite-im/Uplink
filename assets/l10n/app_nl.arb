@@ -2634,5 +2634,7 @@
   "wf0b864b3": "Minstens {n} tekens.",
   "wf453ad43": "Bestanden gekopieerd: {n} van {total}",
   "wf81767c4": "Wachten op de relayserver",
-  "wfcad956a": "Die pincode klopt niet."
+  "wfcad956a": "Die pincode klopt niet.",
+  "w045da5c9": "Werk Uplink bij om door te gaan",
+  "w9d576780": "Deze versie werkt niet meer met de relays van Uplink. Werk bij om berichten te blijven versturen en ontvangen."
 }

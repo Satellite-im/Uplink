@@ -2634,5 +2634,7 @@
   "wf0b864b3": "En az {n} karakter.",
   "wf453ad43": "Kopyalanan dosyalar: {n}/{total}",
   "wf81767c4": "Aktarma sunucusu bekleniyor",
-  "wfcad956a": "Bu PIN doğru değil."
+  "wfcad956a": "Bu PIN doğru değil.",
+  "w045da5c9": "Devam etmek için Uplink'i güncelle",
+  "w9d576780": "Bu sürüm artık Uplink'in sunucularıyla çalışmıyor. Mesaj göndermeye ve almaya devam etmek için güncelle."
 }

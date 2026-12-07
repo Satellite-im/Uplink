@@ -2634,5 +2634,7 @@
   "wf0b864b3": "Co najmniej {n} znaków.",
   "wf453ad43": "Skopiowane pliki: {n} z {total}",
   "wf81767c4": "Czekanie na serwer przekaźnikowy",
-  "wfcad956a": "Ten PIN jest nieprawidłowy."
+  "wfcad956a": "Ten PIN jest nieprawidłowy.",
+  "w045da5c9": "Zaktualizuj Uplink, aby kontynuować",
+  "w9d576780": "Ta wersja nie działa już z serwerami Uplink. Zaktualizuj, aby dalej wysyłać i odbierać wiadomości."
 }

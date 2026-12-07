@@ -86,6 +86,7 @@ import 'ui/settings_panes.dart' show appVersion;
 import 'analytics/analytics.dart';
 import 'ui/shell.dart';
 import 'ui/update_banner.dart';
+import 'ui/required_version_gate.dart';
 import 'l10n/words.dart';
 import 'store_build.dart';
 import 'net/tunnel/tunnel.dart' show Tunnel, TunnelHttpOverrides;
@@ -354,7 +355,7 @@ class GhostMessagingApp extends StatelessWidget {
               // call's picture alone (lib/ui/call_pip.dart, GMFB-64).
               // Under the status bar, the Performance plugin's row while it is on (lib/ui/performance_row.dart).
               // The text size chosen in Settings, over every page, sheet and toast (GMFB-41, lib/ui/text_scale.dart).
-              child: AppTextScale(child: InkOverrides(child: _SystemBars(child: AppLockGate(child: GlacierToastProvider(child: PerformanceUnder(navigator: _navigator, statusBar: true, child: CallMovedNote(child: RemoteCallNote(navigator: _navigator, child: CallPipFrame(child: child!))))))))),
+              child: AppTextScale(child: InkOverrides(child: _SystemBars(child: RequiredVersionGate(child: AppLockGate(child: GlacierToastProvider(child: PerformanceUnder(navigator: _navigator, statusBar: true, child: CallMovedNote(child: RemoteCallNote(navigator: _navigator, child: CallPipFrame(child: child!)))))))))),
             ),
           )),
           home: home ?? const _Home(),

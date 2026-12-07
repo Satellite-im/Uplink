@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.37** (2026-12-07). Matt: "Release 0.13.37", after the forced update was built ("Is there a way to
+  force update all users"; "Yes, build it"). Carries the least version let on (c286a773): each update feed may say
+  `minVersion` (tool/require-version.mjs), and a copy older than it covers itself and updates; computers look every
+  hour. Unit- and widget-tested; the Android half never built or run before this release. No feed asks for a minimum
+  yet: `node tool/require-version.mjs 0.13.37` once this is live everywhere.
 - **Uplink 0.13.36** (2026-12-07). Matt: "Release it", of the notifications that say who wrote and what. Carries
   them (92be6a48: a closed Android phone starting the app with no screen to take what the relay held and say it by
   name, a friend's notification with every unread line, a reply sent from a closed app, and the Mac's own

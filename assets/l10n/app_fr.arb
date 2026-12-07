@@ -2634,5 +2634,7 @@
   "wf0b864b3": "Au moins {n} caractères.",
   "wf453ad43": "Fichiers copiés : {n} sur {total}",
   "wf81767c4": "En attente du serveur relais",
-  "wfcad956a": "Ce code PIN est incorrect."
+  "wfcad956a": "Ce code PIN est incorrect.",
+  "w045da5c9": "Mettez à jour Uplink pour continuer",
+  "w9d576780": "Cette version ne fonctionne plus avec les relais d'Uplink. Mettez à jour pour continuer à envoyer et recevoir des messages."
 }

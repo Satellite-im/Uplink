@@ -48,6 +48,7 @@ import '../voice/space_groups.dart';
 import 'store.dart';
 import 'ui/shell.dart';
 import '../ui/update_banner.dart';
+import '../ui/required_version_gate.dart';
 import 'ui/wizard.dart';
 import '../inbox/curl_sync.dart';
 import '../inbox/inbox.dart';
@@ -461,8 +462,10 @@ class _DesktopAppState extends State<DesktopApp> {
               // Over all of it, the title strip and toasts too, the lock screen while the app is locked
               // (lib/ui/app_lock_ui.dart, GMFB-46), with a strip of its own to move the window by.
               // The text size chosen in Settings, over every page, sheet and toast (GMFB-41, lib/ui/text_scale.dart).
+              // Over all of that, while this copy is older than the least version let on, the cover that asks for the
+              // update (lib/ui/required_version_gate.dart).
               child: AppTextScale(child: InkOverrides(
-                child: AppLockGate(
+                child: RequiredVersionGate(desk: updates, dragStrip: true, child: AppLockGate(
                   dragStrip: true,
                   child: GlacierToastProvider(
                     // Under the title bar (the app's own strip on a Mac, the system's elsewhere), the Performance
@@ -478,7 +481,7 @@ class _DesktopAppState extends State<DesktopApp> {
                     ),
                   ),
                 ),
-              )),
+              ))),
             )),
             home: const DeskHome(),
           ),

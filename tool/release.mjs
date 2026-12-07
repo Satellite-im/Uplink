@@ -257,6 +257,8 @@ const info = {
   bytes: bytes.length,
   url: APK,
   build: new Date().toISOString().replace(/\D/g, '').slice(0, 14),
+  // The least version let on (tool/require-version.mjs) is kept from the live description to this one.
+  ...(live?.minVersion ? { minVersion: live.minVersion } : {}),
 };
 writeFileSync(join(out, 'apk.json'), `${JSON.stringify(info, null, 2)}\n`);
 say(`ok Uplink ${info.version} (code ${info.versionCode}), ${(info.bytes / 1e6).toFixed(1)} MB, in build/release`);

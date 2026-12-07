@@ -47,12 +47,17 @@ object Updater {
     private const val LATEST_CODE = "latest_code"
     /** The release a check found last, as JSON (version, code, sha256, bytes, url), until it is installed. */
     private const val FOUND = "found"
+    /**
+     * The oldest version still let on, as apk.json's `minVersion` said it at the last look where apk.json's own release
+     * meets it (lib/net/required_version.dart); none kept otherwise. Kept so the app covers itself from its first frame.
+     */
+    private const val REQUIRED = "required"
     private const val BACKGROUND_EVERY_MS = 12 * 60 * 60 * 1000L
     private const val PAGE_EVERY_MS = 5 * 60 * 1000L
     private const val FOCUS_FLOOR_MS = 60 * 1000L
 
     /** What apk.json says of the newest release: its version and code, the APK's hash and size, and where it is. */
-    data class Release(val version: String, val code: Long, val sha256: String, val bytes: Long, val url: String)
+    data class Release(val version: String, val code: Long, val sha256: String, val bytes: Long, val url: String, val minVersion: String? = null)
 
     /** Where an update stands, as the settings app shows it. */
     data class State(
@@ -75,6 +80,7 @@ object Updater {
             "canInstall" to context.packageManager.canRequestPackageInstalls(),
             // The release's file is here at its full size: installing it needs no connection.
             "downloaded" to (available != null && whole(context, available)),
+            "required" to context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(REQUIRED, null),
         )
     }
 
@@ -122,6 +128,7 @@ object Updater {
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(CHECKED_AT, System.currentTimeMillis()).apply()
                 val release = fetchRelease(app)
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(LATEST_CODE, release.code.toLong()).apply()
+                keepRequired(app, release)
                 if (release.code <= currentCode(app)) {
                     forget(app)
                     set(State(phase = "upToDate"))
@@ -260,6 +267,23 @@ object Updater {
         set(state.copy(phase = "failed", progress = null, error = error))
     }
 
+    private val VERSION_FORM = Regex("^\\d+\\.\\d+\\.\\d+$")
+
+    /** [a] older than [b], part by part as numbers; both are [VERSION_FORM]s. */
+    private fun older(a: String, b: String): Boolean {
+        val x = a.split('.').map { it.toLong() }
+        val y = b.split('.').map { it.toLong() }
+        for (i in 0 until 3) if (x[i] != y[i]) return x[i] < y[i]
+        return false
+    }
+
+    /** The least version let on, kept where [release] itself meets it, so a phone is never asked for what isn't out. */
+    private fun keepRequired(context: Context, release: Release) {
+        val min = release.minVersion
+        val keep = min != null && VERSION_FORM.matches(release.version) && !older(release.version, min)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply { if (keep) putString(REQUIRED, min) else remove(REQUIRED) }.apply()
+    }
+
     /** The update server has no release to offer (it answered 404), which is not the same as it being unreachable. */
     private class NotServing(message: String) : IllegalStateException(message)
 
@@ -299,7 +323,8 @@ object Updater {
             if (!url.startsWith("https://") && !Regex("^[A-Za-z0-9._-]+$").matches(url)) throw IllegalStateException("apk.json names a bad file.")
             val sha = json.getString("sha256").lowercase()
             if (!Regex("^[0-9a-f]{64}$").matches(sha)) throw IllegalStateException("apk.json has a bad hash.")
-            return Release(json.getString("version"), json.getLong("versionCode"), sha, json.getLong("bytes"), url)
+            val min = json.optString("minVersion", "").takeIf { VERSION_FORM.matches(it) }
+            return Release(json.getString("version"), json.getLong("versionCode"), sha, json.getLong("bytes"), url, min)
         } finally {
             conn.disconnect()
         }

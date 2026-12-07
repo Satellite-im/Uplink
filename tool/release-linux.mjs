@@ -122,7 +122,9 @@ const deb = described(debFound, DEB);
 const tar = described(tarFound, TAR);
 deb.sig = signer.sign(LINUX_DEB, { version: versionName, versionCode: Number(versionCode), ...deb });
 tar.sig = signer.sign(LINUX_TAR, { version: versionName, versionCode: Number(versionCode), ...tar });
-const info = { version: versionName, versionCode: Number(versionCode), ...deb, tar, build: new Date().toISOString(), run: Number(run) };
+// The least version let on (tool/require-version.mjs) is kept from the live description to this one.
+const minVersion = (await liveRelease())?.minVersion;
+const info = { version: versionName, versionCode: Number(versionCode), ...deb, tar, build: new Date().toISOString(), run: Number(run), ...(minVersion ? { minVersion } : {}) };
 writeFileSync(join(OUT, FEED), JSON.stringify(info, null, 2) + '\n');
 say(`ok ${DEB}: ${(deb.bytes / 1e6).toFixed(1)} MB; ${TAR}: ${(tar.bytes / 1e6).toFixed(1)} MB`);
 

@@ -2634,5 +2634,7 @@
   "wf0b864b3": "Ít nhất {n} ký tự.",
   "wf453ad43": "Đã sao chép tệp: {n}/{total}",
   "wf81767c4": "Đang chờ máy chủ chuyển tiếp",
-  "wfcad956a": "Mã PIN không đúng."
+  "wfcad956a": "Mã PIN không đúng.",
+  "w045da5c9": "Cập nhật Uplink để tiếp tục",
+  "w9d576780": "Phiên bản này không còn hoạt động với các máy chủ của Uplink. Hãy cập nhật để tiếp tục gửi và nhận tin nhắn."
 }

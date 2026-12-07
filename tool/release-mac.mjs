@@ -402,6 +402,8 @@ const info = {
   url: ZIP,
   build: new Date().toISOString().replace(/\D/g, '').slice(0, 14),
   minimumSystemVersion: String(plist.LSMinimumSystemVersion ?? ''),
+  // The least version let on (tool/require-version.mjs) is kept from the live description to this one.
+  ...(live?.minVersion ? { minVersion: live.minVersion } : {}),
   ...(dmg ? { dmg } : {}),
 };
 writeFileSync(join(OUT, FEED), `${JSON.stringify(info, null, 2)}\n`);

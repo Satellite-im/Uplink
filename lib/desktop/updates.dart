@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:pointycastle/digests/sha256.dart';
 
 import '../net/crypto.dart';
+import '../net/required_version.dart';
 import '../net/tunnel/tunnel.dart' show directClient;
 import 'linux_voice.dart' show findProgram;
 import 'update_keys.dart';
@@ -29,7 +30,8 @@ import '../site.dart';
 ///   and so does quitting the app, so the next launch is the new version either way.
 /// - **Straight to the box**, never through Tor or a hop ([directClient]): Matt chose speed for updates (2026-12-06), the
 ///   files being believed only for what they are, never for where they came from.
-/// - **Looked for** as the app opens and every six hours after, and from Settings when asked.
+/// - **Looked for** as the app opens and every hour after (every six until 2026-12-07, when a least version let on
+///   came: lib/net/required_version.dart), and from Settings when asked.
 ///
 /// Windows and Linux have no Developer ID to ask of what came down, so there the description itself must be signed with
 /// one of [updateKeys], over the file's SHA-256 and size ([UpdateSignature]); one that isn't is never brought down, and
@@ -60,8 +62,12 @@ const linuxFeed = '$backendUrl/linux.json';
 
 /// A release, as its description gives it.
 class MacRelease {
-  const MacRelease({required this.version, required this.build, required this.sha256, required this.bytes, required this.url, this.signature});
+  const MacRelease({required this.version, required this.build, required this.sha256, required this.bytes, required this.url, this.signature, this.minVersion});
   final String version;
+
+  /// The oldest version still let on (lib/net/required_version.dart), where the description names one: unsigned, as
+  /// it only ever asks for the release this same description offers.
+  final String? minVersion;
 
   /// The app's `CFBundleVersion`: what newer is asked of.
   final int build;
@@ -107,7 +113,8 @@ class MacRelease {
     // The zip is beside its description: the same server, spoken to the same way.
     if (at.scheme != feed.scheme || at.host != feed.host || at.port != feed.port) return null;
     final signature = sig is String && RegExp(r'^[0-9a-fA-F]{128}$').hasMatch(sig) ? sig.toLowerCase() : null;
-    return MacRelease(version: version, build: build, sha256: sha256.toLowerCase(), bytes: bytes, url: at, signature: signature);
+    final min = said['minVersion'];
+    return MacRelease(version: version, build: build, sha256: sha256.toLowerCase(), bytes: bytes, url: at, signature: signature, minVersion: min is String && RegExp(r'^\d+\.\d+\.\d+$').hasMatch(min) ? min : null);
   }
 }
 
@@ -228,8 +235,9 @@ enum MacUpdatePhase {
 
 /// Looks for a newer Mac app, brings it down and has it put in place (the header).
 class MacUpdates extends ChangeNotifier {
-  MacUpdates({Uri? feed, UpdateHost? host, HttpClient Function()? client, this.every = const Duration(hours: 6), this.restartWhenReady = false, this.part, this.keys = updateKeys})
+  MacUpdates({Uri? feed, UpdateHost? host, HttpClient Function()? client, this.every = const Duration(hours: 1), this.restartWhenReady = false, this.part, this.keys = updateKeys, RequiredVersion? floor})
       : feed = feed ?? Uri.parse(macFeed),
+        floor = floor ?? RequiredVersion.instance,
         _host = host ?? const ChannelUpdateHost(),
         _client = client ?? directClient;
 
@@ -241,6 +249,7 @@ class MacUpdates extends ChangeNotifier {
         restartWhenReady = false,
         part = null,
         keys = updateKeys,
+        floor = RequiredVersion(),
         _host = host ?? const ChannelUpdateHost(),
         _client = directClient {
     _installed = installed;
@@ -307,6 +316,9 @@ class MacUpdates extends ChangeNotifier {
 
   /// Restart into an update as soon as it is in place, with nobody asked (`GHOST_DESK_UPDATE_RESTART=now`).
   final bool restartWhenReady;
+
+  /// Told the feed's least version at every look (lib/net/required_version.dart).
+  final RequiredVersion floor;
   final UpdateHost _host;
   final HttpClient Function() _client;
   Timer? _timer;
@@ -372,12 +384,27 @@ class MacUpdates extends ChangeNotifier {
     final here = _installed;
     if (here == null || _busy || _standing) return;
     // One in place is not looked past, and one this copy cannot take is not fetched again each time.
-    if (_phase == MacUpdatePhase.ready || _phase == MacUpdatePhase.restarting || _phase == MacUpdatePhase.manual) return;
+    if (_phase == MacUpdatePhase.restarting) return;
+    if (_phase == MacUpdatePhase.ready || _phase == MacUpdatePhase.manual) {
+      // Still read for the least version let on: one asked for after the update came down restarts into it.
+      _busy = true;
+      try {
+        final found = await _read();
+        floor.heard(found?.minVersion, offers: found?.version);
+        if (_phase == MacUpdatePhase.ready && floor.behind && !asksPassword) unawaited(restart());
+      } catch (_) {
+        // Offline, or the site not there: asked again at the next look.
+      } finally {
+        _busy = false;
+      }
+      return;
+    }
     _busy = true;
     _set(MacUpdatePhase.checking);
     try {
       final found = await _read();
       _checked = DateTime.now();
+      floor.heard(found?.minVersion, offers: found?.version);
       if (found == null || found.build <= here.build) {
         _release = null;
         _set(MacUpdatePhase.idle);
@@ -397,7 +424,9 @@ class MacUpdates extends ChangeNotifier {
       if (answer == 'ready') {
         _set(MacUpdatePhase.ready);
         // Never where that asks for a password, which only a press may bring up.
-        if (restartWhenReady && !asksPassword) unawaited(restart());
+        // Nor while a call or anything else is under way unless this copy is too old to go on (RequiredVersion), when
+        // its gate already covers the app.
+        if ((restartWhenReady || floor.behind) && !asksPassword) unawaited(restart());
       } else if (answer.startsWith('manual: ')) {
         _set(MacUpdatePhase.manual, problem: answer.substring('manual: '.length));
       } else {

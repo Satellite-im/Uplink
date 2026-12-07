@@ -8,6 +8,7 @@ import 'desktop/linux_voice.dart' show LinuxVoice;
 import 'files/file_kinds.dart';
 import 'kept_lists.dart';
 import 'store_build.dart';
+import 'net/required_version.dart';
 import 'package:flutter/services.dart';
 
 /// A person in a conversation: their number (or email address, for an MMS) and what the phone's contacts know of them.
@@ -553,7 +554,7 @@ class Arriving {
 /// Where the app's own update stands: idle, disabled, checking, upToDate, available, downloading, ready, installing,
 /// failed.
 class UpdateState {
-  const UpdateState({this.phase = 'idle', this.current = '', this.available, this.progress, this.error, this.auto = true, this.canInstall = true, this.source = ''});
+  const UpdateState({this.phase = 'idle', this.current = '', this.available, this.progress, this.error, this.auto = true, this.canInstall = true, this.source = '', this.required});
   final String phase;
   final String current;
   final String? available;
@@ -562,6 +563,9 @@ class UpdateState {
   final bool auto;
   final bool canInstall;
   final String source;
+
+  /// The oldest version still let on, where apk.json names one its own release meets (lib/net/required_version.dart).
+  final String? required;
 
   factory UpdateState.from(Map m) => UpdateState(
         phase: (m['phase'] as String?) ?? 'idle',
@@ -572,6 +576,7 @@ class UpdateState {
         auto: m['auto'] != false,
         canInstall: m['canInstall'] != false,
         source: (m['source'] as String?) ?? '',
+        required: m['required'] as String?,
       );
 }
 
@@ -984,7 +989,7 @@ class Sms {
       final m = e as Map;
       if (m['type'] == 'changed') changes.add((m['thread'] as num?)?.toInt() ?? -1);
       if (m['type'] == 'open') opens.add(OpenRequest.from(m));
-      if (m['type'] == 'update' && !StoreBuild.on) updates.add(UpdateState.from(m));
+      if (m['type'] == 'update' && !StoreBuild.on) updates.add(_heardUpdate(UpdateState.from(m)));
       if (m['type'] == 'prefs') prefsChanged.add(null);
       if (m['type'] == 'leaveCall') leaveCall.add(null);
       if (m['type'] == 'ringAction' && m['do'] is String) ringAction.add(m['do'] as String);
@@ -1493,7 +1498,14 @@ class Sms {
   /// The app's own update (android Updater.kt): where it stands, a look for a newer version (installed too, where
   /// asked), the one fetched installed. None in the App Store build (lib/store_build.dart), which the App Store
   /// updates (2.5.2, 2.4.5): it never looks for a newer version, never fetches or installs one, and stands disabled.
-  Future<UpdateState> update() async => StoreBuild.on ? const UpdateState(phase: 'disabled') : UpdateState.from((await _calls.invokeMethod('update')) as Map);
+  Future<UpdateState> update() async => StoreBuild.on ? const UpdateState(phase: 'disabled') : _heardUpdate(UpdateState.from((await _calls.invokeMethod('update')) as Map));
+
+  /// An Android phone's own update told to [RequiredVersion]; never a paired phone's to a computer, whose own feed
+  /// (lib/desktop/updates.dart) says its.
+  UpdateState _heardUpdate(UpdateState u) {
+    if (PlatformInfo.isAndroid && !remote) RequiredVersion.instance.heard(u.required, offers: u.required);
+    return u;
+  }
   Future<void> updateCheck({bool install = false}) async {
     if (!StoreBuild.on) await _calls.invokeMethod('updateCheck', {'install': install});
   }

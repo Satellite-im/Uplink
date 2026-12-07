@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:ghost_messaging/desktop/ui/launch_splash.dart';
 import 'package:ghost_messaging/desktop/updates.dart';
+import 'package:ghost_messaging/net/required_version.dart';
 
 /// The Mac app's own updates (lib/desktop/updates.dart), against a server standing in for satellite.im and a
 /// stand-in for the Mac's half, which on a Mac is macos/Runner/UpdatesChannel.swift.
@@ -230,6 +231,57 @@ void main() {
     }
     expect(mac.restarts, 1);
     expect(updates.phase, MacUpdatePhase.restarting);
+  });
+
+  // The least version let on (lib/net/required_version.dart; Matt, 2026-12-07: "Is there a way to force update all
+  // users"): a copy older than mac.json's minVersion restarts into the update by itself, unasked.
+  test('a copy older than the feed\'s least version restarts into the update as soon as it is in place', () async {
+    description = {...says(version: '0.7.0'), 'minVersion': '0.7.0'};
+    final mac = _FakeMac(here());
+    final floor = RequiredVersion(installed: '0.6.2');
+    final updates = MacUpdates(feed: feed, host: mac, every: const Duration(days: 1), floor: floor);
+    addTearDown(updates.dispose);
+    await updates.start();
+    for (var i = 0; i < 400 && mac.restarts == 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    expect(floor.minimum, '0.7.0');
+    expect(floor.behind, isTrue);
+    expect(mac.restarts, 1);
+  });
+
+  test('a least version asked for after the update came down is still heard, and restarts into it', () async {
+    description = says(version: '0.7.0');
+    final mac = _FakeMac(here());
+    final floor = RequiredVersion(installed: '0.6.2');
+    // Nothing asked for yet: in place, waiting on a press.
+    final own = MacUpdates(feed: feed, host: mac, every: const Duration(days: 1), floor: floor);
+    addTearDown(own.dispose);
+    await own.start();
+    for (var i = 0; i < 400 && own.phase != MacUpdatePhase.ready; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    expect(own.phase, MacUpdatePhase.ready);
+    expect(mac.restarts, 0);
+    expect(floor.behind, isFalse);
+    description = {...says(version: '0.7.0'), 'minVersion': '0.7.0'};
+    await own.check();
+    expect(floor.behind, isTrue);
+    expect(mac.restarts, 1);
+  });
+
+  test('a least version above what the feed offers is not taken: nothing to update to', () async {
+    description = {...says(version: '0.7.0'), 'minVersion': '0.8.0'};
+    final floor = RequiredVersion(installed: '0.6.2');
+    final mac = _FakeMac(here());
+    final updates = MacUpdates(feed: feed, host: mac, every: const Duration(days: 1), floor: floor);
+    addTearDown(updates.dispose);
+    await updates.start();
+    for (var i = 0; i < 400 && updates.phase != MacUpdatePhase.ready; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    expect(floor.behind, isFalse);
+    expect(mac.restarts, 0);
   });
 
   group('Windows (WindowsUpdateHost)', () {

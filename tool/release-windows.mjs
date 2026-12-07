@@ -125,7 +125,9 @@ const found = (function find(dir) {
 })(OUT);
 if (!found) fail(`No ${EXE} in run ${run}'s artifacts.`);
 const bytes = readFileSync(found);
-const info = { version: versionName, versionCode: Number(versionCode), sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, url: EXE, build: new Date().toISOString(), run: Number(run) };
+// The least version let on (tool/require-version.mjs) is kept from the live description to this one.
+const minVersion = (await liveRelease())?.minVersion;
+const info = { version: versionName, versionCode: Number(versionCode), sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, url: EXE, build: new Date().toISOString(), run: Number(run), ...(minVersion ? { minVersion } : {}) };
 info.sig = signer.sign(WINDOWS, info);
 writeFileSync(join(OUT, FEED), JSON.stringify(info, null, 2) + '\n');
 say(`ok ${EXE}: ${(info.bytes / 1e6).toFixed(1)} MB, sha256 ${info.sha256.slice(0, 16)}…`);

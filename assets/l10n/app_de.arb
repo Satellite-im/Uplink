@@ -2634,5 +2634,7 @@
   "wf0b864b3": "Mindestens {n} Zeichen.",
   "wf453ad43": "Dateien kopiert: {n} von {total}",
   "wf81767c4": "Warten auf den Relay-Server",
-  "wfcad956a": "Diese PIN stimmt nicht."
+  "wfcad956a": "Diese PIN stimmt nicht.",
+  "w045da5c9": "Aktualisiere Uplink, um weiterzumachen",
+  "w9d576780": "Diese Version funktioniert nicht mehr mit den Relays von Uplink. Aktualisiere, um weiter Nachrichten zu senden und zu empfangen."
 }

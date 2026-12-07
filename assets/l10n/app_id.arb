@@ -2634,5 +2634,7 @@
   "wf0b864b3": "Minimal {n} karakter.",
   "wf453ad43": "File disalin: {n} dari {total}",
   "wf81767c4": "Menunggu server relay",
-  "wfcad956a": "PIN itu salah."
+  "wfcad956a": "PIN itu salah.",
+  "w045da5c9": "Perbarui Uplink untuk melanjutkan",
+  "w9d576780": "Versi ini tidak lagi bekerja dengan relay Uplink. Perbarui agar tetap bisa mengirim dan menerima pesan."
 }
