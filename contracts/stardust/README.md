@@ -3,9 +3,9 @@
 The token and the bridge that let free Stardust leave the Uplink app as tokens and come back. The design, and why it
 is built this way, is in [docs/stardust_token.md](../../docs/stardust_token.md).
 
-> **Not yet compiled or tested.** These were written without a Solidity compiler at hand, and `forge test` has not
-> been run on them. Run it before anything else, then have them audited before mainnet. Nothing in the app or the
-> relay uses them until their addresses are written in (`lib/stardust/stardust_chain.dart`, and the relay's settings).
+> **Compiled and tested, not audited.** `forge test` passes (35 tests, Foundry 1.10.1, solc 0.8.24, OpenZeppelin
+> 5.1.0). Have them audited before mainnet. Nothing in the app or the relay uses them until their addresses are written
+> in (`lib/stardust/stardust_chain.dart`, and the relay's settings).
 
 | File | What |
 | --- | --- |
@@ -29,7 +29,13 @@ forge test -vvv
 The bridge's tests hold its digest to the same vector as the app's (`test/stardust_voucher_test.dart`) and the
 relay's (`lib/eip712.dart` in uplink-relay): chain 10143, bridge `0x5FbDB2315678afecb367f032d93F642f64180aa3`, a voucher
 of 1000 Stardust to `0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf`, id `0x0101…01`, deadline 1767225600, digest
-`0x927a67dc752abaf9e3490739683a5b2abf00d638e5e4211bbcb9e69416035926`.
+`0x927a67dc752abaf9e3490739683a5b2abf00d638e5e4211bbcb9e69416035926`. `test_aVoucherTheRelaySignedIsTaken` deploys the
+bridge at that address on chain 10143 and claims with the signature the relay's own code makes of it (key 2), so what the
+relay signs is what this contract mints.
+
+Gas, on Ethereum's schedule (`forge test --gas-report`): a claim 88k typically and 159k at most (a new holder, the day's
+first claim); `sendToApp` 24–36k. Monad charges for the gas limit a transaction sets, and prices cold storage its own
+way: take the limits from a testnet run, not from these.
 
 ## Roles
 

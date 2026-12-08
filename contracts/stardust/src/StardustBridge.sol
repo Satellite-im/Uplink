@@ -129,8 +129,8 @@ contract StardustBridge is EIP712, Ownable2Step, Pausable {
         used[v.id] = true;
         mintDay = day;
         mintedToday = total;
-        token.mint(v.to, v.amount);
         emit Claimed(v.id, v.to, v.amount);
+        token.mint(v.to, v.amount);
     }
 
     /// @notice Closes a voucher without minting it: the relay, giving Stardust back for a voucher it no longer stands

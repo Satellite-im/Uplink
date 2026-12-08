@@ -2,8 +2,8 @@
 
 The design for letting Stardust, Uplink's points, leave the app as a token on a chain and come back, without making
 the ways Stardust is earned worth farming. Written 8 December 2026. **Nothing here is live**: every part of it is off
-until a setting turns it on, the contracts have not yet been compiled, tested or audited, and they are deployed
-nowhere.
+until a setting turns it on, the contracts are compiled and tested (Foundry, 35 tests) but not audited, and they are
+deployed nowhere.
 
 Code:
 
@@ -68,7 +68,7 @@ Prices are as of 7–8 December 2026: SOL ≈ $60, ETH ≈ $1,450, MON ≈ $0.01
 |---|---|---|---|
 | Token transfer | ~65k gas × 100 gwei minimum = **0.0065 MON ≈ $0.00007–0.00013**. Monad charges for the gas limit, not the gas used, so the limit has to be set tightly. | 5,000 lamports a signature = **0.000005 SOL ≈ $0.0003**, plus any priority fee | ~65k gas at the 0.005 gwei minimum, plus the Ethereum data fee, which dominates: **≈ $0.001–0.02** |
 | A new holder | **Nothing extra.** The first write to a new storage slot costs more gas, still well under a tenth of a cent. | **A token account's rent: 0.00148844 SOL ≈ $0.09** (after SIMD-0437's first two steps, Sept 2026). The later steps toward about 0.0002 SOL have no date. ZK-compressed accounts cost about 0.000004 SOL but need an indexer and a prover. | Nothing extra |
-| Minting by voucher (one claim) | ~100k gas ≈ 0.01 MON ≈ **$0.0001–0.0002** | ~$0.09 for each new holder, plus the fee | ≈ $0.002–0.03 |
+| Minting by voucher (one claim) | 88k gas typically, 159k at most (a new holder, the day's first claim), measured on Ethereum's gas schedule ≈ 0.009–0.016 MON ≈ **$0.0001–0.0003**; Monad prices cold storage its own way, so set the limit from a testnet run | ~$0.09 for each new holder, plus the fee | ≈ $0.002–0.03 |
 | 10,000 people withdrawing once | **≈ $2** | **≈ $900** in rent (gone unless each account is closed later) | ≈ $20–300 |
 | Already in Uplink | Wallet plugin (chain 143); secp256k1 and Keccak in the relay | Wallet plugin (send only) | Wallet plugin |
 | Finality | ~1 s (the app treats 3 blocks as final) | ~13 s to finalized | ~10 s on the sequencer, longer to L1 |

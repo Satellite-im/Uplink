@@ -32,6 +32,12 @@ contract StardustBridgeTest is TestBase {
     address internal constant ALICE = address(0xA1);
     address internal constant RELAYER = address(0x7E);
 
+    // The vector the relay and the app are held to: its bridge is where Anvil's first account (the well-known
+    // test key 0xac09…ff80) puts its first contract.
+    address internal constant ANVIL_FIRST = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
+    address internal constant SHARED_BRIDGE = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
+    bytes32 internal constant SHARED_DIGEST = 0x927a67dc752abaf9e3490739683a5b2abf00d638e5e4211bbcb9e69416035926;
+
     Stardust internal token;
     StardustBridge internal bridge;
     address internal signer;
@@ -90,24 +96,48 @@ contract StardustBridgeTest is TestBase {
     /// The vector the app and the relay share: chain 10143, bridge 0x5FbD…0aa3, 1000 Stardust to 0x7E5F…5Bdf, id 0x0101…,
     /// deadline 2026-01-01. With test_digestIsEip712 this holds the bridge to the same digest.
     function test_sharedVector() public pure {
-        StardustBridge.Voucher memory v = StardustBridge.Voucher({
-            to: 0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf,
-            amount: 1000 * ONE,
-            id: 0x0101010101010101010101010101010101010101010101010101010101010101,
-            deadline: 1_767_225_600
-        });
-        bytes32 domain = _domain(10143, 0x5FbDB2315678afecb367f032d93F642f64180aa3);
+        StardustBridge.Voucher memory v = _sharedVoucher();
+        bytes32 domain = _domain(10143, SHARED_BRIDGE);
         assertEq(
             keccak256("Voucher(address to,uint256 amount,bytes32 id,uint64 deadline)"),
             0x2b7d9577dd226d078a27d8c23d36f7b39d2092822f676dd48fb259326af35332,
             "type hash"
         );
         assertEq(domain, 0x9ec160005453366dba69942a0f3bb4ddf0f86ab1ab0055fe7335915a119695e0, "domain");
-        assertEq(
-            keccak256(abi.encodePacked(hex"1901", domain, _structHash(v))),
-            0x927a67dc752abaf9e3490739683a5b2abf00d638e5e4211bbcb9e69416035926,
-            "digest"
+        assertEq(keccak256(abi.encodePacked(hex"1901", domain, _structHash(v))), SHARED_DIGEST, "digest");
+    }
+
+    /// The shared voucher, signed by the relay's own code (lib/secp256k1.dart signDigest, RFC 6979, key 2) and by the
+    /// app's (pointycastle) to the same 65 bytes, is taken by this bridge deployed where the vector says: chain 10143,
+    /// at the address Anvil's first account's first contract has. What the relay signs, the contract mints.
+    function test_aVoucherTheRelaySignedIsTaken() public {
+        vm.chainId(10143);
+        vm.warp(DAY_START - 1 hours);
+        Stardust t = new Stardust("Stardust", "SDUST", 1_000_000_000 * ONE, address(this));
+        vm.prank(ANVIL_FIRST);
+        StardustBridge b = new StardustBridge(t, vm.addr(2), GUARDIAN, OWNER, MAX_PER_CLAIM, DAILY_CAP, HARD_DAILY_CAP);
+        assertEq(address(b), SHARED_BRIDGE, "deployed where the vector says");
+        t.grantRole(t.MINTER_ROLE(), address(b));
+
+        StardustBridge.Voucher memory v = _sharedVoucher();
+        assertEq(b.domainSeparator(), 0x9ec160005453366dba69942a0f3bb4ddf0f86ab1ab0055fe7335915a119695e0, "the contract's domain");
+        assertEq(b.digest(v), SHARED_DIGEST, "the contract's digest");
+        vm.prank(RELAYER);
+        b.claim(
+            v,
+            hex"8a0dbcd3d8dc39bbef014b7046b1685339124164bfb5ddb73a8e6b137f35cec02c760ae992945ec1bb3e462c3c33d513d418ea5b0896568f77f86673ccd956091b"
         );
+        assertEq(t.balanceOf(v.to), 1000 * ONE, "minted");
+        assertTrue(b.isUsed(v.id), "used");
+    }
+
+    function _sharedVoucher() internal pure returns (StardustBridge.Voucher memory) {
+        return StardustBridge.Voucher({
+            to: 0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf,
+            amount: 1000 * ONE,
+            id: 0x0101010101010101010101010101010101010101010101010101010101010101,
+            deadline: 1_767_225_600
+        });
     }
 
     // --- claiming --------------------------------------------------------------------------------------------------
