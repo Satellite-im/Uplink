@@ -12,6 +12,7 @@ import 'circles/members_drawer.dart' show showMembersDrawer;
 import 'common.dart' show GhostLogo;
 import 'drawer_head.dart' show DrawerHead, DrawerHeading;
 import 'settings_panes.dart' show appVersion;
+import 'special_badges.dart' show uplinkLogoIcon;
 import '../store_build.dart';
 
 /// What's new: the release notes (lib/changelog.dart) in the app's drawer, once after each update and again from
@@ -70,6 +71,8 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.41: Home in Uplink's mark (lib/ui/shell.dart goHome).
+  (['home: the uplink button'], uplinkLogoIcon),
   // 0.13.40: Slack's thread replies and the held rows (lib/inbox/account_helper.dart, lib/ui/list_order.dart).
   (['chat list in order'], Lucide.listOrdered),
   // 0.13.39: the account's own room (lib/net/own_room.dart), the relay map's diamonds, a Fold's members.

@@ -15,6 +15,7 @@ import 'circles/alpha_invite.dart' show AlphaInviteBanner;
 import 'username_prompt.dart' show maybePromptUsername;
 import 'circles/circle_invite_card.dart' show CircleInviteBanner, circleLinkElsewhere;
 import 'circles/circle_dock.dart';
+import 'special_badges.dart' show uplinkLogoIcon;
 import 'circles/circle_screen.dart';
 import 'circles/members_drawer.dart' show CircleMembersAside;
 import 'circles/new_circle.dart';
@@ -1310,15 +1311,26 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// where it is.
   void _dockGo(String id) {
     if (circleOpen || _circlePage) leaveCircle();
+    if (id == 'messages') return goHome();
     if (_loosePage) close();
     go(id);
+  }
+
+  /// Home, from anywhere: the conversations in the list's place, with Settings, the Archive, a circle and whatever page
+  /// was open in the pane (a conversation too) put away, as the app opens.
+  void goHome() {
+    if (circleOpen || _circlePage) leaveCircle();
+    if (settingsOpen) closeSettings();
+    close();
+    go('messages');
   }
 
   /// A ring of the circle's dock ([CircleDock.items]), for the circle open in the list's place.
   void _circleGo(String id) {
     final c = _circleSeed == null ? null : Circles.instance.bySeed(_circleSeed!);
     final side = _side.currentState;
-    if (id == CircleDock.home || c == null || side == null) return leaveCircle();
+    if (id == CircleDock.home) return goHome();
+    if (c == null || side == null) return leaveCircle();
     // Opened from inside the frame, so what opens finds the shell (a text's invite goes to a new chat here).
     final inside = _side.currentContext ?? context;
     switch (id) {
@@ -1514,7 +1526,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         // A plain plus that says New: it starts a chat, a group or a space (Matt, 2026-11-17: "change the new chat
         // button to be a generic plus button and change the tooltip to simply say \"new\"").
         const NavItem(id: 'new', icon: Lucide.plus, label: 'New'),
-        NavItem(id: 'messages', icon: Lucide.messageSquare, label: 'Messages', count: messagesUnread.value),
+        // Home, in Uplink's own mark (Matt, 2026-12-08: "Set the chat bubble icon to the uplink icon and convert it to be
+        // a global \"home\" button"): from anywhere, back to the conversations with nothing open over them ([_dockGo]).
+        NavItem(id: 'messages', icon: uplinkLogoIcon, label: 'Home', count: messagesUnread.value),
         // Contacts with how many friend requests wait for an answer there (lib/ui/username_friends.dart).
         NavItem(id: 'contacts', icon: Lucide.users, label: 'Contacts', count: Sms.paired ? 0 : Buddies.instance.requests.length),
         NavItem(id: 'archive', icon: Lucide.archive, label: 'Archive', count: archivedCount, menu: _archiveRows),

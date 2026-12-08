@@ -33,6 +33,10 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.41** (2026-12-08). Matt: "Set the chat bubble icon to the uplink icon and convert it to be a global
+  \"home\" button", then "Release 0.13.41". Carries 759fb188: the Messages ring (rail and pill) and the circle dock's Home
+  wear Uplink's mark, named Home, and go home from anywhere (Settings, the Archive, a circle and the open pane put away).
+  Not looked at in the running app. No relay deploy.
 - **Uplink 0.13.40** (2026-12-07). Matt: "The slack messages shown in the sidebar are not updating and also new
   messages from users in uplink are not gettin sorted above old messages from other platforms", then "Fix both" and
   "release when done". Carries ec2f2454: a reply in a Slack thread no longer moves its channel's time or line, and a

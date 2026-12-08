@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.41', '2026-12-08', [
+    'Home: the Uplink button at the top of the navigation takes you back to your chats from anywhere, closing Settings, the archive, a circle or an open chat.',
+  ]),
   ReleaseNotes('0.13.40', '2026-12-07', [
     'Chat list in order: a reply inside a Slack thread no longer moves its channel to the top, and a new message in the conversation you have open goes above the chats you just read.',
   ]),

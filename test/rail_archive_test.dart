@@ -97,6 +97,39 @@ void main() {
     });
   }
 
+  // Home, in Uplink's mark, is the way back from anywhere (Matt, 2026-12-08: "convert it to be a global \"home\"
+  // button"): Settings, the archive and the conversation open beside the list are all put away.
+  for (final platform in ['mobile', 'desktop']) {
+    testWidgets('Home puts away Settings, the archive and the open conversation ($platform)', (tester) async {
+      await frame(tester, platform: platform);
+      expect(tester.widget<NavRing>(_key('rail-home')).item.label, 'Home');
+      final shell = AppShellState.live!;
+      // Beside the list on a computer (on a phone the conversation is the whole screen, the rail under it).
+      if (platform == 'desktop') {
+        await tester.tap(find.text('Maya'));
+        await settle(tester);
+        expect(shell.thread, 1, reason: 'Maya\'s is open');
+        await tester.tap(_key('rail-home'));
+        await settle(tester);
+        expect(shell.thread, isNull, reason: 'Home put the conversation away');
+      }
+
+      await tester.tap(_key('archived-row'));
+      await settle(tester);
+      expect(archivedPage(), findsOneWidget);
+      shell.settings();
+      await settle(tester);
+      expect(shell.settingsOpen, isTrue);
+      await tester.tap(_key('rail-home'));
+      await settle(tester);
+      expect(shell.settingsOpen, isFalse);
+      expect(archivedPage(), findsNothing);
+      expect(find.text('Maya').hitTestable(), findsOneWidget, reason: 'the conversations, as the app opens');
+      expect(tester.widget<NavRing>(_key('rail-home')).shown, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the row\'s red number goes once the archived ones are read', (tester) async {
     await frame(tester);
     expect(_key('archived-row-unread'), findsOneWidget);

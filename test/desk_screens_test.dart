@@ -245,7 +245,7 @@ void main() {
       // The navigation pill at the sidebar's foot (Ghost.md's dock, laid along): a new chat, the messages, the
       // archive with how many are in it, Settings, the plugins among its sections (Matt, 2026-12-04: "remove shop and
       // rename it to plugins and place it under settings"). Messages is the one shown; a ring has no words but its tip.
-      for (final label in ['New', 'Messages', 'Contacts', 'Archive', 'Settings']) {
+      for (final label in ['New', 'Home', 'Contacts', 'Archive', 'Settings']) {
         expect(_nav(label), findsOneWidget, reason: label);
       }
       expect(_nav('Marketplace'), findsNothing);
@@ -265,7 +265,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.widget<NavPill>(find.byType(NavPill)).active, 'archive');
       expect(find.text('Archived'), findsOneWidget);
-      await tester.tap(_nav('Messages'));
+      await tester.tap(_nav('Home'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.widget<NavPill>(find.byType(NavPill)).active, 'messages');
       // The address book: the phone's contacts beside the list, and a press on one opens its conversation.
@@ -288,7 +288,7 @@ void main() {
       expect(first, lessThan(90));
       expect(last, greaterThan(250));
       expect(middle, closeTo((first + last) / 2, 0.6));
-      await tester.tap(_nav('Messages'));
+      await tester.tap(_nav('Home'));
       await tester.pump(const Duration(milliseconds: 400));
       // The new ring asks: a new chat, a group or a voice call (Matt, 2026-11-15: "The new button should also ask for
       // new chat, group or voice call"). A new chat opens beside the list and is the one shown; Messages puts it away.
@@ -301,7 +301,7 @@ void main() {
       await tester.tap(find.text('New chat').hitTestable().last);
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.widget<NavPill>(find.byType(NavPill)).active, 'new');
-      await tester.tap(_nav('Messages'));
+      await tester.tap(_nav('Home'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.widget<NavPill>(find.byType(NavPill)).active, 'messages');
 
