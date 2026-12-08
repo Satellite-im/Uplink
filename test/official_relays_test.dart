@@ -207,6 +207,30 @@ void main() {
       }
     }
     await h.shoot(tester, Padding(padding: const EdgeInsets.all(16), child: Align(alignment: Alignment.topCenter, child: RelayWeb(relays: relays))), 'relay-web-mac', size: const Size(720, 500), dark: true, dir: '../build/relays');
-    expect(find.byType(GlacierPressable), findsNWidgets(officialRelays.length));
+    expect(find.byWidgetPredicate((w) => w is GlacierPressable && '${w.key}'.contains('relay-web-')), findsNWidgets(officialRelays.length));
+
+    // Zoomed and moved (Matt, 2026-12-08: "make it so that you can zoom and pan on the relay map in app"): its buttons
+    // bring the relays apart, a drag moves them all together, and Whole map puts it back.
+    // Across, between two whose names stand over or under them, centred: more names show as it nears.
+    double apart() => tester.getCenter(find.byKey(const ValueKey('relay-web-fra'))).dx - tester.getCenter(find.byKey(const ValueKey('relay-web-sea'))).dx;
+    Offset fra() => tester.getCenter(find.byKey(const ValueKey('relay-web-fra')));
+    final whole = apart();
+    expect(find.byKey(const ValueKey('world-map-whole')), findsNothing, reason: 'it shows the whole map already');
+    await tester.tap(find.byKey(const ValueKey('world-map-nearer')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(apart(), closeTo(whole * 2, 2), reason: 'one step in is twice as near');
+    final before = fra();
+    await tester.drag(find.byType(RelayWeb), const Offset(80, 30));
+    await tester.pump(const Duration(seconds: 2));
+    expect(fra().dx, greaterThan(before.dx + 20), reason: 'dragged east');
+    expect(apart(), closeTo(whole * 2, 2), reason: 'moved, not zoomed');
+    await tester.tap(find.byKey(const ValueKey('world-map-whole')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(apart(), closeTo(whole, 1));
+    expect(find.byKey(const ValueKey('world-map-whole')), findsNothing);
+    // Not farther out than the whole of it.
+    await tester.tap(find.byKey(const ValueKey('world-map-farther')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(apart(), closeTo(whole, 1));
   });
 }

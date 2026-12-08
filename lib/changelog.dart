@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.42', '2026-12-08', [
+    'Relay map you can move: drag it, pinch or scroll to zoom, or use its zoom buttons, and Whole map to see everything again.',
+    'Your relay on the map: a relay you host from a computer for your circles shows at your time zone\'s city, never your address. Turn it off under its settings.',
+    'Home is the Uplink logo, larger and on its own.',
+  ]),
   ReleaseNotes('0.13.41', '2026-12-08', [
     'Home: the Uplink button at the top of the navigation takes you back to your chats from anywhere, closing Settings, the archive, a circle or an open chat.',
   ]),

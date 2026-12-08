@@ -16,14 +16,19 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/widgets.dart';
+import 'package:glacier/glacier.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:vector_map_tiles/vector_map_tiles.dart';
 import 'package:vector_map_tiles_pmtiles/vector_map_tiles_pmtiles.dart';
 import 'package:vector_tile_renderer/vector_tile_renderer.dart' as vtr;
 
+import '../art/app_icon.dart';
+import '../art/lucide.g.dart';
 import '../platform_info.dart';
 import '../site.dart';
+import '../l10n/words.dart';
+import 'common.dart' show IconTap;
 import 'world_land.dart';
 
 /// Where the world's tiles are.
@@ -71,8 +76,8 @@ typedef WorldAt = Offset Function(double lon, double lat);
 
 /// The world as tiles, [box] of it fitted in the space given (all of it seen; where the space is taller than its
 /// shape, more of the north and south), and whatever [over] draws laid over it by where [WorldAt] says.
-class WorldMap extends StatelessWidget {
-  const WorldMap({super.key, required this.box, required this.land, this.sea, this.border, required this.over});
+class WorldMap extends StatefulWidget {
+  const WorldMap({super.key, required this.box, required this.land, this.sea, this.border, required this.over, this.moves = false});
   final WorldBox box;
 
   /// The land's colour, and the sea's (none: the sea is what is behind the map, and lakes are not drawn).
@@ -84,27 +89,157 @@ class WorldMap extends StatelessWidget {
 
   final Widget Function(BuildContext context, WorldAt at) over;
 
+  /// Whether it can be zoomed and moved (Matt, 2026-12-08: "make it so that you can zoom and pan on the relay map in
+  /// app"): dragged, pinched, a wheel or a trackpad's pinch over it, a double tap, and its own buttons, from the whole of
+  /// [box] (as near out as it goes) to [nearer] steps in; what [over] draws follows, at its own size. Else it stands
+  /// still, the whole of [box].
+  final bool moves;
+
+  /// How many steps of zoom in from the whole of it it goes, each twice as near.
+  static const nearer = 4.0;
+
+  @override
+  State<WorldMap> createState() => _WorldMapState();
+}
+
+class _WorldMapState extends State<WorldMap> {
+  final _control = MapController();
+
+  /// The camera that shows the whole of the box in the space last laid out, and that space.
+  MapCamera? _whole;
+  Size? _size;
+
+  /// Whether it stands anywhere but the whole of it, so the button that puts it back is shown.
+  bool _moved = false;
+
+  @override
+  void dispose() {
+    _control.dispose();
+    super.dispose();
+  }
+
+  void _zoomBy(double steps) {
+    final whole = _whole;
+    if (whole == null) return;
+    final now = _control.camera;
+    final zoom = (now.zoom + steps).clamp(whole.zoom, whole.zoom + WorldMap.nearer);
+    _control.move(now.center, zoom);
+  }
+
+  void _wholeAgain() {
+    final whole = _whole;
+    if (whole != null) _control.move(whole.center, whole.zoom);
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
         if (!size.isFinite || size.isEmpty) return const SizedBox.shrink();
+        final box = widget.box;
         final camera = CameraFit.bounds(bounds: box.bounds).fit(
           MapCamera.initialCamera(MapOptions(initialCenter: box.bounds.center, initialZoom: 1)).withNonRotatedSize(math.Point(size.width, size.height)),
         );
-        Offset at(double lon, double lat) {
-          final p = camera.latLngToScreenPoint(LatLng(lat, lon));
-          return Offset(p.x, p.y);
-        }
-
-        return Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            child: ClipRect(
-              child: _Tiles(key: ValueKey(size), camera: camera, land: land, sea: sea, border: border, fallback: CustomPaint(painter: _CoastPainter(at: at, land: land, sea: sea))),
+        WorldAt atBy(MapCamera camera) => (double lon, double lat) {
+              final p = camera.latLngToScreenPoint(LatLng(lat, lon));
+              return Offset(p.x, p.y);
+            };
+        final at = atBy(camera);
+        if (!widget.moves) {
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              child: ClipRect(
+                child: _Tiles(key: ValueKey(size), camera: camera, land: widget.land, sea: widget.sea, border: widget.border, fallback: CustomPaint(painter: _CoastPainter(at: at, land: widget.land, sea: widget.sea))),
+              ),
             ),
-          ),
-          Positioned.fill(child: over(context, at)),
-        ]);
+            Positioned.fill(child: widget.over(context, at)),
+          ]);
+        }
+        // A new size starts from the whole of it again: the map is made anew for it (its key).
+        if (_size != size) {
+          _size = size;
+          _moved = false;
+        }
+        _whole = camera;
+        final t = context.tokens;
+        Widget button(String key, LucideIcon icon, String label, VoidCallback press) => Padding(
+              padding: EdgeInsets.only(bottom: t.space(1)),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: t.color('glacier-bg'), shape: BoxShape.circle, border: Border.all(color: t.color('app-rule'))),
+                child: IconTap(key: ValueKey(key), icon: icon, label: label, size: 15, box: t.lenOf('1.75rem'), onPressed: press),
+              ),
+            );
+        return ClipRect(
+          child: Stack(children: [
+            Positioned.fill(
+              child: FlutterMap(
+                key: ValueKey(size),
+                mapController: _control,
+                options: MapOptions(
+                  initialCenter: camera.center,
+                  initialZoom: camera.zoom,
+                  minZoom: camera.zoom,
+                  maxZoom: camera.zoom + WorldMap.nearer,
+                  backgroundColor: const Color(0x00000000),
+                  // Its middle stays over the part of the world it shows whole: it can't be dragged off into the poles.
+                  cameraConstraint: CameraConstraint.containCenter(bounds: box.bounds),
+                  interactionOptions: const InteractionOptions(
+                    flags: InteractiveFlag.drag | InteractiveFlag.flingAnimation | InteractiveFlag.pinchMove | InteractiveFlag.pinchZoom | InteractiveFlag.doubleTapZoom | InteractiveFlag.scrollWheelZoom,
+                  ),
+                  onPositionChanged: (p, _) {
+                    final moved = (p.zoom - camera.zoom).abs() > 0.01 || (p.center.latitude - camera.center.latitude).abs() > 0.01 || (p.center.longitude - camera.center.longitude).abs() > 0.01;
+                    if (moved != _moved && mounted) setState(() => _moved = moved);
+                  },
+                ),
+                children: [
+                  _Ground(land: widget.land, sea: widget.sea, border: widget.border, at: atBy),
+                  // What is drawn over the world, by the camera as it stands now.
+                  Builder(builder: (context) => widget.over(context, atBy(MapCamera.of(context)))),
+                ],
+              ),
+            ),
+            // At the top's end, over the Arctic, where no relay is: the foot's end is Sydney's.
+            PositionedDirectional(
+              end: t.space(2),
+              top: t.space(1),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                button('world-map-nearer', Lucide.zoomIn, 'Zoom in'.t, () => _zoomBy(1)),
+                button('world-map-farther', Lucide.zoomOut, 'Zoom out'.t, () => _zoomBy(-1)),
+                if (_moved) button('world-map-whole', Lucide.globe, 'Whole map'.t, _wholeAgain),
+              ]),
+            ),
+          ]),
+        );
       });
+}
+
+/// The world under a map that moves: the tiles where they can be had, else the coasts the app carries, by the map's
+/// camera as it stands.
+class _Ground extends StatelessWidget {
+  const _Ground({required this.land, required this.sea, required this.border, required this.at});
+  final Color land;
+  final Color? sea, border;
+  final WorldAt Function(MapCamera camera) at;
+
+  @override
+  Widget build(BuildContext context) {
+    final coasts = Builder(builder: (context) => CustomPaint(size: Size.infinite, painter: _CoastPainter(at: at(MapCamera.of(context)), land: land, sea: sea, always: true)));
+    final tiles = worldTiles();
+    if (tiles == null) return coasts;
+    return FutureBuilder<PmTilesVectorTileProvider>(
+      future: tiles,
+      builder: (context, got) {
+        final provider = got.data;
+        if (provider == null) return coasts;
+        return VectorTileLayer(
+          tileProviders: TileProviders({'protomaps': provider}),
+          theme: _theme(land, sea, border),
+          maximumZoom: _maxZoom,
+          cacheFolder: worldTilesCacheForTests,
+          layerMode: VectorTileLayerMode.vector,
+        );
+      },
+    );
+  }
 }
 
 class _Tiles extends StatelessWidget {
@@ -177,10 +312,13 @@ vtr.Theme _theme(Color land, Color? sea, Color? border) {
 
 /// The coasts the app carries (lib/ui/world_land.dart), by the tiles' own camera, while the tiles can't be had.
 class _CoastPainter extends CustomPainter {
-  _CoastPainter({required this.at, required this.land, required this.sea});
+  _CoastPainter({required this.at, required this.land, required this.sea, this.always = false});
   final WorldAt at;
   final Color land;
   final Color? sea;
+
+  /// Drawn again every time it is asked: on a map that moves, [at] is the camera's as it stands.
+  final bool always;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -189,5 +327,5 @@ class _CoastPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CoastPainter old) => old.land != land || old.sea != sea;
+  bool shouldRepaint(_CoastPainter old) => always || old.land != land || old.sea != sea;
 }

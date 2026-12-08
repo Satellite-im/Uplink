@@ -684,6 +684,10 @@ class Voice extends ChangeNotifier {
     return null;
   }
 
+  /// [c]'s messages as this device holds them, the oldest first, its threads' replies among them: what the TL;DR
+  /// dashboard reads a day of (lib/tldr.dart) without making a room for a space that has none open.
+  List<HangoutMessage> messagesIn(VoiceChannel c) => _messagesOf(c);
+
   /// When the newest message in [c]'s chat came, a reply in one of its threads among them: what [unreadIn] counts, so
   /// what reading the space reads up to. Read up to [lastMessage], which leaves the threads' replies out (GMFB-102), a
   /// reply newer than the chat's own newest message stayed unread for good, and on every device, the mark they were

@@ -71,6 +71,9 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.42: the relay map moves (lib/ui/world_tiles.dart), a hosted relay's zone city (lib/relay_host/zone_place.dart).
+  (['relay map you can move'], Lucide.zoomIn),
+  (['your relay on the map'], Lucide.mapPin),
   // 0.13.41: Home in Uplink's mark (lib/ui/shell.dart goHome).
   (['home: the uplink button'], uplinkLogoIcon),
   // 0.13.40: Slack's thread replies and the held rows (lib/inbox/account_helper.dart, lib/ui/list_order.dart).

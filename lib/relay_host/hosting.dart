@@ -150,6 +150,15 @@ abstract class RelayHosting implements ManagedRelay {
   /// own. A problem in words where it isn't one; running, it starts again linked there.
   Future<String?> setVia(String typed);
 
+  /// The city this device's time zone is named for, where it has one ([thisDeviceZonePlace], lib/relay_host/zone_place.dart),
+  /// and whether the relay says it, so relay maps draw it there (Matt, 2026-12-08: "I don't see my relay on the relay
+  /// map"). Said unless switched off; never the home itself, only its zone's city.
+  String? get placeCity;
+  bool get placeShown;
+
+  /// Says the zone's city or stops saying it; running, it starts again saying so.
+  Future<void> setPlaceShown(bool on);
+
   /// How many installs are signed in to it now, this app among them where it uses it.
   @override
   int get connections;

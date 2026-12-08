@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.42** (2026-12-08). Matt: "Also I don't see my relay on the relay map, figure out how to show that and
+  also please make it so that you can zoom and pan on the relay map in app", then of Home "the logo is too small cut out
+  just the logo and make it fit the width of the allotted space and dont show it inside a circle", then "Release
+  0.13.42". Carries 0045b0be and 1e553266 (the relay map zooms and moves; a relay hosted in the app says its time
+  zone's city, switchable), 3f7b00d0 (Home the bare logo, the ring's width), and the other session's ef7e4bad (the
+  TL;DR dashboard, behind its switch). Not looked at in the running app. No relay deploy.
 - **Uplink 0.13.41** (2026-12-08). Matt: "Set the chat bubble icon to the uplink icon and convert it to be a global
   \"home\" button", then "Release 0.13.41". Carries 759fb188: the Messages ring (rail and pill) and the circle dock's Home
   wear Uplink's mark, named Home, and go home from anywhere (Settings, the Archive, a circle and the open pane put away).

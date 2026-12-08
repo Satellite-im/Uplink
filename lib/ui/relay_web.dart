@@ -110,6 +110,8 @@ class RelayWeb extends StatelessWidget {
                 aspectRatio: _small ? _band.aspect : (tall(outer.maxWidth) ? 1.35 : _world.aspect),
                 child: WorldMap(
                   box: _frame,
+                  // Zoomed and moved on the map you look at (Matt, 2026-12-08); still behind Routes' summary.
+                  moves: !_small,
                   land: t.color('app-ink').withValues(alpha: 0.1),
                   // The lines between countries on the map you look at; none behind Routes' summary, kept quiet there.
                   border: _small ? null : t.color('app-ink').withValues(alpha: 0.12),

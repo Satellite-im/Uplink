@@ -4,6 +4,7 @@ import 'package:glacier/glacier.dart';
 import '../../kit/settings_type.dart';
 import '../../ui/settings.dart';
 import '../../ui/shell.dart';
+import '../../ui/tldr_dashboard.dart' show TldrSwitch;
 import '../../ui/update_banner.dart';
 import '../desk.dart';
 import 'desk_settings.dart';
@@ -102,6 +103,9 @@ class _Nothing extends StatelessWidget {
               textAlign: TextAlign.center,
               style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')),
             ),
+            // Turned on, the TL;DR dashboard is the pane in place of all this (lib/ui/tldr_dashboard.dart).
+            SizedBox(height: t.space(5)),
+            const TldrSwitch(),
           ]),
         ),
       ),

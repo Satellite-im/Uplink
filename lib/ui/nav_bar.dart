@@ -13,9 +13,14 @@ import 'dialup/dialup.dart';
 
 /// One place the navigation pill goes to: one ring.
 class NavItem {
-  const NavItem({required this.id, required this.icon, required this.label, this.short, this.count = 0, this.menu});
+  const NavItem({required this.id, required this.icon, required this.label, this.short, this.count = 0, this.menu, this.logo = false});
   final String id;
   final LucideIcon icon;
+
+  /// [icon] is a logo (Home, Uplink's mark): drawn bare, as wide as the ring's room, with no ring round it, shown or not
+  /// (Matt, 2026-12-08: "the logo is too small cut out just the logo and make it fit the width of the allotted space and
+  /// dont show it inside a circle").
+  final bool logo;
 
   /// The rows of a menu of its own, asked for as it opens: a press with the other button on the ring, or a long
   /// press where there is no other button, hangs the kit's menu over the ring with these in it (the kit's
@@ -265,6 +270,30 @@ class _RingState extends State<_Ring> {
     );
   }
 
+  /// A logo in a ring's room: the mark itself, its own outline (246 of its box's 256 across) as wide as the ring, in
+  /// the page's ink where it is the page shown and a step softer where not; a press shrinks it a little, the pointer on
+  /// it brings it to the ink. No ring, no fill.
+  Widget _logo(Tokens t, LucideIcon icon, double ring, bool shown, PressState state) => GlacierFocusRing(
+        visible: state.focused,
+        offset: 3,
+        color: t.color('app-ink'),
+        child: AnimatedScale(
+          scale: state.pressed ? 0.94 : 1,
+          duration: t.duration('glacier-duration-fast'),
+          curve: t.curve('glacier-ease-out'),
+          child: SizedBox(
+            key: const ValueKey('nav-logo'),
+            width: ring,
+            height: ring,
+            child: OverflowBox(
+              maxWidth: double.infinity,
+              maxHeight: double.infinity,
+              child: AppIcon(icon, size: ring * 256 / 246, color: t.color(shown || state.hovered ? 'app-ink' : 'app-ink-2'), wash: false),
+            ),
+          ),
+        ),
+      );
+
   Widget _round(BuildContext context) {
     final t = context.tokens;
     if (isBevelChrome(t)) return _task(context, t);
@@ -299,7 +328,9 @@ class _RingState extends State<_Ring> {
         semanticLabel: item.label,
         builder: (context, state) {
           final mark = AppIcon(item.icon, size: size, strokeWidth: stroke, color: ink, wash: false);
-          final Widget round = shown
+          final Widget round = item.logo
+              ? _logo(t, item.icon, ring, shown, state)
+              : shown
               ? GlacierFocusRing(
                   visible: state.focused,
                   offset: 3,

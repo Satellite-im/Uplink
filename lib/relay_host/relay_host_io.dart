@@ -12,6 +12,7 @@ import 'package:ghost_relay/files.dart';
 import 'package:ghost_relay/home_record.dart' show HomeBook;
 import 'package:ghost_relay/host_limits.dart' as relay show HostLimits, HostUsage;
 import 'package:ghost_relay/hub.dart';
+import 'package:ghost_relay/place.dart' show RelayPlace;
 import 'package:ghost_relay/traffic.dart';
 import 'package:ghost_relay/public_relays.dart' show PublicConfig, PublicStore;
 import 'package:ghost_relay/ws_door.dart' show WireBudget, WireHold;
@@ -34,6 +35,7 @@ import 'lan_door.dart';
 import 'public_share.dart';
 import 'limits.dart';
 import 'relay_stats.dart';
+import 'zone_place.dart';
 
 /// The file in the relay's folder [dir] that keeps its limits (lib/relay_host/limits.dart), and the month's count beside
 /// it: read and written here, where the relay is.
@@ -117,6 +119,7 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
     Future<void> Function(String url)? moveBack,
     void Function(String url)? forgetHub,
     void Function()? passChanged,
+    RelayPlace? Function()? zonePlace,
     bool Function()? routesDirect,
     this.handover,
     Future<List<DriveChoice>> Function()? drives,
@@ -128,6 +131,7 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
         _folder = folder ?? defaultFolder,
         _p2p = p2p ?? (() => Net.instance.p2p),
         _viaDial = viaDial ?? (_inTest ? _noVia : null),
+        _zonePlace = zonePlace ?? (_inTest ? (() => null) : _zoneRelayPlace),
         // Under a test, this machine alone, at a port it is given: a test never opens a door to the network (a
         // computer's firewall would ask the person sitting at it).
         _listenOn = listenOn ?? (_inTest ? InternetAddress.loopbackIPv4 : InternetAddress.anyIPv4),
@@ -322,6 +326,39 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
   /// How many connections are at the local network's door now, and how many it closed (full, or too slow); for a test.
   int get doorOpen => _lanDoor?.open ?? 0;
   int get doorClosed => (_lanDoor?.turnedAway ?? 0) + (_lanDoor?.timedOut ?? 0);
+  /// This device's zone's city ([thisDeviceZonePlace]) as the relay says a place.
+  static RelayPlace? _zoneRelayPlace() {
+    final z = thisDeviceZonePlace();
+    return z == null ? null : RelayPlace(city: z.city, lat: z.lat, lon: z.lon);
+  }
+
+  /// Where this device's time zone puts it, asked once.
+  final RelayPlace? Function() _zonePlace;
+  late final RelayPlace? _zone = _zonePlace();
+
+  static const placeKey = 'relay_host_place';
+
+  @override
+  String? get placeCity => _zone?.city;
+
+  @override
+  bool get placeShown => _read(placeKey) != 'off';
+
+  /// What its hello says of where it is.
+  RelayPlace? get _placeSaid => placeShown ? _zone : null;
+
+  @override
+  Future<void> setPlaceShown(bool on) async {
+    if (on == placeShown) return;
+    _write(placeKey, on ? '' : 'off');
+    // Said in the hub's hello from its start: it starts again saying it, or not.
+    if (_hub != null) {
+      await _stop();
+      await _start();
+    }
+    notifyListeners();
+  }
+
   @override
   bool get lan => _read(lanKey) != 'off';
   @override
@@ -616,6 +653,7 @@ class RelayHost extends ChangeNotifier implements RelayHosting, PublicSharing, S
         // Its key salted with this relay's own name: guesses made into keys for another relay are no use here.
         passSalt: fed.id,
         hosted: true,
+        place: _placeSaid,
         trustsProxy: false,
         helpers: _helpers(),
         // A sign-in bound to its own name (this app, in memory); the local network's addresses and its node id over

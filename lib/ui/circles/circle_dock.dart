@@ -29,7 +29,7 @@ abstract final class CircleDock {
   /// app's Settings. Read by the name the circle's own menu gives them.
   static List<NavItem> items(Circle c, {required bool canEdit}) => [
         // Uplink's mark, as Home is everywhere else (lib/ui/shell.dart `goHome`).
-        const NavItem(id: home, icon: uplinkLogoIcon, label: 'Home'),
+        const NavItem(id: home, icon: uplinkLogoIcon, label: 'Home', logo: true),
         const NavItem(id: spaces, icon: Lucide.layoutList, label: 'Spaces'),
         const NavItem(id: members, icon: Lucide.users, label: 'Members'),
         // No Invite of its own: adding people is in the Members drawer (Matt, 2026-11-18: "remove the add user from the header

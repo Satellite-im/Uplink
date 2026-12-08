@@ -76,6 +76,7 @@ import 'settings_shortcuts.dart' show KeyRecorder;
 import 'settings_panes.dart' show settingsGroupLabel, settingsSections;
 import 'swipe_back.dart';
 import 'thread.dart';
+import 'tldr_dashboard.dart' show TldrPane, TldrSwitch;
 import '../keys.dart';
 import '../inbox/inbox.dart';
 import '../l10n/words.dart';
@@ -1528,7 +1529,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         const NavItem(id: 'new', icon: Lucide.plus, label: 'New'),
         // Home, in Uplink's own mark (Matt, 2026-12-08: "Set the chat bubble icon to the uplink icon and convert it to be
         // a global \"home\" button"): from anywhere, back to the conversations with nothing open over them ([_dockGo]).
-        NavItem(id: 'messages', icon: uplinkLogoIcon, label: 'Home', count: messagesUnread.value),
+        NavItem(id: 'messages', icon: uplinkLogoIcon, label: 'Home', count: messagesUnread.value, logo: true),
         // Contacts with how many friend requests wait for an answer there (lib/ui/username_friends.dart).
         NavItem(id: 'contacts', icon: Lucide.users, label: 'Contacts', count: Sms.paired ? 0 : Buddies.instance.requests.length),
         NavItem(id: 'archive', icon: Lucide.archive, label: 'Archive', count: archivedCount, menu: _archiveRows),
@@ -2165,7 +2166,9 @@ class _Base extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!AppShell.wideOf(context)) return const SizedBox.expand();
     final own = AppShell.maybeOf(context)?.widget.nothing;
-    return own != null ? own(context) : const _Nothing();
+    // The TL;DR dashboard in its place, where the person turned it on with the switch under its words
+    // (lib/ui/tldr_dashboard.dart).
+    return TldrPane(nothing: own != null ? own(context) : const _Nothing());
   }
 }
 
@@ -2208,6 +2211,10 @@ class _Nothing extends StatelessWidget {
                 ]);
               },
             ),
+            // The TL;DR dashboard's switch (Matt, 2026-12-08: "have a switch on it that says "Enable TL;DR
+            // Dashboard""): turned on, the dashboard is the pane in place of all this.
+            SizedBox(height: t.space(5)),
+            TldrSwitch(ink: ink),
           ]),
         ),
       ),

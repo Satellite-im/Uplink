@@ -172,6 +172,8 @@ void main() {
     await tester.tap(find.byKey(ValueKey('relay-web-added-circle-${'c' * 32}')), warnIfMissed: false);
     await tester.pump();
     expect(picked, ['wss://ice.example.com/hub'], reason: 'a circle\'s relay is only shown: the app goes onto it only by falling back');
+    // The map waits a moment after a tap for a second one (a double tap zooms it).
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(const SizedBox());
   });
 }

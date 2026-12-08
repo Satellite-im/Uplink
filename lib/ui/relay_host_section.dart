@@ -87,6 +87,19 @@ List<Widget> relayHostMoreSections(BuildContext context, Net net, {bool via = fa
           SettingRowBox(child: RelayHostViaBox(host: host)),
         ],
       ),
+    // On relay maps where its time zone's city is (lib/relay_host/zone_place.dart): its circles' people see it there.
+    if (host.on && host.placeCity != null)
+      PaneSection(
+        children: [
+          SettingRow(
+            key: const ValueKey('host-place'),
+            icon: icon(Lucide.mapPin),
+            label: 'On the relay map',
+            hint: Text(host.placeShown ? 'At {city}, the city of this device\'s time zone.'.tf({'city': host.placeCity!}) : 'Off: it isn\'t on anyone\'s relay map.'.t),
+            control: GlacierSwitch(checked: host.placeShown, onCheckedChange: host.setPlaceShown, ariaLabel: 'On the relay map'),
+          ),
+        ],
+      ),
     if (host.on)
       PaneSection(
         title: 'On this network',

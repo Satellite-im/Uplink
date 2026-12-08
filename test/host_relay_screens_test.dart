@@ -57,6 +57,15 @@ class _Host extends ChangeNotifier implements RelayHosting {
   @override
   String get via => 'wss://satellite.im/hub';
   @override
+  String? get placeCity => 'New York';
+  @override
+  bool placeShown = true;
+  @override
+  Future<void> setPlaceShown(bool on) async {
+    placeShown = on;
+    notifyListeners();
+  }
+  @override
   bool get setUp => limits != null || on;
   @override
   Future<HostLimits?> loadLimits() async => limits;
