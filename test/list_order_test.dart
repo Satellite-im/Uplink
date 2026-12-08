@@ -76,6 +76,28 @@ void main() {
       expect(hold.settle(), isFalse, reason: 'nothing held, nothing to draw again');
     });
 
+    // Matt, 2026-12-07: "new messages from users in uplink are not getting sorted above old messages from other
+    // platforms". The conversation open beside the list takes a message and is read as it comes, so it was not brought
+    // up: a row held from an hour before stood over it for as long as the pointer stayed on the list.
+    test('while a row is held, one that takes a message without being brought up goes above it', () {
+      final hold = ListHold();
+      // 1 is the conversation open beside the list; 4 an old unread chat.
+      List<Object> rowsAt(int newest) => [text(1, newest), text(2, 5, unread: true), text(3, 40), chat('a', 9000, unread: 0)];
+      var e = entries([text(1, 30), text(2, 5, unread: true), text(3, 40), chat('a', 9000, unread: 1)]);
+      expect(ids(arranged(e, held: hold.follow(e, t0))), [2, 'a', 1, 3]);
+      hold.readHere('n:telegram:a', t0);
+      e = entries(rowsAt(30));
+      expect(ids(arranged(e, held: hold.follow(e, t0))), [2, 'a', 1, 3], reason: 'read here: held');
+      // A message comes in 1, read at once (it is open): it goes over the held row, by its date.
+      e = entries(rowsAt(0));
+      expect(ids(arranged(e, held: hold.follow(e, after(const Duration(seconds: 5))))), [1, 2, 'a', 3]);
+      // Drawn again with nothing new: it stays up while the hold lasts.
+      expect(ids(arranged(e, held: hold.follow(e, after(const Duration(seconds: 6))))), [1, 2, 'a', 3]);
+      // The hold ends: everything by its date.
+      hold.settle();
+      expect(ids(arranged(e, held: hold.follow(e, after(const Duration(seconds: 7))))), [2, 1, 3, 'a']);
+    });
+
     // Matt, 2026-12-02: "on some devices read messages that were sent days ago remain on the top". Every row that
     // went from unread to read was held, whoever read it, for as long as the app was in front.
     test('read on another device with this list in front, it goes straight to its place', () {

@@ -70,6 +70,8 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.40: Slack's thread replies and the held rows (lib/inbox/account_helper.dart, lib/ui/list_order.dart).
+  (['chat list in order'], Lucide.listOrdered),
   // 0.13.39: the account's own room (lib/net/own_room.dart), the relay map's diamonds, a Fold's members.
   (['chats that match on every device'], Lucide.refreshCw),
   (['your relays on the map'], Lucide.mapPin),

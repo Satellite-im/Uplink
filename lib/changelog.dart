@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.40', '2026-12-07', [
+    'Chat list in order: a reply inside a Slack thread no longer moves its channel to the top, and a new message in the conversation you have open goes above the chats you just read.',
+  ]),
   ReleaseNotes('0.13.39', '2026-12-07', [
     'Chats that match on every device: when your phone and computer are on different relays, the messages, read marks, profile, vouches and calls of one now reach the other. Update both to this version.',
     'Your relays on the map: relays you added by hand, and a circle\'s relay hosted at home, show on the relay map as a diamond where they say they are.',

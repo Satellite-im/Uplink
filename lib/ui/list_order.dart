@@ -85,6 +85,15 @@ class ListHold {
   /// The rows something was done to here that reads them, each with when.
   final Map<String, DateTime> _noted = {};
 
+  /// When each row's newest message was written, as the list last showed it.
+  final Map<String, DateTime> _at = {};
+
+  /// Rows that took a message while others were held, not brought up by it (the conversation open beside the list,
+  /// one's own message sent): up with the held ones, by their dates, until the hold ends. Else a held row read an hour
+  /// ago stood over a conversation that had just taken a new message (Matt, 2026-12-07: "new messages from users in
+  /// uplink are not getting sorted above old messages from other platforms").
+  final Set<String> _risen = {};
+
   /// When the list was last touched.
   DateTime? _touched;
 
@@ -152,16 +161,29 @@ class ListHold {
       }
     }
     _held.removeWhere((k) => !seen.contains(k));
+    if (_held.isEmpty) {
+      _risen.clear();
+    } else {
+      for (final e in entries) {
+        final was = _at[e.key];
+        if (!e.unread && !_held.contains(e.key) && was != null && e.at.isAfter(was)) _risen.add(e.key);
+      }
+      _risen.removeWhere((k) => !seen.contains(k) || _held.contains(k));
+    }
+    _at
+      ..clear()
+      ..addAll({for (final e in entries) e.key: e.at});
     _up
       ..clear()
       ..addAll(up);
-    return _held;
+    return _risen.isEmpty ? _held : {..._held, ..._risen};
   }
 
   /// The list was looked away from: every row goes to where its date puts it. True where any was held.
   bool settle() {
     final any = _held.isNotEmpty;
     _held.clear();
+    _risen.clear();
     _up.clear();
     _noted.clear();
     return any;

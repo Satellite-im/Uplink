@@ -647,7 +647,8 @@ class AccountHelper extends InboxNetwork {
     list.sort((a, b) => (a['ts'] as int).compareTo(b['ts'] as int));
     final c = _chats.putIfAbsent(chat, () => {'unread': 0, 'last': 0});
     if (m.containsKey('group')) c.putIfAbsent('group', () => m['group'] == true);
-    if (ts > ((c['last'] as int?) ?? 0)) c['last'] = ts;
+    // A reply in a thread leaves its channel where it is, as in Slack's own sidebar ([_inThread]).
+    if (!_inThread(m) && ts > ((c['last'] as int?) ?? 0)) c['last'] = ts;
     return true;
   }
 
@@ -777,7 +778,7 @@ class AccountHelper extends InboxNetwork {
     final local = <String, Object?>{'id': 'local-$now', 'ts': now, 'from': _me ?? '', 'mine': true, 'text': text, 'media': const [], 'state': 'sending', 'quote': ?quote};
     _messages.putIfAbsent(chatId, () => []).add(local);
     final c = _chats.putIfAbsent(chatId, () => {'unread': 0, 'last': 0});
-    c['last'] = now;
+    if (!_inThread(local)) c['last'] = now;
     notifyListeners();
     try {
       final r = (await _ask('send', {'to': chatId, 'text': text, 'quote': ?quote}) as Map?) ?? const {};
@@ -882,7 +883,11 @@ class AccountHelper extends InboxNetwork {
     for (final e in _chats.entries) {
       final c = e.value;
       final msgs = _messages[e.key] ?? const <Map<String, Object?>>[];
-      final last = msgs.isEmpty ? null : msgs.last;
+      // Where the service keeps threads, the chat's row is its own messages: a reply in a thread is neither its newest
+      // words nor its time (Matt, 2026-12-07: a Slack channel stood over newer Uplink conversations, its line a reply
+      // under an older message). Its time is its newest message of its own, or the newest the service named.
+      final own = service.threads ? [for (final x in msgs) if (!_inThread(x)) x] : msgs;
+      final last = own.isEmpty ? null : own.last;
       // The newest words: the last message kept, unless the service's own line for the chat is newer.
       final lastAt = (last?['ts'] as int?) ?? 0;
       final fromService = ((c['snippet_at'] as int?) ?? 0) > lastAt && '${c['snippet'] ?? ''}'.isNotEmpty;
@@ -892,7 +897,7 @@ class AccountHelper extends InboxNetwork {
         network: id,
         id: e.key,
         title: _titleOf(e.key, c),
-        date: DateTime.fromMillisecondsSinceEpoch((c['last'] as int?) ?? 0),
+        date: DateTime.fromMillisecondsSinceEpoch(_rowAt(c, last)),
         snippet: fromService ? '${c['snippet']}' : (last == null ? '${c['snippet'] ?? ''}' : _snippet(last)),
         unread: (c['unread'] as int?) ?? 0,
         group: c['group'] == true,
@@ -938,6 +943,21 @@ class AccountHelper extends InboxNetwork {
             thread: service.threads ? _threadOf(m) : null,
           ),
       ];
+
+  /// Whether [m] is a reply in a thread, where the service keeps threads ([HelperService.threads]): it leaves its chat's
+  /// time and line as they were.
+  bool _inThread(Map<String, Object?> m) => service.threads && _threadOf(m) != null;
+
+  /// When chat [c] last had something of its own, [last] its newest message of its own. Where the service keeps
+  /// threads, the newest of that message and what the service named ([_takeChat]'s `listed_at`), not `last`, which a
+  /// reply in a thread moved before 0.13.40; elsewhere `last`.
+  int _rowAt(Map<String, Object?> c, Map<String, Object?>? last) {
+    final kept = (c['last'] as int?) ?? 0;
+    if (!service.threads) return kept;
+    final mine = (last?['ts'] as int?) ?? 0, named = (c['listed_at'] as int?) ?? 0;
+    final at = mine > named ? mine : named;
+    return at > 0 ? at : kept;
+  }
 
   /// The message [m]'s thread hangs from, by its id, where its quote names one other than itself.
   static String? _threadOf(Map<String, Object?> m) {

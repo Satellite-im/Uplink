@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.40** (2026-12-07). Matt: "The slack messages shown in the sidebar are not updating and also new
+  messages from users in uplink are not gettin sorted above old messages from other platforms", then "Fix both" and
+  "release when done". Carries ec2f2454: a reply in a Slack thread no longer moves its channel's time or line, and a
+  row that takes a message while others are held (the conversation open beside the list) goes above them. Not
+  reproduced on the Mac, where the list was in order when looked at; Slack's helper was keeping up. No relay deploy.
 - **Uplink 0.13.39** (2026-12-07). Matt: "commit all and release", after DMs went missing between phone and computer
   ("often times when i chat on mobile and then switch to desktop a bunch of the messages are missing"). Carries branch
   dm-sync: every device of an account joins one room of its own on the rooms relay (lib/net/own_room.dart), owner-only,
