@@ -1,0 +1,62 @@
+# Stardust's contracts
+
+The token and the bridge that let free Stardust leave the Uplink app as tokens and come back. The design, and why it
+is built this way, is in [docs/stardust_token.md](../../docs/stardust_token.md).
+
+> **Not yet compiled or tested.** These were written without a Solidity compiler at hand, and `forge test` has not
+> been run on them. Run it before anything else, then have them audited before mainnet. Nothing in the app or the
+> relay uses them until their addresses are written in (`lib/stardust/stardust_chain.dart`, and the relay's settings).
+
+| File | What |
+| --- | --- |
+| `src/Stardust.sol` | The token: ERC-20 with permits (EIP-2612), 18 decimals, capped, minted only by the bridge. `sendToApp(code, amount)` burns whole tokens for the app to credit. |
+| `src/StardustBridge.sol` | Mints against the relay's EIP-712 vouchers: one claim per voucher id, before its deadline, within a per-claim limit and a daily cap. Pausable. |
+| `test/Stardust.t.sol`, `test/StardustBridge.t.sol` | Foundry tests. |
+| `test/Vm.sol` | The few Foundry cheatcodes the tests use, and their asserts (forge-std is not vendored). |
+
+## Running the tests
+
+With [Foundry](https://book.getfoundry.sh) and Node installed:
+
+```sh
+cd contracts/stardust
+npm ci        # OpenZeppelin Contracts 5.1, into node_modules (ignored)
+forge test -vvv
+```
+
+`foundry.toml` pins solc 0.8.24 with the optimizer on, and maps `@openzeppelin/` to `node_modules/@openzeppelin/`.
+
+The bridge's tests hold its digest to the same vector as the app's (`test/stardust_voucher_test.dart`) and the
+relay's (`lib/eip712.dart` in uplink-relay): chain 10143, bridge `0x5FbDB2315678afecb367f032d93F642f64180aa3`, a voucher
+of 1000 Stardust to `0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf`, id `0x0101…01`, deadline 1767225600, digest
+`0x927a67dc752abaf9e3490739683a5b2abf00d638e5e4211bbcb9e69416035926`.
+
+## Roles
+
+| Role | Held by | Can |
+| --- | --- | --- |
+| Token admin (`DEFAULT_ADMIN_ROLE`) | a multisig | grant and take back `MINTER_ROLE` |
+| Minter (`MINTER_ROLE`) | the bridge, and nothing else | mint, never past the cap |
+| Bridge owner (`Ownable2Step`) | the same multisig | change the signer, the guardian and the limits (the daily cap never past `hardDailyCap`); unpause; cancel a voucher. It can not give ownership up. |
+| Guardian | a hot key the watcher holds | pause, and nothing else |
+| Signer | the relay's voucher key (testnet: the relay; mainnet: a KMS, HSM or a small signing service) | sign vouchers; cancel one it issued |
+
+A **watcher** compares every `Claimed` event with the vouchers the relay issued, and pauses the bridge on any it never
+did. A stolen signer key can then mint at most one day's cap before the bridge stops.
+
+## Deploying
+
+In this order, on Monad's testnet (chain 10143) first:
+
+1. **`Stardust(name, symbol, cap, admin)`**: the name and symbol chosen then, `cap` 1,000,000,000 × 10^18, `admin` the
+   multisig.
+2. **`StardustBridge(token, signer, guardian, owner, maxPerClaim, dailyMintCap, hardDailyCap)`**: `owner` the multisig;
+   proposed limits 50,000, 500,000 and 5,000,000 Stardust (each × 10^18), with mainnet starting at a daily cap of
+   100,000.
+3. **The multisig grants the bridge `MINTER_ROLE`** on the token.
+4. **Check**: `bridge.domainSeparator()` and `bridge.digest(v)` for a test voucher match what the relay computes for
+   the same chain and address; one voucher claims; a second claim of it is refused.
+5. **Write the two addresses in**: `StardustChain` in `lib/stardust/stardust_chain.dart`, and the relay's settings.
+   Start the watcher.
+
+The contracts are plain ERC-20 and EIP-712 and deploy unchanged on any EVM chain (Base being the fallback).

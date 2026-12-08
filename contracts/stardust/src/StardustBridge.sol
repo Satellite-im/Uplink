@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+pragma solidity ^0.8.24;
+
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
+
+import {Stardust} from "./Stardust.sol";
+
+/// @title StardustBridge, where the relay's vouchers become tokens
+/// @notice When someone withdraws Stardust in the app, the relay takes it from their free Stardust at once and signs a
+/// voucher: "mint `amount` to `to`, once, by `deadline`". Anyone may bring the voucher here (the person's wallet, or
+/// the relay paying the gas for them); only `to` receives. The bridge checks the signer, the deadline, that the
+/// voucher's id is unused, and its own limits, then mints (docs/stardust_token.md, "Withdraw").
+///
+/// - The EIP-712 domain is ("Stardust Bridge", "1", chain id, this contract), so a voucher is good on one chain, at one
+///   bridge, and nowhere else.
+/// - What is marked used is the voucher's id, not its signature, and OpenZeppelin's ECDSA refuses the high-s twin of a
+///   signature, so changing a signature's bytes gets nothing.
+/// - A stolen signer key can mint at most a day's cap before the watcher, which compares every `Claimed` with the
+///   vouchers the relay issued, pauses the bridge. The day's cap can be lowered at once, and raised only as far as
+///   `hardDailyCap`, which is fixed at deploy.
+///
+/// Roles: the owner (a multisig, handed over in two steps) changes the signer, the guardian and the limits, and
+/// unpauses; the guardian (a hot key the watcher holds) can pause and nothing else; the signer (the relay's voucher
+/// key) can cancel a voucher it issued.
+contract StardustBridge is EIP712, Ownable2Step, Pausable {
+    // A withdrawal the relay signed. `amount` is in the token's units (whole Stardust × 10^18); `id` is 32 random
+    // bytes, never an Uplink id; `deadline` is a Unix time in seconds, the last one the voucher is good in.
+    struct Voucher {
+        address to;
+        uint256 amount;
+        bytes32 id;
+        uint64 deadline;
+    }
+
+    /// @notice The voucher's EIP-712 type hash. The relay signs exactly this type, and the app checks it.
+    bytes32 public constant VOUCHER_TYPEHASH = keccak256("Voucher(address to,uint256 amount,bytes32 id,uint64 deadline)");
+
+    /// @notice The token this bridge mints. The bridge must hold its MINTER_ROLE.
+    Stardust public immutable token;
+
+    /// @notice The most the owner may ever set `dailyMintCap` to, fixed at deploy.
+    uint256 public immutable hardDailyCap;
+
+    /// @notice The key vouchers must be signed with.
+    address public signer;
+
+    /// @notice The hot key that can pause, and nothing else.
+    address public guardian;
+
+    /// @notice The most one voucher may mint.
+    uint256 public maxPerClaim;
+
+    /// @notice The most all vouchers together may mint in one UTC day.
+    uint256 public dailyMintCap;
+
+    /// @notice The UTC day (`block.timestamp / 1 days`) `mintedToday` counts, and what has been minted in it.
+    uint256 public mintDay;
+    uint256 public mintedToday;
+
+    /// @notice Voucher ids claimed or cancelled.
+    mapping(bytes32 id => bool) public used;
+
+    event Claimed(bytes32 indexed id, address indexed to, uint256 amount);
+    event Cancelled(bytes32 indexed id);
+    event SignerChanged(address indexed previous, address indexed next);
+    event GuardianChanged(address indexed previous, address indexed next);
+    event LimitsChanged(uint256 maxPerClaim, uint256 dailyMintCap);
+
+    error ZeroAddress();
+    error VoucherExpired(uint64 deadline);
+    error VoucherUsed(bytes32 id);
+    error NoRecipient();
+    error NothingToMint();
+    error OverClaimLimit(uint256 amount, uint256 maxPerClaim);
+    error OverDailyCap(uint256 total, uint256 dailyMintCap);
+    error WrongSigner(address recovered);
+    error NotSignerOrOwner(address caller);
+    error NotGuardianOrOwner(address caller);
+    error OverHardCap(uint256 dailyMintCap, uint256 hardDailyCap);
+    error OwnerRequired();
+
+    /// @param token_ The Stardust token, deployed first.
+    /// @param signer_ The relay's voucher key.
+    /// @param guardian_ The watcher's pausing key.
+    /// @param owner_ The multisig.
+    /// @param maxPerClaim_ The most one voucher may mint, in the token's units.
+    /// @param dailyMintCap_ The most all vouchers may mint in a UTC day, in the token's units.
+    /// @param hardDailyCap_ The most `dailyMintCap` may ever be, fixed here for good.
+    constructor(
+        Stardust token_,
+        address signer_,
+        address guardian_,
+        address owner_,
+        uint256 maxPerClaim_,
+        uint256 dailyMintCap_,
+        uint256 hardDailyCap_
+    ) EIP712("Stardust Bridge", "1") Ownable(owner_) {
+        if (address(token_) == address(0) || signer_ == address(0) || guardian_ == address(0)) revert ZeroAddress();
+        token = token_;
+        hardDailyCap = hardDailyCap_;
+        signer = signer_;
+        emit SignerChanged(address(0), signer_);
+        guardian = guardian_;
+        emit GuardianChanged(address(0), guardian_);
+        _setLimits(maxPerClaim_, dailyMintCap_, hardDailyCap_);
+    }
+
+    // --- claiming --------------------------------------------------------------------------------------------------
+
+    /// @notice Mints a voucher's tokens to the address it names. Anyone may send it.
+    function claim(Voucher calldata v, bytes calldata signature) external whenNotPaused {
+        if (block.timestamp > v.deadline) revert VoucherExpired(v.deadline);
+        if (used[v.id]) revert VoucherUsed(v.id);
+        if (v.to == address(0)) revert NoRecipient();
+        if (v.amount == 0) revert NothingToMint();
+        if (v.amount > maxPerClaim) revert OverClaimLimit(v.amount, maxPerClaim);
+
+        uint256 day = block.timestamp / 1 days;
+        uint256 total = (day == mintDay ? mintedToday : 0) + v.amount;
+        if (total > dailyMintCap) revert OverDailyCap(total, dailyMintCap);
+
+        address recovered = ECDSA.recover(_hashTypedDataV4(_structHash(v)), signature);
+        if (recovered != signer) revert WrongSigner(recovered);
+
+        used[v.id] = true;
+        mintDay = day;
+        mintedToday = total;
+        token.mint(v.to, v.amount);
+        emit Claimed(v.id, v.to, v.amount);
+    }
+
+    /// @notice Closes a voucher without minting it: the relay, giving Stardust back for a voucher it no longer stands
+    /// behind, or the owner. Refused for one already claimed, which is how the relay learns it was.
+    function cancel(bytes32 id) external {
+        if (msg.sender != signer && msg.sender != owner()) revert NotSignerOrOwner(msg.sender);
+        if (used[id]) revert VoucherUsed(id);
+        used[id] = true;
+        emit Cancelled(id);
+    }
+
+    /// @notice Whether a voucher id has been claimed or cancelled. The relay gives Stardust back for an unclaimed
+    /// voucher only once its deadline has passed and this reads false at a finalized block.
+    function isUsed(bytes32 id) external view returns (bool) {
+        return used[id];
+    }
+
+    /// @notice What the signer signs for `v`: the EIP-712 digest, for clients to check their own encoding against.
+    function digest(Voucher calldata v) external view returns (bytes32) {
+        return _hashTypedDataV4(_structHash(v));
+    }
+
+    /// @notice The domain separator, as EIP-712 and the relay compute it for this chain and this bridge.
+    function domainSeparator() external view returns (bytes32) {
+        return _domainSeparatorV4();
+    }
+
+    function _structHash(Voucher calldata v) private pure returns (bytes32) {
+        return keccak256(abi.encode(VOUCHER_TYPEHASH, v.to, v.amount, v.id, v.deadline));
+    }
+
+    // --- pausing ---------------------------------------------------------------------------------------------------
+
+    /// @notice Stops all claims: the guardian or the owner. Cancelling still works.
+    function pause() external {
+        if (msg.sender != guardian && msg.sender != owner()) revert NotGuardianOrOwner(msg.sender);
+        _pause();
+    }
+
+    /// @notice Lets claims go on again: the owner only, after the cause is found.
+    function unpause() external onlyOwner {
+        _unpause();
+    }
+
+    // --- the owner's settings --------------------------------------------------------------------------------------
+
+    /// @notice A new voucher key, when the old one is lost or retired. Vouchers signed with the old key stop working.
+    function setSigner(address next) external onlyOwner {
+        if (next == address(0)) revert ZeroAddress();
+        emit SignerChanged(signer, next);
+        signer = next;
+    }
+
+    /// @notice A new pausing key.
+    function setGuardian(address next) external onlyOwner {
+        if (next == address(0)) revert ZeroAddress();
+        emit GuardianChanged(guardian, next);
+        guardian = next;
+    }
+
+    /// @notice New limits, in the token's units. The day's cap never past `hardDailyCap`. Lowering the day's cap below
+    /// what has been minted today stops claims until the next UTC day.
+    function setLimits(uint256 maxPerClaim_, uint256 dailyMintCap_) external onlyOwner {
+        _setLimits(maxPerClaim_, dailyMintCap_, hardDailyCap);
+    }
+
+    /// @notice The bridge always has an owner: without one nobody could unpause it or change its signer.
+    function renounceOwnership() public pure override {
+        revert OwnerRequired();
+    }
+
+    function _setLimits(uint256 maxPerClaim_, uint256 dailyMintCap_, uint256 ceiling) private {
+        if (dailyMintCap_ > ceiling) revert OverHardCap(dailyMintCap_, ceiling);
+        maxPerClaim = maxPerClaim_;
+        dailyMintCap = dailyMintCap_;
+        emit LimitsChanged(maxPerClaim_, dailyMintCap_);
+    }
+}

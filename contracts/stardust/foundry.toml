@@ -1,0 +1,11 @@
+# Stardust's two contracts (docs/stardust_token.md). OpenZeppelin comes from npm: `npm ci`, then `forge test`.
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+libs = ["node_modules"]
+remappings = ["@openzeppelin/=node_modules/@openzeppelin/"]
+solc = "0.8.24"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
