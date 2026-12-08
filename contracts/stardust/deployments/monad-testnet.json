@@ -1,0 +1,37 @@
+{
+  "chain": 10143,
+  "network": "Monad testnet",
+  "rpc": "https://testnet-rpc.monad.xyz",
+  "deployed": "2026-12-08",
+  "block": 86458635,
+  "token": {
+    "address": "0xe91003a0DB71E25B705B2f97fDD03739B4C30ee6",
+    "name": "Stardust",
+    "symbol": "SDUST",
+    "cap": "1000000000",
+    "tx": "0x7260f66a5562c7a2c077d10662eb0c8fe706d5084df9654508f9c4d58f8c2b43"
+  },
+  "bridge": {
+    "address": "0x76210Ae6b7b7527da46ec1211ef656bB95590203",
+    "tx": "0xcc72d61a56c1fceceb141a5c4e0403a7e7a81ad80adf6b4ee6fdf710f443d944",
+    "maxPerClaim": "50000",
+    "dailyMintCap": "500000",
+    "hardDailyCap": "5000000",
+    "domainSeparator": "0xa8a16c0008e11724a8bfc9a877f94e24104b49e968fd7ecda1ec735dfaf6aed8"
+  },
+  "minterGranted": {
+    "tx": "0x942dbb52674de009d731ca7b4eabcf94f2ba9ae43df6b6aacc54ed2ee8c6d74e"
+  },
+  "roles": {
+    "admin": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+    "owner": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+    "signer": "0x99E9C5A1CCfaeB09F768B632651C29a785DB5889",
+    "guardian": "0x8c014D65B6B796D3FD1156b26EeD662801E05FB6"
+  },
+  "gas": {
+    "deploy": 3548156,
+    "claimNewHolder": 189017,
+    "sendToApp": 48815
+  },
+  "checked": "relay tool/stardust_check.dart, every step held (claim, refused twice, deposit once, unknown code kept aside, cancel, lapse, alarm)"
+}

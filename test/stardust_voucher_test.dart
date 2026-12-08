@@ -161,7 +161,10 @@ void main() {
     });
 
     test('it is for the bridge it names on the chain it names', () {
-      expect(voucher.isFor(StardustChain.monadTestnet), isFalse, reason: 'no bridge deployed yet');
+      expect(voucher.isFor(StardustChain.monadTestnet), isFalse, reason: 'the vector names another bridge than the deployed one');
+      final there = StardustVoucher(to: voucher.to, amount: voucher.amount, id: voucher.id, deadline: voucher.deadline, chain: 10143, bridge: StardustChain.monadTestnet.bridge!);
+      expect(there.isFor(StardustChain.monadTestnet), isTrue);
+      expect(there.isFor(StardustChain.monad), isFalse);
       expect(voucher.isFor(StardustChain.monad), isFalse);
     });
   });
@@ -254,12 +257,19 @@ void main() {
       expect(StardustChain.of(1), isNull);
     });
 
-    test('nothing is deployed yet', () {
-      for (final c in StardustChain.all) {
-        expect(c.deployed, isFalse, reason: c.name);
-        expect(c.token, isNull);
-        expect(c.bridge, isNull);
-      }
+    test('deployed on the testnet, not yet on the main network', () {
+      expect(StardustChain.monadTestnet.deployed, isTrue);
+      expect(StardustChain.monadTestnet.token, '0xe91003a0DB71E25B705B2f97fDD03739B4C30ee6');
+      expect(StardustChain.monadTestnet.bridge, '0x76210Ae6b7b7527da46ec1211ef656bB95590203');
+      expect(StardustChain.monad.deployed, isFalse);
+      expect(StardustChain.monad.token, isNull);
+      expect(StardustChain.monad.bridge, isNull);
+    });
+
+    test('the deployed bridge\'s domain is the one the app hashes vouchers under', () {
+      // `cast call 0x76210Ae6b7b7527da46ec1211ef656bB95590203 'domainSeparator()(bytes32)'` on Monad's testnet.
+      final there = StardustVoucher(to: '0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf', amount: StardustUnits.of(1000), id: '0x${'01' * 32}', deadline: 1767225600, chain: 10143, bridge: StardustChain.monadTestnet.bridge!);
+      expect(hex(there.domainSeparator), '0xa8a16c0008e11724a8bfc9a877f94e24104b49e968fd7ecda1ec735dfaf6aed8');
     });
   });
 }

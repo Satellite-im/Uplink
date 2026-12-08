@@ -48,9 +48,15 @@ class StardustChain {
   /// Whether both contracts are on this chain, so a voucher can be claimed and tokens sent to the app.
   bool get deployed => token != null && bridge != null;
 
-  /// Monad's test network (chain 10143; docs.monad.xyz, Network information): where the contracts go first, with
-  /// tokens worth nothing, for testers only. The two addresses are written here once they are deployed.
-  static const monadTestnet = StardustChain._(id: 10143, name: 'Monad testnet', rpc: ['https://testnet-rpc.monad.xyz'], token: null, bridge: null);
+  /// Monad's test network (chain 10143; docs.monad.xyz, Network information), with tokens worth nothing, for testers
+  /// only. Deployed 2026-12-08 from block 86458635 (contracts/stardust/deployments/monad-testnet.json).
+  static const monadTestnet = StardustChain._(
+    id: 10143,
+    name: 'Monad testnet',
+    rpc: ['https://testnet-rpc.monad.xyz'],
+    token: '0xe91003a0DB71E25B705B2f97fDD03739B4C30ee6',
+    bridge: '0x76210Ae6b7b7527da46ec1211ef656bB95590203',
+  );
 
   /// Monad's main network (chain 143), the Wallet plugin's [WalletChain.monad]: after an audit of the contracts.
   static const monad = StardustChain._(id: 143, name: 'Monad', rpc: [], wallet: WalletChain.monad, token: null, bridge: null);
