@@ -155,11 +155,14 @@ class AccountCrypto {
 
   /// [scalar]'s signature over [message] (EIP-191): r, s (the low one) and v (27 or 28), 65 bytes, recoverable to the
   /// address. k is RFC 6979's, so the same message signs the same.
-  static Uint8List sign(List<int> scalar, List<int> message) {
-    final hash = personalHash(message);
+  static Uint8List sign(List<int> scalar, List<int> message) => signHash(scalar, personalHash(message));
+
+  /// [scalar]'s signature over a 32-byte [hash] already made (an EIP-712 digest, lib/stardust/stardust_voucher.dart),
+  /// in the same form as [sign]'s: r, the low s, v of 27 or 28; RFC 6979's k.
+  static Uint8List signHash(List<int> scalar, List<int> hash) {
     final d = _int(scalar);
     final signer = ECDSASigner(null, HMac(SHA256Digest(), 64))..init(true, PrivateKeyParameter<ECPrivateKey>(ECPrivateKey(d, k1)));
-    final sig = signer.generateSignature(hash) as ECSignature;
+    final sig = signer.generateSignature(Uint8List.fromList(hash)) as ECSignature;
     var s = sig.s;
     if (s > k1.n >> 1) s = k1.n - s;
     final own = publicOf(scalar);

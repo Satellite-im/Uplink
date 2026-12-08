@@ -19,6 +19,11 @@
 /// client made before. With the tunnel on but not ready (Tor still finding its way in, a hop that doesn't
 /// answer), a host it carries is not reached at all: nothing goes straight in its place.
 ///
+/// **The VPN** (lib/vpn, Matt, 2026-12-08: "Yes, app-only"): while it is up, every connection that neither way above
+/// carries goes through its proxy instead ([useVpn]): WireGuard in the core, out at the node chosen. It carries the app's
+/// own connections and nothing else of the device's; Direct is off while it is up too. Its own asks (a lease, another
+/// node) go straight ([connect]'s `vpn: false`), and so do the app's updates ([directClient]).
+///
 /// **What it doesn't carry.** Calls: their sound and picture go to the relay's call server (TURN) as before, so it sees
 /// this device's address for a call it carries; WebRTC makes its own sockets and Tor can't carry live sound well.
 /// Direct, which links straight to friends' devices, is off while either way is on ([Net.directChosen]), and calls go
@@ -115,6 +120,22 @@ class Tunnel extends ChangeNotifier {
   /// Whether this device's address is hidden from the relay: a way is chosen. (Ready or not: nothing it carries goes
   /// any other way.)
   bool get on => _way != TunnelWay.off;
+
+  int? _vpnPort;
+  String? _vpnUser;
+
+  /// Whether the VPN is up and the app's connections go through it ([useVpn]).
+  bool get vpnOn => _vpnPort != null;
+
+  /// Sends every connection no way above carries through the VPN's proxy on loopback at [port], as [user]; null, straight
+  /// again. Then the relay is dialled again, so the connection to it moves at once ([onChanged]).
+  void useVpn(int? port, String? user) {
+    if (port == _vpnPort && user == _vpnUser) return;
+    _vpnPort = port;
+    _vpnUser = port == null ? null : user;
+    notifyListeners();
+    unawaited(onChanged?.call());
+  }
 
   /// The hop's address, as chosen.
   String get hop => _hop;
@@ -283,12 +304,17 @@ class Tunnel extends ChangeNotifier {
   }
 
   /// A connection to [uri] for HttpClient ([TunnelHttpOverrides]): through the tunnel where it carries the host,
-  /// TLS spoken to the host itself inside for https; else as dart:io would make it. Nothing carried goes any other way.
-  Future<ConnectionTask<Socket>> connect(Uri uri, {SecurityContext? context}) async {
+  /// TLS spoken to the host itself inside for https; else through the VPN while it is up (unless [vpn] is false: the
+  /// VPN's own asks); else as dart:io would make it. Nothing carried goes any other way.
+  Future<ConnectionTask<Socket>> connect(Uri uri, {SecurityContext? context, bool vpn = true}) async {
     final secure = uri.scheme == 'https' || uri.scheme == 'wss';
     final host = uri.host, port = portOf(uri);
     if (!_read.isCompleted && !isLocal(host)) await _read.future.timeout(const Duration(seconds: 10), onTimeout: () {});
     if (!carries(host)) {
+      final through = _vpnPort;
+      if (vpn && through != null && !isLocal(host)) {
+        return ConnectionTask.fromSocket(socksConnect(through, host, port, secure: secure, isolation: _vpnUser, context: context, timeout: const Duration(seconds: 30)), () {});
+      }
       return secure ? SecureSocket.startConnect(host, port, context: context) : Socket.startConnect(host, port);
     }
     final proxy = _port;
@@ -379,6 +405,8 @@ class Tunnel extends ChangeNotifier {
   Future<void> resetForTest() async {
     await _stop();
     _way = TunnelWay.off;
+    _vpnPort = null;
+    _vpnUser = null;
     _hop = '';
     _hopTo = {};
     _onions.clear();

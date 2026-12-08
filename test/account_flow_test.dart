@@ -67,6 +67,9 @@ class Device implements AccountPort, AccountRelay, AccountProfiles {
 
   late final Account account = Account(relay: this, port: this, store: store, profiles: this);
 
+  /// The `dir`s whose next answer is lost on the way back.
+  final Set<Object?> answersLost = {};
+
   // AccountRelay: the relay's accounts, answered in this process.
   @override
   String get hubId => connection;
@@ -74,6 +77,8 @@ class Device implements AccountPort, AccountRelay, AccountProfiles {
   Future<Map<String, dynamic>> ask(Map<String, Object?> what) async {
     Map<String, Object?>? got;
     await relayAccounts.said(connection, what, (m) => got = m);
+    // Its answer lost on the way back, once: the relay did it, and nothing came.
+    if (answersLost.remove(what['dir'])) throw AccountUnanswered();
     if (got!['dir'] == 'err') throw AccountError(got!['err'] as String);
     return Map<String, dynamic>.from(got!);
   }
@@ -287,6 +292,19 @@ void main() {
     final restore = await elsewhere.account.signInWithPassword('maya', 'correct horse battery');
     expect(restore.address, draft.address);
     await expectLater(phone.account.setPassword('another one entirely'), throwsA(isA<AccountError>()), reason: 'a second is a change, after the one now');
+  });
+
+  test('a password whose keeping on the relay was not answered is kept by asking once more, signed again (the relay refuses the same words twice)', () async {
+    final phone = Device(accounts, handles, hasFriends: true);
+    await phone.claim('maya');
+    final draft = phone.account.draft();
+    expect(await phone.account.createWithoutPassword(draft), isFalse);
+    phone.answersLost.add('acct-put');
+    await phone.account.setPassword('correct horse battery');
+    expect(phone.answersLost, isEmpty, reason: 'it was lost once');
+    expect(phone.account.noPasswordYet, isFalse);
+    final restore = await Device(accounts, handles).account.signInWithPassword('maya', 'correct horse battery');
+    expect(restore.address, draft.address);
   });
 
   test('signed in on a new device by username and password: the same identity, profile and friends, and a clean start', () async {

@@ -116,7 +116,7 @@ class WalletAddress {
     if (lines.length != 2) return null;
     final j = _json(lines[1], _mark);
     final a = j?['a'], c = j?['c'], sol = j?['s'];
-    if (j == null || c is! List || c.isEmpty || c.length > WalletChain.all.length) return null;
+    if (j == null || c is! List || c.isEmpty || c.length > WalletChain.known.length) return null;
     if (j.length != 1 + (j.containsKey('a') ? 1 : 0) + (j.containsKey('s') ? 1 : 0) || (a == null && sol == null)) return null;
     if ((a != null && a is! String) || (sol != null && sol is! String)) return null;
     var address = '', solana = '';
@@ -130,7 +130,7 @@ class WalletAddress {
       solana = sol;
     }
     final chains = <int>[];
-    for (final chain in WalletChain.all) {
+    for (final chain in WalletChain.known) {
       if (c.contains(chain.id)) chains.add(chain.id);
     }
     // Every chain it names is one this build knows, each once, and has its kind of address on the card: a card that

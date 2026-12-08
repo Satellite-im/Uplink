@@ -206,6 +206,45 @@ class ChainRpc {
     return code is String && code != '0x' && code.isNotEmpty;
   }
 
+  // --- sending from the built-in wallet (lib/wallet/own_wallet.dart) ------------------------------------------------
+
+  /// The number [address]'s next transaction takes: what it has sent, counting what waits to go in a block.
+  Future<BigInt> nonce(String address) async {
+    final n = quantityOf(await call('eth_getTransactionCount', [address, 'pending']));
+    if (n == null) throw RpcError('${chain.name} didn\'t say how many transfers that address has made.');
+    return n;
+  }
+
+  /// The newest block's base fee per gas.
+  Future<BigInt> baseFee() async {
+    final b = await call('eth_getBlockByNumber', ['latest', false]);
+    final n = b is Map ? quantityOf(b['baseFeePerGas']) : null;
+    if (n == null) throw RpcError('${chain.name} didn\'t say what gas costs.');
+    return n;
+  }
+
+  /// The tip per gas a transaction gives to be taken soon.
+  Future<BigInt> priorityFee() async {
+    final n = quantityOf(await call('eth_maxPriorityFeePerGas', const []));
+    if (n == null) throw RpcError('${chain.name} didn\'t say what gas costs.');
+    return n;
+  }
+
+  /// The gas [tx] (`from`, `to`, `value`, `data`) would use.
+  Future<BigInt> estimateGas(Map<String, Object?> tx) async {
+    final n = quantityOf(await call('eth_estimateGas', [tx]));
+    if (n == null) throw RpcError('${chain.name} didn\'t say how much gas that takes.');
+    return n;
+  }
+
+  /// Sends a signed transaction ([raw], "0x…"): its hash as the chain gives it back.
+  Future<String> sendRaw(String raw) async {
+    final h = await call('eth_sendRawTransaction', [raw]);
+    final hash = h is String ? EthAddress.hash(h) : null;
+    if (hash == null) throw RpcError('${chain.name} didn\'t take the transfer.');
+    return hash;
+  }
+
   // --- Solana ---------------------------------------------------------------------------------------------------------
 
   /// A recent block's hash, which a Solana transfer is made on (good for about a minute).

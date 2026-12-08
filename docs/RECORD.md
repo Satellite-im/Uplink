@@ -33,6 +33,16 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.43** (2026-12-08). Matt: "publish the new version of the app with the VPN toggle available as a VPN
+  icon in the titlebar like the shield …", then "is it possible to have the VPN only tunnel traffic in the app", "we need
+  a way to generate a wallet from our account", and "merge the deposit withdraw flow work as well, wrap up everything
+  weve done with the VPN and everything into a new release and publish it". Carries 4c25a294 (the VPN on the title
+  strip, its city map and flags), 6978c55f and 58e8957a (the VPN for Uplink's own connections alone: WireGuard in the
+  core, native/p2p 3088e79, behind a loopback SOCKS5 proxy), 0b278064 and 219d7ce8 (the Uplink wallet made from the
+  account, MON and Stardust on Monad's testnet, signing for the VPN), 271f7fd4 and 42261228 (Stardust withdrawn to it
+  and deposited back, not on iPhone), Notes as one note (e3457728, out in 0.13.42 unnamed) and the TL;DR dashboard's
+  line. Relay 96e697b (VPN data bought with Stardust capped at 100 GB a wallet in 30 days; the chain pass for the
+  built-in wallet) deployed to uplink-main first. A real VPN connection was not tried before release.
 - **Uplink 0.13.42** (2026-12-08). Matt: "Also I don't see my relay on the relay map, figure out how to show that and
   also please make it so that you can zoom and pan on the relay map in app", then of Home "the logo is too small cut out
   just the logo and make it fit the width of the allotted space and dont show it inside a circle", then "Release

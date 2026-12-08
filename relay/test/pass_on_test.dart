@@ -159,7 +159,7 @@ void main() {
     test('only what the app asks: no other method, no batch, nothing that isn\'t JSON-RPC 2.0', () async {
       const at = {'u': 'https://api.mainnet-beta.solana.com'};
       for (final body in [
-        ask('eth_sendRawTransaction', ['0x00']),
+        ask('eth_sign', ['0x00', '0x00']),
         ask('admin_peers'),
         jsonEncode([jsonDecode(ask('getBalance'))]),
         jsonEncode({'jsonrpc': '1.0', 'id': 1, 'method': 'getBalance', 'params': []}),
@@ -170,6 +170,11 @@ void main() {
       expect(sent, isEmpty);
       expect((await post('/chain', ask('getBalance', ['addr']), query: at)).status, 200);
       expect((await post('/chain', ask('sendTransaction', ['base64']), query: at)).status, 200);
+      // The app's built-in wallet signs its own Monad transfers (testnet for now) and sends them signed.
+      const testnet = {'u': 'https://testnet-rpc.monad.xyz'};
+      for (final m in ['eth_getTransactionCount', 'eth_getBlockByNumber', 'eth_maxPriorityFeePerGas', 'eth_estimateGas', 'eth_sendRawTransaction']) {
+        expect((await post('/chain', ask(m, []), query: testnet)).status, 200, reason: m);
+      }
     });
 
     test('a server that can\'t be reached, or answers too much, is a 502 the app moves on from', () async {

@@ -83,8 +83,11 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await rewards.tick();
     }
-    rewards.carried('relayA', 55 << 20);
-    rewards.carried('nobody', 1 << 30);
+    // For three people on its side: 53 MB, and 1 each.
+    rewards.carried('relayA', 53 << 20, 'p1');
+    rewards.carried('relayA', 1 << 20, 'p2');
+    rewards.carried('relayA', 1 << 20, 'p3');
+    rewards.carried('nobody', 1 << 30, 'p4');
     expect(given, isEmpty);
     now = now.add(const Duration(days: 1));
     await rewards.tick();
@@ -99,6 +102,31 @@ void main() {
     now = now.add(const Duration(days: 1));
     await rewards.tick();
     expect(given, hasLength(1));
-    expect(Rewards.due(probes: 10, up: 10, bytes: 100 << 30), Rewards.mostADay);
+    expect(Rewards.due(probes: 10, up: 10, bytes: 100 << 30, people: 3), Rewards.mostADay);
+    expect(Rewards.due(probes: 10, up: 10, bytes: 100 << 30, people: 2), 0, reason: 'fewer than three people: nothing');
+  });
+
+  test('bytes count only for people, each up to 100 MB, and a day for two people pays nothing', () async {
+    final maya = Keeper(1);
+    cards['relay.example.org'] = {'relay': 'relayA', 'to': maya.id};
+    await claim(maya, 'wss://relay.example.org/hub');
+    for (var i = 0; i < 10; i++) {
+      await rewards.tick();
+    }
+    rewards.carried('relayA', 1 << 30, 'p1');
+    rewards.carried('relayA', 1 << 30, 'p2');
+    rewards.carried('relayA', 5 << 30);
+    now = now.add(const Duration(days: 1));
+    await rewards.tick();
+    expect(given, isEmpty, reason: 'two people, and bytes for nobody');
+    for (var i = 0; i < 10; i++) {
+      await rewards.tick();
+    }
+    for (final p in ['p1', 'p2', 'p3']) {
+      rewards.carried('relayA', 1 << 30, p);
+    }
+    now = now.add(const Duration(days: 1));
+    await rewards.tick();
+    expect(given.single.$2, Rewards.daily + 30, reason: '100 MB of each of three');
   });
 }

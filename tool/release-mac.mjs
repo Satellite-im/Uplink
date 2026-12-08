@@ -295,7 +295,49 @@ if (existsSync(signalHelper)) sign(signalHelper);
 if (existsSync(waHelper)) sign(waHelper);
 if (existsSync(matrixHelper)) sign(matrixHelper);
 for (const helper of accountHelpers) sign(helper);
-sign(app, ['--entitlements', entitlements]);
+
+// The built-in VPN's tunnel, a system extension, in the app only when the project's UPLINK_VPN_SIGNED is YES
+// (macos/UplinkVpn/README.md). Its keys need the Developer ID provisioning profiles, one for the app and one for the
+// tunnel, each copied in as embedded.provisionprofile; each piece is signed with its entitlements plus the two keys the
+// profile names it by (Xcode adds those itself, and this script signs again after Xcode).
+const tunnel = join(app, 'Contents/Library/SystemExtensions/com.infamousvague.ghostmessaging.mac.vpn.systemextension');
+let appEntitlements = entitlements;
+if (existsSync(tunnel)) {
+  const kept = join(homedir(), '.config/mattssoftware/signing');
+  const profileOf = (id, file) => {
+    const path = process.env[`UPLINK_PROFILE_${file.replace(/\W/g, '_').toUpperCase()}`] || join(kept, `${file}.provisionprofile`);
+    if (!existsSync(path)) fail(`The VPN's tunnel is in the app, but there is no Developer ID profile for ${id} at ${path} (macos/UplinkVpn/README.md).`);
+    const xml = spawnSync('security', ['cms', '-D', '-i', path], { encoding: 'utf8' }).stdout ?? '';
+    // Read from the profile's XML (its dates are plist dates, which plutil won't write as JSON).
+    const named = /<key>com\.apple\.application-identifier<\/key>\s*<string>([^<]*)<\/string>/.exec(xml)?.[1];
+    const until = /<key>ExpirationDate<\/key>\s*<date>([^<]*)<\/date>/.exec(xml)?.[1];
+    if (named !== `${TEAM}.${id}`) fail(`${path} is for ${named}, not ${TEAM}.${id}.`);
+    if (!/<key>ProvisionsAllDevices<\/key>\s*<true\/>/.test(xml)) fail(`${path} is not a Developer ID profile (it names devices).`);
+    if (!until || new Date(until) < new Date()) fail(`${path} ran out on ${until}.`);
+    return path;
+  };
+  /** [file]'s entitlements with the app id and team the profile gives [id], in the scratch folder beside the build. */
+  const withIds = (file, id) => {
+    const scratch = join(ROOT, 'build/release-mac-entitlements');
+    mkdirSync(scratch, { recursive: true });
+    const out = join(scratch, `${id}.entitlements.plist`);
+    run('cp', [file, out]);
+    run('plutil', ['-insert', 'com.apple.application-identifier', '-string', `${TEAM}.${id}`, out]);
+    run('plutil', ['-insert', 'com.apple.developer.team-identifier', '-string', TEAM, out]);
+    return out;
+  };
+  const tunnelId = 'com.infamousvague.ghostmessaging.mac.vpn';
+  run('cp', [profileOf(tunnelId, 'uplink-mac-vpn'), join(tunnel, 'Contents/embedded.provisionprofile')]);
+  run('cp', [profileOf(BUNDLE_ID, 'uplink-mac'), join(app, 'Contents/embedded.provisionprofile')]);
+  const inner = join(tunnel, 'Contents/Frameworks');
+  if (existsSync(inner)) for (const at of walk(inner)) if (/\.(framework|dylib)$/.test(at)) sign(at);
+  sign(tunnel, ['--entitlements', withIds(join(ROOT, 'macos/UplinkVpn/UplinkVpn.entitlements'), tunnelId)]);
+  appEntitlements = withIds(join(ROOT, 'macos/Runner/Release+Vpn.entitlements'), BUNDLE_ID);
+  say('ok the VPN tunnel signed with its profile');
+} else if (/UPLINK_VPN_SIGNED = YES/.test(readFileSync(join(ROOT, 'macos/Runner.xcodeproj/project.pbxproj'), 'utf8'))) {
+  fail('UPLINK_VPN_SIGNED is YES but the built app has no VPN tunnel.');
+}
+sign(app, ['--entitlements', appEntitlements]);
 
 const verified = spawnSync('codesign', ['--verify', '--deep', '--strict', app], { encoding: 'utf8' });
 if (verified.status !== 0) fail(`codesign does not verify the signed app:\n${verified.stderr}`);

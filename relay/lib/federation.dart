@@ -17,6 +17,7 @@ import 'manage_link.dart';
 import 'moves.dart';
 import 'p256.dart';
 import 'public_relays.dart';
+import 'rewards.dart';
 import 'sha256.dart';
 
 /// Whether this relay links with other relays: its keeper's choice (`GHOST_FED`).
@@ -629,6 +630,11 @@ class Federation {
 
   /// A signature of this relay's over [message], with a number of its own made for it and never used again.
   List<int> _sign(List<int> message) => P256.sign(_scalar, message, _freshScalar());
+
+  /// What this relay's `GET /reward?c=…` signs to show it holds its own key (rewards.dart, [RewardCard]): the words
+  /// `ghost-reward v2`, the asker's number [c], this relay's name and its keeper's id [to]. Only words of that shape are
+  /// signed here, so nothing else this key signs can be made of it. Null where federation is off.
+  List<int>? signReward(String c, String to) => !on ? null : _sign(utf8.encode(RewardCard.words(c, id, to)));
 
   /// What a hub's hello says to prove this relay holds the key its card names, for the connection with the hub's number
   /// [nonce], reached as [reachedAs] (the node id dialled over Direct, or the relay's name in memory): this relay's
@@ -2042,7 +2048,7 @@ class Federation {
     out.flying = link;
     out.sentAt = _now();
     link.used = out.sentAt!;
-    onCarried?.call(link.id, out.packet.length + perPacket);
+    onCarried?.call(link.id, out.packet.length + perPacket, out.to);
     try {
       link.socket.add(Uint8List.fromList([...head.buffer.asUint8List(), ..._unhex(out.to), ..._unhex(out.from), if (out.kind == toRelayVia) ..._unhex(out.relay!), ...out.packet]));
     } catch (_) {}
@@ -2151,9 +2157,9 @@ class Federation {
   /// with when.
   final List<_Link> _links = [];
 
-  /// Told of every packet passed to or taken from another relay over a link: that relay's name and the bytes
-  /// (rewards.dart counts what each claimed relay carried).
-  void Function(String relay, int bytes)? onCarried;
+  /// Told of every packet passed to or taken from another relay over a link: that relay's name, the bytes, and who on
+  /// that relay's side it was for or from (rewards.dart counts what each claimed relay carried, and for whom).
+  void Function(String relay, int bytes, String who)? onCarried;
 
   /// Whether a relay of that name is linked to this one now.
   bool linkedTo(String relay) => _links.any((l) => l.id == relay);
@@ -3000,7 +3006,7 @@ class Federation {
       }
     }
     // Handed to their devices here or kept for them, exactly as one from a connection here.
-    onCarried?.call(link.id, packet.length + perPacket);
+    onCarried?.call(link.id, packet.length + perPacket, from);
     final did = _deliver(to, from, packet);
     answer(did, did == null ? 'full' : null);
   }

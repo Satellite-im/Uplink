@@ -435,7 +435,7 @@ class _WalletPanelScreenState extends State<WalletPanelScreen> with WidgetsBindi
       ),
       for (final c in wallet.chains) ...[
         _heading(t, c.name, lead: NetworkIcon(c, size: 16)),
-        _card(t, [for (final a in WalletAsset.on(c)) _coinRow(t, a)]),
+        _card(t, [for (final a in wallet.assetsOn(c)) _coinRow(t, a)]),
       ],
       _heading(
         t,
@@ -551,7 +551,8 @@ class _WalletPanelScreenState extends State<WalletPanelScreen> with WidgetsBindi
   Widget build(BuildContext context) {
     final t = context.tokens;
     final pad = MediaQuery.paddingOf(context);
-    final s = wallet.session;
+    final ready = wallet.ready;
+    final name = wallet.usingOwn ? 'Uplink wallet'.t : wallet.walletName;
     final first = wallet.chains.isEmpty ? null : wallet.addressOn(wallet.chains.first);
     return Align(
       alignment: Alignment.bottomCenter,
@@ -569,7 +570,7 @@ class _WalletPanelScreenState extends State<WalletPanelScreen> with WidgetsBindi
                 children: [
                   DrawerHead(
                     title: 'Wallet'.t,
-                    subtitle: s == null ? 'Not connected'.t : '${s.peer.name}${first == null ? '' : ' · ${shortAddress(first)}'}',
+                    subtitle: !ready ? 'Not connected'.t : '$name${first == null ? '' : ' · ${shortAddress(first)}'}',
                     face: _face(t),
                     closeKey: const ValueKey('wallet-panel-close'),
                   ),
@@ -577,7 +578,7 @@ class _WalletPanelScreenState extends State<WalletPanelScreen> with WidgetsBindi
                     child: ListView(
                       shrinkWrap: true,
                       padding: EdgeInsets.fromLTRB(t.space(3), t.space(3), t.space(3), t.space(4)),
-                      children: [if (!wallet.loaded) const SizedBox.shrink() else if (s == null) ..._notConnected(t) else ..._connected(t, (name: s.peer.name))],
+                      children: [if (!wallet.loaded) const SizedBox.shrink() else if (!ready) ..._notConnected(t) else ..._connected(t, (name: name))],
                     ),
                   ),
                 ],

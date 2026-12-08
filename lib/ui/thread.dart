@@ -103,10 +103,14 @@ import 'text_select_gestures.dart';
 
 /// One conversation: its messages oldest at the top, newest by the composer.
 class ThreadScreen extends StatefulWidget implements UsagePage {
-  const ThreadScreen({super.key, required this.thread, required this.people, this.draft, this.onExpand});
+  const ThreadScreen({super.key, required this.thread, required this.people, this.draft, this.onExpand, this.earlier = false});
   final int thread;
   final List<Person> people;
   final String? draft;
+
+  /// Notes to self as it was before Notes became one note (lib/ui/notes_screen.dart): read, with its pictures and files,
+  /// and not written in.
+  final bool earlier;
 
   /// In a conversation's bubble (lib/bubble.dart): the header's way into the whole app, on this conversation.
   final VoidCallback? onExpand;
@@ -264,6 +268,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
   /// Why nothing can be written here, where nothing can: a group this phone has left, or one seen from a computer.
   String? get _closed {
+    if (widget.earlier) return 'Written before Notes became one note. Write in Notes now.'.t;
     if (!_isGhost) return null;
     if (_ghost?.gone ?? false) return 'You are no longer in this group.';
     if (Sms.remote) return 'Write in this group from your phone for now.';
@@ -1481,7 +1486,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     final t = context.tokens;
     final background = ChatBackground.of(AppState.of(context), widget.thread);
     final ghost = _ghost;
-    final title = ghost != null ? ghost.title : (_people.isEmpty ? (_name ?? '') : (_group ? (_name ?? Conversation.peopleTitle(_people)) : _people.first.label));
+    final title = widget.earlier ? 'Earlier notes'.t : ghost != null ? ghost.title : (_people.isEmpty ? (_name ?? '') : (_group ? (_name ?? Conversation.peopleTitle(_people)) : _people.first.label));
     _titleNow = title;
     // A snoozed message's notification opened this conversation: that message, now the messages are here.
     if (_showOnLoad != null && _messages != null) {

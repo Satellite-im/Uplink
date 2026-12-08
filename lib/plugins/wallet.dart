@@ -31,7 +31,7 @@ class WalletPlugin extends GhostPlugin {
   String get name => 'Wallet';
 
   @override
-  String get description => 'Send ETH, MON and USDC to a friend from a chat, from your own wallet. Uplink connects to it over WalletConnect and never holds your keys or your coins.';
+  String get description => 'Send coins to a friend from a chat: MON and Stardust from your Uplink wallet, made from your account\'s recovery words and kept on this device; or ETH, MON and USDC from a wallet you connect over WalletConnect, which never gives Uplink its keys.';
 
   @override
   LucideIcon get icon => LucideMore.circleDollarSign;

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'moves.dart';
 import 'sha256.dart';
+import 'stardust_buckets.dart';
 import 'texts.dart';
 
 /// The handles people linked: where someone who has the app says "this Discord, Telegram, X, Bluesky, Mastodon or
@@ -158,6 +159,29 @@ class Handles {
   /// The Uplink account an install's identity belongs to (relay/lib/accounts.dart, Accounts.accountOf), for the admin page:
   /// the same person across a reinstall or another device, where they signed back in to it. Set by bin/relay.dart.
   String? Function(String id)? accountOf;
+
+  /// Which of each person's Stardust may leave their account (stardust_buckets.dart): bound, held, owed, free. Set by
+  /// bin/relay.dart where `GHOST_STARDUST=1`; null, every soul is as it always was, and the methods below that speak of
+  /// buckets act as if all were free.
+  StardustBuckets? buckets;
+
+  /// Told as [id] verifies a number, with the number's hash (invite_rewards.dart). Set by bin/relay.dart.
+  void Function(String id, String phoneKey)? onPhone;
+
+  /// Takes back what was paid for an invited person found not to be one (invite_rewards.dart's fake), for the admin
+  /// page. Set by bin/relay.dart where invite rewards are on.
+  int Function(String invitee, String why)? fakeInvite;
+
+  /// Every balance there is, by id: for [StardustBuckets.seed], the first time buckets are turned on.
+  Map<String, int> get balances => Map.unmodifiable(_souls);
+
+  /// The day [id] first held its username here (kept as it moves to new keys), or null where it holds none: how old
+  /// an account is, for withdrawing Stardust (stardust_bridge.dart) and inviting (invite_rewards.dart).
+  DateTime? sinceOf(String id) {
+    final k = _nameOf[id];
+    final at = k == null ? null : _names[k]?['at'];
+    return at is String ? DateTime.tryParse(at) : null;
+  }
 
   /// [name] said in words (a lookup, a sign-in by username, a hello): where it is a username held here, the admin page
   /// can show it from now on. The directory itself keeps only its hash.
@@ -328,10 +352,25 @@ class Handles {
       return (error: 'not_enough', again: false);
     }
     _souls[id] = soulsOf(id) - price;
+    buckets?.spent(id, price, soulsOf(id));
     mine.add(item);
     _grant(id, {'souls': -price, 'why': 'Shop: $item', 'by': 'shop'});
-    _changed();
+    _ledgerChanged();
     return (error: null, again: false);
+  }
+
+  /// Takes [n] souls from [id] for something bought elsewhere on this relay (the VPN's data, vpn_authority.dart),
+  /// logged with [why] (`by: vpn`) and the new count told to them where connected: their total after, or null and
+  /// nothing taken where they have fewer than [n]. Spent as the shop spends, bound Stardust first
+  /// (stardust_buckets.dart).
+  int? spendSouls(String id, int n, String why) {
+    if (n <= 0 || soulsOf(id) < n) return null;
+    _souls[id] = soulsOf(id) - n;
+    buckets?.spent(id, n, soulsOf(id));
+    _grant(id, {'souls': -n, 'why': why.length > 200 ? why.substring(0, 200) : why, 'by': 'vpn'});
+    _ledgerChanged();
+    _here[id]?.call(_soulsMessage(id));
+    return soulsOf(id);
   }
 
   /// How many souls [id] has, and the special badges it was given.
@@ -358,7 +397,9 @@ class Handles {
     _welcomed.add(id);
     if (account != null) _welcomed.add('account:$account');
     _souls[id] = soulsOf(id) + welcome;
+    buckets?.bind(id, welcome);
     _grant(id, {'souls': welcome, 'why': welcomeWhy, 'by': 'welcome'});
+    if (buckets != null) save();
     final gift = _keepUnseen(id, {'souls': welcome, 'why': welcomeWhy});
     _here[id]?.call(_soulsMessage(id, got: welcome, why: welcomeWhy, gift: gift));
     return true;
@@ -368,11 +409,101 @@ class Handles {
   /// (`by: bounty`), and told to them where they are connected. Their total after.
   int giveBounty(String to, int n, String why) {
     _souls[to] = soulsOf(to) + n;
+    buckets?.bind(to, n);
     _grant(to, {'souls': n, 'why': why.length > 200 ? why.substring(0, 200) : why, 'by': 'bounty'});
-    _changed();
+    _ledgerChanged();
     _here[to]?.call(_soulsMessage(to, got: n, why: why));
     return soulsOf(to);
   }
+
+  // --- Stardust in and out of the buckets (stardust_buckets.dart). Each is kept and told as a bounty is. ------------
+
+  /// Stardust [to] earned (a relay's day, a reward): held for [hold] under [ref] where buckets are on, so it can be
+  /// taken back until then; what it owes is paid from it first. The whole of it is held under [ref], the part that paid
+  /// a debt too, so taking it back owes that part again (2026-12-08 audit: fake earnings could pay a debt and stay
+  /// paid). Their total after.
+  int earn(String to, int n, String why, {required Duration hold, required String ref}) {
+    if (n <= 0) return soulsOf(to);
+    final b = buckets;
+    final left = b == null ? n : b.payDebt(to, n);
+    _souls[to] = soulsOf(to) + left;
+    b?.hold(to, left, of: n, hold: hold, ref: ref);
+    _grant(to, {'souls': n, 'why': _short(why), 'by': 'earned', if (left != n) 'owed': n - left});
+    _ledgerChanged();
+    _here[to]?.call(_soulsMessage(to, got: n, why: why));
+    return soulsOf(to);
+  }
+
+  /// Stardust [to] gets free (from the chain, or a withdrawal given back): what it owes is paid from it first. Written
+  /// before this returns. Their total after.
+  int creditFree(String to, int n, String why, String by) {
+    if (n <= 0) return soulsOf(to);
+    final left = buckets?.payDebt(to, n) ?? n;
+    _souls[to] = soulsOf(to) + left;
+    _grant(to, {'souls': n, 'why': _short(why), 'by': by, if (left != n) 'owed': n - left});
+    save();
+    _here[to]?.call(_soulsMessage(to, got: n, why: why));
+    return soulsOf(to);
+  }
+
+  /// Takes [n] of [id]'s free Stardust (to the chain): false, and nothing taken, where it has less free than that.
+  /// Written before this returns, so what was taken stays taken.
+  bool takeFree(String id, int n, String why, String by) {
+    if (n <= 0) return false;
+    final free = buckets?.freeOf(id, soulsOf(id)) ?? soulsOf(id);
+    if (free < n) return false;
+    _souls[id] = soulsOf(id) - n;
+    buckets?.fit(id, soulsOf(id));
+    _grant(id, {'souls': -n, 'why': _short(why), 'by': by});
+    save();
+    _here[id]?.call(_soulsMessage(id));
+    return true;
+  }
+
+  /// Takes back what [id] earned under [ref] and is still held (stardust_buckets.dart); what had been spent is owed.
+  /// How much was taken now.
+  int clawback(String id, String ref, String why) {
+    final b = buckets;
+    if (b == null) return 0;
+    final take = b.clawback(id, ref, soulsOf(id));
+    if (take == 0 && b.debtOf(id) == 0) return 0;
+    _souls[id] = soulsOf(id) - take;
+    _grant(id, {'souls': -take, 'why': _short(why), 'by': 'clawback', 'ref': ref});
+    _ledgerChanged();
+    _here[id]?.call(_soulsMessage(id));
+    return take;
+  }
+
+  /// Takes up to [n] from [id] whatever bucket it is in, bound first (a gift given back: an invite found fake); what
+  /// it no longer has (spent, or sent on) is owed, where buckets are on. How much was taken.
+  int takeBack(String id, int n, String why) {
+    final take = min(max(0, n), soulsOf(id));
+    if (n > take) buckets?.owe(id, n - take);
+    if (take == 0) {
+      if (n > 0 && buckets != null) save();
+      return 0;
+    }
+    _souls[id] = soulsOf(id) - take;
+    buckets?.spent(id, take, soulsOf(id));
+    _grant(id, {'souls': -take, 'why': _short(why), 'by': 'taken back'});
+    _ledgerChanged();
+    _here[id]?.call(_soulsMessage(id));
+    return take;
+  }
+
+  /// Stardust given as a gift, bound where buckets are on (an invite's reward), told as a gift. Their total after.
+  int giveBound(String to, int n, String why) {
+    if (n <= 0) return soulsOf(to);
+    _souls[to] = soulsOf(to) + n;
+    buckets?.bind(to, n);
+    _grant(to, {'souls': n, 'why': _short(why), 'by': 'gift'});
+    final gift = _keepUnseen(to, {'souls': n, 'why': _short(why)});
+    _ledgerChanged();
+    _here[to]?.call(_soulsMessage(to, got: n, why: why, gift: gift));
+    return soulsOf(to);
+  }
+
+  static String _short(String why) => why.length > 200 ? why.substring(0, 200) : why;
   List<String> specialOf(String id) => List.unmodifiable(_special[id] ?? const <String>[]);
 
   // --- souls sent from one person to another (GMFB-39, "Payments between friends"; Matt, 2026-11-23: "Tip souls in a
@@ -421,9 +552,11 @@ class Handles {
     }
     if (sendings >= sendsADay || souls + n > sendADay) return (error: 'daily_limit', receipt: null, again: false);
     if (soulsOf(from) < n) return (error: 'not_enough', receipt: null, again: false);
+    if (buckets != null && buckets!.sendableOf(from, soulsOf(from)) < n) return (error: 'held', receipt: null, again: false);
     final receipt = <String, Object?>{'id': id, 'at': now, 'from': from, 'to': to, 'souls': n};
     _souls[from] = soulsOf(from) - n;
     _souls[to] = soulsOf(to) + n;
+    buckets?.sent(from, to, n, soulsOf(from));
     _sent.add(receipt);
     _sentById[id] = receipt;
     while (_sent.length > sentKept && now - (_sent.first['at'] as int) > Duration.millisecondsPerDay) {
@@ -518,6 +651,7 @@ class Handles {
         'why': ?why,
         'badge': ?badge,
         'gift': ?gift,
+        'buckets': ?buckets?.said(id, soulsOf(id)),
       };
 
   /// Keeps a gift for [id] until their app has shown it; its id.
@@ -603,6 +737,36 @@ class Handles {
   /// The hash of the phone number [id] verified by a texted code, or null: who may take the invites waiting for that
   /// number (invites.dart).
   String? phoneKeyOf(String id) => _links[id]?['phone']?['k'];
+
+  /// The day [id] verified the number it holds, or null where it holds none. A number linked before links kept their
+  /// day (2026-11) is as old as can be.
+  DateTime? phoneSinceOf(String id) {
+    final link = _links[id]?['phone'];
+    if (link == null || link['k'] == null) return null;
+    final at = link['at'];
+    return (at == null ? null : DateTime.tryParse('${at}T00:00:00Z')) ?? DateTime.utc(2000);
+  }
+
+  /// Every number's hash verified here now (invite_rewards.dart: a number verified before invite rewards were on was
+  /// seen all the same).
+  Iterable<String> get phoneKeys sync* {
+    for (final links in _links.values) {
+      final k = links['phone']?['k'];
+      if (k != null) yield k;
+    }
+  }
+
+  /// Who [id] is, where it is an established person: a username held [age] and a number verified [age] ago, both, said
+  /// as its number ('phone|<hash>', as [whoOf]); null otherwise. What pays for a relay's keeper, and the people a relay
+  /// carried for, are counted by this (rewards.dart), and an inviter's (invite_rewards.dart): a fresh key, a fresh
+  /// username or a number verified yesterday count for nothing (2026-12-08 audit).
+  String? establishedPerson(String id, {Duration age = const Duration(days: 30)}) {
+    final phone = phoneKeyOf(id), since = sinceOf(id), verified = phoneSinceOf(id);
+    if (phone == null || since == null || verified == null) return null;
+    final now = _now();
+    if (now.difference(since) < age || now.difference(verified) < age) return null;
+    return 'phone|$phone';
+  }
 
   /// Who [id] is beyond its key, for counting what it may leave on the relay (invites.dart): the number it verified
   /// by a texted code, else an account it linked by signing in there, else null. A fresh key costs nothing, so a limit
@@ -803,6 +967,10 @@ class Handles {
 
   /// Something kept has changed: written within two seconds, once for a run of changes.
   void _changed() => _saver ??= Timer(const Duration(seconds: 2), save);
+
+  /// Someone's Stardust changed: where the buckets are on, written now, since stardust.json is written at once and a
+  /// crash between the two would leave a total whose bound part was forgotten, free to withdraw (2026-12-08 audit).
+  void _ledgerChanged() => buckets != null ? save() : _changed();
 
   /// Forgets sign-ins that were started and never finished, and codes by text that have run out.
   void sweep() {
@@ -1104,7 +1272,7 @@ class Handles {
           (_adminConns[id] ??= {})[tell] = now;
           _say('${id.substring(0, 6)} signed in to the admin page');
           tell({'dir': 'admin', 'ok': true});
-        case 'admin-users' || 'admin-give' || 'admin-badge' || 'admin-log' || 'admin-pack' || 'admin-own':
+        case 'admin-users' || 'admin-give' || 'admin-badge' || 'admin-log' || 'admin-pack' || 'admin-own' || 'admin-release' || 'admin-clawback' || 'admin-fake-invite':
           // The admin page itself, for a connection signed in to it: everyone known here, the log of what was given,
           // giving or taking souls, and giving or taking a special badge (the person is told at once where connected).
           if (!_adminHere(id, tell)) return tell({'dir': said['dir'], 'ok': false, 'err': 'Sign in to the admin page first.'});
@@ -1119,12 +1287,37 @@ class Handles {
               if (to is! String || to.isEmpty || n is! int || n == 0 || n.abs() > soulsAtOnce) return tell({'dir': 'admin-give', 'ok': false, 'err': 'Give between 1 and $soulsAtOnce souls, or take as many.'});
               final now = soulsOf(to) + n;
               _souls[to] = now < 0 ? 0 : now;
+              if (n > 0) {
+                buckets?.bind(to, n);
+              } else {
+                buckets?.spent(to, -n, soulsOf(to));
+              }
               final short = why.length > 200 ? why.substring(0, 200) : why;
               _grant(to, {'souls': n, 'why': short});
               final gift = _keepUnseen(to, {'souls': n, 'why': short});
-              _changed();
+              _ledgerChanged();
               _here[to]?.call(_soulsMessage(to, got: n, why: short, gift: gift));
               tell({'dir': 'admin-give', 'ok': true, 'to': to, 'n': soulsOf(to)});
+            // Stardust's buckets (stardust_buckets.dart): bound Stardust freed (earned before they were on), what a relay
+            // was held for taken back (`ref`: `relay:<name>`, every day of it), and an invited person found not to be one
+            // (invite_rewards.dart: what was paid for them taken back).
+            case 'admin-release':
+              final to = said['to'], n = said['souls'];
+              if (buckets == null || to is! String || n is! int || n <= 0) return tell({'dir': 'admin-release', 'ok': false, 'err': 'Stardust buckets are off, or that is not a number.'});
+              final freed = buckets!.release(to, n);
+              _grant(to, {'souls': 0, 'why': 'Freed $freed', 'by': 'release'});
+              _ledgerChanged();
+              tell({'dir': 'admin-release', 'ok': true, 'to': to, 'freed': freed, 'buckets': buckets!.said(to, soulsOf(to))});
+            case 'admin-clawback':
+              final to = said['to'], ref = said['ref'];
+              final why = said['why'] is String ? (said['why'] as String).trim() : 'Taken back';
+              if (buckets == null || to is! String || ref is! String || !ref.startsWith('relay:')) return tell({'dir': 'admin-clawback', 'ok': false, 'err': 'Name a relay as relay:<name>.'});
+              final taken = clawback(to, ref, why);
+              tell({'dir': 'admin-clawback', 'ok': true, 'to': to, 'taken': taken, 'buckets': buckets!.said(to, soulsOf(to))});
+            case 'admin-fake-invite':
+              final who = said['id'];
+              if (fakeInvite == null || who is! String) return tell({'dir': 'admin-fake-invite', 'ok': false, 'err': 'Invite rewards are off.'});
+              tell({'dir': 'admin-fake-invite', 'ok': true, 'id': who, 'taken': fakeInvite!(who, 'An invite that was not a person')});
             case 'admin-badge':
               final to = said['to'], badge = said['badge'], on = said['on'] == true;
               if (to is! String || to.isEmpty || badge is! String || !specialBadges.contains(badge)) return tell({'dir': 'admin-badge', 'ok': false, 'err': 'No such badge.'});
@@ -1188,6 +1381,8 @@ class Handles {
           final problem = await checkCode(id, number, said['code']);
           if (problem != null) return err(problem);
           _link(id, 'phone', number, number);
+          final phone = phoneKeyOf(id);
+          if (phone != null) onPhone?.call(id, phone);
         // 'proof' answers the code to put in the account's public profile; 'check' reads the profile and links the
         // account where the code is in it.
         case 'proof':
@@ -1445,6 +1640,7 @@ class Handles {
   void moveKept(String from, String to) {
     if (from == to) return;
     final souls = _souls.remove(from) ?? 0;
+    buckets?.move(from, to);
     if (souls != 0) {
       _souls[to] = soulsOf(to) + souls;
       _grant(to, {'souls': souls, 'why': 'Moved from ${from.substring(0, 8)}', 'by': 'move'});
@@ -1481,7 +1677,7 @@ class Handles {
       }
     }
     if (_welcomed.contains(from)) _welcomed.add(to);
-    _changed();
+    _ledgerChanged();
     _here[to]?.call(_soulsMessage(to));
     _say('${from.substring(0, 6)}\'s souls and things moved to ${to.substring(0, 6)}');
   }

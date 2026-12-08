@@ -116,6 +116,11 @@ void main() {
     expect(noteIcon('Windows: the app and its installer are signed'), Lucide.shieldCheck);
     expect(noteIcon('Discord and the other networks: a sign-in that fails to reach a device is tried again'), Lucide.link, reason: 'a sign-in, not a signed installer');
     expect(noteIcon('Help and docs: step-by-step guides at gogho.st/docs'), Lucide.bookOpen);
+    expect(
+      noteIcon('TL;DR dashboard: the last 24 hours of your circles, DMs and chats, what you missed first. Turn it on with the switch under "Choose a conversation".'),
+      Lucide.layoutGrid,
+      reason: 'by its name, not the circles, DMs and chats it sums up',
+    );
     expect(noteIcon('Something nobody has a word for'), Lucide.sparkles);
     expect(LucideMore.headphones, isNotNull);
     // Every note written so far has a mark of its own, not the sparkle left for nothing.

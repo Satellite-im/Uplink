@@ -71,6 +71,16 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.43: the VPN on the title strip (lib/ui/vpn_pill.dart), the wallet made from the account
+  // (lib/wallet/own_wallet.dart), Stardust withdrawn and deposited (lib/ui/wallet/stardust_move.dart), and Notes as one
+  // note (lib/notes), out in 0.13.42 with no line of its own.
+  (['vpn in the title bar'], Lucide.globe),
+  (['uplink wallet built in'], LucideMore.wallet),
+  (['stardust to your wallet'], Lucide.arrowDownToLine),
+  (['notes is one note'], Lucide.fileText),
+  // The TL;DR dashboard (lib/ui/tldr_dashboard.dart): out in 0.13.42 with no note of its own, so named in the next
+  // release's (Matt, 2026-12-08: "Yes, next notes").
+  (['tl;dr dashboard'], Lucide.layoutGrid),
   // 0.13.42: the relay map moves (lib/ui/world_tiles.dart), a hosted relay's zone city (lib/relay_host/zone_place.dart).
   (['relay map you can move'], Lucide.zoomIn),
   (['your relay on the map'], Lucide.mapPin),

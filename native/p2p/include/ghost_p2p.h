@@ -118,6 +118,54 @@ int32_t ghost_tor_problem(uint8_t *buf, int32_t len);
 void ghost_tor_stop(void);
 
 /*
+ * The VPN (native/p2p/src/vpn.rs): WireGuard (boringtun, with smoltcp's TCP/IP) inside this process, behind a SOCKS5
+ * proxy on 127.0.0.1, for the app's own connections alone; no tunnel of the system's. Looked up apart from the
+ * functions above, and outside GHOST_P2P_ABI, as Tor's are: a library without them offers no VPN. Nothing of it runs,
+ * or is made, until ghost_vpn_start is called. Every function may be called from any thread.
+ */
+
+/* What ghost_vpn_start answers where it answers no port. */
+#define GHOST_VPN_BAD_ARGUMENT (-1) /* Null or not UTF-8, or a username of no bytes or more than 255. */
+#define GHOST_VPN_NO_LISTENER (-2)  /* The proxy could not listen on loopback. */
+#define GHOST_VPN_BAD_CONFIG (-3)   /* The configuration was not understood (ghost_vpn_problem says what of it). */
+#define GHOST_VPN_NO_ENDPOINT (-4)  /* The peer's Endpoint could not be resolved. */
+
+/* What ghost_vpn_state answers. */
+#define GHOST_VPN_OFF 0
+#define GHOST_VPN_CONNECTING 1 /* No handshake yet since the start: streams asked for wait for one (20 s at most). */
+#define GHOST_VPN_ON 2         /* A handshake with the peer in the last 180 s. */
+#define GHOST_VPN_FAILED 3     /* None within 20 s of the start, or none for 180 s. It keeps trying. */
+
+/*
+ * Starts the VPN and a SOCKS5 listener on 127.0.0.1 (a port the system picks). config: wg-quick's text ([Interface]
+ * PrivateKey, Address (the first IPv4 one), DNS (the first IPv4 one), MTU (1420); one [Peer] with PublicKey, Endpoint
+ * (host:port, resolved here by the system, once), PresharedKey, PersistentKeepalive (25); AllowedIPs ignored). user:
+ * the one RFC 1929 username the proxy takes (any password); no authentication and other usernames are refused.
+ * Answers the port (1..65535) at once, before the handshake, or one of the negative codes above. Called again while
+ * it runs: switches to the new configuration on the same port, keeping the first username, and drops open streams;
+ * one that fails leaves the tunnel there was. NUL-terminated UTF-8 strings.
+ */
+int32_t ghost_vpn_start(const char *config, const char *user);
+
+/* GHOST_VPN_OFF, _CONNECTING, _ON or _FAILED. */
+int32_t ghost_vpn_state(void);
+
+/*
+ * Bytes received from and sent to the peer in UDP datagrams (what the node counts against the allowance), since the
+ * last ghost_vpn_start that started or switched the tunnel. Either pointer may be null. 0, or -1 while off.
+ */
+int32_t ghost_vpn_stats(uint64_t *rx, uint64_t *tx);
+
+/*
+ * Writes the VPN's problem (UTF-8, no NUL) into buf, at most len bytes; answers its whole length in bytes (0: none).
+ * With buf null or len 0, writes nothing and answers the length.
+ */
+int32_t ghost_vpn_problem(uint8_t *buf, int32_t len);
+
+/* Stops the VPN and the listener, closing every stream through it. Safe to call when off. Start may be called again. */
+void ghost_vpn_stop(void);
+
+/*
  * ML-KEM-768 (NIST FIPS 203; native/p2p/src/mlkem.rs, Cryspen's libcrux-ml-kem): the post-quantum half of forward
  * secrecy's one-off keys. Looked up apart from the functions above, and outside GHOST_P2P_ABI: a library without them
  * leaves the app its own ML-KEM in Dart (lib/net/ml_kem.dart). They keep no state and start nothing; each may be

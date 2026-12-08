@@ -1,11 +1,18 @@
 import 'dart:convert';
 
 import 'keccak.dart';
+import 'sha256.dart';
 
 /// secp256k1 with Dart's own BigInt and nothing else, for accounts.dart: who wrote to an account is whoever's signature
 /// recovers to its address, as an Ethereum wallet's personal_sign does (EIP-191). The app signs with pointycastle
 /// (lib/account/account_crypto.dart); test/account_crypto_test.dart in the app holds this to the same addresses. Like
 /// p256.dart it handles nothing secret but in [sign], which is here for the tests, and so need not be constant-time.
+///
+/// [signDigest] is the one exception, for the Stardust bridge's vouchers (stardust_bridge.dart): it signs a 32-byte
+/// digest (EIP-712's) with a nonce made from the key and the digest (RFC 6979), as Ethereum's wallets and libraries do,
+/// so the same key and digest always give the same signature. Dart's BigInt is not constant-time: a key signed with
+/// here can leak through timing to whoever shares the machine. It is meant for the testnet, and for a signer kept on a
+/// machine of its own; on the main network the bridge's key belongs in a KMS or HSM (docs/stardust_token.md in the app).
 class Secp256k1 {
   /// The curve y² = x³ + 7: the field's prime [p], the group's order [n], and the base point.
   static final BigInt p = BigInt.parse('fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f', radix: 16);
@@ -78,8 +85,12 @@ class Secp256k1 {
   /// The address (0x and 40 lower-case hex digits) of the key that made [signature] (r, s, v: 65 bytes, v 27/28 or
   /// 0/1) over [message]; null where it is not a signature. Signatures with a high s are refused, as Ethereum does,
   /// so each message has one signature per key.
-  static String? signer(List<int> message, List<int> signature) {
-    if (signature.length != 65) return null;
+  static String? signer(List<int> message, List<int> signature) => signerOfDigest(personalHash(message), signature);
+
+  /// The address of the key that made [signature] over the 32-byte [digest] itself (an EIP-712 digest, say), as
+  /// Solidity's ecrecover and OpenZeppelin's ECDSA.recover find it; null where it is not a signature, or s is high.
+  static String? signerOfDigest(List<int> digest, List<int> signature) {
+    if (signature.length != 65 || digest.length != 32) return null;
     final v = signature[64] >= 27 ? signature[64] - 27 : signature[64];
     if (v != 0 && v != 1) return null;
     final r = _int(signature.sublist(0, 32));
@@ -90,7 +101,7 @@ class Secp256k1 {
     var y = rhs.modPow((p + BigInt.one) >> 2, p);
     if (y * y % p != rhs) return null;
     if (y.isOdd != (v == 1)) y = p - y;
-    final e = _int(personalHash(message)) % n;
+    final e = _int(digest) % n;
     final ri = r.modInverse(n);
     // Q = r⁻¹ (sR − eG)
     final q = _affine(_add(_times([r, y, BigInt.one], s * ri % n), _times(_g, (n - e) * ri % n)));
@@ -109,17 +120,55 @@ class Secp256k1 {
 
   /// A personal_sign signature over [message] with [scalar], using [nonce] (32 bytes, never used twice with one key):
   /// for the tests, which need someone to write as.
-  static List<int> sign(List<int> scalar, List<int> message, List<int> nonce) {
+  static List<int> sign(List<int> scalar, List<int> message, List<int> nonce) => _signWith(_int(scalar), _int(personalHash(message)) % n, _int(nonce) % n);
+
+  /// A signature (r, s, v 27/28: 65 bytes, s low) over the 32-byte [digest] with the key [scalar], its nonce made from
+  /// the two by RFC 6979 (HMAC-SHA256), as libsecp256k1 makes it for Ethereum: the signature [signerOfDigest] and
+  /// ecrecover take back to the key's address. See the class's words on where a key signed with here should live.
+  static List<int> signDigest(List<int> scalar, List<int> digest) {
+    if (scalar.length != 32 || digest.length != 32) throw ArgumentError('a key and a digest are 32 bytes each');
     final d = _int(scalar);
-    final k = _int(nonce) % n;
+    if (d <= BigInt.zero || d >= n) throw ArgumentError('not a key');
+    final e = _int(digest) % n;
+    // RFC 6979, 3.2: V and K from the key and the digest (taken mod n, its bits2octets), then candidates until one is
+    // a number from 1 to n-1.
+    final x = _bytes(d), h = _bytes(e);
+    var v = List<int>.filled(32, 1), k = List<int>.filled(32, 0);
+    k = _hmac(k, [...v, 0, ...x, ...h]);
+    v = _hmac(k, v);
+    k = _hmac(k, [...v, 1, ...x, ...h]);
+    v = _hmac(k, v);
+    while (true) {
+      v = _hmac(k, v);
+      final t = _int(v);
+      if (t > BigInt.zero && t < n) {
+        final sig = _signWith(d, e, t);
+        if (sig.isNotEmpty) return sig;
+      }
+      k = _hmac(k, [...v, 0]);
+      v = _hmac(k, v);
+    }
+  }
+
+  /// r, s (made low) and v for the key [d], the hash [e] and the nonce [k]; empty where r or s came out 0.
+  static List<int> _signWith(BigInt d, BigInt e, BigInt k) {
     final big = _affine(_times(_g, k))!;
     final r = big.$1 % n;
-    var s = k.modInverse(n) * (_int(personalHash(message)) % n + r * d) % n;
+    var s = k.modInverse(n) * (e + r * d) % n;
+    if (r == BigInt.zero || s == BigInt.zero) return const [];
     var v = big.$2.isOdd ? 1 : 0;
     if (s > n >> 1) {
       s = n - s;
       v ^= 1;
     }
     return [..._bytes(r), ..._bytes(s), 27 + v];
+  }
+
+  /// HMAC-SHA256 (RFC 2104) with this folder's own SHA-256, for [signDigest]'s nonces.
+  static List<int> _hmac(List<int> key, List<int> message) {
+    final k = [...(key.length > 64 ? sha256(key) : key)];
+    k.addAll(List.filled(64 - k.length, 0));
+    final inner = sha256([for (final b in k) b ^ 0x36, ...message]);
+    return sha256([for (final b in k) b ^ 0x5c, ...inner]);
   }
 }

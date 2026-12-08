@@ -1,0 +1,28 @@
+# A VPN node (bin/vpn_node.dart): lets devices with the authority's leases through wg0. Its own user, with no power
+# but changing the network's peers and their speed (CAP_NET_ADMIN, for wg and tc); nothing of the relay's is open to it.
+[Unit]
+Description=Uplink VPN node
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+Requires=wg-quick@wg0.service
+
+[Service]
+User=ghost-vpn
+Group=ghost-vpn
+# Its settings are root's alone: systemd reads them, the program never opens the file.
+EnvironmentFile=/etc/ghost-vpn/env
+ExecStart=/opt/ghost-vpn/vpn_node --env /nonexistent --data /var/lib/ghost-vpn
+Restart=always
+RestartSec=5
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/ghost-vpn
+MemoryMax=150M
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target

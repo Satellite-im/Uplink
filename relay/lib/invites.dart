@@ -50,6 +50,10 @@ class Invites {
   /// Who [id] is beyond its key (handles.dart's `whoOf`: a verified number or a linked account), or null where it is
   /// nobody yet; only someone may leave invites, and what they leave is counted by this.
   final String? Function(String id)? whoOf;
+
+  /// Told of each invite kept, with who left it and the number's hash (invite_rewards.dart: who invited whom). Set by
+  /// bin/relay.dart.
+  void Function(String id, String hash)? onLeft;
   final bool verbose;
   final DateTime Function() _now;
   final Random _random;
@@ -259,6 +263,7 @@ class Invites {
             continue;
           }
           waitingFor.add({'i': hexOf([for (var i = 0; i < 8; i++) _random.nextInt(256)]), 'b': g.b, 'w': from, 'at': now.millisecondsSinceEpoch, if (g.t != null) 't': g.t!});
+          onLeft?.call(id, g.h);
           _bytes += g.b.length;
           kept++;
         }

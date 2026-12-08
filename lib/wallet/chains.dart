@@ -139,11 +139,31 @@ class WalletChain {
     reference: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
   );
 
+  /// Monad's test network (chain 10143; docs.monad.xyz, Network information), with coins worth nothing: where the
+  /// built-in wallet and Stardust are for now ([OwnChain]). Not asked of a connected wallet, and not in [all].
+  static const monadTestnet = WalletChain._(
+    id: 10143,
+    name: 'Monad testnet',
+    coin: 'Monad',
+    symbol: 'MON',
+    rpc: ['https://testnet-rpc.monad.xyz'],
+    explorer: 'https://testnet.monadscan.com',
+    explorerName: 'Monadscan',
+    deep: 3,
+    limitIsCharged: true,
+  );
+
   /// Every chain the plugin sends on, in the order they are offered.
   static const all = [ethereum, monad, base, solana];
 
+  /// Every chain a card or a kept transfer may name: [all], and the built-in wallet's where it is another.
+  static final List<WalletChain> known = [...all, if (!all.contains(OwnChain.chain)) OwnChain.chain];
+
+  /// Monad's main network or its testnet: drawn with Monad's mark.
+  bool get isMonad => this == monad || this == monadTestnet;
+
   static WalletChain? of(int id) {
-    for (final c in all) {
+    for (final c in known) {
       if (c.id == id) return c;
     }
     return null;
@@ -154,8 +174,10 @@ class WalletChain {
     for (final c in all) {
       if (c.isSolana && c.caip == caip) return c;
     }
+    // Only the chains a connected wallet is asked for: an account it shares on Monad's testnet is not taken.
     final m = _caip.firstMatch(caip);
-    return m == null ? null : of(int.parse(m.group(1)!));
+    final c = m == null ? null : of(int.parse(m.group(1)!));
+    return c != null && all.contains(c) ? c : null;
   }
 
   static final _caip = RegExp(r'^eip155:([1-9][0-9]{0,8})$');
@@ -221,22 +243,37 @@ class WalletAsset {
   /// Everything that can be sent, grouped by network in the order the networks are offered.
   static const all = [eth, usdcEthereum, mon, usdcMonad, ethBase, usdcBase, sol, usdcSolana];
 
+  /// MON on Monad's testnet, where the built-in wallet is for now ([OwnChain]).
+  static const monTestnet = WalletAsset._(chain: WalletChain.monadTestnet, symbol: 'MON', name: 'Monad', places: 18);
+
+  /// Stardust, the token ("Stardust", SDUST, 18 places), on [OwnChain.chain]; null where it has no address there.
+  static const WalletAsset? stardust = OwnChain.stardustToken == null ? null : WalletAsset._(chain: OwnChain.chain, symbol: 'SDUST', name: 'Stardust', places: 18, contract: OwnChain.stardustToken);
+
+  /// What the built-in wallet holds and sends (Matt, 2026-12-08: "Only stardust and monad so we can fund
+  /// transactions"): MON on its chain, which pays each transfer's fee, and Stardust.
+  static List<WalletAsset> get builtIn => [nativeOf(OwnChain.chain), ?stardust];
+
+  /// Everything a card or a kept transfer may name: [all], and the built-in wallet's where they are others.
+  static final List<WalletAsset> known = [...all, if (!all.contains(nativeOfAll(OwnChain.chain))) monTestnet, ?stardust];
+
+  static WalletAsset? nativeOfAll(WalletChain chain) => all.where((a) => a.chain == chain && a.native).firstOrNull;
+
   /// What can be sent on [chain]: its own coin first.
   static List<WalletAsset> on(WalletChain chain) => [for (final a in all) if (a.chain == chain) a];
 
   /// [chain]'s own coin.
-  static WalletAsset nativeOf(WalletChain chain) => all.firstWhere((a) => a.chain == chain && a.native);
+  static WalletAsset nativeOf(WalletChain chain) => known.firstWhere((a) => a.chain == chain && a.native);
 
   /// The token at [contract] on chain [chainId], where it is one this app sends; null for any other.
   static WalletAsset? token(int chainId, String contract) {
-    for (final a in all) {
+    for (final a in known) {
       if (!a.native && a.chain.id == chainId && sameAddress(a.contract!, contract)) return a;
     }
     return null;
   }
 
   static WalletAsset? ofId(String id) {
-    for (final a in all) {
+    for (final a in known) {
       if (a.id == id) return a;
     }
     return null;
@@ -244,6 +281,23 @@ class WalletAsset {
 
   @override
   String toString() => label;
+}
+
+/// Where the built-in wallet (lib/wallet/own_wallet.dart) and the Stardust token are: the one place to change when
+/// they move (Matt, 2026-12-08: Stardust on Monad's testnet, "Yes, testnet only"). To go to Monad's main network, set
+/// [chain] to WalletChain.monad and [stardustToken] to the token's address there.
+///
+/// The stardust-token branch (lib/stardust/stardust_chain.dart, StardustChain.monadTestnet) names the same token and
+/// its bridge; once it is merged, it should read the token from here, or this from it, so the address is written once.
+abstract final class OwnChain {
+  /// Monad's testnet for now.
+  static const WalletChain chain = WalletChain.monadTestnet;
+
+  /// The Stardust token (contracts/stardust/src/Stardust.sol) on [chain]: lib/stardust/stardust_chain.dart's
+  /// `StardustChain.monadTestnet.token`, written out again because a constant can't read another's field
+  /// (test/own_wallet_test.dart holds the two the same). Null where there is none on [chain].
+  // ignore: unnecessary_nullable_for_final_variable_declarations
+  static const String? stardustToken = '0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB';
 }
 
 /// An ERC-20 token's `Transfer(from, to, value)` event, as its first topic: what a token transfer leaves in its receipt.
@@ -254,6 +308,9 @@ String addressWord(String address) => '0x${address.substring(2).toLowerCase().pa
 
 /// The call data of an ERC-20 `transfer(to, amount)`.
 String erc20Transfer(String to, BigInt amount) => '0xa9059cbb${to.substring(2).toLowerCase().padLeft(64, '0')}${amount.toRadixString(16).padLeft(64, '0')}';
+
+/// The call data of an ERC-20 `approve(spender, amount)`.
+String erc20Approve(String spender, BigInt amount) => '0x095ea7b3${spender.substring(2).toLowerCase().padLeft(64, '0')}${amount.toRadixString(16).padLeft(64, '0')}';
 
 /// The call data of an ERC-20 `balanceOf(owner)`.
 String erc20BalanceOf(String owner) => '0x70a08231${owner.substring(2).toLowerCase().padLeft(64, '0')}';

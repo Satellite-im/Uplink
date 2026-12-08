@@ -1,3 +1,4 @@
+import 'notes/notes_doc.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -40,6 +41,8 @@ import 'voice/channels.dart';
 /// directory and friends by username run here, beside the phone, under the same identity; texts stay the phone's, and
 /// voice and circles are started as a paired computer's (lib/desktop/main.dart).
 void startOwnFriends(AppState app) {
+  // Notes, the one note on every device of the account (lib/notes/notes_doc.dart).
+  NotesDoc.startApp(app);
   // Friends' words go by the routes ([Friends]): a friend by username's, here; a number's, still by the phone's texts.
   FriendDevices.instance ??= FriendDevices(AppMeStore(app));
   _startMoves(app);
@@ -123,6 +126,8 @@ void _hearBuddies() {
 /// routes, then friends, groups, voice and circles in that order, each built on the one before; and beside them
 /// who this is, the account, scheduled messages and friends by username.
 void startPeople(AppState app) {
+  // Notes, the one note on every device of the account (lib/notes/notes_doc.dart).
+  NotesDoc.startApp(app);
   // What checks the relay is started quietly: nothing it does can stop groups, voice and the circles starting after it.
   // A friend's new device said in their conversation (lib/friends/friend_devices.dart), ready before the routes bring
   // any prekey.

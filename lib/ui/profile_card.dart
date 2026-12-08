@@ -36,7 +36,6 @@ import 'emoji_suggestions.dart';
 import 'inbox_ui.dart' show openInboxChat, inboxMark;
 import 'profile.dart';
 import 'shell.dart';
-import 'thread.dart';
 import 'special_badges.dart';
 import 'username_friends.dart' show acceptRequest;
 import 'identity_ui.dart' show theirDidWords, didWords;
@@ -52,6 +51,7 @@ import 'blocking.dart' show askBlockGhost;
 import '../circles/circle.dart' show Circle, CircleRole;
 import '../circles/circles.dart' show Circles;
 import 'circles/circle_settings.dart' show RoleChip;
+import 'notes_screen.dart';
 
 /// Who a profile card is about (Matt, 2026-11-19: "when clicking on a @mention anywhere including signal and telegram
 /// chats show this profile popup with actions available for the user in context of where it's placed"): someone on
@@ -234,7 +234,7 @@ Future<void> _openGhostChat(BuildContext context, _Ghost g) async {
   if (!context.mounted) return;
   final shell = AppShell.maybeOf(context);
   if (shell != null) return shell.openThread(thread, [person]);
-  push<void>(context, (_) => ThreadScreen(thread: thread, people: [person]));
+  push<void>(context, (_) => conversationPage(thread: thread, people: [person]));
 }
 
 /// Opens the conversation of texts with [number].
@@ -245,7 +245,7 @@ Future<void> _openNumber(BuildContext context, String number, String name) async
     if (!context.mounted) return;
     final shell = AppShell.maybeOf(context);
     if (shell != null) return shell.openThread(thread, [person]);
-    push<void>(context, (_) => ThreadScreen(thread: thread, people: [person]));
+    push<void>(context, (_) => conversationPage(thread: thread, people: [person]));
   } catch (e) {
     if (context.mounted) toast(context, 'Couldn\'t start that chat: $e', tone: GlacierToastTone.danger);
   }

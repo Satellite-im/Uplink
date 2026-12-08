@@ -48,5 +48,7 @@ import UIKit
     LocalAi.shared.register(messenger: messenger)
     // A call's captions (LiveCaptions.swift, lib/voice/captions.dart).
     LiveCaptions.shared.register(messenger: messenger)
+    // The built-in VPN (VpnChannel.swift, lib/vpn/tunnel.dart).
+    VpnChannel.shared.register(messenger: messenger)
   }
 }

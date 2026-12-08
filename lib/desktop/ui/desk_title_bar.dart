@@ -11,6 +11,7 @@ import '../../ui/nav_history.dart';
 import '../../ui/dialup/bevel.dart' show DialupColors, isBevelChrome;
 import '../../ui/feedback_screen.dart';
 import '../../ui/relay_pill.dart';
+import '../../ui/vpn_pill.dart';
 import '../../platform_info.dart';
 import '../../ui/window_chrome.dart';
 import '../../ui/window_title.dart';
@@ -125,6 +126,9 @@ class DeskTitleBar extends StatelessWidget {
           // A shield, then the relay in use, its city and ping, pressed for privacy's switches and the map of every official relay, to move or to take it off the
           // strip (lib/ui/relay_pill.dart;
           // Matt, 2026-12-05: "add a status pill to the titlebar that we can hover to see all the offical relay status").
+          // The VPN, a globe beside the shield, pressed for its switch, the places it leaves through with their flags,
+          // and the map with where this computer appears (lib/ui/vpn_pill.dart; Matt, 2026-12-08).
+          if (!PlatformInfo.isWeb) Padding(padding: EdgeInsetsDirectional.only(start: room), child: VpnPill(side: 28, under: () => navigator.currentContext)),
           if (!PlatformInfo.isWeb && relayPillShown(AppState.maybeOf(context))) Padding(padding: EdgeInsetsDirectional.only(start: room), child: RelayPill(side: 28, under: () => navigator.currentContext)),
           // IP masking and Tor are in the relay pill's popunder, behind its shield (Matt, 2026-12-07: "move ip masking,
           // onion router and the relay into one popunder that has a shield icon").

@@ -191,6 +191,10 @@ class Account extends ChangeNotifier {
   /// [keepsWords]): the password opens them there ([revealWords]).
   Future<List<String>?> wordsForNewDevice() async => signedIn && keepsWords ? _keptWords() : null;
 
+  /// The recovery words the built-in wallet's key is made from (lib/wallet/own_wallet.dart), each time it is loaded:
+  /// null where this device is signed in to nothing or keeps no words (a browser), which then has no built-in wallet.
+  Future<List<String>?> walletWords() async => signedIn && keepsWords ? _keptWords() : null;
+
   /// Notes in the preferences that this device is in the account at [address], with the password's sealed copy.
   void _keepHere({required String address, required String mode, required String sealed}) {
     store.set('acct_address', address);
@@ -301,7 +305,7 @@ class Account extends ChangeNotifier {
   Future<String> _put(({Uint8List seed, Uint8List key, String address}) keys, NetKeys identity, AccountBackup backup, PasswordKey password) async {
     final pw = AccountCrypto.sealWithPasswordKey(backup, password, keys.address);
     final seed = AccountCrypto.sealWithSeed(backup, keys.seed, keys.address);
-    await relay.ask(_signed('acct-put', 'put', keys, {
+    Map<String, Object?> put() => _signed('acct-put', 'put', keys, {
       'id': identity.id,
       'key': base64Encode(identity.public),
       'bind': base64Encode(AccountCrypto.bindProof(identity, keys.address)),
@@ -309,7 +313,15 @@ class Account extends ChangeNotifier {
       // What the relay checks the proof of the password against before it hands the password's copy to anyone.
       'pwv': password.verifier,
       'seed': seed,
-    }));
+    });
+    try {
+      await relay.ask(put());
+    } on AccountUnanswered {
+      // Lost on the way, there or back (Matt, 2026-12-08: a password on a new account was "Sealing…" a long time and
+      // then "The relay server did not answer", every relay being up): asked once more, on the connection made again,
+      // signed again, since the relay refuses the same signed words twice. Keeping the same backup again is no harm.
+      await relay.ask(put());
+    }
     return pw;
   }
 
@@ -1030,6 +1042,12 @@ class AccountError implements Exception {
   String toString() => message;
 }
 
+/// Said to the relay and nothing came back in time: lost on the way there or back, on a connection that is made again
+/// for whatever is asked next ([HubAccountRelay]).
+class AccountUnanswered extends AccountError {
+  AccountUnanswered() : super('The relay server did not answer.');
+}
+
 /// Nobody on the relay asked has that username. An account is kept on the relay it was made on, so on a relay of one's
 /// own this may only mean the account is on another: the sign-in screen says which relay was asked (GMFB-25).
 class AccountNotFound extends AccountError {
@@ -1071,6 +1089,28 @@ class HubAccountRelay implements AccountRelay {
     return true;
   }
 
+  /// How long the connection has to say it is there before an asking ([HubCarrier.alive]).
+  @visibleForTesting
+  static Duration aliveWait = const Duration(seconds: 5);
+
+  /// Waits, up to ten seconds, for [hub] to be connected.
+  static Future<void> _up(HubCarrier hub) async {
+    if (hub.state.value == CarrierState.up) return;
+    final up = Completer<void>();
+    void changed() {
+      if (hub.state.value == CarrierState.up && !up.isCompleted) up.complete();
+    }
+
+    hub.state.addListener(changed);
+    try {
+      await up.future.timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      throw AccountError('The relay server can\'t be reached right now.');
+    } finally {
+      hub.state.removeListener(changed);
+    }
+  }
+
   /// What is being asked now, by its `dir`: the next of the same `dir` waits for it ([ask]).
   final Map<Object?, Future<void>> _turn = {};
 
@@ -1094,23 +1134,20 @@ class HubAccountRelay implements AccountRelay {
     unawaited(Net.instance.want('account', true));
     final hub = _hub();
     if (hub == null) throw AccountError('The relay server can\'t be reached right now.');
-    if (hub.state.value != CarrierState.up) {
-      final up = Completer<void>();
-      void changed() {
-        if (hub.state.value == CarrierState.up && !up.isCompleted) up.complete();
-      }
-
-      hub.state.addListener(changed);
-      try {
-        await up.future.timeout(const Duration(seconds: 10));
-      } on TimeoutException {
-        throw AccountError('The relay server can\'t be reached right now.');
-      } finally {
-        hub.state.removeListener(changed);
-      }
+    await _up(hub);
+    // Up as the app sees it is not always up: a connection the phone let die (or a way out that went) says nothing
+    // until something is said on it, and what is said on it then goes nowhere. Asked first whether it answers; made
+    // again where it doesn't.
+    if (!await hub.alive(within: aliveWait)) {
+      hub.redial('an account asking found it not answering');
+      await _up(hub);
     }
     final dir = what['dir'];
-    final answer = hub.handles.firstWhere((m) => m['dir'] == dir || (m['dir'] == 'err' && m['about'] == dir)).timeout(wait, onTimeout: () => throw AccountError('The relay server did not answer.'));
+    final answer = hub.handles.firstWhere((m) => m['dir'] == dir || (m['dir'] == 'err' && m['about'] == dir)).timeout(wait, onTimeout: () {
+      // Whatever was lost, the next asking goes on a connection made again.
+      hub.redial('an account asking was not answered');
+      throw AccountUnanswered();
+    });
     if (!hub.sayHandles(what)) throw AccountError('The relay server can\'t be reached right now.');
     final m = await answer;
     if (m['dir'] == 'err') throw AccountError((m['err'] as String?) ?? 'That did not work.');

@@ -9,7 +9,7 @@ import 'blocking.dart';
 import 'common.dart';
 import 'inbox_ui.dart' show inboxMark, openInboxChat;
 import 'shell.dart';
-import 'thread.dart';
+import 'notes_screen.dart';
 
 /// A new chat with the person a conversation is with, the other ways they can be reached (Matt, 2026-11-18: "add a way
 /// to start a new chat with a contact from the contact menu right now it just says "block contact""): from a texts
@@ -79,7 +79,7 @@ Future<void> openReach(BuildContext context, String name, Reach r) async {
       if (!context.mounted) return;
       final shell = AppShell.maybeOf(context);
       if (shell != null) return shell.openThread(thread, [person]);
-      push<void>(context, (_) => ThreadScreen(thread: thread, people: [person]));
+      push<void>(context, (_) => conversationPage(thread: thread, people: [person]));
       return;
     }
     final network = Inbox.instance.named(c.network);

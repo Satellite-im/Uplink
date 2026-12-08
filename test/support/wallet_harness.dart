@@ -215,6 +215,10 @@ class FakeWallet {
   /// Whether it approves a proposal: false refuses with WalletConnect's "User rejected.".
   bool approve = true;
 
+  /// The methods it approves on Ethereum's chains as it settles: a wallet from before signing was asked for has
+  /// `eth_sendTransaction` alone.
+  List<String> methods = const ['eth_sendTransaction', 'personal_sign'];
+
   /// What it answers a request with, by its method: a result, or a [FakeWalletRefusal]. With none set, a request
   /// waits until [answer] or [refuse].
   Object? Function(String chain, String method, Object? params)? onRequest;
@@ -268,7 +272,7 @@ class FakeWallet {
             'metadata': {'name': name, 'description': 'A wallet for tests', 'url': 'https://wallet.example', 'icons': ['https://wallet.example/icon.png'], 'redirect': {'native': 'testwallet://', 'universal': universal}},
           },
           'namespaces': {
-            'eip155': {'accounts': accounts, 'methods': ['eth_sendTransaction', 'personal_sign'], 'events': ['chainChanged', 'accountsChanged']},
+            'eip155': {'accounts': accounts, 'methods': methods, 'events': ['chainChanged', 'accountsChanged']},
           },
           'expiry': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 604800,
         },

@@ -119,7 +119,7 @@ class Net extends ChangeNotifier implements PeerBook {
   /// or through Tor): a direct link, and a call straight to a friend, would tell the far end, and iroh's link helpers,
   /// the very address that hides. The person's choice of Direct is kept, and back once neither way is on.
   bool get directChosen {
-    if (Tunnel.instance.on) return false;
+    if (Tunnel.instance.on || Tunnel.instance.vpnOn) return false;
     final chosen = _app?.choice(directName, '') ?? '';
     return chosen == 'on' || (chosen != 'off' && directByDefault);
   }

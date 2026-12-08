@@ -30,6 +30,7 @@ import '../../wallet/payments.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
 import 'coin_icon.dart';
+import 'own_approve.dart';
 import 'wallet_screen.dart';
 
 class SendCoinsScreen extends StatefulWidget implements UsagePage {
@@ -147,8 +148,8 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
   /// What can be sent: each chain's own coin and USDC on it, for the chains above.
   List<WalletAsset> get _assets {
     final paying = widget.paying;
-    if (paying != null) return _chains.contains(paying.asset.chain) ? [paying.asset] : const [];
-    return [for (final c in _chains) ...WalletAsset.on(c)];
+    if (paying != null) return _chains.contains(paying.asset.chain) && wallet.assetsOn(paying.asset.chain).contains(paying.asset) ? [paying.asset] : const [];
+    return [for (final c in _chains) ...wallet.assetsOn(c)];
   }
 
   WalletAsset? get _asset {
@@ -185,6 +186,11 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
   void _ask() {
     final asset = _asset, v = _value, theirs = _theirs;
     if (_why != null || asset == null || v == null || theirs == null || _sending) return;
+    // The built-in wallet asks on its own sheet, with the fee, once the transfer is worked out (own_approve.dart).
+    if (wallet.usingOwn) {
+      unawaited(_send(asset, v, theirs.addressOn(asset.chain)!));
+      return;
+    }
     final other = asset.native ? null : WalletAsset.all.where((a) => a.symbol == asset.symbol && a.chain != asset.chain).firstOrNull;
     // Asked once more, with the amount and its network, the name and the whole address: coins sent are the friend's
     // from then on, and USDC sent on one network does not arrive on the other.
@@ -203,7 +209,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     });
     final note = WalletPayment.tidyNote(_note.text);
     try {
-      final hash = await wallet.send(asset: asset, to: to, value: value, address: widget.address, note: note, request: widget.paying?.id);
+      final hash = await wallet.send(asset: asset, to: to, value: value, address: widget.address, note: note, request: widget.paying?.id, approve: (q) => approveOwnSend(context, q, name: widget.name));
       final card = WalletPayment(chain: chain, value: value, to: to, tx: hash, note: note, asset: asset, request: widget.paying?.id);
       var written = false;
       try {
@@ -281,7 +287,8 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
     final why = _why;
     if (asset != null) _readBalance(asset);
     final holds = asset == null ? null : _holds[asset.id];
-    final walletName = wallet.session?.peer.name ?? 'your wallet';
+    final own = wallet.usingOwn;
+    final walletName = own ? 'your Uplink wallet' : wallet.walletName;
     return [
       PaneSection(title: 'To', children: [
         SettingRow(
@@ -298,7 +305,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
             key: const ValueKey('send-coins-no-chain'),
             icon: AppIcon(Lucide.circleAlert, size: 18),
             label: 'No chain in common',
-            hint: Text('${widget.name}\'s address is for ${theirs.chainWords}, and $walletName shared no account there. Connect your wallet again with that network switched on.'),
+            hint: Text(own ? '${widget.name}\'s address is for ${theirs.chainWords}. Your Uplink wallet is on ${OwnChain.chain.name} alone, with MON and Stardust: connect another wallet to send there.' : '${widget.name}\'s address is for ${theirs.chainWords}, and $walletName shared no account there. Connect your wallet again with that network switched on.'),
           ),
         ])
       else ...[
@@ -325,7 +332,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
         PaneSection(
           title: 'How much ${asset!.label}',
           footer: Text(
-            '${holds == null ? '' : 'Your wallet holds about ${coinsAbout(holds, places: asset.places, most: asset.places < 4 ? asset.places : 4)} ${asset.label}. '}${asset.native ? 'Your wallet adds the network\'s fee.' : 'Your wallet pays the network\'s fee in ${WalletAsset.nativeOf(asset.chain).symbol}, so it needs a little ${WalletAsset.nativeOf(asset.chain).symbol} too.'}',
+            '${holds == null ? '' : 'Your wallet holds about ${coinsAbout(holds, places: asset.places, most: asset.places < 4 ? asset.places : 4)} ${asset.label}. '}${own ? 'The network\'s fee is paid in MON, and shown before anything is sent.' : asset.native ? 'Your wallet adds the network\'s fee.' : 'Your wallet pays the network\'s fee in ${WalletAsset.nativeOf(asset.chain).symbol}, so it needs a little ${WalletAsset.nativeOf(asset.chain).symbol} too.'}',
             key: const ValueKey('send-coins-holds'),
           ),
           children: [
@@ -363,9 +370,11 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
           SettingRow(
             key: const ValueKey('send-coins-send'),
             icon: AppIcon(Lucide.send, size: 18),
-            label: _sending ? 'Waiting for $walletName…' : (why == null && v != null ? 'Send ${asset.amount(v)} to ${widget.name}' : 'Send'),
+            label: _sending ? (own ? 'Sending…' : 'Waiting for $walletName…') : (why == null && v != null ? 'Send ${asset.amount(v)} to ${widget.name}' : 'Send'),
             hint: Text(
-              _sending ? (wallet.onPhone ? 'Approve it in $walletName, then come back here.' : 'Approve it in $walletName on your phone.') : (_problem ?? why ?? 'Your wallet shows the transfer and asks you to approve it. A card in the chat tells ${widget.name}.'),
+              _sending
+                  ? (own ? 'Working out the fee, then asking you to approve it.' : (wallet.onPhone ? 'Approve it in $walletName, then come back here.' : 'Approve it in $walletName on your phone.'))
+                  : (_problem ?? why ?? (own ? 'You see whom it goes to, how much and the fee, and approve it here. A card in the chat tells ${widget.name}.' : 'Your wallet shows the transfer and asks you to approve it. A card in the chat tells ${widget.name}.')),
               key: const ValueKey('send-coins-hint'),
               style: _unsure && !_sending ? pageText(t, t.fontSize('sm'), color: t.color('app-ink'), weight: 'semibold', height: 1.4) : null,
             ),
@@ -374,7 +383,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
           ),
           if (_sending && wallet.walletLink != null)
             SettingRow(key: const ValueKey('send-coins-open'), icon: AppIcon(Lucide.externalLink, size: 18), label: 'Open $walletName', onPress: () => unawaited(wallet.openWallet())),
-          if (_sending)
+          if (_sending && !own)
             SettingRow(
               key: const ValueKey('send-coins-stop'),
               icon: AppIcon(Lucide.x, size: 18),
@@ -398,7 +407,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
         child: LayoutBuilder(builder: (context, box) {
           final side = math.max(t.space(4), (box.maxWidth - 640) / 2);
           return ListView(padding: EdgeInsetsDirectional.fromSTEB(side, t.space(3), side, t.space(8) + MediaQuery.paddingOf(context).bottom), children: [
-            if (!wallet.loaded) const SizedBox.shrink() else if (wallet.session == null) ..._noWallet(t) else if (theirs == null) ..._noAddress(t) else ..._form(t, theirs),
+            if (!wallet.loaded) const SizedBox.shrink() else if (!wallet.ready) ..._noWallet(t) else if (theirs == null) ..._noAddress(t) else ..._form(t, theirs),
           ]);
         }),
       ),

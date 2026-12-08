@@ -259,6 +259,8 @@ open class MainActivity : FlutterActivity() {
         // The LoRa route's board plugged in by USB (LoraUsb.kt, lib/net/lora/mesh_link_usb.dart): opened only when Dart asks.
         LoraUsb.register(applicationContext, messenger)
         LoraUsb.notice(intent)
+        // The built-in VPN's tunnel (VpnTunnel.kt, lib/vpn/tunnel.dart): nothing runs until Dart asks for it.
+        VpnTunnel.register(this, messenger)
 
         val calls = MethodChannel(messenger, "ghost_messaging/sms")
         // What a paired computer asks that only Dart knows (DartAsk.kt) goes down the same channel.
@@ -1315,6 +1317,7 @@ open class MainActivity : FlutterActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
+            VpnTunnel.REQUEST -> VpnTunnel.answered(resultCode)
             ROLE_REQUEST -> {
                 roleResult?.success(getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_SMS)); roleResult = null
             }

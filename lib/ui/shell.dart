@@ -75,7 +75,7 @@ import 'settings.dart';
 import 'settings_shortcuts.dart' show KeyRecorder;
 import 'settings_panes.dart' show settingsGroupLabel, settingsSections;
 import 'swipe_back.dart';
-import 'thread.dart';
+import 'notes_screen.dart';
 import 'tldr_dashboard.dart' show TldrPane, TldrSwitch;
 import '../keys.dart';
 import '../inbox/inbox.dart';
@@ -1113,7 +1113,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// Opens a conversation. One already open is left as it is, with whatever is half written in it.
   void openThread(int thread, List<Person> people, {String? draft}) {
     if (_thread == thread && _open != null && _open!.isCurrent && draft == null) return;
-    show(ThreadScreen(key: ValueKey('thread-$thread-${draft == null ? '' : draft.hashCode}'), thread: thread, people: people, draft: draft), thread: thread);
+    show(conversationPage(key: ValueKey('thread-$thread-${draft == null ? '' : draft.hashCode}'), thread: thread, people: people, draft: draft), thread: thread);
   }
 
   /// Opens the new-message page, [body] already written where another app sent some words to text.

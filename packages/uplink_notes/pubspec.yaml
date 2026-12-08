@@ -1,0 +1,39 @@
+name: uplink_notes
+description: "Uplink's notes: Ghost.md's markdown editor (github.com/InfamousVague/glyph, lib/editor), the note's own page, and the merge that keeps one note the same on every device."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Uplink's own copy of the Glacier UI kit (github.com/Satellite-im/glacier-flutter), the app's submodule beside this one.
+  glacier:
+    path: ../glacier
+  # The app's icons (github.com/Satellite-im/uplink-icons), which draw the editor's under Lucide's names.
+  uplink_icons:
+    path: ../uplink_icons
+  # gzip in a browser too (lib/src/editor/code/stream/js_mode.dart), where dart:io's is not.
+  archive: ^4.7.1
+  # A merge's name, the same on every device that makes it (lib/src/sync/note_history.dart).
+  crypto: ^3.0.6
+  # A formula drawn (lib/src/editor/maths): KaTeX in Dart, Apache 2.0, as Ghost.md keeps it (its UPSTREAM.md).
+  flutter_math_fork:
+    path: third_party/flutter_math_fork
+
+# uplink_icons names Glacier by its repository; the app's own submodule is the one used.
+dependency_overrides:
+  glacier:
+    path: ../glacier
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  # The heat a mark gives words (lib/src/art/wisp_kit.dart): Ghost.md's shaders/wisp_bend.frag, as it is there.
+  shaders:
+    - shaders/wisp_bend.frag

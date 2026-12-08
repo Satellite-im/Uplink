@@ -48,6 +48,19 @@ rustls = { version = "=0.23.46", default-features = false, features = ["std", "r
 # random). Pure Rust: no C, and nothing that runs as the library is loaded. Its build script compiles in Neon on arm64
 # and AVX2 on x86-64 (used only where the processor has it, which it checks at run time) beside the portable code.
 libcrux-ml-kem = { version = "=0.0.12", default-features = false, features = ["mlkem768"] }
+# The VPN (src/vpn.rs): WireGuard in this process, behind a SOCKS proxy on loopback, for the app's own connections and
+# no one else's; no tunnel of the system's, so no administrator's rights and no VPN permission asked for. Cloudflare's
+# boringtun for WireGuard itself, its `noise` module alone (no default features: not its tunnel device, which would
+# want the system's tun and a thread of its own). Pure Rust besides ring, which iroh already brings at the version it
+# asks for; its x25519-dalek (2.0), blake2 and chacha20poly1305 are RustCrypto's, in Rust.
+boringtun = { version = "=0.7.1", default-features = false }
+# smoltcp, the TCP/IP the tunnel's packets are made and read by: IPv4 alone (the exit drops IPv6), the TCP and DNS
+# sockets and nothing else, and `async` for the wakers a stream waits on. No default features: no logging, no
+# Ethernet, no raw socket or tun of the system's. Reno's congestion control, so a stream backs off as a lossy path
+# asks (without one it sends all its window has room for, whatever is lost). Pure Rust.
+smoltcp = { version = "=0.14.0", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "socket-tcp", "socket-tcp-reno", "socket-dns", "async"] }
+# Already in the tree by way of boringtun, at this version: a WireGuard key in a wg-quick configuration is base64.
+base64 = { version = "=0.22.1", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 # The two JNI calls src/ffi.rs makes to hand iroh's DNS the app's context; iroh's resolver brings this in already.
@@ -67,6 +80,9 @@ webpki-roots = "=1.0.12"
 # accumulated test with RustCrypto's SHAKE, apart from libcrux's own.
 serde_json = "=1.0.154"
 shake = "=0.1.0"
+# The VPN's test (src/vpn/tests.rs) plays the WireGuard node too, smoltcp on both ends: its DNS server is a UDP socket
+# of smoltcp's, which the library itself never needs (its DNS socket is smoltcp's own). Not in a build of the library.
+smoltcp = { version = "=0.14.0", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "socket-tcp", "socket-tcp-reno", "socket-dns", "socket-udp", "async"] }
 
 [profile.release]
 # Small before fast: the frames are a messenger's packets, and the cryptography is ring's own assembly either way.

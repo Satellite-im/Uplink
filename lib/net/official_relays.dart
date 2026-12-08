@@ -23,10 +23,13 @@ import 'official_relays_io.dart' if (dart.library.js_interop) 'official_relays_w
 /// map's width and height (an equirectangular map, longitude and latitude).
 @immutable
 class OfficialRelay {
-  const OfficialRelay(this.code, this.city, {required this.lon, required this.lat});
+  const OfficialRelay(this.code, this.city, {required this.lon, required this.lat, this.country = ''});
   final String code;
   final String city;
   final double lon, lat;
+
+  /// The country it is in, as its two-letter ISO code ("FR"), for its flag ([countryFlag]); empty where not known.
+  final String country;
 
   /// The box itself, which every install from before the other relays uses.
   bool get home => code == homeCode;
@@ -52,27 +55,38 @@ const homeCode = 'sea';
 
 /// The official relays, west to east.
 const officialRelays = [
-  OfficialRelay('sea', 'Seattle', lon: -122.3, lat: 47.6),
-  OfficialRelay('mex', 'Mexico City', lon: -99.1, lat: 19.4),
-  OfficialRelay('yto', 'Toronto', lon: -79.4, lat: 43.7),
-  OfficialRelay('ewr', 'New Jersey', lon: -74.2, lat: 40.7),
-  OfficialRelay('scl', 'Santiago', lon: -70.7, lat: -33.4),
-  OfficialRelay('sao', 'São Paulo', lon: -46.6, lat: -23.5),
-  OfficialRelay('mad', 'Madrid', lon: -3.7, lat: 40.4),
-  OfficialRelay('lhr', 'London', lon: -0.1, lat: 51.5),
-  OfficialRelay('cdg', 'Paris', lon: 2.4, lat: 48.9),
-  OfficialRelay('ams', 'Amsterdam', lon: 4.9, lat: 52.4),
-  OfficialRelay('fra', 'Frankfurt', lon: 8.7, lat: 50.1),
-  OfficialRelay('sto', 'Stockholm', lon: 18.1, lat: 59.3),
-  OfficialRelay('waw', 'Warsaw', lon: 21.0, lat: 52.2),
-  OfficialRelay('jnb', 'Johannesburg', lon: 28.0, lat: -26.2),
-  OfficialRelay('tlv', 'Tel Aviv', lon: 34.8, lat: 32.1),
-  OfficialRelay('bom', 'Mumbai', lon: 72.9, lat: 19.1),
-  OfficialRelay('sgp', 'Singapore', lon: 103.8, lat: 1.4),
-  OfficialRelay('icn', 'Seoul', lon: 126.9, lat: 37.6),
-  OfficialRelay('nrt', 'Tokyo', lon: 139.7, lat: 35.7),
-  OfficialRelay('syd', 'Sydney', lon: 151.2, lat: -33.9),
+  OfficialRelay('sea', 'Seattle', lon: -122.3, lat: 47.6, country: 'US'),
+  OfficialRelay('mex', 'Mexico City', lon: -99.1, lat: 19.4, country: 'MX'),
+  OfficialRelay('yto', 'Toronto', lon: -79.4, lat: 43.7, country: 'CA'),
+  OfficialRelay('ewr', 'New Jersey', lon: -74.2, lat: 40.7, country: 'US'),
+  OfficialRelay('scl', 'Santiago', lon: -70.7, lat: -33.4, country: 'CL'),
+  OfficialRelay('sao', 'São Paulo', lon: -46.6, lat: -23.5, country: 'BR'),
+  OfficialRelay('mad', 'Madrid', lon: -3.7, lat: 40.4, country: 'ES'),
+  OfficialRelay('lhr', 'London', lon: -0.1, lat: 51.5, country: 'GB'),
+  OfficialRelay('cdg', 'Paris', lon: 2.4, lat: 48.9, country: 'FR'),
+  OfficialRelay('ams', 'Amsterdam', lon: 4.9, lat: 52.4, country: 'NL'),
+  OfficialRelay('fra', 'Frankfurt', lon: 8.7, lat: 50.1, country: 'DE'),
+  OfficialRelay('sto', 'Stockholm', lon: 18.1, lat: 59.3, country: 'SE'),
+  OfficialRelay('waw', 'Warsaw', lon: 21.0, lat: 52.2, country: 'PL'),
+  OfficialRelay('jnb', 'Johannesburg', lon: 28.0, lat: -26.2, country: 'ZA'),
+  OfficialRelay('tlv', 'Tel Aviv', lon: 34.8, lat: 32.1, country: 'IL'),
+  OfficialRelay('bom', 'Mumbai', lon: 72.9, lat: 19.1, country: 'IN'),
+  OfficialRelay('sgp', 'Singapore', lon: 103.8, lat: 1.4, country: 'SG'),
+  OfficialRelay('icn', 'Seoul', lon: 126.9, lat: 37.6, country: 'KR'),
+  OfficialRelay('nrt', 'Tokyo', lon: 139.7, lat: 35.7, country: 'JP'),
+  OfficialRelay('syd', 'Sydney', lon: 151.2, lat: -33.9, country: 'AU'),
 ];
+
+/// The flag of the country whose two-letter ISO code is [iso] ("FR" → 🇫🇷), as its two regional indicator letters; empty
+/// where [iso] isn't two letters.
+String countryFlag(String iso) {
+  final up = iso.toUpperCase();
+  if (!RegExp(r'^[A-Z]{2}$').hasMatch(up)) return '';
+  return String.fromCharCodes([for (final c in up.codeUnits) 0x1F1E6 + c - 0x41]);
+}
+
+/// The official relay whose code is [code], or null.
+OfficialRelay? officialRelayByCode(String code) => officialRelays.where((r) => r.code == code).firstOrNull;
 
 /// The official relay at [hubUrl], or null where it is none of them (a relay of someone's own).
 OfficialRelay? officialRelayAt(String hubUrl) {

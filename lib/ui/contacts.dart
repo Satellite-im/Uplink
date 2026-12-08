@@ -19,11 +19,11 @@ import 'dialup/dialup.dart' show DialupColors, RetroButton, isBevelChrome;
 import 'inbox_ui.dart' show inboxMark, openInboxChat;
 import 'shell.dart';
 import 'skeleton.dart';
-import 'thread.dart';
 import 'add_friend_drawer.dart';
 import 'username_friends.dart';
 import '../friends/buddies.dart';
 import '../l10n/words.dart';
+import 'notes_screen.dart';
 
 /// The address book (Matt, 2026-11-14: "add an address book icon"): the phone's contacts, searched by name or
 /// number, and a press on one opens the conversation with them. It is the phone's own list, asked of the phone: with
@@ -103,7 +103,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
       if (shell != null) return shell.openThread(thread, [person]);
       Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 140),
-        pageBuilder: (context, _, _) => ThreadScreen(thread: thread, people: [person]),
+        pageBuilder: (context, _, _) => conversationPage(thread: thread, people: [person]),
         transitionsBuilder: (context, a, _, child) => FadeTransition(opacity: a, child: child),
       ));
     } catch (e) {

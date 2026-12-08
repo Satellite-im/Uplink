@@ -478,6 +478,27 @@ then `systemctl restart tor`, and `cat /var/lib/tor/uplink/hostname` is the addr
 `/var/lib/tor/uplink/hs_ed25519_secret_key`: it is the address. Add the line to the relay's env file and restart
 the relay; `deploy-relay.mjs --env` replaces the whole file, so give it everything that was in it as well.
 
+## The VPN (`/vpn`, `/vpn-node`)
+
+A WireGuard VPN for the app, in two programs that meet only in signed messages, so its servers can move off the relays
+by being started elsewhere:
+
+- **The authority** (lib/vpn_authority.dart), in this relay where `GHOST_VPN_KEY` is set: who may connect and how much
+  they have. A wallet signs every connection (personal_sign over the authority's one-time challenge); the account must
+  be a week old (`GHOST_VPN_MIN_DAYS`), one wallet to an account. 5 GB a month free (`GHOST_VPN_FREE_GB`) at 20 Mbit/s
+  (`GHOST_VPN_MBIT`); each node at most 100 at once (`GHOST_VPN_NODE_LEASES`) and 1 TB a month
+  (`GHOST_VPN_NODE_MONTH_GB`). More is bought with Stardust (`/vpn/buy`, `GHOST_VPN_STARDUST_PER_GB`, 200, in
+  `GHOST_VPN_PACKS` sizes, 1,5,20 GB), spent after the free GB and kept from month to month; with money later
+  (`/vpn/topup`, off). The nodes are listed in `vpn_nodes.json` in the data folder (`GHOST_VPN_NODES` to name another):
+  `[{code, city, endpoint, server, key, api, subnet, lat?, lon?}]`. Kept in `vpn.json`: byte counts by wallet and node.
+- **A node** (bin/vpn_node.dart, deploy/ghost-vpn.service) beside `wg0`: takes the authority's signed leases at
+  `/vpn-node/join`, adds the device with its speed, and reports byte counts each minute. deploy/vpn-setup.sh makes its
+  server ready: `wg0` on 10.64.N.0/24, its traffic out of a second address (`EXIT_IP`, never the relay's own), mail
+  ports and private ranges shut, nothing of the server reachable from the tunnel. The web server passes `/vpn-node/*`
+  to it (127.0.0.1:18790).
+
+Neither keeps or logs where anyone goes: only how many bytes each lease carried.
+
 ## What it keeps, and what it can see
 
 `relay-data/channels.json` holds, for each pairing, the channel, the SHA-256 of its token and the day it was last
@@ -516,6 +537,44 @@ more with it on, and writing what waits about 2 ms a megabyte (`dart run tool/he
 someone who is connected is never written. After a clean stop the hub's `since` (said with every sign-in) is the
 start of the hub before, since nothing it kept went with the restart; after a crash, or where another relay's packets
 waited in memory, it is the new start.
+
+## Stardust (`/reward`, `/rewards`, `/stardust`)
+
+Stardust is the app's points, kept by the relay that keeps them (`handles.dart`). The app's `docs/stardust_token.md`
+has the whole design: why Monad, the two contracts in the app's `contracts/stardust/`, and every way to game it that
+was thought of. On this side, each part off unless its setting is on (`deploy/relay.env.example` names them all):
+
+- **Buckets** (`stardust_buckets.dart`, `GHOST_STARDUST=1`): gifts are bound (spent in the app and sent to friends,
+  arriving bound, never withdrawn), earnings held 30 days and taken back where they were faked, and only what is free
+  may leave. Sending held Stardust is refused (`held`). The admin page frees bound Stardust (`admin-release`), takes
+  back a relay's held days (`admin-clawback`, `relay:<name>`) and what an invite that was not a person was paid
+  (`admin-fake-invite`).
+- **Relays** (`rewards.dart`): a keeper's relay answers `/reward?c=<number>` signed by its federation key, so a file
+  can't pass for a relay (`GHOST_REWARDS_SIGNED=1` counts only signed answers); `GHOST_STARDUST_RELAY_POOL` shares a
+  fixed number a day among all relays, one a network and a keeper's by halves. With the buckets on, both are on
+  whatever is set (a pool of 5,000 if none), a keeper must be an established person (a username a month old and a
+  phone verified a month ago, `GHOST_STARDUST_PHONE_AGE_DAYS`), a person's relays count together, a day pays only where
+  the relay carried for three such people (each for one relay a day, 100 MB each at most), and the network is the
+  address the `/reward` answer came from.
+- **Invites** (`invite_rewards.dart`, `GHOST_STARDUST_INVITES=1`): paid bound when the person invited is active seven
+  days in their first 30, and again at 30 days if they write to three established people other than the inviter. Who
+  invited whom is the first invite left for the number they verify; a number counts once, ever.
+- **The chain** (`stardust_bridge.dart`, `eip712.dart`, `eth_tx.dart`): a linked wallet, withdrawals as EIP-712
+  vouchers the bridge contract mints against, deposits by a one-time code the token burns with, each read only once
+  final and the same at every RPC asked. A claim this relay never signed (or for another wallet or amount, or one given
+  back) stops the bridge here until a file named `stardust-resume` is put in the data folder, and where
+  `GHOST_STARDUST_GUARDIAN_KEY_FILE` names the bridge's guardian key, pauses the contract too.
+
+On Monad's testnet (chain 10143) since 8 December 2026, deployed again that day after a review:
+`GHOST_STARDUST_TOKEN=0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB`,
+`GHOST_STARDUST_BRIDGE=0x930E25719b31b4FF3f3F6169518409bfd3Fe2693`, deployed in block 86469255 (the earlier two are
+paused). uplink-main reads them from `GHOST_STARDUST_FROM_BLOCK=86471197`: a relay's start block must come after
+`tool/stardust_check.dart`'s run, whose claims it never signed and its alarm would stop on. Its RPCs take log queries of 100 blocks at most, which is the bridge's window.
+`tool/stardust_check.dart` runs this relay's own bridge code against deployed contracts (a claim, the same voucher
+refused, a deposit credited once, an unknown code kept aside, a cancel, a lapse, the alarm stopping the bridge here and
+the guardian pausing the contract, `--guardian-key`) and needs Foundry's `cast` for the transactions; it held on the
+testnet against these addresses. Never run it against a bridge a relay is watching: that relay's alarm would stop it
+and pause the contract.
 
 ## On our server
 

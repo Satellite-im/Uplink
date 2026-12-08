@@ -166,6 +166,8 @@ class MainFlutterWindow: NSWindow, NSDraggingDestination {
     // A call's captions (LiveCaptions.swift, lib/voice/captions.dart).
     LiveCaptions.shared.register(messenger: flutterViewController.engine.binaryMessenger)
     Sounds.shared.register(messenger: flutterViewController.engine.binaryMessenger)
+    // The built-in VPN (VpnChannel.swift, lib/vpn/tunnel.dart).
+    VpnChannel.shared.register(messenger: flutterViewController.engine.binaryMessenger)
     // The app's own updates (UpdatesChannel.swift): its first act is to say this version opened, which an update
     // put in place a moment ago is waiting to hear.
     updates = UpdatesChannel(messenger: flutterViewController.engine.binaryMessenger)

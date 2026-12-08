@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.43', '2026-12-08', [
+    'VPN in the title bar: the globe beside the shield turns it on. Pick a city on the map, with every location and its flag, and only Uplink\'s own connections go through it, so your free 5 GB a month lasts.',
+    'Uplink wallet built in: a wallet made from your account, with nothing to install, for MON and Stardust on Monad\'s test network. It signs for the VPN, and you approve every transfer.',
+    'Stardust to your wallet and back: withdraw Stardust from Uplink as tokens in your Uplink wallet, or deposit them back to spend in the app, from the Wallet page.',
+    'Notes is one note: a single Markdown note in a proper editor, the same on every device.',
+    'TL;DR dashboard: the last 24 hours of your circles, DMs and chats, what you missed first. Turn it on with the switch under "Choose a conversation".',
+  ]),
   ReleaseNotes('0.13.42', '2026-12-08', [
     'Relay map you can move: drag it, pinch or scroll to zoom, or use its zoom buttons, and Whole map to see everything again.',
     'Your relay on the map: a relay you host from a computer for your circles shows at your time zone\'s city, never your address. Turn it off under its settings.',

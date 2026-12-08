@@ -197,6 +197,14 @@ class Accounts {
   /// The address of [id]'s account, or null.
   String? accountOf(String id) => _byId[id];
 
+  /// The day [id]'s account was made (`2026-12-08`, UTC), or null where it has none: for the VPN's rule that an
+  /// account be a week old before it is given any (vpn_authority.dart).
+  String? madeDayOf(String id) {
+    final address = _byId[id];
+    final at = address == null ? null : _accounts[address]?['at'];
+    return at is String ? at : null;
+  }
+
   /// How many times what is kept has changed: a cache of [listsDevice] is good while this stays the same.
   int get generation => _generation;
   int _generation = 0;

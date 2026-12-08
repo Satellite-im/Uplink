@@ -109,7 +109,7 @@ void main() {
       final model = SettingsModel(AppState());
       addTearDown(model.dispose);
       final listed = [for (final s in settingsSections) if (s.listed && settingsHere(s, model) && s.group != 'plugins') s.label];
-      expect(listed, ['Me', 'Appearance', 'Keyboard shortcuts', 'Messages', 'Voice and video', 'Security', 'Privacy', 'This phone', 'Routes', 'About']);
+      expect(listed, ['Me', 'Appearance', 'Keyboard shortcuts', 'Messages', 'Voice and video', 'Security', 'VPN', 'Privacy', 'This phone', 'Routes', 'About']);
       SettingsSection byId(String id) => settingsSections.firstWhere((s) => s.id == id);
       (String, String?) opened(String id, [String? seek]) {
         final (s, at) = settingsOpenedAt(byId(id), model, seek);

@@ -59,6 +59,7 @@ class SoulsSend {
     'id_used': 'That was sent already. Start again.',
     'daily_limit': 'That\'s all the stardust you can send today. More tomorrow.',
     'not_enough': 'You don\'t have that much stardust.',
+    'held': 'Some of your stardust is still settling, so it can\'t be sent yet.',
     'rate_limited': 'Too many at once. Try again in a while.',
     'bad_signature': 'The app\'s signature didn\'t check out. Make sure your clock is right, then try again.',
     'bad_request': 'That couldn\'t be read.',

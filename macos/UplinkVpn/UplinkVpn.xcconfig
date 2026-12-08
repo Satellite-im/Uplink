@@ -1,0 +1,4 @@
+// The built-in VPN's tunnel: Flutter's generated settings only, for the app's version and build number
+// (FLUTTER_BUILD_NAME, FLUTTER_BUILD_NUMBER), which the extension's must match. Not Runner's xcconfig: that brings
+// the Pods, which the tunnel does not link.
+#include? "../Flutter/ephemeral/Flutter-Generated.xcconfig"

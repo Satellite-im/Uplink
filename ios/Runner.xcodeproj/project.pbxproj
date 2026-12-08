@@ -29,6 +29,9 @@
 		6A1E5C0C2F3D4E5F00A1B2C3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6A1E5C0B2F3D4E5F00A1B2C3 /* PrivacyInfo.xcprivacy */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A2288AA7FB2492F44479F4EB /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 56D06B13D0D67AF8EA971205 /* Pods_RunnerTests.framework */; };
+		5A1E10000000000000000002 /* VpnChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E10000000000000000001 /* VpnChannel.swift */; };
+		5A1E10000000000000000004 /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E10000000000000000003 /* PacketTunnelProvider.swift */; };
+		5A1E10000000000000000014 /* WireGuardKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E10000000000000000015 /* WireGuardKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +41,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
+		};
+		5A1E1000000000000000001E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A1E1000000000000000000D;
+			remoteInfo = UplinkVpn;
+		};
+		5A1E1000000000000000001C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A1E10000000000000000017;
+			remoteInfo = WireGuardGoBridge;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -90,6 +107,12 @@
 		BBBFA233376775A16576FAAD /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		D09B5FA3D2DD6CB5F4D8A595 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		F6F54F61B6BEB6554C237B40 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
+		5A1E10000000000000000001 /* VpnChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VpnChannel.swift; sourceTree = "<group>"; };
+		5A1E10000000000000000003 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
+		5A1E10000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5A1E10000000000000000008 /* UplinkVpn.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = UplinkVpn.entitlements; sourceTree = "<group>"; };
+		5A1E10000000000000000009 /* UplinkVpn.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = UplinkVpn.xcconfig; sourceTree = "<group>"; };
+		5A1E1000000000000000000A /* UplinkVpn.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = UplinkVpn.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +131,14 @@
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 				4D5E6F7A8B9C0D1E2F310003 /* VoiceFxC in Frameworks */,
 				6D7383BF9C64779D8014004D /* Pods_Runner.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1E1000000000000000000F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A1E10000000000000000014 /* WireGuardKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -166,6 +197,7 @@
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				7BA2116D29DF81C670E44E2F /* Pods */,
 				431BA0022FF6592207AE04E2 /* Frameworks */,
+				5A1E1000000000000000000C /* UplinkVpn */,
 			);
 			sourceTree = "<group>";
 		};
@@ -174,6 +206,7 @@
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
+				5A1E1000000000000000000A /* UplinkVpn.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -200,11 +233,40 @@
 				4D5E6F7A8B9C0D1E2F30C0DF /* CallRecorder.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				5A1E10000000000000000001 /* VpnChannel.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
 		};
+		5A1E1000000000000000000C /* UplinkVpn */ = {
+			isa = PBXGroup;
+			children = (
+				5A1E10000000000000000003 /* PacketTunnelProvider.swift */,
+				5A1E10000000000000000007 /* Info.plist */,
+				5A1E10000000000000000008 /* UplinkVpn.entitlements */,
+				5A1E10000000000000000009 /* UplinkVpn.xcconfig */,
+			);
+			path = UplinkVpn;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
+
+/* Begin PBXLegacyTarget section */
+		5A1E10000000000000000017 /* WireGuardGoBridge */ = {
+			isa = PBXLegacyTarget;
+			buildArgumentsString = "\"$(SRCROOT)/../tool/wireguard-go-bridge.sh\" $(ACTION)";
+			buildConfigurationList = 5A1E10000000000000000018 /* Build configuration list for PBXLegacyTarget "WireGuardGoBridge" */;
+			buildPhases = (
+			);
+			buildToolPath = /bin/sh;
+			buildWorkingDirectory = "$(SRCROOT)";
+			dependencies = (
+			);
+			name = WireGuardGoBridge;
+			passBuildSettingsInEnvironment = 1;
+			productName = WireGuardGoBridge;
+		};
+/* End PBXLegacyTarget section */
 
 /* Begin PBXNativeTarget section */
 		331C8080294A63A400263BE5 /* RunnerTests */ = {
@@ -236,12 +298,14 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				5A1E10000000000000000030 /* Embed the VPN tunnel when signed */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				DF14990838826CBC4CF28CA0 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5A1E1000000000000000001F /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -251,6 +315,26 @@
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5A1E1000000000000000000D /* UplinkVpn */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A1E10000000000000000010 /* Build configuration list for PBXNativeTarget "UplinkVpn" */;
+			buildPhases = (
+				5A1E1000000000000000000E /* Sources */,
+				5A1E1000000000000000000F /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A1E1000000000000000001D /* PBXTargetDependency */,
+			);
+			name = UplinkVpn;
+			packageProductDependencies = (
+				5A1E10000000000000000015 /* WireGuardKit */,
+			);
+			productName = UplinkVpn;
+			productReference = 5A1E1000000000000000000A /* UplinkVpn.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -262,6 +346,12 @@
 				LastUpgradeCheck = 1510;
 				ORGANIZATIONNAME = "";
 				TargetAttributes = {
+					5A1E1000000000000000000D = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					5A1E10000000000000000017 = {
+						CreatedOnToolsVersion = 27.1;
+					};
 					331C8080294A63A400263BE5 = {
 						CreatedOnToolsVersion = 14.0;
 						TestTargetID = 97C146ED1CF9000F007C117D;
@@ -284,6 +374,7 @@
 			packageReferences = (
 				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */,
 				4D5E6F7A8B9C0D1E2F310001 /* XCLocalSwiftPackageReference "voicefx" */,
+				5A1E10000000000000000016 /* XCLocalSwiftPackageReference "wireguardkit" */,
 			);
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
 			projectDirPath = "";
@@ -291,6 +382,8 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
+				5A1E1000000000000000000D /* UplinkVpn */,
+				5A1E10000000000000000017 /* WireGuardGoBridge */,
 			);
 		};
 /* End PBXProject section */
@@ -318,6 +411,26 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		5A1E10000000000000000030 /* Embed the VPN tunnel when signed */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed the VPN tunnel when signed";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The tunnel target is always built; it goes into the app only with the VPN's signing (UPLINK_VPN_SIGNED = YES).\n# Without it the app signs, ships and notarises as before, and VpnChannel.swift says the VPN is coming soon.\ndest=\"${TARGET_BUILD_DIR}/${PLUGINS_FOLDER_PATH}\"\nrm -rf \"$dest/UplinkVpn.appex\"\nif [ \"$UPLINK_VPN_SIGNED\" = YES ]; then\n  mkdir -p \"$dest\"\n  ditto \"${BUILT_PRODUCTS_DIR}/UplinkVpn.appex\" \"$dest/UplinkVpn.appex\"\nfi\n";
+			showEnvVarsInLog = 0;
+		};
 		163819B0F6203E2167E7ACF0 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -437,6 +550,15 @@
 				4D5E6F7A8B9C0D1E2F30C0DE /* CallRecorder.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				5A1E10000000000000000002 /* VpnChannel.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1E1000000000000000000E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A1E10000000000000000004 /* PacketTunnelProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -447,6 +569,16 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		5A1E1000000000000000001F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A1E1000000000000000000D /* UplinkVpn */;
+			targetProxy = 5A1E1000000000000000001E /* PBXContainerItemProxy */;
+		};
+		5A1E1000000000000000001D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A1E10000000000000000017 /* WireGuardGoBridge */;
+			targetProxy = 5A1E1000000000000000001C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -505,6 +637,13 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				UPLINK_VPN_SIGNED = NO;
+				UPLINK_VPN_SUFFIX_NO = "";
+				UPLINK_VPN_SUFFIX_YES = "+Vpn";
+				UPLINK_VPN_ENTITLEMENTS_NO = "";
+				UPLINK_VPN_ENTITLEMENTS_YES = UplinkVpn/UplinkVpn.entitlements;
+				UPLINK_VPN_SIGNING_NO = NO;
+				UPLINK_VPN_SIGNING_YES = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu99;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -529,7 +668,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "Runner/Runner$(UPLINK_VPN_SUFFIX_$(UPLINK_VPN_SIGNED)).entitlements";
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = F6ZAL7ANAD;
 				ENABLE_BITCODE = NO;
@@ -631,6 +770,13 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				UPLINK_VPN_SIGNED = NO;
+				UPLINK_VPN_SUFFIX_NO = "";
+				UPLINK_VPN_SUFFIX_YES = "+Vpn";
+				UPLINK_VPN_ENTITLEMENTS_NO = "";
+				UPLINK_VPN_ENTITLEMENTS_YES = UplinkVpn/UplinkVpn.entitlements;
+				UPLINK_VPN_SIGNING_NO = NO;
+				UPLINK_VPN_SIGNING_YES = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu99;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -689,6 +835,13 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				UPLINK_VPN_SIGNED = NO;
+				UPLINK_VPN_SUFFIX_NO = "";
+				UPLINK_VPN_SUFFIX_YES = "+Vpn";
+				UPLINK_VPN_ENTITLEMENTS_NO = "";
+				UPLINK_VPN_ENTITLEMENTS_YES = UplinkVpn/UplinkVpn.entitlements;
+				UPLINK_VPN_SIGNING_NO = NO;
+				UPLINK_VPN_SIGNING_YES = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu99;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -715,7 +868,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "Runner/Runner$(UPLINK_VPN_SUFFIX_$(UPLINK_VPN_SIGNED)).entitlements";
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = F6ZAL7ANAD;
 				ENABLE_BITCODE = NO;
@@ -739,7 +892,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "Runner/Runner$(UPLINK_VPN_SUFFIX_$(UPLINK_VPN_SIGNED)).entitlements";
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = F6ZAL7ANAD;
 				ENABLE_BITCODE = NO;
@@ -755,6 +908,129 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
+		};
+		5A1E10000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1E10000000000000000009 /* UplinkVpn.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(UPLINK_VPN_ENTITLEMENTS_$(UPLINK_VPN_SIGNED))";
+				CODE_SIGNING_ALLOWED = "$(UPLINK_VPN_SIGNING_$(UPLINK_VPN_SIGNED))";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = F6ZAL7ANAD;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = UplinkVpn/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.infamousvague.ghostmessaging.vpn;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5A1E10000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1E10000000000000000009 /* UplinkVpn.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(UPLINK_VPN_ENTITLEMENTS_$(UPLINK_VPN_SIGNED))";
+				CODE_SIGNING_ALLOWED = "$(UPLINK_VPN_SIGNING_$(UPLINK_VPN_SIGNED))";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = F6ZAL7ANAD;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = UplinkVpn/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.infamousvague.ghostmessaging.vpn;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5A1E10000000000000000013 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1E10000000000000000009 /* UplinkVpn.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(UPLINK_VPN_ENTITLEMENTS_$(UPLINK_VPN_SIGNED))";
+				CODE_SIGNING_ALLOWED = "$(UPLINK_VPN_SIGNING_$(UPLINK_VPN_SIGNED))";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = F6ZAL7ANAD;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = UplinkVpn/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.infamousvague.ghostmessaging.vpn;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
+		5A1E10000000000000000019 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			};
+			name = Debug;
+		};
+		5A1E1000000000000000001A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			};
+			name = Release;
+		};
+		5A1E1000000000000000001B /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			};
+			name = Profile;
 		};
 /* End XCBuildConfiguration section */
 
@@ -789,6 +1065,26 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5A1E10000000000000000010 /* Build configuration list for PBXNativeTarget "UplinkVpn" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A1E10000000000000000011 /* Debug */,
+				5A1E10000000000000000012 /* Release */,
+				5A1E10000000000000000013 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A1E10000000000000000018 /* Build configuration list for PBXLegacyTarget "WireGuardGoBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A1E10000000000000000019 /* Debug */,
+				5A1E1000000000000000001A /* Release */,
+				5A1E1000000000000000001B /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -800,6 +1096,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage;
 		};
+		5A1E10000000000000000016 /* XCLocalSwiftPackageReference "wireguardkit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../native/wireguardkit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -810,6 +1110,11 @@
 		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FlutterGeneratedPluginSwiftPackage;
+		};
+		5A1E10000000000000000015 /* WireGuardKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1E10000000000000000016 /* XCLocalSwiftPackageReference "wireguardkit" */;
+			productName = WireGuardKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

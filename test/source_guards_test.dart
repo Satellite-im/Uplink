@@ -85,6 +85,7 @@ void main() {
       'lib/net/lora/mesh_link.dart',
       // Tor in the Rust core, for "Hide it from your relay too" (lib/net/tunnel); a browser has none.
       'lib/net/tunnel/tor_core.dart',
+      'lib/vpn/core_tunnel.dart',
       // A space's month of messages in a file of its own; a browser keeps them in its choices.
       'lib/voice/space_history.dart',
       // Managing a relay on another device over Uplink's relays (docs/CIRCLE_RELAYS.md, section 9); a browser has no link.
@@ -123,6 +124,7 @@ void main() {
       'lib/net/p2p/node_ffi_io.dart': 'the direct network\'s core (lib/net/p2p/node_ffi.dart)',
       'lib/perf/cpu_source_io.dart': 'the system\'s count of the processor time the app has used, for the Performance plugin (lib/perf/cpu_source.dart)',
       'lib/net/tunnel/tor_core_io.dart': 'Tor in the direct network\'s core, for "Hide it from your relay too" (lib/net/tunnel/tor_core.dart)',
+      'lib/vpn/core_tunnel_io.dart': 'WireGuard in the direct network\'s core, the VPN for Uplink alone (lib/vpn/core_tunnel.dart)',
       'lib/net/ml_kem_native_io.dart': 'ML-KEM-768 in the direct network\'s core (lib/net/ml_kem_native.dart)',
     };
     final named = RegExp(r'''^\s*(?:import|export)\s+['"](?:dart:ffi|package:ffi/)''');

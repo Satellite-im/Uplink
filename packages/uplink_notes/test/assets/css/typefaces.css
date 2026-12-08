@@ -1,0 +1,133 @@
+/*
+ * The coding faces (Settings › Appearance › Type; Matt: "a monospace capable coding font ... with some cool serifs on things like &
+ * and other symbols ... like fira code also support decorators ... where multiple symbols can combine", then "add fira
+ * code and maple mono"). Two monospace families beside the kit's three sans (tokens.css `[data-font]`), chosen for
+ * their symbols as much as their letters: Maple Mono's looped ampersand and cursive at-sign and cursive italic, and
+ * Fira Code's ampersand and its ligatures. Both are OFL, bundled, and loaded only when chosen: each face is its own
+ * @font-face, fetched by the browser the first time something is set in it.
+ *
+ * A coding face is the note's face and the code's face at once, so a code block reads as one piece with the words
+ * round it. Weights: the four the app sets (400, 500, 600, 700) and Maple's italics; Fira Code is variable, one file for
+ * every weight, and has no italic of its own.
+ */
+@import '@fontsource/maple-mono/400.css';
+@import '@fontsource/maple-mono/500.css';
+@import '@fontsource/maple-mono/600.css';
+@import '@fontsource/maple-mono/700.css';
+@import '@fontsource/maple-mono/400-italic.css';
+@import '@fontsource/maple-mono/700-italic.css';
+@import '@fontsource-variable/fira-code/index.css';
+/*
+ * Three more for the Market (Matt, 2026-10-26: "include some more themes, fonts"): Lora, a serif to read a note in;
+ * Atkinson Hyperlegible Next, a sans for the interface drawn so no two letters are mistaken for each other; and
+ * JetBrains Mono, a coding face with its own ligatures, and the kit's mono already (fonts.css loads its upright). All
+ * OFL and variable in weight, upright and italic. The phone app ships all three (pubspec.yaml); the page has only
+ * JetBrains Mono's package so far, and sets Lora and Atkinson in the fallbacks below until
+ * `@fontsource-variable/lora` and `@fontsource-variable/atkinson-hyperlegible-next` are added and imported here.
+ */
+@import '@fontsource-variable/jetbrains-mono/wght-italic.css';
+
+/*
+ * The ligatures: `->` drawn as one arrow, `!=` as one sign, `<=` as one. They are the fonts' contextual alternates and
+ * standard ligatures, which a browser turns on by default - but app.css sets Inter's own features on the whole page
+ * (`cv11`, `ss01`), and in another font those names mean other glyphs. So code, and a note in a coding face, get the
+ * fonts' own features instead.
+ */
+:root {
+  --app-mono-features: 'calt', 'liga';
+}
+
+/*
+ * Two faces (Settings › Appearance › Type; Matt: "font pairs, for the note body I want to use the maple mono font and for the
+ * interface I want to use inter by default"). The interface's is the kit's `data-font` (tokens.css), one of the sans.
+ * The note's is `data-note-font`, which core/preferences.ts always stamps, and which sets the words of a note and, for
+ * a coding face, its code. With nothing stamped - the reader's page, which has no settings - the note is in the
+ * default, Maple Mono.
+ */
+:root {
+  --app-note-font: 'Maple Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root[data-note-font='fira'] {
+  --app-note-font: 'Fira Code Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root[data-note-font='inter'] {
+  --app-note-font: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root[data-note-font='noto'] {
+  --app-note-font: 'Noto Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root[data-note-font='plex'] {
+  --app-note-font: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root[data-note-font='jetbrains'] {
+  --app-note-font: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root[data-note-font='lora'] {
+  --app-note-font: 'Lora Variable', ui-serif, Georgia, 'Times New Roman', serif;
+}
+
+:root[data-note-font='atkinson'] {
+  --app-note-font: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* A coding face is the note's code face too, so a code block reads as part of the words round it. */
+:root:not([data-note-font]),
+:root[data-note-font='maple'] {
+  --glacier-font-mono: 'Maple Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root[data-note-font='fira'] {
+  --glacier-font-mono: 'Fira Code Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root[data-note-font='jetbrains'] {
+  --glacier-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+/*
+ * A note in a coding face: the font's own features, and no letter-spacing. A ligature forms only where the letters
+ * are not spaced apart: any letter-spacing but none, and Chrome and Safari set `->` as two characters (measured: Maple
+ * Mono and Fira Code both break at -0.005em). The editor tightens its headings for Inter; a monospace face is never
+ * spaced, since its grid is the point. `.cm-editor` is every note the app draws: the note, a card's preview, a
+ * canvas card, a book read through, the reader's page.
+ *
+ * Not a note that looks like a page to read (`look: reading`, core/look.ts; docs/DESIGN.md §144): its words are in the
+ * interface's face, so both rules are kept off it, and the face has its own features (app.css's `cv11`, `ss01`), its
+ * optical sizes and its headings' tightening. Scoping only the spacing would leave Maple's `calt` and `liga` on Inter.
+ */
+:root:is(:not([data-note-font]), [data-note-font='maple'], [data-note-font='fira'], [data-note-font='jetbrains']) .cm-editor:not([data-look='reading']) {
+  font-feature-settings: var(--app-mono-features);
+  font-optical-sizing: none;
+}
+
+:root:is(:not([data-note-font]), [data-note-font='maple'], [data-note-font='fira'], [data-note-font='jetbrains']) .cm-editor:not([data-look='reading']) * {
+  letter-spacing: 0 !important;
+}
+
+/*
+ * A page to read: the words in the face the person chose for the interface, whatever they chose for notes. Only the face
+ * is set here, on the editor: the sizes are the note's column's (NoteScreen.module.css), so a card's own scale holds.
+ * Inline code and code blocks keep the code face, which is `--glacier-font-mono` and not this.
+ */
+.cm-editor[data-look='reading'] {
+  --app-note-font: var(--glacier-font-sans);
+}
+
+/*
+ * Code in any face gets the mono font's own features and no spacing, so the code face's ligatures show with a sans
+ * note too (JetBrains Mono has them). The editor's own code - inline code and a code block's lines - says so in
+ * editor/markdown.module.css; this is for code set anywhere else as HTML.
+ */
+code,
+pre,
+kbd,
+samp {
+  font-feature-settings: var(--app-mono-features);
+  letter-spacing: 0;
+}

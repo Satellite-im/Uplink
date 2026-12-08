@@ -6,6 +6,11 @@
 /// computer is connected), as a link to copy (any wallet takes one pasted into its WalletConnect field), and, on a
 /// phone, by the name of a wallet that opens such a link itself. The page waits; the wallet's approval turns it into
 /// the connected page by itself.
+///
+/// With an account on this device, the page is first the built-in wallet's (lib/wallet/own_wallet.dart; Matt,
+/// 2026-12-08: "we need a way to generate a wallet from our account so we don't have to use an external account"): its
+/// address on its chain (OwnChain: Monad's testnet for now), as text and as a QR code, what it holds of MON and Stardust, how to put MON in it, and connecting
+/// another wallet instead.
 library;
 
 import 'dart:async';
@@ -23,11 +28,14 @@ import '../../kit/semantic_colors.dart';
 import '../../kit/settings_kit.dart';
 import '../../kit/settings_type.dart';
 import '../../l10n/words.dart';
+import '../../platform_info.dart';
 import '../../wallet/chains.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
 import 'coin_icon.dart';
+import 'stardust_move.dart';
 import '../dialup/bevel.dart' show isBevelChrome;
+import '../souls.dart' show stardustGold;
 
 /// Copies [text] and says [said].
 void walletCopy(BuildContext context, String text, String said) {
@@ -96,6 +104,121 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     super.dispose();
   }
 
+  /// What the built-in wallet holds, by asset id, once read; and which address that was read for.
+  final Map<String, BigInt?> _holds = {};
+  String? _readFor;
+
+  void _readOwn(String address) {
+    if (_readFor == address) return;
+    _readFor = address;
+    _holds.clear();
+    for (final a in WalletAsset.builtIn) {
+      unawaited(wallet.balance(a.chain, asset: a.native ? null : a).then((b) {
+        if (mounted && _readFor == address) setState(() => _holds[a.id] = b);
+      }));
+    }
+  }
+
+  void _readAgain() {
+    final a = _readFor;
+    if (a == null) return;
+    setState(() => _readFor = null);
+    _readOwn(a);
+  }
+
+  Widget _held(Tokens t, WalletAsset a) {
+    final h = _holds[a.id];
+    final style = pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2'));
+    if (!_holds.containsKey(a.id)) return Text('…', style: style);
+    if (h == null) return Text('Couldn\'t read'.t, style: style);
+    return Text('${coinsAbout(h, places: a.places, most: 4)} ${a.symbol}', key: ValueKey('wallet-own-held-${a.id}'), style: style);
+  }
+
+  /// The built-in wallet's page: its address, what it holds, how to fund it, and another wallet instead.
+  List<Widget> _own(Tokens t) {
+    final own = wallet.own!;
+    final address = own.address;
+    _readOwn(address);
+    final mono = pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), mono: true);
+    final other = wallet.session;
+    final stardust = WalletAsset.stardust;
+    final chain = OwnChain.chain, mon = WalletAsset.nativeOf(chain);
+    final test = chain == WalletChain.monadTestnet;
+    return [
+      PaneSection(
+        title: 'Your Uplink wallet',
+        description: Text('Made from your account, so there is nothing to install: the same wallet on every device signed in to it. It is on {network} alone, for MON, which pays each transfer\'s fee, and Stardust.'.tf({'network': chain.name})),
+        footer: const Tr('Its key is made from your account\'s recovery words and never leaves this device. Anyone with your recovery words has this wallet too, so keep them safe. Nothing is sent until you approve it here.', key: ValueKey('wallet-own-keys')),
+        children: [
+          SettingRow(
+            key: const ValueKey('wallet-own-address'),
+            icon: NetworkIcon(OwnChain.chain, size: 22),
+            label: 'Your address on {network}'.tf({'network': OwnChain.chain.name}),
+            // An address reads left to right in every language.
+            hint: Directionality(textDirection: TextDirection.ltr, child: Text(address, style: mono)),
+            value: const Tr('Copy'),
+            onPress: () => walletCopy(context, address, 'Address copied'.t),
+          ),
+          SettingRowBox(
+            child: Center(child: Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: QrView(key: const ValueKey('wallet-own-qr'), data: address, size: 184, radius: isBevelChrome(t) ? 0 : 14, label: 'Your wallet address, as a QR code'))),
+          ),
+          SettingRow(key: const ValueKey('wallet-own-mon'), icon: CoinIcon(mon, size: 22), label: 'MON', hint: Text(test ? 'Monad\'s test coin, worth nothing. Pays each transfer\'s fee.'.t : 'Monad\'s own coin. Pays each transfer\'s fee.'.t), value: _held(t, mon), onPress: _readAgain),
+          if (stardust != null) ...[
+            SettingRow(key: const ValueKey('wallet-own-stardust'), icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)), label: 'Stardust', value: _held(t, stardust), onPress: _readAgain),
+            // Not on an iPhone at first: Stardust moved in and out as a token is kept off it for the App Store's rules on
+            // in-app currency (docs/stardust_token.md).
+            if (!PlatformInfo.isIOS) ...[
+              SettingRow(
+                key: const ValueKey('wallet-own-withdraw'),
+                icon: AppIcon(Lucide.arrowDownToLine, size: 18),
+                label: 'Withdraw Stardust from Uplink',
+                hint: const Tr('Your Stardust in the app, as tokens in this wallet.'),
+                onPress: () => unawaited(push(context, (_) => StardustMoveScreen(deposit: false, wallet: wallet)).then((_) => _readAgain())),
+              ),
+              SettingRow(
+                key: const ValueKey('wallet-own-deposit'),
+                icon: AppIcon(Lucide.arrowUpToLine, size: 18),
+                label: 'Deposit Stardust into Uplink',
+                hint: const Tr('Tokens in this wallet, back as Stardust to spend in the app.'),
+                onPress: () => unawaited(push(context, (_) => StardustMoveScreen(deposit: true, wallet: wallet)).then((_) => _readAgain())),
+              ),
+            ],
+          ] else
+            SettingRow(key: const ValueKey('wallet-own-stardust'), icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)), label: 'Stardust', hint: Text('Not on {network} yet. Your Stardust is kept by Uplink until it is.'.tf({'network': chain.name})), value: Text('—', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')))),
+        ],
+      ),
+      SizedBox(height: t.space(5)),
+      PaneSection(
+        title: 'Add MON',
+        children: [
+          SettingRow(
+            key: const ValueKey('wallet-own-fund'),
+            icon: AppIcon(Lucide.arrowDownToLine, size: 18),
+            label: 'Send MON to your address',
+            hint: Text(test
+                ? 'Monad\'s testnet faucet (faucet.monad.xyz) gives test MON for nothing: paste your address there. Coins on Monad\'s main network or any other don\'t arrive here.'.t
+                : 'From an exchange or another wallet, on the network called Monad. Not Ethereum or any other: coins sent there don\'t arrive here. A little MON is enough for many transfers.'.t),
+            value: const Tr('Copy'),
+            onPress: () => walletCopy(context, address, 'Address copied'.t),
+          ),
+        ],
+      ),
+      SizedBox(height: t.space(5)),
+      PaneSection(
+        title: 'Another wallet',
+        footer: wallet.connectProblem == null ? null : Text(wallet.connectProblem!, key: const ValueKey('wallet-problem')),
+        children: [
+          if (other != null)
+            SettingRow(key: const ValueKey('wallet-use-other'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Use {wallet} instead'.tf({'wallet': other.peer.name}), hint: const Tr('It stays connected. You can come back to your Uplink wallet whenever you like.'), onPress: () => unawaited(wallet.useOwn(false)))
+          else if (wallet.setUp)
+            SettingRow(key: const ValueKey('wallet-connect'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Connect another wallet', hint: const Tr('MetaMask, Phantom, Rainbow and others, over WalletConnect. While it is connected, it is used in place of your Uplink wallet.'), onPress: () => unawaited(wallet.startConnecting()))
+          else
+            SettingRow(key: const ValueKey('wallet-not-set-up'), icon: AppIcon(Lucide.circleAlert, size: 18), label: 'Not available here', hint: const Tr('This build of Uplink can\'t connect another wallet. Your Uplink wallet works without one.')),
+        ],
+      ),
+    ];
+  }
+
   void _disconnect() {
     final name = wallet.session?.peer.name ?? 'the wallet';
     showChoices(context, title: 'Disconnect $name? You can connect it again whenever you like.', choices: [
@@ -130,6 +253,8 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       SizedBox(height: t.space(5)),
       ..._receiving(t),
       PaneSection(children: [
+        if (wallet.own != null)
+          SettingRow(key: const ValueKey('wallet-use-own'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Use your Uplink wallet instead', hint: Text('The one made from your account, on {network}. This wallet stays connected.'.tf({'network': OwnChain.chain.name})), onPress: () => unawaited(wallet.useOwn(true))),
         SettingRow(key: const ValueKey('wallet-disconnect'), icon: AppIcon(Lucide.unlink, size: 18), label: 'Disconnect', labelColor: t.danger, hint: const Tr('Ends the connection here and in your wallet.'), onPress: _disconnect),
       ]),
     ];
@@ -246,7 +371,16 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
         child: LayoutBuilder(builder: (context, box) {
           final side = box.maxWidth > 640 + 2 * t.space(4) ? (box.maxWidth - 640) / 2 : t.space(4);
           return ListView(padding: EdgeInsetsDirectional.fromSTEB(side, t.space(3), side, t.space(8) + MediaQuery.paddingOf(context).bottom), children: [
-            if (!wallet.loaded) const SizedBox.shrink() else if (wallet.session != null) ..._connected(t) else if (uri != null) ..._connecting(t, uri) else ..._idle(t),
+            if (!wallet.loaded)
+              const SizedBox.shrink()
+            else if (wallet.session != null && !wallet.usingOwn)
+              ..._connected(t)
+            else if (uri != null)
+              ..._connecting(t, uri)
+            else if (wallet.usingOwn)
+              ..._own(t)
+            else
+              ..._idle(t),
           ]);
         }),
       ),
@@ -286,13 +420,18 @@ class _WalletSettingsRowState extends State<WalletSettingsRow> {
   @override
   Widget build(BuildContext context) {
     final s = _wallet.session;
+    final own = _wallet.usingOwn;
     final first = _wallet.chains.isEmpty ? null : _wallet.addressOn(_wallet.chains.first);
     return SettingRow(
       key: const ValueKey('wallet-row'),
       icon: AppIcon(LucideMore.wallet, size: 18),
       label: 'Your wallet',
-      hint: Text(s == null ? (_wallet.setUp ? 'None connected yet.'.t : 'Not available in this build of Uplink.'.t) : '${s.peer.name}${first == null ? '' : ' · ${shortAddress(first)}'}'),
-      value: Text(s == null ? 'Connect'.t : 'Connected'.t),
+      hint: Text(own
+          ? '${'Your Uplink wallet'.t}${first == null ? '' : ' · ${shortAddress(first)}'}'
+          : s == null
+              ? (_wallet.setUp ? 'None connected yet.'.t : 'Not available in this build of Uplink.'.t)
+              : '${s.peer.name}${first == null ? '' : ' · ${shortAddress(first)}'}'),
+      value: Text(own ? 'Built in'.t : (s == null ? 'Connect'.t : 'Connected'.t)),
       onPress: () => push<void>(context, (_) => WalletScreen(wallet: widget.wallet)),
     );
   }

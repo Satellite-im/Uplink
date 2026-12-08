@@ -1,7 +1,8 @@
 //! The C interface: seven functions (include/ghost_p2p.h), and on Android one more for Kotlin; five for Tor
 //! (`ghost_tor_*`, src/tor.rs), which the Dart side looks up apart from the seven and the interface's number: a
 //! library without them offers no Tor, and is otherwise the same; and three for ML-KEM-768 (`ghost_mlkem768_*`,
-//! src/mlkem.rs), looked up apart again: a library without them leaves the app its own ML-KEM in Dart.
+//! src/mlkem.rs), looked up apart again: a library without them leaves the app its own ML-KEM in Dart; and five for
+//! the VPN (`ghost_vpn_*`, src/vpn.rs), looked up apart as Tor's are: a library without them offers no VPN.
 //!
 //! A node is a number. Commands go in as bytes (`ghost_p2p_command`). Events come out as messages posted to the Dart
 //! port the node was made with, through the Dart VM's own `Dart_PostCObject` (which the Dart side hands over as
@@ -360,6 +361,93 @@ pub extern "C" fn ghost_tor_stop() {
     let _ = catch_unwind(crate::tor::stop);
 }
 
+/// Starts the VPN (src/vpn.rs): WireGuard to the peer `config` names (wg-quick's text), inside this process, behind a
+/// SOCKS5 proxy on `127.0.0.1` at a port the system picks, which takes RFC 1929's username and password with `user`
+/// as the username and no other. Answers the port (1 to 65535) at once, before the handshake with the peer is done: a
+/// stream asked for meanwhile waits for it, 20 seconds at most. Called again while it runs: the tunnel is switched to
+/// the new configuration, on the same port and with the username it was first given, and every open stream is
+/// dropped. Or [`crate::vpn::BAD_ARGUMENT`] (-1: null, not UTF-8, or a username of no bytes or more than 255),
+/// [`crate::vpn::NO_LISTENER`] (-2), [`crate::vpn::BAD_CONFIG`] (-3) or [`crate::vpn::NO_ENDPOINT`] (-4: the endpoint's
+/// name could not be resolved, by the system's resolver, here and once), or [`PANICKED`]; `ghost_vpn_problem` says
+/// why. A switch that fails leaves the tunnel there was. Nothing of the VPN runs, or is made, before this is called.
+///
+/// # Safety
+/// `config` and `user` must each be null or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_vpn_start(config: *const c_char, user: *const c_char) -> i32 {
+    if config.is_null() || user.is_null() {
+        return crate::vpn::BAD_ARGUMENT;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: the caller's word that each is a NUL-terminated string; read here, never kept.
+        let (config, user) = unsafe { (CStr::from_ptr(config), CStr::from_ptr(user)) };
+        let (Ok(config), Ok(user)) = (config.to_str(), user.to_str()) else { return crate::vpn::BAD_ARGUMENT };
+        match crate::vpn::start(config, user) {
+            Ok(port) => i32::from(port),
+            Err(code) => code,
+        }
+    }))
+    .unwrap_or(PANICKED)
+}
+
+/// How the VPN stands: 0 off, 1 connecting (no handshake yet since the start), 2 on (a handshake in the last 180
+/// seconds), 3 failed (none within 20 seconds of the start, or none for 180 seconds; it keeps trying).
+#[unsafe(no_mangle)]
+pub extern "C" fn ghost_vpn_state() -> i32 {
+    catch_unwind(crate::vpn::state).unwrap_or(crate::vpn::FAILED)
+}
+
+/// Bytes received from the peer into `rx` and sent to it into `tx`, in UDP datagrams, since the tunnel there is now was
+/// started (by the first `ghost_vpn_start`, or the last that switched it): what the node counts against the allowance.
+/// Either may be null. Answers 0, or -1 while the VPN is off (nothing is written then).
+///
+/// # Safety
+/// `rx` and `tx` must each be null or writable for 8 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_vpn_stats(rx: *mut u64, tx: *mut u64) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some((received, sent)) = crate::vpn::stats() else { return -1 };
+        // SAFETY: the caller's word on each pointer that is not null.
+        unsafe {
+            if !rx.is_null() {
+                rx.write_unaligned(received);
+            }
+            if !tx.is_null() {
+                tx.write_unaligned(sent);
+            }
+        }
+        0
+    }))
+    .unwrap_or(-1)
+}
+
+/// Writes the VPN's problem (UTF-8, no NUL) into `buf`, `len` bytes at most, and answers its whole length in bytes (0:
+/// there is none), as `ghost_tor_problem` does. While it runs: why it is failing, or why a switch to another
+/// configuration failed; while it is off, why it could not start, or the last run's.
+///
+/// # Safety
+/// `buf` must be null or writable for `len` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ghost_vpn_problem(buf: *mut u8, len: i32) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        let problem = crate::vpn::problem();
+        if !buf.is_null() && len > 0 {
+            let n = problem.len().min(len as usize);
+            // SAFETY: the caller's word that `len` bytes are there to write, and `n` is no more.
+            unsafe { std::ptr::copy_nonoverlapping(problem.as_ptr(), buf, n) };
+        }
+        i32::try_from(problem.len()).unwrap_or(i32::MAX)
+    }))
+    .unwrap_or(0)
+}
+
+/// Stops the VPN: the proxy, every stream through it, the tunnel, and its threads (two seconds at most). Nothing
+/// happens where it is off. `ghost_vpn_start` may be called again after.
+#[unsafe(no_mangle)]
+pub extern "C" fn ghost_vpn_stop() {
+    let _ = catch_unwind(crate::vpn::stop);
+}
+
 /// Copies `N` bytes the caller handed over into an array of this side's own: read whole before anything is written,
 /// so an answer may go into the same buffer an input came in.
 ///
@@ -606,6 +694,31 @@ mod tests {
         let mut buf = vec![0u8; length as usize];
         assert_eq!(unsafe { ghost_tor_problem(buf.as_mut_ptr(), length) }, length);
         assert_eq!(String::from_utf8(buf).unwrap(), crate::tor::problem());
+    }
+
+    /// The VPN's entry points as the Dart side may call them while it is off: what is wrong is answered, nothing is
+    /// started, and a stop does nothing. (The VPN started is src/vpn/tests.rs's.)
+    #[test]
+    fn vpn_entry_points_while_off() {
+        let _one = lock(&crate::vpn::tests::ONE);
+        let user = c"uplink";
+        assert_eq!(unsafe { ghost_vpn_start(std::ptr::null(), user.as_ptr()) }, crate::vpn::BAD_ARGUMENT);
+        assert_eq!(unsafe { ghost_vpn_start(c"[Interface]".as_ptr(), std::ptr::null()) }, crate::vpn::BAD_ARGUMENT);
+        let not_utf8 = [0xffu8, 0xfe, 0];
+        assert_eq!(unsafe { ghost_vpn_start(not_utf8.as_ptr().cast(), user.as_ptr()) }, crate::vpn::BAD_ARGUMENT);
+        assert_eq!(unsafe { ghost_vpn_start(c"[Interface]".as_ptr(), user.as_ptr()) }, crate::vpn::BAD_CONFIG);
+        assert_eq!(ghost_vpn_state(), crate::vpn::OFF);
+        let (mut rx, mut tx) = (7u64, 7u64);
+        assert_eq!(unsafe { ghost_vpn_stats(&mut rx, &mut tx) }, -1);
+        assert_eq!((rx, tx), (7, 7), "nothing is written while off");
+        assert_eq!(unsafe { ghost_vpn_stats(std::ptr::null_mut(), std::ptr::null_mut()) }, -1);
+        ghost_vpn_stop();
+        assert_eq!(ghost_vpn_state(), crate::vpn::OFF);
+        let length = unsafe { ghost_vpn_problem(std::ptr::null_mut(), 0) };
+        assert!(length > 0, "why the last start failed");
+        let mut buf = vec![0u8; length as usize];
+        assert_eq!(unsafe { ghost_vpn_problem(buf.as_mut_ptr(), length) }, length);
+        assert_eq!(String::from_utf8(buf).unwrap(), crate::vpn::problem());
     }
 
     /// The layout the VM reads a message by: a kind of four bytes, then a union of forty, eight bytes in.

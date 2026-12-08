@@ -23,7 +23,7 @@ abstract final class CoinColors {
   static const base = Color(0xFF0052FF);
   static const solana = Color(0xFF14151A);
 
-  static Color ofChain(WalletChain chain) => chain == WalletChain.monad ? monad : (chain == WalletChain.base ? base : (chain == WalletChain.solana ? solana : ethereum));
+  static Color ofChain(WalletChain chain) => chain.isMonad ? monad : (chain == WalletChain.base ? base : (chain == WalletChain.solana ? solana : ethereum));
   static Color of(WalletAsset asset) => asset.native ? ofChain(asset.chain) : usdc;
 }
 
@@ -76,7 +76,7 @@ class NetworkIcon extends StatelessWidget {
 enum _Mark { ethereum, monad, usdc, base, solana }
 
 /// A chain's own coin's mark: Ether wears Ethereum's on Base too, on Base's blue.
-_Mark _markOf(WalletChain chain) => chain == WalletChain.monad ? _Mark.monad : (chain == WalletChain.solana ? _Mark.solana : _Mark.ethereum);
+_Mark _markOf(WalletChain chain) => chain.isMonad ? _Mark.monad : (chain == WalletChain.solana ? _Mark.solana : _Mark.ethereum);
 
 class _CoinPainter extends CustomPainter {
   const _CoinPainter(this.mark, this.color);

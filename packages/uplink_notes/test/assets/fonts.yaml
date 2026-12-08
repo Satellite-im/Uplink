@@ -1,0 +1,102 @@
+# The faces Ghost.md's tests set text in, as Ghost.md's pubspec.yaml lists them (github.com/InfamousVague/glyph),
+# read by test/support/render.dart `loadAppFonts`. The files are under test/assets/fonts (OFL, test/assets/fonts/OFL.txt).
+  fonts:
+    # The faces the web app ships (@fontsource-variable/inter, @fontsource/maple-mono), converted from their woff2
+    # by tool/fonts.py. Inter comes in subsets, as it does on the page: Latin is the family, the rest fall back.
+    - family: Inter Variable
+      fonts:
+        - asset: test/assets/fonts/InterVariable-latin.ttf
+        - asset: test/assets/fonts/InterVariable-latin-Italic.ttf
+          style: italic
+    - family: Inter Variable LatinExt
+      fonts:
+        - asset: test/assets/fonts/InterVariable-latin-ext.ttf
+        - asset: test/assets/fonts/InterVariable-latin-ext-Italic.ttf
+          style: italic
+    - family: Inter Variable Cyrillic
+      fonts:
+        - asset: test/assets/fonts/InterVariable-cyrillic.ttf
+        - asset: test/assets/fonts/InterVariable-cyrillic-Italic.ttf
+          style: italic
+    - family: Inter Variable CyrillicExt
+      fonts:
+        - asset: test/assets/fonts/InterVariable-cyrillic-ext.ttf
+        - asset: test/assets/fonts/InterVariable-cyrillic-ext-Italic.ttf
+          style: italic
+    - family: Inter Variable Greek
+      fonts:
+        - asset: test/assets/fonts/InterVariable-greek.ttf
+        - asset: test/assets/fonts/InterVariable-greek-Italic.ttf
+          style: italic
+    - family: Inter Variable GreekExt
+      fonts:
+        - asset: test/assets/fonts/InterVariable-greek-ext.ttf
+        - asset: test/assets/fonts/InterVariable-greek-ext-Italic.ttf
+          style: italic
+    - family: Inter Variable Vietnamese
+      fonts:
+        - asset: test/assets/fonts/InterVariable-vietnamese.ttf
+        - asset: test/assets/fonts/InterVariable-vietnamese-Italic.ttf
+          style: italic
+    - family: Maple Mono
+      fonts:
+        - asset: test/assets/fonts/MapleMono-400.ttf
+          weight: 400
+        - asset: test/assets/fonts/MapleMono-500.ttf
+          weight: 500
+        - asset: test/assets/fonts/MapleMono-600.ttf
+          weight: 600
+        - asset: test/assets/fonts/MapleMono-700.ttf
+          weight: 700
+        - asset: test/assets/fonts/MapleMono-400-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: test/assets/fonts/MapleMono-700-Italic.ttf
+          weight: 700
+          style: italic
+    # The other faces Settings › Appearance › Type offers, as the page loads them (typefaces.css, the kit's fonts):
+    # Fira Code and Noto Sans are variable in weight, IBM Plex Sans is the one weight the page registers.
+    - family: Fira Code Variable
+      fonts:
+        - asset: test/assets/fonts/FiraCodeVariable-latin.ttf
+    - family: Fira Code Variable LatinExt
+      fonts:
+        - asset: test/assets/fonts/FiraCodeVariable-latin-ext.ttf
+    - family: Fira Code Variable Symbols
+      fonts:
+        - asset: test/assets/fonts/FiraCodeVariable-symbols2.ttf
+    - family: Noto Sans Variable
+      fonts:
+        - asset: test/assets/fonts/NotoSansVariable-latin.ttf
+        - asset: test/assets/fonts/NotoSansVariable-latin-Italic.ttf
+          style: italic
+    - family: Noto Sans Variable LatinExt
+      fonts:
+        - asset: test/assets/fonts/NotoSansVariable-latin-ext.ttf
+        - asset: test/assets/fonts/NotoSansVariable-latin-ext-Italic.ttf
+          style: italic
+    - family: IBM Plex Sans
+      fonts:
+        - asset: test/assets/fonts/IBMPlexSans-latin-400.ttf
+    - family: IBM Plex Sans LatinExt
+      fonts:
+        - asset: test/assets/fonts/IBMPlexSans-latin-ext-400.ttf
+    # Three more faces for the Market (Matt, 2026-10-26: "include some more themes, fonts"), Latin only, each variable
+    # in weight and with its italic: Lora, a serif to read notes in; Atkinson Hyperlegible Next, a sans for the
+    # interface drawn to be told apart letter from letter; JetBrains Mono, a coding face and the kit's own mono
+    # (tokens.css `--glacier-font-mono`). OFL, as every face here is (test/assets/fonts/OFL.txt).
+    - family: Lora Variable
+      fonts:
+        - asset: test/assets/fonts/LoraVariable-latin.ttf
+        - asset: test/assets/fonts/LoraVariable-latin-Italic.ttf
+          style: italic
+    - family: Atkinson Hyperlegible Next Variable
+      fonts:
+        - asset: test/assets/fonts/AtkinsonHyperlegibleNextVariable-latin.ttf
+        - asset: test/assets/fonts/AtkinsonHyperlegibleNextVariable-latin-Italic.ttf
+          style: italic
+    - family: JetBrains Mono Variable
+      fonts:
+        - asset: test/assets/fonts/JetBrainsMonoVariable-latin.ttf
+        - asset: test/assets/fonts/JetBrainsMonoVariable-latin-Italic.ttf
+          style: italic

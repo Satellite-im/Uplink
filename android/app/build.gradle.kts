@@ -99,6 +99,8 @@ dependencies {
     compileOnly("io.github.webrtc-sdk:android:150.7871.04")
     // Reads the QR code a computer shows to pair with (ScanActivity.kt): on the phone, with nothing from Google Play.
     implementation("com.google.zxing:core:3.5.3")
+    // The built-in VPN's tunnel (VpnTunnel.kt): WireGuard's own userspace backend (wireguard-go) under VpnService.
+    implementation("com.wireguard.android:tunnel:1.0.20230706")
     // Summaries of unread conversations on the phone itself (Summaries.kt; Matt, 2026-11-14: "Use a local AI to
     // summarize unread message conversations like apple does"): Android's own on-device model (Gemini Nano, through
     // AICore) by ML Kit's GenAI Summarization API, in beta. Nothing is sent anywhere; a phone without it says so.

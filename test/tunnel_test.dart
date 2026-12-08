@@ -83,6 +83,58 @@ void main() {
     });
   });
 
+  group('through the VPN (Uplink alone)', () {
+    test('while it is up, every connection the app makes goes through its proxy as its user; its own asks and this '
+        'device\'s network go straight; down, straight again; Direct is off while it is up', () async {
+      final (proxy, asked) = await standInProxy();
+      addTearDown(proxy.close);
+      var changed = 0;
+      Tunnel.onChanged = () async => changed++;
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      expect(Tunnel.instance.vpnOn, isFalse);
+
+      Tunnel.instance.useVpn(proxy.port, 'only-uplink');
+      expect(Tunnel.instance.vpnOn, isTrue);
+      expect(changed, 1, reason: 'the relay is dialled again, through it');
+      expect(Tunnel.instance.on, isFalse, reason: 'no way of Settings › Security is chosen: the VPN is apart');
+      expect(Net.instance.directChosen, isFalse);
+
+      final s = await (await Tunnel.instance.connect(Uri.parse('http://news.example/page'))).socket;
+      expect(await sayThrough(s, 'get'), 'GET');
+      expect(asked.single, (host: 'news.example', port: 80, user: 'only-uplink'));
+      s.destroy();
+
+      // The VPN's own ask (a lease, another node), and this device's network: straight to the echo, not the proxy.
+      final own = await (await Tunnel.instance.connect(Uri.parse('http://127.0.0.1:${echo.port}/'), vpn: false)).socket;
+      expect(await sayThrough(own, 'lease'), 'LEASE');
+      own.destroy();
+      final local = await (await Tunnel.instance.connect(Uri.parse('http://127.0.0.1:${echo.port}/'))).socket;
+      expect(await sayThrough(local, 'here'), 'HERE');
+      local.destroy();
+      expect(asked, hasLength(1));
+
+      Tunnel.instance.useVpn(null, null);
+      expect(Tunnel.instance.vpnOn, isFalse);
+      expect(changed, 2);
+    });
+
+    test('with Tor chosen as well, Tor carries what it carries and the VPN nothing', () async {
+      final (tor, torAsked) = await standInProxy();
+      final (vpn, vpnAsked) = await standInProxy();
+      addTearDown(tor.close);
+      addTearDown(vpn.close);
+      Tunnel.torStarter = () async => (port: tor.port, core: null);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      await Tunnel.instance.choose(TunnelWay.tor);
+      Tunnel.instance.useVpn(vpn.port, 'only-uplink');
+      final s = await (await Tunnel.instance.connect(Uri.parse('http://news.example/page'))).socket;
+      expect(await sayThrough(s, 'x'), 'X');
+      expect(torAsked, hasLength(1));
+      expect(vpnAsked, isEmpty);
+      s.destroy();
+    });
+  });
+
   group('through Tor', () {
     test('every host but this device\'s own goes through it, each service on circuits of its own', () async {
       final (proxy, asked) = await standInProxy();

@@ -107,7 +107,7 @@ void main() {
     expect(relay.dialled, isEmpty);
   });
 
-  test('pairing: the proposal asks for both chains and one method, the wallet approves, and the session is kept', () async {
+  test('pairing: the proposal asks for both chains, a transfer and signing words, the wallet approves, and the session is kept', () async {
     final w = make();
     var told = 0;
     w.addListener(() => told++);
@@ -120,12 +120,13 @@ void main() {
     theirs.pair(uri);
     await settle();
 
-    // What the wallet was asked for: both chains, the one method a transfer needs, nothing required.
+    // What the wallet was asked for: both chains, the method a transfer needs and the one that signs words (the VPN's),
+    // nothing required.
     final asked = (theirs.proposal!['params'] as Map);
     expect(asked['requiredNamespaces'], isEmpty);
     expect((asked['optionalNamespaces'] as Map)['eip155'], {
       'chains': ['eip155:1', 'eip155:143', 'eip155:8453'],
-      'methods': ['eth_sendTransaction'],
+      'methods': ['eth_sendTransaction', 'personal_sign'],
       'events': ['chainChanged', 'accountsChanged'],
     });
     expect((asked['proposer'] as Map)['metadata'], Wallet.metadata);

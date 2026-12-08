@@ -68,7 +68,7 @@ class _RequestCoinsScreenState extends State<RequestCoinsScreen> with WidgetsBin
     super.dispose();
   }
 
-  List<WalletAsset> get _assets => [for (final c in wallet.chains) ...WalletAsset.on(c)];
+  List<WalletAsset> get _assets => [for (final c in wallet.chains) ...wallet.assetsOn(c)];
 
   WalletAsset? get _asset {
     final all = _assets;
@@ -129,7 +129,7 @@ class _RequestCoinsScreenState extends State<RequestCoinsScreen> with WidgetsBin
           return ListView(padding: EdgeInsetsDirectional.fromSTEB(side, t.space(3), side, t.space(8) + MediaQuery.paddingOf(context).bottom), children: [
             if (!wallet.loaded)
               const SizedBox.shrink()
-            else if (wallet.session == null)
+            else if (!wallet.ready)
               PaneSection(title: 'First, a wallet', description: Text('A request names your address, from your own wallet, for ${widget.name} to send to.'), children: [
                 SettingRow(
                   key: const ValueKey('request-coins-connect'),
@@ -141,7 +141,7 @@ class _RequestCoinsScreenState extends State<RequestCoinsScreen> with WidgetsBin
             else ...[
               for (final c in wallet.chains) ...[
                 PaneSection(title: 'On ${c.name}', children: [
-                  for (final a in WalletAsset.on(c))
+                  for (final a in wallet.assetsOn(c))
                     SettingRow(
                       key: ValueKey('request-coins-asset-${a.id}'),
                       icon: CoinIcon(a, size: 22),

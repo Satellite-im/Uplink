@@ -14,6 +14,7 @@ Dart, behind `lib/net/p2p/node.dart` (`P2pNode`). `lib/net/p2p/node_ffi.dart` is
     src/ffi.rs     the C interface (include/ghost_p2p.h), and the messages it posts to Dart
     src/tests.rs   nodes in one process, linked over loopback and through a link helper inside the test
     src/tor.rs     Tor (Arti) behind a SOCKS5 proxy on loopback ("Tor", below)
+    src/vpn.rs     WireGuard behind a SOCKS5 proxy on loopback, for the app's own connections ("VPN", below)
     src/mlkem.rs   ML-KEM-768 for forward secrecy's one-off keys ("ML-KEM-768", below)
 
 ## What it never does
@@ -420,6 +421,77 @@ fault. What the check stands for, that no one else can write what Tor keeps, is 
 account's on a desktop; and what is kept is a public directory and which relays this device uses as guards, never a
 key (the onion service client keeps no keys: no keystore is compiled in).
 
+## VPN
+
+`src/vpn.rs` is the VPN, for the app's own connections alone: WireGuard to one of the official relays' VPN nodes,
+run inside this process, behind a SOCKS5 proxy on `127.0.0.1` that the app sends its own HTTP and WebSocket traffic
+through, as it does Tor's. Nothing else on the device goes through it, so the free allowance is spent on Uplink's
+traffic and nobody else's; and since there is no tunnel of the system's (no tun device), it asks for no
+administrator's rights and no VPN permission. It has nothing to do with the nodes or Tor, and shares no thread with
+them.
+
+WireGuard's packets are made and read by Cloudflare's [boringtun](https://github.com/cloudflare/boringtun) 0.7.1 (its
+`noise` module: the protocol, nothing of its tunnel device), and what travels inside them, IPv4, TCP and DNS, by
+[smoltcp](https://github.com/smoltcp-rs/smoltcp) 0.14, a TCP/IP stack in Rust. A stream the proxy is asked for is a
+TCP connection of smoltcp's from the configuration's address, whose packets go to the node in WireGuard's UDP
+datagrams; a name is looked up through the tunnel, at the configuration's DNS server (an A record), never on this
+device. Calls (WebRTC, UDP) never go through it.
+
+| Function | What it does |
+| --- | --- |
+| `int32_t ghost_vpn_start(const char *config, const char *user)` | Starts the VPN, and the proxy on `127.0.0.1` at a port the system picks. `config` is wg-quick's text (below); `user` is the one RFC 1929 username the proxy takes. Answers the port (1 to 65535) at once, before the handshake with the node is done; or `-1` (null, not UTF-8, or a username of no bytes or more than 255), `-2` (the proxy could not listen), `-3` (the configuration was not understood), `-4` (the endpoint could not be resolved), `-6` (a bug was caught); `ghost_vpn_problem` says why. Called again while it runs: the tunnel is switched to the new configuration (another node, key, address) on the same port, keeping the first username, and every open stream is dropped; a switch that fails leaves the tunnel there was, and its problem says why. |
+| `int32_t ghost_vpn_state(void)` | `0` off, `1` connecting (no handshake yet since the start), `2` on (a handshake in the last 180 seconds), `3` failed (none within 20 seconds of the start, or none for 180 seconds; it keeps trying, and a handshake puts it back to `2`). |
+| `int32_t ghost_vpn_stats(uint64_t *rx, uint64_t *tx)` | Bytes received from the node and sent to it, in UDP datagrams (WireGuard's own bytes included: what the node counts against the allowance), since the `ghost_vpn_start` that started the tunnel there is now (a switch begins again at 0). Either may be null. `0`, or `-1` while off. |
+| `int32_t ghost_vpn_problem(uint8_t *buf, int32_t len)` | As `ghost_tor_problem`. While it runs: why it is failing (no answer from the node, an error from the network), or why a switch failed, until the next handshake. While it is off: why it could not start, or the last run's. |
+| `void ghost_vpn_stop(void)` | Stops the VPN and the proxy, closing every stream through it, and lets its threads go. Nothing happens when off. `ghost_vpn_start` may be called again after. |
+
+They are outside `ghost_p2p_abi()`'s number, as Tor's are: the Dart side looks them up by themselves, and a library
+without them simply offers no VPN. Nothing of the VPN runs, or is made, until `ghost_vpn_start`, and nothing of it
+runs as the library is loaded (boringtun and smoltcp bring no initialiser; Android's check, "Building", passes as
+before).
+
+**The configuration**, as the nodes hand it out: `[Interface]` with `PrivateKey` (base64), `Address` (the first IPv4
+one is used; IPv6 ones are passed over), `DNS` (the first IPv4 server; search domains and IPv6 servers are passed
+over), and `MTU` (576 to 9000; 1420 where it is not given); one `[Peer]` with `PublicKey`, `Endpoint` (`host:port`,
+the host a name or an address, resolved by the system's resolver once, as the VPN starts), and perhaps
+`PresharedKey` and `PersistentKeepalive` (seconds, or `off`; 25 where it is not given). `AllowedIPs` is passed over:
+everything through the proxy goes to the node. So is anything else wg-quick knows (`ListenPort`, `Table`, `PostUp`...).
+Names are taken in any case, and `#` begins a comment. A second `[Peer]` is refused.
+
+**The proxy.** SOCKS5 (RFC 1928) with RFC 1929's username and password, which it insists on: a client that offers
+only "no authentication" is answered `05 ff`, and one with another username `01 01`, so that no other program on the
+device can spend the person's allowance through it (the password is taken and not looked at; the app sends `-`).
+CONNECT only (BIND and UDP ASSOCIATE `07`), to a name or an IPv4 address; an IPv6 address, or a name that is one, is
+answered `08` (the node's exit carries IPv4 alone). A stream asked for before the first handshake waits for it, 20
+seconds at most (then `03`). Then the name is looked up through the tunnel (`04` where there is no such name, `06`
+where no answer comes in 15 seconds), and the connection is made (`05` refused, `06` where it takes more than 30
+seconds). Then bytes are copied both ways, each way ending by itself: TCP has half-closed streams, so a client that
+shuts its writing half sends the far end a FIN and still hears its answer. At most 256 streams at once, and 10 seconds
+for a client to say what it wants.
+
+**Backpressure, not buffers.** Each stream has a TCP socket of smoltcp's with buffers of a fixed size (128 KiB to
+receive, which is TCP's window, and 64 KiB to send): what the app sends is read from it only as fast as the socket
+takes it, and what comes back only as fast as the app reads it, so a slow end slows the other by TCP's own window and
+nothing piles up. With Reno's congestion control, a stream backs off as a lossy path asks. 128 KiB of window carries
+about 20 Mbit/s over a path with 50 ms between the ends; 4 MiB each way at once through a node on loopback takes
+about 80 ms.
+
+**Keeping the tunnel.** The handshake is begun as the VPN starts, and boringtun's timers are looked at four times a
+second: its keepalives (`PersistentKeepalive`), its handshakes tried again every 5 seconds while unanswered, and
+begun anew where it gives up (after 90 seconds), for as long as the VPN runs. boringtun rekeys by itself only while
+data is being sent, so an idle tunnel is rekeyed here every 2 minutes, inside the 180 seconds that count it as on.
+
+**Idle when nothing flows.** The VPN runs on its own tokio runtime (two threads, `ghost-vpn`), made by the first
+`ghost_vpn_start` and shut down by `ghost_vpn_stop`. Its one task wakes for a datagram from the node, for a stream
+that has given smoltcp something to send or taken what it had, for smoltcp's own timers, and four times a second for
+WireGuard's, and for nothing else: 4 wakings a second with a stream open and nothing on it.
+
+**What it is built from.** `boringtun` with no default features (its `noise` module alone), pure Rust but for ring,
+which iroh already brings at the version boringtun asks for; its X25519 is x25519-dalek 2.0, and its BLAKE2s and
+ChaCha20-Poly1305 RustCrypto's. `smoltcp` with no default features: `medium-ip`, `proto-ipv4`, `socket-tcp`,
+`socket-tcp-reno`, `socket-dns`, and `async` (the wakers a stream waits on); no logging, no Ethernet, no raw socket or
+tun of the system's. Pure Rust. About 275 KB more library (macOS arm64, as `cargo build --release` makes it).
+
 ## ML-KEM-768
 
 `src/mlkem.rs` is the third thing this library carries: ML-KEM-768 (NIST FIPS 203), the post-quantum half of
@@ -492,6 +564,12 @@ then the Dart one's). Arti adds about 6.8 MB to the library (macOS arm64, 6.9 to
                                                     Tor bootstrapped in a folder of its own, a TLS request through
                                                     the proxy that check.torproject.org says came through Tor, an
                                                     onion service's answer, and the proxy gone after a stop
+    cargo test --release vpn                        the VPN: its configuration, its SOCKS handshake, and the whole of
+                                                    it against a WireGuard node of the test's own (boringtun and
+                                                    smoltcp on a UDP socket on loopback, with a DNS server and an echo
+                                                    service behind it): a name looked up through the tunnel, 4 MiB
+                                                    each way, the counts, the refusals, a switch to another node on
+                                                    the same port, a stop; and a node that never answers (20 seconds)
     flutter test test/p2p_node_ffi_test.dart        the same essentials from Dart, through the built library
     flutter test test/p2p_node_contract_test.dart   the built library held to what the route's stand-in is held to
     cargo test --release mlkem                      ML-KEM against Go's vectors (test/vectors/ml_kem_768.json, the

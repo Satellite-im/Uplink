@@ -197,11 +197,15 @@ void main() {
     // the release's files, and nothing sent on but what is satellite.im's alone. Each only once its DNS points at the box,
     // and its old block taken out only then.
     // satellite.im has been the site's own name since 2026-12-04, so it is DOMAIN now, and not among these.
-    expect(script, contains("const ALSO = ['deepspaceshipping.co'];"));
+    // uplinkmessenger.com joined them on 2026-12-08 (Matt: "wire up uplinkmessenger.com in gandi to point to satellite.im
+    // so we can use uplinkmessenger.com instead in the future").
+    expect(script, contains("const ALSO = ['deepspaceshipping.co', 'uplinkmessenger.com'];"));
     // deepspaceshipping.co is where the apps reach the backend since 2026-12-05 (lib/site.dart backendHost), so its block
-    // passes the relay's paths on as satellite.im's does (a WebSocket can't follow a redirect), with sea.<name> beside it,
-    // and sends on only the pages an app's link opens, which are satellite.im's.
-    final also = RegExp(r'const alsoBlock = \(name\) => `\n(\$\{name\}, sea\.\$\{name\} \{\n[\s\S]*?\n\})\n`;').firstMatch(script)?.group(1);
+    // passes the relay's paths on as satellite.im's does (a WebSocket can't follow a redirect), with sea.<name> beside it
+    // (its alone: the other relays are <code>.deepspaceshipping.co, and another name has no sea. record for Caddy to get
+    // a certificate for), and sends on only the pages an app's link opens, which are satellite.im's.
+    expect(script, contains("const RELAYS_NAME = 'deepspaceshipping.co';"));
+    final also = RegExp(r'const alsoBlock = \(name\) => `\n(\$\{name === RELAYS_NAME \? `\$\{name\}, sea\.\$\{name\}` : name\} \{\n[\s\S]*?\n\})\n`;').firstMatch(script)?.group(1);
     expect(also, isNotNull, reason: 'tool/deploy-site.mjs has no alsoBlock written as this reads it');
     expect(also, contains('\thandle {\n\t\troot * \${SITE}\n'));
     expect(also, contains('\t@release path \${RELEASED}\n'));

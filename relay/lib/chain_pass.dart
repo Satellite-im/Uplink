@@ -24,7 +24,8 @@ class ChainPass {
         _on = PassOn(what: 'chain', mostIn: 64 * 1024, mostOut: 512 * 1024, mostAMinute: 120, mostAtOnce: 32, send: send, now: now);
 
   /// The chains' servers the app asks (lib/wallet/chains.dart in the app, WalletChain.rpc): Ethereum's, Monad's,
-  /// Base's and Solana's.
+  /// Base's and Solana's; and Monad's test network, where the app's built-in wallet and Stardust are for now
+  /// (OwnChain in the app's lib/wallet/chains.dart).
   static const defaultHosts = {
     'ethereum-rpc.publicnode.com',
     'eth.drpc.org',
@@ -32,6 +33,7 @@ class ChainPass {
     'rpc.monad.xyz',
     'rpc1.monad.xyz',
     'rpc3.monad.xyz',
+    'testnet-rpc.monad.xyz',
     'mainnet.base.org',
     'base-rpc.publicnode.com',
     'base.drpc.org',
@@ -41,7 +43,9 @@ class ChainPass {
 
   /// What the app asks a chain (lib/wallet/rpc.dart in the app), and nothing else: a transfer, its receipt and trace,
   /// a balance, a contract's code or a read of it, the latest block; and on Solana, a signed transfer sent
-  /// (`sendTransaction`, which only the person's own wallet can sign).
+  /// (`sendTransaction`, which only the person's own wallet can sign). The app's built-in wallet (Matt, 2026-12-08:
+  /// "generate a wallet from our account") signs its own Monad transfers, so it asks for what making one takes: its
+  /// next nonce, the latest block's base fee, the tip, the gas, and the signed transfer sent.
   static const methods = {
     'eth_blockNumber',
     'eth_call',
@@ -50,6 +54,11 @@ class ChainPass {
     'eth_getTransactionByHash',
     'eth_getTransactionReceipt',
     'debug_traceTransaction',
+    'eth_getTransactionCount',
+    'eth_getBlockByNumber',
+    'eth_maxPriorityFeePerGas',
+    'eth_estimateGas',
+    'eth_sendRawTransaction',
     'getAccountInfo',
     'getBalance',
     'getLatestBlockhash',

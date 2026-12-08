@@ -55,7 +55,7 @@ import 'inbox_ui.dart';
 import 'list_order.dart';
 import '../inbox/inbox.dart';
 import '../friends/groups.dart';
-import 'thread.dart';
+import 'notes_screen.dart';
 import 'feedback_screen.dart' show FeedbackButton;
 import 'files_space/my_files.dart' show openMyFiles;
 import '../account/account.dart' show Account;
@@ -1101,7 +1101,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
       shell.openThread(c.id, c.people);
       return;
     }
-    await push<void>(context, (_) => ThreadScreen(thread: c.id, people: c.people));
+    await push<void>(context, (_) => conversationPage(thread: c.id, people: c.people));
     // Back from it: its row as it stands now, and the newest ones.
     _countArchived();
     _feed.changed(c.id);

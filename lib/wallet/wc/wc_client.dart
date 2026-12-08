@@ -3,7 +3,7 @@
 /// and the sealing lib/wallet/wc/wc_crypto.dart; what the app does with a session is lib/wallet/wallet.dart.
 ///
 /// **Pairing.** [WcClient.connect] makes a pairing key and its `wc:` address, listens on the pairing's topic, and
-/// leaves a proposal there: which chains and which methods (`eth_sendTransaction`; on Solana `solana_signAndSendTransaction`) the app would like, and a fresh
+/// leaves a proposal there: which chains and which methods (`eth_sendTransaction` and `personal_sign`; on Solana `solana_signAndSendTransaction` and `solana_signMessage`) the app would like, and a fresh
 /// public key. The person opens the address in their wallet. The wallet answers on the same topic with its own public
 /// key, or with a refusal; the two keys make the session's key, and on that key's topic the wallet says what it
 /// approved (`wc_sessionSettle`): which accounts on which chains, and until when. The pairing is let go of then: one
@@ -76,9 +76,10 @@ class WcPeer {
 /// A session a wallet approved: where it is heard and with what key, who the wallet is, which accounts it shared
 /// (each `eip155:<chain>:<address>`), and until when.
 class WcSession {
-  WcSession({required this.topic, required List<int> symKey, required this.peer, required List<String> accounts, required this.expiry, this.active = ''})
+  WcSession({required this.topic, required List<int> symKey, required this.peer, required List<String> accounts, required this.expiry, this.active = '', List<String> methods = const []})
       : symKey = Uint8List.fromList(symKey),
-        accounts = List.unmodifiable(accounts);
+        accounts = List.unmodifiable(accounts),
+        methods = List.unmodifiable(methods);
 
   final String topic;
   final Uint8List symKey;
@@ -90,6 +91,28 @@ class WcSession {
 
   /// The address the wallet last said the person is using, where it is one of [accounts]; '' where it never said.
   final String active;
+
+  /// The methods the wallet approved, on any chain (`eth_sendTransaction`, `personal_sign`, ...). Empty for a session
+  /// kept from before they were kept: such a one is taken to have only what was asked for then, so a method added
+  /// since ([WcClient.signMethods]) asks for the wallet to be connected again.
+  final List<String> methods;
+
+  /// Whether the wallet approved [method] on this session.
+  bool allows(String method) => methods.contains(method);
+
+  /// The methods [namespaces] approves, as a wallet's settlement or update says them: each once, in its own order.
+  static List<String> methodsOf(Object? namespaces) {
+    if (namespaces is! Map) return const [];
+    final out = <String>[];
+    for (final ns in namespaces.values) {
+      final list = ns is Map ? ns['methods'] : null;
+      if (list is! List) continue;
+      for (final m in list.take(100)) {
+        if (m is String && m.length <= 80 && !out.contains(m)) out.add(m);
+      }
+    }
+    return out;
+  }
 
   static final _account = RegExp(r'^(?:eip155:([1-9][0-9]{0,8}):(0x[0-9a-fA-F]{40})|solana:([1-9A-HJ-NP-Za-km-z]{32}):([1-9A-HJ-NP-Za-km-z]{32,44}))$');
 
@@ -136,13 +159,14 @@ class WcSession {
 
   bool expiredAt(DateTime now) => now.millisecondsSinceEpoch ~/ 1000 >= expiry;
 
-  WcSession copyWith({List<String>? accounts, int? expiry, String? active}) => WcSession(topic: topic, symKey: symKey, peer: peer, accounts: accounts ?? this.accounts, expiry: expiry ?? this.expiry, active: active ?? this.active);
+  WcSession copyWith({List<String>? accounts, int? expiry, String? active, List<String>? methods}) =>
+      WcSession(topic: topic, symKey: symKey, peer: peer, accounts: accounts ?? this.accounts, expiry: expiry ?? this.expiry, active: active ?? this.active, methods: methods ?? this.methods);
 
-  Map<String, Object?> toJson() => {'t': topic, 'k': WcCrypto.hex(symKey), 'p': peer.toJson(), 'a': accounts, 'e': expiry, if (active.isNotEmpty) 'c': active};
+  Map<String, Object?> toJson() => {'t': topic, 'k': WcCrypto.hex(symKey), 'p': peer.toJson(), 'a': accounts, 'e': expiry, if (active.isNotEmpty) 'c': active, if (methods.isNotEmpty) 'm': methods};
 
   static WcSession? fromJson(Object? j) {
     if (j is! Map) return null;
-    final t = j['t'], k = j['k'], a = j['a'], e = j['e'], c = j['c'];
+    final t = j['t'], k = j['k'], a = j['a'], e = j['e'], c = j['c'], m = j['m'];
     if (t is! String || k is! String || a is! List || e is! int) return null;
     final Uint8List key;
     try {
@@ -153,7 +177,7 @@ class WcSession {
     if (key.length != 32 || WcCrypto.topicOf(key) != t) return null;
     final accounts = [for (final x in a) if (x is String && _account.hasMatch(x)) x];
     if (accounts.isEmpty) return null;
-    return WcSession(topic: t, symKey: key, peer: WcPeer.fromJson(j['p']), accounts: accounts, expiry: e, active: c is String ? c : '');
+    return WcSession(topic: t, symKey: key, peer: WcPeer.fromJson(j['p']), accounts: accounts, expiry: e, active: c is String ? c : '', methods: m is List ? [for (final x in m) if (x is String) x] : const []);
   }
 }
 
@@ -214,6 +238,10 @@ class WcClient {
   /// Told a wallet's answer to a request nobody waits for any more (the page was closed, or the app restarted
   /// meanwhile): the request's number, and its result or its error.
   void Function(int id, Object? result, WcError? error)? onLate;
+
+  /// The methods that sign words rather than a transfer, by kind of chain: what the VPN's connection is signed with
+  /// (lib/vpn/vpn.dart). Asked for in every pairing since 2026-12-08; a session from before has neither.
+  static const signMethods = (evm: 'personal_sign', solana: 'solana_signMessage');
 
   static const _proposeTtl = 300, _requestTtl = 300, _day = 86400, _week = 604800;
 
@@ -296,13 +324,13 @@ class WcClient {
             if (chains.any((c) => c.startsWith('eip155:')))
               'eip155': {
                 'chains': [for (final c in chains) if (c.startsWith('eip155:')) c],
-                'methods': const ['eth_sendTransaction'],
+                'methods': const ['eth_sendTransaction', 'personal_sign'],
                 'events': const ['chainChanged', 'accountsChanged'],
               },
             if (chains.any((c) => c.startsWith('solana:')))
               'solana': {
                 'chains': [for (final c in chains) if (c.startsWith('solana:')) c],
-                'methods': const ['solana_signAndSendTransaction', 'solana_signTransaction'],
+                'methods': const ['solana_signAndSendTransaction', 'solana_signTransaction', 'solana_signMessage'],
                 'events': const <String>[],
               },
           },
@@ -475,7 +503,7 @@ class WcClient {
       unawaited(relay.publish(p.sessionTopic!, WcCrypto.seal(p.sessionKey!, jsonEncode({'id': _nextId(), 'jsonrpc': '2.0', 'method': 'wc_sessionDelete', 'params': const {'code': 6000, 'message': 'User disconnected.'}})), tag: 1112, ttl: _day).catchError((_) {}));
       return p.fail(WcError.nothingShared);
     }
-    final s = WcSession(topic: p.sessionTopic!, symKey: p.sessionKey!, peer: WcPeer.ofMetadata(controller is Map ? controller['metadata'] : null), accounts: accounts, expiry: end);
+    final s = WcSession(topic: p.sessionTopic!, symKey: p.sessionKey!, peer: WcPeer.ofMetadata(controller is Map ? controller['metadata'] : null), accounts: accounts, expiry: end, methods: WcSession.methodsOf(params['namespaces']));
     _set(s);
     p.done.complete(s);
   }
@@ -504,8 +532,9 @@ class WcClient {
         _end();
       case 'wc_sessionUpdate':
         final accounts = WcSession.accountsOf(params is Map ? params['namespaces'] : null);
+        final methods = WcSession.methodsOf(params is Map ? params['namespaces'] : null);
         _reply(s.topic, s.symKey, id, tag: 1105, ttl: _day);
-        if (accounts.isNotEmpty) _set(s.copyWith(accounts: accounts));
+        if (accounts.isNotEmpty) _set(s.copyWith(accounts: accounts, methods: methods.isEmpty ? null : methods));
       case 'wc_sessionExtend':
         _reply(s.topic, s.symKey, id, tag: 1107, ttl: _day);
         _set(s.copyWith(expiry: _seconds() + _week));

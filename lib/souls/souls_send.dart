@@ -208,6 +208,9 @@ class SoulsApi {
     throw SoulsSendError(code is String && code.isNotEmpty ? code : 'refused', message is String && message.trim().isNotEmpty ? message.trim() : 'The relay didn\'t send them.');
   }
 
+  /// [_http], for the relay's other signed routes (lib/stardust/stardust_bridge_api.dart).
+  static const SoulsTransport http = _http;
+
   /// The app's own way to the relay: 15 s to connect, the answer read no further than [most].
   static Future<({int status, Map<String, String> headers, Uint8List body})> _http(String method, Uri url, Map<String, String> headers, List<int> body, {required int most}) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);

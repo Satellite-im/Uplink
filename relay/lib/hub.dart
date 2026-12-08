@@ -154,6 +154,10 @@ class Hub {
   /// Told as a move settles (rewards.dart: the relays a keeper claimed go to the new id).
   final List<void Function(String old, String next)> onSettled = [];
 
+  /// Told of each message one person sends another here, by their ids (invite_rewards.dart counts the days and the
+  /// people a newly invited person writes to). Called for every message: it must be quick. Set by bin/relay.dart.
+  void Function(String from, String to)? onPeer;
+
   /// [old] is retired here: every connection of its closed, here and held here for another relay, and what was held for
   /// it dropped (the thief could have collected it; the person's devices have it already, or never will).
   void _retire(String old) {
@@ -1868,6 +1872,7 @@ class Hub {
         _toldMoved(from, to);
         return;
       }
+      onPeer?.call(from.id, to);
       final frame = Uint8List.fromList([toPeer, ..._unhex(from.id), ...data.sublist(21)]);
       // To every device of theirs that is here (but the one sending it, where they write to themselves).
       final there = [for (final t in _here[to] ?? const <_End>[]) if (!identical(t, from) && t.ws.isOpen) t];

@@ -57,6 +57,7 @@ import 'ip_mask.dart';
 import 'me.dart';
 import 'post_quantum.dart';
 import 'security_page.dart';
+import 'vpn_page.dart';
 import 'host_relay.dart' show hostRelayPage, hostRelaySummary;
 import 'network.dart';
 import 'settings.dart';
@@ -140,6 +141,9 @@ List<SettingsSection> _ownSections() {
       part('security-switches', 'security'),
       part('encryption', 'security', apart: true),
     ]),
+    // VPN (Matt, 2026-12-08: a VPN in the app over the official relays, signed by the person's wallet), beside Security
+    // and drawn like it (lib/ui/vpn_page.dart).
+    own('vpn'),
     settingsFolded(id: 'privacy', label: 'Privacy', icon: _icon(Lucide.lock), hue: 'green', group: 'messages', parts: [
       part('usage', 'privacy'),
       part('blocked', 'privacy', apart: true),
@@ -333,6 +337,16 @@ List<SettingsSection> _sectionsEach() => [
     group: 'privacy',
     summary: (m) => securitySummary(),
     page: (context, m) => securityPage(context, open: (id, {seek}) => _openSection(context, m, id, seek: seek)),
+  ),
+  // The VPN's page: its switch, the relays, this month's data and the wallet that signs (lib/ui/vpn_page.dart).
+  SettingsSection(
+    id: 'vpn',
+    label: 'VPN',
+    icon: _icon(Lucide.globe),
+    hue: 'cyan',
+    group: 'messages',
+    summary: (m) => vpnSummary(),
+    page: (context, m) => vpnPage(context),
   ),
   // The app's own lock (GMFB-46; lib/app_lock, lib/ui/app_lock_ui.dart): a PIN, and the fingerprint or face where the
   // device has one. Not in a browser, which keeps nothing a lock could stand on.
@@ -594,7 +608,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.42';
+const appVersion = '0.13.43';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 

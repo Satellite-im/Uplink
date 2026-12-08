@@ -39,7 +39,7 @@ need() { (cd "$CRATE" && rustup target add "$@" >/dev/null 2>&1) || { echo "x ru
 build() { (cd "$CRATE" && cargo rustc --quiet --release --locked --lib --crate-type "$1" --target "$2" -- $3); }
 # The functions the Dart side looks up (native/p2p/include/ghost_p2p.h): the direct network's seven, and Tor's five
 # (lib/net/tunnel/tor_core_io.dart). A library without one of them is no use.
-FUNCTIONS="ghost_p2p_abi ghost_p2p_ready ghost_p2p_node_id ghost_p2p_new ghost_p2p_command ghost_p2p_drop ghost_p2p_finalize ghost_tor_start ghost_tor_state ghost_tor_progress ghost_tor_problem ghost_tor_stop ghost_mlkem768_keypair ghost_mlkem768_encaps ghost_mlkem768_decaps"
+FUNCTIONS="ghost_p2p_abi ghost_p2p_ready ghost_p2p_node_id ghost_p2p_new ghost_p2p_command ghost_p2p_drop ghost_p2p_finalize ghost_tor_start ghost_tor_state ghost_tor_progress ghost_tor_problem ghost_tor_stop ghost_vpn_start ghost_vpn_state ghost_vpn_stats ghost_vpn_problem ghost_vpn_stop ghost_mlkem768_keypair ghost_mlkem768_encaps ghost_mlkem768_decaps"
 
 if [ "$target" = mac ]; then
   need aarch64-apple-darwin x86_64-apple-darwin
