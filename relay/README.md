@@ -460,6 +460,11 @@ relays are kept by different people.
   accounts an hour, link previews a minute) are theirs together.
 - Caddy must pass `/hop` to the relay, WebSocket and all, as `tool/deploy-site.mjs` does for satellite.im.
 
+**Where it is**: `GHOST_PLACE=Bend, Oregon` and `GHOST_PLACE_AT=44.06,-121.31` (latitude, longitude) have the hub's
+hello say them (`"place": {"city": "Bend, Oregon", "lat": 44.06, "lon": -121.31}`), and an app that has added this
+relay by hand draws it on its relay map there. Nothing is looked up: without both, the relay has no place and the app
+lists it under the map.
+
 **An onion address**: `GHOST_ONION=<56 letters and digits>.onion` has the hub's hello say it (`"onion": "…"`), and an
 app going through Tor reaches this relay there from then on, so its connection never leaves Tor. The app still
 speaks TLS to the relay's own name over it, so the onion service must lead to what answers TLS for that name (Caddy,

@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.39', '2026-12-07', [
+    'Chats that match on every device: when your phone and computer are on different relays, the messages, read marks, profile, vouches and calls of one now reach the other. Update both to this version.',
+    'Your relays on the map: relays you added by hand, and a circle\'s relay hosted at home, show on the relay map as a diamond where they say they are.',
+    'Members on a folding phone: on an unfolded Galaxy Z Fold, a circle\'s members open over the chat instead of squeezing in beside it.',
+  ]),
   ReleaseNotes('0.13.38', '2026-12-07', [
     'Privacy behind one shield: on a computer, the title bar has one shield where the IP mask, Tor and relay buttons were. Click it for Mask my IP address and Route through Tor, each a switch, and the relay map. The shield turns green while your address is hidden.',
   ]),

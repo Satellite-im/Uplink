@@ -41,6 +41,11 @@ class HubPair {
   bool Function(Object said)? dropToApp;
   int dropped = 0;
 
+  /// Set, what the app says that this answers true for is dropped on the way to the hub, the app none the wiser: a
+  /// network that lost it. How many were dropped.
+  bool Function(Object said)? dropToHub;
+  int droppedToHub = 0;
+
   /// Drops it as a network going does: neither end says anything more, and both find it closed.
   void cut() {
     if (!_open) return;
@@ -66,7 +71,12 @@ class _AppEnd implements HubLink, HubLinkEnd {
 
   @override
   void say(Object message) {
-    if (_pair._open) _pair._toHub.add(HubPair._carried(message));
+    if (!_pair._open) return;
+    if (_pair.dropToHub?.call(message) ?? false) {
+      _pair.droppedToHub++;
+      return;
+    }
+    _pair._toHub.add(HubPair._carried(message));
   }
 
   @override

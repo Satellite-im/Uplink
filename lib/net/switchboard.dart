@@ -111,6 +111,11 @@ abstract class PeerBook {
 /// while a route that wakes a closed app comes after it (that one goes at once, not after a dial; S6); and for an
 /// answer, which goes back on the link the thing it answers came by ([LiveLinks.sendOn]; S7).
 ///
+/// **A route by name.** A route that carries only what is sent by its name ([CarrierTraits.named]: the account's own
+/// room on the relay, lib/net/own_room.dart) is tried for nothing but a send whose `only` names it, and for an answer
+/// to what came by it. The same envelope may go by it and among the routes at once, each a send of its own: neither
+/// takes the other's answer, and what is sent again goes again by each ([_sendAgain]).
+///
 /// **Sealing.** Everything is sealed with the key the two installs share unless the sender says not to, and
 /// nothing unsealed is taken from someone a key is held for (Matt: "everything should habe the option for
 /// encryption"). With no key yet, only a greeting in the clear passes ([strangers]).
@@ -173,6 +178,12 @@ class Switchboard {
   static const mostQueued = 128;
   final Map<String, int> _queued = {};
   int droppedArrivals = 0;
+
+  /// Completes once everything that has come by any route so far has been handled: opened, answered, and handed to
+  /// whoever listens ([received]). The account's own room keeps the time it was handed everything up to only then
+  /// (lib/net/own_room.dart): a moment sooner, an app closed in that moment would never ask again for what it had not
+  /// opened yet.
+  Future<void> get handled => _arrivals;
 
   /// Holds what comes until [until] completes, as an open that takes long does: for a test of what waits meanwhile.
   @visibleForTesting
@@ -283,8 +294,15 @@ class Switchboard {
   /// The name of each thing sent as the other install says it has it, however late.
   Stream<String> get acked => _acks.stream;
 
-  /// The routes, in the order they are tried.
-  List<Carrier> get carriers {
+  /// The routes, in the order they are tried: what Settings lists, switches off and counts. Not one that carries only
+  /// what is sent by its name ([CarrierTraits.named]), which is none of the person's routes; [carrier] finds it.
+  List<Carrier> get carriers => [
+        for (final c in _inOrder)
+          if (!c.traits.named) c,
+      ];
+
+  /// Every route held, in the order they are tried: those that carry only what is sent by their name too.
+  List<Carrier> get _inOrder {
     final list = _carriers.values.toList();
     int at(Carrier c) {
       final i = order.indexOf(c.id);
@@ -362,11 +380,12 @@ class Switchboard {
     _bump();
   }
 
-  /// The routes [packet] could go to [peer] by now, in order.
+  /// The routes [packet] could go to [peer] by now, in order. One that carries only what is sent by its name
+  /// ([CarrierTraits.named]) is among them where [only] names it, and never otherwise.
   List<Carrier> routes(Peer peer, {int size = 0, bool metered = false, Set<String>? only}) => [
-        for (final c in carriers)
+        for (final c in _inOrder)
           if (!off.contains(c.id) &&
-              (only == null || only.contains(c.id)) &&
+              (only == null ? !c.traits.named : only.contains(c.id)) &&
               c.state.value == CarrierState.up &&
               (metered || !c.traits.metered) &&
               c.reaches(peer) &&
@@ -433,6 +452,15 @@ class Switchboard {
 
     final tried = <String>[];
     Delivery? kept;
+    // The answer this send waits for is let go of as it ends, by this send alone. One that waits for none (by a route
+    // that brings no answer in moments) leaves another's be: the same envelope goes by the account's own room while it
+    // goes by the relay (lib/net/own_room.dart), and that send, over at once, would take the relay's answer from the
+    // send still waiting for it, which would wait its time out and try the routes after.
+    var waits = false;
+    void over() {
+      if (waits) _waiting.remove(envelope.id);
+    }
+
     final candidates = [
       for (final c in routes(peer, metered: metered, only: only))
         if (_fits(c, packetFor(c).length)) c,
@@ -467,6 +495,7 @@ class Switchboard {
         continue;
       }
       final wait = envelope.ack && c.traits.live ? (_waiting[envelope.id] ??= Completer<void>()) : null;
+      if (wait != null) waits = true;
       final Handed handed;
       try {
         var all = Handed.passed;
@@ -485,7 +514,8 @@ class Switchboard {
       }
       tried.add(c.id);
       if (sealed) {
-        _use(peer.id, sentBy: c.id);
+        // (Which route each person is on is of the person's routes: not one that carries only what is sent by its name.)
+        if (!c.traits.named) _use(peer.id, sentBy: c.id);
         _logged(() => log?.sent(peer, envelope, via: c.id, handed: handed));
       }
       if (handed == Handed.held) {
@@ -498,21 +528,21 @@ class Switchboard {
         }
         kept ??= Delivery(envelope.id, via: c.id, handed: handed, tried: List.of(tried));
         if (urgent) continue;
-        _waiting.remove(envelope.id);
+        over();
         return kept;
       }
       if (wait == null) {
-        _waiting.remove(envelope.id);
+        over();
         return Delivery(envelope.id, via: c.id, handed: handed, tried: tried);
       }
       if (await _answered(wait.future, c.traits.ackWait)) {
-        _waiting.remove(envelope.id);
+        over();
         return Delivery(envelope.id, via: c.id, handed: handed, acked: true, tried: tried);
       }
       unanswered = true;
       kept ??= Delivery(envelope.id, via: c.id, handed: handed, tried: List.of(tried));
     }
-    _waiting.remove(envelope.id);
+    over();
     return kept == null ? Delivery(envelope.id, tried: tried) : Delivery(envelope.id, via: kept.via, handed: kept.handed, tried: tried);
   }
 
@@ -602,11 +632,19 @@ class Switchboard {
   }
 
   /// Keeps [envelope] to [peer] until it is answered, for [unackedFor].
+  ///
+  /// With [only] naming nothing but routes that carry only what is sent by their name ([CarrierTraits.named]), this is
+  /// one more way the envelope went, kept beside the way it went among the routes and not in its place: sent again, it
+  /// goes again by each. Kept as the later send alone, a copy that went by the relay and by the account's own room
+  /// would go again by only one of them, and the device that asked for it by the other would never have it.
   void _remember(Peer peer, Envelope envelope, {required bool metered, Set<String>? only}) {
     final now = _now();
     _unacked.removeWhere((_, u) => now.difference(u.at) > unackedFor);
     final had = _unacked[envelope.id];
-    _unacked[envelope.id] = _Unacked(peer, envelope, had?.at ?? now, metered: metered, only: only);
+    final byName = only != null && only.isNotEmpty && only.every((id) => _carriers[id]?.traits.named ?? false);
+    _unacked[envelope.id] = byName
+        ? _Unacked(peer, envelope, had?.at ?? now, metered: had?.metered ?? metered, only: had?.only, amongRoutes: had?.amongRoutes ?? false, byName: {...?had?.byName, ...only})
+        : _Unacked(peer, envelope, had?.at ?? now, metered: metered, only: only, amongRoutes: true, byName: had?.byName ?? const {});
     while (_unacked.length > mostUnacked) {
       _unacked.remove(_unacked.keys.first);
     }
@@ -624,7 +662,11 @@ class Switchboard {
         _unacked.remove(u.envelope.id);
         continue;
       }
-      unawaited(send(peer, u.envelope, metered: u.metered, only: u.only).catchError((_) => Delivery(u.envelope.id)));
+      // By the routes, as it went; and by each route it went by name, a send of its own.
+      if (u.amongRoutes) unawaited(send(peer, u.envelope, metered: u.metered, only: u.only).catchError((_) => Delivery(u.envelope.id)));
+      for (final id in u.byName) {
+        unawaited(send(peer, u.envelope, only: {id}).catchError((_) => Delivery(u.envelope.id)));
+      }
     }
   }
 
@@ -643,9 +685,13 @@ class Switchboard {
   /// sender, so nobody else's junk gets this far), also from a device whose forward secrecy hasn't loaded, under the
   /// byte cap. One that comes back to the device that passed it on (it was the only one online, and the relay handed
   /// it back) is put back on the account's name, at most [ForwardSecrecy.mostPassTries] times in all.
+  ///
+  /// Never what came by a route that carries only what is sent by its name ([CarrierTraits.named]): the account's own
+  /// room has handed it to every device there already, and keeps it for those away.
   void _passOn(Packet whole, String via) {
     final fs = this.fs;
     if (fs == null) return;
+    if (_carriers[via]?.traits.named ?? false) return;
     if (!ForwardSecrecy.devicesIn(whole.payload).any((d) => d != fs.device)) return;
     final tag = NetCrypto.hex(NetCrypto.sha256(whole.payload).sublist(0, 8));
     // Passed on already, by another device of this account, or by this one and come back to it.
@@ -763,7 +809,7 @@ class Switchboard {
     }
     // From someone a key is held for, only what was sealed with it: anything else could be anyone's.
     if (!whole.sealed) return;
-    _use(peer.id, cameBy: a.carrier);
+    if (!(_carriers[a.carrier]?.traits.named ?? false)) _use(peer.id, cameBy: a.carrier);
     // Only a prekey, taken above: what they have not answered goes again, sealed for it too.
     if (envelope.kind == fsAsk) {
       if (_fresh('${peer.id}:${envelope.id}')) maybeOld();
@@ -832,10 +878,15 @@ class Switchboard {
 
 /// Something sent and not answered yet ([Switchboard._unacked]).
 class _Unacked {
-  _Unacked(this.peer, this.envelope, this.at, {required this.metered, this.only});
+  _Unacked(this.peer, this.envelope, this.at, {required this.metered, this.only, this.amongRoutes = true, this.byName = const {}});
   final Peer peer;
   final Envelope envelope;
   final DateTime at;
   final bool metered;
   final Set<String>? only;
+
+  /// Whether it went among the routes ([only] and [metered] are that send's), and the routes it went by name besides
+  /// ([CarrierTraits.named]), each a send of its own ([Switchboard._remember]).
+  final bool amongRoutes;
+  final Set<String> byName;
 }

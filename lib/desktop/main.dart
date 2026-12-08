@@ -64,6 +64,7 @@ import '../plugins/plugin_sync.dart' show PluginSync;
 import '../plugins/human_check.dart' show startHumanCheck;
 import 'own_calls.dart';
 import '../friends/buddies.dart';
+import '../friends/friends.dart';
 import '../me/me.dart';
 import '../standalone/standalone.dart';
 import '../standalone/unreadable.dart';
@@ -313,6 +314,8 @@ void _handover(PhoneLink link, LinkCalls calls, DeskOwnCalls? own, Directory own
         await restartApp();
         return;
       }
+      // What this computer stood at before: the friends it knew, and whether it held the account's key for copies.
+      final knew = _friendIds(own.buddyJson), keyed = _holdsMine();
       // With this computer's name on the hub, so the phone doesn't take it for a device using the account that isn't on its
       // list (lib/account/strangers.dart): it sends the account copies as any device of it does.
       final r = await Sms.instance.handover({'only': 'buddies', 'buddies': own.buddyJson, if (Net.instance.deviceName.isNotEmpty) 'hd': Net.instance.deviceName});
@@ -341,6 +344,16 @@ void _handover(PhoneLink link, LinkCalls calls, DeskOwnCalls? own, Directory own
       // Only while this computer is still the phone's identity (not one signed in to another account here).
       final me = r['me'];
       if (me is Map && me['id'] != null && me['id'] == Net.instance.id) _takeMe(state, me, onlyMissing: true);
+      // What was said while this computer could keep none of it is asked for now (lib/friends/friends.dart): with the
+      // account's key newly here it is one of the account's devices from this moment, and asks for what they hold and
+      // what it missed; with friends it had not heard of, what they said was passed over while they were nobody here.
+      if (_holdsMine()) {
+        if (!keyed) {
+          Friends.instance.nowOfAccount();
+        } else if (_friendIds(own.buddyJson).difference(knew).isNotEmpty) {
+          Friends.instance.catchUpAgain();
+        }
+      }
       synced = DateTime.now();
     } catch (e) {
       // Asked again as the link comes and goes, and every little while; why it failed is shown in Settings › Me
@@ -355,6 +368,24 @@ void _handover(PhoneLink link, LinkCalls calls, DeskOwnCalls? own, Directory own
   DeskHandover.retry = () => unawaited(go(asked: true));
   link.addListener(() => unawaited(go()));
   Timer.periodic(const Duration(minutes: 1), (_) => unawaited(go()));
+}
+
+/// The installs named in a list of friends by username, as it is kept ([DeskOwnCalls.buddyJson]).
+Set<String> _friendIds(String json) {
+  try {
+    return {
+      for (final b in jsonDecode(json) as List)
+        if (b is Map && b['i'] is String) b['i'] as String,
+    };
+  } catch (_) {
+    return {};
+  }
+}
+
+/// Whether the key the account's devices seal copies to each other with is held here (Net.mine).
+bool _holdsMine() {
+  final id = Net.instance.id;
+  return id != null && Net.instance.byId(id) != null;
 }
 
 /// The phone's username, name and line ([answerHandover]'s `me`) taken on here: each the phone has and this computer has

@@ -273,9 +273,11 @@ class StandaloneCalls implements SmsCalls {
       case 'friendSet':
         return null;
 
-      // What friends write, kept here ([Friends] by the routes).
+      // What friends write, kept here ([Friends] by the routes): each under its own name where one is said (`mid`), so
+      // one that is here already is kept once, and what came says when it is kept at (UsernameChats.textIn). `state`:
+      // where a copy of what another device of the account sent starts (UsernameChats.textOut).
       case 'netTextOut':
-        return chats.textOut('${a['address']}', '${a['body']}', at: (a['at'] as num?)?.toInt());
+        return chats.textOut('${a['address']}', '${a['body']}', at: (a['at'] as num?)?.toInt(), mid: a['mid'] as String?, state: a['state'] as String?);
       case 'netTextState':
         chats.textState((a['id'] as num).toInt(), '${a['state']}');
         return null;
@@ -287,12 +289,14 @@ class StandaloneCalls implements SmsCalls {
         return null;
       case 'netTextIn':
         final address = '${a['address']}', body = '${a['body']}';
-        chats.textIn(address, body, (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false);
+        final kept = chats.textIn(address, body, (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false, mid: a['mid'] as String?);
         // Said by the computer's own notifications, where it has them ([notices]). Not of a copy the account has
-        // read already on another device, nor in a conversation that is muted or open in front of the person.
+        // read already on another device, nor in a conversation that is muted or open in front of the person; nor of
+        // one that is here already (its copy, or the friend's app sending it again): the person was told when it came.
         final t = chats.threadWith(address);
-        if (!t.muted && t.unread) notices.soon(t, body);
-        return null;
+        if (kept.added && !t.muted && t.unread) notices.soon(t, body);
+        // When it is kept at here, for its copy to say (lib/sms.dart netTextIn).
+        return kept.at;
 
       // Read marks, to and from this account's other devices (Friends.readKind).
       case 'netReadMarks':
@@ -306,11 +310,12 @@ class StandaloneCalls implements SmsCalls {
         }
         return moved;
 
-      // A new device's history (GMFB-53): what is held here for it, and what another device held, taken.
+      // A new device's history (GMFB-53): what is held here for it, and what another device held, taken. For a device
+      // catching up, only what was kept here `since` a time and `before` another, where the call says them.
       case 'netHistory':
-        return [for (final c in chats.history()) {'a': c.address, 'r': [for (final r in c.rows) [r.t, r.at, r.o ? 1 : 0]]}];
+        return chats.historyAnswer(keptSince: (a['since'] as num?)?.toInt(), keptBefore: (a['before'] as num?)?.toInt());
       case 'netHistoryKeep':
-        return chats.keepHistory('${a['address']}', UsernameChats.pastRows(a['rows']), readAt: (a['readAt'] as num?)?.toInt());
+        return chats.keepHistory('${a['address']}', UsernameChats.pastRows(a['rows']), readAt: (a['readAt'] as num?)?.toInt(), ids: UsernameChats.pastIds(a['rows']));
 
       // The list and a conversation.
       case 'conversations':

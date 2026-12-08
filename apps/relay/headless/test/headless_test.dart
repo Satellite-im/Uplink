@@ -48,7 +48,7 @@ void main() {
   });
   tearDown(() => root.deleteSync(recursive: true));
 
-  Future<(HeadlessRelay, _Link)> start({List<String>? log}) async {
+  Future<(HeadlessRelay, _Link)> start({List<String>? log, Map<String, String> environment = const {}}) async {
     final link = _Link();
     final relay = HeadlessRelay(
       relayDir: relayDir,
@@ -56,6 +56,7 @@ void main() {
       linkOf: (_) => link,
       viaDial: (_) => Future.error(const DialRefused('a test dials no relay')),
       log: log?.add ?? (_) {},
+      environment: environment,
     );
     addTearDown(relay.shutdown);
     await relay.start();
@@ -175,6 +176,14 @@ void main() {
       final (again, _) = await start();
       expect(again.relayId, name);
       expect(log.first, contains('Relay $name running'));
+      expect(relay.place, isNull, reason: 'its keeper said nowhere');
+    });
+
+    test('where its keeper says it is (GHOST_PLACE, GHOST_PLACE_AT), it says so as it starts', () async {
+      final log = <String>[];
+      final (relay, _) = await start(log: log, environment: const {'GHOST_PLACE': 'Charlotte, NC', 'GHOST_PLACE_AT': '35.2271,-80.8431'});
+      expect([relay.place?.city, relay.place?.lat, relay.place?.lon], ['Charlotte, NC', 35.2271, -80.8431]);
+      expect(log.first, endsWith(', saying it is in Charlotte, NC.'));
     });
 
     test('paired by its code, then managed over the link: limits, stats, pause and resume, every answer the relay\'s', () async {

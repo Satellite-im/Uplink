@@ -129,6 +129,14 @@ class AppShell extends StatefulWidget {
   /// How much of a wide window the list takes: as the Mac's has it, less where the window is only just wide.
   /// At least wide enough for the list's toggle and its filter side by side (Matt, 2026-11-14: "the sidebar needs to
   /// be at least wide enough to show the segmented toggles and the filter").
+  /// How wide the room beside a rail must be (the window, less the navigation rail where there is one) for a
+  /// circle's members to stand beside the chat as a third column, the list and the chat being the other two. In a
+  /// narrower one they are behind the members button and open over the page's end, as on a phone (Matt, 2026-12-07:
+  /// "on the galaxy fold 8 the members list shouldn't show when unfolded it's still too narrow of a screen for three
+  /// panels"): an unfolded Galaxy Z Fold 8 is 933 across on its side and 704 upright. A computer's window and a
+  /// tablet on its side are wider than this, and keep the three.
+  static const membersBesideAt = 1000.0;
+
   static double sideWidth(double width) => (width * 0.4).clamp(320.0, 380.0);
 
   /// The list's width where the person has dragged it (lib/ui/split_handle.dart; Matt, 2026-11-17: "add a handle to
@@ -592,6 +600,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   int? _badgeShown;
 
   bool _wide = false;
+
+  /// Whether a circle's members stand beside the chat as the window is now ([AppShell.membersBesideAt]); set as the
+  /// frame is built.
+  bool _membersBeside = false;
 
   /// Whether Android's back has something to close in the pane, and something to go back from in the list.
   bool _paneBack = false;
@@ -1224,7 +1236,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // Its members beside it from the start on a computer (GMFB-125, tintin: "should open members tab by default when
       // you open circle"; Matt: "Open on computers"); put away as ever with the members button. A phone keeps them
       // behind that button, where they would cover the list.
-      if (_wide) {
+      if (_membersBeside) {
         _membersOf = circle.seed;
         _aside = null;
         _asideFor = null;
@@ -1694,7 +1706,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       _wide = wide;
       // The circle whose members are in the aside, while it is still one of this device's.
       final membersOf = _membersOf == null ? null : Circles.instance.bySeed(_membersOf!);
-      // Beside the chat on a wide window, which gives it its width; over the page's end on a phone.
+      // Beside the chat on a window wide enough for three columns, which gives it its width; over the page's end on a
+      // phone or a folding phone opened out.
       _dragged ??= PaneWidth.of(AppState.of(context), 'list');
       _membersDragged ??= PaneWidth.of(AppState.of(context), 'members');
       // The navigation chosen (Settings › Developer): the rail is a column of its own at the window's left, the list
@@ -1711,6 +1724,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       }
       final railW = railed ? NavRail.width(t) + MediaQuery.paddingOf(context).left : 0.0;
       final room = box.maxWidth - railW;
+      // A circle's members beside the chat only where there is room for three columns (AppShell.membersBesideAt).
+      final membersBeside = wide && room >= AppShell.membersBesideAt;
+      _membersBeside = membersBeside;
       // The list put away (KeyCommand.toggleSidebar): the pane takes its room. With nothing open the list comes back,
       // so the window is never empty.
       final hidden = wide && _sideHidden && _open != null;
@@ -1729,7 +1745,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // The members beside the chat are as wide as they were dragged (the line between them, below); over a phone's
       // page, as wide as they are made.
       final asideW = membersOf != null
-          ? (wide ? AppShell.membersWidthAt(t, paneRoom, _membersDragged) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86))
+          ? (membersBeside ? AppShell.membersWidthAt(t, paneRoom, _membersDragged) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86))
           : aside == null
               ? 0.0
               : (asideBeside ? ShellAside.widthIn(paneRoom) : paneRoom);
@@ -1758,11 +1774,11 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         aside: aside?.id,
         rings: _dockRings,
         child: PopScope(
-          canPop: !(_paneBack || _sideBack || (!wide && membersOf != null) || asideOver),
+          canPop: !(_paneBack || _sideBack || (!membersBeside && membersOf != null) || asideOver),
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
             // Over a phone's page the members aside is what back puts away first.
-            if (!wide && membersOf != null) return closeCircleMembers();
+            if (!membersBeside && membersOf != null) return closeCircleMembers();
             // A thread standing in its page's place likewise.
             if (asideOver) return closeAside();
             // Beside Settings' list its page is all there is to go back from: back leaves Settings whole.
@@ -1932,7 +1948,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                 start: wide ? railW + side + (dialup || hidden ? 0 : 1) : 0,
                 top: 0,
                 bottom: 0,
-                end: (wide && membersOf != null) || asideBeside ? asideW + 1 : 0,
+                end: (membersBeside && membersOf != null) || asideBeside ? asideW + 1 : 0,
                 // With nothing open on a narrow screen the pane is empty air over the list: touches go through.
                 // Over all of a narrow window, a page is at the window's left too.
                 // With the list put away the pane is at the window's left, and leaves the Mac's three buttons room.
@@ -1954,7 +1970,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               // A circle's members in an aside at the window's end (lib/ui/circles/members_drawer.dart): beside the chat
               // on a wide window, a line between them; on a phone over the page's end, the rest of the page dimmed
               // and a touch on it putting the aside away.
-              if (membersOf != null && !wide)
+              if (membersOf != null && !membersBeside)
                 Positioned.fill(
                   child: GestureDetector(
                     key: const ValueKey('circle-members-scrim'),
@@ -1963,7 +1979,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                     child: ColoredBox(color: t.sheetScrim),
                   ),
                 ),
-              if (membersOf != null && wide) PositionedDirectional(end: asideW, top: 0, bottom: 0, width: 1, child: ColoredBox(color: t.color('app-rule'))),
+              if (membersOf != null && membersBeside) PositionedDirectional(end: asideW, top: 0, bottom: 0, width: 1, child: ColoredBox(color: t.color('app-rule'))),
               if (membersOf != null)
                 PositionedDirectional(
                   end: 0,
@@ -1995,8 +2011,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                   child: _sized(KeyedSubtree(key: ValueKey('aside-${aside.id}'), child: aside.builder(context, closeAside))),
                 ),
               // The line between the list and the pane, dragged to make the list wider or narrower; double clicked,
-              // as it was made. Over both, so the pointer finds it on either side of the line.
-              if (wide && !hidden)
+              // as it was made. Over both, so the pointer finds it on either side of the line. Not while a circle's
+              // members are over the page, the list dimmed under them.
+              if (wide && !hidden && (membersOf == null || membersBeside))
                 PositionedDirectional(
                   key: const ValueKey('shell-split'),
                   start: railW + side + (dialup ? 0 : 0.5) - SplitHandle.widthOf(context) / 2,
@@ -2017,7 +2034,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               // "allow resizing the members list aside like the sidebar"): toward the chat makes the members wider,
               // whichever side of the window they are at (the end: the left in Arabic or Hebrew; the handle says how
               // far it went toward the end). Not over a phone's page, where the aside is as wide as it is made.
-              if (membersOf != null && wide)
+              if (membersOf != null && membersBeside)
                 PositionedDirectional(
                   key: const ValueKey('members-split'),
                   end: asideW + 0.5 - SplitHandle.widthOf(context) / 2,

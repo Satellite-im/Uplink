@@ -391,7 +391,7 @@ class RelayCard extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: t.space(3)),
-            child: RelayWeb(key: const ValueKey('relay-card-map'), relays: relays, net: net, onPick: onPick, trueShape: true),
+            child: RelayWeb(key: const ValueKey('relay-card-map'), relays: relays, net: net, onPick: onPick, trueShape: true, added: added, onPickAdded: onPickAdded),
           ),
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(2), t.space(3), t.space(1)),

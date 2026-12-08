@@ -33,6 +33,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.39** (2026-12-07). Matt: "commit all and release", after DMs went missing between phone and computer
+  ("often times when i chat on mobile and then switch to desktop a bunch of the messages are missing"). Carries branch
+  dm-sync: every device of an account joins one room of its own on the rooms relay (lib/net/own_room.dart), owner-only,
+  and copies, read marks, catching up, vouches, the profile and calls' own-device signals go by it as well as by the
+  relay (since 0.13.26 a device sits on its nearest relay, which handed them only to the account's devices on it).
+  Also the relay map's diamonds (b8ac0620, 019e75ef) and a Fold's members over the chat (33ecccd4). Needs no relay
+  deploy (owner-only rooms and one rooms relay are live). Seen only in tests, not on a phone and a computer.
 - **Uplink 0.13.38** (2026-12-07). Matt: "Release 0.13.38", after the title strip's shield ("move ip masking, onion
   router and the relay into one popunder that has a shield icon"; "it should just be a shield icon"; "when clicking it
   can expand the pill"). Carries addb84be and 21daa19d: the relay pill a shield alone, growing to say the relay while

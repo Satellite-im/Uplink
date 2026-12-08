@@ -21,6 +21,7 @@ import 'package:ghost_relay/moves.dart';
 import 'package:ghost_relay/chain_pass.dart';
 import 'package:ghost_relay/hop.dart';
 import 'package:ghost_relay/hop_link.dart';
+import 'package:ghost_relay/place.dart';
 import 'package:ghost_relay/peek.dart';
 import 'package:ghost_relay/usage_pass.dart';
 import 'package:ghost_relay/relay.dart';
@@ -180,7 +181,10 @@ Future<void> _main(List<String> args) async {
   // This relay's onion address, where its keeper runs an onion service for it (GHOST_ONION; README.md, "Through Tor"):
   // said in the hello, so an app going through Tor reaches it there.
   final onion = RegExp(r'^[a-z2-7]{56}\.onion$').hasMatch((env['GHOST_ONION'] ?? '').trim()) ? env['GHOST_ONION']!.trim() : null;
-  final hub = Hub(verbose: verbose, handles: handles, pushes: pushes, invites: invites, accounts: accounts, words: words, turn: turn, helpers: helpers, federation: federation, names: names, dataDir: data, keepHeld: keepHeld, hops: hostsHop != null, onion: onion, moves: moves);
+  // Where this relay is, where its keeper says (GHOST_PLACE, GHOST_PLACE_AT; lib/place.dart): said in the hello, for an
+  // app's relay map.
+  final place = RelayPlace.fromEnvironment(env);
+  final hub = Hub(verbose: verbose, handles: handles, pushes: pushes, invites: invites, accounts: accounts, words: words, turn: turn, helpers: helpers, federation: federation, names: names, dataDir: data, keepHeld: keepHeld, hops: hostsHop != null, onion: onion, place: place, moves: moves);
   // The app in a browser (web_app.dart): the folder `flutter build web` made, where one is named (--web, or
   // GHOST_WEB_DIR); without it there is no /app/. The page and the hub are then one address, as a browser needs.
   final webDir = option('web', env['GHOST_WEB_DIR'] ?? '');
@@ -211,7 +215,7 @@ Future<void> _main(List<String> args) async {
       return StreamPipe(s, s, () async => s.destroy());
     };
   }
-  stdout.writeln('Uplink relay listening on ws://$host:$got (${relay.channelCount} pairings kept; ${handles.linked} handles linked; ${files.spaces} Files spaces; ${market.listed} plugins listed; call relay: ${turn.on ? turn.urls.join(' ') : 'off'}; link helpers: ${hub.helpers.isEmpty ? 'none' : hub.helpers.join(' ')}; connections hold at most ${WireBudget.shared.most >> 20} MB together; the app in a browser: ${web == null ? 'off' : (web.there ? '/app/' : 'no index.html in $webDir')}${appOrigin == null ? '' : ', and at $appOrigin'}; sign-ins bound to: ${hub.names.isEmpty ? 'none' : hub.names.join(' ')}; held for people away: ${keepHeld ? 'kept on disk too' : 'in memory'}; passed on: usage ${usage == null ? 'off' : 'to ${usage.host}'}, chains ${chain == null ? 'off' : 'to ${chain.hosts.length} servers'}; hops: ${hostsHop == null ? 'off' : 'to ${hostsHop.to.join(' ')}'}${circleHops ? ', and to circle relays' : ''}; onion: ${onion ?? 'none'}; other relays: ${federation == null ? 'off' : '${fedConfig.mode.name}, this one is ${federation.id}'}; sign-ins: ${handles.ways.entries.where((e) => e.value == 'signin').map((e) => e.key).join(', ').padRight(1, '-')})');
+  stdout.writeln('Uplink relay listening on ws://$host:$got (${relay.channelCount} pairings kept; ${handles.linked} handles linked; ${files.spaces} Files spaces; ${market.listed} plugins listed; call relay: ${turn.on ? turn.urls.join(' ') : 'off'}; link helpers: ${hub.helpers.isEmpty ? 'none' : hub.helpers.join(' ')}; connections hold at most ${WireBudget.shared.most >> 20} MB together; the app in a browser: ${web == null ? 'off' : (web.there ? '/app/' : 'no index.html in $webDir')}${appOrigin == null ? '' : ', and at $appOrigin'}; sign-ins bound to: ${hub.names.isEmpty ? 'none' : hub.names.join(' ')}; held for people away: ${keepHeld ? 'kept on disk too' : 'in memory'}; passed on: usage ${usage == null ? 'off' : 'to ${usage.host}'}, chains ${chain == null ? 'off' : 'to ${chain.hosts.length} servers'}; hops: ${hostsHop == null ? 'off' : 'to ${hostsHop.to.join(' ')}'}${circleHops ? ', and to circle relays' : ''}; onion: ${onion ?? 'none'}; place: ${place == null ? 'not said' : '${place.city} (${place.lat}, ${place.lon})'}; other relays: ${federation == null ? 'off' : '${fedConfig.mode.name}, this one is ${federation.id}'}; sign-ins: ${handles.ways.entries.where((e) => e.value == 'signin').map((e) => e.key).join(', ').padRight(1, '-')})');
   for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
     signal.watch().listen((_) async {
       await relay.stop();

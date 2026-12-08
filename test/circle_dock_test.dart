@@ -199,18 +199,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // Matt, 2026-11-29: "make sure the users list opens in an aside instead of a modal drawer".
-  for (final (name, size) in [('a phone', const Size(412, 892)), ('a wide window', const Size(1100, 832))]) {
+  // Matt, 2026-11-29: "make sure the users list opens in an aside instead of a modal drawer". A Galaxy Z Fold 8 opened
+  // out (2448 by 1848 at 420 dpi: 933 by 704) has the list and the chat side by side but no room for the members as a
+  // third column (Matt, 2026-12-07: "on the galaxy fold 8 the members list shouldn't show when unfolded it's still too
+  // narrow of a screen for three panels"): they are behind the members button and open over the page, as on a phone.
+  for (final (name, size, shot) in [
+    ('a phone', const Size(412, 892), 'phone'),
+    ('a Galaxy Z Fold 8 opened out, on its side', const Size(933, 704), 'fold'),
+    ('a Galaxy Z Fold 8 opened out, upright', const Size(704, 933), 'fold-upright'),
+    ('a wide window', const Size(1100, 832), 'wide'),
+  ]) {
     testWidgets('Members opens the circle\'s people in an aside at the window\'s end, not a drawer, on $name; Members again or its close button puts it away', (tester) async {
       Circles.instance.join(_circle);
       final sheet = await loadSheet(tester);
       await pumpScreen(tester, sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name), size: size);
-      final wide = size.width >= AppShell.wideAt;
+      // Beside the chat only where the window has room for three columns.
+      final wide = size.width >= AppShell.membersBesideAt;
       Circles.instance.noteSeen(Circles.instance.bySeed(_circle.seed)!, {'a1' * 33: 'Maya Chen', 'b2' * 33: 'Sam Rivera'});
       AppShellState.live!.openCircle(_circle);
       await settle(tester);
       // On a wide window it opens with its members beside it (GMFB-125); put away here, to open by its button.
       expect(find.byType(CircleMembersAside), wide ? findsOneWidget : findsNothing);
+      // The list and the chat side by side wherever the window is wide enough for two, the chat to the window's end
+      // where the members are not beside it.
+      if (size.width >= AppShell.wideAt) {
+        expect(tester.getRect(find.byKey(const ValueKey('shell-pane'))).left, greaterThan(300));
+        if (!wide) expect(tester.getRect(find.byKey(const ValueKey('shell-pane'))).right, size.width);
+        if (!wide && autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('shots/circle-members-closed-$shot.png'));
+      }
       if (wide) {
         AppShellState.live!.closeCircleMembers();
         await settle(tester);
@@ -236,7 +252,7 @@ void main() {
         expect(tester.getRect(aside).width, lessThan(size.width));
         expect(find.byKey(const ValueKey('circle-members-scrim')), findsOneWidget);
       }
-      if (autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('shots/circle-members-aside-${wide ? 'wide' : 'phone'}.png'));
+      if (autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('shots/circle-members-aside-$shot.png'));
       // Add people in its head opens the invite drawer; the aside stays where it is on a wide window.
       await tester.tap(find.byKey(const ValueKey('members-add-people')));
       await settle(tester);

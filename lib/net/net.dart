@@ -34,6 +34,7 @@ import 'p2p/p2p.dart';
 import 'p2p/p2p_carrier.dart' show P2pCarrier;
 import 'packet.dart';
 import 'official_relays.dart' show roomsKeptAt;
+import 'own_room.dart';
 import 'auto_relay.dart';
 import 'relay_choice.dart';
 import 'routes_kept.dart';
@@ -162,6 +163,145 @@ class Net extends ChangeNotifier implements PeerBook {
 
   Switchboard? get board => _board;
   HubCarrier? get hub => _hub;
+
+  /// The account's own room on the relay (own_room.dart): where this account's devices reach each other though each
+  /// is on the relay nearest to it (Matt, 2026-12-07: "often times when i chat on mobile and then switch to desktop a
+  /// bunch of the messages are missing and the sidebar of chats don't match up 1 to 1"). Null where no Uplink account
+  /// is signed in to here, and where the routes are not set up or are a test's own.
+  OwnRoom? get own => _own;
+  OwnRoom? _own;
+
+  /// Set by whoever keeps what comes from the account's own room ([listen]; lib/friends/friends.dart keeps a copy a
+  /// moment after it is handed one): completes once everything it has been handed so far is kept. The time the room is
+  /// asked from next ([OwnRoom]) moves only after that, so a copy handed over and not kept yet as the app is closed is
+  /// handed over again. With none set, it moves once whoever listens has been handed what came.
+  Future<void> Function()? ownHandled;
+
+  /// How often this device says it is here ([OwnRoom.helloKind]) as it comes into the account's own room, and how soon
+  /// it says so again to a device of the account heard for the first time, or where the room did not keep it
+  /// ([_sayHere]). A room keeps what it is given for a month, so a device that comes in once a week is in it for the
+  /// account's devices to hear, the ones that come in for the first time among them.
+  @visibleForTesting
+  static Duration ownHelloEvery = const Duration(days: 7);
+  @visibleForTesting
+  static Duration ownHelloAgain = const Duration(minutes: 1);
+
+  /// What says this device is here as the room held now is joined, and as a device is heard in it for the first time.
+  VoidCallback? _ownUp;
+  StreamSubscription<String>? _ownHeard;
+  Timer? _ownHelloLater;
+
+  /// Whether a device was heard for the first time while this one was not in the room: it says it is here as it
+  /// comes in, however lately it did.
+  bool _ownHelloOwed = false;
+
+  /// The room it is being said in now: one at a time there, whatever is under way in a room let go of.
+  OwnRoom? _sayingIn;
+
+  /// How many times in a row the room has not kept it: said again after [ownHelloAgain], twice that after the next, up
+  /// to an hour.
+  int _ownHelloMissed = 0;
+
+  /// Makes the account's own room for the relay's route and the account's key as they are now, and puts its two routes
+  /// among the routes; nothing where that room is the one held. Lets go of the one held where the key is gone or
+  /// another (signed out, another account's words), or the relay's route is another ([setHub]). Run wherever either
+  /// may have changed: as the routes are set up, as the key is read, as another relay is moved to.
+  void _ownAgain() {
+    final board = _board, hub = _hub, key = _mineKey, had = _own;
+    if (had != null && board != null && hub != null && key != null && had.isFor(hub, key)) return;
+    if (had != null) {
+      _own = null;
+      _ownLetGo(had);
+      board
+        ?..remove(OwnRoom.keptId)
+        ..remove(OwnRoom.liveId);
+      unawaited(had.dispose());
+    }
+    if (board == null || hub == null || key == null) return;
+    // What it keeps (the time to ask the room from, the devices heard) with the app's choices; and that time only once
+    // what came has been handled: opened and handed to whoever listens, which the switchboard says, and then kept by
+    // them, where they say ([ownHandled]).
+    final own = _own = OwnRoom(
+      hub: hub,
+      key: key,
+      read: recall,
+      write: remember,
+      handled: () async {
+        await board.handled;
+        // What the switchboard has handed on is still on its way to whoever listens, through two streams: a turn of
+        // the event loop, so all of it has reached them before they are asked whether they have kept it (found in
+        // review, 2026-12-07).
+        await Future<void>.delayed(Duration.zero);
+        await ownHandled?.call();
+      },
+    );
+    board
+      ..add(own.kept)
+      ..add(own.live);
+    // It says it is here as it comes in, and to a device heard for the first time: how the account's other devices
+    // know it has another, and that a copy is worth keeping in the room for it (sendToOwn). Until then, what they send
+    // the account goes by their relay alone, which hands it to none of the account's devices on another.
+    void up() => unawaited(_sayHere(own));
+    own.state.addListener(up);
+    _ownUp = up;
+    _ownHeard = own.firstHeard.listen((_) => unawaited(_sayHere(own, soon: true)));
+    own.start();
+  }
+
+  /// Stops saying this device is here in [had], the room let go of.
+  void _ownLetGo(OwnRoom had) {
+    final up = _ownUp;
+    if (up != null) had.state.removeListener(up);
+    _ownUp = null;
+    unawaited(_ownHeard?.cancel());
+    _ownHeard = null;
+    _ownHelloLater?.cancel();
+    _ownHelloLater = null;
+    _ownHelloOwed = false;
+    _ownHelloMissed = 0;
+  }
+
+  /// Says to the account's own room that this device is here ([OwnRoom.helloKind]), kept there for the devices that
+  /// are away: as it comes into the room, where it has not for [ownHelloEvery] in the room as it is kept now (where
+  /// the rooms are kept, as the time to ask the room from is); and, [soon], to a device heard for the first time,
+  /// where it has not for [ownHelloAgain]. By the room alone: it is for the account's devices on other relays, and in
+  /// this relay's mailbox it would be handed only to those on this one, who are in the room as well. Where the room
+  /// did not keep it, it is said again [ownHelloAgain] later, and less often each time it is not ([_ownHelloMissed]).
+  Future<void> _sayHere(OwnRoom own, {bool soon = false}) async {
+    final hub = _hub;
+    if (!identical(_own, own) || hub == null) return;
+    if (!own.joined) {
+      if (soon) _ownHelloOwed = true;
+      return;
+    }
+    if (identical(_sayingIn, own)) return;
+    final name = 'own_hello|${own.device}|${roomsKeptAt(hub.url, hub.roomsAt)}|${own.room}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final last = int.tryParse(recall(name)) ?? 0;
+    // A time ahead of this clock is none it kept (the clock was put back since): said again.
+    final every = soon || _ownHelloOwed ? ownHelloAgain : ownHelloEvery;
+    if (last <= now && now - last < every.inMilliseconds) return;
+    _sayingIn = own;
+    var said = false;
+    try {
+      final d = await sendMine(Envelope(kind: OwnRoom.helloKind, body: {'d': own.device}, ack: false), hubOnly: true, room: 'kept', relay: false);
+      said = d.sent && d.handed == Handed.held;
+    } catch (_) {
+    } finally {
+      if (identical(_sayingIn, own)) _sayingIn = null;
+    }
+    if (!identical(_own, own)) return;
+    _ownHelloLater?.cancel();
+    _ownHelloLater = null;
+    if (said) {
+      remember(name, '$now');
+      _ownHelloOwed = false;
+      _ownHelloMissed = 0;
+    } else {
+      final wait = ownHelloAgain * (1 << (_ownHelloMissed < 6 ? _ownHelloMissed++ : 6));
+      _ownHelloLater = Timer(wait, () => unawaited(_sayHere(own, soon: true)));
+    }
+  }
 
   /// This account's home record and what the relay is told of where friends live (homes.dart; docs/OPEN_NETWORK.md,
   /// section 4): what lets someone on another relay be a friend. Null until the routes are set up, and where the
@@ -601,9 +741,25 @@ class Net extends ChangeNotifier implements PeerBook {
   Future<Peer?> mine() async {
     final me = id;
     if (me == null) return null;
+    final had = _mineKey;
     _mineKey ??= await Me.instance.mineKey();
     final key = _mineKey;
+    // Read just now, the first time or again ([rereadMine]): the account's own room is this key's, or with none, gone.
+    if (had == null) _ownAgain();
     return key == null ? null : Peer(id: me, key: key);
+  }
+
+  /// Sends [envelope] to this account's own other devices: by the relay, which hands it to those connected to this
+  /// relay and keeps it for those away from it, and straight to one that is linked unless [hubOnly] (the direct
+  /// route, the local network route); and, where [room] says so, by the account's own room besides ([own]), which
+  /// reaches a device on another relay: `'kept'` keeps it there for the devices that are away, `'live'` reaches those
+  /// in the room now and keeps nothing ([sendToOwn], which says what is kept and what became of it). [relay] false:
+  /// by the room alone.
+  Future<Delivery> sendMine(Envelope envelope, {bool hubOnly = false, String? room, bool relay = true}) async {
+    final me = await mine();
+    final board = _board;
+    if (board == null || me == null) return Delivery(envelope.id, tried: const ['no account here to send to']);
+    return sendToOwn(board, me, envelope, hubOnly: hubOnly, room: room, own: _own, relay: relay);
   }
 
   // No one is found here by an address (found in review, 2026-11-23). The people come from more than one list, and on
@@ -747,6 +903,9 @@ class Net extends ChangeNotifier implements PeerBook {
       if (carriers == null && PlatformInfo.isAndroid) _watchLoraPlug();
       _keepRoutes(board, me.id);
       _subs.add(board.received.listen(_received));
+      // The account's own room, where an account is signed in to here and the relay's route is the app's own: joined
+      // as that route signs in.
+      _ownAgain();
       if (p2p != null) _holdDirect(board, p2p, me.id, device);
       // A relay hosted from this device (lib/relay_host), where it can host one: started now where the person has it
       // on, before the hub's route dials, which may be to it; and the way to any relay hosted from an app.
@@ -1149,9 +1308,10 @@ class Net extends ChangeNotifier implements PeerBook {
     _fsTimer = null;
     _p2pTimer?.cancel();
     _p2pTimer = null;
-    final board = _board, p2p = _p2p, ledger = _ledger, check = _check, lan = _lan;
+    final board = _board, p2p = _p2p, ledger = _ledger, check = _check, lan = _lan, own = _own;
     _board = null;
     _hub = null;
+    _own = null;
     _sms = null;
     _p2p = null;
     _ledger = null;
@@ -1197,9 +1357,14 @@ class Net extends ChangeNotifier implements PeerBook {
         await ledger.shutdown();
       } catch (_) {}
     }
+    if (own != null) _ownLetGo(own);
     if (board != null) {
       board.changed.removeListener(notifyListeners);
       board.usedChanged.removeListener(_routesUsedChanged);
+      // The account's own room is left while the relay's route can still say so.
+      try {
+        await own?.dispose();
+      } catch (_) {}
       try {
         await board.stop();
       } catch (_) {}
@@ -1525,6 +1690,8 @@ class Net extends ChangeNotifier implements PeerBook {
     if (!isGhostRelay(url)) _p2p?.setHelpers(const []);
     _followHelpers(hub);
     board.add(hub);
+    // The account's own room is joined on the new relay's route, and the one on the route left let go.
+    _ownAgain();
     await _apply();
     notifyListeners();
   }

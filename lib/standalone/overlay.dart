@@ -158,17 +158,20 @@ abstract class UsernameOverlay implements SmsCalls {
         keepBuddies((a['json'] as String?) ?? '[]');
         return _pass;
 
-      // What friends write.
+      // What friends write: each under its own name where one is said (`mid`), so one that is here already is kept
+      // once (UsernameChats.textOut).
       case 'netTextOut' when _isName(a['address']):
-        return chats.textOut(a['address'] as String, '${a['body']}', at: (a['at'] as num?)?.toInt());
+        return chats.textOut(a['address'] as String, '${a['body']}', at: (a['at'] as num?)?.toInt(), mid: a['mid'] as String?, state: a['state'] as String?);
       case 'callNote' when _isName(a['address']):
         chats.callNote(a['address'] as String, '${a['body']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, out: a['out'] == true);
         return null;
       // A new device's history (GMFB-53): the conversations with friends by username are kept here, not by Android.
+      // For a device catching up, only what was kept here `since` a time and `before` another, where the call says
+      // them.
       case 'netHistory':
-        return [for (final c in chats.history()) {'a': c.address, 'r': [for (final r in c.rows) [r.t, r.at, r.o ? 1 : 0]]}];
+        return chats.historyAnswer(keptSince: (a['since'] as num?)?.toInt(), keptBefore: (a['before'] as num?)?.toInt());
       case 'netHistoryKeep' when _isName(a['address']):
-        return chats.keepHistory(a['address'] as String, UsernameChats.pastRows(a['rows']), readAt: (a['readAt'] as num?)?.toInt());
+        return chats.keepHistory(a['address'] as String, UsernameChats.pastRows(a['rows']), readAt: (a['readAt'] as num?)?.toInt(), ids: UsernameChats.pastIds(a['rows']));
       // Read marks, to and from this account's other devices (Friends.readKind): these conversations' alone, and
       // answered here whoever is asked about, so nothing of them goes on to a store that has no such call.
       case 'netReadMarks':
@@ -183,12 +186,14 @@ abstract class UsernameOverlay implements SmsCalls {
         return moved;
       case 'netTextIn' when _isName(a['address']):
         final address = a['address'] as String, body = '${a['body']}';
-        chats.textIn(address, body, (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false);
+        final kept = chats.textIn(address, body, (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch, fresh: a['fresh'] != false, mid: a['mid'] as String?);
         // Android's notifications see only its own store: told of this one (android Notifier.chat). Not of a copy
-        // the account has read already on another device.
+        // the account has read already on another device, nor of one that is here already (its copy, or the friend's
+        // app sending it again): the person was told when it came, and the conversation may still be unread.
         final t = chats.threadWith(address);
-        if (!t.muted && t.unread) notices.soon(t, body);
-        return null;
+        if (kept.added && !t.muted && t.unread) notices.soon(t, body);
+        // When it is kept at here, for its copy to say (lib/sms.dart netTextIn).
+        return kept.at;
       case 'netTextState' when row != null && chats.ownsRow(row):
         chats.textState(row, '${a['state']}');
         return null;

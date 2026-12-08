@@ -27,6 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     Friends.historyPace = Duration.zero;
+    Friends.sinceSettle = Duration.zero;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (_) async => null);
   });
 
@@ -62,28 +63,45 @@ void main() {
     expect(w.mac.pastKept['@ben']!.map((r) => r.t), ['while you were closed', 'and my answer from the phone']);
     final ask = w.mac.mineSent.where((e) => e.kind == Friends.sinceAsk).single;
     expect(w.mac.hubOnly.contains(ask.id), isTrue, reason: 'by the hub alone, which says which device asked');
+    expect(w.mac.rooms[ask.id], 'kept', reason: 'kept for a device that is away or on another relay');
     expect(ask.body['s'], closeTo(now - Friends.sinceBack.inMilliseconds, 5000), reason: 'a first catching up goes thirty days back, as far as the relay keeps');
-    expect(w.phone.mineSent.where((e) => e.kind == Friends.historyKind && e.body['n'] == ask.body['n']).every((e) => e.body['e'] == null), isTrue, reason: 'parts, with no end said');
+    expect(ask.body, allOf(containsPair('v', 2), containsPair('d', w.mac.device), isNot(contains('by')), isNot(contains('g'))));
+    expect(ask.body['s0'], ask.body['s'], reason: 'nobody has answered this device before: as far back for each');
+    // The answer: its part, then the end that says it is all, which a build from before said never.
+    await until(() => w.phone.mineSent.any((e) => e.kind == Friends.sinceEnd));
+    final answer = w.phone.mineSent.where((e) => e.body['n'] == ask.body['n']).toList();
+    expect(answer.map((e) => e.kind), [Friends.historyKind, Friends.sinceEnd]);
+    expect(answer.first.body, allOf(containsPair('a', '@ben'), containsPair('d', w.phone.device), containsPair('k', 0)));
+    expect(answer.last.body, allOf(containsPair('e', 1), containsPair('c', 1), containsPair('d', w.phone.device), containsPair('k', 0)));
+    expect(answer.last.body['t'], closeTo(DateTime.now().millisecondsSinceEpoch - Friends.sinceMargin.inMilliseconds, 10000), reason: 'how far it goes, by the phone\'s own clock');
+    expect(answer.map((e) => (w.phone.rooms[e.id], w.phone.roomOnly.contains(e.id))), everyElement((null, false)), reason: 'back by the relay, the way the asking came: kept, an answer would only lie on the relay');
     expect(w.phone.pastKept, isEmpty, reason: 'the phone keeps nothing of its own answer');
   });
 
   test('the next time, it asks from when it was last in step', () async {
     final app = AppState();
     final w = await pair({'@ben': <PastRow>[(t: 'hi', at: now - hour, o: false)]}, macApp: app);
-    await until(() => w.mac.pastKept.isNotEmpty);
+    // In step once the answer's end has come, and not before.
+    await until(() => app.choice('since_last', '').isNotEmpty);
+    expect(w.mac.pastKept['@ben']!.map((r) => r.t), ['hi']);
     final last = int.parse(app.choice('since_last', ''));
     expect(last, closeTo(now, 10000));
+    final said = (jsonDecode(app.choice('since_by', '')) as Map)[w.phone.device] as int;
+    expect(said, w.phone.mineSent.singleWhere((e) => e.kind == Friends.sinceEnd).body['t'], reason: 'what the phone said its answer went up to');
     await w.onMac.shutdown();
     final again = Friends(w.mac);
     addTearDown(again.shutdown);
     await again.start(app);
     await until(() => w.mac.mineSent.where((e) => e.kind == Friends.sinceAsk).length >= 2);
     final second = w.mac.mineSent.where((e) => e.kind == Friends.sinceAsk).last;
-    expect(second.body['s'], last - Friends.sinceMargin.inMilliseconds);
+    expect(second.body['s'], last - Friends.sinceMargin.inMilliseconds, reason: 'for a build from before, which answers by when a message was written');
+    expect(second.body['by'], {w.phone.device: said}, reason: 'said back to the phone: its own clock, whatever this one says');
     // Friends taken in from the account since: from the start again.
     again.catchUpAgain();
     await until(() => w.mac.mineSent.where((e) => e.kind == Friends.sinceAsk).length >= 3);
-    expect(w.mac.mineSent.where((e) => e.kind == Friends.sinceAsk).last.body['s'], closeTo(DateTime.now().millisecondsSinceEpoch - Friends.sinceBack.inMilliseconds, 10000));
+    final third = w.mac.mineSent.where((e) => e.kind == Friends.sinceAsk).last;
+    expect(third.body['s'], closeTo(DateTime.now().millisecondsSinceEpoch - Friends.sinceBack.inMilliseconds, 10000));
+    expect(third.body, allOf(containsPair('g', 1), isNot(contains('by'))));
   });
 
   test('only a listed device the hub vouches for is answered, and one device not again at once', () async {
@@ -95,10 +113,12 @@ void main() {
       w.phone.arriveFrom('mine', '', Envelope(kind: Friends.sinceAsk, body: {'n': 'thief-${from ?? 'none'}', 'd': 'device-real-pc', 's': 0}), device: from);
     }
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(w.phone.mineSent.skip(before).where((e) => e.kind == Friends.historyKind), isEmpty);
-    // The PC itself, through the hub: answered; asked again straight away, not.
+    expect(w.phone.mineSent.skip(before).where((e) => e.kind == Friends.historyKind || e.kind == Friends.sinceEnd), isEmpty);
+    // The PC itself, through the hub: answered; asked again straight away, not at once (it waits its turn:
+    // test/dm_sync_devices_test.dart).
     w.phone.arriveFrom('mine', '', Envelope(kind: Friends.sinceAsk, body: {'n': 'pc', 'd': 'device-real-pc', 's': 0}), device: 'hub-device-real-pc');
-    await until(() => w.phone.mineSent.skip(before).any((e) => e.kind == Friends.historyKind && e.body['n'] == 'pc'));
+    await until(() => w.phone.mineSent.skip(before).any((e) => e.kind == Friends.sinceEnd && e.body['n'] == 'pc'));
+    expect(w.phone.mineSent.skip(before).where((e) => e.kind == Friends.historyKind && e.body['n'] == 'pc'), hasLength(1));
     final answered = w.phone.mineSent.length;
     w.phone.arriveFrom('mine', '', Envelope(kind: Friends.sinceAsk, body: {'n': 'pc-again', 'd': 'device-real-pc', 's': 0}), device: 'hub-device-real-pc');
     await Future<void>.delayed(const Duration(milliseconds: 300));

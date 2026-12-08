@@ -619,9 +619,16 @@ class Account extends ChangeNotifier {
   /// isn't, or the relay can't say (one from before keeps no hub names: nothing is vouched for there).
   Future<String?> vouches(String device, String hub) async {
     final a = address;
-    if (a == null || hub.isEmpty) return null;
+    return a == null ? null : vouchesFor(a, device, hub);
+  }
+
+  /// [vouches] for the account at [account], whichever account this install is signed in to, if any: a computer paired
+  /// with a phone asks so of its phone's account, which it is not signed in to itself (lib/friends/own_devices.dart).
+  /// The relay answers anyone who knows the address and both numbers, and says nothing else of the account.
+  Future<String?> vouchesFor(String account, String device, String hub) async {
+    if (account.isEmpty || hub.isEmpty) return null;
     try {
-      final m = await relay.ask({'dir': 'acct-hello', 'a': a, 'd': device, 'h': hub}).timeout(const Duration(seconds: 10));
+      final m = await relay.ask({'dir': 'acct-hello', 'a': account, 'd': device, 'h': hub}).timeout(const Duration(seconds: 10));
       if (m['known'] != true || m['hm'] != true) return null;
       return m['n'] is String ? m['n'] as String : '';
     } catch (_) {
@@ -1064,10 +1071,26 @@ class HubAccountRelay implements AccountRelay {
     return true;
   }
 
+  /// What is being asked now, by its `dir`: the next of the same `dir` waits for it ([ask]).
+  final Map<Object?, Future<void>> _turn = {};
+
   /// Says [what] to the relay once the hub is up (waited for, up to ten seconds) and gives the first answer with the
-  /// same `dir`. An `err` about it is thrown as an [AccountError].
+  /// same `dir`. An `err` about it is thrown as an [AccountError]. One thing of a `dir` is asked at a time: an answer
+  /// says its `dir` and nothing of which asking it is for, and two devices asked about at once (`acct-hello`, as two of
+  /// an account's devices ask for what they missed) were each given whichever answer came first.
   @override
-  Future<Map<String, dynamic>> ask(Map<String, Object?> what, {Duration wait = const Duration(seconds: 25)}) async {
+  Future<Map<String, dynamic>> ask(Map<String, Object?> what, {Duration wait = const Duration(seconds: 25)}) {
+    final dir = what['dir'];
+    final before = _turn[dir] ?? Future<void>.value();
+    final done = Completer<void>();
+    _turn[dir] = done.future;
+    return before.then((_) => _ask(what, wait: wait)).whenComplete(() {
+      done.complete();
+      if (identical(_turn[dir], done.future)) _turn.remove(dir);
+    });
+  }
+
+  Future<Map<String, dynamic>> _ask(Map<String, Object?> what, {required Duration wait}) async {
     unawaited(Net.instance.want('account', true));
     final hub = _hub();
     if (hub == null) throw AccountError('The relay server can\'t be reached right now.');
@@ -1272,6 +1295,11 @@ class AppAccountProfiles implements AccountProfiles, AccountTakesIn {
     // The history handover's asking and answers are this account's (GMFB-53): the next account signed in here asks
     // for its own, with an asking of its own.
     for (final k in ['history_n', 'history_done', 'history_tries', 'history_last', 'history_answered', 'history_note', 'history_empty', 'history_partial']) {
+      store.set(k, '');
+    }
+    // And so are where its catching up stands with each of the account's devices, its askings still open, and the
+    // copies and read marks it had yet to tell them (lib/friends/friends.dart): none is the next account's.
+    for (final k in ['since_last', 'since_by', 'since_asks', 'since_done', 'copies_out', 'read_out']) {
       store.set(k, '');
     }
     // The devices not on the account's list it noticed, and the linked computer it was told of (lib/account/strangers.dart).

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ghost_relay/place.dart';
 import 'package:ghost_relay/hop.dart';
 import 'package:ghost_relay/hub.dart';
 import 'package:ghost_relay/relay.dart';
@@ -151,6 +152,24 @@ void main() {
     final hello = jsonDecode(await ws.first as String) as Map;
     expect(hello['hop'], isTrue);
     expect(hello['onion'], onion);
+    expect(hello.containsKey('place'), isFalse, reason: 'no place said where its keeper says none');
     await ws.close();
+  });
+
+  test('a relay whose keeper says where it is says so as it greets', () async {
+    await relay.stop();
+    final place = RelayPlace.fromEnvironment({'GHOST_PLACE': ' Bend, Oregon ', 'GHOST_PLACE_AT': '44.06, -121.31'});
+    expect(place?.city, 'Bend, Oregon');
+    relay = Relay(hub: Hub(place: place), hop: Hop());
+    port = await relay.start(port: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:$port/hub');
+    final hello = jsonDecode(await ws.first as String) as Map;
+    expect(hello['place'], {'city': 'Bend, Oregon', 'lat': 44.06, 'lon': -121.31});
+    await ws.close();
+    // Half a place, or one off the Earth, is none.
+    expect(RelayPlace.fromEnvironment({'GHOST_PLACE': 'Bend'}), isNull);
+    expect(RelayPlace.fromEnvironment({'GHOST_PLACE': 'Bend', 'GHOST_PLACE_AT': '44.06'}), isNull);
+    expect(RelayPlace.fromEnvironment({'GHOST_PLACE': 'Bend', 'GHOST_PLACE_AT': '95,10'}), isNull);
+    expect(RelayPlace.fromEnvironment({'GHOST_PLACE_AT': '44.06,-121.31'}), isNull);
   });
 }

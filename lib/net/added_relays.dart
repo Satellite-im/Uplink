@@ -22,7 +22,7 @@ import 'relay_choice.dart';
 /// How one added relay answered when last asked: whether it did, and how long its greeting took.
 @immutable
 class AddedRelayStatus {
-  const AddedRelayStatus({required this.up, this.ms, this.talks = false, required this.at});
+  const AddedRelayStatus({required this.up, this.ms, this.talks = false, required this.at, this.place});
   final bool up;
   final int? ms;
 
@@ -30,6 +30,10 @@ class AddedRelayStatus {
   /// someone on it only where it does.
   final bool talks;
   final DateTime at;
+
+  /// Where it said it is (lib/net/relay_choice.dart RelayPlace), kept from an earlier answer while it is down; null where
+  /// it never said, and then it is listed under the relay map, not on it.
+  final RelayPlace? place;
 }
 
 /// Asks [url] whether an Uplink relay answers there: [checkRelay] where none is given.
@@ -86,6 +90,19 @@ class AddedRelays extends ChangeNotifier {
   /// How [url] answered last; null before it was asked.
   AddedRelayStatus? statusOf(String url) => _status[url];
 
+  /// The relays added that said where they are, for the relay map, oldest first.
+  List<({String url, RelayPlace place})> get placed => [
+        for (final u in urls)
+          if (_status[u]?.place case final p?) (url: u, place: p),
+      ];
+
+  /// As if [url] had answered with [status]: a test's or a picture's.
+  @visibleForTesting
+  void debugSay(String url, AddedRelayStatus status) {
+    _status[url] = status;
+    notifyListeners();
+  }
+
   /// Adds the relay at [typed] once an Uplink relay answers there. Says why it wasn't added, or null where it was (or
   /// was already).
   Future<String?> add(String typed) async {
@@ -97,7 +114,7 @@ class AddedRelays extends ChangeNotifier {
     if (list.length >= most) return 'You can keep $most relays here. Remove one to add another.';
     final check = await _check(url);
     if (!check.ok) return check.problem;
-    _status[url] = AddedRelayStatus(up: true, ms: check.took?.inMilliseconds, talks: check.relay?.fed ?? false, at: DateTime.now());
+    _status[url] = AddedRelayStatus(up: true, ms: check.took?.inMilliseconds, talks: check.relay?.fed ?? false, at: DateTime.now(), place: check.place);
     _keep([...list, url]);
     return null;
   }
@@ -145,7 +162,7 @@ class AddedRelays extends ChangeNotifier {
       final answers = await Future.wait(list.map((u) => _check(u).catchError((Object e) => RelayCheck.failed('$e'))));
       for (var i = 0; i < list.length; i++) {
         final a = answers[i];
-        _status[list[i]] = AddedRelayStatus(up: a.ok, ms: a.ok ? a.took?.inMilliseconds : null, talks: a.relay?.fed ?? false, at: now);
+        _status[list[i]] = AddedRelayStatus(up: a.ok, ms: a.ok ? a.took?.inMilliseconds : null, talks: a.relay?.fed ?? false, at: now, place: a.ok ? a.place : _status[list[i]]?.place);
       }
     } finally {
       _asking = false;

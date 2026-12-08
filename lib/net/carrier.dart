@@ -46,7 +46,7 @@ enum Handed {
 
 /// What a route is like, which is what the switchboard chooses by.
 class CarrierTraits {
-  const CarrierTraits({required this.maxPacket, this.maxParts = 1, this.metered = false, this.live = true, this.wakes = false, this.ackWait = const Duration(seconds: 4)});
+  const CarrierTraits({required this.maxPacket, this.maxParts = 1, this.metered = false, this.live = true, this.wakes = false, this.ackWait = const Duration(seconds: 4), this.named = false});
 
   /// The longest packet it carries in one piece, in bytes, and how many pieces it will carry of one too long.
   final int maxPacket;
@@ -63,6 +63,12 @@ class CarrierTraits {
 
   /// How long an answer is waited for before the next route is tried.
   final Duration ackWait;
+
+  /// It carries only what is sent by its name: the switchboard offers it to a send whose `only` names it (an answer
+  /// names the route what it answers came by) and to no other, and never passes anything on by it. It is no route
+  /// among the routes, to be listed, switched off or counted, but another route's own way to some of the same people:
+  /// the account's own room on the relay (lib/net/own_room.dart).
+  final bool named;
 }
 
 /// Something a route brought.

@@ -70,6 +70,10 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.39: the account's own room (lib/net/own_room.dart), the relay map's diamonds, a Fold's members.
+  (['chats that match on every device'], Lucide.refreshCw),
+  (['your relays on the map'], Lucide.mapPin),
+  (['members on a folding phone'], Lucide.users),
   // 0.13.38: the title strip's shield (lib/ui/relay_pill.dart).
   (['privacy behind one shield'], Lucide.shieldCheck),
   // 0.13.37: the least version let on (lib/net/required_version.dart).

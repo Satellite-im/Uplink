@@ -1895,7 +1895,14 @@ void main() {
 
       // The relay names another: the computer's running node is started again with it; the phone's is left down.
       var starts = a.node.starts, stops = a.node.stops;
+      // (A relay started again: every connection to it as it was has ended. One that still answers is kept, however
+      // long the app was away: test/hub_alive_test.dart.)
+      final was = w.memory;
       w.memory = MemoryHub(Hub(helpers: ['https://other.example']));
+      for (final p in was.pairs.toList()) {
+        p.cut();
+      }
+      await w.settle();
       for (final i in [a, b]) {
         i.hub.nudge(away: const Duration(minutes: 5));
       }

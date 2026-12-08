@@ -61,7 +61,7 @@ abstract class FriendCallsPort {
   Future<void> sendMine(Envelope envelope);
 }
 
-/// The app's: the routes ([Net]); what goes to this account's own devices goes through the hub alone.
+/// The app's: the routes ([Net]); what goes to this account's own devices goes by the hub and by the account's own room.
 class _NetPort implements FriendCallsPort {
   @override
   String? get myId => Net.instance.id;
@@ -69,12 +69,14 @@ class _NetPort implements FriendCallsPort {
   Peer? peerOf(String id) => Net.instance.byId(id);
   @override
   Future<bool> send(Peer peer, Envelope envelope, {bool urgent = false}) async => (await Net.instance.send(peer, envelope, urgent: urgent)).sent;
+
+  /// By the hub, and by the account's own room (lib/net/own_room.dart), kept there for a device that is not in it yet:
+  /// a phone woken to ring comes into the room a moment after it rings. By the hub alone, a device of the account on
+  /// another relay rang on after the call was answered on this one (found as the account's own room was made,
+  /// 2026-12-07).
   @override
   Future<void> sendMine(Envelope envelope) async {
-    final board = Net.instance.board;
-    final me = await Net.instance.mine();
-    if (board == null || me == null) return;
-    await board.send(me, envelope, only: const {'hub'});
+    await Net.instance.sendMine(envelope, hubOnly: true, room: 'kept');
   }
 }
 

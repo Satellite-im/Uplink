@@ -364,6 +364,14 @@ class HubCarrier implements Carrier, QuietSender {
   bool _wanted = false;
   bool _ready = false;
 
+  /// Connections this app let go of after they had signed in ([_drop]), each until it ends: its packets are still
+  /// taken ([_said]). The relay had written them to this device and said so to whoever sent them, and holds them no
+  /// longer; dropped with the connection, they were lost for good (Matt, 2026-12-07: "often times when i chat on mobile
+  /// and then switch to desktop a bunch of the messages are missing"). No more than [mostLate], the oldest let go
+  /// first; none once the route is stopped.
+  final Set<HubLink> _late = {};
+  static const mostLate = 4;
+
   // The next try at connecting; the number the last packet went with; and how many tries have failed in a row.
   Timer? _again;
   int _seq = 0;
@@ -413,17 +421,91 @@ class HubCarrier implements Carrier, QuietSender {
   }
 
   /// The app has come back to the screen (Matt, 2026-11-16: "fix delivery"): a connection that is down is tried now,
-  /// not at the end of its wait, and one held while the app was away for [stale] or longer is made again, since the
-  /// phone may have let it die without saying so (the relay server would hand it messages that go nowhere).
+  /// not at the end of its wait, and one held while the app was away for [stale] or longer is asked whether it is
+  /// there ([alive]), since the phone may have let it die without saying so (the relay server would hand it messages
+  /// that go nowhere). One that does not answer in [nudgeWait] is made again; one that answers is kept. It was made
+  /// again whatever its state, and what the relay had written on it and the app had not read yet went with it (Matt,
+  /// 2026-12-07: "a bunch of the messages are missing").
   void nudge({Duration away = Duration.zero, Duration stale = const Duration(seconds: 45)}) {
     if (!_wanted) return;
     // Refused for its pass phrase: waits for one to be given ([passAgain]), not for the app to come back.
     if (passRefused != null && _ws == null) return;
-    if (_ws != null && away < stale) return;
-    _again?.cancel();
-    _tries = 0;
-    if (_ws != null) _drop('made again after the app was away');
-    unawaited(_connect());
+    final ws = _ws;
+    if (ws == null) {
+      _again?.cancel();
+      _tries = 0;
+      unawaited(_connect());
+      return;
+    }
+    if (away < stale || _nudging) return;
+    _nudging = true;
+    unawaited(alive(within: nudgeWait).then((there) {
+      _nudging = false;
+      // Answered; or stopped meanwhile; or another connection is held by now, made for something else.
+      if (there || !_wanted || (_ws != null && !identical(_ws, ws))) return;
+      if (passRefused != null && _ws == null) return;
+      // No answer: let go where it is still held, and dialled now where it ended while it was asked.
+      _again?.cancel();
+      _tries = 0;
+      if (_ws != null) _drop('made again after the app was away');
+      unawaited(_connect());
+    }));
+  }
+
+  /// Whether a connection held through a long time away is being asked if it is there ([nudge]): one asking at a time.
+  bool _nudging = false;
+
+  /// How long a connection held through a long time away has to answer before it is made again ([nudge]).
+  @visibleForTesting
+  static Duration nudgeWait = const Duration(seconds: 3);
+
+  /// Whether the relay answers on the connection held now: it is said `{"ping": n}` and has [within] to say
+  /// `{"pong": n}` back on that same connection (relay/lib/hub.dart). False where no connection is signed in, where it
+  /// ends or is let go first, and where no answer comes in time: a connection the phone let die without saying so reads
+  /// open for up to a minute more, and what is written to it meanwhile goes nowhere. Asking changes nothing: whoever
+  /// asked decides what to do ([nudge]; the account's own room, lib/net/own_room.dart).
+  ///
+  /// [rooms]: whoever keeps this connection's rooms is asked instead, by the way the rooms' packets go: the relay
+  /// itself, or the rooms' relay where it has one ([roomsAt]). It is asked who is in a room made up for the asking
+  /// (`look`, which nobody is in) and answers that nobody is. Its answer says it has taken everything this connection
+  /// said of rooms before the asking, which the relay's own answer can't: a relay passes a room's packet on to the
+  /// rooms' relay and answers a ping itself, whether or not the link between them still carries anything. Where this
+  /// app already looks at about as many rooms as the relay lets a connection look at, those asked about and not yet
+  /// answered among them ([mostLooks]), the relay itself is asked.
+  Future<bool> alive({Duration within = const Duration(seconds: 5), bool rooms = false}) {
+    final ws = _ws;
+    if (ws == null || !_ready) return Future.value(false);
+    final room = rooms && _looked.length + _asked.values.where((a) => a.room).length < mostLooks;
+    final name = room ? NetCrypto.hex(NetCrypto.randomBytes(16)) : '${_pinged = (_pinged + 1) & 0x7fffffff}';
+    final done = Completer<bool>();
+    final timer = Timer(within, () {
+      if (_asked.remove(name) == null) return;
+      if (room && identical(_ws, ws)) ws.say(jsonEncode({'unlook': name}));
+      if (!done.isCompleted) done.complete(false);
+    });
+    _asked[name] = (ws: ws, done: done, timer: timer, room: room);
+    ws.say(jsonEncode(room ? {'look': name, 'token': NetCrypto.hex(NetCrypto.randomBytes(32))} : {'ping': _pinged}));
+    return done.future;
+  }
+
+  /// How many rooms this app looks at, with those the rooms' keeper is being asked about ([alive]), before an asking
+  /// goes to the relay itself: under the 200 a relay lets one connection look at (relay/lib/hub.dart maxLooks), past
+  /// which it answers nothing.
+  static const mostLooks = 150;
+
+  /// Askings not answered yet ([alive]), each with the connection it was said on: by the number a ping went with, or
+  /// by the room the rooms' keeper was asked about.
+  final Map<String, ({HubLink ws, Completer<bool> done, Timer timer, bool room})> _asked = {};
+  int _pinged = 0;
+
+  /// The relay, or the rooms' keeper, answered the asking [name] on [ws].
+  void _answered(HubLink ws, String name, {bool room = false}) {
+    final a = _asked[name];
+    if (a == null || a.room != room) return;
+    _asked.remove(name);
+    a.timer.cancel();
+    if (room) ws.say(jsonEncode({'unlook': name}));
+    if (!a.done.isCompleted) a.done.complete(identical(a.ws, ws));
   }
 
   /// The connection is made again at once, wherever the route stood: the way out changed (through another relay, through
@@ -451,13 +533,22 @@ class HubCarrier implements Carrier, QuietSender {
     _wanted = false;
     _again?.cancel();
     _drop('stopped');
+    // Stopped: nothing more is taken, from the connection just let go or from any let go before it.
+    _late.clear();
     state.value = CarrierState.off;
   }
 
   /// Lets the connection go: everything waiting for an answer fails with [why], each room joined is said to be
-  /// closed, and nobody is known to be here.
+  /// closed, and nobody is known to be here. Where it had signed in and the route goes on, the packets still to come
+  /// on it are taken until it ends ([_late]).
   void _drop(String why, {bool replaced = false}) {
     final ws = _ws;
+    if (ws != null && _ready && _wanted) {
+      _late.add(ws);
+      while (_late.length > mostLate) {
+        _late.remove(_late.first);
+      }
+    }
     _ws = null;
     _ready = false;
     ws?.close().catchError((_) => null);
@@ -466,6 +557,17 @@ class HubCarrier implements Carrier, QuietSender {
     }
     _sent.clear();
     _sentTo.clear();
+    // Whoever asked whether it was there is told it isn't; and no join's mark comes on it now.
+    for (final a in _asked.values) {
+      a.timer.cancel();
+      if (!a.done.isCompleted) a.done.complete(false);
+    }
+    _asked.clear();
+    for (final m in _marks.values) {
+      m.again.cancel();
+    }
+    _marks.clear();
+    _tried.clear();
     for (final c in _joining.values) {
       if (!c.isCompleted) c.completeError(CarrierError(why));
     }
@@ -507,13 +609,15 @@ class HubCarrier implements Carrier, QuietSender {
     ws.said.listen((data) => _said(ws, data), onDone: () => _gone(ws), onError: (_) => _gone(ws), cancelOnError: true);
   }
 
-  /// The connection [ws] ended; nothing where it is no longer the one in use.
+  /// The connection [ws] ended; nothing where it is no longer the one in use, but that no more is waited for from it.
   void _gone(HubLink ws) {
-    if (!identical(_ws, ws)) return;
-    // Closed by the hub for a newer connection of this same device (relay/lib/hub.dart, 4409): a second window of the
-    // app, started from the same folder (GMFB-47). Said to the rooms, so a call is left and not mended.
-    _drop('the connection was lost', replaced: ws is HubLinkEnd && (ws as HubLinkEnd).closeCode == 4409);
-    _lost('The connection to the relay server was lost');
+    if (identical(_ws, ws)) {
+      // Closed by the hub for a newer connection of this same device (relay/lib/hub.dart, 4409): a second window of the
+      // app, started from the same folder (GMFB-47). Said to the rooms, so a call is left and not mended.
+      _drop('the connection was lost', replaced: ws is HubLinkEnd && (ws as HubLinkEnd).closeCode == 4409);
+      _lost('The connection to the relay server was lost');
+    }
+    _late.remove(ws);
   }
 
   /// The connection is down for [why]. Dialled again by itself: sooner at first, then every half minute; or once,
@@ -536,9 +640,13 @@ class HubCarrier implements Carrier, QuietSender {
 
   /// What the hub said on [ws]: bytes are a packet, by their first byte (1 to this account, 2 in a room, 4 a room's
   /// reaction); words are the hub's own, as JSON.
+  ///
+  /// From a connection this app has let go of, its packets are taken still, until it ends ([_late]); the hub's words on
+  /// it are not, being about a connection that is no more.
   Future<void> _said(HubLink ws, Object data) async {
-    if (!identical(_ws, ws)) return;
-    if (_ready) heardAt = _now().millisecondsSinceEpoch;
+    final held = identical(_ws, ws);
+    if (!held && !(data is List<int> && _late.contains(ws))) return;
+    if (held && _ready) heardAt = _now().millisecondsSinceEpoch;
     if (data is List<int>) {
       if (data.length > 17 && data[0] == 1) {
         _arrived.add(Arrived(id, Uint8List.fromList(data.sublist(17)), from: NetCrypto.hex(data.sublist(1, 17))));
@@ -552,7 +660,13 @@ class HubCarrier implements Carrier, QuietSender {
         } catch (_) {}
         _arrived.add(Arrived(id, Uint8List.fromList(data.sublist(18 + n)), from: NetCrypto.hex(data.sublist(1, 17)), device: device));
       } else if (data.length > 33 && data[0] == 2) {
-        _roomPackets.add((room: NetCrypto.hex(data.sublist(1, 17)), from: NetCrypto.hex(data.sublist(17, 33)), bytes: Uint8List.fromList(data.sublist(33))));
+        final room = NetCrypto.hex(data.sublist(1, 17));
+        // A join's mark ([_settle]), which is no packet of anyone's.
+        if (_markRooms.contains(room)) {
+          _marked(ws, room);
+          return;
+        }
+        _roomPackets.add((room: room, from: NetCrypto.hex(data.sublist(17, 33)), bytes: Uint8List.fromList(data.sublist(33))));
       } else if (data.length > 33 && data[0] == 4) {
         // A reaction in a room (relay/lib/hub.dart toRoomReaction): nothing but a reaction is taken from one.
         _roomReactions.add((room: NetCrypto.hex(data.sublist(1, 17)), from: NetCrypto.hex(data.sublist(17, 33)), bytes: Uint8List.fromList(data.sublist(33))));
@@ -669,6 +783,9 @@ class HubCarrier implements Carrier, QuietSender {
       for (final e in _looked.entries) {
         ws.say(jsonEncode({'look': e.key, 'token': e.value}));
       }
+    } else if (m.containsKey('pong')) {
+      // The relay is there ([alive]).
+      _answered(ws, '${m['pong']}');
     } else if (m['dir'] is String) {
       // Home records have a listener of their own; a relay from before answers them "no such thing", if at all.
       final dir = m['dir'], about = m['about'];
@@ -721,23 +838,42 @@ class HubCarrier implements Carrier, QuietSender {
       }
       _sent.remove(m['nak'])?.completeError(CarrierError(why));
     } else if (m['room'] is String && m['look'] is List) {
-      // Who is in a room this install looks at without being in it.
       final room = m['room'] as String;
+      // The rooms' keeper is there ([alive]): its answer about a room made up for the asking, which is no room
+      // looked at.
+      if (_asked.containsKey(room)) {
+        _answered(ws, room, room: true);
+        return;
+      }
+      // Who is in a room this install looks at without being in it.
       final members = (m['look'] as List).cast<String>();
       looking[room] = members;
       _looks.add((room: room, members: members));
     } else if (m['room'] is String) {
       final room = m['room'] as String;
+      // Of a room a join's mark is kept in ([_settle]): no room of anyone's. Refused there, no mark will come.
+      if (_markRooms.contains(room)) {
+        if (m['ok'] == false) _marks.remove(room)?.again.cancel();
+        return;
+      }
       if (m.containsKey('ok')) {
         final c = _joining.remove(room);
         if (m['ok'] == true) {
           final members = (m['members'] as List? ?? const []).cast<String>();
           if (m['ice'] is Map) callRelay = (m['ice'] as Map).cast<String, Object>();
-          if (m['at'] is int) _joinedAtLater(room, m['at'] as int);
+          if (m['at'] is int) {
+            // The time of this join, to ask from at the next: the route's own to keep, or whoever joined's ([join]).
+            if (_asks.containsKey(room)) {
+              _settle(ws, room, m['at'] as int);
+            } else {
+              _joinedAtLater(room, m['at'] as int);
+            }
+          }
           c?.complete(members);
           _rooms.add(RoomEvent(room, members: members));
         } else {
           _joined.remove(room);
+          _asks.remove(room);
           c?.completeError(CarrierError(switch (m['err']) {
             'full' => 'that room is full',
             'admins only' => 'only the circle\'s admins can join this call',
@@ -751,6 +887,7 @@ class HubCarrier implements Carrier, QuietSender {
       } else if (m['out'] is String) {
         _joined.remove(room);
         _readOnly.remove(room);
+        _asks.remove(room);
         _rooms.add(RoomEvent(room, putOut: true));
       }
     } else if (m['here'] is List) {
@@ -854,12 +991,26 @@ class HubCarrier implements Carrier, QuietSender {
   ///
   /// [ro]: a circle's read-only space's room, bound to its owner's key (relay/lib/hub.dart; lib/circles/welcome.dart),
   /// said with each join.
-  Future<List<String>> join(String room, String token, {Map<String, Object?>? ro}) {
+  ///
+  /// [after] and [settled]: with either, the time this room is asked from is whoever joins it's to keep, not the
+  /// route's ([recallJoinedAt] and [rememberJoinedAt] are never asked or told of it, nor does [joinSettles] count).
+  /// [after] is asked at each join of the room, this one and each made again as the route signs in, and what it
+  /// answers is said to the relay as it is (`after`: the relay hands over what the room kept since then; 0 for all it
+  /// keeps); without it 0 is said. [settled] is told the relay's time of a join (the `at` of its answer) once
+  /// everything the room kept for that join has come on the connection that joined ([_settle]): the time to ask from
+  /// next. A join whose connection goes first is never told of, so its next asks from where the last one told of did.
+  /// The account's own room is joined so (lib/net/own_room.dart).
+  Future<List<String>> join(String room, String token, {Map<String, Object?>? ro, int Function()? after, void Function(int at)? settled}) {
     _joined[room] = token;
     if (ro != null) {
       _readOnly[room] = ro;
     } else {
       _readOnly.remove(room);
+    }
+    if (after != null || settled != null) {
+      _asks[room] = (after: after, settled: settled);
+    } else {
+      _asks.remove(room);
     }
     final done = _joining[room] ??= Completer<List<String>>();
     final ws = _ws;
@@ -909,14 +1060,107 @@ class HubCarrier implements Carrier, QuietSender {
   }
 
   int _afterFor(String room) {
+    final asks = _asks[room];
+    if (asks != null) {
+      final at = asks.after?.call() ?? 0;
+      return at < 0 ? 0 : at;
+    }
     final at = _joinedAt[room] ?? recallJoinedAt?.call(room);
     return at == null || at <= joinGrace ? 0 : at - joinGrace;
   }
 
+  /// The rooms whose time to ask from is whoever joined them's to keep ([join]'s `after` and `settled`), with what
+  /// each was joined with.
+  final Map<String, ({int Function()? after, void Function(int at)? settled})> _asks = {};
+
+  /// Joins waiting for their mark ([_settle]), by the room the mark is kept in: the room joined, the connection it was
+  /// joined on, the relay's time of the join, and the wait before a mark is kept there.
+  final Map<String, ({String room, HubLink ws, int at, Timer again})> _marks = {};
+
+  /// The rooms marks are kept in, of every room ever joined so here: nothing the relay says of one is a room's news.
+  final Set<String> _markRooms = {};
+
+  /// The rooms whose join has had its one try at a mark on the connection held now.
+  final Set<String> _tried = {};
+
+  /// How long a mark is waited for before one is kept ([_settle]).
+  @visibleForTesting
+  static Duration markWait = const Duration(seconds: 2);
+
+  /// The room a join's mark is kept in, and its token ([_settle]): made from the room's own name and token, so only
+  /// who could join the room can find them. For a room only its [owner] may come into ([join]'s `ro`, `only`), the
+  /// mark's is the owner's alone as well, made from [base] and the owner's key as the relay checks
+  /// (relay/lib/hub.dart adminsOnlyName): whoever learnt the room's token could otherwise take the mark's room, and no
+  /// join of the room would ever be told its time again.
+  @visibleForTesting
+  static ({String room, String token, String? base}) markOf(String room, String token, {String? owner}) {
+    final plain = NetCrypto.hex(NetCrypto.sha256(utf8.encode('uplink room mark v1 $room $token'))).substring(0, 32);
+    final markToken = NetCrypto.hex(NetCrypto.sha256(utf8.encode('uplink room mark token v1 $room $token')));
+    if (owner == null) return (room: plain, token: markToken, base: null);
+    final owned = NetCrypto.hex(NetCrypto.sha256([...utf8.encode('ghost-adm|'), ...NetCrypto.unhex(plain), ...NetCrypto.unhex(owner)]).sublist(0, 16));
+    return (room: owned, token: markToken, base: plain);
+  }
+
+  /// Has [join]'s `settled` told, once everything [room] kept for the join the relay timed [at] has come on [ws].
+  ///
+  /// The relay answers a join and then hands over what the room kept, only as fast as the connection takes it; what it
+  /// is asked meanwhile it answers at once, ahead of what still waits (its answer to a ping too), and from a relay
+  /// whose rooms are on another the two come by different ways. So no answer of the relay's says the handing over is
+  /// done, and a time kept on the strength of one would leave what had not come yet never asked for again. A packet
+  /// does say it: a connection is handed its packets in the order the relay took them up. So once the join is answered
+  /// a second room is joined, made from the first's name and token ([markOf]), which keeps nothing but a mark, a packet
+  /// of one byte. The mark was taken up after everything the first join is owed, and comes after it. Where none comes
+  /// in [markWait] (none was kept there yet, or none in the month a room keeps, or the handing over is long), one is
+  /// kept and asked for. It proves an order and nothing else, so whoever kept it, and whenever, it serves.
+  ///
+  /// One try for each room on a connection: a mark asked for before a later join of the same room would come ahead of
+  /// what that join is owed.
+  void _settle(HubLink ws, String room, int at) {
+    final token = _joined[room];
+    if (token == null || _asks[room]?.settled == null || !_tried.add(room)) return;
+    final ro = _readOnly[room];
+    final owner = ro != null && ro['only'] == true && ro['owner'] is String ? ro['owner'] as String : null;
+    final mark = markOf(room, token, owner: owner);
+    _markRooms.add(mark.room);
+    void ask() => ws.say(jsonEncode({'join': mark.room, 'token': mark.token, if (owner != null) 'ro': {'base': mark.base, 'owner': owner, 'only': true}, 'after': 0}));
+    ask();
+    final again = Timer(markWait, () {
+      if (!identical(_ws, ws) || !identical(_marks[mark.room]?.ws, ws)) return;
+      ws.say([3, ...NetCrypto.unhex(mark.room), 1]);
+      ask();
+    });
+    _marks[mark.room] = (room: room, ws: ws, at: at, again: again);
+  }
+
+  /// A mark came on [ws] from the room [markRoom]: the join waiting for it there, where it was made on this
+  /// connection and this is still the one held, has been handed all it was owed.
+  void _marked(HubLink ws, String markRoom) {
+    final m = _marks[markRoom];
+    if (m == null || !identical(m.ws, ws) || !identical(_ws, ws)) return;
+    _marks.remove(markRoom);
+    m.again.cancel();
+    ws.say(jsonEncode({'leave': markRoom}));
+    if (!_joined.containsKey(m.room)) return;
+    try {
+      _asks[m.room]?.settled?.call(m.at);
+    } catch (_) {}
+  }
+
+  /// Whether [room] is one this route is in, or joins as soon as it signs in ([join]): not one left, refused or put
+  /// out of.
+  bool joins(String room) => _joined.containsKey(room);
+
   /// Leaves [room]; it is not joined again on reconnecting.
   void leave(String room) {
     _readOnly.remove(room);
-    if (_joined.remove(room) != null && _ready) _ws?.say(jsonEncode({'leave': room}));
+    _asks.remove(room);
+    final left = _joined.remove(room) != null;
+    for (final e in _marks.entries.where((e) => e.value.room == room).toList()) {
+      _marks.remove(e.key);
+      e.value.again.cancel();
+      if (_ready && identical(_ws, e.value.ws)) _ws?.say(jsonEncode({'leave': e.key}));
+    }
+    if (left && _ready) _ws?.say(jsonEncode({'leave': room}));
   }
 
   /// What each read-only room this install is in was joined with ([join]'s `ro`), to join it so again on reconnecting.

@@ -537,9 +537,12 @@ void main() {
       await late.stop();
     });
 
-    // Matt, 2026-11-16: "Yes, fix delivery". Back on the screen after a while, the app makes the connection again
-    // rather than trust one the phone may have let die; a short look away leaves it be; one that is down is tried now.
-    test('nudged: made again after a long time away, left after a short one, tried at once when down', () async {
+    // Matt, 2026-11-16: "Yes, fix delivery". Back on the screen after a while, the app does not trust a connection the
+    // phone may have let die: it asks the relay on it, and makes again one that does not answer. One that answers is
+    // kept: made again whatever its state, it took with it what the relay had written on it (Matt, 2026-12-07: "a
+    // bunch of the messages are missing"; test/hub_alive_test.dart has the one that does not answer). A short look
+    // away leaves it be; one that is down is tried now.
+    test('nudged: asked after a long time away and kept where it answers, left after a short one, tried at once when down', () async {
       final c = HubCarrier(url: url, signer: KeysSigner(NetKeys.generate()), retry: const Duration(hours: 1));
       await up(c);
       var states = <CarrierState>[];
@@ -549,11 +552,9 @@ void main() {
       await _tick(100);
       expect(states, isEmpty, reason: 'away a moment: the connection is trusted');
       c.nudge(away: const Duration(minutes: 3));
-      for (var i = 0; i < 200 && c.state.value != CarrierState.up; i++) {
-        await _tick(10);
-      }
-      await _tick(50);
-      expect(states, contains(CarrierState.connecting), reason: 'away long enough for it to have died: made again');
+      await _tick(300);
+      expect(states, isEmpty, reason: 'away long enough for it to have died, and the relay answers on it: kept');
+      expect(await c.alive(), isTrue);
       expect(c.state.value, CarrierState.up);
       // Down, with an hour to wait before the next try: a nudge tries now.
       await relay.stop();

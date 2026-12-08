@@ -39,6 +39,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     Friends.historyPace = Duration.zero;
+    Friends.sinceSettle = Duration.zero;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (_) async => null);
   });
 
@@ -289,7 +290,9 @@ void main() {
     addTearDown(third.shutdown);
     await third.start(AppState());
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(w.phone.mineSent.length, before);
+    // Nothing of the past a second time. Its catching up is answered as any listed device's is (test/catch_up_test.dart):
+    // with nothing newer than a month here, only the end that says so.
+    expect([for (final e in w.phone.mineSent.skip(before)) e.kind], everyElement(Friends.sinceEnd));
   });
 
   // H3 (P3): the row is stamped with the envelope's time, so every device holds a message at one moment.

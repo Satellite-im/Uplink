@@ -12,6 +12,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show immutable;
+
 import '../relay_host/address.dart';
 import 'home_record.dart' show goodRelayHost;
 import 'hub_carrier.dart' show HubRelay;
@@ -84,14 +86,38 @@ String? tidyRelayAddress(String typed) {
   return Uri(scheme: scheme, host: u.host.toLowerCase(), port: u.hasPort ? u.port : null, path: path).toString();
 }
 
+/// Where a relay says it is (relay/lib/place.dart: its keeper's `GHOST_PLACE` and `GHOST_PLACE_AT`, said in its hello as
+/// `"place"`), for the relay map to draw a relay added by hand (Matt, 2026-12-07: "Add our custom relays to the relay
+/// map but show them up as a different icon than a dot").
+@immutable
+class RelayPlace {
+  const RelayPlace({required this.city, required this.lat, required this.lon});
+  final String city;
+  final double lat, lon;
+
+  /// From a hello's `"place"`; null where it says none, or something that isn't a place on Earth.
+  static RelayPlace? from(Object? said) {
+    if (said is! Map) return null;
+    final city = said['city'], lat = said['lat'], lon = said['lon'];
+    if (city is! String || city.trim().isEmpty || lat is! num || lon is! num) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    final name = city.trim();
+    return RelayPlace(city: name.length > 60 ? name.substring(0, 60) : name, lat: lat.toDouble(), lon: lon.toDouble());
+  }
+}
+
 /// What came of asking an address whether it is an Uplink relay.
 class RelayCheck {
-  const RelayCheck.answered(this.took, {this.relay, this.hosted = false, this.asksPass = false}) : problem = null;
+  const RelayCheck.answered(this.took, {this.relay, this.hosted = false, this.asksPass = false, this.place}) : problem = null;
   const RelayCheck.failed(this.problem)
       : took = null,
         relay = null,
         hosted = false,
-        asksPass = false;
+        asksPass = false,
+        place = null;
+
+  /// Where it said it is; null where it said nothing of it.
+  final RelayPlace? place;
 
   /// What the relay said of itself in its greeting (its name, the address it is known by, whether it talks to other
   /// relays); null from a relay from before.
@@ -127,6 +153,7 @@ Future<RelayCheck> checkRelay(String url, {Duration timeout = const Duration(sec
   final greeted = Completer<bool>();
   HubRelay? relay;
   var hosted = false, asksPass = false;
+  RelayPlace? place;
   Map? hello;
   var doorFull = false;
   final sub = ws.said.listen(
@@ -141,6 +168,7 @@ Future<RelayCheck> checkRelay(String url, {Duration timeout = const Duration(sec
           relay = HubRelay.from(m['relay']);
           hosted = m['hosted'] == true;
           asksPass = m['pass'] == true;
+          place = RelayPlace.from(m['place']);
         }
         greeted.complete(m is Map && m['hello'] is String && RegExp(r'^[0-9a-f]{16,128}$').hasMatch(m['hello'] as String));
       } catch (_) {
@@ -166,7 +194,7 @@ Future<RelayCheck> checkRelay(String url, {Duration timeout = const Duration(sec
   // 2026-11-23: anything at that node was taken).
   final named = GhostRelayAddress.parse(url);
   if (named != null && (hello == null || !HubRelay.proves(hello!, named))) return RelayCheck.failed(wrongRelayWords);
-  return RelayCheck.answered(DateTime.now().difference(started), relay: relay, hosted: hosted, asksPass: asksPass);
+  return RelayCheck.answered(DateTime.now().difference(started), relay: relay, hosted: hosted, asksPass: asksPass, place: place);
 }
 
 /// Stops listening and closes the connection, waiting two seconds at most; nothing that goes wrong in it matters.

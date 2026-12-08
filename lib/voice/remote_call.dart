@@ -145,7 +145,8 @@ class _VoiceHere implements RemoteCallHere {
   Future<void> join(VoiceChannel channel) => _v.join(channel);
 }
 
-/// What [RemoteCall] sends through and who it is: the account's own devices through the hub. A test gives its own.
+/// What [RemoteCall] sends through and who it is: the account's own devices through the hub and the account's own room.
+/// A test gives its own.
 abstract class RemoteCallPort {
   /// Which of the account's devices this is (HubCarrier.device), and what it is called.
   String get device;
@@ -160,12 +161,14 @@ class _NetPort implements RemoteCallPort {
   String get device => HubCarrier.device;
   @override
   String get deviceName => thisDeviceWord();
+
+  /// By the hub, and live in the account's own room (lib/net/own_room.dart), which reaches a device of the account on
+  /// another relay: by the hub alone, a call on one could not be seen or worked from the other (found as the account's
+  /// own room was made, 2026-12-07). Kept nowhere: how a call stands is nothing to a device that comes later, which
+  /// asks ([RemoteCall.watch]).
   @override
   Future<void> sendMine(Envelope envelope) async {
-    final board = Net.instance.board;
-    final me = await Net.instance.mine();
-    if (board == null || me == null) return;
-    await board.send(me, envelope, only: const {'hub'});
+    await Net.instance.sendMine(envelope, hubOnly: true, room: 'live');
   }
 }
 

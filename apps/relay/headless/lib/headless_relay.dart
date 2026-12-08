@@ -13,6 +13,7 @@ import 'package:ghost_relay/files.dart';
 import 'package:ghost_relay/home_record.dart' show HomeBook;
 import 'package:ghost_relay/host_limits.dart';
 import 'package:ghost_relay/hub.dart';
+import 'package:ghost_relay/place.dart';
 import 'package:ghost_relay/traffic.dart';
 import 'package:ghost_relay/ws_door.dart' show WireBudget;
 
@@ -42,7 +43,9 @@ class HeadlessRelay extends ManagedRelay {
     this.viaPlain = false,
     void Function(String line)? log,
     DateTime Function()? now,
+    Map<String, String>? environment,
   })  : _via = via,
+        _env = environment ?? Platform.environment,
         _log = log ?? print,
         _now = now ?? DateTime.now,
         handover = RelayHandover(folder: () async => relayDir, side: RelaySide.window, now: now);
@@ -63,6 +66,14 @@ class HeadlessRelay extends ManagedRelay {
   final Set<int> viaPorts;
   final bool viaPlain;
   final String? _via;
+
+  /// Where GHOST_PLACE and GHOST_PLACE_AT are read: where its keeper says it is, said in its greeting for the relay maps
+  /// of the circles that took it in (relay/lib/place.dart; Matt, 2026-12-07).
+  final Map<String, String> _env;
+
+  /// Where it says it is, as it last started; null where its keeper says nowhere.
+  RelayPlace? get place => _place;
+  RelayPlace? _place;
   final void Function(String line) _log;
   final DateTime Function() _now;
 
@@ -154,6 +165,7 @@ class HeadlessRelay extends ManagedRelay {
     try {
       final paused = this.paused;
       final limits = paused ? null : _limits();
+      _place = RelayPlace.fromEnvironment(_env);
       final data = limits == null ? null : (limits.drive.isEmpty ? relayDir : Directory(limits.drive));
       if (data != null) await data.create(recursive: true);
       final traffic = limits == null ? null : Traffic(limits: limits, usageFile: _at('usage.json'), drivePath: data?.path);
@@ -186,6 +198,7 @@ class HeadlessRelay extends ManagedRelay {
         hosted: true,
         trustsProxy: false,
         names: [fed.id],
+        place: _place,
       );
       hub.start();
       // Its circles' Files chunks, placed here by the official relays (stage 4): in circles/ on its drive, within the
@@ -202,6 +215,8 @@ class HeadlessRelay extends ManagedRelay {
       if (limits != null && data != null) {
         final share = limits.filesBytes;
         files = Files(dir: Directory('${data.path}${Platform.pathSeparator}files'), config: FilesConfig(maxFile: min(const FilesConfig().maxFile, share), spaceQuota: share, total: share, roomy: const {}), traffic: traffic);
+        // A drive that has kept files a long while is read through before it starts: said, so a wait here is seen.
+        _log('Reading its files on ${data.path}…');
         await files.start();
       }
       traffic?.start();
@@ -220,7 +235,8 @@ class HeadlessRelay extends ManagedRelay {
       }
       _log(paused
           ? 'Relay ${fed.id} paused: linked to $via for its paired devices, carrying nothing.'
-          : 'Relay ${fed.id} running, linked to $via${limits == null ? ' (no limits.json: the small limits Uplink starts with)' : ''}.');
+          : 'Relay ${fed.id} running, linked to $via${limits == null ? ' (no limits.json: the small limits Uplink starts with)' : ''}'
+              '${_place == null ? '' : ', saying it is in ${_place!.city}'}.');
     } catch (e) {
       await _stop();
       _log('The relay couldn\'t start: ${'$e'.split('\n').first}');

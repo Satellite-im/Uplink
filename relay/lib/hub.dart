@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'place.dart';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -68,7 +69,7 @@ import 'ws_door.dart';
 /// - **What it does not carry:** a call's sound and picture. Those go between the phones directly (or through a
 ///   media relay); the hub carries only what sets a call up.
 class Hub {
-  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 1 << 30, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 2 << 30, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true, this.hops = false, this.onion, Moves? moves, this.heldDir, this.circles})
+  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 1 << 30, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 2 << 30, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true, this.hops = false, this.onion, this.place, Moves? moves, this.heldDir, this.circles})
       : _now = now ?? DateTime.now,
         _started = (now ?? DateTime.now)(),
         _random = random ?? Random.secure(),
@@ -701,6 +702,10 @@ class Hub {
   /// (`"onion"`), so an app going through Tor reaches it there and its traffic never leaves Tor (the app's
   /// lib/net/tunnel/tunnel.dart). TLS is still spoken to this relay's own name over it, so a wrong one reaches nobody.
   final String? onion;
+
+  /// Where this relay is, as its keeper says it (`GHOST_PLACE`, `GHOST_PLACE_AT`; place.dart): said in its hello
+  /// (`"place"`), for an app's relay map.
+  final RelayPlace? place;
 
   /// When this hub started, by its own clock. Said with each sign-in (`"since"`, beside its time now, `"now"`): what it
   /// kept for someone lives in memory and goes with a restart, so an app that knows when the relay started knows a
@@ -1552,7 +1557,7 @@ class Hub {
     // `hosted` and `pass`: this hub runs in someone's app ([hosted]), and asks for a pass phrase ([asksPass]); each said
     // only where it is so, and an app from before passes over both.
     final reachedSig = reachedAs == null ? null : federation?.signReached(nonce, reachedAs);
-    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (hops) 'hop': true, 'onion': ?onion, if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
+    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (hops) 'hop': true, 'onion': ?onion, 'place': ?place?.toJson(), if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
 
     // Another relay's link, once its hello has come in place of an app's: what it says from then on is federation's.
     FedEnd? link;
