@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.47', '2026-12-09', [
+    'Slack workspaces on the rail: each Slack workspace you\'re signed in to has its own face next to your circles, with its unread and mention counts.',
+    'A workspace laid out like a circle: its channels and direct messages, Browse channels to find and join any channel, People with who\'s online and each profile, Search across the workspace, pins and custom emoji.',
+    'Several Slack workspaces at once: add another from a workspace\'s menu; signing out of one leaves the rest.',
+    'Edit your Slack messages: change what you sent from the message\'s menu, and pin messages to a channel.',
+  ]),
   ReleaseNotes('0.13.46', '2026-12-08', [
     'Earn Stardust: a short guide with two tabs. Invite friends walks through your code and what each friend brings; Your wallet links your Uplink wallet so Stardust can be withdrawn to it. Open it again from the Stardust sheet.',
     'Invite card on Friends: your invite code and invite link at the top of the Friends page, each copied with a tap.',

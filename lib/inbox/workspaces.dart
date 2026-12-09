@@ -1,0 +1,279 @@
+/// A network's workspaces (Matt, 2026-12-08: "make it so slack workspaces show on the navigation rail and replicate a
+/// slack workspace as a circle layout so we can browse users and channels in a slack community from within the app
+/// make sure all features of slack are covered and update plugins to be able to support any of the new feature we
+/// need").
+///
+/// A workspace is a community of its own on a network: Slack's workspaces today (sidecar/slack/PROTOCOL.md,
+/// Workspaces), the same shape for Discord's servers later. Each is a face on the navigation rail (lib/ui/nav_rail.dart)
+/// and opens as a circle does (lib/ui/workspace/workspace_screen.dart): its channels, its direct messages, its people.
+/// Its chats are the network's own chats ([InboxNetwork.chats]); what is here is what a chat list cannot say: which
+/// workspace a chat is of, the channels not joined, who is in one, its topic, pins, search, profiles, presence and who
+/// is typing.
+///
+/// A network offers this by implementing [InboxWorkspaces]; [workspacesOf] finds it. Plugins see a workspace through
+/// `Slots.workspaceMenu` and `Slots.workspaceHeader` (lib/plugins/plugin.dart).
+library;
+
+import 'package:flutter/foundation.dart';
+
+import 'inbox.dart';
+
+/// One workspace: the network it is on, its id there, and what it is called.
+@immutable
+class InboxWorkspace {
+  const InboxWorkspace({required this.network, required this.id, required this.name, this.domain = '', this.url = '', this.icon, this.me = '', this.myName = '', this.connected = true});
+
+  /// The network's id ("slack") and the workspace's id on it (Slack's team id, "T0123ABCD").
+  final String network;
+  final String id;
+  final String name;
+
+  /// Its address's own part ("acme", of acme.slack.com) and its address.
+  final String domain;
+  final String url;
+
+  /// Its picture, a file on this device; null where it has none.
+  final String? icon;
+
+  /// This account's id in it and its name there.
+  final String me;
+  final String myName;
+
+  /// Whether its live connection is up.
+  final bool connected;
+
+  /// The key it is known by across networks: "slack:T0123ABCD".
+  String get key => '$network:$id';
+
+  @override
+  bool operator ==(Object other) => other is InboxWorkspace && other.key == key && other.name == name && other.icon == icon && other.connected == connected;
+
+  @override
+  int get hashCode => Object.hash(key, name, icon, connected);
+}
+
+/// What kind of chat of a workspace a chat is.
+enum WorkspaceChatKind {
+  /// A channel anyone in the workspace can find.
+  channel,
+
+  /// A channel only those in it can see.
+  private,
+
+  /// Two people.
+  dm,
+
+  /// A few people, with no name of its own.
+  group,
+}
+
+/// A channel of a workspace, as its list says it: joined or not.
+@immutable
+class WorkspaceChannel {
+  const WorkspaceChannel({
+    required this.chatId,
+    required this.name,
+    this.topic = '',
+    this.purpose = '',
+    this.private = false,
+    this.archived = false,
+    this.member = false,
+    this.members = 0,
+    this.unread = 0,
+    this.mentions = 0,
+    this.last,
+  });
+
+  /// The network's chat id for it, which [InboxNetwork.messagesOf] and the rest take.
+  final String chatId;
+
+  /// Its bare name ("general", without the #).
+  final String name;
+  final String topic;
+  final String purpose;
+  final bool private;
+  final bool archived;
+
+  /// Whether this account is in it.
+  final bool member;
+
+  /// How many people are in it; 0 where not said.
+  final int members;
+  final int unread;
+  final int mentions;
+  final DateTime? last;
+
+  factory WorkspaceChannel.of(Map m) {
+    final last = (m['last'] as num?)?.toInt() ?? 0;
+    return WorkspaceChannel(
+      chatId: '${m['id'] ?? ''}',
+      name: '${m['name'] ?? ''}',
+      topic: '${m['topic'] ?? ''}',
+      purpose: '${m['purpose'] ?? ''}',
+      private: m['private'] == true,
+      archived: m['archived'] == true,
+      member: m['member'] == true,
+      members: (m['members'] as num?)?.toInt() ?? 0,
+      unread: (m['unread'] as num?)?.toInt() ?? 0,
+      mentions: (m['mentions'] as num?)?.toInt() ?? 0,
+      last: last > 0 ? DateTime.fromMillisecondsSinceEpoch(last) : null,
+    );
+  }
+}
+
+/// Someone in a workspace.
+@immutable
+class WorkspaceMember {
+  const WorkspaceMember({required this.id, required this.name, this.handle = '', this.avatar, this.title = '', this.statusText = '', this.statusEmoji = '', this.tz = '', this.presence = '', this.bot = false, this.admin = false, this.owner = false, this.email = '', this.phone = ''});
+
+  final String id;
+  final String name;
+  final String handle;
+
+  /// Their picture, a file on this device; null where none was brought down.
+  final String? avatar;
+
+  /// What they do ("Designer"), what they say they are up to and its emoji, and their time zone ("Europe/London").
+  final String title;
+  final String statusText;
+  final String statusEmoji;
+  final String tz;
+
+  /// "active", "away", or "" where not known.
+  final String presence;
+  final bool bot;
+  final bool admin;
+  final bool owner;
+  final String email;
+  final String phone;
+
+  bool get active => presence == 'active';
+
+  WorkspaceMember withPresence(String p) => WorkspaceMember(id: id, name: name, handle: handle, avatar: avatar, title: title, statusText: statusText, statusEmoji: statusEmoji, tz: tz, presence: p, bot: bot, admin: admin, owner: owner, email: email, phone: phone);
+
+  factory WorkspaceMember.of(Map m) => WorkspaceMember(
+        id: '${m['id'] ?? ''}',
+        name: '${m['name'] ?? ''}'.trim().isEmpty ? '${m['handle'] ?? ''}' : '${m['name']}'.trim(),
+        handle: '${m['handle'] ?? ''}',
+        avatar: m['avatar'] is String && (m['avatar'] as String).isNotEmpty ? m['avatar'] as String : null,
+        title: '${m['title'] ?? ''}',
+        statusText: '${m['status_text'] ?? ''}',
+        statusEmoji: '${m['status_emoji'] ?? ''}',
+        tz: '${m['tz'] ?? ''}',
+        presence: '${m['presence'] ?? ''}',
+        bot: m['bot'] == true,
+        admin: m['admin'] == true,
+        owner: m['owner'] == true,
+        email: '${m['email'] ?? ''}',
+        phone: '${m['phone'] ?? ''}',
+      );
+}
+
+/// A message found by [InboxWorkspaces.search], with the chat it is in.
+typedef WorkspaceFound = ({String chatId, InboxMessage message});
+
+/// A workspace's own emoji: its name, and where its picture is.
+typedef WorkspaceEmoji = ({String name, String url, String alias});
+
+/// What a network with workspaces offers beyond its chats. Each call that asks the service may fail with an error in
+/// words ([StateError]'s message), shown as it is.
+abstract interface class InboxWorkspaces implements Listenable {
+  /// The workspaces signed in, in the order they were.
+  List<InboxWorkspace> get workspaces;
+
+  /// The workspace [chatId] is of; null for a chat of none.
+  InboxWorkspace? workspaceOf(String chatId);
+
+  /// What kind of chat [chatId] is, where the network said.
+  WorkspaceChatKind? kindOf(String chatId);
+
+  /// The channel [chatId] is, as last listed or said; null for a chat that is not a channel.
+  WorkspaceChannel? channelOf(String chatId);
+
+  /// The workspace's channels: those this account is in, and with [all] every one it can find, archived ones too.
+  Future<List<WorkspaceChannel>> channels(String workspace, {bool all = false});
+
+  /// Who is in channel [chatId], a page at a time from [cursor]; `next` is empty after the last page.
+  Future<({List<WorkspaceMember> members, String next})> channelMembers(String chatId, {String cursor = ''});
+
+  /// The workspace's people whose name or username has [query] in it (everyone for none).
+  Future<List<WorkspaceMember>> members(String workspace, {String query = ''});
+
+  /// Someone's whole profile.
+  Future<WorkspaceMember?> profile(String workspace, String who);
+
+  /// Whether each of [who] is active now, by id.
+  Future<Map<String, String>> presence(String workspace, List<String> who);
+
+  /// The presence last said of [who] ("active", "away"), or "".
+  String memberPresence(String who);
+
+  /// The direct message with [who] in the workspace: the one there is, else one opened (nothing is sent).
+  Future<String?> directWith(String workspace, String who);
+
+  /// Joins channel [chatId]; leaves it.
+  Future<void> join(String chatId);
+  Future<void> leave(String chatId);
+
+  /// Makes a channel, and gives its chat id.
+  Future<String> createChannel(String workspace, String name, {bool private = false});
+
+  /// Changes a channel's topic, or what it is for.
+  Future<void> setTopic(String chatId, String topic);
+  Future<void> setPurpose(String chatId, String purpose);
+
+  /// The messages pinned in [chatId], newest first; pins one or takes it off.
+  Future<List<InboxMessage>> pins(String chatId);
+  Future<void> pinMessage(String chatId, String messageId, {bool remove = false});
+
+  /// Messages in the workspace that have [query] in them, newest first.
+  Future<List<WorkspaceFound>> search(String workspace, String query);
+
+  /// The workspace's own emoji.
+  Future<List<WorkspaceEmoji>> emoji(String workspace);
+
+  /// Says this account is typing in [chatId]; who else is now, by name.
+  Future<void> typing(String chatId);
+  List<String> typingIn(String chatId);
+
+  /// Signs in another workspace with [pasted] (as the network's sign-in takes it), or out of one.
+  Future<bool> addWorkspace(String pasted);
+  Future<void> removeWorkspace(String workspace);
+}
+
+/// The workspaces [n] offers, where it offers any: null for a network without them.
+InboxWorkspaces? workspacesOf(InboxNetwork n) => n is InboxWorkspaces && (n as InboxWorkspaces).supportsWorkspaces ? n as InboxWorkspaces : null;
+
+/// Whether a network that implements [InboxWorkspaces] has them on: a helper whose service keeps workspaces.
+extension on InboxWorkspaces {
+  bool get supportsWorkspaces => this is WorkspaceSwitch ? (this as WorkspaceSwitch).hasWorkspaces : true;
+}
+
+/// For a network that implements [InboxWorkspaces] only for some of its services (an account helper): whether this
+/// one does.
+abstract interface class WorkspaceSwitch {
+  bool get hasWorkspaces;
+}
+
+/// Every workspace of every network that is on and signed in, in the networks' order.
+List<(InboxNetwork, InboxWorkspace)> allWorkspaces() => [
+      for (final n in Inbox.instance.networks)
+        if (n.enabled && n.state == InboxState.ready)
+          if (workspacesOf(n) case final w?)
+            for (final ws in w.workspaces) (n, ws),
+    ];
+
+/// How many of a workspace's chats wait unread, and how many of those name this account.
+({int unread, int mentions}) workspaceCounts(InboxNetwork n, InboxWorkspace ws) {
+  final w = workspacesOf(n);
+  if (w == null) return (unread: 0, mentions: 0);
+  var unread = 0, mentions = 0;
+  for (final c in n.shownChats) {
+    if (c.unread <= 0 || w.workspaceOf(c.id)?.id != ws.id) continue;
+    unread++;
+    final kind = w.kindOf(c.id);
+    // A direct message is said to this account: each counts as a mention, as in Slack's own sidebar.
+    mentions += kind == WorkspaceChatKind.dm || kind == WorkspaceChatKind.group ? c.unread : (w.channelOf(c.id)?.mentions ?? 0);
+  }
+  return (unread: unread, mentions: mentions);
+}

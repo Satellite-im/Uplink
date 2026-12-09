@@ -92,8 +92,8 @@ func clientOptions(cookies map[string]string) []slack.Option {
 	return append(opts, slack.OptionRetry(3))
 }
 
-// session is what session.json holds: the workspace, who is signed in to it, and the browser session. Nothing else is
-// kept between runs.
+// session is one workspace signed in to: the workspace, who is signed in to it, and the browser session. sessions.json
+// holds a list of them; nothing else is kept between runs.
 type session struct {
 	Team       string            `json:"team"`
 	TeamName   string            `json:"team_name"`
@@ -105,20 +105,26 @@ type session struct {
 	Cookies    map[string]string `json:"cookies"`
 }
 
-// sessionPath is where the session is kept: session.json in the helper's folder.
-func sessionPath() string { return filepath.Join(dir, "session.json") }
+// usable is whether [s] holds what signing in needs.
+func (s session) usable() bool {
+	return s.Team != "" && s.Me != "" && strings.HasPrefix(s.Token, "xoxc-") && s.Cookies[cookieD] != ""
+}
 
-// saveSession writes the session for the person alone to read (0600), whole or not at all.
-func saveSession(path string, s session) error {
-	data, err := json.Marshal(s)
-	if err != nil {
-		return err
-	}
+// sessionsPath is where the sessions are kept: sessions.json in the helper's folder, every workspace signed in to, in
+// the order they were.
+func sessionsPath() string { return filepath.Join(dir, "sessions.json") }
+
+// oldSessionPath is where a helper of one workspace kept its session (session.json). It is read once, into
+// sessions.json, and removed.
+func oldSessionPath() string { return filepath.Join(dir, "session.json") }
+
+// writePrivate writes [data] to [path] for the person alone to read (0600), whole or not at all.
+func writePrivate(path string, data []byte) error {
 	tmp := path + ".new"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	// WriteFile keeps the mode of a file already there; this one is the session.
+	// WriteFile keeps the mode of a file already there; this one holds sessions.
 	if err := os.Chmod(tmp, 0o600); err != nil {
 		_ = os.Remove(tmp)
 		return err
@@ -126,17 +132,81 @@ func saveSession(path string, s session) error {
 	return os.Rename(tmp, path)
 }
 
-// loadSession reads a saved session; nil where there is none, or one without what signing in needs.
+// saveSession writes one session as session.json held it, for the person alone to read, whole or not at all.
+func saveSession(path string, s session) error {
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return writePrivate(path, data)
+}
+
+// saveSessions writes the list of sessions, in order, for the person alone to read, whole or not at all.
+func saveSessions(path string, list []session) error {
+	if list == nil {
+		list = []session{}
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		return err
+	}
+	return writePrivate(path, data)
+}
+
+// loadSession reads a session kept alone (the old session.json); nil where there is none, or one without what
+// signing in needs.
 func loadSession(path string) *session {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
 	var s session
-	if json.Unmarshal(data, &s) != nil || s.Team == "" || s.Me == "" || !strings.HasPrefix(s.Token, "xoxc-") || s.Cookies[cookieD] == "" {
+	if json.Unmarshal(data, &s) != nil || !s.usable() {
 		return nil
 	}
 	return &s
+}
+
+// loadSessions reads the list of sessions, leaving out any without what signing in needs and any second one of a
+// workspace.
+func loadSessions(path string) []session {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var list []session
+	if json.Unmarshal(data, &list) != nil {
+		return nil
+	}
+	var out []session
+	had := map[string]bool{}
+	for _, s := range list {
+		if !s.usable() || had[s.Team] {
+			continue
+		}
+		had[s.Team] = true
+		out = append(out, s)
+	}
+	return out
+}
+
+// keptSessions is what the helper starts with: sessions.json, or where there is none yet, the session.json of a
+// helper of one workspace, moved into sessions.json.
+func keptSessions() []session {
+	if _, err := os.Stat(sessionsPath()); err == nil {
+		return loadSessions(sessionsPath())
+	}
+	old := loadSession(oldSessionPath())
+	if old == nil {
+		return nil
+	}
+	list := []session{*old}
+	if err := saveSessions(sessionsPath(), list); err != nil {
+		log.Err(err).Msg("move session.json into sessions.json")
+		return list
+	}
+	_ = os.Remove(oldSessionPath())
+	return list
 }
 
 // --- what Slack said, in words --------------------------------------------------------------------------------------
@@ -219,8 +289,18 @@ func plain(err error) error {
 		return errors.New("that Slack channel is archived.")
 	case code == "message_not_found", code == "thread_not_found":
 		return errors.New("Slack has no such message (it may have been deleted).")
-	case code == "cant_delete_message", code == "cant_update_message":
+	case code == "cant_delete_message":
 		return errors.New("Slack does not let this account delete that message.")
+	case code == "cant_update_message":
+		return errors.New("Slack does not let this account change that message.")
+	case code == "name_taken":
+		return errors.New("Slack already has a channel of that name.")
+	case code == "already_in_channel":
+		return errors.New("this account is already in that channel.")
+	case code == "cant_leave_general", code == "method_not_supported_for_channel_type":
+		return errors.New("Slack does not let this account leave that chat.")
+	case code == "user_not_found", code == "bot_not_found":
+		return errors.New("Slack has no such person in this workspace.")
 	case code == "edit_window_closed":
 		return errors.New("Slack's time for changing that message has passed.")
 	case code == "msg_too_long":

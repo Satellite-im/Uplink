@@ -768,6 +768,10 @@ abstract class InboxNetwork extends ChangeNotifier {
   /// Sends [text] into the thread of [chatId] that hangs from the message [rootId], begun where it has none yet.
   Future<void> replyInThread(String chatId, String rootId, String text) => reply(chatId, rootId, text);
 
+  /// Whether this account's own message [m] can be changed from here, and changes it (Slack's: lib/inbox/workspaces.dart).
+  bool canEdit(String chatId, InboxMessage m) => false;
+  Future<void> editMessage(String chatId, String messageId, String text) => Future.error(UnsupportedError('$name messages can\'t be changed from here'));
+
   /// Someone's presence on this network, by the network's id for them or for a chat with them alone; null where it
   /// keeps none, or knows none of them.
   InboxPresence? presenceOf(String id) => null;

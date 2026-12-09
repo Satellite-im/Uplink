@@ -39,6 +39,33 @@ Every request has `id` (a number the app picks) and `op`. No other field of a re
 | `people` | optional `query` (part of a name or handle) | `[{"id", "name", "handle", "avatar"}]`: the service's people it finds, to start a chat with (GMFB-61). Only where the service lists them cheaply: Slack's workspace members. An error elsewhere, and the app then offers only people there is a chat with |
 | `open` | `who` (a person's id) | `{"id": "<chat id>"}`: the chat between the account and them, made where there is none; nothing is sent. Only where `people` is |
 
+### Optional ops: Slack only for now
+
+A helper that holds more than one workspace (Slack's: sidecar/slack/PROTOCOL.md, Workspaces) also takes `team` on
+`unlink` (that workspace alone), `chats`, `who`, `people` and `open` (the first workspace where none is named), and
+says `team`, `team_name`, `team_domain` in `sign_in`'s answer and `linked`, `workspaces` in `status`, and `team` in
+`unlinked`. The ops below are Slack's only for now; an op a helper does not know is answered with an error, so the app
+can ask any helper and fall back. Shapes in sidecar/slack/PROTOCOL.md.
+
+| op | fields | result |
+| --- | --- | --- |
+| `workspaces` | | `[{"id", "name", "domain", "url", "icon", "me", "my_name", "handle", "connected"}]` |
+| `channels` | `team`, optional `all` | `[{"id", "name", "topic", "purpose", "private", "archived", "member", "members", "created", "unread", "mentions", "last"}]` |
+| `channel_members` | `to`, optional `cursor` | `{"members": [{"id", "name", "handle", "avatar"}], "next"}` |
+| `join` | `to` | the `chat`, also a `chat` event |
+| `leave` | `to` | `null`, and a `left` event |
+| `create_channel` | `team`, `name`, `private` | the `chat` |
+| `topic` / `purpose` | `to`, `text` | `null` |
+| `edit` | `to`, `target`, `text` | `null`; the change comes back as `edited` |
+| `thread` | `to`, `target` | `{"messages": [<message>]}`, oldest first |
+| `pins` | `to` | `{"messages": [<message>]}`, newest first |
+| `pin` | `to`, `target`, `remove` | `null` |
+| `search` | `team`, `query` | `{"messages": [<message>]}`, newest first, each with its `chat` |
+| `profile` | `who`, optional `team` | `{"id", "name", "handle", "avatar", "title", "status_text", "status_emoji", "tz", "presence", "bot", "admin", "owner", "deleted", "email", "phone"}` |
+| `emoji` | `team` | `[{"name", "url", "alias"}]` |
+| `typing` | `to` | `null` |
+| `presence` | `who` (a list of ids), optional `team` | `{"<id>": "active" or "away"}` |
+
 ## Events (stdout), one JSON object a line, each with `ev`
 
 | ev | fields |
@@ -54,6 +81,18 @@ Every request has `id` (a number the app picks) and `op`. No other field of a re
 | `reaction` | `chat`, `from`, `target`, `emoji`, `remove` |
 | `receipt` | `chat`, `from`, `id` (read up to this message; empty where the service gives only a time), optional `ts` (that time, ms), `kind` (`read` or `delivered`). From the person's own id: they read the chat in the service's own app |
 | `name` | `id`, `name`, `handle`, `avatar`: someone met in a message |
+
+### Optional events and fields: Slack only for now
+
+| ev | fields |
+| --- | --- |
+| `typing` | `chat`, `from` |
+| `presence` | `id`, `presence` (`active` or `away`) |
+| `left` | `chat`: the account is no longer in it |
+
+Slack's `chat` also carries `team`, `kind` (`channel`, `private`, `dm`, `group`), `name`, `topic`, `purpose`,
+`archived`, `member`, `mentions`; its `message` also `thread`, `replies`, `reply_users`, `last_reply`, `edited`,
+`pinned`, `mentions` (sidecar/slack/PROTOCOL.md). A helper that has none of these leaves them out.
 
 A helper says only what it knows: a field it has nothing for is left out or empty, never guessed. What a helper does
 not do yet is an error from that op, in words, and is listed in its own README.

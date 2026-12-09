@@ -189,7 +189,9 @@ type memberOut struct {
 }
 
 // chatOut is the protocol's `chat`: what `chats` answers with and a `chat` event carries. Avatar is a file's path,
-// Last the newest message's time in milliseconds, Snippet that message's words.
+// Last the newest message's time in milliseconds, Snippet that message's words. After them, Slack's own: the
+// workspace, the kind of chat, a channel's bare name, topic and purpose, whether it is archived, whether the person
+// is in it, and how many mentions of them are unread.
 type chatOut struct {
 	ID          string      `json:"id"`
 	Title       string      `json:"title"`
@@ -200,6 +202,40 @@ type chatOut struct {
 	Last        int64       `json:"last"`
 	Snippet     string      `json:"snippet,omitempty"`
 	SnippetMine *bool       `json:"snippet_mine,omitempty"`
+	Team        string      `json:"team"`
+	Kind        string      `json:"kind"`
+	Name        string      `json:"name"`
+	Topic       string      `json:"topic"`
+	Purpose     string      `json:"purpose"`
+	Archived    bool        `json:"archived"`
+	Member      bool        `json:"member"`
+	Mentions    int         `json:"mentions"`
+}
+
+// chatKind is what kind of chat a conversation is: "channel", "private" (a private channel), "dm" (between two) or
+// "group" (a group DM).
+func chatKind(ch slack.Channel) string {
+	switch {
+	case ch.IsIM:
+		return "dm"
+	case ch.IsMpIM:
+		return "group"
+	case ch.IsPrivate || ch.IsGroup:
+		return "private"
+	}
+	return "channel"
+}
+
+// unreadOf is the unread count the app shows for a chat (README.md, Not yet): in a direct message or group DM the
+// mentions, every message there being one; in a channel 1 where anything is unread, or the mentions where more.
+func unreadOf(ch slack.Channel, c counts) int {
+	switch {
+	case (ch.IsIM || ch.IsMpIM) && c.Mentions > 0:
+		return c.Mentions
+	case c.Unreads:
+		return max(1, c.Mentions)
+	}
+	return 0
 }
 
 // counts is what Slack's sidebar knows of a chat: its newest message, and whether anything is unread.
@@ -244,7 +280,18 @@ func (v view) name(id string) string {
 // chatOf puts a conversation into the protocol's `chat`. [latest] is its newest message where known; [avatar] makes
 // the other person's picture of a chat between two into a file (or "").
 func chatOf(v view, ch slack.Channel, c counts, latest *slack.Msg, avatar func(person) string) chatOut {
-	out := chatOut{ID: chatID(v.team, ch.ID), Group: isGroup(ch), Members: []memberOut{}}
+	out := chatOut{
+		ID:       chatID(v.team, ch.ID),
+		Group:    isGroup(ch),
+		Members:  []memberOut{},
+		Team:     v.team,
+		Kind:     chatKind(ch),
+		Topic:    ch.Topic.Value,
+		Purpose:  ch.Purpose.Value,
+		Archived: ch.IsArchived,
+		Member:   ch.IsMember || ch.IsIM || ch.IsMpIM,
+		Mentions: c.Mentions,
+	}
 	switch {
 	case ch.IsIM:
 		who := person{ID: ch.User}
@@ -283,15 +330,10 @@ func chatOf(v view, ch slack.Channel, c counts, latest *slack.Msg, avatar func(p
 		out.Title = cmp.Or(strings.Join(names, ", "), ch.Name)
 	default:
 		// A channel's members can be thousands: they are not listed.
-		out.Title = "#" + strings.TrimPrefix(cmp.Or(ch.Name, ch.NameNormalized, ch.ID), "#")
+		out.Name = strings.TrimPrefix(cmp.Or(ch.Name, ch.NameNormalized), "#")
+		out.Title = "#" + cmp.Or(out.Name, ch.ID)
 	}
-	switch {
-	case !out.Group && c.Mentions > 0, ch.IsMpIM && c.Mentions > 0:
-		// In a direct message every message counts as a mention: that count is the unread one.
-		out.Unread = c.Mentions
-	case c.Unreads:
-		out.Unread = max(1, c.Mentions)
-	}
+	out.Unread = unreadOf(ch, c)
 	out.Last = tsMillis(c.Latest)
 	if latest != nil {
 		mine := senderOf(*latest) == v.me && v.me != ""
@@ -335,7 +377,9 @@ type reactionOut struct {
 }
 
 // messageOut is the protocol's `message`: an entry of `history` and what a `message` event carries. ID is Slack's
-// ts, TS the same moment in milliseconds.
+// ts, TS the same moment in milliseconds. After the shared fields, Slack's own: the thread a reply is in; on a
+// thread's first message its replies' count, up to five of who wrote them and the newest one's time; whether the
+// words were changed; whether it is pinned (where Slack says); and who its words name.
 type messageOut struct {
 	Chat      string        `json:"chat"`
 	Group     bool          `json:"group"`
@@ -348,6 +392,13 @@ type messageOut struct {
 	Media     []mediaOut    `json:"media"`
 	Quote     *quoteOut     `json:"quote,omitempty"`
 	Reactions []reactionOut `json:"reactions,omitempty"`
+	Thread    string        `json:"thread,omitempty"`
+	Replies   int           `json:"replies,omitempty"`
+	RepliedBy []string      `json:"reply_users,omitempty"`
+	LastReply int64         `json:"last_reply,omitempty"`
+	Edited    bool          `json:"edited"`
+	Pinned    bool          `json:"pinned"`
+	Mentions  []string      `json:"mentions"`
 }
 
 // shown is whether a message is one to show: not Slack's notes of someone joining or a rename, nor the changes and
@@ -457,6 +508,10 @@ func messageOf(v view, channel string, group bool, m slack.Msg) messageOut {
 		TS:    tsMillis(m.Timestamp),
 		Text:  messageText(v, channel, m),
 		Media: mediaOf(m),
+		// Slack marks a message edited for its words alone; a reply's count or a link's preview does not.
+		Edited:   m.Edited != nil && m.Edited.Timestamp != "",
+		Pinned:   len(m.PinnedTo) > 0,
+		Mentions: []string{},
 	}
 	if root, ok := inThread(m); ok {
 		q := &quoteOut{ID: root}
@@ -464,6 +519,21 @@ func messageOf(v view, channel string, group bool, m slack.Msg) messageOut {
 			q.Text = v.parent(channel, root)
 		}
 		out.Quote = q
+		out.Thread = root
+	} else if m.ReplyCount > 0 {
+		out.Replies = m.ReplyCount
+		out.RepliedBy = m.ReplyUsers
+		if len(out.RepliedBy) > 5 {
+			out.RepliedBy = out.RepliedBy[:5]
+		}
+		out.LastReply = tsMillis(m.LatestReply)
+	}
+	had := map[string]bool{}
+	for _, id := range mentions(m.Text) {
+		if !had[id] {
+			had[id] = true
+			out.Mentions = append(out.Mentions, id)
+		}
 	}
 	for _, r := range m.Reactions {
 		e := reactionEmoji(r.Name)

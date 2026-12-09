@@ -20,6 +20,7 @@ import '../backgrounds.dart';
 import '../inbox/bluesky.dart';
 import '../inbox/alerts.dart';
 import '../inbox/inbox.dart';
+import '../inbox/workspaces.dart' show workspacesOf;
 import '../inbox/mastodon.dart';
 import '../desktop/ui/qr.dart';
 import '../inbox/signal.dart';
@@ -69,6 +70,7 @@ import 'inbox_thread.dart';
 import 'thread_aside.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'workspace/workspace_pages.dart' show workspaceMessageChoices, workspaceChatActions, WorkspaceChatBar, workspaceCanWrite;
 import '../kit/semantic_colors.dart';
 import 'dialup/bevel.dart' show DialupColors, isDialup;
 import 'message_line.dart';
@@ -252,6 +254,11 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
   }
 
 
+  /// [body] under the workspace channel's topic, where this is one; [body] alone elsewhere.
+  Widget _withTopic(Widget body) => workspacesOf(_n)?.workspaceOf(widget.chatId) == null
+      ? body
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [WorkspaceChatBar(network: _n, chatId: widget.chatId), Expanded(child: body)]);
+
   void _showOriginal(InboxMessage m) => showInboxOriginal(context, _n, m);
 
   /// A message pressed and held: react, reply, copy, see what it said before, translate, or delete it, for this
@@ -267,6 +274,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
         // a reply already in one (shown here because its thread's first message is not held) into the thread it is in.
         onThread: _n.threadsIn(widget.chatId) ? () => _openThread(_rootOf(m), write: true) : null,
         onReply: () => _startReply(m),
+        onEdit: () => _composer.currentState?.edit(m),
         onDelete: (forEveryone) => setState(() => _poofing[m.id] = forEveryone),
       );
 
@@ -282,6 +290,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
       onReact: _n.canReact && sent ? (emoji) => _react(m, emoji) : null,
       onReply: _n.canReply && sent && (!threads || !_n.replyIsThread) ? () => _startReply(m) : null,
       onThread: threads && sent ? () => _openThread(_rootOf(m), write: true) : null,
+      onEdit: sent && m.mine && _n.canEdit(widget.chatId, m) ? () => _composer.currentState?.edit(m) : null,
       child: child,
     );
   }
@@ -414,6 +423,8 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
         final page = WindowTitle(name: chat?.title ?? _n.name, child: GhostPage(
           title: chat?.title ?? _n.name,
           rule: true,
+          // A workspace's chat (Slack's; lib/inbox/workspaces.dart): its members, its pins, and plugins' buttons.
+          actions: workspaceChatActions(context, _n, widget.chatId),
           // Laid out as a conversation of texts' header is (lib/ui/thread.dart): the face, the name, a line under it;
           // the network's logo on the face's corner is the one difference (Matt, 2026-11-15: "Use the same header
           // layout for telegram chats that we use for normal messages only difference should be the telegram icon").
@@ -455,10 +466,13 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                 ),
               // The same box as a conversation of texts (lib/ui/composer_box.dart; Matt, 2026-11-15: "Also use the same
               // composer for telegram"), and a thread's too ([InboxComposer]).
-              InboxComposer(key: _composer, network: _n, chatId: widget.chatId, title: chat?.title ?? _n.name),
+              // Join where this account is not in the channel, who is typing, plugins' lines.
+              WorkspaceChatBar(network: _n, chatId: widget.chatId, top: false),
+              if (workspaceCanWrite(_n, widget.chatId)) InboxComposer(key: _composer, network: _n, chatId: widget.chatId, title: chat?.title ?? _n.name),
             ]),
           ),
-          body: list.isEmpty && !_asked && _n.state == InboxState.ready
+          // A workspace channel's topic over its messages (lib/ui/workspace/workspace_pages.dart).
+          body: _withTopic(list.isEmpty && !_asked && _n.state == InboxState.ready
               // Its messages in bones until the network has answered once: "No messages yet" was said at once, of
               // every chat, before anything had been asked (lib/ui/skeleton.dart).
               ? SkeletonChat(label: 'Loading messages…', flat: group)
@@ -563,7 +577,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                   },
                 ),
                 ),
-                ),
+                )),
         ));
         // A thread open beside the chat where there is no shell to hold it in its aside (a test of this screen).
         final root = _threadRoot;
@@ -683,6 +697,7 @@ void showInboxMessageMenu(
   InboxMessage m, {
   VoidCallback? onThread,
   VoidCallback? onReply,
+  VoidCallback? onEdit,
   required ValueChanged<bool> onDelete,
 }) {
   HapticFeedback.mediumImpact();
@@ -702,6 +717,9 @@ void showInboxMessageMenu(
     if (network.canReply && sent && onReply != null && (onThread == null || !network.replyIsThread)) Choice('Reply', LucideMore.reply, onReply),
     if (onThread != null && sent) Choice('Reply in thread', Lucide.messageSquare, onThread),
     if (m.text.isNotEmpty) Choice('Copy', Lucide.copy, () => Clipboard.setData(ClipboardData(text: m.text))),
+    if (onEdit != null && sent && m.mine && network.canEdit(chatId, m)) Choice('Edit', Lucide.penLine, onEdit),
+    // A workspace's own lines (lib/ui/workspace/workspace_pages.dart): pin, and plugins' (Slots.workspaceMessage).
+    ...workspaceMessageChoices(context, network, chatId, m),
     if (m.edited) Choice('Show original', Lucide.clock, () => showInboxOriginal(context, network, m)),
     // The Translate plugin's lines, while it is on (lib/ui/translated_card.dart).
     ...translateChoices(context, inboxFacts(network, chatId, m)),
@@ -1559,11 +1577,14 @@ Future<void> turnOffNetwork(BuildContext context, InboxNetwork n) async {
   ]);
 }
 
+/// Opens [n]'s own sign-in page: for a network with workspaces signed in already (Slack's), adding another.
+void openInboxSignIn(BuildContext context, InboxNetwork n) {
+  final page = switch (n) { Telegram tg => TelegramSignInScreen(network: tg), Bluesky b => BlueskySignInScreen(network: b), Mastodon m => MastodonSignInScreen(network: m), Signal sg => SignalLinkScreen(network: sg), Teams tm => TeamsSignInScreen(network: tm), GoogleChat gc => GoogleChatSignInScreen(network: gc), WhatsApp wa => WhatsAppLinkScreen(network: wa), Matrix mx => MatrixSignInScreen(network: mx), AccountHelper h => HelperSignInScreen(network: h), _ => null };
+  if (page != null) push<void>(context, (_) => page);
+}
+
 List<Widget> _paneBody(BuildContext context, InboxNetwork n) {
-  void signIn() {
-    final page = switch (n) { Telegram tg => TelegramSignInScreen(network: tg), Bluesky b => BlueskySignInScreen(network: b), Mastodon m => MastodonSignInScreen(network: m), Signal sg => SignalLinkScreen(network: sg), Teams tm => TeamsSignInScreen(network: tm), GoogleChat gc => GoogleChatSignInScreen(network: gc), WhatsApp wa => WhatsAppLinkScreen(network: wa), Matrix mx => MatrixSignInScreen(network: mx), AccountHelper h => HelperSignInScreen(network: h), _ => null };
-    if (page != null) push<void>(context, (_) => page);
-  }
+  void signIn() => openInboxSignIn(context, n);
 
   // A plugin (every network but Telegram and Signal) is off until switched on here, and not signed in to until it is.
   // One not in this build shows why instead of a switch it can't honour.
@@ -1874,10 +1895,13 @@ class InboxQuote extends StatelessWidget {
 
 /// Over the message box while a reply is written: whom it answers and what, and a way to stop replying.
 class InboxReplyBar extends StatelessWidget {
-  const InboxReplyBar({super.key, required this.to, required this.text, required this.onClose});
+  const InboxReplyBar({super.key, required this.to, required this.text, required this.onClose, this.editing = false});
   final String to;
   final String text;
   final VoidCallback onClose;
+
+  /// The bar of a message being changed, not answered.
+  final bool editing;
 
   @override
   Widget build(BuildContext context) {
@@ -1885,15 +1909,15 @@ class InboxReplyBar extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: t.space(2)),
       child: Row(children: [
-        AppIcon(LucideMore.reply, size: 16, color: t.color('app-accent')),
+        AppIcon(editing ? Lucide.penLine : LucideMore.reply, size: 16, color: t.color('app-accent')),
         SizedBox(width: t.space(2)),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('Replying to $to', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-accent'))),
+            Text(editing ? 'Editing your message'.t : 'Replying to $to', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-accent'))),
             if (text.isNotEmpty) Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
           ]),
         ),
-        IconTap(icon: Lucide.x, label: 'Stop replying', size: 18, onPressed: onClose),
+        IconTap(icon: Lucide.x, label: editing ? 'Stop editing' : 'Stop replying', size: 18, onPressed: onClose),
       ]),
     );
   }
@@ -1970,6 +1994,18 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
 
   /// Makes the next message an answer to [m], shown over the box (the chat's menu, or a slide on the message).
   void reply(InboxMessage m) => _startReply(m);
+
+  /// Puts this account's own message [m] in the box to change (where the network can: Slack's,
+  /// [InboxNetwork.canEdit]).
+  void edit(InboxMessage m) {
+    setState(() {
+      _editing = m;
+      _replying = null;
+    });
+    _text.text = m.text;
+    _text.selection = TextSelection.collapsed(offset: m.text.length);
+    _focus.requestFocus();
+  }
 
   /// A press on the field: focus, and the keyboard asked for even where the field has focus already.
   void _keys() {
@@ -2059,6 +2095,8 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
   }
   void _typed() {
     final typing = _text.text.isNotEmpty;
+    // Said on the network as it is written, where it says who is typing (a workspace's chat; lib/inbox/workspaces.dart).
+    if (typing && _editing == null) workspacesOf(_n)?.typing(widget.chatId);
     if (typing != _wasTyping && mounted) setState(() => _wasTyping = typing);
   }
 
@@ -2066,8 +2104,17 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
   /// messages as well as react to telegram and signal messages").
   InboxMessage? _replying;
 
+  /// The message of this account's being changed, while it is.
+  InboxMessage? _editing;
+
   void _startReply(InboxMessage m) {
-    setState(() => _replying = m);
+    setState(() {
+      _replying = m;
+      if (_editing != null) {
+        _editing = null;
+        _text.clear();
+      }
+    });
     _focus.requestFocus();
   }
 
@@ -2077,6 +2124,19 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
     _shortcodes.finishFaces();
     final text = _text.text;
     final replying = _replying;
+    final editing = _editing;
+    if (editing != null) {
+      // Saved on the network; unchanged words just stop the editing.
+      setState(() => _editing = null);
+      _text.clear();
+      if (text.trim().isEmpty || text == editing.text) return;
+      try {
+        await _n.editMessage(widget.chatId, editing.id, text);
+      } catch (e) {
+        if (mounted) toast(context, 'Couldn\'t save the change: ${'$e'.replaceFirst(RegExp(r'^(Bad state|StateError|Unsupported operation|Exception): '), '')}', tone: GlacierToastTone.danger);
+      }
+      return;
+    }
     if (_files.isNotEmpty) {
       if (_sendingFiles) return;
       final files = List<String>.of(_files);
@@ -2174,7 +2234,17 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
           },
         );
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (_replying != null)
+          if (_editing != null)
+            InboxReplyBar(
+              editing: true,
+              to: '',
+              text: _editing!.text,
+              onClose: () {
+                setState(() => _editing = null);
+                _text.clear();
+              },
+            )
+          else if (_replying != null)
             InboxReplyBar(
               to: _replying!.mine ? 'yourself' : (_replying!.sender.isNotEmpty ? _replying!.sender : (widget.title)),
               text: _replying!.text.isNotEmpty ? _replying!.text : (_replying!.media.isNotEmpty ? 'A picture or file' : ''),

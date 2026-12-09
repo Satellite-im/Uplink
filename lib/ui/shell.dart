@@ -80,6 +80,8 @@ import 'notes_screen.dart';
 import 'tldr_dashboard.dart' show TldrPane, TldrSwitch;
 import '../keys.dart';
 import '../inbox/inbox.dart';
+import '../inbox/workspaces.dart';
+import 'workspace/workspace_screen.dart';
 import '../l10n/words.dart';
 import '../store_build.dart';
 
@@ -169,6 +171,10 @@ class AppShell extends StatefulWidget {
   /// pane's reached the list and the list's reached the rail: neither could be found by a screen reader, or by a
   /// script driving the page (tool/web/e2e.mjs). On the other platforms the tree is left as it has been.
   static Widget _apart(Widget pages) => PlatformInfo.isWeb ? Semantics(container: true, child: pages) : pages;
+
+  /// What the pane shows now, by the name it was shown with ("inbox:slack:T1-C1"), or null: for a list that marks the
+  /// row open (a workspace's, lib/ui/workspace/workspace_screen.dart).
+  static final paneShown = ValueNotifier<String?>(null);
 
   /// The shell this page is in, to open things with; null on a page shown with none (a test of one screen).
   static AppShellState? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<_ShellScope>()?.shell;
@@ -468,6 +474,14 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   /// The seed of the circle open in the list's place, or null.
   String? get openCircleSeed => _circleSeed;
+
+  /// What the pane shows, by the name it was shown with; null with nothing there.
+  String? get paneShowing => _open == null ? null : _showing;
+
+  /// The workspace open in the list's place ("slack:T0123"; lib/inbox/workspaces.dart), or null, and its page.
+  String? get openWorkspaceKey => _workspaceKey;
+  String? _workspaceKey;
+  Route<void>? _workspace;
   String? _circleSeed;
 
   /// The circle whose members are in the aside at the window's end, by its seed; null with none there (Matt,
@@ -1088,6 +1102,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       _asideFor = null;
     });
     settingsSection.value = showing == 'settings' ? section : null;
+    AppShell.paneShown.value = showing;
     // Anything but a page of Settings puts Settings' list away: a conversation, a new chat and the contacts are
     // kept with the conversations.
     if (showing != 'settings' && settingsOpen) home();
@@ -1109,6 +1124,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         _asideFor = null;
       });
       settingsSection.value = null;
+      AppShell.paneShown.value = null;
       closed.value++;
     });
     if (had) closed.value++;
@@ -1271,6 +1287,70 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         });
       }
     }
+  }
+
+  /// Opens a network's workspace in the list's place, laid out as a circle is (lib/ui/workspace/workspace_screen.dart;
+  /// Matt, 2026-12-08), with its first channel beside it on a computer.
+  void openWorkspace(InboxNetwork network, InboxWorkspace ws) {
+    final side = _side.currentState;
+    if (side == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _side.currentState != null) openWorkspace(network, ws);
+      });
+      return;
+    }
+    if (_showing != null && !(_showing!.startsWith('inbox:${network.id}:') || _showing!.startsWith('workspace:'))) close();
+    final atOnce = _wide || _circle != null || _workspace != null;
+    side.popUntil((r) => r.isFirst);
+    final route = SwipeBackRoute<void>(
+      swipeable: _overList,
+      transitionDuration: atOnce ? Duration.zero : const Duration(milliseconds: 200),
+      reverseTransitionDuration: _wide ? Duration.zero : const Duration(milliseconds: 160),
+      pageBuilder: (context, _, _) => WorkspaceScreen(key: ValueKey('workspace-${ws.key}'), network: network, workspace: ws.id, onBack: _wide ? null : () => _side.currentState?.maybePop()),
+      transitionsBuilder: _slide,
+    );
+    setState(() {
+      _workspace = route;
+      _workspaceKey = ws.key;
+    });
+    side.push(route);
+    route.popped.then((_) {
+      if (!mounted || _workspace != route) return;
+      setState(() {
+        _workspace = null;
+        _workspaceKey = null;
+      });
+    });
+    if (_wide) {
+      // Its first channel with something unread, else its first channel by name.
+      final w = workspacesOf(network);
+      final chats = [for (final c in network.shownChats) if (w?.workspaceOf(c.id)?.id == ws.id) c];
+      final channel = chats.where((c) => c.unread > 0).firstOrNull ??
+          (chats.where((c) => w?.kindOf(c.id) == WorkspaceChatKind.channel).toList()..sort((a, b) => a.title.compareTo(b.title))).firstOrNull;
+      if (channel != null && !(_showing ?? '').startsWith('inbox:${network.id}:')) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ctx = _side.currentContext;
+          if (mounted && _workspace == route && ctx != null) openWorkspaceChat(ctx, network, channel.id, title: channel.title);
+        });
+      }
+    }
+  }
+
+  /// Takes the workspace [key] out of the list's place, where it is open (signed out of).
+  void closeWorkspace(String key) {
+    if (_workspaceKey != key) return;
+    _side.currentState?.popUntil((r) => r.isFirst);
+    if ((_showing ?? '').startsWith('inbox:') || (_showing ?? '').startsWith('workspace:')) close();
+  }
+
+  /// A workspace pressed in the rail: opened in the list's place, or, already open, its page back in front.
+  void _railWorkspace(RailWorkspace w) {
+    if (_workspaceKey == w.workspace.key && _workspace != null) {
+      _side.currentState?.popUntil((r) => r == _workspace || r.isFirst);
+      return;
+    }
+    if (_loosePage) close();
+    openWorkspace(w.network, w.workspace);
   }
 
   /// A circle just joined, to be opened on its welcome space once its manifest names one, for a little while.
@@ -1544,7 +1624,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       ];
 
   /// The ring that is the page shown: none while a circle is open, whose face the rail marks instead.
-  String get _activeRing => _showing ?? (settingsOpen ? 'settings' : (_archivedOpen ? 'archive' : (circleOpen ? 'circle' : 'messages')));
+  String get _activeRing => _showing ?? (settingsOpen ? 'settings' : (_archivedOpen ? 'archive' : (circleOpen ? 'circle' : (_workspace != null ? 'workspace' : 'messages'))));
 
   /// The side's own tones (ink.css, "Uplink's own look"): `.app-side` on the list beside an open page, with
   /// `.app-rail` on the rail and its line. Only Uplink's look gives the classes a colour; under any other they change
@@ -1571,6 +1651,17 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               onCircle: _railCircle,
               onCircleMenu: (c) => showCircleMenu(context, c),
               onAddCircle: _addCircle,
+              // The networks' workspaces after the circles (lib/inbox/workspaces.dart; Matt, 2026-12-08).
+              workspaces: [
+                for (final (n, ws) in allWorkspaces())
+                  () {
+                    final counts = workspaceCounts(n, ws);
+                    return RailWorkspace(network: n, workspace: ws, unread: counts.unread, mentions: counts.mentions);
+                  }(),
+              ],
+              openWorkspace: _workspace != null ? _workspaceKey : null,
+              onWorkspace: _railWorkspace,
+              onWorkspaceMenu: (w) => showWorkspaceMenu(context, w.network, w.workspace),
               // Share feedback above Settings: on a phone, where it was beside the search (lib/ui/conversations.dart).
               // Share feedback is a row under the search now (lib/ui/conversations.dart, QuickRow; Matt, 2026-11-20).
               onFeedback: null,

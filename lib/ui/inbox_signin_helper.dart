@@ -115,7 +115,7 @@ class _HelperSignInScreenState extends State<HelperSignInScreen> {
       builder: (context, _) {
         final pad = EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), t.space(8) + MediaQuery.paddingOf(context).bottom);
         return GhostPage(
-          title: 'Sign in to ${_s.name}',
+          title: _s.workspaces && _n.state == InboxState.ready ? 'Add a ${_s.name} workspace' : 'Sign in to ${_s.name}',
           body: SettingsPaneScope(
             finder: SettingsFinder(),
             child: ListView(
@@ -228,7 +228,8 @@ class _HelperSignInScreenState extends State<HelperSignInScreen> {
 
     final pasting = _opened || _pasted.text.isNotEmpty;
     final busy = _n.signingIn;
-    final error = _n.state == InboxState.ready ? null : _n.error;
+    // Adding a workspace beside those signed in (lib/inbox/workspaces.dart), its failure is said while the rest stay in.
+    final error = _n.state == InboxState.ready && !(_s.workspaces && _n.error != null) ? null : _n.error;
     final codeOk = !_s.passcode || RegExp(r'^[0-9]{4}$').hasMatch(_passcode.text.trim());
     Widget passcodeField() => Padding(
           padding: EdgeInsets.only(bottom: t.space(3)),

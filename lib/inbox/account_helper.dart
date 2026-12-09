@@ -12,6 +12,7 @@ import '../sms.dart';
 import 'cookie_paste.dart';
 import 'inbox.dart';
 import 'signal.dart' show signalReactions;
+import 'workspaces.dart';
 
 /// What an account helper is to the app: lines out, lines in. A process in the app; a stand-in in a test.
 abstract class HelperLink {
@@ -39,7 +40,12 @@ class HelperService {
     this.passcode = false,
     this.people = false,
     this.threads = false,
+    this.workspaces = false,
   });
+
+  /// Its helper keeps several workspaces at once, and says each chat's (sidecar/slack/PROTOCOL.md, Workspaces): Slack's.
+  /// Each is a face on the navigation rail, opened as a circle is (lib/inbox/workspaces.dart).
+  final bool workspaces;
 
   /// The service keeps threads, and its helper says a reply in one as a message that quotes the thread's first message
   /// and nothing else as a quote (Slack's: sidecar/slack/README.md, Threads). So here a message's quote is the thread
@@ -162,9 +168,10 @@ const slackService = HelperService(
   needed: ['d', 'token'],
   optional: [],
   copyFrom: 'any request to your workspace\'s slack.com/api (one with a token in it)',
-  also: 'One workspace is signed in at a time, and its admins may sign the session out.',
+  also: 'Each workspace is signed in with its own token, and its admins may sign the session out.',
   people: true,
   threads: true,
+  workspaces: true,
 );
 
 /// A network reached by an account helper: Messenger, Instagram or LinkedIn. The helper (sidecar/messenger,
@@ -175,7 +182,7 @@ const slackService = HelperService(
 /// warning ([HelperService.warning]) is agreed to. The service lists the chats (`chat` events) and sends what is said
 /// from then on; older messages of a chat are asked for as it is opened and scrolled ([load]). What has come is kept
 /// here ([_file]), the newest [_mostKept] of a chat, so the list is there before the helper has connected.
-class AccountHelper extends InboxNetwork {
+class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSwitch {
   AccountHelper(this.service, {this.soon = false, this.link, this.folder});
 
   final HelperService service;
@@ -326,9 +333,15 @@ class AccountHelper extends InboxNetwork {
   Future<Map<String, String>?> heldSignIn() async {
     if (_state != InboxState.ready) return null;
     try {
-      final f = File('$_dir/session.json');
+      // A helper of several workspaces keeps a list of sign-ins, one each (Slack's sessions.json): the first is the one a
+      // synced entry carries, as a service has one entry; the rest are added on each device by hand.
+      final many = File('$_dir/sessions.json');
+      final f = await many.exists() ? many : File('$_dir/session.json');
       if (!await f.exists()) return null;
-      final m = (jsonDecode(await f.readAsString()) as Map).cast<String, Object?>();
+      final read = jsonDecode(await f.readAsString());
+      final first = read is List ? read.whereType<Map>().firstOrNull : read;
+      if (first is! Map) return null;
+      final m = first.cast<String, Object?>();
       // Only the cookies the service takes, as a pasted sign-in shares ([cookiesOf]): a helper may keep more of the site's.
       final named = service.optional.isEmpty ? null : {...service.needed, ...service.optional};
       final out = <String, String>{
@@ -386,10 +399,22 @@ class AccountHelper extends InboxNetwork {
     }
     _error = null;
     _busy = true;
-    _state = InboxState.signingIn;
+    // Another workspace added beside those signed in (lib/inbox/workspaces.dart): they stay signed in meanwhile, and
+    // after a failure.
+    final adding = service.workspaces && _state == InboxState.ready;
+    if (!adding) _state = InboxState.signingIn;
     notifyListeners();
     try {
       final s = (await _ask('sign_in', {'cookies': cookies, if (service.passcode) 'passcode': code}) as Map?) ?? const {};
+      if (adding) {
+        _busy = false;
+        if (s['team'] is String) _takeWorkspace({'id': s['team'], 'name': s['team_name'] ?? '', 'domain': s['team_domain'] ?? '', 'me': s['me'] ?? '', 'my_name': s['name'] ?? ''});
+        unawaited(_readWorkspaces());
+        unawaited(_listChats());
+        if (share) onShare?.call(service.id, cookies);
+        notifyListeners();
+        return true;
+      }
       _busy = false;
       if (_state != InboxState.ready) _signedIn(s);
       if (share) onShare?.call(service.id, cookies);
@@ -397,7 +422,7 @@ class AccountHelper extends InboxNetwork {
     } catch (e) {
       _busy = false;
       _error = _words(e);
-      _state = InboxState.signedOut;
+      if (!adding) _state = InboxState.signedOut;
       notifyListeners();
       return false;
     }
@@ -415,6 +440,12 @@ class AccountHelper extends InboxNetwork {
     _me = (s['me'] as String?)?.trim();
     _state = InboxState.ready;
     _error = null;
+    if (service.workspaces) {
+      for (final w in s['workspaces'] as List? ?? const []) {
+        if (w is Map) _takeWorkspace(w);
+      }
+      unawaited(_readWorkspaces());
+    }
     notifyListeners();
     unawaited(_listChats());
   }
@@ -450,6 +481,10 @@ class AccountHelper extends InboxNetwork {
     _avatars.clear();
     _exhausted.clear();
     _listed.clear();
+    _workspaces.clear();
+    _channelList.clear();
+    _presence.clear();
+    _typing.clear();
     _account = null;
     _me = null;
   }
@@ -469,6 +504,14 @@ class AccountHelper extends InboxNetwork {
       case 'linked':
         _signedIn(m);
       case 'unlinked':
+        // One workspace of several ended: that one goes, the others carry on (lib/inbox/workspaces.dart).
+        final team = '${m['team'] ?? ''}';
+        if (team.isNotEmpty && _workspaces.length > 1 && _workspaces.containsKey(team)) {
+          _dropWorkspace(team);
+          _error = (m['error'] as String?)?.trim();
+          notifyListeners();
+          break;
+        }
         // The service ended the session: what is kept stays to be read, and signing in again carries on.
         _account = null;
         _state = InboxState.signedOut;
@@ -540,6 +583,23 @@ class AccountHelper extends InboxNetwork {
         _messages['${m['chat']}']?.removeWhere((x) => x['id'] == '${m['target']}');
         _save();
         notifyListeners();
+      case 'typing':
+        _heardTyping('${m['chat'] ?? ''}', '${m['from'] ?? ''}');
+      case 'presence':
+        final who = '${m['id'] ?? ''}';
+        if (who.isNotEmpty) {
+          _presence[who] = '${m['presence'] ?? ''}';
+          notifyListeners();
+        }
+      case 'left':
+        final chat = '${m['chat'] ?? ''}';
+        final c = _chats[chat];
+        if (c != null) {
+          c['member'] = false;
+          _channelList.remove(_teamOf(chat));
+          _save();
+          notifyListeners();
+        }
     }
   }
 
@@ -580,6 +640,15 @@ class AccountHelper extends InboxNetwork {
       c['snippet_mine'] = m['snippet_mine'] == true;
       c['snippet_at'] = last;
     }
+    // What a workspace's chat says of itself (sidecar/slack/PROTOCOL.md, Workspaces): which workspace, what kind of chat,
+    // a channel's name, topic and what it is for, whether this account is in it, and how many times it is named.
+    for (final k in const ['team', 'kind', 'name', 'topic', 'purpose']) {
+      if (m[k] is String) c[k] = m[k];
+    }
+    for (final k in const ['archived', 'member']) {
+      if (m[k] is bool) c[k] = m[k];
+    }
+    if (m['mentions'] is num && chat != _watching) c['mentions'] = (m['mentions'] as num).toInt();
     final members = <Map<String, Object?>>[];
     for (final p in (m['members'] as List? ?? const [])) {
       if (p is! Map) continue;
@@ -923,9 +992,10 @@ class AccountHelper extends InboxNetwork {
   }
 
   @override
-  List<InboxMessage> messagesOf(String chatId) => [
-        for (final m in _messages[chatId] ?? const <Map<String, Object?>>[])
-          InboxMessage(
+  List<InboxMessage> messagesOf(String chatId) => [for (final m in _messages[chatId] ?? const <Map<String, Object?>>[]) _inboxOf(chatId, m)];
+
+  /// A message kept here as the screens have it.
+  InboxMessage _inboxOf(String chatId, Map<String, Object?> m) => InboxMessage(
             id: '${m['id']}',
             text: '${m['text'] ?? ''}',
             date: DateTime.fromMillisecondsSinceEpoch(m['ts'] as int),
@@ -941,8 +1011,366 @@ class AccountHelper extends InboxNetwork {
             edited: m['edited'] == true,
             // Where the service keeps threads, what a message quotes is the thread it is in (HelperService.threads).
             thread: service.threads ? _threadOf(m) : null,
-          ),
-      ];
+          );
+
+  /// A message as a helper's list gives it (`pins`, `search`, `thread`), as the screens have it, kept nowhere.
+  InboxMessage _foundOf(String chatId, Map m) {
+    final from = '${m['from'] ?? ''}';
+    final name = (m['name'] as String?)?.trim() ?? '';
+    if (name.isNotEmpty && from.isNotEmpty) _names.putIfAbsent(from, () => name);
+    return _inboxOf(chatId, {
+      'id': '${m['id'] ?? ''}',
+      'ts': (m['ts'] as num?)?.toInt() ?? 0,
+      'from': from,
+      'mine': m['mine'] == true || (from.isNotEmpty && from == _me),
+      'text': m['text'] ?? '',
+      'media': m['media'] ?? const [],
+      'state': 'received',
+      if (m['quote'] is Map) 'quote': m['quote'],
+      if (m['edited'] == true) 'edited': true,
+      if (m['reactions'] is List)
+        'reactions': {for (final r in m['reactions'] as List) if (r is Map && '${r['emoji'] ?? ''}'.isNotEmpty) '${r['from'] ?? ''}': '${r['emoji']}'},
+    });
+  }
+
+  // --- workspaces (lib/inbox/workspaces.dart) ----------------------------------------------------------------------
+
+  /// The workspaces signed in, by id, in the order they were.
+  final Map<String, InboxWorkspace> _workspaces = {};
+
+  /// Each workspace's channels as last listed, and when.
+  final Map<String, ({List<WorkspaceChannel> list, DateTime at, bool all})> _channelList = {};
+
+  /// What the service last said of who is active, by person.
+  final Map<String, String> _presence = {};
+
+  /// Who is typing where, and since when: by chat, then by person.
+  final Map<String, Map<String, DateTime>> _typing = {};
+  Timer? _typingSweep;
+
+  @override
+  bool get hasWorkspaces => service.workspaces;
+
+  @override
+  List<InboxWorkspace> get workspaces => service.workspaces && _state == InboxState.ready ? List.unmodifiable(_workspaces.values) : const [];
+
+  void _takeWorkspace(Map w) {
+    final id = '${w['id'] ?? ''}';
+    if (id.isEmpty) return;
+    final icon = w['icon'];
+    _workspaces[id] = InboxWorkspace(
+      network: this.id,
+      id: id,
+      name: '${w['name'] ?? ''}'.trim().isEmpty ? '${w['domain'] ?? service.name}' : '${w['name']}'.trim(),
+      domain: '${w['domain'] ?? ''}',
+      url: '${w['url'] ?? ''}',
+      icon: icon is String && icon.isNotEmpty ? icon : null,
+      me: '${w['me'] ?? ''}',
+      myName: '${w['my_name'] ?? ''}',
+      connected: w['connected'] != false,
+    );
+  }
+
+  static Map<String, Object?> _workspaceJson(InboxWorkspace w) =>
+      {'id': w.id, 'name': w.name, 'domain': w.domain, 'url': w.url, 'icon': w.icon, 'me': w.me, 'my_name': w.myName, 'connected': w.connected};
+
+  /// The workspaces as the helper has them now: those it no longer keeps go.
+  Future<void> _readWorkspaces() async {
+    try {
+      final list = await _ask('workspaces') as List? ?? const [];
+      final ids = <String>{};
+      for (final w in list) {
+        if (w is! Map) continue;
+        _takeWorkspace(w);
+        ids.add('${w['id'] ?? ''}');
+      }
+      _workspaces.removeWhere((k, _) => !ids.contains(k));
+      _save();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void _dropWorkspace(String team) {
+    _workspaces.remove(team);
+    _channelList.remove(team);
+    _chats.removeWhere((k, c) => _teamOf(k, c) == team);
+    _messages.removeWhere((k, _) => !_chats.containsKey(k));
+    _save();
+  }
+
+  /// The workspace a chat is of: as the helper said it, else the team its id begins with (`T…-C…`).
+  String? _teamOf(String chatId, [Map<String, Object?>? c]) {
+    final said = '${(c ?? _chats[chatId])?['team'] ?? ''}';
+    if (said.isNotEmpty) return said;
+    final dash = chatId.indexOf('-');
+    return dash > 0 ? chatId.substring(0, dash) : null;
+  }
+
+  @override
+  InboxWorkspace? workspaceOf(String chatId) {
+    if (!service.workspaces) return null;
+    final team = _teamOf(chatId);
+    return team == null ? null : _workspaces[team];
+  }
+
+  @override
+  WorkspaceChatKind? kindOf(String chatId) {
+    final c = _chats[chatId];
+    return switch (c?['kind']) {
+      'channel' => WorkspaceChatKind.channel,
+      'private' => WorkspaceChatKind.private,
+      'dm' => WorkspaceChatKind.dm,
+      'group' => WorkspaceChatKind.group,
+      // Said before the helper named kinds: a channel's title is "#name".
+      _ => c == null ? null : ('${c['title'] ?? ''}'.startsWith('#') ? WorkspaceChatKind.channel : (c['group'] == true ? WorkspaceChatKind.group : WorkspaceChatKind.dm)),
+    };
+  }
+
+  @override
+  WorkspaceChannel? channelOf(String chatId) {
+    final kind = kindOf(chatId);
+    if (kind != WorkspaceChatKind.channel && kind != WorkspaceChatKind.private) {
+      // One listed but not yet said as a chat (not joined).
+      for (final l in _channelList.values) {
+        for (final ch in l.list) {
+          if (ch.chatId == chatId) return ch;
+        }
+      }
+      return null;
+    }
+    final c = _chats[chatId]!;
+    WorkspaceChannel? listed;
+    for (final ch in _channelList[_teamOf(chatId)]?.list ?? const <WorkspaceChannel>[]) {
+      if (ch.chatId == chatId) listed = ch;
+    }
+    final title = '${c['title'] ?? ''}';
+    return WorkspaceChannel(
+      chatId: chatId,
+      name: '${c['name'] ?? ''}'.isNotEmpty ? '${c['name']}' : (title.startsWith('#') ? title.substring(1) : (listed?.name ?? title)),
+      topic: '${c['topic'] ?? listed?.topic ?? ''}',
+      purpose: '${c['purpose'] ?? listed?.purpose ?? ''}',
+      private: kind == WorkspaceChatKind.private,
+      archived: c['archived'] == true,
+      member: c['member'] != false,
+      members: listed?.members ?? 0,
+      unread: (c['unread'] as int?) ?? 0,
+      mentions: (c['mentions'] as int?) ?? 0,
+      last: listed?.last,
+    );
+  }
+
+  @override
+  Future<List<WorkspaceChannel>> channels(String workspace, {bool all = false}) async {
+    final had = _channelList[workspace];
+    if (had != null && (had.all || !all) && DateTime.now().difference(had.at) < const Duration(minutes: 2)) {
+      return all ? had.list : [for (final c in had.list) if (c.member) c];
+    }
+    final list = [
+      for (final c in (await _ask('channels', {'team': workspace, 'all': all}) as List? ?? const []))
+        if (c is Map) WorkspaceChannel.of(c),
+    ];
+    _channelList[workspace] = (list: list, at: DateTime.now(), all: all);
+    notifyListeners();
+    return all ? list : [for (final c in list) if (c.member) c];
+  }
+
+  @override
+  Future<({List<WorkspaceMember> members, String next})> channelMembers(String chatId, {String cursor = ''}) async {
+    final a = await _ask('channel_members', {'to': chatId, if (cursor.isNotEmpty) 'cursor': cursor}) as Map? ?? const {};
+    final list = [for (final p in a['members'] as List? ?? const []) if (p is Map) _member(p)];
+    return (members: list, next: '${a['next'] ?? ''}');
+  }
+
+  @override
+  Future<List<WorkspaceMember>> members(String workspace, {String query = ''}) async {
+    final list = await _ask('people', {'team': workspace, 'query': query}) as List? ?? const [];
+    return [for (final p in list) if (p is Map) _member(p)];
+  }
+
+  WorkspaceMember _member(Map p) {
+    final m = WorkspaceMember.of(p);
+    if (m.name.isNotEmpty) _names[m.id] = m.name;
+    if (m.avatar != null) _avatars[m.id] = m.avatar!;
+    if (m.presence.isNotEmpty) _presence[m.id] = m.presence;
+    final avatar = m.avatar ?? _avatars[m.id];
+    return avatar == m.avatar && m.presence.isNotEmpty ? m : WorkspaceMember.of({...p, 'avatar': avatar, 'presence': m.presence.isNotEmpty ? m.presence : (_presence[m.id] ?? '')});
+  }
+
+  @override
+  Future<WorkspaceMember?> profile(String workspace, String who) async {
+    final p = await _ask('profile', {'team': workspace, 'who': who});
+    return p is Map ? _member(p) : null;
+  }
+
+  @override
+  Future<Map<String, String>> presence(String workspace, List<String> who) async {
+    if (who.isEmpty) return const {};
+    final a = await _ask('presence', {'team': workspace, 'who': who.take(50).toList()}) as Map? ?? const {};
+    final out = {for (final e in a.entries) '${e.key}': '${e.value}'};
+    _presence.addAll(out);
+    notifyListeners();
+    return out;
+  }
+
+  @override
+  String memberPresence(String who) => _presence[who] ?? '';
+
+  @override
+  Future<String?> directWith(String workspace, String who) async {
+    final r = await _ask('open', {'who': who, 'team': workspace});
+    final chat = r is Map ? '${r['id'] ?? ''}' : '';
+    if (chat.isEmpty) return null;
+    if (r is Map) _takeChat({...r.cast<String, Object?>(), 'team': workspace, 'kind': r['kind'] ?? 'dm'});
+    final name = _names[who];
+    if (name != null) _names.putIfAbsent(chat, () => name);
+    notifyListeners();
+    return chat;
+  }
+
+  @override
+  Future<void> join(String chatId) async {
+    final c = await _ask('join', {'to': chatId});
+    if (c is Map) _takeChat({...c.cast<String, Object?>(), 'member': true});
+    _channelList.remove(_teamOf(chatId));
+    _save();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> leave(String chatId) async {
+    await _ask('leave', {'to': chatId});
+    final c = _chats[chatId];
+    if (c != null) c['member'] = false;
+    _channelList.remove(_teamOf(chatId));
+    _save();
+    notifyListeners();
+  }
+
+  @override
+  Future<String> createChannel(String workspace, String name, {bool private = false}) async {
+    final c = await _ask('create_channel', {'team': workspace, 'name': name, 'private': private});
+    if (c is! Map || '${c['id'] ?? ''}'.isEmpty) throw StateError('${service.name} did not say the channel was made');
+    _takeChat({...c.cast<String, Object?>(), 'member': true});
+    _channelList.remove(workspace);
+    _save();
+    notifyListeners();
+    return '${c['id']}';
+  }
+
+  @override
+  Future<void> setTopic(String chatId, String topic) async {
+    await _ask('topic', {'to': chatId, 'text': topic});
+    _chats[chatId]?['topic'] = topic;
+    _channelList.remove(_teamOf(chatId));
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setPurpose(String chatId, String purpose) async {
+    await _ask('purpose', {'to': chatId, 'text': purpose});
+    _chats[chatId]?['purpose'] = purpose;
+    _channelList.remove(_teamOf(chatId));
+    notifyListeners();
+  }
+
+  @override
+  Future<List<InboxMessage>> pins(String chatId) async {
+    final a = await _ask('pins', {'to': chatId}) as Map? ?? const {};
+    return [for (final m in a['messages'] as List? ?? const []) if (m is Map) _foundOf(chatId, m)];
+  }
+
+  @override
+  Future<void> pinMessage(String chatId, String messageId, {bool remove = false}) => _ask('pin', {'to': chatId, 'target': messageId, 'remove': remove});
+
+  @override
+  Future<List<WorkspaceFound>> search(String workspace, String query) async {
+    if (query.trim().isEmpty) return const [];
+    final a = await _ask('search', {'team': workspace, 'query': query.trim()}) as Map? ?? const {};
+    return [
+      for (final m in a['messages'] as List? ?? const [])
+        if (m is Map && '${m['chat'] ?? ''}'.isNotEmpty) (chatId: '${m['chat']}', message: _foundOf('${m['chat']}', m)),
+    ];
+  }
+
+  final Map<String, ({List<WorkspaceEmoji> list, DateTime at})> _emoji = {};
+
+  @override
+  Future<List<WorkspaceEmoji>> emoji(String workspace) async {
+    final had = _emoji[workspace];
+    if (had != null && DateTime.now().difference(had.at) < const Duration(minutes: 10)) return had.list;
+    final list = [
+      for (final e in await _ask('emoji', {'team': workspace}) as List? ?? const [])
+        if (e is Map) (name: '${e['name'] ?? ''}', url: '${e['url'] ?? ''}', alias: '${e['alias'] ?? ''}'),
+    ];
+    _emoji[workspace] = (list: list, at: DateTime.now());
+    return list;
+  }
+
+  DateTime? _typedAt;
+
+  @override
+  Future<void> typing(String chatId) async {
+    // Once in a few seconds at most, as Slack's own app says it.
+    final now = DateTime.now();
+    if (_typedAt != null && now.difference(_typedAt!) < const Duration(seconds: 3)) return;
+    _typedAt = now;
+    try {
+      await _ask('typing', {'to': chatId});
+    } catch (_) {}
+  }
+
+  /// Someone typing in [chat]: said for five seconds after the last time the service said so.
+  void _heardTyping(String chat, String who) {
+    if (chat.isEmpty || who.isEmpty || who == _me) return;
+    _typing.putIfAbsent(chat, () => {})[who] = DateTime.now();
+    _typingSweep ??= Timer.periodic(const Duration(seconds: 1), (_) => _sweepTyping());
+    notifyListeners();
+  }
+
+  void _sweepTyping() {
+    final now = DateTime.now();
+    var changed = false;
+    for (final who in _typing.values) {
+      final before = who.length;
+      who.removeWhere((_, at) => now.difference(at) > const Duration(seconds: 5));
+      changed |= who.length != before;
+    }
+    _typing.removeWhere((_, who) => who.isEmpty);
+    if (_typing.isEmpty) {
+      _typingSweep?.cancel();
+      _typingSweep = null;
+    }
+    if (changed) notifyListeners();
+  }
+
+  @override
+  List<String> typingIn(String chatId) => [for (final who in (_typing[chatId] ?? const <String, DateTime>{}).keys) (_names[who] ?? '').isNotEmpty ? _names[who]! : 'Someone'];
+
+  @override
+  bool canEdit(String chatId, InboxMessage m) => service.workspaces && m.mine && !m.id.startsWith('local-') && !m.id.startsWith('in-');
+
+  @override
+  Future<void> editMessage(String chatId, String messageId, String text) async {
+    await _ask('edit', {'to': chatId, 'target': messageId, 'text': text});
+    final msg = _find(chatId, messageId);
+    if (msg != null) {
+      msg['text'] = text;
+      msg['edited'] = true;
+      _save();
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<bool> addWorkspace(String pasted) => signIn(pasted);
+
+  @override
+  Future<void> removeWorkspace(String workspace) async {
+    if (_workspaces.length <= 1) return signOut();
+    await _ask('unlink', {'team': workspace});
+    _dropWorkspace(workspace);
+    notifyListeners();
+  }
 
   /// Whether [m] is a reply in a thread, where the service keeps threads ([HelperService.threads]): it leaves its chat's
   /// time and line as they were.
@@ -1193,6 +1621,9 @@ class AccountHelper extends InboxNetwork {
         if (v is String && v.trim().isNotEmpty) _names['$k'] = v;
       });
       (all['avatars'] as Map? ?? const {}).forEach((k, v) => _avatars['$k'] = '$v');
+      for (final w in all['workspaces'] as List? ?? const []) {
+        if (w is Map) _takeWorkspace(w);
+      }
     } catch (_) {}
   }
 
@@ -1200,6 +1631,7 @@ class AccountHelper extends InboxNetwork {
   /// again), so the file does not grow for ever (docs/performance-audit.md, finding 4).
   String _kept() => jsonEncode({
         'chats': _chats,
+        if (_workspaces.isNotEmpty) 'workspaces': [for (final w in _workspaces.values) _workspaceJson(w)],
         'messages': {for (final e in _messages.entries) e.key: e.value.length > _mostKept ? e.value.sublist(e.value.length - _mostKept) : e.value},
         'names': _names,
         'avatars': _avatars,

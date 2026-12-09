@@ -14,10 +14,13 @@ import '../art/lucide_more.dart';
 import '../circles/circles.dart';
 import '../kit/semantic_colors.dart';
 import '../kit/settings_kit.dart' show settingsHue;
+import '../inbox/inbox.dart' show InboxNetwork;
+import '../inbox/workspaces.dart';
 import 'circles/circle_face.dart';
 import 'dialup/dialup.dart';
 import 'nav_bar.dart';
 import 'profile_bubble.dart';
+import 'workspace/workspace_screen.dart' show WorkspaceFace, workspaceInk;
 
 /// The rail's column itself; what a press on any of it does is the shell's, handed in.
 class NavRail extends StatelessWidget {
@@ -34,7 +37,21 @@ class NavRail extends StatelessWidget {
     required this.onAddCircle,
     this.onFeedback,
     this.onProfile,
+    this.workspaces = const [],
+    this.openWorkspace,
+    this.onWorkspace,
+    this.onWorkspaceMenu,
   });
+
+  /// The networks' workspaces (Slack's; lib/inbox/workspaces.dart), each a face after the circles (Matt, 2026-12-08:
+  /// "make it so slack workspaces show on the navigation rail"), with how many of its chats are unread and how many
+  /// of those name this account.
+  final List<RailWorkspace> workspaces;
+
+  /// The key of the workspace open ("slack:T0123"), or null.
+  final String? openWorkspace;
+  final ValueChanged<RailWorkspace>? onWorkspace;
+  final ValueChanged<RailWorkspace>? onWorkspaceMenu;
 
   /// The circles, in the order the list has them.
   final List<Circle> circles;
@@ -97,6 +114,17 @@ class NavRail extends StatelessWidget {
                       // Each a little apart: the halo's room round each face is most of the gap already.
                       padding: EdgeInsets.only(bottom: t.space(1)),
                       child: _CircleRing(key: ValueKey('rail-circle-${c.seed}'), circle: c, open: c.seed == openCircle, onPress: () => onCircle(c), onMenu: () => onCircleMenu(c)),
+                    ),
+                  for (final w in workspaces)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: t.space(1)),
+                      child: _WorkspaceRing(
+                        key: ValueKey('rail-workspace-${w.workspace.key}'),
+                        rail: w,
+                        open: w.workspace.key == openWorkspace,
+                        onPress: () => onWorkspace?.call(w),
+                        onMenu: () => onWorkspaceMenu?.call(w),
+                      ),
                     ),
                   Center(
                     child: NavRing(key: const ValueKey('rail-add-circle'), item: _addCircle, shown: false, onPressed: onAddCircle),
@@ -240,6 +268,140 @@ class _CircleRing extends StatelessWidget {
                     child: ExcludeSemantics(
                       child: Container(
                         key: ValueKey(mentions > 0 ? 'rail-mentions-${circle.seed}' : 'rail-unread-${circle.seed}'),
+                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: mentions > 0 ? t.danger : t.color('app-ink'), borderRadius: BorderRadius.circular(11), border: Border.all(color: t.color('glacier-bg'), width: 2)),
+                        child: Text(
+                          () {
+                            final n = mentions > 0 ? mentions : unread;
+                            return n > 99 ? '99+' : '$n';
+                          }(),
+                          style: t.textAt(12, weight: 'bold', height: 1.15, color: mentions > 0 ? const Color(0xFFFFFFFF) : t.color('app-paper')),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// A workspace as the rail has it: the network it is on, the workspace, and its counts.
+@immutable
+class RailWorkspace {
+  const RailWorkspace({required this.network, required this.workspace, this.unread = 0, this.mentions = 0});
+  final InboxNetwork network;
+  final InboxWorkspace workspace;
+  final int unread;
+  final int mentions;
+}
+
+/// A workspace in the rail: its face (a rounded square, as Slack draws one, where a circle's is round), with the
+/// network's mark at its corner, a halo round it while it is open as a circle's has, and its count: red for those that
+/// name this account, else how many chats are unread.
+class _WorkspaceRing extends StatelessWidget {
+  const _WorkspaceRing({super.key, required this.rail, required this.open, required this.onPress, required this.onMenu});
+  final RailWorkspace rail;
+  final bool open;
+  final VoidCallback onPress;
+  final VoidCallback onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final ring = t.len('app-rail-ring');
+    final ws = rail.workspace;
+    final unread = rail.unread, mentions = rail.mentions;
+    final fast = t.duration('glacier-duration-fast');
+    final ease = t.curve('glacier-ease-out');
+    const gap = _CircleRing.gap, halo = _CircleRing.halo;
+    final label = '${ws.name}, ${rail.network.name}${unread > 0 ? ', $unread unread' : ''}${open ? ', open' : ''}';
+    if (isBevelChrome(t)) {
+      final n = mentions > 0 ? mentions : (open ? 0 : unread);
+      final c = DialupColors.of(t);
+      final tab = RetroButton(
+        onPressed: onPress,
+        onLongPress: onMenu,
+        semanticLabel: label,
+        toggled: open,
+        face: open && !c.night ? c.lo : null,
+        faceHeight: ring,
+        minFaceWidth: ring,
+        padding: EdgeInsets.zero,
+        child: WorkspaceFace(workspace: ws, size: ring * 0.62),
+      );
+      return HoverTip(
+        message: ws.name,
+        beside: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onSecondaryTapUp: (_) => onMenu(),
+          child: SizedBox(
+            width: NavRail.width(t),
+            child: Center(
+              child: n <= 0
+                  ? tab
+                  : Stack(clipBehavior: Clip.none, children: [
+                      tab,
+                      PositionedDirectional(end: -2, top: -2, child: IgnorePointer(child: ExcludeSemantics(child: DialupCount(key: ValueKey(mentions > 0 ? 'rail-workspace-mentions-${ws.key}' : 'rail-workspace-unread-${ws.key}'), count: n)))),
+                    ]),
+            ),
+          ),
+        ),
+      );
+    }
+    return HoverTip(
+      message: ws.name,
+      beside: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapUp: (_) => onMenu(),
+        onLongPress: onMenu,
+        child: GlacierPressable(
+          onPressed: onPress,
+          semanticLabel: label,
+          builder: (context, state) {
+            final lit = open || state.hovered;
+            final hue = workspaceInk(t);
+            final side = ring + (gap + halo) * 2;
+            return SizedBox(
+              width: NavRail.width(t),
+              height: side,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                AnimatedContainer(
+                  key: ValueKey('rail-workspace-halo-${ws.key}'),
+                  duration: fast,
+                  curve: ease,
+                  width: side,
+                  height: side,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(side * 0.3),
+                    border: Border.all(color: hue.withValues(alpha: open ? 1 : (state.hovered ? 0.35 : 0)), width: halo),
+                  ),
+                ),
+                GlacierFocusRing(
+                  visible: state.focused,
+                  offset: gap + halo + 2,
+                  color: t.color('app-ink'),
+                  child: AnimatedScale(
+                    scale: state.pressed ? 0.94 : (lit && !open ? 1.05 : 1),
+                    duration: fast,
+                    curve: ease,
+                    child: WorkspaceFace(workspace: ws, size: ring),
+                  ),
+                ),
+                if (mentions > 0 || (unread > 0 && !open))
+                  PositionedDirectional(
+                    end: t.space(3) - 6,
+                    bottom: 0,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        key: ValueKey(mentions > 0 ? 'rail-workspace-mentions-${ws.key}' : 'rail-workspace-unread-${ws.key}'),
                         constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         alignment: Alignment.center,

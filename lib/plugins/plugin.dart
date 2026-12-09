@@ -599,6 +599,61 @@ class CirclePlace {
   final bool canChange;
 }
 
+/// A network's workspace (a Slack workspace; lib/inbox/workspaces.dart), for its own menu and what is drawn under its
+/// channels ([Slots.workspaceMenu], [Slots.workspaceSidebar]; Matt, 2026-12-08: "update plugins to be able to support
+/// any of the new feature we need").
+@immutable
+class WorkspacePlace {
+  const WorkspacePlace({required this.network, required this.workspace, required this.name, this.url = '', this.me = ''});
+
+  /// The network's id ("slack") and the workspace's id on it.
+  final String network;
+  final String workspace;
+  final String name;
+
+  /// Its address on the web, and this account's id in it.
+  final String url;
+  final String me;
+}
+
+/// A channel or direct message of a workspace, for its header and what is drawn over its composer
+/// ([Slots.workspaceHeader], [Slots.workspaceAboveComposer]).
+@immutable
+class WorkspaceChatPlace {
+  const WorkspaceChatPlace({required this.network, required this.workspace, required this.chat, required this.name, this.kind = 'channel', this.topic = '', this.member = true, this.members = 0});
+  final String network;
+  final String workspace;
+
+  /// The network's chat id, and its name as shown ("#general", a person's name).
+  final String chat;
+  final String name;
+
+  /// "channel", "private", "dm" or "group".
+  final String kind;
+  final String topic;
+
+  /// Whether this account is in it, and how many are, where known (0 where not).
+  final bool member;
+  final int members;
+}
+
+/// A message of a workspace's chat, for its menu ([Slots.workspaceMessage]).
+@immutable
+class WorkspaceMessagePlace {
+  const WorkspaceMessagePlace({required this.network, required this.workspace, required this.chat, required this.message, this.text = '', this.from = '', this.mine = false, this.thread});
+  final String network;
+  final String workspace;
+  final String chat;
+
+  /// The message's id on the network, its words, who wrote it (their id), whether this account did, and the thread it
+  /// is in.
+  final String message;
+  final String text;
+  final String from;
+  final bool mine;
+  final String? thread;
+}
+
 /// Where a plugin may be on (Matt, 2026-11-19: "Some plugins should be serverside / cirlce side as well").
 enum PluginScope {
   /// On this device, by its own switch: what every plugin is.
@@ -663,7 +718,43 @@ abstract final class Slots {
   /// Lines in a circle's own menu (lib/ui/circles/circle_screen.dart).
   static const circleMenu = ActionSlot<CirclePlace>('circle.menu');
 
-  static const List<Slot<Object?>> all = [listHeader, aboveList, conversationMenu, conversationHeader, composer, messageMenu, underMessage, aboveComposer, settings, callControls, callBanner, spaceHeader, circleMenu];
+  /// Lines in a workspace's own menu (lib/ui/workspace/workspace_screen.dart): a Slack workspace's, from its face on
+  /// the rail or its name.
+  static const workspaceMenu = ActionSlot<WorkspacePlace>('workspace.menu');
+
+  /// Under a workspace's channels and direct messages, in its list: a plugin's own section (saved searches, a
+  /// workspace's apps).
+  static const workspaceSidebar = WidgetSlot<WorkspacePlace>('workspace.sidebar');
+
+  /// Buttons in a workspace chat's header, beside its members and pins.
+  static const workspaceHeader = ActionSlot<WorkspaceChatPlace>('workspace.chat.header');
+
+  /// Over a workspace chat's composer: what a plugin has to say about the channel (a reminder of its rules).
+  static const workspaceAboveComposer = WidgetSlot<WorkspaceChatPlace>('workspace.chat.above');
+
+  /// Lines in the menu of a workspace chat's message, beside Pin.
+  static const workspaceMessage = ActionSlot<WorkspaceMessagePlace>('workspace.message.menu');
+
+  static const List<Slot<Object?>> all = [
+    listHeader,
+    aboveList,
+    conversationMenu,
+    conversationHeader,
+    composer,
+    messageMenu,
+    underMessage,
+    aboveComposer,
+    settings,
+    callControls,
+    callBanner,
+    spaceHeader,
+    circleMenu,
+    workspaceMenu,
+    workspaceSidebar,
+    workspaceHeader,
+    workspaceAboveComposer,
+    workspaceMessage,
+  ];
 }
 
 // --- (d) messages that have just come --------------------------------------------------------------------------------

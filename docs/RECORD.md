@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.47** (2026-12-09). Matt: "make it so slack workspaces show on the navigation rail and replicate a slack
+  workspace as a circle layout so we can browse users and channels in a slack community from within the app make sure
+  all features of slack are covered and update plugins to be able to support any of the new feature we need", then
+  "Release". Carries cbc5e41b (lib/inbox/workspaces.dart, lib/ui/workspace/, five Slots.workspace* places) and the
+  Slack helper at sidecar 91b9be3 (Satellite-im/uplink-bridges#1: several workspaces, sessions.json, the new ops).
 - **Uplink 0.13.46** (2026-12-08). Matt: "Add a popup for users to walk them through the referral program and give
   them directions on how to earn stardust by referring friends and a second tab to setup a wallet to recieve stardust",
   "also add a wallet settings page to connect wallets" and "also update the VPN to not need to be signed for every
