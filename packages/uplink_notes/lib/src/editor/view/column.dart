@@ -1,5 +1,5 @@
 // Ghost.md's lib/editor/view/column.dart, as it is there (github.com/InfamousVague/glyph): the editor drawn whole in a
-// column, which its tests draw a note in. Not in the package: Uplink draws a note with the sliver.
+// column. Uplink draws the note being written with the sliver, and Notes' row in Messages (MarkdownView) with this.
 
 /// The editor drawn whole, in a column: every line built and laid out at once, with no scroll view of its own and
 /// no viewport to keep. What a read-only preview is drawn with (`markdown_view.dart`), and anything else short
@@ -12,9 +12,9 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
-import 'package:uplink_notes/src/editor/looks/look.dart';
-import 'package:uplink_notes/src/editor/view/editor_view.dart';
-import 'package:uplink_notes/src/editor/view/plugin.dart';
+import '../looks/look.dart';
+import 'editor_view.dart';
+import 'plugin.dart';
 
 class EditorColumn extends StatefulWidget {
   const EditorColumn({super.key, required this.view, this.env, this.sheets = const <LookSheet>[], this.meHue});

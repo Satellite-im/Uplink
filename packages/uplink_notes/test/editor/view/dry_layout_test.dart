@@ -11,7 +11,7 @@ import 'package:uplink_notes/src/editor/view/line.dart';
 import 'package:uplink_notes/src/editor/view/projection.dart';
 import 'package:glacier/glacier.dart';
 
-import '../../support/editor_column.dart';
+import 'package:uplink_notes/src/editor/view/column.dart';
 import '../../support/render.dart';
 import 'support.dart';
 

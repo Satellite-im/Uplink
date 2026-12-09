@@ -9,6 +9,7 @@ import 'account_helper.dart';
 import 'bluesky.dart';
 import 'google_chat.dart';
 import 'mastodon.dart';
+import 'merged_chats.dart';
 import 'matrix.dart';
 import 'signal.dart';
 import 'teams.dart';
@@ -255,8 +256,13 @@ class InboxMessage {
     this.thread,
     this.cards = const [],
     this.cardsOnly = false,
+    this.via,
   });
   final String id;
+
+  /// In a chat of one person's chats put together (lib/inbox/merged_chats.dart), where it came or went: the network's
+  /// id ('telegram'), 'uplink' for an Uplink friend's, 'sms' for a text. Null in a network's own chat.
+  final String? via;
 
   /// What an app lays out beside its words (Slack's attachments and blocks: an alert's colour, title, fields and
   /// links), drawn under them as cards (lib/ui/inbox_cards.dart; Matt, 2026-12-09: "get bot messages to show the
@@ -958,6 +964,8 @@ class Inbox {
     for (final n in networks) {
       if (n.id == id) return n;
     }
+    // One person's chats put together (lib/inbox/merged_chats.dart): never listed among the networks, found by its id.
+    if (id == MergedChats.networkId) return MergedChats.instance;
     return null;
   }
 

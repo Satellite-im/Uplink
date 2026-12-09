@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'ai/qwen.dart';
 import 'app_state.dart';
 import 'circles/circle.dart' show Circle;
 import 'circles/circles.dart' show Circles;
@@ -105,6 +106,12 @@ class TldrCard {
     return [for (final l in shown) l.who.isEmpty ? l.text : '${l.who}: ${l.text}'].join('\n');
   }
 
+  /// Its newest lines as the device's model reads them for replies (lib/local_ai.dart), the oldest first.
+  List<AiLine> aiLines({int most = 12}) {
+    final shown = lines.length > most ? lines.sublist(lines.length - most) : lines;
+    return [for (final l in shown) (mine: l.mine, who: l.who, text: l.text, at: l.at.millisecondsSinceEpoch)];
+  }
+
   /// The missed first, those that mention the person first among them; then the rest. The newest first within each.
   static List<TldrCard> order(Iterable<TldrCard> cards) => cards.toList()
     ..sort((a, b) {
@@ -164,8 +171,26 @@ class TldrDay extends ChangeNotifier {
   /// [c]'s sentence by the device's model, for its messages as they stand; null where there is none (yet).
   String? summaryOf(TldrCard c) => _summaries[_summaryKey(c)];
 
+  /// Up to three replies the device's model suggests for [c] where someone else wrote last; null where there are none
+  /// (yet).
+  List<String>? repliesOf(TldrCard c) => _replies[_summaryKey(c)];
+
+  /// How far the device's model has got through the cards it has something to do for (a sentence, replies), while it
+  /// is at it; null while it isn't (none here, nothing to do, all done). TL;DR's bar draws it.
+  ({int done, int of})? get thinking {
+    if (!_summing || _model != true) return null;
+    final work = [for (final c in _cards) if (_wantsWork(c)) _summaryKey(c)];
+    final done = work.where(_worked.contains).length;
+    return done >= work.length ? null : (done: done, of: work.length);
+  }
+
+  /// The device's model has gone through every card there was something to do for.
+  bool get thought => _model == true && _cards.where(_wantsWork).every((c) => _worked.contains(_summaryKey(c)));
+
   final Map<int, TldrCard> _texts = {};
   final Map<String, String?> _summaries = {};
+  final Map<String, List<String>?> _replies = {};
+  final Set<String> _worked = {};
   final Set<int> _changed = {};
   StreamSubscription<int>? _changes;
   Listenable? _inbox;
@@ -186,6 +211,8 @@ class TldrDay extends ChangeNotifier {
     Circles.instance.addListener(_soon);
     _inbox = Inbox.instance.changes..addListener(_soon);
     _tick = Timer.periodic(every, (_) => _count());
+    // The device's Qwen fetched (lib/ai/qwen.dart): the cards are gone through by it.
+    Qwen.instance.addListener(_modelChanged);
     _count();
     _queue(_readTexts);
   }
@@ -195,6 +222,7 @@ class TldrDay extends ChangeNotifier {
     _gone = true;
     _changes?.cancel();
     if (_started) {
+      Qwen.instance.removeListener(_modelChanged);
       Voice.instance.removeListener(_soon);
       Circles.instance.removeListener(_soon);
     }
@@ -494,6 +522,8 @@ class TldrDay extends ChangeNotifier {
     // Sentences for cards that are gone, or whose messages have changed since, are let go.
     final keys = {for (final c in cards) _summaryKey(c)};
     _summaries.removeWhere((k, _) => !keys.contains(k));
+    _replies.removeWhere((k, _) => !keys.contains(k));
+    _worked.removeWhere((k) => !keys.contains(k));
     notifyListeners();
     unawaited(_sum());
   }
@@ -501,31 +531,61 @@ class TldrDay extends ChangeNotifier {
   /// A card's sentence is for its messages as they stood: a new one, or one read, and it is made again.
   static String _summaryKey(TldrCard c) => '${c.key}@${c.last.millisecondsSinceEpoch}@${c.lines.length}';
 
-  /// Has the device's model sum up each card that has enough to sum up, one at a time, the missed first.
+  /// The device's model came or went: asked again whether there is one, and the cards gone through.
+  void _modelChanged() {
+    if (Qwen.instance.state != QwenState.ready || _model == true) return;
+    _model = null;
+    unawaited(_sum());
+  }
+
+  /// Has the device's model go through each card it has something to do for, one at a time, the missed first: a
+  /// sentence where there is enough to sum up, and replies where someone else wrote last (Matt, 2026-12-09: "gives
+  /// suggested messages this will be used on the TL;DR page").
   Future<void> _sum() async {
     if (_summing || _gone || !Summaries.chosen(app)) return;
     _summing = true;
     try {
       _model ??= (await LocalAi.instance.status()) == 'available';
       if (_model != true) return;
+      notifyListeners();
       while (!_gone) {
-        final next = _cards.where((c) => !_summaries.containsKey(_summaryKey(c)) && _worthSumming(c)).firstOrNull;
+        final next = _cards.where((c) => _wantsWork(c) && !_worked.contains(_summaryKey(c))).firstOrNull;
         if (next == null) break;
         final key = _summaryKey(next);
-        String? said;
-        try {
-          said = await LocalAi.instance.summarize(next.transcript());
-        } catch (_) {
-          said = null;
+        if (_worthSumming(next) && !_summaries.containsKey(key)) {
+          String? said;
+          try {
+            said = await LocalAi.instance.summarize(next.transcript());
+          } catch (_) {
+            said = null;
+          }
+          if (_gone) return;
+          _summaries[key] = said;
         }
-        if (_gone) return;
-        _summaries[key] = said;
-        if (said != null) notifyListeners();
+        if (_wantsReplies(next) && !_replies.containsKey(key)) {
+          List<String>? replies;
+          try {
+            replies = await LocalAi.instance.replies(next.aiLines());
+          } catch (_) {
+            replies = null;
+          }
+          if (_gone) return;
+          _replies[key] = replies;
+        }
+        _worked.add(key);
+        notifyListeners();
       }
     } finally {
       _summing = false;
+      if (!_gone) notifyListeners();
     }
   }
+
+  /// Something for the device's model to do for [c]: a sentence, replies, or both.
+  static bool _wantsWork(TldrCard c) => _worthSumming(c) || _wantsReplies(c);
+
+  /// Replies are suggested where someone else wrote last, in a conversation the person can write in from the card.
+  static bool _wantsReplies(TldrCard c) => c.lines.isNotEmpty && !c.lines.last.mine && !c.muted;
 
   /// Enough to sum up, as the list has it (lib/summaries.dart): a few lines, or one long one. Less is shown whole.
   static bool _worthSumming(TldrCard c) => c.lines.length >= Summaries.fewest || c.lines.any((l) => l.text.length >= Summaries.long);

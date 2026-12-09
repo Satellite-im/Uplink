@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
+import 'ai/qwen.dart';
 import 'app_state.dart';
 import 'local_ai.dart';
 import 'sms.dart';
@@ -25,6 +26,7 @@ class Summaries extends ChangeNotifier {
   String status = 'unknown';
 
   AppState? _app;
+  bool _heard = false;
 
   /// Each conversation's summary and the time of the newest text it was made for (milliseconds); a null text is
   /// one tried and not worth making, so it is not tried again for the same texts.
@@ -45,6 +47,13 @@ class Summaries extends ChangeNotifier {
   /// Asks the phone where its model stands, and asks for it where it can be had.
   Future<void> start(AppState app) async {
     _app = app;
+    // Once the device's Qwen is fetched (lib/ai/qwen.dart), it makes the summaries: asked again where it stands.
+    if (!_heard) {
+      _heard = true;
+      Qwen.instance.addListener(() {
+        if (Qwen.instance.state == QwenState.ready && status != 'available') unawaited(start(app));
+      });
+    }
     // The phone's model, or a Mac's or an iPhone's own (lib/local_ai.dart).
     status = await LocalAi.instance.status();
     if (status == 'downloadable' && chosen(app) && !Sms.remote) status = await Sms.instance.summaryPrepare();

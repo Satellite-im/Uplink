@@ -7,6 +7,7 @@ library;
 
 export 'src/editor/editor.dart';
 export 'src/editor/editor_widget.dart' show Editor, EditorController;
+export 'src/editor/markdown_view.dart' show MarkdownView;
 export 'src/editor/input/input.dart' show editorInput;
 export 'src/editor/items/items.dart' show itemExtensions;
 export 'src/editor/marks/marks.dart' show markExtensions, marks, GlyphFormat;

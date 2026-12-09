@@ -12,7 +12,7 @@ import 'package:uplink_notes/src/editor/view/line.dart';
 import 'package:uplink_notes/src/editor/view/view_mode.dart';
 import 'package:glacier/glacier.dart';
 
-import '../../support/editor_column.dart';
+import 'package:uplink_notes/src/editor/view/column.dart';
 import '../../support/render.dart';
 
 /// One case test/editor/tables/fixtures/reference.mjs measured on the web page.

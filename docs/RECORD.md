@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.50** (2026-12-09). Matt: "add a small ollama or qwen llm that summarizes messages on device and gives
+  suggested messages this will be used on the TL;DR page, also show the AI's progress for summarizing on a small slim
+  topbar on TL;DR", then "Merge into main" and "after merging do a release". Carries ad6cbde4 (lib/ai/qwen.dart,
+  Qwen2.5-1.5B through llamadart/llama.cpp; not on iOS, macOS 13.3+), d8a4b546 (merged chats) and 19d59e0e (the Notes
+  row's Markdown preview).
 - **Uplink 0.13.49** (2026-12-09). Matt: "also make sure that when I'm online in Uplink it shows me as online in
   slack", then "Release it". Carries 273f913f (onlineInUplink, HelperService.sharesPresence) with the Slack helper at
   sidecar 290f000 (Satellite-im/uplink-bridges#3), and b4a2076f (the site's row of the book, Uplink Relay and the Chrome

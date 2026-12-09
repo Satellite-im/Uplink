@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.50', '2026-12-09', [
+    'Summaries and replies on your device: TL;DR sums up each conversation and suggests three replies, made on this device by Qwen, a small AI model you download once (1.1 GB) from TL;DR or Settings › Messages. A slim bar at the top shows how far it has got. Nothing is sent anywhere. Not yet on iPhone.',
+    'One person, one chat: mark someone\'s Telegram, Discord, Instagram and Uplink chats as the same person, and they show as one conversation in Messages. Choose where your next message goes from the dropdown above the box.',
+    'Notes shows your note: the Notes row in Messages previews a few lines of your note, formatted as you wrote it.',
+  ]),
   ReleaseNotes('0.13.49', '2026-12-09', [
     'Online in Slack too: while you\'re using Uplink with your status on Online or Busy, Slack shows you as active in every workspace you\'re signed in to. Put Uplink away, or set yourself Away or Invisible, and Slack lets you go away as it does on its own.',
   ]),

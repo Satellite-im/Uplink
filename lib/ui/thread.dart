@@ -1,5 +1,6 @@
 import 'blocking.dart';
 import 'dart:async';
+import '../composer_handoff.dart';
 import '../app_seen.dart';
 import 'dart:convert' show utf8;
 import 'dart:math' as math;
@@ -333,6 +334,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     Sms.instance.setOpenThread(AppSeen.inFront ? widget.thread : null);
     // Opened from a snoozed message's notification (lib/main.dart): that message, once the messages are read.
     _showOnLoad = Snoozed.instance.takeShow(Snoozed.text(widget.thread));
+    // A reply pressed on a TL;DR card (lib/composer_handoff.dart): written in, to send or change.
+    final handed = ComposerHandoff.take('text:${widget.thread}');
+    if (handed != null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _writeIn(handed) : null);
     _load(markRead: AppSeen.inFront);
     _loadMms();
     if (_people.isEmpty) {

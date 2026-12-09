@@ -27,6 +27,8 @@ Changed for Uplink, not cut (each marked "What differs (Uplink)" where it is):
 | `note/format_bar.dart` | `FormatBar.words`: the host's words for each English phrase the bar shows or says (`formatBarPhrases`), applied as it draws. |
 | `editor/maths/maths.dart`, `editor/items/footnotes.dart`, `editor/marks/mark_notes.dart`, `editor/view/extended.dart` | their panels' and the front matter fold's English words go through `EditorState.phrase`, so a host's phrases (`NotePage.words`) translate them. |
 
+`editor/markdown_view.dart` and `editor/view/column.dart` (a note drawn to be read, as a card's peek) are as they are in glyph; they were stand-ins under `test/support` until Uplink drew Notes' row in Messages with `MarkdownView`.
+
 Uplink's own, not from glyph: `lib/src/sync/` (the note merged across devices), `lib/src/page/` (the note's page, `NotePage`) and `lib/uplink_notes.dart` (what the package exports). Nothing in glyph is to be diffed against them.
 
 `core/open_link.dart` keeps Ghost.md's `openLink`, which hands an address to the `ghost_md/open` MethodChannel. Uplink has no native side for that channel; the package uses only `canOpenLink` from the file, and a tapped link goes to the host's `NotePage.onOpenLink` (`shortLinks(onOpen:)`), which Uplink's Notes screen always gives. Do not call `openLink` from Uplink: it would fail quietly.
@@ -34,7 +36,7 @@ Uplink's own, not from glyph: `lib/src/sync/` (the note merged across devices), 
 `third_party/flutter_math_fork` is Ghost.md's own copy of flutter_math_fork 0.7.4 (Apache 2.0), as its `UPSTREAM.md` says.
 
 `test/editor` is Ghost.md's `test/editor` for what was brought, with `test/support` standing in for the parts of its
-app the tests draw under (the root, the preferences, the column and the peek) and `test/assets` holding its
+app the tests draw under (the root and the preferences) and `test/assets` holding its
 stylesheets and faces. The cases of what was cut are left out, each file saying which.
 
 To bring a later change across, diff the glyph file against the one here at the same path.

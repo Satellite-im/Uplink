@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import 'human_check.dart';
+import 'chat_links.dart';
 import 'inbox.dart';
+import 'merged_chats.dart';
 import 'scams.dart';
 
 /// One notification for a chat on another network.
@@ -47,6 +49,14 @@ class InboxAlerts {
 
   /// The app's own, once watching (lib/main.dart).
   static InboxAlerts? instance;
+
+  /// Whether the chat [key] is on the screen as part of its person's merged chat (`linked:<person>`;
+  /// lib/inbox/merged_chats.dart).
+  static bool _showingMerged(String key) {
+    final s = showing;
+    if (s == null || !s.startsWith('${MergedChats.networkId}:')) return false;
+    return ChatLinks.instance.personOf(key) == s.substring(MergedChats.networkId.length + 1);
+  }
 
   /// Each network's chats' unread counts at the last look, by network id then chat id: a count that rose is news.
   final _unread = <String, Map<String, int>>{};
@@ -98,7 +108,7 @@ class InboxAlerts {
       }
       if (c.unread <= was || c.lastFromMe || c.muted || !c.date.isAfter(since)) continue;
       if (scamOf(c) != null) continue;
-      if (showing == key && inFront()) continue;
+      if ((showing == key || _showingMerged(key)) && inFront()) continue;
       notify(InboxAlert(key: key, network: n.name, title: c.title, body: c.snippet, group: c.group, count: c.unread));
     }
   }

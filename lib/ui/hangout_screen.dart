@@ -1,3 +1,4 @@
+import '../composer_handoff.dart';
 import '../circles/circles.dart' show Circles, CirclePerm, CircleSystemNote, CircleWelcome, SystemNoteKind, slowModeLabel, slowModeLeft;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:async';
@@ -2999,6 +3000,15 @@ class SpaceComposerState extends State<SpaceComposer> {
   void initState() {
     super.initState();
     _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
+    // A reply pressed on a TL;DR card (lib/composer_handoff.dart): written in, to send or change.
+    final handed = widget.thread == null ? ComposerHandoff.take('space:${widget.room.channel.seed}') : null;
+    if (handed != null) {
+      _text.value = TextEditingValue(text: handed, selection: TextSelection.collapsed(offset: handed.length));
+      _typing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
     // The composer lays itself out by whether there are words (lib/ui/composer_box.dart).
     _text.addListener(() {
       final typing = _text.text.isNotEmpty;

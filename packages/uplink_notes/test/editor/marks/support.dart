@@ -13,8 +13,8 @@ import 'package:uplink_notes/src/editor/view/line.dart';
 import 'package:uplink_notes/src/editor/view/view_mode.dart';
 import 'package:glacier/glacier.dart';
 
-import '../../support/editor_column.dart';
-import '../../support/markdown_view.dart';
+import 'package:uplink_notes/src/editor/view/column.dart';
+import 'package:uplink_notes/src/editor/markdown_view.dart';
 import '../../support/render.dart';
 
 /// A case tool/editor_reference.mjs measured on the web page with the whole web `Editor`: its lines, and every

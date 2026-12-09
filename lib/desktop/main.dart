@@ -3,6 +3,7 @@ import 'links.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../ai/qwen.dart';
 import '../platform_info.dart';
 
 import 'package:flutter/foundation.dart';
@@ -113,6 +114,8 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   await store.closeFolder();
   // What a computer of its own deletes everything of the person's under, when it does (lib/account/account.dart).
   AppAccountProfiles.appFolder = store.dir.path;
+  // The device's own model is kept beside everything else (lib/ai/qwen.dart).
+  Qwen.folder = store.dir.path;
   final envPeers = peers ?? [for (final p in (env['GHOST_DESK_PEERS'] ?? '').split(',')) ?Peer.parse(p)];
   final prefs = await store.prefs();
   final link = PhoneLink(

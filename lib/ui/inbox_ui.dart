@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'blocking.dart';
+import '../composer_handoff.dart';
 import '../analytics/analytics.dart';
 import '../app_seen.dart';
 import 'dart:io';
@@ -62,6 +63,8 @@ import 'video_screen.dart';
 import 'voice.dart' show VoiceRecorder, micRefusedWords, voiceProblem;
 import 'conversations.dart' show ConversationRow;
 import 'group_drawer.dart' show showGroupDrawer;
+import 'merged_chat_ui.dart';
+import '../inbox/merged_chats.dart';
 import 'flat_line.dart';
 import 'thread.dart' show LinkedText;
 import 'me.dart' show NetworkMark;
@@ -129,8 +132,10 @@ class InboxChatRow extends StatelessWidget {
       archived: false,
     );
     final network = Inbox.instance.named(chat.network);
-    // Its network's mark on the corner of the face, so a Telegram or Bluesky chat among the texts says what it is.
-    return ConversationRow(conversation: c, selected: selected, onPress: onPress, onLongPress: onLongPress ?? onPress, onSecondary: onMenu, badge: network == null ? null : inboxMark(network, size: 20, badge: true));
+    // Its network's mark on the corner of the face, so a Telegram or Bluesky chat among the texts says what it is. One
+    // person's chats put together wear the mark of where their next message goes (lib/inbox/merged_chats.dart).
+    final Widget? badge = network is MergedChats ? mergedBadge(chat.id) : network == null ? null : inboxMark(network, size: 20, badge: true);
+    return ConversationRow(conversation: c, selected: selected, onPress: onPress, onLongPress: onLongPress ?? onPress, onSecondary: onMenu, badge: badge);
   }
 }
 
@@ -144,6 +149,14 @@ void confirmInboxDelete(BuildContext context, InboxNetwork network, InboxChat ch
   final app = AppState.of(context);
   void delete() => network.deleteChat(chat.id);
   if (slid && deleteAskOff(app)) return delete();
+  // One person's chats put together: every one of them goes, each on its own network.
+  if (network is MergedChats) {
+    showChoices(context, title: 'Delete every chat with {name}, on each app? This can\'t be undone.'.tf({'name': chat.title}), choices: [
+      Choice('Delete all', Lucide.trash2, delete, danger: true),
+      if (slid) dontAskAgainChoice(app, delete),
+    ]);
+    return;
+  }
   showChoices(context, title: chat.group ? 'Leave ${chat.title} and delete it on ${network.name}?' : 'Delete this chat on ${network.name}? This can\'t be undone.', choices: [
     Choice(chat.group ? 'Leave and delete' : 'Delete', Lucide.trash2, delete, danger: true),
     if (slid) dontAskAgainChoice(app, delete),
@@ -410,7 +423,14 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
         // The window is named for the chat while it is open (lib/ui/window_title.dart).
         // What the name brings up, held down or pressed with a mouse's other button: a group's drawer, or one to one
         // Block or Unblock, on the network itself (lib/ui/blocking.dart).
-        final VoidCallback? titleMenu = chat?.group == true
+        // One person's chats put together (lib/inbox/merged_chats.dart): each chat on its own, linked or let go.
+        final merged = _n is MergedChats;
+        final VoidCallback? titleMenu = merged
+            ? () {
+                HapticFeedback.mediumImpact();
+                showMergedMenu(context, widget.chatId, title: chat?.title);
+              }
+            : chat?.group == true
             ? () {
                 HapticFeedback.mediumImpact();
                 showGroupDrawer(context, _n, widget.chatId);
@@ -425,7 +445,14 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
           title: chat?.title ?? _n.name,
           rule: true,
           // A workspace's chat (Slack's; lib/inbox/workspaces.dart): its members, its pins, and plugins' buttons.
-          actions: workspaceChatActions(context, _n, widget.chatId),
+          actions: [
+            ...workspaceChatActions(context, _n, widget.chatId),
+            // Linking this chat to the same person's elsewhere, or the linked chats of a merged one.
+            if (merged)
+              IconTap(key: const ValueKey('merged-menu'), icon: Lucide.link, label: 'Linked chats', onPressed: () => showMergedMenu(context, widget.chatId, title: chat?.title))
+            else if (chat != null && linkable(chat))
+              IconTap(key: const ValueKey('combine-chat'), icon: Lucide.link, label: 'Same person as…', onPressed: () => showCombinePicker(context, chatAddressOf(_n, chat), chat.title)),
+          ],
           // Laid out as a conversation of texts' header is (lib/ui/thread.dart): the face, the name, a line under it;
           // the network's logo on the face's corner is the one difference (Matt, 2026-11-15: "Use the same header
           // layout for telegram chats that we use for normal messages only difference should be the telegram icon").
@@ -439,7 +466,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
             child: Row(children: [
             SizedBox.square(
               dimension: t.lenOf('2.1rem'),
-              child: Avatar(people: [Person(address: '${_n.id}:${widget.chatId}', name: chat?.title ?? _n.name, photo: chat?.avatar)], size: t.lenOf('2.1rem'), badge: inboxMark(_n, size: 14, badge: true)),
+              child: Avatar(people: [Person(address: '${_n.id}:${widget.chatId}', name: chat?.title ?? _n.name, photo: chat?.avatar)], size: t.lenOf('2.1rem'), badge: merged ? null : inboxMark(_n, size: 14, badge: true)),
             ),
             SizedBox(width: t.space(2)),
             Expanded(
@@ -450,7 +477,9 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                   listenable: _n.presenceChanges,
                   builder: (context, _) {
                     final seen = chat?.group == true ? null : _n.presenceOf(widget.chatId)?.words();
-                    return Text(chat?.group == true ? '${_n.name} group' : (seen == null ? _n.name : '${_n.name} · $seen'), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3')));
+                    // A merged chat says every place it is on.
+                    final where = merged ? [for (final m in MergedChats.instance.membersOf(widget.chatId)) MergedChats.placeName(m.address).t].join(' · ') : _n.name;
+                    return Text(chat?.group == true ? '${_n.name} group' : (seen == null ? where : '$where · $seen'), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3')));
                   },
                 ),
               ]),
@@ -469,6 +498,8 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
               // composer for telegram"), and a thread's too ([InboxComposer]).
               // Join where this account is not in the channel, who is typing, plugins' lines.
               WorkspaceChatBar(network: _n, chatId: widget.chatId, top: false),
+              // Which of the person's chats the next message goes to, chosen here (lib/ui/merged_chat_ui.dart).
+              if (merged) SendOnBar(person: widget.chatId),
               if (workspaceCanWrite(_n, widget.chatId)) InboxComposer(key: _composer, network: _n, chatId: widget.chatId, title: chat?.title ?? _n.name),
             ]),
           ),
@@ -523,8 +554,9 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
                     final older = i + 1 < list.length ? list[i + 1] : null;
                     final newer = i > 0 ? list[i - 1] : null;
                     // Something that happened (a join, a pin) ends a run of bubbles, as a day's turn does.
-                    final firstOfRun = older == null || older.event || older.mine != m.mine || older.sender != m.sender || m.date.difference(older.date).inMinutes > 10;
-                    final lastOfRun = newer == null || newer.event || newer.mine != m.mine || newer.sender != m.sender || newer.date.difference(m.date).inMinutes > 10;
+                    // In a merged chat a run ends where the next came on another network, so each run says where.
+                    final firstOfRun = older == null || older.event || older.mine != m.mine || older.sender != m.sender || older.via != m.via || m.date.difference(older.date).inMinutes > 10;
+                    final lastOfRun = newer == null || newer.event || newer.mine != m.mine || newer.sender != m.sender || newer.via != m.via || newer.date.difference(m.date).inMinutes > 10;
                     final newDay = older == null || older.date.day != m.date.day || older.date.month != m.date.month || older.date.year != m.date.year;
                     // A group's runs are a circle's: someone else, another day, something that happened, a pause of five
                     // minutes or the New messages line, and the face, name and time are shown again.
@@ -1014,10 +1046,14 @@ class _InboxBubble extends StatelessWidget {
         if (last || failed)
           Padding(
             padding: EdgeInsetsDirectional.only(top: 2, start: t.space(2), end: t.space(2)),
-            child: Text(
-              failed ? 'Not sent' : (m.state == 'sending' ? 'Sending…' : messageWhen(m.date)),
-              style: pageText(t, t.fontSize('xs'), color: failed ? t.danger : t.color('app-ink-3')),
-            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              // In a merged chat, where it came or went (lib/inbox/merged_chats.dart).
+              if (m.via != null) ...[KeyedSubtree(key: ValueKey('via-${m.id}'), child: viaMark(context, m.via!, size: 12)), const SizedBox(width: 4)],
+              Text(
+                failed ? 'Not sent' : (m.state == 'sending' ? 'Sending…' : messageWhen(m.date)),
+                style: pageText(t, t.fontSize('xs'), color: failed ? t.danger : t.color('app-ink-3')),
+              ),
+            ]),
           ),
       ]),
     );
@@ -1972,6 +2008,14 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
     _text.addListener(_typed);
     _shortcodes = EmojiShortcodeSuggester(_text, app: () => mounted ? AppState.maybeOf(context) : null);
     WidgetsBinding.instance.addObserver(this);
+    // A reply pressed on a TL;DR card (lib/composer_handoff.dart): written in, to send or change.
+    final handed = widget.thread == null ? ComposerHandoff.take('net:${widget.network.id}:${widget.chatId}') : null;
+    if (handed != null) {
+      _text.value = TextEditingValue(text: handed, selection: TextSelection.collapsed(offset: handed.length));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
     if (widget.write) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focus.requestFocus();

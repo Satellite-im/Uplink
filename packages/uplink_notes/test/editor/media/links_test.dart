@@ -13,7 +13,7 @@ import 'package:uplink_notes/src/editor/syntax/language.dart';
 import 'package:uplink_notes/src/editor/view/base.dart';
 import 'package:uplink_notes/src/editor/view/editor_view.dart';
 
-import '../../support/editor_column.dart';
+import 'package:uplink_notes/src/editor/view/column.dart';
 import '../../support/render.dart';
 import 'support.dart';
 

@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.49+277
+version: 0.13.50+278
 
 environment:
   sdk: ^3.11.0
@@ -52,6 +52,12 @@ dependencies:
   # Reached only through lib/relay_host/relay_host.dart's half for a phone or a computer: a browser's build never names it.
   ghost_relay:
     path: relay
+  # The small language model every device runs for itself (lib/local_ai.dart; Matt, 2026-12-09: "add a small ollama or
+  # qwen llm that summarizes messages on device and gives suggested messages", bundled llama.cpp, Qwen everywhere):
+  # llama.cpp through llamadart, whose build hook fetches its prebuilt runtime by a pinned SHA-256 and bundles it into
+  # the app on every platform. Not its Apple companion (llamadart_llama_cpp_flutter), which would raise the Mac app's
+  # floor from macOS 12 to 14; the hook's own library is used there too. Only llama.cpp is bundled (hooks below).
+  llamadart: 0.26.2
   flutter_map: ^7.0.2
   vector_map_tiles: ^8.0.0
   vector_map_tiles_pmtiles: ^1.5.0
@@ -188,3 +194,15 @@ flutter:
     - family: Ghost Emoji Outline
       fonts:
         - asset: assets/emoji/NotoOutline.ttf
+
+# llamadart bundles only llama.cpp, not its default second runtime, LiteRT-LM, which the app never loads; and nothing
+# into the iPhone's build, where App Store Connect refuses the framework Flutter wraps the hook's library in (it says
+# iOS 13 while the library needs 16.4). The iPhone keeps Apple Intelligence (lib/local_ai.dart) until its companion
+# package can be added, which would also raise the Mac's floor to macOS 14.
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes:
+        runtimes: llama_cpp
+        platforms:
+          ios: none

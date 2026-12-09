@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
+import '../ai/qwen.dart';
 import '../app_state.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../backgrounds.dart' show lookCorner;
+import '../composer_handoff.dart';
+import '../files/file_kinds.dart' show fileSize;
 import '../inbox/inbox.dart' show InboxChat;
 import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
 import '../l10n/words.dart';
 import '../sms.dart' show Conversation;
+import '../summaries.dart';
 import '../tldr.dart';
 import '../voice/voice.dart' show VoiceChannel;
 import 'circles/circle_face.dart' show spaceKindIcon;
@@ -34,6 +40,11 @@ import 'shell.dart' show AppShell;
 ///   mentions the person; then the rest of the day. A card sums up what was said in a sentence by the device's own
 ///   model where it has one, or else shows its newest lines, and says how many messages came and who wrote them.
 ///   Pressed, it opens the conversation, the chat or the space, which is where it is read.
+/// - Where someone else wrote last, three replies the device's model suggests stand at a card's foot; one pressed
+///   opens the conversation with its words written in, to send or change (lib/composer_handoff.dart).
+/// - Over it all, a slim bar while the device's model is at work ([TldrAiBar]; Matt, 2026-12-09: "show the AI's
+///   progress for summarizing on a small slim topbar on TL;DR"): how far it has got through the cards, or how much of
+///   the model has come while it is fetched, or where it can be fetched. Gone while there is nothing to say.
 const tldrChoice = 'tldr_dashboard';
 
 /// Whether the person turned the dashboard on: off until they do.
@@ -89,6 +100,7 @@ class _TldrDashboardState extends State<TldrDashboard> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _day ??= TldrDay(app: AppState.of(context), clock: widget.clock)..start();
+    if (Qwen.deviceRunsIt) unawaited(Qwen.instance.look());
   }
 
   @override
@@ -114,7 +126,11 @@ class _TldrDashboardState extends State<TldrDashboard> {
           final gap = t.space(3);
           // As many cards side by side as are each at least about 300 across, up to three.
           final columns = ((across + gap) ~/ (t.lenOf('18.75rem') + gap)).clamp(1, 3);
-          return SingleChildScrollView(
+          // The slim bar over the cards, staying put while they scroll.
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TldrAiBar(day: day),
+            Expanded(
+              child: SingleChildScrollView(
             key: const ValueKey('tldr-scroll'),
             padding: EdgeInsets.all(pad),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -142,7 +158,9 @@ class _TldrDashboardState extends State<TldrDashboard> {
                 ],
               ],
             ]),
-          );
+              ),
+            ),
+          ]);
         }),
       ),
     );
@@ -303,7 +321,7 @@ class _Cards extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var j = 0; j < columns; j++) ...[
                 if (j > 0) SizedBox(width: gap),
-                Expanded(child: i + j < cards.length ? TldrCardView(card: cards[i + j], summary: day.summaryOf(cards[i + j])) : const SizedBox()),
+                Expanded(child: i + j < cards.length ? TldrCardView(card: cards[i + j], summary: day.summaryOf(cards[i + j]), replies: day.repliesOf(cards[i + j])) : const SizedBox()),
               ],
             ]),
           ),
@@ -313,11 +331,15 @@ class _Cards extends StatelessWidget {
 
 /// One card: its face, name and kind, when, how many are unread; what was said; how many messages and who wrote them.
 class TldrCardView extends StatelessWidget {
-  const TldrCardView({super.key, required this.card, this.summary});
+  const TldrCardView({super.key, required this.card, this.summary, this.replies});
   final TldrCard card;
 
   /// The device's model's sentence on it, where it made one: shown in place of its newest lines.
   final String? summary;
+
+  /// Replies the device's model suggests, where someone else wrote last: at its foot, each opening the conversation
+  /// with its words written in.
+  final List<String>? replies;
 
   /// The most of its newest lines shown where it has no sentence.
   static const lines = 3;
@@ -357,8 +379,9 @@ class TldrCardView extends StatelessWidget {
           border: Border.all(color: missed ? t.color('app-ink') : t.color(state.hovered ? 'app-ink-4' : 'app-rule'), width: rim),
         ),
         padding: EdgeInsets.all(t.space(4) - rim),
-        child: ExcludeSemantics(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ExcludeSemantics(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               _Face(card: c, size: face),
               SizedBox(width: t.space(3)),
@@ -408,12 +431,23 @@ class TldrCardView extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: pageText(t, t.fontSize('sm'), color: t.color(l.mine ? 'app-ink-3' : 'app-ink-2'), height: 1.4),
                 ),
+            ]),
+          ),
+          // The device's model's replies: each opens the conversation with its words written in.
+          if (replies != null && replies!.isNotEmpty) ...[
             SizedBox(height: t.space(3)),
-            // At the card's foot, level with the counts of the cards beside it.
-            const Spacer(),
-            Text('$count$who', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-          ]),
-        ),
+            Wrap(
+              key: ValueKey('tldr-replies-${c.key}'),
+              spacing: t.space(2),
+              runSpacing: t.space(2),
+              children: [for (final r in replies!) _ReplyChip(words: r, onPressed: () => openTldrCard(context, c, write: r))],
+            ),
+          ],
+          SizedBox(height: t.space(3)),
+          // At the card's foot, level with the counts of the cards beside it.
+          const Spacer(),
+          ExcludeSemantics(child: Text('$count$who', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3')))),
+        ]),
       ),
     );
   }
@@ -443,15 +477,206 @@ class _Face extends StatelessWidget {
 
 /// Opens what [c] is of, where it is read: the conversation, the chat on its network, or the space (a circle's in its
 /// circle).
-void openTldrCard(BuildContext context, TldrCard c) {
+void openTldrCard(BuildContext context, TldrCard c, {String? write}) {
   final shell = AppShell.maybeOf(context);
   switch (c.opens) {
     case final Conversation conversation:
+      if (write != null) ComposerHandoff.put('text:${conversation.id}', write);
       shell?.openThread(conversation.id, conversation.people);
     case final InboxChat chat:
       final network = c.network;
-      if (network != null) openInboxChat(context, network, chat);
+      if (network == null) return;
+      if (write != null) ComposerHandoff.put('net:${network.id}:${chat.id}', write);
+      openInboxChat(context, network, chat);
     case final VoiceChannel space:
+      if (write != null) ComposerHandoff.put('space:${space.seed}', write);
       shell?.openSpace(space);
+  }
+}
+
+/// A reply the device's model suggests, on a TL;DR card: on the card's ground, as the composer's replies are on the
+/// page's.
+class _ReplyChip extends StatelessWidget {
+  const _ReplyChip({required this.words, required this.onPressed});
+  final String words;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return GlacierPressable(
+      onPressed: onPressed,
+      semanticLabel: 'Reply: {words}'.tf({'words': words}),
+      builder: (context, state) => Container(
+        padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(1) + 2),
+        decoration: BoxDecoration(
+          color: t.color(state.pressed ? 'app-paper-3' : 'glacier-bg'),
+          borderRadius: BorderRadius.circular(t.radius('full')),
+          border: Border.all(color: t.color(state.hovered ? 'app-ink-4' : 'app-rule')),
+        ),
+        child: Text(
+          ownWords(words),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink')),
+        ),
+      ),
+    );
+  }
+}
+
+/// The slim bar over the dashboard while the device's model is at work (Matt, 2026-12-09: "show the AI's progress for
+/// summarizing on a small slim topbar on TL;DR"): a line of words and a hairline track under it. It says, the first
+/// that holds:
+/// - Summarizing on this device, 3 of 12: the cards the model has gone through ([TldrDay.thinking]).
+/// - Downloading the on-device model, with how much has come, and Stop.
+/// - Where the device can run the model and hasn't it (lib/ai/qwen.dart): what it is and its size, and Download (or,
+///   after a failed fetch, why, and Try again).
+/// Nothing at all otherwise, or where the person turned summaries off.
+class TldrAiBar extends StatelessWidget {
+  const TldrAiBar({super.key, required this.day});
+  final TldrDay day;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppState.maybeOf(context);
+    final q = Qwen.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([day, q]),
+      builder: (context, _) {
+        if (app == null || !Summaries.chosen(app)) return const SizedBox.shrink();
+        final thinking = day.thinking;
+        if (thinking != null) {
+          return _bar(
+            context,
+            key: const ValueKey('tldr-ai-thinking'),
+            words: thinking.done == 0 && q.state == QwenState.ready
+                ? 'Starting the on-device model…'.t
+                : 'Summarizing on this device · {done} of {of}'.tf({
+                    'done': thinking.done + 1 > thinking.of ? thinking.of : thinking.done + 1,
+                    'of': thinking.of,
+                  }),
+            share: thinking.of == 0 ? 0 : thinking.done / thinking.of,
+          );
+        }
+        if (!Qwen.deviceRunsIt) return const SizedBox.shrink();
+        switch (q.state) {
+          case QwenState.downloading:
+            return _bar(
+              context,
+              key: const ValueKey('tldr-ai-downloading'),
+              words: 'Downloading the on-device model · {got} of {all}'.tf({
+                'got': fileSize(q.got),
+                'all': fileSize(Qwen.bytes),
+              }),
+              share: q.got / Qwen.bytes,
+              action: ('Stop'.t, q.stop),
+            );
+          case QwenState.absent:
+            return _bar(
+              context,
+              key: const ValueKey('tldr-ai-get'),
+              words: 'Summaries and replies on this device · {name}, {size}'.tf({
+                'name': Qwen.name,
+                'size': fileSize(Qwen.bytes),
+              }),
+              action: ('Download'.t, () => unawaited(q.download())),
+            );
+          case QwenState.failed:
+            return _bar(
+              context,
+              key: const ValueKey('tldr-ai-failed'),
+              words: q.error == Qwen.wrongFile ? 'The model downloaded wrong'.t : 'Couldn\'t download the model'.t,
+              share: q.got / Qwen.bytes,
+              action: ('Try again'.t, () => unawaited(q.download())),
+            );
+          case QwenState.ready:
+          case QwenState.unsupported:
+            return const SizedBox.shrink();
+        }
+      },
+    );
+  }
+
+  /// The bar: a sparkle, [words], [action] at its end; and a hairline under it filled to [share] where there is one.
+  Widget _bar(
+    BuildContext context, {
+    required Key key,
+    required String words,
+    double? share,
+    (String, VoidCallback)? action,
+  }) {
+    final t = context.tokens;
+    return Container(
+      key: key,
+      decoration: BoxDecoration(
+        color: t.color('app-paper-2'),
+        border: Border(bottom: BorderSide(color: t.color('app-rule'))),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(1) + 2),
+            child: Row(
+              children: [
+                AppIcon(Lucide.sparkles, size: 13, strokeWidth: 2.2, wash: false, color: t.color('app-ink-2')),
+                SizedBox(width: t.space(2)),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      words,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink-2')),
+                    ),
+                  ),
+                ),
+                if (action != null) ...[
+                  SizedBox(width: t.space(2)),
+                  GlacierPressable(
+                    key: ValueKey('tldr-ai-action'),
+                    onPressed: action.$2,
+                    semanticLabel: action.$1,
+                    builder: (context, state) => Padding(
+                      padding: EdgeInsets.symmetric(horizontal: t.space(1), vertical: 2),
+                      child: Text(
+                        action.$1,
+                        style: pageText(
+                          t,
+                          t.fontSize('xs'),
+                          weight: 'semibold',
+                          color: t.color(state.hovered || state.pressed ? 'app-ink' : 'app-ink-2'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          // The hairline: the share done, in the page's ink, eased as it moves.
+          SizedBox(
+            height: 2,
+            child: share == null
+                ? null
+                : Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: share.clamp(0.0, 1.0)),
+                      duration: const Duration(milliseconds: 300),
+                      builder: (context, v, _) => FractionallySizedBox(
+                        widthFactor: v,
+                        heightFactor: 1,
+                        child: ColoredBox(color: t.color('app-ink')),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 }

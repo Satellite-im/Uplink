@@ -11,9 +11,9 @@ import 'package:uplink_notes/src/editor/view/text_panel.dart';
 import 'package:uplink_notes/src/editor/view/view_mode.dart';
 import 'package:glacier/glacier.dart';
 
-import '../../support/editor_column.dart';
+import 'package:uplink_notes/src/editor/view/column.dart';
 import '../../support/editor_text.dart';
-import '../../support/markdown_view.dart';
+import 'package:uplink_notes/src/editor/markdown_view.dart';
 import '../../support/render.dart';
 
 class _Heard extends PluginValue {

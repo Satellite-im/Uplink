@@ -6,11 +6,13 @@
 // (lib/ui/tldr_dashboard.dart), and what it reads (lib/tldr.dart): texts and friends' conversations from the phone,
 // another network's chats, a space of one's own and a circle's spaces. Pictures in build/tldr.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/ai/qwen.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
@@ -398,6 +400,99 @@ void main() {
     expect(asked, isNot(contains('summarize')));
     expect(find.byKey(const ValueKey('tldr-summary-text:1')), findsNothing);
     expect(find.descendant(of: _card('text:1'), matching: find.byType(RichText)).evaluate().length, greaterThanOrEqualTo(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the device\'s model suggests replies where someone else wrote last; one pressed opens the conversation with its words written in', (tester) async {
+    final heard = <List<Object?>>[];
+    LocalAi.debugCalls = (method, args) async {
+      if (method == 'status') return 'available';
+      if (method == 'replies') {
+        final lines = args['messages'] as List;
+        heard.add(lines);
+        final last = lines.last as Map;
+        return last['text'] == 'Still on for 7?' ? ['Yes, 7 works', 'See you there', 'Running late'] : null;
+      }
+      return null;
+    };
+    await open(tester, choices: {tldrChoice: 'on'});
+    await settle(tester);
+    final chips = find.byKey(const ValueKey('tldr-replies-text:1'));
+    expect(chips, findsOneWidget);
+    for (final r in ['Yes, 7 works', 'See you there', 'Running late']) {
+      expect(find.descendant(of: chips, matching: find.text(r)), findsOneWidget);
+    }
+    expect(heard.any((l) => (l.last as Map)['mine'] == true), isFalse, reason: 'not asked where the person wrote last');
+    if (autoUpdateGoldenFiles) await expectLater(_dashboard, matchesGoldenFile('shots/tldr-replies-light.png'));
+
+    await tester.tap(find.descendant(of: chips, matching: find.text('See you there')));
+    await settle(tester);
+    expect(tester.widget<ThreadScreen>(find.byType(ThreadScreen)).thread, 1);
+    final field = tester.widget<EditableText>(find.descendant(of: find.byType(ThreadScreen), matching: find.byType(EditableText)).first);
+    expect(field.controller.text, 'See you there', reason: 'written in, to send or change; nothing sent');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a slim bar over the cards says how far the device\'s model has got, and goes when it is done', (tester) async {
+    final hold = <Completer<String?>>[];
+    LocalAi.debugCalls = (method, args) async {
+      if (method == 'status') return 'available';
+      if (method == 'summarize') {
+        final c = Completer<String?>();
+        hold.add(c);
+        return c.future;
+      }
+      return null;
+    };
+    await open(tester, choices: {tldrChoice: 'on'});
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tldr-ai-thinking')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Summarizing on this device · 1 of \d+$')), findsOneWidget);
+    // Over the cards, not among them: it stays put as they scroll.
+    final bar = tester.getRect(find.byKey(const ValueKey('tldr-ai-thinking')));
+    expect(bar.height, lessThan(40), reason: 'slim');
+    expect(bar.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('tldr-scroll'))).top));
+    if (autoUpdateGoldenFiles) await expectLater(_dashboard, matchesGoldenFile('shots/tldr-ai-thinking-light.png'));
+
+    hold.first.complete('A sentence.');
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining(RegExp(r'^Summarizing on this device · 2 of \d+$')), findsOneWidget);
+    // The rest answered at once: the bar goes.
+    LocalAi.debugCalls = (method, args) async => method == 'status' ? 'available' : null;
+    while (hold.any((c) => !c.isCompleted)) {
+      for (final c in hold.where((c) => !c.isCompleted).toList()) {
+        c.complete(null);
+      }
+      await tester.pump();
+      await tester.pump();
+    }
+    await settle(tester);
+    expect(find.byKey(const ValueKey('tldr-ai-thinking')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('where the device can run Qwen and hasn\'t it, the bar offers it; while it comes, how much has', (tester) async {
+    if (!Qwen.deviceRunsIt) return;
+    Qwen.instance.debugReset(state: QwenState.absent);
+    addTearDown(Qwen.instance.debugReset);
+    await open(tester, choices: {tldrChoice: 'on'});
+    expect(find.byKey(const ValueKey('tldr-ai-get')), findsOneWidget);
+    expect(find.text('Summaries and replies on this device · Qwen2.5 1.5B, 1.1 GB'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('tldr-ai-get')), matching: find.text('Download')), findsOneWidget);
+    if (autoUpdateGoldenFiles) await expectLater(_dashboard, matchesGoldenFile('shots/tldr-ai-get-light.png'));
+
+    Qwen.instance.debugReset(state: QwenState.downloading, got: 412 * 1000 * 1000);
+    Qwen.instance.notifyListeners();
+    await tester.pump();
+    expect(find.text('Downloading the on-device model · 412 MB of 1.1 GB'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('tldr-ai-downloading')), matching: find.text('Stop')), findsOneWidget);
+    if (autoUpdateGoldenFiles) await expectLater(_dashboard, matchesGoldenFile('shots/tldr-ai-downloading-light.png'));
+
+    // Turned off in Settings: no bar.
+    AppState.of(tester.element(_dashboard)).setFlag('summaries', false);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tldr-ai-downloading')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

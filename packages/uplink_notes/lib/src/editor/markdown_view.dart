@@ -1,5 +1,5 @@
 // Ghost.md's lib/editor/markdown_view.dart, as it is there (github.com/InfamousVague/glyph): a note drawn to be read,
-// as a card's peek. Its tests draw the page's peek cases with it; the package has no peek of its own.
+// as a card's peek. Uplink draws Notes' row in Messages with it; the package's tests draw the page's peek cases.
 
 /// A note drawn to be read: the same lines the editor draws, in a column, with no scroll view and no input. What
 /// the web app gets by mounting its `Editor` read-only with `peek` set (`src/app/notes/NotePeek.tsx`, and the other
@@ -31,17 +31,16 @@ library;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
-import 'package:uplink_notes/src/perf/frame_log.dart';
-import 'package:uplink_notes/src/editor/looks/look.dart';
-import 'package:uplink_notes/src/editor/looks/peek_look.dart';
-import 'package:uplink_notes/src/editor/media/links.dart' show ReadLinks;
-import 'package:uplink_notes/src/editor/state/state.dart';
-import 'package:uplink_notes/src/editor/syntax/language.dart' show InlineFormatSyntax;
-import 'package:uplink_notes/src/editor/view/base.dart';
-import 'package:uplink_notes/src/editor/view/editor_view.dart';
-import 'package:uplink_notes/src/editor/view/view_mode.dart';
-
-import 'editor_column.dart';
+import '../perf/frame_log.dart';
+import 'looks/look.dart';
+import 'looks/peek_look.dart';
+import 'media/links.dart' show ReadLinks;
+import 'state/state.dart';
+import 'syntax/language.dart' show InlineFormatSyntax;
+import 'view/base.dart';
+import 'view/column.dart';
+import 'view/editor_view.dart';
+import 'view/view_mode.dart';
 
 class MarkdownView extends StatefulWidget {
   const MarkdownView({

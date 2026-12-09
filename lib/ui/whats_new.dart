@@ -84,6 +84,11 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['stardust to your wallet'], Lucide.arrowDownToLine),
   (['notes is one note'], Lucide.fileText),
   // 0.13.45: Invite friends (lib/ui/referral_page.dart) and the welcome gift shown locked (lib/me/locked_souls.dart).
+  // 0.13.50: Qwen on the device (lib/ai/qwen.dart, TL;DR's bar and replies), merged chats (lib/inbox/merged_chats.dart)
+  // and the Notes row's Markdown preview (lib/ui/conversations.dart).
+  (['summaries and replies on your device'], Lucide.brain),
+  (['one person, one chat'], Lucide.link2),
+  (['notes shows your note'], Lucide.fileText),
   // 0.13.49: online in Uplink is online in Slack (lib/inbox/inbox.dart onlineInUplink; sidecar/slack active.go).
   (['online in slack too'], Lucide.userCheck),
   // 0.13.48: Slack apps' cards (lib/ui/inbox_cards.dart) and workspace chats kept out of Messages.

@@ -11,7 +11,7 @@ import 'package:uplink_notes/src/editor/view/editor_view.dart';
 import 'package:uplink_notes/src/editor/view/sliver.dart';
 import 'package:glacier/glacier.dart';
 
-import '../../support/markdown_view.dart';
+import 'package:uplink_notes/src/editor/markdown_view.dart';
 import '../../support/render.dart';
 import 'support.dart';
 

@@ -88,6 +88,8 @@ void main() {
       'lib/vpn/core_tunnel.dart',
       // A space's month of messages in a file of its own; a browser keeps them in its choices.
       'lib/voice/space_history.dart',
+      // The device's own Qwen's file (lib/ai/qwen.dart): fetched and kept where dart:io is; a browser has no model.
+      'lib/ai/qwen.dart',
       // Managing a relay on another device over Uplink's relays (docs/CIRCLE_RELAYS.md, section 9); a browser has no link.
       'lib/relay_host/remote_relay.dart',
     });

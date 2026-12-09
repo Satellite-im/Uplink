@@ -10,7 +10,7 @@ import 'package:uplink_notes/src/editor/view/editor_view.dart';
 import 'package:uplink_notes/src/note/format_bar.dart';
 import 'package:glacier/glacier.dart';
 
-import '../../support/editor_column.dart';
+import 'package:uplink_notes/src/editor/view/column.dart';
 import '../../support/render.dart';
 
 /// Simple mode's Format bar (lib/note/format_bar.dart, GHST-103): six of the Style page's rows pressed from outside

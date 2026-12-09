@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import 'ai/qwen.dart';
 import 'sms.dart';
 
 /// One text of a conversation as the device's model reads it: the person's own or not, whose, the words, when.
@@ -17,6 +18,10 @@ typedef AiLine = ({bool mine, String who, String text, int at});
 ///   where Apple Intelligence is on).
 /// - Elsewhere (Windows, Linux, a browser, a device without one) nothing: [replies] and [summarize] answer null and
 ///   lib/plugins/replies.dart keeps to its own replies, worked out from the words.
+///
+/// - Qwen in place of all of them (Matt, 2026-12-09: "Qwen everywhere"; lib/ai/qwen.dart): once the device has
+///   fetched it, every summary and every set of replies is Qwen's, run by llama.cpp in the app, on every device that
+///   runs it (all but an iPhone and a Mac older than macOS 13.3). Until then, the device's own model above stands in.
 ///
 /// Answers are kept by what was asked, so a conversation drawn again asks once.
 class LocalAi {
@@ -38,6 +43,18 @@ class LocalAi {
   Future<Object?> _call(String method, Map<String, Object?> args) async {
     final test = debugCalls;
     if (test != null) return test(method, args);
+    final qwen = Qwen.instance;
+    if (Qwen.deviceRunsIt) await qwen.look();
+    if (qwen.ready) {
+      return switch (method) {
+        'replies' => qwen.replies([
+            for (final m in (args['messages'] as List).cast<Map>()) '${m['mine'] == true ? 'You' : (m['who'] as String? ?? '').isEmpty ? 'Them' : m['who']}: ${m['text']}',
+          ].join('\n')),
+        'summarize' => qwen.summarize(args['text'] as String, message: args['kind'] == 'message'),
+        _ => 'available',
+      };
+    }
+    if (method == 'status' && Qwen.deviceRunsIt && qwen.state == QwenState.downloading) return 'downloading';
     if (!Sms.remote) {
       // The Android phone's own channel.
       return switch (method) {

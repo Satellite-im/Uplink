@@ -2,6 +2,8 @@
 /// cards and rows, handed over plain, so the search can read every setting's name off it.
 library;
 
+import 'dart:async';
+
 import 'hangout_screen.dart' show ChatFace;
 import 'whats_new.dart' show showWhatsNew;
 import '../api/remote.dart';
@@ -26,6 +28,8 @@ import '../backgrounds.dart';
 import '../effects.dart';
 import '../emoticons.dart';
 import '../emoji_sets.dart';
+import '../ai/qwen.dart';
+import '../files/file_kinds.dart' show fileSize;
 import '../platform_info.dart';
 import '../kit/settings_kit.dart';
 import '../plugins/settings.dart';
@@ -622,7 +626,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.49';
+const appVersion = '0.13.50';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 
@@ -975,6 +979,8 @@ List<Widget> _messages(BuildContext context, SettingsModel m) {
     PaneSection(
       title: 'Summaries',
       footer: Text(switch (Summaries.instance.status) {
+        // Qwen's, where the device has fetched it (lib/ai/qwen.dart).
+        'available' when Qwen.instance.ready => 'Several unread texts in a row, or one long one, are summed up in a line in the list, marked with a sparkle, and TL;DR suggests replies. They are made on this device by Qwen, the on-device model below; nothing is sent anywhere.',
         // A Mac's or an iPhone's are Apple Intelligence's (lib/local_ai.dart, macos/Runner/LocalAi.swift).
         'available' => 'Several unread texts in a row, or one long one, are summed up in a line in the list, marked with a sparkle. They are made on this ${Sms.remote ? 'device by Apple Intelligence' : 'phone by Android\'s own model'}; nothing is sent anywhere.',
         'downloading' || 'downloadable' => Sms.remote ? 'Apple Intelligence is still fetching its model. Summaries begin once it is here; nothing is sent anywhere.' : 'Android is fetching its on-phone model for this, over Wi-Fi. Summaries begin once it is here; nothing is sent anywhere.',
@@ -988,6 +994,35 @@ List<Widget> _messages(BuildContext context, SettingsModel m) {
           disabledReason: const {'available', 'downloading', 'downloadable', 'unknown'}.contains(Summaries.instance.status) ? null : Sms.remote ? 'Not on this device' : 'Not on this phone',
           control: GlacierSwitch(checked: Summaries.chosen(app), onCheckedChange: (v) => app.setFlag('summaries', v), ariaLabel: 'Summarize unread conversations'),
         ),
+        // The device's own Qwen (lib/ai/qwen.dart; Matt, 2026-12-09: "Qwen everywhere"): fetched, stopped or deleted
+        // here, as from TL;DR's bar.
+        if (Qwen.deviceRunsIt)
+          ListenableBuilder(
+            listenable: Qwen.instance,
+            builder: (context, _) {
+              final q = Qwen.instance;
+              final t = context.tokens;
+              final (doing, run) = switch (q.state) {
+                QwenState.ready => ('Delete'.t, () => unawaited(q.delete())),
+                QwenState.downloading => ('Stop'.t, q.stop),
+                QwenState.failed => ('Try again'.t, () => unawaited(q.download())),
+                _ => ('Download'.t, () => unawaited(q.download())),
+              };
+              final where = switch (q.state) {
+                QwenState.ready => 'On this device'.t,
+                QwenState.downloading => '{got} of {all}'.tf({'got': fileSize(q.got), 'all': fileSize(Qwen.bytes)}),
+                _ => fileSize(Qwen.bytes),
+              };
+              return SettingRow(
+                key: const ValueKey('settings-qwen'),
+                icon: _icon(Lucide.brain),
+                label: 'On-device model'.t,
+                hint: Text('{name} · {where}'.tf({'name': Qwen.name, 'where': where}), style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+                value: Text(doing, style: pageText(t, t.fontSize('sm'), weight: 'semibold', color: t.color('app-ink'))),
+                onPress: run,
+              );
+            },
+          ),
       ],
     ),
     PaneSection(
