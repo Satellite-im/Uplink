@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.48** (2026-12-09). Matt: "make it so that slack messages render in the slack group in the navigation
+  rail not in the normal list of DMs", then "see if we can get bot messages to show the detail cards under messages
+  like updates I get from staging alerts in hellotrade", then "Release it". Carries d588a45d (lib/inbox/workspaces.dart
+  inAWorkspace) and f7894b7a (lib/ui/inbox_cards.dart, InboxMessage.cards) with the Slack helper at sidecar 7d0fdd5
+  (Satellite-im/uplink-bridges#2).
 - **Uplink 0.13.47** (2026-12-09). Matt: "make it so slack workspaces show on the navigation rail and replicate a slack
   workspace as a circle layout so we can browse users and channels in a slack community from within the app make sure
   all features of slack are covered and update plugins to be able to support any of the new feature we need", then

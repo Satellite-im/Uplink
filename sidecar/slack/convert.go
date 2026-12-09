@@ -399,6 +399,10 @@ type messageOut struct {
 	Edited    bool          `json:"edited"`
 	Pinned    bool          `json:"pinned"`
 	Mentions  []string      `json:"mentions"`
+	// What an app lays out beside its words (cards.go); cards_only where the words are only the cards' own summary
+	// (an attachment's fallback), for a list's preview and not to be shown over the cards again.
+	Cards     []cardOut `json:"cards,omitempty"`
+	CardsOnly bool      `json:"cards_only,omitempty"`
 }
 
 // shown is whether a message is one to show: not Slack's notes of someone joining or a rename, nor the changes and
@@ -512,7 +516,9 @@ func messageOf(v view, channel string, group bool, m slack.Msg) messageOut {
 		Edited:   m.Edited != nil && m.Edited.Timestamp != "",
 		Pinned:   len(m.PinnedTo) > 0,
 		Mentions: []string{},
+		Cards:    cardsOf(v, m),
 	}
+	out.CardsOnly = len(out.Cards) > 0 && strings.TrimSpace(m.Text) == "" && len(out.Media) == 0
 	if root, ok := inThread(m); ok {
 		q := &quoteOut{ID: root}
 		if v.parent != nil {

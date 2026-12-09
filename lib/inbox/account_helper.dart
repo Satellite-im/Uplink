@@ -553,6 +553,24 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
           _save();
           notifyListeners();
         }
+      case 'cards':
+        // An app's cards changed (an alert resolved): the new ones in place of the old.
+        final msg = _find('${m['chat']}', '${m['target']}');
+        if (msg != null) {
+          final cards = m['cards'] as List? ?? const [];
+          if (cards.isEmpty) {
+            msg.remove('cards');
+          } else {
+            msg['cards'] = cards;
+          }
+          if (m['cards_only'] == true) {
+            msg['cards_only'] = true;
+          } else {
+            msg.remove('cards_only');
+          }
+          _save();
+          notifyListeners();
+        }
       case 'reaction':
         _reaction(m);
       case 'receipt':
@@ -687,7 +705,16 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     final ts = (m['ts'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
     if (mid.isNotEmpty) {
       final had = list.where((x) => x['id'] == mid).firstOrNull;
-      if (had != null) return false;
+      if (had != null) {
+        // Said again with cards this device kept it without (from before the helper sent them): those added.
+        if (m['cards'] is List && (m['cards'] as List).isNotEmpty && had['cards'] == null) {
+          had['cards'] = m['cards'];
+          if (m['cards_only'] == true) had['cards_only'] = true;
+          _save();
+          notifyListeners();
+        }
+        return false;
+      }
       // This account's own, sent from here a moment ago and now said back by the service: the one bubble, confirmed.
       if (m['mine'] == true) {
         final pending = list.where((x) => x['state'] == 'sending' && x['text'] == (m['text'] ?? '')).firstOrNull;
@@ -708,6 +735,8 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       'media': m['media'] ?? const [],
       'state': m['mine'] == true ? 'sent' : 'received',
       if (m['quote'] is Map) 'quote': m['quote'],
+      if (m['cards'] is List && (m['cards'] as List).isNotEmpty) 'cards': m['cards'],
+      if (m['cards_only'] == true) 'cards_only': true,
       // The reactions it already has: who → which, or a list of `{"from", "emoji"}` as a helper's history gives them.
       if (m['reactions'] is Map) 'reactions': m['reactions'],
       if (m['reactions'] is List)
@@ -1011,6 +1040,8 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
             edited: m['edited'] == true,
             // Where the service keeps threads, what a message quotes is the thread it is in (HelperService.threads).
             thread: service.threads ? _threadOf(m) : null,
+            cards: InboxCard.listOf(m['cards']),
+            cardsOnly: m['cards_only'] == true,
           );
 
   /// A message as a helper's list gives it (`pins`, `search`, `thread`), as the screens have it, kept nowhere.
@@ -1028,6 +1059,8 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       'state': 'received',
       if (m['quote'] is Map) 'quote': m['quote'],
       if (m['edited'] == true) 'edited': true,
+      if (m['cards'] is List) 'cards': m['cards'],
+      if (m['cards_only'] == true) 'cards_only': true,
       if (m['reactions'] is List)
         'reactions': {for (final r in m['reactions'] as List) if (r is Map && '${r['emoji'] ?? ''}'.isNotEmpty) '${r['from'] ?? ''}': '${r['emoji']}'},
     });

@@ -130,6 +130,17 @@ an error.
 | `typing` | `chat`, `from`: someone typing in a chat (not the person) |
 | `presence` | `id`, `presence` (`active` or `away`): someone subscribed to by `presence` changed, or the person set their own |
 | `left` | `chat`: the person is no longer in it (left here or in Slack's own app, or the channel archived or deleted) |
+| `cards` | `chat`, `target`, `cards`, `cards_only`: an app rewrote a message's cards (an alert resolved); the new ones in place of the old |
+
+### Cards
+
+A message from an app carries `cards` where its attachments or Block Kit blocks lay out more than its words (cards.go):
+each `{"color": "#rrggbb", "pretext", "author", "title", "link", "text", "fields": [{"title", "value", "short"}],
+"footer", "ts" (ms), "buttons": [{"text", "url"}]}`, every field optional. Blocks make one card (a header its title,
+sections its words and fields, context its footer, buttons with a `url` its buttons; rich text and blocks repeating the
+message's text left out), then each attachment one (a link's unfurl none). `cards_only` is true where the message's
+`text` is only the attachments' fallback, for a list's preview and not to be shown over the cards. Menus, pickers and
+buttons without an address need Slack to answer and are left out.
 
 A `chat` event is said afresh, with its new fields, when a channel is joined, made by the person, renamed, its topic or
 purpose changed, or unarchived.

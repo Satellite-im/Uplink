@@ -15,7 +15,11 @@ import 'package:ghost_messaging/ui/workspace/workspace_pages.dart' show Workspac
 import 'package:ghost_messaging/ui/workspace/workspace_screen.dart' show WorkspaceScreen;
 
 import 'inbox_account_helper_test.dart' show FakeHelper, settle;
+import 'support/list_harness.dart' show ListPhone, loadSheet, pumpScreen;
 import 'support/space_call_harness.dart';
+import 'package:ghost_messaging/ui/conversations.dart';
+import 'package:ghost_messaging/ui/inbox_cards.dart';
+import 'package:ghost_messaging/ui/inbox_ui.dart' show InboxChatScreen;
 
 /// Slack's workspaces (lib/inbox/workspaces.dart; Matt, 2026-12-08: "make it so slack workspaces show on the navigation
 /// rail and replicate a slack workspace as a circle layout"), tried against a stand-in for the Slack helper speaking
@@ -309,6 +313,98 @@ void main() {
       // A channel not joined: Join over the place to write.
       await h.shoot(tester, WorkspaceChatBar(network: n, chatId: 'T1-C8', top: false), 'workspace-join-bar', dark: dark);
       expect(find.byKey(const ValueKey('workspace-join')), findsOneWidget);
+      n.dispose();
+    }
+  });
+
+  testWidgets('a workspace\'s chats are under its face on the rail, not among the conversations, but a search finds them', (tester) async {
+    final helper = FakeHelper()..linked = true;
+    helper.answer = (r) => switch (r['op']) {
+          'workspaces' => [acme],
+          'chats' => [
+              {'id': 'T1-C1', 'title': '#general', 'group': true, 'team': 'T1', 'kind': 'channel', 'name': 'general', 'member': true, 'unread': 4, 'last': 1763200000000},
+              {'id': 'T1-D1', 'title': 'Jo Bloggs', 'group': false, 'team': 'T1', 'kind': 'dm', 'unread': 1, 'last': 1763200000000},
+            ],
+          _ => null,
+        };
+    final n = AccountHelper(slackService, link: () async => helper, folder: '${dir.path}/list');
+    await tester.runAsync(() async {
+      await n.start(AppState());
+      await settle();
+    });
+    final was = Inbox.instance;
+    Inbox.instance = Inbox.of([n]);
+    addTearDown(() => Inbox.instance = was);
+    expect(inAWorkspace(n.chats.firstWhere((c) => c.id == 'T1-C1')), isTrue);
+    ListPhone(const [])..install();
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
+    expect(find.text('#general'), findsNothing);
+    expect(find.text('Jo Bloggs'), findsNothing);
+    await tester.enterText(find.byType(EditableText).first, 'gen');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('#general'), findsOneWidget, reason: 'a search still finds a workspace\'s chats');
+    n.dispose();
+  });
+
+  testWidgets('an app\'s message has its cards under it: an alert\'s colour, title, fields and links, and a resolved one changes in place', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (call) async => null);
+    for (final dark in [false, true]) {
+      final helper = FakeHelper()..linked = true;
+      helper.answer = (r) => switch (r['op']) {
+            'workspaces' => [acme],
+            'chats' => [{'id': 'T1-C9', 'title': '#staging-alerts', 'group': true, 'team': 'T1', 'kind': 'channel', 'name': 'staging-alerts', 'member': true}],
+            _ => null,
+          };
+      final n = AccountHelper(slackService, link: () async => helper, folder: '${dir.path}/cards-$dark');
+      await tester.runAsync(() async {
+        await n.start(AppState());
+        await settle();
+        helper.event({
+          'ev': 'message', 'chat': 'T1-C9', 'group': true, 'id': '1700000100.000000', 'from': 'B9', 'name': 'Staging alerts', 'mine': false,
+          'ts': 1765290000000, 'text': 'P1 ALARM: Mark Divergence', 'media': [], 'cards_only': true,
+          'cards': [
+            {
+              'color': '#e01e5a', 'pretext': 'P1 ALARM', 'title': 'Mark Divergence', 'link': 'https://grafana.example/d/1',
+              'text': 'Mark price diverged from index by 2.4% for 5 minutes.',
+              'fields': [{'title': 'Market', 'value': 'BTC-PERP', 'short': true}, {'title': 'Env', 'value': 'staging', 'short': true}, {'title': 'Threshold', 'value': '1.5%', 'short': true}],
+              'footer': 'Grafana', 'ts': 1765289990000,
+              'buttons': [{'text': 'Runbook', 'url': 'https://wiki.example/rb'}, {'text': 'Dashboard', 'url': 'https://grafana.example/d/1'}],
+            },
+          ],
+        });
+        helper.event({
+          'ev': 'message', 'chat': 'T1-C9', 'group': true, 'id': '1700000200.000000', 'from': 'B9', 'name': 'Staging alerts', 'mine': false,
+          'ts': 1765290060000, 'text': '⚠️ P1 ALARM: Relayer Contract Error', 'media': [],
+          'cards': [
+            {'title': 'Relayer Contract Error', 'text': 'Reverts on submitBatch since 14:02', 'fields': [{'title': 'Severity', 'value': 'P1', 'short': true}, {'title': 'Chain', 'value': 'Monad testnet', 'short': true}], 'footer': 'staging  ·  alertmanager'},
+          ],
+        });
+        await settle();
+      });
+      final m = n.messagesOf('T1-C9');
+      expect(m.first.cards.single.fields.length, 3);
+      expect(m.first.shownText, '', reason: 'the fallback is for the preview; the card says it');
+      expect(m.last.shownText, '⚠️ P1 ALARM: Relayer Contract Error');
+      expect(n.chats.single.snippet, contains('Relayer Contract Error'));
+
+      await h.shoot(tester, InboxChatScreen(network: n, chatId: 'T1-C9'), 'slack-alert-cards', dark: dark);
+      expect(find.byType(InboxCardView), findsNWidgets(2));
+      expect(find.text('Mark Divergence'), findsOneWidget);
+      expect(find.text('BTC-PERP'), findsOneWidget);
+      expect(find.text('Runbook'), findsOneWidget);
+      expect(find.text('P1 ALARM: Mark Divergence'), findsNothing, reason: 'not said twice');
+
+      // Resolved: the app rewrites its card, and the one on screen changes.
+      await tester.runAsync(() async {
+        helper.event({'ev': 'cards', 'chat': 'T1-C9', 'target': '1700000100.000000', 'cards_only': true,
+          'cards': [{'color': '#2eb67d', 'title': 'Resolved: Mark Divergence', 'footer': 'Grafana'}]});
+        await settle();
+      });
+      await tester.pump();
+      expect(find.text('Resolved: Mark Divergence'), findsOneWidget);
+      expect(find.text('BTC-PERP'), findsNothing);
       n.dispose();
     }
   });

@@ -255,6 +255,14 @@ abstract interface class WorkspaceSwitch {
   bool get hasWorkspaces;
 }
 
+/// Whether [c] is a chat of one of its network's workspaces: such a chat is listed under its workspace on the rail
+/// (lib/ui/workspace/workspace_screen.dart), not among the conversations (Matt, 2026-12-09: "make it so that slack
+/// messages render in the slack group in the navigation rail not in the normal list of DMs").
+bool inAWorkspace(InboxChat c) {
+  final n = Inbox.instance.named(c.network);
+  return n != null && workspacesOf(n)?.workspaceOf(c.id) != null;
+}
+
 /// Every workspace of every network that is on and signed in, in the networks' order.
 List<(InboxNetwork, InboxWorkspace)> allWorkspaces() => [
       for (final n in Inbox.instance.networks)

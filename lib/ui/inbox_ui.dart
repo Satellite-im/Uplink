@@ -40,6 +40,7 @@ import '../sms.dart';
 import '../links.dart' show MessageLink;
 import '../plugins/codes.dart' show signInCode;
 import '../plugins/embeds.dart' show EmbedCard, EmbedsPlugin;
+import 'inbox_cards.dart';
 import '../plugins/plugin.dart' show MessageFacts;
 import '../plugins/registry.dart' show AppStore, PluginRegistry;
 import 'chat_rail.dart';
@@ -633,7 +634,7 @@ extension on _InboxChatScreenState {
                 name: who,
                 nameColor: m.mine ? c.nameMine : (group ? c.nameFor(m.sender) : c.nameTheirs),
                 mine: m.mine,
-                body: shown?.bubble ?? m.text,
+                body: shown?.bubble ?? m.shownText,
                 // A group's lines as a circle's are: a mention or a name pressed for its profile card, and an edit said.
                 mentions: group ? _mentionsIn(m, shown?.bubble ?? m.text) : const [],
                 mentionStyle: mentionStyle(context.tokens, on: c.ink),
@@ -643,7 +644,8 @@ extension on _InboxChatScreenState {
                 onEditedTap: () => _showOriginal(m),
                 original: shown == null ? null : OriginalLine(view: shown),
                 media: [for (final x in m.media) InboxMediaView(network: _n, media: x, ink: c.ink)],
-                under: _linkCards(context, m.text),
+                // An app's cards (Slack's alerts), then a card for each link.
+                under: [...inboxCards(context, m), ..._linkCards(context, m.text)],
                 status: failed ? 'Not sent' : (m.state == 'sending' ? 'Sending…' : (lastOfRun ? messageWhen(m.date) : null)),
                 failed: failed,
                 faded: m.state == 'sending',
@@ -892,7 +894,7 @@ class InboxLine extends StatelessWidget {
     final t = context.tokens;
     final m = message;
     final ink = t.color('app-ink');
-    final text = shown?.bubble ?? m.text;
+    final text = shown?.bubble ?? m.shownText;
     final style = pageText(t, t.fontSize('md'), color: ink, height: 1.4);
     final edited = m.edited ? editedMark(style, ink, key: ValueKey('edited-${m.id}'), onTap: onEditedTap) : null;
     final quoted = (m.replyText ?? '').trim();
@@ -913,6 +915,8 @@ class InboxLine extends StatelessWidget {
         _InboxWords(network: network, message: m, text: text, ink: ink, style: style, after: [?edited])
       else if (edited != null)
         Text.rich(TextSpan(children: [edited]), style: style),
+      // An app's cards (Slack's alerts: lib/ui/inbox_cards.dart).
+      ...inboxCards(context, m),
       // A card for each link, while Link previews is on.
       ..._linkCards(context, m.text),
     ]);
@@ -942,7 +946,7 @@ class _InboxBubble extends StatelessWidget {
   Widget _build(BuildContext context, ShownView? shown) {
     final t = context.tokens;
     final m = message;
-    final text = shown?.bubble ?? m.text;
+    final text = shown?.bubble ?? m.shownText;
     final maxWidth = MediaQuery.sizeOf(context).width * 0.75;
     final round = Radius.circular(lookCorner(t, '1.125rem', most: 1));
     final tight = Radius.circular(lookCorner(t, '0.375rem', most: 1));
@@ -993,6 +997,8 @@ class _InboxBubble extends StatelessWidget {
             ),
           ),
         ))),
+        // An app's cards (Slack's alerts: lib/ui/inbox_cards.dart), under the bubble.
+        ...inboxCards(context, m),
         // And a card for each, while Link previews is on: the plugin's own, as under a text.
         ..._linkCards(context, m.text),
         // Changed since it was sent, said under it as under a text (lib/ui/thread.dart); a press shows the original.

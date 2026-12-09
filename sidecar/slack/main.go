@@ -2002,6 +2002,11 @@ func (a *account) onMessage(ctx context.Context, ev *slack.MessageEvent) {
 		// Slack changes a message for many things (a reply's count, a link's preview): only a change of its words is
 		// an edit.
 		before, known := seen.msg(ch, sub.Timestamp)
+		// An app's cards changed (an alert resolved, its colour and fields with it): said on their own (cards.go).
+		if cards := cardsOf(a.view(), *sub); ev.PreviousMessage == nil && len(cards) > 0 || ev.PreviousMessage != nil && !sameCards(cardsOf(a.view(), *ev.PreviousMessage), cards) {
+			event("cards", map[string]any{"chat": a.chatOfChannel(ch), "target": sub.Timestamp, "cards": cards,
+				"cards_only": len(cards) > 0 && strings.TrimSpace(sub.Text) == "" && len(sub.Files) == 0})
+		}
 		if ev.PreviousMessage != nil && ev.PreviousMessage.Text == sub.Text {
 			return
 		}

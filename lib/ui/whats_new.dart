@@ -84,6 +84,9 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['stardust to your wallet'], Lucide.arrowDownToLine),
   (['notes is one note'], Lucide.fileText),
   // 0.13.45: Invite friends (lib/ui/referral_page.dart) and the welcome gift shown locked (lib/me/locked_souls.dart).
+  // 0.13.48: Slack apps' cards (lib/ui/inbox_cards.dart) and workspace chats kept out of Messages.
+  (['alert cards from slack'], Lucide.triangleAlert),
+  (['slack chats in their workspace'], Lucide.layoutGrid),
   // 0.13.47: Slack workspaces (lib/inbox/workspaces.dart, lib/ui/workspace/).
   (['slack workspaces on the rail'], Lucide.layoutGrid),
   (['laid out like a circle'], Lucide.hash),

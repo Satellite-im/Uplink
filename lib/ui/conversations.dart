@@ -54,6 +54,7 @@ import 'swipe_actions.dart';
 import 'inbox_ui.dart';
 import 'list_order.dart';
 import '../inbox/inbox.dart';
+import '../inbox/workspaces.dart' show inAWorkspace;
 import '../friends/groups.dart';
 import 'notes_screen.dart';
 import 'feedback_screen.dart' show FeedbackButton;
@@ -507,11 +508,14 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     // Every other kind the filters sort, as a text is (ListPlugins.sort's chats; Matt, 2026-11-16: "Filters should
     // apply to all chats including telegram and signal").
     bool sorted(InboxChat c) => widget.archived || _plugins.showsChat('${c.network}:${c.id}', _section, searching: q.isNotEmpty);
-    // In the archive, the networks' archived chats among the archived texts.
+    // In the archive, the networks' archived chats among the archived texts. A workspace's chats (Slack's) are under its
+    // face on the rail, not here (lib/inbox/workspaces.dart inAWorkspace), but for the network's own tab and a search.
+    final workspaceChatsHere = widget.archived || q.isNotEmpty || inboxOfTab(_section) != null;
     final chats = [
       for (final n in Inbox.instance.ready)
         for (final c in widget.archived ? n.archivedChats : n.shownChats)
-          if ((q.isEmpty || c.title.toLowerCase().contains(q) || c.snippet.toLowerCase().contains(q)) &&
+          if ((workspaceChatsHere || !inAWorkspace(c)) &&
+              (q.isEmpty || c.title.toLowerCase().contains(q) || c.snippet.toLowerCase().contains(q)) &&
               switch (_section) {
                 CodesPlugin.section => (codes && inboxCode(c) != null) || sorted(c),
                 SpamPlugin.section => spamOf(c) != null || sorted(c),
@@ -664,6 +668,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
   List<({String key, MessageFacts facts})> _chatFacts() => [
         for (final n in Inbox.instance.ready)
           for (final c in n.shownChats)
+            if (!inAWorkspace(c))
             (
               key: '${c.network}:${c.id}',
               facts: MessageFacts(
@@ -1047,7 +1052,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     return [
       for (final n in Inbox.instance.ready)
         for (final c in n.shownChats)
+          // A workspace's are counted on its face on the rail.
           if (c.unread > 0 &&
+              !inAWorkspace(c) &&
               switch (section) {
                 null => true,
                 CodesPlugin.section => inboxCode(c) != null || _plugins.sectionOfChat('${c.network}:${c.id}')?.id == section,

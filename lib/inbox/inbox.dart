@@ -248,8 +248,20 @@ class InboxMessage {
     this.mentions = const [],
     this.senderId = '',
     this.thread,
+    this.cards = const [],
+    this.cardsOnly = false,
   });
   final String id;
+
+  /// What an app lays out beside its words (Slack's attachments and blocks: an alert's colour, title, fields and
+  /// links), drawn under them as cards (lib/ui/inbox_cards.dart; Matt, 2026-12-09: "get bot messages to show the
+  /// detail cards under messages like updates I get from staging alerts"). [cardsOnly] where [text] is only the
+  /// cards' own summary, for a list's preview: the cards are shown and not the words again.
+  final List<InboxCard> cards;
+  final bool cardsOnly;
+
+  /// The words drawn in its bubble: none where the cards say them.
+  String get shownText => cardsOnly && cards.isNotEmpty ? '' : text;
 
   /// The message whose thread this is in, by its [id], where the network keeps a thread's replies apart from the chat
   /// (Slack, Google Chat; Matt, 2026-12-02: "support threads from other app integrations like slack"); null for one in
@@ -294,6 +306,60 @@ class InboxMessage {
 
   /// "sending", "sent" or "failed", for this account's own.
   final String state;
+}
+
+/// One of an app's cards under a message ([InboxMessage.cards]), as Slack's attachments and Block Kit lay one out:
+/// a colour down its edge, a line above it, who it is from, a title (a link where [link] is given), words, labelled
+/// fields (two to a row where [InboxCardField.short]), a footer and its time, and buttons that open an address.
+@immutable
+class InboxCard {
+  const InboxCard({this.color, this.pretext = '', this.author = '', this.title = '', this.link, this.text = '', this.fields = const [], this.footer = '', this.date, this.buttons = const []});
+
+  /// As a helper gives one: `{"color": "#rrggbb", "pretext", "author", "title", "link", "text", "fields": [{"title",
+  /// "value", "short"}], "footer", "ts" (ms), "buttons": [{"text", "url"}]}`.
+  factory InboxCard.of(Map m) {
+    final hex = '${m['color'] ?? ''}'.replaceFirst('#', '');
+    final rgb = hex.length == 6 ? int.tryParse(hex, radix: 16) : null;
+    final ts = (m['ts'] as num?)?.toInt();
+    String s(String k) => '${m[k] ?? ''}'.trim();
+    return InboxCard(
+      color: rgb == null ? null : 0xFF000000 | rgb,
+      pretext: s('pretext'),
+      author: s('author'),
+      title: s('title'),
+      link: s('link').isEmpty ? null : s('link'),
+      text: s('text'),
+      fields: [
+        for (final f in (m['fields'] as List? ?? const []))
+          if (f is Map) InboxCardField('${f['title'] ?? ''}'.trim(), '${f['value'] ?? ''}'.trim(), short: f['short'] == true),
+      ],
+      footer: s('footer'),
+      date: ts == null || ts <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(ts),
+      buttons: [
+        for (final b in (m['buttons'] as List? ?? const []))
+          if (b is Map && '${b['url'] ?? ''}'.isNotEmpty) (text: '${b['text'] ?? b['url']}', url: '${b['url']}'),
+      ],
+    );
+  }
+
+  /// 0xAARRGGBB, where the app gave one.
+  final int? color;
+  final String pretext, author, title, text, footer;
+  final String? link;
+  final List<InboxCardField> fields;
+  final DateTime? date;
+  final List<({String text, String url})> buttons;
+
+  /// Every card in [list], a helper's `cards`.
+  static List<InboxCard> listOf(Object? list) => [for (final c in (list as List? ?? const [])) if (c is Map) InboxCard.of(c)];
+}
+
+/// One labelled value on an [InboxCard].
+@immutable
+class InboxCardField {
+  const InboxCardField(this.title, this.value, {this.short = false});
+  final String title, value;
+  final bool short;
 }
 
 /// Someone in a network's own contacts (Matt, 2026-11-16: "Show telegram and signal contacts when linked with icons to

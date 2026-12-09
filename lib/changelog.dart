@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.48', '2026-12-09', [
+    'Alert cards from Slack apps: a bot\'s message now shows its details under it as Slack does, with its colour, title, fields, footer and link buttons. When an alert resolves, its card changes in place.',
+    'Slack chats in their workspace: a Slack workspace\'s channels and direct messages are under its face on the rail, and no longer mixed into Messages or its unread count. Search and Archive still find them.',
+  ]),
   ReleaseNotes('0.13.47', '2026-12-09', [
     'Slack workspaces on the rail: each Slack workspace you\'re signed in to has its own face next to your circles, with its unread and mention counts.',
     'A workspace laid out like a circle: its channels and direct messages, Browse channels to find and join any channel, People with who\'s online and each profile, Search across the workspace, pins and custom emoji.',

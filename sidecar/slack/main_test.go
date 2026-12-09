@@ -1492,3 +1492,57 @@ func TestSlackLayout(t *testing.T) {
 		t.Fatalf("typing with the stream down: %v", m)
 	}
 }
+
+func TestCards(t *testing.T) {
+	v := testView()
+	var alarm slack.Msg
+	// An alert as monitoring apps post it: a headline, and an attachment with a colour bar, fields and a link.
+	if err := json.Unmarshal([]byte(`{"type":"message","subtype":"bot_message","bot_id":"B9","username":"Staging alerts","ts":"1700000100.000000",
+		"text":"","attachments":[{"fallback":"P1 ALARM: Mark Divergence","color":"danger","pretext":"*P1 ALARM*","title":"Mark Divergence",
+		"title_link":"https://grafana.example/d/1","text":"Mark price diverged from index by *2.4%* for <@UANN>",
+		"fields":[{"title":"Market","value":"BTC-PERP","short":true},{"title":"Env","value":"staging","short":true}],
+		"actions":[{"type":"button","text":"Runbook","url":"https://wiki.example/rb"},{"type":"button","text":"Ack","name":"ack"}],
+		"footer":"Grafana","ts":1700000099}]}`), &alarm); err != nil {
+		t.Fatal(err)
+	}
+	m := messageOf(v, "C1", true, alarm)
+	got := encode(t, m.Cards)
+	want := `[{"color":"#e01e5a","pretext":"P1 ALARM","title":"Mark Divergence","link":"https://grafana.example/d/1","text":"Mark price diverged from index by 2.4% for @Ann Lee",` +
+		`"fields":[{"title":"Market","value":"BTC-PERP","short":true},{"title":"Env","value":"staging","short":true}],"footer":"Grafana","ts":1700000099000,` +
+		`"buttons":[{"text":"Runbook","url":"https://wiki.example/rb"}]}]`
+	if got != want || !m.CardsOnly || m.Text != "P1 ALARM: Mark Divergence" {
+		t.Fatalf("an attachment's card:\n got %s (cards_only %v, text %q)\nwant %s", got, m.CardsOnly, m.Text, want)
+	}
+
+	// The same in Block Kit, its headline the message's text, which a section says again.
+	var blocks slack.Msg
+	if err := json.Unmarshal([]byte(`{"type":"message","bot_id":"B9","ts":"1700000200.000000","text":"⚠️ P1 ALARM: Relayer Contract Error","blocks":[
+		{"type":"section","text":{"type":"mrkdwn","text":"⚠️ P1 ALARM: Relayer Contract Error"}},
+		{"type":"header","text":{"type":"plain_text","text":"Relayer Contract Error"}},
+		{"type":"section","text":{"type":"mrkdwn","text":"Reverts on _submitBatch_ since 14:02"},"fields":[{"type":"mrkdwn","text":"*Severity*\nP1"},{"type":"mrkdwn","text":"*Chain*\nMonad testnet"}],
+		 "accessory":{"type":"button","text":{"type":"plain_text","text":"Open"},"url":"https://grafana.example/d/2"}},
+		{"type":"divider"},
+		{"type":"context","elements":[{"type":"mrkdwn","text":"staging"},{"type":"mrkdwn","text":"alertmanager"}]},
+		{"type":"actions","elements":[{"type":"button","text":{"type":"plain_text","text":"Silence"},"action_id":"s"}]},
+		{"type":"rich_text","elements":[]}]}`), &blocks); err != nil {
+		t.Fatal(err)
+	}
+	m = messageOf(v, "C1", true, blocks)
+	got = encode(t, m.Cards)
+	want = `[{"title":"Relayer Contract Error","text":"Reverts on submitBatch since 14:02","fields":[{"title":"Severity","value":"P1","short":true},{"title":"Chain","value":"Monad testnet","short":true}],` +
+		`"footer":"staging  ·  alertmanager","buttons":[{"text":"Open","url":"https://grafana.example/d/2"}]}]`
+	if got != want || m.CardsOnly {
+		t.Fatalf("blocks' card:\n got %s\nwant %s", got, want)
+	}
+
+	// A person's message (rich text only) and a link's preview have none.
+	var plain slack.Msg
+	_ = json.Unmarshal([]byte(`{"type":"message","user":"UANN","ts":"1700000300.000000","text":"see https://x.com","blocks":[{"type":"rich_text","elements":[]}],
+		"attachments":[{"from_url":"https://x.com","title":"X","text":"a page"}]}`), &plain)
+	if c := messageOf(v, "C1", true, plain).Cards; len(c) != 0 {
+		t.Fatalf("a person's message: %v", c)
+	}
+	if cardColor("good") != "#2eb67d" || cardColor("#F00") != "#ff0000" || cardColor("3AA3E3") != "#3aa3e3" || cardColor("nope") != "" {
+		t.Fatal("cardColor")
+	}
+}
