@@ -83,6 +83,9 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['uplink wallet built in'], LucideMore.wallet),
   (['stardust to your wallet'], Lucide.arrowDownToLine),
   (['notes is one note'], Lucide.fileText),
+  // 0.13.45: Invite friends (lib/ui/referral_page.dart) and the welcome gift shown locked (lib/me/locked_souls.dart).
+  (['invite friends'], Lucide.userPlus),
+  (['stardust waiting for you'], Lucide.lock),
   // The TL;DR dashboard (lib/ui/tldr_dashboard.dart): out in 0.13.42 with no note of its own, so named in the next
   // release's (Matt, 2026-12-08: "Yes, next notes").
   (['tl;dr dashboard'], Lucide.layoutGrid),

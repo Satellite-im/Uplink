@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:ghost_relay/referrals.dart';
+import 'package:ghost_relay/stardust_locks.dart';
 import 'package:ghost_relay/circle_grants.dart';
 import 'package:ghost_relay/circle_relays.dart';
 import 'package:ghost_relay/accounts.dart';
@@ -233,7 +235,42 @@ Future<void> _main(List<String> args) async {
   final rewardCard = RewardCard.from(env, federation == null ? null : () => federation.id, sign: federation?.signReward, key: federation == null ? null : () => federation.key);
   // Stardust for inviting (invite_rewards.dart): GHOST_STARDUST_INVITES=1, with the buckets on. Paid bound, on
   // milestones of the person invited using Uplink, never for a sign-up.
-  final inviteRewards = buckets != null && env['GHOST_STARDUST_INVITES'] == '1'
+  // Stardust shown but locked (stardust_locks.dart): GHOST_STARDUST_LOCKS=1, with the buckets on. The welcome gift waits
+  // for an account and a number a month old; referrals (referrals.dart, GHOST_STARDUST_REFERRALS=1) lock theirs until
+  // the friend verifies a new number. Referrals take the place of invite rewards: the two are never on together.
+  final locks = buckets != null && env['GHOST_STARDUST_LOCKS'] == '1'
+      ? StardustLocks(
+          dataDir: data,
+          creditFree: handles.creditFree,
+          giveBound: handles.giveBound,
+          grown: (id) => handles.establishedPerson(id, age: const Duration(days: 30)) != null,
+          told: handles.tellSouls,
+        )
+      : null;
+  final referrals = locks != null && env['GHOST_STARDUST_REFERRALS'] == '1'
+      ? Referrals(locks: locks, giveBound: handles.giveBound, whoOf: handles.whoOf, phoneKeyOf: handles.phoneKeyOf, sinceOf: handles.sinceOf, nameOf: handles.usernameOf, dataDir: data)
+      : null;
+  if (locks != null) {
+    locks.load();
+    handles.locks = locks;
+    hub.onSettled.add(locks.moved);
+    Timer.periodic(const Duration(hours: 1), (_) => locks.tick());
+  }
+  if (referrals != null) {
+    referrals.load();
+    handles.referral = (id, said) {
+      if (said['dir'] == 'referral-claim') {
+        final err = referrals.claim(id, '${said['code'] ?? ''}');
+        return {...referrals.standing(id), 'claimed': err == null, 'err': ?err};
+      }
+      return referrals.standing(id);
+    };
+    handles.onPhone = referrals.verified;
+    hub.onPeer = referrals.talked;
+    hub.onSettled.add(referrals.moved);
+    Timer.periodic(const Duration(hours: 1), (_) => referrals.tick());
+  }
+  final inviteRewards = referrals == null && buckets != null && env['GHOST_STARDUST_INVITES'] == '1'
       ? InviteRewards(
           dataDir: data,
           giveBound: handles.giveBound,
@@ -248,8 +285,6 @@ Future<void> _main(List<String> args) async {
       : null;
   if (inviteRewards != null) {
     inviteRewards.load();
-    // Numbers verified before invite rewards were on are seen too: each was a person's already.
-    inviteRewards.seen(handles.phoneKeys);
     invites.onLeft = inviteRewards.left;
     handles.onPhone = (id, phone) => inviteRewards.verified(id, phone);
     handles.fakeInvite = inviteRewards.fake;
@@ -295,6 +330,10 @@ Future<void> _main(List<String> args) async {
   // handles.json is read as the hub starts: the buckets are turned on right after it ([Relay.onLoaded]), before any
   // request is taken, the balances there then bound once.
   void bucketsOn() {
+    // Numbers verified before referrals (or invite rewards) were on are seen: each was a person's already. Only here is
+    // handles.json read; seen before it, none were (found as referrals went live, 2026-12-08).
+    referrals?.seen(handles.phoneKeys);
+    inviteRewards?.seen(handles.phoneKeys);
     if (buckets == null) return;
     buckets
       ..load()

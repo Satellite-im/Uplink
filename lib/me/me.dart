@@ -27,6 +27,7 @@ import '../plugins/codes.dart' show signInCode;
 import '../plugins/plugin_sync.dart';
 import '../sms.dart' show Sms;
 import '../analytics/analytics.dart';
+import 'locked_souls.dart';
 
 /// A network an account can be linked on (Matt, 2026-11-14: "allow linking popular social like telegram, discord, x,
 /// etc"). Discord, Telegram and X are proved by signing in there; Bluesky, Mastodon and GitHub by a code put in the
@@ -421,6 +422,7 @@ class Me extends ChangeNotifier {
         // Greeted by another relay than the last (Settings › Routes › Relay server): this install's username there.
         unawaited(_relayGreeted(_hub?.url ?? ''));
       case 'souls':
+        _takeLocked(m['locked']);
         _takeSouls(m);
         final got = m['got'];
         final id = m['gift'] is String ? m['gift'] as String : null;
@@ -438,6 +440,8 @@ class Me extends ChangeNotifier {
         ]);
       case 'shop-buy':
         _waiting.remove('shop-buy:')?.complete(m);
+      case 'referral':
+        _waiting.remove('referral:')?.complete(m);
       case 'admin':
       case 'admin-users':
       case 'admin-give':
@@ -1613,6 +1617,43 @@ class Me extends ChangeNotifier {
   /// This person's souls as the relay just answered with, on sending some to a friend (lib/souls/souls_send.dart;
   /// GMFB-39): shown at once, before the relay's own word of it comes down the hub.
   void soulsNow(int n) => _takeSouls({'n': n});
+
+  /// Stardust shown but not usable yet (lib/me/locked_souls.dart): the welcome gift until the account and its number
+  /// are a month old, and what friends brought until they verify their number. Null where there is none.
+  LockedSouls? get locked => _lockedSaid ? _lockedHeard : LockedSouls.from(_lockedKept());
+  LockedSouls? _lockedHeard;
+  bool _lockedSaid = false;
+
+  Object? _lockedKept() {
+    final s = _app?.choice('me_locked', '') ?? '';
+    if (s.isEmpty) return null;
+    try {
+      return jsonDecode(s);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The relay's word on what is locked, with every count it says: none said is none.
+  void _takeLocked(Object? j) {
+    final next = LockedSouls.from(j);
+    final was = locked;
+    if (next == null && was == null) return;
+    _lockedHeard = next;
+    _lockedSaid = true;
+    _app?.set('me_locked', next == null ? '' : jsonEncode(next.toJson()));
+    notifyListeners();
+  }
+
+  /// For a test: what the relay says is locked.
+  @visibleForTesting
+  void seedLocked(Map<String, Object?>? j) => _takeLocked(j);
+
+  /// Referring a friend (relay/lib/referrals.dart): this person's code, the friends it brought and what they brought.
+  Future<Map<String, dynamic>> referral() => _ask({'dir': 'referral?'}, 'referral', key: 'referral:');
+
+  /// Enters the code of the friend who referred this person: the relay's answer, `claimed` and `err` in it.
+  Future<Map<String, dynamic>> claimReferral(String code) => _ask({'dir': 'referral-claim', 'code': code}, 'referral', key: 'referral:');
 
   /// Asks the relay how many souls this person has now: a friend's card says some came.
   void askSouls() => _hub?.sayHandles({'dir': 'souls?'});

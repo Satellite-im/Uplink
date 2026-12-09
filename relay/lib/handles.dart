@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'moves.dart';
 import 'sha256.dart';
+import 'stardust_locks.dart';
 import 'stardust_buckets.dart';
 import 'texts.dart';
 
@@ -171,6 +172,16 @@ class Handles {
   /// Takes back what was paid for an invited person found not to be one (invite_rewards.dart's fake), for the admin
   /// page. Set by bin/relay.dart where invite rewards are on.
   int Function(String invitee, String why)? fakeInvite;
+
+  /// Stardust shown but not usable yet (stardust_locks.dart): where set, the welcome gift is locked until the account
+  /// and its number are a month old, and what is locked is said with the total. Set by bin/relay.dart.
+  StardustLocks? locks;
+
+  /// Answers `referral?` and `referral-claim` (referrals.dart), where referrals are on. Set by bin/relay.dart.
+  Map<String, Object?> Function(String id, Map said)? referral;
+
+  /// Says [id]'s Stardust to it again (its locks changed).
+  void tellSouls(String id) => _here[id]?.call(_soulsMessage(id));
 
   /// Every balance there is, by id: for [StardustBuckets.seed], the first time buckets are turned on.
   Map<String, int> get balances => Map.unmodifiable(_souls);
@@ -396,6 +407,13 @@ class Handles {
     if (_welcomed.contains(id) || (account != null && _welcomed.contains('account:$account'))) return false;
     _welcomed.add(id);
     if (account != null) _welcomed.add('account:$account');
+    // Locked until the account and its number are a month old: shown, and theirs then (Matt, 2026-12-08).
+    final l = locks;
+    if (l != null) {
+      save();
+      l.lock(id, welcome, welcomeWhy);
+      return true;
+    }
     _souls[id] = soulsOf(id) + welcome;
     buckets?.bind(id, welcome);
     _grant(id, {'souls': welcome, 'why': welcomeWhy, 'by': 'welcome'});
@@ -652,7 +670,23 @@ class Handles {
         'badge': ?badge,
         'gift': ?gift,
         'buckets': ?buckets?.said(id, soulsOf(id)),
+        'locked': ?_lockedSaid(id),
       };
+
+  /// [id]'s locks (stardust_locks.dart) as its app shows them, with the days its account and its number were first
+  /// held, so it can say how many days are left.
+  Map<String, Object?>? _lockedSaid(String id) {
+    final l = locks;
+    final said = l?.said(id, nameOf: usernameOf);
+    if (l == null || said == null) return null;
+    final since = sinceOf(id), phone = phoneKeyOf(id) == null ? null : phoneSinceOf(id);
+    return {
+      ...said,
+      'age': l.age.inDays,
+      if (since != null) 'since': since.toUtc().toIso8601String().substring(0, 10),
+      if (phone != null) 'phoneSince': phone.toUtc().toIso8601String().substring(0, 10),
+    };
+  }
 
   /// Keeps a gift for [id] until their app has shown it; its id.
   String _keepUnseen(String id, Map<String, Object?> what) {
@@ -1224,8 +1258,15 @@ class Handles {
               },
           });
         case 'souls?':
-          // This install's own souls and badges.
+          // This install's own souls and badges; a welcome gift whose month is up given first.
+          locks?.ripen(id);
           tell(_soulsMessage(id));
+        case 'referral?':
+        case 'referral-claim':
+          // Referring a friend (referrals.dart): where it stands, or a friend's code entered.
+          final r = referral;
+          if (r == null) return tell({'dir': 'referral', 'off': true});
+          tell(r(id, said));
         case 'shop-buy':
           // Buys a piece with Stardust (the shop, above): answered to the asker, and its new count and what it owns said
           // to every device of it that is here.

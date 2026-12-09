@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.45', '2026-12-08', [
+    'Invite friends: share your code from the Stardust sheet. You get 50 Stardust when a friend joins with it, 200 more once they\'ve been active for 15 days, and 500 when they verify their phone number.',
+    'Stardust waiting for you: a new account\'s welcome gift now shows from day one, locked, with the days left until it\'s yours to spend or withdraw.',
+  ]),
   ReleaseNotes('0.13.44', '2026-12-08', [
     'Why the VPN needs a wallet: Settings › VPN now says why, shows your wallet\'s QR code, and makes clear it all runs on test coins on Monad\'s test network, never real money.',
     'Withdraw Stardust sooner: the next 1,000 accounts to link a wallet skip the week\'s wait before Stardust can go to it. Your account and phone still need to be a month old.',

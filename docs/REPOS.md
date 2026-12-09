@@ -16,6 +16,7 @@ build script, CMake file, Swift package and path dependency reads it where it di
 | `sidecar` | Satellite-im/uplink-bridges | The Go helpers for other chat networks |
 | `extension` | Satellite-im/uplink-keys-extension | The browser extension that syncs sign-ins |
 | `discord` | Satellite-im/uplink-discord-bridge | The Discord voice bridge |
+| `docs-src` | Satellite-im/uplink-docs | The docs' pages and the book (Matt, 2026-12-08); built by `tool/build-docs.mjs` and `tool/build-book.mjs` here |
 
 ## Working on one
 

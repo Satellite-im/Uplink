@@ -22,11 +22,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HERE = join(ROOT, 'docs-src/book'); // the chapters, the reader's CSS and script, the EPUB's CSS
 const OUT = join(ROOT, 'site/docs/the_book'); // served at /docs/the_book/ (tool/build-docs.mjs leaves it be)
 const EPUB_NAME = 'Uplink-The-Complete-Guide.epub';
+const AUTHOR = 'Matt Wisniewski';
+const COVER = join(HERE, 'cover.jpg'); // 1264x1680, a Kindle Colorsoft's screen (3:4); Matt's picture, 2026-12-08
 mkdirSync(OUT, { recursive: true });
 const TITLE = 'Uplink: The Complete Guide';
 const SUB = 'Every part of the app, from your first message to the relays that carry it';
 const VERSION = 'Uplink 0.13.43';
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date().toLocaleDateString('en-CA'); // the local date, YYYY-MM-DD
 
 // --- Markdown --------------------------------------------------------------------------------------------------------
 
@@ -196,14 +198,14 @@ ${sprite}
 <div class="scrim" id="scrim" hidden></div>
 <main id="book" class="page">
 <section class="chapter cover" id="cover" data-title="${esc(TITLE)}">
-  <img class="cover-logo" src="${logo}" alt="Uplink" width="1200" height="918">
-  <div class="crumb"><span class="needle" aria-hidden="true"></span>The complete guide</div>
-  <h1>Uplink</h1>
+  <img class="cover-art" src="cover.jpg" alt="Uplink: The Complete Guide, by ${esc(AUTHOR)}" width="1264" height="1680">
+  <h1 class="sr">Uplink: The Complete Guide</h1>
+  <p class="byline">By ${esc(AUTHOR)}</p>
   <p class="lede">${esc(SUB)}.</p>
   <p class="meta">Written for ${VERSION} · ${today} · ${chapters.filter((c) => !c.isPart).length} chapters · about ${Math.round(totalWords / 230 / 60 * 10) / 10} hours</p>
   <div class="resume" id="resume" hidden><p>You were reading <b id="resume-title"></b>.</p><button type="button" class="go" id="resume-go">Pick up where you left off</button></div>
   <button type="button" class="go ghost" id="start">Start from the beginning</button>
-  <p class="cover-links"><a href="${EPUB_NAME}" download>Download for Kindle (EPUB)</a> · <a href="/docs/">Back to the docs</a></p>
+  <p class="cover-links"><a href="${EPUB_NAME}" download>Download for Kindle (EPUB)</a> · <a href="/docs/">Back to the docs</a> · <a href="https://github.com/Satellite-im/uplink-docs/tree/main/book">Source on GitHub</a></p>
 </section>
 ${sections}
 <nav class="prevnext" id="prevnext"><a class="prev" id="prev" href="#"><small>Previous</small><span></span></a><a class="next" id="next" href="#"><small>Next</small><span></span></a></nav>
@@ -214,6 +216,7 @@ ${sections}
 </html>
 `;
 writeFileSync(join(OUT, 'index.html'), reader);
+writeFileSync(join(OUT, 'cover.jpg'), readFileSync(COVER));
 console.log(`reader.html: ${chapters.length} files, ${figures.length} figures, ${totalWords.toLocaleString()} words, about ${(totalWords / 230 / 60).toFixed(1)} hours`);
 
 if (process.argv.includes('--no-epub')) process.exit(0);
@@ -261,7 +264,7 @@ const xhtml = (title, body, cls = '') => `<?xml version="1.0" encoding="utf-8"?>
 // XHTML wants closed tags and no bare entities HTML allows.
 const toX = (h) => h.replace(/<hr>/g, '<hr/>').replace(/<br>/g, '<br/>').replace(/&#8239;/g, '&#x202F;');
 const docs = [];
-docs.push({ id: 'cover', href: 'cover.xhtml', title: 'Cover', html: xhtml(TITLE, `<div class="cover"><img src="img/logo.png" alt="Uplink"/><p class="kicker">The complete guide</p><h1 class="title">${esc(TITLE.split(': ')[1])}</h1><p class="sub">${esc(SUB)}</p><p class="small">Written for ${VERSION}, ${today}</p></div>`, 'coverpage') });
+docs.push({ id: 'cover', href: 'cover.xhtml', title: 'Cover', html: xhtml(TITLE, `<div class="coverart"><img src="img/cover.jpg" alt="${xesc(TITLE)}, by ${xesc(AUTHOR)}"/></div>`, 'coverpage') });
 const contents = [];
 chapters.forEach((c, n) => {
   const href = `c${String(n).padStart(2, '0')}.xhtml`;
@@ -285,20 +288,20 @@ if (open) navOl += '</ol></li>';
 const nav = xhtml('Contents', toX(`<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>${navOl}</ol></nav><nav epub:type="landmarks" hidden="hidden"><ol><li><a epub:type="toc" href="toc.xhtml">Contents</a></li><li><a epub:type="bodymatter" href="${docs[2].href}">Start</a></li></ol></nav>`));
 const bookId = 'urn:uuid:6b1f6b8e-5d0b-4c55-9a43-1e2f0c0d1343';
 const ncx = `<?xml version="1.0" encoding="utf-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${bookId}"/></head><docTitle><text>${xesc(TITLE)}</text></docTitle><navMap>${docs.slice(1).map((d, i) => `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${xesc(d.title)}</text></navLabel><content src="${d.href}"/></navPoint>`).join('')}</navMap></ncx>`;
-const logoPng = execFileSync('sips', ['-s', 'format', 'png', join(ROOT, 'site/art/uplink-logo.webp'), '--out', join(tmp, 'logo.png')]) && readFileSync(join(tmp, 'logo.png'));
+const coverJpg = readFileSync(COVER);
 const fontPath = join(ROOT, 'site/fonts/InterVariable-latin.ttf');
 const manifest = [
   '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
   '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
   '<item id="css" href="style.css" media-type="text/css"/>',
-  '<item id="logo" href="img/logo.png" media-type="image/png" properties="cover-image"/>',
+  '<item id="cover-image" href="img/cover.jpg" media-type="image/jpeg" properties="cover-image"/>',
   '<item id="font" href="fonts/Inter.ttf" media-type="font/ttf"/>',
   ...images.map((_, i) => `<item id="fig${i}" href="img/fig-${i}.png" media-type="image/png"/>`),
   ...docs.map((d) => `<item id="${d.id}" href="${d.href}" media-type="application/xhtml+xml"/>`),
 ].join('');
 const opf = `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="en">
-<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">${bookId}</dc:identifier><dc:title>${xesc(TITLE)}</dc:title><dc:creator>The Uplink team</dc:creator><dc:language>en</dc:language><dc:date>${today}</dc:date><meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</meta><meta name="cover" content="logo"/></metadata>
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">${bookId}</dc:identifier><dc:title>${xesc(TITLE)}</dc:title><dc:creator>${xesc(AUTHOR)}</dc:creator><dc:language>en</dc:language><dc:date>${today}</dc:date><meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</meta><meta name="cover" content="cover-image"/></metadata>
 <manifest>${manifest}</manifest>
 <spine toc="ncx">${docs.map((d) => `<itemref idref="${d.id}"/>`).join('')}</spine>
 <guide><reference type="cover" title="Cover" href="cover.xhtml"/><reference type="toc" title="Contents" href="toc.xhtml"/><reference type="text" title="Start" href="${docs[2].href}"/></guide>
@@ -330,7 +333,7 @@ const entries = [
   ['OEBPS/nav.xhtml', nav],
   ['OEBPS/toc.ncx', ncx],
   ['OEBPS/style.css', epubCss],
-  ['OEBPS/img/logo.png', logoPng],
+  ['OEBPS/img/cover.jpg', coverJpg],
   ['OEBPS/fonts/Inter.ttf', readFileSync(fontPath)],
   ...images.map((b, i) => [`OEBPS/img/fig-${i}.png`, b, true]),
   ...docs.map((d) => [`OEBPS/${d.href}`, d.html]),

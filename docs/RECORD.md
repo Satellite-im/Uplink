@@ -33,6 +33,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.45** (2026-12-08). Matt: "Make new accounts have the funds locked but in the account so they can't
+  interact with them but can see what they WILL get", and a referral system ("if that friend joins the app they get a
+  small bit of stardust if they join and are active for 15 days they get more and if they save their phone number they
+  get even more"); his choices: the locked welcome gift unlocks withdrawable, referrals pay 50 / 200 / 500 held until the
+  friend's number, in the app only. Then "Yes, ship it". Carries the locked Stardust sheet and chip and Invite friends
+  (lib/ui/referral_page.dart). Relay 59afe25 (Satellite-im/uplink-relay#6 and #7) deployed to uplink-main with
+  GHOST_STARDUST_LOCKS=1 and GHOST_STARDUST_REFERRALS=1 before it.
 - **Uplink 0.13.44** (2026-12-08). Matt: "I'd also like the VPN page to show the wallet connect QR code with a brief
   explanation of why the wallet needs to be enabled to use the VPN explain that it's using testnet funds not real funds"
   (the built-in wallet's code first, he chose), then "Release it". Carries 550b5b23 (Settings › VPN: why it needs a

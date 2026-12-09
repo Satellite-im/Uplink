@@ -80,7 +80,9 @@ body { font-size: var(--read-size); }
 
 /* The cover and a part's page. */
 .cover { text-align: center; padding-top: 2rem; }
-.cover-logo { width: min(15rem, 60vw); height: auto; margin: 0 auto 1.6rem; display: block; }
+.cover-art { width: min(22rem, 82vw); height: auto; margin: 0 auto 1.4rem; display: block; border-radius: 6px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.cover .byline { margin: 0 0 .4rem; font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cover .crumb { justify-content: center; }
 .cover h1 { font-size: clamp(2.2rem, 10vw, 3.2rem); }
 .cover .lede { margin: .6rem auto 1rem; max-width: 26rem; }
