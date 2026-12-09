@@ -103,6 +103,8 @@ type request struct {
 	Team string `json:"team"`
 	// `channels`: archived channels too.
 	All bool `json:"all"`
+	// `active`: whether the person is online in the app (active.go).
+	On bool `json:"on"`
 	// `create_channel`: a private channel.
 	Private bool `json:"private"`
 	// `channel_members`: where the last page ended.
@@ -748,6 +750,9 @@ func do(r request) (any, error) {
 		return nil, errNotLinked
 	}
 	switch {
+	case r.Op == "active":
+		setActive(r.On)
+		return nil, nil
 	case r.Op == "chats" && r.Team == "":
 		return allChats(ctx)
 	case r.Op == "workspaces":

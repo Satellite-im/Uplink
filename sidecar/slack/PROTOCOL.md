@@ -122,6 +122,7 @@ an error.
 | `emoji` | `team` | `[{"name", "url", "alias"}]`: the workspace's own emoji (emoji.list), by name. `alias`: for another name of an emoji (`alias:x`), the name it stands for, and `url` that one's picture where it is the workspace's own ("" for a standard emoji); "" otherwise. Kept ten minutes |
 | `typing` | `to` | `null`: "typing" said on the workspace's live stream; an error in words while the stream is down |
 | `presence` | `who` (a list of ids), optional `team` | `{"<id>": "active" or "away"}`: fifty at most (users.getPresence), those Slack does not say of left out. The stream is asked to say their changes from then on (`presence` events) |
+| `active` | `on` | `null`: whether the person is online in the app. While on, every workspace is told their presence is Slack's own (users.setPresence auto) and that they are active (users.setActive) now and every 4 minutes, so Slack shows them online; off, that stops and Slack lets them go away (active.go) |
 
 ## Slack's own events
 

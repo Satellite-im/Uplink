@@ -1,0 +1,71 @@
+UPLINK · December 2026
+
+INTRODUCING THE STARDUST TOKEN
+Earn it. Spend it. Keep it.
+
+Stardust, the star beside your name in Uplink, is now a token on Monad. Earn it by bringing friends, running a relay or finding bugs. Spend it on your look or on VPN data, or withdraw it to the wallet that's already built into the app.
+
+1,000 to start · 5 ways to earn · 200 a day per relay
+
+
+01 / WAYS TO EARN
+Five ways to fill your star.
+
+- Join Uplink (1,000 to start): Every new account starts with 1,000 Stardust. It unlocks once your account and phone number are 30 days old, then it’s yours to spend or withdraw.
+- Invite friends (Up to 750 a friend): 50 when a friend joins with your code, 200 more once they’ve been active for 15 days, and 500 more when they verify their phone number.
+- Run a relay (Up to 200 a day): 20 a day for keeping a relay of your own up, plus 1 for every 10 MB it carries. Paid each morning for the day before.
+- Find bugs (Bug bounties): Report a bug through Share feedback with your username, and the team pays a bounty for it.
+- Get thanked (Up to 100 at a time): Friends can send you Stardust right in a chat, with a note, to say thanks.
+
+Everything about Stardust: https://satellite.im/docs/stardust/
+
+
+02 / WAYS TO SPEND
+Wear it, use it, or cash it out.
+
+- Your look (500 to 5,000): Name effects, picture borders, profile effects, frames and nameplates like Galaxy, each with levels to unlock.
+- VPN data (200 a GB): More data for Uplink’s VPN past the free 5 GB a month, in packs of 1, 5 or 20 GB. What you buy carries over.
+- Thank a friend (Up to 100 at a time): Send Stardust in a chat, with a note of up to 80 characters.
+- Withdraw it (A token on Monad): Move Stardust you’ve earned to the Uplink wallet built into the app, and deposit it back whenever you like.
+
+Open the shop: https://satellite.im/docs/shop/
+
+
+03 / TESTNET TO MAINNET
+On testnet today. Carried to mainnet.
+
+Stardust runs on Monad's test network while Uplink is in alpha, so the bridge between the app and the chain is proven before anything real rides on it. When Stardust moves to Monad's main network, we'll transfer your tokens across. What you earn now is what you'll hold then.
+
+- Stardust in the app comes with you just as it is
+- Tokens in your Uplink wallet on testnet will be transferred to mainnet by us
+- Withdrawing costs a little test MON for now, and the wallet page shows how to get it
+- We'll email you before the move, with the date
+
+
+WITHDRAWING
+Earned, then yours.
+
+- Your welcome gift and what you earn can be withdrawn once your account and phone number are 30 days old
+- What a relay earns waits 30 days before it can leave the app
+- Stardust from friends, invites and gifts spends in the app, and stays there
+- Stardust only ever goes to the wallet linked to your account
+
+Skip the week's wait. A wallet normally has to be linked for a week before Stardust can go to it. The next 1,000 accounts to link one skip that. Open the Stardust sheet, choose Earn Stardust, then Your wallet.
+
+
+TALK TO US
+What should Stardust buy next? Reply to this email and tell us. We read every one.
+
+
+START WITH 1,000.
+Uplink is free, on your Android phone and your Mac, PC or Linux computer. Or open it in a browser, with nothing to install.
+
+Download: https://satellite.im/#get
+Open in browser: https://satellite.im/app/
+
+Stardust can't be bought, and testnet tokens have no market value.
+Uplink is in alpha: join the alpha testers and tell us what breaks. https://satellite.im/docs/alpha/
+
+satellite.im · Docs and help: https://satellite.im/docs/ · Source on GitHub: https://github.com/Satellite-im/Uplink
+You're getting this because you asked to hear what's next for Uplink. Unsubscribe: {{UnsubscribeURL}}
+{{SenderInfo}}

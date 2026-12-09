@@ -408,4 +408,25 @@ void main() {
       n.dispose();
     }
   });
+
+  test('online in Uplink is online in Slack: the helper is told as the person comes and goes', () async {
+    final helper = FakeHelper()..linked = true;
+    helper.answer = (r) => switch (r['op']) { 'workspaces' => [acme], 'chats' => const [], _ => null };
+    onlineInUplink.value = true;
+    final n = AccountHelper(slackService, link: () async => helper, folder: '${dir.path}/online');
+    await n.start(AppState());
+    await settle();
+    List<Object?> said() => [for (final r in helper.asked) if (r['op'] == 'active') r['on']];
+    expect(said(), [true], reason: 'said once signed in');
+    onlineInUplink.value = false;
+    await settle();
+    onlineInUplink.value = true;
+    await settle();
+    expect(said(), [true, false, true]);
+    n.dispose();
+    onlineInUplink.value = false;
+    await settle();
+    expect(said(), [true, false, true], reason: 'nothing once gone');
+    onlineInUplink.value = true;
+  });
 }

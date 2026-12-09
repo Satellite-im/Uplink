@@ -41,7 +41,12 @@ class HelperService {
     this.people = false,
     this.threads = false,
     this.workspaces = false,
+    this.sharesPresence = false,
   });
+
+  /// Its helper can show the person online in the service while they are online in Uplink ([onlineInUplink];
+  /// sidecar/slack `active`): Slack's.
+  final bool sharesPresence;
 
   /// Its helper keeps several workspaces at once, and says each chat's (sidecar/slack/PROTOCOL.md, Workspaces): Slack's.
   /// Each is a face on the navigation rail, opened as a circle is (lib/inbox/workspaces.dart).
@@ -172,6 +177,7 @@ const slackService = HelperService(
   people: true,
   threads: true,
   workspaces: true,
+  sharesPresence: true,
 );
 
 /// A network reached by an account helper: Messenger, Instagram or LinkedIn. The helper (sidecar/messenger,
@@ -183,7 +189,15 @@ const slackService = HelperService(
 /// from then on; older messages of a chat are asked for as it is opened and scrolled ([load]). What has come is kept
 /// here ([_file]), the newest [_mostKept] of a chat, so the list is there before the helper has connected.
 class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSwitch {
-  AccountHelper(this.service, {this.soon = false, this.link, this.folder});
+  AccountHelper(this.service, {this.soon = false, this.link, this.folder}) {
+    if (service.sharesPresence) onlineInUplink.addListener(_sayOnline);
+  }
+
+  /// Tells the helper whether the person is online in Uplink, while signed in ([HelperService.sharesPresence]).
+  void _sayOnline() {
+    if (_disposed || _state != InboxState.ready || !service.sharesPresence) return;
+    unawaited(_ask('active', {'on': onlineInUplink.value}).then((_) {}, onError: (Object e) => debugPrint('${service.id} active: $e')));
+  }
 
   final HelperService service;
 
@@ -447,6 +461,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       unawaited(_readWorkspaces());
     }
     notifyListeners();
+    _sayOnline();
     unawaited(_listChats());
   }
 
@@ -1745,6 +1760,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
   @override
   void dispose() {
     _disposed = true;
+    onlineInUplink.removeListener(_sayOnline);
     flush();
     _sub?.cancel();
     unawaited(_link?.close());

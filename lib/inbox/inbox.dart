@@ -226,6 +226,11 @@ class InboxProfile {
   final String seen;
 }
 
+/// Whether the person is online in Uplink: the app in use and their status Online or Busy (lib/net/net.dart sets it
+/// with setAway and setMode). Networks that can show them online too follow it (Slack: HelperService.sharesPresence;
+/// Matt, 2026-12-09: "make sure that when I'm online in Uplink it shows me as online in slack").
+final ValueNotifier<bool> onlineInUplink = ValueNotifier<bool>(true);
+
 /// One message in an [InboxChat], as every network's messages are shown: its words, who and when, and what the
 /// network says besides (files, reactions, the message it answers, edits).
 @immutable

@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.49** (2026-12-09). Matt: "also make sure that when I'm online in Uplink it shows me as online in
+  slack", then "Release it". Carries 273f913f (onlineInUplink, HelperService.sharesPresence) with the Slack helper at
+  sidecar 290f000 (Satellite-im/uplink-bridges#3), and b4a2076f (the site's row of the book, Uplink Relay and the Chrome
+  extension, deployed before it). Built on ebf084c3 (the Stardust token email), whose site/email pictures were left out
+  of this release's site upload.
 - **Uplink 0.13.48** (2026-12-09). Matt: "make it so that slack messages render in the slack group in the navigation
   rail not in the normal list of DMs", then "see if we can get bot messages to show the detail cards under messages
   like updates I get from staging alerts in hellotrade", then "Release it". Carries d588a45d (lib/inbox/workspaces.dart

@@ -735,6 +735,8 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(w, map[string]any{"file": map[string]any{"id": r.Form.Get("file"), "url_private_download": "https://files.slack.com/files-pri/T1-F1/download/fresh.pdf"}})
+	case "users.setPresence", "users.setActive":
+		reply(w, map[string]any{})
 	default:
 		reply(w, map[string]any{"ok": false, "error": "unknown_method"})
 	}
@@ -1456,6 +1458,26 @@ func TestSlackLayout(t *testing.T) {
 	s.heard(func(m map[string]any) bool {
 		return m["type"] == "presence_sub" && encode(t, m["ids"]) == `["UANN","UBEN","UNOBODY"]`
 	})
+
+	// active: online in the app is active in Slack, presence left to Slack, said again while on; off stops it.
+	activeEvery = 50 * time.Millisecond
+	h.ask("active", map[string]any{"on": true})
+	for deadline := time.Now().Add(3 * time.Second); len(s.called("users.setActive")) < 3; {
+		if time.Now().After(deadline) {
+			t.Fatalf("users.setActive asked %d times", len(s.called("users.setActive")))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if p := s.called("users.setPresence"); len(p) == 0 || p[0].Get("presence") != "auto" {
+		t.Fatalf("users.setPresence: %v", p)
+	}
+	h.ask("active", map[string]any{"on": false})
+	time.Sleep(120 * time.Millisecond)
+	n := len(s.called("users.setActive"))
+	time.Sleep(200 * time.Millisecond)
+	if len(s.called("users.setActive")) != n {
+		t.Fatal("still said active once off")
+	}
 
 	// typing: said on the stream.
 	h.ask("typing", map[string]any{"to": "T1-D1"})

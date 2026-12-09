@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.49', '2026-12-09', [
+    'Online in Slack too: while you\'re using Uplink with your status on Online or Busy, Slack shows you as active in every workspace you\'re signed in to. Put Uplink away, or set yourself Away or Invisible, and Slack lets you go away as it does on its own.',
+  ]),
   ReleaseNotes('0.13.48', '2026-12-09', [
     'Alert cards from Slack apps: a bot\'s message now shows its details under it as Slack does, with its colour, title, fields, footer and link buttons. When an alert resolves, its card changes in place.',
     'Slack chats in their workspace: a Slack workspace\'s channels and direct messages are under its face on the rail, and no longer mixed into Messages or its unread count. Search and Archive still find them.',

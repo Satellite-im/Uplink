@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../inbox/inbox.dart' show onlineInUplink;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -653,10 +654,14 @@ class Net extends ChangeNotifier implements PeerBook {
 
   String _mode = 'online';
 
+  /// [onlineInUplink], for the networks that show the person online too (Slack): in use, and Online or Busy.
+  void _sayOnlineInUplink() => onlineInUplink.value = !_away && (_mode == 'online' || _mode == 'busy');
+
   /// How this person chose to be shown (GMFB-34; Me.presenceMode): Online, Away, Busy or Invisible, told to the hub
   /// now and with every sign-in after.
   void setMode(String mode) {
     _mode = mode;
+    _sayOnlineInUplink();
     _hub?.mode = mode;
     _p2p?.setMode(mode);
     _lan?.setMode(mode);
@@ -669,6 +674,7 @@ class Net extends ChangeNotifier implements PeerBook {
   /// is away for presence but not for the relay).
   void setAway(bool away, {bool? hostAway}) {
     _away = away;
+    _sayOnlineInUplink();
     _hub?.awayNow = away;
     _p2p?.setAway(away);
     _lan?.setAway(away);
