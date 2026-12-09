@@ -23,6 +23,39 @@ Code:
 | uplink-relay `lib/invite_rewards.dart` | Who invited whom, the milestones, the caps and taking back |
 | uplink-relay `lib/rewards.dart` | The signed `/reward` challenge, the daily pool for relays, and the per-network and per-keeper weights |
 
+## v2: the chain as the only ledger (9 December 2026)
+
+> Matt, 9 December 2026: "yes make it the only ledger"; "Yes but migrate the gifted stardust to on chain"; "move when
+> they link a wallet, show the stardust as 'locked' until they do"; gas: "Relay pays"; "Stardust off iPhone". This
+> replaces the "two layers" design below (the app's ledger, buckets, withdraw and deposit), which stays as the record of
+> v1. **Built, not deployed** (contracts branch `stardust-v2-contracts`, relay and app branches `stardust-v2`).
+
+- **The token is the balance.** `contracts/stardust/src/StardustV2.sol`: v1's token plus `spendWithSig` and
+  `transferWithSig`, EIP-712 `Spend{from, amount, what, nonce, deadline}` and `Transfer{from, to, amount, nonce,
+  deadline}` that a holder signs and only `spender` (the relay's payer key) submits; one nonce per holder, in order; a
+  guardian that pauses minting, spends and sends; no permits, no allowances, no `sendToApp`. A new spender, like a new
+  minter, waits 7 days. `StardustBridgeV2.sol` is v1's bridge for it.
+- **Earning mints.** Everything an account with a wallet earns (the welcome once unlocked, bounties, a relay's days,
+  referrals, the admin page's gifts) is minted to its wallet: a voucher the relay signs and claims at once from its
+  payer key, which pays the gas. A relay's day still waits its 30 days, relay-side, so taking it back never touches the
+  chain; what was minted already and is taken back is owed, and paid from what comes next.
+- **Locked until a wallet links.** An account with no wallet keeps its Stardust on the relay, shown as locked. The
+  moment it links one (the app links its built-in wallet itself, with one personal-sign), what it kept is minted to it,
+  once (relay `lib/stardust_v2.dart`, `linked`). The welcome and referral locks stay as they are and mint when they open.
+- **Spending signs.** The shop, the VPN's data and sends: the app asks the relay (`POST /stardust/spend`), signs the
+  `Spend` or `Transfer` it is answered with its wallet, and the relay submits it; the item is theirs once its `Spent`
+  is 3 blocks deep. `what` is `keccak256` of the item's id (`shop:np:galaxy`, `vpn:<id>`, `send:<id>`). A send to
+  someone with no wallet is a `Spend` the relay keeps for them, locked. The day's send limits stay on the relay.
+- **Watched.** A `Claimed` the relay never signed, or a `Spent` or `TransferredWithSig` it never submitted, stops v2
+  on the relay and pauses the token and the bridge with the guardian key.
+- **iPhone**: buying and sending with Stardust are hidden, as withdrawing was; earning and the balance show.
+- **v1 holders** (66,372 on 9 December: 65,772 in two wallets from the morning's migration, and 600 of the check tool's
+  own) are moved by relay `tool/stardust_v1_to_v2.dart` after v1's bridge is paused: each balance at one block, queued
+  as the relay's own mints, once a holder.
+
+The protocol between the relay and the app, with the shared test vectors, is in `contracts/stardust/README.md`
+("Stardust v2") and relay `lib/stardust_v2.dart`.
+
 ## In short
 
 - **Network: Monad.** It is the cheapest place to hold and move a token today: about $0.0001 for a transfer and nothing

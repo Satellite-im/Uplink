@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
+import '../claude/claude_network.dart';
 import '../kept_lists.dart';
 import '../store_build.dart';
 import 'account_helper.dart';
@@ -975,6 +976,8 @@ class Inbox {
     }
     // One person's chats put together (lib/inbox/merged_chats.dart): never listed among the networks, found by its id.
     if (id == MergedChats.networkId) return MergedChats.instance;
+    // The Claude chat (lib/claude/claude_network.dart), the same.
+    if (id == ClaudeNetwork.networkId) return ClaudeNetwork.instance;
     return null;
   }
 

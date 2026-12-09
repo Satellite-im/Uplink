@@ -21,6 +21,7 @@ import '../../art/lucide_more.dart';
 import '../../kit/settings_kit.dart';
 import '../../kit/settings_type.dart';
 import '../../l10n/words.dart';
+import '../../me/me.dart' show Me;
 import '../../stardust/stardust_bridge_api.dart';
 import '../../stardust/stardust_chain.dart';
 import '../../stardust/stardust_voucher.dart';
@@ -30,11 +31,15 @@ import '../common.dart';
 import '../network.dart' show dayWords;
 import '../souls.dart' show stardustGold;
 import 'own_approve.dart';
+import 'stardust_links.dart';
 
 /// The page: [deposit] for tokens into the app, otherwise withdrawing Stardust to the wallet.
 class StardustMoveScreen extends StatefulWidget {
-  const StardustMoveScreen({super.key, required this.deposit, this.wallet, this.api});
+  const StardustMoveScreen({super.key, required this.deposit, this.wallet, this.api, this.open});
   final bool deposit;
+
+  /// Opens a page of the chain's explorer; the browser unless a test says.
+  final OpenUrl? open;
 
   /// For a test; the app's own otherwise.
   final Wallet? wallet;
@@ -53,6 +58,9 @@ class _StardustMoveScreenState extends State<StardustMoveScreen> {
   BigInt? _tokens;
   String? _problem;
   String? _done;
+
+  /// The last transaction sent from here (a claim or a deposit), for its page on the explorer.
+  String? _tx;
   bool _busy = false;
   bool _read = false;
 
@@ -127,6 +135,7 @@ class _StardustMoveScreenState extends State<StardustMoveScreen> {
   Future<String?> _claim(StardustVoucher v) async {
     final bridge = _chain.bridge!;
     final hash = await wallet.callOwn(asset: _asset, contract: bridge, data: v.claimCall(), to: _address, value: v.amount, call: 'withdraw', approve: (q) => approveOwnSend(context, q));
+    if (mounted) setState(() => _tx = hash);
     return 'Claimed. It reaches your wallet in a few seconds ({hash}).'.tf({'hash': '${hash.substring(0, 10)}…'});
   }
 
@@ -142,7 +151,7 @@ class _StardustMoveScreenState extends State<StardustMoveScreen> {
     final units = StardustUnits.of(n);
     final code = await api.code();
     if (!mounted) return null;
-    await wallet.callOwn(
+    final hash = await wallet.callOwn(
       asset: _asset,
       contract: _chain.token!,
       data: StardustCalls.sendToAppCall(code.code, units),
@@ -151,6 +160,7 @@ class _StardustMoveScreenState extends State<StardustMoveScreen> {
       call: 'deposit',
       approve: (q) => approveOwnSend(context, q),
     );
+    if (mounted) setState(() => _tx = hash);
     return 'Sent. Your Stardust in Uplink goes up once Monad has made it final, in a minute or so.'.t;
   });
 
@@ -269,6 +279,8 @@ class _StardustMoveScreenState extends State<StardustMoveScreen> {
           ),
         ],
       ),
+      gap,
+      StardustChainLinks(chain: _chain, address: _address, tx: _tx, open: widget.open),
     ];
   }
 
@@ -284,7 +296,15 @@ class _StardustMoveScreenState extends State<StardustMoveScreen> {
             final side = math.max(t.space(4), (box.maxWidth - 640) / 2);
             return ListView(
               padding: EdgeInsetsDirectional.fromSTEB(side, t.space(3), side, t.space(8) + MediaQuery.paddingOf(context).bottom),
-              children: [if (wallet.own == null || WalletAsset.stardust == null) const SizedBox.shrink() else ..._body(t)],
+              children: [
+                // Stardust v2: the chain is the only ledger, and Stardust is in the wallet already. Nothing to move.
+                if (Me.instance.chain != null)
+                  PaneSection(children: [SettingRow(key: const ValueKey('stardust-move-chain-only'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Your Stardust is in your wallet already.')])
+                else if (wallet.own == null || WalletAsset.stardust == null)
+                  const SizedBox.shrink()
+                else
+                  ..._body(t),
+              ],
             );
           },
         ),

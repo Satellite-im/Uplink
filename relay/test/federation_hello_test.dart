@@ -82,7 +82,7 @@ void main() {
       final h = HandRelay();
       expect(await h.link(b), {'ok': false, 'err': 'bad hello'});
       expect([h.socket.isOpen, h.socket.other.code, h.socket.other.reason, b.fed.links], [false, 4400, 'bad hello', 0]);
-      expect(h.hello, {'hello': isA<String>(), 'peek': true, 'react': true, 'adm': true, 'quiet': true}, reason: 'off, it has no key, and its hello is the one it always said');
+      expect(h.hello, {'hello': isA<String>(), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'one': true}, reason: 'off, it has no key, and its hello is the one it always said');
     });
 
     test('a hub with no federation at all answers a relay\'s hello as it always answered one it could not read', () async {
@@ -90,7 +90,7 @@ void main() {
       final h = HandRelay();
       expect(await h.link(b), {'ok': false, 'err': 'bad hello'});
       expect([h.socket.isOpen, h.socket.other.code, h.socket.other.reason], [false, 4400, 'bad hello']);
-      expect(h.hello, {'hello': isA<String>(), 'peek': true, 'react': true, 'adm': true, 'quiet': true}, reason: 'and its hello is the one it always said');
+      expect(h.hello, {'hello': isA<String>(), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'one': true}, reason: 'and its hello is the one it always said');
     });
 
     test('blocked, by its name or by the host it claims', () async {

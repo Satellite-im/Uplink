@@ -222,6 +222,17 @@ class HubCarrier implements Carrier, QuietSender {
   /// hello says (`quiet`; GMFB-132).
   bool takesQuiet = false;
 
+  /// The relay hands a packet to one in a room alone (relay/lib/hub.dart `toRoomOne`), as its hello says (`one`): a
+  /// newcomer is greeted that way, and this app says it greets so, which lets it into rooms past 64 (Matt, 2026-12-09:
+  /// "Some servers can easily have 500+ users online at once").
+  bool takesRoomOne = false;
+
+  /// Sends a packet to [to] alone of those in a room this install is in, handed to them as anything said in the room is.
+  void sendRoomTo(String room, String to, Uint8List packet) {
+    if (!_ready || !_joined.containsKey(room)) throw CarrierError('not in that room');
+    _ws?.say([9, ...NetCrypto.unhex(room), ...NetCrypto.unhex(to), ...packet]);
+  }
+
   /// Sends a reaction to a room this install is in, kept for whoever comes later (relay/lib/hub.dart toRoomReaction).
   void sendReaction(String room, Uint8List packet) {
     if (!_ready || !_joined.containsKey(room)) throw CarrierError('not in that room');
@@ -683,6 +694,7 @@ class HubCarrier implements Carrier, QuietSender {
       takesReactions = m['react'] == true;
       takesAdminsOnly = m['adm'] == true;
       takesQuiet = m['quiet'] == true;
+      takesRoomOne = m['one'] == true;
       relay = HubRelay.from(m['relay']);
       hosted = m['hosted'] == true;
       asksPass = m['pass'] == true;
@@ -714,7 +726,7 @@ class HubCarrier implements Carrier, QuietSender {
         } catch (_) {}
       }
       if (!identical(_ws, ws)) return;
-      ws.say(jsonEncode({'id': signer.id, 'key': base64Encode(signer.publicKey), 'sig': base64Encode(sig), if (v2) 'v': 2, if (v2) 'host': host, if (device.isNotEmpty) 'device': device, if (device.isNotEmpty) 'stamp': true, if (_hubMode != 'online') 'mode': _hubMode, 'pass': ?proof}));
+      ws.say(jsonEncode({'id': signer.id, 'key': base64Encode(signer.publicKey), 'sig': base64Encode(sig), if (v2) 'v': 2, if (v2) 'host': host, if (device.isNotEmpty) 'device': device, if (device.isNotEmpty) 'stamp': true, 'one': true, if (_hubMode != 'online') 'mode': _hubMode, 'pass': ?proof}));
     } else if (m.containsKey('ok') && !_ready) {
       if (m['ok'] != true) {
         _drop('refused');

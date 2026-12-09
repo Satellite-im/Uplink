@@ -28,6 +28,8 @@ import 'name_tags.dart' show NameTag;
 import 'profile_card.dart' show ProfileFace;
 import 'souls.dart' show SoulFlame, soulsCount;
 import '../store_build.dart';
+import '../stardust/stardust_here.dart';
+import '../stardust/stardust_v2.dart';
 
 /// The call to the shop on the profile page: your Stardust, and a press into the shop.
 class ShopCta extends StatelessWidget {
@@ -340,14 +342,28 @@ class _Look extends StatelessWidget {
 }
 
 /// What a piece's button says and does for this person: Buy, Put on once it's theirs, Level up while it's worn and
-/// has a level they haven't bought, or Worn; with the level they have of it (0 for none) and the next one's.
+/// has a level they haven't bought, or Worn; with the level they have of it (0 for none) and the next one's. On an
+/// iPhone nothing is bought with Stardust (lib/stardust/stardust_here.dart): no Buy, no Level up, and [label] is ''
+/// for a piece that isn't theirs.
 ({String label, bool worn, bool mine, int level, int? next}) _stateOf(Cosmetic c) {
   final me = Me.instance;
   final mine = c.openTo(me.held);
   final worn = c.isWorn(me.cosmetics.of(c.kind));
   final level = c.levelIn(me.held);
-  final next = mine && c.levels.isNotEmpty && level < c.topLevel ? level + 1 : null;
-  return (label: worn ? (next != null ? 'Level up'.t : 'Worn'.t) : (mine ? 'Put on'.t : 'Buy'.t), worn: worn, mine: mine, level: level, next: next);
+  final buys = StardustHere.spends;
+  final next = buys && mine && c.levels.isNotEmpty && level < c.topLevel ? level + 1 : null;
+  return (label: worn ? (next != null ? 'Level up'.t : 'Worn'.t) : (mine ? 'Put on'.t : (buys ? 'Buy'.t : '')), worn: worn, mine: mine, level: level, next: next);
+}
+
+/// Says how a buying went wrong: the relay's words, or the shop's own.
+void _sayProblem(BuildContext context, Object e) {
+  if (!context.mounted) return;
+  final words = switch (e) {
+    MeError(:final message) => message,
+    StardustSpendError(:final message) => message,
+    _ => 'The shop couldn\'t sell that just now.'.t,
+  };
+  toast(context, words, tone: GlacierToastTone.danger);
 }
 
 /// What level [n] of [c] adds to it, for whoever levels it up; null where nothing is said of it.
@@ -401,7 +417,7 @@ Future<void> levelUp(BuildContext context, Cosmetic c, {bool ask = true}) async 
   final me = Me.instance;
   final level = c.levelIn(me.held);
   final price = c.priceOfLevel(level);
-  if (level < 1 || price == null) return;
+  if (level < 1 || price == null || !StardustHere.spends) return;
   if (me.souls < price) {
     toast(context, 'You need {n} more Stardust for that.'.tf({'n': soulsCount(price - me.souls)}));
     return;
@@ -419,13 +435,15 @@ Future<void> levelUp(BuildContext context, Cosmetic c, {bool ask = true}) async 
     if (!sure || !context.mounted) return;
   }
   try {
-    await me.buy(c.levelItem(level + 1));
+    final done = await buyWithStardust(c.levelItem(level + 1), price);
+    if (!done.done) {
+      if (context.mounted) toast(context, 'Signed and on its way. It\'s yours once Monad makes it final, in a few seconds.'.t);
+      return;
+    }
     if (c.isWorn(me.cosmetics.of(c.kind))) wear(me.cosmetics.withKind(c.kind, me.wornIdOf(c)));
     if (context.mounted) toast(context, '{name} is level {n} now.'.tf({'name': c.label, 'n': '${level + 1}'}));
-  } on MeError catch (e) {
-    if (context.mounted) toast(context, e.message, tone: GlacierToastTone.danger);
-  } catch (_) {
-    if (context.mounted) toast(context, 'The shop couldn\'t sell that just now.'.t, tone: GlacierToastTone.danger);
+  } catch (e) {
+    if (context.mounted) _sayProblem(context, e);
   }
 }
 
@@ -433,6 +451,7 @@ Future<void> levelUp(BuildContext context, Cosmetic c, {bool ask = true}) async 
 Future<void> _buy(BuildContext context, Cosmetic c, {bool ask = true}) async {
   final me = Me.instance;
   final price = c.price ?? 0;
+  if (!StardustHere.spends) return;
   if (me.souls < price) {
     toast(context, 'You need {n} more Stardust for that.'.tf({'n': soulsCount(price - me.souls)}));
     return;
@@ -450,12 +469,10 @@ Future<void> _buy(BuildContext context, Cosmetic c, {bool ask = true}) async {
     if (!sure || !context.mounted) return;
   }
   try {
-    await me.buy(c.shopId);
-    if (context.mounted) toast(context, 'It\'s yours: put it on here or in Profile › Look.'.t);
-  } on MeError catch (e) {
-    if (context.mounted) toast(context, e.message, tone: GlacierToastTone.danger);
-  } catch (_) {
-    if (context.mounted) toast(context, 'The shop couldn\'t sell that just now.'.t, tone: GlacierToastTone.danger);
+    final done = await buyWithStardust(c.shopId, price);
+    if (context.mounted) toast(context, done.done ? 'It\'s yours: put it on here or in Profile › Look.'.t : 'Signed and on its way. It\'s yours once Monad makes it final, in a few seconds.'.t);
+  } catch (e) {
+    if (context.mounted) _sayProblem(context, e);
   }
 }
 
@@ -486,7 +503,7 @@ Future<void> _open(BuildContext context, Cosmetic c) {
       ]),
     ),
     choices: [
-      if (!s.mine) Choice('Buy for {price} Stardust'.tf({'price': soulsCount(c.price ?? 0)}), Lucide.sparkles, () => _buy(context, c, ask: false)),
+      if (!s.mine && StardustHere.spends) Choice('Buy for {price} Stardust'.tf({'price': soulsCount(c.price ?? 0)}), Lucide.sparkles, () => _buy(context, c, ask: false)),
       if (s.mine && !s.worn) Choice('Put on'.t, Lucide.check, () => wear(Me.instance.cosmetics.withKind(c.kind, Me.instance.wornIdOf(c)))),
       if (s.next case final n?)
         Choice('Level up to {n} for {price} Stardust'.tf({'n': '$n', 'price': soulsCount(c.priceOfLevel(s.level) ?? 0)}), Lucide.chevronsUp, () => levelUp(context, c, ask: false)),
@@ -586,7 +603,7 @@ class _ShopCardState extends State<_ShopCard> {
                 Text(soulsCount(price), key: ValueKey('shop-price-$key'), style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
               ],
               const Spacer(),
-              GlacierPressable(
+              if (s.label.isNotEmpty) GlacierPressable(
                 key: ValueKey('shop-action-$key'),
                 onPressed: action,
                 semanticLabel: '${s.label} ${c.label}',

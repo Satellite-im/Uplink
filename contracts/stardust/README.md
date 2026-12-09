@@ -41,6 +41,37 @@ Gas, on Ethereum's schedule (`forge test --gas-report`): a claim 88k typically a
 `sendToApp` 24–36k. Monad charges for the gas limit a transaction sets, and prices cold storage its own way: take the
 limits from a testnet run (below), not from these.
 
+## Stardust v2: the chain as the only ledger (2026-12-09)
+
+Matt, 2026-12-09: "yes make it the only ledger", gas "Relay pays". In v1 the relay kept balances and the token was only
+what left the app. In v2 the token is the balance: earnings are minted to each person's wallet through the bridge, and
+the app spends and sends by having the wallet sign one exact thing, which the relay submits from its payer key.
+
+| File | What |
+| --- | --- |
+| `src/StardustV2.sol` | v1's token plus `spendWithSig(Spend, sig)` (burns, `Spent(from, amount, what, nonce)`) and `transferWithSig(Transfer, sig)` (`TransferredWithSig`), submitted only by `spender`; one nonce per holder, in order, shared by both, which a holder can use up (`useNonce`) to void a signature; a guardian that pauses minting, spends and sends. The spender, like the minter, is named at once the first time and after `ROLE_DELAY` (7 days) every other. No `sendToApp`, no permits, no allowances asked. EIP-712 domain ("Stardust", "2", chain, token). |
+| `src/StardustBridgeV2.sol` | v1's bridge for the v2 token, domain ("Stardust Bridge", "2", …). The relay is now its usual claimer. |
+| `test/StardustV2.t.sol`, `test/StardustBridgeV2.t.sol` | Foundry tests (54 together). |
+| `script/DeployV2.s.sol` | Deploys both; with the owner sending, names the bridge the minter and the payer key (`STARDUST_SPENDER`) the spender. Refuses a spender that is also the signer, guardian or owner. |
+
+The types the app signs:
+
+```
+Spend(address from,uint256 amount,bytes32 what,uint256 nonce,uint64 deadline)      what = keccak256(item id)
+Transfer(address from,address to,uint256 amount,uint256 nonce,uint64 deadline)
+```
+
+Shared vectors (chain 10143, token `0x5FbDB2315678afecb367f032d93F642f64180aa3`, key 1, deadline 1767225600), held by
+`test_sharedVectors` and `test_signaturesTheAppMakesAreTaken`, and by the relay's and the app's tests:
+
+- domain `0xa420ebacf65921e8ce726e65d5db62e138bff47b458ab0679f377e72abacc0b8`
+- spend of 250 for `keccak256("shop:frame-galaxy")`, nonce 0: digest `0x3865ab0cd6b6225d6debdf3a62b19e0bc7dc5da6fb8d45095f87f6677f095547`
+- send of 100 to key 2's `0x2B5A…D6cF`, nonce 1: digest `0xe586be3a60cd8d497f4a8fb3beb8ee79098281b98519b86d07d206e72faa7219`
+- bridge v2 voucher (as v1's vector, at bridge `0x5FbD…0aa3`): digest `0x53f1c9f7abc760d57bcfdf1650baf8eb284092b8ce0c26ae38b4395c4038e7ca`
+
+Gas (`forge test --gas-report`): `spendWithSig` 54k typically, 72k at most; `transferWithSig` 57k–89k; a claim as v1's.
+The deploy is about 4.4M gas (an Anvil run of the script). Not deployed to Monad testnet yet.
+
 ## What the 2026-12-08 review changed
 
 The first testnet deployment was replaced the same day, after a review of the contracts and the relay:

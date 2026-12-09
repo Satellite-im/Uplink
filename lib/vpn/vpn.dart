@@ -42,6 +42,7 @@ import '../net/tunnel/tunnel.dart' show Tunnel;
 import '../platform_info.dart';
 import '../site.dart';
 import '../sms.dart';
+import '../stardust/stardust_v2.dart';
 import '../wallet/wallet.dart';
 import '../wallet/wc/curve25519.dart';
 import '../web/http.dart' show pageHttp;
@@ -231,8 +232,9 @@ enum VpnPhase {
 }
 
 class Vpn extends ChangeNotifier {
-  Vpn({Uri? authority, VpnTunnel? tunnel, Wallet? wallet, NetSigner? Function()? signer, VpnVault? vault, VpnTransport? transport, DateTime Function()? now, bool? offered, this.usageEvery = const Duration(minutes: 1), void Function(int stardust)? onStardust, void Function()? askStardust})
-      : _onStardust = onStardust ?? Me.instance.soulsNow,
+  Vpn({Uri? authority, VpnTunnel? tunnel, Wallet? wallet, NetSigner? Function()? signer, VpnVault? vault, VpnTransport? transport, DateTime Function()? now, bool? offered, this.usageEvery = const Duration(minutes: 1), void Function(int stardust)? onStardust, void Function()? askStardust, StardustV2? stardust})
+      : _stardust = stardust,
+        _onStardust = onStardust ?? Me.instance.soulsNow,
         _askStardust = askStardust ?? Me.instance.askSouls,
         authority = authority ?? Uri.parse('$backendUrl/vpn'),
         _tunnel = tunnel,
@@ -257,6 +259,10 @@ class Vpn extends ChangeNotifier {
 
   /// Told the account's Stardust after a buying (Me's count).
   final void Function(int stardust) _onStardust;
+
+  /// Stardust on chain, where it is the only ledger: data is bought by a Spend the built-in wallet signs.
+  final StardustV2? _stardust;
+  StardustV2 get stardust => _stardust ?? StardustV2.instance;
 
   /// Asks for the account's Stardust afresh, where a buying asked again didn't say it.
   final void Function() _askStardust;
@@ -393,10 +399,13 @@ class Vpn extends ChangeNotifier {
     notifyListeners();
     final id = NetCrypto.hex(NetCrypto.randomBytes(16));
     try {
+      // Where the chain is the only ledger (Stardust v2): a Spend the built-in wallet signs, at the price shown.
+      if (stardust.on) return await _buyOnChain(gb, id);
       Map<String, dynamic> j;
       try {
         j = await _signed('buy', {'gb': gb, 'id': id});
       } on VpnError catch (e) {
+        if (e.code == 'chain') return await _buyOnChain(gb, id);
         if (e.code != 'unreachable') rethrow;
         j = await _signed('buy', {'gb': gb, 'id': id});
       }
@@ -412,6 +421,20 @@ class Vpn extends ChangeNotifier {
       _buying = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> _buyOnChain(int gb, String id) async {
+    try {
+      await stardust.buyVpn(gb, gb * _perGb, id);
+    } on StardustSpendError catch (e) {
+      // Said in Stardust's own words, which the VPN's codes don't cover.
+      throw VpnError(switch (e.code) {
+        'pack' || 'buy_cap' || 'not_enough' => e.code,
+        _ => 'stardust',
+      }, message: e.message);
+    }
+    await refreshUsage();
+    return true;
   }
 
   static DateTime _monthEnd(DateTime t) {

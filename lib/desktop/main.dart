@@ -19,6 +19,7 @@ import '../app_state.dart';
 import '../kit/settings_css.dart';
 import '../looks.dart';
 import '../packs/resource_pack.dart';
+import '../ui/claude_settings.dart';
 import '../ui/text_scale.dart';
 import '../main.dart' show InkOverrides, ghostTypography;
 import '../sounds.dart';
@@ -239,6 +240,8 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   DiscordServers.instance.start(state);
   // Telegram's and Bluesky's chats (lib/inbox): the computer signs in to them itself, as their own apps do.
   addInboxSettings();
+  // Settings › Claude, while the Claude plugin is on (lib/ui/claude_settings.dart).
+  addClaudeSettings();
   final networksUp = Inbox.instance.start(state);
   unawaited(networksUp);
   // First messages from someone new on the networks the Human check guards, held until they answer its question, as

@@ -229,7 +229,7 @@ void main() {
       expect(OwnChain.chain, WalletChain.monadTestnet);
       expect(OwnChain.chain.id, 10143);
       expect(OwnChain.chain.rpc, ['https://testnet-rpc.monad.xyz']);
-      expect(WalletAsset.stardust!.contract, '0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB');
+      expect(WalletAsset.stardust!.contract, '0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab');
       expect(WalletAsset.stardust!.chain, OwnChain.chain);
       expect(WalletAsset.builtIn, [WalletAsset.monTestnet, WalletAsset.stardust]);
       // Not asked of a connected wallet, but a card naming it is read.

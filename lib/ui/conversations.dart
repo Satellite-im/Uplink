@@ -1,6 +1,7 @@
 import 'group_drawer.dart' show showGroupDrawer;
 import 'blocking.dart';
 import '../analytics/analytics.dart';
+import '../claude/claude_network.dart';
 import '../friends/file_card.dart';
 import '../snooze.dart';
 import 'dart:async';
@@ -377,7 +378,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
   }
 
   // The links between one person's chats too (lib/inbox/chat_links.dart): a chat linked or let go is drawn again.
-  final Listenable _inbox = Listenable.merge([Inbox.instance.changes, ChatLinks.instance]);
+  // And the Claude chat (lib/claude/claude_network.dart), shown while its plugin is on.
+  final Listenable _inbox = Listenable.merge([Inbox.instance.changes, ChatLinks.instance, ClaudeNetwork.changes]);
 
   /// The archive's number as the archive's page last counted it (AppShellState.archived), for the Archived row.
   void _archivedHeard() {
@@ -525,7 +527,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     final folding = _section == null;
     if (folding) merged.noteTexts([...?_all, ...shown]);
     final chats = [
-      for (final n in [...Inbox.instance.ready, if (folding) merged])
+      for (final n in [...Inbox.instance.ready, if (folding) merged, if (folding && ClaudeNetwork.shown) ClaudeNetwork.instance])
         for (final c in widget.archived ? n.archivedChats : n.shownChats)
           if ((workspaceChatsHere || !inAWorkspace(c)) &&
               !(folding && merged.folds(c)) &&
@@ -1068,7 +1070,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     final net = inboxOfTab(section);
     if (net != null) return net.state == InboxState.ready ? [for (final c in net.shownChats) if (c.unread > 0) c] : const [];
     return [
-      for (final n in [...Inbox.instance.ready, if (section == null) merged])
+      for (final n in [...Inbox.instance.ready, if (section == null) merged, if (section == null && ClaudeNetwork.shown) ClaudeNetwork.instance])
         for (final c in n.shownChats)
           // A workspace's are counted on its face on the rail.
           if (c.unread > 0 &&

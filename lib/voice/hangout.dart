@@ -624,13 +624,13 @@ class HangoutRoom extends ChangeNotifier {
   /// Says who this is. [ask]: on coming in, those here answer with theirs. The relay tells the room someone came only
   /// with their first device, so a person's second device (one identity on a phone and its computer) was greeted by
   /// nobody and saw those here without their names until they spoke.
-  void _hi({bool ask = false}) {
+  void _hi({bool ask = false, String? to}) {
     // One that speaks for nobody's profile (Claude's own, lib/circles/claude_voice.dart): its name alone, never the
     // picture, look, status or game of whoever's device it runs on (Matt, 2026-12-01: Claude's lines showed his face
     // and name effect).
-    if (bare) return _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': false, if (ask) 'q': true, if (channel.blend) 'cb': ?blendTag?.call()?.toJson()});
+    if (bare) return _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': false, if (ask) 'q': true, if (channel.blend) 'cb': ?blendTag?.call()?.toJson()}, to: to);
     final me = Me.instance;
-    _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': _inVoice, if (_inVoice && _music.isNotEmpty) 'mp': _music, if (_inVoice && _picture.isNotEmpty) 'pv': _picture, if (ask) 'q': true, if (me.status.isNotEmpty) 'st': me.status, if (me.picture.isNotEmpty) 'ph': ProfilePictures.hashOf(me.picture), if (GamePresence.instance.forSpaces != null) 'ga': GamePresence.instance.forSpaces!.toJson(), if (!me.cosmetics.isEmpty) 'cx': me.cosmetics.toJson(), if (channel.blend) 'cb': ?blendTag?.call()?.toJson()});
+    _say({'t': 'hi', 'n': name, if (username != null) 'u': username, 'a': _inVoice, if (_inVoice && _music.isNotEmpty) 'mp': _music, if (_inVoice && _picture.isNotEmpty) 'pv': _picture, if (ask) 'q': true, if (me.status.isNotEmpty) 'st': me.status, if (me.picture.isNotEmpty) 'ph': ProfilePictures.hashOf(me.picture), if (GamePresence.instance.forSpaces != null) 'ga': GamePresence.instance.forSpaces!.toJson(), if (!me.cosmetics.isEmpty) 'cx': me.cosmetics.toJson(), if (channel.blend) 'cb': ?blendTag?.call()?.toJson()}, to: to);
   }
 
   /// Pictures asked for and not yet answered, by whose: one asking at a time for each person.
@@ -663,7 +663,9 @@ class HangoutRoom extends ChangeNotifier {
     final at = _greeted[id];
     if (at != null && DateTime.now().difference(at) < const Duration(seconds: 10)) return;
     _greeted[id] = DateTime.now();
-    _hi();
+    // To the newcomer alone where the relay can: said to the whole room by everyone in it, each coming in cost the
+    // room's size squared in packets, which kept rooms to 64 (relay/lib/hub.dart maxRoom).
+    _hi(to: id);
   }
 
   // --- chat --------------------------------------------------------------------------------------------------------
@@ -1596,7 +1598,8 @@ class HangoutRoom extends ChangeNotifier {
   /// Says [what] to everyone in the chat room. [keep]: the hub keeps it for whoever comes in later (a message, a
   /// deletion, the roster, the description), so a phone that was closed when it was said still has it (Matt, 2026-11-18:
   /// "I can't see their messages in spaces within a circle").
-  void _say(Map<String, Object?> what, {bool keep = false}) {
+  /// [to]: one in the room, who alone is handed it where the relay can do that ([OneRoute]); never kept.
+  void _say(Map<String, Object?> what, {bool keep = false, String? to}) {
     if (outOfBlend) return;
     if (!opened) {
       // Kept for everyone: it goes when the room is next joined ([_unsent]). Anything else is of the moment.
@@ -1607,7 +1610,9 @@ class HangoutRoom extends ChangeNotifier {
       final sealed = _seal(utf8.encode(jsonEncode(what)));
       if (sealed == null) return _wait(what, keep: keep);
       final r = route;
-      if (keep && r is HubVoiceRoute) {
+      if (to != null && !keep && r is OneRoute && (r as OneRoute).takesOne) {
+        (r as OneRoute).sendTo(_inRoom ?? hubRoom, to, sealed);
+      } else if (keep && r is HubVoiceRoute) {
         r.sendKept(_inRoom ?? hubRoom, sealed);
       } else {
         r.send(_inRoom ?? hubRoom, sealed);

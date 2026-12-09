@@ -30,6 +30,7 @@ import 'inbox/curl_sync.dart';
 import 'kept_lists.dart';
 import 'looks.dart';
 import 'packs/resource_pack.dart';
+import 'ui/claude_settings.dart';
 import 'ui/launch_gate.dart';
 import 'ui/text_scale.dart';
 import 'backgrounds.dart';
@@ -91,6 +92,7 @@ import 'l10n/words.dart';
 import 'store_build.dart';
 import 'net/tunnel/tunnel.dart' show Tunnel, TunnelHttpOverrides;
 import 'voice/space_history.dart';
+import 'stardust/stardust_v2.dart';
 import 'vpn/vpn.dart' show Vpn;
 
 /// What goes wrong on the screens' side goes in the app's own log (Settings › Developer; Matt, 2026-11-13: "a
@@ -201,6 +203,9 @@ Future<void> main() async {
   unawaited(ResourcePacks.instance.start(state));
   // The VPN (lib/vpn/vpn.dart), where it was left on with a lease still good: brought back without asking the wallet.
   if (Vpn.instance.offered) unawaited(Vpn.instance.resume());
+  // Stardust on chain (lib/stardust/stardust_v2.dart): the Uplink wallet links itself once the relay says the chain is
+  // the only ledger, and spends by signature are followed to the end.
+  StardustV2.instance.watch();
   // The app's lock (GMFB-46, lib/app_lock), read before the first page is drawn: with a PIN set the app opens locked.
   // An iPhone keeps the lock's record as a computer does (the Keychain, and a file that says it is set).
   await AppLock.start(state, folder: PlatformInfo.isIOS ? StandaloneCalls.defaultDir() : null, keychain: kReleaseMode);
@@ -511,6 +516,8 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
       DiscordServers.instance.start(app);
       // Telegram's and Bluesky's chats (lib/inbox), each started where it was signed in before, and their Settings.
       addInboxSettings();
+      // Settings › Claude, while the Claude plugin is on (lib/ui/claude_settings.dart).
+      addClaudeSettings();
       // Once the networks are up, the account's sign-ins brought into step at once (lib/inbox/curl_sync.dart): at the
       // relay's hello the helpers were still starting, and what this phone holds would wait for the timer.
       unawaited(Inbox.instance.start(app).then((_) => CurlSync.instance.pull()));

@@ -12,7 +12,7 @@ void main() {
 
   Future<(FakeNet, TestRelay, TestRelay)> twoRelays() async {
     final net = FakeNet();
-    final home = TestRelay(net, 'home.test', seed: 1, keep: [homeUrl, nearUrl], dirFor: [nearUrl]);
+    final home = TestRelay(net, 'home.test', seed: 1, keep: [homeUrl, nearUrl], dirFor: [nearUrl], withAccounts: true);
     final near = TestRelay(net, 'near.test', seed: 2, keep: [homeUrl, nearUrl], roomHome: homeUrl, dirVia: homeUrl);
     await net.pass(const Duration(seconds: 1));
     await net.settle();
@@ -29,6 +29,28 @@ void main() {
     expect(who.said.length, greaterThan(before), reason: 'no answer to $what');
     return who.said.last;
   }
+
+  // Matt, 2026-12-09: "When trying to set a password on a new account it says "The relay server did not answer."". A
+  // password's backup goes to the box as two sealed copies of the account's profile, friends and circles: from an install
+  // with a few hundred friends and circles' worth that was past 64 KB, which the box took for a relay breaking the rules
+  // and closed the whole link over (federation.dart's `_heard`), dropping everyone's rooms on the near relay with it and
+  // answering nothing. What an app may say to its own relay is a megabyte (Hub.maxMessage); its words and their answers
+  // go over the link as long as that.
+  test('a long account message from the near relay reaches the box and is answered, and the link stays up', () async {
+    final (net, home, near) = await twoRelays();
+    final maya = Install(), sam = Install();
+    await maya.signIn(near);
+    await sam.signIn(near);
+    // What an install keeps, 200 KB of it (handles.dart's maxKept is 256 KB): kept on the box, and the same handed back.
+    final blob = List.filled(200 * 1024, 'x').join();
+    expect(await ask(net, maya, {'dir': 'keep', 'blob': blob}), {'dir': 'keep', 'ok': true});
+    expect(await ask(net, maya, {'dir': 'kept'}), {'dir': 'kept', 'blob': blob});
+    expect(near.fed.roomsAway, isTrue, reason: 'the link to the box kept');
+    expect((await ask(net, sam, {'dir': 'hello'}))['dir'], 'hello', reason: 'and still answers');
+    // An account's sealed copies (relay/lib/accounts.dart, acct-put), past 64 KB: answered, not lost.
+    final put = await ask(net, sam, {'dir': 'acct-put', 'body': List.filled(90 * 1024, 'y').join(), 'sig': '00'});
+    expect(put, {'dir': 'err', 'about': 'acct-put', 'err': 'That is not signed.'}, reason: 'the box\'s accounts\' own answer, over the link');
+  });
 
   test('a username, what an install keeps and its souls are the box\'s, from the near relay as from the box', () async {
     final (net, home, near) = await twoRelays();

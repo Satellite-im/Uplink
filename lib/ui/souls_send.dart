@@ -20,6 +20,7 @@ import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart';
 import '../souls/souls_send.dart';
+import '../stardust/stardust_v2.dart';
 import 'common.dart';
 import 'souls.dart' show SoulFlame, soulsCount;
 import '../l10n/words.dart';
@@ -30,12 +31,16 @@ import '../l10n/words.dart';
 ///
 /// [api] and [receipts] are for a test; the app's own otherwise.
 class SendSoulsScreen extends StatefulWidget {
-  const SendSoulsScreen({super.key, required this.to, required this.name, required this.write, this.api, this.receipts});
+  const SendSoulsScreen({super.key, required this.to, required this.name, required this.write, this.api, this.receipts, this.stardust});
   final String to;
   final String name;
   final Future<bool> Function(String words) write;
   final SoulsApi? api;
   final SoulsReceipts? receipts;
+
+  /// Stardust on chain, where it is the only ledger: sent by a Transfer (or a Spend kept for them) the built-in wallet
+  /// signs. The app's own unless a test says.
+  final StardustV2? stardust;
 
   @override
   State<SendSoulsScreen> createState() => _SendSoulsScreenState();
@@ -106,6 +111,8 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
       _sending = true;
       _problem = null;
     });
+    final v2 = widget.stardust ?? StardustV2.instance;
+    if (v2.on) return _sendOnChain(v2, n);
     try {
       final done = await sendSoulsCard(api: widget.api ?? SoulsApi.live(), to: widget.to, souls: n, id: _id!, note: _note.text, write: widget.write, receipts: widget.receipts);
       Me.instance.soulsNow(done.n);
@@ -115,6 +122,8 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
       toast(context, done.written ? 'Sent ${soulsWords(n)} to ${widget.name}' : '${widget.name} got ${soulsWords(n)}, but the card couldn\'t be put in the chat. Tell them yourself.');
       Navigator.of(context).pop();
     } on SoulsSendError catch (e) {
+      // The relay went over to Stardust on chain before its souls message said so.
+      if (e.code == 'chain') return _sendOnChain(v2, n);
       if (!mounted) return;
       setState(() {
         _sending = false;
@@ -128,6 +137,36 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
         _sending = false;
         _problem = 'That didn\'t work. Nothing was sent.';
         _id = null;
+      });
+    }
+  }
+
+  /// Sends [n] by signature (lib/stardust/stardust_v2.dart): the relay pays the network's fee, and the card goes into
+  /// the chat once the relay has it.
+  Future<void> _sendOnChain(StardustV2 v2, int n) async {
+    try {
+      final done = await v2.send(widget.to, n, _id!);
+      final card = SoulsCard(souls: n, id: _id!, note: SoulsCard.tidyNote(_note.text));
+      var written = false;
+      try {
+        written = await widget.write(card.words);
+      } catch (_) {}
+      HapticFeedback.lightImpact();
+      if (!mounted) return;
+      toast(
+        context,
+        !written
+            ? '{name} got {n}, but the card couldn\'t be put in the chat. Tell them yourself.'.tf({'name': widget.name, 'n': soulsWords(n)})
+            : (done.done ? 'Sent {n} to {name}'.tf({'n': soulsWords(n), 'name': widget.name}) : 'Signed and on its way to {name}.'.tf({'name': widget.name})),
+      );
+      Navigator.of(context).pop();
+    } on StardustSpendError catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        // Not known to have gone or not: the same sending is asked for again, which can't send twice.
+        _problem = e.code == 'unreachable' ? 'Couldn\'t reach the relay. Send again: nothing is sent twice.'.t : e.message;
+        if (e.code != 'unreachable') _id = null;
       });
     }
   }

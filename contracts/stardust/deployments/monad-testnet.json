@@ -57,7 +57,69 @@
       "paused": "0x560c0662f9b81e4dbf55365aa5b325f21d3382fe4c50eaec72ff1eca90698378"
     }
   ],
+  "v2": {
+    "deployed": "2026-12-09",
+    "block": 86764027,
+    "token": {
+      "address": "0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab",
+      "name": "Stardust",
+      "symbol": "SDUST",
+      "cap": "1000000000",
+      "roleDelayDays": 7,
+      "tx": "0xae3b2838d63dd3323fe71fde5426d4a88c4488e3d752507ecced4524a536eba2",
+      "domainSeparator": "0x5b0c1397abffe5dcba66286e91a7189fd4f8d054b6a74d8f0d4df6497b39fdd3"
+    },
+    "bridge": {
+      "address": "0x792F43eF83F90c3577ee06D5C96921568E7e948D",
+      "tx": "0xa410328596f5f0bce00da2a3aa741dca4e5a727e633a152413b81182467503e6",
+      "maxPerClaim": "50000",
+      "dailyMintCap": "500000",
+      "hardDailyCap": "5000000",
+      "domainSeparator": "0x8abfd3af0d4d7b048a69dc2bef9bf026037e3b1048eb53233e198424c73fbb56"
+    },
+    "minter": {
+      "address": "0x792F43eF83F90c3577ee06D5C96921568E7e948D",
+      "tx": "0x4accd1ce87d8db4083147ae298ffba4c47b9063611b18fb0f0def47bdc53e6fb"
+    },
+    "spender": {
+      "address": "0xb53c5610b320Aa6C87A31Dc698982FA5ab2A6528",
+      "tx": "0xb96b4a2aed548f3a18196175605a1ebbabfad7b667a5cf95c79795f9b4682766",
+      "funded": "2 MON, 0x34ed0d42c6cb4904b2060a70877666d24f31a544f63788ad92824e8fd98101cd"
+    },
+    "roles": {
+      "owner": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+      "signer": "0xaB0C61007F595f5e6e50223bFE80800e962B82Dc",
+      "guardian": "0x1A0A4E3dA09CE7d6280cD0DF0ee33eB02DB2Af20",
+      "spender": "0xb53c5610b320Aa6C87A31Dc698982FA5ab2A6528"
+    },
+    "keys": "spender (the relay's payer): payer.key in ~/.config/uplink/stardust, a random key of its own",
+    "gas": {
+      "token": 2501924,
+      "bridge": 1863421,
+      "setMinter": 71427,
+      "setSpender": 71336
+    },
+    "v1Paused": {
+      "block": 86764415,
+      "tx": "0x3f4a4a78a8bbc9d50492661599dbe352816062664cf28e46cb87eda22268be94"
+    }
+  },
   "circlePass": {
+    "address": "0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05",
+    "deployed": "2026-12-09",
+    "block": 86770520,
+    "tx": "0x3fd8791e5b88075db50baa75018d0f5337a0de19115c6fb83b613abfb0b75507",
+    "token": "0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab",
+    "owner": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+    "treasury": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+    "feeBps": 500,
+    "noticeDays": 7,
+    "domainSeparator": "0x1c21c4ad91f2b7b6bcc0261c5cbc64aa6b16ce1349bbd9db48f66cf9e7598c47",
+    "gas": 2464017,
+    "reviewed": "2026-12-09, docs/paid_circles.md Review",
+    "why": "Stardust v2 (Matt: \"deploy it\"): the first CirclePass took v1's token"
+  },
+  "circlePassV1": {
     "address": "0xA42dd249d9744c80C6354B27045BBae2b0662Cb5",
     "deployed": "2026-12-09",
     "block": 86751123,

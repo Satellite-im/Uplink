@@ -22,10 +22,11 @@ import '../../l10n/words.dart';
 /// The computer's own "choose a folder", asked of the system with nothing new built into the app: the Mac's
 /// (`choose folder` through osascript), Windows' folder dialog (through PowerShell), and GNOME's zenity or KDE's
 /// kdialog on Linux. The path chosen; null where it was put away or there is no chooser.
-Future<String?> pickSyncFolder([String drive = 'My files']) async {
+Future<String?> pickSyncFolder([String drive = 'My files', String? prompt]) async {
   // Into a script's and a command's quoted words, and a space's name is whatever its owner wrote: letters, digits
-  // and a few marks only, so nothing in it can end the quoted words.
-  final words = 'Choose a folder to sync with ${drive.replaceAll(RegExp(r'[^\p{L}\p{N} ._-]', unicode: true), ' ').trim()}';
+  // and a few marks only, so nothing in it can end the quoted words. [prompt]: what to ask in place of syncing (the
+  // Claude chat's code folder).
+  final words = (prompt ?? 'Choose a folder to sync with $drive').replaceAll(RegExp(r'[^\p{L}\p{N} ._-]', unicode: true), ' ').trim();
   final tries = <(String, List<String>)>[
     if (PlatformInfo.isMacOS) ('osascript', ['-e', 'POSIX path of (choose folder with prompt "$words")']),
     if (PlatformInfo.isWindows)

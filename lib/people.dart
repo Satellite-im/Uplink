@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import 'claude/claude_network.dart';
 import 'account/account.dart';
 import 'account/strangers.dart';
 import 'net/moves.dart';
@@ -43,6 +44,8 @@ import 'voice/channels.dart';
 void startOwnFriends(AppState app) {
   // Notes, the one note on every device of the account (lib/notes/notes_doc.dart).
   NotesDoc.startApp(app);
+  // The Claude chat (lib/claude/claude_network.dart), the same on every device, run on a computer.
+  ClaudeNetwork.startApp(app);
   // Friends' words go by the routes ([Friends]): a friend by username's, here; a number's, still by the phone's texts.
   FriendDevices.instance ??= FriendDevices(AppMeStore(app));
   _startMoves(app);
@@ -128,6 +131,8 @@ void _hearBuddies() {
 void startPeople(AppState app) {
   // Notes, the one note on every device of the account (lib/notes/notes_doc.dart).
   NotesDoc.startApp(app);
+  // The Claude chat (lib/claude/claude_network.dart), the same on every device, run on a computer.
+  ClaudeNetwork.startApp(app);
   // What checks the relay is started quietly: nothing it does can stop groups, voice and the circles starting after it.
   // A friend's new device said in their conversation (lib/friends/friend_devices.dart), ready before the routes bring
   // any prekey.

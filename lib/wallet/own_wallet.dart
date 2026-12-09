@@ -91,6 +91,13 @@ class OwnWallet {
   /// gives it back.
   String signText(String text) => hexOf(AccountCrypto.sign(_live, utf8.encode(text)));
 
+  /// An EIP-712 [digest] signed as it is, with no personal-sign prefix: "0x" and 65 bytes, r, the low s, v 27 or 28.
+  /// Only for a Stardust v2 Spend or Transfer the app has checked first (lib/stardust/stardust_typed.dart).
+  String signDigestHex(List<int> digest) {
+    if (digest.length != 32) throw ArgumentError.value(digest.length, 'digest', 'not 32 bytes');
+    return hexOf(AccountCrypto.signHash(_live, digest));
+  }
+
   /// A 32-byte [digest] already made (an EIP-712 one: a paid circle's post receipt, lib/circles/paid_circle.dart)
   /// signed as it is: r, the low s, v of 27 or 28. Signs only what this app hashed itself; never a digest from outside.
   Uint8List signDigest(Uint8List digest) => AccountCrypto.signHash(_live, digest);

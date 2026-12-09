@@ -29,10 +29,13 @@ import '../../kit/settings_kit.dart';
 import '../../kit/settings_type.dart';
 import '../../l10n/words.dart';
 import '../../platform_info.dart';
+import '../../me/me.dart' show Me;
+import '../../stardust/stardust_v2.dart' show StardustV2;
 import '../../wallet/chains.dart';
 import '../../wallet/wallet.dart';
 import '../common.dart';
 import 'coin_icon.dart';
+import 'stardust_links.dart';
 import 'stardust_move.dart';
 import '../circles/circle_paid.dart' show PostBalancesSection;
 import '../dialup/bevel.dart' show isBevelChrome;
@@ -147,6 +150,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     final mono = pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), mono: true);
     final other = wallet.session;
     final stardust = WalletAsset.stardust;
+    final v2 = Me.instance.chain;
     final chain = OwnChain.chain, mon = WalletAsset.nativeOf(chain);
     final test = chain == WalletChain.monadTestnet;
     return [
@@ -168,7 +172,17 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
             child: Center(child: Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: QrView(key: const ValueKey('wallet-own-qr'), data: address, size: 184, radius: isBevelChrome(t) ? 0 : 14, label: 'Your wallet address, as a QR code'))),
           ),
           SettingRow(key: const ValueKey('wallet-own-mon'), icon: CoinIcon(mon, size: 22), label: 'MON', hint: Text(test ? 'Monad\'s test coin, worth nothing. Pays each transfer\'s fee.'.t : 'Monad\'s own coin. Pays each transfer\'s fee.'.t), value: _held(t, mon), onPress: _readAgain),
-          if (stardust != null) ...[
+          // Stardust v2, where the chain is the only ledger: the token the relay names, as it says this wallet holds it.
+          // There is nothing to withdraw or deposit: it is in the wallet already.
+          if (v2 case final chain?)
+            SettingRow(
+              key: const ValueKey('wallet-own-stardust'),
+              icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)),
+              label: 'Stardust',
+              hint: chain.linkedTo(address) ? null : const Tr('Another wallet is linked to your account, so Stardust can\'t be spent from here.'),
+              value: Text(chain.linkedTo(address) ? '${chain.balance} SDUST' : '—', key: const ValueKey('wallet-own-held-stardust-v2'), style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2'))),
+            )
+          else if (stardust != null) ...[
             SettingRow(key: const ValueKey('wallet-own-stardust'), icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)), label: 'Stardust', value: _held(t, stardust), onPress: _readAgain),
             // Not on an iPhone at first: Stardust moved in and out as a token is kept off it for the App Store's rules on
             // in-app currency (docs/stardust_token.md).
@@ -194,6 +208,8 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       ),
       // Stardust put aside for posts in paid circles, and taking it back (lib/ui/circles/circle_paid.dart).
       const PostBalancesSection(),
+      // The token, the bridge and this wallet's Stardust on the explorer: off an iPhone, as moving Stardust is.
+      if ((stardust != null || v2 != null) && !PlatformInfo.isIOS) ...[SizedBox(height: t.space(5)), StardustChainLinks(chain: StardustV2.instance.onChain, address: address)],
       SizedBox(height: t.space(5)),
       PaneSection(
         title: 'Add MON',

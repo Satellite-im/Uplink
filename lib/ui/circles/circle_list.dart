@@ -40,7 +40,6 @@ import 'blend_ui.dart' show BlendBadge;
 import 'circle_drag.dart';
 import 'circle_face.dart';
 import 'circle_view.dart';
-import 'new_circle.dart' show circleHueInk;
 import '../../kit/picture_decode.dart';
 
 /// [view] as the circle's page: [CirclePage] round its [CircleSpaceList].
@@ -154,8 +153,10 @@ class _CirclePageState extends State<CirclePage> {
       // background image not above it").
       headerBackground: isBevelChrome(t) ? null : CircleBanner(circle: c, onPress: view.onMenu),
       // Taller at the top of the list; scrolled, down to the header row alone with as much room under it as over it
-      // (the banner's own margin and the row's), a point for each point scrolled.
-      headerExtra: math.max(t.space(2) * 2, math.max(t.space(2) * 2, t.lenOf(pictured ? '5rem' : '0.75rem')) - scrolled),
+      // (the banner's own margin and the row's), a point for each point scrolled. As tall with no picture as with one,
+      // so the face, name and list don't jump between circles (Matt, 2026-12-09: "make spaces without header banners
+      // still have the header banner take up the same space vertically as the ones with banners set").
+      headerExtra: math.max(t.space(2) * 2, math.max(t.space(2) * 2, t.lenOf('5rem')) - scrolled),
       headerInk: ink,
       body: body,
     );
@@ -163,7 +164,7 @@ class _CirclePageState extends State<CirclePage> {
 }
 
 /// A circle's banner behind the top of its page (GhostPage.headerBackground), under the phone's status bar: its
-/// picture, a little in from the edges with rounded corners, shaded at the top and the foot so the header and the list read on it; or a wash of its colour. A press
+/// picture, a little in from the edges with rounded corners, shaded at the top and the foot so the header and the list read on it; or, with no picture, a plain panel as tall. A press
 /// opens the circle's menu.
 class CircleBanner extends StatefulWidget {
   const CircleBanner({super.key, required this.circle, this.onPress});
@@ -218,7 +219,6 @@ class _CircleBannerState extends State<CircleBanner> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final circle = widget.circle;
-    final hue = circleHueInk(t, circle.hue);
     Widget? image;
     final b = circle.banner;
     final full = _full;
@@ -238,10 +238,15 @@ class _CircleBannerState extends State<CircleBanner> {
         child: GestureDetector(
           key: const ValueKey('circle-banner-strip'),
           onTap: widget.onPress,
+          // With no picture a quiet panel of the page's tinted surface with a hairline, as a card is: set apart by tone,
+          // not by the circle's colour (Uplink's Graphite look; the accents are the ink).
           child: image == null
               ? DecoratedBox(
+                  key: const ValueKey('circle-banner-plain'),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [hue.withValues(alpha: 0.45), hue.withValues(alpha: 0.12)]),
+                    color: t.color('app-paper-2'),
+                    border: Border.all(color: t.color('app-rule'), width: t.len('glacier-hairline')),
+                    borderRadius: BorderRadius.circular(t.radius('lg')),
                   ),
                 )
               : Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [

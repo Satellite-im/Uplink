@@ -71,6 +71,11 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.52: Stardust v2, the chain the only ledger (lib/stardust/stardust_v2.dart), Stardust on the explorer
+  // (lib/ui/wallet/stardust_links.dart) and the Claude chat (lib/claude/claude_dm.dart).
+  (['stardust in your wallet'], LucideMore.wallet),
+  (['stardust on monadscan'], Lucide.externalLink),
+  (['a claude chat'], Lucide.bot),
   // 0.13.44: Settings › VPN's wallet section (lib/ui/vpn_page.dart), the week's wallet wait skipped for the next 1,000
   // accounts (relay f2cec12), and the docs audited with the book beside them (site/docs).
   (['why the vpn needs a wallet'], LucideMore.qrCode),

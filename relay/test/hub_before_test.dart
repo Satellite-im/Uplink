@@ -121,9 +121,9 @@ void main() {
     await off.signIn(TestRelay(net, 'b.test', mode: FedMode.off));
     final c = TestRelay(net, 'c.test', seed: 3);
     await on.signIn(c);
-    expect(plain.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet']);
-    expect(off.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet'], reason: 'off, the hello is the one it always was');
-    expect(on.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet', 'relay']);
+    expect(plain.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet', 'one']);
+    expect(off.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet', 'one'], reason: 'off, the hello is the one it always was');
+    expect(on.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet', 'one', 'relay']);
     expect(on.hello['relay'], {'id': c.id, 'key': base64Encode(c.fed.key), 'url': c.url, 'fed': true});
     expect(Hub.nameOf(c.fed.key), c.id, reason: 'its name is made from its key as an install\'s is');
   });

@@ -73,7 +73,7 @@ class ClaudePlugin extends GhostPlugin {
   String get name => 'Claude';
 
   @override
-  String get description => 'Mention @Claude in a circle\'s spaces to ask a question, and Claude answers in the chat, with an Anthropic API key one of the circle\'s admins gives it.';
+  String get description => 'Claude as a chat of your own, which works on your code on your computer, several tasks at once, from any of your devices; and @Claude in a circle\'s spaces, which answers there with an Anthropic API key one of the circle\'s admins gives it.';
 
   @override
   LucideIcon get icon => Lucide.sparkles;
@@ -88,13 +88,15 @@ class ClaudePlugin extends GhostPlugin {
   PluginShelf get shelf => PluginShelf.messages;
 
   @override
-  String get tagline => 'Ask Claude anything, right in a circle\'s chat.';
+  String get tagline => 'Give Claude tasks from your phone, or ask it in a circle\'s chat.';
 
   @override
   String get pitch => 'Write @Claude and a question in any of a circle\'s chats, and Claude answers there for everyone to see.';
 
   @override
   List<String> get adds => const [
+        'A Claude chat in Messages: each message a task, worked on in its own thread by Claude on your computer, through the Anthropic API',
+        'Settings › Claude: your code\'s folder, what Claude may do, how many tasks at once',
         '@Claude in the mention list of a circle\'s chats',
         'Answers in the chat, as replies to the question',
         'Who may ask, by role, as Ask Claude',
@@ -102,13 +104,14 @@ class ClaudePlugin extends GhostPlugin {
 
   @override
   List<PluginReach> get reaches => const [
+        PluginReach(Lucide.laptop, 'Your code, on your computer', 'A computer of yours with your Anthropic API key asks Anthropic and runs Claude\'s commands there, in the folder Settings › Claude names: it reads, changes, commits, pushes and releases as you allow. Your other devices only send it words.'),
         PluginReach(Lucide.globe, 'Anthropic\'s servers, from one admin\'s device', 'A question and the chat before it go from the device that answers for the circle to api.anthropic.com. The relay sees none of it.'),
         PluginReach(Lucide.fileText, 'The circle\'s Notion, where it has Notion on', 'Claude reads what the circle\'s Notion integration was shared, and files requests on the feedback board its admins name.'),
         PluginReach(Lucide.keyRound, 'An Anthropic API key, on that device alone', 'Kept in that device\'s keychain, never in the circle\'s page: the circle\'s members never hold it.'),
       ];
 
   @override
-  Set<PluginScope> get scopes => const {PluginScope.circle};
+  Set<PluginScope> get scopes => const {PluginScope.device, PluginScope.circle};
 
   /// An answer is drawn as words, under Claude's face: no card.
   @override

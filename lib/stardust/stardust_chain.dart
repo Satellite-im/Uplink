@@ -22,7 +22,7 @@ import '../wallet/chains.dart';
 /// once they are deployed there.
 @immutable
 class StardustChain {
-  const StardustChain._({required this.id, required this.name, required List<String> rpc, this.wallet, this.token, this.bridge}) : _rpc = rpc;
+  const StardustChain._({required this.id, required this.name, required List<String> rpc, required this.explorer, required this.explorerName, this.wallet, this.token, this.bridge}) : _rpc = rpc;
 
   /// Its number, which every voucher's EIP-712 domain carries, so a voucher for one chain is no use on another.
   final int id;
@@ -45,21 +45,52 @@ class StardustChain {
   /// null until it is deployed here. A voucher names its bridge, and is only good on that one.
   final String? bridge;
 
+  /// The chain's block explorer, where anyone can look at a transaction, an address or a contract (Matt, 2026-12-09:
+  /// "add buttons to view transactions on chain and view the contract and such in app"), and what it is called.
+  final String explorer, explorerName;
+
+  /// A transaction's page on [explorer].
+  String txPage(String hash) => '$explorer/tx/$hash';
+
+  /// An address's page on [explorer]: a wallet, or a contract's own page.
+  String addressPage(String address) => '$explorer/address/$address';
+
+  /// The token's page on [explorer]: its supply, holders and transfers; null until it is deployed here.
+  String? get tokenPage => token == null ? null : '$explorer/token/$token';
+
+  /// The Stardust transfers to and from [address] alone, on the token's page; null until it is deployed here.
+  String? holdingsPage(String address) => token == null ? null : '$explorer/token/$token?a=$address';
+
   /// Whether both contracts are on this chain, so a voucher can be claimed and tokens sent to the app.
   bool get deployed => token != null && bridge != null;
 
   /// Monad's test network (chain 10143; docs.monad.xyz, Network information), with tokens worth nothing, for testers
-  /// only. Deployed 2026-12-08 from block 86469255, after the day's audit (contracts/stardust/deployments/monad-testnet.json).
+  /// only. Stardust v2 (the chain the only ledger), deployed 2026-12-09 from block 86764027; v1's token and bridge
+  /// (0x8df9…adB, 0x930E…2693, from 2026-12-08) are paused and moved over (contracts/stardust/deployments/monad-testnet.json).
   static const monadTestnet = StardustChain._(
     id: 10143,
     name: 'Monad testnet',
     rpc: ['https://testnet-rpc.monad.xyz'],
-    token: '0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB',
-    bridge: '0x930E25719b31b4FF3f3F6169518409bfd3Fe2693',
+    explorer: 'https://testnet.monadscan.com',
+    explorerName: 'Monadscan',
+    token: '0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab',
+    bridge: '0x792F43eF83F90c3577ee06D5C96921568E7e948D',
   );
 
   /// Monad's main network (chain 143), the Wallet plugin's [WalletChain.monad]: after an audit of the contracts.
-  static const monad = StardustChain._(id: 143, name: 'Monad', rpc: [], wallet: WalletChain.monad, token: null, bridge: null);
+  static const monad = StardustChain._(id: 143, name: 'Monad', rpc: [], explorer: 'https://monadscan.com', explorerName: 'Monadscan', wallet: WalletChain.monad, token: null, bridge: null);
+
+  /// [base] with the contracts the relay names (Stardust v2, deployed apart from v1's: lib/stardust/stardust_typed.dart).
+  factory StardustChain.withContracts(StardustChain base, {required String token, String? bridge}) => StardustChain._(
+    id: base.id,
+    name: base.name,
+    rpc: base._rpc,
+    explorer: base.explorer,
+    explorerName: base.explorerName,
+    wallet: base.wallet,
+    token: EthAddress.tidy(token) ?? token,
+    bridge: bridge == null ? null : (EthAddress.tidy(bridge) ?? bridge),
+  );
 
   /// Every chain Stardust may be on, the testnet first.
   static const all = [monadTestnet, monad];

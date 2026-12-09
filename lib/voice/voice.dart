@@ -227,6 +227,13 @@ abstract class ReadOnlyRoute {
   void anchor(String room, Map<String, Object?> grants);
 }
 
+/// A route whose relay hands a room's packet to one in it alone (relay/lib/hub.dart `toRoomOne`), as `takesOne` says:
+/// what a newcomer is told of who is here goes to them alone, not to the whole room from everyone in it.
+abstract class OneRoute {
+  bool get takesOne;
+  void sendTo(String room, String to, Uint8List bytes);
+}
+
 /// A route whose relay keeps admins-only rooms (relay/lib/hub.dart: a circle's admins-only call, which only the owner
 /// and the admins they signed come into). Where it doesn't (a relay from before), such a call is joined as any other.
 abstract class AdminsOnlyRoute {
@@ -243,7 +250,7 @@ abstract class ReactionRoute {
 }
 
 /// The app's route: every call passed straight to the relay's hub through its carrier.
-class HubVoiceRoute implements VoiceRoute, ReadOnlyRoute, ReactionRoute, AdminsOnlyRoute {
+class HubVoiceRoute implements VoiceRoute, ReadOnlyRoute, ReactionRoute, AdminsOnlyRoute, OneRoute {
   HubVoiceRoute(this.hub);
   final HubCarrier hub;
   @override
@@ -266,6 +273,11 @@ class HubVoiceRoute implements VoiceRoute, ReadOnlyRoute, ReactionRoute, AdminsO
   void leave(String room) => hub.leave(room);
   @override
   void send(String room, Uint8List bytes) => hub.sendRoom(room, bytes);
+
+  @override
+  bool get takesOne => hub.takesRoomOne;
+  @override
+  void sendTo(String room, String to, Uint8List bytes) => hub.sendRoomTo(room, to, bytes);
 
   /// Sends [bytes] to the room and has the hub keep them for whoever joins later (HubCarrier.sendRoom's keep).
   void sendKept(String room, Uint8List bytes) => hub.sendRoom(room, bytes, keep: true);

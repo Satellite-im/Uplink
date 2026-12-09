@@ -21,6 +21,7 @@ import 'shop_page.dart';
 import 'souls.dart' show SoulFlame, soulsCount;
 import 'thread_aside.dart' show ThreadPlace, threadPlaceOf;
 import '../l10n/words.dart';
+import '../stardust/stardust_here.dart';
 import '../store_build.dart';
 
 /// Profile › Look (GMFB-34): what your profile wears, each kind a row opening its pieces, with how you look now at the
@@ -568,9 +569,10 @@ class LevelPanel extends StatelessWidget {
                 child: Text(adds == null ? 'Level {n} is next.'.tf({'n': '${level + 1}'}) : '{level}: {adds}'.tf({'level': 'Level {n}'.tf({'n': '${level + 1}'}), 'adds': adds}),
                     style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-2'), height: 1.35)),
               ),
-              // No level-ups in the App Store build, which has no shop (lib/store_build.dart).
-              if (!StoreBuild.on) SizedBox(width: t.space(2)),
-              if (!StoreBuild.on) GlacierPressable(
+              // No level-ups in the App Store build, which has no shop (lib/store_build.dart), nor on an iPhone, where
+              // nothing is bought with Stardust (lib/stardust/stardust_here.dart).
+              if (!StoreBuild.on && StardustHere.spends) SizedBox(width: t.space(2)),
+              if (!StoreBuild.on && StardustHere.spends) GlacierPressable(
                 key: ValueKey('level-up-${p.id}'),
                 onPressed: () => levelUp(context, p),
                 semanticLabel: 'Level up to {n} for {price} Stardust'.tf({'n': '${level + 1}', 'price': soulsCount(price)}),

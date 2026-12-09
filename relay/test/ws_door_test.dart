@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ghost_relay/fed_dial.dart';
+import 'package:ghost_relay/federation.dart' show Federation;
 import 'package:ghost_relay/hub.dart';
 import 'package:ghost_relay/p256.dart';
 import 'package:ghost_relay/relay.dart';
@@ -411,13 +412,13 @@ void main() {
     });
 
     test('and one that sends a message in endless pieces: ended past the ceiling', () async {
-      final pieces = [...frame(1, utf8.encode('{"hello":1}'), mask: false), ...frame(2, List.filled(65536, 1), fin: false, mask: false), for (var i = 0; i < 3; i++) ...frame(0, List.filled(65536, 1), fin: false, mask: false)];
+      final pieces = [...frame(1, utf8.encode('{"hello":1}'), mask: false), ...frame(2, List.filled(65536, 1), fin: false, mask: false), for (var i = 0; i < linkMost ~/ 65536 + 1; i++) ...frame(0, List.filled(65536, 1), fin: false, mask: false)];
       final (server, _) = await playHub(then: pieces);
       final socket = await connectPinned(at(server), InternetAddress.loopbackIPv4);
       final done = Completer<void>();
       socket.incoming.listen((_) {}, onDone: done.complete, onError: (_) {});
       await done.future.timeout(const Duration(seconds: 5), onTimeout: () => fail('still open: the pieces were being held'));
-      expect(linkMost, lessThan(4 * 65536));
+      expect(linkMost, lessThan(Hub.maxMessage + 65536));
       await server.close();
     });
 
@@ -519,6 +520,8 @@ void main() {
     expect(Hub.maxMessage, greaterThan(jsonEncode({'dir': 'watch', 'add': List.filled(5000, 'ab' * 32)}).length));
     expect(Relay.maxMessage, greaterThan(Relay.maxFrame));
     expect(linkMost, greaterThan(Hub.maxPacket + 256));
+    // What the rooms' relay says back to an app on this one, as long as what an app may say (federation.dart).
+    expect(linkMost, greaterThanOrEqualTo(Federation.roomFrameMost));
     expect(hexOf(sha256([])), hasLength(64));
   });
 }

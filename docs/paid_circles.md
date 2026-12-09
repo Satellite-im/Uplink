@@ -16,7 +16,7 @@ His choices, the same day:
 - **Not on iOS for now** ("skip iOS features for now"): the App Store wants content bought in an app paid through
   Apple. A member who paid elsewhere still reads on an iPhone.
 
-**Where it stands:** reviewed (below) and deployed on Monad's testnet on 2026-12-09 at `0xA42dd249d9744c80C6354B27045BBae2b0662Cb5` (block 86751123, Sourcify
+**Where it stands:** reviewed (below) and deployed on Monad's testnet on 2026-12-09 at `0xA42dd249d9744c80C6354B27045BBae2b0662Cb5` (block 86751123, Sourcify Since Stardust v2 (the same day) it is 0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05, taking v2's token 0xaeeA…D7ab; the first, on v1's token, is left unused.
 exact match; admin and treasury the Stardust owner wallet, fee 5%), which `OwnChain.circlePass` names. Testnet only.
 
 ## How it works

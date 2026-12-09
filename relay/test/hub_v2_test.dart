@@ -44,7 +44,7 @@ void main() {
 
   test('a hub that knows the names it is reached at says it takes v2; one that doesn\'t says what it always said', () async {
     final plain = await signIn(Hub(), someBytes(32));
-    expect(plain.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet']);
+    expect(plain.hello.keys, ['hello', 'peek', 'react', 'adm', 'quiet', 'one']);
     expect(plain.answer, {'ok': true, 'held': 0});
     final named = Hub(names: ['Gogho.st', 'www.gogho.st:443', 'ghost-sms.com', '10.0.0.5:8787']);
     expect(named.names, {'gogho.st', 'www.gogho.st', 'ghost-sms.com', '10.0.0.5:8787'});

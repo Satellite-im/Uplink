@@ -6,6 +6,7 @@ import 'files.dart';
 import 'files_roster.dart';
 import 'p256.dart';
 import 'secp256k1.dart';
+import 'stardust_v2.dart';
 import 'sha256.dart';
 import 'vpn_lease.dart';
 
@@ -172,6 +173,7 @@ class VpnAuthority {
     'no_wallet': 'Connect the VPN once with your wallet, then buy more data.',
     'pack': 'Pick one of the sizes on offer.',
     'not_enough': 'You don\'t have enough stardust.',
+    'chain': 'Update Uplink to buy data with the Stardust in your wallet.',
     'buy_cap': 'That\'s more VPN data than a wallet can buy in 30 days.',
     'rate_limited': 'Too many at once. Try again in a while.',
     'bad_signature': 'The app\'s signature didn\'t check out. Make sure your clock is right, then try again.',
@@ -489,9 +491,38 @@ class VpnAuthority {
     return answer(HttpStatus.ok, {'ok': true, 'lease': lease.signedBy(config.key), 'node': n.said, 'usage': _usage(wallet, hubId)});
   }
 
+  /// Stardust v2 (stardust_v2.dart) is on: data is bought by a signed spend ([stardustQuote]), and `/vpn/buy` says
+  /// `chain`. Set by bin/relay.dart.
+  bool chainOnly = false;
+
+  /// v2: what [j]'s pack (`{gb, id}`, as `/vpn/buy` has it) costs [hubId], or why it can't be had.
+  SpendQuote stardustQuote(String hubId, Map<String, dynamic> j) {
+    final gb = j['gb'], id = j['id'];
+    if (gb is! int || id is! String || !RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return const SpendQuote.refused('bad_request');
+    if (config.stardustPerGb <= 0) return const SpendQuote.refused('off');
+    if (_bought.containsKey(id)) return const SpendQuote.refused('id_used');
+    final wallet = _ids[hubId];
+    if (wallet == null) return const SpendQuote.refused('no_vpn');
+    if (!config.packs.contains(gb)) return const SpendQuote.refused('pack');
+    if (config.stardustGbMonth > 0 && _boughtLately(wallet) + gb > config.stardustGbMonth) return const SpendQuote.refused('buy_cap');
+    return SpendQuote(kind: 'vpn', n: gb * config.stardustPerGb, what: 'vpn:$id', says: 'VPN data: $gb GB', same: 'vpn:$id', keep: {'gb': gb, 'id': id});
+  }
+
+  /// v2: [hubId]'s spend on [gb] GB (bought under [id]) is final: the data is theirs.
+  void stardustBought(String hubId, int n, int gb, String id) {
+    if (_bought.containsKey(id)) return;
+    final wallet = _ids[hubId];
+    if (wallet == null) return;
+    final w = _wallet(wallet);
+    w['extra'] = (w['extra'] as int? ?? 0) + gb * VpnConfig.gb;
+    _bought[id] = {'by': hubId, 'wallet': wallet, 'gb': gb, 'stardust': n, 'at': _now().millisecondsSinceEpoch, 'chain': true};
+    _write();
+  }
+
   Future<void> _buy(String hubId, Map<String, dynamic> j, Future<void> Function(int, Map<String, Object?>) answer, Future<void> Function(int, String) refuse) async {
     final gb = j['gb'], id = j['id'];
     if (gb is! int || id is! String || !RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return refuse(HttpStatus.badRequest, 'bad_request');
+    if (chainOnly && !_bought.containsKey(id)) return refuse(HttpStatus.conflict, 'chain');
     final spend = spendStardust;
     if (spend == null || config.stardustPerGb <= 0) return refuse(HttpStatus.notImplemented, 'billing_off');
     final wallet = _ids[hubId];

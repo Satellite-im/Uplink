@@ -242,6 +242,13 @@ class StardustBuckets {
     return b;
   }
 
+  /// [id]'s Stardust left for its wallet (stardust_v2.dart): bound, held and owed are all dropped, since what moved
+  /// was planned from them (held minted at its date, the debt kept back).
+  void clear(String id) {
+    final b = _bound.remove(id), h = _held.remove(id), d = _debt.remove(id);
+    if (b != null || h != null || d != null) _save();
+  }
+
   /// [from] moved to new keys as [to] (moves.dart): its buckets are [to]'s.
   void move(String from, String to) {
     if (from == to) return;

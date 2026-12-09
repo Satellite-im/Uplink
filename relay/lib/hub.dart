@@ -69,7 +69,7 @@ import 'ws_door.dart';
 /// - **What it does not carry:** a call's sound and picture. Those go between the phones directly (or through a
 ///   media relay); the hub carries only what sets a call up.
 class Hub {
-  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 1 << 30, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 2 << 30, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true, this.hops = false, this.onion, this.place, Moves? moves, this.heldDir, this.circles})
+  Hub({DateTime Function()? now, this.verbose = false, Random? random, this.heldBytes = 1 << 30, this.maxConnections = 20000, this.handles, this.pushes, this.invites, this.accounts, this.words, this.turn = const TurnConfig(), List<String> helpers = const [], this.federation, Iterable<String> names = const [], this.dataDir, this.maxSignsV2 = 200000, this.newV2AnHour = 30, this.newV2AnHourAll = 5000, WireBudget? wire, this.oldAppHold = const Duration(minutes: 2), this.heldRefusalsMost = 1000, this.keepHeld = false, this.roomKeepBytes = 2 << 30, String? pass, String? passSalt, this.passGuessesFree = 5, this.passWaitFirst = const Duration(minutes: 1), this.passWaitMost = const Duration(hours: 1), this.passGuessesAll = 200, this.hosted = false, this.trustsProxy = true, this.roomMost = 500, this.hops = false, this.onion, this.place, Moves? moves, this.heldDir, this.circles})
       : _now = now ?? DateTime.now,
         _started = (now ?? DateTime.now)(),
         _random = random ?? Random.secure(),
@@ -324,10 +324,13 @@ class Hub {
         said = jsonDecode(data) as Map;
       } catch (_) {}
       if (said == null) return;
-      if (said['present'] == true) return _guestCame(e, said['mode'], said['key']);
+      if (said['present'] == true) {
+        e.greetsOne = said['one'] == true;
+        return _guestCame(e, said['mode'], said['key']);
+      }
       if (_aboutRooms(said)) return _roomSaid(e, said);
       if (_sharedWithRooms(said)) _sharedSaid(e, said);
-    } else if (data is List<int> && data.isNotEmpty && (data[0] == toRoom || data[0] == toRoomKept || data[0] == toRoomReaction)) {
+    } else if (data is List<int> && data.isNotEmpty && (data[0] == toRoom || data[0] == toRoomKept || data[0] == toRoomReaction || data[0] == toRoomOne)) {
       _packet(e, data);
     }
   }
@@ -725,6 +728,10 @@ class Hub {
   /// (`GHOST_HUB_KEEP_HELD=1`): it puts sealed packets, and who each is for and from, on the server's disk for up to
   /// [holdFor]. Off, or with no [dataDir], nothing is written and everything is as it was.
   final bool keepHeld;
+
+  /// The most in one room for apps that greet a newcomer alone ([maxRoom] for those that don't): `GHOST_ROOM_MOST`.
+  /// Each message in a room is written once for each device in it, so this is what one message there can cost.
+  final int roomMost;
   /// What this relay passes on to circle relays (circle_relays.dart, docs/CIRCLE_RELAYS.md section 5): what a circle's
   /// rooms keep, and packets held for someone from someone they share a circle with. Nothing where null, as before.
   final CircleCopies? circles;
@@ -1047,6 +1054,11 @@ class Hub {
   static const mailboxFrames = 2000;
   static const mailboxBytes = 8 << 20;
   static const holdFor = Duration(days: 30);
+  /// The most in one room for an app that greets each newcomer to the whole room (every app before `one`): each joining
+  /// has everyone there say who they are to everyone, the room's size squared in packets, so such an app comes into a
+  /// room only while it has fewer than this. One that greets the newcomer alone ([toRoomOne]) comes in up to [roomMost]
+  /// (Matt, 2026-12-09: "Can we set the max connections in one room to a much higher number safely? Some servers can
+  /// easily have 500+ users online at once"; the Break Uplink storm found 64 the most anyone saw online in a circle).
   static const maxRoom = 64;
   static const maxRooms = 50000;
   static const maxWatched = 500;
@@ -1085,6 +1097,11 @@ class Hub {
   /// count it, and an iPhone isn't woken for it, since there is nothing to read. Held, its frame keeps this first byte,
   /// on disk too, so it is still quiet after a restart. Sent only to a hub whose hello says `quiet`.
   static const toPeerQuiet = 8;
+
+  /// `[9][the room, 16 bytes][to, 16 bytes][the packet]`: to the devices of one in the room alone, handed to them as
+  /// anything said in the room is (`[2][the room][from][the packet]`), so an app reads it as it always has; not kept.
+  /// What a newcomer is told of who is here goes this way, once from each, rather than to the whole room from each.
+  static const toRoomOne = 9;
 
   /// [frame] (a [toPeer] frame) with the device that sent it put in ([toPeerFromDevice]).
   static Uint8List stamped(Uint8List frame, String device) {
@@ -1561,7 +1578,7 @@ class Hub {
     // `hosted` and `pass`: this hub runs in someone's app ([hosted]), and asks for a pass phrase ([asksPass]); each said
     // only where it is so, and an app from before passes over both.
     final reachedSig = reachedAs == null ? null : federation?.signReached(nonce, reachedAs);
-    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (hops) 'hop': true, 'onion': ?onion, 'place': ?place?.toJson(), if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
+    _tell(socket, {'hello': hexOf(nonce), 'peek': true, 'react': true, 'adm': true, 'quiet': true, 'one': true, 'relay': ?federation?.card, if (reachedSig != null) 'relaySig': base64Encode(reachedSig), if (names.isNotEmpty) 'v2': true, if (hosted) 'hosted': true, if (hops) 'hop': true, 'onion': ?onion, 'place': ?place?.toJson(), if (_pass != null) 'pass': true, if (_pass != null) 'salt': passSalt});
 
     // Another relay's link, once its hello has come in place of an app's: what it says from then on is federation's.
     FedEnd? link;
@@ -1705,7 +1722,7 @@ class Hub {
           return;
         }
         final device = hello?['device'] is String && (hello!['device'] as String).length <= 64 ? hello['device'] as String : '';
-        final made = _End(id as String, socket, (what) => _tell(socket, what), device: device, place: from, stamps: hello?['stamp'] == true);
+        final made = _End(id as String, socket, (what) => _tell(socket, what), device: device, place: from, stamps: hello?['stamp'] == true, greetsOne: hello?['one'] == true);
         final first = !_present(made.id);
         final list = _here[made.id] ??= [];
         // The same device again (a reconnect) takes its own place; the longest here goes where there are too many.
@@ -1749,7 +1766,7 @@ class Hub {
         // A mode said with the hello holds from the first moment: someone invisible never shows as come.
         final asked = hello?['mode'];
         if (first && asked is String && (asked == 'busy' || asked == 'invisible')) _mode[made.id] = asked;
-        if (made.atHome) _roomsAway(made, jsonEncode({'present': true, 'mode': ?(asked is String ? asked : null), 'key': base64Encode(key)}));
+        if (made.atHome) _roomsAway(made, jsonEncode({'present': true, 'mode': ?(asked is String ? asked : null), 'key': base64Encode(key), if (made.greetsOne) 'one': true}));
         if (first && _shown(made.id)) {
           for (final w in [...?_watching[made.id]]) {
             _tell(w.ws, {'came': made.id});
@@ -1860,7 +1877,7 @@ class Hub {
     _noteUnlisted(from);
     // A room's packet goes to the rooms' relay where this relay has one linked (a connection held for another relay is
     // never one of this relay's own: what it says is done here).
-    if ((data[0] == toRoom || data[0] == toRoomKept || data[0] == toRoomReaction) && from.ws is! _GuestSocket && _roomsAway(from, data)) return;
+    if ((data[0] == toRoom || data[0] == toRoomKept || data[0] == toRoomReaction || data[0] == toRoomOne) && from.ws is! _GuestSocket && _roomsAway(from, data)) return;
     if ((data[0] == toPeer || data[0] == toPeerQuiet) && data.length > 21) {
       // [1 or 8][a number the sender made, 4 bytes][to, 16 bytes][the packet]
       final quiet = data[0] == toPeerQuiet;
@@ -1912,6 +1929,24 @@ class Hub {
       _keep(key, room.hash, frame);
       var sent = 0;
       for (final m in room.members.values.expand((d) => d).toList()) {
+        if (!identical(m, from) && m.ws.isOpen) {
+          m.ws.add(frame);
+          sent++;
+        }
+      }
+      traffic?.room(name, down: data.length, up: frame.length * sent);
+    } else if (data[0] == toRoomOne && data.length > 33) {
+      // [9][the room, 16 bytes][to, 16 bytes][the packet]: to the devices of one in it, as [2][the room][from][packet].
+      final name = hexOf(data.sublist(1, 17));
+      final key = _keyIn(from, name);
+      final room = _rooms[key];
+      if (room == null || !(room.members[from.id]?.contains(from) ?? false)) return;
+      final to = hexOf(data.sublist(17, 33));
+      // A read-only room: one who may not post reaches only those who may, as in the room itself.
+      if (room.owner != null && !room.writers.contains(from.id) && !room.writers.contains(to)) return;
+      final frame = Uint8List.fromList([toRoom, ...data.sublist(1, 17), ..._unhex(from.id), ...data.sublist(33)]);
+      var sent = 0;
+      for (final m in [...?room.members[to]]) {
         if (!identical(m, from) && m.ws.isOpen) {
           m.ws.add(frame);
           sent++;
@@ -2109,7 +2144,7 @@ class Hub {
       }
       room = _rooms[at] = _Room(hash, owner: owner, only: only);
     }
-    if (room.hash != hash || room.only != only || (room.members.length >= maxRoom && !room.members.containsKey(e.id))) {
+    if (room.hash != hash || room.only != only || (room.members.length >= (e.greetsOne ? roomMost : maxRoom) && !room.members.containsKey(e.id))) {
       _tell(e.ws, {'room': name, 'ok': false, 'err': room.hash != hash || room.only != only ? 'refused' : 'full'});
       if (room.members.isEmpty) _rooms.remove(at);
       return;
@@ -2340,7 +2375,11 @@ class _WebSocketHubSocket implements HubSocket {
 /// One connection signed in: a device of [id]'s, with the rooms it is in, the names it watches and the rooms it looks
 /// at without being in them.
 class _End {
-  _End(this.id, this.ws, this.tell, {this.device = '', this.place = '', this.stamps = false});
+  _End(this.id, this.ws, this.tell, {this.device = '', this.place = '', this.stamps = false, this.greetsOne = false});
+
+  /// Whether its app greets a newcomer to a room alone ([Hub.toRoomOne]), as it said signing in (`one`): it may come
+  /// into rooms of up to [Hub.roomMost], where one that doesn't comes in only below [Hub.maxRoom].
+  bool greetsOne;
 
   /// Whether it asked to be told which of its name's devices sent what its name sends itself ([Hub.toPeerFromDevice]).
   final bool stamps;

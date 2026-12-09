@@ -31,6 +31,11 @@ import 'package:ghost_messaging/voice/voice.dart';
 /// - chat: MESSAGES messages (default 100) by accounts picked at random, in SPACE (default the circle's first space),
 ///   GAP ms apart (default 300), from up to POOL accounts connected at once. Words come from [_lines]: ordinary chat
 ///   and the awkward cases (long, emoji only, right to left, Markdown, code, links, many lines).
+/// - storm: every account in FROM..TO that has joined is connected at once (CONNECTING at a time while coming up) and
+///   for SECONDS each does something about once in EVERY ms: a message, an answer to a recent one, a message in a
+///   thread (a new one, or one going), or an emoji on a recent message. Every 10 s it says how many are connected,
+///   what was done, what was heard, and how long messages took from being written to being heard here (p50/p95/max,
+///   one clock, so exact). START (seconds since 1970) holds the start till then, for several processes together. For thousands, run several at once over FROM/TO: one Dart process carries a few hundred.
 /// - list: who is kept, and who has joined.
 /// - FROM / TO (with join or chat): only the accounts numbered FROM to TO-1, to spread a big crowd over runs.
 ///
@@ -46,6 +51,11 @@ const gapMs = int.fromEnvironment('GAP', defaultValue: 300);
 const spaceName = String.fromEnvironment('SPACE');
 const from = int.fromEnvironment('FROM');
 const to = int.fromEnvironment('TO', defaultValue: 1 << 30);
+const seconds = int.fromEnvironment('SECONDS', defaultValue: 180);
+const everyMs = int.fromEnvironment('EVERY', defaultValue: 60000);
+const startAt = int.fromEnvironment('START');
+const verbose = bool.fromEnvironment('VERBOSE');
+const connecting = int.fromEnvironment('CONNECTING', defaultValue: 50);
 
 File get _saved => File('${Platform.environment['HOME']}/.config/uplink/test-accounts/crowd.json');
 
@@ -59,14 +69,18 @@ void _write(Map<String, dynamic> m) {
 }
 
 /// One account: its name, its key, and the circles (by seed) it has joined.
+/// Its id is kept with it: made from the key it takes a curve multiplication, and keeping 4,000 of them each time the
+/// file was written held the script still for most of a minute every ten joins.
 class Person {
-  Person(this.name, this.key, this.joined);
-  factory Person.of(Map<String, dynamic> m) => Person(m['name'] as String, m['key'] as String, {...((m['joined'] as List?) ?? const []).cast<String>()});
+  Person(this.name, this.key, this.joined, [String? id]) : _id = id;
+  factory Person.of(Map<String, dynamic> m) => Person(m['name'] as String, m['key'] as String, {...((m['joined'] as List?) ?? const []).cast<String>()}, m['id'] as String?);
   final String name;
   final String key;
   final Set<String> joined;
-  NetKeys get keys => NetKeys.fromScalar(NetCrypto.unhex(key));
-  Map<String, dynamic> toJson() => {'name': name, 'id': keys.id, 'key': key, 'joined': joined.toList()};
+  late final NetKeys keys = NetKeys.fromScalar(NetCrypto.unhex(key));
+  final String? _id;
+  String get id => _id ?? keys.id;
+  Map<String, dynamic> toJson() => {'name': name, 'id': id, 'key': key, 'joined': joined.toList()};
 }
 
 List<Person> _people(Map<String, dynamic> saved) => [for (final m in (saved['people'] as List?) ?? const []) Person.of((m as Map).cast<String, dynamic>())];
@@ -222,7 +236,7 @@ void main() {
     if (doing == 'list') {
       final seed = Circle.fromLink(saved['link'] as String? ?? '')?.seed;
       for (final (i, p) in people.indexed) {
-        stdout.writeln('test-crowd: ${i.toString().padLeft(5)} ${p.name.padRight(28)} ${p.keys.id}${seed != null && p.joined.contains(seed) ? '  joined' : ''}');
+        stdout.writeln('test-crowd: ${i.toString().padLeft(5)} ${p.name.padRight(28)} ${p.id}${seed != null && p.joined.contains(seed) ? '  joined' : ''}');
       }
       stdout.writeln('test-crowd: ${people.length} accounts${seed == null ? '' : ', ${people.where((p) => p.joined.contains(seed)).length} in the circle'}');
       return;
@@ -240,16 +254,23 @@ void main() {
       var done = 0, failed = 0;
       final watch = Stopwatch()..start();
       await _pooled(wanting, pool, (p) async {
+        final t = Stopwatch()..start();
+        final steps = <String>[];
+        void step(String s) => steps.add('$s ${t.elapsedMilliseconds}');
         try {
-          final carrier = await _connect(p.keys);
+          final carrier = await _connect(p.keys).timeout(const Duration(seconds: 20));
+          step('up');
           try {
-            final (_, room) = await _circle(HubVoiceRoute(carrier), circleOf, listen: const Duration(seconds: 1));
+            final (_, room) = await _circle(HubVoiceRoute(carrier), circleOf, listen: const Duration(seconds: 1)).timeout(const Duration(seconds: 30));
+            step('circle');
             room.sayJoined(p.name, DateTime.now().millisecondsSinceEpoch);
             await Future<void>.delayed(const Duration(seconds: 2));
-            await room.close();
+            await room.close().timeout(const Duration(seconds: 10), onTimeout: () {});
+            step('closed');
           } finally {
-            await carrier.stop();
+            await carrier.stop().timeout(const Duration(seconds: 10), onTimeout: () {});
           }
+          if (verbose) stdout.writeln('test-crowd: ${p.name}: ${steps.join(', ')} ms');
           p.joined.add(circleOf.seed);
           done++;
           if (done % 10 == 0 || done == wanting.length) {
@@ -258,7 +279,7 @@ void main() {
           }
         } catch (e) {
           failed++;
-          stdout.writeln('test-crowd: ${p.name} could not join: $e');
+          stdout.writeln('test-crowd: ${p.name} could not join after ${steps.join(', ')} (${t.elapsedMilliseconds} ms): $e');
         }
       });
       _keep(saved, people);
@@ -308,6 +329,115 @@ void main() {
       stdout.writeln('test-crowd: sent $sent of $messages from ${rooms.length} accounts');
       return;
     }
-    fail('DO=$doing: make, join, chat or list');
+
+    if (doing == 'storm') {
+      final members = picked.where((p) => p.joined.contains(circleOf.seed)).toList();
+      if (members.isEmpty) fail('nobody has joined yet: DO=join first');
+      final first = await _connect(members.first.keys);
+      final (circle, look) = await _circle(HubVoiceRoute(first), circleOf);
+      await look.close();
+      await first.stop();
+      final space = spaceName.isEmpty ? circle.spaces.firstOrNull : circle.spaces.where((s) => s.name == spaceName).firstOrNull;
+      if (space == null) fail('no space "$spaceName" in ${circle.manifest.name}');
+      final shard = '$from-${from + members.length}';
+      stdout.writeln('test-crowd[$shard]: ${members.length} accounts storm "${space.name}" for $seconds s, each about once in $everyMs ms');
+
+      final rng = math.Random();
+      final rooms = <(HubCarrier, HangoutRoom)>[];
+      final connectMs = <int>[];
+      var connectFailed = 0;
+      final watch = Stopwatch()..start();
+      final lat = <int>[];
+      var heard = 0;
+      await _pooled(members, connecting, (p) async {
+        final t = Stopwatch()..start();
+        try {
+          final carrier = await _connect(p.keys);
+          final chat = HangoutRoom(channel: circle.channelOf(space), route: HubVoiceRoute(carrier), name: p.name, signer: KeysSigner(p.keys), store: MemoryHangoutStore());
+          if (rooms.isEmpty) {
+            // The first one here listens for everyone: how long each message took from being written to being heard.
+            chat.onFresh = (fresh) {
+              final now = DateTime.now().millisecondsSinceEpoch;
+              for (final m in fresh) {
+                if (m.from == chat.me) continue;
+                heard++;
+                lat.add(now - m.at);
+              }
+            };
+          }
+          await chat.open();
+          rooms.add((carrier, chat));
+          connectMs.add(t.elapsedMilliseconds);
+        } catch (e) {
+          connectFailed++;
+          if (connectFailed <= 20) stdout.writeln('test-crowd[$shard]: ${p.name} could not connect: $e');
+        }
+        if ((rooms.length + connectFailed) % 100 == 0) stdout.writeln('test-crowd[$shard]: ${rooms.length} connected, $connectFailed failed (${watch.elapsed.inSeconds} s)');
+      });
+      int pct(List<int> xs, double q) {
+        if (xs.isEmpty) return 0;
+        final s = [...xs]..sort();
+        return s[math.min(s.length - 1, (q * s.length).floor())];
+      }
+
+      stdout.writeln('test-crowd[$shard]: ${rooms.length} connected in ${watch.elapsed.inSeconds} s, $connectFailed failed; connect p50 ${pct(connectMs, .5)} ms, p95 ${pct(connectMs, .95)} ms, max ${pct(connectMs, 1)} ms');
+      if (rooms.isEmpty) fail('none of them could connect');
+
+      // Several processes together start at the same moment: START, in seconds since 1970, where given.
+      final wait = DateTime.fromMillisecondsSinceEpoch(startAt * 1000).difference(DateTime.now());
+      if (startAt > 0 && !wait.isNegative) {
+        stdout.writeln('test-crowd[$shard]: waiting ${wait.inSeconds} s for the others');
+        await Future<void>.delayed(wait);
+      }
+      final done = <String, int>{'message': 0, 'reply': 0, 'thread': 0, 'react': 0, 'refused': 0};
+      lat.clear();
+      heard = 0;
+      final end = DateTime.now().add(const Duration(seconds: seconds));
+      const emoji = ['👍', '❤️', '😂', '🔥', '🎉', '👀', '🫠', '😮', '🙏', '💯'];
+      Future<void> act(HangoutRoom chat) async {
+        // Spread out from the start, then about once in EVERY ms each.
+        await Future<void>.delayed(Duration(milliseconds: rng.nextInt(everyMs)));
+        while (DateTime.now().isBefore(end)) {
+          final recent = chat.timeline.length > 30 ? chat.timeline.sublist(chat.timeline.length - 30) : chat.timeline;
+          final roll = rng.nextDouble();
+          final words = _lines[rng.nextInt(_lines.length)];
+          var ok = false;
+          String kind;
+          if (roll < .45 || recent.isEmpty) {
+            kind = 'message';
+            ok = chat.send(words);
+          } else if (roll < .65) {
+            kind = 'reply';
+            ok = chat.send(words, reply: SpaceReply.of(recent[rng.nextInt(recent.length)]));
+          } else if (roll < .80) {
+            kind = 'thread';
+            final roots = chat.threads.keys.toList();
+            final root = roots.isNotEmpty && rng.nextBool() ? roots[rng.nextInt(roots.length)] : recent[rng.nextInt(recent.length)].id;
+            ok = chat.send(words, thread: root);
+          } else {
+            kind = 'react';
+            ok = chat.react(recent[rng.nextInt(recent.length)], emoji[rng.nextInt(emoji.length)]);
+          }
+          done[ok ? kind : 'refused'] = done[ok ? kind : 'refused']! + 1;
+          await Future<void>.delayed(Duration(milliseconds: everyMs ~/ 2 + rng.nextInt(everyMs)));
+        }
+      }
+
+      final ticker = Timer.periodic(const Duration(seconds: 10), (_) {
+        final up = rooms.where((r) => r.$1.state.value == CarrierState.up).length;
+        stdout.writeln('test-crowd[$shard]: ${watch.elapsed.inSeconds} s, $up/${rooms.length} up, did $done, heard $heard, '
+            'latency p50 ${pct(lat, .5)} ms p95 ${pct(lat, .95)} ms max ${pct(lat, 1)} ms');
+      });
+      await Future.wait([for (final (_, chat) in rooms) act(chat)]);
+      await Future<void>.delayed(const Duration(seconds: 10));
+      ticker.cancel();
+      stdout.writeln('test-crowd[$shard]: done: ${rooms.length} accounts did $done; heard $heard, latency p50 ${pct(lat, .5)} ms p95 ${pct(lat, .95)} ms p99 ${pct(lat, .99)} ms max ${pct(lat, 1)} ms');
+      await _pooled(rooms, 50, (r) async {
+        await r.$2.close();
+        await r.$1.stop();
+      });
+      return;
+    }
+    fail('DO=$doing: make, join, chat, storm or list');
   }, timeout: const Timeout(Duration(hours: 6)));
 }

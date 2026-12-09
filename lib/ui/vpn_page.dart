@@ -24,6 +24,7 @@ import '../l10n/words.dart';
 import '../me/me.dart' show Me;
 import '../net/official_relays.dart';
 import '../souls/souls_send.dart' show soulsWords;
+import '../stardust/stardust_here.dart';
 import '../vpn/vpn.dart';
 import '../desktop/ui/qr.dart';
 import '../wallet/chains.dart' show OwnChain, WalletChain, shortAddress;
@@ -173,7 +174,8 @@ PaneSection _usage(Vpn v) {
 
 /// More data for Stardust: a row for each size on offer, its price, and what the account has.
 Widget _buy(BuildContext context, Vpn v) {
-  if (v.packs.isEmpty) return const SizedBox.shrink();
+  // Not on an iPhone, where nothing is bought with Stardust (lib/stardust/stardust_here.dart).
+  if (v.packs.isEmpty || !StardustHere.spends) return const SizedBox.shrink();
   final have = Me.instance.souls;
   final problem = v.buyProblem;
   return PaneSection(

@@ -187,10 +187,12 @@ class DialRefused implements Exception {
   String toString() => why;
 }
 
-/// The longest message a link carries, with a margin: a packet passed on (`[5]` or `[6]`, a hub's packet and 53 bytes)
-/// or 64 KB of words (federation.dart closes a link past either). One longer, from a hub this relay dialled, ends the
-/// connection before a byte of it is held (ws_door.dart); so does a first message (the hub's hello) of more than 16 KB.
-const linkMost = 128 << 10;
+/// The longest message a link carries, with a margin: what the rooms' relay says back to an app on this one (`[41]`,
+/// up to a megabyte, as an app may say to its own relay: federation.dart's roomFrameMost), a packet passed on (`[5]` or
+/// `[6]`, a hub's packet and 53 bytes) or 64 KB of words (federation.dart closes a link past any of them). One longer,
+/// from a hub this relay dialled, ends the connection before a byte of it is held (ws_door.dart); so does a first
+/// message (the hub's hello) of more than 16 KB.
+const linkMost = Hub.maxMessage + (4 << 10);
 
 /// A WebSocket to the hub at [url], made to [address] and nowhere else: the name in [url] is what TLS is asked for and
 /// the certificate checked against (with [context]'s roots; the system's where null), and what the request says its

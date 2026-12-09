@@ -225,6 +225,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('stardust-move-amount')), '9000');
       await settle(tester);
       expect(find.textContaining('5000 of your Stardust can be withdrawn now'), findsOneWidget);
+      expect(find.byKey(const ValueKey('stardust-link-bridge')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));
     });
@@ -256,8 +257,14 @@ void main() {
       Me.instance.asking = (what) async => {'dir': 'referral', 'code': 'K7PQ2MXR', 'needPhone': false, 'canClaim': false, 'friends': const [], 'earned': 0, 'locked': 0, 'amounts': const {'join': 50, 'active': 200, 'phone': 500, 'days': 15}};
       addTearDown(() => Me.instance.asking = null);
       final opened = <Widget>[];
+      final urls = <String>[];
       final h = await SpaceHarness.load(tester);
-      Widget guide() => SingleChildScrollView(child: StardustGuide(wallet: w, api: _api(r), withWallet: true, open: opened.add));
+      Widget guide() => SingleChildScrollView(
+        child: StardustGuide(wallet: w, api: _api(r), withWallet: true, open: opened.add, openUrl: (url) async {
+          urls.add(url);
+          return true;
+        }),
+      );
       await h.shoot(tester, guide(), 'stardust-guide-invite');
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await settle(tester);
@@ -280,6 +287,11 @@ void main() {
       expect(find.text('Withdraw Stardust'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('guide-open-wallet')));
       expect(opened.last, isA<StardustMoveScreen>());
+      // The token and this wallet's own Stardust, on the explorer.
+      await tester.ensureVisible(find.byKey(const ValueKey('guide-view-mine')));
+      await tester.tap(find.byKey(const ValueKey('guide-view-token')));
+      await tester.tap(find.byKey(const ValueKey('guide-view-mine')));
+      expect(urls, [StardustChain.monadTestnet.tokenPage, StardustChain.monadTestnet.holdingsPage(_address)]);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));
     });
@@ -291,6 +303,8 @@ void main() {
       await settle(tester);
       expect(find.byKey(const ValueKey('wallet-own-address')), findsOneWidget);
       expect(find.byKey(const ValueKey('wallet-connect')), findsOneWidget);
+      expect(find.byKey(const ValueKey('stardust-link-mine')), findsOneWidget);
+      expect(find.byKey(const ValueKey('stardust-link-token')), findsOneWidget);
       expect(walletSummary(wallet: w), 'Your Uplink wallet');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));

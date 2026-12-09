@@ -496,6 +496,10 @@ class Federation {
   static const roomBack = 41;
   static const roomGone = 42;
 
+  /// The longest `[40]` or `[41]` a link takes: what the hub reads from an app (Hub.maxMessage), with the frame's own
+  /// bytes before it and a margin.
+  static const roomFrameMost = Hub.maxMessage + 1024;
+
   /// [text] as it is signed: a byte of its length, then its bytes (255 at most).
   static List<int> _sized(String text) {
     final bytes = utf8.encode(text);
@@ -2748,8 +2752,13 @@ class Federation {
   /// [_answered]), a ping, a record it gives (`fed: home`), or a username asked or answered (`fed: whois`).
   void _heard(_Link link, Object? data) {
     link.heardAt = _now();
-    // Far past anything a link carries: not a relay that keeps the rules, and nothing more is read from it.
-    if ((data is List<int> && data.length > Hub.maxPacket + 256) || (data is String && data.length > (_publicLink(link) || _circleLink(link) ? publicFrameMost : 65536))) {
+    // Far past anything a link carries: not a relay that keeps the rules, and nothing more is read from it. What an app
+    // says to its own relay goes over the link whole, and back ([roomTo], `roomBack`): up to what the hub reads from an
+    // app (Hub.maxMessage), a megabyte. Held to a packet's 64 KB it closed the link under an app's longer words, its
+    // password's backup (Matt, 2026-12-09: "When trying to set a password on a new account it says "The relay server
+    // did not answer.""), dropping every room of that relay's people and answering nothing.
+    final most = data is List<int> && data.isNotEmpty && (data[0] == roomOut || data[0] == roomBack) ? roomFrameMost : Hub.maxPacket + 256;
+    if ((data is List<int> && data.length > most) || (data is String && data.length > (_publicLink(link) || _circleLink(link) ? publicFrameMost : 65536))) {
       link.socket.close(WebSocketStatus.messageTooBig, 'too big');
       return _lost(link);
     }

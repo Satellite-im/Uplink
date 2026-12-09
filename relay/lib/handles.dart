@@ -8,6 +8,7 @@ import 'moves.dart';
 import 'sha256.dart';
 import 'stardust_locks.dart';
 import 'stardust_buckets.dart';
+import 'stardust_v2.dart';
 import 'texts.dart';
 
 /// The handles people linked: where someone who has the app says "this Discord, Telegram, X, Bluesky, Mastodon or
@@ -177,11 +178,135 @@ class Handles {
   /// and its number are a month old, and what is locked is said with the total. Set by bin/relay.dart.
   StardustLocks? locks;
 
+  /// Stardust v2, the chain as the only ledger (stardust_v2.dart), where it is on: an account with a wallet has what it
+  /// earns minted to it, and spends and sends by signing; one without keeps it here, shown locked, until it links one.
+  /// Set by bin/relay.dart.
+  StardustV2? chainLedger;
+
+  /// Whether v2 is on.
+  bool get _chainOnly => chainLedger?.on ?? false;
+
   /// Answers `referral?` and `referral-claim` (referrals.dart), where referrals are on. Set by bin/relay.dart.
   Map<String, Object?> Function(String id, Map said)? referral;
 
   /// Says [id]'s Stardust to it again (its locks changed).
   void tellSouls(String id) => _here[id]?.call(_soulsMessage(id));
+
+  /// Says [what] to every device of [id] that is here.
+  void sayTo(String id, Map<String, Object?> what) => _here[id]?.call(what);
+
+  // --- Stardust v2 (stardust_v2.dart) ------------------------------------------------------------------------------
+
+  /// v2: where [to] has a wallet, [n] is minted to it rather than kept here (what it owes paid first), logged with
+  /// `chain` and told as before. Whether it was.
+  bool _minted(String to, int n, String why, String by, {Duration? hold, String? ref, bool gift = false}) {
+    final c = chainLedger;
+    if (c == null || !c.on || n <= 0 || c.walletOf(to) == null) return false;
+    final left = buckets?.payDebt(to, n) ?? n;
+    if (left > 0 && !c.credit(to, left, _short(why), by, hold: hold, ref: ref)) return false;
+    _grant(to, {'souls': n, 'why': _short(why), 'by': by, 'chain': true, if (left != n) 'owed': n - left});
+    final g = gift ? _keepUnseen(to, {'souls': n, 'why': _short(why)}) : null;
+    _ledgerChanged();
+    _here[to]?.call(_soulsMessage(to, got: n, why: why, gift: g));
+    return true;
+  }
+
+  /// What moving [id]'s kept Stardust to a wallet would mint: what it owes is kept back (paid by it), what is held
+  /// waits as long as it would have here, the rest at once.
+  MovePlan planMove(String id) {
+    final total = soulsOf(id);
+    if (total <= 0) return MovePlan(total, const []);
+    var left = max(0, total - (buckets?.debtOf(id) ?? 0));
+    final pieces = <MovePiece>[];
+    for (final h in buckets?.heldList(id) ?? const <Map<String, Object?>>[]) {
+      final n = min(left, h['n'] as int);
+      if (n <= 0) continue;
+      pieces.add(MovePiece(n, notBefore: h['until'] as int, ref: h['why'] as String));
+      left -= n;
+    }
+    if (left > 0) pieces.insert(0, MovePiece(left));
+    return MovePlan(total, pieces);
+  }
+
+  /// Takes [id]'s kept Stardust for its move to a wallet, where it is still [total]: whether it was. Its buckets go
+  /// with it (the debt paid by what was kept back).
+  bool clearForMove(String id, int total) {
+    if (soulsOf(id) != total || total <= 0) return false;
+    _souls.remove(id);
+    buckets?.clear(id);
+    _grant(id, {'souls': -total, 'why': 'Moved to your wallet', 'by': 'moved', 'chain': true});
+    save();
+    return true;
+  }
+
+  /// The shop's spend for v2: what [j]'s item costs [id], or why it can't be had.
+  SpendQuote shopQuote(String id, Map<String, dynamic> j) {
+    final item = j['item'];
+    if (item is! String) return const SpendQuote.refused('item');
+    final m = _itemShape.firstMatch(item);
+    final price = m == null ? null : (itemPrices[item] ?? shopPrices[m.group(1)]);
+    if (price == null) return const SpendQuote.refused('item');
+    final mine = _owned[id] ?? const <String>[];
+    if (mine.contains(item)) return const SpendQuote.refused('owned');
+    final before = _before(item);
+    if (before != null && !mine.contains(before)) return const SpendQuote.refused('needs');
+    return SpendQuote(kind: 'shop', n: price, what: 'shop:$item', says: 'Shop: $item', same: 'shop:$item', keep: {'item': item});
+  }
+
+  /// The shop's spend is final: the item is [id]'s.
+  void shopBought(String id, int n, String item) {
+    final mine = _owned[id] ??= [];
+    if (!mine.contains(item)) mine.add(item);
+    _grant(id, {'souls': -n, 'why': 'Shop: $item', 'by': 'shop', 'chain': true});
+    save();
+    _here[id]?.call(_soulsMessage(id));
+  }
+
+  /// A send's spend for v2, checked as [sendSouls] checks one (the Stardust itself is the chain's to check).
+  SpendQuote sendQuote(String from, Map<String, dynamic> j) {
+    final to = j['to'], n = j['n'], id = j['id'];
+    if (to is! String || !StardustV2.goodId(to) || !StardustV2.goodId(id)) return const SpendQuote.refused('bad_request');
+    if (n is! int || n < 1 || n > sendAtOnce) return const SpendQuote.refused('amount');
+    if (from == to) return const SpendQuote.refused('yourself');
+    if (!holdsAName(from)) return const SpendQuote.refused('no_account');
+    if (!holdsAName(to)) return const SpendQuote.refused('no_receiver');
+    if (_sentById.containsKey(id)) return const SpendQuote.refused('id_used');
+    final now = _now().millisecondsSinceEpoch;
+    var sendings = 0, souls = 0;
+    for (final r in _sent.reversed) {
+      if (now - (r['at'] as int) > Duration.millisecondsPerDay) break;
+      if (r['from'] != from) continue;
+      sendings++;
+      souls += r['souls'] as int;
+    }
+    if (sendings >= sendsADay || souls + n > sendADay) return const SpendQuote.refused('daily_limit');
+    final name = usernameOf(to);
+    return SpendQuote(kind: 'send', n: n, what: 'send:$id', says: name == null ? 'To a friend' : 'To $name', same: 'send:$id', toId: to, keep: {'to': to, 'id': id, 'n': n});
+  }
+
+  /// A send's spend or transfer is final: its receipt kept; where [to] has no wallet ([toWallet] null), the Stardust
+  /// is kept for them here, locked until they link one.
+  void sendDone(String from, String to, int n, String id, {String? toWallet}) {
+    final now = _now().millisecondsSinceEpoch;
+    final receipt = <String, Object?>{'id': id, 'at': now, 'from': from, 'to': to, 'souls': n, 'chain': true};
+    if (_sentById.containsKey(id)) return;
+    _sent.add(receipt);
+    _sentById[id] = receipt;
+    while (_sent.length > sentKept && now - (_sent.first['at'] as int) > Duration.millisecondsPerDay) {
+      _sentById.remove(_sent.removeAt(0)['id']);
+    }
+    final name = usernameOf(from);
+    final why = name == null ? 'From a friend' : 'From $name';
+    if (toWallet == null) {
+      // Kept here for them; a wallet linked later moves it (stardust_v2.dart's linked).
+      if (!_minted(to, n, why, 'sent')) _souls[to] = soulsOf(to) + n;
+    }
+    _grant(from, {'souls': -n, 'why': 'To ${usernameOf(to) ?? 'a friend'}', 'by': 'sent', 'chain': true});
+    save();
+    _here[from]?.call(_soulsMessage(from));
+    _here[to]?.call(_soulsMessage(to, got: n, why: why));
+    _say('${from.substring(0, 6)} sent $n Stardust to ${to.substring(0, 6)} on the chain');
+  }
 
   /// Every balance there is, by id: for [StardustBuckets.seed], the first time buckets are turned on.
   Map<String, int> get balances => Map.unmodifiable(_souls);
@@ -348,6 +473,7 @@ class Handles {
   /// after and what they own, or an error code: `item` (not a thing sold here), `not_enough`, `needs` (a level whose
   /// level before isn't theirs yet).
   ({String? error, bool again}) buy(String id, String item) {
+    if (_chainOnly) return (error: (_owned[id] ?? const []).contains(item) ? null : 'chain', again: true);
     final m = _itemShape.firstMatch(item);
     final price = m == null ? null : (itemPrices[item] ?? shopPrices[m.group(1)]);
     if (price == null) return (error: 'item', again: false);
@@ -375,7 +501,7 @@ class Handles {
   /// nothing taken where they have fewer than [n]. Spent as the shop spends, bound Stardust first
   /// (stardust_buckets.dart).
   int? spendSouls(String id, int n, String why) {
-    if (n <= 0 || soulsOf(id) < n) return null;
+    if (_chainOnly || n <= 0 || soulsOf(id) < n) return null;
     _souls[id] = soulsOf(id) - n;
     buckets?.spent(id, n, soulsOf(id));
     _grant(id, {'souls': -n, 'why': why.length > 200 ? why.substring(0, 200) : why, 'by': 'vpn'});
@@ -414,6 +540,10 @@ class Handles {
       l.lock(id, welcome, welcomeWhy);
       return true;
     }
+    if (_minted(id, welcome, welcomeWhy, 'welcome', gift: true)) {
+      save();
+      return true;
+    }
     _souls[id] = soulsOf(id) + welcome;
     buckets?.bind(id, welcome);
     _grant(id, {'souls': welcome, 'why': welcomeWhy, 'by': 'welcome'});
@@ -426,6 +556,7 @@ class Handles {
   /// A bounty's souls, given by the bounty key (bounty.dart) as the admin page gives them: added, kept, logged with why
   /// (`by: bounty`), and told to them where they are connected. Their total after.
   int giveBounty(String to, int n, String why) {
+    if (_minted(to, n, why, 'bounty')) return soulsOf(to);
     _souls[to] = soulsOf(to) + n;
     buckets?.bind(to, n);
     _grant(to, {'souls': n, 'why': why.length > 200 ? why.substring(0, 200) : why, 'by': 'bounty'});
@@ -442,6 +573,7 @@ class Handles {
   /// paid). Their total after.
   int earn(String to, int n, String why, {required Duration hold, required String ref}) {
     if (n <= 0) return soulsOf(to);
+    if (_minted(to, n, why, 'earned', hold: hold, ref: ref)) return soulsOf(to);
     final b = buckets;
     final left = b == null ? n : b.payDebt(to, n);
     _souls[to] = soulsOf(to) + left;
@@ -456,6 +588,7 @@ class Handles {
   /// before this returns. Their total after.
   int creditFree(String to, int n, String why, String by) {
     if (n <= 0) return soulsOf(to);
+    if (_minted(to, n, why, by)) return soulsOf(to);
     final left = buckets?.payDebt(to, n) ?? n;
     _souls[to] = soulsOf(to) + left;
     _grant(to, {'souls': n, 'why': _short(why), 'by': by, if (left != n) 'owed': n - left});
@@ -481,6 +614,15 @@ class Handles {
   /// Takes back what [id] earned under [ref] and is still held (stardust_buckets.dart); what had been spent is owed.
   /// How much was taken now.
   int clawback(String id, String ref, String why) {
+    // v2: earnings still waiting to be minted are taken back there; what was minted already can't be, and is owed.
+    final c = chainLedger;
+    if (c != null && c.on && c.walletOf(id) != null) {
+      final cancelled = c.cancelHeld(id, ref);
+      if (cancelled > 0) _grant(id, {'souls': -cancelled, 'why': _short(why), 'by': 'clawback', 'ref': ref, 'chain': true});
+      _ledgerChanged();
+      _here[id]?.call(_soulsMessage(id));
+      return cancelled;
+    }
     final b = buckets;
     if (b == null) return 0;
     final take = b.clawback(id, ref, soulsOf(id));
@@ -512,6 +654,7 @@ class Handles {
   /// Stardust given as a gift, bound where buckets are on (an invite's reward), told as a gift. Their total after.
   int giveBound(String to, int n, String why) {
     if (n <= 0) return soulsOf(to);
+    if (_minted(to, n, why, 'gift', gift: true)) return soulsOf(to);
     _souls[to] = soulsOf(to) + n;
     buckets?.bind(to, n);
     _grant(to, {'souls': n, 'why': _short(why), 'by': 'gift'});
@@ -552,6 +695,7 @@ class Handles {
   /// It is written to disk before this returns, so a receipt answered is a receipt kept.
   ({String? error, Map<String, Object?>? receipt, bool again}) sendSouls(String from, String to, int n, String id) {
     final before = _sentById[id];
+    if (before == null && _chainOnly) return (error: 'chain', receipt: null, again: false);
     if (before != null) {
       if (before['from'] == from && before['to'] == to && before['souls'] == n) return (error: null, receipt: before, again: true);
       return (error: 'id_used', receipt: null, again: false);
@@ -660,7 +804,7 @@ class Handles {
   /// souls ([got]) or which [badge], [why], and the gift's id ([gift]) for the app to say it showed it (`souls-seen`).
   Map<String, Object?> _soulsMessage(String id, {int? got, String? why, String? badge, String? gift}) => {
         'dir': 'souls',
-        'n': soulsOf(id),
+        'n': chainLedger?.on ?? false ? chainLedger!.usable(id) : soulsOf(id),
         'special': specialOf(id),
         'packs': packsOf(id),
         'owned': ownedOf(id),
@@ -671,6 +815,7 @@ class Handles {
         'gift': ?gift,
         'buckets': ?buckets?.said(id, soulsOf(id)),
         'locked': ?_lockedSaid(id),
+        'chain': ?chainLedger?.said(id, soulsOf(id)),
       };
 
   /// [id]'s locks (stardust_locks.dart) as its app shows them, with the days its account and its number were first
@@ -1326,6 +1471,16 @@ class Handles {
               final to = said['to'], n = said['souls'];
               final why = said['why'] is String ? (said['why'] as String).trim() : '';
               if (to is! String || to.isEmpty || n is! int || n == 0 || n.abs() > soulsAtOnce) return tell({'dir': 'admin-give', 'ok': false, 'err': 'Give between 1 and $soulsAtOnce souls, or take as many.'});
+              if (n > 0 && _minted(to, n, why.length > 200 ? why.substring(0, 200) : why, 'admin', gift: true)) {
+                return tell({'dir': 'admin-give', 'ok': true, 'to': to, 'n': soulsOf(to), 'chain': true});
+              }
+              if (n < 0 && _chainOnly && chainLedger!.walletOf(to) != null) {
+                // Minted already: what is in a wallet can't be taken; it is owed, and paid from what they earn next.
+                buckets?.owe(to, -n);
+                _grant(to, {'souls': n, 'why': why, 'by': 'owed', 'chain': true});
+                _ledgerChanged();
+                return tell({'dir': 'admin-give', 'ok': true, 'to': to, 'n': soulsOf(to), 'owed': -n});
+              }
               final now = soulsOf(to) + n;
               _souls[to] = now < 0 ? 0 : now;
               if (n > 0) {

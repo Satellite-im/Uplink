@@ -99,6 +99,7 @@ import 'translated_card.dart';
 import 'paste_images.dart';
 import '../analytics/analytics.dart';
 import '../typing.dart';
+import '../stardust/stardust_here.dart';
 import '../store_build.dart';
 import 'text_select_gestures.dart';
 
@@ -1223,9 +1224,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       // An iPhone or iPad of its own picks from Photos itself (StandaloneCalls `pickImages`); they go as files do.
       if (room && (Sms.can('sendPictures') || (Sms.standalone && PlatformInfo.isIOS))) Choice('Photos', Lucide.image, _attach),
       if (room && FilePlatform.canPick) Choice('Files', Lucide.file, _attachFiles, hint: 'Sealed, as your messages are'),
-      // No Stardust in the App Store build (lib/store_build.dart).
-      // Not to yourself, in Notes to self.
-      if (!StoreBuild.on && !_notes) Choice('Send stardust', Lucide.sparkles, _sendSouls, hint: 'A little stardust to say thanks'),
+      // No Stardust in the App Store build (lib/store_build.dart), and none sent from an iPhone
+      // (lib/stardust/stardust_here.dart). Not to yourself, in Notes to self.
+      if (!StoreBuild.on && StardustHere.spends && !_notes) Choice('Send stardust', Lucide.sparkles, _sendSouls, hint: 'A little stardust to say thanks'),
       // With the Wallet plugin added: coins from the person's own wallet, and their address for a friend to send to.
       if (_walletFriend case final friend? when !_notes) ...walletChoices(context, friend),
     ];

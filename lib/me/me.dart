@@ -27,6 +27,7 @@ import '../plugins/codes.dart' show signInCode;
 import '../plugins/plugin_sync.dart';
 import '../sms.dart' show Sms;
 import '../analytics/analytics.dart';
+import 'chain_stardust.dart';
 import 'locked_souls.dart';
 
 /// A network an account can be linked on (Matt, 2026-11-14: "allow linking popular social like telegram, discord, x,
@@ -213,8 +214,11 @@ class MemoryMeStore implements MeStore {
 
 /// Why something asked of [Me] did not work, in words a person can be shown.
 class MeError implements Exception {
-  MeError(this.message);
+  MeError(this.message, {this.code});
   final String message;
+
+  /// The relay's own name for why, where it said one (`chain`: the shop sells by signature now, Stardust v2).
+  final String? code;
   @override
   String toString() => message;
 }
@@ -423,6 +427,7 @@ class Me extends ChangeNotifier {
         unawaited(_relayGreeted(_hub?.url ?? ''));
       case 'souls':
         _takeLocked(m['locked']);
+        _takeChain(m['chain']);
         _takeSouls(m);
         final got = m['got'];
         final id = m['gift'] is String ? m['gift'] as String : null;
@@ -440,6 +445,9 @@ class Me extends ChangeNotifier {
         ]);
       case 'shop-buy':
         _waiting.remove('shop-buy:')?.complete(m);
+      case 'stardust-spent':
+        // A spend or a send by signature, final or failed on the chain (lib/stardust/stardust_v2.dart follows it).
+        stardustSpent.add(m);
       case 'referral':
         _waiting.remove('referral:')?.complete(m);
       case 'admin':
@@ -1499,12 +1507,13 @@ class Me extends ChangeNotifier {
     final got = await _ask({'dir': 'shop-buy', 'item': item}, 'shop-buy', key: 'shop-buy:');
     if (got['ok'] != true) {
       _takeSouls({'n': got['n']});
-      throw MeError(switch (got['err']) {
+      final err = got['err'];
+      throw MeError(switch (err) {
         'not_enough' => 'You don\'t have enough Stardust for that yet.'.t,
         'item' => 'That isn\'t sold in the shop.'.t,
         'needs' => 'Level it up one level at a time.'.t,
         _ => 'The shop couldn\'t sell that just now.'.t,
-      });
+      }, code: err is String ? err : null);
     }
     _takeSouls({'n': got['n'], 'owned': got['owned']});
   }
@@ -1648,6 +1657,41 @@ class Me extends ChangeNotifier {
   /// For a test: what the relay says is locked.
   @visibleForTesting
   void seedLocked(Map<String, Object?>? j) => _takeLocked(j);
+
+  /// Stardust on chain, where the chain is the only ledger (Stardust v2, lib/me/chain_stardust.dart): the wallet
+  /// linked, what it holds, what is on its way and what is kept until a wallet links. Null where the relay says
+  /// nothing of it: v2 is off there, and Stardust is the relay's to count as before.
+  ChainStardust? get chain => _chainSaid ? _chainHeard : ChainStardust.from(_chainKept());
+  ChainStardust? _chainHeard;
+  bool _chainSaid = false;
+
+  Object? _chainKept() {
+    final s = _app?.choice('me_chain', '') ?? '';
+    if (s.isEmpty) return null;
+    try {
+      return jsonDecode(s);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The relay's word on Stardust on chain: none said is v2 off.
+  void _takeChain(Object? j) {
+    final next = ChainStardust.from(j);
+    final was = chain;
+    _chainSaid = true;
+    if (next == was) return;
+    _chainHeard = next;
+    _app?.set('me_chain', next == null ? '' : jsonEncode(next.toJson()));
+    notifyListeners();
+  }
+
+  /// For a test: what the relay says of Stardust on chain.
+  @visibleForTesting
+  void seedChain(Map<String, Object?>? j) => _takeChain(j);
+
+  /// Spends and sends by signature as the relay says they ended (`{"dir":"stardust-spent", "ask", "state", …}`).
+  final stardustSpent = StreamController<Map<String, dynamic>>.broadcast();
 
   /// Referring a friend (relay/lib/referrals.dart): this person's code, the friends it brought and what they brought.
   Future<Map<String, dynamic>> referral() => _ask({'dir': 'referral?'}, 'referral', key: 'referral:');

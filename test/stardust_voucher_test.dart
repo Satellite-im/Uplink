@@ -275,16 +275,16 @@ void main() {
 
     test('deployed on the testnet, not yet on the main network', () {
       expect(StardustChain.monadTestnet.deployed, isTrue);
-      expect(StardustChain.monadTestnet.token, '0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB');
-      expect(StardustChain.monadTestnet.bridge, '0x930E25719b31b4FF3f3F6169518409bfd3Fe2693');
+      expect(StardustChain.monadTestnet.token, '0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab');
+      expect(StardustChain.monadTestnet.bridge, '0x792F43eF83F90c3577ee06D5C96921568E7e948D');
       expect(StardustChain.monad.deployed, isFalse);
       expect(StardustChain.monad.token, isNull);
       expect(StardustChain.monad.bridge, isNull);
     });
 
-    test('the deployed bridge\'s domain is the one the app hashes vouchers under', () {
-      // `cast call 0x930E25719b31b4FF3f3F6169518409bfd3Fe2693 'domainSeparator()(bytes32)'` on Monad's testnet.
-      final there = StardustVoucher(to: '0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf', amount: StardustUnits.of(1000), id: '0x${'01' * 32}', deadline: 1767225600, chain: 10143, bridge: StardustChain.monadTestnet.bridge!);
+    test('v1\'s bridge\'s domain is the one the app hashes vouchers under', () {
+      // v1's bridge (paused since v2, 2026-12-09): `cast call 0x930E25719b31b4FF3f3F6169518409bfd3Fe2693 'domainSeparator()(bytes32)'` on Monad's testnet.
+      final there = StardustVoucher(to: '0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf', amount: StardustUnits.of(1000), id: '0x${'01' * 32}', deadline: 1767225600, chain: 10143, bridge: '0x930E25719b31b4FF3f3F6169518409bfd3Fe2693');
       expect(hex(there.domainSeparator), '0xd557ca46187b75e61e0bc887b1e132b619cd727b83e55b57a0c5e1a073a2327b');
     });
   });

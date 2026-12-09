@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.52** (2026-12-09). Matt: "do all these" (Stardust v2's eight steps). Stardust v2 on Monad's testnet,
+  the chain the only ledger: token 0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab and bridge 0x792F…948D (block
+  86764027), v1's bridge paused, CirclePass on v2's token (0x0756…FF05, "deploy it"), the 65,772 v1 Stardust moved to
+  its two wallets, relay 3191c03 on every relay (the voucher domain fix). Carries the app's v2 (8a6b877d, dcffe3e0),
+  Stardust on the explorer (6a6ecab5), the Claude chat (eec642f2, on the Anthropic API e40510a3, with the person's notes 464a5ec4), a bannerless circle's header (d2fc5225) and rooms
+  of hundreds (f6790c34).
 - **Uplink 0.13.51** (2026-12-09). Matt: "Release it", after paid circles were reviewed ("Review first"), CirclePass
   deployed on Monad's testnet ("Deploy to testnet", 0xA42dd249d9744c80C6354B27045BBae2b0662Cb5) and merged (9bfff684).
   Carries paid circles (docs/paid_circles.md), a Telegram group's members (1ceddd0f), a friend's invite code at sign-up

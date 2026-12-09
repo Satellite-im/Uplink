@@ -19,7 +19,9 @@ import '../platform_info.dart';
 import '../net/official_relays.dart' show sharedHubFor;
 import '../souls/souls_send.dart' show SoulsTransport, SoulsApi;
 import '../web/http.dart' show pageHttp;
+import '../wallet/chains.dart' show EthAddress;
 import 'stardust_chain.dart';
+import 'stardust_typed.dart';
 import 'stardust_voucher.dart';
 
 /// Why the relay didn't do what was asked, in words for the person; [code] is the relay's own name for it.
@@ -33,6 +35,7 @@ class StardustMoveError implements Exception {
   /// The words for each refusal, as the relay names them (relay/lib/stardust_bridge.dart, `words`).
   static String wordsFor(String code) => switch (code) {
     'off' => 'Stardust can\'t be moved to a wallet on this relay yet.'.t,
+    'chain_only' => 'Your Stardust is in your wallet already.'.t,
     'amount' => 'Withdraw a whole number of Stardust, within the limits.'.t,
     'no_wallet' => 'Link your Uplink wallet first.'.t,
     'wallet_new' => 'Your wallet was linked recently. Stardust can be withdrawn to it a week after it was linked.'.t,
@@ -131,12 +134,16 @@ class StardustBridgeApi {
   }
 
   /// Links [address] to this account with [signText], the wallet's personal_sign: when it may be withdrawn to (ms).
-  Future<int> link(String address, String Function(String text) signText) async {
+  Future<int> link(String address, String Function(String text) signText) async => (await linkWith(address, signText)).ready;
+
+  /// [link], with what the relay moved to the wallet as it linked (Stardust v2: the account's kept Stardust, minted
+  /// to it at once).
+  Future<({int ready, int moved})> linkWith(String address, String Function(String text) signText) async {
     final at = _now().millisecondsSinceEpoch;
     final sig = signText(stardustLinkWords(address, me, at));
     final j = await _ask('wallet', {'address': address, 'at': at, 'sig': sig});
-    final ready = j['ready'];
-    return ready is int ? ready : at;
+    final ready = j['ready'], moved = j['moved'];
+    return (ready: ready is int ? ready : at, moved: moved is int && moved > 0 ? moved : 0);
   }
 
   /// A voucher for [n] whole Stardust to the linked wallet [to], checked to be that: taken from this account's free
@@ -166,22 +173,63 @@ class StardustBridgeApi {
   Future<String> bridgeSigner() async {
     final had = _signer;
     if (had != null) return had;
+    final j = await _read();
+    if (j == null || j['on'] != true) throw StardustMoveError.of(j != null && j['paused'] == true ? 'paused' : 'off');
+    final s = j['signer'];
+    if (s is! String || !RegExp(r'^0x[0-9a-fA-F]{40}$').hasMatch(s)) throw StardustMoveError.of('off');
+    return _signer = s;
+  }
+
+  StardustV2Info? _v2;
+  bool _v2Read = false;
+
+  /// Stardust v2's contracts, as the relay's `GET /stardust` names them under `v2`: null where it says no `v2`, so the
+  /// chain is not yet the only ledger there. Asked once; throws `unreachable` where the relay couldn't be asked.
+  Future<StardustV2Info?> v2() async {
+    if (_v2Read) return _v2;
+    final j = await _read();
+    _v2Read = true;
+    return _v2 = j == null ? null : StardustV2Info.fromJson(j['v2']);
+  }
+
+  /// The relay's `GET /stardust`, read; null where it answered something that isn't it.
+  Future<Map?> _read() async {
     final ({int status, Map<String, String> headers, Uint8List body}) r;
     try {
       r = await _transport('GET', stardustUrlFor(hubUrl), const {}, const [], most: 16 * 1024).timeout(const Duration(seconds: 20));
     } catch (_) {
       throw StardustMoveError.of('unreachable');
     }
-    Object? j;
     try {
-      j = jsonDecode(utf8.decode(r.body));
+      final j = jsonDecode(utf8.decode(r.body));
+      return j is Map ? j : null;
     } catch (_) {
-      j = null;
+      return null;
     }
-    if (j is! Map || j['on'] != true) throw StardustMoveError.of(j is Map && j['paused'] == true ? 'paused' : 'off');
-    final s = j['signer'];
-    if (s is! String || !RegExp(r'^0x[0-9a-fA-F]{40}$').hasMatch(s)) throw StardustMoveError.of('off');
-    return _signer = s;
+  }
+
+  // --- Stardust v2: spending and sending by signature (the relay pays the network's fee) ------------------------------
+
+  /// Asks the relay for a spend or a send: [what] is `{"kind":"shop","item":…}`, `{"kind":"vpn","gb":…,"id":…}` or
+  /// `{"kind":"send","to":…,"n":…,"id":…}`. Its answer: what to sign, unchecked ([StardustAsk.typed] is checked by
+  /// whoever signs it). Throws a [StardustMoveError] with the relay's code where it refused.
+  Future<StardustAsk> spend(Map<String, Object?> what) async {
+    final j = await _ask('spend', what);
+    final ask = StardustAsk.fromJson(j);
+    if (ask == null) throw StardustMoveError.of('bad_ask');
+    return ask;
+  }
+
+  /// Hands the relay [sig], the wallet's signature over [ask]'s typed data: its state ("sent") and the transaction.
+  Future<({String state, String? tx})> sign(String ask, String sig) async {
+    final j = await _ask('sign', {'ask': ask, 'sig': sig});
+    return (state: j['state'] is String ? j['state'] as String : 'sent', tx: j['tx'] is String ? j['tx'] as String : null);
+  }
+
+  /// Where [ask] has got to: "asked", "sent", "done" or "failed", with its transaction once there is one.
+  Future<({String state, String? tx})> spent(String ask) async {
+    final j = await _ask('spent', {'ask': ask});
+    return (state: j['state'] is String ? j['state'] as String : 'sent', tx: j['tx'] is String ? j['tx'] as String : null);
   }
 
   /// A one-time code to deposit with: what `sendToApp` is called with, so the relay knows whose it is.
@@ -220,7 +268,48 @@ class StardustBridgeApi {
     // A relay without the bridge, or one in front of it that doesn't pass it on.
     if (j is! Map || j['ok'] is! bool) throw StardustMoveError.of(r.status >= 500 ? 'unreachable' : 'off');
     if (j['ok'] == true && r.status == 200) return j;
-    final code = j['error'];
+    final code = j['error'] ?? j['err'];
     throw StardustMoveError.of(code is String ? code : 'refused');
+  }
+}
+
+/// Stardust v2's contracts, as `GET /stardust` names them (`"v2": {chain, token, bridge, spender, deep}`).
+class StardustV2Info {
+  const StardustV2Info({required this.chain, required this.token, this.bridge, this.spender, this.deep});
+  final int chain;
+
+  /// Checksummed.
+  final String token;
+  final String? bridge, spender;
+
+  /// The block it was deployed at, where the relay says.
+  final int? deep;
+
+  static StardustV2Info? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final chain = j['chain'], token = j['token'] is String ? EthAddress.tidy(j['token'] as String) : null;
+    if (chain is! int || token == null) return null;
+    String? address(Object? s) => s is String ? EthAddress.tidy(s) : null;
+    return StardustV2Info(chain: chain, token: token, bridge: address(j['bridge']), spender: address(j['spender']), deep: j['deep'] is int ? j['deep'] as int : null);
+  }
+
+  /// The chain with these contracts, for its explorer's pages.
+  StardustChain get onChain => stardustChainWith(token: token, bridge: bridge);
+}
+
+/// The relay's answer to `POST /stardust/spend`: its name for the asking, the price in whole Stardust, what it is in a
+/// few words, and the typed data to sign.
+class StardustAsk {
+  const StardustAsk({required this.ask, required this.n, required this.says, required this.typed});
+  final String ask;
+  final int n;
+  final String says;
+  final StardustTyped typed;
+
+  static StardustAsk? fromJson(Map j) {
+    final ask = j['ask'], n = j['n'], says = j['says'];
+    final typed = StardustTyped.fromJson(j['typed']);
+    if (ask is! String || !RegExp(r'^[0-9a-f]{32}$').hasMatch(ask) || n is! int || typed == null) return null;
+    return StardustAsk(ask: ask, n: n, says: says is String ? says : '', typed: typed);
   }
 }

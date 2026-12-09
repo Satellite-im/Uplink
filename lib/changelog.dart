@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.52', '2026-12-09', [
+    'Stardust in your wallet: your Stardust now lives in your Uplink wallet on Monad\'s testnet, which links itself. Shop items, VPN data and sending Stardust are signed by your wallet, and Uplink pays the fees. Stardust you had before shows as locked until a wallet is linked, then moves over by itself. Not yet on iPhone.',
+    'Stardust on Monadscan: see your Stardust transactions, the token and its contracts from Settings › Wallet.',
+    'A Claude chat: give Claude tasks about your code from a chat on any of your devices. Each runs on your computer with your Anthropic API key (Settings › Claude), in a thread of its own; it asks when it needs you, and opens pull requests or releases only when you let it.',
+    'Fixes: a circle with no banner keeps its header as tall as one with a banner, and a room holds hundreds of people at once.',
+  ]),
   ReleaseNotes('0.13.51', '2026-12-09', [
     'Paid circles: charge Stardust to read your circle, once for life or for a number of days, or a little for each post members make in its chat spaces. Set prices in Circle settings › Paid; members pay from their Uplink wallet, and you can let anyone in free. On Monad\'s testnet for now. Not yet on iPhone.',
     'Members of Telegram groups: the members button in a group chat\'s header lists who is in it, owners and admins first.',

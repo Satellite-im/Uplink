@@ -30,6 +30,7 @@ import 'referral_page.dart' show ReferralPage;
 import 'shop_page.dart' show ShopCta, ShopPage;
 import 'special_badges.dart';
 import 'stardust_guide.dart' show showStardustGuide;
+import 'stardust_onchain.dart';
 
 /// Stardust's colour: a warm star-gold, pale and glowing on a dark look, deeper on a light one so it reads on white.
 Color stardustGold(Tokens t) => t.isDark ? const Color(0xFFFFD978) : const Color(0xFFD69A1E);
@@ -232,7 +233,8 @@ class _SoulsChipState extends State<SoulsChip> {
         final n = Me.instance.souls;
         // With none of its own yet, a new account's chip shows what is locked for it, with a lock (Matt, 2026-12-08:
         // "so it's still enticing for new users").
-        final locked = n == 0 ? (Me.instance.locked?.n ?? 0) : 0;
+        // Stardust on chain (lib/me/chain_stardust.dart): what waits for a wallet to be linked is locked too.
+        final locked = n == 0 ? (Me.instance.locked?.n ?? 0) + (Me.instance.chain?.locked ?? 0) : 0;
         final label = locked > 0 ? '{n} stardust locked'.tf({'n': soulsCount(locked)}) : '${soulsCount(n)} stardust';
         void open() => widget.onOpen != null ? widget.onOpen!() : showSouls(context);
         if (isBevelChrome(t)) {
@@ -377,6 +379,12 @@ class SoulsSheet extends StatelessWidget implements UsagePage {
                     SizedBox(width: t.space(2)),
                     Text('stardust', style: pageText(t, t.fontSize('lg'), color: t.color('app-ink-2'))),
                   ]),
+                  // On chain, where it is the only ledger (Stardust v2): the wallet, what is coming, what waits for a
+                  // wallet to be linked.
+                  if (Me.instance.chain case final chain?) ...[
+                    SizedBox(height: t.space(3)),
+                    ChainStardustCard(chain: chain),
+                  ],
                   // Shown but not theirs yet (Matt, 2026-12-08: "can see what they WILL get").
                   if (Me.instance.locked case final locked?) ...[
                     SizedBox(height: t.space(3)),
