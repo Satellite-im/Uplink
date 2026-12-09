@@ -13,8 +13,8 @@
 /// Turning it on: the nodes (`GET /vpn/nodes`), a challenge (`POST /vpn/challenge`), the wallet's signature over the
 /// words the authority will check ([vpnWalletWords]), the lease (`POST /vpn/lease`), the node (`POST /join`), the
 /// tunnel. A lease is good for a day: while it is, a dropped tunnel (a network changed, the app started again) is
-/// brought back with it, and the wallet isn't asked again. Turning it off ends the lease (`POST /vpn/end`), so the
-/// next time is signed afresh. While on, what is used is asked each minute (`POST /vpn/usage`).
+/// brought back with it. Turning it off ends the lease (`POST /vpn/end`). The wallet signs only the first time: once
+/// the authority has it bound to the account, a new lease is asked with the account's key alone. While on, what is used is asked each minute (`POST /vpn/usage`).
 ///
 /// **More data for Stardust** (Matt, 2026-12-08: "allow for more usage to be purchased with stardust"): `POST
 /// /vpn/buy` `{gb, id}`, one of the authority's packs at its price a GB, under a name made here for each buying so one
@@ -338,7 +338,7 @@ class Vpn extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Picks the relay the next connection goes to. While on, the connection moves there (signed afresh: a lease is
+  /// Picks the relay the next connection goes to. While on, the connection moves there (a new lease: a lease is
   /// for one node).
   Future<void> choose(String code) async {
     await load();
@@ -510,16 +510,37 @@ class Vpn extends ChangeNotifier {
     // A key of its own for each lease: nothing ties one connection's key to the next.
     final private = NetCrypto.randomBytes(32);
     final device = base64Encode(X25519.publicKey(private));
-    _set(VpnPhase.signing);
-    WalletSignature sig;
-    try {
-      sig = await w.signMessage(vpnWalletWords(wallet: address, node: node.code, device: device, hubId: hubId, nonce: nonce));
-    } on WalletError catch (e) {
-      throw VpnError('wallet', message: e.message, reconnect: e.reconnect);
+    // The wallet signs once (Matt, 2026-12-08: "update the VPN to not need to be signed for every connection"): once
+    // the authority has it bound to this account, a lease is asked for with the account's key alone. Where it says
+    // the wallet must sign after all (bound to another, or forgotten), it is asked then, with a new challenge.
+    Map<String, dynamic>? j;
+    final bound = _usage == null || _usage!.wallet?.toLowerCase() == address;
+    if (bound) {
+      try {
+        j = await _signed('lease', {'nonce': nonce, 'node': node.code, 'device': device, 'wallet': address});
+      } on VpnError catch (e) {
+        // A relay from before signing once answers bad_request: signed, as it was.
+        if (e.code != 'wallet_sign' && e.code != 'bad_request') rethrow;
+      }
     }
-    if (!_want) throw const VpnError('cancelled');
-    _set(VpnPhase.connecting);
-    final j = await _signed('lease', {'nonce': nonce, 'node': node.code, 'device': device, 'wallet': address, 'walletSig': sig.signature});
+    if (j == null) {
+      var n = nonce;
+      if (bound) {
+        final again = (await _signed('challenge', {}))['nonce'];
+        if (again is! String) throw const VpnError('not_here');
+        n = again;
+      }
+      _set(VpnPhase.signing);
+      WalletSignature sig;
+      try {
+        sig = await w.signMessage(vpnWalletWords(wallet: address, node: node.code, device: device, hubId: hubId, nonce: n));
+      } on WalletError catch (e) {
+        throw VpnError('wallet', message: e.message, reconnect: e.reconnect);
+      }
+      if (!_want) throw const VpnError('cancelled');
+      _set(VpnPhase.connecting);
+      j = await _signed('lease', {'nonce': n, 'node': node.code, 'device': device, 'wallet': address, 'walletSig': sig.signature});
+    }
     final u = VpnUsage.of(j['usage']);
     if (u != null) _usage = u;
     final held = VpnHeld.of(j['lease'], base64Encode(private));
@@ -556,7 +577,7 @@ class Vpn extends ChangeNotifier {
     _poll = Timer.periodic(usageEvery, (_) => unawaited(pollUsage()));
   }
 
-  /// Turns the VPN off and ends its lease, so the next connection is signed afresh.
+  /// Turns the VPN off and ends its lease, so the next connection asks for a new one.
   Future<void> turnOff({VpnError? problem}) async {
     await load();
     // Turned off while the wallet is asked: it is waited for no longer.

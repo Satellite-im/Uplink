@@ -348,4 +348,18 @@ void main() {
     expect(u['usage']['extra'], 3 * VpnConfig.gb);
     expect(u['usage']['limit'], 8 * VpnConfig.gb);
   });
+
+  test('the wallet signs once: later leases for the bound wallet need only the account\'s key', () async {
+    final first = await lease(maya);
+    expect(first.$2['ok'], true);
+    Future<(int, Map<String, dynamic>)> unsigned(_Person p, _Person w) async {
+      final (_, c) = await ask('/vpn/challenge', {}, p);
+      return ask('/vpn/lease', {'nonce': c['nonce'], 'node': 'ewr', 'device': p.device, 'wallet': w.address}, p);
+    }
+    final again = await unsigned(maya, maya);
+    expect(again.$2['ok'], true);
+    // Another account can't use a wallet it never signed for, and a new one must sign the first time.
+    expect((await unsigned(kevin, maya)).$2['error'], 'wallet_sign');
+    expect((await unsigned(kevin, kevin)).$2['error'], 'wallet_sign');
+  });
 }

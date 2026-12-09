@@ -72,7 +72,11 @@ mixin WalletAttending<T extends StatefulWidget> on State<T> implements WidgetsBi
 }
 
 class WalletScreen extends StatefulWidget implements UsagePage {
-  const WalletScreen({super.key, this.wallet});
+  const WalletScreen({super.key, this.wallet, this.pane = false});
+
+  /// Drawn inside Settings › Wallet's pane (Matt, 2026-12-08: "also add a wallet settings page to connect wallets"):
+  /// the same rows, with no page of its own around them.
+  final bool pane;
 
   /// For a test; the app's own otherwise.
   final Wallet? wallet;
@@ -364,24 +368,26 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
   Widget build(BuildContext context) {
     final t = context.tokens;
     final uri = wallet.connectUri;
+    List<Widget> rows() => [
+      if (!wallet.loaded)
+        const SizedBox.shrink()
+      else if (wallet.session != null && !wallet.usingOwn)
+        ..._connected(t)
+      else if (uri != null)
+        ..._connecting(t, uri)
+      else if (wallet.usingOwn)
+        ..._own(t)
+      else
+        ..._idle(t),
+    ];
+    if (widget.pane) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows());
     return GhostPage(
       title: 'Wallet',
       body: SettingsPaneScope(
         finder: SettingsFinder(),
         child: LayoutBuilder(builder: (context, box) {
           final side = box.maxWidth > 640 + 2 * t.space(4) ? (box.maxWidth - 640) / 2 : t.space(4);
-          return ListView(padding: EdgeInsetsDirectional.fromSTEB(side, t.space(3), side, t.space(8) + MediaQuery.paddingOf(context).bottom), children: [
-            if (!wallet.loaded)
-              const SizedBox.shrink()
-            else if (wallet.session != null && !wallet.usingOwn)
-              ..._connected(t)
-            else if (uri != null)
-              ..._connecting(t, uri)
-            else if (wallet.usingOwn)
-              ..._own(t)
-            else
-              ..._idle(t),
-          ]);
+          return ListView(padding: EdgeInsetsDirectional.fromSTEB(side, t.space(3), side, t.space(8) + MediaQuery.paddingOf(context).bottom), children: rows());
         }),
       ),
     );
@@ -435,4 +441,13 @@ class _WalletSettingsRowState extends State<WalletSettingsRow> {
       onPress: () => push<void>(context, (_) => WalletScreen(wallet: widget.wallet)),
     );
   }
+}
+
+/// Settings › Wallet's line under its name: the wallet in use.
+String walletSummary({Wallet? wallet}) {
+  final w = wallet ?? Wallet.instance;
+  if (!w.loaded) unawaited(w.load());
+  if (w.usingOwn) return 'Your Uplink wallet'.t;
+  final s = w.session;
+  return s == null ? 'None connected yet.'.t : s.peer.name;
 }

@@ -733,7 +733,7 @@ class Wallet extends ChangeNotifier {
 
   /// Asks the connected wallet to sign [text] as words, which it shows the person as they are: `personal_sign`
   /// (EIP-191) with its Ethereum address, or on Solana ([solana]) `solana_signMessage`. Nothing is sent or spent. The
-  /// VPN signs each connection this way (lib/vpn/vpn.dart).
+  /// VPN's first connection is signed this way (lib/vpn/vpn.dart).
   ///
   /// Throws a [WalletError]: `reconnect` where the session was approved before signing was asked for, or the wallet
   /// says it doesn't sign words, so the person connects it again.

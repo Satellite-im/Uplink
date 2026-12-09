@@ -430,7 +430,10 @@ class VpnAuthority {
 
   Future<void> _lease(String hubId, Map<String, dynamic> j, Future<void> Function(int, Map<String, Object?>) answer, Future<void> Function(int, String) refuse) async {
     final nonce = j['nonce'], code = j['node'], device = j['device'], walletSaid = j['wallet'], walletSig = j['walletSig'];
-    if (nonce is! String || code is! String || device is! String || walletSaid is! String || walletSig is! String) return refuse(HttpStatus.badRequest, 'bad_request');
+    // walletSig may be left out once this account's wallet is bound (Matt, 2026-12-08: "update the VPN to not need to
+    // be signed for every connection"): the wallet signed when it was bound, and every request is signed with the
+    // account's hub key all the same, so a later lease for the same wallet needs only the challenge.
+    if (nonce is! String || code is! String || device is! String || walletSaid is! String || (walletSig != null && walletSig is! String)) return refuse(HttpStatus.badRequest, 'bad_request');
     final wallet = walletSaid.toLowerCase();
     if (!RegExp(r'^0x[0-9a-f]{40}$').hasMatch(wallet) || !VpnLease.isWireGuardKey(device)) return refuse(HttpStatus.badRequest, 'bad_request');
     final c = _challenges.remove(nonce);
@@ -439,14 +442,19 @@ class VpnAuthority {
     final n = config.nodes.where((x) => x.code == code).firstOrNull;
     if (n == null) return refuse(HttpStatus.notFound, 'no_node');
 
-    List<int> sigBytes;
-    try {
-      sigBytes = FilesRoster.unhex(walletSig.startsWith('0x') ? walletSig.substring(2) : walletSig);
-    } catch (_) {
-      return refuse(HttpStatus.badRequest, 'bad_request');
+    if (walletSig is String) {
+      List<int> sigBytes;
+      try {
+        sigBytes = FilesRoster.unhex(walletSig.startsWith('0x') ? walletSig.substring(2) : walletSig);
+      } catch (_) {
+        return refuse(HttpStatus.badRequest, 'bad_request');
+      }
+      final message = utf8.encode(vpnWalletWords(wallet: wallet, node: code, device: device, hubId: hubId, nonce: nonce));
+      if (Secp256k1.signer(message, sigBytes) != wallet) return refuse(HttpStatus.unauthorized, 'bad_wallet_signature');
+    } else if (_ids[hubId] != wallet || _wallets[wallet]?['id'] != hubId) {
+      // Not bound yet, or bound to another: the wallet signs.
+      return refuse(HttpStatus.unauthorized, 'wallet_sign');
     }
-    final message = utf8.encode(vpnWalletWords(wallet: wallet, node: code, device: device, hubId: hubId, nonce: nonce));
-    if (Secp256k1.signer(message, sigBytes) != wallet) return refuse(HttpStatus.unauthorized, 'bad_wallet_signature');
 
     final day = madeDayOf(hubId);
     final made = day == null ? null : DateTime.tryParse('${day}T00:00:00Z');

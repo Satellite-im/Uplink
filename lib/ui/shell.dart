@@ -9,6 +9,7 @@ import 'circle_fallback_ui.dart' show askCircleRelayDirect;
 import '../circles/invite_word.dart';
 import '../invites/invite_relay.dart' show InviteRelayError;
 import 'whats_new.dart' show showWhatsNewIfUpdated;
+import 'stardust_guide.dart' show showStardustGuideIfDue;
 import 'pack_gift.dart' show showPackGiftsIfDue;
 import 'circles/blend_invite.dart' show openBlendInvite;
 import 'circles/alpha_invite.dart' show AlphaInviteBanner;
@@ -681,6 +682,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     Future<void>.delayed(const Duration(milliseconds: 600), () async {
       if (!mounted) return;
       await showWhatsNewIfUpdated(context);
+      // Then how Stardust is earned, once (lib/ui/stardust_guide.dart; Matt, 2026-12-08: "Add a popup for users to walk
+      // them through the referral program").
+      if (mounted) await showStardustGuideIfDue(context);
       _packsReady = true;
       _packGifts();
     });

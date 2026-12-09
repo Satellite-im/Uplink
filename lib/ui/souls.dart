@@ -29,6 +29,7 @@ import 'nav_bar.dart' show HoverTip;
 import 'referral_page.dart' show ReferralPage;
 import 'shop_page.dart' show ShopCta, ShopPage;
 import 'special_badges.dart';
+import 'stardust_guide.dart' show showStardustGuide;
 
 /// Stardust's colour: a warm star-gold, pale and glowing on a dark look, deeper on a light one so it reads on white.
 Color stardustGold(Tokens t) => t.isDark ? const Color(0xFFFFD978) : const Color(0xFFD69A1E);
@@ -400,7 +401,23 @@ class SoulsSheet extends StatelessWidget implements UsagePage {
                     nav.pop();
                     unawaited(pushOn<void>(nav, context, (_) => const ReferralPage()));
                   }),
-                  SizedBox(height: t.space(2)),
+                  SizedBox(height: t.space(1)),
+                  Center(
+                    child: GlacierPressable(
+                      key: const ValueKey('souls-guide'),
+                      onPressed: () {
+                        final nav = Navigator.of(context);
+                        nav.pop();
+                        unawaited(showStardustGuide(nav.context));
+                      },
+                      semanticLabel: 'How to earn Stardust'.t,
+                      builder: (context, state) => Padding(
+                        padding: EdgeInsets.symmetric(vertical: t.space(1)),
+                        child: Tr('How to earn Stardust', style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color(state.pressed ? 'app-ink-3' : 'app-ink-2'))),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: t.space(1)),
                   ShopCta(onOpen: () {
                     final nav = Navigator.of(context);
                     nav.pop();

@@ -271,7 +271,7 @@ class VpnCard extends StatelessWidget {
             ? 'The VPN is coming soon on this device.'.t
             : switch (v.phase) {
                 VpnPhase.on => city == null ? 'Uplink\'s connections leave through an Uplink relay'.t : 'Uplink\'s connections leave through {city}'.tf({'city': city}),
-                VpnPhase.signing => 'Your wallet asks you to sign this connection. Nothing is spent.'.t,
+                VpnPhase.signing => 'Your wallet asks you to sign once, to link it to your account. Nothing is spent.'.t,
                 VpnPhase.connecting => city == null ? 'Connecting to the relay'.t : 'Connecting to {city}'.tf({'city': city}),
                 VpnPhase.off => city == null ? 'Uplink\'s connections go out as usual'.t : 'Turn on to leave through {city}'.tf({'city': city}),
               };

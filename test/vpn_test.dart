@@ -146,7 +146,8 @@ void main() {
     expect(authority.asked.where((a) => a == 'POST /vpn/lease'), hasLength(1));
   });
 
-  test('turning off ends the lease, and the next connection is signed afresh', () async {
+  // Matt, 2026-12-08: "update the VPN to not need to be signed for every connection".
+  test('turning off ends the lease, and the next connection needs no signature: the wallet signed once', () async {
     final v = make(await connected());
     await v.turnOn();
     await v.turnOff();
@@ -156,7 +157,15 @@ void main() {
     expect(v.held, isNull);
     await v.turnOn();
     expect(v.phase, VpnPhase.on);
+    expect(theirs.requests, hasLength(1), reason: 'the wallet is bound: asked once');
+    expect(authority.leaseAsked!.containsKey('walletSig'), isFalse);
+    // A wallet the authority forgot (or bound elsewhere) is asked again, with a challenge of its own.
+    await v.turnOff();
+    authority.bound = null;
+    await v.turnOn();
+    expect(v.phase, VpnPhase.on);
     expect(theirs.requests, hasLength(2));
+    expect(authority.leaseAsked!['walletSig'], walletSig);
     // A new key for the new lease.
     String keyOf(String config) => RegExp(r'PrivateKey = (\S+)').firstMatch(config)!.group(1)!;
     expect(keyOf(tunnel.ups[0].config), isNot(keyOf(tunnel.ups[1].config)));

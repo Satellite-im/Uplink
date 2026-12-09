@@ -57,6 +57,7 @@ import 'ip_mask.dart';
 import 'me.dart';
 import 'post_quantum.dart';
 import 'security_page.dart';
+import 'wallet/wallet_screen.dart' show WalletScreen, walletSummary;
 import 'vpn_page.dart';
 import 'host_relay.dart' show hostRelayPage, hostRelaySummary;
 import 'network.dart';
@@ -144,6 +145,9 @@ List<SettingsSection> _ownSections() {
     // VPN (Matt, 2026-12-08: a VPN in the app over the official relays, signed by the person's wallet), beside Security
     // and drawn like it (lib/ui/vpn_page.dart).
     own('vpn'),
+    // Wallet: the Uplink wallet and connecting another (Matt, 2026-12-08: "also add a wallet settings page to connect
+    // wallets"), the Wallet plugin's page drawn here whether the plugin is on or not (lib/ui/wallet/wallet_screen.dart).
+    own('wallet'),
     settingsFolded(id: 'privacy', label: 'Privacy', icon: _icon(Lucide.lock), hue: 'green', group: 'messages', parts: [
       part('usage', 'privacy'),
       part('blocked', 'privacy', apart: true),
@@ -347,6 +351,16 @@ List<SettingsSection> _sectionsEach() => [
     group: 'messages',
     summary: (m) => vpnSummary(),
     page: (context, m) => vpnPage(context),
+  ),
+  // The wallet's page: the Uplink wallet made from the account, and connecting another over WalletConnect.
+  SettingsSection(
+    id: 'wallet',
+    label: 'Wallet',
+    icon: _icon(LucideMore.wallet),
+    hue: 'amber',
+    group: 'messages',
+    summary: (m) => walletSummary(),
+    page: (context, m) => const [WalletScreen(pane: true)],
   ),
   // The app's own lock (GMFB-46; lib/app_lock, lib/ui/app_lock_ui.dart): a PIN, and the fingerprint or face where the
   // device has one. Not in a browser, which keeps nothing a lock could stand on.
@@ -608,7 +622,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.45';
+const appVersion = '0.13.46';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 

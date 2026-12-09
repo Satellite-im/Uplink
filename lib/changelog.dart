@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.46', '2026-12-08', [
+    'Earn Stardust: a short guide with two tabs. Invite friends walks through your code and what each friend brings; Your wallet links your Uplink wallet so Stardust can be withdrawn to it. Open it again from the Stardust sheet.',
+    'Invite card on Friends: your invite code and invite link at the top of the Friends page, each copied with a tap.',
+    'Wallet in Settings: your Uplink wallet and connecting another now have their own place in Settings, next to VPN.',
+    'VPN signs once: your wallet signs only the first time you turn the VPN on. After that it connects without asking.',
+  ]),
   ReleaseNotes('0.13.45', '2026-12-08', [
     'Invite friends: share your code from the Stardust sheet. You get 50 Stardust when a friend joins with it, 200 more once they\'ve been active for 15 days, and 500 when they verify their phone number.',
     'Stardust waiting for you: a new account\'s welcome gift now shows from day one, locked, with the days left until it\'s yours to spend or withdraw.',

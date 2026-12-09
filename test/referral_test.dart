@@ -117,4 +117,32 @@ void main() {
     expect(find.byKey(const ValueKey('referral-need-phone')), findsOneWidget);
     expect(find.byKey(const ValueKey('referral-code')), findsNothing);
   });
+
+  // Matt, 2026-12-08: "on the friends page show a card for your affiliate code and the invite link".
+  testWidgets('the Friends page\'s card: your invite code and link to copy, or how to get a code', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    await tester.runAsync(() => Me.instance.start(MemoryMeStore()..set('me_username', 'matt'), ValueNotifier(0), () => null));
+    addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
+    const standing = {'dir': 'referral', 'code': 'K7PQ2MXR', 'needPhone': false, 'canClaim': false, 'friends': [], 'earned': 0, 'locked': 0, 'amounts': {'join': 50, 'active': 200, 'phone': 500, 'days': 15}};
+    await h.shoot(tester, const SingleChildScrollView(child: InviteCodeCard(standing: standing)), 'invite-card');
+    expect(find.text('K7PQ2MXR'), findsOneWidget);
+    expect(find.textContaining('up to 750 Stardust each'), findsOneWidget);
+    final link = referralLink('matt', 'K7PQ2MXR');
+    expect(link, endsWith('/add/matt?ref=K7PQ2MXR'));
+    expect(find.text(link), findsOneWidget);
+    expect(referralLink('matt', 'K7PQ2MXR', id: 'ab' * 16), contains('/add/matt?ref=K7PQ2MXR#'));
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    await tester.tap(find.byKey(const ValueKey('invite-card-link')));
+    await tester.pump(const Duration(seconds: 3));
+    expect(copied, link);
+
+    await tester.pumpWidget(const SizedBox());
+    await h.shoot(tester, const SingleChildScrollView(child: InviteCodeCard(standing: {'dir': 'referral', 'needPhone': true, 'friends': []})), 'invite-card-no-phone');
+    expect(find.byKey(const ValueKey('invite-card-need-phone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invite-card-link')), findsNothing);
+  });
 }

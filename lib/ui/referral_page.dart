@@ -20,7 +20,10 @@ import '../art/lucide.g.dart';
 import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../l10n/words.dart';
+import '../friends/add_link.dart' show addMeLink;
 import '../me/me.dart';
+import '../net/net.dart';
+import '../net/relay_choice.dart' show relayHostForLinks;
 import '../platform_info.dart';
 import '../sms.dart' show Sms;
 import 'common.dart';
@@ -269,6 +272,109 @@ class _ReferralPageState extends State<ReferralPage> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// The invite link: this person's add-me link (lib/friends/add_link.dart) carrying their invite code, so a friend who
+/// opens it is asked to add them, and the same link pasted where a code goes is the code ([Referrals.tidyCode] reads
+/// `?ref=`).
+String referralLink(String username, String code, {String? id, String? relay}) {
+  final link = addMeLink(username, id: id, relay: relay);
+  final hash = link.indexOf('#');
+  return hash < 0 ? '$link?ref=$code' : '${link.substring(0, hash)}?ref=$code${link.substring(hash)}';
+}
+
+/// The Friends page's card (Matt, 2026-12-08: "on the friends page show a card for your affiliate code and the invite
+/// link"): your invite code and invite link, each to copy, the way to share them, and Invite friends for the rest.
+/// Until a phone number is verified, the way to get a code.
+class InviteCodeCard extends StatefulWidget {
+  const InviteCodeCard({super.key, this.standing});
+
+  /// For a test: what the relay said; asked of it otherwise.
+  final Map<String, dynamic>? standing;
+
+  @override
+  State<InviteCodeCard> createState() => _InviteCodeCardState();
+}
+
+class _InviteCodeCardState extends State<InviteCodeCard> {
+  Map<String, dynamic>? _s;
+
+  @override
+  void initState() {
+    super.initState();
+    _s = widget.standing;
+    if (_s == null) {
+      unawaited(Me.instance.referral().then((s) {
+        if (mounted) setState(() => _s = s);
+      }, onError: (_) {}));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final s = _s;
+    final username = Me.instance.username;
+    // Nothing until the relay has answered, and nothing where referrals are off or there is no username to link.
+    if (s == null || s['off'] == true || username == null) return const SizedBox.shrink();
+    final code = s['code'] as String?;
+    final link = code == null ? null : referralLink(username, code, id: Net.instance.id, relay: relayHostForLinks(Net.instance.hubUrl));
+    final a = s['amounts'] is Map ? s['amounts'] as Map : const {};
+    void copy(String text) {
+      unawaited(Clipboard.setData(ClipboardData(text: text)));
+      toast(context, 'Copied.'.t);
+    }
+
+    return Padding(
+      key: const ValueKey('invite-card'),
+      padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(1), t.space(4), t.space(3)),
+      child: PaneSection(
+        title: 'Invite friends',
+        description: Text(
+          'Friends who join with your code bring you up to {total} Stardust each.'.tf({'total': '${(a['join'] ?? 50) + (a['active'] ?? 200) + (a['phone'] ?? 500)}'}),
+        ),
+        children: [
+          if (code == null || link == null)
+            SettingRow(
+              key: const ValueKey('invite-card-need-phone'),
+              icon: AppIcon(Lucide.phone, size: 18),
+              label: 'Verify your phone number to get your code',
+              onPress: () => openSettingsMe(context),
+            )
+          else ...[
+            SettingRow(
+              key: const ValueKey('invite-card-code'),
+              icon: AppIcon(Lucide.ticket, size: 18, color: stardustGold(t)),
+              label: 'Your invite code',
+              value: Text(code, style: pageText(t, t.fontSize('lg'), weight: 'bold', color: t.color('app-ink'))),
+              onPress: () => copy(code),
+            ),
+            SettingRow(
+              key: const ValueKey('invite-card-link'),
+              icon: AppIcon(Lucide.link, size: 18),
+              label: 'Your invite link',
+              hint: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis),
+              value: const Tr('Copy'),
+              onPress: () => copy(link),
+            ),
+            if (PlatformInfo.isAndroid || PlatformInfo.isIOS)
+              SettingRow(
+                key: const ValueKey('invite-card-share'),
+                icon: AppIcon(Lucide.share2, size: 18),
+                label: 'Share the invite',
+                onPress: () => unawaited(Sms.instance.shareText('Uplink', '${referralShareWords(code)}\n$link').catchError((_) {})),
+              ),
+          ],
+          SettingRow(
+            key: const ValueKey('invite-card-open'),
+            icon: AppIcon(Lucide.userPlus, size: 18),
+            label: 'Friends you\'ve invited',
+            onPress: () => unawaited(push<void>(context, (_) => const ReferralPage())),
+          ),
+        ],
       ),
     );
   }

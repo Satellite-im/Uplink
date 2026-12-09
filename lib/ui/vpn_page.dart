@@ -63,7 +63,7 @@ List<Widget> vpnPage(BuildContext context, {Vpn? vpn, OfficialRelays? relays}) {
     _VpnWallet(vpn: v),
     SettingsFootnote(
       key: const ValueKey('vpn-footnote'),
-      child: Text('Only Uplink goes through the VPN: the relays, link previews and files it reaches see the relay\'s VPN address, not yours. Other apps on this device go out as usual. The relay passes Uplink\'s traffic on and counts how much, never where it went, and keeps no logs of it. Your wallet signs each connection; nothing is spent.'.t),
+      child: Text('Only Uplink goes through the VPN: the relays, link previews and files it reaches see the relay\'s VPN address, not yours. Other apps on this device go out as usual. The relay passes Uplink\'s traffic on and counts how much, never where it went, and keeps no logs of it. Your wallet signs once, the first time; nothing is spent.'.t),
     ),
   ];
 }
@@ -210,7 +210,7 @@ Future<void> _askBuy(BuildContext context, Vpn v, int gb) async {
   if (done && context.mounted) toast(context, '{n} GB added'.tf({'n': gb}));
 }
 
-/// The wallet that signs each connection, why the VPN asks for one, and its QR code (Matt, 2026-12-08: "I'd also like
+/// The wallet that signs for the VPN (once, the first time), why the VPN asks for one, and its QR code (Matt, 2026-12-08: "I'd also like
 /// the VPN page to show the wallet connect QR code with a brief explanation of why the wallet needs to be enabled to
 /// use the VPN explain that it's using testnet funds not real funds"; the built-in wallet's code first, he chose).
 ///
@@ -267,7 +267,7 @@ class _VpnWalletState extends State<_VpnWallet> {
     final corners = isBevelChrome(t) ? 0.0 : 14.0;
     return PaneSection(
       title: 'Signed by',
-      description: Text('The VPN needs a wallet because it has no sign-up: your wallet signs each connection, and your month of data is counted against it instead of a name, email or phone number.'.t, key: const ValueKey('vpn-wallet-why')),
+      description: Text('The VPN needs a wallet because it has no sign-up: your wallet signs once to link it to your account, and your month of data is counted against it instead of a name, email or phone number.'.t, key: const ValueKey('vpn-wallet-why')),
       footer: problem == null && !test
           ? null
           : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -279,12 +279,12 @@ class _VpnWalletState extends State<_VpnWallet> {
           key: const ValueKey('vpn-wallet'),
           icon: _icon(LucideMore.wallet),
           label: 'Your wallet',
-          // The built-in wallet signs each connection by itself, with no prompt: turning the VPN on is the asking, and
+          // The built-in wallet signs by itself, with no prompt: turning the VPN on is the asking, and
           // these words say so.
           hint: Text(own
-              ? '{wallet} signs each connection by itself, as you turn the VPN on. Nothing is spent.'.tf({'wallet': '${'Your Uplink wallet'.t}${address == null ? '' : ' (${shortAddress(address)})'}'})
+              ? '{wallet} signs by itself the first time you turn the VPN on. Nothing is spent.'.tf({'wallet': '${'Your Uplink wallet'.t}${address == null ? '' : ' (${shortAddress(address)})'}'})
               : s == null
-                  ? 'Connect a wallet to sign each connection.'.t
+                  ? 'Connect a wallet to sign for the VPN once.'.t
                   : again
                       ? 'Connect it again so it can sign.'.t
                       : '${s.peer.name}${address == null ? '' : ' · ${shortAddress(address)}'}'),
@@ -385,7 +385,7 @@ class _VpnHeroState extends State<VpnHero> {
         ? 'The VPN is coming soon on this device.'.t
         : switch (v.phase) {
             VpnPhase.on => city == null ? 'Uplink\'s connections leave through an Uplink relay'.t : 'Uplink\'s connections leave through {city}'.tf({'city': city}),
-            VpnPhase.signing => 'Your wallet asks you to sign this connection. Nothing is spent.'.t,
+            VpnPhase.signing => 'Your wallet asks you to sign once, to link it to your account. Nothing is spent.'.t,
             VpnPhase.connecting => city == null ? 'Connecting to the relay'.t : 'Connecting to {city}'.tf({'city': city}),
             VpnPhase.off => city == null ? 'Uplink\'s connections go out as usual'.t : 'Turn on to leave through {city}'.tf({'city': city}),
           };

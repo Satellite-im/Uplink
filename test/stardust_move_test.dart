@@ -17,6 +17,10 @@ import 'package:ghost_messaging/wallet/rpc.dart';
 import 'package:ghost_messaging/wallet/wallet.dart';
 import 'package:ghost_relay/secp256k1.dart';
 
+import 'package:ghost_messaging/ui/stardust_guide.dart';
+import 'package:ghost_messaging/ui/referral_page.dart';
+import 'package:ghost_messaging/me/me.dart';
+import 'package:ghost_messaging/ui/wallet/wallet_screen.dart';
 import 'support/list_harness.dart';
 import 'support/space_call_harness.dart';
 import 'support/wallet_harness.dart';
@@ -239,6 +243,55 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('stardust-move-amount')), '40');
       await settle(tester);
       expect(find.text('Deposit 40 Stardust'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+    });
+
+    // Matt, 2026-12-08: "Add a popup for users to walk them through the referral program ... and a second tab to setup a
+    // wallet to recieve stardust".
+    testWidgets('the Stardust guide: the invite steps with your code, then the wallet tab links the Uplink wallet', (tester) async {
+      final m = _Monad();
+      final w = await built(tester, m);
+      final r = _Relay();
+      Me.instance.asking = (what) async => {'dir': 'referral', 'code': 'K7PQ2MXR', 'needPhone': false, 'canClaim': false, 'friends': const [], 'earned': 0, 'locked': 0, 'amounts': const {'join': 50, 'active': 200, 'phone': 500, 'days': 15}};
+      addTearDown(() => Me.instance.asking = null);
+      final opened = <Widget>[];
+      final h = await SpaceHarness.load(tester);
+      Widget guide() => SingleChildScrollView(child: StardustGuide(wallet: w, api: _api(r), withWallet: true, open: opened.add));
+      await h.shoot(tester, guide(), 'stardust-guide-invite');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await settle(tester);
+      expect(find.text('Yours is K7PQ2MXR.'), findsOneWidget);
+      expect(find.textContaining('50 Stardust when they join, 200 more once they\'ve been active for 15 days, and 500 more'), findsOneWidget);
+      await h.again(tester, 'stardust-guide-invite');
+      await tester.tap(find.byKey(const ValueKey('guide-open-invite')));
+      expect(opened.single, isA<ReferralPage>());
+
+      await tester.tap(find.text('Your wallet'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('guide-link')), findsOneWidget);
+      await h.again(tester, 'stardust-guide-wallet');
+      await tester.tap(find.byKey(const ValueKey('guide-link')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await settle(tester);
+      expect(r.wallet, _address.toLowerCase());
+      expect(find.byKey(const ValueKey('guide-link')), findsNothing);
+      expect(find.text('Withdraw Stardust'), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey('guide-open-wallet')));
+      expect(opened.last, isA<StardustMoveScreen>());
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+    });
+
+    testWidgets('Settings › Wallet draws the wallet page in its pane', (tester) async {
+      final w = await built(tester, _Monad());
+      final h = await SpaceHarness.load(tester);
+      await h.shoot(tester, SingleChildScrollView(child: WalletScreen(wallet: w, pane: true)), 'settings-wallet');
+      await settle(tester);
+      expect(find.byKey(const ValueKey('wallet-own-address')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wallet-connect')), findsOneWidget);
+      expect(walletSummary(wallet: w), 'Your Uplink wallet');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));
     });

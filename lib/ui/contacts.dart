@@ -15,6 +15,7 @@ import '../inbox/inbox.dart';
 import '../inbox/people.dart';
 import '../sms.dart';
 import 'common.dart';
+import 'referral_page.dart' show InviteCodeCard;
 import 'dialup/dialup.dart' show DialupColors, RetroButton, isBevelChrome;
 import 'inbox_ui.dart' show inboxMark, openInboxChat;
 import 'shell.dart';
@@ -388,7 +389,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     final friends = _query.isEmpty;
                     return rows.isEmpty
                   ? ListView(padding: EdgeInsets.only(bottom: t.space(6)), children: [
-                      if (friends) const UsernameFriends(),
+                      if (friends) ...[const InviteCodeCard(), const UsernameFriends()],
                       Padding(
                       padding: EdgeInsets.all(t.space(6)),
                       child: SettingsEmpty(
@@ -409,7 +410,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       // The line about the people texted most is the phone's list, not Friends'.
                       itemCount: (friends ? 1 : 0) + rows.length + (_query.isEmpty && _filter != 'friends' ? 1 : 0),
                       itemBuilder: (context, at) {
-                        if (friends && at == 0) return const UsernameFriends();
+                        if (friends && at == 0) return const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [InviteCodeCard(), UsernameFriends()]);
                         final i = friends ? at - 1 : at;
                         if (i == rows.length) {
                           return Padding(

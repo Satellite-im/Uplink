@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.46** (2026-12-08). Matt: "Add a popup for users to walk them through the referral program and give
+  them directions on how to earn stardust by referring friends and a second tab to setup a wallet to recieve stardust",
+  "also add a wallet settings page to connect wallets" and "also update the VPN to not need to be signed for every
+  connection", then "Release it", and during the release "on the friends page show a card for your affiliate code and
+  the invite link". Carries 423f15da (lib/ui/stardust_guide.dart, Settings › Wallet, the VPN's wallet signing once) and
+  8367bd84 (the Friends page's invite card). Relay 80da2f2 (Satellite-im/uplink-relay#8) deployed to uplink-main before it.
 - **Uplink 0.13.45** (2026-12-08). Matt: "Make new accounts have the funds locked but in the account so they can't
   interact with them but can see what they WILL get", and a referral system ("if that friend joins the app they get a
   small bit of stardust if they join and are active for 15 days they get more and if they save their phone number they

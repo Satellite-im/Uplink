@@ -109,7 +109,7 @@ void main() {
     expect(find.text('Buying more is coming later.'), findsNothing, reason: 'Stardust buys more');
     expect(find.byKey(const ValueKey('vpn-buy-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('vpn-reset')), findsOneWidget);
-    expect(find.text('Connect a wallet to sign each connection.'), findsOneWidget);
+    expect(find.text('Connect a wallet to sign for the VPN once.'), findsOneWidget);
     expect(find.byKey(const ValueKey('vpn-footnote')), findsOneWidget);
 
     // The full relay can't be picked.
@@ -155,7 +155,7 @@ void main() {
     expect(v.wallet.usingOwn, isTrue);
     await show(tester, v);
     expect(find.byKey(const ValueKey('vpn-wallet-why')), findsOneWidget);
-    expect(find.textContaining('your wallet signs each connection, and your month of data is counted against it'), findsOneWidget);
+    expect(find.textContaining('your wallet signs once to link it to your account, and your month of data is counted against it'), findsOneWidget);
     expect(find.byKey(const ValueKey('vpn-testnet')), findsOneWidget);
     expect(find.textContaining('test coins worth nothing'), findsOneWidget);
     expect(find.text('Built in'), findsOneWidget);

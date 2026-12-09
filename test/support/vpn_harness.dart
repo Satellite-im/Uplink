@@ -35,7 +35,10 @@ class FakeAuthority {
   /// The wallet's live lease as the authority has it, where another device took it; the last one made otherwise.
   String? liveLease;
 
-  Map<String, Object?> _usage() => {'used': used, 'free': 5 * gb, 'extra': extra, 'limit': 5 * gb + extra, 'resetsAt': DateTime.utc(2027).millisecondsSinceEpoch, 'mbit': 20, 'lease': ?(liveLease ?? (leaseId.isEmpty ? null : leaseId))};
+  /// The wallet bound to the account by its first signature: later leases for it need none.
+  String? bound;
+
+  Map<String, Object?> _usage() => {'wallet': ?bound, 'used': used, 'free': 5 * gb, 'extra': extra, 'limit': 5 * gb + extra, 'resetsAt': DateTime.utc(2027).millisecondsSinceEpoch, 'mbit': 20, 'lease': ?(liveLease ?? (leaseId.isEmpty ? null : leaseId))};
 
   Future<({int status, Map<String, String> headers, Uint8List body})> transport(String method, Uri url, Map<String, String> headers, List<int> body, {required int most}) async {
     asked.add('$method ${url.path}');
@@ -58,6 +61,8 @@ class FakeAuthority {
       case '/vpn/lease':
         leaseAsked = j;
         if (leaseRefusal != null) return say({'ok': false, 'error': leaseRefusal, 'message': 'server words'}, 403);
+        if (j['walletSig'] == null && bound != j['wallet']) return say({'ok': false, 'error': 'wallet_sign'}, 401);
+        bound = j['wallet'] as String;
         leaseId = '${asked.length}'.padLeft(32, 'a');
         signedLease = {
           'lease': {'v': 1, 'id': leaseId, 'wallet': j['wallet'], 'device': j['device'], 'node': j['node'], 'ip': '10.64.4.2', 'bytes': 5 * gb, 'mbit': 20, 'until': DateTime.now().add(const Duration(hours: 24)).millisecondsSinceEpoch},
