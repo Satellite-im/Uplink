@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "De VPN is op een ander apparaat met deze wallet verbonden, dus hier is hij uitgezet.",
   "w4ba8b4e6": "De handtekening van de wallet klopt niet. Probeer het opnieuw.",
   "w4fb6f424": "Aan · {city}",
-  "w55ee4fbd": "De VPN van Uplink werkt voorlopig op Android, iPhone en Mac. Windows en Linux volgen.",
+  "wd3fc8e9d": "De VPN van Uplink werkt in de app op Android, Mac, Windows en Linux, niet in een browser. De iPhone volgt.",
   "w57cfd9ea": "{n} gekocht, {left} over",
   "w5e8f56d2": "De VPN van die relay is nu vol. Kies een andere.",
   "w69bff49c": "Relays zoeken…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "Cadeaus blijven in de app en verdiensten wachten 30 dagen.",
   "wf655a4b9": "Sterrenstof kan nog niet naar een wallet op deze relay worden verplaatst.",
   "wf85c56a5": "{n} sterrenstof claimen",
-  "wf86227f9": "{amount} in Uplink storten?"
+  "wf86227f9": "{amount} in Uplink storten?",
+  "w02b79e59": "De VPN heeft een wallet nodig omdat je je niet hoeft aan te melden: je wallet ondertekent elke verbinding, en je data van de maand wordt op die wallet geteld in plaats van op een naam, e-mailadres of telefoonnummer.",
+  "w54078485": "Toon een code om een wallet te koppelen",
+  "wcaca7799": "Voorlopig alleen testgeld: de Uplink-wallet staat op het testnet van Monad, waar MON en Sterrenstof testmunten zijn die niets waard zijn. Een verbinding ondertekenen kost niets, en er wordt geen echt geld gebruikt."
 }

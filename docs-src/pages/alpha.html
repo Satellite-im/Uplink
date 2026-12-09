@@ -64,39 +64,33 @@
   <p class="mark"><button type="button">Mark done</button></p>
 </div></li>
 <li class="step" data-step="3"><div class="step-body">
-  <h3>Pick a username and password</h3>
-  <p data-when="device=mac device=windows device=iphone device=" hidden>The first screen asks for two things: a username, which is how the other testers find you, and a password, which makes your Uplink account so you can sign in on another device. Tap <b>Continue</b>.</p>
-  <div data-when="device=mac device=windows device=iphone device=" hidden><m-screen caption="The whole first screen.">
-    <m-p>Pick a username and a password.</m-p>
+  <h3>Pick a username</h3>
+  <p>The first screen asks for one thing: a username, which is how the other testers find you, and the name they see. Tap <b>Continue</b>. No password is asked; set one later in <ui>Settings › Me › Account › Set a password</ui> if you want to sign in on another device with your username.</p>
+  <m-screen caption="The whole first screen.">
+    <m-p>Pick a username. It is how people find you, and the name they see.</m-p>
     <m-field label="Username" value="alex"/>
-    <m-field label="Password" value="••••••••••••"/>
     <m-btn kind="primary" tap>Continue</m-btn>
     <m-p>Already have an account?</m-p>
     <m-btn kind="secondary">Sign in</m-btn>
-  </m-screen></div>
+  </m-screen>
+  <p>Next come your 12 recovery words. Write them down if you can: they are your account, and with them you can get it back on any device. Then tap them in order to check, or tap <b>Skip</b> and you're in. You can see them again any time in <ui>Settings › Me › Account</ui>.</p>
   <div data-when="device=android" hidden>
-    <p>First, one page about your texts (below). Then a username, which is how the other testers find you, and a password, which makes your Uplink account so you can sign in on another device. Tap <b>Continue</b>.</p>
+    <p>Your texts aren't part of the welcome any more. To have them in Uplink, open <ui>Settings › This phone › Texts</ui> later.</p>
   </div>
   <div data-when="device=android sms=beside" hidden>
-    <p>On the texts page, tap <b>Use beside Google Messages</b>. Your texts stay where they are, and you don't need to make Uplink your texting app.</p>
-    <m-screen caption="The welcome's texts page.">
-      <m-btn kind="secondary">Set as default SMS app</m-btn>
-      <m-btn kind="primary" tap>Use beside Google Messages</m-btn>
-    </m-screen>
+    <p>There, tap <b>Use beside Google Messages</b>. Your texts stay where they are, and you don't need to make Uplink your texting app.</p>
   </div>
   <div data-when="device=android sms=default" hidden>
-    <p>On the texts page, tap <b>Set as default SMS app</b> and say yes when Android asks.</p>
-    <p>If Android refuses, tap <b>Open Android's page for Uplink</b>, then <b>⋮ › Allow restricted settings</b>, and try again.</p>
-    <div data-when="device=android sms=default rcs=yes" hidden><note kind="warn" title="Turn off RCS chats first"><p>While they're on in Google Messages, people who use RCS keep sending you chats that never arrive as texts. The welcome shows a <b>Coming from Google Messages? Do this first</b> card that opens the right setting.</p></note></div>
+    <p>There, tap <b>Set as default SMS app</b> and say yes when Android asks. If Android refuses, tap <b>Open Android's page for Uplink</b>, then <b>⋮ › Allow restricted settings</b>, and try again.</p>
+    <div data-when="device=android sms=default rcs=yes" hidden><note kind="warn" title="Turn off RCS chats first"><p>While they're on in Google Messages, people who use RCS keep sending you chats that never arrive as texts. The texts page shows a <b>Coming from Google Messages? Do this first</b> card that opens the right setting.</p></note></div>
   </div>
-  <p>Next come your 12 recovery words. Write them down if you can: with them you can get your account back without your password. Then tap them in order to check, or tap <b>Skip this check</b> and you're in. You can see them again any time in <ui>Settings › Me › Account</ui>.</p>
   <p>Already have an Uplink account? Tap <b>Sign in</b> under <b>Already have an account?</b> on that same screen instead. You don't need to pair a phone to join the circle; skip it if Uplink offers it. More in <a href="/docs/first-run/">The first time you open it</a>.</p>
-  <note kind="alpha" title="Signing up got simpler"><p>If you joined before, you went through six pages and made your account later in Settings. New testers now pick a username and password on the first screen and are done. Nothing changes for you.</p></note>
+  <note kind="alpha" title="Signing up got simpler"><p>New testers now pick a username and are done; there's no password to choose and no texts page. Nothing changes for you if you joined before.</p></note>
   <p class="mark"><button type="button">Mark done</button></p>
 </div></li>
 <li class="step" data-step="4"><div class="step-body">
-  <h3>Add your name and picture</h3>
-  <p>Go to <ui>Settings › Me › Profile</ui> and add a name and picture, so the other testers know who's talking.</p>
+  <h3>Add a picture, and a name if you like</h3>
+  <p>Your username is your name until you change it. Go to <ui>Settings › Me › Profile</ui> and add a picture, and a name if you'd rather show another, so the other testers know who's talking.</p>
   <m-screen title="Profile" back>
     <m-section><m-row icon="image" label="Picture" chev tap/><m-row icon="user-round" label="Name" value="Alex" chev/><m-row icon="at-sign" label="Username" value="@alex" chev/></m-section>
   </m-screen>
@@ -105,6 +99,7 @@
 </div></li>
 <li class="step" data-step="5"><div class="step-body">
   <h3>Join the Alpha testers circle</h3>
+  <p>A new install usually offers it for you: once you have a username, a banner across the top finds the Alpha testers circle and offers <b>Join</b>. Tap it and you're done. If you don't see it, use the invite below.</p>
   <div data-invite="yes" hidden>
     <p data-when="device=android" hidden>Tap <b>Open the invite</b> on this phone. Uplink opens on the circle's invite: tap <b>Join</b>.</p>
     <p data-when="device=mac device=windows device=iphone device=" hidden>Tap <b>Copy the invite</b>, then in Uplink tap <ui>New › Join a circle by link</ui>, paste it, and tap <b>Join</b>.</p>
@@ -125,7 +120,8 @@
 
 <h2 id="reporting">Telling us what you find</h2>
 <ul>
-  <li>Post it in the Alpha testers circle: what you did, what you expected, and what happened, with a screenshot if you can.</li>
+  <li>Use <b>Share feedback</b> (the speech bubble at the foot of the rail, or in the title bar on a computer): pick <b>Bug</b>, say what happened and add up to three screenshots. See <a href="/docs/feedback/">Share feedback</a>.</li>
+  <li>Or post it in the Alpha testers circle: what you did, what you expected, and what happened, with a screenshot if you can.</li>
   <li>For a problem with texts or pictures, include the report from <ui>Settings › Developer › Copy report</ui>: it says what the app tried, never what your messages said.</li>
   <li>Things marked <soon/> in these docs aren't out yet.</li>
 </ul>

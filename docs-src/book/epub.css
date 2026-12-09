@@ -1,0 +1,31 @@
+@font-face { font-family: "Inter"; src: url("fonts/Inter.ttf"); font-weight: 100 900; }
+body { font-family: "Inter", sans-serif; line-height: 1.55; margin: 0 .3em; }
+h1 { font-weight: 800; font-style: italic; font-size: 1.75em; line-height: 1.15; margin: .2em 0 .8em; letter-spacing: .01em; }
+h2 { font-weight: 800; font-style: italic; font-size: 1.3em; line-height: 1.2; margin: 1.8em 0 .5em; padding-top: .6em; border-top: 1px solid #bbb; }
+h3 { font-weight: 700; font-style: italic; font-size: 1.08em; margin: 1.4em 0 .35em; }
+p { margin: 0 0 .8em; }
+ul, ol { margin: 0 0 1em 1.3em; padding: 0; }
+li { margin: 0 0 .35em; }
+code { font-family: monospace; font-size: .92em; }
+.kicker { font-weight: 800; font-style: italic; font-size: .72em; letter-spacing: .16em; text-transform: uppercase; color: #666; margin: 1.5em 0 .2em; }
+.note { border-left: 3px solid #333; background: #f1f1ee; padding: .55em .8em; margin: 1.2em 0; }
+.note.warn { border-left-color: #b97a12; }
+.note p { margin: .2em 0; }
+.table { margin: .8em 0 1.3em; }
+table { border-collapse: collapse; width: 100%; font-size: .88em; }
+th, td { border: 1px solid #aaa; padding: .3em .45em; vertical-align: top; text-align: left; }
+th { font-weight: 700; background: #eee; }
+.figure { text-align: center; margin: 1.3em 0 1.5em; page-break-inside: avoid; }
+.figure img { width: 78%; max-width: 26em; max-height: 85vh; }
+.caption { font-size: .82em; color: #555; margin: .5em 1em 0; text-align: center; }
+hr { border: 0; border-top: 1px solid #bbb; margin: 1.5em 25%; }
+.part { text-align: center; margin-top: 25%; }
+.part h1 { font-size: 2.1em; }
+.cover, .coverpage .cover { text-align: center; margin-top: 18%; }
+.cover img { width: 55%; max-width: 18em; }
+.cover .title { font-size: 2.3em; margin: .3em 0; }
+.cover .sub { font-style: italic; color: #444; }
+.cover .small { font-size: .8em; color: #666; margin-top: 2em; }
+.toc-part { font-weight: 800; font-style: italic; margin: 1.1em 0 .3em; }
+.toc-ch { margin: 0 0 .3em 1em; }
+a { color: inherit; }

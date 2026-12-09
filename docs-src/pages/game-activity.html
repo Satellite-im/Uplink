@@ -1,0 +1,20 @@
+<p>Game activity shows friends, and the people in your spaces, which game you're playing on your computer and for how long: <b>Playing Hades II · 40 min</b> beside your name and on your profile card.</p>
+<p>Off until you add it, in <ui>Settings › Plugins › Discover › Game activity</ui>. A Mac or a Windows PC looks for a game. A phone can't see what else is running, so it says nothing of its own, but it shows what your friends are playing whether or not you add it.</p>
+
+<h2 id="how">How it knows</h2>
+<p>About every half a minute, your computer looks at the programs running on it for a game: one from Steam, Epic, GOG, Xbox, Riot, Ubisoft or EA, an app the Mac files under games, or one on the app's own list. Programs that run beside games (Wallpaper Engine, OBS, Soundpad, Blender, VR helpers and the like) aren't counted. Only the game's name and when it began are ever sent, sealed as your messages are. A game is forgotten about 12 minutes after your computer last said you were playing it.</p>
+
+<h2 id="settings">Its settings</h2>
+<m-screen title="Game activity" back>
+  <m-section>
+    <m-row icon="users" hue="blue" label="Tell friends" hint="Friends by username see it on your profile." switch="on"/>
+    <m-row icon="hash" hue="green" label="Tell spaces and circles" hint="People in a space you're in see it on your profile there." switch="on"/>
+    <m-row icon="eye-off" hue="slate" label="Never show these games" hint="A game's name a line, as it is shown." chev/>
+    <m-row icon="plus" hue="amber" label="Also games" hint="A program the app doesn't know is a game: its name a line, as its file or app is called." chev tap/>
+  </m-section>
+</m-screen>
+<ul>
+  <li><b>Never show these games</b> keeps a game to yourself.</li>
+  <li><b>Also games</b> names a program the app doesn't know is a game, such as <code>MyGame.exe</code>.</li>
+</ul>
+<p>Where <a href="/docs/music-activity/">Music activity</a> is on too, a game you're playing is shown instead of the song.</p>

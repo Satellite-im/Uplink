@@ -1,0 +1,56 @@
+<p>Uplink has a VPN of its own, from 0.13.43. Turn it on and Uplink's connections leave through one of Uplink's relays in a city you pick, so the relays, link previews and files Uplink reaches see the relay's address, not yours. 5 GB a month are free. Your wallet signs each connection; nothing is spent.</p>
+
+<m-screen title="VPN" back caption="Settings › VPN.">
+  <m-section>
+    <m-row icon="globe" hue="cyan" label="VPN" hint="On · Frankfurt" switch="on"/>
+  </m-section>
+  <m-section title="Leave through">
+    <m-row icon="map-pin" hue="cyan" label="Frankfurt" hint="18 ms" value="In use"/>
+    <m-row icon="map-pin" hue="cyan" label="London" hint="22 ms" tap/>
+    <m-row icon="map-pin" hue="cyan" label="Tokyo" hint="Full"/>
+  </m-section>
+  <m-section title="This month">
+    <m-row icon="gauge" hue="cyan" label="1.2 GB of 5 GB" hint="Free each month · Up to 20 Mbit/s · Starts again 1 Jan"/>
+    <m-row icon="wallet" hue="cyan" label="Signed by" value="Your Uplink wallet" chev/>
+  </m-section>
+</m-screen>
+
+<h2 id="on">Turn it on</h2>
+<steps>
+<step title="Open Settings › VPN">It's beside Security. On a Mac or PC, the globe in the title bar opens the same.</step>
+<step title="Pick a city">Under <b>Leave through</b>, each of Uplink's relays has its ping from you, <b>Full</b> where it has no room just now, or <b>Not answering</b>. Press one.</step>
+<step title="Switch it on">It says <b>Connecting…</b>, then <b>On</b> with the city. Your <a href="/docs/wallet/#own">Uplink wallet</a> signs the connection by itself. A wallet app you connected instead asks you to sign it: <b>Sign in your wallet</b>. Signing spends nothing.</step>
+</steps>
+<p>Once on, it stays on for a day without signing again: a dropped connection or the app restarting reconnects by itself. Turning it off ends that.</p>
+
+<h2 id="only-uplink">Only Uplink's connections</h2>
+<p>Only Uplink goes through the VPN: the relays, link previews and files it reaches. Other apps on your device go out as usual, so there's no system VPN to allow and no icon in your status bar. While it's on, Direct is off (friends' devices are reached through the relay instead), and if <a href="/docs/privacy/#hide">Tor</a> is on too, Tor comes first. The VPN's own sign-in and app updates go straight.</p>
+<p>The relay passes Uplink's traffic on and counts how much, never where it went, and keeps no logs of it.</p>
+
+<h2 id="data">Your data each month</h2>
+<ul>
+  <li><b>5 GB free</b> each month, at up to 20 Mbit/s. The page shows what's used on a ring, and the day it starts again.</li>
+  <li>When it's used up, the VPN turns itself off and says so.</li>
+  <li>The free 5 GB is for each wallet, and each account has one wallet for the VPN: a wallet already used by another account is refused.</li>
+</ul>
+
+<h3 id="more">More data</h3>
+<p>Buy more with <a href="/docs/stardust/">Stardust</a>: packs of 1, 5 or 20 GB at 200 Stardust a GB, asked before anything is spent. Bought data is used after the free data and carries over from month to month. At most 100 GB can be bought for a wallet in any 30 days. Buying with money is coming later.</p>
+
+<h2 id="who">Who can use it</h2>
+<ul>
+  <li><b>An account a week old</b>, with recovery words. A newer one is told to try again in a few days.</li>
+  <li><b>One device at a time</b> for each wallet: turning it on on another device with the same wallet turns it off here, and says so.</li>
+  <li><b>Where:</b> Android, Mac, Windows and Linux, inside the app. On an iPhone it's <b>coming soon</b>, and it isn't offered in a browser.</li>
+</ul>
+
+<h2 id="globe">The globe in the title bar</h2>
+<p>On a Mac and on Windows, a globe beside the shield shows the VPN: grey while off, coloured while connecting, and with the flag of the country you appear in while on. Press it for its switch, a world map with every city, its flag and its ping and the one you chose ringed, <b>You appear in Frankfurt</b>, this month's data, and the VPN's settings.</p>
+
+<h2 id="vs">How it differs from the other ways</h2>
+<table>
+  <tr><td><b>Mask my IP address</b></td><td>Keeps your address from the people you talk to: calls and links with friends go through the relay. Your relay still sees it.</td></tr>
+  <tr><td><b>Route through Tor</b> or <b>another relay</b></td><td>Keeps your address from your relay too. Tor is slower.</td></tr>
+  <tr><td><b>VPN</b></td><td>Everything Uplink reaches sees the VPN relay's address, in the city you pick. The VPN relay sees yours and how much you send.</td></tr>
+</table>
+<p>See <a href="/docs/privacy/#hide">Hiding your address</a>.</p>

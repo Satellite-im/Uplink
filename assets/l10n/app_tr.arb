@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "VPN bu cüzdanla başka bir cihazda bağlandı, bu yüzden burada kapatıldı.",
   "w4ba8b4e6": "Cüzdanın imzası doğrulanamadı. Yeniden deneyin.",
   "w4fb6f424": "Açık · {city}",
-  "w55ee4fbd": "Uplink'in VPN'i şimdilik Android, iPhone ve Mac'te çalışıyor. Sırada Windows ve Linux var.",
+  "wd3fc8e9d": "Uplink'in VPN'i uygulamada Android, Mac, Windows ve Linux'ta çalışır, tarayıcıda çalışmaz. Sırada iPhone var.",
   "w57cfd9ea": "{n} satın alındı, {left} kaldı",
   "w5e8f56d2": "O aktarma sunucusunun VPN'i şu anda dolu. Başka birini seçin.",
   "w69bff49c": "Aktarma sunucuları aranıyor…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "Hediyeler uygulamada kalır, kazançlar 30 gün bekler.",
   "wf655a4b9": "Yıldız tozu henüz bu aktarma sunucusundaki bir cüzdana taşınamıyor.",
   "wf85c56a5": "{n} Yıldız tozu al",
-  "wf86227f9": "{amount} Uplink'e yatırılsın mı?"
+  "wf86227f9": "{amount} Uplink'e yatırılsın mı?",
+  "w02b79e59": "VPN'in bir cüzdana ihtiyacı var çünkü kayıt yok: cüzdanın her bağlantıyı imzalar ve aylık verin bir ad, e-posta ya da telefon numarası yerine ona göre sayılır.",
+  "w54078485": "Cüzdan bağlamak için kod göster",
+  "wcaca7799": "Şimdilik yalnızca test parası: Uplink cüzdanı Monad'ın testnet'inde; orada MON ve Yıldız tozu değeri olmayan test coinleridir. Bir bağlantıyı imzalamak hiçbir şey harcamaz ve gerçek para kullanılmaz."
 }

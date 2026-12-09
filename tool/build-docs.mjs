@@ -73,6 +73,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'docs-src');
 const OUT = join(ROOT, 'site/docs');
+const BOOK_DIR = 'the_book';
 const check = process.argv.includes('--check');
 
 const { sections, developer } = await import(pathToFileURL(join(SRC, 'pages.mjs')).href);
@@ -360,6 +361,15 @@ function expand(html) {
   return out;
 }
 
+// The book (tool/build-book.mjs) draws its figures with these same tags: `--expand <in.json> <out.json>` reads a list of
+// HTML pieces, writes them expanded with the sprite of every icon they use, and stops before any page is built.
+const expandAt = process.argv.indexOf('--expand');
+if (expandAt >= 0) {
+  const pieces = JSON.parse(readFileSync(process.argv[expandAt + 1], 'utf8')).map((h) => expand(h));
+  writeFileSync(process.argv[expandAt + 2], JSON.stringify({ pieces, sprite: sprite() }));
+  process.exit(0);
+}
+
 // --- the pages ----------------------------------------------------------------------------------------------------------
 
 const hrefOf = (p) => (p.slug === 'index' ? '/docs/' : `/docs/${p.slug}/`);
@@ -372,7 +382,8 @@ function shell(p, body, outline, i) {
   const next = book.pages[i + 1];
   const nav = book.sections
     .map((s) => `<div class="nav-group"><div class="nav-title">${esc(s.title)}</div>${s.pages.map((q) => `<a href="${hrefOf(q)}"${q.slug === p.slug ? ' aria-current="page"' : ''}>${icon(q.icon)}<span>${esc(q.title)}</span>${q.soon ? ' <span class="badge soon">Soon</span>' : ''}</a>`).join('')}</div>`)
-    .join('') + `<a class="nav-other" href="${book.other.href}">${icon(book.other.href === '/docs/' ? 'arrow-left' : 'braces')}<span>${esc(book.other.label)}</span></a>`;
+    .join('') + `<a class="nav-other" href="${book.other.href}">${icon(book.other.href === '/docs/' ? 'arrow-left' : 'braces')}<span>${esc(book.other.label)}</span></a>`
+    + (book.home === '/docs/' ? `<a class="nav-other" href="/docs/the_book/">${icon('book-open')}<span>The complete guide, as a book</span></a>` : '');
   const toc = outline.length > 1 ? `<nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div>${outline.map((h) => `<a href="#${h.id}">${esc(h.text)}</a>`).join('')}</nav>` : '';
   const title = p.slug === 'index' ? 'Uplink docs' : `${p.title} · Uplink ${book.name.toLowerCase()}`;
   return `<!doctype html>
@@ -567,7 +578,8 @@ if (check) {
   const stale = [...written].filter(([name, text]) => !same(name, text)).map(([n]) => n);
   // site/docs is written whole each time, so a file in it that docs-src no longer makes (an example taken away) is stale too.
   const walk = (dir, at = '') => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name), `${at}${e.name}/`) : [`${at}${e.name}`]));
-  const extra = existsSync(OUT) ? walk(OUT).filter((name) => !written.has(name)) : [];
+  // site/docs/the_book is the book's (tool/build-book.mjs), not this tool's.
+  const extra = existsSync(OUT) ? walk(OUT).filter((name) => !written.has(name) && !name.startsWith(`${BOOK_DIR}/`)) : [];
   if (stale.length || extra.length) {
     const named = [...stale, ...extra.map((n) => `${n} (not made any more)`)];
     console.error(`site/docs is not what docs-src makes: ${named.slice(0, 8).join(', ')}${named.length > 8 ? '…' : ''}. Run node tool/build-docs.mjs`);
@@ -576,7 +588,8 @@ if (check) {
   console.log(`ok site/docs matches docs-src (${pages.length} pages)`);
   process.exit(0);
 }
-rmSync(OUT, { recursive: true, force: true });
+// Written whole, except the book beside it (tool/build-book.mjs).
+if (existsSync(OUT)) for (const e of readdirSync(OUT)) if (e !== BOOK_DIR) rmSync(join(OUT, e), { recursive: true, force: true });
 for (const [name, text] of written) {
   const path = join(OUT, name);
   mkdirSync(dirname(path), { recursive: true });

@@ -151,6 +151,12 @@ class StardustBridge {
   // Kept in stardust_bridge.json.
   final Map<String, _Wallet> _wallets = {};
   final Map<String, int> _frozen = {};
+
+  /// The accounts that linked a wallet while [StardustConfig.walletWaitFree] had room: their wallets need not wait
+  /// [StardustConfig.walletWait] (Matt, 2026-12-08: "is it possible to lift the limit for the next 1,000 accounts
+  /// created … so they can start testing today … the account age can stay but the wallet age i mean"). Kept, so one
+  /// stays let off when it links another wallet, and the count never grows past the setting.
+  final Set<String> _waitFree = {};
   final Map<String, _Voucher> _vouchers = {};
   final Map<String, String> _asks = {};
   final Map<String, _Code> _codes = {};
@@ -206,6 +212,7 @@ class StardustBridge {
       final j = jsonDecode(file.readAsStringSync()) as Map;
       final wallets = <String, _Wallet>{}, codes = <String, _Code>{}, vouchers = <String, _Voucher>{};
       final frozen = <String, int>{};
+      final waitFree = (j['waitFree'] as List? ?? const []).cast<String>().toSet();
       (j['wallets'] as Map? ?? const {}).forEach((id, w) => wallets[id as String] = _Wallet.fromJson(w as Map));
       (j['frozen'] as Map? ?? const {}).forEach((id, until) => frozen[id as String] = (until as num).toInt());
       for (final v in (j['vouchers'] as List? ?? const [])) {
@@ -223,6 +230,7 @@ class StardustBridge {
       if (j['scanOf'] is String && j['scanOf'] != _scanOf) scanned = -1;
       _wallets.addAll(wallets);
       _frozen.addAll(frozen);
+      _waitFree.addAll(waitFree);
       _vouchers.addAll(vouchers);
       for (final v in vouchers.values) {
         if (v.ask != null) _asks['${v.who}|${v.ask}'] = v.id;
@@ -249,6 +257,7 @@ class StardustBridge {
           'v': 1,
           'wallets': {for (final e in _wallets.entries) e.key: e.value.toJson()},
           'frozen': _frozen,
+          'waitFree': _waitFree.toList(),
           'vouchers': [for (final v in _vouchers.values) v.toJson()],
           'codes': {for (final e in _codes.entries) e.key: e.value.toJson()},
           'credited': _credited.toList(),
@@ -280,6 +289,7 @@ class StardustBridge {
       final mine = _wallets[next];
       if (mine != null) _wallets[next] = _Wallet(address: mine.address, at: _now().millisecondsSinceEpoch);
     }
+    if (_waitFree.remove(old)) _waitFree.add(next);
     for (final v in _vouchers.values) {
       if (v.who == old) v.who = next;
     }
@@ -303,9 +313,16 @@ class StardustBridge {
     final had = _wallets[id];
     if (had?.address == a) return null;
     _wallets[id] = _Wallet(address: a, at: _now().millisecondsSinceEpoch);
+    if (_waitFree.length < config.walletWaitFree) _waitFree.add(id);
     _save();
     return null;
   }
+
+  /// Whether [id]'s wallet need not wait [StardustConfig.walletWait] ([_waitFree]).
+  bool waitFree(String id) => _waitFree.contains(id);
+
+  /// When [id]'s linked wallet may be withdrawn to (ms).
+  int readyAt(String id) => _wallets[id]!.at + (waitFree(id) ? 0 : config.walletWait.inMilliseconds);
 
   // --- withdrawing ---------------------------------------------------------------------------------------------
 
@@ -316,7 +333,7 @@ class StardustBridge {
     final w = _wallets[id];
     if (w == null) return 'no_wallet';
     final now = _now();
-    if (now.millisecondsSinceEpoch - w.at < config.walletWait.inMilliseconds) return 'wallet_new';
+    if (now.millisecondsSinceEpoch < readyAt(id)) return 'wallet_new';
     if (config.blocked.contains(w.address)) return 'blocked';
     final since = sinceOf(id);
     if (since == null || now.difference(since) < config.minAge) return 'young';
@@ -597,6 +614,7 @@ class StardustBridge {
       'month': config.monthLimit,
       'ageDays': config.minAge.inDays,
       'walletWaitDays': config.walletWait.inDays,
+      if (config.walletWaitFree > 0) 'walletWaitFreeLeft': (config.walletWaitFree - _waitFree.length).clamp(0, config.walletWaitFree),
       'voucherHours': config.voucherLife.inHours,
       'deep': config.deep,
     },
@@ -711,7 +729,7 @@ class StardustBridge {
         final no = link(asker, address, at, sigBytes);
         if (no != null) return refuse(no == 'bad_request' ? HttpStatus.badRequest : HttpStatus.forbidden, no);
         final w = _wallets[asker]!;
-        return answer(HttpStatus.ok, {'ok': true, 'wallet': w.address, 'ready': w.at + config.walletWait.inMilliseconds});
+        return answer(HttpStatus.ok, {'ok': true, 'wallet': w.address, 'ready': readyAt(asker)});
       case 'withdraw':
         final n = j['n'], ask = j['ask'];
         if (n is! int) return refuse(HttpStatus.badRequest, 'amount');
@@ -780,6 +798,7 @@ class StardustConfig {
     this.minAge = const Duration(days: 30),
     this.phoneAge = const Duration(days: 30),
     this.walletWait = const Duration(days: 7),
+    this.walletWaitFree = 0,
     this.moveFreeze = const Duration(hours: 72),
     this.voucherLife = const Duration(hours: 24),
     this.deep = 3,
@@ -807,6 +826,10 @@ class StardustConfig {
   /// How old an account must be, how long ago its number was verified, how long a new wallet waits, how long
   /// withdrawing stops after a move to new keys, and how long a voucher may be claimed.
   final Duration minAge, phoneAge, walletWait, moveFreeze, voucherLife;
+
+  /// How many accounts, the next to link a wallet, are let off [walletWait] (`GHOST_STARDUST_WALLET_WAIT_FREE`; 0, none,
+  /// unless it is set). Account age, the phone's age and every limit still hold for them.
+  final int walletWaitFree;
 
   /// How many blocks must stand on one before it is read, where reading starts (the block the contracts were deployed
   /// in), and how many blocks one asking reads. Monad's RPCs refuse a log query of more than 100 blocks ("block range
@@ -856,6 +879,7 @@ class StardustConfig {
       minAge: Duration(days: number('GHOST_STARDUST_MIN_AGE_DAYS', 30)),
       phoneAge: Duration(days: number('GHOST_STARDUST_PHONE_AGE_DAYS', 30)),
       walletWait: Duration(days: number('GHOST_STARDUST_WALLET_WAIT_DAYS', 7)),
+      walletWaitFree: number('GHOST_STARDUST_WALLET_WAIT_FREE', 0).clamp(0, 1000000),
       moveFreeze: Duration(hours: number('GHOST_STARDUST_MOVE_FREEZE_HOURS', 72)),
       voucherLife: Duration(hours: number('GHOST_STARDUST_VOUCHER_HOURS', 24)),
       deep: number('GHOST_STARDUST_DEEP', 3),

@@ -1,0 +1,340 @@
+#!/usr/bin/env node
+// Builds "Uplink: The Complete Guide" from chapters/*.md, in two forms:
+//   index.html   one self-contained page in the docs' look, for a phone or any small screen: a chapter at a time, light
+//                and dark, text size, contents with what you've read, and your place kept in the browser
+//   Uplink-The-Complete-Guide.epub  for a Kindle (Send to Kindle takes EPUB), each figure drawn as a colour picture
+//
+//   node tool/build-book.mjs            both, into site/docs/the_book/ (index.html and the .epub)
+//   node tool/build-book.mjs --no-epub  the reader alone (no pictures to draw; the .epub there is kept)
+// Source: docs-src/book/. Then deploy the site as usual (tool/deploy-site.mjs).
+//
+// Markdown read: '# ' title (one per file), '## ', '### ', paragraphs, '- ' and '1. ' lists, '> ' asides ('> **Tip.** …'),
+// '| tables |', **bold**, *italic*, `code`, '---'. A figure is raw HTML from a line '<figure>' to a line '</figure>',
+// holding the docs' mock tags (tool/build-docs.mjs) and a <figcaption>. A file named like '07-part.md' is a part's page.
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const HERE = join(ROOT, 'docs-src/book'); // the chapters, the reader's CSS and script, the EPUB's CSS
+const OUT = join(ROOT, 'site/docs/the_book'); // served at /docs/the_book/ (tool/build-docs.mjs leaves it be)
+const EPUB_NAME = 'Uplink-The-Complete-Guide.epub';
+mkdirSync(OUT, { recursive: true });
+const TITLE = 'Uplink: The Complete Guide';
+const SUB = 'Every part of the app, from your first message to the relays that carry it';
+const VERSION = 'Uplink 0.13.43';
+const today = new Date().toISOString().slice(0, 10);
+
+// --- Markdown --------------------------------------------------------------------------------------------------------
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const inline = (s) => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  .replace(/(^|[^\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/g, '$1<em>$2</em>')
+  .replace(/ › /g, '&#8239;›&#8239;');
+const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function convert(md, figures) {
+  const out = []; const heads = [];
+  let para = [], list = null, quote = [], table = [], fig = null;
+  const flushPara = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; } };
+  const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`); list = null; } };
+  const flushQuote = () => {
+    if (!quote.length) return;
+    const first = quote.join(' ').match(/^\*\*([^*]+?)\.?\*\*\s*/);
+    const kind = first ? first[1].toLowerCase() : '';
+    const cls = /warn|careful|caution|watch/.test(kind) ? 'warn' : /soon|coming|not yet|testnet/.test(kind) ? 'soon' : '';
+    const body = convert(quote.join('\n'), figures).html;
+    out.push(`<aside class="note${cls ? ` ${cls}` : ''}"><div>${body}</div></aside>`);
+    quote = [];
+  };
+  const flushTable = () => {
+    if (!table.length) return;
+    const rows = table.filter((r) => !/^\|?\s*:?-{2,}/.test(r)).map((r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+    out.push(`<div class="table"><table><thead><tr>${rows[0].map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+    table = [];
+  };
+  const flushAll = () => { flushPara(); flushList(); flushQuote(); flushTable(); };
+  for (const raw of md.split('\n')) {
+    const line = raw.replace(/\s+$/, '');
+    if (fig !== null) {
+      fig.push(line);
+      if (line.trim() === '</figure>') { figures.push(fig.join('\n')); out.push(`@@FIG${figures.length - 1}@@`); fig = null; }
+      continue;
+    }
+    if (line.trim().startsWith('<figure')) { flushAll(); fig = [line]; if (line.includes('</figure>')) { figures.push(line); out.push(`@@FIG${figures.length - 1}@@`); fig = null; } continue; }
+    if (line.startsWith('>')) { flushPara(); flushList(); flushTable(); quote.push(line.replace(/^>\s?/, '')); continue; }
+    flushQuote();
+    if (line.startsWith('|')) { flushPara(); flushList(); table.push(line); continue; }
+    flushTable();
+    if (!line.trim()) { flushPara(); flushList(); continue; }
+    let m = line.match(/^(#{1,3}) (.*)/);
+    if (m) {
+      flushAll();
+      const n = m[1].length; const id = `${slug(m[2])}-${heads.length}`;
+      heads.push({ n, text: m[2], id });
+      if (n > 1) out.push(`<h${n} id="${id}">${inline(m[2])}</h${n}>`);
+      continue;
+    }
+    if (line.trim() === '---') { flushAll(); out.push('<hr>'); continue; }
+    m = line.match(/^\s*[-*] (.*)/);
+    if (m) { flushPara(); if (!list || list.tag !== 'ul') { flushList(); list = { tag: 'ul', items: [] }; } list.items.push(m[1]); continue; }
+    m = line.match(/^\s*\d+[.)] (.*)/);
+    if (m) { flushPara(); if (!list || list.tag !== 'ol') { flushList(); list = { tag: 'ol', items: [] }; } list.items.push(m[1]); continue; }
+    if (list && /^\s{2,}/.test(raw)) { list.items[list.items.length - 1] += ` ${line.trim()}`; continue; }
+    flushList();
+    para.push(line.trim());
+  }
+  if (fig) throw new Error(`A figure is not closed: ${fig.slice(0, 3).join(' ')}`);
+  flushAll();
+  return { html: out.join('\n'), heads };
+}
+
+// --- Chapters --------------------------------------------------------------------------------------------------------
+
+const chapDir = join(HERE, 'chapters');
+const files = readdirSync(chapDir).filter((f) => f.endsWith('.md')).sort();
+const figures = [];
+let part = null;
+const chapters = files.map((f) => {
+  const md = readFileSync(join(chapDir, f), 'utf8');
+  const { html, heads } = convert(md, figures);
+  const isPart = /^\d+-part/.test(f);
+  const title = heads[0]?.text ?? f;
+  if (isPart) part = title.replace(/^Part [A-Za-z]+:\s*/, '');
+  const words = (md.replace(/<figure[\s\S]*?<\/figure>/g, '').match(/[A-Za-z0-9']+/g) ?? []).length;
+  return { file: f, id: f.replace(/\.md$/, '').replace(/^\d+-/, '').replace(/[^a-z0-9-]/g, '') + '-' + f.slice(0, 2), title, heads, html, isPart, part: isPart ? null : part, words, partTitle: isPart ? title : null };
+});
+const totalWords = chapters.reduce((n, c) => n + c.words, 0);
+
+// The figures, drawn by the docs' own tags.
+const tmp = join(ROOT, 'build/book-tmp'); mkdirSync(tmp, { recursive: true });
+const pieces = figures.map((f) => f.replace(/^\s*<figure[^>]*>/, '').replace(/<\/figure>\s*$/, ''));
+// The bar's own icons ride along with the last piece, so they are in the sprite too.
+writeFileSync(join(tmp, 'figs-in.json'), JSON.stringify([...pieces, '<m-btn icon="list"/><m-btn icon="type"/><m-btn icon="sun-moon"/><m-btn icon="x"/>']));
+execFileSync('node', [join(ROOT, 'tool/build-docs.mjs'), '--expand', join(tmp, 'figs-in.json'), join(tmp, 'figs-out.json')], { cwd: ROOT, stdio: 'inherit' });
+const drawn = JSON.parse(readFileSync(join(tmp, 'figs-out.json'), 'utf8'));
+const figHtml = drawn.pieces.slice(0, figures.length).map((h) => h.replace(/\/docs\/icons\.svg#/g, '#'));
+const sprite = drawn.sprite.replace('<svg ', '<svg style="display:none" ');
+// A figure's own caption is its last <figcaption> (a mock's `caption` may draw one of its own inside it).
+const splitCap = (h) => {
+  const at = h.lastIndexOf('<figcaption>');
+  const m = at >= 0 ? h.slice(at).match(/^<figcaption>([\s\S]*?)<\/figcaption>\s*$/) : null;
+  return m ? { inner: h.slice(0, at), cap: m[1] } : { inner: h, cap: '' };
+};
+const figureBlock = (i) => {
+  const { inner, cap } = splitCap(figHtml[i]);
+  return `<figure class="fig" id="fig-${i}"><div class="fig-art">${inner}</div>${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+};
+
+// --- The reader --------------------------------------------------------------------------------------------------------
+
+const css = (p) => readFileSync(join(ROOT, p), 'utf8');
+const readerCss = readFileSync(join(HERE, 'reader.css'), 'utf8');
+const readerJs = readFileSync(join(HERE, 'reader.js'), 'utf8');
+const logo = `data:image/webp;base64,${readFileSync(join(ROOT, 'site/art/uplink-logo.webp')).toString('base64')}`;
+const minutes = (w) => Math.max(1, Math.round(w / 230));
+
+const toc = [];
+for (const c of chapters) {
+  if (c.isPart) toc.push(`<li class="toc-part"><a href="#${c.id}" data-ch="${c.id}">${esc(c.title)}</a></li>`);
+  else toc.push(`<li><a href="#${c.id}" data-ch="${c.id}"><span class="toc-t">${esc(c.title)}</span><span class="toc-m"><span class="toc-bar"><i></i></span><small>${minutes(c.words)} min</small></span></a></li>`);
+}
+const sections = chapters.map((c) => {
+  const body = c.html.replace(/@@FIG(\d+)@@/g, (_, i) => figureBlock(+i));
+  if (c.isPart) {
+    return `<section class="chapter part" id="${c.id}" data-title="${esc(c.title)}" hidden><div class="part-inner"><div class="crumb"><span class="needle" aria-hidden="true"></span>${esc(c.title.split(':')[0])}</div><h1>${esc(c.title.replace(/^Part [A-Za-z]+:\s*/, ''))}</h1>${body}</div></section>`;
+  }
+  const outline = c.heads.filter((h) => h.n === 2);
+  return `<section class="chapter" id="${c.id}" data-title="${esc(c.title)}" data-words="${c.words}" hidden>
+<div class="crumb"><span class="needle" aria-hidden="true"></span>${esc(c.part ?? 'Uplink')}</div>
+<h1>${esc(c.title)}</h1>
+<p class="meta">${minutes(c.words)} minute read${outline.length > 1 ? ` · ${outline.length} sections` : ''}</p>
+${outline.length > 2 ? `<details class="outline"><summary>In this chapter</summary><ol>${outline.map((h) => `<li><a href="#${h.id}">${inline(h.text)}</a></li>`).join('')}</ol></details>` : ''}
+${body}
+</section>`;
+}).join('\n');
+
+const reader = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(TITLE)}</title>
+<meta name="claude:search" content="A book-length guide to the Uplink messaging app, read one chapter at a time in the look of its documentation, with drawings of the app's screens. A contents drawer shows how far you are through each chapter, the page remembers where you stopped, and it has light and dark and a text size control. An e-reader, manual or handbook.">
+<meta name="theme-color" content="#040406">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<script src="/stats.js" defer></script>
+<script>try{var t=localStorage.getItem('uplink-book-theme');if(t)document.documentElement.dataset.theme=t;var z=localStorage.getItem('uplink-book-size');if(z)document.documentElement.style.setProperty('--read-size',z+'px')}catch(e){}</script>
+<style>${css('packages/glacier/assets/css/tokens.css')}</style>
+<style>${css('docs-src/docs.css')}</style>
+<style>${readerCss}</style>
+</head>
+<body>
+${sprite}
+<header class="bar">
+  <button class="bar-btn" id="open-toc" type="button" aria-label="Contents" aria-controls="toc" aria-expanded="false"><svg class="i"><use href="#list"/></svg></button>
+  <div class="bar-title"><img src="${logo}" alt="" width="40" height="31"><span id="bar-title">${esc(TITLE)}</span></div>
+  <button class="bar-btn" id="size" type="button" aria-label="Text size"><svg class="i"><use href="#type"/></svg></button>
+  <button class="bar-btn" id="theme" type="button" aria-label="Light or dark"><svg class="i"><use href="#sun-moon"/></svg></button>
+  <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+</header>
+<div class="sizes" id="sizes" hidden><button type="button" data-step="-1" aria-label="Smaller text">A−</button><span id="size-now">17</span><button type="button" data-step="1" aria-label="Larger text">A+</button></div>
+<nav class="contents" id="toc" aria-label="Contents" hidden>
+  <div class="toc-head"><b>Contents</b><span id="book-read">0% read</span><button class="bar-btn" id="close-toc" type="button" aria-label="Close"><svg class="i"><use href="#x"/></svg></button></div>
+  <ol>
+  <li class="toc-cover"><a href="#cover" data-ch="cover">Cover</a></li>
+  ${toc.join('\n  ')}
+  </ol>
+</nav>
+<div class="scrim" id="scrim" hidden></div>
+<main id="book" class="page">
+<section class="chapter cover" id="cover" data-title="${esc(TITLE)}">
+  <img class="cover-logo" src="${logo}" alt="Uplink" width="1200" height="918">
+  <div class="crumb"><span class="needle" aria-hidden="true"></span>The complete guide</div>
+  <h1>Uplink</h1>
+  <p class="lede">${esc(SUB)}.</p>
+  <p class="meta">Written for ${VERSION} · ${today} · ${chapters.filter((c) => !c.isPart).length} chapters · about ${Math.round(totalWords / 230 / 60 * 10) / 10} hours</p>
+  <div class="resume" id="resume" hidden><p>You were reading <b id="resume-title"></b>.</p><button type="button" class="go" id="resume-go">Pick up where you left off</button></div>
+  <button type="button" class="go ghost" id="start">Start from the beginning</button>
+  <p class="cover-links"><a href="${EPUB_NAME}" download>Download for Kindle (EPUB)</a> · <a href="/docs/">Back to the docs</a></p>
+</section>
+${sections}
+<nav class="prevnext" id="prevnext"><a class="prev" id="prev" href="#"><small>Previous</small><span></span></a><a class="next" id="next" href="#"><small>Next</small><span></span></a></nav>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script>${readerJs}</script>
+</body>
+</html>
+`;
+writeFileSync(join(OUT, 'index.html'), reader);
+console.log(`reader.html: ${chapters.length} files, ${figures.length} figures, ${totalWords.toLocaleString()} words, about ${(totalWords / 230 / 60).toFixed(1)} hours`);
+
+if (process.argv.includes('--no-epub')) process.exit(0);
+
+// --- The pictures, for the EPUB ----------------------------------------------------------------------------------------
+
+const PW = process.env.PLAYWRIGHT ?? `${process.env.HOME}/.npm/_npx/e41f203b7505f1fb/node_modules`;
+const { chromium } = createRequire(join(PW, 'x.js'))('playwright');
+const browser = await chromium.launch();
+const pageP = await browser.newPage({ viewport: { width: 460, height: 900 }, deviceScaleFactor: 2 });
+const figPage = `<!doctype html><html data-theme="dark"><head><meta charset="utf-8"><style>${css('packages/glacier/assets/css/tokens.css')}</style><style>${css('docs-src/docs.css')}</style><style>${readerCss}</style>
+<style>html,body{background:transparent!important}body{margin:0;padding:12px}body::before{display:none!important}.fig{margin:0!important;width:max-content;max-width:436px}.fig figcaption{display:none}#wrap{display:inline-block}</style></head><body>${sprite}<div id="wrap"></div></body></html>`;
+await pageP.setContent(figPage, { waitUntil: 'load' });
+const imgDir = join(tmp, 'img'); rmSync(imgDir, { recursive: true, force: true }); mkdirSync(imgDir, { recursive: true });
+const images = [];
+for (let i = 0; i < figHtml.length; i++) {
+  await pageP.evaluate((h) => { document.getElementById('wrap').innerHTML = h; }, figureBlock(i));
+  const el = await pageP.$('#wrap .fig');
+  const png = await el.screenshot({ omitBackground: true, type: 'png' });
+  images.push(png);
+}
+await browser.close();
+// Squeezed to a palette where pngquant is installed (the site serves the .epub from git): about a third the size.
+try {
+  execFileSync('pngquant', ['--version'], { stdio: 'ignore' });
+  for (let i = 0; i < images.length; i++) {
+    const at = join(imgDir, `f${i}.png`);
+    writeFileSync(at, images[i]);
+    execFileSync('pngquant', ['--quality=70-95', '--speed=1', '--force', '--ext', '.png', at]);
+    images[i] = readFileSync(at);
+  }
+} catch { /* no pngquant: the full pictures */ }
+console.log(`${images.length} pictures drawn`);
+
+// --- The EPUB ----------------------------------------------------------------------------------------------------------
+
+const xesc = (s) => esc(s).replace(/"/g, '&quot;');
+const epubCss = readFileSync(join(HERE, 'epub.css'), 'utf8');
+const capOf = (i) => splitCap(figHtml[i]).cap;
+const xhtml = (title, body, cls = '') => `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">
+<head><meta charset="utf-8"/><title>${xesc(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
+<body${cls ? ` class="${cls}"` : ''}>${body}</body></html>`;
+// XHTML wants closed tags and no bare entities HTML allows.
+const toX = (h) => h.replace(/<hr>/g, '<hr/>').replace(/<br>/g, '<br/>').replace(/&#8239;/g, '&#x202F;');
+const docs = [];
+docs.push({ id: 'cover', href: 'cover.xhtml', title: 'Cover', html: xhtml(TITLE, `<div class="cover"><img src="img/logo.png" alt="Uplink"/><p class="kicker">The complete guide</p><h1 class="title">${esc(TITLE.split(': ')[1])}</h1><p class="sub">${esc(SUB)}</p><p class="small">Written for ${VERSION}, ${today}</p></div>`, 'coverpage') });
+const contents = [];
+chapters.forEach((c, n) => {
+  const href = `c${String(n).padStart(2, '0')}.xhtml`;
+  let body = c.html.replace(/@@FIG(\d+)@@/g, (_, i) => `<div class="figure"><img src="img/fig-${i}.png" alt="${xesc(capOf(+i).replace(/<[^>]+>/g, ''))}"/>${capOf(+i) ? `<p class="caption">${capOf(+i)}</p>` : ''}</div>`);
+  body = c.isPart
+    ? `<div class="part"><p class="kicker">${esc(c.title.split(':')[0])}</p><h1>${esc(c.title.replace(/^Part [A-Za-z]+:\s*/, ''))}</h1>${body}</div>`
+    : `<p class="kicker">${esc(c.part ?? 'Uplink')}</p><h1>${esc(c.title)}</h1>${body}`;
+  docs.push({ id: `c${n}`, href, title: c.title, html: xhtml(c.title, toX(body)), chapter: c });
+  contents.push(c.isPart ? `<p class="toc-part"><a href="${href}">${esc(c.title)}</a></p>` : `<p class="toc-ch"><a href="${href}">${esc(c.title)}</a></p>`);
+});
+docs.splice(1, 0, { id: 'toc', href: 'toc.xhtml', title: 'Contents', html: xhtml('Contents', `<h1>Contents</h1>${contents.join('')}`) });
+
+let navOl = ''; let open = false;
+for (const d of docs.slice(2)) {
+  const c = d.chapter;
+  if (c.isPart) { if (open) navOl += '</ol></li>'; navOl += `<li><a href="${d.href}">${esc(c.title)}</a><ol>`; open = true; continue; }
+  const subs = c.heads.filter((h) => h.n === 2).map((h) => `<li><a href="${d.href}#${h.id}">${inline(h.text)}</a></li>`).join('');
+  navOl += `<li><a href="${d.href}">${esc(c.title)}</a>${subs ? `<ol>${subs}</ol>` : ''}</li>`;
+}
+if (open) navOl += '</ol></li>';
+const nav = xhtml('Contents', toX(`<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>${navOl}</ol></nav><nav epub:type="landmarks" hidden="hidden"><ol><li><a epub:type="toc" href="toc.xhtml">Contents</a></li><li><a epub:type="bodymatter" href="${docs[2].href}">Start</a></li></ol></nav>`));
+const bookId = 'urn:uuid:6b1f6b8e-5d0b-4c55-9a43-1e2f0c0d1343';
+const ncx = `<?xml version="1.0" encoding="utf-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${bookId}"/></head><docTitle><text>${xesc(TITLE)}</text></docTitle><navMap>${docs.slice(1).map((d, i) => `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${xesc(d.title)}</text></navLabel><content src="${d.href}"/></navPoint>`).join('')}</navMap></ncx>`;
+const logoPng = execFileSync('sips', ['-s', 'format', 'png', join(ROOT, 'site/art/uplink-logo.webp'), '--out', join(tmp, 'logo.png')]) && readFileSync(join(tmp, 'logo.png'));
+const fontPath = join(ROOT, 'site/fonts/InterVariable-latin.ttf');
+const manifest = [
+  '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
+  '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
+  '<item id="css" href="style.css" media-type="text/css"/>',
+  '<item id="logo" href="img/logo.png" media-type="image/png" properties="cover-image"/>',
+  '<item id="font" href="fonts/Inter.ttf" media-type="font/ttf"/>',
+  ...images.map((_, i) => `<item id="fig${i}" href="img/fig-${i}.png" media-type="image/png"/>`),
+  ...docs.map((d) => `<item id="${d.id}" href="${d.href}" media-type="application/xhtml+xml"/>`),
+].join('');
+const opf = `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="en">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">${bookId}</dc:identifier><dc:title>${xesc(TITLE)}</dc:title><dc:creator>The Uplink team</dc:creator><dc:language>en</dc:language><dc:date>${today}</dc:date><meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</meta><meta name="cover" content="logo"/></metadata>
+<manifest>${manifest}</manifest>
+<spine toc="ncx">${docs.map((d) => `<itemref idref="${d.id}"/>`).join('')}</spine>
+<guide><reference type="cover" title="Cover" href="cover.xhtml"/><reference type="toc" title="Contents" href="toc.xhtml"/><reference type="text" title="Start" href="${docs[2].href}"/></guide>
+</package>`;
+const container = '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>';
+
+// A small zip writer: mimetype first and stored, the rest deflated.
+function crc32(buf) { let c, crc = 0xffffffff; for (let n = 0; n < buf.length; n++) { c = (crc ^ buf[n]) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xffffffff) >>> 0; }
+function zip(entries) {
+  const locals = []; const centrals = []; let offset = 0;
+  for (const [name, data0, store] of entries) {
+    const data = Buffer.isBuffer(data0) ? data0 : Buffer.from(data0, 'utf8');
+    const body = store ? data : deflateRawSync(data, { level: 9 });
+    const nameB = Buffer.from(name); const crc = crc32(data);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0, 6); lh.writeUInt16LE(store ? 0 : 8, 8);
+    lh.writeUInt32LE(0, 10); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nameB.length, 26); lh.writeUInt16LE(0, 28);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0, 8); ch.writeUInt16LE(store ? 0 : 8, 10);
+    ch.writeUInt32LE(0, 12); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(body.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nameB.length, 28); ch.writeUInt32LE(offset, 42);
+    locals.push(lh, nameB, body); centrals.push(ch, nameB); offset += 30 + nameB.length + body.length;
+  }
+  const cd = Buffer.concat(centrals); const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+const entries = [
+  ['mimetype', 'application/epub+zip', true],
+  ['META-INF/container.xml', container],
+  ['OEBPS/content.opf', opf],
+  ['OEBPS/nav.xhtml', nav],
+  ['OEBPS/toc.ncx', ncx],
+  ['OEBPS/style.css', epubCss],
+  ['OEBPS/img/logo.png', logoPng],
+  ['OEBPS/fonts/Inter.ttf', readFileSync(fontPath)],
+  ...images.map((b, i) => [`OEBPS/img/fig-${i}.png`, b, true]),
+  ...docs.map((d) => [`OEBPS/${d.href}`, d.html]),
+];
+const epubPath = join(OUT, EPUB_NAME);
+writeFileSync(epubPath, zip(entries));
+console.log(`${epubPath} (${(readFileSync(epubPath).length / 1e6).toFixed(1)} MB)`);

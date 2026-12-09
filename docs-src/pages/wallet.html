@@ -1,0 +1,58 @@
+<p>The <b>Wallet</b> plugin lets you send coins to a friend from your chat with them, ask them for some, and share your address. It works with two kinds of wallet: the <b>Uplink wallet</b>, made from your account with nothing to install, and a wallet app you already have, connected over WalletConnect. Either way, nothing moves until you approve it.</p>
+
+<note kind="warn" title="Coins sent can't be taken back">
+<p>A transfer is final once it's sent. Uplink can't undo one, and neither can your friend's app. Check who and how much on the approval before you press it.</p>
+</note>
+
+<h2 id="add">Add it</h2>
+<p>The Wallet is off until you add it: <ui>Settings › Plugins</ui>, find <b>Wallet</b> in Discover, and press <b>Add</b>. It is Uplink's own plugin. It reaches two outside services once used: a chain's public servers to read balances and transfers (through your relay, so they see the relay's address and not yours), and WalletConnect when you connect a wallet app.</p>
+
+<h2 id="chat">In a chat with a friend</h2>
+<p>Everything happens in a chat with a friend by username.</p>
+<ul>
+  <li><b>+</b> beside the message box has <b>Send coins</b> and <b>Share my wallet address</b>. Your friend shares their address with you first, or you ask for it: a card asks, and their answer comes back as a card with their address.</li>
+  <li>A wallet button beside Stickers opens the <b>wallet drawer</b>: your balances, grouped by network; what the two of you have sent each other; your friend's unpaid requests with <b>Pay</b>; and <b>Send</b>, <b>Request</b> and <b>My address</b>.</li>
+  <li><b>A payment</b> shows as a card in the chat, marked sent only once the chain shows the transfer: until then it says it's pending, and it says so if a transfer failed or can't be found.</li>
+  <li><b>A request</b> is a card with an amount and the asker's address. Press it to pay with everything filled in; it says <b>Paid</b> once it is.</li>
+</ul>
+
+<h2 id="own">The Uplink wallet</h2>
+<p>From 0.13.43, your account comes with a wallet of its own. It is made from your recovery words, so there's nothing to install and it's the same wallet on every device signed in to your account. It's on Monad, for <b>MON</b>, which pays each transfer's fee, and <b>Stardust</b>.</p>
+<ul>
+  <li><b>Test network for now.</b> It is on Monad's test network: its MON is worth nothing, and you can get some free from Monad's faucet. Stardust tokens are on the test network too.</li>
+  <li><b>Its key.</b> Made from your recovery words on your device and never sent anywhere; never kept in a browser, which has no Uplink wallet. Anyone with your recovery words has this wallet too. In another wallet app, your recovery words open it as their second account.</li>
+  <li><b>Every transfer is approved.</b> A sheet shows who it goes to, how much, and the fee, before anything is sent.</li>
+  <li><b>Its page</b> has your address and its QR code, what it holds, <b>Send MON to your address</b> (from an exchange or another wallet, on Monad, not Ethereum or any other network), and Stardust's withdraw and deposit. Open it from the wallet drawer's settings, or from <ui>Settings › VPN</ui>'s <b>Signed by</b>.</li>
+  <li><b>Another wallet.</b> <b>Connect another wallet</b> on its page uses a wallet app in its place until you choose <b>Use your Uplink wallet instead</b>.</li>
+</ul>
+<p>The Uplink wallet also signs your <a href="/docs/vpn/">VPN</a> connections, by itself, without asking: signing spends nothing.</p>
+
+<h2 id="connect">A wallet app, over WalletConnect</h2>
+<p>Connect MetaMask, Coinbase Wallet, Phantom, Trust Wallet, Binance Wallet, Kraken Wallet, OKX Wallet, Rainbow, Ledger Live or another wallet over WalletConnect: scan the code with it, open it from the button, or copy the link. An account at an exchange can't be connected, but it can send to your wallet. Your wallet app holds your keys and coins; Uplink never has them, and the app shows and asks for each transfer.</p>
+<table>
+  <tr><th>Network</th><th>Coins</th></tr>
+  <tr><td>Ethereum</td><td>ETH, USDC</td></tr>
+  <tr><td>Monad</td><td>MON, USDC</td></tr>
+  <tr><td>Base</td><td>ETH, USDC</td></tr>
+  <tr><td>Solana</td><td>SOL, USDC</td></tr>
+</table>
+<p>USDC is always named with its network. USDC on Ethereum and USDC on Monad are different coins that never cross: The <b>How to receive</b> page has one row per network, so a friend sends on the one you can receive on.</p>
+
+<h2 id="stardust">Moving Stardust to your wallet and back</h2>
+<p>Your <a href="/docs/stardust/">Stardust</a> can leave the app as tokens in your Uplink wallet, and come back. Both are on the Uplink wallet's page. Not on an iPhone, under the App Store's rules on in-app currency.</p>
+<steps>
+<step title="Link your Uplink wallet">Press <b>Link your Uplink wallet</b> once; the wallet signs the relay's own words. Stardust is only ever withdrawn to the wallet linked to your account, starting a week after it was linked. Linking another wallet starts the week again.</step>
+<step title="Withdraw">Choose <b>Withdraw Stardust</b> and how much. The relay takes it from your free Stardust at once and gives the app a signed voucher. The app checks the voucher is from the bridge it knows, for this wallet and amount, and still in time, then you approve the claim, which costs a little MON. It reaches your wallet in a few seconds. Not claimed within 24 hours, it comes back to the app.</step>
+<step title="Deposit">Choose <b>Deposit Stardust</b> and how much. The tokens are burned on Monad, and your Stardust in the app goes up by as many once Monad has made it final, in a minute or so.</step>
+</steps>
+<table>
+  <tr><td><b>What can be withdrawn</b></td><td>Only free Stardust. Gifts, the 1,000 for joining, bounties and invite rewards stay in the app, and what a relay earned waits 30 days. See <a href="/docs/stardust/#kinds">Kept in the app, or yours to withdraw</a>.</td></tr>
+  <tr><td><b>How much</b></td><td>At least 1,000 at a time; at most 10,000 a day and 50,000 in 30 days for each person.</td></tr>
+  <tr><td><b>Who</b></td><td>An account at least 30 days old, with a phone number verified on it at least 30 days ago.</td></tr>
+  <tr><td><b>After starting over</b></td><td>Nothing can be withdrawn for 72 hours after an account <a href="/docs/start-over/">moves to new keys</a>.</td></tr>
+</table>
+<p>If something isn't met, the page says which, and when it will be.</p>
+
+<note kind="alpha" title="Test network only">
+<p>The Stardust token and its bridge are on Monad's test network. They haven't been audited, and there's no Stardust on Monad's main network yet.</p>
+</note>

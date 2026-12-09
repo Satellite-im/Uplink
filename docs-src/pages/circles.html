@@ -30,7 +30,7 @@
 </steps>
 
 <h2 id="invite">Invite people</h2>
-<p>Open the circle, tap its name at the top, then <b>Members</b>, then <b>Add people</b>. (Or <b>Invite people</b> in the same menu.)</p>
+<p>Open the circle and tap its name at the top, then <b>Invite people</b>. <b>Add people</b> at the top of the members list does the same.</p>
 <m-screen title="Invite people" back>
   <m-section title="Friends"><m-row-raw><span class="m-avatar" data-hue="rose">MC</span><span class="m-txt"><b>Maya Chen</b><small>@maya</small></span><span class="m-switch on"></span></m-row-raw></m-section>
   <m-section>
@@ -45,6 +45,7 @@
   <li><b>Text an invite</b> texts a link to anyone in your contacts. If they don't have the app, the link takes them to a page to get it, and the app opens the circle once it's installed.</li>
   <li><b>Copy invite link</b> and <b>Share link…</b>: anyone with the link can join, so share it with people you know.</li>
 </ul>
+<p><b>An invite word.</b> Whoever may change the circle can give it a short link of its own, such as <b>satellite.im/c/bookclub</b>, in <ui>Circle settings › Invites › Invite word</ui>: 3 to 32 letters, numbers or hyphens. It works anywhere the long link does, and pasting just the word into <ui>New › Join a circle by link</ui> works too. <b>Remove the word</b> frees it; the long link goes on working.</p>
 <note kind="tip" title="Who can invite"><p>Whoever has the <b>Invite people</b> permission. Out of the box that's everyone; change it in <a href="/docs/roles/">Roles and permissions</a>.</p></note>
 
 <h2 id="join">Join a circle</h2>
@@ -59,17 +60,68 @@
 </m-screen>
 
 <h2 id="inside">Inside a circle</h2>
-<p>A circle opens in the list's place: its banner and name at the top and its spaces under their headings. The rail stays where it is, with a bar beside the circle that's open.</p>
+<p>A circle opens in the list's place: its banner and name at the top and its spaces under their groupings. The rail stays where it is, with a bar beside the circle that's open.</p>
 <m-screen title="Book Club" back actions="chevron-down" rail="circle" circles="Book Club:rose|Night Owls:indigo" open="Book Club">
   <m-space kind="text" name="General" line="Sam: Chapter 9 tonight?" unread="3"/>
   <m-space kind="voice" name="Lounge" line="Maya and Jo talking"/>
   <m-space kind="files" name="Shared" line="12 files"/>
 </m-screen>
 <ul>
-  <li>Tap the circle's name for its menu: <b>Members</b>, <b>Invite people</b>, <b>New space</b> and <b>Arrange spaces</b> (if your role may), <b>Circle settings</b> and <b>Leave circle</b>. Right-clicking its picture in the rail, or pressing and holding it, opens the same menu.</li>
-  <li>A space with people in its call lists them under it, each with their picture and name. While you're in that call too, whoever is talking has a green ring.</li>
-  <li><b>Messages</b> at the top of the rail takes you back to your conversations; another circle's picture opens that circle.</li>
+  <li>Tap the circle's name for its menu: <b>Members</b>, <b>Invite people</b>, <b>New space</b> and <b>Arrange spaces</b> (if your role may), <b>Mark as read</b>, <b>Circle settings</b> and <b>Leave circle</b>. Right-clicking its picture in the rail, or pressing and holding it, opens the same menu.</li>
+  <li>Spaces, people and the list itself have menus of their own too: press and hold, or right-click on a computer. A space's menu has <b>Mark as read</b> for that space alone, and its settings. See <a href="/docs/spaces/">Spaces</a>.</li>
+  <li>A space with people in its call lists them under it, each with their picture and name, and a mark for a camera or a shared screen. While you're in that call too, whoever is talking has a green ring.</li>
+  <li><b>Home</b>, the Uplink logo at the top of the rail, takes you back to your conversations from anywhere; another circle's picture opens that circle.</li>
   <li>Scroll the spaces up and the banner shrinks to just the name, then grows back at the top.</li>
+</ul>
+
+<h2 id="members">Members</h2>
+<p>The <b>Members</b> button in a circle's header opens its members beside the chat, and pressing it again puts them away. They stay open while you use the circle.</p>
+<ul>
+  <li><b>Grouped by role</b>, as on Discord: the owner, the admins, each of the circle's roles in order, then <b>Online</b>, each with how many are in it. People who aren't on are dimmed under <b>Offline</b>.</li>
+  <li>Each row has the person's picture with a dot for how they show (online, away, busy), their name in their role's colour, their status, and their nameplate where they wear one (<a href="/docs/shop/">The shop and your look</a>).</li>
+  <li>Tap someone for their card: their roles in their colours, their badges, and for whoever may, their roles to change and <b>Kick</b> or <b>Ban</b> (<a href="/docs/roles/#remove">Removing someone</a>).</li>
+  <li><b>Where they open.</b> On a computer, beside the chat, where the window has room (1,000 points or more beside the rail). Drag the line between the chat and the members to make them wider or narrower; double-click it to put it back. A narrower window, an unfolded Galaxy Z Fold, and a phone open them over the page instead, from its far side.</li>
+  <li>Under the members, <b>Circle relays</b> lists the relays members have given the circle, by who hosts them: <a href="/docs/host-relay/">Host a relay for your circles</a>.</li>
+</ul>
+
+<h2 id="welcome">Welcoming people</h2>
+<p><ui>Circle settings › Welcome</ui> says what someone new sees, for whoever may change the circle.</p>
+<m-screen title="Welcome" back>
+  <m-section title="Welcome message" foot="Shown to each new member at the top of the welcome space, which the circle opens on for them. Write {name} where their name goes.">
+    <m-row icon="message-square" hue="green" label="Welcome message" hint="Welcome, {name}! 👋" chev/>
+    <m-row icon="door-open" hue="blue" label="Welcome space" hint="Where new members land, and where the welcome is shown" value="# welcome" chev/>
+    <m-row icon="hand" hue="amber" label="Greet new members" hint="When someone joins, a line in this space asks everyone to say hello" value="# general" chev tap/>
+  </m-section>
+  <m-section title="System messages">
+    <m-row icon="scroll-text" hue="slate" label="System space" value="# log" chev/>
+  </m-section>
+</m-screen>
+<ul>
+  <li><b>Welcome message</b>: shown to each newcomer at the top of the welcome space. <b>{name}</b> becomes their name. Leave it empty for none.</li>
+  <li><b>Welcome space</b>: where the circle opens for someone the first time.</li>
+  <li><b>Greet new members</b>: in the space you pick (General, if you pick none), everyone's app shows "Maya just joined. Say hello!" with a <b>Wave</b> button, which sends a welcome in your name. Wave is offered for three days. <b>None</b> turns it off.</li>
+  <li><b>System space</b>: a read-only space where each member's app writes who joined, who was kicked or banned, who became or stopped being an admin, and when someone offers the circle a relay. Only the owner and admins post there, so it suits announcements too.</li>
+  <li><b>Read-only spaces</b> are listed under it: spaces only the owner and admins write in. Make one in the space's settings (<a href="/docs/spaces/#settings">Spaces</a>).</li>
+</ul>
+
+<h2 id="settings">Circle settings</h2>
+<p><ui>Circle settings</ui> shows only what your roles let you change. The owner sees everything; everyone else sees the parts they may change:</p>
+<table>
+  <tr><th>Part</th><th>Who sees it</th></tr>
+  <tr><td>Overview, Plugins, Welcome</td><td>Change the circle. Admins always see Overview, for <b>Renew this circle's key</b>.</td></tr>
+  <tr><td>Roles, Members</td><td>Manage roles</td></tr>
+  <tr><td>Spaces</td><td>Manage spaces</td></tr>
+  <tr><td>Invites</td><td>Invite people</td></tr>
+</table>
+<p>Someone who may change nothing is told so. <b>Leave circle</b> is always there.</p>
+
+<h2 id="keys">The circle's keys</h2>
+<p>Everything in a circle is sealed with a key its members' apps share. Uplink changes that key over time, so a device copied today can't read what the circle says for long afterwards:</p>
+<ul>
+  <li><b>Each week</b>, the app of the owner or an admin makes a new key once the newest is seven days old and something was said under it, and hands it to every member's devices. Very large circles change it less often: every two weeks above 1,000 member devices, and every 30 days above 10,000.</li>
+  <li><b>When someone is removed or banned</b>, a new key is made at once and given only to those still in (<a href="/docs/roles/#remove">Removing someone</a>).</li>
+  <li><b>Renew this circle's key</b>, in <ui>Circle settings › Overview › Encryption</ui>, makes a new one now, for the owner and admins. Messages from before stay readable.</li>
+  <li>New keys are handed over with <a href="/docs/post-quantum/">post-quantum</a> encryption, where the members' devices have it.</li>
 </ul>
 
 <h2 id="picture">Its picture and banner</h2>
@@ -83,7 +135,10 @@
 <p><b>Use the icon instead</b> and <b>Remove the banner</b> take them away again.</p>
 
 <h2 id="plugins">Plugins for the whole circle</h2>
-<p>In <ui>Circle settings › Plugins</ui>, whoever may change the circle can turn on plugins for everyone in it: <a href="/docs/record-call/">Record call</a>, <a href="/docs/live-captions/">Live captions</a>, <a href="/docs/watch-together/">Watch together</a>, <a href="/docs/soundboard/">Soundboard</a>, <a href="/docs/spotify/">Spotify</a>, <a href="/docs/notion/">Notion</a> and others. <a href="/docs/plugins/#circle">For a whole circle</a> has the list.</p>
+<p>In <ui>Circle settings › Plugins</ui>, whoever may change the circle can turn on plugins for everyone in it: <a href="/docs/record-call/">Record call</a>, <a href="/docs/live-captions/">Live captions</a>, <a href="/docs/watch-together/">Watch together</a>, <a href="/docs/soundboard/">Soundboard</a>, <a href="/docs/spotify/">Spotify</a>, <a href="/docs/notion/">Notion</a>, <a href="/docs/claude/">Claude</a> and others. <a href="/docs/plugins/#circle">For a whole circle</a> has the list.</p>
+
+<h2 id="blends">Sharing a space with other circles</h2>
+<p>A space can be shared with up to seven other circles, as one chat and one call for all of them: <a href="/docs/blends/">Blends</a>.</p>
 
 <h2 id="leave">Leave or delete a circle</h2>
 <p>In <ui>Circle settings</ui>, <b>Leave circle</b> takes you out; you can come back with an invite. The owner can <b>Delete circle</b>, which takes it away for everyone.</p>

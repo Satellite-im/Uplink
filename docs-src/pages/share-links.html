@@ -1,0 +1,47 @@
+<p>Share files from a Files space with someone who isn't in it, or doesn't have Uplink: <b>Share as a link</b> makes a link that opens the files in any browser, with nothing to install. You choose how long it stays open, whether viewers say who they are, and whether they can download. You see who opened what, and can turn it off.</p>
+
+<h2 id="make">Make a link</h2>
+<steps>
+<step title="Share as a link">
+<p>In a Files space, press and hold a file or a folder (right-click on a computer) and choose <b>Share as a link</b>. A folder shares everything in it.</p>
+<m-screen>
+  <m-menu title="Contract.pdf"><m-item icon="folder-input">Move to folder</m-item><m-item icon="link" tap>Share as a link</m-item><m-item icon="trash-2" danger>Delete</m-item></m-menu>
+</m-screen>
+</step>
+<step title="Choose how it works">
+<m-screen title="Share as a link" back>
+  <m-section title="Open for">
+    <m-row label="A day"/>
+    <m-row label="A week" value="✓"/>
+    <m-row label="A month"/>
+    <m-row label="Until I turn it off"/>
+  </m-section>
+  <m-section title="Viewers">
+    <m-row icon="shield-check" hue="green" label="Ask who's viewing" hint="Viewers give their name and email first. You see who opened what, and their name is drawn across every file." switch="on"/>
+    <m-row icon="download" hue="blue" label="Allow downloads" hint="Off, the files can be read in the browser but aren't offered to save." switch="off"/>
+  </m-section>
+  <m-btn kind="primary" icon="link" tap>Make the link</m-btn>
+</m-screen>
+<ul>
+  <li><b>Title</b>: what the page is called for whoever opens it.</li>
+  <li><b>Open for</b>: a day, a week (the default), a month, or until you turn it off.</li>
+  <li><b>Ask who's viewing</b> (on to start with): viewers give their name and email first, and their name is drawn across every file they look at, as a watermark.</li>
+  <li><b>Allow downloads</b> (off to start with): off, the files can be read in the browser but aren't offered to save. Someone set on keeping a copy can still take a screenshot.</li>
+</ul>
+</step>
+<step title="Copy it and send it">
+<p><b>Copy the link</b> and send it however you like. It looks like <b>satellite.im/d/#…</b>.</p>
+</step>
+</steps>
+
+<h2 id="manage">Shared links</h2>
+<p><b>Shared links</b>, in the space's files, lists the links made on this device, each with how long it stays open. Press one for:</p>
+<ul>
+  <li><b>Who opened it</b>: each view, with the file, the time, and the viewer's name and email where they were asked.</li>
+  <li><b>Turn the link off</b>, and <b>Turn the link on</b> again.</li>
+  <li><b>Open it for another week</b>.</li>
+  <li><b>Remove the link</b>: it stops opening, and who opened it is forgotten. The files stay in the space.</li>
+</ul>
+
+<h2 id="private">How private it is</h2>
+<p>The files stay sealed end to end. The key that opens them is in the link itself, after the <b>#</b>, which a browser never sends anywhere: the relay holding the files can't read them, nor the list of who opened them, which each viewer's browser seals with the same key. So anyone with the link can open it: send it only to the people it's for, and turn it off when they're done.</p>

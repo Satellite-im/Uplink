@@ -1,51 +1,47 @@
-<p>Everything in Settings, group by group. Search at the top of Settings finds any choice by its name. Sections marked <b>phone</b> are on the Android phone only; a computer has <b>This Mac</b> or <b>This PC</b> in their place.</p>
+<p>Everything in Settings, page by page. Search at the top of Settings finds any choice by its name, including those inside a page's own pages (Tor, the PIN, a route). Rows marked <b>phone</b> are on the Android phone only. A computer adds its own rows, <b>Your phone</b>, <b>Kept on this Mac</b> (or PC), <b>Updates</b> and <b>About</b>, in their place.</p>
 
-<m-screen title="Settings" caption="Settings, with Plugins at its head, then its groups. On a wide screen, the chosen section opens beside the list.">
+<m-screen title="Settings" caption="Settings, with Plugins at its head, then its groups. On a wide screen, the chosen page opens beside the list.">
   <m-field placeholder="Search settings"/>
-  <m-section><m-row icon="puzzle" hue="rose" label="Plugins" hint="Codes · Kinds of text · Spam filter" chev/></m-section>
-  <m-section title="You"><m-row icon="user-round" hue="blue" label="Me" chev/><m-row icon="link" hue="purple" label="Connections" hint="Telegram, Signal, WhatsApp, Matrix" chev/></m-section>
-  <m-section title="Look"><m-row icon="palette" hue="amber" label="Appearance" chev/></m-section>
+  <m-section><m-row icon="puzzle" hue="rose" label="Plugins" hint="Discover · Added · Updates" chev/></m-section>
+  <m-section><m-row icon="user-round" hue="blue" label="Me" chev/><m-row icon="sun-moon" hue="indigo" label="Appearance" chev/><m-row icon="keyboard" hue="slate" label="Keyboard shortcuts" chev/></m-section>
+  <m-section><m-row icon="message-square" hue="blue" label="Messages" chev/><m-row icon="headphones" hue="mint" label="Voice and video" chev/><m-row icon="shield-check" hue="purple" label="Security" hint="3 of 4 protections on" chev/><m-row icon="globe" hue="cyan" label="VPN" hint="Off" chev/><m-row icon="lock" hue="green" label="Privacy" chev/></m-section>
+  <m-section><m-row icon="smartphone" hue="lime" label="This phone" chev/><m-row icon="network" hue="blue" label="Routes" chev/><m-row icon="hard-drive" hue="blue" label="Host Relay" chev/><m-row icon="info" hue="slate" label="About" chev/></m-section>
 </m-screen>
 
 <h2 id="top">Plugins</h2>
-<p>Plugins is the first row of Settings: Discover, the plugins you've added, their updates, and making your own. Each plugin's choices are on its page there, and searching Settings for a plugin, or for one of its choices, opens it. <a href="/docs/plugins/">Plugins</a>.</p>
+<p>Plugins is the first row of Settings: Discover, the plugins you've added, their updates, and making your own. Each plugin's choices are on its page there, the <a href="/docs/wallet/">Wallet</a>'s included, and searching Settings for a plugin, or for one of its choices, opens it. Not in a browser. <a href="/docs/plugins/">Plugins</a>.</p>
 
-<h2 id="you">You</h2>
+<h2 id="you">Me, Appearance and shortcuts</h2>
 <table>
-  <tr><td><b>Me</b></td><td>Profile, number, account, linked accounts, encryption key, being found. <a href="/docs/profile/">Your profile</a>, <a href="/docs/account/">Your account</a>.</td></tr>
-  <tr><td><b>Friends joining</b></td><td>Handles you watch for, and who has joined.</td></tr>
-  <tr><td><b>Connections</b></td><td>Your other chat accounts. <a href="/docs/networks/">Telegram, Signal and more</a>.</td></tr>
-</table>
-
-<h2 id="look">Look</h2>
-<table>
-  <tr><td><b>Appearance</b></td><td>The look (Uplink, Sharp, Dial-Up, Runestone, or <a href="/docs/appearance/#own">one you make</a> and share as a code) and <a href="/docs/appearance/#textures">its textures</a>, light or dark, your bubble colour, text size, and the <a href="/docs/appearance/#font">Readable font</a>.</td></tr>
-  <tr><td><b>Chat background</b></td><td>A background for every conversation.</td></tr>
-  <tr><td><b>Emoji</b>, <b>Effects</b>, <b>Sounds</b></td><td>Emoji style, screen effects, and the app's sounds.</td></tr>
+  <tr><td><b>Me</b></td><td>Profile, number, account and its devices, linked accounts, your account key, being found, and under it <b>Friends joining</b>: handles you watch for, and who has joined. <a href="/docs/profile/">Your profile</a>, <a href="/docs/account/">Your account</a>.</td></tr>
+  <tr><td><b>Appearance</b></td><td>The look (Uplink, Mist, Lamplight, Sharp, or <a href="/docs/appearance/#own">one you make</a>), light or dark, your bubble colour, text size, the <a href="/docs/appearance/#font">Readable font</a> and custom CSS. Its parts: <b>Language</b>, <b>Chat background</b>, <b>Emoji</b> (the emoji set), <b>Effects</b> and <b>Sounds</b>. <a href="/docs/appearance/">Looks, colours and fonts</a>.</td></tr>
   <tr><td><b>Keyboard shortcuts</b></td><td>Every shortcut, push to talk, and putting each on other keys. <a href="/docs/keyboard-shortcuts/">Keyboard shortcuts</a>.</td></tr>
 </table>
 
-<h2 id="conversations">Conversations</h2>
+<h2 id="conversations">Messages and calls</h2>
 <table>
-  <tr><td><b>Messages</b></td><td>Your texting app, beside Google Messages, RCS setup, Enter to send.</td></tr>
-  <tr><td><b>Receipts</b> (phone)</td><td>Delivery reports and read receipts.</td></tr>
-  <tr><td><b>Notifications</b> (phone)</td><td>Previews, the Copy code button, mentions, joins in circles.</td></tr>
-  <tr><td><b>Voice and video</b></td><td>Devices, sound quality, noise removal. <a href="/docs/calls/">Calls</a>.</td></tr>
+  <tr><td><b>Messages</b></td><td>Your texting app beside Google Messages, RCS setup, Enter to send, <b>Faces to emoji</b>, summaries, reactions, and its parts <b>Receipts</b> (phone: delivery reports and read receipts) and <b>Notifications</b> (phone: what a notification shows, the Copy code button, mentions, joins in circles, bubbles).</td></tr>
+  <tr><td><b>Voice and video</b></td><td>Microphone, speaker and camera, sound quality, noise removal, <b>Lower other sounds in calls</b>, and on an iPhone or in a browser, <b>Calls with friends</b>. <a href="/docs/calls/">Calls</a>.</td></tr>
 </table>
 
 <h2 id="security">Security</h2>
 <p>One short page: a shield that counts how many protections are on, then a switch for each. Pressing a row, not its switch, opens its own page, with what it does and costs and its finer choices.</p>
 <m-screen title="Security" back>
   <m-section><m-row icon="atom" hue="purple" label="Post-quantum encryption" hint="ML-KEM-768 beside P-256 for every message" switch="on" chev/><m-row icon="eye-off" hue="purple" label="Mask my IP address" hint="Calls and links with friends can show your address" switch="off" chev/><m-row icon="hat-glasses" hue="purple" label="Route through Tor" hint="Hides your address from the relay too. Slower." switch="off" chev/><m-row icon="route" hue="purple" label="Route through another relay" switch="off" chev/><m-row icon="lock-keyhole" hue="purple" label="Lock the app" hint="A PIN when you open Uplink" switch="off" chev/></m-section>
+  <m-section><m-row icon="key-round" hue="purple" label="I think a device of mine was copied" hint="Start over with new keys" chev/></m-section>
 </m-screen>
 <table>
   <tr><td><b>Post-quantum encryption</b></td><td>ML-KEM-768 beside P-256, on by default from 0.13.18; off is Standard. Its page is <b>Encryption method</b>, with what each costs. <a href="/docs/post-quantum/">Post-quantum encryption</a>.</td></tr>
-  <tr><td><b>Mask my IP address</b></td><td>Calls and links with friends through the relay, so they never learn your address. <a href="/docs/privacy/#hide">Hiding your address</a>.</td></tr>
-  <tr><td><b>Route through Tor</b></td><td>Everything Uplink connects to goes through Tor, so your relay doesn't learn your address either. On a Mac, the onion in the title bar shows it and turns it on.</td></tr>
-  <tr><td><b>Route through another relay</b></td><td>A second relay carries your connection to yours. Its address is typed on the <b>Mask my IP address</b> page the first time.</td></tr>
-  <tr><td><b>Lock the app</b></td><td>A PIN, and your fingerprint or face where the device has one. Its page changes the PIN and how soon it locks.</td></tr>
+  <tr><td><b>Mask my IP address</b></td><td>Calls and links with friends through the relay, so they never learn your address. Its page has <b>Hide it from your relay too</b>. <a href="/docs/privacy/#hide">Hiding your address</a>.</td></tr>
+  <tr><td><b>Route through Tor</b></td><td>Everything Uplink connects to goes through Tor, so your relay doesn't learn your address either. Not in a browser or on an iPhone. On a Mac or PC, the shield in the title bar shows it and turns it on.</td></tr>
+  <tr><td><b>Route through another relay</b></td><td>A second relay carries your connection to yours, or with <b>Two hops</b> two of them. Its address is typed on the <b>Mask my IP address</b> page the first time.</td></tr>
+  <tr><td><b>Lock the app</b></td><td>A PIN, and your fingerprint or face where the device has one. Its page changes the PIN and how soon it locks. Not in a browser. <a href="/docs/app-lock/">Lock the app</a>.</td></tr>
+  <tr><td><b>I think a device of mine was copied</b></td><td>New recovery words and keys, with your friends, circles and files brought along. While it runs, the row shows how far it has got. <a href="/docs/start-over/">Start over with new keys</a>.</td></tr>
   <tr><td><b>Encrypted texts</b></td><td>Your key for texts, and finding who has Uplink. <a href="/docs/encryption/">Encrypted texts</a>.</td></tr>
 </table>
+
+<h2 id="vpn">VPN</h2>
+<p>Beside Security: the VPN's switch, the cities to leave through, this month's data, buying more, and the wallet that signs. <a href="/docs/vpn/">VPN</a>.</p>
 
 <h2 id="privacy">Privacy</h2>
 <table>
@@ -55,16 +51,21 @@
 
 <h2 id="phone">This phone</h2>
 <table>
-  <tr><td><b>Android</b></td><td>Default apps, permissions, restricted settings, picture message help.</td></tr>
-  <tr><td><b>Ghost Keyboard</b></td><td>Offer sign-in codes to Ghost Keyboard.</td></tr>
-  <tr><td><b>Computers</b></td><td>Pair and unpair computers. <a href="/docs/pairing/">Pairing</a>.</td></tr>
-  <tr><td><b>Routes</b></td><td>How messages travel between Uplink apps. <a href="/docs/routes/">Routes</a>.</td></tr>
+  <tr><td><b>Texts</b> (phone)</td><td>While texts are off: turning them on.</td></tr>
+  <tr><td><b>Android</b> (phone)</td><td>Default apps, permissions, restricted settings, picture message help.</td></tr>
+  <tr><td><b>Ghost Keyboard</b> (phone)</td><td>Offer sign-in codes to Ghost Keyboard.</td></tr>
+  <tr><td><b>Computers</b> (phone)</td><td>Pair and unpair computers. <a href="/docs/pairing/">Pairing</a>.</td></tr>
 </table>
 
-<h2 id="app">App</h2>
+<h2 id="routes">Routes and Host Relay</h2>
 <table>
-  <tr><td><b>Updates</b></td><td>Automatic updates, and checking now.</td></tr>
-  <tr><td><b>Developer</b></td><td>Hidden until twelve taps on <ui>Settings › About › Version</ui>. Holds the <b>Developer mode</b> switch, <a href="/docs/plugin-testing/">Plugins in development</a>, how you move around the app (<b>Navigation</b>: the rail, or a dock), how a space's call looks, and the app's log with a report to copy when something goes wrong.</td></tr>
+  <tr><td><b>Routes</b></td><td>How messages travel between Uplink apps: a card with how many routes are ready, a switch for each, and pages for the relay server (the <a href="/docs/relays/">relay map</a>, the fastest relay, your own relays), Direct, the local network, SMS, LoRa, checking the relay, the people you can reach and what happened lately. On a phone, and on a computer or iPhone that runs its own network; not in a browser. <a href="/docs/routes/">Routes</a>.</td></tr>
+  <tr><td><b>Host Relay</b></td><td>Give your circles drive space and traffic from this device, or manage a relay running elsewhere. On a Mac, PC, Linux computer or Android phone. <a href="/docs/host-relay/">Host a relay for your circles</a>.</td></tr>
+</table>
+
+<h2 id="app">About, and the developer's pages</h2>
+<table>
+  <tr><td><b>About</b></td><td>The version, What's new, the welcome again, these docs, and its part <b>Updates</b>: automatic updates, and checking now.</td></tr>
+  <tr><td><b>Developer</b></td><td>Hidden until twelve taps on <ui>Settings › About › Version</ui>. Holds the <b>Developer mode</b> switch, <a href="/docs/plugin-testing/">Plugins in development</a>, how you move around the app (<b>Navigation</b>: the rail with your circles, which is the default, one dock, or the earlier changing dock), and the app's log with a report to copy when something goes wrong.</td></tr>
   <tr><td><b>API</b></td><td>In developer mode. <a href="/docs/developer/app-api/">Developer API</a>.</td></tr>
-  <tr><td><b>About</b></td><td>The version, What's new, the welcome again, and these docs.</td></tr>
 </table>

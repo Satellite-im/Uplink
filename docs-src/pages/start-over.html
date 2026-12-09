@@ -1,0 +1,71 @@
+<p>Your 12 recovery words <i>are</i> your account's key, and they can't be changed. So if someone may have copied a device of yours, or seen your words, the way out is to <b>start over with new keys</b>: a new key and new words for the same account, with your friends, circles and files brought along. Whoever copied the old ones is shut out from then on.</p>
+
+<note kind="warn" title="What it can't undo"><p>New keys stop someone using your account from now on. They can still read what they already copied before you started over.</p></note>
+
+<h2 id="when">When to do it</h2>
+<ul>
+  <li>A phone or computer of yours was lost, stolen, or out of your hands long enough to be copied.</li>
+  <li>Someone may have seen or photographed your recovery words.</li>
+  <li>Uplink warned you about a device <b>Not on your list</b> that you don't recognise (see <a href="/docs/account/#manage">Devices, password and signing out</a>).</li>
+</ul>
+<p>Only lost a device you trust wasn't copied? Removing it from <ui>Settings › Me › Account › Signed in on these devices</ui> is enough.</p>
+
+<h2 id="steps">Starting over</h2>
+<p>Do this on a device you trust. If this device may be the one that was copied, reset it first.</p>
+<steps>
+<step title="Open Settings › Security">
+<p>At the foot of Security, tap <b>I think a device of mine was copied</b>. A page says what will happen.</p>
+<m-screen title="Security" back>
+  <m-section><m-row icon="rotate-ccw-clock" hue="rose" label="I think a device of mine was copied" hint="Start over with new keys" chev tap/></m-section>
+</m-screen>
+</step>
+<step title="Prove it's you">
+<p>Your device's lock first: your fingerprint or face, or the app's PIN if you <a href="/docs/app-lock/">lock the app</a>. Then your password now, so nobody holding your device unlocked for a moment can start over for you.</p>
+</step>
+<step title="Write down your new words">
+<p>Twelve new recovery words. Your old words stop working once you've started over; these are your account from now on. Then type three of them back to check.</p>
+<m-screen title="Your new recovery words" back caption="Your words will be different.">
+  <m-words/>
+  <m-btn kind="primary" tap>I've written them down</m-btn>
+</m-screen>
+</step>
+<step title="Choose a new password">
+<p>Your old password may have been read on the copied device, so a new one is needed. It seals your new backup. Then tap <b>Make my new keys</b>.</p>
+</step>
+<step title="Watch it finish">
+<p>Uplink starts again as your new keys, then works through a list, ticking each off: new keys made, your relay told, friends told, circles told, paired computers forgotten, and your files copied. You can leave the page: it carries on, and tries again every two minutes until it's done.</p>
+<m-screen title="Start over with new keys" back>
+  <m-section>
+    <m-row icon="check" hue="green" label="New keys made"/>
+    <m-row icon="check" hue="green" label="Your relay knows"/>
+    <m-row icon="loader-circle" hue="blue" label="Friends told: 18 of 24"/>
+    <m-row icon="loader-circle" hue="blue" label="Circles: 2 of 3"/>
+    <m-row icon="check" hue="green" label="Paired computers forgotten"/>
+    <m-row icon="loader-circle" hue="blue" label="Files copied: 40 of 112"/>
+  </m-section>
+</m-screen>
+</step>
+</steps>
+
+<h2 id="what-happens">What happens to everything</h2>
+<table>
+  <tr><th>What</th><th>What happens</th></tr>
+  <tr><td>Your friends</td><td>They move to your new keys by themselves, and are told you started over. They should compare a <a href="/docs/friends/">safety number</a> with you, in person or on a call.</td></tr>
+  <tr><td>Your circles</td><td>You stay a member. Circles you own are handed to your new keys.</td></tr>
+  <tr><td>Your other devices</td><td>Signed out. Sign in on them again with your new words.</td></tr>
+  <tr><td>A paired computer</td><td>Forgotten. Pair it again.</td></tr>
+  <tr><td>My files</td><td>Copied to your new keys.</td></tr>
+  <tr><td>Your username</td><td>Stays yours, pointing at the new key.</td></tr>
+  <tr><td>Your old keys</td><td>Deleted from this device last, once everything else is done.</td></tr>
+  <tr><td>Stardust</td><td>Stays yours. Withdrawing it to a wallet waits three days after.</td></tr>
+</table>
+
+<h2 id="not-me">If you didn't do it</h2>
+<p>For a day after an account moves to new keys, your other devices still holding the old words show <b>Your account moved to new keys</b> in <ui>Settings › Me</ui>, with <b>This wasn't me</b>. If someone else started over with your words, that tells the relay and your friends it was contested, and asks your friends to check in person which keys are really yours.</p>
+
+<h2 id="limits">Not yet</h2>
+<ul>
+  <li>Friends on very old versions of Uplink don't get the move; they need to add you again.</li>
+  <li>Files spaces outside a circle aren't moved.</li>
+</ul>
+<p>The full design is <a href="https://github.com/Satellite-im/Uplink/blob/main/docs/COMPROMISE_RECOVERY.md">docs/COMPROMISE_RECOVERY.md</a> in the source.</p>

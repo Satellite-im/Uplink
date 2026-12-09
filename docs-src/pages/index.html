@@ -17,15 +17,16 @@
 </div>
 
 <h2 id="tour">Finding your way around</h2>
-<p>Everything starts from the <b>rail</b> down the left of the screen, the same on every page, as Discord and Slack have. At its head is <b>Messages</b>, your conversations. Under it are your <b>circles</b>, each as its picture: tap one to open it, and a halo in its colour marks the one that's open. A dot beside a circle means something's unread; a red number means someone mentioned you. The circled plus under them starts a new circle or joins one by its link. At the foot: <b>New</b> (start a conversation, a group, a space or a circle), <b>Contacts</b> and <b>Settings</b>, where your plugins are too. Archived conversations are a row at the end of Messages, <b>Archived</b> and how many, with a red number while any of them are unread.</p>
+<p>Everything starts from the <b>rail</b> down the left of the screen, the same on every page, as Discord and Slack have. At its head is <b>Home</b>, the Uplink logo: it takes you back to your conversations from anywhere, closing Settings, a circle or an open chat. Under it are your <b>circles</b>, each as its picture: tap one to open it, and a halo in its colour marks the one that's open. A dot beside a circle means something's unread; a red number means someone mentioned you. The circled plus under them starts a new circle or joins one by its link. At the foot: <b>New</b> (start a conversation, a group, a space or a circle), <b>Contacts</b>, <b>Share feedback</b>, your own picture and <b>Settings</b>, where your plugins are too. Archived conversations are a row at the end of Messages, <b>Archived</b> and how many, with a red number while any of them are unread.</p>
 <p>Hold a pointer over any of them for its name. Right-click one, or press and hold it on a phone, for its menu: a circle's has its settings and members, and Settings' jumps to a section. The Archived row has one too: mark everything in it read, or open it with everything chosen.</p>
-<m-screen rail="messages" circles="Book Club:rose|Night Owls:indigo" caption="The conversations list, with the rail down its left: Messages, your circles, then New, Contacts and Settings.">
+<m-screen rail="messages" circles="Book Club:rose|Night Owls:indigo" caption="The conversations list, with the rail down its left: Home, your circles, then New, Contacts and Settings.">
   <m-tabs items="Messages|Codes|Circles" active="Messages"/>
   <m-convo name="Maya Chen" preview="See you at 7!" time="4:12" unread="2"/>
   <m-convo name="Dad" preview="📷 Picture" time="Yesterday"/>
   <m-convo name="Book Club" preview="Sam: Chapter 9 tonight?" time="Mon"/>
 </m-screen>
 <note kind="tip" title="Prefer a dock?">The rail is how you move around the app from 0.9.36. <ui>Settings › Developer › Navigation</ui> can put back a dock along the foot instead: <b>One dock</b> is the same on every page, and <b>Changing dock</b> is the earlier way, where a circle had a dock of its own.</note>
+<p>More on moving around, Back and Forward, the title bar on a computer and swiping on a phone: <a href="/docs/getting-around/">Finding your way around</a>.</p>
 <p>At the top of Messages are three tabs: <b>Messages</b> (texts and chats), <b>Codes</b> (sign-in codes, kept out of the way) and <b>Circles</b>.</p>
 
 <h2 id="words">A few words we use</h2>
@@ -35,7 +36,10 @@
   <tr><td>Space</td><td>A room in a circle (or on its own): chat and voice, text only, files, or an SMS space for people without the app.</td></tr>
   <tr><td>Friend</td><td>Someone you talk to over Uplink rather than by text: added by their username, or by their number once you've sealed your texts together.</td></tr>
   <tr><td>Connections</td><td>Your other chat accounts linked into Uplink: Telegram, Signal, WhatsApp, Matrix.</td></tr>
-  <tr><td>Routes</td><td>How messages travel between Uplink apps: over the relay, or by text.</td></tr>
+  <tr><td>Relay</td><td>One of Uplink's servers round the world that carries sealed messages between apps it can't read. The app picks the fastest. See <a href="/docs/relays/">Uplink's relays</a>.</td></tr>
+  <tr><td>Routes</td><td>How messages travel between Uplink apps: over the relay, straight between devices, on the local network, by text or by LoRa radio.</td></tr>
+  <tr><td>Blend</td><td>One space shared by several circles: one chat and one call. See <a href="/docs/blends/">Blends</a>.</td></tr>
+  <tr><td>Stardust</td><td>Uplink's own points: a welcome gift, sent between friends, and spent in the shop or on VPN data. See <a href="/docs/stardust/">Stardust</a>.</td></tr>
   <tr><td>Plugin</td><td>An extra you add in <ui>Settings › Plugins</ui>: for yourself, or, built in, for everyone in a circle.</td></tr>
 </table>
 
@@ -43,5 +47,6 @@
 <ul>
   <li><b>Android phone</b>: everything, including your texts (SMS and picture messages).</li>
   <li><b>Mac, Windows and Linux</b>: friends, circles, calls, files and your other chats on their own, and your texts when paired with your Android phone.</li>
+  <li><b>A browser</b>: friends, circles, calls and Files spaces at <a href="/docs/install/#web">satellite.im/app</a>, with nothing to install.</li>
   <li><b>iPhone</b> <soon/>: friends, circles and calls. Apple doesn't let apps send or read texts outside the EU, so no texts.</li>
 </ul>

@@ -22,13 +22,39 @@
 </step>
 </steps>
 <p>Friends show in Contacts under <b>On Uplink</b>. Tap one to write to them. To remove a friend, open your chat's settings, or their card.</p>
-<p>Someone who uses another relay server than you can be a friend too: type their username with their relay after it, <code>@maya@relay.example</code>. See <a href="/docs/routes/#across">Friends on another relay</a> for what that reaches.</p>
+<p>Uplink's own relays act as one network, so a friend's username is plain whichever of them each of you is on. Someone on a relay that someone else runs can be a friend too: type their username with their relay after it, <code>@maya@relay.example</code>. See <a href="/docs/routes/#across">Friends on another relay</a> for what that reaches.</p>
+
+<h2 id="chat">Your chat with a friend</h2>
+<p>Everything in <a href="/docs/texts/">Texts and conversations</a> works here, sealed end to end, plus:</p>
+<ul>
+  <li><b>Photos and files</b>: the box's <b>+</b> has <b>Photos</b> and <b>Files</b>, up to five at a time.</li>
+  <li><b>Replies</b> quote the message they answer.</li>
+  <li><b>Stardust and coins</b>: <b>+</b> also has <b>Send stardust</b> (see <a href="/docs/stardust/">Stardust</a>) and, with the Wallet plugin, <b>Send coins</b> and <b>Share my wallet address</b> (see <a href="/docs/wallet/">Wallet</a>).</li>
+  <li><b>Calls</b> from the chat's header: see <a href="/docs/calls/">Calls</a>.</li>
+  <li><b>On every device.</b> What you send and receive is copied to your other devices, even when your phone and computer are on different relays (both need Uplink 0.13.39 or newer).</li>
+</ul>
+
+<h2 id="safety">Check it's really them: the safety number</h2>
+<p>In your chat's settings, <b>Safety number</b> shows 60 digits, in twelve groups of five, and the same digits as a QR code. Your friend sees the same digits in their chat with you. Compare them in person or on a call you trust; on Android you can press <b>Scan their code</b> and point your camera at their screen instead. If they match, press <b>They match: mark as verified</b>. The same digits on both phones mean nobody swapped a key on the way.</p>
+<m-screen title="Safety number with Maya" back>
+  <m-p><code>48213 77102 39914 60028 11573 90246 31877 05519 66240 18832 74091 52263</code></m-p>
+  <m-qr/>
+  <m-btn kind="primary" tap>They match: mark as verified</m-btn>
+</m-screen>
+<p>The verified mark goes if their key changes. A computer showing its phone's friends doesn't have this; use the phone.</p>
+
+<h2 id="new-device">When a friend's account gains a device</h2>
+<p>A line in your chat says <b>Maya's account has a new device</b> (several within a day are folded into one line). Usually it's their new phone or computer. Press it to compare the safety number if you want to be sure. It stays quiet for the first day you're friends, and after a restore.</p>
+<p>If a friend <a href="/docs/start-over/">started over with new keys</a>, the chat says so too, and pressing the line compares the safety number with their new keys.</p>
 
 <h2 id="number">Friends by number</h2>
 <p>Someone you text who also has Uplink can become a friend by number. First turn on <a href="/docs/encryption/">encryption</a> with them; then the conversation offers <b>Add friend</b>. From then on your messages go over the internet instead of as texts, sealed the same way, and reach them even on Wi-Fi without signal.</p>
 
 <h2 id="groups">Groups of friends</h2>
 <p><ui>New › New group</ui> makes a group from your friends. It isn't a group text: messages go over Uplink, the group has a name, members and admins, and it comes with its own space for calls.</p>
+
+<h2 id="notes">Notes</h2>
+<p>At the top of Messages is <b>Notes</b>, a note to yourself that's on every device you have. See <a href="/docs/notes/">Notes</a>.</p>
 
 <h2 id="find">Being found</h2>
 <p>Verify your number and link your other accounts in <ui>Settings › Me</ui> so friends can find you, and switch on <b>Tell friends I'm here</b>. <ui>Settings › Friends joining</ui> tells you when people you know join.</p>

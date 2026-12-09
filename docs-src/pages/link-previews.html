@@ -1,11 +1,19 @@
 <p>Link previews shows a link in a message as a card, with its picture, its title and who made it.</p>
-<p>On from the start.</p>
+<p>On from the start, for every site.</p>
 <m-screen title="Maya Chen" back>
   <m-bubble from="them">this is the one I meant youtube.com/watch?v=…</m-bubble>
   <m-section><m-row-raw><span class="m-ico" data-hue="coral"><svg class="i"><use href="/docs/icons.svg#play"/></svg></span><span class="m-txt"><b>The Overstory, explained</b><small>YouTube · Book Talk</small></span></m-row-raw></m-section>
 </m-screen>
-<h2 id="choices">Choices and privacy</h2>
+
+<h2 id="choices">Choices</h2>
+<p>In <ui>Settings › Plugins › Link previews</ui>:</p>
 <m-screen title="Link previews" back>
-  <m-section><m-row label="Previews for every site" hint="Off, only YouTube, Spotify, SoundCloud, Vimeo, TikTok, X, Reddit and the like get a card." switch="off"/></m-section>
+  <m-section><m-row label="Previews for every site" hint="Off, only links to YouTube, Spotify, SoundCloud, Vimeo, TikTok, X, Reddit and the like get a card." switch="on"/></m-section>
 </m-screen>
-<p>To make a preview, your phone asks the site about the link, giving it the link and nothing else.</p>
+
+<h2 id="privacy">How a preview is made, privately</h2>
+<p>Your device never asks the site itself. As a message with a link is shown, your relay asks the site what the link is and fetches its picture, giving it the link and nothing else. The site sees the relay's address, never yours. What it answers is kept while the app is open.</p>
+<ul>
+  <li>The relay asks only public addresses, on the web's usual ports, and fetches at most 512 KB of a page and 8 MB of a picture. It logs nothing.</li>
+  <li>A relay that doesn't offer previews (an older one someone runs themselves) gives no card. Nothing is then fetched another way.</li>
+</ul>

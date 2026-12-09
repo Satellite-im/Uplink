@@ -1,4 +1,4 @@
-<p>Uplink comes straight from <a href="https://satellite.im/">satellite.im</a>, not an app store, and keeps itself up to date once it's installed.</p>
+<p>Uplink comes straight from <a href="https://satellite.im/">satellite.im</a>, not an app store, and keeps itself up to date once it's installed. Or open it in a browser with nothing to install: <a href="#web">In a browser</a>.</p>
 
 <h2 id="android">On an Android phone</h2>
 <steps>
@@ -51,18 +51,23 @@
 <p>On Ubuntu, Debian, Linux Mint, Pop!_OS and their family, get <a href="/uplink-linux.deb">uplink-linux.deb</a>. On any other Linux, get <a href="/uplink-linux-x64.tar.gz">uplink-linux-x64.tar.gz</a>. For 64-bit PCs (x86-64).</p>
 </step>
 <step title="Install it">
-<p>Open the .deb to install it with your software centre, or run <code>sudo apt install ./uplink-linux.deb</code>. With the .tar.gz, unpack it anywhere and run <code>ghost-messaging</code> in its folder; it needs GTK 3 and libmpv, which most desktops have.</p>
+<p>Open the .deb to install it with your software centre, or run <code>sudo apt install ./uplink-linux.deb</code>; it brings what it needs with it. With the .tar.gz, unpack it anywhere and run <code>ghost-messaging</code> in its folder; it needs GTK 3, libmpv (either version, 1 or 2) and OpenGL ES (<code>libgles2</code> and <code>libegl1</code>), which most desktops have. Ubuntu 22.04 and 24.04 both work.</p>
 </step>
 <step title="Open it">
 <p>Open <b>Uplink</b> from your apps. It looks for updates itself from then on (see <a href="#linux-updates">Updates on Linux</a>).</p>
 </step>
 </steps>
 
+<h2 id="web">In a browser</h2>
+<p>Open <a href="/app">satellite.im/app</a> in a browser on any computer. It has your friends, circles, calls and Files spaces, with nothing to install. Sign in with your username and password (a browser doesn't keep your recovery words, so it asks for a password when you make an account there too).</p>
+<p>Some things need the app: your texts, Tor, the VPN, a relay of your own, the Uplink wallet and screenshots in <b>Share feedback</b>. A browser is also a device of your account until it signs out: see <a href="/docs/account/#manage">Devices, password and signing out</a>.</p>
+
 <h2 id="iphone">On an iPhone <soon/></h2>
 <p>The iPhone app isn't out yet. When it is, it'll have friends, circles, calls and files, but not your texts: Apple doesn't let apps send or read texts outside the EU.</p>
 
 <h2 id="updates">Updates</h2>
-<p>The app checks for updates itself and tells you when one is ready. After each update, <b>What's new</b> lists what changed; find it again in <ui>Settings › About</ui>.</p>
+<p>The app checks for updates itself: a computer as it opens and every hour after. Where <b>Automatic updates</b> is on, it downloads the new version quietly, then says <b>Uplink 0.13.x is ready</b> with <b>Relaunch now</b>. On a computer's wide window that news is a tab over the open chat's compose box, with the download's progress and a cross that puts it away for that version. Where the app can't fetch it itself, it says the version <b>is out</b>, with <b>Update now</b>. After each update, <b>What's new</b> lists what changed; find it again in <ui>Settings › About</ui>.</p>
+<p>Windows and Linux take an update only when it's signed with Uplink's release key: an unsigned one is never downloaded. A Mac's is signed and checked by Apple. Updates always download straight from Uplink, never through Tor, a relay hop or the VPN.</p>
 <m-screen title="Updates" back caption="Settings › Updates on the phone.">
   <m-section>
     <m-row icon="refresh-cw" hue="green" label="Automatic updates" hint="Download new versions by themselves" switch="on"/>
@@ -71,8 +76,11 @@
 </m-screen>
 <p>On Android, the first update asks you to allow Uplink to install updates; say yes, the same as for your browser above.</p>
 
+<h3 id="required">When a version is too old</h3>
+<p>Now and then a version of Uplink gets too old to keep working with Uplink's relays. Rather than quietly losing messages, it covers the app with <b>Update Uplink to keep going</b>: "This version no longer works with Uplink's relays." <b>Update now</b> fetches the new version (then <b>Relaunch now</b>), <b>Try again</b> looks again, and <b>Download from satellite.im</b> opens the download page. A computer restarts into the update by itself unless installing it needs your password. This is on Android, Mac, Windows and Linux.</p>
+
 <h3 id="linux-updates">Updates on Linux</h3>
-<p>Uplink for Linux looks for a new version as it opens and every few hours, and downloads it by itself. What happens next depends on how you installed it:</p>
+<p>Uplink for Linux looks for a new version as it opens and every hour, and downloads it by itself. What happens next depends on how you installed it:</p>
 <ul>
   <li><b>The .tar.gz</b>: the new version is unpacked beside the old one. Click <ui>Settings › Updates › Restart to update</ui> and it swaps in the new one and opens it. If you don't, it does the same the next time you open the app. This needs the folder you unpacked it into to be yours, such as one in your home folder.</li>
   <li><b>The .deb</b>: installing a package needs your password, so the app can't do it alone. It downloads and checks the new .deb, then <ui>Settings › Updates</ui> shows the one command that installs it, with <b>Copy the install command</b>. Paste it into a terminal, then open Uplink again.</li>

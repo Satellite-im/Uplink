@@ -23,7 +23,7 @@
   <tr><td>Waking a closed iPhone</td><td>Not possible. It needs Apple's push key for the app, which only the app's publisher holds. An iPhone gets what was held for it the next time the app is opened.</td></tr>
   <tr><td>Share feedback</td><td>Goes to your relay where you set up a board for it; where you didn't, the app sends it to satellite.im instead, since it is about the app.</td></tr>
   <tr><td>A computer paired to the phone</td><td>Messages go through the phone, so through your relay, and the computer's own connection for spaces goes to the relay the phone uses.</td></tr>
-  <tr><td>Souls</td><td>Counted by each relay apart. The Souls page says whose count it shows; bug bounties are given on satellite.im.</td></tr>
+  <tr><td>Stardust</td><td>Counted by each relay apart. The Stardust sheet says whose count it shows; bug bounties and gifts are given on Uplink's relays. A relay of yours linked with Uplink's can be <a href="/docs/stardust/#relays">paid in Stardust</a> for being up.</td></tr>
   <tr><td>App updates, these docs, the website</td><td>From satellite.im, as before.</td></tr>
 </table>
 <p><b>Not done yet:</b> circles, spaces and calls across relays (the app uses one relay at a time, and an invite to a circle elsewhere says which relay to use first); who is online across relays; and signing in by username on another relay than the account's own, until a device that holds the account lists itself there.</p>
@@ -32,7 +32,7 @@
 <p>One program on one port (8787 unless told otherwise), speaking plain HTTP and WebSockets. It has no dependencies beyond Dart's own library. You put a web server in front of it for TLS.</p>
 <table>
   <tr><th>Path</th><th>What</th></tr>
-  <tr><td><code>/hub</code> (WebSocket)</td><td>The hub: apps sign in with their key, find each other and pass sealed packets. It holds packets for people who are away (in memory, 96 MB at most), and keeps presence, rooms for circles, spaces and calls, usernames, sealed account backups and invite words.</td></tr>
+  <tr><td><code>/hub</code> (WebSocket)</td><td>The hub: apps sign in with their key, find each other and pass sealed packets. It holds packets for people who are away (30 days, 2,000 packets or 8 MB a person, 1 GB for everyone), keeps a month of each room's chat (30 days, 5,000 packets or 32 MB a room, 2 GB for all rooms), and keeps presence, rooms for circles, spaces and calls, usernames, sealed account backups and invite words.</td></tr>
   <tr><td><code>/relay/&lt;channel&gt;</code> (WebSocket)</td><td>A phone and its paired computer when they're on different networks.</td></tr>
   <tr><td><code>/files/…</code></td><td>Files spaces' sealed files, on disk.</td></tr>
   <tr><td><code>/word/&lt;hash&gt;</code></td><td>A circle's invite word.</td></tr>
@@ -51,6 +51,11 @@
   <li>The source: <a href="https://github.com/InfamousVague/ghost-messaging">github.com/InfamousVague/ghost-messaging</a>. Every sample file named on this page is in <code>relay/deploy/</code>, and the image is built from <code>relay/Dockerfile</code>.</li>
 </ul>
 <p>The examples use <code>relay.example.com</code>. Put your own domain in its place.</p>
+
+<h2 id="init">Uplink's standard settings</h2>
+<p>The relay reads its settings from <code>relay.env</code> beside it. Started for the first time with no arguments and nothing set, it writes one with Uplink's standard settings: linked with Uplink's own relays, so friends there reach your people and yours reach them. To write it yourself, with your relay's address in it so people can add it in Uplink:</p>
+<pre><code>relay init --public relay.example.com</code></pre>
+<p><code>--port</code> sets another port, and <code>--force</code> writes over a <code>relay.env</code> that is there already. A relay set up by hand (<code>--host</code>, <code>--port</code>, <code>--data</code>) is never handed a file it didn't ask for. Once it runs, anyone can add it in Uplink under <ui>Settings › Routes › Relay server › Your relays</ui>; a relay that says where it is (<code>GHOST_PLACE</code>) shows on their <a href="/docs/relays/#map">relay map</a> as a diamond.</p>
 
 <h2 id="docker">With Docker Compose</h2>
 <p>This runs the relay with Caddy in front of it. Caddy gets and renews the certificate by itself once your domain's DNS points at the server. It needs Docker Compose 2.24 or later.</p>

@@ -1,0 +1,113 @@
+/* The book's reader: the docs' look (docs.css, Glacier's tokens) made for one column on a small screen. */
+:root { --read-size: 17px; }
+html { scroll-padding-top: 4.4rem; }
+body { font-size: var(--read-size); }
+
+/* The bar: contents, the book's title, text size, light or dark, and how far through the book you are. */
+.bar {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: .35rem;
+  padding: .45rem max(.6rem, env(safe-area-inset-left)) .45rem max(.6rem, env(safe-area-inset-right));
+  padding-top: max(.45rem, env(safe-area-inset-top));
+  background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--rule); font-size: 16px;
+}
+.bar-btn {
+  width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center; border-radius: var(--r-md);
+  border: 1px solid transparent; background: none; color: var(--ink-2); cursor: pointer;
+}
+.bar-btn:hover, .bar-btn[aria-expanded="true"] { border-color: var(--rule-2); color: var(--ink); }
+.bar-btn .i { width: 1.25rem; height: 1.25rem; }
+.bar-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: .55rem; }
+.bar-title img { height: 1.7rem; width: auto; flex: none; }
+.bar-title span { font: italic 700 .86rem/1.2 var(--display); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; }
+.progress i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .3s var(--ease); }
+
+/* Text size. */
+.sizes {
+  position: fixed; z-index: 40; top: 3.6rem; right: .7rem; display: flex; align-items: center; gap: .3rem; font-size: 16px;
+  background: var(--paper); border: 1px solid var(--rule-2); border-radius: var(--r-lg); padding: .3rem; box-shadow: var(--shadow);
+}
+.sizes button { min-width: 2.8rem; height: 2.4rem; border-radius: var(--r-md); border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink); font: 700 1rem var(--font); cursor: pointer; }
+.sizes span { min-width: 2.4rem; text-align: center; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* Contents, from the left. */
+.contents {
+  position: fixed; z-index: 50; inset: 0 auto 0 0; width: min(23rem, 88vw); overflow: auto; overscroll-behavior: contain;
+  background: var(--paper); border-right: 1px solid var(--rule-2); box-shadow: var(--shadow); padding: 0 0 2rem; font-size: 16px;
+}
+.toc-head { position: sticky; top: 0; display: flex; align-items: center; gap: .6rem; padding: .7rem .7rem .7rem 1.1rem; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.toc-head b { font: italic 800 1.05rem/1 var(--display); letter-spacing: .04em; }
+.toc-head span { flex: 1; color: var(--ink-3); font-size: .85rem; }
+.contents ol { list-style: none; margin: 0; padding: .4rem .5rem; }
+.contents li a { display: flex; flex-direction: column; gap: .3rem; padding: .55rem .7rem; border-radius: var(--r-md); color: var(--ink-2); text-decoration: none; line-height: 1.3; }
+.contents li a:hover { background: var(--mist); color: var(--ink); }
+.contents li a[aria-current="true"] { background: var(--mist); color: var(--ink); font-weight: 650; }
+.toc-part a { margin-top: .8rem; font: italic 800 .74rem/1.3 var(--display) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3) !important; }
+.toc-cover a { font-weight: 600; }
+.toc-m { display: flex; align-items: center; gap: .6rem; }
+.toc-m small { color: var(--ink-3); font-size: .75rem; white-space: nowrap; }
+.toc-bar { flex: 1; height: 3px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+.toc-bar i { display: block; height: 100%; width: 0; background: var(--ink-2); }
+.contents li.done .toc-t::after { content: ' ✓'; color: var(--teal-ink); }
+.scrim { position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, .45); }
+
+/* The page: one column, the docs' type. */
+.page { max-width: 40rem; margin: 0 auto; padding: 1.6rem max(1.15rem, env(safe-area-inset-left)) 3rem; }
+.page h1 { font-size: clamp(1.9rem, 7vw, 2.6rem); }
+.page p, .page li { line-height: 1.68; }
+.meta { color: var(--ink-3); font-size: .88em; margin: -.4rem 0 1.4rem; }
+.outline { margin: 0 0 1.8rem; border: 1px solid var(--rule); border-radius: var(--r-lg); background: var(--paper); }
+.outline summary { cursor: pointer; padding: .7rem 1rem; font: italic 700 .8rem/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.outline ol { margin: 0; padding: 0 1rem .8rem 2.2rem; }
+.outline a { text-decoration: none; color: var(--ink-2); }
+.outline a:hover { color: var(--ink); }
+.page .note { display: block; margin: 1.3rem 0; }
+.page .note p:first-child { margin-top: 0; }
+.page .note p:last-child { margin-bottom: 0; }
+.page .note strong:first-child { font: italic 800 .95rem/1.3 var(--display); letter-spacing: .02em; }
+.table { overflow-x: auto; margin: 1rem 0 1.4rem; -webkit-overflow-scrolling: touch; }
+.table table { margin: 0; min-width: 28rem; }
+.page hr { border: 0; height: 1px; background: var(--rule); margin: 2rem 0; }
+
+/* A figure: the app drawn in its own colours, centred, with its caption under it. */
+.fig { margin: 1.6rem 0 1.8rem; display: flex; flex-direction: column; align-items: center; }
+.fig-art { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+.fig-art > .mock { margin: 0; align-items: center; width: 100%; }
+.fig-art > .mock .m-screen { max-width: 100%; }
+.fig-art > :not(.mock) { max-width: 100%; }
+.fig figcaption { color: var(--ink-3); font-size: .85em; text-align: center; margin-top: .7rem; max-width: 30rem; line-height: 1.5; }
+
+/* The cover and a part's page. */
+.cover { text-align: center; padding-top: 2rem; }
+.cover-logo { width: min(15rem, 60vw); height: auto; margin: 0 auto 1.6rem; display: block; }
+.cover .crumb { justify-content: center; }
+.cover h1 { font-size: clamp(2.2rem, 10vw, 3.2rem); }
+.cover .lede { margin: .6rem auto 1rem; max-width: 26rem; }
+.go {
+  display: inline-block; margin: .6rem .3rem; padding: .8rem 1.4rem; border-radius: var(--r-md); border: 1px solid var(--ink);
+  background: var(--accent); color: var(--on-accent); font: italic 800 1rem/1 var(--display); letter-spacing: .03em; cursor: pointer;
+}
+.go.ghost { background: none; color: var(--ink); border-color: var(--rule-2); }
+.resume { margin: 1.6rem auto .4rem; padding: 1rem; border: 1px solid var(--rule-2); border-radius: var(--r-lg); background: var(--paper); max-width: 24rem; }
+.resume p { margin: 0 0 .4rem; color: var(--ink-2); }
+.part { min-height: 70vh; display: flex; align-items: center; }
+.part-inner { padding: 3rem 0; }
+.part h1 { font-size: clamp(2.2rem, 9vw, 3rem); }
+
+.prevnext { margin-top: 3rem; }
+.prevnext a span { display: block; }
+.prevnext a.off { visibility: hidden; }
+.toast {
+  position: fixed; z-index: 60; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); border-radius: var(--r-lg); padding: .7rem 1rem; font-size: 15px; box-shadow: var(--shadow);
+  display: flex; gap: .9rem; align-items: center; max-width: calc(100vw - 2rem);
+}
+.toast button { background: none; border: 0; color: inherit; font: 700 15px var(--font); text-decoration: underline; cursor: pointer; padding: 0; }
+
+@media (min-width: 900px) { .page { padding-top: 2.6rem; } }
+@media (prefers-reduced-motion: reduce) { .progress i { transition: none; } }
+
+/* The cover's way to the Kindle file and back to the docs. */
+.cover-links { margin-top: 1.4rem; font-size: .92em; color: var(--ink-2); }
+.cover-links a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

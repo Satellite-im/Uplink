@@ -25,6 +25,11 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.44', '2026-12-08', [
+    'Why the VPN needs a wallet: Settings › VPN now says why, shows your wallet\'s QR code, and makes clear it all runs on test coins on Monad\'s test network, never real money.',
+    'Withdraw Stardust sooner: the next 1,000 accounts to link a wallet skip the week\'s wait before Stardust can go to it. Your account and phone still need to be a month old.',
+    'The guide, complete: the docs cover every feature now, and Uplink: The Complete Guide is a book to read on the site or on a Kindle.',
+  ]),
   ReleaseNotes('0.13.43', '2026-12-08', [
     'VPN in the title bar: the globe beside the shield turns it on. Pick a city on the map, with every location and its flag, and only Uplink\'s own connections go through it, so your free 5 GB a month lasts.',
     'Uplink wallet built in: a wallet made from your account, with nothing to install, for MON and Stardust on Monad\'s test network. It signs for the VPN, and you approve every transfer.',

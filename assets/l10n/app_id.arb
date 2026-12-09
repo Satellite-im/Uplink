@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "VPN terhubung di perangkat lain dengan dompet ini, jadi di sini dimatikan.",
   "w4ba8b4e6": "Tanda tangan dompet tidak cocok. Coba lagi.",
   "w4fb6f424": "Aktif · {city}",
-  "w55ee4fbd": "VPN Uplink untuk saat ini berjalan di Android, iPhone dan Mac. Windows dan Linux menyusul.",
+  "wd3fc8e9d": "VPN Uplink berjalan di aplikasi pada Android, Mac, Windows dan Linux, tidak di browser. iPhone menyusul.",
   "w57cfd9ea": "{n} dibeli, sisa {left}",
   "w5e8f56d2": "VPN relay itu sedang penuh. Pilih yang lain.",
   "w69bff49c": "Mencari relay…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "Hadiah tetap di aplikasi, dan penghasilan menunggu 30 hari.",
   "wf655a4b9": "Debu bintang belum bisa dipindahkan ke dompet di relay ini.",
   "wf85c56a5": "Klaim {n} Debu bintang",
-  "wf86227f9": "Setor {amount} ke Uplink?"
+  "wf86227f9": "Setor {amount} ke Uplink?",
+  "w02b79e59": "VPN memerlukan dompet karena tidak ada pendaftaran: dompet Anda menandatangani setiap koneksi, dan data bulanan Anda dihitung pada dompet itu, bukan pada nama, email, atau nomor telepon.",
+  "w54078485": "Tampilkan kode untuk menghubungkan dompet",
+  "wcaca7799": "Hanya dana uji, untuk saat ini: dompet Uplink ada di testnet Monad, tempat MON dan Debu bintang adalah koin uji yang tidak bernilai. Menandatangani koneksi tidak menghabiskan apa pun, dan tidak ada uang sungguhan yang dipakai."
 }

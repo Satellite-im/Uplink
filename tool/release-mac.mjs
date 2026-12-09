@@ -334,7 +334,7 @@ if (existsSync(tunnel)) {
   sign(tunnel, ['--entitlements', withIds(join(ROOT, 'macos/UplinkVpn/UplinkVpn.entitlements'), tunnelId)]);
   appEntitlements = withIds(join(ROOT, 'macos/Runner/Release+Vpn.entitlements'), BUNDLE_ID);
   say('ok the VPN tunnel signed with its profile');
-} else if (/UPLINK_VPN_SIGNED = YES/.test(readFileSync(join(ROOT, 'macos/Runner.xcodeproj/project.pbxproj'), 'utf8'))) {
+} else if (/^\s*UPLINK_VPN_SIGNED = YES;/m.test(readFileSync(join(ROOT, 'macos/Runner.xcodeproj/project.pbxproj'), 'utf8'))) {
   fail('UPLINK_VPN_SIGNED is YES but the built app has no VPN tunnel.');
 }
 sign(app, ['--entitlements', appEntitlements]);
@@ -405,8 +405,9 @@ run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--ke
 // What a person downloads must open however it is unpacked: no "._" file in it.
 if (spawnSync('unzip', ['-Z1', zip], { encoding: 'utf8', maxBuffer: 64 * 1048576 }).stdout.split('\n').some((n) => /(^|\/)\._/.test(n) || n.startsWith('__MACOSX'))) fail('The zip still carries "._" files, which break the app\'s signature where unzip unpacks it. Nothing was published.');
 const bytes = readFileSync(zip);
-// Under 200 MB, Signal's helper and all (Matt, 2026-11-16: "it's okay as long as our app bundle stays under 200mb").
-if (bytes.length > 200 * 1048576) fail(`The Mac app's zip is ${(bytes.length / 1048576).toFixed(1)} MB: over 200 MB. Nothing was published.`);
+// Under 220 MB, Signal's helper and all (Matt, 2026-11-16: "it's okay as long as our app bundle stays under 200mb";
+// raised on 2026-12-08, when 0.13.43's Notes editor took it to 204 MB: "Raise the limit to 220 MB").
+if (bytes.length > 220 * 1048576) fail(`The Mac app's zip is ${(bytes.length / 1048576).toFixed(1)} MB: over 220 MB. Nothing was published.`);
 say(`  the zip is ${(bytes.length / 1048576).toFixed(1)} MB`);
 // --- what a person downloads: a disk image, notarised in its own right -------------------------------------------------
 

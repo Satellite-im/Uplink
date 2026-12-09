@@ -1,13 +1,12 @@
 <p>An Uplink account keeps who you are: your username, friends and circles. With it you can sign in on another device and be the same you there, or get everything back on a new phone. Your texts aren't part of it; they stay in your phone's own store.</p>
 
 <h2 id="create">Create an account</h2>
-<p>You make one the first time you open Uplink: pick a username and a password and tap <b>Continue</b>. Your account is made then and there.</p>
+<p>You make one the first time you open Uplink: pick a username and tap <b>Continue</b>. Your account is made then and there, without a password. In a browser, the first screen asks for a password too, since a browser keeps no recovery words.</p>
 <steps>
-<step title="Pick a username and a password">
-<p>The username is how people find you. The password is at least 10 characters; with it and your username you sign in on another device. It's stretched on your device first, so this takes a moment.</p>
+<step title="Pick a username">
+<p>The username is how people find you, and the name they see until you set another in <ui>Settings › Me</ui>.</p>
 <m-screen caption="The first screen.">
   <m-field label="Username" value="alex"/>
-  <m-field label="Password" value="••••••••••••"/>
   <m-btn kind="primary" tap>Continue</m-btn>
 </m-screen>
 </step>
@@ -20,7 +19,7 @@
 <note kind="warn" title="The words are the account"><p>Anyone with your 12 words can sign in as you, and without them (or your password) nobody, not even us, can get your account back. Uplink will never ask for them except to sign in.</p></note>
 </step>
 <step title="Check them, or skip">
-<p>Tap them in order, or type three of them. <b>See the words again</b> takes you back. <b>Skip this check</b> goes straight on; you can see your words again any time with <ui>Settings › Me › Account › Show recovery words</ui>.</p>
+<p>Tap them in order, or type three of them. <b>See the words again</b> takes you back. <b>Skip</b> goes straight on; you can see your words again any time with <ui>Settings › Me › Account › Show recovery words</ui>.</p>
 <m-screen title="Check your words" back>
   <m-tabs items="Tap them in order|Type three of them" active="Tap them in order"/>
   <m-p>3 of 12</m-p>
@@ -28,7 +27,13 @@
 </m-screen>
 </step>
 </steps>
-<p>Set Uplink up before sign-up asked for a password, and have no account yet? Make one in <ui>Settings › Me › Account › Create an account</ui>: a password, then the same words.</p>
+<h3 id="password">Set a password, when you want one</h3>
+<p>Your words sign you in anywhere. To sign in with your username instead, set a password: <ui>Settings › Me › Account › Set a password</ui>, hinted <b>To sign in on another device with your username</b>. It's at least 10 characters and stretched on your device first, so this takes a moment. Once it's set, the row becomes <b>Change password</b>.</p>
+<m-screen title="Account" back>
+  <m-section><m-row icon="key-round" hue="amber" label="Set a password" hint="To sign in on another device with your username" chev tap/></m-section>
+</m-screen>
+<p>Set Uplink up long ago and have no account yet? Make one in <ui>Settings › Me › Account › Create an account</ui>.</p>
+<p>No username yet? A drawer asks for one, with <b>Save</b> and <b>Not now</b>; after <b>Not now</b> it asks again a week later.</p>
 
 <h2 id="sign-in">Sign in on another device</h2>
 <p>On the new device: <ui>Settings › Me › Account › Sign in to your Uplink account</ui>. Sign in with your username and password, or with your 12 recovery words alone.</p>
@@ -55,7 +60,10 @@
 </step>
 </steps>
 <note kind="warn" title="Only for a device in front of you"><p>Saying yes signs that device in as you, with everything of your account. Never do it for a code someone else shows you or sends you, whoever they say they are. A device signed in this way is listed under <b>Signed in on these devices</b>, where you can remove it.</p></note>
-<p>Both devices need to be on the same relay. Scanning works from an Android phone for now.</p>
+<p>Scanning works from an Android phone for now.</p>
+
+<h2 id="relays">Devices on different relays</h2>
+<p>Each device picks the nearest of <a href="/docs/relays/">Uplink's relays</a>, so your phone and your computer may be on different ones. From 0.13.39 that doesn't matter: every device of your account also meets in a room of its own that only your devices can join. Copies of what you send, read marks, catching up, vouches, profile changes and calls go both ways, by the relay and by that room. A copy is sent again until another of your devices says it has it. Update every device to 0.13.39 or newer for this.</p>
 
 <note kind="warn" title="Signing in replaces what's on the device"><p>Signing in makes the device your account. Anything on it from before, as someone else, is replaced, and the app starts again. Your texts are not touched.</p></note>
 
@@ -65,13 +73,14 @@
   <m-section title="Your account">
     <m-row icon="badge-check" hue="purple" label="Address" value="0x8f3…c21a" />
     <m-row icon="key-round" hue="amber" label="Change password" chev/>
-    <m-row icon="file-text" hue="slate" label="Show recovery words" hint="After your password" chev/>
+    <m-row icon="file-text" hue="slate" label="Show recovery words" hint="After your password, if you set one" chev/>
   </m-section>
   <m-section title="Signed in on these devices"><m-row icon="smartphone" hue="green" label="Pixel 9" hint="This device"/><m-row icon="laptop" hue="blue" label="MacBook Air" chev/></m-section>
   <m-section><m-row icon="log-out" label="Sign out of this device" danger/></m-section>
 </m-screen>
 <ul>
-  <li><b>Change password</b>: your backup is sealed again with the new one. Your recovery words stay the same.</li>
+  <li><b>Set a password</b> or <b>Change password</b>: your backup is sealed again with the new one. Your recovery words stay the same.</li>
+  <li><b>Not on your list</b>: every half hour, a device holding your recovery words compares the devices it hears from with this list. A device that isn't on it, has been busy for six hours or more and has made fresh keys gets you a warning: a notification on Android, a row in <ui>Settings › Me</ui>, and a <b>Not on your list</b> section here. If it's yours after all, tap <b>It's mine</b>. If it isn't, see <a href="/docs/start-over/">Start over with new keys</a>.</li>
   <li><b>Signed in on these devices</b>: remove a device you no longer have. A browser is signed out within a few minutes (or as soon as it's next opened), and a phone or computer the next time it starts: an iPhone, a computer without a phone or a browser deletes everything of your account from itself, other networks' sign-ins and call recordings included; an Android phone, or a computer linked to one, forgets your recovery words and its keys for circles and forward secrecy, and keeps its username, friends and conversations. Each browser you sign in on, and each private window, is a device here until it signs out or you remove it.</li>
   <li><b>Sign out of this device</b>: the device becomes someone new. Your friends and circles stay with your account and come back when you sign in again. On an iPhone or a computer without a phone, your conversations, spaces and choices stay on the device unless you choose <b>Sign out and delete everything here</b>, which also signs out of your other networks there and deletes its call recordings; on an Android phone your texts and conversations stay.</li>
   <li><b>Sign out of this browser</b>: in a browser, everything of your account is deleted from it, always.</li>

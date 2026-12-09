@@ -11,11 +11,12 @@
   <m-section title="What friends see"><m-row icon="eye" hue="teal" label="Show friends my number and linked accounts" switch="off"/></m-section>
 </m-screen>
 <ul>
-  <li><b>Picture</b> and <b>status</b> (up to 80 characters) go to your friends only, never to the relay server. Your status shows in spaces and circles too.</li>
+  <li><b>Name</b> is your username until you give another. Change it any time; your username stays the same.</li>
+  <li><b>Picture</b> and <b>status</b> (up to 80 characters) go to your friends only, never to the relay server. Your status shows in spaces and circles too. The pictures you had before are kept under your picture, to go back to with a tap.</li>
   <li><b>Username</b> is how people add you as a friend. <b>Give up @…</b> lets anyone take it after you; your friends stay your friends.</li>
   <li><b>Show friends my number and linked accounts</b> puts them on the card friends see when they tap your face or @name.</li>
 </ul>
-<p>Anyone can tap your face or @name in a space to see your card: picture, status, and buttons to add you or write to you.</p>
+<p>Anyone can tap your face or @name in a space to see your card: picture, status, badges, and buttons to add you or write to you. In a circle, the card also lists that person's roles in their colours. A space remembers usernames said in it, so a card offers <b>Add as a friend</b> even for someone who has left it.</p>
 <m-screen caption="A profile card.">
   <m-sheet title="Maya Chen">
     <m-p>@maya · Reading, back soon</m-p>
@@ -23,6 +24,33 @@
     <m-field placeholder="Message Maya"/>
   </m-sheet>
 </m-screen>
+
+<h2 id="show-me-as">Show me as</h2>
+<p>Under your picture, <b>Show me as</b> chooses the dot friends and contacts see on your picture:</p>
+<table>
+  <tr><th>Choice</th><th>What people see</th></tr>
+  <tr><td><b>Online</b></td><td>Green while you use the app, away when you put it away.</td></tr>
+  <tr><td><b>Away</b></td><td>Away all the time.</td></tr>
+  <tr><td><b>Busy</b></td><td>A red mark, so people know you're heads down.</td></tr>
+  <tr><td><b>Invisible</b></td><td>Shown as offline. You can still send and get messages.</td></tr>
+</table>
+
+<h2 id="add-me">Your add-me link</h2>
+<p>Your profile has <b>Your add-me link</b>: <code>satellite.im/add/</code> and your username. Anyone who opens it, or scans its code, can send you a friend request, and you still choose whether to accept. Tap it to copy it, <b>Share it</b>, or <b>Show the QR code</b> for someone in front of you. The link also carries your account's name after a <code>#</code>, so it adds you and nobody else, even if a relay gave your username to someone else.</p>
+<m-screen title="Profile" back>
+  <m-section title="Your add-me link">
+    <m-row icon="link" hue="blue" label="satellite.im/add/alex" hint="Copy" tap/>
+    <m-row icon="share-2" hue="teal" label="Share it" chev/>
+    <m-row icon="qr-code" hue="purple" label="Show the QR code" chev/>
+  </m-section>
+</m-screen>
+
+<h2 id="links">Links of your own</h2>
+<p>Under <b>Links</b>, add up to five links of your own, each with a short name: your site, a shop, a portfolio. Friends see them on your card as what you say: "Alex says these are theirs. Nothing checks them." A press on one shows its whole address before anything opens. To link an account in a way that is checked, use <a href="#linked">Linked accounts</a> or <a href="#account-key">Sign a statement</a>.</p>
+
+<h2 id="look">Your look, badges and Stardust</h2>
+<p>Below Show me as, a button opens <a href="/docs/shop/">the shop</a>, and <b>Look</b> chooses what you wear: a nameplate behind your name, a name effect, a picture border, a banner, a profile effect and a frame round your card. On a computer, Look opens beside your profile; on a phone, each kind has a page. What you wear is the same on every device. See <a href="/docs/shop/">The shop and your look</a>.</p>
+<p>Badges after your name, like <b>Alpha tester</b> or <b>Bug hunter</b>, are given by the Uplink team. You choose which one shows beside your name; all of them show on your card. A verified number has its own mark. See <a href="/docs/stardust/#badges">Stardust and badges</a>.</p>
 
 <h2 id="number">Verify your phone number</h2>
 <p>Verifying your number lets friends who have it find you, and lets members of a circle with an <a href="/docs/sms-spaces/">SMS space</a> get its messages by text without anyone adding them. It's optional.</p>
@@ -67,6 +95,10 @@
   <li><b>Check a statement</b>: paste a block to see whose it is: yours, a friend's, or an account you don't know. Nothing is sent anywhere to check it.</li>
   <li>Anyone can check a statement without the app or our servers: the block names the account's key, and the signature is a standard one (P-256 with SHA-256). The format, and a small script that checks one, are in the app's source.</li>
 </ul>
+
+<h2 id="devices">When a friend's account gets a new device</h2>
+<p>When a friend signs in somewhere new, their conversation says so: <b>Maya's account has a new device</b>, with <b>Press to compare the safety number</b> where you have one. It stays quiet for their first day and after restores, and several in one day are folded into one line. If it surprises you, ask them, and compare your <a href="/docs/friends/">safety number</a>.</p>
+<p>Your own devices are watched too: a device on your account that isn't on its list gets you a warning. See <a href="/docs/account/#manage">Devices, password and signing out</a>.</p>
 
 <h2 id="vouches">Vouching for friends</h2>
 <p>On a friend's card, <b>Vouch for @name</b> says their account really is them, for a year. The card says when yours runs out; <b>Vouch for @name again</b> renews it for another year, and you can take it back whenever you like.</p>

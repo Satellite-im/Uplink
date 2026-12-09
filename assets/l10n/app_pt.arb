@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "A VPN se conectou em outro dispositivo com esta carteira, então foi desativada aqui.",
   "w4ba8b4e6": "A assinatura da carteira não conferiu. Tente de novo.",
   "w4fb6f424": "Ativado · {city}",
-  "w55ee4fbd": "A VPN do Uplink funciona por enquanto no Android, iPhone e Mac. Windows e Linux vêm a seguir.",
+  "wd3fc8e9d": "A VPN do Uplink funciona no app no Android, Mac, Windows e Linux, não em um navegador. O iPhone vem a seguir.",
   "w57cfd9ea": "{n} comprados, {left} restantes",
   "w5e8f56d2": "A VPN dessa retransmissão está cheia agora. Escolha outra.",
   "w69bff49c": "Procurando retransmissões…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "Presentes ficam no app, e os ganhos esperam 30 dias.",
   "wf655a4b9": "Ainda não é possível mover poeira estelar para uma carteira nesta retransmissão.",
   "wf85c56a5": "Resgatar {n} de poeira estelar",
-  "wf86227f9": "Depositar {amount} no Uplink?"
+  "wf86227f9": "Depositar {amount} no Uplink?",
+  "w02b79e59": "A VPN precisa de uma carteira porque não tem cadastro: sua carteira assina cada conexão, e os dados do seu mês são contados nela em vez de em um nome, e-mail ou número de telefone.",
+  "w54078485": "Mostrar um código para conectar uma carteira",
+  "wcaca7799": "Só fundos de teste, por enquanto: a carteira Uplink está na testnet da Monad, onde MON e Poeira estelar são moedas de teste sem valor. Assinar uma conexão não gasta nada, e nenhum dinheiro real é usado."
 }

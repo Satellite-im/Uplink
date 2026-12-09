@@ -4,15 +4,16 @@
 <p>Your account is a key that's yours alone, made from your 12 recovery words. Every device you sign in on becomes that same you: your friends see one person, a circle sees one member, and everything sent to you reaches each of your devices.</p>
 <ul>
   <li><b>Your username</b> (like <code>@alex</code>) is how friends find you. It points at your key.</li>
-  <li><b>Your password</b> unlocks a sealed backup of your key, so you can sign in with a username and password instead of the words.</li>
+  <li><b>Your password</b>, once you set one, unlocks a sealed backup of your key, so you can sign in with a username and password instead of the words. Sign-up doesn't ask for it: set it in <ui>Settings › Me › Account › Set a password</ui> when you want it.</li>
   <li><b>Your 12 recovery words</b> <i>are</i> the key. They work without the password, and nothing else can replace them.</li>
 </ul>
 
 <h2 id="address">The account address</h2>
 <p>The address that starts with <code>0x</code>, shown when your account is made and in <ui>Settings › Me › Account</ui>, is your account's public name. It's the same in any wallet app that takes your 12 words, because it's made from them in the same standard way. Uplink doesn't use it for money; it's simply the one name your account has everywhere. Sharing it is safe; sharing your words is not.</p>
+<p>The <a href="/docs/wallet/#own">Uplink wallet</a> is the next address made from the same words: in another wallet app that takes your 12 words, it's the second account. That one is for money (on Monad's test network for now), so it has a different address from your account's.</p>
 
 <h2 id="backup">What the server keeps</h2>
-<p>The relay server at satellite.im keeps your username and a backup of your key, sealed with your password, which is stretched on your device first. The server can't open it. It never sees your recovery words, your password, or your messages.</p>
+<p>Uplink's main server keeps your username and a backup of your key, sealed with your password, which is stretched on your device first. The server can't open it. It never sees your recovery words, your password, or your messages.</p>
 <table>
   <tr><th>Kept by the server</th><th>Never sent to it</th></tr>
   <tr><td>Your username, and the key it points to</td><td>Your recovery words</td></tr>
@@ -33,5 +34,5 @@
 <ol>
   <li>Sign in on another device, with your username and password or your words.</li>
   <li>In <ui>Settings › Me › Account › Signed in on these devices</ui>, remove the lost one. It's signed out the next time it connects: a lost iPhone, computer without a phone or browser then deletes everything of your account from itself, and a lost Android phone forgets your recovery words and its keys.</li>
-  <li>If you think someone has your words, make a new account and tell your friends; the words can't be changed.</li>
+  <li>If you think someone has your words, or a device of yours was copied, <a href="/docs/start-over/">start over with new keys</a>: you get new words and keys, and your friends, circles and files come with you.</li>
 </ol>

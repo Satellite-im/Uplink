@@ -1,11 +1,12 @@
-<p>Uplink runs on a Mac and on Windows as well as your phone. On its own, a computer has your friends, circles, calls, files and your Telegram and Signal chats. Paired with your Android phone, it has your texts too.</p>
+<p>Uplink runs on a Mac, on Windows and on Linux as well as your phone, and in a browser at <a href="https://satellite.im/app">satellite.im/app</a>. On its own, a computer has your friends, circles, calls, files and your Telegram and Signal chats. Paired with your Android phone, it has your texts too.</p>
 
 <h2 id="install">Install</h2>
 <ul>
   <li><b>Mac</b>: download the disk image from satellite.im, open it, drag <b>Uplink</b> to Applications. Signed and checked by Apple.</li>
   <li><b>Windows</b>: download and run <code>uplink-setup.exe</code>. Signed.</li>
+  <li><b>Linux</b>: <code>uplink-linux.deb</code> on Ubuntu, Debian and their family, or <code>uplink-linux-x64.tar.gz</code> on any other.</li>
 </ul>
-<p>Both update themselves. See <a href="/docs/install/">Install the app</a>.</p>
+<p>All three update themselves, checking every hour. See <a href="/docs/install/">Install the app</a>.</p>
 
 <h2 id="first">The first time</h2>
 <m-screen title="Uplink" wide>
@@ -30,7 +31,11 @@
   <tr><td>Record call</td><td>Yes</td><td>Yes</td></tr>
   <tr><td>Live captions, Scribe</td><td>Yes</td><td>Yes, where Windows has speech recognition for your language (Settings › Time &amp; language › Speech)</td></tr>
   <tr><td>Voice messages</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td>The title bar's buttons: Back and Forward, the shield, the VPN</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td>Notifications for friends' messages</td><td>Yes</td><td><soon/></td></tr>
+  <tr><td>Mini window for a call</td><td>Yes</td><td>Yes</td></tr>
 </table>
+<p>On Linux, friends, circles, calls, files and voice messages work, recording included, and pairing with your phone brings your texts. Linux has no title bar of Uplink's own: the VPN and the privacy choices are in Settings.</p>
 
 <h2 id="voice">Voice messages</h2>
 <p>Click the microphone beside the message box, in a text, a Telegram or other network chat, a friend's chat or a space. The box becomes the recorder: a red dot, how long it has run, a meter of how loud you are, and the most it can run. Click <b>Send</b> to send it, or the bin to throw it away. <b>Enter</b> sends and <b>Esc</b> throws it away too.</p>
@@ -38,11 +43,24 @@
   <li>The first time, your computer asks to let Uplink use the microphone. On a Mac, if you said no, allow it in <ui>System Settings › Privacy &amp; Security › Microphone</ui>. On Windows, turn on <ui>Settings › Privacy &amp; security › Microphone › Let desktop apps access your microphone</ui>.</li>
   <li>A text's voice message is sent by your phone, so it can be as long as your carrier allows. Anywhere else one can run for up to five minutes.</li>
   <li>It's the same kind of clip your phone records, so phones play the ones you send from a computer, and the computer plays theirs.</li>
-  <li>On Linux voice messages play, but can't be recorded yet.</li>
 </ul>
 
 <h2 id="title">The title bar</h2>
-<p>On a Mac the bar across the top of the window names what's open: the circle you're in, or the conversation you're reading. With neither open it says <b>Uplink</b>. The Window menu and Mission Control call the window the same.</p>
+<p>On a Mac and on Windows, Uplink draws its own bar across the top of the window, in the look's colours. Drag it to move the window; double-click it to zoom.</p>
+<ul>
+  <li><b>The window's buttons</b>: the Mac's three at the left; on Windows, Uplink's own minimise, maximise and close at the right.</li>
+  <li><b>Back and Forward</b>, after them: through the places the window has shown, as a browser's are. Back first closes whatever is open over the page. <kbd>Cmd</kbd>+<kbd>[</kbd> and <kbd>]</kbd>, and a mouse's side buttons, do the same.</li>
+  <li><b>The name of what's open</b>, in the middle: the circle you're in, or the conversation you're reading, or <b>Uplink</b> with neither. The Window menu and Mission Control call the window the same.</li>
+  <li><b>The VPN's globe</b>, at the right: grey while off, and the flag of the country you appear in while on. Press it for the switch, a map of every city, and this month's data. See <a href="/docs/vpn/">VPN</a>.</li>
+  <li><b>The shield</b>: green while your address is hidden, ringed in a warning colour when the relay can't be reached or you're on a <a href="/docs/host-relay/#fallback">circle's relay</a>. Its tip says which relay you're on. Press it and it grows to show the relay, its city and its ping, over <b>Mask my IP address</b> and <b>Route through Tor</b> as switches and the <a href="/docs/relays/#map">relay map</a>. <b>Show in the title bar</b>, under the map, hides it.</li>
+  <li><b>Your Stardust</b> and <b>Share feedback</b>. See <a href="/docs/stardust/">Stardust</a> and <a href="/docs/feedback/">Share feedback</a>.</li>
+</ul>
+
+<h2 id="notifications">Notifications</h2>
+<p>On a Mac, a friend's message, and a text through your paired phone, shows as a Mac notification with who wrote and what, while Uplink is behind another window. It goes away once you've read it, here or on another device. A friend's message plays the new message sound. The Dock's icon counts what's unread, as far as the navigation shows it.</p>
+
+<h2 id="mini">Mini window</h2>
+<p>In a call, <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>, or the button in the call's dock, puts the call in a small window above every other: the faces of who is in it, with Mute, Deafen and Leave. The same keys bring it back. On a Mac and on Windows.</p>
 
 <h2 id="keys">Keyboard</h2>
 <ul>

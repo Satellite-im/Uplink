@@ -16,7 +16,7 @@
   <tr><td>A Linux server, arm64 (a Raspberry Pi 4 or 5, most NAS boxes)</td><td><a href="/uplink-relay-server-linux-arm64.tar.gz">uplink-relay-server-linux-arm64.tar.gz</a></td></tr>
   <tr><td>A Mac with no screen (Apple silicon)</td><td><a href="/uplink-relay-server-macos-arm64.zip">uplink-relay-server-macos-arm64.zip</a></td></tr>
 </table>
-<p>Each file's size and SHA-256 are in <a href="/relay-apps.json">relay-apps.json</a>. Uplink Relay for Windows, and with a window on Linux, are coming; until then, host it in Uplink on those computers.</p>
+<p>Each file's size and SHA-256 are in <a href="/relay-apps.json">relay-apps.json</a>. Uplink Relay for Windows, and with a window on Linux, are coming; until then, host it in Uplink on those computers. Hosting a relay isn't offered on an iPhone or in a browser.</p>
 
 <h2 id="in-uplink">In Uplink</h2>
 <steps>
@@ -24,13 +24,39 @@
 <p>In Uplink on a computer, or an Android phone, open <ui>Settings › Host Relay</ui>.</p>
 </step>
 <step title="Choose what to give">
-<p>Pick a drive and how much of it, how fast it may upload and download, and how much a month. It never takes more than you choose, and pausing it gives the space back to you.</p>
+<p>Pick a drive and how much of it (a slider up to everything free on it), how fast it may upload and download, and how much a month with the day it starts again. <b>Only on Wi-Fi or Ethernet</b> keeps it off mobile data; on a phone it always pauses there. It never takes more than you choose, and pausing it gives the space back to you. If the drive gets within 5% of full, it stops taking new files and says so.</p>
 </step>
 <step title="Offer it to your circles">
-<p>Choose which of your circles get it. Their members' apps start using it by themselves.</p>
+<p>Switch on the circles that get it, and give each a share of the disk: evenly unless you choose, and a share not used lends its room to the others until it needs it back. Where you are the circle's owner or an admin, it's accepted at once. Otherwise the owner or an admin is asked (see <a href="#offers">Offers</a>).</p>
+</step>
+<step title="Set a pass phrase, if you like">
+<p>A pass phrase is needed only by those who use your relay directly; your circles reach it either way.</p>
 </step>
 </steps>
-<p>It runs while Uplink is open. To keep it running with Uplink closed, move it to Uplink Relay.</p>
+<p>It runs while Uplink is open. To keep it running with Uplink closed, move it to Uplink Relay. If Uplink Relay is installed but not running, Host Relay says <b>Uplink Relay isn't open</b>, with <b>Open Uplink Relay</b> and <b>Run it here</b>.</p>
+
+<h2 id="dashboard">The dashboard</h2>
+<p>Once it runs, <ui>Settings › Host Relay</ui> is its dashboard: whether it's <b>Linked</b> and <b>Reachable</b> and how much disk is free, then tiles for upload, download, this month, storage, who is connected and the hops it passes on, a chart of traffic over time (by circle and by kind, never by person), each circle with its state and share, its limits behind <b>Edit</b>, a few lines of what happened lately, and how it is reached.</p>
+<ul>
+  <li><b>What it does for a circle:</b> keeps its history (a month of chats, so members who were away catch up), carries its messages, DMs and files, adds room to its Files spaces (a circle relay adds its share to the 5 GB each Files space has), and hides members' addresses from each other by passing connections on.</li>
+  <li><b>On a big drive</b> history stops at 100 GB and held DMs at 50 GB; the rest of your share goes to the circles' files.</li>
+  <li><b>On the relay map.</b> A relay hosted here is placed on the <a href="/docs/relays/#map">relay map</a> at your time zone's city, never your address (on a Mac or Linux). Switch <b>On the relay map</b> off under its settings to leave it off.</li>
+  <li><b>Let my circles reach me directly if Uplink's relays are down (they'll see my IP address).</b> Off unless you switch it on. See <a href="#fallback">When Uplink's relays are down</a>.</li>
+</ul>
+
+<h2 id="offers">Offers</h2>
+<p>Choosing a circle posts a signed offer to it. If you're its owner or an admin, it's accepted at once. If not, the owner and admins see it in the circle's members list, <b>Ana offered a circle relay: 20 GB, up to 5 MB/s</b>, with <b>Accept</b> and <b>Decline</b>. Offers, accepts, withdrawals and declines are also told in the circle's system space, by the host's name.</p>
+<ul>
+  <li>An accepted relay is good for 90 days and renews itself while both stay.</li>
+  <li>Everyone in the circle sees <b>Circle relays</b> below the members, by whose relay it is, never by its address.</li>
+  <li>The host, the owner or an admin can withdraw it at any time.</li>
+</ul>
+
+<h2 id="everyone">Share with everyone on Uplink</h2>
+<p><b>Share with everyone on Uplink</b>, off unless you switch it on, gives part of your relay to the whole network, not just your circles. People reach it through one of Uplink's relays first, so it never sees their addresses, and everything it holds is sealed. Uplink's relays watch how much each such relay takes and never leave one of them the only copy of anything.</p>
+
+<h2 id="fallback">When Uplink's relays are down</h2>
+<p>If none of Uplink's relays answers for 30 seconds, the app moves by itself to a relay one of your circles has been given, reached through a hop so the relay doesn't see your address, and moves back as soon as one of Uplink's answers. It never moves during a call. If a circle's only relay up is one you'd reach straight, the app asks first: <b>Ana's relay will see your IP address. Go on?</b> While you're there, the title bar's shield says <b>On Book club's relays</b> in a warning colour, and <ui>Settings › Routes › Relay server</ui> says which relay and what doesn't work there.</p>
 
 <h2 id="uplink-relay">Uplink Relay, on a Mac</h2>
 <steps>
@@ -59,10 +85,10 @@ bin/uplink_relay install    # runs it as a service from now on</code></pre>
 <p>A new relay prints a pairing code when it first runs; <code>bin/uplink_relay pair</code> prints another. Each lasts 30 minutes.</p>
 </step>
 <step title="Pair">
-<p>In Uplink, <ui>Settings › Host Relay › Manage a relay on another device</ui>, type the code or scan its QR code, and press <b>Pair</b>.</p>
+<p>In Uplink, <ui>Settings › Host Relay › Manage a relay on another device</ui>. Paste the <b>Link</b> line the relay printed, or type its relay name and code, or scan its QR code, and press <b>Pair</b>. Pairing goes through Uplink's relays, so the relay can be anywhere.</p>
 </step>
 <step title="Use the dashboard">
-<p>The same dashboard as for a relay in Uplink: what it holds and carries for each circle, its limits, and pause. Your requests travel through the Uplink relay it is linked to, signed by your device, and only devices you paired are listened to (eight at most).</p>
+<p>The same dashboard as for a relay in Uplink: what it holds and carries for each circle, its limits, and pause. The device that manages it is offered every drive on the server, at its whole size. Your requests travel through the Uplink relay it is linked to, signed by your device, and only devices you paired are listened to (eight at most).</p>
 </step>
 </steps>
 

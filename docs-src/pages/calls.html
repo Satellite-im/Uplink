@@ -37,8 +37,29 @@
   <tr><td>Share screen</td><td>Shows everyone your screen, or one window. See <a href="#screen">Share your screen</a>.</td></tr>
   <tr><td>Leave</td><td>Leaves the call. The space and its chat stay.</td></tr>
 </table>
-<p>On a computer, a circle's space shows the call above its chat. <b>Share screen</b>, beside <b>Leave</b>, shares a screen or a window with the call; press it again to stop. Drag the line between the call and the chat to give either more room.</p>
+<p>On a computer, a circle's space shows the call above its chat. <b>Share screen</b>, beside <b>Leave</b>, shares a screen or a window with the call; press it again to stop. Drag the line between the call and the chat to give either more room. The call itself is drawn on black, whatever look you use; the chat beside it keeps your look.</p>
 <p>While you're in a call and look at something else, a small bubble of faces floats on top; tap it to go back.</p>
+
+<h2 id="layout">How the call is laid out</h2>
+<p>The view button picks how people are drawn: in a space's call it's in the header, beside the menu; in a call with a friend or a group, at the far end of the call's bar.</p>
+<m-screen>
+  <m-menu title="Call layout">
+    <m-item icon="sparkles" hint="Picks the layout for you" tap>Automatic</m-item>
+    <m-item icon="layout-grid" hint="Everyone the same size">Grid</m-item>
+    <m-item icon="user-round" hint="Whoever is talking, large">Speaker</m-item>
+    <m-item icon="users" hint="Round faces, for a big call">Faces</m-item>
+  </m-menu>
+</m-screen>
+<ul>
+  <li><b>Automatic</b>, the default: a grid of tiles, round faces once a call with no video has too many people for its tiles, and the speaker large on a phone while someone shares a screen.</li>
+  <li><b>Grid</b>: everyone in a tile of the same size. Where they don't all fit, the last tile says <b>+3</b>; press it for everyone.</li>
+  <li><b>Speaker</b>: whoever is talking large, the rest in a strip. It waits a moment before changing, so a cough doesn't take the screen.</li>
+  <li><b>Faces</b>: everyone as a round face, smaller as more come.</li>
+</ul>
+<p>Your choice is kept on this device for every call. On a computer, while someone's camera or screen is on, the people sit in a column beside the picture, and the bar over a large picture hides itself when the mouse is still. Each tile says <b>guest</b> for someone from a browser, and where someone comes from, such as <b>Discord</b>.</p>
+
+<h2 id="camera">Cameras</h2>
+<p>Choose your camera in <ui>Settings › Voice and video › Camera</ui>, or during the call from the camera button's menu. On a phone, <b>Flip camera</b> changes between the front and back. Press and hold someone whose camera or screen is on, then <b>Pin</b>, to keep their picture large; only you see it that way. <b>Full screen</b> gives a large picture the whole window. <ui>Settings › Voice and video › Video › Quality</ui> sets the most your picture is sent at, up to 4K.</p>
 
 <h2 id="pop-out">Pop out the video</h2>
 <p>In a call with video or a shared screen, go to another chat, the list or Settings and the call's picture stays with you, small, over the app. It shows the picture that matters most: someone's shared screen first, then whoever is talking, then the latest camera to come on (your own only when it's all there is). In an open space, only a shared screen pops out.</p>
@@ -54,6 +75,23 @@
 </ul>
 <p>A call with no video keeps its bar, as before. Going back to the call's page puts the picture back there.</p>
 <p><b>On Android</b>, leave the app during a call with video (the home button, or another app) and it shrinks to a small window over everything, showing the same picture with <b>Mute</b> and <b>Leave</b>. Tap the window to come back to the app where you were. It only does this during a video call or a shared screen.</p>
+
+<h2 id="mini">The mini window (Mac and PC)</h2>
+<p>For a game, or anything that takes the whole screen: in a call on a Mac or a Windows PC, <b>Mini window</b> in the call's controls, or <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> on a PC), shrinks Uplink to a small window that stays above every other, a game's too. It shows the call's faces as they talk, with <b>Mute</b>, <b>Deafen</b> and <b>Leave</b>. The shortcut again, or the call ending, puts the window back as it was, with everything you had open. Not on Linux, where most desktops don't let an app stay on top. Change its keys in <a href="/docs/keyboard-shortcuts/">Keyboard shortcuts</a>.</p>
+
+<h2 id="remote">A call on another of your devices</h2>
+<p>While you're in a call on one device, your others know it. Each shows a pill over every page, <b>In a call on Mac</b> with the call's name, and a microphone button to mute or unmute the device that's in the call.</p>
+<m-screen title="Remote control" caption="Pressing the pill, on your phone while the call is on your Mac.">
+  <m-p>In a call on Mac · Lounge</m-p>
+  <m-btn kind="secondary" icon="mic" tap>Mute on Mac</m-btn>
+  <m-row-raw><m-btn kind="secondary" icon="headphones">Deafen</m-btn><m-btn kind="danger" icon="phone-off">Leave</m-btn></m-row-raw>
+  <m-btn kind="primary" icon="smartphone">Switch to this device</m-btn>
+</m-screen>
+<ul>
+  <li><b>The remote control</b>, from the pill: a large mute button, <b>Deafen</b>, the call's volume on that device, and <b>Leave</b>.</li>
+  <li><b>Switch to this device</b> moves the call to the device in your hand. The one it left says <b>This call moved to another of your devices</b>, with <b>Bring it back here</b>.</li>
+</ul>
+<p>Answering a friend's call on one device stops the others ringing, and the call is then theirs to control from anywhere.</p>
 
 <h2 id="screen">Share your screen</h2>
 <p>Open the call's menu (the three dots at its top) and press <b>Share screen</b>. It works on Mac, Windows, Linux and Android.</p>
@@ -99,7 +137,12 @@
 <p>Listeners don't connect to each other, only to the speakers, so a stage holds far more people than an ordinary call.</p>
 
 <h2 id="sound">Sound settings</h2>
-<p><ui>Settings › Voice and video</ui> has your microphone and speaker, the sound's quality, stereo, music mode (for playing an instrument), and noise removal (RNNoise or DeepFilterNet), which cleans background noise off your voice before it's sent. The call's menu has <b>Voice settings…</b> too.</p>
+<p><ui>Settings › Voice and video</ui> has your microphone, speaker and camera, the sound's quality, stereo, echo cancellation, automatic gain, music mode (for playing an instrument), and noise removal (RNNoise or DeepFilterNet), which cleans background noise off your voice before it's sent. The call's menu has <b>Voice settings…</b> too. Volume, noise removal and devices change at once; the rest from the next call.</p>
+<ul>
+  <li><b>Lower other sounds in calls</b> (Mac and Windows), off unless you switch it on. On a Mac, on lets the Mac turn music, games and videos down while you're in a call; off keeps them close to as loud as they were. On Windows, other apps follow Windows' own setting, so the switch only keeps Uplink's own sounds as they were, and <b>Open Windows' sound settings</b> takes you to its Communications tab, where <b>Do nothing</b> keeps other apps as loud.</li>
+  <li><b>System default</b> on Windows is the microphone and speaker Windows uses for calls.</li>
+  <li><b>A Bluetooth headset on a Mac.</b> While a headset's microphone is in use, it plays everything at a call's lower quality. When that happens and the Mac has a microphone of its own, a line under the call says so, with <b>Use this computer's microphone</b>, which makes the Mac's own the one it uses (as <ui>System Settings › Sound</ui> would). Its cross puts it away for that headset. A headset's microphone you've muted is let go after a few seconds, so its sound comes back to full quality.</li>
+</ul>
 
 <h2 id="guests">Guests from a browser</h2>
 <p>Someone without the app can join a space's call from a browser. Copy the space's link from its menu (<b>Invite people</b>) and send it. They open it, choose their microphone and camera, and tap <b>Join</b> as a guest, or sign up with a username kept in that browser.</p>
@@ -109,7 +152,13 @@
   <m-row-raw><m-btn kind="secondary" icon="mic">Microphone</m-btn><m-btn kind="secondary" icon="video">Camera</m-btn></m-row-raw>
   <m-btn kind="primary" tap>Join</m-btn>
 </m-screen>
-<note kind="info" title="Strict networks"><p>Calls connect through Uplink's relay first, which gets through almost any network: a phone on a mobile network, a workplace, school or hotel network. If the relay can't be reached, the call tries a direct path between you instead, by itself. The relay passes the call along still encrypted between you: it can't hear or see it.</p></note>
+<h2 id="path">How a call travels</h2>
+<p>Every call starts through the call server beside your relay, which gets through almost any network: a phone on a mobile network, a workplace, school or hotel network. It passes the call along still encrypted between you: it can't hear or see it. Nobody else is asked how to reach you.</p>
+<ul>
+  <li><b>Someone who isn't your friend</b> always reaches you through the relay, so they never learn your device's network address. A call with them that can't connect through the relay isn't tried any other way.</li>
+  <li><b>A friend's device</b> may connect straight to yours where the relay can't, with <b>Direct</b> on (<a href="/docs/routes/#direct">Routes</a>). That friend then learns your device's network address. Where the app has no Direct route (an iPhone, a browser), <ui>Settings › Voice and video › Calls with friends › Straight to friends</ui> is the same choice for calls.</li>
+  <li><b>Mask my IP address</b> in <ui>Settings › Security</ui> sends every call through the relay, friends' too (<a href="/docs/privacy/#hide">Privacy and safety</a>).</li>
+</ul>
 
 <h2 id="extras">With plugins</h2>
 <p>Add <a href="/docs/record-call/">Record call</a>, <a href="/docs/live-captions/">Live captions</a>, <a href="/docs/watch-together/">Watch together</a>, <a href="/docs/soundboard/">Soundboard</a>, <a href="/docs/spotify/">Spotify</a> or <a href="/docs/auto-leveler/">Auto leveler</a> for more in calls. They show in the call's menu, and Record call, Soundboard and Spotify put a button in the space's header.</p>

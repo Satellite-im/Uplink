@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stardust and badges · Uplink docs</title>
+<meta name="description" content="Uplink's own points: where they come from, sending them to friends, and the badges beside names.">
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/">Docs</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Getting started</div><a href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>Welcome</span></a><a href="/docs/alpha/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#flask-conical"/></svg><span>Join the alpha</span></a><a href="/docs/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install the app</span></a><a href="/docs/first-run/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>The first time you open it</span></a><a href="/docs/account/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Your account</span></a><a href="/docs/how-accounts-work/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#badge-check"/></svg><span>How your account works</span></a><a href="/docs/profile/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#circle-user"/></svg><span>Your profile and number</span></a><a href="/docs/getting-around/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#compass"/></svg><span>Finding your way around</span></a></div><div class="nav-group"><div class="nav-title">Circles, spaces and calls</div><a href="/docs/circles/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#users"/></svg><span>Make a circle and invite people</span></a><a href="/docs/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>Spaces</span></a><a href="/docs/roles/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield-check"/></svg><span>Roles and permissions</span></a><a href="/docs/open-spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#compass"/></svg><span>Open spaces</span></a><a href="/docs/sms-spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#smartphone"/></svg><span>SMS spaces</span></a><a href="/docs/calls/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#headphones"/></svg><span>Calls</span></a><a href="/docs/files/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#folder"/></svg><span>Files spaces</span></a><a href="/docs/share-links/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link-2"/></svg><span>Share files as a link</span></a><a href="/docs/blends/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shapes"/></svg><span>Blends</span></a><a href="/docs/claude/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#bot"/></svg><span>Claude in a circle</span></a></div><div class="nav-group"><div class="nav-title">Plugins</div><a href="/docs/plugins/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#puzzle"/></svg><span>Plugins</span></a><a href="/docs/record-call/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#circle-dot"/></svg><span>Record call</span></a><a href="/docs/scribe/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-text"/></svg><span>Scribe</span></a><a href="/docs/live-captions/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#type"/></svg><span>Live captions</span></a><a href="/docs/watch-together/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#film"/></svg><span>Watch together</span></a><a href="/docs/soundboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#megaphone"/></svg><span>Soundboard</span></a><a href="/docs/notion/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-text"/></svg><span>Notion</span></a><a href="/docs/spotify/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#audio-lines"/></svg><span>Spotify</span></a><a href="/docs/auto-leveler/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#audio-lines"/></svg><span>Auto leveler</span></a><a href="/docs/voice-changer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#audio-lines"/></svg><span>Voice changer</span></a><a href="/docs/performance/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#gauge"/></svg><span>Performance</span></a><a href="/docs/translate/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Translate</span></a><a href="/docs/codes/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Codes</span></a><a href="/docs/spam/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#ban"/></svg><span>Spam filter</span></a><a href="/docs/kinds/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#list-filter"/></svg><span>Kinds of text</span></a><a href="/docs/unknown-numbers/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#user-round-search"/></svg><span>Unknown numbers</span></a><a href="/docs/quiet-hours/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#clock"/></svg><span>Quiet hours</span></a><a href="/docs/link-previews/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Link previews</span></a><a href="/docs/quick-actions/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#calendar-plus"/></svg><span>Quick actions</span></a><a href="/docs/replies/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#reply"/></svg><span>Replies</span></a><a href="/docs/cleaner/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#brush-cleaning"/></svg><span>Cleaner</span></a><a href="/docs/discord/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#bot"/></svg><span>Discord servers</span></a><a href="/docs/human-check/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#user-check"/></svg><span>Human check</span></a><a href="/docs/game-activity/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#gamepad-2"/></svg><span>Game activity</span></a><a href="/docs/music-activity/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#music"/></svg><span>Music activity</span></a></div><div class="nav-group"><div class="nav-title">Build a plugin</div><a href="/docs/build-a-plugin/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#code"/></svg><span>Build a plugin</span></a><a href="/docs/plugin-quick-start/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>Your first plugin</span></a><a href="/docs/plugin-format/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-code"/></svg><span>The plugin file</span></a><a href="/docs/plugin-rules/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#list-filter"/></svg><span>Tags, tabs and buttons</span></a><a href="/docs/plugin-phrases/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#text-search"/></svg><span>Phrases and tokens</span></a><a href="/docs/plugin-permissions/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield-check"/></svg><span>What a plugin may do</span></a><a href="/docs/plugin-testing/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#flask-conical"/></svg><span>Try it in Developer mode</span></a><a href="/docs/plugin-submit/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#send"/></svg><span>Submit it to the Marketplace</span></a><a href="/docs/plugin-guidelines/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#list-checks"/></svg><span>Marketplace guidelines</span></a></div><div class="nav-group"><div class="nav-title">Messaging</div><a href="/docs/texts/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Texts and conversations</span></a><a href="/docs/schedule/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#calendar-clock"/></svg><span>Schedule and snooze</span></a><a href="/docs/notifications/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#bell"/></svg><span>Notifications</span></a><a href="/docs/notes/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#pen-line"/></svg><span>Notes</span></a><a href="/docs/tldr/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>TL;DR dashboard</span></a><a href="/docs/google-messages/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>Beside Google Messages</span></a><a href="/docs/friends/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#user-plus"/></svg><span>Friends</span></a><a href="/docs/networks/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#send"/></svg><span>Telegram, Signal and more</span></a><a href="/docs/encryption/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#lock"/></svg><span>Encrypted texts</span></a></div><div class="nav-group"><div class="nav-title">Computers</div><a href="/docs/computers/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#laptop"/></svg><span>Mac, Windows and Linux apps</span></a><a href="/docs/pairing/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#qr-code"/></svg><span>Pair a computer with your phone</span></a><a href="/docs/browser-extension/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#puzzle"/></svg><span>The browser extension</span></a></div><div class="nav-group"><div class="nav-title">Stardust, wallet and VPN</div><a href="/docs/stardust/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sparkles"/></svg><span>Stardust and badges</span></a><a href="/docs/shop/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#store"/></svg><span>The shop and your look</span></a><a href="/docs/wallet/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#wallet"/></svg><span>Wallet</span></a><a href="/docs/vpn/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>VPN</span></a></div><div class="nav-group"><div class="nav-title">Privacy and settings</div><a href="/docs/privacy/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#eye"/></svg><span>Privacy and safety</span></a><a href="/docs/post-quantum/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#square-radical"/></svg><span>Post-quantum encryption</span></a><a href="/docs/app-lock/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#lock-keyhole"/></svg><span>Lock the app</span></a><a href="/docs/start-over/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rotate-ccw-clock"/></svg><span>Start over with new keys</span></a><a href="/docs/terms/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-text"/></svg><span>Terms of use</span></a><a href="/docs/settings/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#settings"/></svg><span>Settings, at a glance</span></a><a href="/docs/appearance/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#palette"/></svg><span>Looks, colours and fonts</span></a><a href="/docs/keyboard-shortcuts/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#keyboard"/></svg><span>Keyboard shortcuts</span></a><a href="/docs/routes/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Routes</span></a><a href="/docs/relays/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#map-pin"/></svg><span>Uplink's relays and the map</span></a><a href="/docs/host-relay/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#hard-drive"/></svg><span>Host a relay for your circles</span></a><a href="/docs/self-hosting/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#hard-drive"/></svg><span>Run your own relay</span></a><a href="/docs/feedback/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square-warning"/></svg><span>Share feedback</span></a><a href="/docs/coming-soon/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#clock"/></svg><span>Coming soon</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a><a class="nav-other" href="/docs/the_book/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#book-open"/></svg><span>The complete guide, as a book</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>Stardust, wallet and VPN</div>
+    <h1>Stardust and badges</h1>
+    <p class="lede">Uplink's own points: where they come from, sending them to friends, and the badges beside names.</p>
+    <p>Stardust is Uplink's own points. You get some when you join and more for finding bugs, send it to friends to say thanks, and spend it in the <a href="/docs/shop/">shop</a> on how you look, or on more <a href="/docs/vpn/">VPN</a> data. It isn't money and can't be bought. Your count is the gold star beside <b>Share feedback</b>: at the top of a computer's window, and at the top of the page on a phone.</p>
+
+<figure class="mock"><div class="m-screen"><div class="m-head"><span class="m-title">Stardust and badges</span></div><div class="m-body">
+  <div class="m-section"><div class="m-card">
+    <div class="m-row"><span class="m-ico" data-hue="amber"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sparkles"/></svg></span><span class="m-txt"><b>1,240 stardust</b><small>Earned from bug bounties and given by friends. Spend it in the shop.</small></span></div>
+    <div class="m-row tap"><span class="m-ico" data-hue="amber"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#store"/></svg></span><span class="m-txt"><b>Shop</b></span><span class="m-end"><svg class="i m-chev" aria-hidden="true"><use href="/docs/icons.svg#chevron-right"/></svg></span></div>
+  </div></div>
+  <div class="m-section"><div class="m-section-title">Badges</div><div class="m-card">
+    <div class="m-row"><span class="m-ico" data-hue="purple"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#flask-conical"/></svg></span><span class="m-txt"><b>Alpha tester</b><small>Tried it before anyone else</small></span><span class="m-end"><span class="m-value">Shown</span></span></div>
+    <div class="m-row"><span class="m-ico" data-hue="red"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#bug"/></svg></span><span class="m-txt"><b>Bug hunter</b><small>Found and reported bugs</small></span></div>
+  </div><p class="m-foot">Tap one to show it beside your name.</p></div>
+</div></div><figcaption>Your Stardust, pressed: what it is, how much you have, and your badges.</figcaption></figure>
+
+<h2 id="get">Where it comes from</h2>
+<table>
+  <tr><td><b>Joining</b></td><td>1,000 when you first pick a username, once per account and install, told as a gift from Uplink.</td></tr>
+  <tr><td><b>Bug bounties and gifts</b></td><td>The Uplink team gives Stardust for bugs found through <a href="/docs/feedback/">Share feedback</a> (include your username) and for helping out, each with a reason: "40 stardust · Bug bounty". One that arrives while the app is closed waits for you as a card.</td></tr>
+  <tr><td><b>Friends</b></td><td>Stardust a friend sends you.</td></tr>
+  <tr><td><b>Running a relay</b></td><td>A relay of yours kept up and linked with Uplink's (<a href="#relays">below</a>).</td></tr>
+  <tr><td><b>Depositing</b></td><td>Stardust tokens from your <a href="/docs/wallet/#stardust">Uplink wallet</a>, back into the app.</td></tr>
+</table>
+<p>The star twinkles now and then, and as your count goes up. It stays still where your device asks for less motion.</p>
+
+<h2 id="send">Send some to a friend</h2>
+<ol class="steps">
+<li class="step"><div class="step-body"><h3>Open a chat with a friend</h3>In a chat with a friend by username, press <b>+</b> beside the message box and choose <b>Send stardust</b>.</div></li>
+<li class="step"><div class="step-body"><h3>Say how much</h3>Up to 100 at a time, with a note if you like ("Thanks for the help"), up to 80 characters. You're asked once more before it goes.</div></li>
+<li class="step"><div class="step-body"><h3>It shows as a card</h3>A card in the chat tells them. It is drawn as sent only once the relay's record agrees; until then it says <b>Not confirmed yet</b>. Someone on an older version sees "I sent you 20 stardust."</div></li>
+</ol>
+<p>At most 300 a day, in at most 10 sends. Stardust goes only between people counted by the same relay network: Uplink's relays are one, and a relay of your own counts apart.</p>
+
+<h2 id="spend">What it's spent on</h2>
+<ul>
+  <li><a href="/docs/shop/">The shop</a>: nameplates, name effects, picture borders, profile effects and frames, from 500 to 5,000, with levels.</li>
+  <li><a href="/docs/vpn/#more">VPN data</a> beyond the free 5 GB a month: 200 a GB.</li>
+</ul>
+
+<h2 id="badges">Badges</h2>
+<p>Badges are given by the Uplink team, never bought.</p>
+<table>
+  <tr><td><b>Uplink team</b></td><td>Makes Uplink.</td></tr>
+  <tr><td><b>Founder</b></td><td>Here from the very start.</td></tr>
+  <tr><td><b>Bug hunter</b></td><td>Found and reported bugs.</td></tr>
+  <tr><td><b>Alpha tester</b></td><td>Tried it before anyone else.</td></tr>
+  <tr><td><b>Helper</b></td><td>Helps others find their way.</td></tr>
+  <tr><td><b>Supporter</b></td><td>Supports Uplink.</td></tr>
+</table>
+<p>Choose which one shows beside your name from your Stardust sheet (otherwise your highest is shown). All of yours show on your profile card, each with a tip saying what it's for. The tick for a verified number is something else: see <a href="/docs/profile/">Your profile</a>.</p>
+
+<h2 id="relays">Stardust for running a relay</h2>
+<p><span class="ui-path">Settings › Routes › Relay server › Run a relay, earn Stardust</span> says how. Run the relay on a server of yours (<a href="/docs/self-hosting/">Run your own relay</a>), add the lines it shows to its settings, restart it, and claim it there, signed with your account's key. The page lists the relays earning now.</p>
+<ul>
+  <li>A relay that is up at least 90% of the day earns 20 a day, plus 1 for every 10 MB it carries, at most 200 a day, and at most five relays for each person.</li>
+  <li>What a relay earns waits 30 days before it can be withdrawn, and is taken back if the relay was found faking.</li>
+</ul>
+
+<h2 id="kinds">Kept in the app, or yours to withdraw</h2>
+<p>Stardust can leave the app as a token in your <a href="/docs/wallet/#stardust">Uplink wallet</a>, but not all of it:</p>
+<table>
+  <tr><td><b>Kept in the app</b></td><td>Gifts, the 1,000 for joining, bounties and invite rewards. They spend anywhere in the app but never become a token.</td></tr>
+  <tr><td><b>Waiting</b></td><td>What a relay earned, for 30 days.</td></tr>
+  <tr><td><b>Free to withdraw</b></td><td>Everything else: earnings after their 30 days, and Stardust deposited from a wallet.</td></tr>
+</table>
+<p>The app spends what's kept in the app first, then what's free, then what's waiting. Stardust a friend sends arrives the way it left: kept stays kept, free stays free.</p>
+
+<aside class="note tip"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#lightbulb"/></svg><div><b>Not in every build</b>
+<p>The App Store's build for iPhone has no Stardust, shop or badges, under Apple's rules on in-app currency. A relay of your own counts Stardust apart from Uplink's: the sheet says whose count it shows.</p>
+</div></aside>
+
+    <nav class="prevnext"><a class="prev" href="/docs/browser-extension/"><small>Previous</small>The browser extension</a><a class="next" href="/docs/shop/"><small>Next</small>The shop and your look</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or at <a href="https://github.com/InfamousVague/ghost-messaging/issues">the app's GitHub</a>.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#get">Where it comes from</a><a href="#send">Send some to a friend</a><a href="#spend">What it's spent on</a><a href="#badges">Badges</a><a href="#relays">Stardust for running a relay</a><a href="#kinds">Kept in the app, or yours to withdraw</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

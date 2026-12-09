@@ -18,22 +18,61 @@
   <tr><td>SMS space</td><td>A chat that people without the app are in by text, from one member's phone.</td><td><a href="/docs/sms-spaces/">SMS spaces</a></td></tr>
   <tr><td>Open space</td><td>A call you walk around in, hearing who is near you, with groups on the floor.</td><td><a href="/docs/open-spaces/">Open spaces</a></td></tr>
 </table>
-<p>To add one: <b>New space</b> in the circle's menu, under its name (if your role may manage spaces). To rename, move, change or delete spaces: <ui>Circle settings › Spaces › Arrange spaces</ui>. Spaces with the same heading are listed together.</p>
+<p>To add one: <b>New space</b> in the circle's menu, under its name (if your role may manage spaces). On a computer, right-clicking the list of spaces (not on a space) offers <b>New space</b> and <b>New grouping</b> too.</p>
+
+<h2 id="arrange">Groupings and arranging</h2>
+<p>Spaces in the same <b>grouping</b> are listed together under its name, as a Discord server's categories are. A grouping can be empty, ready for spaces to come.</p>
+<ul>
+  <li><b>Drag to arrange.</b> On a computer, whoever may manage spaces can drag a space or a grouping with the mouse. A line shows where it will land: onto a grouping's name puts a space at its top, onto a space puts it before or after, onto the top of the list puts it first with no grouping.</li>
+  <li><b>A grouping's menu</b> (right-click or press and hold its name): <b>New space</b> in it, <b>New grouping</b>, <b>Rename grouping</b> and <b>Remove grouping</b>. Removing one leaves its spaces in the list, with no grouping.</li>
+  <li><b>On a phone</b>, or to rename, change or delete spaces: <ui>Circle settings › Spaces › Arrange spaces</ui>, or the space's own settings.</li>
+</ul>
+
+<h2 id="settings">A space's settings</h2>
+<p>Press and hold a space, or right-click it, for its menu: <b>Mark as read</b>, its settings, and the rest. Its settings have:</p>
+<m-screen title="General" back>
+  <m-section>
+    <m-row icon="pencil" hue="blue" label="Name" value="General" chev/>
+    <m-row icon="folder" hue="amber" label="Grouping" value="Book talk" chev/>
+  </m-section>
+  <m-section title="Chat">
+    <m-row icon="hourglass" hue="purple" label="Slow mode" hint="How long each person waits between messages here. Those who manage spaces don't wait." value="Off" chev tap/>
+    <m-row icon="lock" hue="slate" label="Read-only" hint="Only the owner and admins can post here: announcements, rules. Everyone else reads." switch="off"/>
+  </m-section>
+  <m-section>
+    <m-row icon="shield-check" hue="green" label="Permissions" chev/>
+  </m-section>
+</m-screen>
+<ul>
+  <li><b>Slow mode</b>: each person may write once every 5, 10, 15 or 30 seconds, 1, 2, 5, 10, 15 or 30 minutes, or an hour. The chat's box says how long is left. Whoever manages spaces doesn't wait.</li>
+  <li><b>Read-only</b>: only the owner and admins can post. The relay holds everyone else to it too, so an altered app can't get round it.</li>
+  <li><b>Call</b> (in a chat-and-voice or open space): <b>Admins only</b> makes the call private, for the circle's owner and admins alone, whatever roles say. Everyone sees the space with a lock by its name. The relay holds to it as well: anyone else is turned away, and an admin who stops being one is put out of the call.</li>
+  <li><b>Permissions</b>: what each role may do in this space alone. See <a href="/docs/roles/#per-space">Roles and permissions</a>.</li>
+</ul>
 
 <h2 id="chat">The chat</h2>
-<p>Every space's chat takes words, pictures, files, GIFs, stickers and voice messages. Long-press a message for reactions, reply, reply in thread, copy and delete.</p>
+<p>Every space's chat takes words, pictures, files, GIFs, stickers and voice messages. Long-press a message for reactions, reply, reply in thread, edit, copy and delete. On a computer, rest the pointer on a message for a moment and a small bar shows: three quick reactions, <b>Reply</b>, <b>Reply in thread</b>, a pencil to edit your own, and <b>…</b> for the rest. Reactions show as pills under the message; press one to add yours or take it back. Rest the pointer on one for who gave it.</p>
 <m-screen title="General" back actions="shield-check">
   <m-bubble from="them" name="Sam" time="7:02">Chapter 9 tonight? 📚</m-bubble>
   <m-bubble from="me" time="7:04">Yes! @Maya bring the snacks</m-bubble>
 </m-screen>
 
+<h2 id="pin">A pinned message</h2>
+<p>The owner or an admin can pin one message in a space: <b>Pin to top</b> in the message's menu. A bar over the chat shows who wrote it and its first line; press it to go to the message. Its cross, or <b>Unpin</b> in the menu, takes it away. A new pin takes the old one's place, and people who join later see it too.</p>
+
+<h2 id="history">How far back a space goes</h2>
+<p>The relay keeps a month of a space's chat (up to 5,000 messages), so a device that was away for weeks catches up on what it missed when it comes back, and only what it missed. Each device keeps its own copy of what it has seen. Something you write while you're not connected waits and goes when you are.</p>
+
 <h2 id="threads">Threads</h2>
-<p>To talk about one message without filling the chat, long-press it and choose <b>Reply in thread</b>. The thread opens on its own page, with the message at the top, the replies under it, and a box to reply in.</p>
+<p>To talk about one message without filling the chat, long-press it and choose <b>Reply in thread</b>. On a computer, the thread opens beside the chat, at the window's end; on a phone, as a page of its own. It opens at its newest reply, with the message at the top and the space's own box to reply in, so files, stickers and voice messages go into a thread too. You can edit or delete your own replies there.</p>
 <m-screen title="General" back>
   <m-bubble from="them" name="Sam" time="7:02">Chapter 9 tonight? 📚</m-bubble>
   <m-row-raw><m-btn kind="secondary" icon="message-square">2 replies · Maya, 5m</m-btn></m-row-raw>
 </m-screen>
-<p>Replies stay out of the chat. A line under the message says how many there are and who wrote last; tap it to open the thread. Anyone on a version from before threads sees the replies in the chat as ordinary replies to that message.</p>
+<p>Replies stay out of the chat. A card under the message says how many there are, when the last came, and who wrote it and what; tap it to open the thread. In the circle's list of spaces, each thread is a row under its space, named by the start of its message, newest first, so you can go straight to one. Anyone on a version from before threads sees the replies in the chat as ordinary replies to that message.</p>
+
+<h2 id="voice">Voice spaces in the list</h2>
+<p>A chat-and-voice space lists who is in its call under it. On a computer, clicking it joins the call straight away; <b>Open</b> in its menu reads its chat without joining. A stage (<a href="/docs/calls/#stage">Calls</a>) shows how many are listening.</p>
 
 <h2 id="mentions">Mentions</h2>
 <p>Type <b>@</b> at the start of a word and pick someone from the list. They get a notification, the message stands out for them, and unread marks show <b>@</b> when something unread mentions you. Turn mention notifications off in <ui>Settings › Notifications</ui>.</p>

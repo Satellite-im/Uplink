@@ -23,14 +23,16 @@
 <p>Only with friends it's in use with. Nothing changes for anyone else.</p>
 <table>
   <tr><td><b>Bigger messages</b></td><td>About 1.1 KB more for each device a message is sealed for. A short text to a friend with a phone and a computer grows from about 0.5 KB to 2.7 KB, and its copy to your other device by 1.1 KB. Still far below the 60 KB the relay carries.</td></tr>
-  <tr><td><b>A key each day</b></td><td>Each of your devices sends each friend a 1.6 KB key once a day, until all their devices have it.</td></tr>
+  <tr><td><b>A new key every six hours</b></td><td>Each of your devices makes a new key every six hours while you talk, and offers each friend its 1.6 KB post-quantum key with it, until all their devices have it: about 6 KB a day with a friend you talk with all day.</td></tr>
   <tr><td><b>More data, not slower</b></td><td>A hundred messages a day with such a friend come to about 220 KB more a day. Sealing and opening take a few milliseconds more for each device, in the background, so nothing feels slower.</td></tr>
+  <tr><td><b>In a circle</b></td><td>Handing out the circle's key comes to about 1.7 KB for each member device, each time the key changes (each week, or when someone is removed). Nothing is added to each message.</td></tr>
 </table>
 
 <h2 id="covers">What it covers</h2>
 <ul>
   <li><b>Covered:</b> texts, friend requests, calls being set up, and groups of friends, and the copies of all of it to your own devices.</li>
-  <li><b>Not yet:</b> circles, the sound and picture of calls (sealed by the call itself, with DTLS-SRTP), and texts over SMS and LoRa, which stay standard.</li>
+  <li><b>Circles, from 0.13.25:</b> a circle's key is handed to each member device sealed post-quantum, so what is said in its spaces, its calls being set up and its Files spaces are covered under every key handed out that way. A member device on an older version, or set to Standard, gets its copy the standard way, and a circle with more than 2,000 member devices is standard for everyone.</li>
+  <li><b>Not yet:</b> the sound and picture of calls (sealed by the call itself, with DTLS-SRTP), and texts over SMS and LoRa, which stay standard.</li>
   <li><b>Who you are</b> is still proven with P-256, your account's own key. That can't open old messages, and no quantum computer exists today to pretend to be you with it.</li>
 </ul>
 <p>The full design, with the wire format and how it works with older versions, is <a href="https://github.com/Satellite-im/Uplink/blob/main/docs/POST_QUANTUM.md">docs/POST_QUANTUM.md</a> in the source.</p>

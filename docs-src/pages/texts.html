@@ -1,9 +1,10 @@
-<p>Your texts (SMS and picture messages) work as in any texting app, with more: reactions, edits, effects, stickers and voice messages.</p>
+<p>Your texts (SMS and picture messages) work as in any texting app, with more: reactions, edits, effects, stickers and voice messages. Most of this page is the same in a chat with a friend, a group of friends and a space: where it differs, it says so.</p>
 
 <h2 id="list">The conversations list</h2>
 <ul>
   <li><b>Unread conversations are at the top</b>, the newest first, then everything you've read. Pinned ones stay above both. A muted conversation keeps its place by date.</li>
-  <li><b>Reading a conversation doesn't move it.</b> One you open from the top stays where it is while you're in the app, so nothing shifts under your finger; a new message still takes its conversation to the top. The list is put back in order when you leave the app or its window, switch tabs, search, or pull it down.</li>
+  <li><b>Reading a conversation doesn't move it at once.</b> One you read by pressing it in the list stays where it is, so nothing shifts under your finger, until two minutes after you last touched the list (a finger, a scroll or the pointer over it). Then it takes its place among the read ones. A new message still takes its conversation to the top, and a new one in the conversation you have open goes above the ones you just read.</li>
+  <li><b>Read on one device is read on all of them.</b> Each conversation and space keeps a read mark that only moves forward, and it goes to your other devices as it moves, so what you read on your phone isn't unread on your computer. What is open counts as read only while the app is in front.</li>
   <li><b>Each row's last line is the newest message</b> in that conversation, whichever way it came (SMS, a picture message, or RCS beside Google Messages). A row can show something else on purpose: <b>Draft:</b> what you've typed and not sent, or a short summary in italics after a » when several messages are unread.</li>
   <li><b>Swipe</b> a conversation left to archive it; keep swiping to delete. Swipe right to pin it to the top.</li>
   <li><b>Long-press</b> one for pin, mute, block, delete and more, or to choose several.</li>
@@ -17,18 +18,37 @@
 </m-screen>
 
 <h2 id="send">Sending</h2>
-<p>Type and send as usual. Beside the box: pictures (up to five in one message), stickers, GIFs and emoji, and the microphone for a voice message (press and hold where Send would be).</p>
+<p>Type and send as usual. Beside the box: pictures (up to five in one message), stickers, GIFs and emoji, and the microphone for a voice message (press and hold where Send would be). Press and hold Send, or right-click it, to send it later instead: see <a href="/docs/schedule/">Schedule and snooze</a>.</p>
 <m-screen title="Maya Chen" back actions="settings">
   <m-bubble from="them" time="4:10">Dinner at Luca's?</m-bubble>
   <m-bubble from="me" time="4:12">Yes! 7?</m-bubble>
   <m-row-raw><span class="m-iconbtn"><svg class="i"><use href="/docs/icons.svg#plus"/></svg></span><m-field placeholder="Text message"/><span class="m-iconbtn"><svg class="i"><use href="/docs/icons.svg#mic"/></svg></span></m-row-raw>
 </m-screen>
 
+<h2 id="reading">Reading a chat</h2>
+<ul>
+  <li><b>Where you left it.</b> A chat opens where you were reading, not at the bottom. An arrow at the bottom counts what is newer; press it to jump to the latest.</li>
+  <li><b>Dates.</b> Today's messages show their time. Older ones show the date beside it, like <b>Dec 2 · 3:59 AM</b>, with the year when it isn't this year.</li>
+  <li><b>Typing.</b> In a chat with a friend, a group of friends and a space, a line above the box says who is writing. It is never stored: it goes only to people online then, and is forgotten six seconds after they stop. Texts and other networks' chats don't show it.</li>
+  <li><b>Pictures</b> show large in a chat; press one for full screen, with <b>Copy</b> and <b>Save</b>. On a Mac or a PC, paste a picture straight into the box. HEIC pictures from an iPhone open on Android, iPhone and a Mac.</li>
+  <li><b>Emoji on their own</b>: a message of one to three emoji and nothing else is drawn much larger.</li>
+  <li><b>The chat map</b>: on a computer, a thin strip down the chat's right edge has a line for each message, in its sender's colour. Rest the pointer on it to magnify it and see who talked when; press to jump there, or hold and drag to scrub. See <a href="/docs/getting-around/">Finding your way around</a>.</li>
+</ul>
+
+<h2 id="writing">Emoji, faces and stickers</h2>
+<ul>
+  <li><b>Faces to emoji.</b> Faces typed as letters, like <code>:D</code>, <code>:P</code>, <code>;)</code> or <code>&lt;3</code>, become emoji as you type the space after them, or as you send. Never inside a link, a time, a word, code or something you pasted. Switch it off in <ui>Settings › Messages › Writing › Faces to emoji</ui>.</li>
+  <li><b>Shortcodes.</b> Type a colon and a name, like <code>:joy</code>, and matching emoji are offered as you type.</li>
+  <li><b>The emoji picker</b> has search, skin tones, and the ones you use most first.</li>
+  <li><b>Emoji style.</b> <ui>Settings › Appearance › Emoji</ui> draws every emoji in the app one way: this device's own, Noto (as on a Pixel), Twemoji (flat and bright), OpenMoji (hand-drawn outlines) or Outline (one colour, in the text's ink).</li>
+  <li><b>Stickers</b> come in five packs: ghost, love, mischief, party and sweet.</li>
+</ul>
+
 <h2 id="formatting">Formatting</h2>
 <p>Write these round words in any message and Uplink draws them formatted, in chats with friends, in spaces and in Telegram, Signal and the other networks' chats:</p>
 <table>
   <tr><th>Write</th><th>To get</th></tr>
-  <tr><td><code>**bold**</code></td><td><b>bold</b></td></tr>
+  <tr><td><code>**bold**</code> or <code>__bold__</code></td><td><b>bold</b></td></tr>
   <tr><td><code>*italic*</code> or <code>_italic_</code></td><td><i>italic</i></td></tr>
   <tr><td><code>~~strike~~</code></td><td><s>strike</s></td></tr>
   <tr><td><code>`code`</code></td><td><code>code</code></td></tr>
@@ -36,9 +56,11 @@
   <tr><td><code>&gt; </code> at the start of a line</td><td>a quote</td></tr>
   <tr><td><code>||spoiler||</code></td><td>hidden until tapped</td></tr>
   <tr><td><code>[words](https://…)</code></td><td>a link under those words</td></tr>
+  <tr><td><code>- </code> or <code>1. </code> at the start of a line</td><td>a list</td></tr>
 </table>
 <p>Links and @mentions still work inside formatting, and nothing inside code is formatted. Each kind stays on one line (except code blocks). To write a marker itself, put a backslash before it: <code>\*</code>.</p>
-<p>The markers go as you typed them, so a text, Telegram or an older Uplink shows the asterisks. While you type to a friend or in a space they are dimmed in the box, and in a chat with a friend, choosing words offers <b>Bold</b>, <b>Italic</b> and <b>Code</b>. Notifications show the words without the markers, and a spoiler as ▒.</p>
+<p>The markers go as you typed them, so a text, Telegram or an older Uplink shows the asterisks. While you type to a friend or in a space they are dimmed in the box, and in a chat with a friend, choosing words offers <b>Bold</b>, <b>Italic</b> and <b>Code</b>. On a computer, the keyboard has shortcuts for bold, italic, strikethrough, spoiler and quote: see <a href="/docs/keyboard-shortcuts/">Keyboard shortcuts</a>. Notifications show the words without the markers, and a spoiler as ▒.</p>
+<p>Every box you write in lets you select with the mouse as in any text editor: drag, double-click for a word, triple-click for the line, shift-click to extend.</p>
 
 <h2 id="ticks">Ticks</h2>
 <table>
@@ -51,18 +73,20 @@
 <p>Delivery reports and read receipts are in <ui>Settings › Receipts</ui>.</p>
 
 <h2 id="hold">Press and hold a message</h2>
+<p>On a phone, press and hold a message. With a mouse, right-click it for the same menu at the pointer, or rest the pointer on it for half a second: a small bar comes up at its corner with three quick reactions, <b>Reply</b>, <b>Reply in thread</b> (where the chat has threads), a pencil to edit your own message, and <b>…</b> for everything else. A pointer just passing over brings nothing up, and a finger never does.</p>
 <m-screen>
   <m-row-raw><span style="font-size:1.5rem">❤️ 👍 👎 😂 ‼️ ❓</span></m-row-raw>
   <m-menu><m-item icon="pencil">Edit</m-item><m-item icon="copy">Copy text</m-item><m-item icon="sparkles">Effects</m-item><m-item icon="trash-2" danger>Delete message</m-item></m-menu>
 </m-screen>
 <ul>
-  <li><b>React</b> with an emoji; it shows under the message.</li>
-  <li><b>Edit</b>: a text can't change once it's on their phone, so you choose <b>Change on this phone only</b> or <b>Send correction</b>.</li>
+  <li><b>React</b> with an emoji. In a chat with one person it sits on the bubble as a sticker; everywhere else (groups, spaces, Slack and Discord chats) reactions are pills under the message. Press a pill to add or take back yours, or <b>+</b> for another. Rest the pointer on a reaction for half a second to see who gave it, you first.</li>
+  <li><b>Edit</b> your own message, and it shows as edited. In an empty box, the Up arrow loads your newest message to edit (in a thread, your last reply there); with words in the box, Up moves through them as usual. A text can't change once it's on their phone, so for a text you choose <b>Change on this phone only</b> or <b>Send correction</b>.</li>
+  <li><b>Snooze</b> one message: it comes back pinned at the top of its chat, with a notification. See <a href="/docs/schedule/#snooze-message">Snooze a message</a>.</li>
   <li><b>Effects</b>: send it with a screen effect (confetti, hearts and 18 more), seen by anyone using Uplink.</li>
 </ul>
 
 <h2 id="snooze">Snooze a conversation</h2>
-<p>Long-press a conversation in Messages and choose <b>Snooze…</b>, then for how long: an hour, three hours, this evening, tomorrow morning, or next Monday.</p>
+<p>Long-press a conversation in Messages and choose <b>Snooze…</b>, then for how long: an hour, three hours, this evening, tomorrow morning, or next Monday. More on snoozing, and on sending later, in <a href="/docs/schedule/">Schedule and snooze</a>.</p>
 <m-screen>
   <m-menu title="Snooze Maya Chen">
     <m-item icon="clock">For an hour</m-item>
@@ -74,7 +98,13 @@
 <p>It leaves Messages until then. Its messages still arrive, and search still finds it. When the time comes it's back at the top with a notification, and it stays at the top until you open it. Long-press it and choose <b>Unsnooze</b> to bring it back early. Snoozes are kept on the device you set them on, and the app needs to be running for one to end on time; if it was closed, the conversation comes back when the app next opens.</p>
 
 <h2 id="export">Export a conversation</h2>
-<p>In a conversation's settings, <b>Export conversation</b> saves every message as a Markdown file (<code>.md</code>), which any notes app or text editor opens. It has the conversation's name, a heading for each day, and each message with who sent it, when, and any pictures or files named under it. The pictures and files themselves aren't in it. On a phone you choose where to save it; on a Mac a save panel opens; on Windows and Linux it goes to Downloads.</p>
+<p>In a conversation's settings, <b>Export conversation</b> saves every message. Choose the kind of file:</p>
+<ul>
+  <li><b>Markdown</b> (<code>.md</code>), which any notes app or text editor opens: the conversation's name, a heading for each day, and each message with who sent it, when, and any pictures or files named under it.</li>
+  <li><b>JSON</b>, for another program to read.</li>
+  <li>Either one <b>with its files</b>: a zip holding the export and a <code>files</code> folder beside it, each picture or file linked from its message. Up to 1 GB of files; anything past that, or that can't be read, is named but left out.</li>
+</ul>
+<p>On a phone you choose where to save it; on a Mac a save panel opens; on Windows and Linux it goes to Downloads.</p>
 <p>A space's chat exports the same way: <b>Export chat</b> in the space's settings, or long-press the space in Messages. Its threads come too.</p>
 
 <h2 id="settings">A conversation's settings</h2>
@@ -89,7 +119,17 @@
     <m-row icon="download" hue="blue" label="Export conversation" chev/>
   </m-section>
 </m-screen>
-<p>A group text also has <b>Group name</b>, <b>Add people</b> and <b>Leave group</b>. A chat background syncs to the others if they use Uplink too.</p>
+<p>A group text also has <b>Group name</b>, <b>Add people</b> and <b>Leave group</b>. A chat background syncs to the others if they use Uplink too. A chat with a friend by username also has their <b>Safety number</b>: see <a href="/docs/friends/#safety">Friends</a>.</p>
+
+<h2 id="smart">Suggested replies and summaries</h2>
+<p>Where your device has a language model of its own, Uplink uses it, and nothing leaves the device:</p>
+<table>
+  <tr><th>Device</th><th>Replies to choose from</th><th>Summaries</th></tr>
+  <tr><td>Android phone</td><td>Google's Smart Reply, built in (English)</td><td>Gemini Nano, where the phone has it</td></tr>
+  <tr><td>Mac or iPhone (26 or newer, Apple Intelligence on)</td><td>Apple Intelligence</td><td>Apple Intelligence</td></tr>
+  <tr><td>Windows, Linux, a browser</td><td>Replies worked out from the words</td><td>None</td></tr>
+</table>
+<p>A summary of a burst of unread messages shows in the list after a », and a tap above the box sums up what you missed. Switch it off in <ui>Settings › Messages › Summaries</ui>. The same summaries write the cards of the <a href="/docs/tldr/">TL;DR dashboard</a>.</p>
 
 <h2 id="look">Looks, stickers and effects</h2>
-<p><ui>Settings › Appearance</ui> has the looks (Uplink, Sharp, Dial-Up and Runestone) and the textures each is drawn with, light and dark, your bubble colour and text size. <ui>Settings › Emoji</ui>, <ui>Settings › Effects</ui> and <ui>Settings › Sounds</ui> have the rest.</p>
+<p><ui>Settings › Appearance</ui> has the looks (Uplink and Sharp), light and dark, your bubble colour and text size, and below them Emoji, Effects and Sounds. See <a href="/docs/appearance/">Looks, colours and fonts</a>.</p>

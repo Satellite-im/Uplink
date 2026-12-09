@@ -1,0 +1,42 @@
+<p>A relay passes sealed messages between Uplink apps. Uplink runs twenty of them around the world, and they act as one: whichever you're on, you're the same you, with the same friends, circles, Stardust and files. Your app uses the fastest by itself. You can see them all on a map, move to another, and add relays other people run.</p>
+
+<h2 id="twenty">Twenty relays, one network</h2>
+<table>
+  <tr><th>Where</th><th>Relays</th></tr>
+  <tr><td>The Americas</td><td>Seattle, New Jersey, Toronto, Mexico City, São Paulo, Santiago</td></tr>
+  <tr><td>Europe</td><td>London, Paris, Madrid, Amsterdam, Frankfurt, Stockholm, Warsaw</td></tr>
+  <tr><td>Africa and the Middle East</td><td>Johannesburg, Tel Aviv</td></tr>
+  <tr><td>Asia and Oceania</td><td>Mumbai, Singapore, Seoul, Tokyo, Sydney</td></tr>
+</table>
+<ul>
+  <li><b>One network.</b> Accounts, usernames, circles' rooms, who's online, Stardust, files and feedback live on Uplink's main server behind them, so they're the same on every relay. Friends on different relays have plain usernames (never <code>name@relay</code>), and calls, circles, pictures, files, Stardust and invites all reach them.</li>
+  <li><b>Your own devices.</b> Your phone and your computer can each be on a different relay and still stay in step: see <a href="/docs/routes/#devices">Your own devices on different relays</a>.</li>
+  <li><b>What a relay sees.</b> Which installs talk and when, and your device's network address, never what is said. To keep your address from it too, see <a href="/docs/privacy/#hide">Hiding your address</a>.</li>
+  <li><b>What it keeps.</b> Messages for someone who is away, for up to 30 days, and a month of each space's chat, so a device that was away catches up.</li>
+</ul>
+
+<h2 id="fastest">The fastest relay</h2>
+<p>Eight seconds after the app starts, and every 15 minutes after, it times Uplink's relays from your device. It moves to one that is a quarter nearer than yours (and at least 25 ms nearer). It never moves during a call, and never away from a relay of your own.</p>
+<p>Choosing a relay by hand turns this off. <ui>Settings › Routes › Relay server › Use the fastest relay</ui> turns it on again.</p>
+
+<h2 id="map">The relay map</h2>
+<m-screen title="Relay server" back caption="Settings › Routes › Relay server.">
+  <m-section title="Uplink's relays" foot="They pass messages to each other, so friends on any of them reach you. Press one to use it.">
+    <m-row icon="map-pin" hue="blue" label="Seattle" hint="In use · 24 ms"/>
+    <m-row icon="gauge" hue="blue" label="Use the fastest relay" hint="Moves to the nearest of Uplink's relays by itself. Choosing one turns this off." switch="on"/>
+    <m-row icon="activity" hue="blue" label="Show in the title bar" hint="The relay in use and its ping, pressed for this map." switch="on"/>
+  </m-section>
+</m-screen>
+<p><ui>Settings › Routes › Relay server</ui> draws the relays on a world map: each with its ping from your device, the links between them, and the one you're on ringed. Press a relay to move to it.</p>
+<ul>
+  <li><b>Move around it:</b> drag it, pinch or scroll to zoom, double-tap, or use its zoom buttons; <b>Whole map</b> shows everything again.</li>
+  <li><b>Diamonds</b> are relays that aren't Uplink's: one you added that says where it is, and a relay someone in your circles <a href="/docs/host-relay/">hosts for them</a>, named as theirs and placed at their time zone's city, never their address.</li>
+  <li><b>On a Mac or PC</b>, the shield in the title bar opens the same map, with your privacy switches above it. <b>Show in the title bar</b> takes the relay's city and ping off the bar.</li>
+</ul>
+<p>The map is drawn from OpenStreetMap, served by Uplink's own server, so looking at it tells no map company where you are.</p>
+
+<h2 id="yours">Your relays</h2>
+<p>Relays other people run can be added by their address under <ui>Settings › Routes › Relay server › Your relays</ui>: up to twenty, each added only once an Uplink relay answers there. Each shows how it answers, its ping, and whether it links with other relays. Press one to move to it (the app says what moving means first), or <b>Remove</b> it. They're listed in the title bar's card too. Moving to one of them is moving to a community relay: see <a href="/docs/routes/#across">Friends on another relay</a> for what crosses.</p>
+
+<h2 id="earn">Run a relay, earn Stardust</h2>
+<p>A relay of your own on a server, linked with Uplink's, can be paid in Stardust for being up. See <a href="/docs/stardust/#relays">Stardust for running a relay</a>.</p>

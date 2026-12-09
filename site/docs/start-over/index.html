@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Start over with new keys · Uplink docs</title>
+<meta name="description" content="If a device of yours was copied: new recovery words and keys, with your friends, circles and files brought along.">
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/">Docs</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Getting started</div><a href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>Welcome</span></a><a href="/docs/alpha/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#flask-conical"/></svg><span>Join the alpha</span></a><a href="/docs/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install the app</span></a><a href="/docs/first-run/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>The first time you open it</span></a><a href="/docs/account/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Your account</span></a><a href="/docs/how-accounts-work/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#badge-check"/></svg><span>How your account works</span></a><a href="/docs/profile/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#circle-user"/></svg><span>Your profile and number</span></a><a href="/docs/getting-around/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#compass"/></svg><span>Finding your way around</span></a></div><div class="nav-group"><div class="nav-title">Circles, spaces and calls</div><a href="/docs/circles/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#users"/></svg><span>Make a circle and invite people</span></a><a href="/docs/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>Spaces</span></a><a href="/docs/roles/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield-check"/></svg><span>Roles and permissions</span></a><a href="/docs/open-spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#compass"/></svg><span>Open spaces</span></a><a href="/docs/sms-spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#smartphone"/></svg><span>SMS spaces</span></a><a href="/docs/calls/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#headphones"/></svg><span>Calls</span></a><a href="/docs/files/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#folder"/></svg><span>Files spaces</span></a><a href="/docs/share-links/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link-2"/></svg><span>Share files as a link</span></a><a href="/docs/blends/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shapes"/></svg><span>Blends</span></a><a href="/docs/claude/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#bot"/></svg><span>Claude in a circle</span></a></div><div class="nav-group"><div class="nav-title">Plugins</div><a href="/docs/plugins/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#puzzle"/></svg><span>Plugins</span></a><a href="/docs/record-call/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#circle-dot"/></svg><span>Record call</span></a><a href="/docs/scribe/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-text"/></svg><span>Scribe</span></a><a href="/docs/live-captions/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#type"/></svg><span>Live captions</span></a><a href="/docs/watch-together/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#film"/></svg><span>Watch together</span></a><a href="/docs/soundboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#megaphone"/></svg><span>Soundboard</span></a><a href="/docs/notion/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-text"/></svg><span>Notion</span></a><a href="/docs/spotify/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#audio-lines"/></svg><span>Spotify</span></a><a href="/docs/auto-leveler/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#audio-lines"/></svg><span>Auto leveler</span></a><a href="/docs/voice-changer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#audio-lines"/></svg><span>Voice changer</span></a><a href="/docs/performance/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#gauge"/></svg><span>Performance</span></a><a href="/docs/translate/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Translate</span></a><a href="/docs/codes/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Codes</span></a><a href="/docs/spam/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#ban"/></svg><span>Spam filter</span></a><a href="/docs/kinds/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#list-filter"/></svg><span>Kinds of text</span></a><a href="/docs/unknown-numbers/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#user-round-search"/></svg><span>Unknown numbers</span></a><a href="/docs/quiet-hours/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#clock"/></svg><span>Quiet hours</span></a><a href="/docs/link-previews/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Link previews</span></a><a href="/docs/quick-actions/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#calendar-plus"/></svg><span>Quick actions</span></a><a href="/docs/replies/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#reply"/></svg><span>Replies</span></a><a href="/docs/cleaner/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#brush-cleaning"/></svg><span>Cleaner</span></a><a href="/docs/discord/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#bot"/></svg><span>Discord servers</span></a><a href="/docs/human-check/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#user-check"/></svg><span>Human check</span></a><a href="/docs/game-activity/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#gamepad-2"/></svg><span>Game activity</span></a><a href="/docs/music-activity/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#music"/></svg><span>Music activity</span></a></div><div class="nav-group"><div class="nav-title">Build a plugin</div><a href="/docs/build-a-plugin/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#code"/></svg><span>Build a plugin</span></a><a href="/docs/plugin-quick-start/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>Your first plugin</span></a><a href="/docs/plugin-format/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-code"/></svg><span>The plugin file</span></a><a href="/docs/plugin-rules/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#list-filter"/></svg><span>Tags, tabs and buttons</span></a><a href="/docs/plugin-phrases/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#text-search"/></svg><span>Phrases and tokens</span></a><a href="/docs/plugin-permissions/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield-check"/></svg><span>What a plugin may do</span></a><a href="/docs/plugin-testing/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#flask-conical"/></svg><span>Try it in Developer mode</span></a><a href="/docs/plugin-submit/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#send"/></svg><span>Submit it to the Marketplace</span></a><a href="/docs/plugin-guidelines/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#list-checks"/></svg><span>Marketplace guidelines</span></a></div><div class="nav-group"><div class="nav-title">Messaging</div><a href="/docs/texts/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Texts and conversations</span></a><a href="/docs/schedule/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#calendar-clock"/></svg><span>Schedule and snooze</span></a><a href="/docs/notifications/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#bell"/></svg><span>Notifications</span></a><a href="/docs/notes/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#pen-line"/></svg><span>Notes</span></a><a href="/docs/tldr/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>TL;DR dashboard</span></a><a href="/docs/google-messages/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>Beside Google Messages</span></a><a href="/docs/friends/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#user-plus"/></svg><span>Friends</span></a><a href="/docs/networks/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#send"/></svg><span>Telegram, Signal and more</span></a><a href="/docs/encryption/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#lock"/></svg><span>Encrypted texts</span></a></div><div class="nav-group"><div class="nav-title">Computers</div><a href="/docs/computers/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#laptop"/></svg><span>Mac, Windows and Linux apps</span></a><a href="/docs/pairing/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#qr-code"/></svg><span>Pair a computer with your phone</span></a><a href="/docs/browser-extension/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#puzzle"/></svg><span>The browser extension</span></a></div><div class="nav-group"><div class="nav-title">Stardust, wallet and VPN</div><a href="/docs/stardust/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sparkles"/></svg><span>Stardust and badges</span></a><a href="/docs/shop/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#store"/></svg><span>The shop and your look</span></a><a href="/docs/wallet/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#wallet"/></svg><span>Wallet</span></a><a href="/docs/vpn/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>VPN</span></a></div><div class="nav-group"><div class="nav-title">Privacy and settings</div><a href="/docs/privacy/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#eye"/></svg><span>Privacy and safety</span></a><a href="/docs/post-quantum/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#square-radical"/></svg><span>Post-quantum encryption</span></a><a href="/docs/app-lock/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#lock-keyhole"/></svg><span>Lock the app</span></a><a href="/docs/start-over/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rotate-ccw-clock"/></svg><span>Start over with new keys</span></a><a href="/docs/terms/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#file-text"/></svg><span>Terms of use</span></a><a href="/docs/settings/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#settings"/></svg><span>Settings, at a glance</span></a><a href="/docs/appearance/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#palette"/></svg><span>Looks, colours and fonts</span></a><a href="/docs/keyboard-shortcuts/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#keyboard"/></svg><span>Keyboard shortcuts</span></a><a href="/docs/routes/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Routes</span></a><a href="/docs/relays/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#map-pin"/></svg><span>Uplink's relays and the map</span></a><a href="/docs/host-relay/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#hard-drive"/></svg><span>Host a relay for your circles</span></a><a href="/docs/self-hosting/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#hard-drive"/></svg><span>Run your own relay</span></a><a href="/docs/feedback/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square-warning"/></svg><span>Share feedback</span></a><a href="/docs/coming-soon/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#clock"/></svg><span>Coming soon</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a><a class="nav-other" href="/docs/the_book/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#book-open"/></svg><span>The complete guide, as a book</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>Privacy and settings</div>
+    <h1>Start over with new keys</h1>
+    <p class="lede">If a device of yours was copied: new recovery words and keys, with your friends, circles and files brought along.</p>
+    <p>Your 12 recovery words <i>are</i> your account's key, and they can't be changed. So if someone may have copied a device of yours, or seen your words, the way out is to <b>start over with new keys</b>: a new key and new words for the same account, with your friends, circles and files brought along. Whoever copied the old ones is shut out from then on.</p>
+
+<aside class="note warn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#triangle-alert"/></svg><div><b>What it can't undo</b><p>New keys stop someone using your account from now on. They can still read what they already copied before you started over.</p></div></aside>
+
+<h2 id="when">When to do it</h2>
+<ul>
+  <li>A phone or computer of yours was lost, stolen, or out of your hands long enough to be copied.</li>
+  <li>Someone may have seen or photographed your recovery words.</li>
+  <li>Uplink warned you about a device <b>Not on your list</b> that you don't recognise (see <a href="/docs/account/#manage">Devices, password and signing out</a>).</li>
+</ul>
+<p>Only lost a device you trust wasn't copied? Removing it from <span class="ui-path">Settings › Me › Account › Signed in on these devices</span> is enough.</p>
+
+<h2 id="steps">Starting over</h2>
+<p>Do this on a device you trust. If this device may be the one that was copied, reset it first.</p>
+<ol class="steps">
+<li class="step"><div class="step-body"><h3>Open Settings › Security</h3>
+<p>At the foot of Security, tap <b>I think a device of mine was copied</b>. A page says what will happen.</p>
+<figure class="mock"><div class="m-screen"><div class="m-head"><span class="m-iconbtn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg></span><span class="m-title">Security</span></div><div class="m-body">
+  <div class="m-section"><div class="m-card"><div class="m-row tap"><span class="m-ico" data-hue="rose"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rotate-ccw-clock"/></svg></span><span class="m-txt"><b>I think a device of mine was copied</b><small>Start over with new keys</small></span><span class="m-end"><svg class="i m-chev" aria-hidden="true"><use href="/docs/icons.svg#chevron-right"/></svg></span></div></div></div>
+</div></div></figure>
+</div></li>
+<li class="step"><div class="step-body"><h3>Prove it's you</h3>
+<p>Your device's lock first: your fingerprint or face, or the app's PIN if you <a href="/docs/app-lock/">lock the app</a>. Then your password now, so nobody holding your device unlocked for a moment can start over for you.</p>
+</div></li>
+<li class="step"><div class="step-body"><h3>Write down your new words</h3>
+<p>Twelve new recovery words. Your old words stop working once you've started over; these are your account from now on. Then type three of them back to check.</p>
+<figure class="mock"><div class="m-screen"><div class="m-head"><span class="m-iconbtn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg></span><span class="m-title">Your new recovery words</span></div><div class="m-body">
+  <ol class="m-words"><li>orbit</li><li>lantern</li><li>velvet</li><li>canyon</li><li>mosaic</li><li>ripple</li><li>harbor</li><li>ember</li><li>quartz</li><li>meadow</li><li>tundra</li><li>falcon</li></ol>
+  <span class="m-btn primary tap"><span>I've written them down</span></span>
+</div></div><figcaption>Your words will be different.</figcaption></figure>
+</div></li>
+<li class="step"><div class="step-body"><h3>Choose a new password</h3>
+<p>Your old password may have been read on the copied device, so a new one is needed. It seals your new backup. Then tap <b>Make my new keys</b>.</p>
+</div></li>
+<li class="step"><div class="step-body"><h3>Watch it finish</h3>
+<p>Uplink starts again as your new keys, then works through a list, ticking each off: new keys made, your relay told, friends told, circles told, paired computers forgotten, and your files copied. You can leave the page: it carries on, and tries again every two minutes until it's done.</p>
+<figure class="mock"><div class="m-screen"><div class="m-head"><span class="m-iconbtn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg></span><span class="m-title">Start over with new keys</span></div><div class="m-body">
+  <div class="m-section"><div class="m-card">
+    <div class="m-row"><span class="m-ico" data-hue="green"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg></span><span class="m-txt"><b>New keys made</b></span></div>
+    <div class="m-row"><span class="m-ico" data-hue="green"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg></span><span class="m-txt"><b>Your relay knows</b></span></div>
+    <div class="m-row"><span class="m-ico" data-hue="blue"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#loader-circle"/></svg></span><span class="m-txt"><b>Friends told: 18 of 24</b></span></div>
+    <div class="m-row"><span class="m-ico" data-hue="blue"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#loader-circle"/></svg></span><span class="m-txt"><b>Circles: 2 of 3</b></span></div>
+    <div class="m-row"><span class="m-ico" data-hue="green"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg></span><span class="m-txt"><b>Paired computers forgotten</b></span></div>
+    <div class="m-row"><span class="m-ico" data-hue="blue"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#loader-circle"/></svg></span><span class="m-txt"><b>Files copied: 40 of 112</b></span></div>
+  </div></div>
+</div></div></figure>
+</div></li>
+</ol>
+
+<h2 id="what-happens">What happens to everything</h2>
+<table>
+  <tr><th>What</th><th>What happens</th></tr>
+  <tr><td>Your friends</td><td>They move to your new keys by themselves, and are told you started over. They should compare a <a href="/docs/friends/">safety number</a> with you, in person or on a call.</td></tr>
+  <tr><td>Your circles</td><td>You stay a member. Circles you own are handed to your new keys.</td></tr>
+  <tr><td>Your other devices</td><td>Signed out. Sign in on them again with your new words.</td></tr>
+  <tr><td>A paired computer</td><td>Forgotten. Pair it again.</td></tr>
+  <tr><td>My files</td><td>Copied to your new keys.</td></tr>
+  <tr><td>Your username</td><td>Stays yours, pointing at the new key.</td></tr>
+  <tr><td>Your old keys</td><td>Deleted from this device last, once everything else is done.</td></tr>
+  <tr><td>Stardust</td><td>Stays yours. Withdrawing it to a wallet waits three days after.</td></tr>
+</table>
+
+<h2 id="not-me">If you didn't do it</h2>
+<p>For a day after an account moves to new keys, your other devices still holding the old words show <b>Your account moved to new keys</b> in <span class="ui-path">Settings › Me</span>, with <b>This wasn't me</b>. If someone else started over with your words, that tells the relay and your friends it was contested, and asks your friends to check in person which keys are really yours.</p>
+
+<h2 id="limits">Not yet</h2>
+<ul>
+  <li>Friends on very old versions of Uplink don't get the move; they need to add you again.</li>
+  <li>Files spaces outside a circle aren't moved.</li>
+</ul>
+<p>The full design is <a href="https://github.com/Satellite-im/Uplink/blob/main/docs/COMPROMISE_RECOVERY.md">docs/COMPROMISE_RECOVERY.md</a> in the source.</p>
+
+    <nav class="prevnext"><a class="prev" href="/docs/app-lock/"><small>Previous</small>Lock the app</a><a class="next" href="/docs/terms/"><small>Next</small>Terms of use</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or at <a href="https://github.com/InfamousVague/ghost-messaging/issues">the app's GitHub</a>.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#when">When to do it</a><a href="#steps">Starting over</a><a href="#what-happens">What happens to everything</a><a href="#not-me">If you didn't do it</a><a href="#limits">Not yet</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

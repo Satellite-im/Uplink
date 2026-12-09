@@ -52,15 +52,25 @@
 <h2 id="matrix">Matrix</h2>
 <p>Any Matrix server works. Open <ui>Settings › Connections › Matrix</ui>, type your server or whole user id (like <code>@you:matrix.org</code>; empty means matrix.org), and sign in in the browser. Servers that still take a password have <b>Or with a password</b>. To read older encrypted messages, use <b>Unlock older messages</b> with your recovery key.</p>
 
+<h2 id="teams-chat">Microsoft Teams and Google Chat</h2>
+<p>Both are plugins, switched on like the others under <ui>Settings › Connections › Plugins</ui>. <b>Microsoft Teams</b> is for work or school accounts, and your IT may need to approve it. <b>Google Chat</b> is for Google Workspace accounts.</p>
+
 <h2 id="others">Coming soon</h2>
 <table>
   <tr><th>Network</th><th>Status</th></tr>
   <tr><td>Bluesky</td><td><soon/> Built; sign-in uses an app password with direct messages allowed.</td></tr>
   <tr><td>Mastodon</td><td><soon/> Built.</td></tr>
-  <tr><td>Microsoft Teams</td><td><soon/> Work or school accounts only; your IT may need to approve it.</td></tr>
-  <tr><td>Google Chat</td><td><soon/> Google Workspace accounts only.</td></tr>
 </table>
 <p>Discord isn't linked as an account (Discord bans that), but its voice channels can be: see <a href="/docs/discord/">Discord servers</a>.</p>
+
+<h2 id="threads">Threads</h2>
+<p>A thread in Slack, Google Chat or Matrix stays a thread in Uplink: its replies are kept off the main chat, under an <b>N replies</b> line on the message they answer. Press it to read the thread (beside the chat on a computer, as its own page on a phone). <b>Reply in thread</b> sends into the network's own thread, so people there see it where they expect it. A reply in a Slack thread doesn't move its channel to the top of Messages.</p>
+
+<h2 id="devices">On every device</h2>
+<p>Sign in once and your other devices follow: the <a href="/docs/browser-extension/">browser extension</a> or one device's sign-in reaches the rest. A device that was off, or whose first try failed, tries again after 5 minutes, 30 minutes, 3 hours and 20 hours. A network you switched off on purpose stays off, and one you signed out of isn't signed in again behind your back.</p>
+
+<h2 id="strangers">Messages from strangers</h2>
+<p>The <a href="/docs/human-check/">Human check</a> plugin can hold a first message from someone new on the networks you choose until they answer a question, out of Messages and without a notification.</p>
 
 <h2 id="unlink">Unlinking</h2>
 <p>Open the network in <ui>Settings › Connections</ui> and sign out or unlink. Its chats leave Uplink; nothing is deleted from the network itself.</p>

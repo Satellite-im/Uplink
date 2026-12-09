@@ -9,7 +9,7 @@
   <tr><td><b>@everyone</b></td><td>What everyone in the circle may do, whatever their roles. Always under every role.</td></tr>
 </table>
 
-<h2 id="permissions">The seven permissions</h2>
+<h2 id="permissions">The eight permissions</h2>
 <table>
   <tr><th>Permission</th><th>Lets people</th></tr>
   <tr><td>Change the circle</td><td>Change its name, picture, colour and icon, and turn plugins on for everyone.</td></tr>
@@ -19,7 +19,9 @@
   <tr><td>Write</td><td>Send messages in chat spaces.</td></tr>
   <tr><td>Talk</td><td>Join voice spaces and talk.</td></tr>
   <tr><td>Share files</td><td>Add files in Files spaces.</td></tr>
+  <tr><td>Ask Claude</td><td>Write @Claude in a chat for an answer, where the circle has <a href="/docs/claude/">Claude</a> on. Everyone has it unless you change that.</td></tr>
 </table>
+<p>A role that may change the circle, its spaces or its roles also makes the people who hold it admins the owner granted, since those changes have to be signed.</p>
 
 <h2 id="make">Make a role</h2>
 <steps>
@@ -63,8 +65,13 @@
 </m-screen>
 <p>Here, an <b>Announcements</b> space where only moderators can write: <b>Deny</b> Write for @everyone, <b>Allow</b> it for Moderators. <b>As the circle says</b> leaves it to the circle's roles.</p>
 
-<h2 id="remove">Removing someone</h2>
-<p>The owner or an admin can remove someone: tap them in the members list, then <b>Remove</b>. Their app leaves the circle, and nobody in it hears them again.</p>
+<h2 id="remove">Kicking and banning</h2>
+<p>The owner or an admin can put someone out: tap them in the members list for their card, then one of two:</p>
+<ul>
+  <li><b>Kick</b>: they leave now, and can come back if someone invites them again.</li>
+  <li><b>Ban</b>: they leave and can't come back, and nobody in the circle hears them, until they're unbanned in <ui>Circle settings › Members</ui>. An invite won't let them in.</li>
+</ul>
+<p>Either is written in the circle's system space, where it has one (<a href="/docs/circles/#welcome">Welcoming people</a>).</p>
 <note kind="info" title="Removing someone gives the circle a new key">
 <p>A circle's messages are sealed with a key everyone in it has. When someone is removed or banned, the device of the person removing them makes the circle a new key and hands it only to the people still in it, so nothing said afterwards can be read by the one removed, even with an old or altered app. What was said before, they may have kept. A device on a version of Uplink from before 26 November 2026 can't read the circle after that until it's updated.</p>
 </note>

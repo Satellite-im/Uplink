@@ -1,0 +1,66 @@
+<p>Uplink is laid out the same way on a phone and a computer: a rail of places down the left, a list beside it, and what you open beside that, or over it on a phone. This page is the map: where things are, and the quick ways between them.</p>
+
+<h2 id="rail">The rail</h2>
+<p>The rail runs down the left of every page, as Discord and Slack have.</p>
+<ul>
+  <li><b>Home</b>, the Uplink logo at the top, takes you back to your conversations from anywhere. It closes Settings, the archive, a circle or an open chat on the way.</li>
+  <li>Your <b>circles</b>, each as its picture. A halo in its colour marks the one that's open; a dot means something's unread, and a red number means someone mentioned you. The circled plus under them makes a new circle or joins one by its link.</li>
+  <li>At the foot: <b>New</b>, <b>Contacts</b>, <b>Share feedback</b>, your own picture (your profile, and the dot people see) and <b>Settings</b>.</li>
+</ul>
+<p>Rest a pointer on any of them for its name. Right-click one, or press and hold it on a phone, for its menu.</p>
+<m-screen rail="messages" circles="Book Club:rose|Night Owls:indigo" caption="Home at the top, your circles, then the app's places at the foot.">
+  <m-convo name="Maya Chen" preview="See you at 7!" time="4:12" unread="2"/>
+  <m-convo name="Book Club" preview="Sam: Chapter 9 tonight?" time="Mon"/>
+</m-screen>
+<note kind="tip" title="Prefer a dock?"><p><ui>Settings › Developer › Navigation</ui> has three ways round the app. <b>Rail with circles</b> is the one described here, and the default. <b>One dock</b> is a pill along the foot, the same on every page: New, Messages, Contacts, Archive and Settings, with a circle's places in its menu under its name. <b>Changing dock</b> is the earlier way, where a circle had a dock of its own. Developer is hidden until you tap <ui>Settings › About › Version</ui> twelve times.</p></note>
+
+<h2 id="list">The list</h2>
+<p>Next to the rail is the list: your conversations, or a circle's spaces when a circle is open. <b>Archived</b> is a row at the end of your conversations, with how many and a red number while any are unread. <b>My files</b> and, on a phone, <b>Share feedback</b> sit under the search.</p>
+<p>On a computer, the button at the top of the window, or <b>Cmd+\</b> (<b>Ctrl+\</b> on Windows and Linux), hides the list to give a chat the whole window, and brings it back.</p>
+<p>With nothing open, the pane beside the list shows the Uplink logo and <b>Choose a conversation</b>. Its switch turns on the <a href="/docs/tldr/">TL;DR dashboard</a> there instead.</p>
+
+<h2 id="back">Back and Forward</h2>
+<p>Uplink remembers where you've been, as a browser does: conversations, the archive, a circle and its space, a section of Settings or Plugins, and the page beside the list.</p>
+<ul>
+  <li>On a Mac or a Windows PC, the arrows in the title bar, after the window's own buttons.</li>
+  <li><b>Cmd+[</b> and <b>Cmd+]</b> on a Mac, <b>Ctrl+[</b> and <b>Ctrl+]</b> elsewhere. Change them in <a href="/docs/keyboard-shortcuts/">Keyboard shortcuts</a>.</li>
+  <li>A mouse's side buttons.</li>
+</ul>
+<p>Back first closes whatever is open over the page, such as a sheet or a picture.</p>
+
+<h2 id="phone">On a phone: swiping</h2>
+<ul>
+  <li><b>Swipe right anywhere</b> on a page that opened over the list to go back: a space back to its circle, a circle back to your conversations, Settings, Plugins and Archived back to where you were.</li>
+  <li><b>Swipe a conversation</b> left for <b>Archive</b>, further for <b>Delete</b> (it asks first), or right for <b>Pin</b>. The phone ticks as you pass each, so you know what letting go will do.</li>
+  <li><b>Press and hold</b> a conversation, a circle, a space, a person or a message for its menu.</li>
+</ul>
+
+<h2 id="pointer">With a mouse</h2>
+<ul>
+  <li><b>Right-click</b> anything with a menu: a small menu opens at the pointer. Menus opened by a click, a key or a finger stay as sheets from the foot.</li>
+  <li><b>Rest on a message</b> for half a second and a small bar comes up on its corner: three quick reactions, <b>Reply</b>, <b>Reply in thread</b> where threads are kept, a pencil to edit your own, and <b>…</b> for the whole menu. A pointer passing over brings nothing up, and a finger never does.</li>
+  <li><b>Rest on a reaction</b> to see who gave it.</li>
+  <li>Select text in any message box by dragging, a double click for a word, a triple click for the line, and Shift-click to stretch it.</li>
+</ul>
+
+<h2 id="title-bar">The title bar on a Mac or a Windows PC</h2>
+<p>On a Mac and on Windows, Uplink draws its own title bar. From left to right, after the window's buttons and Back and Forward:</p>
+<table>
+  <tr><th>What</th><th>What it does</th></tr>
+  <tr><td><b>The globe</b></td><td>The <a href="/docs/vpn/">VPN</a>: coloured by how it stands, with the flag of where you appear while it's on. Press it for the switch, a map of every place to leave through, and this month's data.</td></tr>
+  <tr><td><b>The shield</b></td><td>Your privacy and your relay. Green while your address is hidden; ringed in a warning colour when the relay can't be reached, or when you're on your circles' own relays. Press it and it grows to show the relay, its city and ping, over switches for <b>Mask my IP address</b> and <b>Route through Tor</b> and the <a href="/docs/relays/#map">relay map</a>. See <a href="/docs/privacy/#hide">Hiding your address</a>.</td></tr>
+  <tr><td><b>Stardust</b></td><td>Your <a href="/docs/stardust/">Stardust</a>, with its twinkling star. Press it for what Stardust is, your badges and the shop.</td></tr>
+  <tr><td><b>Share feedback</b></td><td>Tell the Uplink team about a bug or an idea. See <a href="/docs/feedback/">Share feedback</a>.</td></tr>
+</table>
+<p>On Windows the window's own minimise, maximise and close buttons are at the right, drawn in Uplink's style. Linux keeps its own title bar (hidden on tiling Wayland desktops), and has these in Settings instead.</p>
+
+<h2 id="chat">Inside a chat</h2>
+<ul>
+  <li><b>Where you left it.</b> A chat opens where you last were in it, while the app runs. A down arrow at the foot takes you to the newest message, counting what's newer on its corner.</li>
+  <li><b>The chat map.</b> On a computer, a column of short lines runs down a chat's right edge: one for each message, in the sender's colour, longer where the talk was quick. The lines on screen now are the bright ones. It swells under the pointer as a Mac's Dock does. Click a line to go to that message, or hold the button and drag to scrub through the chat. Resting on it shows who was talking in that stretch.</li>
+  <li><b>Threads</b> open beside the chat on a wide window, with the chat's own compose box; on a phone they open as a page. See <a href="/docs/spaces/#threads">Threads</a>.</li>
+  <li><b>Members</b> of a circle stand beside its chat when the window is wide enough (1000 points beyond the rail), and open over the page on a phone or a narrower window. Drag the line between them to make the panel wider or narrower; a double click puts it back.</li>
+</ul>
+
+<h2 id="settings">Settings</h2>
+<p>Every choice is in <ui>Settings</ui>, under a handful of headings, and the search at its top finds any of them by name. <a href="/docs/settings/">Settings, at a glance</a> lists them all. Your plugins come first, under <ui>Settings › Plugins</ui>.</p>

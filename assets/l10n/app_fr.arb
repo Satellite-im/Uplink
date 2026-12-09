@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "Le VPN s'est connecté sur un autre appareil avec ce portefeuille, il a donc été désactivé ici.",
   "w4ba8b4e6": "La signature du portefeuille n'est pas valide. Réessayez.",
   "w4fb6f424": "Activé · {city}",
-  "w55ee4fbd": "Le VPN d'Uplink fonctionne pour l'instant sur Android, iPhone et Mac. Windows et Linux suivront.",
+  "wd3fc8e9d": "Le VPN d'Uplink fonctionne dans l'app sur Android, Mac, Windows et Linux, pas dans un navigateur. L'iPhone suivra.",
   "w57cfd9ea": "{n} achetés, {left} restants",
   "w5e8f56d2": "Le VPN de ce relais est plein pour le moment. Choisissez-en un autre.",
   "w69bff49c": "Recherche de relais…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "Les cadeaux restent dans l'app, et les gains attendent 30 jours.",
   "wf655a4b9": "On ne peut pas encore déplacer de la poussière d'étoiles vers un portefeuille sur ce relais.",
   "wf85c56a5": "Réclamer {n} de poussière d'étoiles",
-  "wf86227f9": "Déposer {amount} dans Uplink ?"
+  "wf86227f9": "Déposer {amount} dans Uplink ?",
+  "w02b79e59": "Le VPN a besoin d'un portefeuille car il n'a pas d'inscription : ton portefeuille signe chaque connexion, et tes données du mois sont comptées sur lui plutôt que sur un nom, un e-mail ou un numéro de téléphone.",
+  "w54078485": "Afficher un code pour connecter un portefeuille",
+  "wcaca7799": "Fonds de test uniquement, pour l'instant : le portefeuille Uplink est sur le testnet de Monad, où les MON et la Poussière d'étoiles sont des coins de test sans valeur. Signer une connexion ne coûte rien, et aucun argent réel n'est utilisé."
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/desktop/ui/qr.dart';
 import 'package:ghost_messaging/kit/settings_kit.dart' show Pick;
 import 'package:ghost_messaging/kit/usage_meter.dart';
 import 'package:ghost_messaging/me/me.dart';
@@ -44,8 +45,8 @@ void main() {
     wallets.clear();
   });
 
-  Future<Vpn> vpn(WidgetTester tester, {bool connect = false, bool offered = true}) async {
-    final w = Wallet(config: testConfig, vault: MemoryVault(), dial: relay.dial, open: (_) async => true, rpc: (c) => FakeChain(c).rpc, write: (_, _) async => true);
+  Future<Vpn> vpn(WidgetTester tester, {bool connect = false, bool offered = true, bool builtIn = false}) async {
+    final w = Wallet(config: testConfig, vault: MemoryVault(), dial: relay.dial, open: (_) async => true, rpc: (c) => FakeChain(c).rpc, write: (_, _) async => true, words: builtIn ? () async => 'test test test test test test test test test test test junk'.split(' ') : null);
     wallets.add(w);
     final signer = KeysSigner(NetKeys.generate());
     final v = Vpn(authority: Uri.parse('https://auth.test/vpn'), tunnel: tunnel, wallet: w, signer: () => signer, vault: MemoryVpnVault(), transport: authority.transport, offered: offered, usageEvery: const Duration(hours: 1));
@@ -79,6 +80,7 @@ void main() {
 
   /// Presses [key] and lets what it starts run to its end.
   Future<void> press(WidgetTester tester, String key) async {
+    await tester.ensureVisible(find.byKey(ValueKey(key)));
     await tester.tap(find.byKey(ValueKey(key)));
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -132,6 +134,10 @@ void main() {
     expect(find.text('Test Wallet · 0xfB69…d359'), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
     expect(vpnSummary(vpn: v), 'On · New Jersey');
+    // A connected wallet signs: no code to show, and no pairing offered.
+    expect(find.byKey(const ValueKey('vpn-wallet-qr')), findsNothing);
+    expect(find.byKey(const ValueKey('vpn-connect')), findsNothing);
+    expect(find.byKey(const ValueKey('vpn-wallet-why')), findsOneWidget);
 
     authority.used = 1200 * 1000 * 1000;
     await tester.runAsync(v.pollUsage);
@@ -142,6 +148,69 @@ void main() {
     expect(find.text('VPN off'), findsOneWidget);
     expect(authority.ended, hasLength(1));
     await unmount(tester);
+  });
+
+  testWidgets('the built-in wallet: why the VPN needs a wallet, that it is testnet money, and its address as a QR code', (tester) async {
+    final v = await vpn(tester, builtIn: true);
+    expect(v.wallet.usingOwn, isTrue);
+    await show(tester, v);
+    expect(find.byKey(const ValueKey('vpn-wallet-why')), findsOneWidget);
+    expect(find.textContaining('your wallet signs each connection, and your month of data is counted against it'), findsOneWidget);
+    expect(find.byKey(const ValueKey('vpn-testnet')), findsOneWidget);
+    expect(find.textContaining('test coins worth nothing'), findsOneWidget);
+    expect(find.text('Built in'), findsOneWidget);
+    final qr = find.descendant(of: find.byKey(const ValueKey('vpn-wallet-qr')), matching: find.byType(QrView));
+    expect(qr, findsOneWidget);
+    expect(tester.widget<QrView>(qr).data, v.wallet.own!.address);
+    expect(find.byKey(const ValueKey('vpn-connect')), findsNothing, reason: 'the built-in wallet signs: nothing to pair');
+    await unmount(tester);
+  });
+
+  testWidgets('no wallet on this device: the WalletConnect code here once asked for, given up on Cancel and as the page goes', (tester) async {
+    final v = await vpn(tester);
+    await show(tester, v);
+    expect(find.byKey(const ValueKey('vpn-wallet-why')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vpn-testnet')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vpn-wallet-qr')), findsNothing);
+    expect(find.byKey(const ValueKey('vpn-connect-qr')), findsNothing, reason: 'a pairing isn\'t started by opening the page');
+    expect(v.wallet.connectUri, isNull);
+
+    await press(tester, 'vpn-connect');
+    final uri = v.wallet.connectUri;
+    expect(uri, isNotNull);
+    final qr = find.descendant(of: find.byKey(const ValueKey('vpn-connect-qr')), matching: find.byType(QrView));
+    expect(qr, findsOneWidget);
+    expect(tester.widget<QrView>(qr).data, uri);
+    expect(find.byKey(const ValueKey('vpn-connect-copy')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vpn-connect')), findsNothing);
+
+    await press(tester, 'vpn-connect-cancel');
+    expect(v.wallet.connectUri, isNull);
+    expect(find.byKey(const ValueKey('vpn-connect-qr')), findsNothing);
+    expect(find.byKey(const ValueKey('vpn-connect')), findsOneWidget);
+
+    // Asked again, then the page goes: the pairing goes with it, and the wallet's line a little later.
+    await press(tester, 'vpn-connect');
+    expect(v.wallet.connectUri, isNotNull);
+    await unmount(tester);
+    expect(v.wallet.connectUri, isNull);
+    await tester.pump(const Duration(seconds: 46));
+  });
+
+  testWidgets('a wallet approved from the code: it signs, and the code goes', (tester) async {
+    final v = await vpn(tester);
+    await show(tester, v);
+    await press(tester, 'vpn-connect');
+    theirs.pair(v.wallet.connectUri!);
+    for (var i = 0; i < 20 && v.wallet.session == null; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(v.wallet.session, isNotNull);
+    expect(find.byKey(const ValueKey('vpn-connect-qr')), findsNothing);
+    expect(find.text('Connected'), findsOneWidget);
+    await unmount(tester);
+    await tester.pump(const Duration(seconds: 46));
   });
 
   testWidgets('right to left: the ring, the rows and their picks are mirrored', (tester) async {

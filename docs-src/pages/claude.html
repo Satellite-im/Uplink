@@ -1,0 +1,43 @@
+<p>Turn Claude on in a circle and anyone in it can write <b>@Claude</b> and a question in any of its spaces. Claude answers there, in a thread on the question, for everyone to see, with its own face and an <b>AI</b> tag.</p>
+<p>It's a plugin for a whole circle, off until an owner or admin sets it up with an Anthropic API key. It isn't in the App Store build.</p>
+
+<h2 id="setup">Set it up</h2>
+<steps>
+<step title="Circle settings › Plugins › Claude">
+<p>Whoever may change the circle opens <ui>Circle settings › Plugins › Claude</ui>.</p>
+</step>
+<step title="Give it an API key">
+<p>At console.anthropic.com, open <b>API keys</b>, make a key for Uplink and copy it. Paste it under <b>Anthropic API key</b> and press <b>Answer from this device</b>.</p>
+<m-screen title="Claude" back>
+  <m-section foot="Kept on this device alone, never in the circle's page.">
+    <m-row icon="key-round" hue="amber" label="Anthropic API key" value="Ends in 4f2a" chev/>
+    <m-row icon="bot" hue="amber" label="Claude answers with" value="Claude Opus 5.5" chev/>
+    <m-row icon="users" hue="green" label="Everyone can ask" hint="Off, only roles given Ask Claude can. Each person can ask 15 questions an hour." switch="on"/>
+  </m-section>
+</m-screen>
+</step>
+<step title="Pick the model">
+<p><b>Claude answers with</b>: Claude Opus 5.5 (the most capable, the default), Claude Sonnet 5.5 (fast and capable, for less) or Claude Haiku 5.5 (the fastest, for the least).</p>
+</step>
+</steps>
+
+<h2 id="how">How it answers</h2>
+<ul>
+  <li><b>From one device.</b> A circle's spaces are sealed end to end, so the relay can't read a question. Claude answers from the device the key was given on, while Uplink is open there, and every question is paid for with that key. A question asked while that app was closed isn't answered later.</li>
+  <li><b>The key stays there</b>, in that device's keychain. It is never in the circle's page, so the circle's members never hold it.</li>
+  <li><b>What it reads</b>: the question, and as much of the chat before it as fits, so it knows what you were talking about. They go from that device to Anthropic; the relay sees none of it.</li>
+  <li><b>In a thread.</b> Each answer goes into the question's thread, never as a run of messages in the chat. Ask again in the thread to carry on.</li>
+  <li><b>Only Claude can look like Claude.</b> A message is drawn as Claude's only if it came from the device the circle names. On an older version of Uplink, answers show as messages from someone called Claude.</li>
+</ul>
+
+<h2 id="who">Who can ask</h2>
+<p>Everyone, out of the box. Switch off <b>Everyone can ask</b> and only roles given <b>Ask Claude</b> can (<a href="/docs/roles/">Roles and permissions</a>); a space can change that for itself as for any permission. Each person can ask 15 questions an hour, so nobody can run the bill up.</p>
+
+<h2 id="notion">With Notion</h2>
+<p>Where the circle also has <a href="/docs/notion/">Notion</a> on, Claude can search and read what the circle's Notion integration was shared. Give it a <b>feedback board</b>, a Notion database, and it can list what's on it and file new bugs and ideas there when asked. In Notion, add the circle's integration to that database (<b>••• › Connections</b>) first.</p>
+
+<h2 id="fixes">Fixes from chat</h2>
+<p>For the circle's owner, on a computer with Uplink's own source code: <b>Take fixes from chat</b> lets <b>@Claude fix</b> and what's wrong run Claude Code on that computer, changing Uplink's code on a branch of its own. <b>@Claude stop</b> halts a fix, <b>@Claude land</b> brings finished fixes together, and <b>@Claude release</b> puts out a new version. Only the owner, that computer and devices allowed by hand may ask, and each fix has a most it may spend. It's how Uplink's own team works; most circles won't need it.</p>
+
+<h2 id="off">Turn it off</h2>
+<p><b>Take Claude out</b> at the foot of its page: Claude stops answering, and the key is forgotten on that device.</p>

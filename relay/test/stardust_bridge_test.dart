@@ -96,8 +96,9 @@ void main() {
     var asks = 0;
     String ask() => (++asks).toRadixString(16).padLeft(32, '0');
 
+    var waitFree = 0;
     StardustBridge open() => StardustBridge(
-      config: StardustConfig(chainId: 10143, rpc: const ['http://127.0.0.1:1'], token: token, bridge: bridgeAt, signerKey: signerKey, dailyCap: 30000),
+      config: StardustConfig(chainId: 10143, rpc: const ['http://127.0.0.1:1'], token: token, bridge: bridgeAt, signerKey: signerKey, dailyCap: 30000, walletWaitFree: waitFree),
       chain: chain,
       dataDir: dir,
       soulsOf: handles.soulsOf,
@@ -136,6 +137,34 @@ void main() {
       phones[maya] = 'p1';
       handles.creditFree(maya, 20000, 'From the chain', 'chain');
     }
+
+    test('the next accounts to link a wallet, as many as GHOST_STARDUST_WALLET_WAIT_FREE says, need not wait the week; nothing else changes, and it is kept', () {
+      waitFree = 1;
+      addTearDown(() => waitFree = 0);
+      bridge = open();
+      since[maya] = clock.subtract(const Duration(days: 30));
+      phones[maya] = 'p1';
+      handles.creditFree(maya, 20000, 'From the chain', 'chain');
+      final at = clock.millisecondsSinceEpoch;
+      expect(bridge.link(maya, wallet, at, Eip712.unhex(linkSig(maya, at))), isNull);
+      expect(bridge.waitFree(maya), isTrue);
+      expect(bridge.info()['rules'], containsPair('walletWaitFreeLeft', 0));
+      expect(bridge.withdraw(maya, 1000, ask()).error, isNull, reason: 'no week to wait');
+      // The one place was Maya's: Kevin, next, waits the week.
+      since[kevin] = clock.subtract(const Duration(days: 30));
+      phones[kevin] = 'p2';
+      handles.creditFree(kevin, 20000, 'From the chain', 'chain');
+      final otherKey = [...List<int>.filled(31, 0), 7];
+      final other = Secp256k1.addressOfScalar(otherKey);
+      expect(bridge.waitFree(kevin), isFalse);
+      expect(bridge.link(kevin, other, at, Eip712.unhex(Eip712.hex0x(Secp256k1.sign(otherKey, utf8.encode(StardustBridge.linkWords(other, kevin, at)), keccak256(utf8.encode('k$at')))))), isNull);
+      expect(bridge.withdraw(kevin, 1000, ask()).error, 'wallet_new');
+      // The account age still holds for one let off.
+      since[maya] = clock;
+      expect(bridge.withdraw(maya, 1000, ask()).error, 'young');
+      // Kept across a restart.
+      expect(open().waitFree(maya), isTrue);
+    });
 
     test('each rule refuses in turn, and then a voucher the bridge would take', () {
       expect(bridge.withdraw(maya, 1000, ask()).error, 'no_wallet');

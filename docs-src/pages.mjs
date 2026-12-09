@@ -11,6 +11,7 @@ export const sections = [
       { slug: 'account', icon: 'key-round', title: 'Your account', summary: 'Create an account, keep your recovery words safe, and sign in on another device.' },
       { slug: 'how-accounts-work', icon: 'badge-check', title: 'How your account works', summary: 'Recovery words, your password, the account address, and being the same you on every device.' },
       { slug: 'profile', icon: 'circle-user', title: 'Your profile and number', summary: 'Your name, picture, status and username, and verifying your phone number.' },
+      { slug: 'getting-around', icon: 'compass', title: 'Finding your way around', summary: 'Home, the rail, Back and Forward, the title bar\'s shield and globe, swiping back, and the chat map.' },
     ],
   },
   {
@@ -23,6 +24,9 @@ export const sections = [
       { slug: 'sms-spaces', icon: 'smartphone', title: 'SMS spaces', summary: 'A space that people without the app are in by text.' },
       { slug: 'calls', icon: 'headphones', title: 'Calls', summary: 'Joining voice, the call\'s controls, each person\'s volume, and guests from a browser.' },
       { slug: 'files', icon: 'folder', title: 'Files spaces', summary: 'Share files with a circle, sealed end to end, and play videos in the app.' },
+      { slug: 'share-links', icon: 'link-2', title: 'Share files as a link', summary: 'Give anyone a link to a file or folder, with a time limit, a watermark, and a list of who opened it.' },
+      { slug: 'blends', icon: 'shapes', title: 'Blends', summary: 'One space shared by up to eight circles: one chat, one call, each person tagged with their circle.' },
+      { slug: 'claude', icon: 'bot', title: 'Claude in a circle', summary: 'Ask Claude in any space with @Claude, with your circle\'s own API key.' },
     ],
   },
   {
@@ -51,6 +55,9 @@ export const sections = [
       { slug: 'replies', icon: 'reply', title: 'Replies', summary: 'Suggested replies, and reminders to follow up.' },
       { slug: 'cleaner', icon: 'brush-cleaning', title: 'Cleaner', summary: 'Delete conversations in bulk by kind.' },
       { slug: 'discord', icon: 'bot', title: 'Discord servers', summary: 'Link a Discord server, see who is in its voice channels, and talk in them from Uplink.' },
+      { slug: 'human-check', icon: 'user-check', title: 'Human check', summary: 'First messages from strangers held until they answer a question.' },
+      { slug: 'game-activity', icon: 'gamepad-2', title: 'Game activity', summary: 'The game you\'re playing beside your name, on a Mac or a PC.' },
+      { slug: 'music-activity', icon: 'music', title: 'Music activity', summary: 'The song you\'re playing beside your name, with its progress.' },
     ],
   },
   // Plugins from other developers (Matt, 2026-11-20: "Please include documents on how users can develop plugins"). The
@@ -75,6 +82,10 @@ export const sections = [
     title: 'Messaging',
     pages: [
       { slug: 'texts', icon: 'message-square', title: 'Texts and conversations', summary: 'Sending, reactions, edits, ticks, stickers, effects and conversation settings.' },
+      { slug: 'schedule', icon: 'calendar-clock', title: 'Schedule and snooze', summary: 'Send a message later, and bring a message or a conversation back when you\'re ready.' },
+      { slug: 'notifications', icon: 'bell', title: 'Notifications', summary: 'Who wrote and what, with Reply, Mark as read and Mute, even with the app closed.' },
+      { slug: 'notes', icon: 'pen-line', title: 'Notes', summary: 'One Markdown note, the same on every device.' },
+      { slug: 'tldr', icon: 'layout-grid', title: 'TL;DR dashboard', summary: 'The last day of your circles, DMs and chats on one page, what you missed first.' },
       { slug: 'google-messages', icon: 'message-circle', title: 'Beside Google Messages', summary: 'Keep Google Messages for RCS and use Uplink for everything else.' },
       { slug: 'friends', icon: 'user-plus', title: 'Friends', summary: 'Add friends by username, and friends by number.' },
       { slug: 'networks', icon: 'send', title: 'Telegram, Signal and more', summary: 'Your other chats in one inbox: linking Telegram, Signal, WhatsApp and Matrix.' },
@@ -90,21 +101,34 @@ export const sections = [
     ],
   },
   {
+    title: 'Stardust, wallet and VPN',
+    pages: [
+      { slug: 'stardust', icon: 'sparkles', title: 'Stardust and badges', summary: 'Uplink\'s own points: where they come from, sending them to friends, and the badges beside names.' },
+      { slug: 'shop', icon: 'store', title: 'The shop and your look', summary: 'Nameplates, name effects, picture borders, banners and profile effects, bought with Stardust and worn everywhere.' },
+      { slug: 'wallet', icon: 'wallet', title: 'Wallet', summary: 'Send and request coins in a chat, the Uplink wallet built from your account, and moving Stardust to it and back.' },
+      { slug: 'vpn', icon: 'globe', title: 'VPN', summary: 'Uplink\'s connections through a relay in another city: 5 GB free each month, signed by your wallet.' },
+    ],
+  },
+  {
     title: 'Privacy and settings',
     pages: [
       { slug: 'privacy', icon: 'eye', title: 'Privacy and safety', summary: 'What is sealed, what the server sees, blocking, reporting, and signing out.' },
       // Settings › Security › Encryption method (lib/ui/post_quantum.dart, docs/POST_QUANTUM.md; Matt, 2026-12-05).
       { slug: 'post-quantum', icon: 'square-radical', title: 'Post-quantum encryption', summary: 'On by default: messages sealed so a quantum computer can\'t open what is recorded today, and what it costs.' },
+      { slug: 'app-lock', icon: 'lock-keyhole', title: 'Lock the app', summary: 'A PIN, and your fingerprint or face, before anyone sees your messages.' },
+      { slug: 'start-over', icon: 'rotate-ccw-clock', title: 'Start over with new keys', summary: 'If a device of yours was copied: new recovery words and keys, with your friends, circles and files brought along.' },
       // Agreed to by making an account in the App Store build (lib/standalone/welcome.dart; docs/app-store.md).
       { slug: 'terms', icon: 'file-text', title: 'Terms of use', summary: 'No objectionable content and no abuse, what happens to reports, your account, and reaching us.' },
       { slug: 'settings', icon: 'settings', title: 'Settings, at a glance', summary: 'Every section of Settings, and what it holds.' },
       { slug: 'appearance', icon: 'palette', title: 'Looks, colours and fonts', summary: 'The app\'s looks, making and sharing your own, and the Readable font.' },
       { slug: 'keyboard-shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', summary: 'Jump to a conversation, format what you write, mute a call, and change any shortcut\'s keys.' },
       { slug: 'routes', icon: 'globe', title: 'Routes', summary: 'How messages travel between Uplink apps: the relay, your own relay, Direct, the local network, LoRa radio, texts, and testing them.' },
+      { slug: 'relays', icon: 'map-pin', title: 'Uplink\'s relays and the map', summary: 'Twenty relays around the world acting as one, the fastest picked for you, the map, and relays you add.' },
       // For whoever runs the server (GMFB-25, "Self-hosting the relay, documented"): docs/SELF_HOSTING.md as a page of the site.
       // The circle relay as people download it (Matt, 2026-12-06: "offer the download for the relay on the main header"): in Uplink, Uplink Relay on a Mac, the server program, and pairing.
       { slug: 'host-relay', icon: 'hard-drive', title: 'Host a relay for your circles', summary: 'Give your circles drive space and traffic: in Uplink, in Uplink Relay with Uplink closed, or on a server behind a home router. Downloads and pairing.' },
       { slug: 'self-hosting', icon: 'hard-drive', title: 'Run your own relay', summary: 'Run the relay on a server of your own: what you give up, Docker or a single program, TLS, TURN for calls, and its settings.' },
+      { slug: 'feedback', icon: 'message-square-warning', title: 'Share feedback', summary: 'Report a bug or ask for something, with screenshots, from anywhere in the app.' },
       { slug: 'coming-soon', icon: 'clock', title: 'Coming soon', summary: 'What is built but not out yet.', soon: true },
     ],
   },

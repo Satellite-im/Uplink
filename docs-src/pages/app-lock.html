@@ -1,0 +1,50 @@
+<p>Lock the app with a PIN, and your fingerprint or face where the device has one, so someone picking up your unlocked phone or sitting at your computer can't read your messages. It's in <ui>Settings › Security › Lock the app</ui>.</p>
+
+<h2 id="set">Set a PIN</h2>
+<steps>
+<step title="Open Settings › Security">
+<p><b>Lock the app</b> is the last of the switches. Press the row for its page, then <b>Set a PIN</b>.</p>
+<m-screen title="Lock the app" back>
+  <m-section><m-row icon="lock" hue="amber" label="Set a PIN" hint="4 to 8 digits, asked for when you open the app and when you come back to it." chev tap/></m-section>
+</m-screen>
+</step>
+<step title="Type it twice">
+<p>Four to eight digits.</p>
+</step>
+<step title="Choose how soon it locks">
+<p><b>Lock after</b>: at once, after 1 minute, after 5 minutes or after 1 hour away. On a computer, that's how long the app is hidden or behind another window; behind another window it takes at least ten seconds.</p>
+</step>
+<step title="Add your fingerprint or face, if you like">
+<p><b>Unlock with fingerprint or face</b> uses the one your device already knows. Your PIN always works too.</p>
+</step>
+</steps>
+<m-screen title="Lock the app" back caption="With a PIN set.">
+  <m-section>
+    <m-row icon="lock" hue="amber" label="Lock the app" switch="on"/>
+    <m-row icon="key-round" hue="blue" label="Change PIN" hint="After your PIN now" chev/>
+    <m-row icon="clock" hue="teal" label="Lock after" value="1 minute" chev/>
+    <m-row icon="user-check" hue="green" label="Unlock with fingerprint or face" switch="on"/>
+  </m-section>
+</m-screen>
+
+<h2 id="while">While it's locked</h2>
+<ul>
+  <li>The app shows <b>Uplink is locked</b> and asks for your PIN, or your fingerprint or face.</li>
+  <li>Notifications still arrive, but say <b>New message</b> without the words.</li>
+  <li>On Android, while a PIN is set, the app switcher shows nothing of the app and screenshots of it are off.</li>
+  <li>A friend's call can still be answered or declined from the lock screen.</li>
+  <li>After five wrong tries you wait before trying again: 30 seconds, then a minute, 5 minutes, 15 minutes, and an hour from the ninth.</li>
+</ul>
+
+<h2 id="what-it-is">What it is, and isn't</h2>
+<p>The lock is a door on the app's screens. It doesn't scramble what the app keeps: someone who can read the device's files isn't stopped by it. For that, use your device's own lock and disk encryption, which phones and most computers have on.</p>
+<p>Your PIN is never kept. The app keeps only a scrambled check of it (a salted Argon2id hash), where the device keeps its secrets: Android's vault, the Keychain on a Mac or iPhone, the app's own folder on Windows and Linux. Nobody can read it back or reset it, not even Uplink.</p>
+<p>The lock also guards a few things that matter: signing a new device in from your phone, and <a href="/docs/start-over/">starting over with new keys</a>, ask for it first.</p>
+
+<h2 id="forgot">Forgot your PIN?</h2>
+<p>Tap <b>Forgot your PIN?</b> on the lock screen. Since nobody can reset it, the way back in is to delete what the app keeps on that device, and sign in again with your recovery words or password:</p>
+<ul>
+  <li><b>An iPhone, a computer on its own, or a browser</b>: <b>Sign out and delete everything here</b>. Your conversations, spaces and choices on that device go, with its sign-ins to other networks and its call recordings.</li>
+  <li><b>An Android phone</b>: in Android's <ui>Settings › Apps › Uplink › Storage</ui>, clear its storage. Your texts stay in Android's own store.</li>
+  <li><b>A computer paired with your phone</b>: close Uplink, delete its folder, open it and pair again. Your phone keeps everything of its own.</li>
+</ul>

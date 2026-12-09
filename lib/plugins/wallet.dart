@@ -31,7 +31,7 @@ class WalletPlugin extends GhostPlugin {
   String get name => 'Wallet';
 
   @override
-  String get description => 'Send coins to a friend from a chat: MON and Stardust from your Uplink wallet, made from your account\'s recovery words and kept on this device; or ETH, MON and USDC from a wallet you connect over WalletConnect, which never gives Uplink its keys.';
+  String get description => 'Send coins to a friend from a chat: MON and Stardust from your Uplink wallet, made from your account\'s recovery words and kept on this device; or ETH, MON, SOL and USDC from a wallet you connect over WalletConnect, which never gives Uplink its keys.';
 
   @override
   LucideIcon get icon => LucideMore.circleDollarSign;
@@ -50,7 +50,7 @@ class WalletPlugin extends GhostPlugin {
   String get tagline => 'Send coins to a friend, from your own wallet.';
 
   @override
-  String get pitch => 'Connect MetaMask or another wallet, and send ETH, MON, SOL or USDC to a friend from your chat. Your wallet asks you every time.';
+  String get pitch => 'Send MON and Stardust from your Uplink wallet, or ETH, MON, SOL and USDC from MetaMask or another wallet you connect, to a friend from your chat. You approve every transfer.';
 
   @override
   List<String> get adds => const [
@@ -64,9 +64,9 @@ class WalletPlugin extends GhostPlugin {
 
   @override
   List<PluginReach> get reaches => const [
-        PluginReach(Lucide.keyRound, 'Your wallet, which keeps your keys', 'Uplink never has them. It asks your wallet for a transfer, and your wallet shows it to you and sends it only if you approve.'),
+        PluginReach(Lucide.keyRound, 'Your keys, kept on your devices', 'The Uplink wallet\'s key is made from your recovery words on your own devices and never leaves them. A wallet you connect keeps its own keys, and Uplink never has them. Either way, a transfer is sent only once you approve it.'),
         PluginReach(Lucide.globe, 'WalletConnect\'s relay, while a wallet is connected or asked', 'It carries sealed messages between Uplink and your wallet and can\'t read them. It sees this device\'s internet address.'),
-        PluginReach(LucideMore.landmark, 'Public servers of Ethereum, Monad, Base and Solana, to read the chains', 'Asked whether a transfer went through and what your address holds. They see this device\'s internet address and what was asked.'),
+        PluginReach(LucideMore.landmark, 'Public servers of Ethereum, Monad, Base and Solana, to read the chains', 'Asked, through your relay, whether a transfer went through and what your address holds. They see the relay\'s address, never this device\'s, and what was asked.'),
         PluginReach(Lucide.users, 'A friend you share your address with', 'Sealed, as your messages to them are. Anyone who has an address can see what it holds and every transfer it has made.'),
       ];
 

@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "VPN połączył się na innym urządzeniu z tym portfelem, więc tutaj został wyłączony.",
   "w4ba8b4e6": "Podpis portfela się nie zgadza. Spróbuj ponownie.",
   "w4fb6f424": "Włączone · {city}",
-  "w55ee4fbd": "VPN Uplink działa na razie na Androidzie, iPhonie i Macu. Następne będą Windows i Linux.",
+  "wd3fc8e9d": "VPN Uplink działa w aplikacji na Androidzie, Macu, Windowsie i Linuksie, nie w przeglądarce. Następny będzie iPhone.",
   "w57cfd9ea": "Kupiono {n}, zostało {left}",
   "w5e8f56d2": "VPN tego przekaźnika jest teraz pełny. Wybierz inny.",
   "w69bff49c": "Szukanie przekaźników…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "Prezenty zostają w aplikacji, a zarobki czekają 30 dni.",
   "wf655a4b9": "Gwiezdnego pyłu nie można jeszcze przenieść do portfela na tym przekaźniku.",
   "wf85c56a5": "Odbierz {n} gwiezdnego pyłu",
-  "wf86227f9": "Wpłacić {amount} do Uplink?"
+  "wf86227f9": "Wpłacić {amount} do Uplink?",
+  "w02b79e59": "VPN potrzebuje portfela, bo nie ma rejestracji: twój portfel podpisuje każde połączenie, a miesięczne dane są liczone na niego zamiast na imię, e-mail czy numer telefonu.",
+  "w54078485": "Pokaż kod do połączenia portfela",
+  "wcaca7799": "Na razie tylko środki testowe: portfel Uplink działa w sieci testowej Monad, gdzie MON i Gwiezdny pył to bezwartościowe monety testowe. Podpisanie połączenia nic nie kosztuje i nie są używane prawdziwe pieniądze."
 }

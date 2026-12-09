@@ -1,7 +1,8 @@
 /// Settings › VPN (Matt, 2026-12-08: a VPN in the app, its exits the official relays; the person picks the relay; "in
 /// app show a meter with the usage"), beside Security and drawn like it: a hero with the switch and how it stands, the
 /// relays to leave through with their pings, this month's data on a ring ([UsageMeter]), the wallet that signs each
-/// connection, and a footnote on what the exit sees. What it does is lib/vpn/vpn.dart.
+/// connection (why the VPN needs one, that it is testnet money alone, and its QR code), and a footnote on what the exit
+/// sees. What it does is lib/vpn/vpn.dart.
 ///
 /// On Windows, Linux and in a browser there is no tunnel in Uplink yet: the hero says it is coming soon, and nothing
 /// else is offered.
@@ -24,10 +25,13 @@ import '../me/me.dart' show Me;
 import '../net/official_relays.dart';
 import '../souls/souls_send.dart' show soulsWords;
 import '../vpn/vpn.dart';
-import '../wallet/chains.dart' show shortAddress;
+import '../desktop/ui/qr.dart';
+import '../wallet/chains.dart' show OwnChain, WalletChain, shortAddress;
+import '../wallet/wallet.dart' show Wallet;
 import 'common.dart';
+import 'dialup/bevel.dart' show isBevelChrome;
 import 'network.dart' show dayWords;
-import 'wallet/wallet_screen.dart' show WalletScreen;
+import 'wallet/wallet_screen.dart' show WalletScreen, walletCopy;
 
 /// The VPN row's line in Settings' list.
 String vpnSummary({Vpn? vpn}) {
@@ -47,7 +51,7 @@ List<Widget> vpnPage(BuildContext context, {Vpn? vpn, OfficialRelays? relays}) {
   if (!v.offered) {
     return [
       VpnHero(vpn: v, relays: r),
-      SettingsFootnote(child: Text('Uplink\'s VPN runs on Android, iPhone and Mac for now. Windows and Linux are next.'.t)),
+      SettingsFootnote(child: Text('Uplink\'s VPN runs in the app on Android, Mac, Windows and Linux, not in a browser. iPhone is next.'.t)),
     ];
   }
   final everything = Listenable.merge([v, v.wallet, r]);
@@ -56,7 +60,7 @@ List<Widget> vpnPage(BuildContext context, {Vpn? vpn, OfficialRelays? relays}) {
     PaneLive(listenable: everything, cards: () => _relays(v, r)),
     PaneLive(listenable: v, cards: () => _usage(v)),
     PaneLive(listenable: Listenable.merge([v, Me.instance]), cards: () => _buy(context, v)),
-    PaneLive(listenable: everything, cards: () => _wallet(context, v)),
+    _VpnWallet(vpn: v),
     SettingsFootnote(
       key: const ValueKey('vpn-footnote'),
       child: Text('Only Uplink goes through the VPN: the relays, link previews and files it reaches see the relay\'s VPN address, not yours. Other apps on this device go out as usual. The relay passes Uplink\'s traffic on and counts how much, never where it went, and keeps no logs of it. Your wallet signs each connection; nothing is spent.'.t),
@@ -206,35 +210,119 @@ Future<void> _askBuy(BuildContext context, Vpn v, int gb) async {
   if (done && context.mounted) toast(context, '{n} GB added'.tf({'n': gb}));
 }
 
-/// The wallet that signs each connection.
-PaneSection _wallet(BuildContext context, Vpn v) {
-  final w = v.wallet;
-  final s = w.session;
-  final own = w.usingOwn;
-  final evm = w.chains.where((c) => !c.isSolana).firstOrNull;
-  final address = evm == null ? null : w.addressOn(evm);
-  final again = !own && (v.problem?.reconnect ?? false);
-  return PaneSection(
-    title: 'Signed by',
-    children: [
-      SettingRow(
-        key: const ValueKey('vpn-wallet'),
-        icon: _icon(LucideMore.wallet),
-        label: 'Your wallet',
-        // The built-in wallet signs each connection by itself, with no prompt: turning the VPN on is the asking, and
-        // these words say so.
-        hint: Text(own
-            ? '{wallet} signs each connection by itself, as you turn the VPN on. Nothing is spent.'.tf({'wallet': '${'Your Uplink wallet'.t}${address == null ? '' : ' (${shortAddress(address)})'}'})
-            : s == null
-                ? 'Connect a wallet to sign each connection.'.t
-                : again
-                    ? 'Connect it again so it can sign.'.t
-                    : '${s.peer.name}${address == null ? '' : ' · ${shortAddress(address)}'}'),
-        value: Text(own ? 'Built in'.t : (s == null || again ? 'Connect'.t : 'Connected'.t)),
-        onPress: () => push<void>(context, (_) => WalletScreen(wallet: w)),
-      ),
-    ],
-  );
+/// The wallet that signs each connection, why the VPN asks for one, and its QR code (Matt, 2026-12-08: "I'd also like
+/// the VPN page to show the wallet connect QR code with a brief explanation of why the wallet needs to be enabled to
+/// use the VPN explain that it's using testnet funds not real funds"; the built-in wallet's code first, he chose).
+///
+/// Where the built-in wallet signs, its address as a QR code, as Settings › Wallet shows it. Where this device has no
+/// wallet at all (it keeps no recovery words, and none is connected), a WalletConnect pairing code here on the page,
+/// once asked for: a pairing reaches WalletConnect's relay, so it isn't started by opening the page. A pairing started
+/// here is given up as the page goes, as the Wallet page gives up its own.
+class _VpnWallet extends StatefulWidget {
+  const _VpnWallet({required this.vpn});
+  final Vpn vpn;
+
+  @override
+  State<_VpnWallet> createState() => _VpnWalletState();
+}
+
+class _VpnWalletState extends State<_VpnWallet> {
+  /// Whether this page started a pairing, and so holds the wallet's line for it.
+  bool _pairing = false;
+
+  Wallet get w => widget.vpn.wallet;
+
+  void _connect() {
+    if (!_pairing) {
+      _pairing = true;
+      w.hold();
+    }
+    unawaited(w.startConnecting());
+  }
+
+  @override
+  void dispose() {
+    if (_pairing) {
+      w.cancelConnecting();
+      w.release();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([widget.vpn, w]), builder: (context, _) => _section(context));
+
+  Widget _section(BuildContext context) {
+    final t = context.tokens;
+    final v = widget.vpn;
+    final s = w.session;
+    final own = w.usingOwn;
+    final evm = w.chains.where((c) => !c.isSolana).firstOrNull;
+    final address = evm == null ? null : w.addressOn(evm);
+    final again = !own && (v.problem?.reconnect ?? false);
+    final ownAddress = own ? w.own?.address : null;
+    final uri = w.ready ? null : w.connectUri;
+    final problem = w.ready ? null : w.connectProblem;
+    final test = OwnChain.chain == WalletChain.monadTestnet;
+    final corners = isBevelChrome(t) ? 0.0 : 14.0;
+    return PaneSection(
+      title: 'Signed by',
+      description: Text('The VPN needs a wallet because it has no sign-up: your wallet signs each connection, and your month of data is counted against it instead of a name, email or phone number.'.t, key: const ValueKey('vpn-wallet-why')),
+      footer: problem == null && !test
+          ? null
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              if (problem != null) Text(problem, key: const ValueKey('vpn-wallet-problem'), style: TextStyle(color: t.danger)),
+              if (test) Text('Test funds only, for now: Uplink\'s wallet is on Monad\'s testnet, where MON and Stardust are test coins worth nothing. Signing a connection spends nothing, and no real money is used.'.t, key: const ValueKey('vpn-testnet')),
+            ]),
+      children: [
+        SettingRow(
+          key: const ValueKey('vpn-wallet'),
+          icon: _icon(LucideMore.wallet),
+          label: 'Your wallet',
+          // The built-in wallet signs each connection by itself, with no prompt: turning the VPN on is the asking, and
+          // these words say so.
+          hint: Text(own
+              ? '{wallet} signs each connection by itself, as you turn the VPN on. Nothing is spent.'.tf({'wallet': '${'Your Uplink wallet'.t}${address == null ? '' : ' (${shortAddress(address)})'}'})
+              : s == null
+                  ? 'Connect a wallet to sign each connection.'.t
+                  : again
+                      ? 'Connect it again so it can sign.'.t
+                      : '${s.peer.name}${address == null ? '' : ' · ${shortAddress(address)}'}'),
+          value: Text(own ? 'Built in'.t : (s == null || again ? 'Connect'.t : 'Connected'.t)),
+          onPress: () => push<void>(context, (_) => WalletScreen(wallet: w)),
+        ),
+        if (ownAddress != null)
+          SettingRowBox(
+            key: const ValueKey('vpn-wallet-qr'),
+            child: Center(child: Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: QrView(data: ownAddress, size: 184, radius: corners, label: 'Your wallet address, as a QR code'.t))),
+          ),
+        if (uri != null) ...[
+          SettingRowBox(
+            key: const ValueKey('vpn-connect-qr'),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(padding: EdgeInsets.symmetric(vertical: t.space(2)), child: QrView(data: uri, size: 232, radius: corners, label: 'The wallet connection, as a QR code'.t)),
+              Text('In your wallet\'s app, choose WalletConnect or its scanner and point it at this code. Then approve the connection there.'.t, textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'))),
+            ]),
+          ),
+          SettingRow(
+            key: const ValueKey('vpn-connect-copy'),
+            icon: _icon(Lucide.copy),
+            label: 'Copy the link',
+            hint: const Tr('For a wallet\'s WalletConnect field. Anyone with it could answer in your place, so paste it only into your wallet.'),
+            onPress: () => walletCopy(context, uri, 'Link copied.'.t),
+          ),
+          SettingRow(key: const ValueKey('vpn-connect-cancel'), icon: _icon(Lucide.x), label: 'Cancel', onPress: w.cancelConnecting),
+        ] else if (!w.ready && w.setUp)
+          SettingRow(
+            key: const ValueKey('vpn-connect'),
+            icon: _icon(LucideMore.qrCode),
+            label: 'Show a code to connect a wallet',
+            hint: const Tr('Over WalletConnect. Your wallet asks you before it shares anything.'),
+            onPress: _connect,
+          ),
+      ],
+    );
+  }
 }
 
 /// The top of the page: a ring with the shield, how the VPN stands, and its switch.

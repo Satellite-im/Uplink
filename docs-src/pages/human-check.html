@@ -1,0 +1,41 @@
+<p>Human check keeps strangers' first messages out of your way on the networks you choose. When someone new writes to you there, their chat waits out of Messages, with no notification, while your app asks them one small question. A right answer brings the chat in. Bots and spam don't answer.</p>
+<p>Off until you add it, in <ui>Settings › Plugins › Discover › Human check</ui>. It works on phones and computers alike.</p>
+
+<h2 id="choose">Choose the networks</h2>
+<p>On its page, switch on each network it should guard: Telegram, Signal, WhatsApp, Matrix, Microsoft Teams, Google Chat, Messenger, Instagram, Discord, X and Slack. Each is off until you choose it.</p>
+<m-screen title="Human check" back>
+  <m-section title="Networks" foot="A first message from someone new here waits for their answer. Chats there already, and your contacts, are never held.">
+    <m-row icon="message-square" hue="blue" label="Telegram" switch="on"/>
+    <m-row icon="message-square" hue="blue" label="Instagram" switch="on" tap/>
+    <m-row icon="message-square" hue="blue" label="WhatsApp" switch="off"/>
+  </m-section>
+  <m-section title="Who is asked">
+    <m-row icon="users" hue="green" label="Groups too" hint="A group you were added to by someone new is held and asked as well." switch="off"/>
+  </m-section>
+</m-screen>
+<ul>
+  <li><b>Who is held</b>: a one-to-one chat that is new since you switched the network on, from someone who isn't in that network's contacts, where you've never written.</li>
+  <li><b>Never asked</b>: your contacts on the network, a chat you've written in, chats that were already there, and the network's own account and bots (sign-in codes come from those).</li>
+  <li><b>Groups too</b> holds a group someone new added you to, and asks there as well.</li>
+</ul>
+
+<h2 id="question">The question</h2>
+<p>Your app sends one short message in the held chat, saying it is an automatic check from your app, with a small question: a sum in words, a word to pick out of a sentence, or a riddle. A right answer brings the chat into Messages, and from then on it is a chat like any other. A wrong one gets one more try; a second wrong answer leaves it held, and nothing more is sent.</p>
+<p>The question is made and the answer judged on your device. Nothing about the chat goes anywhere but the question itself, sent in that chat. Two devices of yours ask the same question, so someone is never asked twice.</p>
+
+<h2 id="held">What's held</h2>
+<p>A row at the top of Messages says how many chats are held: <b>2 held for a human check</b>. Press it for the list, each with where it stands (<i>Asked · waiting for an answer</i>, <i>Wrong once · asked again</i>, <i>Answered wrong twice</i>).</p>
+<m-screen title="Held">
+  <m-section foot="First messages from someone new, waiting on their answer to an automatic question. Nothing here notifies. Let in brings one into Messages.">
+    <m-row-raw><span class="m-avatar" data-hue="slate">NK</span><span class="m-txt"><b>Nik</b><small>Telegram · Asked · waiting for an answer</small></span></m-row-raw>
+  </m-section>
+</m-screen>
+<p>Press one for its choices:</p>
+<m-screen>
+  <m-menu title="Nik"><m-item icon="check" tap>Let in</m-item><m-item icon="message-square">Open</m-item><m-item icon="ban" danger>Block</m-item></m-menu>
+</m-screen>
+<ul>
+  <li><b>Let in</b> brings a chat into Messages without asking anything more.</li>
+  <li><b>Open</b> reads it as it is. Writing in it yourself lets it in too.</li>
+  <li><b>Block</b> blocks the sender on that network.</li>
+</ul>

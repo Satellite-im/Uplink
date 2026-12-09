@@ -71,9 +71,14 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.44: Settings › VPN's wallet section (lib/ui/vpn_page.dart), the week's wallet wait skipped for the next 1,000
+  // accounts (relay f2cec12), and the docs audited with the book beside them (site/docs).
+  (['why the vpn needs a wallet'], LucideMore.qrCode),
+  (['withdraw stardust sooner'], Lucide.hourglass),
+  (['the guide, complete'], Lucide.bookOpen),
   // 0.13.43: the VPN on the title strip (lib/ui/vpn_pill.dart), the wallet made from the account
   // (lib/wallet/own_wallet.dart), Stardust withdrawn and deposited (lib/ui/wallet/stardust_move.dart), and Notes as one
-  // note (lib/notes), out in 0.13.42 with no line of its own.
+  // note (packages/uplink_notes, first out in this release).
   (['vpn in the title bar'], Lucide.globe),
   (['uplink wallet built in'], LucideMore.wallet),
   (['stardust to your wallet'], Lucide.arrowDownToLine),

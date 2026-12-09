@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "VPN iliunganishwa kwenye kifaa kingine kwa pochi hii, kwa hivyo imezimwa hapa.",
   "w4ba8b4e6": "Saini ya pochi haikuthibitishwa. Jaribu tena.",
   "w4fb6f424": "Imewashwa · {city}",
-  "w55ee4fbd": "VPN ya Uplink inafanya kazi kwenye Android, iPhone na Mac kwa sasa. Windows na Linux zinafuata.",
+  "wd3fc8e9d": "VPN ya Uplink inafanya kazi ndani ya programu kwenye Android, Mac, Windows na Linux, si kwenye kivinjari. iPhone inafuata.",
   "w57cfd9ea": "{n} zimenunuliwa, {left} zimebaki",
   "w5e8f56d2": "VPN ya seva hiyo ya kupitisha imejaa kwa sasa. Chagua nyingine.",
   "w69bff49c": "Inatafuta seva za kupitisha…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "Zawadi hubaki ndani ya programu, na mapato husubiri siku 30.",
   "wf655a4b9": "Vumbi la nyota bado haliwezi kuhamishiwa kwenye pochi kwenye seva hii ya kupitisha.",
   "wf85c56a5": "Dai vumbi la nyota {n}",
-  "wf86227f9": "Weka {amount} kwenye Uplink?"
+  "wf86227f9": "Weka {amount} kwenye Uplink?",
+  "w02b79e59": "VPN inahitaji pochi kwa sababu haina usajili: pochi yako husaini kila muunganisho, na data yako ya mwezi huhesabiwa kwa pochi hiyo badala ya jina, barua pepe au nambari ya simu.",
+  "w54078485": "Onyesha msimbo wa kuunganisha pochi",
+  "wcaca7799": "Fedha za majaribio tu, kwa sasa: pochi ya Uplink iko kwenye testnet ya Monad, ambapo MON na Vumbi la nyota ni sarafu za majaribio zisizo na thamani. Kusaini muunganisho hakugharimu chochote, na hakuna pesa halisi inayotumika."
 }

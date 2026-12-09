@@ -4,7 +4,7 @@
 <table>
   <tr><th>What</th><th>Sealed end to end?</th></tr>
   <tr><td>Messages between friends, and in groups of friends</td><td>Yes, with <a href="#forward">forward secrecy</a></td></tr>
-  <tr><td>Circles and spaces: chat, files, polls</td><td>Yes, with a key the circle's members share</td></tr>
+  <tr><td>Circles and spaces: chat, files, polls</td><td>Yes, with a key the circle's members share, made anew each week and whenever someone is removed (see <a href="#circles">In circles</a>)</td></tr>
   <tr><td>Calls</td><td>Yes, between the people in them: through Uplink's relay, and straight between devices only with a friend when the relay can't connect you (see <a href="#calls">In calls</a>)</td></tr>
   <tr><td>Your texts with one person, with <a href="/docs/encryption/">encryption</a> on</td><td>Yes</td></tr>
   <tr><td>Ordinary texts and picture messages</td><td>No: they go through your carrier, as all texts do</td></tr>
@@ -18,7 +18,7 @@
   <li>Your username, and your account backup sealed with your password (which it never sees).</li>
   <li>Your verified number, if you verify one, to text you codes. It's shown to nobody unless you choose.</li>
   <li>For a call it carries, the network addresses of the devices in it and how much they send, never what is said or shown.</li>
-  <li>What it passes on for you so others see its address and not yours: your <a href="#usage">usage</a> to PostHog, and with the Wallet plugin, the transfers and addresses the app looks up on a chain's public servers. It keeps no copy and no record of who asked.</li>
+  <li>What it passes on for you so others see its address and not yours: your <a href="#usage">usage</a> to PostHog, the pages and pictures behind <a href="/docs/link-previews/">link previews</a>, and with the <a href="/docs/wallet/">Wallet</a>, the transfers and addresses the app looks up on a chain's public servers. It keeps no copy and no record of who asked.</li>
   <li>Never: what you write, your files, your recovery words or your password.</li>
 </ul>
 
@@ -33,12 +33,12 @@
 <p>Using what you learn about someone in a call, such as their address, to find, track or attack them is against our <a href="/docs/terms/#no-abuse">terms</a>.</p>
 
 <h2 id="hide">Hiding your address from the relay</h2>
-<p>The relay sees your device's network address, as any server you connect to does. <ui>Route through Tor</ui> and <ui>Route through another relay</ui>, switches under <ui>Settings › Security</ui> (and <ui>Hide it from your relay too</ui> on the <ui>Mask my IP address</ui> page), keep it from the relay as well, one way at a time. On a Mac, the onion in the title bar shows whether Uplink is going through Tor, and turns Tor on when pressed.</p>
+<p>The relay sees your device's network address, as any server you connect to does. <ui>Route through Tor</ui> and <ui>Route through another relay</ui>, switches under <ui>Settings › Security</ui> (and <ui>Hide it from your relay too</ui> on the <ui>Mask my IP address</ui> page), keep it from the relay as well, one way at a time. On a Mac or a PC, the shield in the title bar is green while your address is hidden; press it for <b>Mask my IP address</b> and <b>Route through Tor</b> as switches, above the <a href="/docs/relays/#map">relay map</a>.</p>
 <ul>
-  <li><b>Through another relay.</b> Your connection to your relay goes through a second relay first, which passes it on still sealed. The second relay sees your address and that you reached your relay, but never what you say or who you talk to. Your relay sees only the second relay's address. This is worth it when someone other than whoever runs your relay runs the second one. Only connections to relays go through it.</li>
+  <li><b>Through another relay.</b> Your connection to your relay goes through a second relay first, which passes it on still sealed. The second relay sees your address and that you reached your relay, but never what you say or who you talk to. Your relay sees only the second relay's address. This is worth it when someone other than whoever runs your relay runs the second one. Only connections to relays go through it. <b>Two hops</b>, a switch on the same page, puts a third relay in between, so no single relay sees both your address and your relay.</li>
   <li><b>Through Tor.</b> Everything Uplink connects to goes through the Tor network, using Tor built into the app (Arti, the Tor Project's own Tor written in Rust). Each service gets separate routes through Tor, so no server learns where you are, and it gets past networks that block messengers. A relay with an onion address is reached there, so the connection never leaves Tor. It's slower to connect and uses more battery.</li>
   <li><b>Nothing goes around it.</b> While a way is chosen but not working (Tor still finding its way in, or a relay that doesn't answer), nothing it would carry goes any other way: the app waits, and says so.</li>
-  <li><b>What it doesn't hide.</b> The sound and picture of calls still go through your relay's call server, which sees your address for a call it carries, because Tor can't carry live sound well. Direct is off while either way is on, so calls with friends go through the relay too. Telegram, Signal, WhatsApp and Matrix chats, and notifications, go as those networks and your device send them.</li>
+  <li><b>What it doesn't hide.</b> The sound and picture of calls still go through your relay's call server, which sees your address for a call it carries, because Tor can't carry live sound well. Direct is off while either way is on, so calls with friends go through the relay too. Telegram, Signal, WhatsApp and Matrix chats, and notifications, go as those networks and your device send them. Updates on a computer are always downloaded straight, never through Tor or another relay.</li>
 </ul>
 
 <h2 id="device">On your device</h2>
@@ -59,13 +59,16 @@
 <ul>
   <li><b>Block</b> someone from a conversation's menu or their card; an Uplink person when you <a href="#reporting">report</a> them. <ui>Settings › Blocked</ui> lists everyone you've blocked, Telegram and Signal people too, and unblocks them.</li>
   <li><b>Archive</b> a conversation by swiping it left. <ui>Settings › Archived</ui> has them, as does <b>Archived</b> at the end of Messages (<b>Archive</b> in a dock); a new message brings one back.</li>
+  <li><b>Mask my IP address</b> under <ui>Settings › Security</ui> keeps your device's address from everyone you talk to, friends too: every call goes through the relay, and Direct links are made only through link helpers.</li>
 </ul>
 
 <h2 id="forward">Forward secrecy</h2>
-<p>Messages between friends, and the copies your devices send each other, are sealed so that they stay safe even if your recovery words, your password or your account backup leak later. Each of your devices makes a fresh key every day and deletes it about five weeks later, once the relay server can no longer be holding anything sealed to it (it keeps what waits for you for up to 30 days). A message is sealed with a one-off key that is thrown away as soon as it's sent. Someone who saved the scrambled traffic can't open it afterwards, even with your recovery words.</p>
+<p>Messages between friends, and the copies your devices send each other, are sealed so that they stay safe even if your recovery words, your password or your account backup leak later. Each of your devices makes a fresh key every six hours while you talk, and deletes it about five weeks later, once the relay server can no longer be holding anything sealed to it (it keeps what waits for you for up to 30 days). A message is sealed with a one-off key that is thrown away as soon as it's sent. Someone who saved the scrambled traffic can't open it afterwards, even with your recovery words.</p>
 <ul>
-  <li><b>What it doesn't cover:</b> the messages saved on your devices (whoever has your unlocked phone can read your history), who you talk to and when, and data texts. It also doesn't cover circles yet, or messages to someone who has a device on an older version of Uplink; those use the earlier sealing.</li>
-  <li>If your recovery words leak, someone could pretend to be you from then on. Compare <a href="/docs/encryption/#verify">safety numbers</a> if something seems off, and make a new account if your words were exposed.</li>
+  <li><b>What it doesn't cover:</b> the messages saved on your devices (whoever has your unlocked phone can read your history), who you talk to and when, and data texts. Circles have their own way, a new key each week (see <a href="#circles">In circles</a>).</li>
+  <li><b>Older versions.</b> Messages to someone with a device on a version of Uplink from before 22 November 2026 used the earlier sealing alongside. From 20 December 2026 (UTC), such a device gets nothing from an account whose other devices are newer, until it's updated.</li>
+  <li><b>A device you don't know.</b> Every half hour, a device of yours that holds your recovery words compares the devices it hears from with your account's list. One using your account that isn't on the list, and has been for six hours, is shown under <b>Not on your list</b> on <ui>Settings › Me › Account</ui>'s devices, with a notification on Android. If it's yours (a computer linked to your phone, say), choose <ui>It's mine</ui>. If it isn't, someone may have copied your words or a device.</li>
+  <li>If your recovery words leak, someone could pretend to be you from then on. Compare <a href="/docs/friends/">safety numbers</a> if something seems off, and <a href="/docs/start-over/">start over with new keys</a> if your words or a device were copied.</li>
 </ul>
 <h2 id="reporting">Reporting</h2>
 <p>Report someone who sends spam, harasses you, pretends to be someone else or shares something illegal. Uplink doesn't scan anyone's messages: a report is how the team hears about it.</p>
@@ -78,7 +81,14 @@
 <p><ui>Settings › Reports you've made</ui> lists what you've reported from this device: who, why and when, never the messages.</p>
 
 <h2 id="circles">In circles</h2>
-<p>A circle's messages are sealed with a key everyone in it has. When the owner or an admin bans or removes someone, the circle gets a new key that only the people still in it receive, so what's said afterwards can't be read by the person removed, even with an old or altered app. What was said before, they may have kept. Forward secrecy (a fresh key every day) doesn't cover circles yet. A device on a version of Uplink from before 26 November 2026 can't read a circle after its first removal until it's updated. See <a href="/docs/roles/#remove">Removing someone</a>.</p>
+<p>A circle's messages, files and calls being set up are sealed with a key everyone in it has. When the owner or an admin bans or removes someone, the circle gets a new key that only the people still in it receive, so what's said afterwards can't be read by the person removed, even with an old or altered app. What was said before, they may have kept. See <a href="/docs/roles/#remove">Removing someone</a>.</p>
+<ul>
+  <li><b>A new key each week.</b> The device of an owner or admin, online with the circle open, makes a new key once the newest is a week old and something has been said under it: every 7 days up to 1,000 member devices, 14 days up to 10,000, 30 days past that. Someone who copied a member's device reads the circle for about two weeks at most.</li>
+  <li><b>Right now.</b> The owner and admins have <ui>Renew this circle's key</ui> under <ui>Circle settings › Overview › Encryption</ui>. Old messages stay readable.</li>
+  <li><b>Post-quantum.</b> The key is handed to each member device sealed <a href="/docs/post-quantum/">post-quantum</a> from 0.13.25.</li>
+  <li><b>Not forward secret.</b> Members keep the keys they held, so a member's stolen device opens what was said while it was in. A new key keeps a copy out of what comes after, not out of what came before.</li>
+  <li>A device on a version of Uplink from before 26 November 2026 can't read a circle after its first new key until it's updated.</li>
+</ul>
 
 <h2 id="leave">Leaving</h2>
 <ul>

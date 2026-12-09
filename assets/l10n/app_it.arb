@@ -2691,7 +2691,7 @@
   "w3bcc59d5": "La VPN si è connessa su un altro dispositivo con questo wallet, quindi qui è stata disattivata.",
   "w4ba8b4e6": "La firma del wallet non è valida. Riprova.",
   "w4fb6f424": "Attivo · {city}",
-  "w55ee4fbd": "Per ora la VPN di Uplink funziona su Android, iPhone e Mac. Poi arriveranno Windows e Linux.",
+  "wd3fc8e9d": "La VPN di Uplink funziona nell'app su Android, Mac, Windows e Linux, non in un browser. Poi arriverà l'iPhone.",
   "w57cfd9ea": "{n} acquistati, {left} rimasti",
   "w5e8f56d2": "La VPN di quel relay è piena in questo momento. Scegline un altro.",
   "w69bff49c": "Ricerca dei relay…",
@@ -2836,5 +2836,8 @@
   "wed50867f": "I regali restano nell'app e i guadagni aspettano 30 giorni.",
   "wf655a4b9": "La Polvere di stelle non può ancora essere spostata su un wallet di questo relay.",
   "wf85c56a5": "Riscatta {n} Polvere di stelle",
-  "wf86227f9": "Depositare {amount} in Uplink?"
+  "wf86227f9": "Depositare {amount} in Uplink?",
+  "w02b79e59": "La VPN ha bisogno di un wallet perché non c'è registrazione: il tuo wallet firma ogni connessione, e i dati del tuo mese vengono contati su di esso invece che su un nome, un'email o un numero di telefono.",
+  "w54078485": "Mostra un codice per collegare un wallet",
+  "wcaca7799": "Solo fondi di prova, per ora: il wallet Uplink è sulla testnet di Monad, dove MON e Polvere di stelle sono monete di prova senza valore. Firmare una connessione non costa nulla e non si usa denaro reale."
 }

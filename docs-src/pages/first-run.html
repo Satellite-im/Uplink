@@ -1,36 +1,34 @@
-<p>The first time you open Uplink, it asks for a username and a password, and that's it.</p>
+<p>The first time you open Uplink, it asks for a username, shows you your 12 recovery words, and that's it. No password is asked: you can set one later, when you want to sign in on another device.</p>
 
 <h2 id="steps">The steps</h2>
 <ol>
-  <li><b>Start with your texts</b> (Android only): whether Uplink takes over your texts (below), or <b>Skip this step</b> to use Uplink without them. A voice reads the page; switch it off with <b>Voice off</b> at the top.</li>
-  <li><b>Pick a username and a password</b>: the username is how people find you; the password makes your <a href="/docs/account/">Uplink account</a>, so you can sign in on another device. Already have one? The same screen has <b>Already have an account?</b> under it: tap <b>Sign in</b>.</li>
-  <li><b>Your recovery words</b>: write down the 12 words, then tap them in order to check, or tap <b>Skip this check</b>.</li>
+  <li><b>Pick a username</b>: it's how people find you, and the name they see until you change it. Already have an account? The same screen has <b>Already have an account?</b> under it: tap <b>Sign in</b>.</li>
+  <li><b>Your recovery words</b>: write down the 12 words, then tap them in order to check, or tap <b>Skip</b>. They <i>are</i> your account; see <a href="/docs/account/">Your account</a>.</li>
 </ol>
-<m-screen caption="The first screen on a Mac, Windows PC or iPhone.">
-  <m-p>Pick a username and a password.</m-p>
+<m-screen caption="The first screen, on a phone or a computer.">
+  <m-p>Pick a username. It is how people find you, and the name they see.</m-p>
   <m-field label="Username" value="alex"/>
-  <m-field label="Password" value="••••••••••••"/>
   <m-btn kind="primary" tap>Continue</m-btn>
   <m-p>Already have an account?</m-p>
   <m-btn kind="secondary">Sign in</m-btn>
 </m-screen>
-<p>Your name, picture, look and bubble colour are in <ui>Settings</ui> whenever you want them: <a href="/docs/profile/">Your profile and number</a>.</p>
+<p>Your account is made then and there, with no password. When you want to sign in on another device with your username, set one in <ui>Settings › Me › Account › Set a password</ui>. Until then your 12 words sign you in anywhere.</p>
+<note kind="info" title="In a browser"><p>Uplink in a browser (<a href="/docs/install/#web">satellite.im/app</a>) still asks for a password on the first screen, because a browser doesn't keep your recovery words: the password is how you get back in.</p></note>
+<p>Your name, picture, look and bubble colour are in <ui>Settings</ui> whenever you want them: <a href="/docs/profile/">Your profile and number</a>. New accounts get 1,000 <a href="/docs/stardust/">Stardust</a> as a welcome gift.</p>
+<p>If you're new to the alpha, a banner across the top offers to join the <b>Alpha testers</b> circle with one tap. It shows once.</p>
 
-<h2 id="texts">Texting with Uplink, or beside Google Messages</h2>
-<p>On an Android phone, the texts page asks how Uplink should handle your texts. Either way, nothing is deleted: your texts stay in Android's own store.</p>
-<div class="pair">
-<m-screen caption="The welcome's texts page.">
-  <m-p>Start with your texts</m-p>
+<h2 id="texts">Your texts, on an Android phone</h2>
+<p>The welcome no longer asks about your texts. Uplink starts without them, and they stay off until you turn them on in <ui>Settings › This phone › Texts</ui>. There you choose how Uplink handles them. Either way, nothing is deleted: your texts stay in Android's own store.</p>
+<m-screen title="Texts" back caption="Settings › This phone › Texts.">
   <m-btn kind="primary" tap>Set as default SMS app</m-btn>
   <m-btn kind="secondary">Use beside Google Messages</m-btn>
 </m-screen>
-</div>
 <table>
   <tr><th>Choice</th><th>What happens</th><th>Good for</th></tr>
   <tr><td><b>Set as default SMS app</b></td><td>Uplink sends and receives your texts and picture messages. Android asks you to confirm.</td><td>Making Uplink your one texting app.</td></tr>
   <tr><td><b>Use beside Google Messages</b></td><td>Google Messages stays your texting app; Uplink reads your texts and its notifications and shows them alongside everything else.</td><td>Trying Uplink first, or keeping RCS chats. See <a href="/docs/google-messages/">Beside Google Messages</a>.</td></tr>
 </table>
-<p>Change your mind any time: <ui>Settings › Messages</ui>, or Android's <ui>Settings › Apps › Default apps</ui>.</p>
+<p>Change your mind any time, there or in Android's <ui>Settings › Apps › Default apps</ui>.</p>
 
 <h2 id="rcs">Coming from Google Messages or Samsung Messages</h2>
 <p>If you make Uplink your texting app, a card says <b>Coming from Google Messages? Do this first</b>. Do it: while RCS chats are on in your old app, people who use RCS keep sending you chats that never arrive as texts, and look like they've gone missing.</p>
@@ -43,9 +41,9 @@
 <h2 id="permissions">What it asks for, and why</h2>
 <table>
   <tr><th>Asked</th><th>Why</th></tr>
-  <tr><td>Texts (SMS and picture messages)</td><td>To show, send and receive them.</td></tr>
+  <tr><td>Texts (SMS and picture messages)</td><td>Only once you turn texts on: to show, send and receive them.</td></tr>
   <tr><td>Contacts</td><td>For names and pictures, and to find which of your contacts use Uplink. Read on the phone only.</td></tr>
   <tr><td>Notifications</td><td>To tell you when a message comes.</td></tr>
   <tr><td>Microphone and camera</td><td>Only when you record a voice message, take a picture, or join a call.</td></tr>
 </table>
-<p>More about your account, signing in elsewhere and your recovery words: <a href="/docs/account/">Your account</a>.</p>
+<p>More about your account, signing in elsewhere and your recovery words: <a href="/docs/account/">Your account</a>. Finding your way round the app: <a href="/docs/getting-around/">Finding your way around</a>.</p>
