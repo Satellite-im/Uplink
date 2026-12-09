@@ -997,6 +997,9 @@ class Voice extends ChangeNotifier {
     // In a circle's read-only space, only its owner and admins are heard, and its room is the one bound to the owner's
     // key, where the relay holds everyone else to it too (Matt, 2026-11-20; lib/circles/welcome.dart).
     room.mayPost = (id) => Circles.instance.mayPostIn(room.channel, id);
+    // In a paid circle where posts cost: each post's receipt, signed as it goes and checked as it comes
+    // (lib/circles/paid_circle.dart).
+    Circles.instance.wirePaidPosts(room);
     // A blend's words, key, tag and moderators (lib/circles/blends.dart).
     Circles.instance.blends.wire(room);
     room.onOpened = () => Circles.instance.blends.opened(room);

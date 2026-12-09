@@ -63,6 +63,7 @@ import 'video_screen.dart';
 import 'voice.dart' show VoiceRecorder, micRefusedWords, voiceProblem;
 import 'conversations.dart' show ConversationRow;
 import 'group_drawer.dart' show showGroupDrawer;
+import 'group_members.dart' show showGroupMembers;
 import 'merged_chat_ui.dart';
 import '../inbox/merged_chats.dart';
 import 'flat_line.dart';
@@ -447,6 +448,9 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
           // A workspace's chat (Slack's; lib/inbox/workspaces.dart): its members, its pins, and plugins' buttons.
           actions: [
             ...workspaceChatActions(context, _n, widget.chatId),
+            // A group's people, in a drawer (lib/ui/group_members.dart); its details and rules stay behind the name.
+            if (group && !merged && _n.listsGroupMembers)
+              IconTap(key: const ValueKey('group-members'), icon: Lucide.users, label: 'Members', onPressed: () => showGroupMembers(context, _n, widget.chatId, title: chat?.title ?? _n.name, photo: chat?.avatar)),
             // Linking this chat to the same person's elsewhere, or the linked chats of a merged one.
             if (merged)
               IconTap(key: const ValueKey('merged-menu'), icon: Lucide.link, label: 'Linked chats', onPressed: () => showMergedMenu(context, widget.chatId, title: chat?.title))

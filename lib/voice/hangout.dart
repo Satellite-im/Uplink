@@ -58,6 +58,17 @@ class HangoutRoom extends ChangeNotifier {
   /// 2026-11-20; lib/circles/welcome.dart). Null: everyone the roster lets. What anyone else says is dropped.
   bool Function(String id)? mayPost;
 
+  /// In a paid circle where posts cost (lib/circles/paid_circle.dart): this device's post with its receipt, signed as it
+  /// goes; null where its balance doesn't hold one more, and it doesn't go. Null: posts go as they are.
+  HangoutMessage? Function(HangoutMessage m)? stamp;
+
+  /// Whether this device's balance holds one more post here (shown as not writable where not). Null: it does.
+  bool Function()? mayPay;
+
+  /// Whether a post heard pays its way (its receipt checked against the chain): one that doesn't isn't shown. Null:
+  /// every post does.
+  Future<bool> Function(HangoutMessage m)? pays;
+
   /// A read-only space's room on the relay, bound to its circle owner's key, where the hub itself refuses anyone but the
   /// owner and admins ([setReadOnly]); null for the space's ordinary room.
   ReadOnlyRoom? get readOnly => _readOnly;
@@ -681,7 +692,7 @@ class HangoutRoom extends ChangeNotifier {
   /// Whether this device may write here at all: the roster's Send messages, and not put out. Files and stickers are
   /// part of writing (Matt, 2026-11-18): whoever may write may send them (in a circle its roles say more:
   /// lib/ui/space_chat_files.dart spaceMayAttach).
-  bool get mayWrite => can(Perm.chat) && putOut == null && !outOfBlend && (mayPost?.call(me) ?? true);
+  bool get mayWrite => can(Perm.chat) && putOut == null && !outOfBlend && (mayPost?.call(me) ?? true) && (mayPay?.call() ?? true);
 
   /// Whether [id] may post here (the roster aside): everyone but where [mayPost] says otherwise.
   bool _posts(String id) => mayPost?.call(id) ?? true;
@@ -700,7 +711,7 @@ class HangoutRoom extends ChangeNotifier {
     if ((words.isEmpty && !extra) || !mayWrite) return false;
     final most = extra ? HangoutMessage.mostWordsWith : 4000;
     if (words.length > most) words = words.substring(0, most);
-    final m = fitted(HangoutMessage(
+    var m = fitted(HangoutMessage(
       id: id ?? NetCrypto.hex(NetCrypto.randomBytes(8)),
       from: me,
       name: byName ?? name,
@@ -716,6 +727,11 @@ class HangoutRoom extends ChangeNotifier {
       thread: thread,
       circle: channel.blend ? blendTag?.call() : null,
     ));
+    if (stamp != null) {
+      final stamped = stamp!(m);
+      if (stamped == null) return false;
+      m = stamped;
+    }
     _add([m]);
     _say({'t': 'msg', ...m.toJson()}, keep: true);
     _noteSaid();
@@ -741,7 +757,12 @@ class HangoutRoom extends ChangeNotifier {
     var q = question.trim();
     if (q.isEmpty || poll.options.length < PollSpec.least || !mayWrite) return false;
     if (q.length > PollSpec.questionMost) q = q.substring(0, PollSpec.questionMost);
-    final m = HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: me, name: name, text: q, at: DateTime.now().millisecondsSinceEpoch, poll: poll, circle: channel.blend ? blendTag?.call() : null);
+    var m = HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: me, name: name, text: q, at: DateTime.now().millisecondsSinceEpoch, poll: poll, circle: channel.blend ? blendTag?.call() : null);
+    if (stamp != null) {
+      final stamped = stamp!(m);
+      if (stamped == null) return false;
+      m = stamped;
+    }
     _add([m]);
     _say({'t': 'msg', ...m.toJson()}, keep: true);
     _noteSaid();
@@ -1716,8 +1737,18 @@ class HangoutRoom extends ChangeNotifier {
         final msg = HangoutMessage.fromJson(m, from);
         if (msg != null && roster.can(from, Perm.chat) && _posts(from)) {
           if (msg.circle != null) blendTags[from] = msg.circle!;
-          _add([msg]);
-          _noteSaid();
+          final check = pays;
+          if (check == null) {
+            _add([msg]);
+            _noteSaid();
+          } else {
+            // In a paid circle: shown once its receipt checks out (lib/circles/paid_circle.dart).
+            unawaited(check(msg).then((ok) {
+              if (!ok || _closedForPay) return;
+              _add([msg]);
+              _noteSaid();
+            }, onError: (_) {}));
+          }
         }
       case 'vote':
         if (_posts(from)) _heardVote(from, m);
@@ -1778,11 +1809,20 @@ class HangoutRoom extends ChangeNotifier {
         final p = _pin;
         if (p != null && (m['pv'] is! int || p.version > (m['pv'] as int))) _say({'t': 'pin', 'to': from, 'p': p.toJson()});
       case 'hist':
-        _add([
+        final got = [
           for (final j in (m['m'] as List? ?? const []))
             // In a read-only space, only what its owner and admins wrote, whoever passes it on.
             if (j is Map && j['f'] is String && _posts(j['f'] as String)) ?HangoutMessage.fromJson(j.cast<String, dynamic>(), j['f'] as String),
-        ]);
+        ];
+        final check = pays;
+        if (check == null) {
+          _add(got);
+        } else {
+          // In a paid circle, each as its receipt checks out, whoever passed it on.
+          unawaited(Future.wait([for (final x in got) check(x).then((ok) => ok ? x : null, onError: (_) => null)]).then((ok) {
+            if (!_closedForPay) _add([for (final x in ok) ?x]);
+          }));
+        }
       case 'roster':
         final r = Roster.fromJson(m['r']);
         if (r != null && r.version > roster.version && r.trustedFor(channel.owner)) _take(r);
@@ -1803,8 +1843,12 @@ class HangoutRoom extends ChangeNotifier {
     }
   }
 
+  /// Gone: a post whose receipt is still being checked is not added after.
+  bool _closedForPay = false;
+
   @override
   void dispose() {
+    _closedForPay = true;
     unawaited(close());
     super.dispose();
   }
@@ -1858,7 +1902,7 @@ class HangoutPerson {
 /// (lib/files/files_store.dart, [ChatUploads]), but never written in its list: only the message knows of them.
 @immutable
 class HangoutMessage {
-  const HangoutMessage({required this.id, required this.from, required this.name, required this.text, required this.at, this.files = const [], this.sticker, this.voice = false, this.mentions = const [], this.poll, this.note, this.edited, this.reply, this.thread, this.circle});
+  const HangoutMessage({required this.id, required this.from, required this.name, required this.text, required this.at, this.files = const [], this.sticker, this.voice = false, this.mentions = const [], this.poll, this.note, this.edited, this.reply, this.thread, this.circle, this.paid});
   final String id;
 
   /// In a blend, the circle its writer wrote from (`cb`, lib/circles/blend.dart): drawn as a tag beside their name. A
@@ -1906,6 +1950,11 @@ class HangoutMessage {
   /// in Uplink #1434): shown in that thread's panel, not in the chat. It quotes that message too ([reply]), so a build
   /// from before shows it in the chat as a reply to it.
   final String? thread;
+
+  /// In a paid circle where posts cost, its receipt (`pr`, lib/circles/paid_circle.dart SpendReceipt): what its writer's
+  /// wallet signed for it. Readers show it only where it pays its way (HangoutRoom.pays). A build from before keeps it as
+  /// it came, and shows the post.
+  final Map<String, Object?>? paid;
 
   /// Whether it may be edited at all: words, or files with words; not a poll, a sticker or a plugin's note.
   bool get editable => poll == null && sticker == null && note == null && !voice;
@@ -1959,6 +2008,27 @@ class HangoutMessage {
         reply: reply,
         thread: thread,
         circle: circle,
+        paid: paid,
+      );
+
+  /// The same message with its receipt ([paid]).
+  HangoutMessage withPaid(Map<String, Object?> receipt) => HangoutMessage(
+        id: id,
+        from: from,
+        name: name,
+        text: text,
+        at: at,
+        files: files,
+        sticker: sticker,
+        voice: voice,
+        mentions: mentions,
+        poll: poll,
+        note: note,
+        edited: edited,
+        reply: reply,
+        thread: thread,
+        circle: circle,
+        paid: receipt,
       );
 
   /// As said in the room (the class comment has the fields). Who wrote it is not in it: the hub says who sent it.
@@ -1979,6 +2049,7 @@ class HangoutMessage {
         if (reply != null) 'rp': reply!.toJson(),
         'th': ?thread,
         if (circle != null) 'cb': circle!.toJson(),
+        if (paid != null) 'pr': {for (final e in paid!.entries) if (e.value != null) e.key: e.value!},
       };
 
   /// From what [from] said: its id, words and time; null where it is not a message. A message whose files and sticker
@@ -2022,6 +2093,7 @@ class HangoutMessage {
       reply: SpaceReply.fromJson(j['rp']),
       thread: j['th'] is String && (j['th'] as String).isNotEmpty && (j['th'] as String).length <= 64 && j['th'] != j['id'] ? j['th'] as String : null,
       circle: BlendTag.fromJson(j['cb']),
+      paid: j['pr'] is Map && (j['pr'] as Map).length <= 4 ? (j['pr'] as Map).map((k, v) => MapEntry('$k', v)) : null,
     );
   }
 

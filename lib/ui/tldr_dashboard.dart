@@ -126,11 +126,18 @@ class _TldrDashboardState extends State<TldrDashboard> {
           final gap = t.space(3);
           // As many cards side by side as are each at least about 300 across, up to three.
           final columns = ((across + gap) ~/ (t.lenOf('18.75rem') + gap)).clamp(1, 3);
-          // The slim bar over the cards, staying put while they scroll.
+          // The slim bar over the cards, staying put while they scroll. The top of the screen is one safe area (Matt,
+          // 2026-12-09: "make sure the top titlebar on android is saved as a unified safe area the summaries and
+          // replies on this device banner goes behind the android wifi and battery"): the bar takes the phone's
+          // status bar into its own ground, its words under it, or with no bar the page's ground keeps that height;
+          // the cards are not told of it again.
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TldrAiBar(day: day),
+            TldrAiBar(day: day, top: MediaQuery.paddingOf(context).top),
             Expanded(
-              child: SingleChildScrollView(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: SingleChildScrollView(
             key: const ValueKey('tldr-scroll'),
             padding: EdgeInsets.all(pad),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -158,6 +165,7 @@ class _TldrDashboardState extends State<TldrDashboard> {
                 ],
               ],
             ]),
+                ),
               ),
             ),
           ]);
@@ -533,9 +541,13 @@ class _ReplyChip extends StatelessWidget {
 /// - Where the device can run the model and hasn't it (lib/ai/qwen.dart): what it is and its size, and Download (or,
 ///   after a failed fetch, why, and Try again).
 /// Nothing at all otherwise, or where the person turned summaries off.
+///
+/// [top]: the phone's status bar over it (MediaQuery's padding at the top). The bar's ground runs up behind it and its
+/// words stand under it; with nothing to say, an empty space as tall, so what is under the bar starts below it too.
 class TldrAiBar extends StatelessWidget {
-  const TldrAiBar({super.key, required this.day});
+  const TldrAiBar({super.key, required this.day, this.top = 0});
   final TldrDay day;
+  final double top;
 
   @override
   Widget build(BuildContext context) {
@@ -544,7 +556,7 @@ class TldrAiBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([day, q]),
       builder: (context, _) {
-        if (app == null || !Summaries.chosen(app)) return const SizedBox.shrink();
+        if (app == null || !Summaries.chosen(app)) return SizedBox(height: top);
         final thinking = day.thinking;
         if (thinking != null) {
           return _bar(
@@ -559,7 +571,7 @@ class TldrAiBar extends StatelessWidget {
             share: thinking.of == 0 ? 0 : thinking.done / thinking.of,
           );
         }
-        if (!Qwen.deviceRunsIt) return const SizedBox.shrink();
+        if (!Qwen.deviceRunsIt) return SizedBox(height: top);
         switch (q.state) {
           case QwenState.downloading:
             return _bar(
@@ -592,7 +604,7 @@ class TldrAiBar extends StatelessWidget {
             );
           case QwenState.ready:
           case QwenState.unsupported:
-            return const SizedBox.shrink();
+            return SizedBox(height: top);
         }
       },
     );
@@ -617,6 +629,8 @@ class TldrAiBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The status bar's height, in the bar's own ground: no split under it.
+          SizedBox(height: top),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(1) + 2),
             child: Row(

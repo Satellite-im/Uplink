@@ -18,6 +18,7 @@ import '../store_build.dart';
 import '../ui/account_screens.dart';
 import '../ui/common.dart' show openDocs, push, toast;
 import '../ui/computers.dart' show PairButton;
+import '../ui/referral_page.dart' show referralErrorWords;
 import '../kit/semantic_colors.dart';
 import 'standalone.dart' show StandaloneCalls;
 import '../l10n/words.dart';
@@ -68,9 +69,29 @@ String? welcomeNote(String note) {
 /// words (Account.keepsWords) and so needs one to open the account again.
 bool get askPassword => !Account.keepsWords;
 
+/// Sends the friend's invite code typed at sign-up (Matt, 2026-12-09: "on the signup flow there is nowhere to enter a
+/// referral code"; relay/lib/referrals.dart takes one from an account with a username, in its first week), once the
+/// username is had. Answers what to say: null where nothing was typed, else whether it was taken or why not. Never
+/// stops the sign-up: a code refused or not sent can still be entered on the Invite friends page that first week.
+Future<({bool ok, String words})?> sendSignupReferral(String typed, Future<Map<String, dynamic>> Function(String code) claim) async {
+  final code = typed.trim();
+  if (code.isEmpty) return null;
+  final later = 'You can enter it on the Invite friends page in your first week.'.t;
+  try {
+    final s = await claim(code).timeout(const Duration(seconds: 10));
+    if (s['claimed'] == true) return (ok: true, words: 'Your friend\'s code is in.'.t);
+    return (ok: false, words: '${referralErrorWords(s['err'] as String?)} $later');
+  } catch (_) {
+    return (ok: false, words: '${'Your friend\'s code couldn\'t be sent just now.'.t} $later');
+  }
+}
+
 class _StandaloneWelcomeState extends State<StandaloneWelcome> {
   final _username = TextEditingController();
   final _password = TextEditingController();
+
+  /// A friend's invite code, where one sent them here: optional.
+  final _referral = TextEditingController();
 
   /// What is wrong with what was typed, or why the username could not be had; and what is being done now, in
   /// words, while something is.
@@ -88,6 +109,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
   void dispose() {
     _username.dispose();
     _password.dispose();
+    _referral.dispose();
     super.dispose();
   }
 
@@ -119,6 +141,12 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
       if (mounted) setState(() => _problem = e is MeError ? e.message : '$e');
       if (mounted) setState(() => _busy = null);
       return;
+    }
+    // The friend's code, now there is a username for it to belong to.
+    if (_referral.text.trim().isNotEmpty) {
+      if (mounted) setState(() => _busy = 'Adding your friend\'s code…'.t);
+      final said = await sendSignupReferral(_referral.text, Me.instance.claimReferral);
+      if (said != null && mounted) toast(context, said.words);
     }
     var made = true;
     try {
@@ -208,6 +236,26 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
                       autoCorrect: false,
                       autoCapitalize: TextCapitalization.none,
                       autoComplete: 'new-password',
+                      size: GlacierFieldSize.md,
+                      onSubmitted: (_) => _go(),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: t.space(4)),
+              // A friend's invite code, where one sent them here (lib/ui/referral_page.dart's share words ask for it at
+              // sign-up). Optional: left empty, nothing is sent.
+              PaneSection(
+                footer: const Tr('Optional. If a friend invited you, their code thanks them with Stardust.'),
+                children: [
+                  SettingRowBox(
+                    child: GlacierInput(
+                      key: const ValueKey('welcome-referral'),
+                      controller: _referral,
+                      placeholder: 'Friend\'s invite code'.t,
+                      ariaLabel: 'Friend\'s invite code',
+                      autoCorrect: false,
+                      autoCapitalize: TextCapitalization.characters,
                       size: GlacierFieldSize.md,
                       onSubmitted: (_) => _go(),
                     ),

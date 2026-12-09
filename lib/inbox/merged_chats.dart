@@ -2,7 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'dart:io' show Directory, File;
+
 import '../app_state.dart';
+import '../files/files_model.dart' show SpaceFile;
+import '../files/files_store.dart';
+import '../friends/file_card.dart';
+import '../friends/friend_files.dart';
+import '../platform_info.dart';
+import '../standalone/chats.dart' show UsernameChats;
+import '../voice/voice.dart' show VoiceChannel;
 import '../friends/friends.dart';
 import '../sms.dart';
 import 'chat_links.dart';
@@ -275,8 +284,30 @@ class MergedChats extends InboxNetwork {
     return i < 0 ? null : (id.substring(0, i), id.substring(i + 1));
   }
 
-  /// Each conversation of texts' messages once read, by address, the oldest first.
+  /// Each conversation of texts' messages once read, by address, the oldest first: as the phone gave them, and as
+  /// they are drawn here (made again as a picture of theirs is brought down).
+  final Map<String, List<Message>> _textRaw = {};
   final Map<String, List<InboxMessage>> _textMessages = {};
+
+  /// Where each file of a conversation of texts is to be had, by its number here: a part of a text the phone keeps
+  /// (its id), or a file on a card a friend sent ([FileCard]: its space and the file). And where each is on this
+  /// device once brought down.
+  final Map<int, Object> _textFiles = {};
+  final Map<int, String> _textPaths = {};
+  final Set<int> _textFetching = {};
+
+  /// Reads a part of a text from the phone. Replaced in a test.
+  static Future<Uint8List?> Function(int id) readPart = (id) => Sms.instance.part(id);
+
+  /// Brings down a file a friend's card names. Replaced in a test.
+  static Future<String> Function(VoiceChannel space, SpaceFile file) fetchCardFile = (space, file) => FilesStore.instance.fetch(space, file);
+
+  /// Sends files to a friend by username, as their conversation does. Replaced in a test.
+  static Future<void> Function(String address, List<String> paths) sendFriendFiles = sendFilesToFriend;
+
+  /// Sends files to a number as a picture message, [caption] with them. Replaced in a test.
+  static Future<void> Function(String address, String caption, List<String> paths) sendTextFiles =
+      (address, caption, paths) => Sms.instance.send([address], caption, attachments: paths);
 
   /// The files of every member's messages by a number of their own here, and back: two networks may each have a file 7.
   final Map<(String, int), int> _fileIds = {};
@@ -305,7 +336,8 @@ class MergedChats extends InboxNetwork {
       for (final x in own) {
         final id = '${m.address}$_sep${x.id}';
         _originals[id] = x;
-        all.add(_as(x, id: id, via: via, address: m.address));
+        // A text's files are numbered here already (fromText); a network's are numbered here now.
+        all.add(_as(x, id: id, via: via, address: m.address, renumber: m.network != null));
       }
     }
     // Oldest first, by when each was written; one network's own order kept where two share a moment.
@@ -321,7 +353,7 @@ class MergedChats extends InboxNetwork {
   @override
   List<InboxMessage> shownMessages(String chatId) => messagesOf(chatId);
 
-  InboxMessage _as(InboxMessage x, {required String id, required String via, required String address}) => InboxMessage(
+  InboxMessage _as(InboxMessage x, {required String id, required String via, required String address, bool renumber = true}) => InboxMessage(
         id: id,
         text: x.text,
         date: x.date,
@@ -332,14 +364,14 @@ class MergedChats extends InboxNetwork {
           for (final f in x.media)
             InboxMedia(
                 kind: f.kind,
-                fileId: _fileOf(address, f.fileId),
+                fileId: renumber ? _fileOf(address, f.fileId) : f.fileId,
                 path: f.path,
                 name: f.name,
                 size: f.size,
                 width: f.width,
                 height: f.height,
                 duration: f.duration,
-                thumbId: f.thumbId == null ? null : _fileOf(address, f.thumbId!),
+                thumbId: f.thumbId == null || !renumber ? f.thumbId : _fileOf(address, f.thumbId!),
                 thumbPath: f.thumbPath),
         ],
         reactions: x.reactions,
@@ -356,14 +388,81 @@ class MergedChats extends InboxNetwork {
         via: via,
       );
 
-  /// A text as a message of a network's is.
-  static InboxMessage fromText(Message m) => InboxMessage(
-        id: '${m.kind}${m.id}',
-        text: m.body.isEmpty && m.attachments.isNotEmpty ? '📎 ${m.attachments.first.name ?? (m.attachments.first.isImage ? 'Picture' : 'Attachment')}' : m.body,
-        date: m.date,
-        mine: m.outgoing,
-        state: switch (m.state) { 'failed' => 'failed', 'sending' || 'pending' || 'queued' || 'waiting' => 'sending', _ => 'sent' },
-      );
+  /// A text of [address]'s conversation as a message of a network's is: its pictures and files as media, a friend's
+  /// card of files ([FileCard]) as the files it names.
+  InboxMessage fromText(String address, Message m) {
+    final card = m.attachments.isEmpty ? FileCard.of(m.body, by: m.outgoing ? 'me' : m.address, at: m.date.millisecondsSinceEpoch) : null;
+    InboxMedia media(int key, Object source, {required String kind, String? name, int size = 0, int width = 0, int height = 0}) {
+      final id = _fileOf(address, key);
+      _textFiles[id] = source;
+      return InboxMedia(kind: kind, fileId: id, path: _textPaths[id], name: name, size: size, width: width, height: height);
+    }
+
+    return InboxMessage(
+      id: '${m.kind}${m.id}',
+      // A card's words are where its files are, for an app that can't draw them: its files are drawn instead.
+      text: card != null ? '' : m.body,
+      date: m.date,
+      mine: m.outgoing,
+      state: switch (m.state) { 'failed' => 'failed', 'sending' || 'pending' || 'queued' || 'waiting' => 'sending', _ => 'sent' },
+      media: card != null
+          ? [
+              for (final (i, f) in card.files.indexed)
+                // Kept apart from the phone's parts, whose ids are never below zero.
+                media(-(m.id * FileCard.mostFiles + i) - 1, (FileCard.channelOf(card.seed), f),
+                    kind: InboxMedia.kindOf(f.mime), name: f.name, size: f.size, width: f.width, height: f.height),
+            ]
+          : [
+              for (final a in m.attachments)
+                media(a.id, a.id, kind: a.isImage ? (a.isSticker ? 'sticker' : 'photo') : a.isVideo ? 'video' : a.isAudio ? 'audio' : 'file', name: a.name),
+            ],
+    );
+  }
+
+  /// Draws [address]'s conversation of texts again from what the phone gave.
+  void _remakeText(String address) {
+    final raw = _textRaw[address];
+    if (raw == null) return;
+    _textMessages[address] = [for (final m in raw) if (m.kind != 'pending') fromText(address, m)];
+  }
+
+  /// The file of a conversation of texts numbered [id] here, brought to this device: a part read from the phone and
+  /// kept where a conversation's own files are (lib/ui/text_attachment.dart), or a card's file brought down.
+  Future<String?> _textFile(int id) async {
+    final had = _textPaths[id];
+    if (had != null) return had;
+    final source = _textFiles[id];
+    String? path;
+    try {
+      if (source is (VoiceChannel, SpaceFile)) {
+        path = await fetchCardFile(source.$1, source.$2);
+      } else if (source is int) {
+        final sep = PlatformInfo.pathSeparator;
+        final dir = Directory('${Directory.systemTemp.path}${sep}ghost-text-files$sep$source');
+        final file = File('${dir.path}${sep}part');
+        if (await file.exists() && await file.length() > 0) {
+          path = file.path;
+        } else {
+          final bytes = await readPart(source);
+          if (bytes != null && bytes.isNotEmpty) {
+            await dir.create(recursive: true);
+            await file.writeAsBytes(bytes, flush: true);
+            path = file.path;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('linked: a file of a conversation of texts was not brought: $e');
+    }
+    if (path == null) return null;
+    _textPaths[id] = path;
+    final address = _files[id]?.$1;
+    if (address != null) {
+      _remakeText(address);
+      notifyListeners();
+    }
+    return path;
+  }
 
   StreamSubscription<int>? _smsChanges;
 
@@ -373,8 +472,8 @@ class MergedChats extends InboxNetwork {
     try {
       final list = await Sms.instance.messages(c.id);
       // The phone gives the newest first.
-      final ms = [for (final m in list.reversed) if (m.kind != 'pending') fromText(m)];
-      _textMessages[address] = ms;
+      _textRaw[address] = list.reversed.toList();
+      _remakeText(address);
       notifyListeners();
     } catch (e) {
       debugPrint('linked: $address\'s texts were not read: $e');
@@ -424,16 +523,30 @@ class MergedChats extends InboxNetwork {
     await sendWords(m.chatId, text);
   }
 
+  /// Files go everywhere a chat's own page sends them: a network's where it can, an Uplink friend's as a card, a number's
+  /// as a picture message.
   @override
-  bool get canSendFiles => _writer?.network?.canSendFiles ?? false;
+  bool get canSendFiles {
+    final w = _writer;
+    if (w == null) return false;
+    return w.network?.canSendFiles ?? true;
+  }
 
   @override
   Future<void> sendFiles(String chatId, List<String> paths, {String caption = '', bool voice = false, bool sticker = false}) async {
     final t = target(chatId);
     final m = t == null ? null : _member(t);
-    final n = m?.network;
-    if (n == null) throw UnsupportedError('Files go from ${t == null ? 'here' : placeName(t)}\'s own chat');
-    return n.sendFiles(m!.chatId, paths, caption: caption, voice: voice, sticker: sticker);
+    if (m == null) throw StateError('None of these chats is signed in');
+    final n = m.network;
+    if (n != null) return n.sendFiles(m.chatId, paths, caption: caption, voice: voice, sticker: sticker);
+    // A conversation kept with the phone's messages: to a friend by username as a card of files, then the words; to a
+    // number as a picture message with the words.
+    if (UsernameChats.isUsername(m.chatId)) {
+      await sendFriendFiles(m.chatId, paths);
+      if (caption.trim().isNotEmpty) await sendWords(m.chatId, caption);
+      return;
+    }
+    await sendTextFiles(m.chatId, caption, paths);
   }
 
   /// The member a message here is from, and its own id there.
@@ -446,6 +559,7 @@ class MergedChats extends InboxNetwork {
 
   @override
   Future<String?> fileOf(int fileId) async {
+    if (_textFiles.containsKey(fileId)) return _textFile(fileId);
     final f = _files[fileId];
     if (f == null) return null;
     return _member(f.$1)?.network?.fileOf(f.$2);
@@ -453,6 +567,11 @@ class MergedChats extends InboxNetwork {
 
   @override
   void wantFile(int fileId) {
+    if (_textFiles.containsKey(fileId)) {
+      if (_textPaths.containsKey(fileId) || !_textFetching.add(fileId)) return;
+      unawaited(_textFile(fileId).whenComplete(() => _textFetching.remove(fileId)));
+      return;
+    }
     final f = _files[fileId];
     if (f != null) _member(f.$1)?.network?.wantFile(f.$2);
   }

@@ -84,6 +84,11 @@ final List<(List<String>, LucideIcon)> _noteIcons = [
   (['stardust to your wallet'], Lucide.arrowDownToLine),
   (['notes is one note'], Lucide.fileText),
   // 0.13.45: Invite friends (lib/ui/referral_page.dart) and the welcome gift shown locked (lib/me/locked_souls.dart).
+  // 0.13.51: paid circles (lib/circles/paid_circle.dart, lib/ui/circles/circle_paid.dart), a Telegram group's members
+  // (lib/ui/group_members.dart) and a friend's invite code at sign-up (lib/standalone/welcome.dart).
+  (['paid circles'], Lucide.ticket),
+  (['members of telegram groups'], Lucide.users),
+  (['an invite code at sign-up'], Lucide.userPlus),
   // 0.13.50: Qwen on the device (lib/ai/qwen.dart, TL;DR's bar and replies), merged chats (lib/inbox/merged_chats.dart)
   // and the Notes row's Markdown preview (lib/ui/conversations.dart).
   (['summaries and replies on your device'], Lucide.brain),

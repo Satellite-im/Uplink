@@ -91,6 +91,10 @@ class OwnWallet {
   /// gives it back.
   String signText(String text) => hexOf(AccountCrypto.sign(_live, utf8.encode(text)));
 
+  /// A 32-byte [digest] already made (an EIP-712 one: a paid circle's post receipt, lib/circles/paid_circle.dart)
+  /// signed as it is: r, the low s, v of 27 or 28. Signs only what this app hashed itself; never a digest from outside.
+  Uint8List signDigest(Uint8List digest) => AccountCrypto.signHash(_live, digest);
+
   /// Works out sending [value] of [asset] to [to] on Monad: the nonce, the fee, the gas, and whether the wallet holds
   /// enough. Throws a [WalletError] where it can't go, an [RpcError] where Monad couldn't be asked.
   Future<OwnSendQuote> quote(ChainRpc rpc, WalletAsset asset, {required String to, required BigInt value}) async {

@@ -298,6 +298,11 @@ abstract final class OwnChain {
   /// (test/own_wallet_test.dart holds the two the same). Null where there is none on [chain].
   // ignore: unnecessary_nullable_for_final_variable_declarations
   static const String? stardustToken = '0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB';
+
+  /// The CirclePass (contracts/stardust/src/CirclePass.sol) on [chain], that paid circles are paid through
+  /// (lib/circles/paid_circle.dart): deployed 2026-12-09 (contracts/stardust/deployments/monad-testnet.json). Null
+  /// would mean none: no circle can be made paid, and the screens say so. A test sets its own.
+  static String? circlePass = '0xA42dd249d9744c80C6354B27045BBae2b0662Cb5';
 }
 
 /// An ERC-20 token's `Transfer(from, to, value)` event, as its first topic: what a token transfer leaves in its receipt.

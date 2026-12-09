@@ -56,5 +56,19 @@
       "guardian": "0x1A0A4E3dA09CE7d6280cD0DF0ee33eB02DB2Af20",
       "paused": "0x560c0662f9b81e4dbf55365aa5b325f21d3382fe4c50eaec72ff1eca90698378"
     }
-  ]
+  ],
+  "circlePass": {
+    "address": "0xA42dd249d9744c80C6354B27045BBae2b0662Cb5",
+    "deployed": "2026-12-09",
+    "block": 86751123,
+    "tx": "0x42e3791a3dcb074a1757689fe294a13339e106df9f127a7f63bd5873268f1e9d",
+    "owner": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+    "treasury": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+    "feeBps": 500,
+    "noticeDays": 7,
+    "domainSeparator": "0xf180668bfef00dd040554b73b61d91e2572e602d09d6c78a4546b58501ba28c1",
+    "verified": "Sourcify, exact match",
+    "gas": 2464017,
+    "reviewed": "2026-12-09, docs/paid_circles.md Review"
+  }
 }

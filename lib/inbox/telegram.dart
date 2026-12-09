@@ -1386,6 +1386,9 @@ class Telegram extends InboxNetwork {
     }
   }
 
+  @override
+  bool get listsGroupMembers => true;
+
   /// A Telegram group in full, for its drawer: getChat, this account's own standing in it, and the group's full info
   /// and members (a basic group's all, a supergroup's 200 most recent). A channel is not a group.
   @override
@@ -1403,6 +1406,7 @@ class Telegram extends InboxNetwork {
     final mine = _meId == null ? const <String, Object?>{} : await _ask({'@type': 'getChatMember', 'chat_id': id, 'member_id': {'@type': 'messageSenderUser', 'user_id': _meId}});
     final Map full;
     final List members;
+    int? total;
     if (basic) {
       full = await _ask({'@type': 'getBasicGroupFullInfo', 'basic_group_id': type['basic_group_id']});
       members = full['members'] as List? ?? const [];
@@ -1410,6 +1414,7 @@ class Telegram extends InboxNetwork {
       full = await _ask({'@type': 'getSupergroupFullInfo', 'supergroup_id': type['supergroup_id']});
       final got = await _ask({'@type': 'getSupergroupMembers', 'supergroup_id': type['supergroup_id'], 'filter': {'@type': 'supergroupMembersFilterRecent'}, 'offset': 0, 'limit': 200});
       members = got['members'] as List? ?? const [];
+      total = ((got['total_count'] as num?) ?? (full['member_count'] as num?))?.toInt();
     }
     final people = <Map<String, Object?>>[];
     for (final raw in members) {
@@ -1437,6 +1442,8 @@ class Telegram extends InboxNetwork {
       inviteLink: ((full['invite_link'] as Map?)?['invite_link']) as String?,
       people: people,
       photo: chats.where((c) => c.id == chatId).firstOrNull?.avatar,
+      // Only where Telegram lists fewer than are in it.
+      memberCount: total != null && total > people.length ? total : null,
     );
   }
 
@@ -1602,7 +1609,7 @@ Map<String, Object?> telegramPermissions(Map<String, Object?> now, {bool? announ
 
 /// A Telegram group in the drawer's words: from getChat ([chat]), this account's chatMemberStatus in it ([mine]), its
 /// full info and its members (each `id`, `name`, `number`, `status`, `me`).
-GroupDetails telegramGroupDetails({required Map chat, required Map mine, String description = '', String? inviteLink, List<Map<String, Object?>> people = const [], String? photo}) {
+GroupDetails telegramGroupDetails({required Map chat, required Map mine, String description = '', String? inviteLink, List<Map<String, Object?>> people = const [], String? photo, int? memberCount}) {
   final perms = (chat['permissions'] as Map?) ?? const {};
   final status = '${mine['@type']}';
   final owner = status == 'chatMemberStatusCreator';
@@ -1636,6 +1643,7 @@ GroupDetails telegramGroupDetails({required Map chat, required Map mine, String 
     canRemovePeople: right('can_restrict_members'),
     canSetAdmins: right('can_promote_members'),
     canChangeRules: right('can_restrict_members'),
+    memberCount: memberCount,
   );
 }
 

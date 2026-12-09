@@ -3,7 +3,7 @@
 The token and the bridge that let free Stardust leave the Uplink app as tokens and come back. The design, and why it
 is built this way, is in [docs/stardust_token.md](../../docs/stardust_token.md).
 
-> **Compiled, tested and on Monad's testnet; reviewed in-house, not audited.** `forge test` passes (43 tests, Foundry
+> **Compiled, tested and on Monad's testnet; reviewed in-house, not audited.** `forge test` passes (66 tests, 23 of them CirclePass's, Foundry
 > 1.10.1, solc 0.8.24, OpenZeppelin 5.1.0). Have them audited by someone else before mainnet. The testnet addresses are
 > in `lib/stardust/stardust_chain.dart`; a relay uses them only with its `GHOST_STARDUST_*` settings.
 
@@ -11,9 +11,11 @@ is built this way, is in [docs/stardust_token.md](../../docs/stardust_token.md).
 | --- | --- |
 | `src/Stardust.sol` | The token: ERC-20, 18 decimals, capped, no permits, minted only by its one `minter` (the bridge); a new minter waits a week. `sendToApp(code, amount)` burns whole tokens for the app to credit. |
 | `src/StardustBridge.sol` | Mints against the relay's EIP-712 vouchers: one claim per voucher id, before its deadline, within a per-claim limit and a mint budget that refills at the daily cap. Pausable. `statusOf(id)` says open, claimed or cancelled. |
-| `test/Stardust.t.sol`, `test/StardustBridge.t.sol` | Foundry tests. |
+| `src/CirclePass.sol` | Paid circles (docs/paid_circles.md): a circle owner's terms; access bought for a number of days or for life, paid straight to the owner less Uplink's fee (5%, at most 10%); a balance for posts, paid out only against the member's own signed receipts and given back after a week's notice. Testnet: `0xA42dd249d9744c80C6354B27045BBae2b0662Cb5`. |
+| `test/Stardust.t.sol`, `test/StardustBridge.t.sol`, `test/CirclePass.t.sol` | Foundry tests. |
 | `test/Vm.sol` | The few Foundry cheatcodes the tests use, and their asserts (forge-std is not vendored). |
 | `script/Deploy.s.sol` | Deploys both, names the bridge the token's minter, and checks them. |
+| `script/DeployCirclePass.s.sol` | Deploys the CirclePass on the token already deployed, and checks it. |
 | `deployments/` | What was deployed where: addresses, block, transactions, roles. |
 
 ## Running the tests
@@ -77,6 +79,9 @@ A stolen signer key can therefore mint at most what the budget holds (one day's 
 | Chain | Token | Bridge | From block |
 | --- | --- | --- | --- |
 | Monad testnet (10143) | `0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB` | `0x930E25719b31b4FF3f3F6169518409bfd3Fe2693` | 86469255 |
+
+The CirclePass (paid circles) is at `0xA42dd249d9744c80C6354B27045BBae2b0662Cb5` on the testnet, from block 86751123, deployed 9 December 2026 by
+`script/DeployCirclePass.s.sol` and verified on Sourcify (exact match); its admin and treasury are the token's owner.
 
 Deployed 8 December 2026 by `script/Deploy.s.sol`, both verified on Sourcify (exact match). The transactions, roles,
 limits and the two earlier deployments it replaced (both bridges paused) are in

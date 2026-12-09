@@ -1,4 +1,7 @@
 import 'package:flutter/gestures.dart' show kSecondaryButton;
+import 'dart:convert';
+import 'dart:io' show Directory;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +98,7 @@ void main() {
     ChatLinks.reset(app);
     MergedChats.reset();
     MergedChats.isFriend = (address) => address == 'kevin';
+    MergedChats.readPart = (id) async => null;
     telegram = _Net('telegram', 'Telegram', [
       InboxChat(network: 'telegram', id: 't-kev', title: 'Kevin Ortiz', date: ago(30), snippet: 'see you there', unread: 1),
       InboxChat(network: 'telegram', id: 't-jo', title: 'Jo Park', date: ago(50), snippet: 'ok'),
@@ -279,6 +283,75 @@ void main() {
       expect(merged.target(p), 'text:kevin');
       await merged.send(p, 'sup');
       expect(sentWords, [('kevin', 'sup')]);
+    });
+  });
+
+  group('files', () {
+    setUp(() {
+      MergedChats.isFriend = (address) => address == '@kevin';
+    });
+
+    test('with Uplink chosen, files go to the friend as a card, then the words; to a number, as a picture message', () async {
+      ListPhone(const []).install();
+      final friendFiles = <(String, List<String>)>[];
+      final words = <(String, String)>[];
+      final texted = <(String, String, List<String>)>[];
+      MergedChats.sendFriendFiles = (a, paths) async => friendFiles.add((a, paths));
+      MergedChats.sendWords = (a, w) async => words.add((a, w));
+      MergedChats.sendTextFiles = (a, caption, paths) async => texted.add((a, caption, paths));
+      final merged = MergedChats.instance;
+      final p = ChatLinks.instance.link('text:@kevin', 'telegram:t-kev');
+      merged.noteTexts([_conversation(ListPhone.conversation(7, '@kevin', 'later', name: 'Kevin', minutes: 1))]);
+      merged.watching = p;
+      expect(merged.target(p), 'text:@kevin');
+      expect(merged.canSendFiles, isTrue, reason: 'the + is offered with Uplink chosen');
+      await merged.sendFiles(p, ['/tmp/a.jpg'], caption: 'look');
+      expect(friendFiles.single.$1, '@kevin');
+      expect(friendFiles.single.$2, ['/tmp/a.jpg']);
+      expect(words, [('@kevin', 'look')]);
+
+      final q = ChatLinks.instance.link('text:+15550001', 'discord:d-kev');
+      merged.noteTexts([_conversation(ListPhone.conversation(8, '+15550001', 'hey', name: 'Kev', minutes: 0))]);
+      merged.choose(q, 'text:+15550001');
+      await merged.sendFiles(q, ['/tmp/b.png'], caption: 'pic');
+      expect(texted.single.$1, '+15550001');
+      expect(texted.single.$2, 'pic');
+      expect(texted.single.$3, ['/tmp/b.png']);
+      merged.watching = null;
+    });
+
+    test('a text\'s picture is drawn as a picture, read from the phone when wanted; a friend\'s card of files as its files', () async {
+      final phone = ListPhone(const [])..install();
+      final cardWords = '📎 tickets.pdf (240 KB)\nGhost file: {"s":"${'a' * 64}","a":[{"id":"${'b' * 32}","k":"${base64.encode(List.filled(32, 1))}","p":"${base64.encode(List.filled(8, 2))}","n":"tickets.pdf","z":245760,"c":262144,"m":"application/pdf"}]}';
+      phone.messages[7] = [
+        {'id': 3, 'kind': 'net', 'address': '@kevin', 'body': cardWords, 'date': ago(2).millisecondsSinceEpoch, 'outgoing': false},
+        {'id': 2, 'kind': 'mms', 'address': '@kevin', 'body': '', 'date': ago(5).millisecondsSinceEpoch, 'outgoing': false, 'parts': [{'id': 987650055, 'type': 'image/jpeg', 'name': 'beach.jpg'}]},
+      ];
+      // Brought fresh from the phone, whatever an earlier run left.
+      final kept = Directory('${Directory.systemTemp.path}/ghost-text-files/987650055');
+      if (kept.existsSync()) kept.deleteSync(recursive: true);
+      final read = <int>[];
+      MergedChats.readPart = (id) async {
+        read.add(id);
+        return Uint8List.fromList([1, 2, 3]);
+      };
+      final merged = MergedChats.instance;
+      final p = ChatLinks.instance.link('text:@kevin', 'telegram:t-kev');
+      merged.noteTexts([_conversation(ListPhone.conversation(7, '@kevin', 'later', name: 'Kevin', minutes: 1))]);
+      await merged.load(p);
+      final texts = merged.messagesOf(p).where((m) => m.via == 'uplink').toList();
+      final picture = texts.firstWhere((m) => m.media.isNotEmpty && m.media.first.kind == 'photo');
+      expect(picture.media.single.name, 'beach.jpg');
+      expect(picture.media.single.path, isNull);
+      final files = texts.firstWhere((m) => m.media.isNotEmpty && m.media.first.kind == 'file');
+      expect(files.text, isEmpty, reason: 'the card\'s words are not shown: its files are');
+      expect(files.media.single.name, 'tickets.pdf');
+
+      merged.wantFile(picture.media.single.fileId);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(read, [987650055]);
+      final again = merged.messagesOf(p).firstWhere((m) => m.id == picture.id);
+      expect(again.media.single.path, isNotNull, reason: 'drawn once it is on this device');
     });
   });
 

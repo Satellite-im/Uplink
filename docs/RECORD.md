@@ -33,6 +33,10 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.51** (2026-12-09). Matt: "Release it", after paid circles were reviewed ("Review first"), CirclePass
+  deployed on Monad's testnet ("Deploy to testnet", 0xA42dd249d9744c80C6354B27045BBae2b0662Cb5) and merged (9bfff684).
+  Carries paid circles (docs/paid_circles.md), a Telegram group's members (1ceddd0f), a friend's invite code at sign-up
+  (2a58ccfe), TL;DR's bar clear of the status bar (3cee52ee) and merged chats' attachments (0dc8377a).
 - **Uplink 0.13.50** (2026-12-09). Matt: "add a small ollama or qwen llm that summarizes messages on device and gives
   suggested messages this will be used on the TL;DR page, also show the AI's progress for summarizing on a small slim
   topbar on TL;DR", then "Merge into main" and "after merging do a release". Carries ad6cbde4 (lib/ai/qwen.dart,

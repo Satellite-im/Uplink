@@ -44,10 +44,10 @@ import '../stickers.dart';
 import 'chat_rail.dart';
 import 'chat_rows.dart';
 import 'chat_settings.dart';
-import 'dart:io' show File;
 import '../platform_info.dart';
-import '../voice/hangout.dart' show HangoutMessage, OutgoingFile;
+import '../voice/hangout.dart' show HangoutMessage;
 import '../friends/file_card.dart';
+import '../friends/friend_files.dart';
 import '../files/file_platform.dart';
 import '../files/files_store.dart';
 import 'space_chat_files.dart';
@@ -1297,34 +1297,11 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// are (lib/friends/file_card.dart; Matt, 2026-11-25: "also allow sending pictures and attachements to ghost
   /// users"). Throws with the reason where they did not go.
   Future<void> _sendFilesToFriend(String address, List<String> picks) async {
-    Analytics.instance.capture(UsageEvent.fileShared, {'chat': 'friend', 'count': picks.length});
-    // The files are kept on the box for every one of Uplink's relays (FilesStore, sharedHubFor), so a friend on any of
-    // them fetches them there; one on a relay beyond Uplink's would ask their own, which doesn't have them.
-    final friend = _soulsFriend;
-    if (friend != null && Buddies.instance.beyond(friend)) throw _NotSent('${friend.shown} is on another relay. Pictures and files can only be sent to friends on yours for now');
-    final mineKey = await Me.instance.mineKey();
-    if (mineKey == null) throw _NotSent('pictures and files to a friend need an Uplink account on this device');
-    final seed = FileCard.seedOf(mineKey);
-    final channel = FileCard.channelOf(seed);
-    final out = <OutgoingFile>[];
-    for (final pick in picks.take(FileCard.mostFiles)) {
-      if (pick.startsWith('content:')) {
-        final kept = await Sms.instance.keepFile(pick);
-        out.add(OutgoingFile(path: kept.path, name: kept.name, size: kept.size, mime: FileKind.mimeOf(kept.name), owned: true));
-      } else {
-        final cleaned = SpaceFile.cleanName(pick.split(PlatformInfo.pathSeparator).last.split('/').last);
-        final name = cleaned.isEmpty ? 'File' : cleaned;
-        out.add(OutgoingFile(path: pick, name: name, size: await File(pick).length(), mime: FileKind.mimeOf(name)));
-      }
-    }
-    if (out.isEmpty) throw _NotSent('there was nothing to send');
-    final files = <SpaceFile>[];
-    for (final f in out) {
-      files.add(await FilesStore.instance.uploadForChat(channel, f, byName: Me.instance.username ?? '', thumbMost: FileCard.thumbMost(out.length), moved: () {}));
-    }
-    final card = FileCard(seed: seed, files: files);
-    if (!await Friends.instance.sendText(address, card.words)) {
-      throw _NotSent(Friends.instance.lastRefusal ?? 'no connection. A friend by username is reached over the internet, through the relay');
+    // The same way as one person's chats put together send them (lib/friends/friend_files.dart).
+    try {
+      await sendFilesToFriend(address, picks);
+    } on FriendFilesRefused catch (e) {
+      throw _NotSent(e.why);
     }
   }
 

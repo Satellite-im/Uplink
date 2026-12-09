@@ -442,6 +442,7 @@ class GroupDetails {
     this.canRemovePeople = false,
     this.canSetAdmins = false,
     this.canChangeRules = false,
+    this.memberCount,
   });
 
   final String title;
@@ -468,6 +469,10 @@ class GroupDetails {
 
   /// What this person may do here, by the group's rules and their role.
   final bool canEditInfo, canAddPeople, canRemovePeople, canSetAdmins, canChangeRules;
+
+  /// How many are in the group in all, where the network lists only some of them in [people] (a Telegram supergroup's
+  /// 200 most recent); null where [people] is everyone.
+  final int? memberCount;
 
   /// Whether the network has [f] for groups at all; whether this person may use it is the `can…` fields'.
   bool can(GroupFeature f) => supports.contains(f);
@@ -861,6 +866,10 @@ abstract class InboxNetwork extends ChangeNotifier {
 
   /// The group [chatId] in full, for its drawer; null where the network has no such thing or it is not a group.
   Future<GroupDetails?> groupDetails(String chatId) async => null;
+
+  /// Whether a group chat's header has Members, the group's people from [groupDetails] in a drawer (Matt, 2026-12-09:
+  /// "add the ability to view a members list on telegram group chats"; lib/ui/group_members.dart).
+  bool get listsGroupMembers => false;
 
   /// Makes [change] to the group [chatId] on the network itself, where everyone in it sees it, and answers with the
   /// group as it then is (null once you have left). Throws with the network's reason where it refuses.

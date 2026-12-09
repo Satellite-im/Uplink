@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.51', '2026-12-09', [
+    'Paid circles: charge Stardust to read your circle, once for life or for a number of days, or a little for each post members make in its chat spaces. Set prices in Circle settings › Paid; members pay from their Uplink wallet, and you can let anyone in free. On Monad\'s testnet for now. Not yet on iPhone.',
+    'Members of Telegram groups: the members button in a group chat\'s header lists who is in it, owners and admins first.',
+    'An invite code at sign-up: enter a friend\'s code under your username as you make your account.',
+    'Fixes: TL;DR\'s bar sits clear of an Android phone\'s status bar, and merged chats send pictures and files and show texts\' attachments.',
+  ]),
   ReleaseNotes('0.13.50', '2026-12-09', [
     'Summaries and replies on your device: TL;DR sums up each conversation and suggests three replies, made on this device by Qwen, a small AI model you download once (1.1 GB) from TL;DR or Settings › Messages. A slim bar at the top shows how far it has got. Nothing is sent anywhere. Not yet on iPhone.',
     'One person, one chat: mark someone\'s Telegram, Discord, Instagram and Uplink chats as the same person, and they show as one conversation in Messages. Choose where your next message goes from the dropdown above the box.',

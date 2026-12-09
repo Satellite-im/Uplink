@@ -33,6 +33,7 @@ import '../../desktop/ui/qr.dart';
 import '../../kit/semantic_colors.dart';
 import '../../kit/settings_kit.dart';
 import '../../kit/settings_type.dart';
+import '../../platform_info.dart';
 import '../../plugins/plugin.dart' show PluginScope;
 import '../../plugins/soundboard.dart' show SoundboardPlugin;
 import '../../voice/soundboard.dart' show circleSounds, boardCircleMost;
@@ -55,6 +56,7 @@ import 'arrange_spaces.dart';
 import 'blend_ui.dart';
 import 'circle_face.dart';
 import 'circle_invite.dart';
+import 'circle_paid.dart';
 import 'circle_picture.dart';
 import 'circle_welcome.dart';
 import 'new_circle.dart';
@@ -69,6 +71,9 @@ enum CircleSettingsSection {
   members('Members', Lucide.users, 'green', 'People'),
   invite('Invites', Lucide.link, 'purple', 'People'),
   welcome('Welcome', Lucide.doorOpen, 'mint', 'People'),
+
+  /// What the circle costs (lib/ui/circles/circle_paid.dart): not on iOS (Matt, 2026-12-09: "skip iOS features for now").
+  paid('Paid', Lucide.ticket, 'amber', 'People'),
   spaces('Spaces', Lucide.listTree, 'amber', 'Spaces');
 
   const CircleSettingsSection(this.label, this.icon, this.hue, this.group);
@@ -81,7 +86,7 @@ enum CircleSettingsSection {
   /// circle settings, overview, roles, plugins, ... if user doesn't have a permission to do so (shouldn't even be
   /// displayed)").
   CirclePerm get perm => switch (this) {
-        overview || plugins || welcome => CirclePerm.circle,
+        overview || plugins || welcome || paid => CirclePerm.circle,
         roles || members => CirclePerm.roles,
         invite => CirclePerm.invite,
         spaces => CirclePerm.spaces,
@@ -93,7 +98,7 @@ enum CircleSettingsSection {
 List<CircleSettingsSection> circleSettingsShown(Circle c) => [
       for (final s in CircleSettingsSection.values)
         // Overview also to an admin whose roles don't let them change the circle: Renew this circle's key is there (B6).
-        if (_isOwner(c) || Circles.instance.can(c, s.perm) || (s == CircleSettingsSection.overview && Circles.instance.mayRenewKey(c))) s,
+        if ((_isOwner(c) || Circles.instance.can(c, s.perm) || (s == CircleSettingsSection.overview && Circles.instance.mayRenewKey(c))) && (s != CircleSettingsSection.paid || !PlatformInfo.isIOS)) s,
     ];
 
 /// How wide a window must be for the sidebar and a section side by side.
@@ -410,6 +415,7 @@ class _SectionBody extends StatelessWidget {
       // Welcome messages, the welcome space and read-only spaces (Matt, 2026-11-20; circle_welcome.dart).
       CircleSettingsSection.welcome => _Scroll(hue: section.hue, children: circleWelcomeSection(context, c, onOpenSpace: (seed) => onOpen((kind: 'space', id: seed)))),
       CircleSettingsSection.spaces => _Scroll(hue: section.hue, children: _spaces(context, c)),
+      CircleSettingsSection.paid => _Scroll(hue: section.hue, children: [CirclePaidSection(circle: c)]),
     };
   }
 

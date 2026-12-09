@@ -49,6 +49,9 @@ import 'reaction_stickers.dart' show ReactionChips, ReactionPickRow;
 import 'circles/circle_welcome.dart' show CircleGreetLine, CircleSystemLine, CircleWelcomeCard, greetWords, waveWords, ReadOnlyAdminLine, ReadOnlyFoot;
 import 'circles/new_circle.dart' show circleHueInk;
 import 'circles/members_drawer.dart' show showMembersDrawer;
+import 'circles/circle_paid.dart' show PaidCircleCard;
+import '../wallet/wallet.dart' show Wallet;
+import '../circles/paid_circle.dart' show PaidPosts;
 import 'drawer_head.dart';
 import 'composer_box.dart';
 import 'dialup/bevel.dart';
@@ -318,8 +321,13 @@ class _HangoutScreenState extends State<HangoutScreen> {
         // controls just make it appear like the bottom of all the compose windows look").
         final bottom = pill + (s != null && (wide || _tab != 'chat') ? NavPill.clearance(t) : 0);
         // Before the relay is reached there is no room yet: say so, rather than a bare title over nothing.
+        // A paid circle this device hasn't paid for, or whose balance for posts ran out: its price and a way to pay over
+        // the chat (lib/ui/circles/circle_paid.dart).
+        final paidCard = _paidCard(widget.channel, room);
         Widget chatOver(double bottom) => room == null
             ? _NoRoomYet(name: widget.channel.name, bottom: bottom)
+            : paidCard != null
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [paidCard, Expanded(child: HangoutChat(room: room, bottom: bottom))])
             : room.waitingForKey
                 // The circle's key changed and this device hasn't got the new one yet (GMFB-26): what is written waits.
                 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2040,6 +2048,20 @@ extension on _Message {
 /// The button in a space's header that opens its members in a drawer (Matt, 2026-11-17: "the member list should show
 /// up as a drawer like the add user, it should include a button to switch to add user at the top"). It had put the
 /// members in the chat's place, and the chat back.
+/// The card a paid circle shows this device over [channel]'s chat ([PaidCircleCard]): where it may not read the circle
+/// yet, or where posts there cost and its balance for them ran out. Null where neither.
+Widget? _paidCard(VoiceChannel channel, HangoutRoom? room) {
+  final circles = Circles.instance;
+  final c = channel.circle == null || channel.blend ? null : circles.circleOf(channel);
+  final pay = c?.manifest.pay, me = circles.signer?.id;
+  if (c == null || pay == null || me == null || room == null) return null;
+  if (!circles.paidMay(c.manifest, me)) return PaidCircleCard(circle: c, reading: false);
+  final billed = circles.billsIn(channel, me);
+  final wallet = Wallet.instance.own?.address;
+  if (billed != null && (wallet == null || !PaidPosts.instance.mayPost(billed, me, wallet))) return PaidCircleCard(circle: c, reading: true);
+  return null;
+}
+
 Widget _membersButton(BuildContext context, HangoutRoom room) =>
     IconTap(key: const ValueKey('space-members'), icon: Lucide.users, label: 'Members', onPressed: () => showSpaceMembers(context, room));
 

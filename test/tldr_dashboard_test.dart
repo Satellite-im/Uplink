@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/ai/qwen.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/art/app_icon.dart' show AppIcon;
 import 'package:ghost_messaging/circles/circles.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
 import 'package:ghost_messaging/local_ai.dart';
@@ -471,6 +472,59 @@ void main() {
     expect(find.byKey(const ValueKey('tldr-ai-thinking')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  // Matt, 2026-12-09: "make sure the top titlebar on android is saved as a unified safe area the summaries and replies
+  // on this device banner goes behind the android wifi and battery". A tablet or an opened fold has the pane, under
+  // the phone's status bar: the bar's ground runs up behind it, its words and the page's head start below it.
+  for (final direction in TextDirection.values) {
+    testWidgets('under a phone\'s status bar the slim bar\'s words start below it, its ground behind it ($direction)', (tester) async {
+      final hold = <Completer<String?>>[];
+      LocalAi.debugCalls = (method, args) async {
+        if (method == 'status') return 'available';
+        if (method == 'summarize') {
+          final c = Completer<String?>();
+          hold.add(c);
+          return c.future;
+        }
+        return null;
+      };
+      await open(tester, choices: {tldrChoice: 'on'}, direction: direction);
+      const status = 32.0;
+      tester.view.padding = FakeViewPadding(top: status * tester.view.devicePixelRatio);
+      await tester.pump();
+      final barFinder = find.byKey(const ValueKey('tldr-ai-thinking'));
+      expect(barFinder, findsOneWidget);
+      final pane = tester.getRect(_dashboard);
+      final bar = tester.getRect(barFinder);
+      final words = tester.getRect(find.textContaining(RegExp(r'^Summarizing on this device')));
+      expect(bar.top, pane.top, reason: 'its ground runs up behind the status bar: no split under it');
+      expect(words.top, greaterThanOrEqualTo(pane.top + status), reason: 'its words clear of the wifi and battery');
+      final sparkle = tester.getRect(find.descendant(of: barFinder, matching: find.byType(AppIcon)));
+      if (direction == TextDirection.rtl) {
+        expect(sparkle.left, greaterThan(words.right), reason: 'the sparkle at its start, which is its right');
+      } else {
+        expect(sparkle.right, lessThan(words.left));
+      }
+      expect(tester.getRect(find.byKey(const ValueKey('tldr-scroll'))).top, greaterThanOrEqualTo(bar.bottom));
+      // The cards are not moved down a second time by the status bar.
+      expect(tester.getRect(find.text('TL;DR')).top, lessThan(bar.bottom + status), reason: 'the inset taken once');
+
+      // Done: the bar goes, and the page's head still starts below the status bar.
+      LocalAi.debugCalls = (method, args) async => method == 'status' ? 'available' : null;
+      while (hold.any((c) => !c.isCompleted)) {
+        for (final c in hold.where((c) => !c.isCompleted).toList()) {
+          c.complete(null);
+        }
+        await tester.pump();
+        await tester.pump();
+      }
+      await settle(tester);
+      expect(barFinder, findsNothing);
+      expect(tester.getRect(find.byKey(const ValueKey('tldr-scroll'))).top, greaterThanOrEqualTo(pane.top + status));
+      expect(tester.getRect(find.text('TL;DR')).top, greaterThan(pane.top + status));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('where the device can run Qwen and hasn\'t it, the bar offers it; while it comes, how much has', (tester) async {
     if (!Qwen.deviceRunsIt) return;

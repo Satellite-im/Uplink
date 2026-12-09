@@ -406,8 +406,9 @@ run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--ke
 if (spawnSync('unzip', ['-Z1', zip], { encoding: 'utf8', maxBuffer: 64 * 1048576 }).stdout.split('\n').some((n) => /(^|\/)\._/.test(n) || n.startsWith('__MACOSX'))) fail('The zip still carries "._" files, which break the app\'s signature where unzip unpacks it. Nothing was published.');
 const bytes = readFileSync(zip);
 // Under 220 MB, Signal's helper and all (Matt, 2026-11-16: "it's okay as long as our app bundle stays under 200mb";
-// raised on 2026-12-08, when 0.13.43's Notes editor took it to 204 MB: "Raise the limit to 220 MB").
-if (bytes.length > 220 * 1048576) fail(`The Mac app's zip is ${(bytes.length / 1048576).toFixed(1)} MB: over 220 MB. Nothing was published.`);
+// raised on 2026-12-08, when 0.13.43's Notes editor took it to 204 MB: "Raise the limit to 220 MB"; and on 2026-12-09,
+// when 0.13.50's llama.cpp for the on-device Qwen added about 6 MB: "Raise to 240 MB"). MB here are MiB.
+if (bytes.length > 240 * 1048576) fail(`The Mac app's zip is ${(bytes.length / 1048576).toFixed(1)} MB: over 240 MB. Nothing was published.`);
 say(`  the zip is ${(bytes.length / 1048576).toFixed(1)} MB`);
 // --- what a person downloads: a disk image, notarised in its own right -------------------------------------------------
 

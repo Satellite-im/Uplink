@@ -27,6 +27,7 @@ import '../net/move_statement.dart';
 import '../voice/voice.dart';
 import '../invites/link_relay.dart';
 import 'blend.dart';
+import 'paid_circle.dart';
 import '../site.dart';
 
 /// The colours a circle may wear: the app's own hues (lib/kit/settings_css.dart `data-hue`), which every look in
@@ -546,6 +547,36 @@ class CircleManifest {
   /// calls, and their own app leaves the circle and keeps out of it. A build from before reads none, as it would any
   /// field it does not know. The owner is never among them.
   Set<String> get removed => {for (final x in (extra['rm'] is List ? extra['rm'] as List : const [])) if (x is String && x != ownerId) x};
+
+  /// What the circle costs (`pay`, lib/circles/paid_circle.dart; Matt, 2026-12-09, paid circles): null where it is
+  /// free. Signed with the rest of the manifest, so nobody but the owner or an admin can name where payments go. A
+  /// build from before reads none and hands its key on as for any circle: that build's members can't be told apart, so
+  /// a paid circle should be made once builds with this are about.
+  CirclePay? get pay {
+    final p = payClaimed;
+    return p != null && p.here && p.signedBy(owner) ? p : null;
+  }
+
+  /// The terms as written, whoever signed them: [pay] only where they are the owner's own and on the CirclePass this
+  /// build pays through (review M-3). Terms written but not those ([payBroken]: an admin's, or the owner's from before
+  /// they moved to new keys) leave the circle paid with no way to pay: only those who read it free do, until the owner
+  /// sets them again.
+  CirclePay? get payClaimed => CirclePay.fromJson(extra['pay']);
+
+  bool get payBroken => extra['pay'] != null && pay == null;
+
+  /// Who the owner lets read a paid circle without paying (`pc`, ids). The owner and admins always may.
+  Set<String> get comped => {for (final x in (extra['pc'] is List ? extra['pc'] as List : const [])) if (x is String) x};
+
+  /// The next version's fields with [pay] as the circle's terms (null: free again).
+  Map<String, Object?> withPay(CirclePay? pay) => {for (final e in extra.entries) if (e.key != 'pay') e.key: e.value, if (pay != null) 'pay': pay.toJson()};
+
+  /// The next version's fields with [id] let in free, or no longer ([off]).
+  Map<String, Object?> withComped(String id, {bool off = false}) {
+    final now = {...comped};
+    off ? now.remove(id) : now.add(id);
+    return {...extra, 'pc': [...now]..sort()};
+  }
 
   /// Whether [by] may put [id] out: the owner anyone but themselves; an admin anyone neither the owner nor an admin.
   bool mayRemove(String by, String id) {

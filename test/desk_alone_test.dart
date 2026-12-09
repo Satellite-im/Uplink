@@ -88,7 +88,9 @@ void main() {
     // Only a username (Matt, 2026-11-30: "the signup flow should literally just be asking them for their username").
     expect(find.byKey(const ValueKey('welcome-username')), findsOneWidget);
     expect(find.byKey(const ValueKey('welcome-password')), findsNothing);
-    expect(find.byType(GlacierInput), findsOneWidget);
+    // The username, and a friend's invite code, which may be left empty (Matt, 2026-12-09).
+    expect(find.byType(GlacierInput), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('welcome-referral')), findsOneWidget);
     expect(find.byType(PairWizard), findsNothing, reason: 'no phone is asked for before anything else');
     // Signing in is a section on this same page, not a page first (Matt, 2026-11-20: "it should have an 'already have
     // an account' section on the first page").
@@ -96,6 +98,7 @@ void main() {
     expect(find.byKey(const ValueKey('welcome-sign-in')), findsOneWidget);
     expect(find.byType(SignInScreen), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('welcome-sign-in')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
     await settle(tester);
     expect(find.byType(SignInScreen), findsOneWidget);

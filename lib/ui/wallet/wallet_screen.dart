@@ -34,6 +34,7 @@ import '../../wallet/wallet.dart';
 import '../common.dart';
 import 'coin_icon.dart';
 import 'stardust_move.dart';
+import '../circles/circle_paid.dart' show PostBalancesSection;
 import '../dialup/bevel.dart' show isBevelChrome;
 import '../souls.dart' show stardustGold;
 
@@ -191,6 +192,8 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
             SettingRow(key: const ValueKey('wallet-own-stardust'), icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)), label: 'Stardust', hint: Text('Not on {network} yet. Your Stardust is kept by Uplink until it is.'.tf({'network': chain.name})), value: Text('—', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')))),
         ],
       ),
+      // Stardust put aside for posts in paid circles, and taking it back (lib/ui/circles/circle_paid.dart).
+      const PostBalancesSection(),
       SizedBox(height: t.space(5)),
       PaneSection(
         title: 'Add MON',
