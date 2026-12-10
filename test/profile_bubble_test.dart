@@ -31,7 +31,9 @@ void main() {
   late AppState state;
 
   setUp(() {
-    ListPhone([ListPhone.conversation(1, '+15551230001', 'See you at 7', name: 'Maya Chen')]).install();
+    // Three days back, so the list shows its weekday, the same width at any hour, where the time of day ("1:42 PM",
+    // "12:42 PM") made the pictures differ by the hour they were made.
+    ListPhone([ListPhone.conversation(1, '+15551230001', 'See you at 7', name: 'Maya Chen', minutes: 3 * 24 * 60)]).install();
     state = AppState();
   });
 

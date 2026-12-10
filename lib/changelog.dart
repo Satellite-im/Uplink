@@ -25,6 +25,14 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.57', '2026-12-10', [
+    'Wallet page: a wallet on the rail under Contacts opens your wallet full screen, with Overview, Balances, Deposit, Withdraw, Stardust and Activity down the side, clear amounts and a mark for every coin and network.',
+    'Withdraw to any address: on the wallet page, send coins or Stardust to any address, an exchange\'s too; Uplink checks the address is on the right network and shows the fee before you approve.',
+    'Held chats in the filter: the "held for a human check" banner over Messages is gone; the held chats are a line at the end of the filter menu, with how many.',
+    'Top threads only: a circle\'s list shows the three threads of a space most lately replied to; the rest are in the space\'s chat.',
+    'A bigger window: Uplink opens a third larger on the Mac and Windows.',
+    'Recovery words first: just after you sign up, the Stardust guide and What\'s new wait until you have closed your recovery words, and the title bar stays bare over them.',
+  ]),
   ReleaseNotes('0.13.56', '2026-12-10', [
     'Pictures for Claude: send pictures, PDFs and other files to the Claude chat, with a task or in its thread, and Claude sees them; Claude can send files and screenshots back to you in the thread.',
     'Claude browses the web: on a computer with Chrome, Claude can open web pages in a hidden browser, read them, click and type in them and take screenshots, with Anthropic\'s own browser tool.',

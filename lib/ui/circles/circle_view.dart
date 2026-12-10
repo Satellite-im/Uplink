@@ -15,6 +15,9 @@ import '../../voice/channels.dart' show SpaceThreadEntry;
 import '../../voice/voice.dart';
 import 'circle_face.dart';
 
+/// How many of a space's threads its row in the circle's list shows ([CircleSpaceView.listedThreads]).
+const circleThreadsListed = 3;
+
 /// One space of a circle as its list draws it.
 @immutable
 class CircleSpaceView {
@@ -88,6 +91,11 @@ class CircleSpaceView {
 
   /// Its threads, newest first, each a row under it (GMFB-102, as Discord lists a channel's).
   final List<SpaceThreadEntry> threads;
+
+  /// The few of [threads] drawn under it in the circle's list: the [circleThreadsListed] most lately replied to,
+  /// newest first (Matt, 2026-12-10: "threads show way too many threads on circles, instead make it just show the top
+  /// 3 most recently interacted with threads in the sidebar on circles spaces"). The rest stay in the space's chat.
+  List<SpaceThreadEntry> get listedThreads => (threads.toList()..sort((a, b) => b.lastAt.compareTo(a.lastAt))).take(circleThreadsListed).toList();
 
   /// Its kind's mark (headphones, a speech bubble, a folder).
   LucideIcon get icon => spaceKindIcon(kind);

@@ -9,7 +9,7 @@
 /// The circles and workspaces are in the order the person put them, some in folders, as Discord's servers are (Matt,
 /// 2026-12-10; lib/ui/rail_order.dart, and lib/ui/rail_folders.dart for the moving and the folders).
 ///
-/// Contacts, My files and New are under them, the plus last, scrolling with them, and your face and Settings are a panel
+/// Contacts, My files, the wallet and New are under them, the plus last, scrolling with them, and your face and Settings are a panel
 /// laid over the foot of the rail and the list together, as Discord's are (Matt, 2026-12-10: "also justify the +,
 /// friends buttons under the circles in the same sliding part of the navigation rail, make the profile render over the
 /// bottom of the sidebar like discord does ... but replace the notification bell with the settings button";
@@ -82,8 +82,9 @@ class NavRail extends StatelessWidget {
   /// The places that scroll with the circles, under them: Contacts, My files and New (Matt, 2026-12-10: "justify the +,
   /// friends buttons under the circles in the same sliding part of the navigation rail"; then "Move the \"your files\"
   /// to a file folder under the friends icon in the navigation rail instead of in the sidebar, also move the + button to
-  /// the very bottom of the list of items in the navigation rail").
-  static const scrolled = {'new', 'contacts', 'files'};
+  /// the very bottom of the list of items in the navigation rail"), and the wallet under them (Matt, 2026-12-10: "add a
+  /// wallet icon in the sidebar to open the wallet"; lib/ui/wallet/wallet_home.dart).
+  static const scrolled = {'new', 'contacts', 'files', 'wallet'};
 
   /// The order the person put the circles and workspaces in, and their folders (lib/ui/rail_order.dart): each is taken
   /// and moved by a held finger or the mouse, and dropped onto another to make a folder of the two. Where it is null,
@@ -109,7 +110,7 @@ class NavRail extends StatelessWidget {
   /// The ring at its head: Home, the conversations.
   final NavItem home;
 
-  /// The app's own rings: Contacts, My files and New under the circles ([scrolled]), the rest at its foot (unless
+  /// The app's own rings: Contacts, My files, the wallet and New under the circles ([scrolled]), the rest at its foot (unless
   /// [foot] is false).
   final List<NavItem> items;
 
@@ -282,7 +283,7 @@ class NavRail extends StatelessWidget {
     return out;
   }
 
-  /// What scrolls under the circles ([scrolled]), each a little apart: Contacts, My files under it, and the plus at the
+  /// What scrolls under the circles ([scrolled]), each a little apart: Contacts, My files and the wallet under it, and the plus at the
   /// very bottom. New's plus is the one plus there: it starts a chat, a group, a space, a circle or joins one by its
   /// link, so the circle's own plus (New or join a circle) would only have said part of that again. Where New is not
   /// among the rings (a rail made with none), the circle's plus.

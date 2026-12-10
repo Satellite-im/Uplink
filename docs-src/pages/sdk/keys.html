@@ -1,0 +1,24 @@
+<p>A key is who you are on Uplink. There is no account to make and nothing to sign up for: whoever holds a key is that name, on every relay. A platform usually has one key that owns its spaces, and a key for each bot or server that speaks in them.</p>
+
+<h2 id="make">Make a key</h2>
+<sdk-code file="keys" region="make"/>
+<p>A key is a P-256 key pair. Its <b>id</b>, 32 hex digits made from its public key, is the name everyone else sees: in a message's <code>from</code>, in who is there, in the roster's roles and bans. Its <b>secret</b> (the scalar) is 64 hex digits, and is all there is to it: save that, and you can load the same key anywhere.</p>
+
+<h2 id="load">Load a key</h2>
+<sdk-code file="keys" region="load"/>
+<p>Keep the secret as you would a password or an API key: in your platform's secrets, an environment variable, or a file only its program can read. Never in your code or your repository. The command line reads it from <code>UPLINK_KEY</code> too.</p>
+
+<h2 id="public">Its public key</h2>
+<sdk-code file="keys" region="public"/>
+<p>A space's link names its owner by this public key, so anyone can check that a roster was signed by the owner without being told anything else.</p>
+
+<h2 id="which">Which key for what</h2>
+<table>
+  <tr><th>Key</th><th>Where it lives</th><th>What it does</th></tr>
+  <tr><td>The owner's</td><td>Offline, or in a secret store few people can reach</td><td>Owns the space: names admins, and can sign any roster.</td></tr>
+  <tr><td>A bot's or server's</td><td>On the server that runs it</td><td>Speaks in the space; made an admin by the owner when it moderates.</td></tr>
+  <tr><td>A person's</td><td>Their own device</td><td>In Uplink, made by the app. With the library, one per person, kept in their browser or app, never on your server.</td></tr>
+</table>
+<note kind="warn" title="A lost key is gone">
+<p>Nobody can give a key back, and there is no reset: Uplink's relays never see it. Lose the owner's key and nobody can name admins in its spaces again; leak it and someone else can. Keep a copy somewhere safe.</p>
+</note>

@@ -1,0 +1,21 @@
+<p>The hub is a relay's WebSocket: one connection, signed in with your key, that carries every space you open. Open it once and keep it for as long as your program runs.</p>
+
+<h2 id="connect">Connect</h2>
+<sdk-code file="hub" region="connect"/>
+<p>The last argument names this connection, the device: up to 64 characters, such as <code>lobby-bot</code> or the server's name. One key may be connected from up to eight devices at once, so a bot can run in more than one place.</p>
+<p>Signing in proves you hold the key: the hub sends a challenge and the library answers it with a signature. Your secret never leaves your program.</p>
+
+<h2 id="relay">Uplink's relays, or yours</h2>
+<p><code>wss://satellite.im/hub</code> reaches Uplink's relays, which act as one: a space on one is the same space on all. A space whose link names another relay lives there, so connect to that relay's hub for it:</p>
+<sdk-code file="hub" region="relay"/>
+<p>On your own computer, <code>ws://127.0.0.1:8787/hub</code> reaches a relay run there (<a href="/docs/sdk/install/#relay">Install</a>).</p>
+
+<h2 id="stay">Staying connected</h2>
+<p>A connection can drop: a network change, a relay restarting. When it does, the chat says so (its <code>closed</code> event) and the hub is done. Connect again and open the chat again: it is handed what was said meanwhile.</p>
+<sdk-code file="hub" region="stay"/>
+<p>Wait a little longer each time it fails, as here, so a relay that is down isn't asked again and again. <code>uplink keep</code> does exactly this.</p>
+<p>The closed event carries the code the relay closed with, where it gave one. <code>4409</code> means a newer connection took this one's place: the same key connected again under the same device name, or from a ninth device. Connecting again would only push that one out in turn, so stop, or connect under another device name.</p>
+
+<h2 id="close">Close</h2>
+<sdk-code file="hub" region="close"/>
+<p>Closing the hub leaves every space opened over it.</p>

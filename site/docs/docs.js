@@ -1,5 +1,6 @@
-// satellite.im/docs: the theme switch, the sidebar on a phone, the outline that follows the page, and search over
-// search.json (tool/build-docs.mjs writes it). Nothing is sent anywhere; the choice of theme stays in this browser.
+// satellite.im/docs: the theme switch, the sidebar on a phone, the outline that follows the page, the SDK's language
+// switch, and search over search.json (tool/build-docs.mjs writes it). Nothing is sent anywhere; the choice of theme
+// and of language stays in this browser.
 (() => {
   const root = document.documentElement;
 
@@ -42,6 +43,34 @@
       if (top) links.forEach((a) => a.classList.toggle('on', a.hash === `#${top.id}`));
     }, { rootMargin: '-15% 0px -70% 0px' });
     heads.forEach((h) => io.observe(h));
+  }
+
+  // The SDK's examples: one language shown on every example at once, chosen on any of them or under the page's summary,
+  // and kept in this browser for the next page. What was clicked stays where it was on the screen while the examples
+  // above it change height.
+  const langs = [...document.querySelectorAll('button[data-lang]')];
+  if (langs.length) {
+    const show = (lang) => {
+      if (!document.querySelector(`pre[data-lang="${lang}"]`)) return;
+      document.querySelectorAll('pre[data-lang]').forEach((p) => { p.hidden = p.dataset.lang !== lang; });
+      langs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    };
+    try { const saved = localStorage.getItem('sdk-lang'); if (saved) show(saved); } catch (_) {}
+    langs.forEach((b) => b.addEventListener('click', () => {
+      const before = b.getBoundingClientRect().top;
+      show(b.dataset.lang);
+      window.scrollBy(0, b.getBoundingClientRect().top - before);
+      try { localStorage.setItem('sdk-lang', b.dataset.lang); } catch (_) {}
+    }));
+    document.querySelectorAll('.code-tabs .copy').forEach((b) => b.addEventListener('click', async () => {
+      const shown = b.closest('.code-tabs').querySelector('pre[data-lang]:not([hidden])');
+      try { await navigator.clipboard.writeText(shown.textContent); } catch (_) { return; }
+      const label = b.querySelector('span');
+      b.classList.add('copied');
+      label.textContent = 'Copied';
+      clearTimeout(b.timer);
+      b.timer = setTimeout(() => { b.classList.remove('copied'); label.textContent = 'Copy'; }, 1600);
+    }));
   }
 
   // Search: every page's words, matched as they are typed; Enter opens the first, arrows move between them.

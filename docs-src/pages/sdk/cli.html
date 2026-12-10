@@ -1,0 +1,53 @@
+<p><code>uplink</code> makes a space for your platform and runs its chat from a terminal, a script or a server, with no code of your own. It is built on the Rust library and speaks to the same relays as the app.</p>
+<pre><code>cargo install --git https://github.com/UplinkMessenger/uplink-sdk uplink-cli</code></pre>
+
+<h2 id="start">Make a space</h2>
+<pre><code>$ uplink new "Acme Lobby"
+# Acme Lobby: a space owned by a new key. Keep both lines, the key secret.
+# UPLINK_KEY is the owner: whoever holds it decides who may write, moderate and ban.
+UPLINK_KEY=5c1e…
+# UPLINK_SPACE is its link: anyone who opens it, in Uplink or a browser, can join.
+UPLINK_SPACE=https://satellite.im/join/#…</code></pre>
+<p>Keep the two lines: put them in your shell, a <code>.env</code> file or a service's environment, and every other command reads them. With <code>UPLINK_KEY</code> already set, <code>uplink new</code> makes the space for that key instead of a new one. <code>--kind voice</code> (or <code>files</code>, <code>open</code>) makes another kind, and <code>--relay relay.acme.example</code> puts it on <a href="/docs/sdk/spaces/#relay">a relay of your own</a>.</p>
+
+<h2 id="commands">Every command</h2>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>uplink new &lt;name&gt;</code></td><td>Makes a key and a space it owns, and prints both. <code>--kind</code>, <code>--relay</code>.</td></tr>
+  <tr><td><code>uplink keys</code></td><td>Makes a key alone.</td></tr>
+  <tr><td><code>uplink id</code></td><td>The id of <code>UPLINK_KEY</code>: what others see you as.</td></tr>
+  <tr><td><code>uplink info [&lt;link&gt;]</code></td><td>What a link holds: its name, kind, owner and relay, as JSON.</td></tr>
+  <tr><td><code>uplink tail [--for &lt;s&gt;]</code></td><td>The chat as JSON lines: what is held, then what comes, for <code>s</code> seconds or until stopped.</td></tr>
+  <tr><td><code>uplink send &lt;text&gt;</code></td><td>Writes a message. <code>--reply &lt;id&gt;</code> answers one, <code>--thread &lt;id&gt;</code> puts it in one's thread.</td></tr>
+  <tr><td><code>uplink people</code></td><td>Who is there now.</td></tr>
+  <tr><td><code>uplink roster</code></td><td>The roles, as the space's signed roster says them.</td></tr>
+  <tr><td><code>uplink role &lt;id&gt; &lt;role&gt;</code></td><td>Gives someone a role: <code>moderator</code>, <code>member</code>, one of the space's own, or <code>admin</code> (the owner alone).</td></tr>
+  <tr><td><code>uplink ban &lt;id&gt;</code>, <code>unban &lt;id&gt;</code></td><td>Puts someone out and keeps them out, or lets them back.</td></tr>
+  <tr><td><code>uplink remove &lt;id&gt;</code></td><td>Puts someone out now; they may come back.</td></tr>
+  <tr><td><code>uplink mute &lt;id&gt;</code>, <code>unmute &lt;id&gt;</code></td><td>Mutes someone's microphone in the space's calls, for everyone.</td></tr>
+  <tr><td><code>uplink delete &lt;message id&gt;</code></td><td>Takes a message away.</td></tr>
+  <tr><td><code>uplink keep</code></td><td>Stays in the space, coming back when the connection drops: hands the history and the roster to whoever comes, and says the roster again now and then. Run it on a server (<a href="/docs/sdk/global-chat/">A global chat</a> has a systemd unit).</td></tr>
+</table>
+<p>Moderating commands answer with a line of JSON such as <code>{"ok":true,"did":"ban","id":"77d0…","role":null,"rosterVersion":4}</code>, and stop with an error if your key's role doesn't allow it.</p>
+
+<h2 id="options">Options and the environment</h2>
+<table>
+  <tr><th>Option</th><th>Or</th><th>What</th></tr>
+  <tr><td><code>--key &lt;hex&gt;</code></td><td><code>UPLINK_KEY</code></td><td>Your key: 64 hex digits.</td></tr>
+  <tr><td><code>--space &lt;link&gt;</code></td><td><code>UPLINK_SPACE</code></td><td>The space's link.</td></tr>
+  <tr><td><code>--hub &lt;url&gt;</code></td><td><code>UPLINK_HUB</code></td><td>The relay's hub. Otherwise the relay the link names, or <code>wss://satellite.im/hub</code>.</td></tr>
+  <tr><td><code>--name &lt;name&gt;</code></td><td><code>UPLINK_NAME</code></td><td>The name you write under. Otherwise the space's name.</td></tr>
+</table>
+
+<h2 id="tail">Reading the chat from a script</h2>
+<p><code>uplink tail</code> prints one JSON object a line, so anything that reads lines can follow a space:</p>
+<pre><code>{"type":"message","id":"9c1f…","from":"3f9a…","name":"Ada","text":"hi all","at":1765400000000,"edited":null,"replyTo":null,"thread":null}
+{"type":"edited","id":"9c1f…","text":"hi, all"}
+{"type":"deleted","id":"9c1f…"}
+{"type":"hello","id":"3f9a…","name":"Ada","username":"ada"}
+{"type":"left","id":"3f9a…"}
+{"type":"roster","version":5}
+{"type":"removed","banned":false}
+{"type":"closed"}</code></pre>
+<p>For example, every message that mentions your product, into a file:</p>
+<pre><code>uplink tail | jq -c 'select(.type == "message" and (.text | test("acme"; "i")))' &gt;&gt; mentions.jsonl</code></pre>

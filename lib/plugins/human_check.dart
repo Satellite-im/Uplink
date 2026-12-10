@@ -8,8 +8,8 @@
 /// Called "Human check" because that is what it asks of a sender, in plain words; "Gatekeeper" is also macOS's own
 /// name for something else on the Mac it runs on.
 ///
-/// This is the switch, the networks it guards (each off until chosen), and the "held" row over Messages with the page
-/// it opens; the work is lib/inbox/human_check.dart. Off until added.
+/// This is the switch, the networks it guards (each off until chosen), and the page of held chats that the line in
+/// Messages' filter menu opens; the work is lib/inbox/human_check.dart. Off until added.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -144,11 +144,6 @@ class HumanCheckPlugin extends GhostPlugin {
         ),
         const PluginSetting.note(label: 'On this device only', hint: 'Made and judged here; nothing about the chat goes anywhere but the question, sent in that chat.', icon: Lucide.lock),
       ];
-
-  @override
-  List<SlotFill> get slots => [
-        Slots.aboveList.fill((context, place, prefs) => [if (place.section == null && HumanCheck.instance != null) HeldRow(check: HumanCheck.instance!, inbox: Inbox.instance)]),
-      ];
 }
 
 /// What [r] says of where a held chat stands, for its line.
@@ -160,38 +155,15 @@ String heldWords(HoldRecord r) => switch (r.state) {
       _ => '',
     };
 
-/// The row over Messages while anything is held: how many, and a press to see them.
-class HeldRow extends StatelessWidget {
-  const HeldRow({super.key, required this.check, required this.inbox});
-  final HumanCheck check;
-  final Inbox inbox;
+/// How many chats are held now: the count on the line in Messages' filter menu (lib/ui/conversations.dart), which
+/// stands where a row over Messages was (Matt, 2026-12-10: "hide the \"n held for a human check\" banner move it as
+/// a filtered item"). None while the check is off or nothing is held.
+int heldCount(Inbox inbox) => HumanCheck.instance?.heldChats(inbox).length ?? 0;
 
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([check, inbox.changes]),
-        builder: (context, _) {
-          final held = check.heldChats(inbox);
-          if (held.isEmpty) return const SizedBox.shrink();
-          final t = context.tokens;
-          return Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(t.space(3), t.space(1), t.space(3), t.space(1)),
-            child: GlacierPressable(
-              key: const ValueKey('humancheck-held-row'),
-              onPressed: () => push<void>(context, (_) => HeldPage(check: check, inbox: inbox)),
-              builder: (context, state) => Container(
-                padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(2)),
-                decoration: BoxDecoration(color: t.color(state.pressed ? 'app-paper-3' : 'app-paper-2'), borderRadius: BorderRadius.circular(t.radius('lg')), border: Border.all(color: t.color('app-rule'))),
-                child: Row(children: [
-                  AppIcon(Lucide.shieldCheck, size: 16, strokeWidth: 2.2, wash: false, color: t.color('app-ink-2')),
-                  SizedBox(width: t.space(2)),
-                  Expanded(child: Text('${held.length} held for a human check', style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2')))),
-                  AppIcon(Lucide.chevronRight, size: 16, strokeWidth: 2.2, wash: false, color: t.color('app-ink-3')),
-                ]),
-              ),
-            ),
-          );
-        },
-      );
+/// Opens the page of held chats, from the filter menu's line.
+void openHeld(BuildContext context, Inbox inbox) {
+  final check = HumanCheck.instance;
+  if (check != null) push<void>(context, (_) => HeldPage(check: check, inbox: inbox));
 }
 
 /// The held chats, each with where it stands; a press offers Open, Let in and Block.

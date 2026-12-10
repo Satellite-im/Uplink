@@ -147,7 +147,7 @@ void main() {
     await tester.tap(_key('market-mine-withdraw'));
     await settle(tester);
     expect(find.text('It leaves the review queue. Send a new version whenever you\'re ready.'), findsOneWidget);
-    await tester.tap(find.text('Withdraw').last);
+    await tester.tap(find.text('Withdraw from review').last);
     await settle(tester);
     expect(relay.paths.where((p) => p == 'DELETE https://relay.test/market/submissions/$sid'), hasLength(1));
     expect(relay.store.submissions[sid]!['status'], 'withdrawn');

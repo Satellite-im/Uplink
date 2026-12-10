@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Connecting · Uplink SDK</title>
+<meta name="description" content="Sign in to a relay's hub, on Uplink's relays or your own, and stay connected.">
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/sdk/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/sdk/">SDK</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the SDK" aria-label="Search the SDK" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/moderation/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>The library</div>
+    <h1>Connecting</h1>
+    <p class="lede">Sign in to a relay's hub, on Uplink's relays or your own, and stay connected.</p><div class="lang-pick" role="group" aria-label="The language of the examples"><span>Examples in</span><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button></div>
+    <p>The hub is a relay's WebSocket: one connection, signed in with your key, that carries every space you open. Open it once and keep it for as long as your program runs.</p>
+
+<h2 id="connect">Connect</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> hub = <span class="t-k">await</span> <span class="t-t">Hub</span>.connect(<span class="t-s">'wss://satellite.im/hub'</span>, keys, <span class="t-s">'acme-server'</span>);
+console.log(hub.id === keys.id); <span class="t-c">// true: signed in as the key's name</span></code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> hub = <span class="t-t">Hub</span>::connect(<span class="t-s">"wss://satellite.im/hub"</span>, keys.clone(), <span class="t-s">"acme-server"</span>).<span class="t-k">await</span>?;
+println!(<span class="t-s">"{}"</span>, hub.id() == keys.id()); <span class="t-c">// true: signed in as the key's name</span></code></pre><pre data-lang="go" hidden><code>hub, err := uplink.Connect(ctx, <span class="t-s">"wss://satellite.im/hub"</span>, keys, <span class="t-s">"acme-server"</span>)
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+fmt.Println(hub.ID() == keys.ID()) <span class="t-c">// true: signed in as the key's name</span></code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> hub = <span class="t-k">await</span> <span class="t-t">Hub</span>.connect(<span class="t-s">'wss://satellite.im/hub'</span>, keys, <span class="t-s">'acme-server'</span>);
+print(hub.id == keys.id); <span class="t-c">// true: signed in as the key's name</span></code></pre></div>
+<p>The last argument names this connection, the device: up to 64 characters, such as <code>lobby-bot</code> or the server's name. One key may be connected from up to eight devices at once, so a bot can run in more than one place.</p>
+<p>Signing in proves you hold the key: the hub sends a challenge and the library answers it with a signature. Your secret never leaves your program.</p>
+
+<h2 id="relay">Uplink's relays, or yours</h2>
+<p><code>wss://satellite.im/hub</code> reaches Uplink's relays, which act as one: a space on one is the same space on all. A space whose link names another relay lives there, so connect to that relay's hub for it:</p>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> url = space.relay ? <span class="t-s">`wss://${space.relay}/hub`</span> : <span class="t-s">'wss://satellite.im/hub'</span>;</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> url = <span class="t-k">match</span> &amp;space.relay {
+    Some(host) =&gt; format!(<span class="t-s">"wss://{host}/hub"</span>),
+    <span class="t-t">None</span> =&gt; <span class="t-s">"wss://satellite.im/hub"</span>.to_string(),
+};</code></pre><pre data-lang="go" hidden><code>url := <span class="t-s">"wss://satellite.im/hub"</span>
+<span class="t-k">if</span> space.Relay != <span class="t-s">""</span> {
+	url = <span class="t-s">"wss://"</span> + space.Relay + <span class="t-s">"/hub"</span>
+}</code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> url = space.relay != <span class="t-k">null</span> ? <span class="t-s">'wss://${space.relay}/hub'</span> : <span class="t-s">'wss://satellite.im/hub'</span>;</code></pre></div>
+<p>On your own computer, <code>ws://127.0.0.1:8787/hub</code> reaches a relay run there (<a href="/docs/sdk/install/#relay">Install</a>).</p>
+
+<h2 id="stay">Staying connected</h2>
+<p>A connection can drop: a network change, a relay restarting. When it does, the chat says so (its <code>closed</code> event) and the hub is done. Connect again and open the chat again: it is handed what was said meanwhile.</p>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">async</span> <span class="t-k">function</span> stay(name: string) {
+  <span class="t-k">for</span> (<span class="t-k">let</span> wait = <span class="t-n">1_000</span>; ; wait = <span class="t-t">Math</span>.min(wait * <span class="t-n">2</span>, <span class="t-n">60_000</span>)) {
+    <span class="t-k">try</span> {
+      <span class="t-k">const</span> hub = <span class="t-k">await</span> <span class="t-t">Hub</span>.connect(url, keys, <span class="t-s">'acme-server'</span>);
+      <span class="t-k">const</span> chat = <span class="t-k">await</span> <span class="t-t">SpaceChat</span>.open(hub, space, name);
+      wait = <span class="t-n">1_000</span>;
+      <span class="t-k">await</span> <span class="t-k">new</span> <span class="t-t">Promise</span>&lt;<span class="t-k">void</span>&gt;((closed) =&gt; chat.on((e) =&gt; e.type === <span class="t-s">'closed'</span> &amp;&amp; closed()));
+    } <span class="t-k">catch</span> (e) {
+      console.error(<span class="t-s">'no relay:'</span>, e);
+    }
+    <span class="t-k">await</span> <span class="t-k">new</span> Promise((r) =&gt; setTimeout(r, wait));
+  }
+}</code></pre><pre data-lang="rust" hidden><code><span class="t-k">async</span> <span class="t-k">fn</span> stay(url: &amp;str, keys: &amp;<span class="t-t">Keys</span>, space: &amp;<span class="t-t">Space</span>, name: &amp;str) {
+    <span class="t-k">let</span> <span class="t-k">mut</span> wait = <span class="t-t">Duration</span>::from_secs(<span class="t-n">1</span>);
+    <span class="t-k">loop</span> {
+        <span class="t-k">match</span> <span class="t-t">Hub</span>::connect(url, keys.clone(), <span class="t-s">"acme-server"</span>).<span class="t-k">await</span> {
+            Ok(hub) =&gt; <span class="t-k">match</span> <span class="t-t">SpaceChat</span>::open(&amp;hub, space.clone(), name).<span class="t-k">await</span> {
+                Ok(chat) =&gt; {
+                    wait = <span class="t-t">Duration</span>::from_secs(<span class="t-n">1</span>);
+                    <span class="t-k">let</span> <span class="t-k">mut</span> events = chat.events();
+                    <span class="t-k">while</span> <span class="t-k">let</span> Ok(e) = events.recv().<span class="t-k">await</span> {
+                        <span class="t-k">if</span> matches!(e, <span class="t-t">ChatEvent</span>::<span class="t-t">Closed</span> { .. }) {
+                            <span class="t-k">break</span>;
+                        }
+                    }
+                }
+                Err(e) =&gt; eprintln!(<span class="t-s">"no chat: {e}"</span>),
+            },
+            Err(e) =&gt; eprintln!(<span class="t-s">"no relay: {e}"</span>),
+        }
+        tokio::time::sleep(wait).<span class="t-k">await</span>;
+        wait = (wait * <span class="t-n">2</span>).min(<span class="t-t">Duration</span>::from_secs(<span class="t-n">60</span>));
+    }
+}</code></pre><pre data-lang="go" hidden><code><span class="t-k">func</span> stay(ctx context.Context, url string, keys *uplink.Keys, space uplink.Space, name string) {
+	wait := time.Second
+	<span class="t-k">for</span> {
+		<span class="t-k">if</span> hub, err := uplink.Connect(ctx, url, keys, <span class="t-s">"acme-server"</span>); err != <span class="t-k">nil</span> {
+			log.Println(<span class="t-s">"no relay:"</span>, err)
+		} <span class="t-k">else</span> <span class="t-k">if</span> _, err := uplink.OpenChat(ctx, hub, space, name); err != <span class="t-k">nil</span> {
+			log.Println(<span class="t-s">"no chat:"</span>, err)
+			hub.Close()
+		} <span class="t-k">else</span> {
+			wait = time.Second
+			&lt;-hub.Done()
+		}
+		time.Sleep(wait)
+		wait = min(wait*<span class="t-n">2</span>, time.Minute)
+	}
+}</code></pre><pre data-lang="dart" hidden><code><span class="t-t">Future</span>&lt;<span class="t-k">void</span>&gt; stay(<span class="t-t">String</span> url, <span class="t-t">Keys</span> keys, <span class="t-t">Space</span> space, <span class="t-t">String</span> name) <span class="t-k">async</span> {
+  <span class="t-k">var</span> wait = <span class="t-k">const</span> Duration(seconds: <span class="t-n">1</span>);
+  <span class="t-k">while</span> (<span class="t-k">true</span>) {
+    <span class="t-k">try</span> {
+      <span class="t-k">final</span> hub = <span class="t-k">await</span> <span class="t-t">Hub</span>.connect(url, keys, <span class="t-s">'acme-server'</span>);
+      <span class="t-k">final</span> chat = <span class="t-k">await</span> <span class="t-t">SpaceChat</span>.open(hub, space, name);
+      wait = <span class="t-k">const</span> Duration(seconds: <span class="t-n">1</span>);
+      <span class="t-k">await</span> chat.events.firstWhere((e) =&gt; e <span class="t-k">is</span> <span class="t-t">ChatClosed</span>);
+    } <span class="t-k">catch</span> (e) {
+      stderr.writeln(<span class="t-s">'no relay: $e'</span>);
+    }
+    <span class="t-k">await</span> <span class="t-t">Future</span>&lt;<span class="t-k">void</span>&gt;.delayed(wait);
+    wait = wait * <span class="t-n">2</span> &gt; <span class="t-k">const</span> Duration(minutes: <span class="t-n">1</span>) ? <span class="t-k">const</span> Duration(minutes: <span class="t-n">1</span>) : wait * <span class="t-n">2</span>;
+  }
+}</code></pre></div>
+<p>Wait a little longer each time it fails, as here, so a relay that is down isn't asked again and again. <code>uplink keep</code> does exactly this.</p>
+<p>The closed event carries the code the relay closed with, where it gave one. <code>4409</code> means a newer connection took this one's place: the same key connected again under the same device name, or from a ninth device. Connecting again would only push that one out in turn, so stop, or connect under another device name.</p>
+
+<h2 id="close">Close</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>hub.close();</code></pre><pre data-lang="rust" hidden><code>hub.close();</code></pre><pre data-lang="go" hidden><code>hub.Close()</code></pre><pre data-lang="dart" hidden><code><span class="t-k">await</span> hub.close();</code></pre></div>
+<p>Closing the hub leaves every space opened over it.</p>
+
+    <nav class="prevnext"><a class="prev" href="/docs/sdk/spaces/"><small>Previous</small>Spaces and links</a><a class="next" href="/docs/sdk/chat/"><small>Next</small>Chat</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#connect">Connect</a><a href="#relay">Uplink's relays, or yours</a><a href="#stay">Staying connected</a><a href="#close">Close</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

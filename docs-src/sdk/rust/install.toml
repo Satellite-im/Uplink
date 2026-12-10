@@ -1,0 +1,4 @@
+# Cargo.toml: from the repository until it is on crates.io.
+[dependencies]
+uplink-core = { git = "https://github.com/UplinkMessenger/uplink-sdk" }
+tokio = { version = "1", features = ["full"] }

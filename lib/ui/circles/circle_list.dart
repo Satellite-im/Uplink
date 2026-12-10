@@ -356,8 +356,8 @@ class CircleSpaceList extends StatelessWidget {
             ),
             // Who is in its call, each a row under it.
             if (s.people.isNotEmpty || s.music != null) CircleVoicePeople(space: s, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
-            // Its threads, each a row under it (GMFB-102).
-            for (final th in s.threads) CircleThreadRow(space: s, thread: th, first: th == s.threads.first, last: th == s.threads.last, onPress: () => (view.onThread ?? (s, _) => view.onOpen(s))(s, th)),
+            // Its latest threads, each a row under it (GMFB-102).
+            for (final (j, th) in s.listedThreads.indexed) CircleThreadRow(space: s, thread: th, first: j == 0, last: j == s.listedThreads.length - 1, onPress: () => (view.onThread ?? (s, _) => view.onOpen(s))(s, th)),
           ],
         ],
         if (view.spaces.isEmpty)

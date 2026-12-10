@@ -21,8 +21,8 @@ LONG_PTR g_style = 0;
 bool g_splash = false;
 
 // The window's own size, in 96-DPI pixels, as main.cpp makes it.
-constexpr int kFullWidth = 1100;
-constexpr int kFullHeight = 740;
+constexpr int kFullWidth = 1463;
+constexpr int kFullHeight = 984;
 constexpr int kSplashWidth = 300;
 constexpr int kSplashHeight = 340;
 constexpr int kCompactWidth = 480;

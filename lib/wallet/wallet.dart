@@ -97,7 +97,7 @@ class PendingSend {
   final String to;
   final BigInt value;
 
-  /// The conversation the card goes into: the friend's address in the app ("@maya").
+  /// The conversation the card goes into: the friend's address in the app ("@maya"); '' for none (Withdraw's).
   final String address;
   final String note;
 
@@ -302,7 +302,8 @@ class Wallet extends ChangeNotifier {
     if (p == null) return;
     unawaited(_save());
     final hash = error == null ? _txOf(p.chain, result) : null;
-    if (hash != null) unawaited(_write(p.address, WalletPayment(chain: p.chain, value: p.value, to: p.to, tx: hash, note: p.note, asset: p.asset, request: p.request).words).then<void>((_) {}, onError: (_) {}));
+    // A transfer to an address pasted in (the wallet page's Withdraw) is for no conversation: no card to write.
+    if (hash != null && p.address.isNotEmpty) unawaited(_write(p.address, WalletPayment(chain: p.chain, value: p.value, to: p.to, tx: hash, note: p.note, asset: p.asset, request: p.request).words).then<void>((_) {}, onError: (_) {}));
     notifyListeners();
   }
 
@@ -544,8 +545,9 @@ class Wallet extends ChangeNotifier {
   // --- sending ----------------------------------------------------------------------------------------------------------
 
   /// Asks the connected wallet to send [value] of [chain]'s coin to [to], and waits for the person to approve it
-  /// there: the transfer's hash. [address] is the conversation its card is for, and [note] the card's note, kept so
-  /// that an approval heard only later still writes the card ([_late]).
+  /// there: the transfer's hash. [address] is the conversation its card is for ('' for none: an address pasted into the
+  /// wallet page's Withdraw), and [note] the card's note, kept so that an approval heard only later still writes the
+  /// card ([_late]).
   ///
   /// Throws a [WalletError]: with `unsure` where the wallet was asked and nothing was heard back, so coins may yet go.
   ///

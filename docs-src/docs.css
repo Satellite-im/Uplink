@@ -502,6 +502,38 @@ figure.shot figcaption { margin-top: .5rem; font-size: .875rem; opacity: .75; }
 .verb.delete::before { border-color: var(--danger); }
 /* The way from one book to the other (the docs, the developer docs), at the sidebar's foot. */
 .nav-other { margin-top: .4rem; padding-top: .9rem !important; border-top: 1px solid var(--rule); border-radius: 0 !important; color: var(--ink-3) !important; }
+/* A second way out (the SDK's sidebar has two) sits under the first, with no line of its own. */
+.nav-other + .nav-other { margin-top: 0; padding-top: .45rem !important; border-top: 0; }
+
+/* --- the SDK's examples (tool/build-docs.mjs's <sdk-code>; docs.js switches them) -------------------------------------
+   One example in four languages, one shown: a strip of the languages and Copy over the code, both in one card. The
+   page's own switch sits under its summary. The colours are the page's, so the code reads in both themes. */
+.lang-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: -1rem 0 2rem; }
+.lang-pick span { color: var(--ink-3); font: italic 700 .72rem/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; margin-right: .3rem; }
+.lang-pick button, .code-langs button {
+  font: inherit; font-size: .85rem; font-weight: 600; padding: .35rem .8rem; border-radius: var(--r-sm); cursor: pointer;
+  border: 1px solid var(--rule-2); background: var(--paper); color: var(--ink-2);
+}
+.lang-pick button:hover, .code-langs button:hover { border-color: var(--ink); color: var(--ink); }
+.lang-pick button[aria-pressed="true"], .code-langs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.code-tabs { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-md); margin: 1rem 0 1.4rem; overflow: hidden; }
+.code-langs { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .5rem .55rem; border-bottom: 1px solid var(--rule); background: var(--paper-2); }
+.code-langs button { font-size: .8rem; padding: .25rem .65rem; border-color: transparent; background: none; }
+.code-langs .copy { display: inline-flex; align-items: center; gap: .35rem; margin-left: auto; }
+.code-langs .copy .i { width: .95rem; height: .95rem; }
+.code-langs .copy .done, .code-langs .copy.copied .i:not(.done) { display: none; }
+.code-langs .copy.copied .done { display: inline; color: var(--teal-ink); }
+.page .code-tabs pre { border: 0; border-radius: 0; margin: 0; background: none; tab-size: 4; }
+/* On a phone the switch's label has a line of its own, so the four languages stay on one, and Copy is its icon alone. */
+@media (max-width: 34rem) { .lang-pick span { flex-basis: 100%; } .code-langs .copy span { display: none; } }
+.t-c { color: var(--ink-3); font-style: italic; }
+.t-s { color: var(--teal-ink); }
+.t-n { color: var(--amber); }
+.t-t { color: var(--blue); }
+.t-k { font-weight: 650; }
+/* The reference's tables: what a call does, then its name in each language, kept whole. */
+.names td:first-child { color: var(--ink-2); }
+.names td code { white-space: nowrap; }
 
 /* --- an open space (docs-src/pages/open-spaces.html; tool/build-docs.mjs's openSpaceTags) ------------------------------
    The floor as lib/ui/open_space_view.dart draws it: the room's ground under a grid of faint dots, glass walls in the

@@ -154,10 +154,10 @@ class _ProfileBubbleState extends State<ProfileBubble> {
             Flexible(
               child: nameplateStyle(me.cosmetics.nameplate) != null
                   // On the plate itself, as a name sits on it in a chat (lib/ui/name_tags.dart), drawn crisp on the
-                  // panel's own tone; made smaller to fit the panel, never cut.
+                  // panel's own tone; made smaller to fit the panel, never cut, a step clear of its top and foot.
                   ? SizedBox(
                       key: const ValueKey('profile-panel-name'),
-                      height: ProfilePanel.heightOf(t),
+                      height: ProfilePanel.heightOf(t) - t.space(1) * 2,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: AlignmentDirectional.centerStart,
@@ -247,7 +247,9 @@ class ProfilePanel extends StatelessWidget {
   /// How tall the panel's frame is: slim, the face standing out past it (Matt, 2026-12-10: "also make the frame part a
   /// bit smaller", then, with the face 30% smaller, "decrease the size of the rest to fit"). Under the bevelled chrome,
   /// the rail's face and a step round it, the face inside.
-  /// A little room inside it round Settings too (Matt, 2026-12-10: "add just a bit of padding inside the bar").
+  /// A little room inside it round Settings too (Matt, 2026-12-10: "add just a bit of padding inside the bar"). Not
+  /// taller for more room round Settings and the nameplate: the face must still stand out past it, so those are drawn
+  /// a step smaller inside it instead ([NavRing.onPanel]).
   static double heightOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') + t.space(2) * 2 : t.lenOf('2.625rem') + t.space(1);
 
   /// How large the face is: larger than the frame, as Discord's is (Matt, 2026-12-10: "I want the circle for the avatar
@@ -308,8 +310,9 @@ class ProfilePanel extends StatelessWidget {
                     Expanded(child: ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onOpenProfile, panel: true)),
                     Padding(
                       // A step further in from the panel's end (Matt, 2026-12-10: "add just a bit of padding inside the
-                      // bar"); round, as the rail's rings are ("make the settings button a circle").
-                      padding: EdgeInsetsDirectional.only(start: t.space(1), end: bevel ? t.space(2) : t.space(3)),
+                      // bar"); round, as the rail's rings are ("make the settings button a circle"); a step clear of the
+                      // name before it ("so the settings button has some space around it").
+                      padding: EdgeInsetsDirectional.only(start: t.space(2), end: bevel ? t.space(2) : t.space(3)),
                       child: NavRing(key: const ValueKey('rail-settings'), item: settings, shown: settingsShown, onPressed: onSettings, onPanel: true),
                     ),
                   ]),

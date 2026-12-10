@@ -363,6 +363,28 @@ void main() {
     await keep(tester, 'threads');
   });
 
+  // Matt, 2026-12-10: "threads show way too many threads on circles, instead make it just show the top 3 most recently
+  // interacted with threads in the sidebar on circles spaces".
+  testWidgets('a space lists only its three most lately replied-to threads, newest first', (tester) async {
+    final sample = sampleCircleView();
+    final general = sample.spaces.firstWhere((s) => s.name == 'General');
+    HangoutMessage root(String id) => HangoutMessage(id: id, from: 'aa11', name: 'Maya Chen', text: 'Thread $id', at: 1);
+    // Given out of order: the list keeps the latest replies whatever order they come in.
+    final threads = [
+      for (final (id, at) in [('t1', 10), ('t2', 50), ('t3', 20), ('t4', 40), ('t5', 30)]) SpaceThreadEntry(root: root(id), count: 1, lastAt: at),
+    ];
+    final withThreads = CircleSpaceView(space: general.space, channel: general.channel, lastMessage: general.lastMessage, threads: threads);
+    expect([for (final th in withThreads.listedThreads) th.id], ['t2', 't4', 't5']);
+    await draw(tester, CircleList(view: withSpaces(sample, [for (final s in sample.spaces) s.name == 'General' ? withThreads : s])), size: const Size(412, 1400));
+    final rows = [for (final id in ['t2', 't4', 't5']) tester.getRect(find.byKey(ValueKey('circle-thread-${general.seed}-$id')))];
+    expect(rows[1].top, greaterThanOrEqualTo(rows[0].bottom - 1));
+    expect(rows[2].top, greaterThanOrEqualTo(rows[1].bottom - 1));
+    for (final id in ['t1', 't3']) {
+      expect(find.byKey(ValueKey('circle-thread-${general.seed}-$id')), findsNothing, reason: 'an older thread stays in the chat');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the music played to a call is listed last under its space, cover and song', (tester) async {
     final sample = sampleCircleView();
     CircleSpaceView with_(CircleSpaceView s, {({String song, String? cover})? music}) => s.name != 'Lounge'

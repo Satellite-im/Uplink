@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A global chat for your platform · Uplink SDK</title>
+<meta name="description" content="One space everyone on your platform shares: make it once, keep its key, run a bot and a keeper beside it.">
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/sdk/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/sdk/">SDK</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the SDK" aria-label="Search the SDK" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/moderation/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>Start</div>
+    <h1>A global chat for your platform</h1>
+    <p class="lede">One space everyone on your platform shares: make it once, keep its key, run a bot and a keeper beside it.</p><div class="lang-pick" role="group" aria-label="The language of the examples"><span>Examples in</span><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button></div>
+    <p>A global chat is one Uplink space that everyone on your platform shares: your players, your users, your community. Your platform owns it with a key of its own, so your platform decides who may write, who moderates and who is banned, and nobody else can take it over. People join from your site or app, from Uplink, or from a browser, and what they say is sealed end to end.</p>
+
+<ol class="steps">
+  <li class="step"><div class="step-body"><h3>Make the key and the space, once</h3>
+    <p>On your own computer, not on a server: the key made here is the space's owner.</p>
+    <div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-c">// Once, on your own computer: a key for your platform and a space it owns.</span>
+<span class="t-k">const</span> owner = <span class="t-t">Keys</span>.generate();
+<span class="t-k">const</span> lobby = <span class="t-t">Space</span>.create(<span class="t-s">'Acme Lobby'</span>, owner);
+console.log(<span class="t-s">`UPLINK_KEY=${owner.scalarHex}`</span>); <span class="t-c">// into your secrets, never into your code</span>
+console.log(<span class="t-s">`UPLINK_SPACE=${lobby.link}`</span>); <span class="t-c">// into your site, your app, your config</span></code></pre><pre data-lang="rust" hidden><code><span class="t-c">// Once, on your own computer: a key for your platform and a space it owns.</span>
+<span class="t-k">let</span> owner = <span class="t-t">Keys</span>::generate();
+<span class="t-k">let</span> lobby = <span class="t-t">Space</span>::create(<span class="t-s">"Acme Lobby"</span>, Some(&amp;owner));
+println!(<span class="t-s">"UPLINK_KEY={}"</span>, owner.scalar_hex()); <span class="t-c">// into your secrets, never into your code</span>
+println!(<span class="t-s">"UPLINK_SPACE={}"</span>, lobby.link()); <span class="t-c">// into your site, your app, your config</span></code></pre><pre data-lang="go" hidden><code><span class="t-c">// Once, on your own computer: a key for your platform and a space it owns.</span>
+owner, err := uplink.GenerateKeys()
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+lobby := uplink.CreateSpace(<span class="t-s">"Acme Lobby"</span>, owner)
+fmt.Println(<span class="t-s">"UPLINK_KEY="</span> + owner.ScalarHex()) <span class="t-c">// into your secrets, never into your code</span>
+fmt.Println(<span class="t-s">"UPLINK_SPACE="</span> + lobby.Link())    <span class="t-c">// into your site, your app, your config</span></code></pre><pre data-lang="dart" hidden><code><span class="t-c">// Once, on your own computer: a key for your platform and a space it owns.</span>
+<span class="t-k">final</span> owner = <span class="t-t">Keys</span>.generate();
+<span class="t-k">final</span> lobby = <span class="t-t">Space</span>.create(<span class="t-s">'Acme Lobby'</span>, owner);
+print(<span class="t-s">'UPLINK_KEY=${owner.scalarHex}'</span>); <span class="t-c">// into your secrets, never into your code</span>
+print(<span class="t-s">'UPLINK_SPACE=${lobby.link}'</span>); <span class="t-c">// into your site, your app, your config</span></code></pre></div>
+    <p>Or, with the command line, <code>uplink new "Acme Lobby"</code>, which prints the same two lines.</p>
+  </div></li>
+  <li class="step"><div class="step-body"><h3>Keep the key secret, share the link</h3>
+    <p><code>UPLINK_KEY</code> goes wherever you keep secrets: whoever holds it owns the space and can sign any roster for it. <code>UPLINK_SPACE</code> is the space's link: put it in your site, your app or your config. Anyone who has it can join and read, which for a global chat is the point.</p>
+  </div></li>
+  <li class="step"><div class="step-body"><h3>Run a bot in it</h3>
+    <p>A bot is a program with a key, in the space like anyone else. This one greets whoever comes in and answers <code>!rules</code>:</p>
+    <div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> keys = <span class="t-t">Keys</span>.fromHex(process.env.UPLINK_KEY!);
+<span class="t-k">const</span> space = <span class="t-t">Space</span>.fromLink(process.env.UPLINK_SPACE!);
+<span class="t-k">const</span> hub = <span class="t-k">await</span> <span class="t-t">Hub</span>.connect(<span class="t-s">'wss://satellite.im/hub'</span>, keys, <span class="t-s">'lobby-bot'</span>);
+<span class="t-k">const</span> chat = <span class="t-k">await</span> <span class="t-t">SpaceChat</span>.open(hub, space, <span class="t-s">'Acme'</span>);
+
+<span class="t-k">const</span> greeted = <span class="t-k">new</span> <span class="t-t">Set</span>&lt;string&gt;(); <span class="t-c">// everyone there says hello to whoever comes, the bot too</span>
+chat.on(<span class="t-k">async</span> (e) =&gt; {
+  <span class="t-k">if</span> (e.type === <span class="t-s">'hello'</span> &amp;&amp; !greeted.has(e.person.id)) {
+    greeted.add(e.person.id);
+    <span class="t-k">await</span> chat.send(<span class="t-s">`Welcome, ${e.person.name}!`</span>);
+  }
+  <span class="t-k">if</span> (e.type === <span class="t-s">'message'</span> &amp;&amp; e.message.text === <span class="t-s">'!rules'</span>) {
+    <span class="t-k">await</span> chat.send(<span class="t-s">'Be kind. No spam.'</span>, { replyTo: e.message.id });
+  }
+});</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> keys = <span class="t-t">Keys</span>::from_hex(&amp;std::env::var(<span class="t-s">"UPLINK_KEY"</span>).expect(<span class="t-s">"UPLINK_KEY"</span>))?;
+<span class="t-k">let</span> space = <span class="t-t">Space</span>::from_link(&amp;std::env::var(<span class="t-s">"UPLINK_SPACE"</span>).expect(<span class="t-s">"UPLINK_SPACE"</span>))?;
+<span class="t-k">let</span> hub = <span class="t-t">Hub</span>::connect(<span class="t-s">"wss://satellite.im/hub"</span>, keys, <span class="t-s">"lobby-bot"</span>).<span class="t-k">await</span>?;
+<span class="t-k">let</span> chat = <span class="t-t">SpaceChat</span>::open(&amp;hub, space, <span class="t-s">"Acme"</span>).<span class="t-k">await</span>?;
+
+<span class="t-k">let</span> <span class="t-k">mut</span> events = chat.events();
+<span class="t-k">let</span> <span class="t-k">mut</span> greeted = <span class="t-t">HashSet</span>::new(); <span class="t-c">// everyone there says hello to whoever comes, the bot too</span>
+<span class="t-k">while</span> <span class="t-k">let</span> Ok(e) = events.recv().<span class="t-k">await</span> {
+    <span class="t-k">match</span> e {
+        <span class="t-t">ChatEvent</span>::Hello(p) <span class="t-k">if</span> greeted.insert(p.id.clone()) =&gt; {
+            chat.send(&amp;format!(<span class="t-s">"Welcome, {}!"</span>, p.name)).<span class="t-k">await</span>?;
+        }
+        <span class="t-t">ChatEvent</span>::Message(m) <span class="t-k">if</span> m.text == <span class="t-s">"!rules"</span> =&gt; {
+            chat.send_with(<span class="t-s">"Be kind. No spam."</span>, Some(&amp;m.id), <span class="t-t">None</span>).<span class="t-k">await</span>?;
+        }
+        <span class="t-t">ChatEvent</span>::<span class="t-t">Closed</span> { .. } =&gt; <span class="t-k">break</span>,
+        _ =&gt; {}
+    }
+}</code></pre><pre data-lang="go" hidden><code>keys, err := uplink.KeysFromHex(os.Getenv(<span class="t-s">"UPLINK_KEY"</span>))
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+space, err := uplink.SpaceFromLink(os.Getenv(<span class="t-s">"UPLINK_SPACE"</span>))
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+hub, err := uplink.Connect(ctx, <span class="t-s">"wss://satellite.im/hub"</span>, keys, <span class="t-s">"lobby-bot"</span>)
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+chat, err := uplink.OpenChat(ctx, hub, space, <span class="t-s">"Acme"</span>)
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+
+<span class="t-c">// Listeners run on the connection's goroutine, so they send from their own.</span>
+greeted := <span class="t-k">map</span>[string]bool{} <span class="t-c">// everyone there says hello to whoever comes, the bot too</span>
+chat.On(<span class="t-k">func</span>(e uplink.ChatEvent) {
+	<span class="t-k">switch</span> e := e.(<span class="t-k">type</span>) {
+	<span class="t-k">case</span> uplink.HelloEvent:
+		<span class="t-k">if</span> !greeted[e.Person.ID] {
+			greeted[e.Person.ID] = <span class="t-k">true</span>
+			<span class="t-k">go</span> chat.Send(<span class="t-s">"Welcome, "</span> + e.Person.Name + <span class="t-s">"!"</span>)
+		}
+	<span class="t-k">case</span> uplink.MessageEvent:
+		<span class="t-k">if</span> e.Message.Text == <span class="t-s">"!rules"</span> {
+			<span class="t-k">go</span> chat.SendWith(<span class="t-s">"Be kind. No spam."</span>, uplink.SendOptions{<span class="t-t">ReplyTo</span>: e.Message.ID})
+		}
+	}
+})</code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> keys = <span class="t-t">Keys</span>.fromHex(<span class="t-t">Platform</span>.environment[<span class="t-s">'UPLINK_KEY'</span>]!);
+<span class="t-k">final</span> space = <span class="t-t">Space</span>.fromLink(<span class="t-t">Platform</span>.environment[<span class="t-s">'UPLINK_SPACE'</span>]!);
+<span class="t-k">final</span> hub = <span class="t-k">await</span> <span class="t-t">Hub</span>.connect(<span class="t-s">'wss://satellite.im/hub'</span>, keys, <span class="t-s">'lobby-bot'</span>);
+<span class="t-k">final</span> chat = <span class="t-k">await</span> <span class="t-t">SpaceChat</span>.open(hub, space, <span class="t-s">'Acme'</span>);
+
+<span class="t-k">final</span> greeted = &lt;<span class="t-t">String</span>&gt;{}; <span class="t-c">// everyone there says hello to whoever comes, the bot too</span>
+chat.events.listen((e) <span class="t-k">async</span> {
+  <span class="t-k">if</span> (e <span class="t-k">is</span> <span class="t-t">HelloEvent</span> &amp;&amp; greeted.add(e.person.id)) {
+    <span class="t-k">await</span> chat.send(<span class="t-s">'Welcome, ${e.person.name}!'</span>);
+  }
+  <span class="t-k">if</span> (e <span class="t-k">is</span> <span class="t-t">MessageEvent</span> &amp;&amp; e.message.text == <span class="t-s">'!rules'</span>) {
+    <span class="t-k">await</span> chat.send(<span class="t-s">'Be kind. No spam.'</span>, replyTo: e.message.id);
+  }
+});</code></pre></div>
+  </div></li>
+  <li class="step"><div class="step-body"><h3>Keep the owner's key offline</h3>
+    <p>A bot that moderates needs to sign rosters, so it must be the owner or an admin. Rather than put the owner's key on a server, give the bot a key of its own and make that key an admin, once, with the owner's:</p>
+    <div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-c">// With the owner's key: make the bot's own key an admin, so the owner's can stay offline.</span>
+chat.grantAdmin(process.env.BOT_ID!);</code></pre><pre data-lang="rust" hidden><code><span class="t-c">// With the owner's key: make the bot's own key an admin, so the owner's can stay offline.</span>
+chat.grant_admin(&amp;std::env::var(<span class="t-s">"BOT_ID"</span>).expect(<span class="t-s">"BOT_ID"</span>))?;</code></pre><pre data-lang="go" hidden><code><span class="t-c">// With the owner's key: make the bot's own key an admin, so the owner's can stay offline.</span>
+chat.GrantAdmin(os.Getenv(<span class="t-s">"BOT_ID"</span>))</code></pre><pre data-lang="dart" hidden><code><span class="t-c">// With the owner's key: make the bot's own key an admin, so the owner's can stay offline.</span>
+chat.grantAdmin(<span class="t-t">Platform</span>.environment[<span class="t-s">'BOT_ID'</span>]!);</code></pre></div>
+    <p>With the command line: <code>uplink role &lt;bot id&gt; admin</code> as the owner (<code>uplink id</code> says a key's id). If the bot's key is ever lost or leaked, the owner takes its admin away again.</p>
+  </div></li>
+  <li class="step"><div class="step-body"><h3>Keep the space</h3>
+    <p>The relay keeps a space's newest packets, up to a month old, and hands them to whoever joins (a library is handed the newest 300). In a busy space the roster falls out of those, and a newcomer would not know who the moderators are until someone told them. A keeper fixes that: it stays in the space, hands the history and the roster to whoever joins, and says the roster again now and then. On a server:</p>
+<pre><code>UPLINK_KEY=… UPLINK_SPACE=… uplink keep</code></pre>
+    <p>It comes back by itself when the connection drops. As a systemd service:</p>
+<pre><code>[Unit]
+Description=Uplink keeper for Acme Lobby
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/uplink/lobby.env
+ExecStart=/usr/local/bin/uplink keep --name "Acme"
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+    <p>with <code>UPLINK_KEY</code> (the bot's key, not the owner's) and <code>UPLINK_SPACE</code> in <code>/etc/uplink/lobby.env</code>, readable by root alone. A bot of your own can be the keeper instead: it hands over history already, and it can say the roster again every so often with <code>announceRoster</code> (<a href="/docs/sdk/moderation/#announce">Roles and moderation</a>).</p>
+  </div></li>
+</ol>
+
+<h2 id="moderators">Moderators</h2>
+<p>Give the people you trust the moderator role by their id: the <code>from</code> of their messages, or what <code>uplink people</code> lists while they are in the space. A moderator can delete others' messages and remove someone, who may come back. Banning, muting in calls and changing roles are written into the signed roster, so they are for admins and the owner. <a href="/docs/sdk/moderation/">Roles and moderation</a> has the whole table, and how to add roles of your own.</p>
+<pre><code>uplink role 3f9a…c2 moderator
+uplink ban 77d0…1e</code></pre>
+
+<h2 id="readers">A chat people read before they write</h2>
+<p>For an announcements space, or one where new people are let in by hand, make newcomers readers: a role without <code>chat</code>. They can read, and they write once someone gives them a role that can.</p>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.updateRoster((r) =&gt; {
+  r.roles.push(<span class="t-k">new</span> Role({ id: <span class="t-s">'reader'</span>, name: <span class="t-s">'Reader'</span>, rank: <span class="t-n">5</span>, perms: [<span class="t-s">'speak'</span>] }));
+  r.newcomer = <span class="t-s">'reader'</span>; <span class="t-c">// whoever comes reads, and writes once given a role</span>
+});</code></pre><pre data-lang="rust" hidden><code>chat.update_roster(|r| {
+    r.roles.push(<span class="t-t">Role</span> {
+        id: <span class="t-s">"reader"</span>.into(),
+        name: <span class="t-s">"Reader"</span>.into(),
+        rank: <span class="t-n">5</span>,
+        perms: [<span class="t-t">Perm</span>::<span class="t-t">Speak</span>].into(),
+        extra: vec![],
+        color: <span class="t-t">None</span>,
+        rest: <span class="t-t">Default</span>::default(),
+    });
+    r.newcomer = <span class="t-s">"reader"</span>.into(); <span class="t-c">// whoever comes reads, and writes once given a role</span>
+})?;</code></pre><pre data-lang="go" hidden><code>chat.UpdateRoster(<span class="t-k">func</span>(r *uplink.Roster) {
+	r.Roles = append(r.Roles, uplink.Role{
+		<span class="t-t">ID</span>: <span class="t-s">"reader"</span>, <span class="t-t">Name</span>: <span class="t-s">"Reader"</span>, <span class="t-t">Rank</span>: <span class="t-n">5</span>,
+		<span class="t-t">Perms</span>: <span class="t-k">map</span>[uplink.Perm]bool{uplink.PermSpeak: <span class="t-k">true</span>},
+	})
+	r.Newcomer = <span class="t-s">"reader"</span> <span class="t-c">// whoever comes reads, and writes once given a role</span>
+})</code></pre><pre data-lang="dart" hidden><code>chat.updateRoster((r) {
+  r.roles.add(Role(id: <span class="t-s">'reader'</span>, name: <span class="t-s">'Reader'</span>, rank: <span class="t-n">5</span>, perms: {<span class="t-t">Perm</span>.speak}));
+  r.newcomer = <span class="t-s">'reader'</span>; <span class="t-c">// whoever comes reads, and writes once given a role</span>
+});</code></pre></div>
+
+<h2 id="embed">In your site or app</h2>
+<p>Put the chat on your pages with two lines (<a href="/docs/sdk/web/">Chat on a web page</a>), and run it from <a href="/docs/sdk/dashboard/">the dashboard</a> with the owner's key. Or link people to the space, since its link opens in Uplink or a browser, or draw the chat yourself with the library: <a href="/docs/sdk/chat/">Chat</a> has all you need.</p>
+
+<aside class="note warn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#triangle-alert"/></svg><div><b>A link is a key</b>
+<p>Everyone who has a space's link holds what it takes to read it, banned or not. A ban takes a person out and keeps their words out: their own app leaves, and everyone else's drops what they write. But they still have the link. To start again without someone reading, make a new space and share its link instead.</p>
+</div></aside>
+
+    <nav class="prevnext"><a class="prev" href="/docs/sdk/install/"><small>Previous</small>Install</a><a class="next" href="/docs/sdk/web/"><small>Next</small>Chat on a web page</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#moderators">Moderators</a><a href="#readers">A chat people read before they write</a><a href="#embed">In your site or app</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

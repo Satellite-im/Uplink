@@ -54,6 +54,20 @@ void walletCopy(BuildContext context, String text, String said) {
   toast(context, said);
 }
 
+/// What [c] receives and what an exchange calls it: the wallet's page and the wallet page's Deposit say it alike.
+String walletReceiveWords(WalletChain c) => c == WalletChain.ethereum
+    ? 'ETH, and USDC on Ethereum (an ERC-20 token). From an exchange, withdraw to your address on the network called Ethereum or ERC-20. Not Base, Arbitrum or any other.'.t
+    : c == WalletChain.base
+        ? 'ETH on Base, and USDC on Base. From an exchange, withdraw to your address on the network called Base. Not Ethereum or ERC-20: that is another network.'.t
+        : c == WalletChain.solana
+            ? 'SOL, and USDC on Solana (an SPL token). From an exchange, withdraw to your Solana address on the network called Solana or SPL. Not Ethereum, Base or any other.'.t
+            : 'MON, and USDC on Monad. From an exchange, withdraw to your address on the network called Monad. If it isn\'t offered there, the exchange can\'t send to Monad.'.t;
+
+/// How MON gets into the Uplink wallet: the testnet's faucet where it is on Monad's testnet ([test]), else an exchange.
+String ownFundWords({required bool test}) => test
+    ? 'Monad\'s testnet faucet (faucet.monad.xyz) gives test MON for nothing: paste your address there. Coins on Monad\'s main network or any other don\'t arrive here.'.t
+    : 'From an exchange or another wallet, on the network called Monad. Not Ethereum or any other: coins sent there don\'t arrive here. A little MON is enough for many transfers.'.t;
+
 /// Keeps the wallet's line up while a page that uses it is open, and hears what the wallet said as the app comes back
 /// to the front (the person was away in their wallet, approving).
 mixin WalletAttending<T extends StatefulWidget> on State<T> implements WidgetsBindingObserver {
@@ -255,9 +269,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
             key: const ValueKey('wallet-own-fund'),
             icon: AppIcon(Lucide.arrowDownToLine, size: 18),
             label: 'Send MON to your address',
-            hint: Text(test
-                ? 'Monad\'s testnet faucet (faucet.monad.xyz) gives test MON for nothing: paste your address there. Coins on Monad\'s main network or any other don\'t arrive here.'.t
-                : 'From an exchange or another wallet, on the network called Monad. Not Ethereum or any other: coins sent there don\'t arrive here. A little MON is enough for many transfers.'.t),
+            hint: Text(ownFundWords(test: test)),
             value: const Tr('Copy'),
             onPress: () => walletCopy(context, address, 'Address copied'.t),
           ),
@@ -363,13 +375,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
               key: ValueKey('wallet-receive-${c.id}'),
               icon: NetworkIcon(c, size: 22),
               label: 'On ${c.name}: ${[for (final a in WalletAsset.on(c)) a.symbol].join(' and ')}',
-              hint: Text(c == WalletChain.ethereum
-                  ? 'ETH, and USDC on Ethereum (an ERC-20 token). From an exchange, withdraw to your address on the network called Ethereum or ERC-20. Not Base, Arbitrum or any other.'.t
-                  : c == WalletChain.base
-                      ? 'ETH on Base, and USDC on Base. From an exchange, withdraw to your address on the network called Base. Not Ethereum or ERC-20: that is another network.'.t
-                      : c == WalletChain.solana
-                          ? 'SOL, and USDC on Solana (an SPL token). From an exchange, withdraw to your Solana address on the network called Solana or SPL. Not Ethereum, Base or any other.'.t
-                          : 'MON, and USDC on Monad. From an exchange, withdraw to your address on the network called Monad. If it isn\'t offered there, the exchange can\'t send to Monad.'.t),
+              hint: Text(walletReceiveWords(c)),
               value: const Tr('Copy'),
               onPress: () => walletCopy(context, wallet.addressOn(c)!, 'Address copied'),
             ),

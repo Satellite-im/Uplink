@@ -1,0 +1,75 @@
+<p>The same calls in each library, named the way each language names things: camelCase getters in TypeScript and Dart, snake_case methods in Rust, exported names and explicit errors in Go. Every one is described on its own page; this is for finding your way across.</p>
+<p>In Rust, <code>?</code> marks a call that answers a <code>Result</code>. In Go, those calls answer an <code>error</code> too, and the ones that wait take a <code>context.Context</code> first.</p>
+<h2 id="keys">Keys</h2>
+<table class="names">
+  <tr><th></th><th>TypeScript</th><th>Rust</th><th>Go</th><th>Dart</th></tr>
+  <tr><td>Make a key</td><td><code>Keys.generate()</code></td><td><code>Keys::generate()</code></td><td><code>uplink.GenerateKeys()</code></td><td><code>Keys.generate()</code></td></tr>
+  <tr><td>Load one</td><td><code>Keys.fromHex(hex)</code></td><td><code>Keys::from_hex(hex)?</code></td><td><code>uplink.KeysFromHex(hex)</code></td><td><code>Keys.fromHex(hex)</code></td></tr>
+  <tr><td>Its secret</td><td><code>keys.scalarHex</code></td><td><code>keys.scalar_hex()</code></td><td><code>keys.ScalarHex()</code></td><td><code>keys.scalarHex</code></td></tr>
+  <tr><td>Its public key</td><td><code>keys.publicHex</code></td><td><code>keys.public_hex()</code></td><td><code>keys.PublicHex()</code></td><td><code>keys.publicHex</code></td></tr>
+  <tr><td>Its id</td><td><code>keys.id</code></td><td><code>keys.id()</code></td><td><code>keys.ID()</code></td><td><code>keys.id</code></td></tr>
+</table>
+<h2 id="spaces">Spaces</h2>
+<table class="names">
+  <tr><th></th><th>TypeScript</th><th>Rust</th><th>Go</th><th>Dart</th></tr>
+  <tr><td>Make a space</td><td><code>Space.create(name, keys)</code></td><td><code>Space::create(name, Some(&amp;keys))</code></td><td><code>uplink.CreateSpace(name, keys)</code></td><td><code>Space.create(name, keys)</code></td></tr>
+  <tr><td>Another kind</td><td><code>space.withKind('voice')</code></td><td><code>space.with_kind(SpaceKind::Voice)</code></td><td><code>space.WithKind(uplink.KindVoice)</code></td><td><code>space.withKind(SpaceKind.voice)</code></td></tr>
+  <tr><td>On your relay</td><td><code>space.onRelay(host)</code></td><td><code>space.on_relay(host)</code></td><td><code>space.OnRelay(host)</code></td><td><code>space.onRelay(host)</code></td></tr>
+  <tr><td>Its link</td><td><code>space.link</code></td><td><code>space.link()</code></td><td><code>space.Link()</code></td><td><code>space.link</code></td></tr>
+  <tr><td>From a link</td><td><code>Space.fromLink(link)</code></td><td><code>Space::from_link(link)?</code></td><td><code>uplink.SpaceFromLink(link)</code></td><td><code>Space.fromLink(link)</code></td></tr>
+  <tr><td>Its name, kind, relay</td><td><code>space.name, .kind, .relay</code></td><td><code>space.name, .kind, .relay</code></td><td><code>space.Name, .Kind, .Relay</code></td><td><code>space.name, .kind, .relay</code></td></tr>
+  <tr><td>Its owner's id</td><td><code>space.ownerId</code></td><td><code>space.owner_id()</code></td><td><code>space.OwnerID()</code></td><td><code>space.ownerId</code></td></tr>
+</table>
+<h2 id="hub">Connecting</h2>
+<table class="names">
+  <tr><th></th><th>TypeScript</th><th>Rust</th><th>Go</th><th>Dart</th></tr>
+  <tr><td>Connect</td><td><code>await Hub.connect(url, keys, device)</code></td><td><code>Hub::connect(url, keys, device).await?</code></td><td><code>uplink.Connect(ctx, url, keys, device)</code></td><td><code>await Hub.connect(url, keys, device)</code></td></tr>
+  <tr><td>Signed in as</td><td><code>hub.id</code></td><td><code>hub.id()</code></td><td><code>hub.ID()</code></td><td><code>hub.id</code></td></tr>
+  <tr><td>Wait until it closes</td><td>the chat's closed event</td><td>the chat's Closed event</td><td><code>&lt;-hub.Done()</code></td><td>the chat's ChatClosed event</td></tr>
+  <tr><td>Close</td><td><code>hub.close()</code></td><td><code>hub.close()</code></td><td><code>hub.Close()</code></td><td><code>await hub.close()</code></td></tr>
+</table>
+<h2 id="chat">Chat</h2>
+<table class="names">
+  <tr><th></th><th>TypeScript</th><th>Rust</th><th>Go</th><th>Dart</th></tr>
+  <tr><td>Open</td><td><code>await SpaceChat.open(hub, space, name)</code></td><td><code>SpaceChat::open(&amp;hub, space, name).await?</code></td><td><code>uplink.OpenChat(ctx, hub, space, name)</code></td><td><code>await SpaceChat.open(hub, space, name)</code></td></tr>
+  <tr><td>Open with a roster held from before</td><td><code>SpaceChat.open(hub, space, name, { roster })</code></td><td><code>SpaceChat::open_with_roster(&amp;hub, space, name, Some(roster)).await?</code></td><td><code>uplink.OpenChat(ctx, hub, space, name, uplink.WithRoster(r))</code></td><td><code>SpaceChat.open(hub, space, name, roster: r)</code></td></tr>
+  <tr><td>Listen</td><td><code>const stop = chat.on((e) =&gt; …)</code></td><td><code>let mut rx = chat.events()</code></td><td><code>off := chat.On(func(e uplink.ChatEvent) {…})</code></td><td><code>chat.events.listen((e) {…})</code></td></tr>
+  <tr><td>What is held</td><td><code>chat.messages</code></td><td><code>chat.messages()</code></td><td><code>chat.Messages()</code></td><td><code>chat.messages</code></td></tr>
+  <tr><td>Who is there</td><td><code>chat.people</code></td><td><code>chat.people()</code></td><td><code>chat.People()</code></td><td><code>chat.people</code></td></tr>
+  <tr><td>Your name in it</td><td><code>chat.name</code></td><td><code>chat.name()</code></td><td><code>chat.Name()</code></td><td><code>chat.name</code></td></tr>
+  <tr><td>Change it</td><td><code>chat.rename(name)</code></td><td><code>chat.rename(name)</code></td><td><code>chat.Rename(name)</code></td><td><code>chat.rename(name)</code></td></tr>
+  <tr><td>Send</td><td><code>await chat.send(text)</code></td><td><code>chat.send(text).await?</code></td><td><code>chat.Send(text)</code></td><td><code>await chat.send(text)</code></td></tr>
+  <tr><td>Reply, thread</td><td><code>chat.send(text, { replyTo, thread })</code></td><td><code>chat.send_with(text, reply_to, thread)</code></td><td><code>chat.SendWith(text, uplink.SendOptions{ReplyTo, Thread})</code></td><td><code>chat.send(text, replyTo:, thread:)</code></td></tr>
+  <tr><td>Edit</td><td><code>chat.edit(id, text)</code></td><td><code>chat.edit(id, text)?</code></td><td><code>chat.Edit(id, text)</code></td><td><code>chat.edit(id, text)</code></td></tr>
+  <tr><td>Delete</td><td><code>chat.delete(id)</code></td><td><code>chat.delete(id)?</code></td><td><code>chat.Delete(id)</code></td><td><code>chat.delete(id)</code></td></tr>
+  <tr><td>Typing</td><td><code>chat.typing(true)</code></td><td><code>chat.typing(true)?</code></td><td><code>chat.Typing(true)</code></td><td><code>chat.typing(true)</code></td></tr>
+  <tr><td>Close</td><td><code>chat.close()</code></td><td><code>chat.close()</code></td><td><code>chat.Close()</code></td><td><code>await chat.close()</code></td></tr>
+</table>
+<h2 id="events">Events</h2>
+<table class="names">
+  <tr><th></th><th>TypeScript</th><th>Rust</th><th>Go</th><th>Dart</th></tr>
+  <tr><td>A message</td><td><code>{ type: 'message', message }</code></td><td><code>ChatEvent::Message(m)</code></td><td><code>uplink.MessageEvent{Message}</code></td><td><code>MessageEvent(message)</code></td></tr>
+  <tr><td>Edited</td><td><code>{ type: 'edited', id, text }</code></td><td><code>ChatEvent::Edited { id, text }</code></td><td><code>uplink.EditedEvent{ID, Text}</code></td><td><code>EditedEvent(id, text)</code></td></tr>
+  <tr><td>Deleted</td><td><code>{ type: 'deleted', id }</code></td><td><code>ChatEvent::Deleted { id }</code></td><td><code>uplink.DeletedEvent{ID}</code></td><td><code>DeletedEvent(id)</code></td></tr>
+  <tr><td>Someone is here</td><td><code>{ type: 'hello', person }</code></td><td><code>ChatEvent::Hello(person)</code></td><td><code>uplink.HelloEvent{Person}</code></td><td><code>HelloEvent(person)</code></td></tr>
+  <tr><td>Someone left</td><td><code>{ type: 'left', id }</code></td><td><code>ChatEvent::Left { id }</code></td><td><code>uplink.LeftEvent{ID}</code></td><td><code>LeftEvent(id)</code></td></tr>
+  <tr><td>Typing</td><td><code>{ type: 'typing', id, on }</code></td><td><code>ChatEvent::Typing { id, on }</code></td><td><code>uplink.TypingEvent{ID, On}</code></td><td><code>TypingEvent(id, on)</code></td></tr>
+  <tr><td>A newer roster</td><td><code>{ type: 'roster', roster }</code></td><td><code>ChatEvent::Roster(roster)</code></td><td><code>uplink.RosterEvent{Roster}</code></td><td><code>RosterEvent(roster)</code></td></tr>
+  <tr><td>You were put out</td><td><code>{ type: 'removed', banned }</code></td><td><code>ChatEvent::Removed { banned }</code></td><td><code>uplink.RemovedEvent{Banned}</code></td><td><code>RemovedEvent(banned)</code></td></tr>
+  <tr><td>The connection closed</td><td><code>{ type: 'closed', code }</code></td><td><code>ChatEvent::Closed { code }</code></td><td><code>uplink.ClosedEvent{Code}</code></td><td><code>ChatClosed(code)</code></td></tr>
+</table>
+<h2 id="moderation">Roles and moderation</h2>
+<table class="names">
+  <tr><th></th><th>TypeScript</th><th>Rust</th><th>Go</th><th>Dart</th></tr>
+  <tr><td>The roster</td><td><code>chat.roster</code></td><td><code>chat.roster()</code></td><td><code>chat.Roster()</code></td><td><code>chat.roster</code></td></tr>
+  <tr><td>Someone's role</td><td><code>roster.roleOf(id)</code></td><td><code>roster.role_of(id)</code></td><td><code>roster.RoleOf(id)</code></td><td><code>roster.roleOf(id)</code></td></tr>
+  <tr><td>May they?</td><td><code>roster.can(id, 'chat')</code></td><td><code>roster.can(id, Perm::Chat)</code></td><td><code>roster.Can(id, uplink.PermChat)</code></td><td><code>roster.can(id, Perm.chat)</code></td></tr>
+  <tr><td>Give a role</td><td><code>chat.setRole(id, 'moderator')</code></td><td><code>chat.set_role(id, "moderator")?</code></td><td><code>chat.SetRole(id, uplink.RoleModerator)</code></td><td><code>chat.setRole(id, 'moderator')</code></td></tr>
+  <tr><td>Name an admin</td><td><code>chat.grantAdmin(id)</code></td><td><code>chat.grant_admin(id)?</code></td><td><code>chat.GrantAdmin(id)</code></td><td><code>chat.grantAdmin(id)</code></td></tr>
+  <tr><td>Ban, unban</td><td><code>chat.ban(id), chat.unban(id)</code></td><td><code>chat.ban(id)?, chat.unban(id)?</code></td><td><code>chat.Ban(id), chat.Unban(id)</code></td><td><code>chat.ban(id), chat.unban(id)</code></td></tr>
+  <tr><td>Remove</td><td><code>chat.remove(id)</code></td><td><code>chat.remove(id)?</code></td><td><code>chat.Remove(id)</code></td><td><code>chat.remove(id)</code></td></tr>
+  <tr><td>Mute in calls</td><td><code>chat.mute(id, true)</code></td><td><code>chat.mute(id, true)?</code></td><td><code>chat.Mute(id, true)</code></td><td><code>chat.mute(id, on: true)</code></td></tr>
+  <tr><td>Change the roster</td><td><code>chat.updateRoster((r) =&gt; …)</code></td><td><code>chat.update_roster(|r| …)?</code></td><td><code>chat.UpdateRoster(func(r *uplink.Roster) {…})</code></td><td><code>chat.updateRoster((r) {…})</code></td></tr>
+  <tr><td>Say it again</td><td><code>chat.announceRoster()</code></td><td><code>chat.announce_roster()?</code></td><td><code>chat.AnnounceRoster()</code></td><td><code>chat.announceRoster()</code></td></tr>
+  <tr><td>Not allowed</td><td><code>Error('not allowed: …')</code></td><td><code>Error::NotAllowed</code></td><td><code>uplink.ErrNotAllowed</code></td><td><code>NotAllowed</code></td></tr>
+</table>

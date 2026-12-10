@@ -3,21 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/inbox/human_check.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
-import 'package:ghost_messaging/plugins/human_check.dart';
+import 'package:ghost_messaging/plugins/ui.dart' show FilterButton;
+import 'package:ghost_messaging/ui/conversations.dart';
 
 import 'human_check_test.dart' show GateNet;
 import 'support/list_harness.dart';
 
-/// The Human check's row over Messages and its page of held chats (lib/plugins/human_check.dart; GMFB-23, Matt, Mac
-/// 0.12.6: "have new messages from that platform stay hidden from notificatoins and my messages until they solve a
-/// small challenge").
+/// The Human check's line in Messages' filter menu and its page of held chats (lib/plugins/human_check.dart; GMFB-23,
+/// Matt, Mac 0.12.6: "have new messages from that platform stay hidden from notificatoins and my messages until they
+/// solve a small challenge"). The line stands where a row over Messages was (Matt, 2026-12-10: "hide the \"n held for
+/// a human check\" banner move it as a filtered item").
 void main() {
   tearDown(() {
     HumanCheck.instance = null;
+    Inbox.instance = null;
     InboxNetwork.holding = null;
   });
 
-  testWidgets('"N held" over Messages opens the held chats; Let in brings one into the list', (tester) async {
+  testWidgets('"Held for a human check" in the filter menu opens the held chats; Let in brings one into the list', (tester) async {
     final sheet = await loadSheet(tester);
     ListPhone(const []).install();
     final began = DateTime.now().subtract(const Duration(minutes: 10));
@@ -33,10 +36,19 @@ void main() {
     });
     expect(net.shownChats, isEmpty);
 
-    await pumpScreen(tester, sheet, Column(children: [HeldRow(check: check, inbox: inbox), const Expanded(child: SizedBox())]), AppState());
-    expect(find.text('2 held for a human check'), findsOneWidget);
+    HumanCheck.instance = check;
+    Inbox.instance = inbox;
+    await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
+    expect(find.textContaining('held for a human check'), findsNothing, reason: 'no row over Messages');
 
-    await tester.tap(find.byKey(const ValueKey('humancheck-held-row')));
+    await tester.tap(find.byType(FilterButton));
+    await settle(tester);
+    final line = find.byKey(const ValueKey('humancheck-held-filter'));
+    expect(line, findsOneWidget);
+    expect(find.descendant(of: line, matching: find.text('Held for a human check')), findsOneWidget);
+    expect(find.descendant(of: line, matching: find.text('2')), findsOneWidget);
+
+    await tester.tap(line);
     await settle(tester);
     expect(find.byKey(const ValueKey('humancheck-held-signal:a')), findsOneWidget);
     expect(find.text('Asked · waiting for an answer'), findsNWidgets(2));
@@ -52,12 +64,14 @@ void main() {
     expect(check.recordOf('signal', 'a')!.state, HoldState.released);
   });
 
-  testWidgets('nothing held: no row', (tester) async {
+  testWidgets('nothing held: no line in the filter menu', (tester) async {
     final sheet = await loadSheet(tester);
-    ListPhone(const []).install();
-    final check = HumanCheck(choices: () => const HumanCheckChoices(networks: {'signal'}), read: (_) => '', write: (_, _) {});
-    final inbox = Inbox.of([GateNet('signal')]);
-    await pumpScreen(tester, sheet, Column(children: [HeldRow(check: check, inbox: inbox), const Expanded(child: SizedBox())]), AppState());
-    expect(find.byKey(const ValueKey('humancheck-held-row')), findsNothing);
+    ListPhone([ListPhone.conversation(1, '+15551230001', 'Sounds good, see you at 7', name: 'Maya Chen', minutes: 4)]).install();
+    HumanCheck.instance = HumanCheck(choices: () => const HumanCheckChoices(networks: {'signal'}), read: (_) => '', write: (_, _) {});
+    Inbox.instance = Inbox.of([GateNet('signal')]);
+    await pumpScreen(tester, sheet, const ConversationsScreen(), AppState());
+    await tester.tap(find.byType(FilterButton));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('humancheck-held-filter')), findsNothing);
   });
 }

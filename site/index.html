@@ -304,6 +304,32 @@
   .press-card:hover .press-go svg { transform: translateX(3px); }
   @media (prefers-reduced-motion: reduce) { .press-card, .press-go svg { transition: none; } .press-card:hover { transform: none; } }
 
+  /* provenance: the same Satellite.im, the same maker, near the foot (Matt, 2026-12-10: "validate to users that we're
+     actually the same Satellite.im and that I am matt wisniewski the original github commiter ... shows that I've been
+     the owner of the domain the whole time and link to commit validation ... towards the bottom"; "outline that we
+     switched the domain from Satellite.im to UplinkMessenger.com and show that Satellite.im still points to the domain
+     and that I've remained the registered owner"). Every card links to a record anyone can check. */
+  .prov { max-width: 64rem; margin: 0 auto 3rem; padding: 0 var(--u-gutter); }
+  @media (max-width: 700px) { .prov { padding: 0 .5rem; margin-bottom: 2.5rem; } }
+  .prov-head { max-width: 44rem; margin: 0 0 1.5rem; }
+  .prov-head .u-h3 { margin: 0 0 .5rem; }
+  .prov-head p { margin: 0; color: var(--u-ink-2); }
+  .prov-grid { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .prov-grid { grid-template-columns: minmax(0, 1fr); } }
+  .prov-grid .u-sticker { min-width: 0; padding: 1.15rem 1.2rem 1.1rem; box-shadow: none; display: flex; flex-direction: column; gap: .55rem; }
+  .prov-grid b { display: flex; align-items: center; gap: .5rem; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.05rem; text-transform: uppercase; overflow-wrap: anywhere; }
+  .prov-grid b .u-i { width: 1.05rem; height: 1.05rem; flex: none; }
+  .prov-grid .u-sticker p { font-size: .88rem; line-height: 1.45; }
+  .prov-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: auto 0 0; padding: .2rem 0 0; list-style: none; font-size: .84rem; }
+  .prov-links a { color: var(--u-ink); font-weight: 600; text-underline-offset: 3px; }
+  .prov-dns { display: grid; gap: .3rem; margin: 0; font: 500 .8rem/1.35 var(--u-mono); color: var(--u-ink-2); }
+  .prov-dns div { display: flex; flex-wrap: wrap; gap: .2rem .6rem; }
+  .prov-dns dt { color: var(--u-ink); min-width: 11.5rem; }
+  .prov-dns dd { margin: 0; }
+  .prov-same { font: 600 .8rem/1.3 var(--u-mono); color: var(--u-ink); }
+  .prov-same:empty { display: none; }
+  .prov-cmd { margin: 0; padding: .7rem .8rem; overflow-x: auto; font: 500 .74rem/1.5 var(--u-mono); color: var(--u-ink-2); background: var(--u-bg); border: 1px solid var(--u-rule); border-radius: var(--u-r-sm); white-space: pre; }
+
   /* newsletter: a card under the last band (news.js sends it to EmailOctopus) */
   .news { max-width: 48rem; margin: 0 auto 3rem; padding: 2rem clamp(1.25rem, 4vw, 2.5rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem 2.5rem; align-items: center; }
   @media (max-width: 700px) { .news { grid-template-columns: 1fr; margin: 0 .5rem 2.5rem; } }
@@ -397,6 +423,7 @@
     <div class="u-wrap">
       <a href="/docs/the_book/"><svg class="u-i"><use href="#i-book"/></svg><b>The book</b><small>Uplink: The Complete Guide</small></a>
       <a href="/docs/host-relay/#download"><svg class="u-i"><use href="#i-cloud"/></svg><b>Uplink Relay</b><small>Host one for your circles, on a Mac or a server</small></a>
+      <a href="/docs/sdk/"><svg class="u-i"><use href="#i-code"/></svg><b>SDK</b></a>
       <a href="/uplink-keys.zip" download><svg class="u-i"><use href="#i-puzzle"/></svg><b>Chrome extension</b><small>Link your chat networks once</small></a>
     </div>
   </nav>
@@ -414,7 +441,7 @@
   /* The row under the bar: the book, Uplink Relay (which was the bar's own Get the relay, Matt, 2026-12-06) and the
      Chrome extension, each with a line of what it is; on a phone the names alone, side by side. */
   .u-extras { border-top: 1px solid var(--u-rule); }
-  .u-bar .u-extras .u-wrap { height: 2.5rem; gap: 2rem; justify-content: center; }
+  .u-bar .u-extras .u-wrap { height: 2.5rem; gap: 1.5rem; justify-content: center; }
   .u-extras a { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; color: var(--u-ink-2); font-size: .86rem; white-space: nowrap; min-width: 0; }
   .u-extras a b { font-weight: 650; color: var(--u-ink); }
   .u-extras a small { color: var(--u-ink-3, var(--u-ink-2)); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; }
@@ -422,7 +449,8 @@
   .u-extras a:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .u-extras .u-i { width: 1rem; height: 1rem; flex: none; }
   @media (max-width: 1080px) { .u-extras a small { display: none; } }
-  @media (max-width: 480px) { .u-bar .u-extras .u-wrap { gap: 1.1rem; justify-content: space-between; } .u-extras a { font-size: .8rem; gap: .35rem; } .u-extras .u-i { width: .9rem; height: .9rem; } }
+  /* Four on a phone (the SDK added 2026-12-10): their names alone, so the row fits a 360 px screen. */
+  @media (max-width: 480px) { .u-bar .u-extras .u-wrap { gap: .8rem; justify-content: space-between; } .u-extras a { font-size: .8rem; } .u-extras .u-i { display: none; } }
   /* The bar is taller by the row: a section jumped to lands below both. */
   html { scroll-padding-top: 7rem; }
   @media (max-width: 400px) { .u-bar .u-btn--sm { padding: .45rem .75rem; font-size: .88rem; } .u-brand img { height: 2.3rem; } }
@@ -1659,10 +1687,51 @@
   </div>
 </section>
 
+<!-- Provenance (see .prov above): the same Satellite.im, the same maker, each claim with a public record beside it.
+     site/proof/statement.txt is signed with Matt's SSH key from github.com/InfamousVague.keys. -->
+<section class="prov" id="provenance" aria-labelledby="prov-h">
+  <div class="prov-head">
+    <span class="u-kicker">Provenance</span>
+    <h2 class="u-h3" id="prov-h">The same Satellite.im, the same maker.</h2>
+    <p>Uplink comes from Satellite.im, and its home is now uplinkmessenger.com. Matt Wisniewski has led it from the start and has held satellite.im the whole time. Each card below links to a public record you can check without taking our word for it.</p>
+  </div>
+  <div class="prov-grid">
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-globe"/></svg>Satellite.im is now UplinkMessenger.com</b>
+      <p>The site moved to uplinkmessenger.com. satellite.im was never sold or let go: it still points to the same server, and the apps still use it. Both names, asked of public DNS from your browser just now:</p>
+      <dl class="prov-dns" id="prov-dns">
+        <div><dt>satellite.im</dt><dd data-dns="satellite.im">149.248.35.3</dd></div>
+        <div><dt>uplinkmessenger.com</dt><dd data-dns="uplinkmessenger.com">149.248.35.3</dd></div>
+      </dl>
+      <p class="prov-same" id="prov-same" role="status"></p>
+      <ul class="prov-links"><li><a href="https://satellite.im/" rel="noopener">satellite.im</a></li><li><a href="https://dns.google/query?name=satellite.im&amp;rr_type=A" target="_blank" rel="noopener">Look it up yourself</a></li></ul>
+    </div>
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-key"/></svg>Registered to Matt the whole time</b>
+      <p>Matt has stayed the registered owner of satellite.im, at Gandi. The .im registry hides owners' names from public lookups, so he signed a statement saying so with the SSH key on his GitHub account, and both domains serve it. Only the holder of that key could have signed it.</p>
+      <pre class="prov-cmd">curl -sO https://uplinkmessenger.com/proof/statement.txt
+curl -sO https://uplinkmessenger.com/proof/statement.txt.sig
+curl -s https://github.com/InfamousVague.keys | sed 's/^/InfamousVague /' &gt; signers
+ssh-keygen -Y verify -f signers -I InfamousVague -n file -s statement.txt.sig &lt; statement.txt</pre>
+      <ul class="prov-links"><li><a href="/proof/statement.txt">The statement</a></li><li><a href="/proof/statement.txt.sig">Its signature</a></li><li><a href="https://github.com/InfamousVague.keys" target="_blank" rel="noopener">Matt's keys on GitHub</a></li></ul>
+    </div>
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-user"/></svg>On satellite.im since 2021</b>
+      <p>In 2021 satellite.im listed Matt Wisniewski as President &amp; Lead Developer and linked his GitHub, then called RetroPronghorn. That is GitHub account 1770198, the same account that is InfamousVague today. A rename keeps the account's number.</p>
+      <ul class="prov-links"><li><a href="https://web.archive.org/web/20210429190159/https://satellite.im/" target="_blank" rel="noopener">satellite.im, April 2021</a></li><li><a href="https://web.archive.org/web/20210210073251/https://github.com/RetroPronghorn" target="_blank" rel="noopener">RetroPronghorn, 2021</a></li><li><a href="https://api.github.com/user/1770198" target="_blank" rel="noopener">Account 1770198 today</a></li></ul>
+    </div>
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-code"/></svg>The first commit, and most since</b>
+      <p>Uplink's repository was opened in the Satellite-im organisation (made in January 2021, now UplinkMessenger). Its first commit, on 2 December 2022, is InfamousVague's, and so are nearly all since. GitHub redirects the old Satellite-im addresses to the new name.</p>
+      <ul class="prov-links"><li><a href="https://github.com/UplinkMessenger/Uplink/commit/c51dcce8f8889684666abeca94076a51101cd5cc" target="_blank" rel="noopener">The first commit</a></li><li><a href="https://github.com/UplinkMessenger/Uplink/commits?author=InfamousVague" target="_blank" rel="noopener">Matt's commits</a></li><li><a href="https://github.com/UplinkMessenger/Uplink/graphs/contributors" target="_blank" rel="noopener">Contributors</a></li><li><a href="https://github.com/Satellite-im/Uplink" target="_blank" rel="noopener">Satellite-im/Uplink</a></li></ul>
+    </div>
+  </div>
+</section>
+
 <footer class="u-footer">
   <div class="u-wrap">
     <a href="#top"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink" loading="lazy"></a>
-    <span>Uplink, by the makers of Ghost.md and Ghost Keyboard. <a href="/docs/">Docs and help</a> · <a href="https://github.com/Satellite-im/uplink-docs">The docs on GitHub</a></span>
+    <span>By the founders of Satellite.im. <a href="/docs/">Docs and help</a> · <a href="#provenance">Provenance</a> · <a href="https://github.com/Satellite-im/uplink-docs">The docs on GitHub</a></span>
     <span>iMessage is not available to apps other than Apple's own.</span>
   </div>
 </footer>
@@ -1789,6 +1858,27 @@
     try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (_) { return; }
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); import('/map/relay-map.js'); } }, { rootMargin: '600px 0px' });
     io.observe(g.closest('.rm-frame') || g);
+  })();
+</script>
+<script>
+  // Provenance: both names asked of public DNS (Cloudflare's DNS over HTTPS) from the reader's own browser. The page
+  // shows the address written in it until the answers come, and keeps it where the lookup fails.
+  (() => {
+    const box = document.getElementById('prov-dns'), said = document.getElementById('prov-same');
+    if (!box || !('IntersectionObserver' in window)) return;
+    const ask = (name) => fetch('https://cloudflare-dns.com/dns-query?type=A&name=' + name, { headers: { accept: 'application/dns-json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && j.Answer ? j.Answer.filter((a) => a.type === 1).map((a) => a.data).sort() : null));
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      const dds = [...box.querySelectorAll('[data-dns]')];
+      Promise.all(dds.map((dd) => ask(dd.dataset.dns).catch(() => null))).then((got) => {
+        got.forEach((ips, i) => { if (ips && ips.length) dds[i].textContent = ips.join(', '); });
+        if (got.every((ips) => ips && ips.length) && got.every((ips) => ips.join() === got[0].join())) said.textContent = '✓ Same server, checked live';
+      });
+    }, { rootMargin: '400px 0px' });
+    io.observe(box);
   })();
 </script>
 </body>

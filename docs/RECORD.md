@@ -33,6 +33,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.57** (2026-12-10). Matt, in the Claude chat: "start a release". Carries the wallet page from a ring on
+  the rail (44b29950; Matt: "add a wallet icon in the sidebar to open the wallet … make it a full screen experience with
+  a sidebar and main content area") and withdrawing from it to any address (64a6a156, Matt: "carry on"), the held chats
+  as a line in the filter's menu (04dfef75), a circle's three latest threads (f9760c0b), the window a third larger on
+  the Mac and Windows (47dd9888), the title strip and the popups waiting on the recovery words (007bfa10, 762f5116),
+  Settings' room on the profile panel (5ed3904d), and on the site the SDK's docs, drop-in chat and dashboard (a5ea2ff4,
+  200a0493) and the Provenance section (5492fe35, 374c1e08). No relay or submodule change.
 - **Uplink 0.13.56** (2026-12-10). Matt, in the Claude chat: "make a release". Carries pictures, files and the browser
   use tool in the Claude chat (341b53c1, with its guard fix 89e12799; Matt: "Add the ability for the Claude plugin to
   view and send images in chat … in addition to being able to run headless browsers for taking screenshots"), My files

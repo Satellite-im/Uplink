@@ -1,0 +1,34 @@
+<p>A space is a place to talk: a chat, and for some kinds a call or files beside it. Everything about it travels in its link, so making one needs no server: you make it in code, and it exists once someone joins it.</p>
+
+<h2 id="create">Make a space</h2>
+<sdk-code file="spaces" region="create"/>
+<p>Made with your key, the space is owned by it: its roster is believed only when the owner, or an admin the owner named, signed it. Save the link: it is the only way back into the space, for you as for everyone.</p>
+
+<h2 id="kinds">Kinds</h2>
+<sdk-code file="spaces" region="kinds"/>
+<table>
+  <tr><th>Kind</th><th>In the app</th><th>With the SDK today</th></tr>
+  <tr><td><code>text</code> (the default)</td><td>A chat.</td><td>The chat.</td></tr>
+  <tr><td><code>voice</code></td><td>A call, with a chat beside it.</td><td>The chat; muting in the call through the roster.</td></tr>
+  <tr><td><code>files</code></td><td>Shared files, with a chat beside them.</td><td>The chat. Its roles have <code>uploadFiles</code> and <code>manageFiles</code> too.</td></tr>
+  <tr><td><code>open</code></td><td>A floor people walk around on, hearing who is near.</td><td>The chat.</td></tr>
+</table>
+
+<h2 id="from-link">Open a space from its link</h2>
+<sdk-code file="spaces" region="from-link"/>
+<p>Any space's link works, whether it was made with the SDK or shared from the app.</p>
+
+<h2 id="link">What a link holds</h2>
+<pre><code>https://satellite.im/join/#&lt;seed&gt;.&lt;name&gt;.&lt;owner&gt;.&lt;kind&gt;@&lt;relay&gt;</code></pre>
+<table>
+  <tr><th>Part</th><th>What it is</th></tr>
+  <tr><td><code>seed</code></td><td>The space's secret, in hex. The room on the relay, its token and the key that seals what is said are all made from it.</td></tr>
+  <tr><td><code>name</code></td><td>The space's name, base64url.</td></tr>
+  <tr><td><code>owner</code></td><td>The owner's public key, in hex. Left out of a space nobody owns.</td></tr>
+  <tr><td><code>kind</code></td><td><code>text</code>, <code>files</code> or <code>open</code>; left out of a voice space.</td></tr>
+  <tr><td><code>@relay</code></td><td>Only on a space on another relay than Uplink's: its host.</td></tr>
+</table>
+<p>Everything is after the <code>#</code>, which a browser never sends to a server: opening the link tells the website nothing about the space. In a browser, the page lets a guest into the space's call and chat with no account; Uplink joins it in the app.</p>
+
+<h2 id="relay">On a relay of your own</h2>
+<p><code>onRelay</code> names your own relay in the link, so the app and the libraries go there for this space rather than to Uplink's. <a href="/docs/self-hosting/">Run your own relay</a> says how to run one; <a href="/docs/sdk/hub/#relay">Connecting</a> says how to follow a link to its relay.</p>

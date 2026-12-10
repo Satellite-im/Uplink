@@ -85,6 +85,9 @@ class WalletChain {
   /// Where [hash] can be looked up.
   String txPage(String hash) => '$explorer/tx/$hash';
 
+  /// Where [address] can be looked up: what it holds and every transfer it has made (the wallet page's Activity).
+  String addressPage(String address) => isSolana ? '$explorer/account/$address' : '$explorer/address/$address';
+
   static const ethereum = WalletChain._(
     id: 1,
     name: 'Ethereum',

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roles and moderation · Uplink SDK</title>
+<meta name="description" content="The signed roster: roles, permissions, banning, removing, muting, and read-only newcomers.">
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/sdk/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/sdk/">SDK</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the SDK" aria-label="Search the SDK" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/moderation/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>The library</div>
+    <h1>Roles and moderation</h1>
+    <p class="lede">The signed roster: roles, permissions, banning, removing, muting, and read-only newcomers.</p><div class="lang-pick" role="group" aria-label="The language of the examples"><span>Examples in</span><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button></div>
+    <p>Who may do what in a space is written in its <b>roster</b>: the roles, who has which, who is banned and who is muted. Every roster is signed, by the owner or an admin the owner named, and every app and library checks the signature against the owner in the space's link before believing it. A relay can't change it, and nor can anyone in the space without that standing.</p>
+
+<h2 id="read">Read it</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> roster = chat.roster;
+console.log(roster.roleOf(id).name); <span class="t-c">// Admin, Moderator, Member, or one of the space's own</span>
+console.log(roster.can(id, <span class="t-s">'chat'</span>)); <span class="t-c">// may they write?</span>
+console.log(roster.version, roster.sig !== <span class="t-k">null</span>); <span class="t-c">// signed by the owner or an admin?</span></code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> roster = chat.roster();
+println!(<span class="t-s">"{}"</span>, roster.role_of(id).name); <span class="t-c">// Admin, Moderator, Member, or one of the space's own</span>
+println!(<span class="t-s">"{}"</span>, roster.can(id, <span class="t-t">Perm</span>::<span class="t-t">Chat</span>)); <span class="t-c">// may they write?</span>
+println!(<span class="t-s">"{} {}"</span>, roster.version, roster.sig.is_some()); <span class="t-c">// signed by the owner or an admin?</span></code></pre><pre data-lang="go" hidden><code>roster := chat.Roster()
+fmt.Println(roster.RoleOf(id).Name)           <span class="t-c">// Admin, Moderator, Member, or one of the space's own</span>
+fmt.Println(roster.Can(id, uplink.PermChat))  <span class="t-c">// may they write?</span>
+fmt.Println(roster.Version, roster.Sig != <span class="t-s">""</span>) <span class="t-c">// signed by the owner or an admin?</span></code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> roster = chat.roster;
+print(roster.roleOf(id).name); <span class="t-c">// Admin, Moderator, Member, or one of the space's own</span>
+print(roster.can(id, <span class="t-t">Perm</span>.chat)); <span class="t-c">// may they write?</span>
+print(<span class="t-s">'${roster.version} ${roster.sig != null}'</span>); <span class="t-c">// signed by the owner or an admin?</span></code></pre></div>
+
+<h2 id="roles">The roles a space starts with</h2>
+<table>
+  <tr><th>Role</th><th>Rank</th><th>May</th></tr>
+  <tr><td><b>Admin</b></td><td>30</td><td>Everything, and change the roster. Named by the owner alone.</td></tr>
+  <tr><td><b>Moderator</b></td><td>20</td><td><code>speak</code>, <code>video</code>, <code>chat</code>, <code>invite</code>, <code>muteOthers</code>, <code>removeMembers</code>, <code>manageMessages</code></td></tr>
+  <tr><td><b>Member</b></td><td>10</td><td><code>speak</code>, <code>video</code>, <code>chat</code>, <code>invite</code></td></tr>
+</table>
+<p>In a files space, members and moderators have <code>uploadFiles</code> too, and moderators <code>manageFiles</code>. Whoever has no role is a newcomer, given the role the roster names for newcomers: Member, unless you change it. The owner is above every role.</p>
+<table>
+  <tr><th>Permission</th><th>Lets them</th></tr>
+  <tr><td><code>chat</code></td><td>Write in the chat.</td></tr>
+  <tr><td><code>speak</code>, <code>video</code></td><td>Talk and show their camera in the space's calls.</td></tr>
+  <tr><td><code>invite</code></td><td>Share the space with others, in the app.</td></tr>
+  <tr><td><code>manageMessages</code></td><td>Delete the messages of people ranked below them.</td></tr>
+  <tr><td><code>removeMembers</code></td><td>Remove people ranked below them.</td></tr>
+  <tr><td><code>muteOthers</code></td><td>Mute people ranked below them in calls.</td></tr>
+  <tr><td><code>ban</code></td><td>Ban people ranked below them.</td></tr>
+  <tr><td><code>uploadFiles</code>, <code>manageFiles</code></td><td>Add files to a files space, and take anyone's away.</td></tr>
+</table>
+
+<h2 id="give">Give a role</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.setRole(id, <span class="t-s">'moderator'</span>);
+chat.grantAdmin(id); <span class="t-c">// the owner alone</span></code></pre><pre data-lang="rust" hidden><code>chat.set_role(id, <span class="t-t">Role</span>::<span class="t-t">MODERATOR</span>)?;
+chat.grant_admin(id)?; <span class="t-c">// the owner alone</span></code></pre><pre data-lang="go" hidden><code>chat.SetRole(id, uplink.RoleModerator)
+chat.GrantAdmin(id) <span class="t-c">// the owner alone</span></code></pre><pre data-lang="dart" hidden><code>chat.setRole(id, <span class="t-t">Role</span>.moderator);
+chat.grantAdmin(id); <span class="t-c">// the owner alone</span></code></pre></div>
+<p>The owner and admins give roles. Only the owner names admins, because an admin's standing is the owner's own signature over their id.</p>
+
+<h2 id="ban">Ban, remove, mute and delete</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.ban(id); <span class="t-c">// out now, and kept out</span>
+chat.unban(id);
+chat.remove(id); <span class="t-c">// out now; they may come back</span>
+chat.mute(id, <span class="t-k">true</span>); <span class="t-c">// their microphone, in the space's calls</span>
+chat.delete(messageId); <span class="t-c">// anyone's message, with manageMessages</span></code></pre><pre data-lang="rust" hidden><code>chat.ban(id)?; <span class="t-c">// out now, and kept out</span>
+chat.unban(id)?;
+chat.remove(id)?; <span class="t-c">// out now; they may come back</span>
+chat.mute(id, <span class="t-k">true</span>)?; <span class="t-c">// their microphone, in the space's calls</span>
+chat.delete(message_id)?; <span class="t-c">// anyone's message, with manageMessages</span></code></pre><pre data-lang="go" hidden><code>chat.Ban(id) <span class="t-c">// out now, and kept out</span>
+chat.Unban(id)
+chat.Remove(id)        <span class="t-c">// out now; they may come back</span>
+chat.Mute(id, <span class="t-k">true</span>)    <span class="t-c">// their microphone, in the space's calls</span>
+chat.Delete(messageID) <span class="t-c">// anyone's message, with manageMessages</span></code></pre><pre data-lang="dart" hidden><code>chat.ban(id); <span class="t-c">// out now, and kept out</span>
+chat.unban(id);
+chat.remove(id); <span class="t-c">// out now; they may come back</span>
+chat.mute(id, on: <span class="t-k">true</span>); <span class="t-c">// their microphone, in the space's calls</span>
+chat.delete(messageId); <span class="t-c">// anyone's message, with manageMessages</span></code></pre></div>
+<table>
+  <tr><th>Call</th><th>What happens</th><th>Who may</th></tr>
+  <tr><td>Ban</td><td>Written in the roster: they are put out, and everyone's apps drop what they write from then on.</td><td>The owner and admins.</td></tr>
+  <tr><td>Remove</td><td>They are put out now, and may come back.</td><td>Those with <code>removeMembers</code>: moderators up.</td></tr>
+  <tr><td>Mute</td><td>Written in the roster: their microphone is off in the space's calls until unmuted. They can still write.</td><td>The owner and admins.</td></tr>
+  <tr><td>Delete</td><td>The message is taken away for everyone.</td><td>Its writer; those with <code>manageMessages</code>: moderators up.</td></tr>
+</table>
+<p>Each acts only on someone ranked below you. A call that isn't allowed fails at once and says nothing to the space.</p>
+
+<h2 id="newcomers">Roles of your own, and readers</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.updateRoster((r) =&gt; {
+  r.roles.push(<span class="t-k">new</span> Role({ id: <span class="t-s">'reader'</span>, name: <span class="t-s">'Reader'</span>, rank: <span class="t-n">5</span>, perms: [<span class="t-s">'speak'</span>] }));
+  r.newcomer = <span class="t-s">'reader'</span>; <span class="t-c">// whoever comes reads, and writes once given a role</span>
+});</code></pre><pre data-lang="rust" hidden><code>chat.update_roster(|r| {
+    r.roles.push(<span class="t-t">Role</span> {
+        id: <span class="t-s">"reader"</span>.into(),
+        name: <span class="t-s">"Reader"</span>.into(),
+        rank: <span class="t-n">5</span>,
+        perms: [<span class="t-t">Perm</span>::<span class="t-t">Speak</span>].into(),
+        extra: vec![],
+        color: <span class="t-t">None</span>,
+        rest: <span class="t-t">Default</span>::default(),
+    });
+    r.newcomer = <span class="t-s">"reader"</span>.into(); <span class="t-c">// whoever comes reads, and writes once given a role</span>
+})?;</code></pre><pre data-lang="go" hidden><code>chat.UpdateRoster(<span class="t-k">func</span>(r *uplink.Roster) {
+	r.Roles = append(r.Roles, uplink.Role{
+		<span class="t-t">ID</span>: <span class="t-s">"reader"</span>, <span class="t-t">Name</span>: <span class="t-s">"Reader"</span>, <span class="t-t">Rank</span>: <span class="t-n">5</span>,
+		<span class="t-t">Perms</span>: <span class="t-k">map</span>[uplink.Perm]bool{uplink.PermSpeak: <span class="t-k">true</span>},
+	})
+	r.Newcomer = <span class="t-s">"reader"</span> <span class="t-c">// whoever comes reads, and writes once given a role</span>
+})</code></pre><pre data-lang="dart" hidden><code>chat.updateRoster((r) {
+  r.roles.add(Role(id: <span class="t-s">'reader'</span>, name: <span class="t-s">'Reader'</span>, rank: <span class="t-n">5</span>, perms: {<span class="t-t">Perm</span>.speak}));
+  r.newcomer = <span class="t-s">'reader'</span>; <span class="t-c">// whoever comes reads, and writes once given a role</span>
+});</code></pre></div>
+<p>Change the roster with a function: it is handed a copy of the one held, and what it leaves is signed and said to the space. Here a Reader role without <code>chat</code> is added, and made what newcomers are: people can read, and write once a moderator gives them Member.</p>
+
+<h2 id="announce">Keep the roster where newcomers find it</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.announceRoster();</code></pre><pre data-lang="rust" hidden><code>chat.announce_roster()?;</code></pre><pre data-lang="go" hidden><code>chat.AnnounceRoster()</code></pre><pre data-lang="dart" hidden><code>chat.announceRoster();</code></pre></div>
+<p>Someone joining learns the roster from what the relay kept, or from someone there. In a busy space the roster can fall out of what the relay hands over, so whoever runs the space says it again now and then: the same signed roster, so it changes nothing. <code>uplink keep</code> does this for you.</p>
+<aside class="note warn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#triangle-alert"/></svg><div><b>Change it from the newest</b>
+<p>Every roster has a version, and apps take only one newer than they hold. Change it once the newest has been heard (the <code>roster</code> event, or <code>uplink roster</code>): a change made from an older one carries a version the others are already past, so whoever heard the newest ignores it.</p>
+</div></aside>
+
+    <nav class="prevnext"><a class="prev" href="/docs/sdk/chat/"><small>Previous</small>Chat</a><a class="next" href="/docs/sdk/reference/"><small>Next</small>Names in each language</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#read">Read it</a><a href="#roles">The roles a space starts with</a><a href="#give">Give a role</a><a href="#ban">Ban, remove, mute and delete</a><a href="#newcomers">Roles of your own, and readers</a><a href="#announce">Keep the roster where newcomers find it</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

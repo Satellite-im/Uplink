@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat · Uplink SDK</title>
+<meta name="description" content="Open a space's chat: its history, what happens in it, sending, replying, threads, editing and typing.">
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/sdk/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/sdk/">SDK</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the SDK" aria-label="Search the SDK" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/moderation/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>The library</div>
+    <h1>Chat</h1>
+    <p class="lede">Open a space's chat: its history, what happens in it, sending, replying, threads, editing and typing.</p><div class="lang-pick" role="group" aria-label="The language of the examples"><span>Examples in</span><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button></div>
+    <p>A space's chat, opened over a hub: what was said before you came, what is said while you are there, and everything you can do in it. The same chat the app shows, so people in Uplink see your program's messages as anyone's.</p>
+
+<h2 id="open">Open it</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> chat = <span class="t-k">await</span> <span class="t-t">SpaceChat</span>.open(hub, space, <span class="t-s">'Acme'</span>);</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> chat = <span class="t-t">SpaceChat</span>::open(&amp;hub, space, <span class="t-s">"Acme"</span>).<span class="t-k">await</span>?;</code></pre><pre data-lang="go" hidden><code>chat, err := uplink.OpenChat(ctx, hub, space, <span class="t-s">"Acme"</span>)</code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> chat = <span class="t-k">await</span> <span class="t-t">SpaceChat</span>.open(hub, space, <span class="t-s">'Acme'</span>);</code></pre></div>
+<p>The last argument is the name your messages go under, as a person's display name does. Opening joins the space's room on the relay and waits until what the relay kept, and what the others there hand over, has come in.</p>
+
+<h2 id="history">What was said before</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">for</span> (<span class="t-k">const</span> m <span class="t-k">of</span> chat.messages) console.log(m.name, m.text, <span class="t-k">new</span> Date(m.at));</code></pre><pre data-lang="rust" hidden><code><span class="t-k">for</span> m <span class="t-k">in</span> chat.messages() {
+    println!(<span class="t-s">"{} {} {}"</span>, m.name, m.text, m.at);
+}</code></pre><pre data-lang="go" hidden><code><span class="t-k">for</span> _, m := <span class="t-k">range</span> chat.Messages() {
+	fmt.Println(m.Name, m.Text, time.UnixMilli(int64(m.At)))
+}</code></pre><pre data-lang="dart" hidden><code><span class="t-k">for</span> (<span class="t-k">final</span> m <span class="t-k">in</span> chat.messages) {
+  print(<span class="t-s">'${m.name} ${m.text} ${DateTime.fromMillisecondsSinceEpoch(m.at)}'</span>);
+}</code></pre></div>
+<p>The messages held, oldest first: what the relay kept (up to a month, the newest 300 packets), and what someone already there handed over, whether a person in Uplink or a keeper. The chat holds up to 5,000 and adds to them as messages come.</p>
+
+<h2 id="events">What happens in it</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> stop = chat.on((e) =&gt; {
+  <span class="t-k">switch</span> (e.type) {
+    <span class="t-k">case</span> <span class="t-s">'message'</span>: console.log(<span class="t-s">`${e.message.name}: ${e.message.text}`</span>); <span class="t-k">break</span>;
+    <span class="t-k">case</span> <span class="t-s">'edited'</span>: console.log(<span class="t-s">`${e.id} now says ${e.text}`</span>); <span class="t-k">break</span>;
+    <span class="t-k">case</span> <span class="t-s">'deleted'</span>: console.log(<span class="t-s">`${e.id} was taken away`</span>); <span class="t-k">break</span>;
+    <span class="t-k">case</span> <span class="t-s">'hello'</span>: console.log(<span class="t-s">`${e.person.name} is here`</span>); <span class="t-k">break</span>;
+    <span class="t-k">case</span> <span class="t-s">'left'</span>: console.log(<span class="t-s">`${e.id} left`</span>); <span class="t-k">break</span>;
+    <span class="t-k">case</span> <span class="t-s">'removed'</span>: console.log(e.banned ? <span class="t-s">'banned'</span> : <span class="t-s">'removed'</span>); <span class="t-k">break</span>;
+    <span class="t-k">case</span> <span class="t-s">'closed'</span>: console.log(<span class="t-s">'the connection closed'</span>); <span class="t-k">break</span>;
+  }
+});</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> <span class="t-k">mut</span> events = chat.events();
+tokio::spawn(<span class="t-k">async</span> <span class="t-k">move</span> {
+    <span class="t-k">while</span> <span class="t-k">let</span> Ok(e) = events.recv().<span class="t-k">await</span> {
+        <span class="t-k">match</span> e {
+            <span class="t-t">ChatEvent</span>::Message(m) =&gt; println!(<span class="t-s">"{}: {}"</span>, m.name, m.text),
+            <span class="t-t">ChatEvent</span>::<span class="t-t">Edited</span> { id, text } =&gt; println!(<span class="t-s">"{id} now says {text}"</span>),
+            <span class="t-t">ChatEvent</span>::<span class="t-t">Deleted</span> { id } =&gt; println!(<span class="t-s">"{id} was taken away"</span>),
+            <span class="t-t">ChatEvent</span>::Hello(p) =&gt; println!(<span class="t-s">"{} is here"</span>, p.name),
+            <span class="t-t">ChatEvent</span>::<span class="t-t">Left</span> { id } =&gt; println!(<span class="t-s">"{id} left"</span>),
+            <span class="t-t">ChatEvent</span>::<span class="t-t">Removed</span> { banned } =&gt; println!(<span class="t-s">"{}"</span>, <span class="t-k">if</span> banned { <span class="t-s">"banned"</span> } <span class="t-k">else</span> { <span class="t-s">"removed"</span> }),
+            <span class="t-t">ChatEvent</span>::<span class="t-t">Closed</span> { .. } =&gt; println!(<span class="t-s">"the connection closed"</span>),
+            _ =&gt; {}
+        }
+    }
+});</code></pre><pre data-lang="go" hidden><code>stop := chat.On(<span class="t-k">func</span>(e uplink.ChatEvent) {
+	<span class="t-k">switch</span> e := e.(<span class="t-k">type</span>) {
+	<span class="t-k">case</span> uplink.MessageEvent:
+		fmt.Printf(<span class="t-s">"%s: %s\n"</span>, e.Message.Name, e.Message.Text)
+	<span class="t-k">case</span> uplink.EditedEvent:
+		fmt.Printf(<span class="t-s">"%s now says %s\n"</span>, e.ID, e.Text)
+	<span class="t-k">case</span> uplink.DeletedEvent:
+		fmt.Printf(<span class="t-s">"%s was taken away\n"</span>, e.ID)
+	<span class="t-k">case</span> uplink.HelloEvent:
+		fmt.Printf(<span class="t-s">"%s is here\n"</span>, e.Person.Name)
+	<span class="t-k">case</span> uplink.LeftEvent:
+		fmt.Printf(<span class="t-s">"%s left\n"</span>, e.ID)
+	<span class="t-k">case</span> uplink.RemovedEvent:
+		fmt.Println(<span class="t-s">"put out; banned:"</span>, e.Banned)
+	<span class="t-k">case</span> uplink.ClosedEvent:
+		fmt.Println(<span class="t-s">"the connection closed"</span>)
+	}
+})</code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> listening = chat.events.listen((e) {
+  <span class="t-k">switch</span> (e) {
+    <span class="t-k">case</span> MessageEvent(:<span class="t-k">final</span> message):
+      print(<span class="t-s">'${message.name}: ${message.text}'</span>);
+    <span class="t-k">case</span> EditedEvent(:<span class="t-k">final</span> id, :<span class="t-k">final</span> text):
+      print(<span class="t-s">'$id now says $text'</span>);
+    <span class="t-k">case</span> DeletedEvent(:<span class="t-k">final</span> id):
+      print(<span class="t-s">'$id was taken away'</span>);
+    <span class="t-k">case</span> HelloEvent(:<span class="t-k">final</span> person):
+      print(<span class="t-s">'${person.name} is here'</span>);
+    <span class="t-k">case</span> LeftEvent(:<span class="t-k">final</span> id):
+      print(<span class="t-s">'$id left'</span>);
+    <span class="t-k">case</span> RemovedEvent(:<span class="t-k">final</span> banned):
+      print(banned ? <span class="t-s">'banned'</span> : <span class="t-s">'removed'</span>);
+    <span class="t-k">case</span> ChatClosed():
+      print(<span class="t-s">'the connection closed'</span>);
+    <span class="t-k">default</span>:
+  }
+});</code></pre></div>
+<table>
+  <tr><th>Event</th><th>When</th><th>Holds</th></tr>
+  <tr><td><code>message</code></td><td>A message came, or one held came in late.</td><td>The message.</td></tr>
+  <tr><td><code>edited</code></td><td>A message was changed by its writer.</td><td>Its id and new text.</td></tr>
+  <tr><td><code>deleted</code></td><td>A message was taken away.</td><td>Its id.</td></tr>
+  <tr><td><code>hello</code></td><td>Someone is here: they came, or answered your hello.</td><td>The person: id, name, username if they have one.</td></tr>
+  <tr><td><code>left</code></td><td>Someone left.</td><td>Their id.</td></tr>
+  <tr><td><code>typing</code></td><td>Someone started or stopped typing.</td><td>Their id, and whether.</td></tr>
+  <tr><td><code>roster</code></td><td>A newer signed roster was heard: roles, bans or mutes changed.</td><td>The roster.</td></tr>
+  <tr><td><code>removed</code></td><td>You were removed, or banned.</td><td>Whether it was a ban.</td></tr>
+  <tr><td><code>closed</code></td><td>The connection closed (<a href="/docs/sdk/hub/#stay">Staying connected</a>).</td><td></td></tr>
+</table>
+<p>In Go, a listener runs on the connection's own goroutine: do anything slow, sending included, in a goroutine of its own (<code>go chat.Send(…)</code>), or the connection waits for it.</p>
+
+<h2 id="message">A message</h2>
+<table>
+  <tr><th>Field</th><th>What</th></tr>
+  <tr><td><code>id</code></td><td>16 hex digits, made by its writer.</td></tr>
+  <tr><td><code>from</code></td><td>The writer's id: who they are, which the name is not.</td></tr>
+  <tr><td><code>name</code></td><td>The name they wrote under.</td></tr>
+  <tr><td><code>text</code></td><td>What they wrote: 4,000 characters at most.</td></tr>
+  <tr><td><code>at</code></td><td>When, in milliseconds since 1970.</td></tr>
+  <tr><td><code>edited</code></td><td>When it was last changed, or none.</td></tr>
+  <tr><td><code>replyTo</code></td><td>The id of the message it answers, or none.</td></tr>
+  <tr><td><code>thread</code></td><td>The id of the message whose thread it is in, or none.</td></tr>
+</table>
+<p>Names are chosen by whoever writes, so two people can share one. Act on <code>from</code>, never on <code>name</code>.</p>
+
+<h2 id="send">Send, reply and thread</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> hi = <span class="t-k">await</span> chat.send(<span class="t-s">'Hello, everyone'</span>);
+<span class="t-k">await</span> chat.send(<span class="t-s">'Hello to you'</span>, { replyTo: hi.id });
+<span class="t-k">await</span> chat.send(<span class="t-s">'A thread under it'</span>, { thread: hi.id });</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> hi = chat.send(<span class="t-s">"Hello, everyone"</span>).<span class="t-k">await</span>?;
+chat.send_with(<span class="t-s">"Hello to you"</span>, Some(&amp;hi.id), <span class="t-t">None</span>).<span class="t-k">await</span>?;
+chat.send_with(<span class="t-s">"A thread under it"</span>, <span class="t-t">None</span>, Some(&amp;hi.id)).<span class="t-k">await</span>?;</code></pre><pre data-lang="go" hidden><code>hi, err := chat.Send(<span class="t-s">"Hello, everyone"</span>)
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+chat.SendWith(<span class="t-s">"Hello to you"</span>, uplink.SendOptions{<span class="t-t">ReplyTo</span>: hi.ID})
+chat.SendWith(<span class="t-s">"A thread under it"</span>, uplink.SendOptions{<span class="t-t">Thread</span>: hi.ID})</code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> hi = <span class="t-k">await</span> chat.send(<span class="t-s">'Hello, everyone'</span>);
+<span class="t-k">await</span> chat.send(<span class="t-s">'Hello to you'</span>, replyTo: hi.id);
+<span class="t-k">await</span> chat.send(<span class="t-s">'A thread under it'</span>, thread: hi.id);</code></pre></div>
+<p>Sending answers the message as sent, with its id. A reply shows the message it answers above it, in the app as here; a thread's messages hang from their first. Your role must have <code>chat</code> (<a href="/docs/sdk/moderation/">Roles and moderation</a>); without it, sending fails.</p>
+
+<h2 id="edit">Edit and delete</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.edit(hi.id, <span class="t-s">'Hello, everyone!'</span>);
+chat.delete(hi.id);</code></pre><pre data-lang="rust" hidden><code>chat.edit(&amp;hi.id, <span class="t-s">"Hello, everyone!"</span>)?;
+chat.delete(&amp;hi.id)?;</code></pre><pre data-lang="go" hidden><code>chat.Edit(hi.ID, <span class="t-s">"Hello, everyone!"</span>)
+chat.Delete(hi.ID)</code></pre><pre data-lang="dart" hidden><code>chat.edit(hi.id, <span class="t-s">'Hello, everyone!'</span>);
+chat.delete(hi.id);</code></pre></div>
+<p>Only its writer can change a message. Its writer can take it away, and so can the owner and anyone whose role has <code>manageMessages</code> and ranks above the writer's.</p>
+
+<h2 id="typing">Typing</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.typing(<span class="t-k">true</span>);</code></pre><pre data-lang="rust" hidden><code>chat.typing(<span class="t-k">true</span>)?;</code></pre><pre data-lang="go" hidden><code>chat.Typing(<span class="t-k">true</span>)</code></pre><pre data-lang="dart" hidden><code>chat.typing(<span class="t-k">true</span>);</code></pre></div>
+<p>Shows the others you are writing, until you say <code>false</code> or send.</p>
+
+<h2 id="people">Who is there</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">for</span> (<span class="t-k">const</span> p <span class="t-k">of</span> chat.people) console.log(p.id, p.name, p.username ?? <span class="t-s">''</span>);</code></pre><pre data-lang="rust" hidden><code><span class="t-k">for</span> p <span class="t-k">in</span> chat.people() {
+    println!(<span class="t-s">"{} {} {}"</span>, p.id, p.name, p.username.unwrap_or_default());
+}</code></pre><pre data-lang="go" hidden><code><span class="t-k">for</span> _, p := <span class="t-k">range</span> chat.People() {
+	fmt.Println(p.ID, p.Name, p.Username)
+}</code></pre><pre data-lang="dart" hidden><code><span class="t-k">for</span> (<span class="t-k">final</span> p <span class="t-k">in</span> chat.people) {
+  print(<span class="t-s">'${p.id} ${p.name} ${p.username ?? '</span><span class="t-s">'}'</span>);
+}</code></pre></div>
+<p>Everyone in the space now, from their hellos. Kept up to date by <code>hello</code> and <code>left</code>.</p>
+
+<h2 id="close">Close it</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>stop();
+chat.close();
+hub.close();</code></pre><pre data-lang="rust" hidden><code>chat.close();
+hub.close();</code></pre><pre data-lang="go" hidden><code>stop()
+chat.Close()
+hub.Close()</code></pre><pre data-lang="dart" hidden><code><span class="t-k">await</span> listening.cancel();
+<span class="t-k">await</span> chat.close();
+<span class="t-k">await</span> hub.close();</code></pre></div>
+
+    <nav class="prevnext"><a class="prev" href="/docs/sdk/hub/"><small>Previous</small>Connecting</a><a class="next" href="/docs/sdk/moderation/"><small>Next</small>Roles and moderation</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#open">Open it</a><a href="#history">What was said before</a><a href="#events">What happens in it</a><a href="#message">A message</a><a href="#send">Send, reply and thread</a><a href="#edit">Edit and delete</a><a href="#typing">Typing</a><a href="#people">Who is there</a><a href="#close">Close it</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

@@ -25,6 +25,8 @@ import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../inbox/scams.dart';
 import '../plugins/codes.dart' show CodesPlugin;
+import '../plugins/human_check.dart' show heldCount, openHeld;
+import '../inbox/human_check.dart' show HumanCheck;
 import '../plugins/spam.dart' show SpamPlugin;
 import '../plugins/list.dart';
 import '../plugins/plugin.dart' show MessageFacts, PluginAction, PluginHost, PluginSource, RowLook;
@@ -912,7 +914,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
       if (!AppShell.railOf(context)) (id: circlesTab, icon: Lucide.circleDot, label: 'Circles', count: Circles.instance.all.where((c) => Circles.instance.liveSpaces(c).isNotEmpty).length + Circles.instance.invites.where((i) => !i.later).length + Circles.instance.blends.offers.where((o) => !o.later).length),
     ]);
     final kinds = _plugins.kinds;
-    if (tabs == null && kinds.isEmpty) return null;
+    // The chats the Human check holds, a line in the filter's menu (lib/plugins/human_check.dart): the button is there
+    // for them even where no plugin has a kind.
+    final held = heldCount(Inbox.instance);
+    if (tabs == null && kinds.isEmpty && held == 0) return null;
     final only = _section != null && (_section == ListPlugins.hiddenView || kinds.any((k) => k.id == _section));
     return Padding(
       // From the search field's edge, which is the cards' edge too.
@@ -923,9 +928,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
           height: MarkAllRead.size(t),
           child: Row(children: [
             Expanded(child: tabs ?? const SizedBox.shrink()),
-            if (kinds.isNotEmpty) ...[
+            if (kinds.isNotEmpty || held > 0) ...[
               if (tabs != null) SizedBox(width: t.space(2)) else const Spacer(),
-              FilterButton(hidden: _plugins.hiddenCount, only: only, rows: (context) => _filterRows(kinds)),
+              // Drawn again as what is held changes, its count and its menu's line with it.
+              _heldWatched((context) => FilterButton(hidden: _plugins.hiddenCount + heldCount(Inbox.instance), only: only, rows: (context) => _filterRows(kinds))),
             ],
           ]),
         ),
@@ -950,11 +956,19 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     );
   }
 
+  /// [build] drawn again whenever what the Human check holds changes; once where it isn't running.
+  Widget _heldWatched(WidgetBuilder build) {
+    final check = HumanCheck.instance;
+    return check == null ? Builder(builder: build) : ListenableBuilder(listenable: check, builder: (context, _) => build(context));
+  }
+
   /// The filter's menu (Matt, 2026-11-14: "a filter dropdown where showing spam, political messages, and debt
   /// collectors are filtered out by default"; then "Remove the show only toggle and just habe all at the top and each
   /// of these filters get ticked on or off With the icons"): All at the top, and under it each kind of text with its
   /// icon, how many there are, and a tick while it is shown in Messages. A press ticks or unticks it; All ticks every
-  /// kind, or, with all ticked, unticks them.
+  /// kind, or, with all ticked, unticks them. Last, while the Human check holds any chats, a line for them that opens
+  /// their page, where a row over Messages said so (Matt, 2026-12-10: "hide the \"n held for a human check\" banner
+  /// move it as a filtered item"). Where no plugin has a kind, that line alone.
   List<Widget> _filterRows(List<PluginSection> kinds) {
     final app = AppState.of(context);
     final t = context.tokens;
@@ -969,6 +983,21 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
             if (n > 0) ...[SizedBox(width: t.space(3)), Opacity(opacity: 0.6, child: Text('$n')), SizedBox(width: t.space(2))],
           ]),
         );
+    final held = heldCount(Inbox.instance);
+    final heldRows = [
+      if (held > 0) ...[
+        if (kinds.isNotEmpty) const GlacierMenuSeparator(),
+        GlacierMenuItem(
+          key: const ValueKey('humancheck-held-filter'),
+          icon: const AppIcon(Lucide.shieldCheck, size: 16),
+          shortcut: AppIcon(Lucide.chevronRight, size: 16, color: t.color('app-ink-3')),
+          ariaLabel: '$held held for a human check. Show them.',
+          onSelect: () => openHeld(context, Inbox.instance),
+          child: row('Held for a human check'.t, held, true),
+        ),
+      ],
+    ];
+    if (kinds.isEmpty) return heldRows;
     return [
       GlacierMenuItem(
         icon: const AppIcon(Lucide.listFilter, size: 16),
@@ -1003,6 +1032,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
           onSelect: () => app.setFlag('filter_${k.id}', !on(k)),
           child: row(k.section.label, _plugins.countOf(k.id), on(k)),
         ),
+      ...heldRows,
     ];
   }
 
@@ -1352,7 +1382,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
         // the filtering a bit more this message got through"); a search finds it.
         ? [
             for (final c in inbox.chats)
-              // Held by the Human check (lib/inbox/human_check.dart, GMFB-23): in its "held" row, not here.
+              // Held by the Human check (lib/inbox/human_check.dart, GMFB-23): on its page, from the filter's menu, not here.
               if (!inbox.heldIds.contains(c.id) &&
                   (_query.isEmpty || c.title.toLowerCase().contains(_query.toLowerCase()) || c.snippet.toLowerCase().contains(_query.toLowerCase())) &&
                   !_plugins.hidesChat('${c.network}:${c.id}', searching: _query.isNotEmpty) &&

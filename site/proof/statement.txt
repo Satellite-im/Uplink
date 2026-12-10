@@ -1,0 +1,23 @@
+Uplink: who made it, and who holds its names
+Signed 2026-12-10
+
+I am Matt Wisniewski, GitHub user InfamousVague (account id 1770198, called
+RetroPronghorn until it was renamed). In 2021 the satellite.im website listed me
+as Satellite.im's President & Lead Developer.
+
+I made the first commit of Uplink, c51dcce8f8889684666abeca94076a51101cd5cc
+(2022-12-02), in github.com/Satellite-im/Uplink, now github.com/UplinkMessenger/Uplink.
+
+I am the registered owner of satellite.im and have been throughout. Uplink's site
+has moved to uplinkmessenger.com, which is also mine; satellite.im still points to
+the same server and keeps working.
+
+This file is served at https://uplinkmessenger.com/proof/statement.txt and
+https://satellite.im/proof/statement.txt. statement.txt.sig beside it is its
+signature, made with an SSH key published at https://github.com/InfamousVague.keys.
+
+To check it:
+  curl -sO https://uplinkmessenger.com/proof/statement.txt
+  curl -sO https://uplinkmessenger.com/proof/statement.txt.sig
+  curl -s https://github.com/InfamousVague.keys | sed 's/^/InfamousVague /' > signers
+  ssh-keygen -Y verify -f signers -I InfamousVague -n file -s statement.txt.sig < statement.txt

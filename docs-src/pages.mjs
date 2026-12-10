@@ -160,3 +160,38 @@ export const developer = [
     ],
   },
 ];
+
+// The SDK's docs: a third book, at /docs/sdk/ (Matt, 2026-12-10: "API documentation for all features with a selector to
+// pick the language of the examples"). The libraries are in github.com/UplinkMessenger/uplink-sdk; every example on these
+// pages is a piece of a file in docs-src/sdk/<lang>/, which docs-src/sdk/check.mjs builds against them. Each page is
+// docs-src/pages/sdk/<name>.html, but the first, which is docs-src/pages/sdk.html.
+export const sdk = [
+  {
+    title: 'Start',
+    pages: [
+      { slug: 'sdk', icon: 'package', title: 'Uplink SDK', head: 'Uplink SDK', summary: 'Put Uplink\'s sealed chat in your own platform: a global chat, a bot, a moderation tool, from TypeScript, Rust, Go or Dart.' },
+      { slug: 'sdk/install', icon: 'download', title: 'Install', summary: 'Add the library for your language to a project, or install the command line.' },
+      { slug: 'sdk/global-chat', icon: 'message-circle', title: 'A global chat for your platform', summary: 'One space everyone on your platform shares: make it once, keep its key, run a bot and a keeper beside it.' },
+      { slug: 'sdk/web', icon: 'app-window', title: 'Chat on a web page', summary: 'One tag puts a space\'s chat on any page, as a global chat or a live chat beside a stream, with no build step.' },
+      { slug: 'sdk/dashboard', icon: 'layout-grid', title: 'The dashboard', summary: 'A web page to make a space, put it on your site and run it: who may write, roles, bans. Your key stays in the tab.' },
+      { slug: 'sdk/cli', icon: 'terminal', title: 'The command line', summary: 'uplink: make a space, read and send, and moderate it from a shell or a script.' },
+    ],
+  },
+  {
+    title: 'The library',
+    pages: [
+      { slug: 'sdk/keys', icon: 'key-round', title: 'Keys', summary: 'Who you are to everyone else: make a key, keep it, load it, and the id it gives you.' },
+      { slug: 'sdk/spaces', icon: 'link', title: 'Spaces and links', summary: 'Make a space, the kinds there are, and the link that lets people in.' },
+      { slug: 'sdk/hub', icon: 'globe', title: 'Connecting', summary: 'Sign in to a relay\'s hub, on Uplink\'s relays or your own, and stay connected.' },
+      { slug: 'sdk/chat', icon: 'message-square', title: 'Chat', summary: 'Open a space\'s chat: its history, what happens in it, sending, replying, threads, editing and typing.' },
+      { slug: 'sdk/moderation', icon: 'shield', title: 'Roles and moderation', summary: 'The signed roster: roles, permissions, banning, removing, muting, and read-only newcomers.' },
+      { slug: 'sdk/reference', icon: 'languages', title: 'Names in each language', summary: 'Every call and event, side by side in TypeScript, Rust, Go and Dart.' },
+    ],
+  },
+  {
+    title: 'Coming',
+    pages: [
+      { slug: 'sdk/roadmap', icon: 'rocket', title: 'What comes next', summary: 'What the SDK does not do yet: a circle\'s spaces, UI kits, calls, files and direct messages.', soon: true },
+    ],
+  },
+];

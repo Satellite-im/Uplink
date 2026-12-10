@@ -8,7 +8,10 @@ The source of Uplink's user and developer docs, served at https://uplinkmessenge
   look: `<m-screen>`, `<m-section>`, `<m-row>`, `<m-btn>`, `<m-convo>`, `<m-bubble>`, `<m-menu>`, `<steps>`,
   `<note>`, `<ui>` and others, and icons by the app's names (Lucide's names, drawn from Phosphor's duotone set).
 - `api/app-methods.json`: the plugin API reference, written by the app from its own registry.
-- `docs.css`, `docs.js`: the docs' look and their search, contents and theme switch.
+- `sdk/`: the Uplink SDK's examples, one file per example in each language (`ts`, `rust`, `go`, `dart`), shown on
+  the SDK pages by `<sdk-code file="…" region="…"/>`. `node sdk/check.mjs <uplink-sdk checkout>` builds every one
+  against the libraries, so what a page shows compiles: run it after changing either.
+- `docs.css`, `docs.js`: the docs' look and their search, contents, theme switch and the SDK's language switch.
 - `book/`: the book's chapters (Markdown, with the same tags in `<figure>` blocks), the reader's CSS and script, and
   the EPUB's CSS.
 

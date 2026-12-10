@@ -1,0 +1,26 @@
+<p>Until the libraries are published, each is added from the repository, <a href="https://github.com/UplinkMessenger/uplink-sdk">github.com/UplinkMessenger/uplink-sdk</a>. The command line is installed with Cargo.</p>
+
+<h2 id="library">The library</h2>
+<sdk-code file="install"/>
+<table>
+  <tr><th>Language</th><th>Needs</th><th>Then</th></tr>
+  <tr><td>TypeScript</td><td>Node 22 or later (for its WebSocket), or a browser, Deno or Bun</td><td><code>import { Keys, Space, Hub, SpaceChat } from '@satellite-im/uplink-sdk'</code>. On an older Node, pass a WebSocket in: <code>Hub.connect(url, keys, device, { WebSocket })</code> with the <code>ws</code> package's.</td></tr>
+  <tr><td>Rust</td><td>A Tokio runtime</td><td><code>use uplink_core::{Keys, Space, Hub, SpaceChat};</code></td></tr>
+  <tr><td>Go</td><td>Go 1.26</td><td><code>import uplink "github.com/UplinkMessenger/uplink-sdk/go"</code></td></tr>
+  <tr><td>Dart</td><td>Dart 3.5, or Flutter</td><td><code>import 'package:uplink_sdk/uplink_sdk.dart';</code></td></tr>
+</table>
+
+<h2 id="cli">The command line</h2>
+<pre><code>cargo install --git https://github.com/UplinkMessenger/uplink-sdk uplink-cli</code></pre>
+<p>That puts <code>uplink</code> on your path. <a href="/docs/sdk/cli/">The command line</a> says what it does.</p>
+
+<h2 id="relay">A relay to try it against</h2>
+<p>Everything works against Uplink's own relays, <code>wss://satellite.im/hub</code>, with no account and nothing to sign up for: your key is your account. To test without touching them, run a relay on your own computer from <a href="https://github.com/UplinkMessenger/uplink-relay">uplink-relay</a>:</p>
+<pre><code>git clone https://github.com/UplinkMessenger/uplink-relay
+cd uplink-relay &amp;&amp; dart pub get &amp;&amp; dart run bin/relay.dart --port 8787</code></pre>
+<p>and connect to <code>ws://127.0.0.1:8787/hub</code> instead. <a href="/docs/self-hosting/">Run your own relay</a> covers running one for real.</p>
+
+<h2 id="check">The examples on these pages</h2>
+<p>Every example in these docs is a piece of a file in <code>sdk/</code> of <a href="https://github.com/UplinkMessenger/uplink-docs">uplink-docs</a>, and those files are compiled against the libraries before the docs are published:</p>
+<pre><code>node sdk/check.mjs ../uplink-sdk</code></pre>
+<p>So what you copy from here builds. If one doesn't, it is a bug in the docs: tell us.</p>

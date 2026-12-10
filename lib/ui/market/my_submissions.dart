@@ -334,7 +334,7 @@ class _MySubmissionScreenState extends State<MySubmissionScreen> {
       padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2)),
       child: Text('It leaves the review queue. Send a new version whenever you\'re ready.', style: pageText(t, t.fontSize('md'), height: 1.4, color: t.color('app-ink-2'))),
     ), choices: [
-      Choice('Withdraw', Lucide.undo2, () => go = true, danger: true),
+      Choice('Withdraw from review', Lucide.undo2, () => go = true, danger: true),
       Choice('Keep it', Lucide.x, () {}),
     ]);
     if (!go || !mounted) return;
@@ -441,7 +441,7 @@ class _MySubmissionScreenState extends State<MySubmissionScreen> {
           ],
           gap,
           PaneSection(children: [
-            if (s.open) SettingRow(key: const ValueKey('market-mine-withdraw'), icon: const AppIcon(Lucide.undo2, size: 18), label: _withdrawing ? 'Withdrawing…' : 'Withdraw', labelColor: t.danger, hint: const Tr('Out of the review queue.'), disabled: _withdrawing, onPress: () => unawaited(_withdraw())),
+            if (s.open) SettingRow(key: const ValueKey('market-mine-withdraw'), icon: const AppIcon(Lucide.undo2, size: 18), label: _withdrawing ? 'Withdrawing…' : 'Withdraw from review', labelColor: t.danger, hint: const Tr('Out of the review queue.'), disabled: _withdrawing, onPress: () => unawaited(_withdraw())),
             SettingRow(key: const ValueKey('market-mine-resubmit'), icon: const AppIcon(Lucide.send, size: 18), label: 'Submit a new version', hint: Text(pack == null ? (_packageFailed ? 'Its package couldn\'t be read.' : 'Reading its package…') : 'As ${resubmitVersion(s, current: widget.current)}, from this one, its screenshots kept.'), disabled: pack == null, onPress: pack == null ? null : _resubmit),
             SettingRow(key: const ValueKey('market-mine-copy'), icon: const AppIcon(Lucide.copy, size: 18), label: 'Copy the package', hint: const Tr('Its file as it was sent, to change and load again.'), disabled: _package == null, onPress: _package == null ? null : () => unawaited(_copy())),
           ]),

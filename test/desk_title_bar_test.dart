@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -7,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:ghost_messaging/ui/window_chrome.dart' show MacChrome, WindowFrame;
 import 'package:ghost_messaging/desktop/ui/desk_title_bar.dart';
 import 'package:ghost_messaging/desktop/ui/windows_caption.dart';
+import 'package:ghost_messaging/account/account.dart' show AccountDraft;
+import 'package:ghost_messaging/ui/account_screens.dart' show CreateAccountScreen, CreateStep;
 import 'package:ghost_messaging/ui/feedback_screen.dart';
 import 'package:ghost_messaging/ui/relay_pill.dart' show RelayPill;
 import 'package:ghost_messaging/ui/vpn_pill.dart' show VpnPill;
@@ -16,6 +19,8 @@ import 'support/space_call_harness.dart';
 /// The Mac window's own title strip (Matt, 2026-11-19: "I want the top bar where we drag like the window titlebar to
 /// house these buttons we can roll a custom titlebar if we need to that's a bit thicker to fit the content"): across
 /// the top, a little taller than the Mac's, Share feedback at its right opening the form on the app's navigator under it.
+const _words = ['abandon', 'ability', 'able', 'about', 'above', 'absent', 'absorb', 'abstract', 'absurd', 'abuse', 'access', 'accident'];
+
 void main() {
   testWidgets('the strip is across the top with room for the window buttons, and Share feedback opens the form below it', (tester) async {
     final h = await SpaceHarness.load(tester);
@@ -70,6 +75,36 @@ void main() {
     for (final key in ['share-feedback', 'souls', 'strip-extra', 'desk-back']) {
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: '$key back with the app');
     }
+
+    // The recovery words just after the username are signing up too, though the app is open under them: bare while
+    // they are up, the app's buttons back once they close. An account made later from Settings keeps them.
+    nav.currentState!.push(PageRouteBuilder<void>(pageBuilder: (_, _, _) => const CreateAccountScreen(step: CreateStep.words, draft: AccountDraft(_words, '0x0000000000000000000000000000000000000000'), made: true)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (final key in ['share-feedback', 'souls', 'strip-extra', 'desk-back']) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: '$key is not over the recovery words at sign-up');
+    }
+    expect(find.text('Uplink'), findsOneWidget);
+    // The app's popups after signing up (the Stardust guide among them) wait for the words to close.
+    var popups = false;
+    unawaited(MacChrome.afterOnboarding().then((_) => popups = true));
+    await tester.pump(const Duration(seconds: 2));
+    expect(popups, isFalse, reason: 'nothing pops up over the recovery words');
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(MacChrome.onboarding.value, 0);
+    expect(popups, isTrue, reason: 'the popups come once the words close');
+    for (final key in ['share-feedback', 'souls', 'strip-extra', 'desk-back']) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: '$key back once the words close');
+    }
+    nav.currentState!.push(PageRouteBuilder<void>(pageBuilder: (_, _, _) => const CreateAccountScreen(step: CreateStep.words, draft: AccountDraft(_words, '0x0000000000000000000000000000000000000000'))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('share-feedback')), findsOneWidget, reason: 'making an account from Settings is not signing up');
+    nav.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     if (Platform.environment['KEEP_SHOT'] == '1') {
       await tester.runAsync(() async {

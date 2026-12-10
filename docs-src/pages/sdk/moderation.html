@@ -1,0 +1,50 @@
+<p>Who may do what in a space is written in its <b>roster</b>: the roles, who has which, who is banned and who is muted. Every roster is signed, by the owner or an admin the owner named, and every app and library checks the signature against the owner in the space's link before believing it. A relay can't change it, and nor can anyone in the space without that standing.</p>
+
+<h2 id="read">Read it</h2>
+<sdk-code file="moderation" region="read"/>
+
+<h2 id="roles">The roles a space starts with</h2>
+<table>
+  <tr><th>Role</th><th>Rank</th><th>May</th></tr>
+  <tr><td><b>Admin</b></td><td>30</td><td>Everything, and change the roster. Named by the owner alone.</td></tr>
+  <tr><td><b>Moderator</b></td><td>20</td><td><code>speak</code>, <code>video</code>, <code>chat</code>, <code>invite</code>, <code>muteOthers</code>, <code>removeMembers</code>, <code>manageMessages</code></td></tr>
+  <tr><td><b>Member</b></td><td>10</td><td><code>speak</code>, <code>video</code>, <code>chat</code>, <code>invite</code></td></tr>
+</table>
+<p>In a files space, members and moderators have <code>uploadFiles</code> too, and moderators <code>manageFiles</code>. Whoever has no role is a newcomer, given the role the roster names for newcomers: Member, unless you change it. The owner is above every role.</p>
+<table>
+  <tr><th>Permission</th><th>Lets them</th></tr>
+  <tr><td><code>chat</code></td><td>Write in the chat.</td></tr>
+  <tr><td><code>speak</code>, <code>video</code></td><td>Talk and show their camera in the space's calls.</td></tr>
+  <tr><td><code>invite</code></td><td>Share the space with others, in the app.</td></tr>
+  <tr><td><code>manageMessages</code></td><td>Delete the messages of people ranked below them.</td></tr>
+  <tr><td><code>removeMembers</code></td><td>Remove people ranked below them.</td></tr>
+  <tr><td><code>muteOthers</code></td><td>Mute people ranked below them in calls.</td></tr>
+  <tr><td><code>ban</code></td><td>Ban people ranked below them.</td></tr>
+  <tr><td><code>uploadFiles</code>, <code>manageFiles</code></td><td>Add files to a files space, and take anyone's away.</td></tr>
+</table>
+
+<h2 id="give">Give a role</h2>
+<sdk-code file="moderation" region="roles"/>
+<p>The owner and admins give roles. Only the owner names admins, because an admin's standing is the owner's own signature over their id.</p>
+
+<h2 id="ban">Ban, remove, mute and delete</h2>
+<sdk-code file="moderation" region="ban"/>
+<table>
+  <tr><th>Call</th><th>What happens</th><th>Who may</th></tr>
+  <tr><td>Ban</td><td>Written in the roster: they are put out, and everyone's apps drop what they write from then on.</td><td>The owner and admins.</td></tr>
+  <tr><td>Remove</td><td>They are put out now, and may come back.</td><td>Those with <code>removeMembers</code>: moderators up.</td></tr>
+  <tr><td>Mute</td><td>Written in the roster: their microphone is off in the space's calls until unmuted. They can still write.</td><td>The owner and admins.</td></tr>
+  <tr><td>Delete</td><td>The message is taken away for everyone.</td><td>Its writer; those with <code>manageMessages</code>: moderators up.</td></tr>
+</table>
+<p>Each acts only on someone ranked below you. A call that isn't allowed fails at once and says nothing to the space.</p>
+
+<h2 id="newcomers">Roles of your own, and readers</h2>
+<sdk-code file="moderation" region="newcomers"/>
+<p>Change the roster with a function: it is handed a copy of the one held, and what it leaves is signed and said to the space. Here a Reader role without <code>chat</code> is added, and made what newcomers are: people can read, and write once a moderator gives them Member.</p>
+
+<h2 id="announce">Keep the roster where newcomers find it</h2>
+<sdk-code file="moderation" region="announce"/>
+<p>Someone joining learns the roster from what the relay kept, or from someone there. In a busy space the roster can fall out of what the relay hands over, so whoever runs the space says it again now and then: the same signed roster, so it changes nothing. <code>uplink keep</code> does this for you.</p>
+<note kind="warn" title="Change it from the newest">
+<p>Every roster has a version, and apps take only one newer than they hold. Change it once the newest has been heard (the <code>roster</code> event, or <code>uplink roster</code>): a change made from an older one carries a version the others are already past, so whoever heard the newest ignores it.</p>
+</note>

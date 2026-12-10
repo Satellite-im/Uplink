@@ -52,7 +52,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project, link);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1100, 740);
+  Win32Window::Size size(1463, 984);
   if (!window.Create(L"Uplink", origin, size)) {
     return EXIT_FAILURE;
   }

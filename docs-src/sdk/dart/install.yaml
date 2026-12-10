@@ -1,0 +1,6 @@
+# pubspec.yaml: from the repository until it is on pub.dev. Flutter apps the same.
+dependencies:
+  uplink_sdk:
+    git:
+      url: https://github.com/UplinkMessenger/uplink-sdk
+      path: dart

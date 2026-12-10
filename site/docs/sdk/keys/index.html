@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keys · Uplink SDK</title>
+<meta name="description" content="Who you are to everyone else: make a key, keep it, load it, and the id it gives you.">
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/sdk/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/sdk/">SDK</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the SDK" aria-label="Search the SDK" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/moderation/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>The library</div>
+    <h1>Keys</h1>
+    <p class="lede">Who you are to everyone else: make a key, keep it, load it, and the id it gives you.</p><div class="lang-pick" role="group" aria-label="The language of the examples"><span>Examples in</span><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button></div>
+    <p>A key is who you are on Uplink. There is no account to make and nothing to sign up for: whoever holds a key is that name, on every relay. A platform usually has one key that owns its spaces, and a key for each bot or server that speaks in them.</p>
+
+<h2 id="make">Make a key</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> keys = <span class="t-t">Keys</span>.generate();
+console.log(keys.id); <span class="t-c">// its name: 32 hex digits, what everyone sees it as</span>
+console.log(keys.scalarHex); <span class="t-c">// its secret: 64 hex digits. Whoever holds these is this name</span></code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> keys = <span class="t-t">Keys</span>::generate();
+println!(<span class="t-s">"{}"</span>, keys.id()); <span class="t-c">// its name: 32 hex digits, what everyone sees it as</span>
+println!(<span class="t-s">"{}"</span>, keys.scalar_hex()); <span class="t-c">// its secret: 64 hex digits. Whoever holds these is this name</span></code></pre><pre data-lang="go" hidden><code>keys, err := uplink.GenerateKeys()
+<span class="t-k">if</span> err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}
+fmt.Println(keys.ID())        <span class="t-c">// its name: 32 hex digits, what everyone sees it as</span>
+fmt.Println(keys.ScalarHex()) <span class="t-c">// its secret: 64 hex digits. Whoever holds these is this name</span></code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> keys = <span class="t-t">Keys</span>.generate();
+print(keys.id); <span class="t-c">// its name: 32 hex digits, what everyone sees it as</span>
+print(keys.scalarHex); <span class="t-c">// its secret: 64 hex digits. Whoever holds these is this name</span></code></pre></div>
+<p>A key is a P-256 key pair. Its <b>id</b>, 32 hex digits made from its public key, is the name everyone else sees: in a message's <code>from</code>, in who is there, in the roster's roles and bans. Its <b>secret</b> (the scalar) is 64 hex digits, and is all there is to it: save that, and you can load the same key anywhere.</p>
+
+<h2 id="load">Load a key</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> mine = <span class="t-t">Keys</span>.fromHex(process.env.UPLINK_KEY ?? <span class="t-s">''</span>);</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> mine = <span class="t-t">Keys</span>::from_hex(&amp;std::env::var(<span class="t-s">"UPLINK_KEY"</span>).unwrap_or_default())?;</code></pre><pre data-lang="go" hidden><code>mine, err := uplink.KeysFromHex(os.Getenv(<span class="t-s">"UPLINK_KEY"</span>))</code></pre><pre data-lang="dart" hidden><code><span class="t-k">final</span> mine = <span class="t-t">Keys</span>.fromHex(<span class="t-t">Platform</span>.environment[<span class="t-s">'UPLINK_KEY'</span>] ?? <span class="t-s">''</span>);</code></pre></div>
+<p>Keep the secret as you would a password or an API key: in your platform's secrets, an environment variable, or a file only its program can read. Never in your code or your repository. The command line reads it from <code>UPLINK_KEY</code> too.</p>
+
+<h2 id="public">Its public key</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>console.log(mine.publicHex); <span class="t-c">// the public key, 66 hex digits: what a space's link names as its owner</span></code></pre><pre data-lang="rust" hidden><code>println!(<span class="t-s">"{}"</span>, mine.public_hex()); <span class="t-c">// the public key, 66 hex digits: what a space's link names as its owner</span></code></pre><pre data-lang="go" hidden><code>fmt.Println(mine.PublicHex()) <span class="t-c">// the public key, 66 hex digits: what a space's link names as its owner</span></code></pre><pre data-lang="dart" hidden><code>print(mine.publicHex); <span class="t-c">// the public key, 66 hex digits: what a space's link names as its owner</span></code></pre></div>
+<p>A space's link names its owner by this public key, so anyone can check that a roster was signed by the owner without being told anything else.</p>
+
+<h2 id="which">Which key for what</h2>
+<table>
+  <tr><th>Key</th><th>Where it lives</th><th>What it does</th></tr>
+  <tr><td>The owner's</td><td>Offline, or in a secret store few people can reach</td><td>Owns the space: names admins, and can sign any roster.</td></tr>
+  <tr><td>A bot's or server's</td><td>On the server that runs it</td><td>Speaks in the space; made an admin by the owner when it moderates.</td></tr>
+  <tr><td>A person's</td><td>Their own device</td><td>In Uplink, made by the app. With the library, one per person, kept in their browser or app, never on your server.</td></tr>
+</table>
+<aside class="note warn"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#triangle-alert"/></svg><div><b>A lost key is gone</b>
+<p>Nobody can give a key back, and there is no reset: Uplink's relays never see it. Lose the owner's key and nobody can name admins in its spaces again; leak it and someone else can. Keep a copy somewhere safe.</p>
+</div></aside>
+
+    <nav class="prevnext"><a class="prev" href="/docs/sdk/cli/"><small>Previous</small>The command line</a><a class="next" href="/docs/sdk/spaces/"><small>Next</small>Spaces and links</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#make">Make a key</a><a href="#load">Load a key</a><a href="#public">Its public key</a><a href="#which">Which key for what</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

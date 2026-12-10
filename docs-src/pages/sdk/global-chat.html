@@ -1,0 +1,55 @@
+<p>A global chat is one Uplink space that everyone on your platform shares: your players, your users, your community. Your platform owns it with a key of its own, so your platform decides who may write, who moderates and who is banned, and nobody else can take it over. People join from your site or app, from Uplink, or from a browser, and what they say is sealed end to end.</p>
+
+<steps>
+  <step title="Make the key and the space, once">
+    <p>On your own computer, not on a server: the key made here is the space's owner.</p>
+    <sdk-code file="global-chat" region="make"/>
+    <p>Or, with the command line, <code>uplink new "Acme Lobby"</code>, which prints the same two lines.</p>
+  </step>
+  <step title="Keep the key secret, share the link">
+    <p><code>UPLINK_KEY</code> goes wherever you keep secrets: whoever holds it owns the space and can sign any roster for it. <code>UPLINK_SPACE</code> is the space's link: put it in your site, your app or your config. Anyone who has it can join and read, which for a global chat is the point.</p>
+  </step>
+  <step title="Run a bot in it">
+    <p>A bot is a program with a key, in the space like anyone else. This one greets whoever comes in and answers <code>!rules</code>:</p>
+    <sdk-code file="global-chat" region="bot"/>
+  </step>
+  <step title="Keep the owner's key offline">
+    <p>A bot that moderates needs to sign rosters, so it must be the owner or an admin. Rather than put the owner's key on a server, give the bot a key of its own and make that key an admin, once, with the owner's:</p>
+    <sdk-code file="global-chat" region="bot-admin"/>
+    <p>With the command line: <code>uplink role &lt;bot id&gt; admin</code> as the owner (<code>uplink id</code> says a key's id). If the bot's key is ever lost or leaked, the owner takes its admin away again.</p>
+  </step>
+  <step title="Keep the space">
+    <p>The relay keeps a space's newest packets, up to a month old, and hands them to whoever joins (a library is handed the newest 300). In a busy space the roster falls out of those, and a newcomer would not know who the moderators are until someone told them. A keeper fixes that: it stays in the space, hands the history and the roster to whoever joins, and says the roster again now and then. On a server:</p>
+<pre><code>UPLINK_KEY=… UPLINK_SPACE=… uplink keep</code></pre>
+    <p>It comes back by itself when the connection drops. As a systemd service:</p>
+<pre><code>[Unit]
+Description=Uplink keeper for Acme Lobby
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/uplink/lobby.env
+ExecStart=/usr/local/bin/uplink keep --name "Acme"
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+    <p>with <code>UPLINK_KEY</code> (the bot's key, not the owner's) and <code>UPLINK_SPACE</code> in <code>/etc/uplink/lobby.env</code>, readable by root alone. A bot of your own can be the keeper instead: it hands over history already, and it can say the roster again every so often with <code>announceRoster</code> (<a href="/docs/sdk/moderation/#announce">Roles and moderation</a>).</p>
+  </step>
+</steps>
+
+<h2 id="moderators">Moderators</h2>
+<p>Give the people you trust the moderator role by their id: the <code>from</code> of their messages, or what <code>uplink people</code> lists while they are in the space. A moderator can delete others' messages and remove someone, who may come back. Banning, muting in calls and changing roles are written into the signed roster, so they are for admins and the owner. <a href="/docs/sdk/moderation/">Roles and moderation</a> has the whole table, and how to add roles of your own.</p>
+<pre><code>uplink role 3f9a…c2 moderator
+uplink ban 77d0…1e</code></pre>
+
+<h2 id="readers">A chat people read before they write</h2>
+<p>For an announcements space, or one where new people are let in by hand, make newcomers readers: a role without <code>chat</code>. They can read, and they write once someone gives them a role that can.</p>
+<sdk-code file="moderation" region="newcomers"/>
+
+<h2 id="embed">In your site or app</h2>
+<p>Put the chat on your pages with two lines (<a href="/docs/sdk/web/">Chat on a web page</a>), and run it from <a href="/docs/sdk/dashboard/">the dashboard</a> with the owner's key. Or link people to the space, since its link opens in Uplink or a browser, or draw the chat yourself with the library: <a href="/docs/sdk/chat/">Chat</a> has all you need.</p>
+
+<note kind="warn" title="A link is a key">
+<p>Everyone who has a space's link holds what it takes to read it, banned or not. A ban takes a person out and keeps their words out: their own app leaves, and everyone else's drops what they write. But they still have the link. To start again without someone reading, make a new space and share its link instead.</p>
+</note>

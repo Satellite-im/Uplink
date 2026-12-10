@@ -9,8 +9,11 @@
  *
  * WHAT IT READS
  *   docs-src/pages.mjs         the sections and their pages, in order: what the sidebar, search and prev/next follow.
- *                              Two books, each with a sidebar and a search of its own: the docs (`sections`, at /docs/)
- *                              and the developer docs (`developer`, at /docs/developer/), never listed among each other
+ *                              Three books, each with a sidebar and a search of its own: the docs (`sections`, at /docs/),
+ *                              the developer docs (`developer`, at /docs/developer/) and the SDK's (`sdk`, at /docs/sdk/),
+ *                              never listed among each other
+ *   docs-src/sdk/<lang>/       the SDK's examples, one folder a language (ts, rust, go, dart), each file built against the
+ *                              libraries by docs-src/sdk/check.mjs; pages show pieces of them with <sdk-code> (below)
  *   docs-src/pages/<slug>.html each page's body: plain HTML with the mock tags below, `<h2 id>` for its outline
  *   docs-src/docs.css, docs.js the frame's style and behaviour (theme, sidebar, search, outline)
  *   packages/glacier/assets/css/tokens.css  Glacier's own tokens, copied so the mocks are drawn with the app's sizes
@@ -64,6 +67,10 @@
  *   <example-file name="bills"/>  an example plugin's whole file, from examples/plugins
  *   <api-methods/>  every method of the app's API: what it takes, what it answers, a call to try
  *   <relay-routes group="market"/>  one group of the relay's HTTP routes, the same way
+ *   <sdk-code file="chat" region="send"/>  an SDK example in all four languages, one shown at a time (docs.js switches them
+ *                                        on every block of the page, and remembers): the lines between `// #region send`
+ *                                        and its `// #endregion` in docs-src/sdk/<lang>/chat.*, or the whole file without
+ *                                        a region. A page with one gets an "Examples in" choice under its summary
  * `tap` puts the ring that says "press here" on a piece.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -76,11 +83,16 @@ const OUT = join(ROOT, 'site/docs');
 const BOOK_DIR = 'the_book';
 const check = process.argv.includes('--check');
 
-const { sections, developer } = await import(pathToFileURL(join(SRC, 'pages.mjs')).href);
-// The two books. A page knows its book, so its sidebar, its previous and next, and its search stay inside it.
+const { sections, developer, sdk } = await import(pathToFileURL(join(SRC, 'pages.mjs')).href);
+// The three books. A page knows its book, so its sidebar, its previous and next, and its search stay inside it; the
+// sidebar's foot leads to the others. `called` is how its titles and its search name it.
+const BACK = { href: '/docs/', label: 'Back to the docs', icon: 'arrow-left' };
+const DEVELOPER = { href: '/docs/developer/', label: 'Developer docs', icon: 'braces' };
+const SDK_BOOK = { href: '/docs/sdk/', label: 'Uplink SDK', icon: 'package' };
 const books = [
-  { name: 'Docs', home: '/docs/', search: 'search.json', sections, other: { href: '/docs/developer/', label: 'Developer docs' } },
-  { name: 'Developer docs', home: '/docs/developer/', search: 'developer/search.json', sections: developer, other: { href: '/docs/', label: 'Back to the docs' } },
+  { name: 'Docs', called: 'docs', home: '/docs/', search: 'search.json', sections, others: [DEVELOPER, SDK_BOOK, { href: '/docs/the_book/', label: 'The complete guide, as a book', icon: 'book-open' }] },
+  { name: 'Developer docs', called: 'developer docs', home: '/docs/developer/', search: 'developer/search.json', sections: developer, others: [BACK, SDK_BOOK] },
+  { name: 'SDK', called: 'SDK', home: '/docs/sdk/', search: 'sdk/search.json', sections: sdk, others: [BACK, DEVELOPER] },
 ];
 for (const b of books) b.pages = b.sections.flatMap((s) => s.pages.map((p) => ({ ...p, section: s.title, book: b })));
 const pages = books.flatMap((b) => b.pages);
@@ -342,6 +354,91 @@ render['relay-routes'] = (a) => {
   return g.routes.map(relayRoute).join('');
 };
 
+// --- the SDK's examples -------------------------------------------------------------------------------------------------
+// One example in four languages, read from docs-src/sdk/<lang>/ (files docs-src/sdk/check.mjs builds against the
+// libraries, so what a page shows compiles), coloured here so nothing runs in the page to do it.
+
+const SDK_LANGS = [
+  { id: 'ts', name: 'TypeScript' },
+  { id: 'rust', name: 'Rust' },
+  { id: 'go', name: 'Go' },
+  { id: 'dart', name: 'Dart' },
+];
+const KEYWORDS = {
+  ts: 'as async await break case catch class const continue default do else export extends false finally for from function if import in instanceof let new null of return switch this throw true try type typeof undefined var void while',
+  rs: 'as async await break const continue crate dyn else enum false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type use where while',
+  go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map nil package range return select struct switch true false type var',
+  dart: 'as async await break case catch class const continue default do else extends false final finally for if implements import in is late new null required return show switch this throw true try var void while with',
+};
+const escCode = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Comments, strings, numbers, keywords and types (a capitalised name that isn't called), each in a span of its own.
+function highlight(text, ext) {
+  const hashes = ['sh', 'toml', 'yaml'].includes(ext);
+  const strings = {
+    ts: String.raw`'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|` + '`(?:\\\\.|[^`\\\\])*`',
+    rs: String.raw`"(?:\\.|[^"\\])*"`, // never '…': that is a lifetime or a char
+    go: String.raw`"(?:\\.|[^"\\\n])*"|` + '`[^`]*`',
+  }[ext] ?? String.raw`'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"`;
+  const comments = hashes ? String.raw`(?:^|(?<=\s))#.*` : String.raw`\/\/.*|\/\*[\s\S]*?\*\/`;
+  const re = new RegExp(`(${comments})|(${strings})|(\\b\\d[\\d_]*(?:\\.\\d+)?\\b)|([A-Za-z_$][\\w$]*)`, 'gm');
+  const kw = new Set((KEYWORDS[ext] ?? '').split(' '));
+  let out = '';
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    const [all, comment, string, number, word] = m;
+    const next = text.slice(m.index + all.length).trimStart()[0];
+    // A field named like a keyword (e.type) is a field; Rust's .await is the keyword.
+    const field = text[m.index - 1] === '.' && word !== 'await';
+    const cls = comment ? 't-c' : string ? 't-s' : number ? 't-n'
+      : hashes || field ? null : kw.has(word) ? 't-k' : /^[A-Z]/.test(word) && next !== '(' ? 't-t' : null;
+    out += escCode(text.slice(at, m.index)) + (cls ? `<span class="${cls}">${escCode(all)}</span>` : escCode(all));
+    at = m.index + all.length;
+  }
+  return out + escCode(text.slice(at));
+}
+
+// The lines of one region of a file (regions may hold others; every marker is left out), or the whole file, dedented.
+function sdkPiece(lang, name, region) {
+  const dir = join(SRC, 'sdk', lang);
+  const file = readdirSync(dir).find((f) => f.replace(/\.[^.]+$/, '') === name);
+  if (!file) throw new Error(`No docs-src/sdk/${lang}/${name}.* for <sdk-code file="${name}">`);
+  const where = `docs-src/sdk/${lang}/${file}`;
+  let lines = readFileSync(join(dir, file), 'utf8').split('\n');
+  const marker = /^\s*\/\/ #(region\b.*|endregion)\s*$/;
+  if (region) {
+    const start = lines.findIndex((l) => l.trim() === `// #region ${region}`);
+    if (start < 0) throw new Error(`No region "${region}" in ${where}`);
+    let depth = 0;
+    let end = -1;
+    for (let i = start; i < lines.length && end < 0; i++) {
+      if (/^\s*\/\/ #region\b/.test(lines[i])) depth++;
+      else if (/^\s*\/\/ #endregion\s*$/.test(lines[i]) && --depth === 0) end = i;
+    }
+    if (end < 0) throw new Error(`Region "${region}" in ${where} has no #endregion`);
+    lines = lines.slice(start + 1, end);
+  }
+  lines = lines.filter((l) => !marker.test(l));
+  while (lines.length && !lines[0].trim()) lines.shift();
+  while (lines.length && !lines.at(-1).trim()) lines.pop();
+  if (!lines.length) throw new Error(`Region "${region}" in ${where} is empty`);
+  const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)[0].length));
+  return { text: lines.map((l) => l.slice(indent)).join('\n'), ext: file.split('.').pop() };
+}
+
+const langButtons = () => SDK_LANGS.map((l, i) => `<button type="button" data-lang="${l.id}" aria-pressed="${i === 0}">${l.name}</button>`).join('');
+// The page's own choice, under its summary: the same switch as each block's, for a reader who knows before reading.
+const langPick = () => `<div class="lang-pick" role="group" aria-label="The language of the examples"><span>Examples in</span>${langButtons()}</div>`;
+
+render['sdk-code'] = (a) => {
+  if (!a.file) throw new Error('<sdk-code> needs a file');
+  const blocks = SDK_LANGS.map((l, i) => {
+    const { text, ext } = sdkPiece(l.id, a.file, a.region);
+    return `<pre data-lang="${l.id}"${i ? ' hidden' : ''}><code>${highlight(text, ext)}</code></pre>`;
+  });
+  return `<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example">${langButtons()}<button type="button" class="copy" aria-label="Copy the example">${icon('copy')}${icon('check', 'i done')}<span>Copy</span></button></div>${blocks.join('')}</div>`;
+};
+
 const TAGS = Object.keys(render).sort((a, b) => b.length - a.length).join('|');
 
 function expand(html) {
@@ -382,10 +479,9 @@ function shell(p, body, outline, i) {
   const next = book.pages[i + 1];
   const nav = book.sections
     .map((s) => `<div class="nav-group"><div class="nav-title">${esc(s.title)}</div>${s.pages.map((q) => `<a href="${hrefOf(q)}"${q.slug === p.slug ? ' aria-current="page"' : ''}>${icon(q.icon)}<span>${esc(q.title)}</span>${q.soon ? ' <span class="badge soon">Soon</span>' : ''}</a>`).join('')}</div>`)
-    .join('') + `<a class="nav-other" href="${book.other.href}">${icon(book.other.href === '/docs/' ? 'arrow-left' : 'braces')}<span>${esc(book.other.label)}</span></a>`
-    + (book.home === '/docs/' ? `<a class="nav-other" href="/docs/the_book/">${icon('book-open')}<span>The complete guide, as a book</span></a>` : '');
+    .join('') + book.others.map((o) => `<a class="nav-other" href="${o.href}">${icon(o.icon)}<span>${esc(o.label)}</span></a>`).join('');
   const toc = outline.length > 1 ? `<nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div>${outline.map((h) => `<a href="#${h.id}">${esc(h.text)}</a>`).join('')}</nav>` : '';
-  const title = p.slug === 'index' ? 'Uplink docs' : `${p.title} · Uplink ${book.name.toLowerCase()}`;
+  const title = p.head ?? (p.slug === 'index' ? 'Uplink docs' : `${p.title} · Uplink ${book.called}`);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -411,7 +507,7 @@ function shell(p, body, outline, i) {
   <a class="brand-docs" href="${book.home}">${esc(book.name)}</a>
   <div class="search">
     ${icon('search')}
-    <input id="search" type="search" placeholder="Search the ${book.name.toLowerCase()}" aria-label="Search the ${book.name.toLowerCase()}" autocomplete="off">
+    <input id="search" type="search" placeholder="Search the ${book.called}" aria-label="Search the ${book.called}" autocomplete="off">
     <div class="results" id="results" role="listbox" hidden></div>
   </div>
   <button class="theme-btn" type="button" aria-label="Switch between light and dark">${icon('sun-moon')}</button>
@@ -422,7 +518,7 @@ function shell(p, body, outline, i) {
   <main id="main" class="page">
     <div class="crumb"><span class="needle" aria-hidden="true"></span>${esc(p.section)}</div>
     <h1>${esc(p.title)}${p.soon ? ' <span class="badge soon">Coming soon</span>' : ''}</h1>
-    ${p.summary ? `<p class="lede">${esc(p.summary)}</p>` : ''}
+    ${p.summary ? `<p class="lede">${esc(p.summary)}</p>` : ''}${body.includes('class="code-tabs"') ? langPick() : ''}
     ${body}
     <nav class="prevnext">${prev ? `<a class="prev" href="${hrefOf(prev)}"><small>Previous</small>${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a class="next" href="${hrefOf(next)}"><small>Next</small>${esc(next.title)}</a>` : ''}</nav>
     <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
@@ -449,9 +545,12 @@ pages.forEach((p) => {
   written.set(p.slug === 'index' ? 'index.html' : `${p.slug}/index.html`, shell(p, body, outline, i));
   // The first 12,000 characters: the plugin reference pages (the file, phrases) are long, and their later parts are what
   // a developer searches for.
-  p.book.index.push({ t: p.title, s: p.section, u: hrefOf(p), d: p.summary ?? '', x: strip(body).slice(0, 12000), h: outline.map((h) => [h.id, h.text]) });
+  // An SDK example's words once, in TypeScript: the other three would fill the 12,000 with the same thing again (the
+  // reference page names every call in all four).
+  const words = strip(body.replace(/<pre data-lang="(?!ts")[^"]*"[^>]*>[\s\S]*?<\/pre>/g, ' ').replace(/<div class="code-langs"[\s\S]*?<\/div>/g, ' '));
+  p.book.index.push({ t: p.title, s: p.section, u: hrefOf(p), d: p.summary ?? '', x: words.slice(0, 12000), h: outline.map((h) => [h.id, h.text]) });
 });
-for (const name of ['menu', 'search', 'sun-moon', 'chevron-right', 'arrow-left', 'braces']) icon(name);
+for (const name of ['menu', 'search', 'sun-moon', 'chevron-right', 'arrow-left', 'braces', 'package']) icon(name);
 written.set('icons.svg', sprite());
 for (const b of books) written.set(b.search, JSON.stringify(b.index));
 written.set('docs.css', readFileSync(join(SRC, 'docs.css'), 'utf8'));

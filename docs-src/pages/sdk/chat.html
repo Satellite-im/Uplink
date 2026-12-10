@@ -1,0 +1,58 @@
+<p>A space's chat, opened over a hub: what was said before you came, what is said while you are there, and everything you can do in it. The same chat the app shows, so people in Uplink see your program's messages as anyone's.</p>
+
+<h2 id="open">Open it</h2>
+<sdk-code file="chat" region="open"/>
+<p>The last argument is the name your messages go under, as a person's display name does. Opening joins the space's room on the relay and waits until what the relay kept, and what the others there hand over, has come in.</p>
+
+<h2 id="history">What was said before</h2>
+<sdk-code file="chat" region="history"/>
+<p>The messages held, oldest first: what the relay kept (up to a month, the newest 300 packets), and what someone already there handed over, whether a person in Uplink or a keeper. The chat holds up to 5,000 and adds to them as messages come.</p>
+
+<h2 id="events">What happens in it</h2>
+<sdk-code file="chat" region="events"/>
+<table>
+  <tr><th>Event</th><th>When</th><th>Holds</th></tr>
+  <tr><td><code>message</code></td><td>A message came, or one held came in late.</td><td>The message.</td></tr>
+  <tr><td><code>edited</code></td><td>A message was changed by its writer.</td><td>Its id and new text.</td></tr>
+  <tr><td><code>deleted</code></td><td>A message was taken away.</td><td>Its id.</td></tr>
+  <tr><td><code>hello</code></td><td>Someone is here: they came, or answered your hello.</td><td>The person: id, name, username if they have one.</td></tr>
+  <tr><td><code>left</code></td><td>Someone left.</td><td>Their id.</td></tr>
+  <tr><td><code>typing</code></td><td>Someone started or stopped typing.</td><td>Their id, and whether.</td></tr>
+  <tr><td><code>roster</code></td><td>A newer signed roster was heard: roles, bans or mutes changed.</td><td>The roster.</td></tr>
+  <tr><td><code>removed</code></td><td>You were removed, or banned.</td><td>Whether it was a ban.</td></tr>
+  <tr><td><code>closed</code></td><td>The connection closed (<a href="/docs/sdk/hub/#stay">Staying connected</a>).</td><td></td></tr>
+</table>
+<p>In Go, a listener runs on the connection's own goroutine: do anything slow, sending included, in a goroutine of its own (<code>go chat.Send(…)</code>), or the connection waits for it.</p>
+
+<h2 id="message">A message</h2>
+<table>
+  <tr><th>Field</th><th>What</th></tr>
+  <tr><td><code>id</code></td><td>16 hex digits, made by its writer.</td></tr>
+  <tr><td><code>from</code></td><td>The writer's id: who they are, which the name is not.</td></tr>
+  <tr><td><code>name</code></td><td>The name they wrote under.</td></tr>
+  <tr><td><code>text</code></td><td>What they wrote: 4,000 characters at most.</td></tr>
+  <tr><td><code>at</code></td><td>When, in milliseconds since 1970.</td></tr>
+  <tr><td><code>edited</code></td><td>When it was last changed, or none.</td></tr>
+  <tr><td><code>replyTo</code></td><td>The id of the message it answers, or none.</td></tr>
+  <tr><td><code>thread</code></td><td>The id of the message whose thread it is in, or none.</td></tr>
+</table>
+<p>Names are chosen by whoever writes, so two people can share one. Act on <code>from</code>, never on <code>name</code>.</p>
+
+<h2 id="send">Send, reply and thread</h2>
+<sdk-code file="chat" region="send"/>
+<p>Sending answers the message as sent, with its id. A reply shows the message it answers above it, in the app as here; a thread's messages hang from their first. Your role must have <code>chat</code> (<a href="/docs/sdk/moderation/">Roles and moderation</a>); without it, sending fails.</p>
+
+<h2 id="edit">Edit and delete</h2>
+<sdk-code file="chat" region="edit"/>
+<p>Only its writer can change a message. Its writer can take it away, and so can the owner and anyone whose role has <code>manageMessages</code> and ranks above the writer's.</p>
+
+<h2 id="typing">Typing</h2>
+<sdk-code file="chat" region="typing"/>
+<p>Shows the others you are writing, until you say <code>false</code> or send.</p>
+
+<h2 id="people">Who is there</h2>
+<sdk-code file="chat" region="people"/>
+<p>Everyone in the space now, from their hellos. Kept up to date by <code>hello</code> and <code>left</code>.</p>
+
+<h2 id="close">Close it</h2>
+<sdk-code file="chat" region="close"/>

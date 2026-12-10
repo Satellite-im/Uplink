@@ -1,0 +1,62 @@
+<p>One tag puts a space's chat on any web page: your site's global chat, a live chat beside a stream or an event, a corner for questions. It is the TypeScript library with a face, so a message is sealed in the browser it is written in and opened in the others; the relay carries it and can't read it. People in the Uplink app who have the link are in the same chat.</p>
+
+<h2 id="add">Add it to a page</h2>
+<pre><code>&lt;script src="https://satellite.im/sdk/uplink-chat.js" defer&gt;&lt;/script&gt;
+&lt;uplink-chat space="https://satellite.im/join/#…"&gt;&lt;/uplink-chat&gt;</code></pre>
+<p>That is all: no build step and no server of your own. <code>space</code> is a space's link. <a href="/docs/sdk/dashboard/">The dashboard</a> makes one and gives you these two lines with it filled in; <a href="/docs/sdk/cli/"><code>uplink new</code></a> or <a href="/docs/sdk/spaces/">the library</a> make one too.</p>
+<p>The chat is 480 pixels tall unless you give it a height, and fills whatever height it is given:</p>
+<pre><code>uplink-chat { height: 70vh; }</code></pre>
+
+<h2 id="visitors">Visitors</h2>
+<p>The first time someone opens the page, their browser makes them a key and keeps it in your site's storage, so they come back as the same person. They pick a name before they first write, and can change it from the chat. Each site's visitors have their own key: the same person on two sites is two people.</p>
+<p>The link is in the page, so anyone who can read the page can read the chat. That is what a site's chat is for. For anything private, use a space whose link you don't publish.</p>
+<p>A space where <a href="/docs/sdk/moderation/#newcomers">only people given a role may write</a> shows newcomers the chat and tells them they can read along.</p>
+
+<h2 id="attributes">Attributes</h2>
+<table>
+  <tr><th>Attribute</th><th>What</th></tr>
+  <tr><td><code>space</code></td><td>The space's link. Required.</td></tr>
+  <tr><td><code>name</code></td><td>A name to write under, for a page that knows who its visitor is. Leaves out the step where they pick one.</td></tr>
+  <tr><td><code>hub</code></td><td>A relay's hub, <code>wss://…/hub</code>, where it isn't the one the link names or Uplink's own.</td></tr>
+  <tr><td><code>mode</code></td><td><code>chat</code>, the default, or <code>live</code>: one line a message, as beside a stream.</td></tr>
+  <tr><td><code>theme</code></td><td><code>auto</code>, the default, follows the visitor's system; <code>dark</code> or <code>light</code> keep to one.</td></tr>
+  <tr><td><code>header</code></td><td><code>off</code> leaves out the bar with the space's name, who is here and Open in Uplink.</td></tr>
+</table>
+<p>Change <code>space</code>, <code>name</code>, <code>hub</code> or <code>mode</code> from script and the chat follows.</p>
+
+<h2 id="script">From script</h2>
+<pre><code>const chat = document.querySelector('uplink-chat');
+chat.addEventListener('uplink-ready', (e) =&gt; console.log('in as', e.detail.id));
+chat.addEventListener('uplink-message', (e) =&gt; show(e.detail.message));
+chat.addEventListener('uplink-error', (e) =&gt; console.warn(e.detail.error));
+
+await chat.send('hello');   // writes as this visitor
+chat.reconnect();</code></pre>
+<table>
+  <tr><th>Event</th><th>When, and its detail</th></tr>
+  <tr><td><code>uplink-ready</code></td><td>The chat is open. <code>{ id, space }</code>: the visitor's id and the space's name.</td></tr>
+  <tr><td><code>uplink-message</code></td><td>A new message from someone else (<code>send</code> hands back the visitor's own). <code>{ message }</code>, a <a href="/docs/sdk/chat/#message">Message</a>.</td></tr>
+  <tr><td><code>uplink-error</code></td><td>The chat could not open, or the connection was lost. <code>{ error }</code>, words to show or log.</td></tr>
+</table>
+<p><code>chat.chat</code> is the <a href="/docs/sdk/chat/">SpaceChat</a> the element opened, once it is open, for a page that wants more than the element shows: the roster, threads, who is typing.</p>
+
+<h2 id="accounts">Your own accounts</h2>
+<p>A site with its own sign-in can have each person write as the same key wherever they sign in, rather than one key in each browser. Keep a key for each account on your server, and hand it to the element, before or after <code>space</code>:</p>
+<pre><code>chat.keys = UplinkChat.Keys.fromHex(keyFromYourServer);  // or the hex as it is
+chat.setAttribute('name', account.displayName);</code></pre>
+<p>Whoever has a key writes as it, so send it only to the person it belongs to, over your own signed-in connection.</p>
+
+<h2 id="look">Look</h2>
+<p>It has Uplink's own look, light or dark. Each colour, the corners and the font can be set on the element:</p>
+<pre><code>uplink-chat {
+  --uplink-bg: #fff; --uplink-panel: #f5f5f2; --uplink-panel-2: #ecece8;
+  --uplink-mist: rgba(5,5,7,.05);
+  --uplink-ink: #050507; --uplink-ink-2: rgba(5,5,7,.74); --uplink-ink-3: rgba(5,5,7,.52);
+  --uplink-line: rgba(5,5,7,.13); --uplink-line-2: rgba(5,5,7,.24);
+  --uplink-accent: #050507; --uplink-on-accent: #fff; --uplink-danger: #c8372c;
+  --uplink-radius: 10px; --uplink-radius-sm: 6px; --uplink-font: system-ui, sans-serif;
+}</code></pre>
+<p>Role colours set in the space show on names, and owners, admins and moderators carry a tag beside theirs.</p>
+
+<h2 id="bundler">With a bundler, or on your own server</h2>
+<p>The element is <code>web/</code> in <a href="https://github.com/UplinkMessenger/uplink-sdk">the SDK's repository</a>. Until it is on npm, build it there: <code>npm install</code> and <code>npm run build</code> give <code>dist/uplink-chat.js</code> for a script tag, which you can serve from your own site instead of satellite.im, and <code>dist/uplink-chat.mjs</code>, where <code>import '@satellite-im/uplink-chat'</code> defines the element and hands you <code>UplinkChat</code> and <code>Keys</code>.</p>

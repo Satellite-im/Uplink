@@ -72,6 +72,15 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.57: the wallet page and withdrawing to any address (lib/ui/wallet/wallet_home.dart), held chats in the filter's
+  // menu (lib/ui/conversations.dart), a circle's three latest threads (lib/ui/circles/circle_view.dart), the bigger
+  // window (macos/, windows/) and the recovery words before the popups (lib/ui/window_chrome.dart).
+  (['wallet page'], LucideMore.wallet),
+  (['withdraw to any address'], Lucide.send),
+  (['held chats in the filter'], Lucide.listFilter),
+  (['top threads only'], Lucide.messageSquare),
+  (['a bigger window'], Lucide.maximize),
+  (['recovery words first'], Lucide.keyRound),
   // 0.13.56: pictures, files and the browser in the Claude chat (lib/claude/claude_runner.dart,
   // lib/claude/claude_browser.dart), My files on the rail (lib/ui/nav_rail.dart), the title strip before the app
   // (lib/desktop/ui/desk_title_bar.dart) and the Stardust sheet (lib/ui/souls.dart).

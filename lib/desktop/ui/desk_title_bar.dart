@@ -55,9 +55,10 @@ class DeskTitleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([MacChrome.covered, setup]),
-        // Nothing of it under a video at full screen, which is drawn over the pages below this strip alone.
-        builder: (context, _) => MacChrome.covered.value ? const SizedBox.shrink() : _strip(context, bare: setup.value),
+        listenable: Listenable.merge([MacChrome.covered, setup, MacChrome.onboarding]),
+        // Nothing of it under a video at full screen, which is drawn over the pages below this strip alone. Bare over
+        // a page of signing up that is open over the app too (the recovery words, MacChrome.onboarding).
+        builder: (context, _) => MacChrome.covered.value ? const SizedBox.shrink() : _strip(context, bare: setup.value || MacChrome.onboarding.value > 0),
       );
 
   /// Back and Forward: each lit only while it has somewhere to go; then the list's toggle.

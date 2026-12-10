@@ -18,8 +18,8 @@
 /// - The sender's messages after the check are judged on the device ([passes]): a right answer lets the chat through,
 ///   and from then on it is a chat like any other; a wrong one gets one more question, and a second wrong one leaves it
 ///   held, with nothing more sent.
-/// - The person can let a held chat in, or block it, by hand, from the "held" row in Messages; writing in it
-///   themselves lets it in too.
+/// - The person can let a held chat in, or block it, by hand, from their page, which the line for them in Messages'
+///   filter menu opens; writing in it themselves lets it in too.
 ///
 /// The questions are made and judged here, by a fixed generator and checker: arithmetic in words, a word picked out
 /// of a sentence, or a small riddle. No model on these devices can do it yet: the phone's (lib/summaries.dart, ML

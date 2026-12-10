@@ -195,7 +195,9 @@ class NavRing extends StatelessWidget {
 
   /// Settings at the end of the profile panel over the rail's and the list's foot (lib/ui/profile_bubble.dart's
   /// ProfilePanel): round with its soft ring as the rail's are (Matt, 2026-12-10: "make the settings button a circle";
-  /// it was a square with no line), lit under the pointer a step darker than the panel, whose tone is the rail's light.
+  /// it was a square with no line), lit under the pointer a step darker than the panel, whose tone is the rail's light;
+  /// a step smaller than the rail's, so it has room round it inside the panel (Matt, 2026-12-10: "add a tiny bit of
+  /// padding on the profile card at the bottom so the settings button has some space around it").
   final bool onPanel;
 
   /// The rail's rings are a little smaller than the pill's (`--app-rail-ring`), their marks with them.
@@ -309,7 +311,8 @@ class _RingState extends State<_Ring> {
     final shown = widget.shown;
     final onPressed = widget.onPressed;
     final onMenu = item.menu == null ? null : _showMenu;
-    final ring = t.len(widget.ringToken);
+    // On the profile panel a step smaller, for room round it ([NavRing.onPanel]).
+    final ring = t.len(widget.ringToken) - (widget.onPanel ? t.space(1) : 0);
     // The mark shrinks with its ring where the ring is the rail's.
     final scale = ring / t.len('app-ring');
     final size = (shown ? 18.0 : t.lenOf('1.15rem')) * scale;

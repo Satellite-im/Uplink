@@ -36,6 +36,7 @@ import '../sms.dart';
 import 'common.dart';
 import 'computers.dart' show PairButton;
 import 'handover_screens.dart';
+import 'window_chrome.dart' show MacChrome;
 import '../l10n/words.dart';
 import '../store_build.dart';
 
@@ -468,7 +469,16 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   bool _restart = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Just made at sign-up, the words are still signing up: the title strip keeps none of the app's buttons over them.
+    // Said after the frame, as the strip is built in it too; it was bare already until then (DeskTitleBar.setup).
+    if (widget.made) WidgetsBinding.instance.addPostFrameCallback((_) => MacChrome.onboarding.value++);
+  }
+
+  @override
   void dispose() {
+    if (widget.made) WidgetsBinding.instance.addPostFrameCallback((_) => MacChrome.onboarding.value--);
     _password.dispose();
     _again.dispose();
     for (final c in _three) {

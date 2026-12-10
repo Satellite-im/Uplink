@@ -72,6 +72,7 @@ import 'launch_gate.dart' show PhoneSplash;
 import 'nav_bar.dart';
 import 'nav_rail.dart';
 import 'files_space/my_files.dart' show MyFilesScreen;
+import 'wallet/wallet_home.dart' show WalletHome;
 import '../account/account.dart' show Account;
 import '../files/drive.dart' show Drive;
 import 'profile.dart' show openProfileEditor;
@@ -712,6 +713,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     // alpha testers), and again whenever the badges that give one arrive later from the relay.
     Future<void>.delayed(const Duration(milliseconds: 600), () async {
       if (!mounted) return;
+      // Not over the recovery words just after signing up, which the app opens under: once they close.
+      await MacChrome.afterOnboarding();
+      if (!mounted) return;
       await showWhatsNewIfUpdated(context);
       // Then how Stardust is earned, once (lib/ui/stardust_guide.dart; Matt, 2026-12-08: "Add a popup for users to walk
       // them through the referral program").
@@ -862,7 +866,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// Puts the list away or brings it back (KeyCommand.toggleSidebar, the title strip's toggle). Only where the list
   /// stands beside the pane with something open in it: on a phone the list is the page. False where it did nothing.
   bool toggleSide() {
-    if (!_wide || _open == null) return false;
+    if (!_wide || _open == null || _showing == 'wallet') return false;
     setState(() => _sideHidden = !_sideHidden);
     return true;
   }
@@ -1539,6 +1543,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         ]);
       case 'contacts':
         contacts();
+      case 'wallet':
+        // The wallet's own page (lib/ui/wallet/wallet_home.dart), as the rail's ring opens it.
+        openWallet();
       case 'voice':
         // Voice channels, and the call you're in (lib/ui/voice_screen.dart).
         show(const VoiceScreen(key: ValueKey('voice')), showing: 'voice');
@@ -1669,12 +1676,15 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               // My files under Contacts, as a folder, where it had been a row under the list's search (Matt, 2026-12-10:
               // "Move the \"your files\" to a file folder under the friends icon in the navigation rail instead of in the
               // sidebar"); there only with an account signed in to and a build with Files, as the row was.
+              // The wallet under them, in its own page the whole window's (Matt, 2026-12-10: "add a wallet icon in the
+              // sidebar to open the wallet"; lib/ui/wallet/wallet_home.dart): not in the App Store build, which has no
+              // wallet (lib/store_build.dart).
               items: [
                 for (final r in rings)
-                  if (r.id != 'messages' && r.id != 'archive') ...[r, if (r.id == 'contacts' && files != null) files],
+                  if (r.id != 'messages' && r.id != 'archive') ...[r, if (r.id == 'contacts' && files != null) files, if (r.id == 'contacts' && !StoreBuild.on) _railWallet],
               ],
               active: _activeRing == 'archive' ? 'messages' : (_activeRing == 'files:mine' ? 'files' : _activeRing),
-              onSelect: (id) => id == 'files' ? _openMyFiles() : _dockGo(id),
+              onSelect: (id) => id == 'files' ? _openMyFiles() : (id == 'wallet' ? openWallet() : _dockGo(id)),
               onCircle: _railCircle,
               onCircleMenu: (c) => showCircleMenu(context, c),
               onAddCircle: _addCircle,
@@ -1715,6 +1725,18 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   void _openMyFiles() {
     if (circleOpen || _circlePage) leaveCircle();
     show(const MyFilesScreen(key: ValueKey('my-files')), showing: 'files:mine');
+  }
+
+  /// The wallet's ring on the rail.
+  static const _railWallet = NavItem(id: 'wallet', icon: LucideMore.wallet, label: 'Wallet');
+
+  /// The wallet's own page (lib/ui/wallet/wallet_home.dart), from the rail: in the pane, with the list put away beside
+  /// it while it is open, so the window is the wallet's, its sidebar and the place chosen; a circle open in the list's
+  /// place is put away first, as the rail's other places do ([_dockGo]). Already open, it is left as it is.
+  void openWallet() {
+    if (circleOpen || _circlePage) leaveCircle();
+    if (_showing == 'wallet' && _open != null) return;
+    show(const WalletHome(key: ValueKey('wallet-home')), showing: 'wallet');
   }
 
   /// Your profile and Settings as a panel over the foot of the rail and the list together, as Discord's (Matt,
@@ -1898,9 +1920,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       _membersBeside = membersBeside;
       // The list put away (KeyCommand.toggleSidebar): the pane takes its room. With nothing open the list comes back,
       // so the window is never empty.
-      final hidden = wide && _sideHidden && _open != null;
+      // The wallet's page is the whole window's (lib/ui/wallet/wallet_home.dart): the list is away while it is open.
+      final hidden = wide && (_sideHidden || _showing == 'wallet') && _open != null;
       // The title strip's toggle is told how the list stands, after this frame (it is built beside the frame).
-      final canHide = wide && _open != null;
+      final canHide = wide && _open != null && _showing != 'wallet';
       WidgetsBinding.instance.addPostFrameCallback((_) => history.sideIs(hidden: hidden, can: canHide));
       final side = hidden ? 0.0 : wide ? AppShell.sideWidthAt(room, _dragged) : room;
       // Where the pane starts and how much room it has: all the window on a phone.
