@@ -250,18 +250,21 @@ class ThreadAside extends StatelessWidget {
         color: t.color('glacier-bg'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            // Clear of what is cut into the screen's top, where it reaches it (the aside is as tall as the window).
-            padding: EdgeInsetsDirectional.fromSTEB(t.space(4), MediaQuery.paddingOf(context).top + t.space(2), t.space(1), t.space(2)),
-            child: Row(children: [
+            // Clear of what is cut into the screen's top, where it reaches it (the aside is as tall as the window); as
+            // tall as the chat's own header beside it, so the rules under the two line up (Matt, 2026-12-10: "make the
+            // thread aside top header the same height as the header on the main chat so they line up when on desktop
+            // view").
+            padding: EdgeInsetsDirectional.fromSTEB(t.space(4), MediaQuery.paddingOf(context).top, t.space(1), 0),
+            child: SizedBox(height: GhostPage.barOf(t), child: Row(children: [
               AppIcon(Lucide.messageSquare, size: 16, color: t.color('app-ink-3')),
               SizedBox(width: t.space(2)),
               Text('Thread', style: pageText(t, t.fontSize('md'), weight: 'semibold', color: t.color('app-ink'))),
               SizedBox(width: t.space(2)),
               Expanded(child: Text(chat, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')))),
               IconTap(key: const ValueKey('thread-panel-close'), icon: Lucide.x, label: 'Close the thread', onPressed: onClose),
-            ]),
+            ])),
           ),
-          Container(height: t.len('glacier-hairline'), color: t.color('app-rule')),
+          Container(key: const ValueKey('thread-rule'), height: t.len('glacier-hairline'), color: t.color('app-rule')),
           Expanded(child: child),
         ]),
       ),

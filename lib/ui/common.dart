@@ -83,6 +83,10 @@ class GhostPage extends StatelessWidget implements UsagePage {
   @override
   String get usagePage => Analytics.instance.named('page', title, bare: false);
 
+  /// How tall a page's top bar is, under what is cut into the screen's top: Dial-Up's title bar, or the row. A head
+  /// beside a page is this tall too, so the two line up (ThreadAside, lib/ui/thread_aside.dart).
+  static double barOf(Tokens t) => isBevelChrome(t) ? TitleBar.heightOf(t) : t.lenOf('3.5rem');
+
   @override
   Widget build(BuildContext context) {
     // The page's name in the language drawn (lib/l10n/words.dart).

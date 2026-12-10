@@ -8,6 +8,7 @@ import 'package:ghost_messaging/ui/inbox_thread.dart';
 import 'package:ghost_messaging/ui/inbox_ui.dart';
 import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/shell.dart';
+import 'package:ghost_messaging/ui/split_handle.dart' show PaneWidth;
 import 'package:ghost_messaging/ui/thread_aside.dart';
 
 import 'support/list_harness.dart';
@@ -126,10 +127,10 @@ Future<void> _page(WidgetTester tester, _Net net, {Size size = const Size(412, 8
 
 /// The chat in the app's own frame, in the pane beside the list. With the app's fonts, for its picture
 /// (build/threads/*.png, written with --update-goldens and never compared).
-Future<AppShellState> _framed(WidgetTester tester, _Net net, {Size size = const Size(1280, 832)}) async {
+Future<AppShellState> _framed(WidgetTester tester, _Net net, {Size size = const Size(1280, 832), AppState? app, TextDirection? direction}) async {
   final sheet = (await SpaceHarness.load(tester)).sheet;
   ListPhone([ListPhone.conversation(1, '+15551230001', 'See you at 7', name: 'Maya Chen')]).install();
-  await pumpScreen(tester, sheet, const AppShell(), AppState()..set(NavStyle.pref, NavStyle.classic.name), size: size);
+  await pumpScreen(tester, sheet, const AppShell(), app ?? (AppState()..set(NavStyle.pref, NavStyle.classic.name)), size: size, platform: 'desktop', direction: direction);
   await settle(tester);
   final shell = AppShellState.live!;
   shell.show(InboxChatScreen(network: net, chatId: 'c'), showing: 'inbox:slack:c');
@@ -235,6 +236,11 @@ void main() {
     // The line of the thread that is open is drawn held down: found again by the eye.
     expect(tester.widget<ThreadLine>(find.byKey(const ValueKey('thread-line-1'))).open, isTrue);
     expect(tester.widget<ThreadLine>(find.byKey(const ValueKey('thread-line-2'))).open, isFalse);
+    // Its head is as tall as the chat's, the rules under the two one line across the window (Matt, 2026-12-10: "make
+    // the thread aside top header the same height as the header on the main chat so they line up when on desktop view").
+    final chatRule = tester.getRect(find.descendant(of: find.byType(InboxChatScreen), matching: find.byKey(const ValueKey('page-rule'))));
+    final threadRule = tester.getRect(find.byKey(const ValueKey('thread-rule')));
+    expect((threadRule.top, threadRule.bottom), (chatRule.top, chatRule.bottom));
     if (autoUpdateGoldenFiles) await expectLater(find.byType(AppShell), matchesGoldenFile('../build/threads/slack-thread-aside.png'));
 
     // Another thread takes its place; the cross puts the aside away and the chat has its room back.
@@ -260,6 +266,56 @@ void main() {
     expect(find.byType(InboxThreadPanel), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  // Matt, 2026-12-10: "make the thread aside resizable like the member list".
+  for (final rtl in [false, true]) {
+    testWidgets('the line between the chat and its thread is dragged to make the thread wider or narrower, kept, and put back with a double tap${rtl ? ' (mirrored)' : ''}', (tester) async {
+      final app = AppState()..set(NavStyle.pref, NavStyle.classic.name);
+      final shell = await _framed(tester, _Net(_channel()), app: app, direction: rtl ? TextDirection.rtl : TextDirection.ltr);
+      await tester.tap(find.text('2 replies'));
+      await settle(tester);
+      final aside = find.byKey(const ValueKey('shell-aside'));
+      final pane = find.byKey(const ValueKey('shell-pane'));
+      final split = find.byKey(const ValueKey('thread-split'));
+      expect(split, findsOneWidget);
+      final made = tester.getRect(aside).width;
+      // The aside at the window's end: its start is the side toward the chat.
+      double start() => rtl ? tester.getRect(aside).right : tester.getRect(aside).left;
+      final toChat = rtl ? 1.0 : -1.0;
+      expect(tester.getCenter(split).dx, closeTo(start(), 1));
+      expect(PaneWidth.of(app, 'thread'), isNull);
+      // Toward the chat it is wider, the chat giving up the room, and the line goes with it.
+      await tester.drag(split, Offset(60 * toChat, 0));
+      await tester.pump();
+      expect(tester.getRect(aside).width, closeTo(made + 60, 1));
+      expect(rtl ? tester.getRect(aside).left : tester.getRect(aside).right, rtl ? 0 : 1280);
+      expect(tester.getCenter(split).dx, closeTo(start(), 1));
+      expect(PaneWidth.of(app, 'thread'), closeTo(made + 60, 1));
+      // No wider than leaves the chat 360.
+      await tester.drag(split, Offset(1200 * toChat, 0));
+      await tester.pump();
+      expect(tester.getRect(pane).width, closeTo(360, 1));
+      // No narrower than it is ever made.
+      await tester.drag(split, Offset(-1200 * toChat, 0));
+      await tester.pump();
+      expect(tester.getRect(aside).width, ShellAside.least);
+      // Put away and opened again, it is as it was left.
+      shell.closeAside();
+      await settle(tester);
+      expect(split, findsNothing);
+      await tester.tap(find.text('2 replies'));
+      await settle(tester);
+      expect(tester.getRect(aside).width, ShellAside.least);
+      // A double tap on the line: as it was made, and nothing kept.
+      await tester.tap(split);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(split);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getRect(aside).width, made);
+      expect(PaneWidth.of(app, 'thread'), isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Reply in thread, from a message\'s menu, opens its thread to write in; what is sent goes into the thread on the network and is shown there', (tester) async {
     final net = _Net(_channel());

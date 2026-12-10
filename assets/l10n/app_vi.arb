@@ -3192,5 +3192,21 @@
   "w91a67b52": "Tên người dùng của bạn sẽ lên Monad sau khi bạn giữ nó một tuần.",
   "w9d1b60d5": "Đang đưa tên người dùng của bạn lên Monad…",
   "w4e42cac9": "Không thể đưa tên người dùng của bạn lên Monad. Uplink sẽ thử lại ở lần kết nối tới.",
-  "wa919e636": "Máy chủ chuyển tiếp của Uplink và Monad không thống nhất @{name} là ai. Uplink dùng khóa trên Monad."
+  "wa919e636": "Máy chủ chuyển tiếp của Uplink và Monad không thống nhất @{name} là ai. Uplink dùng khóa trên Monad.",
+  "w0f070a17": "Mô hình mặc định",
+  "w258fb3f5": "Nỗ lực thấp",
+  "w6dc344b8": "Nỗ lực trung bình",
+  "w4857b3e1": "Nỗ lực cao",
+  "we24d7b4f": "Nỗ lực rất cao",
+  "we9cd0d8d": "Nỗ lực tối đa",
+  "w387969a0": "Nỗ lực mặc định",
+  "wb1dd9521": "Thấp",
+  "w09be5f96": "Trung bình",
+  "wbe0a061d": "Cao",
+  "w7d069c89": "Rất cao",
+  "w3ca7e3b9": "Tối đa",
+  "wd56430cf": "Nỗ lực",
+  "web883ee1": "Cần bạn",
+  "w48015320": "Bỏ lưu trữ",
+  "w827bdf10": "Không có gì ở đây"
 }

@@ -3192,5 +3192,21 @@
   "w91a67b52": "Je gebruikersnaam komt op Monad zodra je hem een week hebt.",
   "w9d1b60d5": "Je gebruikersnaam wordt op Monad gezet…",
   "w4e42cac9": "Je gebruikersnaam kon niet op Monad worden gezet. Uplink probeert het opnieuw bij de volgende verbinding.",
-  "wa919e636": "De relay van Uplink en Monad zijn het oneens over wie @{name} is. Uplink gebruikt de sleutel op Monad."
+  "wa919e636": "De relay van Uplink en Monad zijn het oneens over wie @{name} is. Uplink gebruikt de sleutel op Monad.",
+  "w0f070a17": "Standaardmodel",
+  "w258fb3f5": "Lage inzet",
+  "w6dc344b8": "Gemiddelde inzet",
+  "w4857b3e1": "Hoge inzet",
+  "we24d7b4f": "Zeer hoge inzet",
+  "we9cd0d8d": "Maximale inzet",
+  "w387969a0": "Standaardinzet",
+  "wb1dd9521": "Laag",
+  "w09be5f96": "Gemiddeld",
+  "wbe0a061d": "Hoog",
+  "w7d069c89": "Zeer hoog",
+  "w3ca7e3b9": "Max",
+  "wd56430cf": "Inzet",
+  "web883ee1": "Wacht op jou",
+  "w48015320": "Dearchiveren",
+  "w827bdf10": "Niets hier"
 }

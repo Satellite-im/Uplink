@@ -3192,5 +3192,21 @@
   "w91a67b52": "Kullanıcı adınız bir hafta sizde kaldıktan sonra Monad'e yazılır.",
   "w9d1b60d5": "Kullanıcı adınız Monad'e yazılıyor…",
   "w4e42cac9": "Kullanıcı adınız Monad'e yazılamadı. Uplink bir sonraki bağlantıda yeniden dener.",
-  "wa919e636": "Uplink'in aktarma sunucusu ile Monad, @{name} kişisinin kim olduğu konusunda farklı şeyler söylüyor. Uplink, Monad'deki anahtarı kullanır."
+  "wa919e636": "Uplink'in aktarma sunucusu ile Monad, @{name} kişisinin kim olduğu konusunda farklı şeyler söylüyor. Uplink, Monad'deki anahtarı kullanır.",
+  "w0f070a17": "Varsayılan model",
+  "w258fb3f5": "Düşük efor",
+  "w6dc344b8": "Orta efor",
+  "w4857b3e1": "Yüksek efor",
+  "we24d7b4f": "Çok yüksek efor",
+  "we9cd0d8d": "Maksimum efor",
+  "w387969a0": "Varsayılan efor",
+  "wb1dd9521": "Düşük",
+  "w09be5f96": "Orta",
+  "wbe0a061d": "Yüksek",
+  "w7d069c89": "Çok yüksek",
+  "w3ca7e3b9": "Maks.",
+  "wd56430cf": "Efor",
+  "web883ee1": "Seni bekliyor",
+  "w48015320": "Arşivden çıkar",
+  "w827bdf10": "Burada bir şey yok"
 }

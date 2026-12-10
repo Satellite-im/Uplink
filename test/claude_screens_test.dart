@@ -167,18 +167,18 @@ void main() {
     await settle(tester);
     expect(asked, hasLength(1), reason: 'this computer takes it up, asking Anthropic');
     expect(find.text('Release Uplink'), findsOneWidget);
-    expect(find.text('Working'), findsOneWidget, reason: 'the card says where it stands');
+    expect(find.text('Working'), findsNWidgets(2), reason: 'the card says where it stands, beside the filter of tasks at work');
     expect(find.text('Stop'), findsOneWidget);
 
     // 50,000 in and 10,000 out on Opus 5.5: $0.40.
-    answer('Tests pass. Release 0.13.52 now?');
+    answer('Tests pass.\nQuestion: release 0.13.52 now?');
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await settle(tester);
     final task = n.dm.tasks.single.id;
     expect(n.dm.stateOf(task).status, ClaudeTaskStatus.asking);
     expect(find.text('Waiting for your answer · \$0.40'), findsOneWidget);
     expect(find.text('Stop'), findsNothing);
-    expect(n.messagesOf(ClaudeNetwork.chatId).where((m) => m.thread == task).single.text, 'Tests pass. Release 0.13.52 now?');
+    expect(n.messagesOf(ClaudeNetwork.chatId).where((m) => m.thread == task).single.text, 'Tests pass.\nQuestion: release 0.13.52 now?');
 
     // The answer, in the thread, runs it again; Stop on its card stops it.
     await n.replyInThread(ClaudeNetwork.chatId, task, 'Yes');
@@ -223,6 +223,73 @@ void main() {
 
     await pumpScreen(tester, sheet, InboxChatScreen(network: n, chatId: ClaudeNetwork.chatId), app);
     expect(find.descendant(of: find.byKey(const ValueKey('busy-line')), matching: find.text('Working on 1 task')), findsOneWidget, reason: 'the chat says how many it works on');
+    await pumpScreen(tester, sheet, const SizedBox(), app);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the thread\'s box: Stop in Send\'s place while it works, the model and effort over it, no emoji, stickers or voice', (tester) async {
+    pluginOn(true);
+    app.set('claude_desk', jsonEncode(const ClaudeDeskSetup(runHere: false).toJson()));
+    final n = ClaudeNetwork.instance;
+    final dm = n.dm;
+    final task = dm.write('Fix the TL;DR crash');
+    dm.say(dm.stateOf(task).copyWith(status: ClaudeTaskStatus.running, runner: 'Matt\'s Mac', doing: 'Thinking'));
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, InboxThreadView(network: n, chatId: ClaudeNetwork.chatId, root: n.messageOf(dm.message(task)!)), app);
+    for (final k in ['composer-emoji', 'composer-stickers', 'composer-mic']) {
+      expect(find.byKey(ValueKey(k)), findsNothing, reason: k);
+    }
+    expect(find.byKey(const ValueKey('composer-stop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('busy-stop')), findsNothing, reason: 'Stop is in the box, not on the line too');
+
+    // The model, chosen over the box, goes with what is written next.
+    await tester.tap(find.byKey(const ValueKey('pick-model')));
+    await settle(tester);
+    await tester.tap(find.text('Sonnet 5.5').last);
+    await settle(tester);
+    expect(n.pickedModel, 'sonnet');
+    expect(find.descendant(of: find.byKey(const ValueKey('pick-model')), matching: find.text('Sonnet 5.5')), findsOneWidget);
+    await n.replyInThread(ClaudeNetwork.chatId, task, 'Use the old layout');
+    expect(dm.threadOf(task).last.model, 'sonnet');
+
+    await tester.tap(find.byKey(const ValueKey('composer-stop')));
+    await settle(tester);
+    expect(dm.stateOf(task).status, ClaudeTaskStatus.stopped);
+    expect(find.byKey(const ValueKey('composer-stop')), findsNothing, reason: 'nothing at work: Send again');
+    await pumpScreen(tester, sheet, const SizedBox(), app);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the chat\'s tasks by where they stand, and one put away and back', (tester) async {
+    pluginOn(true);
+    app.set('claude_desk', jsonEncode(const ClaudeDeskSetup(runHere: false).toJson()));
+    final n = ClaudeNetwork.instance;
+    final dm = n.dm;
+    final a = dm.write('Fix the TL;DR crash'), b = dm.write('Open a PR in the relay');
+    dm.say(dm.stateOf(a).copyWith(status: ClaudeTaskStatus.asking));
+    dm.say(dm.stateOf(b).copyWith(status: ClaudeTaskStatus.done));
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, InboxChatScreen(network: n, chatId: ClaudeNetwork.chatId), app);
+    expect(find.text('Fix the TL;DR crash'), findsOneWidget);
+    expect(find.text('Open a PR in the relay'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('filter-you')));
+    await settle(tester);
+    expect(find.text('Open a PR in the relay'), findsNothing, reason: 'done: it doesn\'t need you');
+    expect(find.text('Fix the TL;DR crash'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('filter-done')));
+    await settle(tester);
+    await tester.tap(find.text('Archive'));
+    await settle(tester);
+    expect(dm.archived(b), isTrue);
+    expect(find.text('Nothing here'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('filter-archived')));
+    await settle(tester);
+    expect(find.text('Open a PR in the relay'), findsOneWidget);
+    await tester.tap(find.text('Unarchive'));
+    await settle(tester);
+    expect(dm.archived(b), isFalse);
+    await tester.tap(find.byKey(const ValueKey('filter-all')));
+    await settle(tester);
     await pumpScreen(tester, sheet, const SizedBox(), app);
     expect(tester.takeException(), isNull);
   });

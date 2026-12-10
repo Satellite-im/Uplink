@@ -1289,15 +1289,41 @@ class Me extends ChangeNotifier {
   }
 
   void _setChain(String state) {
+    _watchChain(state == 'sending');
     if ((_app?.choice('me_name_chain', '') ?? '') == state) return;
     _app?.set('me_name_chain', state);
     notifyListeners();
   }
 
+  /// While this install's name is on its way to Monad (`sending`), where it stands is read again every [chainLook],
+  /// [chainLooks] times at most: the relay's word that it is done goes only to the newest connection of this identity,
+  /// which may be another device of it (a phone sat on "Putting your username on Monad…" while the desktop was told).
+  Duration chainLook = const Duration(seconds: 30);
+  int chainLooks = 20;
+  Timer? _chainLooking;
+  int _chainLooked = 0;
+
+  void _watchChain(bool on) {
+    if (!on) {
+      _chainLooking?.cancel();
+      _chainLooking = null;
+      return;
+    }
+    if (_chainLooking != null) return;
+    _chainLooked = 0;
+    _chainLooking = Timer.periodic(chainLook, (t) {
+      if (++_chainLooked >= chainLooks) {
+        t.cancel();
+        _chainLooking = null;
+      }
+      unawaited(_toChain(send: false).catchError((_) {}));
+    });
+  }
+
   /// Puts this install's username on Monad where the relay says it may (held a week, not there, nothing on its way):
   /// signed with the install's own identity key, over the bytes UplinkNames checks, for this app's own contract and
   /// chain only, whatever the relay names.
-  Future<void> _toChain() async {
+  Future<void> _toChain({bool send = true}) async {
     final c = NameChain.contract, hub = _nameSigner;
     if (c == null || hub == null) return;
     final got = await _askName();
@@ -1307,6 +1333,8 @@ class Me extends ChangeNotifier {
     if (chain['on'] == true) return _setChain('on');
     if (chain['pending'] == true) return _setChain('sending');
     if (chain['ready'] != true) return _setChain(chain['other'] == true ? 'failed' : 'waiting');
+    // Read again while one is on its way ([_watchChain]): the relay no longer has it pending, nor on the chain.
+    if (!send) return _setChain('failed');
     final nonce = chain['nonce'];
     if (nonce is! int) return;
     final deadline = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;

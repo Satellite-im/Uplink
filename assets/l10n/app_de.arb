@@ -3192,5 +3192,21 @@
   "w91a67b52": "Dein Benutzername kommt auf Monad, sobald du ihn eine Woche hast.",
   "w9d1b60d5": "Dein Benutzername wird auf Monad eingetragen…",
   "w4e42cac9": "Dein Benutzername konnte nicht auf Monad eingetragen werden. Uplink versucht es bei der nächsten Verbindung erneut.",
-  "wa919e636": "Das Relay von Uplink und Monad sind sich nicht einig, wer @{name} ist. Uplink nimmt den Schlüssel auf Monad."
+  "wa919e636": "Das Relay von Uplink und Monad sind sich nicht einig, wer @{name} ist. Uplink nimmt den Schlüssel auf Monad.",
+  "w0f070a17": "Standardmodell",
+  "w258fb3f5": "Geringer Aufwand",
+  "w6dc344b8": "Mittlerer Aufwand",
+  "w4857b3e1": "Hoher Aufwand",
+  "we24d7b4f": "Sehr hoher Aufwand",
+  "we9cd0d8d": "Maximaler Aufwand",
+  "w387969a0": "Standardaufwand",
+  "wb1dd9521": "Gering",
+  "w09be5f96": "Mittel",
+  "wbe0a061d": "Hoch",
+  "w7d069c89": "Sehr hoch",
+  "w3ca7e3b9": "Max",
+  "wd56430cf": "Aufwand",
+  "web883ee1": "Wartet auf dich",
+  "w48015320": "Wiederherstellen",
+  "w827bdf10": "Hier ist nichts"
 }

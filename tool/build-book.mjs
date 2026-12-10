@@ -3,6 +3,8 @@
 //   index.html   one self-contained page in the docs' look, for a phone or any small screen: a chapter at a time, light
 //                and dark, text size, contents with what you've read, and your place kept in the browser
 //   Uplink-The-Complete-Guide.epub  for a Kindle (Send to Kindle takes EPUB), each figure drawn as a colour picture
+//   uplink-the-complete-guide.md    the words alone, for AI agents and other readers that don't browse (Matt,
+//                                   2026-12-10: "do the other 9 items"), each figure as its caption; /llms.txt names it
 //
 //   node tool/build-book.mjs            both, into site/docs/the_book/ (index.html and the .epub)
 //   node tool/build-book.mjs --no-epub  the reader alone (no pictures to draw; the .epub there is kept)
@@ -17,16 +19,21 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
+import { decode } from './lib/html_md.mjs';
+import { ORIGIN } from './lib/site_facts.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HERE = join(ROOT, 'docs-src/book'); // the chapters, the reader's CSS and script, the EPUB's CSS
 const OUT = join(ROOT, 'site/docs/the_book'); // served at /docs/the_book/ (tool/build-docs.mjs leaves it be)
 const EPUB_NAME = 'Uplink-The-Complete-Guide.epub';
+const MD_NAME = 'uplink-the-complete-guide.md';
+const URL = `${ORIGIN}/docs/the_book/`; // the reader's own address, for search and AI agents
 const AUTHOR = 'Matt Wisniewski';
 const COVER = join(HERE, 'cover.jpg'); // 1264x1680, a Kindle Colorsoft's screen (3:4); Matt's picture, 2026-12-08
 mkdirSync(OUT, { recursive: true });
 const TITLE = 'Uplink: The Complete Guide';
 const SUB = 'Every part of the app, from your first message to the relays that carry it';
+const DESCRIPTION = `A book-length guide to the Uplink messaging app, by ${AUTHOR}: every part of the app, from your first message to the relays that carry it. Read it here a chapter at a time, or download it for a Kindle.`;
 const VERSION = 'Uplink 0.13.43';
 const today = new Date().toLocaleDateString('en-CA'); // the local date, YYYY-MM-DD
 
@@ -109,7 +116,7 @@ const chapters = files.map((f) => {
   const title = heads[0]?.text ?? f;
   if (isPart) part = title.replace(/^Part [A-Za-z]+:\s*/, '');
   const words = (md.replace(/<figure[\s\S]*?<\/figure>/g, '').match(/[A-Za-z0-9']+/g) ?? []).length;
-  return { file: f, id: f.replace(/\.md$/, '').replace(/^\d+-/, '').replace(/[^a-z0-9-]/g, '') + '-' + f.slice(0, 2), title, heads, html, isPart, part: isPart ? null : part, words, partTitle: isPart ? title : null };
+  return { md, file: f, id: f.replace(/\.md$/, '').replace(/^\d+-/, '').replace(/[^a-z0-9-]/g, '') + '-' + f.slice(0, 2), title, heads, html, isPart, part: isPart ? null : part, words, partTitle: isPart ? title : null };
 });
 const totalWords = chapters.reduce((n, c) => n + c.words, 0);
 
@@ -167,6 +174,33 @@ const reader = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(TITLE)}</title>
+<meta name="description" content="${esc(DESCRIPTION)}">
+<link rel="canonical" href="${URL}">
+<link rel="alternate" type="text/markdown" href="${MD_NAME}" title="The book as Markdown">
+<meta property="og:type" content="book">
+<meta property="og:site_name" content="Uplink">
+<meta property="og:title" content="${esc(TITLE)}">
+<meta property="og:description" content="${esc(DESCRIPTION)}">
+<meta property="og:url" content="${URL}">
+<meta property="og:image" content="${URL}cover.jpg">
+<meta property="og:image:width" content="1264">
+<meta property="og:image:height" content="1680">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">${JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'Book',
+  '@id': `${URL}#book`,
+  name: TITLE,
+  alternativeHeadline: SUB,
+  description: DESCRIPTION,
+  url: URL,
+  image: `${URL}cover.jpg`,
+  author: { '@type': 'Person', name: AUTHOR },
+  publisher: { '@type': 'Organization', '@id': `${ORIGIN}/#org`, name: 'Satellite.im', url: `${ORIGIN}/` },
+  inLanguage: 'en',
+  bookFormat: 'https://schema.org/EBook',
+  workExample: { '@type': 'Book', bookFormat: 'https://schema.org/EBook', encodingFormat: 'application/epub+zip', url: `${URL}${EPUB_NAME}` },
+}).replace(/</g, '\\u003c')}</script>
 <meta name="claude:search" content="A book-length guide to the Uplink messaging app, read one chapter at a time in the look of its documentation, with drawings of the app's screens. A contents drawer shows how far you are through each chapter, the page remembers where you stopped, and it has light and dark and a text size control. An e-reader, manual or handbook.">
 <meta name="theme-color" content="#040406">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -217,6 +251,31 @@ ${sections}
 `;
 writeFileSync(join(OUT, 'index.html'), reader);
 writeFileSync(join(OUT, 'cover.jpg'), readFileSync(COVER));
+
+// --- The Markdown --------------------------------------------------------------------------------------------------------
+// The chapters as written, one file: the book's title its only '# ', a part's '## ', a chapter's '### ' (the foreword's,
+// before any part, '## '), and each figure its caption, as the docs' Markdown draws one (tool/lib/html_md.mjs).
+const captionOf = (f) => {
+  const m = [...f.matchAll(/<figcaption>([\s\S]*?)<\/figcaption>/g)].at(-1);
+  return m ? decode(m[1].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim() : '';
+};
+const mdChapter = (c) => c.md
+  .replace(/^[ \t]*<figure[\s\S]*?<\/figure>[ \t]*$/gm, (f) => { const cap = captionOf(f); return cap ? `*Picture of the app: ${cap}*` : ''; })
+  .replace(/^(#{1,4}) /gm, (_, h) => `${'#'.repeat(h.length + (c.isPart || !c.part ? 1 : 2))} `)
+  .replace(/\n{3,}/g, '\n\n')
+  .trim();
+writeFileSync(join(OUT, MD_NAME), `# ${TITLE}
+
+*${SUB}.*
+
+By ${AUTHOR}. Written for ${VERSION}. To read on the web: ${URL} · For a Kindle (EPUB): ${URL}${EPUB_NAME}
+
+${chapters.map(mdChapter).join('\n\n')}
+
+---
+
+This book on the web: ${URL}
+`);
 console.log(`reader.html: ${chapters.length} files, ${figures.length} figures, ${totalWords.toLocaleString()} words, about ${(totalWords / 230 / 60).toFixed(1)} hours`);
 
 if (process.argv.includes('--no-epub')) process.exit(0);

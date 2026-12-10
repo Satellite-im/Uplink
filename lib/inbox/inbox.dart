@@ -563,6 +563,29 @@ class PresenceChanges extends ChangeNotifier {
 /// One network's client: signing in, its chats, a chat's messages, and sending. Each network extends this and
 /// overrides what it can do itself; what it leaves alone falls back to lists Uplink keeps on this device (archived,
 /// deleted, blocked, pinned) or to "not supported". Tells its listeners whenever what it shows changes.
+/// One choice over a chat's box ([InboxNetwork.picksIn]): what it is ([title]), what is chosen ([label] of [value]),
+/// what can be ([options], each a value and its words), and [pick] to choose.
+@immutable
+class InboxPick {
+  const InboxPick({required this.id, required this.title, required this.value, required this.options, required this.pick});
+  final String id;
+  final String title;
+  final String value;
+  final List<(String, String)> options;
+  final void Function(String value) pick;
+
+  String get label => options.where((o) => o.$1 == value).firstOrNull?.$2 ?? value;
+}
+
+/// One way to narrow a chat ([InboxNetwork.filtersIn]): its id, its words, and how many it holds (shown where > 0).
+@immutable
+class InboxFilter {
+  const InboxFilter(this.id, this.label, {this.count = 0});
+  final String id;
+  final String label;
+  final int count;
+}
+
 abstract class InboxNetwork extends ChangeNotifier {
   /// Its short name in keys and addresses ("telegram"), and its name as shown ("Telegram").
   String get id;
@@ -867,9 +890,26 @@ abstract class InboxNetwork extends ChangeNotifier {
   /// is.
   ({String words, bool live})? busyIn(String chatId, {String? thread}) => null;
 
-  /// Whether what [busyIn] says of [thread] can be stopped from its line ([stopIn]): a Claude task at work or waiting.
+  /// Whether what [busyIn] says of [thread] can be stopped ([stopIn]): a Claude task at work or waiting. Its thread's
+  /// box then has Stop where Send stands while nothing is written (Matt, 2026-12-10: "the stop button should be on the
+  /// chat in the thread").
   bool canStopIn(String chatId, {String? thread}) => false;
   void stopIn(String chatId, {String? thread}) {}
+
+  /// Choices over a chat's box, or a thread's, each a small button with a menu (the Claude chat's model and effort:
+  /// Matt, 2026-12-10, "I want to have ability to change the model and effort from the chatbar"). None by default.
+  List<InboxPick> picksIn(String chatId, {String? thread}) => const [];
+
+  /// Ways to narrow what a chat shows, over its messages, each with how many it holds (the Claude chat's tasks by
+  /// where they stand: Matt, 2026-12-10, "I want to have better organization for sessions"); none by default. The one
+  /// chosen is [filterIn], changed by [setFilterIn]; [messagesOf] answers for it.
+  List<InboxFilter> filtersIn(String chatId) => const [];
+  String filterIn(String chatId) => '';
+  void setFilterIn(String chatId, String id) {}
+
+  /// Whether emoji are offered in a chat's box (its button and the ":joy:" suggestions): not in the Claude chat, which
+  /// reads words (Matt, 2026-12-10: "remove emoji and voice messages and stickers from the claude code chat").
+  bool get canSendEmoji => true;
 
   /// Whether this account's own message [m] can be changed from here, and changes it (Slack's: lib/inbox/workspaces.dart).
   bool canEdit(String chatId, InboxMessage m) => false;

@@ -3192,5 +3192,21 @@
   "w91a67b52": "Il tuo nome utente andrà su Monad dopo che l'avrai tenuto per una settimana.",
   "w9d1b60d5": "Sto mettendo il tuo nome utente su Monad…",
   "w4e42cac9": "Non è stato possibile mettere il tuo nome utente su Monad. Uplink riproverà alla prossima connessione.",
-  "wa919e636": "Il relay di Uplink e Monad non concordano su chi sia @{name}. Uplink usa la chiave su Monad."
+  "wa919e636": "Il relay di Uplink e Monad non concordano su chi sia @{name}. Uplink usa la chiave su Monad.",
+  "w0f070a17": "Modello predefinito",
+  "w258fb3f5": "Impegno basso",
+  "w6dc344b8": "Impegno medio",
+  "w4857b3e1": "Impegno alto",
+  "we24d7b4f": "Impegno molto alto",
+  "we9cd0d8d": "Impegno massimo",
+  "w387969a0": "Impegno predefinito",
+  "wb1dd9521": "Basso",
+  "w09be5f96": "Medio",
+  "wbe0a061d": "Alto",
+  "w7d069c89": "Molto alto",
+  "w3ca7e3b9": "Max",
+  "wd56430cf": "Impegno",
+  "web883ee1": "Serve a te",
+  "w48015320": "Ripristina",
+  "w827bdf10": "Niente qui"
 }

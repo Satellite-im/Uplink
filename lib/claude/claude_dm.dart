@@ -48,7 +48,7 @@ enum ClaudeBy { me, claude }
 /// One message in the chat: a task (no [root]), or a message in a task's thread ([root] the task's id).
 @immutable
 class ClaudeMessage {
-  const ClaudeMessage({required this.id, required this.by, required this.text, required this.at, this.root, this.progress = false, this.files});
+  const ClaudeMessage({required this.id, required this.by, required this.text, required this.at, this.root, this.progress = false, this.files, this.model = '', this.effort = ''});
 
   final String id;
   final ClaudeBy by;
@@ -66,9 +66,14 @@ class ClaudeMessage {
   /// sealed as a friend's are; null where it has none.
   final Map<String, Object?>? files;
 
+  /// The model and effort the person chose over the box as they wrote it (Matt, 2026-12-10: "I want to have ability to
+  /// change the model and effort from the chatbar"): words of ClaudeDeskSetup.models and .efforts; '' for the
+  /// computer's own choice in Settings › Claude. The newest a task has, of the person's, is the one it works with.
+  final String model, effort;
+
   bool get isTask => root == null;
 
-  Map<String, Object?> toJson() => {'i': id, 'b': by.name, 't': text, 'at': at, if (root != null) 'r': root, if (progress) 'p': 1, 'f': ?files};
+  Map<String, Object?> toJson() => {'i': id, 'b': by.name, 't': text, 'at': at, if (root != null) 'r': root, if (progress) 'p': 1, 'f': ?files, if (model.isNotEmpty) 'mo': model, if (effort.isNotEmpty) 'ef': effort};
 
   static ClaudeMessage? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -83,6 +88,8 @@ class ClaudeMessage {
       root: j['r'] is String ? j['r'] as String : null,
       progress: j['p'] == 1,
       files: f is Map ? f.cast<String, Object?>() : null,
+      model: j['mo'] is String ? j['mo'] as String : '',
+      effort: j['ef'] is String ? j['ef'] as String : '',
     );
   }
 }
@@ -192,6 +199,23 @@ class ClaudeDm extends ChangeNotifier {
   final Map<String, ClaudeMessage> _messages = {};
   final Map<String, ClaudeTaskState> _states = {};
 
+  /// Tasks put away (Matt, 2026-12-10: "the ability to archive messages"), and when that was said: the newest saying
+  /// wins, on each of the account's devices.
+  final Map<String, ({bool on, int at})> _archived = {};
+
+  /// Whether [task] is put away.
+  bool archived(String task) => _archived[task]?.on ?? false;
+
+  /// Puts [task] away, with its thread, or (with [on] false) back; here and on the account's other devices.
+  void archive(String task, {bool on = true}) {
+    if (!_messages.containsKey(task) || archived(task) == on) return;
+    final a = (on: on, at: math.max(_port.now(), (_archived[task]?.at ?? 0) + 1));
+    _archived[task] = a;
+    _save();
+    unawaited(_port.send({'a': {'k': task, 'on': on ? 1 : 0, 'at': a.at}}, keep: true));
+    notifyListeners();
+  }
+
   /// When (this device's clock) each task's state was last said here or heard from another device.
   final Map<String, int> _seenAt = {};
 
@@ -248,9 +272,9 @@ class ClaudeDm extends ChangeNotifier {
     final was = _readyHere;
     _readyHere = device;
     if (device != null) {
-      unawaited(_port.send({'here': {'w': device}}, keep: false));
+      _send({'here': {'w': device}});
     } else if (was != null) {
-      unawaited(_port.send({'here': {'w': was, 'off': 1}}, keep: false));
+      _send({'here': {'w': was, 'off': 1}});
     }
     if (was != device) notifyListeners();
   }
@@ -266,6 +290,18 @@ class ClaudeDm extends ChangeNotifier {
 
   ClaudeMessage? message(String id) => _messages[id];
 
+  /// The model and effort [task] works with: the newest the person chose, in the task or its thread ('' for the
+  /// computer's own).
+  ({String model, String effort}) picksOf(String task) {
+    var model = '', effort = '';
+    for (final m in [?_messages[task], ...threadOf(task)]) {
+      if (m.by != ClaudeBy.me) continue;
+      if (m.model.isNotEmpty) model = m.model;
+      if (m.effort.isNotEmpty) effort = m.effort;
+    }
+    return (model: model, effort: effort);
+  }
+
   /// Where [task] stands: waiting where nothing has been said of it.
   ClaudeTaskState stateOf(String task) => _states[task] ?? ClaudeTaskState(task: task, status: ClaudeTaskStatus.waiting, at: _messages[task]?.at ?? 0);
 
@@ -280,13 +316,13 @@ class ClaudeDm extends ChangeNotifier {
 
   /// Writes a new task, or (with [root]) a message in a task's thread; with [progress], Claude's word on how it is going;
   /// with [files], pictures and files (a card of them). Its id.
-  String write(String text, {String? root, ClaudeBy by = ClaudeBy.me, bool progress = false, Map<String, Object?>? files}) {
+  String write(String text, {String? root, ClaudeBy by = ClaudeBy.me, bool progress = false, Map<String, Object?>? files, String model = '', String effort = ''}) {
     final most = files == null ? mostText : mostTextWithFiles;
     final words = text.length > most ? '${text.substring(0, most - 1)}…' : text;
-    final m = ClaudeMessage(id: _newId(), by: by, text: words, at: _port.now(), root: root, progress: progress, files: files);
+    final m = ClaudeMessage(id: _newId(), by: by, text: words, at: _port.now(), root: root, progress: progress, files: files, model: model, effort: effort);
     _take(m);
     _save();
-    unawaited(_port.send({'m': m.toJson()}, keep: true));
+    _send({'m': m.toJson()}, owe: 'm:${m.id}');
     // A person's answer to a question, or more words for a task that ended, has it waiting for a computer again.
     // So does one in a task whose computer went quiet: it was closed mid-task, and nothing would carry it on.
     if (by == ClaudeBy.me && root != null) {
@@ -303,8 +339,66 @@ class ClaudeDm extends ChangeNotifier {
     _states[s.task] = next;
     _seenAt[s.task] = _port.now();
     if (!live) _save();
-    unawaited(_port.send({'s': next.toJson()}, keep: !live));
+    _send({'s': next.toJson()}, owe: live ? null : 's:${s.task}');
     notifyListeners();
+  }
+
+  /// What was to be kept for the account's other devices and could not be sent (the connection down, this computer
+  /// asleep): the newest of each message and each task's state, by what it is (`m:<id>`, `s:<task>`), oldest first. Sent
+  /// again by [retryOwed]: lost, a task done on the computer was left running on the phone for ever, its answer unsaid
+  /// (Matt, 2026-12-10: "Claude sometimes times out connections to the macbook running it and doesn't attempt to
+  /// reconnect").
+  final Map<String, Map<String, Object?>> _owed = {};
+
+  /// The most kept to send again; the oldest go first.
+  static const mostOwed = 400;
+
+  /// How many wait to be sent again ([_owed]).
+  @visibleForTesting
+  int get owed => _owed.length;
+
+  /// Sends [body]: kept for the devices away where it is what [owe] names, and kept here to send again where it could
+  /// not be sent; something sent is a sign the connection is back, so what waits is sent then too.
+  void _send(Map<String, Object?> body, {String? owe}) {
+    unawaited(() async {
+      var ok = false;
+      try {
+        ok = await _port.send(body, keep: owe != null);
+      } catch (_) {}
+      if (owe != null) {
+        if (ok) {
+          if (identical(_owed[owe], body)) _owed.remove(owe);
+        } else {
+          _owed.remove(owe);
+          _owed[owe] = body;
+          while (_owed.length > mostOwed) {
+            _owed.remove(_owed.keys.first);
+          }
+        }
+      }
+      if (ok && _owed.isNotEmpty) await retryOwed();
+    }());
+  }
+
+  bool _retrying = false;
+
+  /// Sends again what could not be sent ([_owed]), oldest first, until one still can't be: run where the connection may
+  /// be back (anything heard from the account's devices, something sent, a computer's beat).
+  Future<void> retryOwed() async {
+    if (_retrying || _owed.isEmpty) return;
+    _retrying = true;
+    try {
+      for (final e in _owed.entries.toList()) {
+        var ok = false;
+        try {
+          ok = await _port.send(e.value, keep: true);
+        } catch (_) {}
+        if (!ok) break;
+        if (identical(_owed[e.key], e.value)) _owed.remove(e.key);
+      }
+    } finally {
+      _retrying = false;
+    }
   }
 
   /// What another device said: a message or a task's state.
@@ -333,6 +427,12 @@ class ClaudeDm extends ChangeNotifier {
       }
       _armReady();
       if (ready != before) notifyListeners();
+    }
+    if (body['a'] case {'k': final String k, 'at': final int at} && final Map<Object?, Object?> a) {
+      if (at > (_archived[k]?.at ?? 0)) {
+        _archived[k] = (on: a['on'] == 1, at: at);
+        changed = true;
+      }
     }
     if (body['ask'] == 1) unawaited(_handOver());
     if (changed) {
@@ -374,6 +474,9 @@ class ClaudeDm extends ChangeNotifier {
     for (final s in _states.values) {
       await _port.send({'s': s.toJson()}, keep: false);
     }
+    for (final e in _archived.entries) {
+      await _port.send({'a': {'k': e.key, 'on': e.value.on ? 1 : 0, 'at': e.value.at}}, keep: false);
+    }
   }
 
   void _take(ClaudeMessage m) {
@@ -383,6 +486,7 @@ class ClaudeDm extends ChangeNotifier {
       final old = tasks.take((_messages.length - mostMessages) ~/ 4 + 1).map((t) => t.id).toSet();
       _messages.removeWhere((_, x) => old.contains(x.id) || old.contains(x.root));
       _states.removeWhere((k, _) => old.contains(k));
+      _archived.removeWhere((k, _) => old.contains(k));
     }
   }
 
@@ -396,15 +500,23 @@ class ClaudeDm extends ChangeNotifier {
       for (final x in (j['s'] as List? ?? const [])) {
         if (ClaudeTaskState.fromJson(x) case final s?) _states[s.task] = s;
       }
+      for (final x in (j['a'] as List? ?? const [])) {
+        if (x case {'k': final String k, 'at': final int at}) _archived[k] = (on: x['on'] == 1, at: at);
+      }
     } catch (_) {}
   }
 
-  void _save() => _port.write(jsonEncode({'m': [for (final m in messages) m.toJson()], 's': [for (final s in _states.values) s.toJson()]}));
+  void _save() => _port.write(jsonEncode({
+        'm': [for (final m in messages) m.toJson()],
+        's': [for (final s in _states.values) s.toJson()],
+        'a': [for (final e in _archived.entries) {'k': e.key, 'on': e.value.on ? 1 : 0, 'at': e.value.at}],
+      }));
 
   /// Forgets everything (Settings › Claude › Clear the chat), here only.
   void clear() {
     _messages.clear();
     _states.clear();
+    _archived.clear();
     _save();
     notifyListeners();
   }

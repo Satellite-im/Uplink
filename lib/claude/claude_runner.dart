@@ -38,7 +38,7 @@ import 'claude_dm.dart';
 /// What this computer is set to do for the Claude chat: kept here alone (Settings › Claude).
 @immutable
 class ClaudeDeskSetup {
-  const ClaudeDeskSetup({this.runHere = true, this.folder = '', this.model = 'opus', this.budget = 20, this.most = 3, this.push = true, this.prs = true, this.merge = true, this.release = true});
+  const ClaudeDeskSetup({this.runHere = true, this.folder = '', this.model = 'opus', this.effort = 'high', this.budget = 20, this.most = 3, this.push = true, this.prs = true, this.merge = true, this.release = true});
 
   /// Whether tasks are taken up here.
   final bool runHere;
@@ -47,9 +47,13 @@ class ClaudeDeskSetup {
   /// folder, where none is chosen ([folderOr]).
   final String folder;
 
-  /// The model: opus, sonnet or haiku (Claude Opus 5.5, Sonnet 5.5, Haiku 5.5: [ClaudeAgent.modelOf]).
+  /// The model: fable, opus, sonnet or haiku (Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5: [ClaudeAgent.modelOf]).
   final String model;
-  static const models = ['opus', 'sonnet', 'haiku'];
+  static const models = ['fable', 'opus', 'sonnet', 'haiku'];
+
+  /// How hard it thinks: the API's effort, low to max (each of the four models takes all five).
+  final String effort;
+  static const efforts = ['low', 'medium', 'high', 'xhigh', 'max'];
 
   /// The most one turn of a task may spend, in US dollars, counted from Anthropic's usage ([ClaudeAgent.costOf]).
   final double budget;
@@ -68,10 +72,11 @@ class ClaudeDeskSetup {
     return Directory(dev).existsSync() ? dev : home;
   }
 
-  ClaudeDeskSetup copyWith({bool? runHere, String? folder, String? model, double? budget, int? most, bool? push, bool? prs, bool? merge, bool? release}) => ClaudeDeskSetup(
+  ClaudeDeskSetup copyWith({bool? runHere, String? folder, String? model, String? effort, double? budget, int? most, bool? push, bool? prs, bool? merge, bool? release}) => ClaudeDeskSetup(
         runHere: runHere ?? this.runHere,
         folder: folder ?? this.folder,
         model: model ?? this.model,
+        effort: effort ?? this.effort,
         budget: budget ?? this.budget,
         most: most ?? this.most,
         push: push ?? this.push,
@@ -80,7 +85,7 @@ class ClaudeDeskSetup {
         release: release ?? this.release,
       );
 
-  Map<String, Object> toJson() => {'run': runHere, 'folder': folder, 'model': model, 'budget': budget, 'most': most, 'push': push, 'prs': prs, 'merge': merge, 'release': release};
+  Map<String, Object> toJson() => {'run': runHere, 'folder': folder, 'model': model, 'effort': effort, 'budget': budget, 'most': most, 'push': push, 'prs': prs, 'merge': merge, 'release': release};
 
   static ClaudeDeskSetup fromJson(Object? j) {
     if (j is! Map) return const ClaudeDeskSetup();
@@ -88,6 +93,7 @@ class ClaudeDeskSetup {
       runHere: j['run'] != false,
       folder: j['folder'] is String ? j['folder'] as String : '',
       model: models.contains(j['model']) ? j['model'] as String : 'opus',
+      effort: efforts.contains(j['effort']) ? j['effort'] as String : 'high',
       budget: j['budget'] is num ? (j['budget'] as num).toDouble() : 20,
       most: j['most'] is int ? (j['most'] as int).clamp(1, 8) : 3,
       push: j['push'] != false,
@@ -183,12 +189,28 @@ class ClaudeTaskFiles implements ClaudeTaskLog {
     await _systemFile(task).writeAsString(system);
   }
 
+  /// Each task's writes, one after another: two at once (a round's, unawaited, and the run's last) wrote one temporary
+  /// file, and the second's rename then failed, which ended the run before its answer was said: the task was left
+  /// running on every device, its answer only in this file (0.13.57's release, 2026-12-10).
+  final Map<String, Future<void>> _writing = {};
+  int _writes = 0;
+
   @override
-  Future<void> write(String task, List<Map<String, Object?>> messages) async {
+  Future<void> write(String task, List<Map<String, Object?>> messages) {
+    final json = jsonEncode(messages);
+    final next = (_writing[task] ?? Future<void>.value()).then((_) => _write(task, json));
+    final held = _writing[task] = next.catchError((Object _) {});
+    unawaited(held.whenComplete(() {
+      if (identical(_writing[task], held)) _writing.remove(task);
+    }));
+    return next;
+  }
+
+  Future<void> _write(String task, String json) async {
     await dir.create(recursive: true);
     final f = _file(task);
-    final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(jsonEncode(messages));
+    final tmp = File('${f.path}.$pid-${++_writes}.tmp');
+    await tmp.writeAsString(json);
     await tmp.rename(f.path);
   }
 }
@@ -229,6 +251,12 @@ class _Work {
 
   /// Its beat, and the word of what it is doing that waits its turn.
   Timer? beating, later;
+
+  /// Says again that it runs here: the task put back to wait by another device while it still works on it.
+  void Function()? reclaim;
+
+  /// Let go of because another computer took it up meanwhile: it ends without a word.
+  bool yielded = false;
 
   void quiet() {
     beating?.cancel();
@@ -277,6 +305,7 @@ class ClaudeRunner extends ChangeNotifier {
     this.beat = const Duration(seconds: 20),
     this.doingEvery = const Duration(milliseconds: 2500),
     this.readyEvery = ClaudeDm.readyEvery,
+    this.reachWait = ClaudeAgent.reachWaitOf,
   })  : _send = send ?? ClaudeAgent.http,
         _log = log ?? ClaudeTaskFiles(),
         _shellFor = shellFor ?? ClaudeShell.new,
@@ -285,6 +314,9 @@ class ClaudeRunner extends ChangeNotifier {
         _home = home ?? PlatformInfo.environment['HOME'] ?? '/';
 
   final ClaudeDm dm;
+
+  /// How long a task waits before asking Anthropic again where it could not be reached (ClaudeAgent.reachWait).
+  final Duration Function(int n) reachWait;
 
   /// This device's name among the account's (HubCarrier.device), said as the task's runner.
   final String device;
@@ -375,6 +407,9 @@ class ClaudeRunner extends ChangeNotifier {
     } catch (_) {}
     if (!_on) return;
     dm.here(k != null && k.trim().isNotEmpty && setup().runHere ? device : null);
+    // What did not reach the account's other devices while the connection was down (an answer, where a task stands):
+    // sent again, so a task done here isn't left looking at work there for ever.
+    unawaited(dm.retryOwed());
   }
 
   Future<void> stop() async {
@@ -409,6 +444,20 @@ class ClaudeRunner extends ChangeNotifier {
     for (final t in dm.tasks) {
       final s = dm.stateOf(t.id);
       if (_running.containsKey(t.id) && s.status == ClaudeTaskStatus.stopped) _running[t.id]?.kill();
+    }
+    for (final e in _running.entries.toList()) {
+      final s = dm.stateOf(e.key);
+      if (e.value.stopped) continue;
+      if (s.status == ClaudeTaskStatus.waiting) {
+        // Put back to wait by another device while it runs here (it had heard nothing of it for a while: this
+        // computer's connection down, or asleep): said at once that it still does, before another computer takes it.
+        e.value.reclaim?.call();
+      } else if (s.status == ClaudeTaskStatus.running && s.runner.isNotEmpty && s.runner != device) {
+        // Taken up by another computer all the same: let go of here, without a word, so it isn't done twice.
+        e.value
+          ..yielded = true
+          ..kill();
+      }
     }
     // Words written in a running task's thread cut its step short, so Claude reads them now.
     for (final e in _running.entries) {
@@ -449,10 +498,32 @@ class ClaudeRunner extends ChangeNotifier {
     dm.say(now.copyWith(status: ClaudeTaskStatus.running, runner: device, doing: 'Starting'));
     try {
       await _run(task);
+    } catch (e) {
+      // Whatever went wrong on the way, said in the thread: never left running with nothing at work on it.
+      _running.remove(task)?.kill();
+      notifyListeners();
+      final now = dm.stateOf(task);
+      if (_on && now.status == ClaudeTaskStatus.running && now.runner == device) {
+        dm.write('Something went wrong on this computer: {error}. Reply to try again.'.tf({'error': '$e'}), root: task, by: ClaudeBy.claude);
+        dm.say(now.copyWith(status: ClaudeTaskStatus.failed, doing: ''));
+      }
     } finally {
       _busy.remove(task);
     }
     if (_on) _look();
+  }
+
+  /// The longest a file is brought to this computer, or put up from it, before it is given up on.
+  static const fileWait = Duration(minutes: 5);
+
+  /// The longest each thing done as a run ends (its shell, browser, conversation kept) is waited on: none of them may
+  /// keep the answer from the thread.
+  static const endWait = Duration(seconds: 30);
+
+  static Future<void> _quietly(Future<void>? f) async {
+    try {
+      await f?.timeout(endWait);
+    } catch (_) {}
   }
 
   /// What the person has written in [task] that Claude hasn't been handed yet, oldest first: the task itself and its
@@ -515,7 +586,7 @@ class ClaudeRunner extends ChangeNotifier {
         String? path;
         try {
           final fetch = fetchFile;
-          if (fetch != null) path = await _keep(await fetch(m.files!, i), dir, f.name);
+          if (fetch != null) path = await _keep(await fetch(m.files!, i).timeout(fileWait), dir, f.name);
         } catch (_) {}
         if (path == null) {
           said.add('${f.name} (it could not be brought to this computer)');
@@ -553,10 +624,12 @@ class ClaudeRunner extends ChangeNotifier {
   /// [words] added to [messages] as the person's newest, [blocks] (pictures they sent) after them: with an answer for
   /// every tool call left without one (a task stopped mid-way), and into the last message where it is already theirs,
   /// so turns still alternate.
+  /// Empty [words] add no text block (Anthropic refuses one), or, with no [blocks] either, [ClaudeAgent.carryOn].
   static void addWords(List<Map<String, Object?>> messages, String words, [List<Map<String, Object?>> blocks = const []]) {
-    final text = {'type': 'text', 'text': words};
+    final said = words.trim().isNotEmpty ? words : blocks.isEmpty ? ClaudeAgent.carryOn : null;
+    final text = <Map<String, Object?>>[if (said != null) {'type': 'text', 'text': said}];
     if (messages.isEmpty) {
-      messages.add({'role': 'user', 'content': [text, ...blocks]});
+      messages.add({'role': 'user', 'content': [...text, ...blocks]});
       return;
     }
     final last = messages.last;
@@ -568,7 +641,7 @@ class ClaudeRunner extends ChangeNotifier {
           for (final b in content)
             if (b is Map && b['type'] == 'tool_use')
               {'type': 'tool_result', 'tool_use_id': b['id'], if (b['toolset_name'] != null) 'toolset_name': b['toolset_name'], 'content': 'Stopped before it ran.', 'is_error': true},
-          text,
+          ...text,
           ...blocks,
         ],
       });
@@ -577,7 +650,7 @@ class ClaudeRunner extends ChangeNotifier {
     final c = last['content'];
     last['content'] = [
       if (c is String) {'type': 'text', 'text': c} else if (c is List) ...c,
-      text,
+      ...text,
       ...blocks,
     ];
   }
@@ -626,10 +699,11 @@ class ClaudeRunner extends ChangeNotifier {
       root: dir,
       shell: shell,
       browser: work.browser,
+      reachWait: reachWait,
       share: putFiles == null
           ? null
           : (paths, caption) async {
-              final card = await putFiles!(paths);
+              final card = await putFiles!(paths).timeout(fileWait);
               if (work.stopped) return 'The task was stopped; the files were not sent.';
               dm.write(caption, root: task, by: ClaudeBy.claude, progress: true, files: card);
               return paths.length == 1 ? 'Sent ${paths.single.split('/').last} to the thread.' : 'Sent ${paths.length} files to the thread.';
@@ -649,12 +723,27 @@ class ClaudeRunner extends ChangeNotifier {
     // up, so the line never stays on a step that is over; and again every [beat], so they see it still works.
     var lastSaid = 0;
     var latest = '';
+    // Put back to wait by another device, which had heard nothing of it for a while, while it still works here: said
+    // again that it does, so it isn't left waiting for a computer that never takes it (this one won't while it runs it)
+    // or started again on another.
+    void reclaim() {
+      final st = dm.stateOf(task);
+      if (work.stopped || !_on || st.status != ClaudeTaskStatus.waiting) return;
+      dm.say(st.copyWith(status: ClaudeTaskStatus.running, runner: device, doing: latest.isEmpty ? 'Working' : latest));
+    }
+
+    work.reclaim = reclaim;
     void tell() {
       work.later?.cancel();
       work.later = null;
       lastSaid = DateTime.now().millisecondsSinceEpoch;
       final st = dm.stateOf(task);
-      if (st.status == ClaudeTaskStatus.running && !work.stopped) dm.say(latest.isEmpty ? st : st.copyWith(doing: latest), live: true);
+      if (work.stopped) return;
+      if (st.status == ClaudeTaskStatus.running && (st.runner.isEmpty || st.runner == device)) {
+        dm.say(latest.isEmpty ? st : st.copyWith(doing: latest), live: true);
+      } else {
+        reclaim();
+      }
     }
 
     if (!work.stopped && _on) work.beating = Timer.periodic(beat, (_) => tell());
@@ -674,7 +763,8 @@ class ClaudeRunner extends ChangeNotifier {
             work.later ??= Timer(Duration(milliseconds: wait), tell);
           }
         },
-        saved: () => unawaited(_log.write(task, messages)),
+        // Kept as it goes; one that fails is kept again next round, and at the end.
+        saved: () => unawaited(_log.write(task, messages).catchError((Object _) {})),
         // Its word on how it is going, in the task's thread as it goes.
         said: (text) {
           if (!work.stopped) dm.write(text, root: task, by: ClaudeBy.claude, progress: true);
@@ -686,18 +776,21 @@ class ClaudeRunner extends ChangeNotifier {
         },
         poked: () => work.next(now: _unheard(task).isNotEmpty || !_on),
         tools: tools,
+        // The model and effort chosen over the box, where the person chose one; this computer's own otherwise.
+        model: dm.picksOf(task).model,
+        effort: dm.picksOf(task).effort,
       );
     } catch (e) {
       out = ClaudeOutcome(text: 'Something went wrong on this computer: {error}. Reply to try again.'.tf({'error': '$e'}), cost: 0, error: true);
     }
     work.quiet();
-    await shell.close();
-    try {
-      await work.browser?.close();
-    } catch (_) {}
-    await _log.write(task, messages);
+    await _quietly(shell.close());
+    await _quietly(work.browser?.close());
+    await _quietly(_log.write(task, messages));
     _running.remove(task);
     notifyListeners();
+    // Another computer has it now: its answer is that one's to give.
+    if (work.yielded) return;
 
     final now = dm.stateOf(task);
     final cost = now.cost + out.cost;
@@ -725,13 +818,19 @@ class ClaudeRunner extends ChangeNotifier {
     dm.say(dm.stateOf(task).copyWith(status: status, cost: cost, doing: ''));
   }
 
-  /// Whether a turn ended asking the person something: its last line is a question.
+  /// Whether a turn ended asking the person something: its last line is marked as a question ([questionMark]), as
+  /// Claude is told to mark one. A reply whose summary only ends in "?" ("Want me to release it?") is not a question:
+  /// every finished task read as "Waiting for your answer" (Matt, 2026-12-10: "when claude responds it always says he
+  /// has a question even if some are just status updates").
   static bool asks(String words) {
     final lines = words.trim().split('\n').where((l) => l.trim().isNotEmpty).toList();
     if (lines.isEmpty) return false;
-    final last = lines.last.trim().replaceAll(RegExp(r'[*_`]+$'), '');
-    return last.endsWith('?');
+    final last = lines.last.trim().replaceAll(RegExp(r'^[*_`>#\s]+'), '').toLowerCase();
+    return last.startsWith(questionMark.toLowerCase());
   }
+
+  /// What the last line of a reply that needs the person's answer starts with.
+  static const questionMark = 'Question:';
 
   /// The person's standing notes for their work (Matt, 2026-12-09, asked whether Claude should have "your Uplink
   /// rules and release notes": "Yes, add them"): the global ~/.claude/CLAUDE.md, and the memory index Claude Code keeps
@@ -823,7 +922,7 @@ class ClaudeRunner extends ChangeNotifier {
       'Several tasks may run at once. Before changing a repository, make a git worktree of your own for this task (branch claude/${task.substring(0, math.min(8, task.length))}-<short name>, under the repository\'s .claude/worktrees/) and work there, never in the shared checkout\'s files; when the work is meant for the main branch, land it as that repository\'s own instructions say.',
       'Follow each repository\'s own instructions (CLAUDE.md, AGENTS.md, its docs on releasing): read them before you change anything there.',
       'You may ${may.join(', ')}.${mayNot.isEmpty ? '' : ' You may not ${mayNot.join(', ')}: the person turned that off in Settings › Claude, and such commands are refused; say what is ready and how they can do it.'}',
-      'When you need a decision or information only the person has, stop and ask one clear question as the last line of your reply; they answer in this thread and you carry on from there. Ask before anything hard to undo that they did not clearly ask for.',
+      'When you need a decision or information only the person has, stop and ask one clear question as the last line of your reply, starting with "$questionMark" (for example "$questionMark push to main, or open a pull request?"); they answer in this thread and you carry on from there. That line, and only that line, marks the task as waiting for their answer: never start a line with it otherwise, and never end a reply with a question you don\'t need answered (say what you could do next as a plain statement instead). Ask before anything hard to undo that they did not clearly ask for.',
       'Your last reply of a turn, with no tool calls, is your answer. End it with a short plain summary: what you did, the branches, commits and pull requests (with their links), and what is left. Keep it brief; it is read on a phone.',
     ].join('\n');
   }

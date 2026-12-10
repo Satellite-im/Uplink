@@ -113,9 +113,9 @@ void main() {
   group('in Me', () {
     final alice = NetKeys.generate(), bob = NetKeys.generate();
 
-    Future<Me> me(Map<String, dynamic> Function(Map<String, Object?> what) relay) async {
+    Future<Me> me(Map<String, dynamic> Function(Map<String, Object?> what) relay, {MemoryMeStore? store}) async {
       final m = Me.forTest();
-      await m.start(MemoryMeStore(), ValueNotifier(0), () => null);
+      await m.start(store ?? MemoryMeStore(), ValueNotifier(0), () => null);
       m.asking = (what) async => relay(what);
       return m;
     }
@@ -161,6 +161,31 @@ void main() {
       contractSaid = '0x000000000000000000000000000000000000dead';
       await m.toChain();
       expect(sent.where((w) => w['dir'] == 'name-chain'), isEmpty);
+    });
+
+    test('a name on its way is read again until the relay has it on the chain, though the word it is done went elsewhere', () async {
+      final k = Me.nameKeyOf('matt');
+      var chain = <String, Object?>{'chainId': OwnChain.chain.id, 'contract': contract, 'on': false, 'nonce': 0, 'ready': true};
+      final store = MemoryMeStore();
+      final m = await me((w) {
+        if (w['dir'] == 'name') return {'dir': 'name', 'k': k, 'n': 'matt', 'chain': chain};
+        return {'dir': 'name-chain', 'op': 'claim', 'ok': true, 'state': 'waiting'};
+      }, store: store);
+      store.set('me_username', 'matt');
+      m
+        ..nameSigner = KeysSigner(alice)
+        ..chainLook = const Duration(milliseconds: 20);
+      await m.toChain();
+      String? state() => m.ownChain;
+      expect(state(), 'sending');
+      chain = {...chain, 'pending': true, 'ready': false};
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      expect(state(), 'sending');
+      chain = {...chain, 'pending': false, 'on': true};
+      for (var i = 0; i < 50 && state() != 'on'; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(state(), 'on');
     });
 
     test('giving up a name on the chain carries its release signature', () async {

@@ -1,0 +1,192 @@
+# Uplink
+
+> Uplink is a free, open-source messenger for private text, voice and video, on Android and on Mac, Windows and Linux computers. Chats and calls with friends are encrypted on the device before they leave it, so the relays that carry them pass them along and can't read them. It is made by Satellite.im.
+
+The facts in brief follow; [Uplink at a glance](https://uplinkmessenger.com/about/) says them as a page. Below them is every page of the docs, the developer docs and the SDK's, each as Markdown (a page's web address is the same without .md: https://uplinkmessenger.com/docs/calls.md is https://uplinkmessenger.com/docs/calls/).
+
+**What it is**
+
+- One app for the people you talk to: texts (SMS and picture messages on Android, as the phone's texting app or beside it), chats and calls with friends on Uplink, and circles: groups with spaces for chat, voice and files.
+- Calls carry voice in stereo at up to 510 kb/s and video up to 4K. Files go whole, tens of gigabytes at a time.
+- One inbox: WhatsApp, Telegram, Signal, Matrix, Discord, Messenger, Instagram, X, Slack and RCS (Google Messages) chats can sit beside your texts, each network linked once. Messages only, not their calls. See [Telegram, Signal and more](https://uplinkmessenger.com/docs/networks/) and [the browser extension](https://uplinkmessenger.com/docs/browser-extension/).
+- Also: a shared folder for every group, folder sync on a computer, multi-track call recording (a track per voice, everyone asked first), plugins from a reviewed Marketplace, spam filters and live captions, all on the device.
+
+**Where it runs, and what it costs**
+
+- Android (an APK from the site), Mac, Windows, Linux (.deb for Ubuntu and Debian, .tar.gz for any other), and in a browser with nothing to install. A computer pairs with your phone by scanning a code.
+- Free, downloaded straight from [the site](https://uplinkmessenger.com/#get). The apps keep themselves up to date.
+- Signing up needs no phone number.
+
+**Encryption**
+
+- Standard, well-studied algorithms: AES-256-GCM for every message, file and backup; P-256 ECDH to agree keys; ML-KEM-768 post-quantum key exchange beside P-256, on by default for messages with friends since 0.13.18; HKDF-SHA256; ECDSA P-256 signatures; DTLS-SRTP for voice and video.
+- Forward secrecy: a one-time key for every message, and a new key on each device every six hours, deleted after 38 days. A circle's key changes every week and whenever someone is banned or kicked.
+- Calls and link previews can go through the relay so people you call don't see your IP address, and Tor (Arti) is built in to hide it from the relay too.
+- What the relays can still see: which installs talk to each other and when, and your device's network address unless you hide it from the relay. Never what you write, your files or your password. See [What the server sees](https://uplinkmessenger.com/docs/privacy/#server) and [Post-quantum encryption](https://uplinkmessenger.com/docs/post-quantum/).
+
+**The network**
+
+- Twenty relays on six continents, linked to each other: use the nearest, and friends on any of them still reach you. A space's last month waits on the relay, still sealed, for whoever was away.
+- Anyone can run a relay: [Uplink Relay](https://uplinkmessenger.com/docs/host-relay/) on a Mac or a server for your circles, or [a whole one of your own](https://uplinkmessenger.com/docs/self-hosting/). See [Uplink's relays](https://uplinkmessenger.com/docs/relays/).
+
+**Open source, and who makes it**
+
+- The app, the relay and these docs are open source on GitHub at [UplinkMessenger](https://github.com/UplinkMessenger), under the MIT licence; the helpers that link other chat networks are AGPL-3.0, as the mautrix libraries they are built on.
+- Made by Satellite.im, led by Matt Wisniewski from the start.
+- For developers: the [Uplink SDK](https://uplinkmessenger.com/docs/sdk/) (TypeScript, Rust, Go and Dart, and a command line), the app's API and the relay's, and plugins. See the [developer docs](https://uplinkmessenger.com/docs/developer/).
+
+**Stardust and Monad**
+
+- Stardust (SDUST), Uplink's token, its wallet, paid circles and VPN data run on Monad. Messages never touch a chain. For now Stardust and MON in Uplink are test coins on Monad's testnet, worth nothing.
+
+## About Uplink
+
+- [Uplink at a glance](https://uplinkmessenger.com/about.md): The plain facts: what Uplink is, where it runs, what it costs, how it seals what you send, and who makes it.
+
+## Getting started
+
+- [Welcome](https://uplinkmessenger.com/docs/index.md): What Uplink is, and where to start.
+- [Join the alpha](https://uplinkmessenger.com/docs/alpha.md): Try Uplink before it launches: what to install, and how to join the testers' circle.
+- [Install the app](https://uplinkmessenger.com/docs/install.md): Get Uplink on an Android phone, a Mac, a Windows PC or a Linux computer.
+- [The first time you open it](https://uplinkmessenger.com/docs/first-run.md): A username and a password, your recovery words, and on Android your texts.
+- [Your account](https://uplinkmessenger.com/docs/account.md): Create an account, keep your recovery words safe, and sign in on another device.
+- [How your account works](https://uplinkmessenger.com/docs/how-accounts-work.md): Recovery words, your password, the account address, and being the same you on every device.
+- [Your profile and number](https://uplinkmessenger.com/docs/profile.md): Your name, picture, status and username, and verifying your phone number.
+- [Finding your way around](https://uplinkmessenger.com/docs/getting-around.md): Home, the rail, Back and Forward, the title bar's shield and globe, swiping back, and the chat map.
+
+## Circles, spaces and calls
+
+- [Make a circle and invite people](https://uplinkmessenger.com/docs/circles.md): A circle is a group of people with a sidebar of spaces. Make one, invite people, and join one.
+- [Spaces](https://uplinkmessenger.com/docs/spaces.md): The five kinds of space, polls, mentions, and spaces of your own.
+- [Roles and permissions](https://uplinkmessenger.com/docs/roles.md): Who can do what in a circle, and changing it space by space.
+- [Open spaces](https://uplinkmessenger.com/docs/open-spaces.md): A call you walk around in: hear who is near you, and gather in groups.
+- [SMS spaces](https://uplinkmessenger.com/docs/sms-spaces.md): A space that people without the app are in by text.
+- [Calls](https://uplinkmessenger.com/docs/calls.md): Joining voice, the call's controls, each person's volume, and guests from a browser.
+- [Files spaces](https://uplinkmessenger.com/docs/files.md): Share files with a circle, sealed end to end, and play videos in the app.
+- [Share files as a link](https://uplinkmessenger.com/docs/share-links.md): Give anyone a link to a file or folder, with a time limit, a watermark, and a list of who opened it.
+- [Blends](https://uplinkmessenger.com/docs/blends.md): One space shared by up to eight circles: one chat, one call, each person tagged with their circle.
+- [Claude in a circle](https://uplinkmessenger.com/docs/claude.md): Ask Claude in any space with @Claude, with your circle's own API key.
+
+## Plugins
+
+- [Plugins](https://uplinkmessenger.com/docs/plugins.md): Add plugins for yourself, built in or from other developers, and built-in ones for a whole circle.
+- [Record call](https://uplinkmessenger.com/docs/record-call.md): Record a call to one file with a named track for each voice.
+- [Scribe](https://uplinkmessenger.com/docs/scribe.md): Turn a recorded call into words, on your device.
+- [Live captions](https://uplinkmessenger.com/docs/live-captions.md): See what everyone in a call says, as they say it.
+- [Watch together](https://uplinkmessenger.com/docs/watch-together.md): Play a video or song for everyone in a call, in step.
+- [Soundboard](https://uplinkmessenger.com/docs/soundboard.md): Pads in a call that play a sound for everyone in it.
+- [Notion](https://uplinkmessenger.com/docs/notion.md): Notion pages and boards opened out in a circle's chats.
+- [Spotify](https://uplinkmessenger.com/docs/spotify.md): A queue of songs for a circle's call, played from one person's Spotify.
+- [Auto leveler](https://uplinkmessenger.com/docs/auto-leveler.md): Everyone in a call at about the same loudness.
+- [Voice changer](https://uplinkmessenger.com/docs/voice-changer.md): Send voice messages in another voice, said the way you said them.
+- [Performance](https://uplinkmessenger.com/docs/performance.md): See what the app is using, in a row at the top, and copy a log of it.
+- [Translate](https://uplinkmessenger.com/docs/translate.md): Read texts in other languages, translated on your phone.
+- [Codes](https://uplinkmessenger.com/docs/codes.md): Sign-in codes in a tab of their own, a tap to copy.
+- [Spam filter](https://uplinkmessenger.com/docs/spam.md): Texts that look like spam, kept out of your way.
+- [Kinds of text](https://uplinkmessenger.com/docs/kinds.md): Texts from strangers sorted by what they are about.
+- [Unknown numbers](https://uplinkmessenger.com/docs/unknown-numbers.md): What a number you don't know likely is, with Save and Block.
+- [Quiet hours](https://uplinkmessenger.com/docs/quiet-hours.md): Silence for strangers at night, and never a sound for spam.
+- [Link previews](https://uplinkmessenger.com/docs/link-previews.md): Links shown as cards with their picture and title.
+- [Quick actions](https://uplinkmessenger.com/docs/quick-actions.md): Dates, addresses, tracking numbers and phone numbers become buttons.
+- [Replies](https://uplinkmessenger.com/docs/replies.md): Suggested replies, and reminders to follow up.
+- [Cleaner](https://uplinkmessenger.com/docs/cleaner.md): Delete conversations in bulk by kind.
+- [Discord servers](https://uplinkmessenger.com/docs/discord.md): Link a Discord server, see who is in its voice channels, and talk in them from Uplink.
+- [Human check](https://uplinkmessenger.com/docs/human-check.md): First messages from strangers held until they answer a question.
+- [Game activity](https://uplinkmessenger.com/docs/game-activity.md): The game you're playing beside your name, on a Mac or a PC.
+- [Music activity](https://uplinkmessenger.com/docs/music-activity.md): The song you're playing beside your name, with its progress.
+
+## Build a plugin
+
+- [Build a plugin](https://uplinkmessenger.com/docs/build-a-plugin.md): What a plugin of your own can do, what it is made of, and how it reaches the Marketplace.
+- [Your first plugin](https://uplinkmessenger.com/docs/plugin-quick-start.md): Load the Bills plugin in Developer mode, try it on a text, then change it.
+- [The plugin file](https://uplinkmessenger.com/docs/plugin-format.md): Every field of a ghost-plugin/1 file, with its limits.
+- [Tags, tabs and buttons](https://uplinkmessenger.com/docs/plugin-rules.md): Tags, tabs and kinds with their rows, buttons and menu lines, and what happens as texts arrive.
+- [Phrases and tokens](https://uplinkmessenger.com/docs/plugin-phrases.md): How a plugin finds words in a text: phrases, tokens like {digits:6}, and what a match gives it.
+- [What a plugin may do](https://uplinkmessenger.com/docs/plugin-permissions.md): Permissions, what each one lets a plugin do, and what people are told before they add it.
+- [Try it in Developer mode](https://uplinkmessenger.com/docs/plugin-testing.md): Load your plugin from a file, a link or the clipboard, try it on a text, reload it, and read what went wrong.
+- [Submit it to the Marketplace](https://uplinkmessenger.com/docs/plugin-submit.md): The submission form, what review looks at, listing it, and sending a new version.
+- [Marketplace guidelines](https://uplinkmessenger.com/docs/plugin-guidelines.md): What gets a plugin listed, what keeps one out, and how reports and withdrawals work.
+
+## Messaging
+
+- [Texts and conversations](https://uplinkmessenger.com/docs/texts.md): Sending, reactions, edits, ticks, stickers, effects and conversation settings.
+- [Schedule and snooze](https://uplinkmessenger.com/docs/schedule.md): Send a message later, and bring a message or a conversation back when you're ready.
+- [Notifications](https://uplinkmessenger.com/docs/notifications.md): Who wrote and what, with Reply, Mark as read and Mute, even with the app closed.
+- [Notes](https://uplinkmessenger.com/docs/notes.md): One Markdown note, the same on every device.
+- [TL;DR dashboard](https://uplinkmessenger.com/docs/tldr.md): The last day of your circles, DMs and chats on one page, what you missed first.
+- [Beside Google Messages](https://uplinkmessenger.com/docs/google-messages.md): Keep Google Messages for RCS and use Uplink for everything else.
+- [Friends](https://uplinkmessenger.com/docs/friends.md): Add friends by username, and friends by number.
+- [Telegram, Signal and more](https://uplinkmessenger.com/docs/networks.md): Your other chats in one inbox: linking Telegram, Signal, WhatsApp and Matrix.
+- [Encrypted texts](https://uplinkmessenger.com/docs/encryption.md): Seal texts with one person end to end, and check it is really them.
+
+## Computers
+
+- [Mac, Windows and Linux apps](https://uplinkmessenger.com/docs/computers.md): Uplink on a computer, with or without your phone.
+- [Pair a computer with your phone](https://uplinkmessenger.com/docs/pairing.md): Your texts on your computer: scan, match the six digits, and keep it connected.
+- [The browser extension](https://uplinkmessenger.com/docs/browser-extension.md): Sign in to your chat networks once, in your browser, and every device of yours is signed in too.
+
+## Stardust, wallet and VPN
+
+- [Stardust and badges](https://uplinkmessenger.com/docs/stardust.md): Uplink's own points: where they come from, sending them to friends, and the badges beside names.
+- [The shop and your look](https://uplinkmessenger.com/docs/shop.md): Nameplates, name effects, picture borders, banners and profile effects, bought with Stardust and worn everywhere.
+- [Wallet](https://uplinkmessenger.com/docs/wallet.md): Send and request coins in a chat, the Uplink wallet built from your account, and moving Stardust to it and back.
+- [VPN](https://uplinkmessenger.com/docs/vpn.md): Uplink's connections through a relay in another city: 5 GB free each month, signed by your wallet.
+
+## Privacy and settings
+
+- [Privacy and safety](https://uplinkmessenger.com/docs/privacy.md): What is sealed, what the server sees, blocking, reporting, and signing out.
+- [Post-quantum encryption](https://uplinkmessenger.com/docs/post-quantum.md): On by default: messages sealed so a quantum computer can't open what is recorded today, and what it costs.
+- [Lock the app](https://uplinkmessenger.com/docs/app-lock.md): A PIN, and your fingerprint or face, before anyone sees your messages.
+- [Start over with new keys](https://uplinkmessenger.com/docs/start-over.md): If a device of yours was copied: new recovery words and keys, with your friends, circles and files brought along.
+- [Terms of use](https://uplinkmessenger.com/docs/terms.md): No objectionable content and no abuse, what happens to reports, your account, and reaching us.
+- [Settings, at a glance](https://uplinkmessenger.com/docs/settings.md): Every section of Settings, and what it holds.
+- [Looks, colours and fonts](https://uplinkmessenger.com/docs/appearance.md): The app's looks, making and sharing your own, and the Readable font.
+- [Keyboard shortcuts](https://uplinkmessenger.com/docs/keyboard-shortcuts.md): Jump to a conversation, format what you write, mute a call, and change any shortcut's keys.
+- [Routes](https://uplinkmessenger.com/docs/routes.md): How messages travel between Uplink apps: the relay, your own relay, Direct, the local network, LoRa radio, texts, and testing them.
+- [Uplink's relays and the map](https://uplinkmessenger.com/docs/relays.md): Twenty relays around the world acting as one, the fastest picked for you, the map, and relays you add.
+- [Host a relay for your circles](https://uplinkmessenger.com/docs/host-relay.md): Give your circles drive space and traffic: in Uplink, in Uplink Relay with Uplink closed, or on a server behind a home router. Downloads and pairing.
+- [Run your own relay](https://uplinkmessenger.com/docs/self-hosting.md): Run the relay on a server of your own: what you give up, Docker or a single program, TLS, TURN for calls, and its settings.
+- [Share feedback](https://uplinkmessenger.com/docs/feedback.md): Report a bug or ask for something, with screenshots, from anywhere in the app.
+- [Coming soon](https://uplinkmessenger.com/docs/coming-soon.md): What is built but not out yet.
+
+## Developer docs: The source
+
+- [Developer docs](https://uplinkmessenger.com/docs/developer.md): For people reading, building or scripting Uplink: how it is built, and both of its APIs.
+- [How the app is built](https://uplinkmessenger.com/docs/developer/architecture.md): The major parts of Uplink, where each lives in the source, and what it talks to.
+- [How the parts work together](https://uplinkmessenger.com/docs/developer/flows.md): Things followed from the tap to the wire: a text, a message to a friend, a call, an open space's floor, pairing a computer, adding a plugin, and more.
+- [Build, test and run it](https://uplinkmessenger.com/docs/developer/build.md): Running the app and the relay from source, the tests, the scripts, and how the code is commented.
+
+## Developer docs: APIs
+
+- [API overview and Postman](https://uplinkmessenger.com/docs/developer/api.md): The two APIs, how each is reached and signed, and a Postman collection of both.
+- [App API](https://uplinkmessenger.com/docs/developer/app-api.md): Control the app from a script or another program: every method, what it takes and what it answers.
+- [Relay server API](https://uplinkmessenger.com/docs/developer/relay-api.md): The relay server's HTTP routes: files, the Marketplace, feedback and the rest.
+- [The hub and pairing protocols](https://uplinkmessenger.com/docs/developer/hub.md): What an app says to the relay server over a WebSocket: signing in, packets, presence, rooms and the directory.
+
+## SDK: Start
+
+- [Uplink SDK](https://uplinkmessenger.com/docs/sdk.md): Put Uplink's sealed chat in your own platform: a global chat, a bot, a moderation tool, from TypeScript, Rust, Go or Dart.
+- [Install](https://uplinkmessenger.com/docs/sdk/install.md): Add the library for your language to a project, or install the command line.
+- [A global chat for your platform](https://uplinkmessenger.com/docs/sdk/global-chat.md): One space everyone on your platform shares: make it once, keep its key, run a bot and a keeper beside it.
+- [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web.md): One tag puts a space's chat on any page, as a global chat or a live chat beside a stream, with no build step.
+- [The dashboard](https://uplinkmessenger.com/docs/sdk/dashboard.md): A web page to make a space, put it on your site and run it: who may write, roles, bans. Your key stays in the tab.
+- [The command line](https://uplinkmessenger.com/docs/sdk/cli.md): uplink: make a space, read and send, and moderate it from a shell or a script.
+
+## SDK: The library
+
+- [Keys](https://uplinkmessenger.com/docs/sdk/keys.md): Who you are to everyone else: make a key, keep it, load it, and the id it gives you.
+- [Spaces and links](https://uplinkmessenger.com/docs/sdk/spaces.md): Make a space, the kinds there are, and the link that lets people in.
+- [Connecting](https://uplinkmessenger.com/docs/sdk/hub.md): Sign in to a relay's hub, on Uplink's relays or your own, and stay connected.
+- [Chat](https://uplinkmessenger.com/docs/sdk/chat.md): Open a space's chat: its history, what happens in it, sending, replying, threads, editing and typing.
+- [Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation.md): The signed roster: roles, permissions, banning, removing, muting, and read-only newcomers.
+- [Names in each language](https://uplinkmessenger.com/docs/sdk/reference.md): Every call and event, side by side in TypeScript, Rust, Go and Dart.
+
+## SDK: Coming
+
+- [What comes next](https://uplinkmessenger.com/docs/sdk/roadmap.md): What the SDK does not do yet: a circle's spaces, UI kits, calls, files and direct messages.
+
+## Optional
+
+- [Every page in one file](https://uplinkmessenger.com/llms-full.txt): all the pages above, as one Markdown file
+- [Uplink: The Complete Guide](https://uplinkmessenger.com/docs/the_book/uplink-the-complete-guide.md): the book of the app, by Matt Wisniewski, as Markdown (to read on the web: https://uplinkmessenger.com/docs/the_book/)
+- [Both APIs as a Postman collection](https://uplinkmessenger.com/docs/api/ghost-messaging.postman_collection.json): the app's API and the relay's HTTP routes (v2.1)

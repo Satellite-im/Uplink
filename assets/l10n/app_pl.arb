@@ -3192,5 +3192,21 @@
   "w91a67b52": "Twoja nazwa użytkownika trafi na Monad, gdy będziesz ją mieć od tygodnia.",
   "w9d1b60d5": "Zapisywanie Twojej nazwy użytkownika na Monad…",
   "w4e42cac9": "Nie udało się zapisać Twojej nazwy użytkownika na Monad. Uplink spróbuje ponownie przy następnym połączeniu.",
-  "wa919e636": "Przekaźnik Uplink i Monad nie zgadzają się, kim jest @{name}. Uplink używa klucza z Monad."
+  "wa919e636": "Przekaźnik Uplink i Monad nie zgadzają się, kim jest @{name}. Uplink używa klucza z Monad.",
+  "w0f070a17": "Domyślny model",
+  "w258fb3f5": "Niski wysiłek",
+  "w6dc344b8": "Średni wysiłek",
+  "w4857b3e1": "Wysoki wysiłek",
+  "we24d7b4f": "Bardzo wysoki wysiłek",
+  "we9cd0d8d": "Maksymalny wysiłek",
+  "w387969a0": "Domyślny wysiłek",
+  "wb1dd9521": "Niski",
+  "w09be5f96": "Średni",
+  "wbe0a061d": "Wysoki",
+  "w7d069c89": "B. wysoki",
+  "w3ca7e3b9": "Maks.",
+  "wd56430cf": "Wysiłek",
+  "web883ee1": "Czeka na ciebie",
+  "w48015320": "Przywróć z archiwum",
+  "w827bdf10": "Nic tu nie ma"
 }

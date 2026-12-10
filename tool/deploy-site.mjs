@@ -27,6 +27,11 @@
  * can't be checked, --caddy leaves the app's block as it is. No Caddy runs on the computer this is shipped from: the box is where it is
  * checked.
  *
+ * WHAT SHIPS IS A COPY of site/ made for readers that don't run its scripts, search engines and AI crawlers
+ * (tool/lib/site_ship.mjs): its pages without their HTML comments, and the home page with the versions out now (read
+ * from the live feeds) written in. The live pages differ from site/'s by those alone: compare the live site with
+ * `node tool/lib/site_ship.mjs site <folder>`'s copy, not with site/.
+ *
  * The download and its version are the release's own files (/ghost-messaging.apk and /apk.json, served from
  * /opt/ghost-sms-release by the block), so a release (tool/release.mjs) updates this site's download with nothing to
  * do here. INSTALLED COPIES UPDATE FROM THOSE TWO ADDRESSES (Updater.BASE), under satellite.im and, for copies from
@@ -693,10 +698,10 @@ if (printOnly) {
 const { BOX_ENV_KEYS, boxSshOptions, openBox, tarball } = await import('./lib/box.mjs');
 const { loadEnv } = await import('./lib/box.mjs');
 /** The site and the app in one tarball, under site/ and app/ (links to the two folders, followed by tar). */
-const both = () => {
+const both = (siteDir) => {
   const stage = mkdtempSync(join(tmpdir(), 'ghost-site-'));
   try {
-    symlinkSync(SITE_DIR, join(stage, 'site'));
+    symlinkSync(siteDir, join(stage, 'site'));
     symlinkSync(APP_BUILD, join(stage, 'app'));
     const tar = spawnSync('tar', ['-czhf', '-', '--no-xattrs', '--no-mac-metadata', '-C', stage, 'site', 'app'], { maxBuffer: 1024 * 1024 * 1024 });
     if (tar.status !== 0) fail(`tar failed: ${String(tar.stderr)}`);
@@ -711,7 +716,17 @@ if (existsSync(SITE_PRIVATE)) {
 } else {
   console.log(`! no ${SITE_PRIVATE}: the site ships without the hero's phone model, and draws its own plain phone there.`);
 }
-const site = APP_BUILD ? both() : tarball(SITE_DIR, 64 * 1024 * 1024);
+// What ships is a copy of the site made for readers that don't run its scripts (tool/lib/site_ship.mjs): the pages
+// without their comments, and the home page with the versions out now written in. site/ itself is left as it is.
+const { readFeeds, shipCopy } = await import('./lib/site_ship.mjs');
+const shipped = shipCopy(SITE_DIR, await readFeeds());
+console.log(`+ shipped as a copy: ${shipped.words}`);
+let site;
+try {
+  site = APP_BUILD ? both(shipped.dir) : tarball(shipped.dir, 64 * 1024 * 1024);
+} finally {
+  rmSync(shipped.temp, { recursive: true, force: true });
+}
 const env = loadEnv(BOX_ENV_KEYS);
 const box = openBox(env, boxSshOptions({ connectTimeout: 20, knownHosts: join(homedir(), '.ssh', 'known_hosts') }));
 box.logIn();

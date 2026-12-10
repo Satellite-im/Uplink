@@ -24,6 +24,16 @@
  *
  * WHAT ELSE IT WRITES
  *   site/docs/api/ghost-messaging.postman_collection.json  both APIs as a Postman collection (v2.1), from the two above
+ *   For readers that don't browse: AI agents, their search, and anyone who wants the words alone (Matt, 2026-12-10, of
+ *   "what improvements can we do to the website to support indexing by AI agents": "do the other 9 items"):
+ *   site/docs/<slug>.md        each page as Markdown (/docs/calls/ is /docs/calls.md, /docs/ is /docs/index.md;
+ *                              tool/lib/html_md.mjs), named by the page's <link rel="alternate" type="text/markdown">
+ *   site/about/index.html, site/about.md  "Uplink at a glance": the plain facts of tool/lib/site_facts.mjs
+ *   site/llms.txt              the facts and every page, linked to its Markdown (https://llmstxt.org)
+ *   site/llms-full.txt         every page's Markdown in one file
+ *   site/sitemap.xml           every page there is to find (site/robots.txt names it)
+ *   Every page has its canonical address (site_facts.mjs's ORIGIN), Open Graph tags, and JSON-LD: a TechArticle with
+ *   its breadcrumbs.
  *
  * THE MOCK TAGS are the app's own pieces drawn in HTML, never pictures of it (so they read in both themes, at any
  * width, and stay true when a label changes in one place). Each expands to plain HTML here; nothing runs in the page.
@@ -76,10 +86,13 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { htmlToMarkdown } from './lib/html_md.mjs';
+import { FACTS, NAME, ORIGIN, SUMMARY, factsMarkdown } from './lib/site_facts.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'docs-src');
 const OUT = join(ROOT, 'site/docs');
+const SITE = join(ROOT, 'site');
 const BOOK_DIR = 'the_book';
 const check = process.argv.includes('--check');
 
@@ -470,13 +483,50 @@ if (expandAt >= 0) {
 // --- the pages ----------------------------------------------------------------------------------------------------------
 
 const hrefOf = (p) => (p.slug === 'index' ? '/docs/' : `/docs/${p.slug}/`);
+// A page's Markdown, beside its folder: /docs/calls/ is /docs/calls.md, and /docs/ is /docs/index.md.
+const mdOf = (p) => (p.slug === 'index' ? 'index.md' : `${p.slug}.md`);
+
+// --- what a page says of itself to search and AI agents (see WHAT ELSE IT WRITES) --------------------------------------
+
+const OG_IMAGE = `${ORIGIN}/art/space/og.jpg?v=2`; // the home page's own (site/index.html), 1200x630
+const ORG = { '@type': 'Organization', '@id': `${ORIGIN}/#org`, name: 'Satellite.im', url: `${ORIGIN}/` };
+const WEBSITE = { '@type': 'WebSite', '@id': `${ORIGIN}/#website`, name: NAME, url: `${ORIGIN}/` };
+// JSON-LD in a <script>: `<` written as \u003c, so no words in it can close the script.
+const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+// The trail to a page: Uplink, its book's home, the page (a book's home is the trail's end itself).
+function crumbs(p, url) {
+  const home = `${ORIGIN}${p.book.home}`;
+  const trail = [{ name: NAME, item: `${ORIGIN}/` }, { name: p.book.name, item: home }, ...(url === home ? [] : [{ name: p.title, item: url }])];
+  return { '@type': 'BreadcrumbList', itemListElement: trail.map((c, n) => ({ '@type': 'ListItem', position: n + 1, ...c })) };
+}
+const articleLd = (p, url) => ({
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'TechArticle', '@id': `${url}#article`, headline: p.title, description: p.summary ?? '', url, inLanguage: 'en', image: OG_IMAGE, isPartOf: WEBSITE, author: ORG, publisher: ORG },
+    crumbs(p, url),
+  ],
+});
+// Canonical, Markdown, Open Graph and JSON-LD: the lines after a page's description.
+const headTags = ({ title, summary, url, md, ld, type = 'article' }) => `<link rel="canonical" href="${url}">
+${md ? `<link rel="alternate" type="text/markdown" href="${md}" title="This page as Markdown">\n` : ''}<meta property="og:type" content="${type}">
+<meta property="og:site_name" content="${NAME}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(summary)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${OG_IMAGE}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+${jsonLd(ld)}`;
 // A page's words for the search: its scripts first (the alpha guide has one), then its icons and tags.
 const strip = (h) => h.replace(/<script\b[\s\S]*?<\/script>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
 
-function shell(p, body, outline, i) {
+// [at]: a page outside the books' lists (/about/) gives its own address, Markdown and neighbours.
+function shell(p, body, outline, i, at = {}) {
   const book = p.book;
-  const prev = book.pages[i - 1];
-  const next = book.pages[i + 1];
+  const prev = 'prev' in at ? at.prev : book.pages[i - 1];
+  const next = 'next' in at ? at.next : book.pages[i + 1];
+  const url = `${ORIGIN}${at.href ?? hrefOf(p)}`;
   const nav = book.sections
     .map((s) => `<div class="nav-group"><div class="nav-title">${esc(s.title)}</div>${s.pages.map((q) => `<a href="${hrefOf(q)}"${q.slug === p.slug ? ' aria-current="page"' : ''}>${icon(q.icon)}<span>${esc(q.title)}</span>${q.soon ? ' <span class="badge soon">Soon</span>' : ''}</a>`).join('')}</div>`)
     .join('') + book.others.map((o) => `<a class="nav-other" href="${o.href}">${icon(o.icon)}<span>${esc(o.label)}</span></a>`).join('');
@@ -489,6 +539,7 @@ function shell(p, body, outline, i) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(p.summary ?? '')}">
+${headTags({ title, summary: p.summary ?? '', url, md: at.md ?? `/docs/${mdOf(p)}`, ld: at.ld ?? articleLd(p, url) })}
 <meta name="theme-color" content="#040406">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -543,6 +594,10 @@ pages.forEach((p) => {
   for (const m of body.matchAll(/icons\.svg#([a-z0-9-]+)/g)) icon(m[1]);
   const outline = [...body.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => ({ id: m[1], text: strip(m[2]) }));
   written.set(p.slug === 'index' ? 'index.html' : `${p.slug}/index.html`, shell(p, body, outline, i));
+  // The page as Markdown, for /docs/<slug>.md and llms-full.txt: its title and summary, then its body.
+  p.url = `${ORIGIN}${hrefOf(p)}`;
+  p.md = htmlToMarkdown(body, { origin: ORIGIN, page: p.url });
+  written.set(mdOf(p), `# ${p.title}${p.soon ? ' (Coming soon)' : ''}\n\n${p.summary ? `> ${p.summary}\n\n` : ''}${p.md}\n\n---\n\nThis page on the web: ${p.url}\n`);
   // The first 12,000 characters: the plugin reference pages (the file, phrases) are long, and their later parts are what
   // a developer searches for.
   // An SDK example's words once, in TypeScript: the other three would fill the 12,000 with the same thing again (the
@@ -550,6 +605,82 @@ pages.forEach((p) => {
   const words = strip(body.replace(/<pre data-lang="(?!ts")[^"]*"[^>]*>[\s\S]*?<\/pre>/g, ' ').replace(/<div class="code-langs"[\s\S]*?<\/div>/g, ' '));
   p.book.index.push({ t: p.title, s: p.section, u: hrefOf(p), d: p.summary ?? '', x: words.slice(0, 12000), h: outline.map((h) => [h.id, h.text]) });
 });
+
+// --- for readers that don't browse: /about/, llms.txt, llms-full.txt and the sitemap (WHAT ELSE IT WRITES) ------------
+// Written beside site/docs, at the site's top; --check holds them as it holds the pages.
+
+const rootWritten = new Map();
+const whole = (md) => md.replace(/\]\(\//g, `](${ORIGIN}/`);
+// A fact's Markdown (links alone) as HTML.
+const factHtml = (md) => esc(md).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, h) => `<a href="${h}">${t}</a>`);
+const idOf = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const BOOK_MD = '/docs/the_book/uplink-the-complete-guide.md'; // tool/build-book.mjs writes it
+const MORE = `Start with [the docs](/docs/), or read them as a book: [Uplink: The Complete Guide](/docs/the_book/). For AI agents and other readers that don't browse, every page is also Markdown, listed in [llms.txt](/llms.txt).`;
+
+// "Uplink at a glance" (/about/): the facts, in the docs' frame, with the docs' sidebar.
+const about = { slug: 'about', title: 'Uplink at a glance', summary: SUMMARY, section: 'About Uplink', head: 'Uplink at a glance: what it is, who makes it, and how it keeps chats private', book: books[0] };
+const aboutUrl = `${ORIGIN}/about/`;
+const aboutParts = [...FACTS.map((f) => ({ title: f.title, html: `<ul>${f.items.map((x) => `<li>${factHtml(x)}</li>`).join('')}</ul>` })), { title: 'More', html: `<p>${factHtml(MORE)}</p>` }];
+rootWritten.set('about/index.html', shell(about, aboutParts.map((a) => `<h2 id="${idOf(a.title)}">${esc(a.title)}</h2>\n${a.html}`).join('\n'), aboutParts.map((a) => ({ id: idOf(a.title), text: a.title })), -1, {
+  href: '/about/',
+  md: '/about.md',
+  prev: null,
+  next: books[0].pages[0],
+  ld: {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'AboutPage', '@id': `${aboutUrl}#page`, name: about.title, description: SUMMARY, url: aboutUrl, inLanguage: 'en', isPartOf: WEBSITE, publisher: ORG },
+      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: NAME, item: `${ORIGIN}/` }, { '@type': 'ListItem', position: 2, name: about.title, item: aboutUrl }] },
+    ],
+  },
+}));
+const aboutMd = `# ${about.title}\n\n> ${SUMMARY}\n\n${factsMarkdown()}\n\n## More\n\n${whole(MORE)}`;
+rootWritten.set('about.md', `${aboutMd}\n\n---\n\nThis page on the web: ${aboutUrl}\n`);
+
+// llms.txt (https://llmstxt.org): the name, the summary, the facts in brief, then every page by its section, linked to
+// its Markdown with its summary.
+const groups = books.flatMap((b) => b.sections.map((s) => ({ title: b.name === 'Docs' ? s.title : `${b.name}: ${s.title}`, pages: b.pages.filter((q) => q.section === s.title) })));
+const linkLine = (title, href, summary) => `- [${title}](${href})${summary ? `: ${summary}` : ''}`;
+rootWritten.set('llms.txt', `# ${NAME}
+
+> ${SUMMARY}
+
+The facts in brief follow; [Uplink at a glance](${aboutUrl}) says them as a page. Below them is every page of the docs, the developer docs and the SDK's, each as Markdown (a page's web address is the same without .md: ${ORIGIN}/docs/calls.md is ${ORIGIN}/docs/calls/).
+
+${FACTS.map((f) => `**${f.title}**\n\n${f.items.map((x) => `- ${whole(x)}`).join('\n')}`).join('\n\n')}
+
+## About Uplink
+
+${linkLine(about.title, `${ORIGIN}/about.md`, 'The plain facts: what Uplink is, where it runs, what it costs, how it seals what you send, and who makes it.')}
+
+${groups.map((g) => `## ${g.title}\n\n${g.pages.map((q) => linkLine(q.title, `${ORIGIN}/docs/${mdOf(q)}`, q.summary)).join('\n')}`).join('\n\n')}
+
+## Optional
+
+${linkLine('Every page in one file', `${ORIGIN}/llms-full.txt`, 'all the pages above, as one Markdown file')}
+${linkLine('Uplink: The Complete Guide', `${ORIGIN}${BOOK_MD}`, `the book of the app, by Matt Wisniewski, as Markdown (to read on the web: ${ORIGIN}/docs/the_book/)`)}
+${linkLine('Both APIs as a Postman collection', `${ORIGIN}/docs/api/ghost-messaging.postman_collection.json`, 'the app\'s API and the relay\'s HTTP routes (v2.1)')}
+`);
+
+// llms-full.txt: the facts, then every page in reading order, each headed by its address.
+rootWritten.set('llms-full.txt', `# ${NAME}: every page of the docs
+
+> ${SUMMARY}
+
+The docs, the developer docs and the SDK's, page by page in reading order, as Markdown. The list of them is ${ORIGIN}/llms.txt.
+
+${[`${aboutMd}\n\nSource: ${aboutUrl}`, ...pages.map((q) => `# ${q.title}${q.soon ? ' (Coming soon)' : ''}\n\nSource: ${q.url}\n\n${q.summary ? `> ${q.summary}\n\n` : ''}${q.md}`)].join('\n\n---\n\n')}
+`);
+
+// The sitemap: the home page, the facts, every docs page and the book. No dates, so --check holds it (search engines
+// read the pages' own changes).
+const sitemapUrls = ['/', '/about/', ...pages.map(hrefOf), '/docs/the_book/'];
+rootWritten.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${sitemapUrls.map((u) => `<url><loc>${ORIGIN}${u}</loc></url>`).join('\n')}
+</urlset>
+`);
+
 for (const name of ['menu', 'search', 'sun-moon', 'chevron-right', 'arrow-left', 'braces', 'package']) icon(name);
 written.set('icons.svg', sprite());
 for (const b of books) written.set(b.search, JSON.stringify(b.index));
@@ -675,6 +806,7 @@ if (check) {
     return Buffer.isBuffer(text) ? readFileSync(file).equals(text) : readFileSync(file, 'utf8') === text;
   };
   const stale = [...written].filter(([name, text]) => !same(name, text)).map(([n]) => n);
+  for (const [name, text] of rootWritten) if (!existsSync(join(SITE, name)) || readFileSync(join(SITE, name), 'utf8') !== text) stale.push(`../${name}`);
   // site/docs is written whole each time, so a file in it that docs-src no longer makes (an example taken away) is stale too.
   const walk = (dir, at = '') => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name), `${at}${e.name}/`) : [`${at}${e.name}`]));
   // site/docs/the_book is the book's (tool/build-book.mjs), not this tool's.
@@ -694,4 +826,8 @@ for (const [name, text] of written) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
 }
-console.log(`ok ${pages.length} pages and ${used.size} icons into site/docs`);
+for (const [name, text] of rootWritten) {
+  mkdirSync(dirname(join(SITE, name)), { recursive: true });
+  writeFileSync(join(SITE, name), text);
+}
+console.log(`ok ${pages.length} pages and ${used.size} icons into site/docs, and ${[...rootWritten.keys()].join(', ')} into site/`);

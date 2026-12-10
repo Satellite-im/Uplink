@@ -133,6 +133,9 @@ void main() {
     expect(samDevice.removedFrom.value, 'Book club');
     expect(mine.bySeed(c.seed)!.manifest.removed, isEmpty, reason: 'a kick is not a ban');
     expect(mine.bySeed(c.seed)!.manifest.kicked.keys, [sam.id]);
+    // And off the members list (Matt, 2026-12-10: kicked members were said removed and stayed listed).
+    expect(mine.isOut(mine.bySeed(c.seed)!, sam.id), isTrue, reason: 'kicked and not back: not among its members');
+    expect(mine.isOut(mine.bySeed(c.seed)!, owner.id), isFalse);
 
     // Back by the link: the kick was before he came in again, so he stays.
     samDevice.removedFrom.value = null;
@@ -142,11 +145,14 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(samDevice.bySeed(c.seed), isNotNull, reason: 'kicked before he came back: he stays');
     expect(samDevice.removedFrom.value, isNull);
+    await _until(() => !mine.isOut(mine.bySeed(c.seed)!, sam.id));
+    expect(mine.isOut(mine.bySeed(c.seed)!, sam.id), isFalse, reason: 'back after the kick: a member again');
 
     // Banned: out, and kept out.
     expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
     await _until(() => samDevice.bySeed(c.seed) == null);
     expect(samDevice.bySeed(c.seed), isNull);
+    expect(mine.isOut(mine.bySeed(c.seed)!, sam.id), isTrue, reason: 'banned: not among its members');
     samDevice.join(Circle.fromLink(mine.bySeed(c.seed)!.link)!);
     await _until(() => samDevice.bySeed(c.seed) == null);
     expect(samDevice.bySeed(c.seed), isNull, reason: 'banned: his app leaves again as soon as it hears the circle');

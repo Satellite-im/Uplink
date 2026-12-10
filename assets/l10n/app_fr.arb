@@ -3192,5 +3192,21 @@
   "w91a67b52": "Votre nom d'utilisateur ira sur Monad une fois que vous l'aurez gardé une semaine.",
   "w9d1b60d5": "Inscription de votre nom d'utilisateur sur Monad…",
   "w4e42cac9": "Votre nom d'utilisateur n'a pas pu être inscrit sur Monad. Uplink réessaiera à la prochaine connexion.",
-  "wa919e636": "Le relais d'Uplink et Monad ne s'accordent pas sur l'identité de @{name}. Uplink utilise la clé inscrite sur Monad."
+  "wa919e636": "Le relais d'Uplink et Monad ne s'accordent pas sur l'identité de @{name}. Uplink utilise la clé inscrite sur Monad.",
+  "w0f070a17": "Modèle par défaut",
+  "w258fb3f5": "Effort faible",
+  "w6dc344b8": "Effort moyen",
+  "w4857b3e1": "Effort élevé",
+  "we24d7b4f": "Effort très élevé",
+  "we9cd0d8d": "Effort maximal",
+  "w387969a0": "Effort par défaut",
+  "wb1dd9521": "Faible",
+  "w09be5f96": "Moyen",
+  "wbe0a061d": "Élevé",
+  "w7d069c89": "Très élevé",
+  "w3ca7e3b9": "Max",
+  "wd56430cf": "Effort",
+  "web883ee1": "Vous attend",
+  "w48015320": "Désarchiver",
+  "w827bdf10": "Rien ici"
 }

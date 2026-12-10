@@ -3192,5 +3192,21 @@
   "w91a67b52": "Tu nombre de usuario pasará a Monad cuando lo hayas tenido una semana.",
   "w9d1b60d5": "Poniendo tu nombre de usuario en Monad…",
   "w4e42cac9": "No se pudo poner tu nombre de usuario en Monad. Uplink lo volverá a intentar en la próxima conexión.",
-  "wa919e636": "El servidor de retransmisión de Uplink y Monad no coinciden en quién es @{name}. Uplink usa la clave de Monad."
+  "wa919e636": "El servidor de retransmisión de Uplink y Monad no coinciden en quién es @{name}. Uplink usa la clave de Monad.",
+  "w0f070a17": "Modelo predeterminado",
+  "w258fb3f5": "Esfuerzo bajo",
+  "w6dc344b8": "Esfuerzo medio",
+  "w4857b3e1": "Esfuerzo alto",
+  "we24d7b4f": "Esfuerzo muy alto",
+  "we9cd0d8d": "Esfuerzo máximo",
+  "w387969a0": "Esfuerzo predeterminado",
+  "wb1dd9521": "Bajo",
+  "w09be5f96": "Medio",
+  "wbe0a061d": "Alto",
+  "w7d069c89": "Muy alto",
+  "w3ca7e3b9": "Máx",
+  "wd56430cf": "Esfuerzo",
+  "web883ee1": "Te necesita",
+  "w48015320": "Desarchivar",
+  "w827bdf10": "No hay nada aquí"
 }

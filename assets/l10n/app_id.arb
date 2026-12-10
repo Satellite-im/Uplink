@@ -3192,5 +3192,21 @@
   "w91a67b52": "Nama pengguna Anda masuk ke Monad setelah Anda memegangnya selama seminggu.",
   "w9d1b60d5": "Memasukkan nama pengguna Anda ke Monad…",
   "w4e42cac9": "Nama pengguna Anda tidak bisa dimasukkan ke Monad. Uplink akan mencoba lagi saat tersambung berikutnya.",
-  "wa919e636": "Relay Uplink dan Monad tidak sepakat soal siapa @{name}. Uplink memakai kunci yang ada di Monad."
+  "wa919e636": "Relay Uplink dan Monad tidak sepakat soal siapa @{name}. Uplink memakai kunci yang ada di Monad.",
+  "w0f070a17": "Model bawaan",
+  "w258fb3f5": "Upaya rendah",
+  "w6dc344b8": "Upaya sedang",
+  "w4857b3e1": "Upaya tinggi",
+  "we24d7b4f": "Upaya sangat tinggi",
+  "we9cd0d8d": "Upaya maksimum",
+  "w387969a0": "Upaya bawaan",
+  "wb1dd9521": "Rendah",
+  "w09be5f96": "Sedang",
+  "wbe0a061d": "Tinggi",
+  "w7d069c89": "Sangat tinggi",
+  "w3ca7e3b9": "Maks",
+  "wd56430cf": "Upaya",
+  "web883ee1": "Menunggumu",
+  "w48015320": "Batalkan arsip",
+  "w827bdf10": "Tidak ada apa-apa di sini"
 }

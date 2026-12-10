@@ -660,10 +660,29 @@ List<CirclePerson> circlePeople(Circle c) {
   final roomOf = <String, HangoutRoom>{};
   // The nameplate each one present wears, as their greeting said.
   final plates = <String, String>{};
+  final circles = Circles.instance;
+  // Who came in by another circle of a blend (lib/circles/blend.dart), as their message or greeting is tagged: no member
+  // of this one. Listed while the blend lasts ([guests]), but never kept as seen here, so they go with it; and where the
+  // blend has ended, not listed at all ([strangers]) and taken out of who was seen, as builds before kept them (Matt,
+  // 2026-12-10: "users that used to be in a server because of a blend remain in the user list even after the blend is
+  // removed").
+  final guests = <String>{}, strangers = <String>{}, guestsHere = <String>{};
+  // The circle this one speaks as in [ch]: its place in the blend, or the host's in a space that was one (a guest's goes
+  // from its list when it leaves). Where its place isn't known, nobody is taken for another circle's.
+  String? ownPlace(VoiceChannel ch) => ch.blend ? circles.blends.tagFor(ch)?.id : blendHostId;
+  bool another(BlendTag? tag, String? own) => tag != null && own != null && tag.id != own;
   for (final ch in c.channels) {
     final room = voice.hangoutFor(ch);
     if (room == null) continue;
+    final own = ownPlace(ch);
     for (final p in room.present.values) {
+      if (ch.blend && another(room.blendTags[p.id], own)) {
+        guests.add(p.id);
+        guestsHere.add(p.id);
+        roomOf.putIfAbsent(p.id, () => room);
+        if (p.name.isNotEmpty) names.putIfAbsent(p.id, () => p.name);
+        continue;
+      }
       here.add(p.id);
       roomOf.putIfAbsent(p.id, () => room);
       if (p.cosmetics.nameplate.isNotEmpty) plates.putIfAbsent(p.id, () => p.cosmetics.nameplate);
@@ -676,7 +695,11 @@ List<CirclePerson> circlePeople(Circle c) {
       if (e.value.nameplate.isNotEmpty && !room.present.containsKey(e.key)) plates.putIfAbsent(e.key, () => e.value.nameplate);
     }
     for (final msg in room.messages) {
-      ids.add(msg.from);
+      if (another(msg.circle ?? (ch.blend ? room.blendTags[msg.from] : null), own)) {
+        (ch.blend ? guests : strangers).add(msg.from);
+      } else {
+        ids.add(msg.from);
+      }
       if (msg.name.isNotEmpty) names.putIfAbsent(msg.from, () => msg.name);
     }
   }
@@ -687,15 +710,15 @@ List<CirclePerson> circlePeople(Circle c) {
     if (ch.kind != SpaceKind.files) continue;
     final s = files.of(ch);
     if (!s.ready) continue;
+    final tags = ch.blend ? voice.heldHangout(ch)?.blendTags : null;
     for (final f in s.files.values) {
-      ids.add(f.by);
+      another(tags?[f.by], ownPlace(ch)) ? guests.add(f.by) : ids.add(f.by);
       if (f.byName.isNotEmpty) names.putIfAbsent(f.by, () => f.byName);
     }
   }
   ids.addAll(here);
   // A device's id from before it spoke as its identity is that identity (Circles.sameAs; Matt, 2026-11-19: every
   // computer had been "a new matt"): one person, not two.
-  final circles = Circles.instance;
   // The owner's own id stays its own: the row says Owner only where that one is, as the powers go by it.
   String same(String id) => id == m.ownerId ? id : circles.sameAs(id);
   for (final e in [...names.entries]) {
@@ -712,15 +735,22 @@ List<CirclePerson> circlePeople(Circle c) {
   }
   final folded = {for (final id in ids) same(id)};
   final hereNow = {for (final id in here) same(id)};
+  // Someone of another circle is one of this one's too where they were seen as one of its own.
+  final visiting = {for (final id in guests) same(id)}.difference(folded);
+  circles.forgetSeen(c, {for (final id in {...guests, ...strangers}) if (!folded.contains(same(id))) id});
   // And everyone seen in it before, kept on this device: still members once they have gone.
   circles.noteSeen(c, {for (final id in folded) if (id != me) id: names[id] ?? ''});
   for (final e in circles.seenIn(c).entries) {
     folded.add(same(e.key));
     if (e.value.isNotEmpty) names.putIfAbsent(same(e.key), () => e.value);
   }
+  // Those of the other circles in a blend, while it lasts.
+  folded.addAll(visiting);
+  hereNow.addAll({for (final id in guestsHere) same(id)});
   if (me != null && me.isNotEmpty) folded.add(me);
-  // Put out by its owner or an admin: no longer among its members (Circles.removeMember).
-  folded.removeAll(m.removed);
+  // Put out by its owner or an admin, banned (Circles.removeMember) or kicked and not back (Circles.kickMember): no
+  // longer among its members.
+  folded.removeWhere((id) => id != me && circles.isOut(c, id));
   final ownerNow = m.ownerId;
   String nameOf(String id) {
     if (id == me) return 'You';

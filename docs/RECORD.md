@@ -37,6 +37,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.59** (2026-12-10). Matt: "yes" to releasing the fix for his phone stuck on "Putting your username on
+  Monad…" as 0.13.59, and "revamp the claude code plugin a bit…" (done here, "Do it here"). Carries the username read
+  again until it is on the chain (Me._watchChain), the Claude chat revamped (model and effort over the box, Stop in the
+  thread's box, no emoji/stickers/voice there, tasks by where they stand and archived, questions marked "Question:"),
+  and main's d290e183 (blend people leave members lists), a28e80dc (the Claude chat reconnects), c39c5a3d (kicked
+  members leave the list), c1245510 (the site open to AI crawlers) and 6cc9f8ce (the thread aside resizable).
 - **Uplink 0.13.58** (2026-12-10). Matt: "carry it over and merge and deploy claude/onchain-usernames-82620d" and "make
   sure all the other work recently commited to main also goes in this release". Carries usernames as records on Monad
   (docs/onchain_usernames.md: UplinkNames 0x012a…5407 on Monad testnet, the relay side live on uplink-main since

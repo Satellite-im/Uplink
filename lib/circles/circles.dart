@@ -514,6 +514,23 @@ class Circles extends ChangeNotifier {
     if (changed) _app?.keep('circles_seen', jsonEncode(_seen));
   }
 
+  /// Takes [ids] out of who has been seen in [c]: people of another circle, seen only in a blend [c] is or was in, whom
+  /// earlier builds kept as its members once the blend had ended. Not its owner, an admin, anyone given a role,
+  /// or anyone heard come into [c]'s own room, who are its own whatever circle they spoke from in the blend.
+  void forgetSeen(Circle c, Iterable<String> ids) {
+    final have = _seen[c.seed];
+    if (have == null || have.isEmpty) return;
+    final m = (bySeed(c.seed) ?? c).manifest;
+    var changed = false;
+    for (final id in ids) {
+      for (final x in {id, sameAs(id)}) {
+        if (x.isEmpty || m.canSign(x) || m.roleAssignments.containsKey(x) || (_joins[c.seed]?.containsKey(x) ?? false) || (_lastJoin[c.seed]?.containsKey(x) ?? false)) continue;
+        if (have.remove(x) != null) changed = true;
+      }
+    }
+    if (changed) _app?.keep('circles_seen', jsonEncode(_seen));
+  }
+
   /// How many are in [c]'s room now, this device among them; 0 before it is joined.
   int onlineIn(Circle c) {
     final r = _rooms[c.seed];
@@ -1830,6 +1847,22 @@ class Circles extends ChangeNotifier {
 
   /// Asks [c]'s room again for its newest key, at once: after this device paid for it.
   void askKeyAgain(Circle c) => _rooms[c.seed]?.askKeyNow();
+
+  /// Whether [id] is out of [c] for its members list: banned, or kicked and not come back since, by a join heard after
+  /// the kick or by being in its room now (Matt, 2026-12-10: "I can't kick members out of the alpha tester circle they
+  /// say removed but are never removed"). A kick had left them listed, since everyone once seen stays, and someone who
+  /// isn't running to leave (the relay check's users) never went.
+  bool isOut(Circle c, String id) {
+    final m = (bySeed(c.seed) ?? c).manifest;
+    final who = sameAs(id);
+    if (m.removed.contains(id) || m.removed.contains(who)) return true;
+    final kicked = m.kicked[id] ?? m.kicked[who];
+    if (kicked == null) return false;
+    final came = _lastJoin[c.seed]?[who] ?? _lastJoin[c.seed]?[id] ?? 0;
+    if (came > kicked) return false;
+    final here = presentIn(c);
+    return !here.contains(id) && !here.contains(who);
+  }
 
   /// For someone kicked who came back: when they came (ms), so they are handed only keys made after; 0 for anyone else.
   int _epochsAfter(String seed, String id) {

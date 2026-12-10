@@ -278,7 +278,10 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
 
   /// [body] under the workspace channel's topic, where this is one; [body] alone elsewhere.
   Widget _withTopic(Widget body) => workspacesOf(_n)?.workspaceOf(widget.chatId) == null
-      ? body
+      ? (_n.filtersIn(widget.chatId).isEmpty
+          ? body
+          // The network's ways to narrow the chat over it (the Claude chat's tasks by where they stand).
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [InboxFiltersRow(network: _n, chatId: widget.chatId), Expanded(child: body)]))
       : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [WorkspaceChatBar(network: _n, chatId: widget.chatId), Expanded(child: body)]);
 
   void _showOriginal(InboxMessage m) => showInboxOriginal(context, _n, m);
@@ -522,7 +525,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
               // every chat, before anything had been asked (lib/ui/skeleton.dart).
               ? SkeletonChat(label: 'Loading messages…', flat: group)
               : list.isEmpty
-              ? Center(child: Text(_n.state == InboxState.ready ? 'No messages yet' : 'Not signed in to ${_n.name}', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))))
+              ? Center(child: Text(_n.state != InboxState.ready ? 'Not signed in to ${_n.name}' : _n.filtersIn(widget.chatId).isNotEmpty && _n.filterIn(widget.chatId) != 'all' ? 'Nothing here'.t : 'No messages yet', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))))
               // Dial-Up writes the chat as a chat room's transcript (lib/ui/message_line.dart), as it does texts.
               // The down arrow over the list's foot, back to the newest message (Matt, 2026-11-17: "add a down arrow that
               // pops up when we enter a chat and we're not scrolled to the bottom or after we scroll up a certain amount").
@@ -2326,7 +2329,23 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
           onSticker: files && widget.thread == null && _n.canSendStickers && _files.isEmpty && !_sendingFiles ? _sticker : null,
           onRecord: voice && _files.isEmpty ? _record : null,
           onSend: canSend ? _send : null,
-          emoji: Sms.remote,
+          // A chat that reads words alone (the Claude chat's) has no emoji, stickers or voice to offer at all.
+          emoji: Sms.remote && _n.canSendEmoji,
+          stickers: _n.canSendEmoji || _n.canSendStickers,
+          voice: _n.canSendEmoji || _n.canSendVoice,
+          // Stop in Send's place while a task works and nothing is written (Matt, 2026-12-10: "the stop button should
+          // be on the chat in the thread"); Send again once there is something to say to it.
+          send: !canSend && _n.canStopIn(widget.chatId, thread: widget.thread)
+              ? IconTap(
+                  key: const ValueKey('composer-stop'),
+                  icon: Lucide.square,
+                  label: 'Stop',
+                  filled: true,
+                  size: 17,
+                  box: t.lenOf('2.25rem'),
+                  onPressed: () => _n.stopIn(widget.chatId, thread: widget.thread),
+                )
+              : null,
           // The app's own picker (lib/ui/emoji_picker.dart), into the box where the cursor is.
           onEmoji: () async {
             await showEmojiPicker(context, onPick: (e) => insertEmoji(_text, e));
@@ -2362,7 +2381,9 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
               text: _replying!.text.isNotEmpty ? _replying!.text : (_replying!.media.isNotEmpty ? 'A picture or file' : ''),
               onClose: () => setState(() => _replying = null),
             ),
-          EmojiSuggestions(suggester: _shortcodes),
+          if (_n.canSendEmoji) EmojiSuggestions(suggester: _shortcodes),
+          // The network's choices for what is written next (the Claude chat's model and effort).
+          if (_n.picksIn(widget.chatId, thread: widget.thread) case final picks when picks.isNotEmpty) InboxPicksRow(picks: picks),
           if (_files.isNotEmpty) _FilesStrip(files: _files, onRemove: (f) => setState(() => _files.remove(f))),
           if (widget.thread == null) ScheduledStrip(to: schedule),
           ComposerBox(
@@ -2470,8 +2491,102 @@ class _InboxBusyLineState extends State<InboxBusyLine> {
             _tick?.cancel();
             _tick = null;
           }
-          final stop = busy != null && widget.network.canStopIn(widget.chatId, thread: widget.thread);
+          // In a thread, Stop is in the box itself (InboxComposer's send), not on this line too.
+          final stop = busy != null && widget.thread == null && widget.network.canStopIn(widget.chatId, thread: widget.thread);
           return BusyLine(words: busy?.words ?? '', live: busy?.live ?? false, onStop: stop ? () => widget.network.stopIn(widget.chatId, thread: widget.thread) : null);
         },
       );
+}
+
+/// The network's choices over a box ([InboxNetwork.picksIn]): each a small button saying what is chosen, with a menu
+/// of what can be.
+class InboxPicksRow extends StatelessWidget {
+  const InboxPicksRow({super.key, required this.picks});
+  final List<InboxPick> picks;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: EdgeInsets.only(bottom: t.space(1) + t.space(1) / 2),
+      child: Wrap(spacing: t.space(1) + t.space(1) / 2, runSpacing: t.space(1), children: [
+        for (final p in picks)
+          InboxChip(
+            key: ValueKey('pick-${p.id}'),
+            label: p.label,
+            chevron: true,
+            onTap: () => showChoices(context, title: p.title, choices: [
+              for (final o in p.options) Choice(o.$2, Lucide.check, () => p.pick(o.$1), mark: o.$1 == p.value ? null : const SizedBox(width: 18)),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// A small round-ended button of words: a box's pick ([InboxPicksRow]), a chat's filter ([InboxFiltersRow]).
+class InboxChip extends StatelessWidget {
+  const InboxChip({super.key, required this.label, required this.onTap, this.chevron = false, this.on = false, this.count = 0});
+  final String label;
+  final VoidCallback onTap;
+  final bool chevron;
+  final bool on;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final ink = on ? t.color('app-ink') : t.color('app-ink-2');
+    return Semantics(
+      button: true,
+      selected: on,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: t.space(2) + t.space(1) / 2, vertical: t.space(1)),
+          decoration: BoxDecoration(
+            color: on ? t.color('app-paper-3') : null,
+            border: Border.all(color: t.color('app-rule')),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ExcludeSemantics(child: Text(label, style: pageText(t, t.fontSize('xs'), color: ink, weight: on ? 'semibold' : 'medium'))),
+            if (count > 0) ...[
+              SizedBox(width: t.space(1)),
+              ExcludeSemantics(child: Text('$count', style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3')))),
+            ],
+            if (chevron) ...[
+              SizedBox(width: t.space(1) / 2),
+              AppIcon(Lucide.chevronDown, size: 13, color: t.color('app-ink-3')),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ways to narrow a chat, over its messages ([InboxNetwork.filtersIn]): the Claude chat's tasks by where they stand.
+class InboxFiltersRow extends StatelessWidget {
+  const InboxFiltersRow({super.key, required this.network, required this.chatId});
+  final InboxNetwork network;
+  final String chatId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final chosen = network.filterIn(chatId);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(2)),
+      child: Row(children: [
+        for (final f in network.filtersIn(chatId)) ...[
+          InboxChip(key: ValueKey('filter-${f.id}'), label: f.label, count: f.count, on: f.id == chosen, onTap: () => network.setFilterIn(chatId, f.id)),
+          SizedBox(width: t.space(1) + t.space(1) / 2),
+        ],
+      ]),
+    );
+  }
 }

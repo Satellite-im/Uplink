@@ -25,6 +25,16 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.59', '2026-12-10', [
+    'Model and effort for Claude: choose the model (Fable, Opus, Sonnet or Haiku) and how hard Claude thinks from the buttons over the Claude chat\'s box, for a new task or a reply in its thread; Settings › Claude has a default effort.',
+    'Stop in the thread: while Claude works on a task, Stop sits where Send is in the task\'s thread, and the Claude chat no longer offers emoji, stickers or voice messages.',
+    'Tasks sorted for Claude: All, Needs you, Working, Done and Archived over the Claude chat, and Archive on a finished task puts it away on all your devices.',
+    'Questions only when asked: a Claude task says it is waiting for your answer only when Claude really asks you something, not after every summary.',
+    'Claude reconnects: a task whose connection to Anthropic drops tries again for a few minutes, and what didn\'t reach your phone is sent once you are back.',
+    'Members lists that stay right: someone kicked from a circle, or from another circle of a blend that has ended, leaves its members list.',
+    'A resizable thread: on a computer, a thread beside its chat can be dragged wider or narrower, and its header lines up with the chat\'s.',
+    'Username on Monad, unstuck: a phone no longer stays on "Putting your username on Monad…" once the name is on the chain.',
+  ]),
   ReleaseNotes('0.13.58', '2026-12-10', [
     'Usernames on Monad: a username held for a week is written on Monad, signed with your own key, so anyone can check who holds it without trusting Uplink\'s relay; Settings › Profile shows where yours stands, and adding a friend warns if the relay and Monad disagree.',
     'A wallet on Monad alone: a connected wallet sends MON and USDC on Monad, and Ethereum, Base and Solana are gone, so there is one network to get right.',

@@ -74,6 +74,8 @@ class AppClaudeDmPort implements ClaudeDmPort {
       if (!r.sealed || !Sms.ownNetwork) return;
       final me = Buddies.instance.me?.id;
       if (me == null || r.peer.id != me) return;
+      // Heard from the account's own devices: the connection is up, so what could not be sent goes now.
+      unawaited(dm.retryOwed());
       if (r.envelope.kind == ClaudeDm.kind || r.envelope.kind == ClaudeDm.liveKind) {
         dm.heard(r.envelope.body);
       } else if (r.envelope.kind == OwnRoom.helloKind) {
@@ -126,13 +128,131 @@ class ClaudeNetwork extends InboxNetwork {
   /// What the card's Stop button opens: the app takes it ([act]), nothing is opened.
   static String stopLink(String task) => 'uplink-claude:stop/$task';
 
+  /// What a card's Archive and Unarchive buttons open.
+  static String archiveLink(String task, {bool on = true}) => 'uplink-claude:${on ? 'archive' : 'unarchive'}/$task';
+
   /// Whether [url] is one of the chat's own buttons.
   static bool owns(String url) => url.startsWith('uplink-claude:');
 
   /// Does what one of the chat's own buttons says.
   void act(String url) {
     if (url.startsWith('uplink-claude:stop/')) stopTask(url.substring('uplink-claude:stop/'.length));
+    if (url.startsWith('uplink-claude:archive/')) dm.archive(url.substring('uplink-claude:archive/'.length));
+    if (url.startsWith('uplink-claude:unarchive/')) dm.archive(url.substring('uplink-claude:unarchive/'.length), on: false);
   }
+
+  // --- the model and effort, chosen over the box (Matt, 2026-12-10: "I want to have ability to change the model and
+  // effort from the chatbar") -------------------------------------------------------------------------------------------
+
+  static const _modelKey = 'claude_pick_model', _effortKey = 'claude_pick_effort';
+
+  /// What this device's box writes with: a word of ClaudeDeskSetup.models and .efforts, or '' for the computer's own
+  /// choice in Settings › Claude.
+  String get pickedModel => _app?.choice(_modelKey, '') ?? '';
+  String get pickedEffort => _app?.choice(_effortKey, '') ?? '';
+
+  static String modelName(String m) => switch (m) {
+        'fable' => 'Fable 5.2',
+        'opus' => 'Opus 5.5',
+        'sonnet' => 'Sonnet 5.5',
+        'haiku' => 'Haiku 5.5',
+        _ => 'Default model'.t,
+      };
+
+  static String effortName(String e) => switch (e) {
+        'low' => 'Low effort'.t,
+        'medium' => 'Medium effort'.t,
+        'high' => 'High effort'.t,
+        'xhigh' => 'Extra high effort'.t,
+        'max' => 'Max effort'.t,
+        _ => 'Default effort'.t,
+      };
+
+  /// The few letters Settings › Claude's effort control has room for.
+  static String effortShort(String e) => switch (e) {
+        'low' => 'Low'.t,
+        'medium' => 'Medium'.t,
+        'high' => 'High'.t,
+        'xhigh' => 'Extra'.t,
+        _ => 'Max'.t,
+      };
+
+  @override
+  List<InboxPick> picksIn(String chatId, {String? thread}) {
+    if (chatId != ClaudeNetwork.chatId) return const [];
+    return [
+      InboxPick(
+        id: 'model',
+        title: 'Model'.t,
+        value: pickedModel,
+        options: [for (final m in ['', ...ClaudeDeskSetup.models]) (m, modelName(m))],
+        pick: (v) {
+          _app?.keep(_modelKey, v);
+          notifyListeners();
+        },
+      ),
+      InboxPick(
+        id: 'effort',
+        title: 'Effort'.t,
+        value: pickedEffort,
+        options: [for (final e in ['', ...ClaudeDeskSetup.efforts]) (e, effortName(e))],
+        pick: (v) {
+          _app?.keep(_effortKey, v);
+          notifyListeners();
+        },
+      ),
+    ];
+  }
+
+  // --- the tasks by where they stand, and those put away (Matt, 2026-12-10: "I want to have better organization for
+  // sessions and the ability to archive messages") ----------------------------------------------------------------------
+
+  static const _filterKey = 'claude_filter';
+
+  @override
+  String filterIn(String chatId) => chatId == ClaudeNetwork.chatId ? _filter : '';
+  String get _filter {
+    final f = _app?.choice(_filterKey, '') ?? '';
+    return const ['you', 'working', 'done', 'archived'].contains(f) ? f : 'all';
+  }
+
+  @override
+  void setFilterIn(String chatId, String id) {
+    if (chatId != ClaudeNetwork.chatId) return;
+    _app?.keep(_filterKey, id);
+    notifyListeners();
+  }
+
+  /// Whether [task] is in the view [filter].
+  bool _inView(String task, String filter) {
+    final a = dm.archived(task);
+    if (filter == 'archived') return a;
+    if (a) return false;
+    final s = dm.stateOf(task).status;
+    return switch (filter) {
+      'you' => s == ClaudeTaskStatus.asking,
+      'working' => s.open,
+      'done' => s == ClaudeTaskStatus.done || s == ClaudeTaskStatus.failed || s == ClaudeTaskStatus.stopped,
+      _ => true,
+    };
+  }
+
+  @override
+  List<InboxFilter> filtersIn(String chatId) {
+    if (chatId != ClaudeNetwork.chatId) return const [];
+    final tasks = dm.tasks;
+    int n(String f) => tasks.where((t) => _inView(t.id, f)).length;
+    return [
+      InboxFilter('all', 'All'.t),
+      InboxFilter('you', 'Needs you'.t, count: n('you')),
+      InboxFilter('working', 'Working'.t, count: n('working')),
+      InboxFilter('done', 'Done'.t),
+      InboxFilter('archived', 'Archived'.t, count: n('archived')),
+    ];
+  }
+
+  @override
+  bool get canSendEmoji => false;
 
   /// Whether the Claude plugin is on here: the chat is in Messages, and Settings › Claude is there, only then.
   static bool on(AppState? app) {
@@ -352,7 +472,10 @@ class ClaudeNetwork extends InboxNetwork {
   }
 
   @override
-  List<InboxMessage> messagesOf(String chatId) => [for (final m in dm.messages) messageOf(m)];
+  List<InboxMessage> messagesOf(String chatId) {
+    final f = _filter;
+    return [for (final m in dm.messages) if (_inView(m.root ?? m.id, f)) messageOf(m)];
+  }
 
   /// One message as the chat draws it: a task with a card of where it stands.
   InboxMessage messageOf(ClaudeMessage m) => InboxMessage(
@@ -432,7 +555,7 @@ class ClaudeNetwork extends InboxNetwork {
     final cards = [for (final g in groups) await ClaudeFiles.put(g)];
     String? task = root;
     for (final (n, card) in cards.indexed) {
-      final id = dm.write(n == 0 ? caption.trim() : '', root: task, files: card);
+      final id = dm.write(n == 0 ? caption.trim() : '', root: task, files: card, model: pickedModel, effort: pickedEffort);
       task ??= id;
       // Drawn from where they are here at once, not brought back down.
       for (final (i, p) in groups[n].indexed) {
@@ -482,7 +605,11 @@ class ClaudeNetwork extends InboxNetwork {
       title: '$title$cost',
       text: s.status == ClaudeTaskStatus.running && s.doing.isNotEmpty ? s.doing : '',
       footer: s.runner.isEmpty ? '' : 'On {computer}'.tf({'computer': s.runner}),
-      buttons: s.status.open ? [(text: 'Stop'.t, url: stopLink(s.task))] : const [],
+      buttons: s.status.open
+          ? [(text: 'Stop'.t, url: stopLink(s.task))]
+          : dm.archived(s.task)
+              ? [(text: 'Unarchive'.t, url: archiveLink(s.task, on: false))]
+              : [(text: 'Archive'.t, url: archiveLink(s.task))],
     );
   }
 
@@ -545,7 +672,9 @@ class ClaudeNetwork extends InboxNetwork {
   @override
   Future<void> send(String chatId, String text) async {
     if (text.trim().isEmpty) return;
-    dm.write(text.trim());
+    dm.write(text.trim(), model: pickedModel, effort: pickedEffort);
+    // A new task is seen where it is written: not under a view that leaves it out.
+    if (_filter == 'archived' || _filter == 'done' || _filter == 'you') setFilterIn(ClaudeNetwork.chatId, 'all');
   }
 
   @override
@@ -562,7 +691,9 @@ class ClaudeNetwork extends InboxNetwork {
     final words = text.trim();
     if (words.isEmpty) return;
     final root = dm.message(rootId)?.root ?? rootId;
-    dm.write(words, root: root);
+    dm.write(words, root: root, model: pickedModel, effort: pickedEffort);
+    // Words in a task put away bring it back.
+    if (dm.archived(root)) dm.archive(root, on: false);
     if (words.toLowerCase() == 'stop') stopTask(root);
   }
 

@@ -72,6 +72,17 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.59: the Claude chat's model and effort, Stop in its thread's box, its tasks by where they stand and archived,
+  // its questions marked (lib/claude/), its reconnects, members lists after kicks and blends (lib/circles/circles.dart),
+  // the thread beside a chat dragged wider (lib/ui/shell.dart), and a username on its way to Monad read again.
+  (['model and effort for claude'], Lucide.gauge),
+  (['stop in the thread'], Lucide.square),
+  (['tasks sorted for claude'], Lucide.archive),
+  (['questions only when asked'], Lucide.bot),
+  (['claude reconnects'], Lucide.refreshCw),
+  (['members lists that stay right'], Lucide.users),
+  (['a resizable thread'], Lucide.messageSquare),
+  (['username on monad, unstuck'], LucideMore.badgeCheck),
   // 0.13.58: usernames on Monad (lib/me/name_chain.dart), the wallet on Monad alone, the wallet page without its top bar
   // (lib/ui/wallet/) and the MIT licence (LICENSE).
   (['usernames on monad'], LucideMore.badgeCheck),

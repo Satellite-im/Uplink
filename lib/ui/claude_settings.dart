@@ -136,7 +136,19 @@ class _ClaudeSettingsPaneState extends State<ClaudeSettingsPane> {
                 fullWidth: true,
                 value: s.model,
                 onValueChange: (v) => set(s.copyWith(model: v)),
-                options: const [GlacierSegmentedOption(value: 'opus', label: Text('Opus')), GlacierSegmentedOption(value: 'sonnet', label: Text('Sonnet')), GlacierSegmentedOption(value: 'haiku', label: Text('Haiku'))],
+                options: const [GlacierSegmentedOption(value: 'fable', label: Text('Fable')), GlacierSegmentedOption(value: 'opus', label: Text('Opus')), GlacierSegmentedOption(value: 'sonnet', label: Text('Sonnet')), GlacierSegmentedOption(value: 'haiku', label: Text('Haiku'))],
+              ),
+            ),
+            // How hard it thinks, where a task's box chose nothing else (lib/claude/claude_network.dart's pickers).
+            SettingRow(
+              icon: _icon(Lucide.gauge),
+              label: 'Effort'.t,
+              layout: SettingRowLayout.stacked,
+              control: GlacierSegmentedControl(
+                fullWidth: true,
+                value: s.effort,
+                onValueChange: (v) => set(s.copyWith(effort: v)),
+                options: [for (final e in ClaudeDeskSetup.efforts) GlacierSegmentedOption(value: e, label: Text(ClaudeNetwork.effortShort(e)))],
               ),
             ),
             SettingRow(

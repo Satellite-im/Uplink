@@ -176,6 +176,15 @@ class AppShell extends StatefulWidget {
     return dragged.clamp(membersLeast, most);
   }
 
+  /// How wide a thread in the aside is beside the chat (ThreadAside): as the aside is made for a pane [room] wide
+  /// ([ShellAside.widthIn]), or where the person has dragged the line between them (Matt, 2026-12-10: "make the thread
+  /// aside resizable like the member list"), from [ShellAside.least] to what leaves the chat 360, the line counted.
+  static double threadWidthAt(double room, double? dragged) {
+    if (dragged == null) return ShellAside.widthIn(room);
+    final most = (room - 360.0 - 1).clamp(ShellAside.least, double.infinity);
+    return dragged.clamp(ShellAside.least, most);
+  }
+
   /// The list, or the pane, as a part of the accessibility tree of its own, in a browser. Every page in either has a
   /// barrier under it that takes out of that tree whatever was drawn before it, and with nothing between them the
   /// pane's reached the list and the list's reached the rail: neither could be found by a screen reader, or by a
@@ -268,6 +277,9 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// A circle's members' width beside the chat as dragged, kept the same way (PaneWidth 'members'), one width for
   /// every circle; null for the width the aside is made with.
   double? _membersDragged;
+
+  /// The thread's width in the aside where the person has dragged it (AppShell.threadWidthAt), kept as 'thread'.
+  double? _threadDragged;
 
   /// The pill, sized as Ghost.md's dock is (Matt, 2026-11-15: "Make the dock slightly larger when scrolled to the top
   /// of the page and make it get smaller when we scroll down just like ghost markdown does match the sizes"): its
@@ -1901,6 +1913,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
       // phone or a folding phone opened out.
       _dragged ??= PaneWidth.of(AppState.of(context), 'list');
       _membersDragged ??= PaneWidth.of(AppState.of(context), 'members');
+      _threadDragged ??= PaneWidth.of(AppState.of(context), 'thread');
       // The navigation chosen (Settings › Developer): the rail is a column of its own at the window's left, the list
       // and the pane to its right; on a phone a page opened over the list covers it too.
       final style = _style;
@@ -1940,7 +1953,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
           ? (membersBeside ? AppShell.membersWidthAt(t, paneRoom, _membersDragged) : math.min(CircleMembersAside.widthOf(t) + t.space(6), box.maxWidth * 0.86))
           : aside == null
               ? 0.0
-              : (asideBeside ? ShellAside.widthIn(paneRoom) : paneRoom);
+              : (asideBeside ? AppShell.threadWidthAt(paneRoom, _threadDragged) : paneRoom);
       // A wide phone has the pill stood up at its right, where the window is tall enough for it (not a small phone
       // on its side). The strip is as wide as the pill and its room, and clear of anything cut into the screen's edge.
       final edges = MediaQuery.paddingOf(context);
@@ -2289,6 +2302,25 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                     },
                   ),
                 ),
+              // The line between the chat and a thread beside it, dragged as the members' is (Matt, 2026-12-10: "make the
+              // thread aside resizable like the member list"). Not where the thread stands in the page's place.
+              if (asideBeside)
+                PositionedDirectional(
+                  key: const ValueKey('thread-split'),
+                  end: asideW + 0.5 - SplitHandle.widthOf(context) / 2,
+                  top: 0,
+                  bottom: 0,
+                  width: SplitHandle.widthOf(context),
+                  child: SplitHandle(
+                    label: 'Resize the thread',
+                    onDrag: (dx) => setState(() => _threadDragged = AppShell.threadWidthAt(paneRoom, AppShell.threadWidthAt(paneRoom, _threadDragged) - dx)),
+                    onDone: () => PaneWidth.keep(AppState.of(context), 'thread', _threadDragged),
+                    onReset: () {
+                      setState(() => _threadDragged = null);
+                      PaneWidth.keep(AppState.of(context), 'thread', null);
+                    },
+                  ),
+                ),
               // Under Android's status bar one solid strip from edge to edge, over the list, the page and anything beside
               // it, at every width (Matt, 2026-12-09: "make android top bar one solid color across the app (the dark
               // color we use for the navigation rail) right now it is divided into two sections for the sidebar area and
@@ -2359,7 +2391,10 @@ class ShellAside {
   static const besideAt = 600.0;
 
   /// How wide it is beside a page in a pane [pane] wide.
-  static double widthIn(double pane) => (pane * 0.4).clamp(300.0, 420.0);
+  static double widthIn(double pane) => (pane * 0.4).clamp(least, 420.0);
+
+  /// The narrowest it is made, and dragged (AppShell.threadWidthAt): a reply's line is still read in it.
+  static const least = 300.0;
 }
 
 /// What the frame tells the pages under it, and tells again only when one of these changes: found by [AppShell]'s

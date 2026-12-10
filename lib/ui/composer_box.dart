@@ -425,6 +425,8 @@ EdgeInsets composerFootPadding(Tokens t, {double bottom = 0}) => EdgeInsets.from
   Widget? send,
   VoidCallback? onSendMenu,
   List<Widget> extra = const [],
+  bool stickers = true,
+  bool voice = true,
 }) {
   final box = t.lenOf('2.25rem');
   final ink = t.color('app-ink-2');
@@ -438,15 +440,16 @@ EdgeInsets composerFootPadding(Tokens t, {double bottom = 0}) => EdgeInsets.from
       // A plugin's own button where a conversation has one (the Wallet's), before the app's own.
       ...extra,
       if (emoji) emojiButton(),
-      tap(Lucide.sticker, 'Stickers', onSticker, key: 'composer-stickers'),
+      // Left out, not greyed, where a chat will never take them ([stickers], [voice] false: the Claude chat's).
+      if (stickers) tap(Lucide.sticker, 'Stickers', onSticker, key: 'composer-stickers'),
       SizedBox(width: t.space(1)),
       // Nothing written: the microphone, but in a browser, which records no voice messages yet (Sms.browser), where
       // Send stands there, waiting for something to send.
-      if (hasSomething || Sms.browser) sendButton else tap(Lucide.mic, 'Record a voice message', onRecord, key: 'composer-mic'),
+      if (hasSomething || Sms.browser || !voice) sendButton else tap(Lucide.mic, 'Record a voice message', onRecord, key: 'composer-mic'),
     ],
     below: [
       ...extra,
-      if (!Sms.browser) tap(Lucide.mic, 'Record a voice message', onRecord, key: 'composer-mic'),
+      if (!Sms.browser && voice) tap(Lucide.mic, 'Record a voice message', onRecord, key: 'composer-mic'),
       if (emoji) emojiButton(),
       SizedBox(width: t.space(1)),
       sendButton,
