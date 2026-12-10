@@ -57,7 +57,7 @@ void main() {
   test('Slack is a network of workspaces; the others are not', () {
     expect(slackService.workspaces, isTrue);
     expect(workspacesOf(AccountHelper(slackService, link: () async => null)), isNotNull);
-    expect(workspacesOf(AccountHelper(discordService, link: () async => null)), isNull, reason: 'Discord keeps no workspaces through its helper yet');
+    expect(workspacesOf(AccountHelper(xService, link: () async => null)), isNull, reason: 'X keeps no workspaces');
   });
 
   test('each chat knows its workspace and its kind; the counts are per workspace, a direct message counting as a mention', () async {
@@ -178,7 +178,8 @@ void main() {
     expect(helper.asked.last, allOf(containsPair('op', 'edit'), containsPair('target', '5.0'), containsPair('text', 'hello')));
     expect(n.messagesOf('T1-C1').single.text, 'hello');
     expect(n.messagesOf('T1-C1').single.edited, isTrue);
-    expect(AccountHelper(discordService, link: () async => null).canEdit('x', m), isFalse);
+    expect(AccountHelper(discordService, link: () async => null).canEdit('x', m), isTrue, reason: 'Discord\'s helper edits too');
+    expect(AccountHelper(xService, link: () async => null).canEdit('x', m), isFalse);
   });
 
   test('one workspace signed out leaves the others; the last one signs the network out', () async {

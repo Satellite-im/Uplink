@@ -321,6 +321,8 @@ type messageOut struct {
 	Media     []mediaOut    `json:"media"`
 	Quote     *quoteOut     `json:"quote,omitempty"`
 	Reactions []reactionOut `json:"reactions,omitempty"`
+	// A bot's embeds, a link's preview and a poll, drawn under the message (markup.go).
+	Cards []cardOut `json:"cards,omitempty"`
 }
 
 // shown is whether a message is one a person wrote (or a bot's answer), not one of Discord's notes in a channel
@@ -356,12 +358,12 @@ func plainText(content string, mentions []*discordgo.User) string {
 
 // messageText is what a message says: its words, and a forwarded message's under them.
 func messageText(m *discordgo.Message) string {
-	text := plainText(m.Content, m.Mentions)
+	text := plainText(markup(m.GuildID, m.Content), m.Mentions)
 	for _, snap := range m.MessageSnapshots {
 		if snap.Message == nil || snap.Message.Content == "" {
 			continue
 		}
-		fwd := "> " + strings.ReplaceAll(plainText(snap.Message.Content, snap.Message.Mentions), "\n", "\n> ")
+		fwd := "> " + strings.ReplaceAll(plainText(markup(m.GuildID, snap.Message.Content), snap.Message.Mentions), "\n", "\n> ")
 		text = strings.TrimSpace(text + "\n" + fwd)
 	}
 	return text
@@ -417,7 +419,7 @@ func emojiText(e discordgo.Emoji) string {
 
 // messageOf puts a message into the protocol's `message`.
 func messageOf(me, chat string, group bool, m *discordgo.Message) messageOut {
-	out := messageOut{Chat: chat, Group: group, ID: m.ID, Text: messageText(m), Media: mediaOf(chat, m)}
+	out := messageOut{Chat: chat, Group: group, ID: m.ID, Text: messageText(m), Media: mediaOf(chat, m), Cards: cardsOf(m)}
 	if !m.Timestamp.IsZero() {
 		out.TS = m.Timestamp.UnixMilli()
 	} else {

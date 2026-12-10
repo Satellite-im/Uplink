@@ -11,6 +11,11 @@
 /// 2026-12-08: "we need a way to generate a wallet from our account so we don't have to use an external account"): its
 /// address on its chain (OwnChain: Monad's testnet for now), as text and as a QR code, what it holds of MON and Stardust, how to put MON in it, and connecting
 /// another wallet instead.
+///
+/// Stardust is shown with a way to the chain's explorer (Matt, 2026-12-10: "Show stardust in wallet setting page with
+/// link to block explorer"): the Uplink wallet's Stardust row opens its Stardust there, and with another wallet
+/// connected the page still shows the Stardust of the wallet linked to the account, with the explorer's rows
+/// (lib/ui/wallet/stardust_links.dart). Off an iPhone, as the explorer's rows always were.
 library;
 
 import 'dart:async';
@@ -30,6 +35,8 @@ import '../../kit/settings_type.dart';
 import '../../l10n/words.dart';
 import '../../platform_info.dart';
 import '../../me/me.dart' show Me;
+import '../../sms.dart' show Sms;
+import '../../stardust/stardust_here.dart';
 import '../../stardust/stardust_v2.dart' show StardustV2;
 import '../../wallet/chains.dart';
 import '../../wallet/wallet.dart';
@@ -76,7 +83,7 @@ mixin WalletAttending<T extends StatefulWidget> on State<T> implements WidgetsBi
 }
 
 class WalletScreen extends StatefulWidget implements UsagePage {
-  const WalletScreen({super.key, this.wallet, this.pane = false});
+  const WalletScreen({super.key, this.wallet, this.pane = false, this.open});
 
   /// Drawn inside Settings › Wallet's pane (Matt, 2026-12-08: "also add a wallet settings page to connect wallets"):
   /// the same rows, with no page of its own around them.
@@ -84,6 +91,9 @@ class WalletScreen extends StatefulWidget implements UsagePage {
 
   /// For a test; the app's own otherwise.
   final Wallet? wallet;
+
+  /// Opens a page of the chain's explorer; the browser unless a test says.
+  final OpenUrl? open;
 
   /// What usage events call this page (lib/analytics).
   @override
@@ -101,10 +111,13 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     attendWallet();
+    // The relay's word on Stardust on chain comes with the souls message: the balance shown follows it.
+    Me.instance.addListener(walletChanged);
   }
 
   @override
   void dispose() {
+    Me.instance.removeListener(walletChanged);
     leaveWallet();
     // A pairing nobody is looking at is given up: its address is no longer on any screen. After this page has stopped
     // listening, since giving it up is told to whoever listens.
@@ -142,6 +155,11 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     return Text('${coinsAbout(h, places: a.places, most: 4)} ${a.symbol}', key: ValueKey('wallet-own-held-${a.id}'), style: style);
   }
 
+  void _go(String url) => unawaited((widget.open ?? Sms.instance.openLink)(url));
+
+  /// [value] with the mark of a page that opens in the browser after it.
+  Widget _toExplorer(Tokens t, Widget value) => Row(mainAxisSize: MainAxisSize.min, children: [value, SizedBox(width: t.space(2)), AppIcon(Lucide.externalLink, size: 16, color: t.color('app-ink-3'))]);
+
   /// The built-in wallet's page: its address, what it holds, how to fund it, and another wallet instead.
   List<Widget> _own(Tokens t) {
     final own = wallet.own!;
@@ -153,6 +171,12 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     final v2 = Me.instance.chain;
     final chain = OwnChain.chain, mon = WalletAsset.nativeOf(chain);
     final test = chain == WalletChain.monadTestnet;
+    // This wallet's Stardust on the explorer, where Stardust is on the chain: off an iPhone (StardustHere), as the
+    // explorer's rows always were.
+    final explorer = (stardust != null || v2 != null) && StardustHere.spends ? StardustV2.instance.onChain.holdingsPage(address) : null;
+    // Stardust v2's, as the relay says this wallet holds it; the explorer only where this is the wallet linked.
+    final v2Here = v2?.linkedTo(address) ?? false, v2Page = v2Here ? explorer : null;
+    final v2Held = Text(v2Here ? '${v2!.balance} SDUST' : '—', key: const ValueKey('wallet-own-held-stardust-v2'), style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2')));
     return [
       PaneSection(
         title: 'Your Uplink wallet',
@@ -174,16 +198,23 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
           SettingRow(key: const ValueKey('wallet-own-mon'), icon: CoinIcon(mon, size: 22), label: 'MON', hint: Text(test ? 'Monad\'s test coin, worth nothing. Pays each transfer\'s fee.'.t : 'Monad\'s own coin. Pays each transfer\'s fee.'.t), value: _held(t, mon), onPress: _readAgain),
           // Stardust v2, where the chain is the only ledger: the token the relay names, as it says this wallet holds it.
           // There is nothing to withdraw or deposit: it is in the wallet already.
-          if (v2 case final chain?)
+          if (v2 != null)
             SettingRow(
               key: const ValueKey('wallet-own-stardust'),
               icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)),
               label: 'Stardust',
-              hint: chain.linkedTo(address) ? null : const Tr('Another wallet is linked to your account, so Stardust can\'t be spent from here.'),
-              value: Text(chain.linkedTo(address) ? '${chain.balance} SDUST' : '—', key: const ValueKey('wallet-own-held-stardust-v2'), style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2'))),
+              hint: v2Here ? null : const Tr('Another wallet is linked to your account, so Stardust can\'t be spent from here.'),
+              value: v2Page == null ? v2Held : _toExplorer(t, v2Held),
+              onPress: v2Page == null ? null : () => _go(v2Page),
             )
           else if (stardust != null) ...[
-            SettingRow(key: const ValueKey('wallet-own-stardust'), icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)), label: 'Stardust', value: _held(t, stardust), onPress: _readAgain),
+            SettingRow(
+              key: const ValueKey('wallet-own-stardust'),
+              icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)),
+              label: 'Stardust',
+              value: explorer == null ? _held(t, stardust) : _toExplorer(t, _held(t, stardust)),
+              onPress: explorer == null ? _readAgain : () => _go(explorer),
+            ),
             // Not on an iPhone at first: Stardust moved in and out as a token is kept off it for the App Store's rules on
             // in-app currency (docs/stardust_token.md).
             if (!PlatformInfo.isIOS) ...[
@@ -209,7 +240,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       // Stardust put aside for posts in paid circles, and taking it back (lib/ui/circles/circle_paid.dart).
       const PostBalancesSection(),
       // The token, the bridge and this wallet's Stardust on the explorer: off an iPhone, as moving Stardust is.
-      if ((stardust != null || v2 != null) && !PlatformInfo.isIOS) ...[SizedBox(height: t.space(5)), StardustChainLinks(chain: StardustV2.instance.onChain, address: address)],
+      if (explorer != null) ...[SizedBox(height: t.space(5)), StardustChainLinks(chain: StardustV2.instance.onChain, address: address, open: widget.open)],
       SizedBox(height: t.space(5)),
       PaneSection(
         title: 'Add MON',
@@ -275,12 +306,35 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       ]),
       SizedBox(height: t.space(5)),
       ..._receiving(t),
+      ..._stardust(t),
       PaneSection(children: [
         if (wallet.own != null)
           SettingRow(key: const ValueKey('wallet-use-own'), icon: AppIcon(LucideMore.wallet, size: 18), label: 'Use your Uplink wallet instead', hint: Text('The one made from your account, on {network}. This wallet stays connected.'.tf({'network': OwnChain.chain.name})), onPress: () => unawaited(wallet.useOwn(true))),
         SettingRow(key: const ValueKey('wallet-disconnect'), icon: AppIcon(Lucide.unlink, size: 18), label: 'Disconnect', labelColor: t.danger, hint: const Tr('Ends the connection here and in your wallet.'), onPress: _disconnect),
       ]),
     ];
+  }
+
+  /// With another wallet connected, the account's Stardust: what the wallet linked to it holds, and the explorer's rows
+  /// for it, the token and the bridge. The linked wallet is the one Stardust is in, whichever is connected here; with
+  /// none linked yet, the connected wallet's own Stardust on the explorer. Off an iPhone, as on the Uplink wallet's page.
+  List<Widget> _stardust(Tokens t) {
+    final v2 = Me.instance.chain;
+    if (!StardustHere.spends || (v2 == null && WalletAsset.stardust == null)) return const [];
+    final linked = v2?.wallet;
+    final address = linked == null ? _evmAddress : (EthAddress.tidy(linked) ?? linked);
+    return [
+      StardustChainLinks(chain: StardustV2.instance.onChain, address: address, held: linked == null ? null : '${v2!.balance} SDUST', open: widget.open),
+      SizedBox(height: t.space(5)),
+    ];
+  }
+
+  /// The connected wallet's address on a network of Ethereum's kind, where Stardust's chain is one; null with none.
+  String? get _evmAddress {
+    for (final c in wallet.chains) {
+      if (!c.isSolana) return wallet.addressOn(c);
+    }
+    return null;
   }
 
   /// How to receive each thing, network by network (Matt, 2026-11-28: "clear distinctions about how to deposit each so

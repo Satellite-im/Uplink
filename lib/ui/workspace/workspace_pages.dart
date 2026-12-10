@@ -75,16 +75,19 @@ void showWorkspaceChannelMenu(BuildContext context, InboxNetwork n, String chatI
   final w = workspacesOf(n);
   final ch = w?.channelOf(chatId);
   if (w == null || ch == null) return;
+  final ws = w.workspaceOf(chatId);
   showChoices(context, title: '#${ch.name}', choices: [
-    Choice('Members', Lucide.users, () => openWorkspacePage(context, WorkspaceMembersPage(network: n, workspace: w.workspaceOf(chatId)?.id ?? '', channel: chatId), 'members:$chatId')),
-    Choice('Pinned messages', Lucide.pin, () => openWorkspacePage(context, WorkspacePinsPage(network: n, chatId: chatId), 'pins:$chatId')),
-    Choice('Change the topic', Lucide.pencil, () => askCircleWords(context, title: 'Topic of #${ch.name}', initial: ch.topic, hint: 'No topic', then: (topic) => w.setTopic(chatId, topic).catchError((Object e) {
+    if (w.offers(WorkspaceFeature.people)) Choice('Members', Lucide.users, () => openWorkspacePage(context, WorkspaceMembersPage(network: n, workspace: ws?.id ?? '', channel: chatId), 'members:$chatId')),
+    if (w.offers(WorkspaceFeature.pins)) Choice('Pinned messages', Lucide.pin, () => openWorkspacePage(context, WorkspacePinsPage(network: n, chatId: chatId), 'pins:$chatId')),
+    if (w.offers(WorkspaceFeature.topic) && !ch.thread) Choice('Change the topic', Lucide.pencil, () => askCircleWords(context, title: 'Topic of #${ch.name}', initial: ch.topic, hint: 'No topic', then: (topic) => w.setTopic(chatId, topic).catchError((Object e) {
           if (context.mounted) toast(context, _plain(e), tone: GlacierToastTone.danger);
         }))),
-    Choice('Change what it\'s for', Lucide.info, () => askCircleWords(context, title: 'What #${ch.name} is for', initial: ch.purpose, hint: 'Nothing said', then: (purpose) => w.setPurpose(chatId, purpose).catchError((Object e) {
+    if (w.offers(WorkspaceFeature.purpose)) Choice('Change what it\'s for', Lucide.info, () => askCircleWords(context, title: 'What #${ch.name} is for', initial: ch.purpose, hint: 'Nothing said', then: (purpose) => w.setPurpose(chatId, purpose).catchError((Object e) {
           if (context.mounted) toast(context, _plain(e), tone: GlacierToastTone.danger);
         }))),
-    if (ch.member)
+    // Discord's channels have no joining: a channel is the server's, there to read where it may be seen.
+    if (ws != null && ws.url.isNotEmpty && n.id == 'discord') Choice('Open in Discord', Lucide.externalLink, () => Sms.instance.openLink('${ws.url}/${chatId.split(':').last}')),
+    if (w.offers(WorkspaceFeature.browse) && ch.member)
       Choice('Leave #${ch.name}', Lucide.logOut, () async {
         try {
           await w.leave(chatId);
@@ -92,7 +95,7 @@ void showWorkspaceChannelMenu(BuildContext context, InboxNetwork n, String chatI
           if (context.mounted) toast(context, _plain(e), tone: GlacierToastTone.danger);
         }
       }, danger: true)
-    else
+    else if (w.offers(WorkspaceFeature.browse))
       Choice('Join #${ch.name}', Lucide.doorOpen, () => _join(context, n, chatId)),
   ]);
 }
@@ -244,7 +247,7 @@ class _WorkspaceChannelsPageState extends State<WorkspaceChannelsPage> {
                             color: state.hovered || state.pressed ? t.color('app-paper-2') : null,
                             padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2) + 2),
                             child: Row(children: [
-                              AppIcon(c.private ? Lucide.lock : (c.archived ? Lucide.archive : Lucide.hash), size: 18, color: workspaceInk(t)),
+                              AppIcon(c.private ? Lucide.lock : (c.archived ? Lucide.archive : Lucide.hash), size: 18, color: workspaceInk(t, widget.network.id)),
                               SizedBox(width: t.space(3)),
                               Expanded(
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -900,14 +903,14 @@ List<Widget> workspaceChatActions(BuildContext context, InboxNetwork n, String c
   final place = workspaceChatPlace(n, chatId);
   final reg = PluginRegistry.instance;
   return [
-    if (channel)
+    if (channel && w.offers(WorkspaceFeature.people))
       IconTap(
         key: const ValueKey('workspace-chat-members'),
         icon: Lucide.users,
         label: ch != null && ch.members > 0 ? '${ch.members} members' : 'Members',
         onPressed: () => openWorkspaceAside(context, WorkspaceMembersPage(network: n, workspace: ws.id, channel: chatId), 'members:$chatId'),
       ),
-    if (channel) IconTap(key: const ValueKey('workspace-chat-pins'), icon: Lucide.pin, label: 'Pinned messages', onPressed: () => openWorkspaceAside(context, WorkspacePinsPage(network: n, chatId: chatId), 'pins:$chatId')),
+    if (channel && w.offers(WorkspaceFeature.pins)) IconTap(key: const ValueKey('workspace-chat-pins'), icon: Lucide.pin, label: 'Pinned messages', onPressed: () => openWorkspaceAside(context, WorkspacePinsPage(network: n, chatId: chatId), 'pins:$chatId')),
     if (place != null)
       for (final b in reg.actionsIn(Slots.workspaceHeader, place, AppStore(AppState.of(context))))
         IconTap(icon: b.action.icon, label: b.action.label, onPressed: () => b.action.run(WorkspacePluginHost(reg, b.plugin, context))),
@@ -1006,15 +1009,38 @@ class WorkspaceChatBar extends StatelessWidget {
         Padding(
           padding: EdgeInsets.only(bottom: t.space(2)),
           child: Text('#${ch.name} is archived: nothing more can be written in it.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+        )
+      // A Discord channel this account may read but not write in (an announcement channel, or one its roles keep it out
+      // of), and one where each person waits between messages.
+      else if (ch != null && !ch.canSend)
+        Padding(
+          key: const ValueKey('workspace-read-only'),
+          padding: EdgeInsets.only(bottom: t.space(2)),
+          child: Text('You can read #${ch.name} but not write in it.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+        )
+      else if (ch != null && ch.slowmode > 0)
+        Padding(
+          key: const ValueKey('workspace-slowmode'),
+          padding: EdgeInsets.only(bottom: t.space(1), left: t.space(1)),
+          child: Text('Slowmode: one message every ${slowmodeWords(ch.slowmode)}', style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
         ),
     ]);
   }
 }
 
-/// Whether the composer of [chatId] can be written in: not a channel this account is not in, nor an archived one.
+/// Whether the composer of [chatId] can be written in: not a channel this account is not in, nor an archived one, nor
+/// one it may only read.
 bool workspaceCanWrite(InboxNetwork n, String chatId) {
   final ch = workspacesOf(n)?.channelOf(chatId);
-  return ch == null || (ch.member && !ch.archived);
+  return ch == null || (ch.member && !ch.archived && ch.canSend);
+}
+
+/// A slowmode's wait in words: "10 seconds", "5 minutes", "1 hour".
+String slowmodeWords(int seconds) {
+  String of(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
+  if (seconds < 60 || (seconds < 3600 && seconds % 60 != 0)) return of(seconds, 'second');
+  if (seconds < 3600) return of(seconds ~/ 60, 'minute');
+  return seconds % 3600 == 0 ? of(seconds ~/ 3600, 'hour') : of(seconds ~/ 60, 'minute');
 }
 
 /// The lines a workspace's message has in its menu: Pin, and plugins' (Slots.workspaceMessage). None for a message of
@@ -1026,6 +1052,7 @@ List<Choice> workspaceMessageChoices(BuildContext context, InboxNetwork n, Strin
   final place = WorkspaceMessagePlace(network: n.id, workspace: ws.id, chat: chatId, message: m.id, text: m.text, from: m.senderId, mine: m.mine, thread: m.thread);
   final reg = PluginRegistry.instance;
   return [
+    if (w.offers(WorkspaceFeature.pins))
     Choice('Pin to the channel', Lucide.pin, () async {
       try {
         await w.pinMessage(chatId, m.id);

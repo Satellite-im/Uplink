@@ -17,6 +17,23 @@
 ///
 /// **Asking back.** Claude ends a turn with a question where it needs a decision ("Push to main, or open a PR?"); the
 /// task is then [ClaudeTaskState.asking] until the person answers in its thread.
+///
+/// **Progress in the thread** (Matt, 2026-12-10: "Each claude session should reply to my message in a thread and post
+/// progress as messages in that thread"). What Claude says while it works, between its steps, is put in the task's
+/// thread as it goes ([ClaudeMessage.progress]); its last words for a turn are the answer. What the person writes in
+/// the thread meanwhile reaches Claude at its next step ([ClaudeTaskState.heard]).
+///
+/// **Working, in the thread** (Matt, 2026-12-10: "Have a typing indicator / thinking indicator in threads when claude
+/// is working on a reply to a thread so we can track it. Right now it feels like claude drops off replying to multiple
+/// threads"). A task's thread says, over its box, that Claude is working and what on, or that it waits its turn behind
+/// others. The computer working on a task says so again every beat while it does (ClaudeRunner.beat), so a task whose
+/// computer went quiet for [quietAfter] says so ([quietFor]) instead of looking at work; a reply in its thread then
+/// has it waiting for a computer again, and a computer that ran it takes back on starting what it had left running.
+///
+/// **Who is ready.** A computer that can take tasks (running them on, with an Anthropic API key) says so to the
+/// account's other devices every [readyEvery], and when asked ([ready], [here]); Claude shows online while one has
+/// said so within [readyFor] (Matt, 2026-12-10: "it doesn't show as online when the computer is available and ready
+/// to work").
 library;
 
 import 'dart:async';
@@ -31,7 +48,7 @@ enum ClaudeBy { me, claude }
 /// One message in the chat: a task (no [root]), or a message in a task's thread ([root] the task's id).
 @immutable
 class ClaudeMessage {
-  const ClaudeMessage({required this.id, required this.by, required this.text, required this.at, this.root});
+  const ClaudeMessage({required this.id, required this.by, required this.text, required this.at, this.root, this.progress = false});
 
   final String id;
   final ClaudeBy by;
@@ -41,15 +58,18 @@ class ClaudeMessage {
   /// The task this is in the thread of; null for a task itself.
   final String? root;
 
+  /// Claude's word on how a task is going, said while it works: not its answer, so not counted as unread.
+  final bool progress;
+
   bool get isTask => root == null;
 
-  Map<String, Object?> toJson() => {'i': id, 'b': by.name, 't': text, 'at': at, if (root != null) 'r': root};
+  Map<String, Object?> toJson() => {'i': id, 'b': by.name, 't': text, 'at': at, if (root != null) 'r': root, if (progress) 'p': 1};
 
   static ClaudeMessage? fromJson(Object? j) {
     if (j is! Map) return null;
     final id = j['i'], t = j['t'], at = j['at'];
     if (id is! String || t is! String || at is! int) return null;
-    return ClaudeMessage(id: id, by: j['b'] == 'claude' ? ClaudeBy.claude : ClaudeBy.me, text: t, at: at, root: j['r'] is String ? j['r'] as String : null);
+    return ClaudeMessage(id: id, by: j['b'] == 'claude' ? ClaudeBy.claude : ClaudeBy.me, text: t, at: at, root: j['r'] is String ? j['r'] as String : null, progress: j['p'] == 1);
   }
 }
 
@@ -73,7 +93,7 @@ enum ClaudeTaskStatus {
 /// What is known of one task: its status, the computer working on it, Claude Code's session for it, what it has cost.
 @immutable
 class ClaudeTaskState {
-  const ClaudeTaskState({required this.task, required this.status, required this.at, this.runner = '', this.session = '', this.cost = 0, this.doing = ''});
+  const ClaudeTaskState({required this.task, required this.status, required this.at, this.runner = '', this.session = '', this.cost = 0, this.doing = '', this.heard = 0});
 
   /// The task's id: its message's.
   final String task;
@@ -94,17 +114,29 @@ class ClaudeTaskState {
   /// What it is doing now, in a few words ("Running flutter test"), while [ClaudeTaskStatus.running].
   final String doing;
 
-  ClaudeTaskState copyWith({ClaudeTaskStatus? status, int? at, String? runner, String? session, double? cost, String? doing}) =>
-      ClaudeTaskState(task: task, status: status ?? this.status, at: at ?? this.at, runner: runner ?? this.runner, session: session ?? this.session, cost: cost ?? this.cost, doing: doing ?? this.doing);
+  /// When the newest of the person's messages Claude has been handed was written ([ClaudeMessage.at]): those after it
+  /// are what it hasn't heard yet. 0 where none was counted (a task from before this was kept).
+  final int heard;
 
-  Map<String, Object?> toJson() => {'k': task, 's': status.name, 'at': at, if (runner.isNotEmpty) 'w': runner, if (session.isNotEmpty) 'x': session, if (cost > 0) 'c': cost, if (doing.isNotEmpty) 'd': doing};
+  ClaudeTaskState copyWith({ClaudeTaskStatus? status, int? at, String? runner, String? session, double? cost, String? doing, int? heard}) => ClaudeTaskState(
+        task: task,
+        status: status ?? this.status,
+        at: at ?? this.at,
+        runner: runner ?? this.runner,
+        session: session ?? this.session,
+        cost: cost ?? this.cost,
+        doing: doing ?? this.doing,
+        heard: heard ?? this.heard,
+      );
+
+  Map<String, Object?> toJson() => {'k': task, 's': status.name, 'at': at, if (runner.isNotEmpty) 'w': runner, if (session.isNotEmpty) 'x': session, if (cost > 0) 'c': cost, if (doing.isNotEmpty) 'd': doing, if (heard > 0) 'h': heard};
 
   static ClaudeTaskState? fromJson(Object? j) {
     if (j is! Map) return null;
     final k = j['k'], at = j['at'];
     if (k is! String || at is! int) return null;
     final s = ClaudeTaskStatus.values.where((v) => v.name == j['s']).firstOrNull ?? ClaudeTaskStatus.waiting;
-    return ClaudeTaskState(task: k, status: s, at: at, runner: j['w'] is String ? j['w'] as String : '', session: j['x'] is String ? j['x'] as String : '', cost: j['c'] is num ? (j['c'] as num).toDouble() : 0, doing: j['d'] is String ? j['d'] as String : '');
+    return ClaudeTaskState(task: k, status: s, at: at, runner: j['w'] is String ? j['w'] as String : '', session: j['x'] is String ? j['x'] as String : '', cost: j['c'] is num ? (j['c'] as num).toDouble() : 0, doing: j['d'] is String ? j['d'] as String : '', heard: j['h'] is int ? j['h'] as int : 0);
   }
 }
 
@@ -143,6 +175,69 @@ class ClaudeDm extends ChangeNotifier {
   final Map<String, ClaudeMessage> _messages = {};
   final Map<String, ClaudeTaskState> _states = {};
 
+  /// When (this device's clock) each task's state was last said here or heard from another device.
+  final Map<String, int> _seenAt = {};
+
+  /// How long a running task's computer may say nothing before it is taken for gone ([quietFor]): several of its beats.
+  static const quietAfter = Duration(seconds: 90);
+
+  /// How long nothing has been heard of a running task, where that is longer than [quietAfter]; null where it is not
+  /// running, or its computer is heard from.
+  Duration? quietFor(String task) {
+    if (stateOf(task).status != ClaudeTaskStatus.running) return null;
+    final seen = _seenAt[task];
+    if (seen == null) return null;
+    final quiet = Duration(milliseconds: _port.now() - seen);
+    return quiet > quietAfter ? quiet : null;
+  }
+
+  /// How many tasks written before [task] wait for a computer too, or run: those ahead of it, while it waits.
+  int aheadOf(String task) {
+    final at = _messages[task]?.at ?? 0;
+    return tasks.where((t) => t.id != task && t.at <= at && stateOf(t.id).status == ClaudeTaskStatus.waiting).length;
+  }
+
+  /// How many tasks run now, anywhere.
+  int get runningCount => tasks.where((t) => stateOf(t.id).status == ClaudeTaskStatus.running).length;
+
+  /// How often a computer ready for tasks says so, and how long after it last did it counts as ready still.
+  static const readyEvery = Duration(seconds: 30);
+  static const readyFor = Duration(seconds: 75);
+
+  /// The account's other computers ready for tasks: each one's name, and when (this device's clock) it last said so.
+  final Map<String, int> _readyAt = {};
+
+  /// This computer's name while it is ready for tasks (its runner says so); null while it isn't.
+  String? get readyHere => _readyHere;
+  String? _readyHere;
+  Timer? _readyTimer;
+
+  /// The computers ready for tasks now: this one, where it is, and the others that said so within [readyFor].
+  List<String> get readyComputers {
+    final since = _port.now() - readyFor.inMilliseconds;
+    final here = _readyHere;
+    return [?here, for (final e in _readyAt.entries) if (e.value > since && e.key != here) e.key];
+  }
+
+  /// Whether a computer is ready for tasks now: Claude is online.
+  bool get ready => readyComputers.isNotEmpty;
+
+  /// When a computer last said it was ready, where one ever did and none is now (Claude's "last seen").
+  DateTime? get lastReady => _readyAt.isEmpty ? null : DateTime.fromMillisecondsSinceEpoch(_readyAt.values.reduce(math.max));
+
+  /// This computer is ready for tasks, as [device] (or, with null, no longer is): said to the account's other devices
+  /// now, and again every [readyEvery] by its runner.
+  void here(String? device) {
+    final was = _readyHere;
+    _readyHere = device;
+    if (device != null) {
+      unawaited(_port.send({'here': {'w': device}}, keep: false));
+    } else if (was != null) {
+      unawaited(_port.send({'here': {'w': was, 'off': 1}}, keep: false));
+    }
+    if (was != device) notifyListeners();
+  }
+
   /// Every message, oldest first.
   List<ClaudeMessage> get messages => _messages.values.toList()..sort((a, b) => a.at != b.at ? a.at.compareTo(b.at) : a.id.compareTo(b.id));
 
@@ -166,17 +261,19 @@ class ClaudeDm extends ChangeNotifier {
   final _rng = math.Random();
   String _newId() => '${_port.now().toRadixString(36)}${List.generate(6, (_) => _rng.nextInt(36).toRadixString(36)).join()}';
 
-  /// Writes a new task, or (with [root]) a message in a task's thread. Its id.
-  String write(String text, {String? root, ClaudeBy by = ClaudeBy.me}) {
+  /// Writes a new task, or (with [root]) a message in a task's thread; with [progress], Claude's word on how it is going.
+  /// Its id.
+  String write(String text, {String? root, ClaudeBy by = ClaudeBy.me, bool progress = false}) {
     final words = text.length > mostText ? '${text.substring(0, mostText - 1)}…' : text;
-    final m = ClaudeMessage(id: _newId(), by: by, text: words, at: _port.now(), root: root);
+    final m = ClaudeMessage(id: _newId(), by: by, text: words, at: _port.now(), root: root, progress: progress);
     _take(m);
     _save();
     unawaited(_port.send({'m': m.toJson()}, keep: true));
     // A person's answer to a question, or more words for a task that ended, has it waiting for a computer again.
+    // So does one in a task whose computer went quiet: it was closed mid-task, and nothing would carry it on.
     if (by == ClaudeBy.me && root != null) {
       final s = stateOf(root);
-      if (!s.status.open) say(s.copyWith(status: ClaudeTaskStatus.waiting, doing: ''));
+      if (!s.status.open || quietFor(root) != null) say(s.copyWith(status: ClaudeTaskStatus.waiting, doing: ''));
     }
     notifyListeners();
     return m.id;
@@ -186,6 +283,7 @@ class ClaudeDm extends ChangeNotifier {
   void say(ClaudeTaskState s, {bool live = false}) {
     final next = s.copyWith(at: math.max(_port.now(), (_states[s.task]?.at ?? 0) + 1));
     _states[s.task] = next;
+    _seenAt[s.task] = _port.now();
     if (!live) _save();
     unawaited(_port.send({'s': next.toJson()}, keep: !live));
     notifyListeners();
@@ -204,8 +302,19 @@ class ClaudeDm extends ChangeNotifier {
       final had = _states[s.task];
       if (had == null || s.at > had.at) {
         _states[s.task] = s;
+        _seenAt[s.task] = _port.now();
         changed = true;
       }
+    }
+    if (body['here'] case {'w': final String w} && final Map<Object?, Object?> here) {
+      final before = ready;
+      if (here['off'] == 1) {
+        _readyAt.remove(w);
+      } else {
+        _readyAt[w] = _port.now();
+      }
+      _armReady();
+      if (ready != before) notifyListeners();
     }
     if (body['ask'] == 1) unawaited(_handOver());
     if (changed) {
@@ -217,8 +326,30 @@ class ClaudeDm extends ChangeNotifier {
   /// Asks the account's other devices for what they have (a device that was away, or new).
   Future<void> ask() => _port.send({'ask': 1}, keep: false);
 
-  /// Sends what this device has, to a device that asked: the newest messages and every task's state.
+  /// Told when the newest of the other computers' word that they are ready runs out, so Claude shows offline then.
+  void _armReady() {
+    _readyTimer?.cancel();
+    final since = _port.now() - readyFor.inMilliseconds;
+    final live = _readyAt.values.where((at) => at > since);
+    if (live.isEmpty) return;
+    final wait = live.reduce(math.max) - since;
+    _readyTimer = Timer(Duration(milliseconds: wait + 50), () {
+      _readyTimer = null;
+      notifyListeners();
+      _armReady();
+    });
+  }
+
+  @override
+  void dispose() {
+    _readyTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Sends what this device has, to a device that asked: whether it is ready for tasks, the newest messages and every
+  /// task's state.
   Future<void> _handOver() async {
+    if (_readyHere != null) await _port.send({'here': {'w': _readyHere}}, keep: false);
     for (final m in messages.reversed.take(200).toList().reversed) {
       await _port.send({'m': m.toJson()}, keep: false);
     }

@@ -3,7 +3,9 @@
 /// contract and the bridge's, each a row that opens its page on the chain's explorer (Monadscan) in the browser.
 ///
 /// Shown wherever Stardust meets the chain: Settings › Wallet's Uplink wallet, the Withdraw and Deposit pages, and the
-/// Earn Stardust guide (as buttons there).
+/// Earn Stardust guide (as buttons there). With another wallet connected, Settings › Wallet shows it too, headed by how
+/// much Stardust the wallet linked to the account holds (Matt, 2026-12-10: "Show stardust in wallet setting page with
+/// link to block explorer").
 library;
 
 import 'dart:async';
@@ -19,6 +21,7 @@ import '../../kit/settings_type.dart';
 import '../../l10n/words.dart';
 import '../../sms.dart' show Sms;
 import '../../stardust/stardust_chain.dart';
+import '../souls.dart' show stardustGold;
 
 /// Opens [url] in the browser: the app's own way unless a test says.
 typedef OpenUrl = Future<bool> Function(String url);
@@ -26,12 +29,15 @@ typedef OpenUrl = Future<bool> Function(String url);
 /// `0x1234…abcd`, for a hint under a row.
 String shortHex(String hex) => hex.length <= 14 ? hex : '${hex.substring(0, 6)}…${hex.substring(hex.length - 4)}';
 
-/// The section: [tx] (the last transaction this page sent, if any), [address] (the person's wallet, if any), then the
-/// token and the bridge.
+/// The section: [held] (what [address] holds, if given), [tx] (the last transaction this page sent, if any), [address]
+/// (the person's wallet, if any), then the token and the bridge.
 class StardustChainLinks extends StatelessWidget {
-  const StardustChainLinks({super.key, this.chain = StardustChain.monadTestnet, this.address, this.tx, this.open});
+  const StardustChainLinks({super.key, this.chain = StardustChain.monadTestnet, this.address, this.tx, this.held, this.open});
   final StardustChain chain;
   final String? address, tx;
+
+  /// How much Stardust [address] holds, as said (`900 SDUST`): a row of its own, opening the wallet's Stardust.
+  final String? held;
   final OpenUrl? open;
 
   void _go(String url) => unawaited((open ?? Sms.instance.openLink)(url));
@@ -49,6 +55,19 @@ class StardustChainLinks extends StatelessWidget {
       title: 'Stardust on {network}'.tf({'network': chain.name}),
       footer: Text('Each opens {explorer} in your browser.'.tf({'explorer': chain.explorerName})),
       children: [
+        if (held != null && holdings != null)
+          SettingRow(
+            key: const ValueKey('stardust-link-held'),
+            icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)),
+            label: 'Stardust',
+            hint: hex(address!),
+            value: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(held!, key: const ValueKey('stardust-link-held-n'), style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2'))),
+              SizedBox(width: t.space(2)),
+              link,
+            ]),
+            onPress: () => _go(holdings),
+          ),
         if (tx != null)
           SettingRow(
             key: const ValueKey('stardust-link-tx'),

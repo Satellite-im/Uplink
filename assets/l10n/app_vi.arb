@@ -3143,5 +3143,12 @@
   "we1db4702": "Đang hỏi Anthropic…",
   "wf1f48a43": "Giữ khóa này",
   "wf23af435": "Claude làm việc từ máy tính này bằng khóa này.",
-  "wf655f7db": "Tác vụ chạy trên một máy tính của bạn đang mở Uplink, đã thêm khóa API Anthropic trong Cài đặt › Claude của máy, và đang bật Chạy tác vụ trên máy tính này. Hãy viết chúng ở đây; câu trả lời sẽ về mọi thiết bị."
+  "wf655f7db": "Tác vụ chạy trên một máy tính của bạn đang mở Uplink, đã thêm khóa API Anthropic trong Cài đặt › Claude của máy, và đang bật Chạy tác vụ trên máy tính này. Hãy viết chúng ở đây; câu trả lời sẽ về mọi thiết bị.",
+  "we18e39b1": "Không có kênh nào bạn đọc được ở đây.",
+  "w54f69a91": "Claude đang suy nghĩ…",
+  "w9d414bb6": "Claude đang làm…",
+  "w77e08e52": "Claude đang làm · {doing}",
+  "w49017e56": "Đang xếp hàng sau 1 tác vụ khác",
+  "wea94c40c": "Đang xếp hàng sau {n} tác vụ khác",
+  "w183aa9c3": "Không có tin từ {computer} trong {n} phút · trả lời để tiếp tục"
 }

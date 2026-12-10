@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.53** (2026-12-10). Matt: "please address all these and do a release off main" (the Claude chat's
+  typing line, stop and interrupt, its face and online, and tasks dropping off). Carries the Claude chat's working line
+  with Stop, words in a thread cutting a step short, Stop ending all a task started (79ef47d6, taken up from the stopped
+  tasks' thread-typing and claude-face worktrees), its progress in each thread (4db986dd), Discord servers on the rail
+  (5b1eec28, sidecar 40be3fc), Stardust in Settings › Wallet (4cc9bc43), and the relay pointer at 3191c03 with the test
+  crowd's cycle (big-rooms, fe885d2c).
 - **Uplink 0.13.52** (2026-12-09). Matt: "do all these" (Stardust v2's eight steps). Stardust v2 on Monad's testnet,
   the chain the only ledger: token 0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab and bridge 0x792F…948D (block
   86764027), v1's bridge paused, CirclePass on v2's token (0x0756…FF05, "deploy it"), the 65,772 v1 Stardust moved to

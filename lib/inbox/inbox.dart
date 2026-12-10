@@ -851,6 +851,15 @@ abstract class InboxNetwork extends ChangeNotifier {
   /// Sends [text] into the thread of [chatId] that hangs from the message [rootId], begun where it has none yet.
   Future<void> replyInThread(String chatId, String rootId, String text) => reply(chatId, rootId, text);
 
+  /// Who is at work on an answer in [chatId], or in its thread that hangs from [thread], said over its box: [words],
+  /// with dots as someone typing has where [live] (the Claude chat's, while Claude works on a task); null where nobody
+  /// is.
+  ({String words, bool live})? busyIn(String chatId, {String? thread}) => null;
+
+  /// Whether what [busyIn] says of [thread] can be stopped from its line ([stopIn]): a Claude task at work or waiting.
+  bool canStopIn(String chatId, {String? thread}) => false;
+  void stopIn(String chatId, {String? thread}) {}
+
   /// Whether this account's own message [m] can be changed from here, and changes it (Slack's: lib/inbox/workspaces.dart).
   bool canEdit(String chatId, InboxMessage m) => false;
   Future<void> editMessage(String chatId, String messageId, String text) => Future.error(UnsupportedError('$name messages can\'t be changed from here'));
@@ -982,7 +991,7 @@ class Inbox {
   }
 
   /// Told whenever anyone's presence changes on any network.
-  Listenable get presenceChanges => Listenable.merge([for (final n in networks) n.presenceChanges]);
+  Listenable get presenceChanges => Listenable.merge([for (final n in networks) n.presenceChanges, ClaudeNetwork.presence]);
 
   /// The presence of whoever [address] names: `<network>:<id>` (a chat or person on that network), or a phone number,
   /// looked for on every network signed in. Online anywhere wins; else the latest seen.

@@ -3143,5 +3143,12 @@
   "we1db4702": "Anthropic'e soruluyor…",
   "wf1f48a43": "Bu anahtarı sakla",
   "wf23af435": "Claude bu bilgisayardan bu anahtarla çalışır.",
-  "wf655f7db": "Görevler, Uplink açık olan, Ayarlar › Claude bölümüne bir Anthropic API anahtarı eklenmiş ve Görevleri bu bilgisayarda çalıştır açık olan bir bilgisayarınızda çalışır. Onları buraya yazın; yanıtlar her cihazınıza gelir."
+  "wf655f7db": "Görevler, Uplink açık olan, Ayarlar › Claude bölümüne bir Anthropic API anahtarı eklenmiş ve Görevleri bu bilgisayarda çalıştır açık olan bir bilgisayarınızda çalışır. Onları buraya yazın; yanıtlar her cihazınıza gelir.",
+  "we18e39b1": "Burada okuyabileceğin bir kanal yok.",
+  "w54f69a91": "Claude düşünüyor…",
+  "w9d414bb6": "Claude çalışıyor…",
+  "w77e08e52": "Claude çalışıyor · {doing}",
+  "w49017e56": "1 başka görevin ardından sırada",
+  "wea94c40c": "{n} başka görevin ardından sırada",
+  "w183aa9c3": "{n} dakikadır {computer} cihazından ses yok · sürdürmek için yanıtla"
 }

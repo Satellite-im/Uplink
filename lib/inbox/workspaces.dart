@@ -3,8 +3,10 @@
 /// make sure all features of slack are covered and update plugins to be able to support any of the new feature we
 /// need").
 ///
-/// A workspace is a community of its own on a network: Slack's workspaces today (sidecar/slack/PROTOCOL.md,
-/// Workspaces), the same shape for Discord's servers later. Each is a face on the navigation rail (lib/ui/nav_rail.dart)
+/// A workspace is a community of its own on a network: Slack's workspaces (sidecar/slack/PROTOCOL.md, Workspaces) and
+/// Discord's servers (sidecar/discord/PROTOCOL.md, Servers; Matt, 2026-12-09: "have discord servers render the same way
+/// slack communities do where it's a clone of the actual server in Uplink so messages can go through the discord
+/// server when not DMs leaving out voice chats for now"). Each is a face on the navigation rail (lib/ui/nav_rail.dart)
 /// and opens as a circle does (lib/ui/workspace/workspace_screen.dart): its channels, its direct messages, its people.
 /// Its chats are the network's own chats ([InboxNetwork.chats]); what is here is what a chat list cannot say: which
 /// workspace a chat is of, the channels not joined, who is in one, its topic, pins, search, profiles, presence and who
@@ -82,6 +84,18 @@ class WorkspaceChannel {
     this.unread = 0,
     this.mentions = 0,
     this.last,
+    this.category = '',
+    this.categoryId = '',
+    this.categoryPosition = -1,
+    this.position = 0,
+    this.canSend = true,
+    this.slowmode = 0,
+    this.nsfw = false,
+    this.announce = false,
+    this.muted = false,
+    this.thread = false,
+    this.parent = '',
+    this.parentName = '',
   });
 
   /// The network's chat id for it, which [InboxNetwork.messagesOf] and the rest take.
@@ -103,6 +117,29 @@ class WorkspaceChannel {
   final int mentions;
   final DateTime? last;
 
+  /// The category it is listed under, and that category's place in the list ("" and -1 for none: Slack has none, and
+  /// a Discord channel in none is listed before every category); its own place among its category's.
+  final String category;
+  final String categoryId;
+  final int categoryPosition;
+  final int position;
+
+  /// Whether this account may write in it (a Discord channel may be read-only to some), and how many seconds one
+  /// person waits between messages there (Discord's slowmode; 0 for none).
+  final bool canSend;
+  final int slowmode;
+
+  /// Discord's: marked for adults; an announcement channel; muted in the service.
+  final bool nsfw;
+  final bool announce;
+  final bool muted;
+
+  /// Discord's: a thread (or a forum's post), listed right under [parent], the chat id of its channel, called
+  /// [parentName].
+  final bool thread;
+  final String parent;
+  final String parentName;
+
   factory WorkspaceChannel.of(Map m) {
     final last = (m['last'] as num?)?.toInt() ?? 0;
     return WorkspaceChannel(
@@ -117,8 +154,70 @@ class WorkspaceChannel {
       unread: (m['unread'] as num?)?.toInt() ?? 0,
       mentions: (m['mentions'] as num?)?.toInt() ?? 0,
       last: last > 0 ? DateTime.fromMillisecondsSinceEpoch(last) : null,
+      category: '${m['category'] ?? ''}',
+      categoryId: '${m['category_id'] ?? ''}',
+      categoryPosition: (m['category_position'] as num?)?.toInt() ?? -1,
+      position: (m['position'] as num?)?.toInt() ?? 0,
+      canSend: m['can_send'] != false,
+      slowmode: (m['slowmode'] as num?)?.toInt() ?? 0,
+      nsfw: m['nsfw'] == true,
+      announce: m['announce'] == true,
+      muted: m['muted'] == true,
+      thread: m['thread'] == true,
+      parent: '${m['parent'] ?? ''}',
+      parentName: '${m['parent_name'] ?? ''}',
     );
   }
+
+  /// Whether a list of channels is in categories (Discord's): then it is laid out as the service lays it out, by
+  /// [channelOrder]; else by name, as Slack's sidebar is.
+  static bool categorised(Iterable<WorkspaceChannel> list) => list.any((c) => c.categoryId.isNotEmpty);
+
+  /// The service's own order of a list in categories: channels in none first, then each category in its place, a
+  /// category's channels in theirs, a channel's threads right after it (a thread is in its channel's place).
+  static int channelOrder(WorkspaceChannel a, WorkspaceChannel b) {
+    var c = a.categoryPosition.compareTo(b.categoryPosition);
+    if (c == 0) c = a.categoryId.compareTo(b.categoryId);
+    if (c == 0) c = a.position.compareTo(b.position);
+    if (c == 0) c = (a.thread ? a.parent : a.chatId).compareTo(b.thread ? b.parent : b.chatId);
+    if (c == 0 && a.thread != b.thread) return a.thread ? 1 : -1;
+    return c != 0 ? c : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  }
+}
+
+/// What a network's workspaces offer beyond their channels, each a row, button or menu line shown only where offered:
+/// Slack's offer them all; Discord's servers all but browsing (there are no channels to join), a workspace's own list
+/// of direct messages (Discord's are the account's) and signing in to each on its own (one token is every server).
+enum WorkspaceFeature {
+  /// Search across a workspace.
+  search,
+
+  /// Its people, their profiles and presence; who is in a channel.
+  people,
+
+  /// Channels this account is not in, to browse and join, and leaving one.
+  browse,
+
+  /// Making a channel.
+  newChannel,
+
+  /// Changing a channel's topic; what it is for.
+  topic,
+  purpose,
+
+  /// A channel's pinned messages.
+  pins,
+
+  /// The workspace's own emoji, listed.
+  emoji,
+
+  /// Direct messages kept in each workspace (Slack's). Discord's are the account's, not a server's: they stay among
+  /// the conversations.
+  dms,
+
+  /// Each workspace signed in to on its own, so another can be added and one signed out of alone (Slack's). Discord's
+  /// one sign-in is every server.
+  signInEach,
 }
 
 /// Someone in a workspace.
@@ -178,6 +277,9 @@ typedef WorkspaceEmoji = ({String name, String url, String alias});
 /// What a network with workspaces offers beyond its chats. Each call that asks the service may fail with an error in
 /// words ([StateError]'s message), shown as it is.
 abstract interface class InboxWorkspaces implements Listenable {
+  /// Whether this network's workspaces offer [f].
+  bool offers(WorkspaceFeature f);
+
   /// The workspaces signed in, in the order they were.
   List<InboxWorkspace> get workspaces;
 

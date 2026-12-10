@@ -41,8 +41,13 @@ class HelperService {
     this.people = false,
     this.threads = false,
     this.workspaces = false,
+    this.workspaceFeatures = WorkspaceFeature.values,
     this.sharesPresence = false,
   });
+
+  /// What its workspaces offer beyond their channels (lib/inbox/workspaces.dart): Slack's everything; Discord's servers
+  /// their channels alone for now (sidecar/discord/PROTOCOL.md, Servers).
+  final List<WorkspaceFeature> workspaceFeatures;
 
   /// Its helper can show the person online in the service while they are online in Uplink ([onlineInUplink];
   /// sidecar/slack `active`): Slack's.
@@ -148,6 +153,12 @@ const discordService = HelperService(
   needed: ['token'],
   copyFrom: 'any request to discord.com/api (the one with an authorization header)',
   also: 'Discord\'s terms forbid automating a user account, and Discord can disable an account it finds doing so.',
+  // Each server the account is in is a workspace on the rail, its text channels under their categories (Matt,
+  // 2026-12-09). Its direct messages are the account's, so they stay among the conversations. The rest of what a Slack
+  // workspace offers is there (sidecar/discord/PROTOCOL.md, Servers), but browsing channels to join (Discord has none)
+  // and signing in to each server on its own (one token is every server).
+  workspaces: true,
+  workspaceFeatures: [WorkspaceFeature.search, WorkspaceFeature.people, WorkspaceFeature.newChannel, WorkspaceFeature.topic, WorkspaceFeature.pins, WorkspaceFeature.emoji],
 );
 const xService = HelperService(
   id: 'twitter',
@@ -535,6 +546,10 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
         notifyListeners();
       case 'connected':
         if (_state == InboxState.ready) unawaited(_listChats());
+        if (_state == InboxState.ready && service.workspaces) unawaited(_readWorkspaces());
+      case 'workspaces':
+        // Discord's servers changed (one joined, left or renamed; icons fetched).
+        if (_state == InboxState.ready) unawaited(_readWorkspaces());
       case 'chat':
         _takeChat(m);
         _save();
@@ -675,11 +690,17 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     }
     // What a workspace's chat says of itself (sidecar/slack/PROTOCOL.md, Workspaces): which workspace, what kind of chat,
     // a channel's name, topic and what it is for, whether this account is in it, and how many times it is named.
-    for (final k in const ['team', 'kind', 'name', 'topic', 'purpose']) {
+    // Discord's say more of a channel (sidecar/discord/PROTOCOL.md, Servers): its category and place, whether this
+    // account may write in it, its slowmode, whether it is muted there.
+    for (final k in const ['team', 'kind', 'name', 'topic', 'purpose', 'category', 'category_id', 'parent', 'parent_name']) {
       if (m[k] is String) c[k] = m[k];
     }
-    for (final k in const ['archived', 'member']) {
+    for (final k in const ['archived', 'member', 'can_send', 'nsfw', 'announce', 'thread']) {
       if (m[k] is bool) c[k] = m[k];
+    }
+    if (service.workspaces && m['muted'] is bool) c['muted_there'] = m['muted'];
+    for (final k in const ['category_position', 'position', 'slowmode']) {
+      if (m[k] is num) c[k] = (m[k] as num).toInt();
     }
     if (m['mentions'] is num && chat != _watching) c['mentions'] = (m['mentions'] as num).toInt();
     final members = <Map<String, Object?>>[];
@@ -1100,6 +1121,9 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
   bool get hasWorkspaces => service.workspaces;
 
   @override
+  bool offers(WorkspaceFeature f) => service.workspaceFeatures.contains(f);
+
+  @override
   List<InboxWorkspace> get workspaces => service.workspaces && _state == InboxState.ready ? List.unmodifiable(_workspaces.values) : const [];
 
   void _takeWorkspace(Map w) {
@@ -1146,10 +1170,16 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     _save();
   }
 
-  /// The workspace a chat is of: as the helper said it, else the team its id begins with (`T…-C…`).
+  /// The workspace a chat is of: as the helper said it, else the team its id begins with (Slack's `T…-C…`, Discord's
+  /// `guild:<server>:<channel>`). A Discord direct message is of none.
   String? _teamOf(String chatId, [Map<String, Object?>? c]) {
     final said = '${(c ?? _chats[chatId])?['team'] ?? ''}';
     if (said.isNotEmpty) return said;
+    if (chatId.startsWith('guild:')) {
+      final parts = chatId.split(':');
+      return parts.length == 3 && parts[1].isNotEmpty ? parts[1] : null;
+    }
+    if (service.id == 'discord') return null;
     final dash = chatId.indexOf('-');
     return dash > 0 ? chatId.substring(0, dash) : null;
   }
@@ -1192,7 +1222,20 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       if (ch.chatId == chatId) listed = ch;
     }
     final title = '${c['title'] ?? ''}';
+    int? number(String k) => (c[k] as num?)?.toInt();
     return WorkspaceChannel(
+      category: '${c['category'] ?? listed?.category ?? ''}',
+      categoryId: '${c['category_id'] ?? listed?.categoryId ?? ''}',
+      categoryPosition: number('category_position') ?? listed?.categoryPosition ?? -1,
+      position: number('position') ?? listed?.position ?? 0,
+      canSend: c['can_send'] is bool ? c['can_send'] == true : (listed?.canSend ?? true),
+      slowmode: number('slowmode') ?? listed?.slowmode ?? 0,
+      nsfw: c['nsfw'] is bool ? c['nsfw'] == true : (listed?.nsfw ?? false),
+      announce: c['announce'] is bool ? c['announce'] == true : (listed?.announce ?? false),
+      muted: c['muted_there'] is bool ? c['muted_there'] == true : (listed?.muted ?? false),
+      thread: c['thread'] is bool ? c['thread'] == true : (listed?.thread ?? false),
+      parent: '${c['parent'] ?? listed?.parent ?? ''}',
+      parentName: '${c['parent_name'] ?? listed?.parentName ?? ''}',
       chatId: chatId,
       name: '${c['name'] ?? ''}'.isNotEmpty ? '${c['name']}' : (title.startsWith('#') ? title.substring(1) : (listed?.name ?? title)),
       topic: '${c['topic'] ?? listed?.topic ?? ''}',
@@ -1268,7 +1311,9 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     final r = await _ask('open', {'who': who, 'team': workspace});
     final chat = r is Map ? '${r['id'] ?? ''}' : '';
     if (chat.isEmpty) return null;
-    if (r is Map) _takeChat({...r.cast<String, Object?>(), 'team': workspace, 'kind': r['kind'] ?? 'dm'});
+    // A workspace's own direct message is listed in it (Slack's); one that is the account's (Discord's) stays among
+    // the conversations.
+    if (r is Map) _takeChat({...r.cast<String, Object?>(), if (offers(WorkspaceFeature.dms)) 'team': workspace, 'kind': r['kind'] ?? 'dm'});
     final name = _names[who];
     if (name != null) _names.putIfAbsent(chat, () => name);
     notifyListeners();

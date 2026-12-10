@@ -6,9 +6,11 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/circles/circle.dart';
+import 'package:ghost_messaging/circles/circle_keys.dart';
 import 'package:ghost_messaging/circles/circles.dart' show CircleRoom;
 import 'package:ghost_messaging/net/carrier.dart';
 import 'package:ghost_messaging/net/crypto.dart';
+import 'package:ghost_messaging/net/kept_files_io.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/voice.dart';
@@ -36,6 +38,12 @@ import 'package:ghost_messaging/voice/voice.dart';
 ///   thread (a new one, or one going), or an emoji on a recent message. Every 10 s it says how many are connected,
 ///   what was done, what was heard, and how long messages took from being written to being heard here (p50/p95/max,
 ///   one clock, so exact). START (seconds since 1970) holds the start till then, for several processes together. For thousands, run several at once over FROM/TO: one Dart process carries a few hundred.
+/// - cycle: a few at a time (AT_ONCE, default 5) of USERS accounts from FROM (default 500), taken in turn for SECONDS:
+///   each signs in, comes into SPACE asking only for HISTORY minutes of what was said (as an app back after a while),
+///   stays STAY seconds doing 4 to 6 things (a message, an answer to a recent one, a word in a thread going or a new
+///   one, an emoji), and leaves for the next (Matt, 2026-12-09: "join with just a few bots at a time have them talk
+///   reply whatever then login to a different bot and interact with messages reply in open threads etc and cycle
+///   through about 500 users over time"). It stops itself where signing in takes over 5 s, or 5 in a row fail.
 /// - list: who is kept, and who has joined.
 /// - FROM / TO (with join or chat): only the accounts numbered FROM to TO-1, to spread a big crowd over runs.
 ///
@@ -53,6 +61,10 @@ const from = int.fromEnvironment('FROM');
 const to = int.fromEnvironment('TO', defaultValue: 1 << 30);
 const seconds = int.fromEnvironment('SECONDS', defaultValue: 180);
 const everyMs = int.fromEnvironment('EVERY', defaultValue: 60000);
+const atOnce = int.fromEnvironment('AT_ONCE', defaultValue: 5);
+const stay = int.fromEnvironment('STAY', defaultValue: 60);
+const users = int.fromEnvironment('USERS', defaultValue: 500);
+const historyMinutes = int.fromEnvironment('HISTORY', defaultValue: 30);
 const startAt = int.fromEnvironment('START');
 const verbose = bool.fromEnvironment('VERBOSE');
 const connecting = int.fromEnvironment('CONNECTING', defaultValue: 50);
@@ -438,6 +450,146 @@ void main() {
       });
       return;
     }
-    fail('DO=$doing: make, join, chat, storm or list');
+
+    if (doing == 'cycle' || doing == 'look') {
+      final members = picked.where((p) => p.joined.contains(circleOf.seed)).take(users).toList();
+      if (members.isEmpty) fail('nobody has joined yet: DO=join first');
+      final first = await _connect(members.first.keys);
+      final (circle, look) = await _circle(HubVoiceRoute(first), circleOf);
+      await look.close();
+      await first.stop();
+      stdout.writeln('test-crowd: ${circle.manifest.name}: key epoch ${circle.manifest.keyEpoch}, signed ${circle.manifest.isSigned}, spaces ${circle.spaces.map((s) => s.name).toList()}');
+      if (doing == 'look') return;
+      final space = spaceName.isEmpty ? circle.spaces.firstOrNull : circle.spaces.where((s) => s.name == spaceName).firstOrNull;
+      if (space == null) fail('no space "$spaceName" in ${circle.manifest.name}');
+      stdout.writeln('test-crowd: cycle: ${members.length} accounts, $atOnce at a time, $stay s each, for $seconds s in "${space.name}"');
+      final rng = math.Random();
+      final end = DateTime.now().add(const Duration(seconds: seconds));
+      final signIns = <int>[], opens = <int>[], lat = <int>[];
+      final done = <String, int>{'message': 0, 'reply': 0, 'thread': 0, 'new thread': 0, 'react': 0, 'refused': 0};
+      final keysDir = '${Platform.environment['HOME']}/.config/uplink/test-accounts/circle-keys';
+      final keyWaits = <int>[];
+      var keyed = 0;
+      var sessions = 0, failed = 0, failedInARow = 0, history = 0, heard = 0, next = 0;
+      String? stopped;
+      int pct(List<int> xs, double q) {
+        if (xs.isEmpty) return 0;
+        final s = [...xs]..sort();
+        return s[math.min(s.length - 1, (q * s.length).floor())];
+      }
+
+      List<int> last(List<int> xs, int n) => xs.length > n ? xs.sublist(xs.length - n) : xs;
+      const emoji = ['👍', '❤️', '😂', '🔥', '🎉', '👀', '🫠', '😮', '🙏', '💯'];
+      final watch = Stopwatch()..start();
+      final ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+        stdout.writeln('test-crowd: ${watch.elapsed.inSeconds} s, $sessions sessions ($failed failed), did $done, history $history, heard live $heard, keys handed $keyed (p50 ${pct(keyWaits, .5)} ms); '
+            'sign-in p50 ${pct(last(signIns, 50), .5)} ms p95 ${pct(last(signIns, 50), .95)} ms, in the space p50 ${pct(last(opens, 50), .5)} ms, '
+            'latency p50 ${pct(last(lat, 200), .5)} ms p95 ${pct(last(lat, 200), .95)} ms');
+      });
+
+      Future<void> lane() async {
+        while (DateTime.now().isBefore(end) && stopped == null) {
+          final p = members[next++ % members.length];
+          final t = Stopwatch()..start();
+          HubCarrier? carrier;
+          HangoutRoom? chat;
+          CircleRoom? room;
+          try {
+            carrier = await _connect(p.keys).timeout(const Duration(seconds: 20));
+            signIns.add(t.elapsedMilliseconds);
+            final since = DateTime.now().subtract(const Duration(minutes: historyMinutes)).millisecondsSinceEpoch;
+            carrier.recallJoinedAt = (_) => since;
+            final joined = DateTime.now().millisecondsSinceEpoch;
+            // The circle's newest key, as an app holds it: kept per account, asked for in the circle's room once, handed
+            // by a member's device that holds it (Break Uplink has its own key since its owner made one, and an app
+            // drops what is sealed under the seed's old key alone).
+            final keys = CircleKeys(secrets: FilesFsStore(Directory('$keysDir/${p.id}')..createSync(recursive: true)), device: p.id.substring(0, 32));
+            await keys.load();
+            keys.hint(circle.seed, circle.manifest.keyEpoch);
+            final hadKey = !keys.lacking(circle.seed);
+            final route = HubVoiceRoute(carrier);
+            final r = room = CircleRoom(circle: circle, route: route, onManifest: (_, _) {}, keys: keys, signerOf: () => KeysSigner(p.keys));
+            final k = Stopwatch()..start();
+            await r.open().timeout(const Duration(seconds: 20));
+            while (keys.lacking(circle.seed) && k.elapsed < const Duration(seconds: 30)) {
+              await Future<void>.delayed(const Duration(milliseconds: 250));
+            }
+            if (keys.lacking(circle.seed)) throw StateError('no key handed in 30 s');
+            if (!hadKey) {
+              keyed++;
+              keyWaits.add(k.elapsedMilliseconds);
+            }
+            final c = chat = HangoutRoom(channel: circle.channelOf(space), route: route, name: p.name, signer: KeysSigner(p.keys), store: MemoryHangoutStore())..circleKeys = keys;
+            c.onFresh = (fresh) {
+              final now = DateTime.now().millisecondsSinceEpoch;
+              for (final m in fresh) {
+                if (m.from == c.me) continue;
+                if (m.at < joined) {
+                  history++;
+                } else {
+                  heard++;
+                  lat.add(now - m.at);
+                }
+              }
+            };
+            final o = Stopwatch()..start();
+            await c.open().timeout(const Duration(seconds: 20));
+            opens.add(o.elapsedMilliseconds);
+            sessions++;
+            failedInARow = 0;
+            // A moment to be handed what was said, then 4 to 6 things over the stay.
+            await Future<void>.delayed(const Duration(seconds: 3));
+            final acts = 4 + rng.nextInt(3);
+            for (var i = 0; i < acts && stopped == null; i++) {
+              final recent = c.timeline.length > 30 ? c.timeline.sublist(c.timeline.length - 30) : c.timeline;
+              final roots = c.threads.keys.toList();
+              final words = _lines[rng.nextInt(_lines.length)];
+              final roll = rng.nextDouble();
+              String kind;
+              bool ok;
+              if (roll < .30 || recent.isEmpty) {
+                kind = 'message';
+                ok = c.send(words);
+              } else if (roll < .55) {
+                kind = 'reply';
+                ok = c.send(words, reply: SpaceReply.of(recent[rng.nextInt(recent.length)]));
+              } else if (roll < .80) {
+                // In a thread going where there is one, now and then a new one.
+                final open = roots.isNotEmpty && rng.nextDouble() < .8;
+                kind = open ? 'thread' : 'new thread';
+                ok = c.send(words, thread: open ? roots[rng.nextInt(roots.length)] : recent[rng.nextInt(recent.length)].id);
+              } else {
+                kind = 'react';
+                ok = c.react(recent[rng.nextInt(recent.length)], emoji[rng.nextInt(emoji.length)]);
+              }
+              done[ok ? kind : 'refused'] = done[ok ? kind : 'refused']! + 1;
+              await Future<void>.delayed(Duration(milliseconds: (stay * 1000 ~/ acts) ~/ 2 + rng.nextInt(stay * 1000 ~/ acts)));
+            }
+          } catch (e) {
+            failed++;
+            failedInARow++;
+            stdout.writeln('test-crowd: ${p.name} could not take part: $e');
+            if (failedInARow >= 5) stopped = '5 in a row could not take part';
+          } finally {
+            await chat?.close().timeout(const Duration(seconds: 10), onTimeout: () {});
+            await room?.close().timeout(const Duration(seconds: 10), onTimeout: () {});
+            await carrier?.stop().timeout(const Duration(seconds: 10), onTimeout: () {});
+          }
+          final recentSignIns = last(signIns, 10);
+          if (recentSignIns.length >= 10 && pct(recentSignIns, .5) > 5000) stopped = 'signing in took over 5 s (p50 of the last 10)';
+        }
+      }
+
+      await Future.wait([
+        for (var i = 0; i < atOnce; i++)
+          Future<void>.delayed(Duration(milliseconds: i * (stay * 1000 ~/ atOnce)), lane),
+      ]);
+      ticker.cancel();
+      stdout.writeln('test-crowd: cycle ${stopped == null ? 'done' : 'STOPPED: $stopped'}: $sessions sessions ($failed failed) of ${math.min(next, members.length)} accounts, did $done; '
+          'history handed $history, heard live $heard; sign-in p50 ${pct(signIns, .5)} ms p95 ${pct(signIns, .95)} ms max ${pct(signIns, 1)} ms; '
+          'in the space p50 ${pct(opens, .5)} ms p95 ${pct(opens, .95)} ms; latency p50 ${pct(lat, .5)} ms p95 ${pct(lat, .95)} ms max ${pct(lat, 1)} ms');
+      return;
+    }
+    fail('DO=$doing: make, join, chat, storm, cycle or list');
   }, timeout: const Timeout(Duration(hours: 6)));
 }

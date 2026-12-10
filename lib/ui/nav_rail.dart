@@ -367,7 +367,7 @@ class _WorkspaceRing extends StatelessWidget {
           semanticLabel: label,
           builder: (context, state) {
             final lit = open || state.hovered;
-            final hue = workspaceInk(t);
+            final hue = workspaceInk(t, ws.network);
             final side = ring + (gap + halo) * 2;
             return SizedBox(
               width: NavRail.width(t),

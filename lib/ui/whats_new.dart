@@ -71,6 +71,14 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.53: Discord servers as workspaces (lib/inbox/workspaces.dart), Stardust in Settings › Wallet
+  // (lib/ui/wallet/wallet_screen.dart), and the Claude chat in its threads, stopped or stepped into there, with its own
+  // face and online (lib/claude/claude_runner.dart, lib/claude/claude_dm.dart).
+  (['discord servers on the rail'], Lucide.layoutGrid),
+  (['stardust in settings'], LucideMore.wallet),
+  (['claude in its threads'], Lucide.bot),
+  (['stop or step in'], Lucide.circleStop),
+  (['claude online'], Lucide.circleDot),
   // 0.13.52: Stardust v2, the chain the only ledger (lib/stardust/stardust_v2.dart), Stardust on the explorer
   // (lib/ui/wallet/stardust_links.dart) and the Claude chat (lib/claude/claude_dm.dart).
   (['stardust in your wallet'], LucideMore.wallet),

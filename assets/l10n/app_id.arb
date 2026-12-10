@@ -3143,5 +3143,12 @@
   "we1db4702": "Bertanya ke Anthropic…",
   "wf1f48a43": "Simpan kunci ini",
   "wf23af435": "Claude bekerja dari komputer ini dengan kunci ini.",
-  "wf655f7db": "Tugas berjalan di salah satu komputer Anda yang membuka Uplink, memiliki kunci API Anthropic di Setelan › Claude, dan mengaktifkan Jalankan tugas di komputer ini. Tulis tugas di sini; jawabannya sampai ke setiap perangkat Anda."
+  "wf655f7db": "Tugas berjalan di salah satu komputer Anda yang membuka Uplink, memiliki kunci API Anthropic di Setelan › Claude, dan mengaktifkan Jalankan tugas di komputer ini. Tulis tugas di sini; jawabannya sampai ke setiap perangkat Anda.",
+  "we18e39b1": "Tidak ada saluran yang bisa kamu baca di sini.",
+  "w54f69a91": "Claude sedang berpikir…",
+  "w9d414bb6": "Claude sedang bekerja…",
+  "w77e08e52": "Claude sedang bekerja · {doing}",
+  "w49017e56": "Mengantre di belakang 1 tugas lain",
+  "wea94c40c": "Mengantre di belakang {n} tugas lain",
+  "w183aa9c3": "Tak ada kabar dari {computer} selama {n} mnt · balas untuk melanjutkan"
 }

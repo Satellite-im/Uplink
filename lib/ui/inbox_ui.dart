@@ -20,6 +20,7 @@ import '../art/lucide_more.dart';
 import '../backgrounds.dart';
 import '../inbox/bluesky.dart';
 import '../inbox/alerts.dart';
+import '../claude/claude_network.dart' show ClaudeNetwork;
 import '../inbox/inbox.dart';
 import '../inbox/workspaces.dart' show workspacesOf;
 import '../inbox/mastodon.dart';
@@ -41,6 +42,7 @@ import '../sms.dart';
 import '../links.dart' show MessageLink;
 import '../plugins/codes.dart' show signInCode;
 import '../plugins/embeds.dart' show EmbedCard, EmbedsPlugin;
+import 'claude_ui.dart' show ClaudeFace;
 import 'inbox_cards.dart';
 import '../plugins/plugin.dart' show MessageFacts;
 import '../plugins/registry.dart' show AppStore, PluginRegistry;
@@ -91,6 +93,7 @@ import '../scheduled.dart' show ScheduleTarget;
 import '../kit/picture_decode.dart';
 import '../plugins/plugin_sync.dart';
 import '../l10n/words.dart';
+import '../typing.dart' show BusyLine;
 import 'text_select_gestures.dart';
 
 /// The screens of the inbox of other networks (lib/inbox): a chat's row in the list, the chat itself, signing in, and
@@ -103,11 +106,13 @@ String inboxTab(InboxNetwork network) => '*inbox-${network.id}';
 InboxNetwork? inboxOfTab(String? tab) => tab != null && tab.startsWith('*inbox-') ? Inbox.instance.named(tab.substring(7)) : null;
 
 /// A network's logo, as Settings › Me draws it.
-Widget inboxMark(InboxNetwork network, {double size = 18, bool badge = false}) => NetworkMark(
-      me.networks.where((n) => n.id == network.id).firstOrNull ?? me.Network(network.id, network.name, 'blue', network.name[0], signIn: false),
-      size: size,
-      badge: badge,
-    );
+Widget inboxMark(InboxNetwork network, {double size = 18, bool badge = false}) => network is ClaudeNetwork
+    ? ClaudeFace(size: size)
+    : NetworkMark(
+        me.networks.where((n) => n.id == network.id).firstOrNull ?? me.Network(network.id, network.name, 'blue', network.name[0], signIn: false),
+        size: size,
+        badge: badge,
+      );
 
 /// One chat in the list: drawn as a conversation is, so the tab reads like the rest of the app.
 class InboxChatRow extends StatelessWidget {
@@ -135,7 +140,8 @@ class InboxChatRow extends StatelessWidget {
     final network = Inbox.instance.named(chat.network);
     // Its network's mark on the corner of the face, so a Telegram or Bluesky chat among the texts says what it is. One
     // person's chats put together wear the mark of where their next message goes (lib/inbox/merged_chats.dart).
-    final Widget? badge = network is MergedChats ? mergedBadge(chat.id) : network == null ? null : inboxMark(network, size: 20, badge: true);
+    // The Claude chat's face is Claude's own mark already: no mark on its corner.
+    final Widget? badge = network is MergedChats ? mergedBadge(chat.id) : network == null || network is ClaudeNetwork ? null : inboxMark(network, size: 20, badge: true);
     return ConversationRow(conversation: c, selected: selected, onPress: onPress, onLongPress: onLongPress ?? onPress, onSecondary: onMenu, badge: badge);
   }
 }
@@ -470,7 +476,7 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
             child: Row(children: [
             SizedBox.square(
               dimension: t.lenOf('2.1rem'),
-              child: Avatar(people: [Person(address: '${_n.id}:${widget.chatId}', name: chat?.title ?? _n.name, photo: chat?.avatar)], size: t.lenOf('2.1rem'), badge: merged ? null : inboxMark(_n, size: 14, badge: true)),
+              child: Avatar(people: [Person(address: '${_n.id}:${widget.chatId}', name: chat?.title ?? _n.name, photo: chat?.avatar)], size: t.lenOf('2.1rem'), badge: merged || _n is ClaudeNetwork ? null : inboxMark(_n, size: 14, badge: true)),
             ),
             SizedBox(width: t.space(2)),
             Expanded(
@@ -504,6 +510,8 @@ class _InboxChatScreenState extends State<InboxChatScreen> with WidgetsBindingOb
               WorkspaceChatBar(network: _n, chatId: widget.chatId, top: false),
               // Which of the person's chats the next message goes to, chosen here (lib/ui/merged_chat_ui.dart).
               if (merged) SendOnBar(person: widget.chatId),
+              // Who is at work on an answer here (Claude, on its tasks).
+              InboxBusyLine(network: _n, chatId: widget.chatId),
               if (workspaceCanWrite(_n, widget.chatId)) InboxComposer(key: _composer, network: _n, chatId: widget.chatId, title: chat?.title ?? _n.name),
             ]),
           ),
@@ -2371,4 +2379,49 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
       },
     );
   }
+}
+
+/// Over a chat's box, or a thread's ([thread]): who is at work on an answer there, as its network says
+/// ([InboxNetwork.busyIn]; Matt, 2026-12-10: "Have a typing indicator / thinking indicator in threads when claude is
+/// working on a reply to a thread so we can track it"). Looked at again every little while as well as when the
+/// network changes, since what it says can run out with nothing said (a computer gone quiet).
+class InboxBusyLine extends StatefulWidget {
+  const InboxBusyLine({super.key, required this.network, required this.chatId, this.thread});
+  final InboxNetwork network;
+  final String chatId;
+  final String? thread;
+
+  /// How often it looks again while someone is at work.
+  static const every = Duration(seconds: 15);
+
+  @override
+  State<InboxBusyLine> createState() => _InboxBusyLineState();
+}
+
+class _InboxBusyLineState extends State<InboxBusyLine> {
+  Timer? _tick;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.network,
+        builder: (context, _) {
+          final busy = widget.network.busyIn(widget.chatId, thread: widget.thread);
+          if (busy != null && busy.live) {
+            _tick ??= Timer.periodic(InboxBusyLine.every, (_) {
+              if (mounted) setState(() {});
+            });
+          } else {
+            _tick?.cancel();
+            _tick = null;
+          }
+          final stop = busy != null && widget.network.canStopIn(widget.chatId, thread: widget.thread);
+          return BusyLine(words: busy?.words ?? '', live: busy?.live ?? false, onStop: stop ? () => widget.network.stopIn(widget.chatId, thread: widget.thread) : null);
+        },
+      );
 }

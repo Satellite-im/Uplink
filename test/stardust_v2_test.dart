@@ -517,14 +517,76 @@ void main() {
       await tester.runAsync(w.load);
       StardustV2.instance = v2For(_Relay(), w);
       Me.instance.seedChain(_chain(balance: 900));
-      await pump(tester, SingleChildScrollView(child: WalletScreen(wallet: w, pane: true)), size: const Size(412, 3000));
+      final opened = <String>[];
+      await pump(tester, SingleChildScrollView(child: WalletScreen(wallet: w, pane: true, open: (url) async {
+        opened.add(url);
+        return true;
+      })), size: const Size(412, 3000));
       expect(find.text('900 SDUST'), findsOneWidget);
+      // The row opens this wallet's Stardust on the explorer (Matt, 2026-12-10: "Show stardust in wallet setting page
+      // with link to block explorer").
+      await tester.tap(_key('wallet-own-stardust'));
+      await tester.pump();
+      expect(opened, ['https://testnet.monadscan.com/token/$_token?a=$_address']);
+      // It follows the relay's word on the balance.
+      Me.instance.seedChain(_chain(balance: 950));
+      await tester.pump();
+      expect(find.text('950 SDUST'), findsOneWidget);
       expect(_key('wallet-own-withdraw'), findsNothing);
       expect(_key('wallet-own-deposit'), findsNothing);
       expect(find.text('0x5FbD…0aa3'), findsOneWidget, reason: 'v2\'s token, not v1\'s');
       await pump(tester, StardustMoveScreen(deposit: false, wallet: w));
       expect(_key('stardust-move-chain-only'), findsOneWidget);
       expect(_key('stardust-move-go'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+    });
+
+    testWidgets('Settings › Wallet with another wallet connected: the linked wallet\'s Stardust, opening the explorer', (tester) async {
+      final w = newWallet();
+      await tester.runAsync(w.load);
+      final theirs = FakeWallet(wc);
+      await tester.runAsync(() async {
+        await w.startConnecting();
+        theirs.pair(w.connectUri!);
+        for (var i = 0; i < 50 && w.session == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      expect(w.usingOwn, isFalse);
+      StardustV2.instance = v2For(_Relay(), w);
+      Me.instance.seedChain(_chain(balance: 900));
+      final opened = <String>[];
+      await pump(tester, SingleChildScrollView(child: WalletScreen(wallet: w, pane: true, open: (url) async {
+        opened.add(url);
+        return true;
+      })), size: const Size(412, 3000));
+      expect(find.text('CONNECTED WALLET'), findsOneWidget);
+      expect(find.text('STARDUST ON MONAD TESTNET'), findsOneWidget);
+      expect(find.text('900 SDUST'), findsOneWidget);
+      expect(find.text('0x7099…79C8'), findsOneWidget, reason: 'the wallet the Stardust is in, the one linked');
+      for (final k in ['stardust-link-held', 'stardust-link-mine', 'stardust-link-token']) {
+        await tester.tap(_key(k));
+        await tester.pump();
+      }
+      final mine = 'https://testnet.monadscan.com/token/$_token?a=$_address';
+      expect(opened, [mine, mine, 'https://testnet.monadscan.com/token/$_token']);
+
+      // No wallet linked yet: no balance to say, the connected wallet's own Stardust on the explorer.
+      Me.instance.seedChain(_chain(wallet: null, balance: 0, locked: 300));
+      await tester.pump();
+      expect(_key('stardust-link-held'), findsNothing);
+      opened.clear();
+      await tester.tap(_key('stardust-link-mine'));
+      await tester.pump();
+      expect(opened, ['https://testnet.monadscan.com/token/$_token?a=$myAddress']);
+
+      // An iPhone shows none of it, as on the Uplink wallet's page.
+      StardustHere.testAsIPhone(true);
+      Me.instance.seedChain(_chain(balance: 900));
+      await tester.pump();
+      expect(_key('stardust-links'), findsNothing);
+      expect(find.text('900 SDUST'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));
     });

@@ -22,6 +22,8 @@ import '../friends/buddies.dart' show Buddies;
 import '../standalone/chats.dart' show UsernameChats;
 import '../l10n/words.dart';
 import '../site.dart';
+import '../claude/claude_network.dart' show ClaudeNetwork;
+import 'claude_ui.dart' show ClaudeFace;
 
 /// The page under every screen: the ground, a bar with the way back (or a big title), its actions, and the body.
 class GhostPage extends StatelessWidget implements UsagePage {
@@ -875,6 +877,9 @@ class _Face extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The Claude chat's face, and Claude's in it (lib/claude/claude_network.dart): its own mark, not a "C" (Matt,
+    // 2026-12-10: "Claude does not show it's correct logo for the avatar image").
+    if (person.address == ClaudeNetwork.address) return ClaudeFace(size: size, square: square);
     return GlacierScope(
       attrs: {'hue': hueFor(person.address)},
       child: Builder(builder: (context) {

@@ -14,6 +14,7 @@ import 'package:ghost_messaging/claude/claude_runner.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
 import 'package:ghost_messaging/ui/claude_settings.dart';
 import 'package:ghost_messaging/ui/conversations.dart';
+import 'package:ghost_messaging/ui/inbox_thread.dart';
 import 'package:ghost_messaging/ui/inbox_ui.dart';
 import 'package:ghost_messaging/ui/settings.dart';
 
@@ -83,6 +84,14 @@ void main() {
     await settle(tester);
     expect(find.text('Claude'), findsOneWidget);
     expect(find.textContaining('Give Claude a task', findRichText: true), findsOneWidget);
+    // Its own mark for a face, not a "C" (Matt, 2026-12-10: "Claude does not show it's correct logo for the avatar
+    // image"), and online: this computer is ready for tasks, with a key ("it doesn't show as online when the computer
+    // is available and ready to work").
+    expect(find.byKey(const ValueKey('claude-face')), findsOneWidget);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await settle(tester);
+    expect(ClaudeNetwork.instance.presenceOf(ClaudeNetwork.chatId)?.online, isTrue);
+    expect(Inbox.instance.presenceOfAddress(ClaudeNetwork.address)?.online, isTrue);
 
     ClaudeNetwork.instance.dm.write('Fix the TL;DR crash');
     await settle(tester);
@@ -91,6 +100,9 @@ void main() {
     pluginOn(false);
     await settle(tester);
     expect(find.text('Claude'), findsNothing);
+    // The runner's wait before it takes the task (up to ClaudeRunner.claimWait, chosen at random) runs out, so no timer
+    // is left behind: it failed about one run in five.
+    await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });
 
@@ -99,6 +111,10 @@ void main() {
     final sheet = await loadSheet(tester);
     final n = ClaudeNetwork.instance;
     await pumpScreen(tester, sheet, InboxChatScreen(network: n, chatId: ClaudeNetwork.chatId), app);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('claude-face')), findsOneWidget, reason: 'its mark in the header, with no network mark on it');
+    expect(find.text('Claude · online'), findsOneWidget, reason: 'this computer is ready for tasks');
     await n.send(ClaudeNetwork.chatId, 'Release Uplink');
     await tester.pump(const Duration(seconds: 2));
     await settle(tester);
@@ -134,10 +150,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a task\'s thread says Claude is at work on it, what on, or its place in line', (tester) async {
+    pluginOn(true);
+    app.set('claude_desk', jsonEncode(const ClaudeDeskSetup(runHere: false).toJson()));
+    final n = ClaudeNetwork.instance;
+    final dm = n.dm;
+    final a = dm.write('Fix the TL;DR crash'), b = dm.write('Open a PR in the relay');
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, InboxThreadView(network: n, chatId: ClaudeNetwork.chatId, root: n.messageOf(dm.message(b)!)), app);
+    final line = find.byKey(const ValueKey('busy-words'));
+    expect(tester.widget<Text>(line).data, 'In line behind 1 other task', reason: 'one written before it waits too');
+
+    dm.say(dm.stateOf(a).copyWith(status: ClaudeTaskStatus.running, runner: 'Matt\'s Mac', doing: 'Starting'));
+    dm.say(dm.stateOf(b).copyWith(status: ClaudeTaskStatus.running, runner: 'Matt\'s Mac', doing: 'Thinking'));
+    await settle(tester);
+    expect(tester.widget<Text>(line).data, 'Claude is thinking…');
+    dm.say(dm.stateOf(b).copyWith(doing: 'Running dart test test/link_test.dart'));
+    await settle(tester);
+    expect(tester.widget<Text>(line).data, 'Claude is working · Running dart test test/link_test.dart');
+
+
+    dm.say(dm.stateOf(b).copyWith(status: ClaudeTaskStatus.asking, doing: ''));
+    await settle(tester);
+    expect(line, findsNothing, reason: 'nothing at work: nothing said');
+
+    await pumpScreen(tester, sheet, InboxChatScreen(network: n, chatId: ClaudeNetwork.chatId), app);
+    expect(find.descendant(of: find.byKey(const ValueKey('busy-line')), matching: find.text('Working on 1 task')), findsOneWidget, reason: 'the chat says how many it works on');
+    await pumpScreen(tester, sheet, const SizedBox(), app);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a task whose computer went quiet says so, without dots, and how to carry it on', () {
+    var now = 1000000;
+    final dm = ClaudeDm(_ClockPort(() => now));
+    final n = ClaudeNetwork.over(dm);
+    final task = dm.write('Release it');
+    dm.say(dm.stateOf(task).copyWith(status: ClaudeTaskStatus.running, runner: 'Matt\'s Mac', doing: 'Running make'));
+    expect(n.busyIn(ClaudeNetwork.chatId, thread: task), (words: 'Claude is working · Running make', live: true));
+    now += const Duration(minutes: 4).inMilliseconds;
+    expect(n.busyIn(ClaudeNetwork.chatId, thread: task), (words: 'No word from Matt\'s Mac for 4 min · reply to carry it on', live: false));
+    expect(n.busyIn('elsewhere'), isNull);
+  });
+
   testWidgets('pictures: the chat with tasks in each state, and Settings › Claude', (tester) async {
     if (!autoUpdateGoldenFiles) return;
     pluginOn(true);
-    app.set('claude_desk', jsonEncode(const ClaudeDeskSetup(runHere: false, folder: '/Users/matt/Development').toJson()));
+    app.set('claude_desk', jsonEncode(const ClaudeDeskSetup(folder: '/Users/matt/Development').toJson()));
     final dm = ClaudeNetwork.instance.dm;
     final a = dm.write('Fix the crash when opening TL;DR with no messages, then release it');
     dm.write('Found it: an empty day made the summary bar divide by zero. Fixed on branch claude/fix-tldr-empty with a test; all 4,880 tests pass.\n\nRelease 0.13.52 now, or wait for the paid circles review?', root: a, by: ClaudeBy.claude);
@@ -168,4 +226,18 @@ void main() {
     expect(ClaudeNetwork.instance.setup.release, isTrue);
     expect(tester.takeException(), isNull);
   });
+}
+
+/// The chat kept nowhere and sent nowhere, on a clock the test moves.
+class _ClockPort implements ClaudeDmPort {
+  _ClockPort(this.clock);
+  final int Function() clock;
+  @override
+  String read() => '';
+  @override
+  void write(String json) {}
+  @override
+  int now() => clock();
+  @override
+  Future<bool> send(Map<String, Object?> body, {required bool keep}) async => true;
 }

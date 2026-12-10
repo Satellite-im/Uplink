@@ -176,7 +176,11 @@ class _InboxThreadViewState extends State<InboxThreadView> {
               // The chat's own foot (composerFootPadding), over the keyboard while it is up: on a phone the thread is
               // a page's body, which the page leaves under the keyboard.
               padding: composerFootPadding(t, bottom: inset > 0 ? inset : MediaQuery.paddingOf(context).bottom),
-              child: InboxComposer(network: _n, chatId: widget.chatId, title: chat?.title ?? _n.name, thread: root.id, write: widget.write),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // Who is at work on an answer in the thread: Claude, while it works on the task.
+                InboxBusyLine(network: _n, chatId: widget.chatId, thread: root.id),
+                InboxComposer(network: _n, chatId: widget.chatId, title: chat?.title ?? _n.name, thread: root.id, write: widget.write),
+              ]),
             ),
         ]);
       },

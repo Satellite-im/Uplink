@@ -25,6 +25,14 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.53', '2026-12-10', [
+    'Discord servers on the rail: each Discord server you\'re in is on the rail as a Slack workspace is, with its text and announcement channels under their categories, threads under their channels and a forum\'s posts. People, profiles, pins, search and the server\'s emoji work as in Slack. Voice channels are left out for now, and Discord direct messages stay in Messages.',
+    'Stardust in Settings › Wallet: the Stardust row opens your Stardust on Monad\'s block explorer, and with another wallet connected the page now shows the Stardust of the wallet linked to your account, its transfers, the token and the bridge.',
+    'Claude in its threads: each task in the Claude chat gets a reply in its own thread, where Claude posts how it is going as it works, then its answer. A line over the box says what it is doing now, or where the task waits in line.',
+    'Stop or step in: stop a Claude task from the line over its thread, or write in the thread to cut its step short, and Claude reads your words at once.',
+    'Claude online: the Claude chat shows Claude\'s own mark, and shows Claude online while one of your computers is ready to take tasks.',
+    'Fixes: stopping a Claude task ends everything it started at once, so the tasks after it no longer wait behind it.',
+  ]),
   ReleaseNotes('0.13.52', '2026-12-09', [
     'Stardust in your wallet: your Stardust now lives in your Uplink wallet on Monad\'s testnet, which links itself. Shop items, VPN data and sending Stardust are signed by your wallet, and Uplink pays the fees. Stardust you had before shows as locked until a wallet is linked, then moves over by itself. Not yet on iPhone.',
     'Stardust on Monadscan: see your Stardust transactions, the token and its contracts from Settings › Wallet.',

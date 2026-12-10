@@ -32,11 +32,12 @@ import '../inbox_ui.dart' show inboxMark, openInboxChat, openInboxSignIn;
 import '../shell.dart';
 import 'workspace_pages.dart';
 
-/// A workspace's own colour: Slack's purple, as its network's rows have (inbox_ui.dart inboxHue).
-const workspaceHue = 'purple';
+/// A workspace's own colour: its network's, as the network's rows have it (inbox_ui.dart): Slack's purple, Discord's
+/// indigo.
+String workspaceHue(String network) => network == 'discord' ? 'indigo' : 'purple';
 
 /// [workspaceHue] as a colour in the look shown (a circle's hue is turned into one the same way).
-Color workspaceInk(Tokens t) => circleHueInk(t, workspaceHue);
+Color workspaceInk(Tokens t, [String network = 'slack']) => circleHueInk(t, workspaceHue(network));
 
 /// Opens [ws]'s chat [chatId] in the pane beside the list, or over it on a phone: the network's own chat page, with the
 /// workspace's bar over it (lib/ui/workspace/workspace_pages.dart WorkspaceChatBar).
@@ -68,7 +69,7 @@ class WorkspaceFace extends StatelessWidget {
     Widget letters() => DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [workspaceInk(t), Color.lerp(workspaceInk(t), const Color(0xFF000000), 0.25)!]),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [workspaceInk(t, workspace.network), Color.lerp(workspaceInk(t, workspace.network), const Color(0xFF000000), 0.25)!]),
           ),
           child: Center(child: Text(initials(workspace.name), style: t.textAt(size * 0.38, weight: 'bold', color: const Color(0xFFFFFFFF), height: 1))),
         );
@@ -161,22 +162,30 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     bool selected(String chatId) => shown == 'inbox:${_n.id}:$chatId';
 
     // Channels: those listed as chats, and those the service says this account is in that are not yet (no message has
-    // come since signing in). By name, as Slack's own sidebar has them.
+    // come since signing in). By name, as Slack's own sidebar has them; Discord's under their categories, in its order.
     final channelIds = <String>{};
-    final channels = <({String id, String name, bool private, int unread, int mentions, bool muted})>[];
+    final channels = <({String id, String name, bool private, int unread, int mentions, bool muted, WorkspaceChannel? ch})>[];
     for (final c in chats) {
       final kind = _w.kindOf(c.id);
       if (kind != WorkspaceChatKind.channel && kind != WorkspaceChatKind.private) continue;
       final ch = _w.channelOf(c.id);
       if (ch != null && !ch.member) continue;
       channelIds.add(c.id);
-      channels.add((id: c.id, name: ch?.name ?? c.title.replaceFirst('#', ''), private: kind == WorkspaceChatKind.private, unread: c.unread, mentions: ch?.mentions ?? 0, muted: c.muted));
+      channels.add((id: c.id, name: ch?.name ?? c.title.replaceFirst('#', ''), private: kind == WorkspaceChatKind.private, unread: c.unread, mentions: ch?.mentions ?? 0, muted: c.muted || (ch?.muted ?? false), ch: ch));
     }
     for (final ch in _joined) {
       if (channelIds.contains(ch.chatId) || ch.archived) continue;
-      channels.add((id: ch.chatId, name: ch.name, private: ch.private, unread: ch.unread, mentions: ch.mentions, muted: false));
+      channels.add((id: ch.chatId, name: ch.name, private: ch.private, unread: ch.unread, mentions: ch.mentions, muted: ch.muted, ch: ch));
     }
-    channels.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final categorised = WorkspaceChannel.categorised([for (final c in channels) if (c.ch != null) c.ch!]);
+    if (categorised) {
+      // A chat said before the server's list came has no place yet: it goes after those that have.
+      const none = WorkspaceChannel(chatId: '', name: '', categoryPosition: 1 << 30);
+      channels.sort((a, b) => WorkspaceChannel.channelOrder(a.ch ?? none, b.ch ?? none));
+    } else {
+      channels.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    }
+    final listed = {for (final c in channels) c.id};
     final dms = [
       for (final c in chats)
         if (_w.kindOf(c.id) == WorkspaceChatKind.dm || _w.kindOf(c.id) == WorkspaceChatKind.group) c,
@@ -186,7 +195,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final plugins = PluginRegistry.instance.widgetsIn(Slots.workspaceSidebar, context, place, AppStore(app));
     final foot = AppShell.pillRoom(context) + MediaQuery.paddingOf(context).bottom;
     final line = [
-      if (ws.domain.isNotEmpty) '${ws.domain}.slack.com' else _n.name,
+      if (ws.domain.isNotEmpty && _n.id == 'slack') '${ws.domain}.slack.com' else _n.name,
       '${channels.length} ${channels.length == 1 ? 'channel' : 'channels'}',
     ].join(' · ');
     void menu() => showWorkspaceMenu(context, _n, ws);
@@ -218,16 +227,19 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           ),
         ]),
       ),
-      headerBackground: isBevelChrome(t) ? null : const _WorkspaceBanner(),
+      headerBackground: isBevelChrome(t) ? null : _WorkspaceBanner(network: _n.id),
       headerExtra: t.space(2) * 2,
       body: ListView(
           key: PageStorageKey('workspace-${ws.key}'),
           padding: EdgeInsets.only(bottom: foot + t.space(4)),
           children: [
             SizedBox(height: t.space(1)),
-            WorkspaceQuickRow(key: const ValueKey('workspace-search'), icon: Lucide.search, label: 'Search'.t, onPress: () => openWorkspacePage(context, WorkspaceSearchPage(network: _n, workspace: ws.id), 'search:${ws.key}')),
-            WorkspaceQuickRow(key: const ValueKey('workspace-browse'), icon: Lucide.hash, label: 'Browse channels'.t, onPress: () => openWorkspacePage(context, WorkspaceChannelsPage(network: _n, workspace: ws.id), 'channels:${ws.key}')),
-            WorkspaceQuickRow(key: const ValueKey('workspace-people'), icon: Lucide.users, label: 'People'.t, onPress: () => openWorkspacePage(context, WorkspaceMembersPage(network: _n, workspace: ws.id), 'people:${ws.key}')),
+            if (_w.offers(WorkspaceFeature.search))
+              WorkspaceQuickRow(key: const ValueKey('workspace-search'), icon: Lucide.search, label: 'Search'.t, onPress: () => openWorkspacePage(context, WorkspaceSearchPage(network: _n, workspace: ws.id), 'search:${ws.key}')),
+            if (_w.offers(WorkspaceFeature.browse))
+              WorkspaceQuickRow(key: const ValueKey('workspace-browse'), icon: Lucide.hash, label: 'Browse channels'.t, onPress: () => openWorkspacePage(context, WorkspaceChannelsPage(network: _n, workspace: ws.id), 'channels:${ws.key}')),
+            if (_w.offers(WorkspaceFeature.people))
+              WorkspaceQuickRow(key: const ValueKey('workspace-people'), icon: Lucide.users, label: 'People'.t, onPress: () => openWorkspacePage(context, WorkspaceMembersPage(network: _n, workspace: ws.id), 'people:${ws.key}')),
             ...plugins,
             if (_error != null)
               Padding(
@@ -239,27 +251,46 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               name: 'Channels'.t,
               folded: _folded.contains('channels'),
               onFold: () => setState(() => _folded.contains('channels') ? _folded.remove('channels') : _folded.add('channels')),
-              onAdd: () => askNewChannel(context, _n, ws.id),
+              onAdd: _w.offers(WorkspaceFeature.newChannel) ? () => askNewChannel(context, _n, ws.id) : null,
               addLabel: 'New channel'.t,
             ),
             if (!_folded.contains('channels'))
-              for (final c in channels)
-                WorkspaceChatTile(
-                  key: ValueKey('workspace-chat-${c.id}'),
-                  icon: c.private ? Lucide.lock : Lucide.hash,
-                  name: c.name,
-                  unread: c.unread,
-                  mentions: c.mentions,
-                  muted: c.muted,
-                  selected: selected(c.id),
-                  onPress: () => openWorkspaceChat(context, _n, c.id, title: '#${c.name}'),
-                  onMenu: () => showWorkspaceChannelMenu(context, _n, c.id),
-                ),
+              for (final (i, c) in channels.indexed) ...[
+                // Discord's categories: a heading where one begins, folding its channels (but those unread or open).
+                if (categorised && (c.ch?.categoryId ?? '').isNotEmpty && (i == 0 || channels[i - 1].ch?.categoryId != c.ch?.categoryId))
+                  _Heading(
+                    key: ValueKey('workspace-category-${c.ch!.categoryId}'),
+                    name: c.ch!.category,
+                    small: true,
+                    folded: _folded.contains('category:${c.ch!.categoryId}'),
+                    onFold: () => setState(() {
+                      final k = 'category:${c.ch!.categoryId}';
+                      _folded.contains(k) ? _folded.remove(k) : _folded.add(k);
+                    }),
+                  ),
+                if (!_folded.contains('category:${c.ch?.categoryId ?? ''}') || (c.unread > 0 && !c.muted) || selected(c.id))
+                  WorkspaceChatTile(
+                    key: ValueKey('workspace-chat-${c.id}'),
+                    network: _n.id,
+                    // A thread is set in under its channel; a forum's post (its forum is not listed) says which forum.
+                    icon: c.ch?.thread == true ? Lucide.messageSquare : (c.private ? Lucide.lock : (c.ch?.announce == true ? Lucide.megaphone : Lucide.hash)),
+                    name: c.name,
+                    line: c.ch?.thread == true && c.ch!.parentName.isNotEmpty && !listed.contains(c.ch!.parent) ? '#${c.ch!.parentName}' : '',
+                    inset: c.ch?.thread == true && listed.contains(c.ch!.parent),
+                    unread: c.unread,
+                    mentions: c.mentions,
+                    muted: c.muted,
+                    selected: selected(c.id),
+                    onPress: () => openWorkspaceChat(context, _n, c.id, title: c.ch?.thread == true ? c.name : '#${c.name}'),
+                    onMenu: () => showWorkspaceChannelMenu(context, _n, c.id),
+                  ),
+              ],
             if (!_folded.contains('channels') && channels.isEmpty && _joined.isEmpty)
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2)),
-                child: Text('Not in any channels yet. Browse them to join one.'.t, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+                child: Text(_w.offers(WorkspaceFeature.browse) ? 'Not in any channels yet. Browse them to join one.'.t : 'No channels you can read here.'.t, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
               ),
+            if (_w.offers(WorkspaceFeature.dms)) ...[
             _Heading(
               key: const ValueKey('workspace-heading-dms'),
               name: 'Direct messages'.t,
@@ -281,6 +312,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   selected: selected(c.id),
                   onPress: () => openWorkspaceChat(context, _n, c.id, title: c.title),
                 ),
+            ],
           ],
         ),
     );
@@ -289,12 +321,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
 /// The banner behind the workspace's header: its colour, washed, set in from the edges as a circle's is.
 class _WorkspaceBanner extends StatelessWidget {
-  const _WorkspaceBanner();
+  const _WorkspaceBanner({required this.network});
+  final String network;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final hue = workspaceInk(t);
+    final hue = workspaceInk(t, network);
     return Padding(
       key: const ValueKey('workspace-banner'),
       padding: EdgeInsets.all(t.space(2)),
@@ -312,8 +345,11 @@ class _WorkspaceBanner extends StatelessWidget {
 
 /// A heading of the workspace's list: a press folds what is under it; a + makes something new there.
 class _Heading extends StatelessWidget {
-  const _Heading({super.key, required this.name, required this.folded, required this.onFold, this.onAdd, this.addLabel = ''});
+  const _Heading({super.key, required this.name, required this.folded, required this.onFold, this.onAdd, this.addLabel = '', this.small = false});
   final String name;
+
+  /// A category's heading among the channels (Discord's), set closer to them than a section's.
+  final bool small;
   final bool folded;
   final VoidCallback onFold;
   final VoidCallback? onAdd;
@@ -323,7 +359,7 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(t.space(2), t.space(3), t.space(2), t.space(1)),
+      padding: EdgeInsetsDirectional.fromSTEB(small ? t.space(3) : t.space(2), small ? t.space(2) : t.space(3), t.space(2), small ? 0 : t.space(1)),
       child: Row(children: [
         Expanded(
           child: GlacierPressable(
@@ -375,7 +411,11 @@ class WorkspaceQuickRow extends StatelessWidget {
 /// A channel's or a direct message's row: its mark (# or a lock, or the person's face), its name (bold while unread),
 /// a line under it for a direct message, then its count.
 class WorkspaceChatTile extends StatelessWidget {
-  const WorkspaceChatTile({super.key, this.icon, this.face, required this.name, this.line = '', this.unread = 0, this.mentions = 0, this.muted = false, this.selected = false, required this.onPress, this.onMenu});
+  const WorkspaceChatTile({super.key, this.network = 'slack', this.icon, this.face, required this.name, this.line = '', this.unread = 0, this.mentions = 0, this.muted = false, this.selected = false, this.inset = false, required this.onPress, this.onMenu});
+  /// The network it is of, whose colour its mark takes.
+  final String network;
+  /// Set in under the row above it: a Discord thread under its channel.
+  final bool inset;
   final LucideIcon? icon;
   final Widget? face;
   final String name;
@@ -398,7 +438,7 @@ class WorkspaceChatTile extends StatelessWidget {
       onLongPress: onMenu,
       semanticLabel: [name, if (unread > 0) '$unread unread', if (mentions > 0) '$mentions mentions'].join(', '),
       builder: (context, state) => Container(
-        margin: EdgeInsets.symmetric(horizontal: t.space(2), vertical: 1),
+        margin: EdgeInsets.fromLTRB(t.space(inset ? 6 : 2), 1, t.space(2), 1),
         padding: EdgeInsets.symmetric(horizontal: t.space(3), vertical: t.space(1) + 3),
         decoration: BoxDecoration(
           color: selected ? t.color('app-paper-3') : (state.pressed || state.hovered ? t.color('app-paper-2') : null),
@@ -409,8 +449,8 @@ class WorkspaceChatTile extends StatelessWidget {
             dimension: mark,
             child: face ??
                 DecoratedBox(
-                  decoration: BoxDecoration(color: workspaceInk(t).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(t.radius('md'))),
-                  child: Center(child: AppIcon(icon ?? Lucide.hash, size: mark * 0.5, color: workspaceInk(t), wash: false)),
+                  decoration: BoxDecoration(color: workspaceInk(t, network).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(t.radius('md'))),
+                  child: Center(child: AppIcon(icon ?? Lucide.hash, size: mark * 0.5, color: workspaceInk(t, network), wash: false)),
                 ),
           ),
           SizedBox(width: t.space(3)),
@@ -441,23 +481,25 @@ void showWorkspaceMenu(BuildContext context, InboxNetwork n, InboxWorkspace ws) 
   final reg = PluginRegistry.instance;
   final shell = AppShell.maybeOf(context);
   showChoices(context, title: ws.name, choices: [
-    Choice('Browse channels', Lucide.hash, () => openWorkspacePage(context, WorkspaceChannelsPage(network: n, workspace: ws.id), 'channels:${ws.key}')),
-    Choice('New channel', Lucide.plus, () => askNewChannel(context, n, ws.id)),
-    Choice('People', Lucide.users, () => openWorkspacePage(context, WorkspaceMembersPage(network: n, workspace: ws.id), 'people:${ws.key}')),
-    Choice('Search', Lucide.search, () => openWorkspacePage(context, WorkspaceSearchPage(network: n, workspace: ws.id), 'search:${ws.key}')),
-    Choice('Custom emoji', LucideMore.smile, () => openWorkspacePage(context, WorkspaceEmojiPage(network: n, workspace: ws.id), 'emoji:${ws.key}')),
+    if (w.offers(WorkspaceFeature.browse)) Choice('Browse channels', Lucide.hash, () => openWorkspacePage(context, WorkspaceChannelsPage(network: n, workspace: ws.id), 'channels:${ws.key}')),
+    if (w.offers(WorkspaceFeature.newChannel)) Choice('New channel', Lucide.plus, () => askNewChannel(context, n, ws.id)),
+    if (w.offers(WorkspaceFeature.people)) Choice('People', Lucide.users, () => openWorkspacePage(context, WorkspaceMembersPage(network: n, workspace: ws.id), 'people:${ws.key}')),
+    if (w.offers(WorkspaceFeature.search)) Choice('Search', Lucide.search, () => openWorkspacePage(context, WorkspaceSearchPage(network: n, workspace: ws.id), 'search:${ws.key}')),
+    if (w.offers(WorkspaceFeature.emoji)) Choice('Custom emoji', LucideMore.smile, () => openWorkspacePage(context, WorkspaceEmojiPage(network: n, workspace: ws.id), 'emoji:${ws.key}')),
     if (ws.url.isNotEmpty) Choice('Open in the browser', Lucide.externalLink, () => Sms.instance.openLink(ws.url)),
     if (ws.url.isNotEmpty) Choice('Copy its address', Lucide.link, () => copyText(context, ws.url, 'Address copied')),
     for (final b in reg.actionsIn(Slots.workspaceMenu, place, AppStore(app)))
       Choice(b.action.label, b.action.icon, () => b.action.run(WorkspacePluginHost(reg, b.plugin, context)), danger: b.action.danger),
-    Choice('Add another workspace', LucideMore.circlePlus, () => openInboxSignIn(context, n)),
-    Choice('Sign out of ${ws.name}', Lucide.logOut, () async {
-      try {
-        await w.removeWorkspace(ws.id);
-        shell?.closeWorkspace(ws.key);
-      } catch (e) {
-        if (context.mounted) toast(context, '$e', tone: GlacierToastTone.danger);
-      }
-    }, danger: true),
+    if (w.offers(WorkspaceFeature.signInEach)) ...[
+      Choice('Add another workspace', LucideMore.circlePlus, () => openInboxSignIn(context, n)),
+      Choice('Sign out of ${ws.name}', Lucide.logOut, () async {
+        try {
+          await w.removeWorkspace(ws.id);
+          shell?.closeWorkspace(ws.key);
+        } catch (e) {
+          if (context.mounted) toast(context, '$e', tone: GlacierToastTone.danger);
+        }
+      }, danger: true),
+    ],
   ]);
 }

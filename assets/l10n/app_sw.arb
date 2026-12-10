@@ -3143,5 +3143,12 @@
   "we1db4702": "Inauliza Anthropic…",
   "wf1f48a43": "Hifadhi ufunguo huu",
   "wf23af435": "Claude hufanya kazi kutoka kompyuta hii kwa ufunguo huu.",
-  "wf655f7db": "Kazi huendeshwa kwenye kompyuta yako iliyo na Uplink wazi, ufunguo wa API wa Anthropic ulioongezwa katika Mipangilio › Claude yake, na Endesha kazi kwenye kompyuta hii imewashwa. Ziandike hapa; majibu hurudi kwenye kila kifaa."
+  "wf655f7db": "Kazi huendeshwa kwenye kompyuta yako iliyo na Uplink wazi, ufunguo wa API wa Anthropic ulioongezwa katika Mipangilio › Claude yake, na Endesha kazi kwenye kompyuta hii imewashwa. Ziandike hapa; majibu hurudi kwenye kila kifaa.",
+  "we18e39b1": "Hakuna chaneli unazoweza kusoma hapa.",
+  "w54f69a91": "Claude anafikiri…",
+  "w9d414bb6": "Claude anafanya kazi…",
+  "w77e08e52": "Claude anafanya kazi · {doing}",
+  "w49017e56": "Kwenye foleni nyuma ya kazi 1 nyingine",
+  "wea94c40c": "Kwenye foleni nyuma ya kazi {n} nyingine",
+  "w183aa9c3": "Hakuna habari kutoka {computer} kwa dakika {n} · jibu ili kuendelea"
 }

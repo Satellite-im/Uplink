@@ -2,10 +2,13 @@
 /// Claude plugin is on, with its tasks as threads, drawn by lib/ui/inbox_ui.dart as every network's chat is, with the
 /// composer every chat has.
 ///
-/// - **A task** is a message written in the chat itself; Claude's words about it are in its thread, as replies.
+/// - **A task** is a message written in the chat itself; Claude's words about it are in its thread, as replies: its word
+///   on how it is going as it works, then its answer. Only answers count as unread.
 /// - **Where it stands** is a card on the task's own message: waiting, running (and what it is doing now), waiting for
 ///   your answer, done, failed or stopped, with what it has cost, and Stop while it runs ([stopLink]).
 /// - **Stop** is that card's button, or "stop" written in the task's thread.
+/// - **Working** is said over a task's thread's box while Claude works on it, with what it is doing now, or that it
+///   waits its turn, or that its computer has gone quiet ([busyIn]); over the chat's box, how many it works on.
 library;
 
 import 'dart:async';
@@ -49,7 +52,11 @@ class AppClaudeDmPort implements ClaudeDmPort {
     if (app == null || !Sms.ownNetwork) return false;
     try {
       final kind = body.containsKey('s') && !keep ? ClaudeDm.liveKind : ClaudeDm.kind;
-      return (await Net.instance.sendMine(Envelope(kind: kind, body: body), room: keep ? 'kept' : 'live')).sent;
+      // A computer's word that it is ready for tasks (`here`, every ClaudeDm.readyEvery) goes by the account's own room
+      // alone, to the devices in it now: by the relay it would be kept for a phone that is closed, filling its mailbox
+      // and waking it (relay/lib/hub.dart's push) every beat. A phone that opens asks, and is told then.
+      final here = body.containsKey('here');
+      return (await Net.instance.sendMine(Envelope(kind: kind, body: body, ack: !here), room: keep ? 'kept' : 'live', relay: !here)).sent;
     } catch (_) {
       return false;
     }
@@ -73,6 +80,20 @@ class AppClaudeDmPort implements ClaudeDmPort {
 class ClaudeNetwork extends InboxNetwork {
   ClaudeNetwork._(this.dm) {
     dm.addListener(notifyListeners);
+    dm.addListener(_readyChanged);
+  }
+
+  /// Told when Claude goes online or offline (a computer ready for tasks, or none): with the networks' presence
+  /// (Inbox.presenceChanges), so every face of Claude's shows it, whichever instance is the app's.
+  static final presence = PresenceChanges();
+
+  bool? _wasReady;
+  void _readyChanged() {
+    final now = dm.ready;
+    if (now == _wasReady) return;
+    _wasReady = now;
+    presenceChanges.changed();
+    presence.changed();
   }
 
   static ClaudeNetwork? _instance;
@@ -91,6 +112,9 @@ class ClaudeNetwork extends InboxNetwork {
 
   static const networkId = 'claude';
   static const chatId = 'claude';
+
+  /// Claude's address, as a face is drawn for it: the chat's and Claude's in it (lib/ui/common.dart draws its mark).
+  static const address = '$networkId:$chatId';
 
   /// What the card's Stop button opens: the app takes it ([act]), nothing is opened.
   static String stopLink(String task) => 'uplink-claude:stop/$task';
@@ -184,6 +208,7 @@ class ClaudeNetwork extends InboxNetwork {
         log: t?.log,
         shellFor: t?.shell,
         notes: t == null ? null : (_) async => '',
+        readyEvery: t == null ? ClaudeDm.readyEvery : null,
       )..start();
       notifyListeners();
     } else if (!want && runner != null) {
@@ -220,6 +245,8 @@ class ClaudeNetwork extends InboxNetwork {
     if (k.isNotEmpty) await ClaudeHost.instance.check(k);
     await ClaudeHost.instance.secrets.write(keyName, k);
     notifyListeners();
+    // Online, or not, on the account's other devices at once, not at the next beat.
+    await runner?.sayReady();
   }
 
   /// Forgets the app's chat, for the next test.
@@ -260,6 +287,16 @@ class ClaudeNetwork extends InboxNetwork {
   @override
   String? get account => null;
 
+  /// Claude's presence: online while a computer of the account's is ready for tasks (Matt, 2026-12-10: "it doesn't
+  /// show as online when the computer is available and ready to work"), else when one last was.
+  @override
+  InboxPresence? presenceOf(String id) {
+    if (id != chatId) return null;
+    if (dm.ready) return const InboxPresence(network: 'Claude', online: true);
+    final seen = dm.lastReady;
+    return seen == null ? null : InboxPresence(network: 'Claude', lastSeen: seen);
+  }
+
   static const _readKey = 'claude_dm_read';
   int get _readAt => int.tryParse(_app?.choice(_readKey, '') ?? '') ?? 0;
 
@@ -267,7 +304,7 @@ class ClaudeNetwork extends InboxNetwork {
   List<InboxChat> get chats {
     final all = dm.messages;
     final last = all.lastOrNull;
-    final unread = all.where((m) => m.by == ClaudeBy.claude && m.at > _readAt).length;
+    final unread = all.where((m) => m.by == ClaudeBy.claude && !m.progress && m.at > _readAt).length;
     final asking = dm.askingTasks.length, open = dm.openTasks.length;
     final snippet = asking > 0
         ? (asking == 1 ? 'Waiting for your answer'.t : 'Waiting for your answers: {n}'.tf({'n': '$asking'}))
@@ -314,6 +351,59 @@ class ClaudeNetwork extends InboxNetwork {
       footer: s.runner.isEmpty ? '' : 'On {computer}'.tf({'computer': s.runner}),
       buttons: s.status.open ? [(text: 'Stop'.t, url: stopLink(s.task))] : const [],
     );
+  }
+
+  /// What Claude is doing on [thread]'s task, over its thread's box; over the chat's, how many tasks it works on.
+  @override
+  ({String words, bool live})? busyIn(String chatId, {String? thread}) {
+    if (chatId != ClaudeNetwork.chatId) return null;
+    if (thread == null) {
+      final n = dm.runningCount;
+      return n == 0 ? null : (words: n == 1 ? 'Working on 1 task'.t : 'Working on {n} tasks'.tf({'n': '$n'}), live: true);
+    }
+    final task = dm.message(thread)?.root ?? thread;
+    final s = dm.stateOf(task);
+    switch (s.status) {
+      case ClaudeTaskStatus.running:
+        final quiet = dm.quietFor(task);
+        if (quiet != null) {
+          return (words: 'No word from {computer} for {n} min · reply to carry it on'.tf({'computer': s.runner.isEmpty ? 'Claude' : s.runner, 'n': '${quiet.inMinutes.clamp(1, 9999)}'}), live: false);
+        }
+        final doing = s.doing.trim();
+        return (
+          words: doing.isEmpty
+              ? 'Claude is working…'.t
+              : doing == 'Thinking' || doing == 'Starting'
+                  ? 'Claude is thinking…'.t
+                  : 'Claude is working · {doing}'.tf({'doing': doing}),
+          live: true,
+        );
+      case ClaudeTaskStatus.waiting:
+        // Its turn comes after those written before it that wait too, and those that run now.
+        final ahead = dm.aheadOf(task) + dm.runningCount;
+        return (
+          words: ahead == 0
+              ? 'Waiting for a computer'.t
+              : ahead == 1
+                  ? 'In line behind 1 other task'.t
+                  : 'In line behind {n} other tasks'.tf({'n': '$ahead'}),
+          live: false,
+        );
+      case ClaudeTaskStatus.asking || ClaudeTaskStatus.done || ClaudeTaskStatus.failed || ClaudeTaskStatus.stopped:
+        return null;
+    }
+  }
+
+  @override
+  bool canStopIn(String chatId, {String? thread}) {
+    if (chatId != ClaudeNetwork.chatId || thread == null) return false;
+    return dm.stateOf(dm.message(thread)?.root ?? thread).status.open;
+  }
+
+  /// Stop, on the line over a task's thread's box (Matt, 2026-12-10: "have the ability to stop").
+  @override
+  void stopIn(String chatId, {String? thread}) {
+    if (canStopIn(chatId, thread: thread)) stopTask(dm.message(thread!)?.root ?? thread);
   }
 
   @override

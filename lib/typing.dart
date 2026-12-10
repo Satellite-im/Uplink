@@ -219,6 +219,59 @@ class TypingLine extends StatelessWidget {
   }
 }
 
+/// A line over a box saying who is at work on an answer ([words]), with the dots of someone typing where [live]:
+/// Claude working on a task, in its thread. Takes no room while [words] is empty, and grows and shrinks as it comes and
+/// goes.
+class BusyLine extends StatelessWidget {
+  const BusyLine({super.key, required this.words, this.live = true, this.onStop});
+  final String words;
+  final bool live;
+
+  /// Stop, at the line's end, where what it says can be stopped.
+  final VoidCallback? onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final ink = t.color('app-ink-3');
+    return AnimatedSize(
+      duration: TypingLine.move,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: words.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              key: const ValueKey('busy-line'),
+              padding: EdgeInsetsDirectional.only(start: t.space(1), end: t.space(1), bottom: t.space(1)),
+              child: Semantics(
+                liveRegion: true,
+                label: words,
+                child: ExcludeSemantics(
+                  child: Row(children: [
+                    if (live) ...[_TypingDots(color: ink), SizedBox(width: t.space(1) + 2)],
+                    Expanded(child: Text(words, key: const ValueKey('busy-words'), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: ink))),
+                    if (onStop != null)
+                      Semantics(
+                        button: true,
+                        label: 'Stop'.t,
+                        child: GestureDetector(
+                          key: const ValueKey('busy-stop'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onStop,
+                          child: Padding(
+                            padding: EdgeInsetsDirectional.only(start: t.space(2)),
+                            child: Text('Stop'.t, style: pageText(t, t.fontSize('xs'), weight: 'semibold', color: t.color('app-ink-2'))),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
 /// Three small dots rising one after another, as someone types; still where motion is turned down.
 class _TypingDots extends StatefulWidget {
   const _TypingDots({required this.color});

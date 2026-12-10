@@ -37,16 +37,27 @@ real cookies given beside it are taken and not used. A token missing, a bot's to
 error saying so. `unlink` forgets the token here and does not sign out at Discord, which would sign the browser out
 too; changing the account's password ends every token.
 
-## Server channels
+## Servers
 
-A person in a few servers can read hundreds of channels, so `chats` lists direct messages and groups only. A
-server's text channel becomes a chat (`guild:<server id>:<channel id>`, `group` true, titled `Server › #channel`):
+Each server the person is in is a workspace to the app, laid out as it lays out a Slack workspace (Uplink's
+lib/inbox/workspaces.dart; PROTOCOL.md, Servers): `workspaces` lists them in the person's own order, `channels` a
+server's text and announcement channels the person may see, in Discord's order under their categories, and a server
+channel's `chat` carries what the layout needs (its server, category, topic, whether the person may write in it, its
+slowmode, whether it is muted). Voice and stage channels are left out. Open threads are listed under their channels,
+and a forum's posts in the forum's place.
 
-- when a message in it mentions the person or answers one of theirs (that message's `chat` event comes first), or
-- when the app asks for its `history` by that id.
+The rest of what the app offers a Slack workspace is there too: a server's people (those met, and those Discord's
+member search finds by name), profiles and presence, a direct message opened from a profile, typing marks both ways,
+pins, Discord's own search, the server's emoji, a channel's topic and new channels. Messages carry bots' embeds, link
+previews and polls as cards, and Discord's mentions of channels and roles, times and headings as words.
 
-From then on, for the rest of the run, its new messages, edits, deletions and reactions are passed on as for any
-chat. Everything else in servers is passed over.
+`chats` still lists direct messages and groups only: a server's channels come from `channels`, and a channel becomes a
+chat (`guild:<server id>:<channel id>`, `group` true, titled `Server › #channel`) when a message arrives in it or the
+app asks for its `history`. Every text channel the person can see is followed live, as the website follows the
+servers it shows: as the gateway connects each server is subscribed to (a few seconds apart, so many servers are not
+asked for at once), and showing a server's channels subscribes to it again where that has not been done.
+
+One token is every server, so a server is never signed in to or out of on its own: `unlink` with a `team` is refused.
 
 ## Not tried against Discord
 
@@ -55,24 +66,23 @@ protocol against a stand-in for Discord (main_test.go): signing in, chats, histo
 deleting, read marks, downloads with an address that has run out, `who`, and the live events. Against Discord
 itself only a refused sign-in has been run (a made-up token: the website's page, Chrome's handshake and the gateway
 answered as expected, and the helper said "Discord did not take that token"). Nothing has yet been run signed in to
-a real account. The least sure parts: sending files (`send_media`, Discord's upload-then-attach flow), which server
-messages Discord sends a person's session without the website's own subscriptions to a server (see below), the
+a real account. The least sure parts: sending files (`send_media`, Discord's upload-then-attach flow), whether the
+server subscriptions (op 14, as mautrix-discord sends them) bring every channel's messages in large servers, whether
+working out who may see a channel from READY's roles matches Discord's own (a channel is shown where it can't be
+worked out), the shape of the search answer (the website's, not documented), the member search's answer to a
+person's session, the
 unread counts, and whether Discord asks for a captcha when sending to someone new from here.
 
 ## Not yet
 
-- Edits made from here: the protocol has no op for it. Edits made elsewhere are said (`edited`).
-- Server channels listed in `chats`, and following a server's channels as the website does (it subscribes to each
-  server it shows; this helper does not, so in large servers Discord may send nothing until a message mentions the
-  person, and some such messages may not arrive at all).
-- Threads and forum posts: their messages are passed over.
+- A whole server's member list (only those met or searched for), and role colours.
+- Hiding a server from the app's rail, and joining one from an invite.
+- Archived threads; creating threads or forum posts; voting in a poll.
 - Reactions by others already on the messages of `history`: Discord says only how many there are, so only the
   person's own are given. Reactions made while connected are said (`reaction`), others' included.
 - `receipt` from others: Discord does not tell anyone when others have read a message. Only the person's own reads
   in Discord's own app are said.
 - A server's own emoji as a reaction is sent only given as `name:id` or `<:name:id>`; `:name:` alone is refused.
-- Starting a new direct message, typing marks, calls, voice messages as such (they arrive as audio files),
-  stickers drawn as Discord's own animations (Lottie), embeds and link previews, polls, pins.
-- Bold, links, spoilers and other Markdown in a message: the words are given as written, with mentions turned into
-  names and a server's own emoji into `:name:`.
+- Calls, voice messages as such (they arrive as audio files), stickers drawn as Discord's own animations (Lottie),
+  a server's own emoji drawn as pictures inside a message's words (they are `:name:`).
 - Signing in with an email and a password, or with the website's QR code: the token only.

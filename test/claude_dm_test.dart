@@ -70,6 +70,18 @@ class _Anthropic {
   }
 }
 
+/// A shell whose command runs until it is interrupted.
+class _HeldShell extends FakeClaudeShell {
+  _HeldShell(Completer<({int code, String out})> hold) : _hold = hold, super((_) => hold.future);
+  final Completer<({int code, String out})> _hold;
+  var interrupted = false;
+  @override
+  Future<void> interrupt() async {
+    interrupted = true;
+    if (!_hold.isCompleted) _hold.complete((code: 130, out: 'killed'));
+  }
+}
+
 Future<void> _settle() async {
   for (var i = 0; i < 30; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -110,6 +122,7 @@ void main() {
       log: log,
       home: '/home',
       claimWait: Duration.zero,
+      doingEvery: Duration.zero,
       notes: (_) async => '',
       shellFor: (dir) {
         expect(dir, '/code');
@@ -148,7 +161,8 @@ void main() {
     api.reply([('bash', {'command': 'flutter test test/tldr_dashboard_test.dart'})]);
     await _settle();
     expect(shells.single.commands, ['flutter test test/tldr_dashboard_test.dart']);
-    expect(phone.stateOf(task).doing, 'Running flutter test test/tldr_dashboard_test.dart', reason: 'what it is doing now reaches the phone');
+    expect(deskPort.sent.map((b) => (b['s'] as Map?)?['d']), contains('Running flutter test test/tldr_dashboard_test.dart'), reason: 'what it is doing now reaches the phone');
+    expect(phone.stateOf(task).doing, 'Thinking', reason: 'and that it thinks again once the step is over');
     expect(api.asked, hasLength(2));
     final messages = api.lastMessages;
     expect(messages, hasLength(3));
@@ -194,6 +208,80 @@ void main() {
     expect(phone.threadOf(task).map((m) => m.by), [ClaudeBy.claude, ClaudeBy.me, ClaudeBy.claude]);
   });
 
+  test('progress in the thread: what Claude says with its steps is posted as it goes, the answer last, only it unread', () async {
+    runner.start();
+    final task = phone.write('Fix the crash on the TL;DR page');
+    await _settle();
+    expect(((api.last['system'] as List).single as Map)['text'], contains('posted in that thread at once, as progress'));
+    api.reply(['Looking at the TL;DR page first.', ('bash', {'command': 'flutter test test/tldr_dashboard_test.dart'})]);
+    await _settle();
+    // A step without words posts nothing.
+    api.reply([('bash', {'command': 'git diff'})]);
+    await _settle();
+    api.reply(['Found it: a null summary. Fixed; tests pass.', ('bash', {'command': 'git commit -am fix'})]);
+    await _settle();
+    for (final dm in [phone, desk]) {
+      expect(dm.threadOf(task).map((m) => (m.text, m.progress)), [('Looking at the TL;DR page first.', true), ('Found it: a null summary. Fixed; tests pass.', true)]);
+      expect(dm.stateOf(task).status, ClaudeTaskStatus.running);
+    }
+    api.reply(['Committed on claude/fix-tldr.']);
+    await _settle();
+    expect(phone.threadOf(task).map((m) => (m.text, m.progress)).last, ('Committed on claude/fix-tldr.', false));
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.done);
+    final kept = ClaudeMessage.fromJson(jsonDecode(jsonEncode(phone.threadOf(task).first.toJson())))!;
+    expect(kept.progress, isTrue, reason: 'carried and kept as progress');
+  });
+
+  test('the last step with words and an answer without: "Done." closes it, the words not said twice', () async {
+    runner.start();
+    final task = phone.write('tidy');
+    await _settle();
+    api.reply(['Tidying the imports.', ('bash', {'command': 'dart fix --apply'})]);
+    await _settle();
+    api.reply(const []);
+    await _settle();
+    expect(phone.threadOf(task).map((m) => m.text), ['Tidying the imports.', 'Done.']);
+  });
+
+  test('what the person writes in the thread while it works reaches Claude at its next step, once', () async {
+    runner.start();
+    final task = phone.write('Release Uplink');
+    await _settle();
+    api.reply(['Running the suite.', ('bash', {'command': 'flutter test'})]);
+    phone.write('Skip the Android build this time', root: task);
+    await _settle();
+    expect(api.lastMessages.last['content'], [
+      {'type': 'tool_result', 'tool_use_id': 'toolu_1_1', 'content': 'All tests passed!'},
+      {'type': 'text', 'text': 'The person wrote in the thread while you worked:\n\nSkip the Android build this time'},
+    ]);
+    api.reply([('bash', {'command': 'node tool/release-mac.mjs'})]);
+    await _settle();
+    expect(api.lastMessages.last['content'], [
+      {'type': 'tool_result', 'tool_use_id': 'toolu_2_0', 'content': 'ok'},
+    ], reason: 'handed once');
+    expect(phone.stateOf(task).heard, greaterThan(0));
+    api.reply(['Released for the Mac only.']);
+    await _settle();
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.done);
+    expect(api.asked, hasLength(3), reason: 'nothing left unheard, so no turn more');
+  });
+
+  test('written while its last step was answered: the task carries on with it, not left done', () async {
+    runner.start();
+    final task = phone.write('Make the icon bigger');
+    await _settle();
+    api.reply([('bash', {'command': 'make icon'})]);
+    await _settle();
+    api.reply(['Made it bigger.']);
+    phone.write('and blue', root: task);
+    await _settle();
+    expect(api.asked, hasLength(3), reason: 'taken up again for what was written meanwhile');
+    expect(api.lastMessages.last['content'], [
+      {'type': 'text', 'text': 'and blue'},
+    ]);
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.running);
+  });
+
   test('several tasks at once, as many as Settings › Claude allows; the rest wait their turn', () async {
     setup = const ClaudeDeskSetup(folder: '/code', most: 2);
     runner.start();
@@ -223,25 +311,151 @@ void main() {
     expect([a, b, c].map((x) => phone.stateOf(x).status), [ClaudeTaskStatus.done, ClaudeTaskStatus.running, ClaudeTaskStatus.running]);
   });
 
+  test('working, in the thread: what it does now reaches the phone, the newest once its turn comes, and again on a beat', () async {
+    runner.dispose();
+    runner = ClaudeRunner(desk,
+        device: 'Matt\'s Mac',
+        setup: () => setup,
+        key: () async => key,
+        send: api.send,
+        log: log,
+        home: '/home',
+        claimWait: Duration.zero,
+        notes: (_) async => '',
+        beat: const Duration(milliseconds: 120),
+        doingEvery: const Duration(milliseconds: 60),
+        shellFor: (dir) => FakeClaudeShell((c) async => (code: 0, out: 'ok')))
+      ..start();
+    final task = phone.write('Fix it');
+    await _settle();
+    expect(phone.stateOf(task).doing, 'Thinking');
+    // Its step and its thinking after it come at once: the step is said in its turn, then the newest.
+    api.reply([('bash', {'command': 'make'})]);
+    await _settle();
+    expect(phone.stateOf(task).doing, 'Thinking', reason: 'held back: said a moment ago');
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    await _settle();
+    expect(phone.stateOf(task).doing, 'Thinking');
+    final said = deskPort.sent.length;
+    // Nothing new for a while: said again on the beat, so the phone hears it still works.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await _settle();
+    expect(deskPort.sent.length, greaterThan(said));
+    expect(phone.quietFor(task), isNull);
+    api.reply(['Done.']);
+    await _settle();
+    final over = deskPort.sent.length;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(deskPort.sent.length, over, reason: 'no beat once it is over');
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.done);
+  });
+
+  test('a computer gone quiet mid-task: the phone says so, and a reply there has it wait for a computer again', () async {
+    final task = phone.write('Release it');
+    phone.say(phone.stateOf(task).copyWith(status: ClaudeTaskStatus.running, runner: 'Matt\'s Mac', doing: 'Running make'));
+    await _settle();
+    expect(phone.quietFor(task), isNull, reason: 'just heard');
+    t += ClaudeDm.quietAfter.inMilliseconds + 60000;
+    expect(phone.quietFor(task)!.inMinutes, greaterThanOrEqualTo(2));
+    phone.write('Carry on', root: task);
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.waiting);
+    expect(phone.quietFor(task), isNull);
+  });
+
+  test('what this computer had running when it closed waits again on starting, and is carried on', () async {
+    final task = phone.write('Release it');
+    await _settle();
+    desk.say(desk.stateOf(task).copyWith(status: ClaudeTaskStatus.running, runner: 'Matt\'s Mac', doing: 'Running make'));
+    final other = phone.write('On the other Mac');
+    await _settle();
+    desk.say(desk.stateOf(other).copyWith(status: ClaudeTaskStatus.running, runner: 'Matt\'s iMac'));
+    await _settle();
+    setup = const ClaudeDeskSetup(folder: '/code', most: 1);
+    runner.start();
+    await _settle();
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.running);
+    expect(phone.stateOf(task).doing, isNot('Running make'), reason: 'taken up again, not left as it was');
+    expect(api.asked, hasLength(1));
+    expect(phone.stateOf(other).status, ClaudeTaskStatus.running, reason: 'another computer\'s is its own');
+    expect(phone.stateOf(other).runner, 'Matt\'s iMac');
+  });
+
+  test('where a task waits: behind those before it and those that run', () async {
+    final a = phone.write('one'), b = phone.write('two'), c = phone.write('three');
+    phone.say(phone.stateOf(a).copyWith(status: ClaudeTaskStatus.running));
+    expect(phone.runningCount, 1);
+    expect(phone.aheadOf(b), 0);
+    expect(phone.aheadOf(c), 1);
+  });
+
+  test('written while Claude thinks: the wait for Anthropic is cut short and the words handed at once (Matt, 2026-12-10)', () async {
+    runner.start();
+    final task = phone.write('Deploy the relay');
+    await _settle();
+    expect(api.asked, hasLength(1));
+    phone.write('Use uplink-main only', root: task);
+    await _settle();
+    expect(api.asked, hasLength(2), reason: 'asked again with the words, not after the first answer');
+    expect(api.lastMessages.last['content'], [
+      {'type': 'text', 'text': 'Deploy the relay'},
+      {'type': 'text', 'text': 'The person wrote in the thread, and your step was cut short so you read it now:\n\nUse uplink-main only'},
+    ]);
+    api.asked.first.answer.complete((status: 200, body: '{}'));
+    api.reply(['Deployed to uplink-main.']);
+    await _settle();
+    expect(phone.threadOf(task).last.text, 'Deployed to uplink-main.');
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.done);
+  });
+
+  test('written while a command runs: the command is stopped, and Claude reads the words now', () async {
+    final hold = Completer<({int code, String out})>();
+    final shell = _HeldShell(hold);
+    runner.dispose();
+    runner = ClaudeRunner(desk, device: 'Matt\'s Mac', setup: () => setup, key: () async => key, send: api.send, log: log, home: '/home', claimWait: Duration.zero, doingEvery: Duration.zero, notes: (_) async => '', shellFor: (_) => shell)..start();
+    final task = phone.write('Run the whole suite');
+    await _settle();
+    api.reply([('bash', {'command': 'flutter test'}), ('bash', {'command': 'git push'})]);
+    await _settle();
+    phone.write('Only the claude tests', root: task);
+    await _settle();
+    expect(shell.interrupted, isTrue);
+    expect(shell.commands, ['flutter test'], reason: 'the next call not run');
+    expect(api.lastMessages.last['content'], [
+      {'type': 'tool_result', 'tool_use_id': 'toolu_1_0', 'content': 'killed\n(exit code 130)\n(Interrupted: the person wrote in the thread.)', 'is_error': true},
+      {'type': 'tool_result', 'tool_use_id': 'toolu_1_1', 'content': 'Not run: the person wrote in the thread first.', 'is_error': true},
+      {'type': 'text', 'text': 'The person wrote in the thread while you worked:\n\nOnly the claude tests'},
+    ]);
+  });
+
+  test('Stop on the line over the thread: the task stops at once', () async {
+    runner.start();
+    final task = phone.write('a long one');
+    await _settle();
+    runner.stopTask(task);
+    await _settle();
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.stopped);
+    expect(runner.running, isEmpty);
+  });
+
   test('stopped from the phone: the computer stops it and says so; a reply carries on, the stopped call answered', () async {
     runner.start();
     final task = phone.write('a long one');
     await _settle();
     phone.say(phone.stateOf(task).copyWith(status: ClaudeTaskStatus.stopped));
     await _settle();
+    expect(phone.threadOf(task).last.text, 'Stopped.', reason: 'at once, not when Anthropic answers');
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.stopped);
+    expect(runner.running, isEmpty, reason: 'its place given back now');
     api.reply([('bash', {'command': 'rm -rf build'})]);
     await _settle();
-    expect(shells.single.commands, isEmpty, reason: 'nothing more runs once stopped');
-    expect(phone.threadOf(task).last.text, 'Stopped.');
-    expect(phone.stateOf(task).status, ClaudeTaskStatus.stopped);
+    expect(shells.single.commands, isEmpty, reason: 'the answer that comes after is let go');
 
     phone.write('Go on, but keep the build folder', root: task);
     await _settle();
-    final m = api.lastMessages;
-    expect(m.last['content'], [
-      {'type': 'tool_result', 'tool_use_id': 'toolu_1_0', 'content': 'Stopped by the person.', 'is_error': true},
+    expect(api.lastMessages.last['content'], [
+      {'type': 'text', 'text': 'a long one'},
       {'type': 'text', 'text': 'Go on, but keep the build folder'},
-    ], reason: 'every call answered, the new words in the same turn');
+    ], reason: 'the let-go answer is not in the conversation; the new words in the same turn');
   });
 
   test('turned off mid-task here: the task waits for a computer again, its conversation kept', () async {
@@ -253,7 +467,7 @@ void main() {
     await _settle();
     expect(phone.stateOf(task).status, ClaudeTaskStatus.waiting);
     expect(phone.threadOf(task), isEmpty, reason: 'nothing said: it is not over');
-    expect(log.kept[task], hasLength(3), reason: 'its call answered as stopped, so the next turn can go on');
+    expect(log.kept[task], hasLength(1), reason: 'the answer that came after was let go, so the next turn goes on from the person\'s words');
   });
 
   test('what is turned off is refused, command by command, and said in what Claude is told', () async {
@@ -319,6 +533,41 @@ void main() {
     await _settle();
     expect(api.asked, isEmpty);
     expect(phone.stateOf(task).status, ClaudeTaskStatus.waiting);
+  });
+
+  test('Claude is online on the phone while a computer is ready for tasks: on, with a key (Matt, 2026-12-10)', () async {
+    expect(phone.ready, isFalse);
+    runner.start();
+    await _settle();
+    expect(desk.readyHere, 'Matt\'s Mac');
+    expect(phone.ready, isTrue);
+    expect(phone.readyComputers, ['Matt\'s Mac']);
+
+    // No key: not ready, said at once.
+    key = null;
+    await runner.sayReady();
+    await _settle();
+    expect(phone.ready, isFalse);
+    expect(desk.ready, isFalse);
+
+    key = 'sk-ant-test-0123456789abcdef';
+    await runner.sayReady();
+    await _settle();
+    expect(phone.ready, isTrue);
+
+    // Not heard from for longer than it counts: offline, last seen then.
+    t += ClaudeDm.readyFor.inMilliseconds + 1000;
+    expect(phone.ready, isFalse);
+    expect(phone.lastReady, isNotNull);
+
+    // A device that asks hears it again; the computer stopping says so.
+    await phone.ask();
+    await _settle();
+    expect(phone.ready, isTrue);
+    await runner.stop();
+    await _settle();
+    expect(phone.ready, isFalse);
+    expect(desk.readyHere, isNull);
   });
 
   test('a device that was away asks, and is handed the chat', () async {
@@ -397,6 +646,32 @@ void main() {
     final slow = await sh.run('sleep 30');
     expect(slow.code, 124);
     expect((await sh.run('echo again')).out, 'again', reason: 'a new shell after the slow one');
+  }, skip: Platform.isWindows);
+
+  test('the real shell: Stop ends a command at once with all it started; an interrupt ends the command and keeps the shell', () async {
+    final dir = await Directory.systemTemp.createTemp('claude-shell');
+    addTearDown(() => dir.delete(recursive: true));
+    final sh = ClaudeShell(dir.path);
+    addTearDown(sh.close);
+    // A grandchild, as a test run's own testers are: bash under the shell, sleep under bash.
+    final mark = '${DateTime.now().millisecondsSinceEpoch % 1000 + 1000}.5';
+    final long = sh.run('bash -c "sleep $mark; echo late"');
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    expect((await Process.run('pgrep', ['-f', 'sleep $mark'])).exitCode, 0, reason: 'running');
+    final stop = Stopwatch()..start();
+    await sh.close();
+    final r = await long;
+    expect(stop.elapsed, lessThan(const Duration(seconds: 3)), reason: 'not at the 20 minutes the shell allows');
+    expect(r.code, 130);
+    expect((await Process.run('pgrep', ['-f', 'sleep $mark'])).exitCode, 1, reason: 'the grandchild ended too');
+
+    expect((await sh.run('cd /tmp && echo in')).out, 'in');
+    final slow = sh.run('sleep 60');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await sh.interrupt();
+    final cut = await slow;
+    expect(cut.code, isNot(0));
+    expect((await sh.run('pwd')).out, anyOf('/tmp', '/private/tmp'), reason: 'the same shell, still where it was');
   }, skip: Platform.isWindows);
 
   test('the person\'s notes: ~/.claude/CLAUDE.md and the memory index of each repository in the code folder', () async {

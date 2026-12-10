@@ -34,9 +34,23 @@ var (
 	groupID  = idAt(t0 - 5e9)
 	serverID = idAt(t0 - 4e9)
 	chanID   = idAt(t0 - 3e9)
-	msg1     = idAt(t0 + 1000)
-	msg2     = idAt(t0 + 2000)
-	msg3     = idAt(t0 + 3000)
+	// A second server, and more of the first's channels: a category, one in it, one closed to everyone, one hidden
+	// from the person, a voice channel and an announcement channel.
+	server2ID = idAt(t0 - 3.9e9)
+	catID     = idAt(t0 - 3.8e9)
+	clubID    = idAt(t0 - 3.7e9)
+	modsID    = idAt(t0 - 3.6e9)
+	secretID  = idAt(t0 - 3.5e9)
+	voiceID   = idAt(t0 - 3.4e9)
+	newsID    = idAt(t0 - 3.3e9)
+	threadID  = idAt(t0 - 3.2e9)
+	forumID   = idAt(t0 - 3.1e9)
+	postID    = idAt(t0 - 3.05e9)
+	carlaID   = idAt(t0 - 3.0e9)
+	modRole   = idAt(t0 - 2.9e9)
+	msg1      = idAt(t0 + 1000)
+	msg2      = idAt(t0 + 2000)
+	msg3      = idAt(t0 + 3000)
 
 	me  = &discordgo.User{ID: meID, Username: "mo", GlobalName: "Mo Example", Discriminator: "0"}
 	ann = &discordgo.User{ID: annID, Username: "ann", GlobalName: "Ann Lee", Discriminator: "0", Avatar: "a1b2"}
@@ -59,6 +73,13 @@ type fake struct {
 	sent     []*discordgo.MessageSend
 	sendErr  error
 	closed   bool
+	// The servers in the person's order, their settings, and what the person may do in each channel (a channel left
+	// out can't be worked out).
+	order    []string
+	settings []*discordgo.UserGuildSettings
+	perms    map[string]int64
+	// What others may do in a channel, by "user/channel".
+	memberPerms map[string]int64
 }
 
 func (f *fake) note(format string, a ...any) {
@@ -82,7 +103,7 @@ func (f *fake) Open() error {
 	if f.openErr != nil {
 		return f.openErr
 	}
-	f.handler(&discordgo.Ready{User: me, PrivateChannels: f.chans, ReadState: f.reads})
+	f.handler(&discordgo.Ready{User: me, PrivateChannels: f.chans, ReadState: f.reads, UserGuildSettings: &discordgo.UserGuildSettingsList{Entries: f.settings}})
 	f.handler(&discordgo.Connect{})
 	return nil
 }
@@ -95,6 +116,89 @@ func (f *fake) Heartbeat() *discordgo.HeartbeatSession {
 	return &hb
 }
 func (f *fake) Guild(id string) *discordgo.Guild { return f.guilds[id] }
+func (f *fake) Guilds() []*discordgo.Guild {
+	var all []*discordgo.Guild
+	for _, id := range []string{serverID, server2ID} {
+		if g := f.guilds[id]; g != nil {
+			all = append(all, g)
+		}
+	}
+	return inOrder(all, f.order)
+}
+func (f *fake) GuildSettings() []*discordgo.UserGuildSettings { return f.settings }
+func (f *fake) Permissions(channel string) (int64, bool) {
+	p, ok := f.perms[channel]
+	return p, ok
+}
+func (f *fake) Subscribe(guild string) error {
+	f.note("subscribe %s", guild)
+	return nil
+}
+func (f *fake) Members(guild string) []*discordgo.Member {
+	if g := f.guilds[guild]; g != nil {
+		return g.Members
+	}
+	return nil
+}
+func (f *fake) MemberPermissions(user, channel string) (int64, bool) {
+	p, ok := f.memberPerms[user+"/"+channel]
+	return p, ok
+}
+
+// RequestMembers answers as Discord does: a chunk event with the members found, beside the request.
+func (f *fake) RequestMembers(guild, query, nonce string) error {
+	f.note("members %s %s", guild, query)
+	found := []*discordgo.Member{}
+	if strings.HasPrefix("carla", query) {
+		carla := &discordgo.Member{User: &discordgo.User{ID: carlaID, Username: "carla", GlobalName: "Carla Diaz"}, Roles: []string{modRole}}
+		f.mu.Lock()
+		f.guilds[guild].Members = append(f.guilds[guild].Members, carla)
+		f.mu.Unlock()
+		found = append(found, carla)
+	}
+	go f.handler(&discordgo.GuildMembersChunk{GuildID: guild, Members: found, ChunkCount: 1, Nonce: nonce,
+		Presences: []*discordgo.Presence{{User: &discordgo.User{ID: carlaID}, Status: discordgo.StatusIdle}}})
+	return nil
+}
+func (f *fake) Pins(_ context.Context, c chatRef) ([]*discordgo.Message, error) {
+	f.note("pins %s", c.id())
+	return []*discordgo.Message{{ID: msg1, ChannelID: c.Channel, Author: ann, Content: "**rules** in <#" + chanID + ">", Timestamp: time.UnixMilli(t0 + 1000)}}, nil
+}
+func (f *fake) Pin(_ context.Context, c chatRef, message string, remove bool) error {
+	f.note("pin %s %s %v", c.id(), message, remove)
+	return nil
+}
+func (f *fake) Typing(_ context.Context, c chatRef) error {
+	f.note("typing %s", c.id())
+	return nil
+}
+func (f *fake) OpenDM(_ context.Context, user string) (*discordgo.Channel, error) {
+	f.note("open %s", user)
+	return &discordgo.Channel{ID: idAt(t0 + 9000), Type: discordgo.ChannelTypeDM, Recipients: []*discordgo.User{ben}}, nil
+}
+func (f *fake) CreateChannel(_ context.Context, guild string, data discordgo.GuildChannelCreateData) (*discordgo.Channel, error) {
+	f.note("create %s %s %d", guild, data.Name, len(data.PermissionOverwrites))
+	ch := &discordgo.Channel{ID: idAt(t0 + 9500), GuildID: guild, Name: data.Name, Type: data.Type, PermissionOverwrites: data.PermissionOverwrites}
+	f.mu.Lock()
+	f.guilds[guild].Channels = append(f.guilds[guild].Channels, ch)
+	f.mu.Unlock()
+	return ch, nil
+}
+func (f *fake) SetTopic(_ context.Context, c chatRef, topic string) error {
+	f.note("topic %s %s", c.id(), topic)
+	return nil
+}
+func (f *fake) Search(_ context.Context, guild, query string) ([]*discordgo.Message, error) {
+	f.note("search %s %s", guild, query)
+	return []*discordgo.Message{
+		{ID: msg1, ChannelID: chanID, Author: ann, Content: "the plan", Timestamp: time.UnixMilli(t0 + 1000)},
+		{ID: msg2, ChannelID: clubID, Author: ben, Content: "the plan, again", Timestamp: time.UnixMilli(t0 + 2000)},
+	}, nil
+}
+func (f *fake) Edit(_ context.Context, c chatRef, message, text string) (*discordgo.Message, error) {
+	f.note("edit %s %s %s", c.id(), message, text)
+	return &discordgo.Message{ID: message, ChannelID: c.Channel, Content: text}, nil
+}
 func (f *fake) Channel(id string) *discordgo.Channel {
 	for _, c := range f.chans {
 		if c.ID == id {
@@ -102,7 +206,7 @@ func (f *fake) Channel(id string) *discordgo.Channel {
 		}
 	}
 	for _, g := range f.guilds {
-		for _, c := range g.Channels {
+		for _, c := range append(append([]*discordgo.Channel(nil), g.Channels...), g.Threads...) {
 			if c.ID == id {
 				return c
 			}
@@ -186,11 +290,41 @@ func (f *fake) Get(_ context.Context, url string, w io.Writer, limit int64) erro
 func newFake() *fake {
 	dm := &discordgo.Channel{ID: dmID, Type: discordgo.ChannelTypeDM, LastMessageID: msg2, Recipients: []*discordgo.User{ann}}
 	group := &discordgo.Channel{ID: groupID, Type: discordgo.ChannelTypeGroupDM, LastMessageID: msg1, Recipients: []*discordgo.User{ann, ben}}
-	text := &discordgo.Channel{ID: chanID, GuildID: serverID, Name: "general", Type: discordgo.ChannelTypeGuildText}
+	text := &discordgo.Channel{ID: chanID, GuildID: serverID, Name: "general", Type: discordgo.ChannelTypeGuildText, Position: 1, LastMessageID: msg2, Topic: "say hi"}
+	cat := &discordgo.Channel{ID: catID, GuildID: serverID, Name: "Clubs", Type: discordgo.ChannelTypeGuildCategory, Position: 0}
+	club := &discordgo.Channel{ID: clubID, GuildID: serverID, ParentID: catID, Name: "sci-fi", Type: discordgo.ChannelTypeGuildText, Position: 2, RateLimitPerUser: 10, NSFW: true}
+	mods := &discordgo.Channel{ID: modsID, GuildID: serverID, ParentID: catID, Name: "mods", Type: discordgo.ChannelTypeGuildText, Position: 1,
+		PermissionOverwrites: []*discordgo.PermissionOverwrite{{ID: serverID, Type: discordgo.PermissionOverwriteTypeRole, Deny: discordgo.PermissionViewChannel}}}
+	secret := &discordgo.Channel{ID: secretID, GuildID: serverID, Name: "secret", Type: discordgo.ChannelTypeGuildText, Position: 3}
+	voice := &discordgo.Channel{ID: voiceID, GuildID: serverID, Name: "Lounge", Type: discordgo.ChannelTypeGuildVoice, Position: 0}
+	news := &discordgo.Channel{ID: newsID, GuildID: serverID, Name: "news", Type: discordgo.ChannelTypeGuildNews, Position: 0}
+	forum := &discordgo.Channel{ID: forumID, GuildID: serverID, ParentID: catID, Name: "ideas", Type: discordgo.ChannelTypeGuildForum, Position: 5}
 	return &fake{
-		chans:  []*discordgo.Channel{group, dm},
-		guilds: map[string]*discordgo.Guild{serverID: {ID: serverID, Name: "Book Club", Channels: []*discordgo.Channel{text}}},
-		reads:  &discordgo.ReadStateList{Entries: []*discordgo.ReadState{{ID: dmID, LastMessageID: discordgo.StringOrInt(msg1), MentionCount: 1}, {ID: groupID, LastMessageID: discordgo.StringOrInt(msg1)}}},
+		chans: []*discordgo.Channel{group, dm},
+		guilds: map[string]*discordgo.Guild{
+			serverID: {ID: serverID, Name: "Book Club", Icon: "bc1", OwnerID: annID, Channels: []*discordgo.Channel{text, cat, club, mods, secret, voice, news, forum},
+				Threads: []*discordgo.Channel{
+					{ID: threadID, GuildID: serverID, ParentID: chanID, Name: "Dune spoilers", Type: discordgo.ChannelTypeGuildPublicThread},
+					{ID: postID, GuildID: serverID, ParentID: forumID, Name: "What next?", Type: discordgo.ChannelTypeGuildPublicThread},
+					{ID: idAt(t0 - 2.95e9), GuildID: serverID, ParentID: chanID, Name: "old", Type: discordgo.ChannelTypeGuildPublicThread, ThreadMetadata: &discordgo.ThreadMetadata{Archived: true}},
+				},
+				Roles:   []*discordgo.Role{{ID: serverID, Name: "@everyone"}, {ID: modRole, Name: "Mods", Hoist: true, Position: 3, Permissions: discordgo.PermissionAdministrator}, {ID: idAt(t0 - 2.8e9), Name: "Readers", Position: 1}},
+				Emojis:  []*discordgo.Emoji{{ID: "61", Name: "wave", Animated: true}, {ID: "62", Name: "book"}},
+				Members: []*discordgo.Member{{User: me, Nick: "Mo the reader"}, {User: ann, Roles: []string{idAt(t0 - 2.8e9)}}, {User: ben, Nick: "Benny"}}},
+			server2ID: {ID: server2ID, Name: "Chess"},
+		},
+		order:    []string{server2ID},
+		settings: []*discordgo.UserGuildSettings{{GuildID: serverID, ChannelOverrides: []*discordgo.UserGuildSettingsChannelOverride{{ChannelID: catID, Muted: true}}}},
+		perms: map[string]int64{
+			chanID:   discordgo.PermissionViewChannel | discordgo.PermissionSendMessages | discordgo.PermissionSendMessagesInThreads,
+			clubID:   discordgo.PermissionViewChannel | discordgo.PermissionSendMessages,
+			modsID:   discordgo.PermissionAdministrator,
+			secretID: 0,
+			newsID:   discordgo.PermissionViewChannel,
+			forumID:  discordgo.PermissionViewChannel | discordgo.PermissionSendMessagesInThreads,
+		},
+		memberPerms: map[string]int64{benID + "/" + modsID: 0},
+		reads:       &discordgo.ReadStateList{Entries: []*discordgo.ReadState{{ID: dmID, LastMessageID: discordgo.StringOrInt(msg1), MentionCount: 1}, {ID: groupID, LastMessageID: discordgo.StringOrInt(msg1)}, {ID: chanID, LastMessageID: discordgo.StringOrInt(msg1), MentionCount: 2}}},
 		messages: map[string][]*discordgo.Message{
 			dmID: {
 				{ID: msg2, ChannelID: dmID, Author: me, Content: "see you then", Timestamp: time.UnixMilli(t0 + 2000), Type: discordgo.MessageTypeReply,
@@ -203,6 +337,7 @@ func newFake() *fake {
 		},
 		files: map[string]string{
 			"https://cdn.discordapp.com/avatars/" + annID + "/a1b2.png?size=128": "PNG-ann",
+			"https://cdn.discordapp.com/icons/" + serverID + "/bc1.png?size=128": "PNG-club",
 			"https://cdn.discordapp.com/attachments/1/77/menu.pdf?ex=2":          "%PDF fresh",
 		},
 	}
@@ -248,6 +383,7 @@ func setup(t *testing.T) *harness {
 	out = json.NewEncoder(h.buf)
 	out.SetEscapeHTML(false)
 	seen.reset()
+	subscribePace = time.Millisecond
 	mu.Lock()
 	acct, connected = nil, false
 	mu.Unlock()
@@ -584,7 +720,7 @@ func TestSignInAndChats(t *testing.T) {
 		}
 	}
 	st, _ := do(request{ID: 2, Op: "status"})
-	if got := encode(t, st); got != `{"connected":true,"handle":"mo","linked":true,"me":"`+meID+`","name":"Mo Example"}` {
+	if got := encode(t, st); !strings.HasPrefix(got, `{"connected":true,"handle":"mo","linked":true,"me":"`+meID+`","name":"Mo Example","workspaces":[{"id":"`+server2ID+`"`) {
 		t.Fatalf("status: %s", got)
 	}
 
@@ -710,21 +846,21 @@ func TestSendAndOthers(t *testing.T) {
 	if _, err := do(request{ID: 9, Op: "read", To: groupID}); err != nil || !h.f.called("ack "+groupID+" "+msg1) {
 		t.Fatalf("read the newest: %v %v", err, h.f.calls)
 	}
-	if _, err := do(request{ID: 10, Op: "edit", To: dmID}); err == nil || !strings.Contains(err.Error(), "does not know") {
+	if _, err := do(request{ID: 10, Op: "leave", To: dmID}); err == nil || !strings.Contains(err.Error(), "does not know") {
 		t.Fatalf("an unknown op: %v", err)
 	}
 
 	// Someone met already, then someone asked of Discord, then no one.
-	res, err = do(request{ID: 11, Op: "who", Who: annID})
+	res, err = do(request{ID: 11, Op: "who", Who: whoArg{id: annID}})
 	if err != nil || res.(map[string]any)["name"] != "Ann Lee" || res.(map[string]any)["avatar"] == nil {
 		t.Fatalf("who ann: %v %v", res, err)
 	}
 	seen.reset()
-	res, err = do(request{ID: 12, Op: "who", Who: benID})
+	res, err = do(request{ID: 12, Op: "who", Who: whoArg{id: benID}})
 	if err != nil || res.(map[string]any)["handle"] != "ben#4321" || res.(map[string]any)["avatar"] != nil {
 		t.Fatalf("who ben: %v %v", res, err)
 	}
-	if _, err := do(request{ID: 13, Op: "who", Who: "123"}); err == nil || !strings.Contains(err.Error(), "Discord") {
+	if _, err := do(request{ID: 13, Op: "who", Who: whoArg{id: "123"}}); err == nil || !strings.Contains(err.Error(), "Discord") {
 		t.Fatalf("who no one: %v", err)
 	}
 }
@@ -854,15 +990,20 @@ func TestLiveEvents(t *testing.T) {
 		t.Fatalf("receipt: %v", e)
 	}
 
-	// A server message not for the person is passed over; one that mentions them brings its chat first.
+	// A message in a channel the person can't see is passed over; one in a channel they can is passed on, its chat
+	// (with what the server's layout needs) said first.
 	chat := chatID(serverID, chanID)
-	a.onEvent(&discordgo.MessageCreate{Message: &discordgo.Message{ID: idAt(t0 + 5000), ChannelID: chanID, GuildID: serverID, Author: ben, Content: "anyone?"}})
+	a.onEvent(&discordgo.MessageCreate{Message: &discordgo.Message{ID: idAt(t0 + 5000), ChannelID: secretID, GuildID: serverID, Author: ben, Content: "anyone?"}})
 	a.onEvent(&discordgo.MessageCreate{Message: &discordgo.Message{ID: idAt(t0 + 6000), ChannelID: chanID, GuildID: serverID, Author: ben, Member: &discordgo.Member{Nick: "Benny"},
 		Content: "<@" + meID + "> you in?", Mentions: []*discordgo.User{me}}})
 	msgs := h.events("message")
 	last := msgs[len(msgs)-1]
 	if len(msgs) != 2 || last["chat"] != chat || last["group"] != true || last["name"] != "Benny" || last["text"] != "@Mo Example you in?" {
 		t.Fatalf("server messages: %v", msgs)
+	}
+	said := h.waitFor("chat", func(e map[string]any) bool { return e["id"] == chat })
+	if said["team"] != serverID || said["kind"] != "channel" || said["name"] != "general" || said["topic"] != "say hi" || said["can_send"] != true {
+		t.Fatalf("server chat: %v", said)
 	}
 	lines := h.buf.lines()
 	chatAt, msgAt := -1, -1
@@ -877,7 +1018,7 @@ func TestLiveEvents(t *testing.T) {
 	if chatAt < 0 || chatAt > msgAt {
 		t.Fatalf("the chat was not said before its first message: %v", lines)
 	}
-	// From then on that channel is followed.
+	// And so is the rest of it.
 	a.onEvent(&discordgo.MessageCreate{Message: &discordgo.Message{ID: idAt(t0 + 7000), ChannelID: chanID, GuildID: serverID, Author: ben, Content: "ok"}})
 	if len(h.events("message")) != 3 {
 		t.Fatalf("a followed channel's message was passed over: %v", h.events("message"))
@@ -943,4 +1084,289 @@ func TestServeWithSavedSession(t *testing.T) {
 	}
 	h.waitFor("connected", nil)
 	h.waitFor("chat", func(e map[string]any) bool { return e["id"] == dmID })
+}
+
+func TestServers(t *testing.T) {
+	h := setup(t)
+	h.signIn()
+	a := current()
+
+	// Servers in the person's own order (Chess first, as guild_positions says), each as a workspace. Book Club's icon
+	// is fetched beside the first answer, and a `workspaces` event says to ask again.
+	ws, err := do(request{ID: 2, Op: "workspaces"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := ws.([]workspaceOut)
+	if len(list) != 2 || list[0].ID != server2ID || list[1].ID != serverID || list[1].Name != "Book Club" || list[1].MyName != "Mo the reader" ||
+		list[0].MyName != "Mo Example" || list[1].URL != "https://discord.com/channels/"+serverID || list[1].Me != meID {
+		t.Fatalf("workspaces: %s", encode(t, list))
+	}
+	h.waitFor("workspaces", nil)
+	list = a.workspaces()
+	if list[1].Icon == nil || list[0].Icon != nil {
+		t.Fatalf("icons: %s", encode(t, list))
+	}
+	if st := status(); len(st["workspaces"].([]workspaceOut)) != 2 {
+		t.Fatalf("status: %v", st)
+	}
+
+	// Its channels: text and announcement ones the person can see, in Discord's order (no category first, then each
+	// category's), with what Discord says of each. Voice and the hidden channel are left out.
+	res, err := do(request{ID: 3, Op: "channels", Team: serverID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	chans := res.([]channelOut)
+	var names []string
+	for _, c := range chans {
+		names = append(names, c.Name)
+	}
+	// A thread right under its channel; a forum's post under the forum's place, the forum itself left out; an
+	// archived thread left out.
+	if strings.Join(names, "|") != "news|general|Dune spoilers|mods|sci-fi|What next?" {
+		t.Fatalf("channels: %v", names)
+	}
+	news, general, dune, mods, club, post := chans[0], chans[1], chans[2], chans[3], chans[4], chans[5]
+	if !dune.Thread || dune.Parent != chatID(serverID, chanID) || dune.ParentName != "general" || dune.CategoryID != "" || !dune.CanSend {
+		t.Fatalf("thread: %+v", dune)
+	}
+	if !post.Thread || post.ParentName != "ideas" || post.Category != "Clubs" || !post.CanSend {
+		t.Fatalf("forum post: %+v", post)
+	}
+	if !news.Announce || news.CanSend || news.Category != "" {
+		t.Fatalf("news: %+v", news)
+	}
+	if general.ID != chatID(serverID, chanID) || general.Topic != "say hi" || !general.CanSend || general.Unread != 1 || general.Mentions != 2 || general.Muted || !general.Member {
+		t.Fatalf("general: %+v", general)
+	}
+	if !mods.Private || !mods.CanSend || mods.Category != "Clubs" || mods.CategoryID != catID || !mods.Muted {
+		t.Fatalf("mods: %+v", mods)
+	}
+	if club.Slowmode != 10 || !club.NSFW || club.Private {
+		t.Fatalf("sci-fi: %+v", club)
+	}
+	// Showing a server subscribes to it, as the website does; every server is subscribed to as the gateway connects.
+	deadline := time.Now().Add(5 * time.Second)
+	for !(h.f.called("subscribe "+serverID) && h.f.called("subscribe "+server2ID)) && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !h.f.called("subscribe "+serverID) || !h.f.called("subscribe "+server2ID) {
+		t.Fatalf("subscriptions: %v", h.f.calls)
+	}
+	if _, err := do(request{ID: 4, Op: "channels", Team: idAt(t0)}); err == nil {
+		t.Fatal("a server the person is not in was listed")
+	}
+
+	// An edit of the person's own message.
+	if _, err := do(request{ID: 5, Op: "edit", To: chatID(serverID, chanID), Target: msg2, Text: "see you at 6"}); err != nil {
+		t.Fatal(err)
+	}
+	if !h.f.called("edit " + chatID(serverID, chanID) + " " + msg2 + " see you at 6") {
+		t.Fatalf("edit: %v", h.f.calls)
+	}
+	if _, err := do(request{ID: 6, Op: "edit", To: dmID, Target: msg2, Text: ""}); err == nil {
+		t.Fatal("an edit to nothing was taken")
+	}
+
+	// A server is not signed out of on its own: one token is every server.
+	if _, err := do(request{ID: 7, Op: "unlink", Team: serverID}); err == nil || current() == nil {
+		t.Fatal("unlink of one server signed out")
+	}
+
+	// Muting the server in Discord mutes every channel in it.
+	a.onEvent(&discordgo.UserGuildSettingsUpdate{UserGuildSettings: &discordgo.UserGuildSettings{GuildID: serverID, Muted: true}})
+	res, _ = do(request{ID: 8, Op: "channels", Team: serverID})
+	if !res.([]channelOut)[1].Muted {
+		t.Fatalf("muted server: %+v", res)
+	}
+	_ = news
+	// A mute that has run out is none.
+	past := time.Now().Add(-time.Hour)
+	a.onEvent(&discordgo.UserGuildSettingsUpdate{UserGuildSettings: &discordgo.UserGuildSettings{GuildID: serverID, Muted: true, MuteConfig: &discordgo.MuteConfig{EndTime: &past}}})
+	res, _ = do(request{ID: 9, Op: "channels", Team: serverID})
+	if res.([]channelOut)[1].Muted {
+		t.Fatalf("a mute that ran out: %+v", res)
+	}
+
+	// Servers joined or left are said.
+	before := len(h.events("workspaces"))
+	a.onEvent(&discordgo.GuildDelete{Guild: &discordgo.Guild{ID: server2ID}})
+	if len(h.events("workspaces")) != before+1 {
+		t.Fatal("a server left was not said")
+	}
+}
+
+func TestInOrder(t *testing.T) {
+	a, b, c := &discordgo.Guild{ID: "1"}, &discordgo.Guild{ID: "2"}, &discordgo.Guild{ID: "3", Unavailable: true}
+	got := inOrder([]*discordgo.Guild{a, b, c}, []string{"2"})
+	if len(got) != 2 || got[0] != b || got[1] != a {
+		t.Fatalf("order: %v", got)
+	}
+}
+
+func TestServerPeopleAndChannelOps(t *testing.T) {
+	h := setup(t)
+	h.signIn()
+	a := current()
+	general := chatID(serverID, chanID)
+
+	// People met, by name; a search by name asks Discord's member search and takes its answer.
+	res, err := do(request{ID: 2, Op: "people", Team: serverID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := res.([]personOut)
+	if len(list) != 2 || list[0].Name != "Ann Lee" || list[1].Name != "Benny" {
+		t.Fatalf("people: %s", encode(t, list))
+	}
+	if !list[0].Owner || list[0].Title != "Readers" || list[0].Avatar == nil {
+		t.Fatalf("ann: %+v", list[0])
+	}
+	res, err = do(request{ID: 3, Op: "people", Team: serverID, Query: "car"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list = res.([]personOut)
+	if len(list) != 1 || list[0].ID != carlaID || list[0].Title != "Mods" || !list[0].Admin || list[0].Presence != "away" {
+		t.Fatalf("found: %s %v", encode(t, list), h.f.calls)
+	}
+
+	// A channel's members: those who may see it.
+	res, _ = do(request{ID: 4, Op: "channel_members", To: chatID(serverID, modsID)})
+	page := res.(map[string]any)
+	var who []string
+	for _, p := range page["members"].([]personOut) {
+		who = append(who, p.Name)
+	}
+	if strings.Join(who, ",") != "Ann Lee,Carla Diaz,Mo the reader" || page["next"] != "" {
+		t.Fatalf("members of #mods: %v", page)
+	}
+
+	// Presence, from Discord's updates, said when it changes.
+	a.onEvent(&discordgo.PresenceUpdate{Presence: discordgo.Presence{User: &discordgo.User{ID: annID}, Status: discordgo.StatusOnline,
+		Activities: []*discordgo.Activity{{Type: discordgo.ActivityTypeCustom, State: "Reading", Emoji: discordgo.Emoji{Name: "📚"}}}}, GuildID: serverID})
+	if e := h.waitFor("presence", nil); e["id"] != annID || e["presence"] != "active" {
+		t.Fatalf("presence event: %v", e)
+	}
+	res, _ = do(request{ID: 5, Op: "presence", Team: serverID, Who: whoArg{list: []string{annID, benID}}})
+	if got := encode(t, res); got != `{"`+annID+`":"active","`+benID+`":""}` {
+		t.Fatalf("presence: %s", got)
+	}
+	var r request
+	if err := json.Unmarshal([]byte(`{"op":"presence","who":["1","2"]}`), &r); err != nil || len(r.Who.list) != 2 {
+		t.Fatalf("who as a list: %+v %v", r, err)
+	}
+	res, err = do(request{ID: 6, Op: "profile", Team: serverID, Who: whoArg{id: annID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := res.(personOut); p.StatusText != "Reading" || p.StatusEmoji != "📚" || p.Avatar == nil || p.Presence != "active" {
+		t.Fatalf("profile: %+v", p)
+	}
+
+	// A direct message from a profile: the account's, of no server.
+	res, err = do(request{ID: 7, Op: "open", Team: serverID, Who: whoArg{id: benID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := res.(map[string]any); f["id"] != idAt(t0+9000) || f["kind"] != "dm" || f["team"] != nil {
+		t.Fatalf("open: %v", f)
+	}
+
+	// Typing, both ways.
+	if _, err := do(request{ID: 8, Op: "typing", To: general}); err != nil || !h.f.called("typing "+general) {
+		t.Fatalf("typing: %v", err)
+	}
+	a.onEvent(&discordgo.TypingStart{UserID: benID, ChannelID: chanID, GuildID: serverID})
+	a.onEvent(&discordgo.TypingStart{UserID: benID, ChannelID: secretID, GuildID: serverID})
+	if e := h.events("typing"); len(e) != 1 || e[0]["chat"] != general || e[0]["from"] != benID {
+		t.Fatalf("typing events: %v", e)
+	}
+
+	// Pins, with Discord's markup turned into words.
+	res, _ = do(request{ID: 9, Op: "pins", To: general})
+	pins := res.(map[string]any)["messages"].([]messageOut)
+	if len(pins) != 1 || pins[0].Text != "**rules** in #general" {
+		t.Fatalf("pins: %+v", pins)
+	}
+	if _, err := do(request{ID: 10, Op: "pin", To: general, Target: msg1, Remove: true}); err != nil || !h.f.called("pin "+general+" "+msg1+" true") {
+		t.Fatalf("pin: %v %v", err, h.f.calls)
+	}
+
+	// A topic, and a new channel (its name as Discord keeps one; a private one closed to everyone but the person).
+	if _, err := do(request{ID: 11, Op: "topic", To: general, Text: "Book of the month"}); err != nil || !h.f.called("topic "+general+" Book of the month") {
+		t.Fatalf("topic: %v", err)
+	}
+	if _, err := do(request{ID: 12, Op: "topic", To: dmID, Text: "x"}); err == nil {
+		t.Fatal("a direct message was given a topic")
+	}
+	res, err = do(request{ID: 13, Op: "create_channel", Team: serverID, Name: "Book Swap", Private: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := res.(map[string]any); f["name"] != "book-swap" || f["kind"] != "private" || f["team"] != serverID || !h.f.called("create "+serverID+" book-swap 2") {
+		t.Fatalf("new channel: %v %v", f, h.f.calls)
+	}
+
+	// Search: the messages found, newest first, each with its channel.
+	res, err = do(request{ID: 14, Op: "search", Team: serverID, Query: "plan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := res.(map[string]any)["messages"].([]messageOut)
+	if len(found) != 2 || found[0].Chat != chatID(serverID, clubID) || found[1].Chat != general {
+		t.Fatalf("search: %+v", found)
+	}
+
+	// The server's own emoji, by name.
+	res, _ = do(request{ID: 15, Op: "emoji", Team: serverID})
+	if got := encode(t, res); got != `[{"name":"book","url":"https://cdn.discordapp.com/emojis/62.png","alias":""},{"name":"wave","url":"https://cdn.discordapp.com/emojis/61.gif","alias":""}]` {
+		t.Fatalf("emoji: %s", got)
+	}
+
+	// A thread's messages are heard, as its channel's are.
+	a.onEvent(&discordgo.MessageCreate{Message: &discordgo.Message{ID: idAt(t0 + 9900), ChannelID: threadID, GuildID: serverID, Author: ben, Content: "no spoilers!"}})
+	said := h.waitFor("chat", func(e map[string]any) bool { return e["id"] == chatID(serverID, threadID) })
+	if said["thread"] != true || said["parent"] != general || said["parent_name"] != "general" {
+		t.Fatalf("thread chat: %v", said)
+	}
+}
+
+func TestMarkup(t *testing.T) {
+	was := names
+	t.Cleanup(func() { names = was })
+	names.channel = func(id string) string { return map[string]string{"1": "general"}[id] }
+	names.role = func(_, id string) string { return map[string]string{"2": "Mods"}[id] }
+	in := "# Big news\nsee <#1> and <#9>, ping <@&2>\n-# small print\nat <t:1700000000:D>, run </play:5>"
+	want := "**Big news**\nsee #general and #unknown-channel, ping @Mods\nsmall print\nat 14 November 2023, run /play"
+	if got := markup("g", in); got != want {
+		t.Fatalf("markup:\n%s\nwant\n%s", got, want)
+	}
+	if got := markup("g", "**bold** ||spoiler|| `code`"); got != "**bold** ||spoiler|| `code`" {
+		t.Fatalf("what the app draws itself was changed: %s", got)
+	}
+	now := time.Unix(1700000000, 0)
+	if relativeWords(now.Add(3*24*time.Hour), now) != "in 3 days" || relativeWords(now.Add(-time.Hour), now) != "1 hour ago" {
+		t.Fatal("relative times")
+	}
+
+	m := &discordgo.Message{GuildID: "g", Embeds: []*discordgo.MessageEmbed{
+		{Type: discordgo.EmbedTypeRich, Title: "Deploy failed", URL: "https://ci.test/1", Description: "on <#1>", Color: 0xE01E5A,
+			Author: &discordgo.MessageEmbedAuthor{Name: "CI"}, Fields: []*discordgo.MessageEmbedField{{Name: "Branch", Value: "main", Inline: true}},
+			Footer: &discordgo.MessageEmbedFooter{Text: "build 42"}, Timestamp: "2023-11-14T22:13:20Z"},
+		{Type: discordgo.EmbedTypeImage, URL: "https://pics.test/a.png"},
+	}, Poll: &discordgo.Poll{Question: discordgo.PollMedia{Text: "Next book?"}, Answers: []discordgo.PollAnswer{
+		{AnswerID: 1, Media: &discordgo.PollMedia{Text: "Dune"}}, {AnswerID: 2, Media: &discordgo.PollMedia{Text: "Emma", Emoji: &discordgo.ComponentEmoji{Name: "📖"}}},
+	}, Results: &discordgo.PollResults{AnswerCounts: []*discordgo.PollAnswerCount{{ID: 1, Count: 3}, {ID: 2, Count: 1}}}}}
+	cards := cardsOf(m)
+	if len(cards) != 2 {
+		t.Fatalf("cards: %s", encode(t, cards))
+	}
+	if got := encode(t, cards[0]); got != `{"color":"#e01e5a","author":"CI","title":"Deploy failed","link":"https://ci.test/1","text":"on #general","fields":[{"title":"Branch","value":"main","short":true}],"footer":"build 42","ts":1700000000000}` {
+		t.Fatalf("embed card: %s", got)
+	}
+	if got := encode(t, cards[1]); got != `{"pretext":"Poll","title":"Next book?","fields":[{"title":"Dune","value":"3 votes"},{"title":"📖 Emma","value":"1 vote"}]}` {
+		t.Fatalf("poll card: %s", got)
+	}
 }

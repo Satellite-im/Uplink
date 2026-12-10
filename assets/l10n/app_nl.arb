@@ -3143,5 +3143,12 @@
   "we1db4702": "Anthropic vragen…",
   "wf1f48a43": "Deze sleutel bewaren",
   "wf23af435": "Claude werkt vanaf deze computer met deze sleutel.",
-  "wf655f7db": "Taken worden uitgevoerd op een computer van je waarop Uplink open is, een Anthropic API-sleutel is toegevoegd in Instellingen › Claude en Taken uitvoeren op deze computer aan staat. Schrijf ze hier; de antwoorden komen op al je apparaten terug."
+  "wf655f7db": "Taken worden uitgevoerd op een computer van je waarop Uplink open is, een Anthropic API-sleutel is toegevoegd in Instellingen › Claude en Taken uitvoeren op deze computer aan staat. Schrijf ze hier; de antwoorden komen op al je apparaten terug.",
+  "we18e39b1": "Hier zijn geen kanalen die je kunt lezen.",
+  "w54f69a91": "Claude denkt na…",
+  "w9d414bb6": "Claude is bezig…",
+  "w77e08e52": "Claude is bezig · {doing}",
+  "w49017e56": "In de rij achter 1 andere taak",
+  "wea94c40c": "In de rij achter {n} andere taken",
+  "w183aa9c3": "Al {n} min niets van {computer} · antwoord om verder te gaan"
 }

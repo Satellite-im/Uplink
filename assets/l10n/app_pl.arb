@@ -3143,5 +3143,12 @@
   "we1db4702": "Pytam Anthropic…",
   "wf1f48a43": "Zachowaj ten klucz",
   "wf23af435": "Claude pracuje z tego komputera przy użyciu tego klucza.",
-  "wf655f7db": "Zadania są wykonywane na twoim komputerze z otwartym Uplink, kluczem API Anthropic dodanym w jego Ustawienia › Claude i włączoną opcją Wykonuj zadania na tym komputerze. Pisz je tutaj; odpowiedzi trafiają na każde twoje urządzenie."
+  "wf655f7db": "Zadania są wykonywane na twoim komputerze z otwartym Uplink, kluczem API Anthropic dodanym w jego Ustawienia › Claude i włączoną opcją Wykonuj zadania na tym komputerze. Pisz je tutaj; odpowiedzi trafiają na każde twoje urządzenie.",
+  "we18e39b1": "Nie ma tu kanałów, które możesz czytać.",
+  "w54f69a91": "Claude myśli…",
+  "w9d414bb6": "Claude pracuje…",
+  "w77e08e52": "Claude pracuje · {doing}",
+  "w49017e56": "W kolejce za 1 innym zadaniem",
+  "wea94c40c": "W kolejce za innymi zadaniami: {n}",
+  "w183aa9c3": "Brak wieści z {computer} od {n} min · odpowiedz, by kontynuować"
 }

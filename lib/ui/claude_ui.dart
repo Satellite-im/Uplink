@@ -61,8 +61,11 @@ class _MarkPainter extends CustomPainter {
 
 /// Claude's face on its answers: its clay spark on ivory, as its app's icon is.
 class ClaudeFace extends StatelessWidget {
-  const ClaudeFace({super.key, required this.size});
+  const ClaudeFace({super.key, required this.size, this.square = false});
   final double size;
+
+  /// Dial-Up's: square, to fill its frame (DialupFace).
+  final bool square;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -72,7 +75,7 @@ class ClaudeFace extends StatelessWidget {
           width: size,
           height: size,
           alignment: Alignment.center,
-          decoration: const BoxDecoration(color: claudeIvory, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: claudeIvory, shape: square ? BoxShape.rectangle : BoxShape.circle),
           child: ClaudeMark(size: size * .62),
         ),
       );

@@ -3143,5 +3143,12 @@
   "we1db4702": "Demande à Anthropic…",
   "wf1f48a43": "Garder cette clé",
   "wf23af435": "Claude travaille depuis cet ordinateur avec cette clé.",
-  "wf655f7db": "Les tâches s'exécutent sur l'un de vos ordinateurs où Uplink est ouvert, avec une clé d'API Anthropic ajoutée dans ses Réglages › Claude et Exécuter des tâches sur cet ordinateur activé. Écrivez-les ici ; les réponses arrivent sur tous vos appareils."
+  "wf655f7db": "Les tâches s'exécutent sur l'un de vos ordinateurs où Uplink est ouvert, avec une clé d'API Anthropic ajoutée dans ses Réglages › Claude et Exécuter des tâches sur cet ordinateur activé. Écrivez-les ici ; les réponses arrivent sur tous vos appareils.",
+  "we18e39b1": "Aucun canal que vous pouvez lire ici.",
+  "w54f69a91": "Claude réfléchit…",
+  "w9d414bb6": "Claude travaille…",
+  "w77e08e52": "Claude travaille · {doing}",
+  "w49017e56": "En file derrière 1 autre tâche",
+  "wea94c40c": "En file derrière {n} autres tâches",
+  "w183aa9c3": "Aucune nouvelle de {computer} depuis {n} min · répondez pour reprendre"
 }

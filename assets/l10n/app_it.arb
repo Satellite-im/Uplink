@@ -3143,5 +3143,12 @@
   "we1db4702": "Chiedo ad Anthropic…",
   "wf1f48a43": "Salva questa chiave",
   "wf23af435": "Claude lavora da questo computer con questa chiave.",
-  "wf655f7db": "Le attività vengono eseguite su un tuo computer con Uplink aperto, una chiave API di Anthropic aggiunta nelle sue Impostazioni › Claude ed Esegui attività su questo computer attivo. Scrivile qui; le risposte arrivano su tutti i tuoi dispositivi."
+  "wf655f7db": "Le attività vengono eseguite su un tuo computer con Uplink aperto, una chiave API di Anthropic aggiunta nelle sue Impostazioni › Claude ed Esegui attività su questo computer attivo. Scrivile qui; le risposte arrivano su tutti i tuoi dispositivi.",
+  "we18e39b1": "Qui non ci sono canali che puoi leggere.",
+  "w54f69a91": "Claude sta pensando…",
+  "w9d414bb6": "Claude è al lavoro…",
+  "w77e08e52": "Claude è al lavoro · {doing}",
+  "w49017e56": "In coda dietro 1 altra attività",
+  "wea94c40c": "In coda dietro altre {n} attività",
+  "w183aa9c3": "Nessuna notizia da {computer} da {n} min · rispondi per riprendere"
 }
