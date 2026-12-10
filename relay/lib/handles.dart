@@ -800,6 +800,9 @@ class Handles {
     return k == null ? null : _shown[k];
   }
 
+  /// What the souls message says to [id], without its `dir`: for `POST /stardust/souls` (stardust_bridge.dart).
+  Map<String, Object?> soulsSaid(String id) => _soulsMessage(id)..remove('dir');
+
   /// `{"dir":"souls"}` as [id] is told it: their total, their badges and the one they show; with a gift, how many
   /// souls ([got]) or which [badge], [why], and the gift's id ([gift]) for the app to say it showed it (`souls-seen`).
   Map<String, Object?> _soulsMessage(String id, {int? got, String? why, String? badge, String? gift}) => {

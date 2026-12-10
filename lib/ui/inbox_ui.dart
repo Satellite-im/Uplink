@@ -22,7 +22,7 @@ import '../inbox/bluesky.dart';
 import '../inbox/alerts.dart';
 import '../claude/claude_network.dart' show ClaudeNetwork;
 import '../inbox/inbox.dart';
-import '../inbox/workspaces.dart' show workspacesOf;
+import '../inbox/workspaces.dart' show WorkspaceFeature, workspacesOf;
 import '../inbox/mastodon.dart';
 import '../desktop/ui/qr.dart';
 import '../inbox/signal.dart';
@@ -77,6 +77,7 @@ import 'inbox_thread.dart';
 import 'thread_aside.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'workspace/workspace_screen.dart' show WorkspaceFace;
 import 'workspace/workspace_pages.dart' show workspaceMessageChoices, workspaceChatActions, WorkspaceChatBar, workspaceCanWrite;
 import '../kit/semantic_colors.dart';
 import 'dialup/bevel.dart' show DialupColors, isDialup;
@@ -1695,14 +1696,49 @@ List<Widget> _paneBody(BuildContext context, InboxNetwork n) {
           SettingRow(icon: _icon(Lucide.arrowRight), label: n.state == InboxState.signingIn ? 'Carry on signing in' : 'Sign in', onPress: signIn),
       ],
     ),
+    if (showMain) ?workspacesSyncSection(n),
   ];
 }
 
+/// Which of a network's workspaces are in Uplink, each with its switch (Matt, 2026-12-10: "allow picking and choosing
+/// which discord servers to sync in uplink from the plugin settings page"): on its plugin's page and its own page in
+/// Settings › Connections, for a network that offers it ([WorkspaceFeature.chooseSynced], Discord's servers) once it
+/// is signed in. One switched off is off the rail at once and nothing of it is loaded, counted or notified; switched on
+/// it is back. A server joined later is on.
+Widget? workspacesSyncSection(InboxNetwork n) {
+  final w = workspacesOf(n);
+  if (w == null || !w.offers(WorkspaceFeature.chooseSynced) || n.state != InboxState.ready) return null;
+  final all = w.everyWorkspace;
+  if (all.isEmpty) return null;
+  return PaneSection(
+    key: ValueKey('workspaces-sync-${n.id}'),
+    title: 'Servers',
+    description: const Tr('Choose which of your servers are in Uplink. One switched off is left out: not on the navigation rail, and nothing from it is loaded, counted or notified. Servers you join later are on.'),
+    children: [
+      for (final ws in all)
+        SettingRow(
+          key: ValueKey('workspace-sync-${ws.key}'),
+          icon: WorkspaceFace(workspace: ws, size: 22),
+          label: ws.name,
+          control: GlacierSwitch(checked: w.synced(ws.id), ariaLabel: ws.name, onCheckedChange: (on) => w.setSynced(ws.id, on)),
+        ),
+    ],
+  );
+}
+
 /// A network's card on its plugin's page in the Marketplace (lib/plugins/networks.dart): where it stands, and the way
-/// to its own page in Settings › Connections to sign in or out.
+/// to its own page in Settings › Connections to sign in or out; and for Discord, which of its servers are in Uplink.
 Widget networkPluginCard(BuildContext context, InboxNetwork n) => ListenableBuilder(
       listenable: Listenable.merge([Inbox.instance.switches, n]),
-      builder: (context, _) => PaneSection(
+      builder: (context, _) {
+        final servers = workspacesSyncSection(n);
+        if (servers == null) return _connectionCard(context, n);
+        // Apart as the page's own cards are (PaneBody's gap).
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [_connectionCard(context, n), SizedBox(height: context.tokens.space(4)), servers]);
+      },
+    );
+
+Widget _connectionCard(BuildContext context, InboxNetwork n) => PaneSection(
         title: 'Connection',
         children: [
           SettingRow(
@@ -1714,8 +1750,7 @@ Widget networkPluginCard(BuildContext context, InboxNetwork n) => ListenableBuil
             onPress: n.state == InboxState.unavailable ? null : () => push<void>(context, (_) => SettingsSectionScreen('inbox-${n.id}')),
           ),
         ],
-      ),
-    );
+      );
 
 /// Puts the networks' sections into Settings, and redraws it as they change.
 void addInboxSettings() => SettingsSources.add(inboxSettingsSections, watch: [Inbox.instance.switches, ...Inbox.instance.networks]);

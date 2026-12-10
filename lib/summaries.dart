@@ -41,6 +41,10 @@ class Summaries extends ChangeNotifier {
   static const fewest = 2;
   static const long = 180;
 
+  /// The most messages of a chat a summary reads, its newest (Matt, 2026-12-10: "don't summarize messages older than 20
+  /// messages in each chat"): older ones are never sent to be summed up, here, on TL;DR or by Summarize.
+  static const most = 20;
+
   /// The person's choice, on unless they turned it off.
   static bool chosen(AppState app) => app.flag('summaries', fallback: true);
 
@@ -112,12 +116,12 @@ class Summaries extends ChangeNotifier {
     }
   }
 
-  /// Reads [c]'s newest thirty messages and has the phone's model sum up the unread run; null where there is too
-  /// little, or it cannot be done.
+  /// Reads [c]'s newest [most] messages and has the phone's model sum up the unread run among them; null where there
+  /// is too little, or it cannot be done.
   Future<String?> _make(Conversation c) async {
     final List<Message> recent;
     try {
-      recent = await Sms.instance.messages(c.id, limit: 30);
+      recent = await Sms.instance.messages(c.id, limit: most);
     } catch (_) {
       return null;
     }
@@ -125,12 +129,12 @@ class Summaries extends ChangeNotifier {
     return lines == null ? null : LocalAi.instance.summarize(lines);
   }
 
-  /// The unread run of [recent] (newest first, as the phone gives them: the texts since the person last wrote) as
-  /// the model reads a conversation, oldest first, a line a text, `<name>: <words>`; null where there is too little
+  /// The unread run of [recent] (newest first, as the phone gives them: the texts since the person last wrote, among
+  /// the newest [most]) as the model reads a conversation, oldest first, a line a text, `<name>: <words>`; null where there is too little
   /// to sum up (one short text), so the text itself is shown.
   static String? conversationFor(List<Message> recent, List<Person> people) {
     final run = <Message>[];
-    for (final m in recent) {
+    for (final m in recent.take(most)) {
       if (m.outgoing) break;
       if (m.body.trim().isNotEmpty) run.add(m);
     }

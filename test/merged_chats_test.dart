@@ -284,6 +284,36 @@ void main() {
       await merged.send(p, 'sup');
       expect(sentWords, [('kevin', 'sup')]);
     });
+
+    // A ticket: "Can't switch to 'message on uplink' ... I have to click something else then click uplink again for it
+    // to work." Uplink had been chosen once; a newer message elsewhere took the next one there; choosing Uplink again
+    // was the same choice as kept, so it was let go and the newer message still won.
+    test('a chat chosen again after a newer message elsewhere is chosen at once, Uplink too', () async {
+      ListPhone(const []).install();
+      final sentWords = <(String, String)>[];
+      MergedChats.sendWords = (a, w) async => sentWords.add((a, w));
+      addTearDown(() => MergedChats.sendWords = (a, w) async {});
+      final p = ChatLinks.instance.link('telegram:t-kev', 'discord:d-kev');
+      ChatLinks.instance.link('text:kevin', 'telegram:t-kev');
+      final merged = MergedChats.instance;
+      merged.noteTexts([_conversation(ListPhone.conversation(7, 'kevin', 'hi on uplink', name: 'Kevin', minutes: 45))]);
+      expect(merged.target(p), 'discord:d-kev', reason: 'Discord had the newest message');
+
+      merged.choose(p, 'text:kevin');
+      expect(merged.target(p), 'text:kevin');
+
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      discord.hear('d-kev', 'over here now');
+      expect(merged.target(p), 'discord:d-kev');
+
+      // Uplink, chosen straight away again: no other first.
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      merged.choose(p, 'text:kevin');
+      expect(merged.target(p), 'text:kevin');
+      await merged.send(p, 'on uplink');
+      expect(sentWords, [('kevin', 'on uplink')]);
+      expect(discord.sent, isEmpty);
+    });
   });
 
   group('files', () {

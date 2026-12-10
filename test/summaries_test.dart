@@ -20,6 +20,16 @@ void main() {
       expect(Summaries.conversationFor(recent, const [maya]), 'Maya Chen: movie at 7?\nMaya Chen: and snacks\nMaya Chen: bring the cable');
     });
 
+    test('only the newest 20 are read, however many came in', () {
+      // Matt, 2026-12-10: "don't summarize messages older than 20 messages in each chat".
+      final recent = [for (var i = 30; i >= 1; i--) _m(i, 'm$i')];
+      final lines = Summaries.conversationFor(recent, const [maya])!.split('\n');
+      expect(lines, hasLength(Summaries.most));
+      expect(Summaries.most, 20);
+      expect(lines.first, 'Maya Chen: m11');
+      expect(lines.last, 'Maya Chen: m30');
+    });
+
     test('one short text is left as it is; one long one is summed up', () {
       expect(Summaries.conversationFor([_m(2, 'ok see you'), _m(1, 'hi', out: true)], const [maya]), isNull);
       final long = 'So here is the plan for Saturday. ' * 8;

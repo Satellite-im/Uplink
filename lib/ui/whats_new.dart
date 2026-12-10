@@ -3,6 +3,7 @@ import 'package:glacier/glacier.dart';
 
 import '../app_state.dart';
 import '../art/app_icon.dart';
+import '../art/ghost_icons.dart';
 import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
 import '../changelog.dart';
@@ -71,6 +72,19 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.54: the profile panel (lib/ui/profile_bubble.dart), rail folders (lib/ui/rail_folders.dart), Discord servers
+  // chosen and muted (lib/inbox/workspaces.dart), the typing quill (lib/typing.dart), TL;DR's summarizing card
+  // (lib/ui/tldr_dashboard.dart), the Claude chat pinned (lib/claude/claude_network.dart), friend requests counted
+  // (lib/friends/buddies.dart) and Stardust from Uplink's relay (lib/me/me.dart).
+  (['profile panel'], Lucide.circleUser),
+  (['rail folders'], Lucide.folder),
+  (['choose your discord servers'], Lucide.listChecks),
+  (['discord mutes'], GhostIcons.bellOff),
+  (['typing quill'], Lucide.feather),
+  (['summarizing on tl;dr'], Lucide.wandSparkles),
+  (['pin claude'], Lucide.pin),
+  (['friend requests:'], Lucide.userPlus),
+  (['stardust everywhere the same'], LucideMore.wallet),
   // 0.13.53: Discord servers as workspaces (lib/inbox/workspaces.dart), Stardust in Settings › Wallet
   // (lib/ui/wallet/wallet_screen.dart), and the Claude chat in its threads, stopped or stepped into there, with its own
   // face and online (lib/claude/claude_runner.dart, lib/claude/claude_dm.dart).

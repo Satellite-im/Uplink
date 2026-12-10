@@ -158,7 +158,8 @@ const discordService = HelperService(
   // workspace offers is there (sidecar/discord/PROTOCOL.md, Servers), but browsing channels to join (Discord has none)
   // and signing in to each server on its own (one token is every server).
   workspaces: true,
-  workspaceFeatures: [WorkspaceFeature.search, WorkspaceFeature.people, WorkspaceFeature.newChannel, WorkspaceFeature.topic, WorkspaceFeature.pins, WorkspaceFeature.emoji],
+  // Which servers are in Uplink is chosen on its settings page (Matt, 2026-12-10).
+  workspaceFeatures: [WorkspaceFeature.search, WorkspaceFeature.people, WorkspaceFeature.newChannel, WorkspaceFeature.topic, WorkspaceFeature.pins, WorkspaceFeature.emoji, WorkspaceFeature.chooseSynced],
 );
 const xService = HelperService(
   id: 'twitter',
@@ -188,6 +189,11 @@ const slackService = HelperService(
   people: true,
   threads: true,
   workspaces: true,
+  // Everything a workspace offers but choosing which are in Uplink: a Slack workspace is signed in to, or out of, alone.
+  workspaceFeatures: [
+    WorkspaceFeature.search, WorkspaceFeature.people, WorkspaceFeature.browse, WorkspaceFeature.newChannel, WorkspaceFeature.topic, WorkspaceFeature.purpose, //
+    WorkspaceFeature.pins, WorkspaceFeature.emoji, WorkspaceFeature.dms, WorkspaceFeature.signInEach,
+  ],
   sharesPresence: true,
 );
 
@@ -472,6 +478,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       unawaited(_readWorkspaces());
     }
     notifyListeners();
+    unawaited(_tellOff());
     _sayOnline();
     unawaited(_listChats());
   }
@@ -545,11 +552,16 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
         _error = why.isNotEmpty ? why : '${service.name} signed this session out. Sign in again to carry on.';
         notifyListeners();
       case 'connected':
+        if (_state == InboxState.ready) unawaited(_tellOff());
         if (_state == InboxState.ready) unawaited(_listChats());
         if (_state == InboxState.ready && service.workspaces) unawaited(_readWorkspaces());
       case 'workspaces':
         // Discord's servers changed (one joined, left or renamed; icons fetched).
         if (_state == InboxState.ready) unawaited(_readWorkspaces());
+      case 'muted':
+        // What is muted in the service changed (a Discord server or channel muted or unmuted there, or a mute for a
+        // while ran out): the chats of it were said again first; the workspaces and the channels listed are read again.
+        if (_state == InboxState.ready) unawaited(_mutesChanged(m['team'] is String ? m['team'] as String : null));
       case 'chat':
         _takeChat(m);
         _save();
@@ -698,7 +710,16 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     for (final k in const ['archived', 'member', 'can_send', 'nsfw', 'announce', 'thread']) {
       if (m[k] is bool) c[k] = m[k];
     }
-    if (service.workspaces && m['muted'] is bool) c['muted_there'] = m['muted'];
+    if (service.workspaces && m['muted'] is bool) {
+      c['muted_there'] = m['muted'];
+      // Muted for a while: until then (Discord's mute for an hour, say). The helper says the chat again as it ends.
+      final until = (m['muted_until'] as num?)?.toInt() ?? 0;
+      if (until > 0 && m['muted'] == true) {
+        c['muted_until'] = until;
+      } else {
+        c.remove('muted_until');
+      }
+    }
     for (final k in const ['category_position', 'position', 'slowmode']) {
       if (m[k] is num) c[k] = (m[k] as num).toInt();
     }
@@ -1014,8 +1035,11 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
   @override
   List<InboxChat> get chats {
     final out = <InboxChat>[];
+    // A workspace switched off is left out: none of its chats listed, counted or notified.
+    final off = service.workspaces ? _off : const <String>{};
     for (final e in _chats.entries) {
       final c = e.value;
+      if (off.isNotEmpty && off.contains(_teamOf(e.key, c))) continue;
       final msgs = _messages[e.key] ?? const <Map<String, Object?>>[];
       // Where the service keeps threads, the chat's row is its own messages: a reply in a thread is neither its newest
       // words nor its time (Matt, 2026-12-07: a Slack channel stood over newer Uplink conversations, its line a reply
@@ -1037,6 +1061,9 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
         group: c['group'] == true,
         avatar: (c['avatar'] as String?) ?? (one == null ? null : _avatars[one]),
         lastFromMe: fromService || last == null ? c['snippet_mine'] == true : last['mine'] == true,
+        // Muted in the service (a Discord channel, its category or its server muted there): no notification from
+        // Uplink, nothing counted on the rail (Matt, 2026-12-09: "a muted server on discord isn't muted on uplink").
+        muted: _mutedThere(e.key, c),
       ));
     }
     out.sort((a, b) => b.date.compareTo(a.date));
@@ -1124,7 +1151,52 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
   bool offers(WorkspaceFeature f) => service.workspaceFeatures.contains(f);
 
   @override
-  List<InboxWorkspace> get workspaces => service.workspaces && _state == InboxState.ready ? List.unmodifiable(_workspaces.values) : const [];
+  List<InboxWorkspace> get workspaces {
+    if (!service.workspaces || _state != InboxState.ready) return const [];
+    final off = _off;
+    return List.unmodifiable([for (final w in _workspaces.values) if (!off.contains(w.id)) w]);
+  }
+
+  @override
+  List<InboxWorkspace> get everyWorkspace => service.workspaces && _state == InboxState.ready ? List.unmodifiable(_workspaces.values) : const [];
+
+  // --- which workspaces are in Uplink (WorkspaceFeature.chooseSynced; Matt, 2026-12-10: "allow picking and choosing
+  // which discord servers to sync in uplink from the plugin settings page") ---
+
+  /// The choice the workspaces switched off are kept under, with the app's choices: their ids, by commas. A workspace
+  /// not in it is on, so a new one is.
+  String get _offKey => '${id}_workspaces_off';
+
+  /// The workspaces switched off.
+  Set<String> get _off {
+    if (!offers(WorkspaceFeature.chooseSynced)) return const {};
+    final kept = _app?.choice(_offKey, '') ?? '';
+    return {for (final w in kept.split(',')) if (w.trim().isNotEmpty) w.trim()};
+  }
+
+  @override
+  bool synced(String workspace) => !_off.contains(workspace);
+
+  @override
+  void setSynced(String workspace, bool on) {
+    final app = _app;
+    if (app == null || !offers(WorkspaceFeature.chooseSynced) || synced(workspace) == on) return;
+    final off = {..._off};
+    on ? off.remove(workspace) : off.add(workspace);
+    app.set(_offKey, (off.toList()..sort()).join(','));
+    _channelList.remove(workspace);
+    unawaited(_tellOff());
+    notifyListeners();
+  }
+
+  /// Tells the helper which workspaces are switched off, so nothing of them is passed on (sidecar/discord/PROTOCOL.md,
+  /// servers_off). What it passes on all the same (a helper from before) is left out here.
+  Future<void> _tellOff() async {
+    if (!offers(WorkspaceFeature.chooseSynced) || _state != InboxState.ready) return;
+    try {
+      await _ask('servers_off', {'teams': _off.toList()..sort()});
+    } catch (_) {}
+  }
 
   void _takeWorkspace(Map w) {
     final id = '${w['id'] ?? ''}';
@@ -1140,11 +1212,46 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       me: '${w['me'] ?? ''}',
       myName: '${w['my_name'] ?? ''}',
       connected: w['connected'] != false,
+      muted: w['muted'] == true,
+      mutedUntil: ((w['muted_until'] as num?)?.toInt() ?? 0) > 0 ? DateTime.fromMillisecondsSinceEpoch((w['muted_until'] as num).toInt()) : null,
     );
   }
 
-  static Map<String, Object?> _workspaceJson(InboxWorkspace w) =>
-      {'id': w.id, 'name': w.name, 'domain': w.domain, 'url': w.url, 'icon': w.icon, 'me': w.me, 'my_name': w.myName, 'connected': w.connected};
+  static Map<String, Object?> _workspaceJson(InboxWorkspace w) => {
+        'id': w.id,
+        'name': w.name,
+        'domain': w.domain,
+        'url': w.url,
+        'icon': w.icon,
+        'me': w.me,
+        'my_name': w.myName,
+        'connected': w.connected,
+        if (w.muted) 'muted': true,
+        if (w.mutedUntil != null) 'muted_until': w.mutedUntil!.millisecondsSinceEpoch,
+      };
+
+  /// Whether chat [chat] is muted in the service now: as the helper last said it (a mute for a while that has run out
+  /// is none), or its whole workspace muted.
+  bool _mutedThere(String chat, Map<String, Object?> c) {
+    if (c['muted_there'] == true && !mutedRanOut(c['muted_until'])) return true;
+    final team = service.workspaces ? _teamOf(chat, c) : null;
+    return team != null && (_workspaces[team]?.mutedNow ?? false);
+  }
+
+  /// What is muted changed in the service, of workspace [team] (null: every one): the workspaces read again, and the
+  /// channels listed of it listed again, so those not yet said as chats show it too.
+  Future<void> _mutesChanged(String? team) async {
+    await _readWorkspaces();
+    final teams = [for (final k in _channelList.keys) if (team == null || k == team) k];
+    for (final k in teams) {
+      final all = _channelList[k]?.all ?? false;
+      _channelList.remove(k);
+      try {
+        await channels(k, all: all);
+      } catch (_) {}
+    }
+    if (teams.isNotEmpty) notifyListeners();
+  }
 
   /// The workspaces as the helper has them now: those it no longer keeps go.
   Future<void> _readWorkspaces() async {
@@ -1232,7 +1339,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       slowmode: number('slowmode') ?? listed?.slowmode ?? 0,
       nsfw: c['nsfw'] is bool ? c['nsfw'] == true : (listed?.nsfw ?? false),
       announce: c['announce'] is bool ? c['announce'] == true : (listed?.announce ?? false),
-      muted: c['muted_there'] is bool ? c['muted_there'] == true : (listed?.muted ?? false),
+      muted: c['muted_there'] is bool ? _mutedThere(chatId, c) : (listed?.muted ?? false),
       thread: c['thread'] is bool ? c['thread'] == true : (listed?.thread ?? false),
       parent: '${c['parent'] ?? listed?.parent ?? ''}',
       parentName: '${c['parent_name'] ?? listed?.parentName ?? ''}',
@@ -1252,6 +1359,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
 
   @override
   Future<List<WorkspaceChannel>> channels(String workspace, {bool all = false}) async {
+    if (!synced(workspace)) return const [];
     final had = _channelList[workspace];
     if (had != null && (had.all || !all) && DateTime.now().difference(had.at) < const Duration(minutes: 2)) {
       return all ? had.list : [for (final c in had.list) if (c.member) c];

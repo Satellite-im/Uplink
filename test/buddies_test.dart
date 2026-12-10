@@ -155,6 +155,58 @@ void main() {
     expect(b.all, isEmpty);
   });
 
+  // Matt, 2026-12-10: "New friend requests don't update notification badge on the dock icon or on the contacts /
+  // friends page button". The number they wear (Buddies.waiting): requests asked of this person, as they come and go.
+  test('the requests waiting are those asked of this person, counted as they come, and gone when answered or withdrawn', () async {
+    final world = _World();
+    final maya = _Port(world, 'maya'), sam = _Port(world, 'sam');
+    final a = Buddies(maya), b = Buddies(sam);
+    await a.start();
+    await b.start();
+    var told = 0;
+    b.addListener(() => told++);
+    expect(b.waiting, 0);
+
+    await a.add('@sam');
+    await _settle();
+    expect(b.waiting, 1, reason: 'Maya\'s request, waiting for Sam');
+    expect(a.waiting, 0, reason: 'a request sent is not one waiting for an answer here');
+    expect(told, greaterThan(0), reason: 'Sam\'s list told it came');
+
+    // Declined: no longer waiting.
+    await b.decline(b.requests.single);
+    await _settle();
+    expect(b.waiting, 0);
+
+    // Asked again, then withdrawn by Maya: gone from Sam's too.
+    await a.add('@sam');
+    await _settle();
+    expect(b.waiting, 1);
+    await a.remove(a.asked.single);
+    await _settle();
+    expect(b.waiting, 0, reason: 'withdrawn');
+
+    // Asked again and accepted: a friend, nothing waiting.
+    await a.add('@sam');
+    await _settle();
+    expect(b.waiting, 1);
+    await b.accept(b.requests.single);
+    await _settle();
+    expect(b.waiting, 0);
+    expect(b.friends.single.username, 'maya');
+
+    // On start: what was kept waiting is counted at once.
+    final c = Buddies(_Port(world, 'theo')..list = jsonEncode([
+      Buddy(username: 'maya', id: maya.keys.id, key: base64Encode(maya.keys.public), state: 'invited', at: 1).toJson(),
+      Buddy(username: 'sam', id: sam.keys.id, key: base64Encode(sam.keys.public), state: 'asked', at: 2).toJson(),
+    ]));
+    await c.start();
+    expect(c.waiting, 1);
+    for (final x in [a, b, c]) {
+      x.dispose();
+    }
+  });
+
   // GMFB-40: "Reporting a person also offers to block them".
   test('a blocked person is no longer a friend, their requests are dropped, and asking them again takes the block away', () async {
     final world = _World();

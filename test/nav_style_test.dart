@@ -121,9 +121,9 @@ void main() {
           case NavStyle.rail:
             // No pill: the rail, its circles by their faces, and Home taking the circle away.
             expect(_key('nav-messages'), findsNothing);
-            // Contacts, then Settings, at the foot; no Archive there, nor the Marketplace's ring (Matt, 2026-12-04:
-            // "remove archived from the navigation rail", and "remove shop and rename it to plugins and place it under
-            // settings").
+            // Contacts under the circles, then Settings, in the profile panel over the foot (Matt, 2026-12-10); no
+            // Archive, nor the Marketplace's ring (Matt, 2026-12-04: "remove archived from the navigation rail", and
+            // "remove shop and rename it to plugins and place it under settings").
             final contacts = tester.getTopLeft(_key('rail-contacts')).dy, settings = tester.getTopLeft(_key('rail-settings')).dy;
             expect(settings, greaterThan(contacts));
             expect(_key('rail-archive'), findsNothing);
@@ -195,7 +195,7 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(600, 400));
     addTearDown(mouse.removePointer);
-    for (final (ring, name) in [('rail-contacts', 'Contacts'), ('rail-add-circle', 'New or join a circle'), ('rail-settings', 'Settings')]) {
+    for (final (ring, name) in [('rail-contacts', 'Contacts'), ('rail-new', 'New'), ('rail-settings', 'Settings')]) {
       expect(find.text(name), findsNothing, reason: '$name before the mouse is over it');
       await mouse.moveTo(tester.getCenter(_key(ring)));
       await tester.pump(const Duration(milliseconds: 600));

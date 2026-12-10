@@ -144,7 +144,7 @@ String typingWords(List<String> names) => switch (names.length) {
       _ => 'Several people are typing…'.t,
     };
 
-/// The line above a chat's compose bar: who is typing in [chat], with three dots that rise in turn, at its start;
+/// The line above a chat's compose bar: who is typing in [chat], with a quill writing ([TypingQuill]) at its start;
 /// and [trailing] (a space's "Writing as") at its start while nobody is, sliding to its end while someone is and back
 /// once they stop. Takes no room where there is neither. [me], where given, is left out: seeing oneself typing is not.
 class TypingLine extends StatelessWidget {
@@ -176,7 +176,7 @@ class TypingLine extends StatelessWidget {
           label: words,
           child: ExcludeSemantics(
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              _TypingDots(color: t.color('app-ink-3')),
+              TypingQuill(color: t.color('app-ink-3')),
               SizedBox(width: t.space(1) + 2),
               Flexible(child: Text(words, key: const ValueKey('typing-words'), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
             ]),
@@ -219,7 +219,7 @@ class TypingLine extends StatelessWidget {
   }
 }
 
-/// A line over a box saying who is at work on an answer ([words]), with the dots of someone typing where [live]:
+/// A line over a box saying who is at work on an answer ([words]), with the quill of someone typing where [live]:
 /// Claude working on a task, in its thread. Takes no room while [words] is empty, and grows and shrinks as it comes and
 /// goes.
 class BusyLine extends StatelessWidget {
@@ -248,7 +248,7 @@ class BusyLine extends StatelessWidget {
                 label: words,
                 child: ExcludeSemantics(
                   child: Row(children: [
-                    if (live) ...[_TypingDots(color: ink), SizedBox(width: t.space(1) + 2)],
+                    if (live) ...[TypingQuill(color: ink), SizedBox(width: t.space(1) + 2)],
                     Expanded(child: Text(words, key: const ValueKey('busy-words'), maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: ink))),
                     if (onStop != null)
                       Semantics(
@@ -272,17 +272,27 @@ class BusyLine extends StatelessWidget {
   }
 }
 
-/// Three small dots rising one after another, as someone types; still where motion is turned down.
-class _TypingDots extends StatefulWidget {
-  const _TypingDots({required this.color});
+/// A small feather quill writing, as someone types (Matt, 2026-12-09: "Add feather quill writing animation while
+/// someone is typing like claude has."): its nib runs along a short line, leaving a faint stroke that draws in, then
+/// lifts and goes back as the stroke fades, over and over. Written from the line's start, so right to left where the
+/// app is mirrored. A quill at rest at the end of a finished stroke where motion is turned down. As wide as the three
+/// dots it took the place of, and as tall as the line's words, so nothing beside it moves.
+class TypingQuill extends StatefulWidget {
+  const TypingQuill({super.key, required this.color});
   final Color color;
 
+  /// The room it takes: the dots' width (three of 4.5 with 2.5 between).
+  static const width = 18.5;
+
+  /// One stroke written and taken back.
+  static const beat = Duration(milliseconds: 1600);
+
   @override
-  State<_TypingDots> createState() => _TypingDotsState();
+  State<TypingQuill> createState() => _TypingQuillState();
 }
 
-class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderStateMixin {
-  late final AnimationController _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+class _TypingQuillState extends State<TypingQuill> with SingleTickerProviderStateMixin {
+  late final AnimationController _beat = AnimationController(vsync: this, duration: TypingQuill.beat);
 
   @override
   void didChangeDependencies() {
@@ -290,7 +300,7 @@ class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderState
     if (MediaQuery.disableAnimationsOf(context) || context.tokens.reducedMotion) {
       _beat
         ..stop()
-        ..value = 0;
+        ..value = QuillPainter.rest;
     } else if (!_beat.isAnimating) {
       _beat.repeat();
     }
@@ -303,28 +313,122 @@ class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderState
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return RepaintBoundary(
+      child: SizedBox(
+        width: TypingQuill.width,
+        height: context.tokens.fontSize('xs'),
         child: AnimatedBuilder(
           animation: _beat,
-          builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < 3; i++)
-              Builder(builder: (context) {
-                // Each dot's turn is a third of the beat later than the one before it.
-                final p = (_beat.value - i * 0.18) % 1;
-                final lift = p < 0.4 ? math.sin(p / 0.4 * math.pi) : 0.0;
-                return Padding(
-                  padding: EdgeInsets.only(right: i < 2 ? 2.5 : 0),
-                  child: Transform.translate(
-                    offset: Offset(0, -2.2 * lift),
-                    child: Container(
-                      width: 4.5,
-                      height: 4.5,
-                      decoration: BoxDecoration(color: widget.color.withValues(alpha: 0.45 + 0.55 * lift), shape: BoxShape.circle),
-                    ),
-                  ),
-                );
-              }),
-          ]),
+          builder: (context, _) => CustomPaint(painter: QuillPainter(progress: _beat.value, color: widget.color, rtl: rtl)),
         ),
+      ),
+    );
+  }
+}
+
+/// Draws [TypingQuill] at [progress] through its beat: the stroke written as far as the nib has come, the quill leaning
+/// back over it toward the line's end, all turned about where [rtl].
+class QuillPainter extends CustomPainter {
+  const QuillPainter({required this.progress, required this.color, required this.rtl});
+  final double progress;
+  final Color color;
+  final bool rtl;
+
+  /// How much of the beat writes; the rest lifts the quill back to the start while the stroke fades.
+  static const writes = 0.68;
+
+  /// Where a still quill rests: the stroke just finished, the nib at its end.
+  static const rest = writes;
+
+  /// The written line at [s] (0 at its start, 1 at its end), in a box [size], left to right: a little cursive wave
+  /// along the foot.
+  static Offset along(double s, Size size) {
+    final travel = size.width * 0.5;
+    final foot = size.height * 0.9;
+    final rise = size.height * 0.22;
+    return Offset(size.width * 0.04 + s * travel, foot - rise * (0.5 + 0.5 * math.sin(s * math.pi * 5 - math.pi / 2)));
+  }
+
+  /// How far the nib has written at [progress] (0 to 1 along the line), how much of the stroke still shows, and how
+  /// high the quill is lifted off the page.
+  static ({double s, double fade, double lift}) at(double progress) {
+    final p = progress % 1;
+    if (p < writes) return (s: Curves.easeInOut.transform(p / writes), fade: 1, lift: 0);
+    final back = (p - writes) / (1 - writes);
+    return (s: 1 - Curves.easeInOut.transform(back), fade: 1 - Curves.easeOut.transform(back), lift: math.sin(back * math.pi));
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rtl) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    final (:s, :fade, :lift) = at(progress);
+    final written = progress % 1 < writes ? s : 1.0;
+    if (fade > 0.01 && written > 0.01) {
+      final start = along(0, size);
+      final stroke = Path()..moveTo(start.dx, start.dy);
+      const steps = 28;
+      for (var i = 1; i <= (written * steps).ceil(); i++) {
+        final q = along(math.min(i / steps, written), size);
+        stroke.lineTo(q.dx, q.dy);
+      }
+      canvas.drawPath(
+        stroke,
+        Paint()
+          ..color = color.withValues(alpha: color.a * 0.55 * fade)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
       );
+    }
+    _quill(canvas, along(s, size) - Offset(0, lift * size.height * 0.22), size.height * 1.15);
+  }
+
+  // The quill with its nib at [tip], [length] long, leaning back toward the line's end.
+  void _quill(Canvas canvas, Offset tip, double length) {
+    const lean = 0.62; // from upright, toward the line's end
+    final d = Offset(math.sin(lean), -math.cos(lean)); // up the shaft
+    final n = Offset(math.cos(lean), math.sin(lean)); // across it, toward the line's end
+    Offset pt(double up, double across) => tip + d * (length * up) + n * (length * across);
+    canvas.saveLayer(Rect.fromCircle(center: tip, radius: length * 1.4), Paint());
+    final fill = Paint()..color = color;
+    // The vane: wide on the side away from the page, narrow on the other, curling to a point at the top.
+    final a = pt(0.3, 0), b = pt(0.82, 0.2), c = pt(1.0, -0.02);
+    final vane = Path()
+      ..moveTo(a.dx, a.dy)
+      ..quadraticBezierTo(pt(0.5, 0.3).dx, pt(0.5, 0.3).dy, b.dx, b.dy)
+      ..quadraticBezierTo(pt(0.95, 0.12).dx, pt(0.95, 0.12).dy, c.dx, c.dy)
+      ..quadraticBezierTo(pt(0.72, -0.17).dx, pt(0.72, -0.17).dy, a.dx, a.dy)
+      ..close();
+    canvas.drawPath(vane, fill);
+    // The barbs: small notches cut into the vane's edges, slanting down toward the nib; and the shaft down its middle.
+    final cut = Paint()
+      ..blendMode = BlendMode.dstOut
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawLine(pt(0.6, 0.25), pt(0.5, 0.09), cut)
+      ..drawLine(pt(0.75, 0.22), pt(0.66, 0.08), cut)
+      ..drawLine(pt(0.68, -0.13), pt(0.6, -0.04), cut)
+      ..drawLine(pt(0.38, 0), pt(0.9, 0.02), cut..strokeWidth = 0.5);
+    // The nib and the bare shaft above it.
+    final nib = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(pt(0.32, 0.045).dx, pt(0.32, 0.045).dy)
+      ..lineTo(pt(0.32, -0.045).dx, pt(0.32, -0.045).dy)
+      ..close();
+    canvas
+      ..drawPath(nib, fill)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(QuillPainter old) => old.progress != progress || old.color != color || old.rtl != rtl;
 }

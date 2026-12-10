@@ -1,9 +1,15 @@
 import 'dart:io';
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/friends/buddies.dart';
+import 'package:ghost_messaging/net/crypto.dart';
+import 'package:ghost_messaging/net/packet.dart';
 import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 
@@ -21,7 +27,125 @@ Future<void> _fonts() async {
 
 Finder _key(String k) => find.byKey(ValueKey(k));
 
+/// Friends by username with nobody to reach: the list kept here, a directory that knows each one asking, and the
+/// greetings in the clear a request comes in as.
+class _Port implements BuddiesPort {
+  _Port(this.list);
+
+  String list;
+  final Map<String, ({String id, String key})> directory = {};
+  final hellos = StreamController<({String from, Envelope envelope})>.broadcast();
+
+  @override
+  Future<({String id, String key})> me() async => (id: 'a' * 32, key: 'me');
+  @override
+  String? get username => 'riley';
+  @override
+  String get displayName => 'Riley';
+  @override
+  String get bio => '';
+  @override
+  Future<({String id, String key})?> whois(String username) async => directory[username];
+  @override
+  Future<void> keep(String json) async => list = json;
+  @override
+  Future<String> kept() async => list;
+  @override
+  Future<bool> send(String id, Envelope envelope, {bool sealed = true}) async => true;
+  @override
+  Stream<({String from, Envelope envelope})> get received => const Stream.empty();
+  @override
+  Stream<({String from, Envelope envelope})> get greetings => hellos.stream;
+}
+
 void main() {
+  group('friend requests', _requestsMain);
+  _unreadMain();
+}
+
+/// Matt, 2026-12-10: "New friend requests don't update notification badge on the dock icon or on the contacts /
+/// friends page button". The requests waiting for an answer are on the Contacts ring and on the dock, paired with a
+/// phone as here or not, as they come and as they are answered; those this person sent are not.
+void _requestsMain() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(_fonts);
+
+  late List<int> docked;
+  late Buddies was;
+
+  setUp(() {
+    ListPhone([ListPhone.conversation(1, '+15550001', 'hey', name: 'Maya')]).install();
+    docked = [];
+    was = Buddies.instance;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_desktop/system'), (call) async {
+      if (call.method == 'badge') docked.add(((call.arguments as Map)['count'] as num).toInt());
+      return null;
+    });
+  });
+  tearDown(() {
+    Buddies.instance = was;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_desktop/system'), null);
+  });
+
+  for (final style in [NavStyle.rail, NavStyle.dock]) {
+    testWidgets('a friend request waiting is on the Contacts ring and the dock, as it comes and goes (${style.name})', (tester) async {
+      final sam = NetKeys.generate(), theo = NetKeys.generate();
+      // One request asked of this person, kept from before, and one this person sent, which waits on someone else.
+      final port = _Port(jsonEncode([
+        Buddy(username: 'sam', id: sam.id, key: base64Encode(sam.public), name: 'Sam', state: 'invited', at: 1).toJson(),
+        Buddy(username: 'jo', id: 'b' * 32, key: 'jo', name: 'Jo', state: 'asked', at: 2).toJson(),
+      ]));
+      final b = Buddies(port);
+      Buddies.instance = b;
+      await tester.runAsync(b.start);
+
+      final sheet = await loadSheet(tester);
+      final app = AppState()..set(NavStyle.pref, style.name);
+      await pumpScreen(tester, sheet, const AppShell(), app, platform: 'desktop', size: const Size(1100, 800));
+      await later(tester);
+      final shell = tester.state<AppShellState>(find.byType(AppShell));
+      final ring = _key(style == NavStyle.rail ? 'rail-contacts' : 'nav-contacts');
+      expect(ring, findsOneWidget);
+
+      // On start: Sam's, not the one sent to Jo.
+      expect(find.descendant(of: ring, matching: find.text('1')), findsOneWidget, reason: 'the ring wears the request waiting');
+      expect(shell.dockCount, 1);
+      if (Platform.isMacOS) expect(docked.last, 1);
+
+      // A request comes: on the ring and the dock at once.
+      port.directory['theo'] = (id: theo.id, key: base64Encode(theo.public));
+      await tester.runAsync(() async {
+        port.hellos.add((from: theo.id, envelope: Envelope(kind: 'hello', body: {'buddy': 'ask', 'k': base64Encode(theo.public), 'u': 'theo', 'n': 'Theo'})));
+        for (var i = 0; i < 50 && b.waiting < 2; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await later(tester);
+      expect(b.waiting, 2);
+      expect(find.descendant(of: ring, matching: find.text('2')), findsOneWidget);
+      expect(shell.dockCount, 2);
+      if (Platform.isMacOS) expect(docked.last, 2);
+
+      // Declined, then accepted: nothing waits, nothing on the ring or the dock.
+      await tester.runAsync(() => b.decline(b.requests.firstWhere((r) => r.username == 'sam')));
+      await later(tester);
+      expect(find.descendant(of: ring, matching: find.text('1')), findsOneWidget);
+      expect(shell.dockCount, 1);
+      await tester.runAsync(() => b.accept(b.requests.single));
+      await later(tester);
+      expect(b.waiting, 0);
+      expect(find.descendant(of: ring, matching: find.text('1')), findsNothing);
+      expect(shell.dockCount, 0);
+      if (Platform.isMacOS) expect(docked.last, 0);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      b.dispose();
+    });
+  }
+}
+
+void _unreadMain() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_fonts);
 

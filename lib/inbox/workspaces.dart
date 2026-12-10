@@ -23,7 +23,7 @@ import 'inbox.dart';
 /// One workspace: the network it is on, its id there, and what it is called.
 @immutable
 class InboxWorkspace {
-  const InboxWorkspace({required this.network, required this.id, required this.name, this.domain = '', this.url = '', this.icon, this.me = '', this.myName = '', this.connected = true});
+  const InboxWorkspace({required this.network, required this.id, required this.name, this.domain = '', this.url = '', this.icon, this.me = '', this.myName = '', this.connected = true, this.muted = false, this.mutedUntil});
 
   /// The network's id ("slack") and the workspace's id on it (Slack's team id, "T0123ABCD").
   final String network;
@@ -44,14 +44,30 @@ class InboxWorkspace {
   /// Whether its live connection is up.
   final bool connected;
 
+  /// Muted as a whole in the service (a Discord server muted there), and until when (null: for as long as it is left
+  /// so). Its chats then count nothing on the rail and make no notification (Matt, 2026-12-09: "a muted server on
+  /// discord isn't muted on uplink").
+  final bool muted;
+  final DateTime? mutedUntil;
+
+  /// Whether it is muted now: a mute for a while that has run out is none.
+  bool get mutedNow => muted && (mutedUntil == null || mutedUntil!.isAfter(DateTime.now()));
+
   /// The key it is known by across networks: "slack:T0123ABCD".
   String get key => '$network:$id';
 
   @override
-  bool operator ==(Object other) => other is InboxWorkspace && other.key == key && other.name == name && other.icon == icon && other.connected == connected;
+  bool operator ==(Object other) => other is InboxWorkspace && other.key == key && other.name == name && other.icon == icon && other.connected == connected && other.muted == muted && other.mutedUntil == mutedUntil;
 
   @override
-  int get hashCode => Object.hash(key, name, icon, connected);
+  int get hashCode => Object.hash(key, name, icon, connected, muted, mutedUntil);
+}
+
+/// Whether a mute's end as a helper says it (`muted_until`: milliseconds since 1970, 0 or none for no end) has passed:
+/// then the mute is over, though the helper has not yet said so.
+bool mutedRanOut(Object? until) {
+  final ms = until is num ? until.toInt() : 0;
+  return ms > 0 && !DateTime.fromMillisecondsSinceEpoch(ms).isAfter(DateTime.now());
 }
 
 /// What kind of chat of a workspace a chat is.
@@ -129,7 +145,8 @@ class WorkspaceChannel {
   final bool canSend;
   final int slowmode;
 
-  /// Discord's: marked for adults; an announcement channel; muted in the service.
+  /// Discord's: marked for adults; an announcement channel; muted in the service now (the channel, its category or
+  /// the server; a mute for a while that has run out is none, [mutedRanOut]).
   final bool nsfw;
   final bool announce;
   final bool muted;
@@ -162,7 +179,7 @@ class WorkspaceChannel {
       slowmode: (m['slowmode'] as num?)?.toInt() ?? 0,
       nsfw: m['nsfw'] == true,
       announce: m['announce'] == true,
-      muted: m['muted'] == true,
+      muted: m['muted'] == true && !mutedRanOut(m['muted_until']),
       thread: m['thread'] == true,
       parent: '${m['parent'] ?? ''}',
       parentName: '${m['parent_name'] ?? ''}',
@@ -218,6 +235,12 @@ enum WorkspaceFeature {
   /// Each workspace signed in to on its own, so another can be added and one signed out of alone (Slack's). Discord's
   /// one sign-in is every server.
   signInEach,
+
+  /// Choosing which workspaces are in Uplink, each switched on or off on the network's settings page (Discord's, whose
+  /// one sign-in is every server; Matt, 2026-12-10: "allow picking and choosing which discord servers to sync in
+  /// uplink from the plugin settings page"). One switched off is left out: not on the rail, nothing of it loaded,
+  /// counted or notified. A new one is on.
+  chooseSynced,
 }
 
 /// Someone in a workspace.
@@ -280,8 +303,15 @@ abstract interface class InboxWorkspaces implements Listenable {
   /// Whether this network's workspaces offer [f].
   bool offers(WorkspaceFeature f);
 
-  /// The workspaces signed in, in the order they were.
+  /// The workspaces signed in, in the order they were: those switched on ([WorkspaceFeature.chooseSynced]).
   List<InboxWorkspace> get workspaces;
+
+  /// Every workspace signed in, those switched off too, to be switched on again.
+  List<InboxWorkspace> get everyWorkspace;
+
+  /// Whether [workspace] is in Uplink (on unless switched off), and switching it on or off.
+  bool synced(String workspace);
+  void setSynced(String workspace, bool on);
 
   /// The workspace [chatId] is of; null for a chat of none.
   InboxWorkspace? workspaceOf(String chatId);
@@ -373,13 +403,15 @@ List<(InboxNetwork, InboxWorkspace)> allWorkspaces() => [
             for (final ws in w.workspaces) (n, ws),
     ];
 
-/// How many of a workspace's chats wait unread, and how many of those name this account.
+/// How many of a workspace's chats wait unread, and how many of those name this account. A chat muted in the service
+/// (a Discord channel, its category or its whole server muted there) counts nothing, as its row in the workspace
+/// shows no count either (Matt, 2026-12-09: "a muted server on discord isn't muted on uplink").
 ({int unread, int mentions}) workspaceCounts(InboxNetwork n, InboxWorkspace ws) {
   final w = workspacesOf(n);
-  if (w == null) return (unread: 0, mentions: 0);
+  if (w == null || ws.mutedNow) return (unread: 0, mentions: 0);
   var unread = 0, mentions = 0;
   for (final c in n.shownChats) {
-    if (c.unread <= 0 || w.workspaceOf(c.id)?.id != ws.id) continue;
+    if (c.unread <= 0 || c.muted || w.workspaceOf(c.id)?.id != ws.id) continue;
     unread++;
     final kind = w.kindOf(c.id);
     // A direct message is said to this account: each counts as a mention, as in Slack's own sidebar.

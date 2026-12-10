@@ -1545,9 +1545,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
                       // Texts passed by in the walkthrough: the list is friends' chats alone until they are turned on.
                       : Sms.textsOff && !Sms.remote && !Sms.standalone
                           ? 'Your texts are off, so chats with friends on Uplink show here. Turn texts on to see your texts too.'
-                          // Beside the rail New is its plus, and below the list is the Archived row, not the pill.
+                          // Beside the rail New is its plus, under the circles (Matt, 2026-12-10), and below the list
+                          // is the Archived row, not the pill.
                           : railed
-                          ? 'Start one with New, the plus at the foot of the rail.'
+                          ? 'Start one with New, the plus under the circles in the rail.'
                           : framed
                           ? 'Start one with New chat, the first button below.'
                           : 'Start one with the new message button at the top.'),

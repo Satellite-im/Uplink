@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Le sue chat sono di nuovo separate",
   "wbc881cef": "Invia su {place}",
   "we3aeecd8": "Stessa persona di…",
-  "w1bb507af": "Il modello è stato scaricato male",
-  "w232c300b": "Impossibile scaricare il modello",
-  "w2d93ddda": "Riepiloghi e risposte su questo dispositivo · {name}, {size}",
   "w3e2e42c5": "Riepilogo su questo dispositivo · {done} di {of}",
   "w3fc80a5e": "Risposta: {words}",
   "w44cf7ad4": "Modello sul dispositivo",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Download del modello sul dispositivo · {got} di {all}",
   "wb898b14b": "{got} di {all}",
   "wcf85abc5": "Più messaggi non letti di fila, o uno lungo, vengono riassunti in una riga nell'elenco, segnata da una scintilla, e TL;DR suggerisce risposte. Sono fatti su questo dispositivo da Qwen, il modello sul dispositivo qui sotto; non viene inviato nulla.",
   "wd3336837": "Avvio del modello sul dispositivo…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude è al lavoro · {doing}",
   "w49017e56": "In coda dietro 1 altra attività",
   "wea94c40c": "In coda dietro altre {n} attività",
-  "w183aa9c3": "Nessuna notizia da {computer} da {n} min · rispondi per riprendere"
+  "w183aa9c3": "Nessuna notizia da {computer} da {n} min · rispondi per riprendere",
+  "wbe493d77": "Sposta fuori dalla cartella",
+  "wfc50e373": "Rimuovi cartella",
+  "wcd0cf113": "Server",
+  "waf473702": "Scegli quali dei tuoi server sono in Uplink. Uno disattivato resta fuori: non è nella barra di navigazione e nulla viene caricato, contato o notificato da esso. I server a cui ti unisci in seguito sono attivi."
 }

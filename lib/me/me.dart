@@ -23,10 +23,12 @@ import '../net/moves.dart';
 import '../net/crypto.dart';
 import '../net/hub_carrier.dart';
 import '../net/net.dart';
+import '../net/official_relays.dart';
 import '../plugins/codes.dart' show signInCode;
 import '../plugins/plugin_sync.dart';
 import '../sms.dart' show Sms;
 import '../analytics/analytics.dart';
+import '../stardust/stardust_bridge_api.dart';
 import 'chain_stardust.dart';
 import 'locked_souls.dart';
 
@@ -425,6 +427,14 @@ class Me extends ChangeNotifier {
         _write();
         // Greeted by another relay than the last (Settings › Routes › Relay server): this install's username there.
         unawaited(_relayGreeted(_hub?.url ?? ''));
+        // On another of Uplink's relays: the account's Stardust is the box's, asked of it.
+        if (soulsElsewhere) unawaited(soulsFromBox());
+      case 'souls' when soulsElsewhere:
+        // This relay's own count, not the account's: the box's is asked for instead (soulsFromBox).
+        _waiting.remove('souls:')?.complete(m);
+        unawaited(soulsFromBox());
+      case 'souls-gifts' when soulsElsewhere:
+        break;
       case 'souls':
         _takeLocked(m['locked']);
         _takeChain(m['chain']);
@@ -1700,7 +1710,52 @@ class Me extends ChangeNotifier {
   Future<Map<String, dynamic>> claimReferral(String code) => _ask({'dir': 'referral-claim', 'code': code}, 'referral', key: 'referral:');
 
   /// Asks the relay how many souls this person has now: a friend's card says some came.
-  void askSouls() => _hub?.sayHandles({'dir': 'souls?'});
+  void askSouls() {
+    if (soulsElsewhere) {
+      unawaited(soulsFromBox(now: true));
+      return;
+    }
+    _hub?.sayHandles({'dir': 'souls?'});
+  }
+
+  /// Whether the app is on one of Uplink's relays other than the box (the nearest, since 0.13.26), where its Stardust,
+  /// badges and what it owns are the box's to say, not this relay's (lib/net/official_relays.dart soulsKeptElsewhere).
+  bool get soulsElsewhere {
+    final hub = _hub;
+    return hub != null && soulsKeptElsewhere(hub.url);
+  }
+
+  /// How the box is asked for this account's souls message (`POST /stardust/souls`); a test's own otherwise.
+  @visibleForTesting
+  Future<Map<String, dynamic>> Function()? soulsAsk;
+
+  DateTime? _soulsAskedAt;
+  Future<void>? _soulsAsking;
+
+  /// Takes what the box says of this account's Stardust, badges and what it owns, as its souls message would: asked at
+  /// each hello, when the relay the app is on says its own count changed, and when [askSouls] is called ([now]: not
+  /// held back by the minute between askings otherwise).
+  Future<void> soulsFromBox({bool now = false}) {
+    final busy = _soulsAsking;
+    if (busy != null) return busy;
+    final at = DateTime.now(), last = _soulsAskedAt;
+    if (!now && last != null && at.difference(last) < const Duration(minutes: 1)) return Future.value();
+    _soulsAskedAt = at;
+    Future<void> ask() async {
+      try {
+        final m = await (soulsAsk ?? () => StardustBridgeApi.live().souls())();
+        _takeLocked(m['locked']);
+        _takeChain(m['chain']);
+        _takeSouls(m);
+      } catch (_) {
+        // Unreachable now: what was kept shows until the next asking.
+      } finally {
+        _soulsAsking = null;
+      }
+    }
+
+    return _soulsAsking = ask();
+  }
 
   /// For a test: what the relay says of this person's souls.
   @visibleForTesting

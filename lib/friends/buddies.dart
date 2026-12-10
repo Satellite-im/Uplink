@@ -314,6 +314,12 @@ class Buddies extends ChangeNotifier {
   List<Buddy> get requests => [for (final b in all) if (b.state == 'invited') b];
   List<Buddy> get asked => [for (final b in all) if (b.state == 'asked') b];
 
+  /// How many friend requests wait for this person's answer: the number the Contacts ring and the dock icon wear
+  /// (Matt, 2026-12-10: "New friend requests don't update notification badge on the dock icon or on the contacts /
+  /// friends page button"). Only those asked of this person ([requests]), never those this person sent ([asked]); one
+  /// accepted, declined, withdrawn by its sender or blocked is no longer counted.
+  int get waiting => requests.length;
+
   /// Uplink people this phone blocked (GMFB-40: "Reporting a person also offers to block them").
   List<Buddy> get blocked => [for (final b in all) if (b.state == 'blocked') b];
 

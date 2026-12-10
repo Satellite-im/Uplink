@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glacier/glacier.dart' show GlacierSwitch;
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/inbox/account_helper.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
 import 'package:ghost_messaging/inbox/workspaces.dart';
+import 'package:ghost_messaging/ui/inbox_ui.dart' show networkPluginCard, workspacesSyncSection;
 import 'package:ghost_messaging/ui/workspace/workspace_pages.dart' show WorkspaceChatBar, slowmodeWords, workspaceCanWrite, workspaceChatActions;
 import 'package:ghost_messaging/ui/workspace/workspace_screen.dart' show WorkspaceScreen, workspaceHue;
 
@@ -60,13 +62,14 @@ void main() {
   test('Discord is a network of workspaces that offers what a server has; Slack offers everything', () {
     expect(discordService.workspaces, isTrue);
     final d = workspacesOf(AccountHelper(discordService, link: () async => null))!;
-    const offered = {WorkspaceFeature.search, WorkspaceFeature.people, WorkspaceFeature.newChannel, WorkspaceFeature.topic, WorkspaceFeature.pins, WorkspaceFeature.emoji};
+    const offered = {WorkspaceFeature.search, WorkspaceFeature.people, WorkspaceFeature.newChannel, WorkspaceFeature.topic, WorkspaceFeature.pins, WorkspaceFeature.emoji, WorkspaceFeature.chooseSynced};
     for (final f in WorkspaceFeature.values) {
       // No channels to browse and join, no "what it's for", direct messages the account's, one token every server.
       expect(d.offers(f), offered.contains(f), reason: '$f');
     }
     final s = workspacesOf(AccountHelper(slackService, link: () async => null))!;
-    expect(WorkspaceFeature.values.every(s.offers), isTrue);
+    // Everything but choosing which are in Uplink: a Slack workspace is signed in to, or out of, alone.
+    expect(WorkspaceFeature.values.every((f) => s.offers(f) == (f != WorkspaceFeature.chooseSynced)), isTrue);
     expect(workspaceHue('discord'), 'indigo');
     expect(workspaceHue('slack'), 'purple');
   });
@@ -140,6 +143,110 @@ void main() {
     expect(s.workspaceOf('D1')?.name, 'Acme');
   });
 
+  // What is muted in Discord is muted here (Matt, 2026-12-09: "a muted server on discord isn't muted on uplink"):
+  // nothing counted on the rail, no notification (InboxChat.muted, lib/inbox/alerts.dart), the server's own mark.
+  group('muted in Discord', () {
+    Map<String, Object?> general({bool muted = false, int until = 0, int unread = 1, int mentions = 2}) => {
+          'ev': 'chat', 'id': 'guild:100:1', 'title': 'Book Club › #general', 'group': true, 'team': '100', 'kind': 'channel', 'name': 'general', //
+          'category_position': -1, 'position': 1, 'muted': muted, 'muted_until': until, 'mentions': mentions, 'unread': unread,
+        };
+    const sciFi = {'ev': 'chat', 'id': 'guild:100:4', 'title': 'Book Club › #sci-fi', 'group': true, 'team': '100', 'kind': 'channel', 'name': 'sci-fi', 'muted': false, 'unread': 1, 'mentions': 0};
+    InboxChat chat(AccountHelper n, String id) => n.chats.firstWhere((c) => c.id == id);
+    InboxWorkspace bookClub(AccountHelper n) => n.workspaces.firstWhere((w) => w.id == '100');
+
+    test('a server muted there counts no unread, shows muted, and its chats make no notification', () async {
+      final (n, helper) = await started(answer: (r) => null);
+      helper.event(general());
+      await settle();
+      expect(workspaceCounts(n, bookClub(n)), (unread: 1, mentions: 2));
+      expect(bookClub(n).mutedNow, isFalse);
+      // Muted in Discord: the helper says the server muted and its chats again, muted; then `muted`.
+      helper.answer = (r) => switch (r['op']) {
+            'workspaces' => [chess, {...club, 'muted': true}],
+            'channels' => [for (final c in channels) {...c, 'muted': true}],
+            _ => null,
+          };
+      helper.event(general(muted: true));
+      helper.event({'ev': 'muted', 'team': '100'});
+      await settle();
+      expect(bookClub(n).mutedNow, isTrue);
+      expect(workspaceCounts(n, bookClub(n)), (unread: 0, mentions: 0));
+      expect(chat(n, 'guild:100:1').muted, isTrue, reason: 'no notification from Uplink for a muted chat');
+      expect(n.channelOf('guild:100:1')!.muted, isTrue);
+      // A chat of the server said before the helper says it muted is muted with its server.
+      helper.event({...sciFi, 'muted': null});
+      await settle();
+      expect(chat(n, 'guild:100:4').muted, isTrue);
+      // The Chess server is not muted, nor a direct message.
+      expect(n.workspaces.firstWhere((w) => w.id == '200').mutedNow, isFalse);
+      expect(chat(n, '77').muted, isFalse);
+      // Unmuted in Discord: counted again.
+      helper.answer = (r) => switch (r['op']) {
+            'workspaces' => [chess, club],
+            'channels' => channels,
+            _ => null,
+          };
+      helper.event(general());
+      helper.event(sciFi);
+      helper.event({'ev': 'muted', 'team': '100'});
+      await settle();
+      expect(bookClub(n).mutedNow, isFalse);
+      expect(workspaceCounts(n, bookClub(n)), (unread: 2, mentions: 2));
+    });
+
+    test('a channel muted there counts nothing, and the rest of the server still does', () async {
+      final (n, helper) = await started();
+      helper.event(general(muted: true));
+      helper.event(sciFi);
+      await settle();
+      expect(chat(n, 'guild:100:1').muted, isTrue);
+      expect(chat(n, 'guild:100:4').muted, isFalse);
+      expect(workspaceCounts(n, bookClub(n)), (unread: 1, mentions: 0));
+      // A listed channel not yet a chat, muted by its category.
+      await n.channels('100');
+      expect(n.channelOf('guild:100:3')!.muted, isTrue);
+    });
+
+    test('the channels listed are listed again when what is muted changes', () async {
+      final (n, helper) = await started();
+      await n.channels('100');
+      expect(n.channelOf('guild:100:4')!.muted, isFalse);
+      helper.answer = (r) => switch (r['op']) {
+            'workspaces' => [chess, club],
+            'channels' => [for (final c in channels) {...c, 'muted': c['id'] == 'guild:100:4'}],
+            _ => null,
+          };
+      final asked = helper.asked.where((r) => r['op'] == 'channels').length;
+      helper.event({'ev': 'muted', 'team': '100'});
+      await settle();
+      expect(helper.asked.where((r) => r['op'] == 'channels').length, asked + 1);
+      expect(n.channelOf('guild:100:4')!.muted, isTrue);
+      expect(n.channelOf('guild:100:3')!.muted, isFalse);
+    });
+
+    test('a mute for a while ends when it runs out', () async {
+      final (n, helper) = await started(answer: (r) => null);
+      final soon = DateTime.now().add(const Duration(milliseconds: 300));
+      helper.event(general(muted: true, until: soon.millisecondsSinceEpoch));
+      await settle();
+      expect(chat(n, 'guild:100:1').muted, isTrue);
+      expect(workspaceCounts(n, bookClub(n)).unread, 0);
+      await Future<void>.delayed(soon.difference(DateTime.now()) + const Duration(milliseconds: 50));
+      // Run out, though the helper has not said so yet.
+      expect(chat(n, 'guild:100:1').muted, isFalse);
+      expect(n.channelOf('guild:100:1')!.muted, isFalse);
+      // The helper says it again as the mute ends (sidecar/discord, armMutes): counted again.
+      helper.event(general());
+      await settle();
+      expect(workspaceCounts(n, bookClub(n)), (unread: 1, mentions: 2));
+      // A server muted until a time gone is not muted; one muted for a while yet is.
+      expect(InboxWorkspace(network: 'discord', id: '1', name: 'x', muted: true, mutedUntil: DateTime.now().subtract(const Duration(minutes: 1))).mutedNow, isFalse);
+      expect(InboxWorkspace(network: 'discord', id: '1', name: 'x', muted: true, mutedUntil: DateTime.now().add(const Duration(hours: 1))).mutedNow, isTrue);
+      expect(WorkspaceChannel.of({'id': 'guild:100:1', 'name': 'general', 'muted': true, 'muted_until': DateTime.now().subtract(const Duration(seconds: 1)).millisecondsSinceEpoch}).muted, isFalse);
+      expect(WorkspaceChannel.of({'id': 'guild:100:1', 'name': 'general', 'muted': true, 'muted_until': 0}).muted, isTrue);
+    });
+  });
+
   test('a slowmode in words', () {
     expect(slowmodeWords(1), '1 second');
     expect(slowmodeWords(10), '10 seconds');
@@ -147,6 +254,99 @@ void main() {
     expect(slowmodeWords(300), '5 minutes');
     expect(slowmodeWords(3600), '1 hour');
     expect(slowmodeWords(21600), '6 hours');
+  });
+
+  // Which servers are in Uplink, chosen on the plugin's settings page (Matt, 2026-12-10: "allow picking and choosing
+  // which discord servers to sync in uplink from the plugin settings page").
+  group('servers switched on and off', () {
+    Future<(AccountHelper, FakeHelper, AppState)> withApp(AppState app) async {
+      final helper = FakeHelper()..linked = true;
+      helper.answer = (r) => switch (r['op']) {
+            'workspaces' => [chess, club],
+            'chats' => [
+                {'id': '77', 'title': 'Ann Lee', 'group': false, 'unread': 1},
+                {'id': 'guild:100:1', 'title': 'Book Club › #general', 'group': true, 'team': '100', 'kind': 'channel', 'name': 'general', 'unread': 1, 'mentions': 2},
+              ],
+            'channels' => r['team'] == '100' ? channels : const [],
+            _ => null,
+          };
+      final n = AccountHelper(discordService, link: () async => helper, folder: dir.path);
+      await n.start(app);
+      await settle();
+      return (n, helper, app);
+    }
+
+    List<Object?> told(FakeHelper h) => [for (final r in h.asked) if (r['op'] == 'servers_off') r['teams']];
+
+    test('a server switched off is off the rail and counts nothing; switched on it is back; the helper is told', () async {
+      final (n, helper, app) = await withApp(AppState());
+      expect(n.everyWorkspace.map((w) => w.name), ['Chess', 'Book Club']);
+      expect(n.synced('100'), isTrue, reason: 'every server is on until switched off');
+      expect(told(helper).last, isEmpty);
+      n.setSynced('100', false);
+      await settle();
+      expect(n.synced('100'), isFalse);
+      expect(n.workspaces.map((w) => w.name), ['Chess'], reason: 'off the rail at once');
+      expect(n.everyWorkspace.length, 2, reason: 'still listed, to be switched on again');
+      expect(n.chats.map((c) => c.id), ['77'], reason: 'none of its chats listed, counted or notified');
+      expect(await n.channels('100'), isEmpty, reason: 'nothing of it loaded');
+      expect(told(helper).last, ['100']);
+      expect(app.choice('discord_workspaces_off', ''), '100', reason: 'kept with the app\'s choices');
+      // Its chats said again by a helper from before are still left out.
+      helper.event({'ev': 'chat', 'id': 'guild:100:4', 'title': 'Book Club › #sci-fi', 'group': true, 'team': '100', 'kind': 'channel', 'unread': 3});
+      await settle();
+      expect(n.shownChats.any((c) => c.id.startsWith('guild:100:')), isFalse);
+
+      n.setSynced('100', true);
+      await settle();
+      expect(n.workspaces.map((w) => w.name), ['Chess', 'Book Club']);
+      expect(workspaceCounts(n, n.workspaces.last), (unread: 2, mentions: 2));
+      expect(told(helper).last, isEmpty);
+      expect(app.choice('discord_workspaces_off', 'x'), '');
+      n.dispose();
+    });
+
+    test('the choice is kept across a start, and is told to the helper on each connection; a new server is on', () async {
+      final app = AppState()..set('discord_workspaces_off', '200');
+      final (n, helper, _) = await withApp(app);
+      expect(n.workspaces.map((w) => w.name), ['Book Club']);
+      expect(told(helper).last, ['200']);
+      final before = told(helper).length;
+      helper.event({'ev': 'connected'});
+      await settle();
+      expect(told(helper).length, before + 1);
+      // A server joined in Discord: on.
+      helper.answer = (r) => switch (r['op']) {
+            'workspaces' => [chess, club, {'id': '300', 'name': 'Gardening', 'domain': '', 'me': '9', 'connected': true}],
+            _ => null,
+          };
+      helper.event({'ev': 'workspaces'});
+      await settle();
+      expect(n.workspaces.map((w) => w.name), ['Book Club', 'Gardening']);
+      expect(n.synced('300'), isTrue);
+      n.dispose();
+    });
+
+    testWidgets('the plugin\'s settings page lists the servers, each with its switch', (tester) async {
+      final h = await SpaceHarness.load(tester);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (call) async => null);
+      final app = AppState();
+      late AccountHelper n;
+      await tester.runAsync(() async => (n, _, _) = await withApp(app));
+      await h.shoot(tester, Builder(builder: (context) => SingleChildScrollView(child: networkPluginCard(context, n))), 'discord-servers-sync', dir: '../build/shots');
+      expect(find.text('SERVERS'), findsOneWidget, reason: 'the section\'s heading');
+      expect(find.text('Chess'), findsOneWidget);
+      expect(find.text('Book Club'), findsOneWidget);
+      expect(find.byKey(const ValueKey('workspace-sync-discord:100')), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('workspace-sync-discord:100')), matching: find.byType(GlacierSwitch)));
+      await tester.pump();
+      expect(n.synced('100'), isFalse);
+      expect(n.workspaces.map((w) => w.name), ['Chess']);
+      expect(find.text('Book Club'), findsOneWidget, reason: 'still listed, to be switched on again');
+      // Slack's workspaces are signed in to each alone: no list.
+      expect(workspacesSyncSection(AccountHelper(slackService, link: () async => null)), isNull);
+      n.dispose();
+    });
   });
 
   testWidgets('a server drawn as a Slack workspace is: its channels under their categories, a folded category, a read-only channel and slowmode', (tester) async {

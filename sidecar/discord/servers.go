@@ -55,42 +55,215 @@ func inOrder(guilds []*discordgo.Guild, order []string) []*discordgo.Guild {
 
 // --- muted servers and channels -------------------------------------------------------------------------------------
 
-// mutes is what the person has muted in Discord: whole servers, and channels (a category's mute covers its channels).
+// What the person has muted in Discord: whole servers, and channels (a category's mute covers its channels, a
+// channel's its threads). Each mute is kept as Discord said it, with its end, and judged when asked, so a mute for an
+// hour ends when the hour is up; a timer says the chats again then (armMutes). Direct messages are muted under the
+// server id "" (READY's entry with no guild_id), as Discord keeps them (Matt, 2026-12-09: "a muted server on discord
+// isn't muted on uplink").
+
+// muteState is one mute: on, until [until] (zero for no end).
+type muteState struct {
+	on    bool
+	until time.Time
+}
+
+func muteOf(muted bool, cfg *discordgo.MuteConfig) muteState {
+	s := muteState{on: muted}
+	if muted && cfg != nil && cfg.EndTime != nil && !cfg.EndTime.IsZero() {
+		s.until = *cfg.EndTime
+	}
+	return s
+}
+
+// now is whether the mute is in force at [t]: on, and not run out.
+func (s muteState) now(t time.Time) bool {
+	return s.on && (s.until.IsZero() || s.until.After(t))
+}
+
+// serverMutes is one server's settings: the server itself, and its channels' overrides by channel id.
+type serverMutes struct {
+	self     muteState
+	channels map[string]muteState
+}
+
+// mutes is every server's settings, by server id.
 type mutes struct {
 	sync.Mutex
-	guilds   map[string]bool
-	channels map[string]bool
+	servers map[string]serverMutes
+	// Fires when the next timed mute runs out.
+	timer *time.Timer
 }
 
-// mutedNow is whether a mute is in force: muted, and not run out.
-func mutedNow(muted bool, cfg *discordgo.MuteConfig, now time.Time) bool {
-	return muted && (cfg == nil || cfg.EndTime == nil || cfg.EndTime.After(now))
-}
-
-// take notes one server's settings (READY's, or a USER_GUILD_SETTINGS_UPDATE), in place of what was known of it.
+// take notes one server's settings (READY's, or a USER_GUILD_SETTINGS_UPDATE, which says the server whole), in place
+// of what was known of it: an override no longer said is gone.
 func (m *mutes) take(s *discordgo.UserGuildSettings) {
-	if s == nil || s.GuildID == "" {
+	if s == nil {
 		return
 	}
+	sm := serverMutes{self: muteOf(s.Muted, s.MuteConfig), channels: map[string]muteState{}}
+	for _, o := range s.ChannelOverrides {
+		if o != nil && o.ChannelID != "" {
+			sm.channels[o.ChannelID] = muteOf(o.Muted, o.MuteConfig)
+		}
+	}
+	m.Lock()
+	defer m.Unlock()
+	if m.servers == nil {
+		m.servers = map[string]serverMutes{}
+	}
+	m.servers[s.GuildID] = sm
+}
+
+// of is whether a server's chat is muted now, and until when (zero: for as long as it is left so, or not muted):
+// muted where the server, or any of [ids] (the channel, its category, a thread's channel and that one's category),
+// is. Where several mutes are in force, it is muted until the last of them ends.
+func (m *mutes) of(guild string, ids ...string) (bool, time.Time) {
 	now := time.Now()
 	m.Lock()
 	defer m.Unlock()
-	if m.guilds == nil {
-		m.guilds, m.channels = map[string]bool{}, map[string]bool{}
+	sm, ok := m.servers[guild]
+	if !ok {
+		return false, time.Time{}
 	}
-	m.guilds[s.GuildID] = mutedNow(s.Muted, s.MuteConfig, now)
-	for _, o := range s.ChannelOverrides {
-		if o != nil && o.ChannelID != "" {
-			m.channels[o.ChannelID] = mutedNow(o.Muted, o.MuteConfig, now)
+	in := []muteState{sm.self}
+	for _, id := range ids {
+		if id != "" {
+			in = append(in, sm.channels[id])
 		}
 	}
+	muted, forever := false, false
+	var until time.Time
+	for _, s := range in {
+		if !s.now(now) {
+			continue
+		}
+		muted = true
+		if s.until.IsZero() {
+			forever = true
+		} else if s.until.After(until) {
+			until = s.until
+		}
+	}
+	if !muted || forever {
+		return muted, time.Time{}
+	}
+	return true, until
 }
 
 // muted is whether a server's channel is muted: the server, the channel or its category.
 func (m *mutes) muted(guild string, ch *discordgo.Channel) bool {
+	if ch == nil {
+		on, _ := m.of(guild)
+		return on
+	}
+	on, _ := m.of(guild, ch.ID, ch.ParentID)
+	return on
+}
+
+// nextEnd is when the next mute in force runs out; zero for none.
+func (m *mutes) nextEnd() time.Time {
+	now := time.Now()
 	m.Lock()
 	defer m.Unlock()
-	return m.guilds[guild] || (ch != nil && (m.channels[ch.ID] || (ch.ParentID != "" && m.channels[ch.ParentID])))
+	var next time.Time
+	see := func(s muteState) {
+		if s.now(now) && !s.until.IsZero() && (next.IsZero() || s.until.Before(next)) {
+			next = s.until
+		}
+	}
+	for _, sm := range m.servers {
+		see(sm.self)
+		for _, s := range sm.channels {
+			see(s)
+		}
+	}
+	return next
+}
+
+// arm sets the timer for the next mute to run out, to call [f] a moment after (so that then it is over).
+func (m *mutes) arm(f func()) {
+	next := m.nextEnd()
+	m.Lock()
+	defer m.Unlock()
+	if m.timer != nil {
+		m.timer.Stop()
+		m.timer = nil
+	}
+	if next.IsZero() {
+		return
+	}
+	m.timer = time.AfterFunc(next.Sub(time.Now())+time.Second, f)
+}
+
+// disarm stops the timer, as the session is let go.
+func (m *mutes) disarm() {
+	m.Lock()
+	defer m.Unlock()
+	if m.timer != nil {
+		m.timer.Stop()
+		m.timer = nil
+	}
+}
+
+// muteOfChat is whether one of a server's channels (a thread; a direct message, of server "") is muted, and until
+// when: the server, the channel itself, its category, and a thread's channel and that one's category.
+func (a *account) muteOfChat(guild string, ch *discordgo.Channel) (bool, time.Time) {
+	if ch == nil {
+		return a.mutes.of(guild)
+	}
+	ids := []string{ch.ID, ch.ParentID}
+	if thread(ch) {
+		if parent := a.cli.Channel(ch.ParentID); parent != nil {
+			ids = append(ids, parent.ParentID)
+		}
+	}
+	return a.mutes.of(guild, ids...)
+}
+
+// untilMS is a mute's end as the app is given it: milliseconds since 1970, 0 for none.
+func untilMS(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
+// mutesChanged tells the app that server [guild]'s mutes changed ("" its direct messages; [all], every server's, as
+// a timed mute runs out): the chats of it the app knows are said again with their `muted`, and a `muted` event says to
+// ask for the servers and their channels again. Then the timer is set for the next mute to end.
+func (a *account) mutesChanged(guild string, all bool) {
+	for _, id := range seen.knownChats() {
+		c, err := parseChat(id)
+		if err != nil || (!all && c.Guild != guild) || a.leftOut(c.Guild) {
+			continue
+		}
+		ch := a.cli.Channel(c.Channel)
+		if ch == nil {
+			continue
+		}
+		if c.Guild != "" && ch.GuildID == "" {
+			cp := *ch
+			cp.GuildID = c.Guild
+			ch = &cp
+		}
+		event("chat", a.serverChat(a.chatOfChannel(bg(), ch, false), ch))
+	}
+	if all {
+		event("muted", nil)
+	} else {
+		event("muted", map[string]any{"team": guild})
+	}
+	a.armMutes()
+}
+
+// armMutes sets the timer for the next timed mute to run out: then everything is said again.
+func (a *account) armMutes() {
+	a.mutes.arm(func() {
+		if current() != a {
+			return
+		}
+		a.mutesChanged("", true)
+	})
 }
 
 // --- servers --------------------------------------------------------------------------------------------------------
@@ -106,6 +279,9 @@ type workspaceOut struct {
 	MyName    string  `json:"my_name"`
 	Handle    string  `json:"handle"`
 	Connected bool    `json:"connected"`
+	// Muted in Discord as a whole, and until when (milliseconds; 0 for as long as it is left so).
+	Muted      bool  `json:"muted"`
+	MutedUntil int64 `json:"muted_until"`
 }
 
 // guildIcon is a server's picture at the size the rail shows.
@@ -136,6 +312,8 @@ func (a *account) workspaces() []workspaceOut {
 	var missing []icon
 	for _, g := range a.cli.Guilds() {
 		w := workspaceOut{ID: g.ID, Name: g.Name, URL: "https://discord.com/channels/" + g.ID, Me: a.me, MyName: a.myName(g), Handle: a.handle, Connected: up}
+		muted, until := a.mutes.of(g.ID)
+		w.Muted, w.MutedUntil = muted, untilMS(until)
 		if pic := guildIcon(g); pic.URL != "" {
 			if p, ok := cachedAvatar(pic); ok {
 				w.Icon = &p
@@ -184,6 +362,7 @@ type channelOut struct {
 	NSFW             bool   `json:"nsfw"`
 	Announce         bool   `json:"announce"`
 	Muted            bool   `json:"muted"`
+	MutedUntil       int64  `json:"muted_until"`
 	// A thread (people.go): the chat id of the channel or forum it is in, and that one's name. A thread is listed right
 	// under its channel; a forum's posts under the forum's name (the forum itself holds no messages and is not listed).
 	Thread     bool   `json:"thread"`
@@ -263,10 +442,11 @@ func (a *account) channelInfo(g *discordgo.Guild, ch *discordgo.Channel, cats ma
 		Slowmode: ch.RateLimitPerUser,
 		NSFW:     ch.NSFW,
 		Announce: ch.Type == discordgo.ChannelTypeGuildNews,
-		Muted:    a.mutes.muted(g.ID, ch),
 		// Where a category is not known, its channels sort before every category, as Discord's own list has them.
 		CategoryPosition: -1,
 	}
+	muted, until := a.muteOfChat(g.ID, ch)
+	c.Muted, c.MutedUntil = muted, untilMS(until)
 	c.base = ch.ID
 	placed := ch
 	if thread(ch) {
@@ -344,10 +524,46 @@ func (a *account) server(team string) (*discordgo.Guild, error) {
 
 // --- live events ----------------------------------------------------------------------------------------------------
 
-// subscribe asks for a server's live events, once a connection.
+// leaveOut notes the servers the person left out of Uplink (Matt, 2026-12-10: "allow picking and choosing which
+// discord servers to sync in uplink from the plugin settings page"), in place of those noted before: from now on
+// nothing of them is passed on, and they are not subscribed to. One brought back in is subscribed to again.
+func (a *account) leaveOut(teams []string) {
+	off := map[string]bool{}
+	for _, t := range teams {
+		if snowflake(t) {
+			off[t] = true
+		}
+	}
+	a.subLock.Lock()
+	var back []string
+	for g := range a.off {
+		if !off[g] {
+			back = append(back, g)
+		}
+	}
+	a.off = off
+	a.subLock.Unlock()
+	for _, g := range back {
+		if a.cli.Guild(g) != nil {
+			a.subscribe(g)
+		}
+	}
+}
+
+// leftOut is whether the person left server [guild] out of Uplink.
+func (a *account) leftOut(guild string) bool {
+	if guild == "" {
+		return false
+	}
+	a.subLock.Lock()
+	defer a.subLock.Unlock()
+	return a.off[guild]
+}
+
+// subscribe asks for a server's live events, once a connection; never one the person left out.
 func (a *account) subscribe(guild string) {
 	a.subLock.Lock()
-	if a.subscribed[guild] {
+	if a.subscribed[guild] || a.off[guild] {
 		a.subLock.Unlock()
 		return
 	}
@@ -396,7 +612,13 @@ func (a *account) heardInServer(c chatRef) bool {
 // serverChat adds to a server channel's `chat` what the app lays the server out by (lib/inbox/workspaces.dart).
 func (a *account) serverChat(c chatOut, ch *discordgo.Channel) map[string]any {
 	f := fields(c)
-	if ch == nil || ch.GuildID == "" {
+	if ch == nil {
+		return f
+	}
+	if ch.GuildID == "" {
+		// A direct message or group: muted in Discord as the server "" says (servers.go, mutes).
+		muted, until := a.muteOfChat("", ch)
+		f["muted"], f["muted_until"] = muted, untilMS(until)
 		return f
 	}
 	g := a.cli.Guild(ch.GuildID)
@@ -419,7 +641,7 @@ func (a *account) serverChat(c chatOut, ch *discordgo.Channel) map[string]any {
 	}
 	f["team"], f["kind"], f["name"], f["topic"] = g.ID, kind, info.Name, info.Topic
 	f["category"], f["category_id"], f["category_position"], f["position"] = info.Category, info.CategoryID, info.CategoryPosition, info.Position
-	f["can_send"], f["slowmode"], f["nsfw"], f["announce"], f["muted"] = info.CanSend, info.Slowmode, info.NSFW, info.Announce, info.Muted
+	f["can_send"], f["slowmode"], f["nsfw"], f["announce"], f["muted"], f["muted_until"] = info.CanSend, info.Slowmode, info.NSFW, info.Announce, info.Muted, info.MutedUntil
 	f["mentions"] = info.Mentions
 	if info.Thread {
 		f["thread"], f["parent"], f["parent_name"] = true, info.Parent, info.ParentName
@@ -456,4 +678,5 @@ func (a *account) takeSettings() {
 	for _, s := range a.cli.GuildSettings() {
 		a.mutes.take(s)
 	}
+	a.armMutes()
 }

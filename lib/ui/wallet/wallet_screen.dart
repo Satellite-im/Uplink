@@ -176,6 +176,10 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     final explorer = (stardust != null || v2 != null) && StardustHere.spends ? StardustV2.instance.onChain.holdingsPage(address) : null;
     // Stardust v2's, as the relay says this wallet holds it; the explorer only where this is the wallet linked.
     final v2Here = v2?.linkedTo(address) ?? false, v2Page = v2Here ? explorer : null;
+    // Another wallet linked to the account (a WalletConnect one): the account's Stardust is that wallet's, shown on its
+    // page and the Stardust page, and none of it on this one (Matt, 2026-12-10: "once that wallet is linked the built
+    // in wallet shouldn't show balances").
+    final linkedElsewhere = v2?.wallet != null && !v2Here;
     final v2Held = Text(v2Here ? '${v2!.balance} SDUST' : '—', key: const ValueKey('wallet-own-held-stardust-v2'), style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color('app-ink-2')));
     return [
       PaneSection(
@@ -198,7 +202,9 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
           SettingRow(key: const ValueKey('wallet-own-mon'), icon: CoinIcon(mon, size: 22), label: 'MON', hint: Text(test ? 'Monad\'s test coin, worth nothing. Pays each transfer\'s fee.'.t : 'Monad\'s own coin. Pays each transfer\'s fee.'.t), value: _held(t, mon), onPress: _readAgain),
           // Stardust v2, where the chain is the only ledger: the token the relay names, as it says this wallet holds it.
           // There is nothing to withdraw or deposit: it is in the wallet already.
-          if (v2 != null)
+          if (linkedElsewhere)
+            const SizedBox.shrink()
+          else if (v2 != null)
             SettingRow(
               key: const ValueKey('wallet-own-stardust'),
               icon: AppIcon(Lucide.sparkles, size: 18, color: stardustGold(t)),
@@ -240,7 +246,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       // Stardust put aside for posts in paid circles, and taking it back (lib/ui/circles/circle_paid.dart).
       const PostBalancesSection(),
       // The token, the bridge and this wallet's Stardust on the explorer: off an iPhone, as moving Stardust is.
-      if (explorer != null) ...[SizedBox(height: t.space(5)), StardustChainLinks(chain: StardustV2.instance.onChain, address: address, open: widget.open)],
+      if (explorer != null && !linkedElsewhere) ...[SizedBox(height: t.space(5)), StardustChainLinks(chain: StardustV2.instance.onChain, address: address, open: widget.open)],
       SizedBox(height: t.space(5)),
       PaneSection(
         title: 'Add MON',

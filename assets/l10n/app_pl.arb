@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Czaty znów są osobno",
   "wbc881cef": "Wyślij przez {place}",
   "we3aeecd8": "Ta sama osoba co…",
-  "w1bb507af": "Model pobrał się nieprawidłowo",
-  "w232c300b": "Nie udało się pobrać modelu",
-  "w2d93ddda": "Podsumowania i odpowiedzi na tym urządzeniu · {name}, {size}",
   "w3e2e42c5": "Podsumowywanie na tym urządzeniu · {done} z {of}",
   "w3fc80a5e": "Odpowiedź: {words}",
   "w44cf7ad4": "Model na urządzeniu",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Pobieranie modelu na urządzenie · {got} z {all}",
   "wb898b14b": "{got} z {all}",
   "wcf85abc5": "Kilka nieprzeczytanych wiadomości z rzędu albo jedna długa są podsumowywane jednym wierszem na liście, oznaczonym iskrą, a TL;DR podpowiada odpowiedzi. Tworzy je na tym urządzeniu Qwen, model na urządzeniu poniżej; nic nie jest nigdzie wysyłane.",
   "wd3336837": "Uruchamianie modelu na urządzeniu…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude pracuje · {doing}",
   "w49017e56": "W kolejce za 1 innym zadaniem",
   "wea94c40c": "W kolejce za innymi zadaniami: {n}",
-  "w183aa9c3": "Brak wieści z {computer} od {n} min · odpowiedz, by kontynuować"
+  "w183aa9c3": "Brak wieści z {computer} od {n} min · odpowiedz, by kontynuować",
+  "wbe493d77": "Przenieś poza folder",
+  "wfc50e373": "Usuń folder",
+  "wcd0cf113": "Serwery",
+  "waf473702": "Wybierz, które z twoich serwerów są w Uplink. Wyłączony serwer zostaje pominięty: nie ma go na pasku nawigacji i nic z niego nie jest wczytywane, liczone ani powiadamiane. Serwery, do których dołączysz później, są włączone."
 }

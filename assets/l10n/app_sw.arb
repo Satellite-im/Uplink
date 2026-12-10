@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Gumzo zao zimetengana tena",
   "wbc881cef": "Tuma kupitia {place}",
   "we3aeecd8": "Mtu yule yule kama…",
-  "w1bb507af": "Modeli imepakuliwa vibaya",
-  "w232c300b": "Imeshindwa kupakua modeli",
-  "w2d93ddda": "Muhtasari na majibu kwenye kifaa hiki · {name}, {size}",
   "w3e2e42c5": "Inafupisha kwenye kifaa hiki · {done} kati ya {of}",
   "w3fc80a5e": "Jibu: {words}",
   "w44cf7ad4": "Modeli ya kwenye kifaa",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Inapakua modeli ya kwenye kifaa · {got} kati ya {all}",
   "wb898b14b": "{got} kati ya {all}",
   "wcf85abc5": "Ujumbe kadhaa ambao haujasomwa mfululizo, au mmoja mrefu, hufupishwa kwa mstari mmoja kwenye orodha, ukiwekwa alama ya mng'ao, na TL;DR hupendekeza majibu. Hufanywa kwenye kifaa hiki na Qwen, modeli ya kwenye kifaa hapa chini; hakuna kinachotumwa popote.",
   "wd3336837": "Inawasha modeli ya kwenye kifaa…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude anafanya kazi · {doing}",
   "w49017e56": "Kwenye foleni nyuma ya kazi 1 nyingine",
   "wea94c40c": "Kwenye foleni nyuma ya kazi {n} nyingine",
-  "w183aa9c3": "Hakuna habari kutoka {computer} kwa dakika {n} · jibu ili kuendelea"
+  "w183aa9c3": "Hakuna habari kutoka {computer} kwa dakika {n} · jibu ili kuendelea",
+  "wbe493d77": "Toa kwenye folda",
+  "wfc50e373": "Ondoa folda",
+  "wcd0cf113": "Seva",
+  "waf473702": "Chagua seva zako zipi ziwe kwenye Uplink. Seva iliyozimwa inaachwa nje: haiko kwenye reli ya urambazaji, na hakuna kitu kutoka kwake kinachopakiwa, kuhesabiwa au kuarifiwa. Seva utakazojiunga nazo baadaye zinawashwa."
 }

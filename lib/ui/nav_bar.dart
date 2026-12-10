@@ -188,21 +188,28 @@ extension on NavPill {
 /// One ring as the pill draws it, on its own: for the rail at the window's left (lib/ui/nav_rail.dart), whose rings
 /// are the pill's, with their counts, their menus and their words, these to their right.
 class NavRing extends StatelessWidget {
-  const NavRing({super.key, required this.item, required this.shown, required this.onPressed});
+  const NavRing({super.key, required this.item, required this.shown, required this.onPressed, this.square = false});
   final NavItem item;
   final bool shown;
   final VoidCallback onPressed;
 
+  /// A square button with no line round it, lit under the pointer: Settings at the end of the profile panel over the
+  /// rail's and the list's foot (lib/ui/profile_bubble.dart's ProfilePanel), where Discord has its square buttons.
+  final bool square;
+
   /// The rail's rings are a little smaller than the pill's (`--app-rail-ring`), their marks with them.
   @override
-  Widget build(BuildContext context) => _Ring(item: item, shown: shown, onPressed: onPressed, beside: true, ringToken: 'app-rail-ring');
+  Widget build(BuildContext context) => _Ring(item: item, shown: shown, onPressed: onPressed, beside: true, ringToken: 'app-rail-ring', square: square);
 }
 
 /// One ring of the pill (the dock's `DockRing`): quiet, or filled with ink when it is the one shown. One with a
 /// menu of its own ([NavItem.menu]) hangs it over itself.
 class _Ring extends StatefulWidget {
-  const _Ring({super.key, required this.item, required this.shown, required this.onPressed, this.upright = false, this.tinted = false, this.beside = false, this.ringToken = 'app-ring'});
+  const _Ring({super.key, required this.item, required this.shown, required this.onPressed, this.upright = false, this.tinted = false, this.beside = false, this.ringToken = 'app-ring', this.square = false});
   final NavItem item;
+
+  /// Square, with no line round it ([NavRing.square]).
+  final bool square;
 
   /// The token its side is read from: the rail's own, smaller, for [NavRing].
   final String ringToken;
@@ -313,7 +320,7 @@ class _RingState extends State<_Ring> {
     // ring, the page shown a soft fill under its mark, round as every look's are (Matt, 2026-12-04: "THe sidebar
     // navigation rail icons should be in circles not squares"). The pill, and a circle's dock, keep theirs.
     final plain = widget.beside && !tinted && t.raw('app-rail-marks')?.trim() == 'plain';
-    final corner = t.radius('full');
+    final corner = widget.square ? t.radius('md') : t.radius('full');
     final ink = plain ? t.color(shown ? 'app-ink' : 'app-ink-2') : (shown ? t.color(tinted ? 'glacier-bg' : 'app-on-accent') : t.color('glacier-text'));
     return HoverTip(
       message: item.label,
@@ -355,13 +362,13 @@ class _RingState extends State<_Ring> {
                     height: ring,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: state.hovered || state.pressed ? t.color('app-paper-2') : (plain ? null : t.color('glacier-bg')),
+                      color: state.hovered || state.pressed ? t.color(widget.square ? 'app-paper-3' : 'app-paper-2') : (plain || widget.square ? null : t.color('glacier-bg')),
                       // The kit's pill radius rather than a circle, so a look's own (`--glacier-radius-full`) reaches it.
                       borderRadius: BorderRadius.circular(corner),
                       // Plain marks keep their ring too (Matt, 2026-12-04: "the icons borders are now invisible in the
                       // navigation rail"), a step softer than other looks' (then: "the borders are a bit too defined on
                       // them now make it more subtle").
-                      border: Border.all(color: t.color(plain ? 'glacier-border' : 'glacier-border-strong'), width: t.len('app-line')),
+                      border: widget.square ? null : Border.all(color: t.color(plain ? 'glacier-border' : 'glacier-border-strong'), width: t.len('app-line')),
                     ),
                     child: mark,
                   ),

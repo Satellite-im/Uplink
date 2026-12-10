@@ -98,6 +98,8 @@ type request struct {
 	Cursor  string `json:"cursor"`
 	Query   string `json:"query"`
 	Private bool   `json:"private"`
+	// The servers the person left out of Uplink (servers_off).
+	Teams []string `json:"teams"`
 }
 
 // whoArg is a request's `who`: one person's id (who, profile, open) or several (presence).
@@ -134,7 +136,9 @@ type account struct {
 	mutes      mutes
 	subLock    sync.Mutex
 	subscribed map[string]bool
-	subGen     atomic.Int64
+	// The servers the person left out of Uplink: not subscribed to, nothing of them passed on (servers.go, leaveOut).
+	off    map[string]bool
+	subGen atomic.Int64
 
 	// Who is present, as Discord last said; the member searches waiting for their answer, by nonce (people.go).
 	presence  presences
@@ -354,6 +358,7 @@ func drop(a *account) bool {
 	connected = false
 	mu.Unlock()
 	close(a.stop)
+	a.mutes.disarm()
 	// In the background: the gateway's own goroutine may be the caller.
 	spawn(a.cli.Close)
 	seen.reset()
@@ -555,6 +560,9 @@ func (a *account) do(ctx context.Context, r request) (any, error) {
 		return a.workspaces(), nil
 	case "channels":
 		return a.channels(r.Team)
+	case "servers_off":
+		a.leaveOut(r.Teams)
+		return nil, nil
 	case "edit":
 		return a.edit(ctx, r)
 	case "channel_members":
@@ -654,6 +662,17 @@ func (m *memory) toldChat(id string) bool {
 	had := m.chats[id]
 	m.chats[id] = true
 	return had
+}
+
+// knownChats are the chats the app has been told of.
+func (m *memory) knownChats() []string {
+	m.Lock()
+	defer m.Unlock()
+	out := make([]string, 0, len(m.chats))
+	for id := range m.chats {
+		out = append(out, id)
+	}
+	return out
 }
 
 // knowsChat is whether the app has been told of a chat.
@@ -1179,6 +1198,7 @@ func (a *account) onEvent(raw any) {
 				a.mutes.take(s)
 			}
 		}
+		a.armMutes()
 		setConnected(a, true)
 		spawn(a.keep)
 		spawn(func() { a.sayChats(bg(), chatsSaid) })
@@ -1189,7 +1209,11 @@ func (a *account) onEvent(raw any) {
 		// A server joined, changed (its name or icon) or left.
 		event("workspaces", nil)
 	case *discordgo.UserGuildSettingsUpdate:
-		a.mutes.take(ev.UserGuildSettings)
+		// Muted or unmuted in Discord while Uplink runs: the app is told at once.
+		if s := ev.UserGuildSettings; s != nil {
+			a.mutes.take(s)
+			spawn(func() { a.mutesChanged(s.GuildID, false) })
+		}
 	case *discordgo.PresenceUpdate:
 		a.onPresence(ev)
 	case *discordgo.TypingStart:
@@ -1208,7 +1232,7 @@ func (a *account) onEvent(raw any) {
 		}
 	case *discordgo.ChannelUpdate:
 		// A server channel the app knows is said again: its name, topic or who may write in it may have changed.
-		if private(ev.Channel) || (ev.Channel != nil && seen.knowsChat(chatID(ev.Channel.GuildID, ev.Channel.ID))) {
+		if private(ev.Channel) || (ev.Channel != nil && !a.leftOut(ev.Channel.GuildID) && seen.knowsChat(chatID(ev.Channel.GuildID, ev.Channel.ID))) {
 			a.sayChat(ev.Channel)
 		}
 	case *discordgo.ChannelRecipientAdd:
@@ -1254,6 +1278,9 @@ func (a *account) resayChat(channel string) {
 // passed is whether the app hears of what happens in a chat: every direct message and group, a server channel once it
 // has been told of it, and any text channel the person can see in their servers (servers.go).
 func (a *account) passed(c chatRef) bool {
+	if a.leftOut(c.Guild) {
+		return false
+	}
 	return c.Guild == "" || seen.knowsChat(c.id()) || a.heardInServer(c)
 }
 
@@ -1264,7 +1291,7 @@ func (a *account) onMessage(m *discordgo.Message) {
 	if !snowflake(c.Channel) || m.ID == "" {
 		return
 	}
-	if !a.passed(c) && !mentionsMe(a.me, m) {
+	if a.leftOut(c.Guild) || (!a.passed(c) && !mentionsMe(a.me, m)) {
 		// A channel the person can't see (or of a server not yet described): passed on once a message is for them.
 		return
 	}

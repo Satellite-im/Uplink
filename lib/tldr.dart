@@ -100,8 +100,10 @@ class TldrCard {
   }
 
   /// Its lines as the device's model reads a conversation (lib/local_ai.dart): `<name>: <words>`, a line each, the
-  /// oldest first, the newest [most] of them.
-  String transcript({int most = 40}) {
+  /// oldest first, the newest [most] of them; never more than [Summaries.most] (Matt, 2026-12-10: "don't summarize
+  /// messages older than 20 messages in each chat").
+  String transcript({int most = Summaries.most}) {
+    if (most > Summaries.most) most = Summaries.most;
     final shown = lines.length > most ? lines.sublist(lines.length - most) : lines;
     return [for (final l in shown) l.who.isEmpty ? l.text : '${l.who}: ${l.text}'].join('\n');
   }
@@ -175,22 +177,22 @@ class TldrDay extends ChangeNotifier {
   /// (yet).
   List<String>? repliesOf(TldrCard c) => _replies[_summaryKey(c)];
 
-  /// How far the device's model has got through the cards it has something to do for (a sentence, replies), while it
-  /// is at it; null while it isn't (none here, nothing to do, all done). TL;DR's bar draws it.
+  /// How far the device's model has got through the cards it sums up, while it is making one's sentence; null at any
+  /// other time: no model, nothing to sum up, only replies being made, all done or failed (Matt, 2026-12-10: "Only
+  /// show the summarizing bar when the messages are actually being summarized"). TL;DR's card draws it.
   ({int done, int of})? get thinking {
-    if (!_summing || _model != true) return null;
-    final work = [for (final c in _cards) if (_wantsWork(c)) _summaryKey(c)];
-    final done = work.where(_worked.contains).length;
+    if (_making == null || _model != true) return null;
+    final work = [for (final c in _cards) if (_worthSumming(c)) _summaryKey(c)];
+    final done = work.where(_summaries.containsKey).length;
     return done >= work.length ? null : (done: done, of: work.length);
   }
 
   /// The device's model has gone through every card there was something to do for.
-  bool get thought => _model == true && _cards.where(_wantsWork).every((c) => _worked.contains(_summaryKey(c)));
+  bool get thought => _model == true && _cards.every((c) => !_needsSentence(c) && !_needsReplies(c));
 
   final Map<int, TldrCard> _texts = {};
   final Map<String, String?> _summaries = {};
   final Map<String, List<String>?> _replies = {};
-  final Set<String> _worked = {};
   final Set<int> _changed = {};
   StreamSubscription<int>? _changes;
   Listenable? _inbox;
@@ -199,6 +201,9 @@ class TldrDay extends ChangeNotifier {
   String? _sign;
   bool? _model;
   bool _summing = false;
+
+  /// The card whose sentence the device's model is making right now; null while it isn't making one.
+  String? _making;
   bool _started = false;
   bool _gone = false;
 
@@ -523,7 +528,6 @@ class TldrDay extends ChangeNotifier {
     final keys = {for (final c in cards) _summaryKey(c)};
     _summaries.removeWhere((k, _) => !keys.contains(k));
     _replies.removeWhere((k, _) => !keys.contains(k));
-    _worked.removeWhere((k) => !keys.contains(k));
     notifyListeners();
     unawaited(_sum());
   }
@@ -538,51 +542,62 @@ class TldrDay extends ChangeNotifier {
     unawaited(_sum());
   }
 
-  /// Has the device's model go through each card it has something to do for, one at a time, the missed first: a
-  /// sentence where there is enough to sum up, and replies where someone else wrote last (Matt, 2026-12-09: "gives
-  /// suggested messages this will be used on the TL;DR page").
+  /// Has the device's model go through the cards, one at a time, the missed first: first a sentence for each where
+  /// there is enough to sum up, then replies where someone else wrote last (Matt, 2026-12-09: "gives suggested
+  /// messages this will be used on the TL;DR page"). The sentences come first and together, so [thinking] holds from
+  /// the first to the last of them and not while replies are made.
   Future<void> _sum() async {
     if (_summing || _gone || !Summaries.chosen(app)) return;
     _summing = true;
     try {
       _model ??= (await LocalAi.instance.status()) == 'available';
       if (_model != true) return;
-      notifyListeners();
       while (!_gone) {
-        final next = _cards.where((c) => _wantsWork(c) && !_worked.contains(_summaryKey(c))).firstOrNull;
-        if (next == null) break;
-        final key = _summaryKey(next);
-        if (_worthSumming(next) && !_summaries.containsKey(key)) {
+        final sentence = _cards.where(_needsSentence).firstOrNull;
+        if (sentence != null) {
+          final key = _summaryKey(sentence);
+          final shown = _making != null;
+          _making = key;
+          if (!shown) notifyListeners();
           String? said;
           try {
-            said = await LocalAi.instance.summarize(next.transcript());
+            said = await LocalAi.instance.summarize(sentence.transcript());
           } catch (_) {
             said = null;
           }
           if (_gone) return;
           _summaries[key] = said;
+          // Still [_making] while another card waits for its sentence, so the card at the top doesn't blink.
+          if (!_cards.any(_needsSentence)) _making = null;
+          notifyListeners();
+          continue;
         }
-        if (_wantsReplies(next) && !_replies.containsKey(key)) {
-          List<String>? replies;
-          try {
-            replies = await LocalAi.instance.replies(next.aiLines());
-          } catch (_) {
-            replies = null;
-          }
-          if (_gone) return;
-          _replies[key] = replies;
+        _making = null;
+        final reply = _cards.where(_needsReplies).firstOrNull;
+        if (reply == null) break;
+        final key = _summaryKey(reply);
+        List<String>? replies;
+        try {
+          replies = await LocalAi.instance.replies(reply.aiLines());
+        } catch (_) {
+          replies = null;
         }
-        _worked.add(key);
+        if (_gone) return;
+        _replies[key] = replies;
         notifyListeners();
       }
     } finally {
       _summing = false;
+      _making = null;
       if (!_gone) notifyListeners();
     }
   }
 
-  /// Something for the device's model to do for [c]: a sentence, replies, or both.
-  static bool _wantsWork(TldrCard c) => _worthSumming(c) || _wantsReplies(c);
+  /// [c] is worth a sentence and has none for its messages as they stand.
+  bool _needsSentence(TldrCard c) => _worthSumming(c) && !_summaries.containsKey(_summaryKey(c));
+
+  /// [c] wants replies and has none for its messages as they stand.
+  bool _needsReplies(TldrCard c) => _wantsReplies(c) && !_replies.containsKey(_summaryKey(c));
 
   /// Replies are suggested where someone else wrote last, in a conversation the person can write in from the card.
   static bool _wantsReplies(TldrCard c) => c.lines.isNotEmpty && !c.lines.last.mine && !c.muted;

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the chat is pinned until unpinned from its menu, as any chat is; unpinned it stands by its date, and it is kept (GMFB-154)', (tester) async {
+    // GMFB-154: "Claude DM cannot be pinned or unpinned."
+    ListPhone([ListPhone.conversation(1, '+15551230001', 'See you at 7', name: 'Maya Chen')]).install();
+    final sheet = await loadSheet(tester);
+    pluginOn(true);
+    await pumpScreen(tester, sheet, const ConversationsScreen(), app);
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+    final n = ClaudeNetwork.instance;
+    expect(n.isPinned(n.chats.single), isTrue, reason: 'pinned for anyone who never chose');
+    expect(top('Claude'), lessThan(top('Maya Chen')), reason: 'pinned, it heads the list');
+
+    // The same menu as any other chat's: its other button, then Unpin.
+    await tester.tap(find.text('Claude'), buttons: kSecondaryMouseButton);
+    await settle(tester);
+    await tester.tap(find.text('Unpin'));
+    await settle(tester);
+    expect(n.isPinned(n.chats.single), isFalse);
+    expect(top('Claude'), greaterThan(top('Maya Chen')), reason: 'unpinned, it stands by its date: nothing written yet');
+
+    // Kept: the app started again has it as it was left.
+    ClaudeNetwork.debugReset();
+    ClaudeNetwork.startApp(app);
+    expect(ClaudeNetwork.instance.isPinned(ClaudeNetwork.instance.chats.single), isFalse);
+    await pumpScreen(tester, sheet, const ConversationsScreen(), app);
+    expect(top('Claude'), greaterThan(top('Maya Chen')));
+
+    // And pinned again, from the same menu.
+    await tester.tap(find.text('Claude'), buttons: kSecondaryMouseButton);
+    await settle(tester);
+    await tester.tap(find.text('Pin'));
+    await settle(tester);
+    expect(ClaudeNetwork.instance.isPinned(ClaudeNetwork.instance.chats.single), isTrue);
+    expect(top('Claude'), lessThan(top('Maya Chen')));
+    ClaudeNetwork.debugReset();
+    ClaudeNetwork.startApp(app);
+    expect(ClaudeNetwork.instance.isPinned(ClaudeNetwork.instance.chats.single), isTrue);
+  });
+
+  test("a pin put in Uplink's own list before the chat had its own is let go by Unpin (GMFB-154)", () async {
+    final n = ClaudeNetwork.instance;
+    n.setLocal('pinned', ClaudeNetwork.chatId, true);
+    await n.pin(ClaudeNetwork.chatId, false);
+    expect(n.isPinned(n.chats.single), isFalse);
+    expect(app.choice('claude_dm_pinned', ''), '0');
+  });
+
   testWidgets('a task written in the chat runs here, with its card; its answer is in its thread; Stop stops one', (tester) async {
     pluginOn(true);
     final sheet = await loadSheet(tester);
@@ -180,7 +227,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('a task whose computer went quiet says so, without dots, and how to carry it on', () {
+  test('a task whose computer went quiet says so, without the quill, and how to carry it on', () {
     var now = 1000000;
     final dm = ClaudeDm(_ClockPort(() => now));
     final n = ClaudeNetwork.over(dm);

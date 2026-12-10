@@ -8,6 +8,7 @@ import 'package:ghost_messaging/me/chain_stardust.dart';
 import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/crypto.dart';
+import 'package:ghost_messaging/net/official_relays.dart' show soulsKeptElsewhere;
 import 'package:ghost_messaging/net/hub_carrier.dart' show NetSigner;
 import 'package:ghost_messaging/stardust/stardust_bridge_api.dart';
 import 'package:ghost_messaging/stardust/stardust_here.dart';
@@ -202,6 +203,28 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await sub.cancel();
       expect(heard.single['state'], 'done');
+    });
+  });
+
+  group('on another of Uplink\'s relays', () {
+    test('the box keeps the Stardust: the nearest relay\'s own count isn\'t taken', () {
+      expect(soulsKeptElsewhere('wss://yto.deepspaceshipping.co/hub'), isTrue);
+      expect(soulsKeptElsewhere('wss://deepspaceshipping.co/hub'), isFalse, reason: 'the box itself');
+      expect(soulsKeptElsewhere('wss://relay.example.org/hub'), isFalse, reason: 'a relay of someone\'s own counts its own');
+    });
+
+    test('what the box says of the account is taken as its souls message is (POST /stardust/souls)', () async {
+      final me = Me.instance;
+      me.soulsAsk = () async => {'ok': true, 'n': 62122, 'special': ['founder', 'alpha'], 'chain': _chain(balance: 62122)};
+      addTearDown(() => me.soulsAsk = null);
+      await me.soulsFromBox(now: true);
+      expect(me.souls, 62122);
+      expect(me.chain?.balance, 62122);
+      expect(me.special, ['founder', 'alpha']);
+      // The box unreachable: what was kept stays.
+      me.soulsAsk = () async => throw StardustMoveError.of('unreachable');
+      await me.soulsFromBox(now: true);
+      expect(me.souls, 62122);
     });
   });
 
@@ -538,6 +561,26 @@ void main() {
       await pump(tester, StardustMoveScreen(deposit: false, wallet: w));
       expect(_key('stardust-move-chain-only'), findsOneWidget);
       expect(_key('stardust-move-go'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+    });
+
+    testWidgets('Settings › Wallet, the Uplink wallet\'s page with another wallet linked: no Stardust of its own shown', (tester) async {
+      final w = newWallet();
+      await tester.runAsync(w.load);
+      StardustV2.instance = v2For(_Relay(), w);
+      // Linked to a WalletConnect wallet (MetaMask), not this one (Matt, 2026-12-10: "once that wallet is linked the
+      // built in wallet shouldn't show balances").
+      Me.instance.seedChain(_chain(wallet: '0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc', balance: 62122));
+      await pump(tester, SingleChildScrollView(child: WalletScreen(wallet: w, pane: true, open: (url) async => true)), size: const Size(412, 3000));
+      expect(_key('wallet-own-address'), findsOneWidget);
+      expect(_key('wallet-own-stardust'), findsNothing);
+      expect(_key('stardust-links'), findsNothing);
+      expect(find.textContaining('SDUST'), findsNothing);
+      // Linked to this one again: its Stardust shows.
+      Me.instance.seedChain(_chain(balance: 62122));
+      await tester.pump();
+      expect(find.text('62122 SDUST'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));
     });

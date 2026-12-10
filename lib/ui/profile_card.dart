@@ -636,8 +636,11 @@ class _BadgeSection extends StatelessWidget {
 
 /// Someone's face: their picture (a base64 [picture], or a [file] a network fetched), else their initial on a disc.
 class ProfileFace extends StatelessWidget {
-  const ProfileFace({super.key, required this.name, this.picture, this.file, this.size = 44});
+  const ProfileFace({super.key, required this.name, this.picture, this.file, this.size = 44, this.ground});
   final String name;
+
+  /// The disc under the letter where there is no picture; the cards' own tone where null.
+  final Color? ground;
   final String? picture;
   final String? file;
   final double size;
@@ -660,7 +663,7 @@ class ProfileFace extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: t.color('app-paper-2'), border: Border.all(color: t.color('app-rule'))),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: ground ?? t.color('app-paper-2'), border: Border.all(color: t.color('app-rule'))),
       child: name.trim().isEmpty ? AppIcon(Lucide.circleUser, size: size * 0.45, color: t.color('app-ink-3')) : Text(letter, style: pageText(t, size * 0.4, weight: 'bold', color: t.color('app-ink-2'))),
     ));
   }

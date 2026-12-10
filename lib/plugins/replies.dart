@@ -30,6 +30,7 @@ import '../art/lucide_more.dart';
 import '../kit/settings_type.dart';
 import '../local_ai.dart';
 import '../sms.dart';
+import '../summaries.dart';
 import '../ui/dialup/dialup.dart';
 import '../ui/common.dart';
 import 'actions.dart' show whenIn, whenLabel;
@@ -65,10 +66,11 @@ List<String> repliesFor(String text) {
 
 /// What a lot that came in at once says, for the model to sum up: the texts since the person last wrote, where there
 /// are [catchUpFewest] or more of them, or the one text where it is [catchUpLong] characters or longer, as the model
-/// reads them (`<name>: <words>` a line, or the message alone); null where there is little enough to read.
+/// reads them (`<name>: <words>` a line, or the message alone); null where there is little enough to read. Only the
+/// newest [Summaries.most] are read (Matt, 2026-12-10: "don't summarize messages older than 20 messages in each chat").
 ({String text, bool message, int count})? catchUpOf(List<AiLine> recent) {
   final run = <AiLine>[];
-  for (final l in recent.reversed) {
+  for (final l in recent.reversed.take(Summaries.most)) {
     if (l.mine) break;
     run.add(l);
   }

@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Chat mereka terpisah lagi",
   "wbc881cef": "Kirim lewat {place}",
   "we3aeecd8": "Orang yang sama dengan…",
-  "w1bb507af": "Model terunduh dengan salah",
-  "w232c300b": "Tidak dapat mengunduh model",
-  "w2d93ddda": "Ringkasan dan balasan di perangkat ini · {name}, {size}",
   "w3e2e42c5": "Meringkas di perangkat ini · {done} dari {of}",
   "w3fc80a5e": "Balas: {words}",
   "w44cf7ad4": "Model di perangkat",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Mengunduh model di perangkat · {got} dari {all}",
   "wb898b14b": "{got} dari {all}",
   "wcf85abc5": "Beberapa pesan belum dibaca berturut-turut, atau satu pesan panjang, diringkas dalam satu baris di daftar, ditandai kilau, dan TL;DR menyarankan balasan. Semuanya dibuat di perangkat ini oleh Qwen, model di perangkat di bawah; tidak ada yang dikirim ke mana pun.",
   "wd3336837": "Memulai model di perangkat…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude sedang bekerja · {doing}",
   "w49017e56": "Mengantre di belakang 1 tugas lain",
   "wea94c40c": "Mengantre di belakang {n} tugas lain",
-  "w183aa9c3": "Tak ada kabar dari {computer} selama {n} mnt · balas untuk melanjutkan"
+  "w183aa9c3": "Tak ada kabar dari {computer} selama {n} mnt · balas untuk melanjutkan",
+  "wbe493d77": "Pindahkan keluar dari folder",
+  "wfc50e373": "Hapus folder",
+  "wcd0cf113": "Server",
+  "waf473702": "Pilih server mana saja yang ada di Uplink. Server yang dimatikan ditinggalkan: tidak ada di bilah navigasi, dan tidak ada yang dimuat, dihitung, atau diberitahukan darinya. Server yang Anda ikuti nanti akan aktif."
 }

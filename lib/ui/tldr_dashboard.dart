@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
@@ -9,7 +10,6 @@ import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../backgrounds.dart' show lookCorner;
 import '../composer_handoff.dart';
-import '../files/file_kinds.dart' show fileSize;
 import '../inbox/inbox.dart' show InboxChat;
 import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
@@ -132,7 +132,7 @@ class _TldrDashboardState extends State<TldrDashboard> {
           // status bar into its own ground, its words under it, or with no bar the page's ground keeps that height;
           // the cards are not told of it again.
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TldrAiBar(day: day, top: MediaQuery.paddingOf(context).top),
+            TldrAiBar(day: day, top: MediaQuery.paddingOf(context).top, pad: pad),
             Expanded(
               child: MediaQuery.removePadding(
                 context: context,
@@ -533,21 +533,24 @@ class _ReplyChip extends StatelessWidget {
   }
 }
 
-/// The slim bar over the dashboard while the device's model is at work (Matt, 2026-12-09: "show the AI's progress for
-/// summarizing on a small slim topbar on TL;DR"): a line of words and a hairline track under it. It says, the first
-/// that holds:
-/// - Summarizing on this device, 3 of 12: the cards the model has gone through ([TldrDay.thinking]).
-/// - Downloading the on-device model, with how much has come, and Stop.
-/// - Where the device can run the model and hasn't it (lib/ai/qwen.dart): what it is and its size, and Download (or,
-///   after a failed fetch, why, and Try again).
-/// Nothing at all otherwise, or where the person turned summaries off.
+/// The card over the dashboard while the device's model is summing up the cards (Matt, 2026-12-09: "show the AI's
+/// progress for summarizing on a small slim topbar on TL;DR"; Matt, 2026-12-10: "Only show the summarizing bar when the
+/// messages are actually being summarized … while it's summarizing show it in a card at the top with an animation like
+/// claude's ultracode"). It says how far the model has got, Summarizing on this device, 3 of 12 ([TldrDay.thinking]),
+/// with a hairline filled as far, a light sweeping along its rim and over its words in the reading direction, and its
+/// sparkle breathing; all still where the system asks for less motion.
 ///
-/// [top]: the phone's status bar over it (MediaQuery's padding at the top). The bar's ground runs up behind it and its
-/// words stand under it; with nothing to say, an empty space as tall, so what is under the bar starts below it too.
+/// Only while a sentence is being made: not while the model is idle, makes replies, is fetched (Settings › Messages has
+/// the model, its Download and its progress), or where the person turned summaries off.
+///
+/// [top]: the phone's status bar over it (MediaQuery's padding at the top). The card stands under it on the page's own
+/// ground, so there is no split under it; with nothing to say, an empty space as tall, so what is under it starts below
+/// it too. [pad]: the page's margin at its sides.
 class TldrAiBar extends StatelessWidget {
-  const TldrAiBar({super.key, required this.day, this.top = 0});
+  const TldrAiBar({super.key, required this.day, this.top = 0, this.pad = 16});
   final TldrDay day;
   final double top;
+  final double pad;
 
   @override
   Widget build(BuildContext context) {
@@ -556,11 +559,12 @@ class TldrAiBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([day, q]),
       builder: (context, _) {
-        if (app == null || !Summaries.chosen(app)) return SizedBox(height: top);
         final thinking = day.thinking;
-        if (thinking != null) {
-          return _bar(
-            context,
+        if (app == null || !Summaries.chosen(app) || thinking == null) return SizedBox(height: top);
+        final t = context.tokens;
+        return Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(pad, top + t.space(3), pad, 0),
+          child: TldrSummingCard(
             key: const ValueKey('tldr-ai-thinking'),
             words: thinking.done == 0 && q.state == QwenState.ready
                 ? 'Starting the on-device model…'.t
@@ -569,128 +573,175 @@ class TldrAiBar extends StatelessWidget {
                     'of': thinking.of,
                   }),
             share: thinking.of == 0 ? 0 : thinking.done / thinking.of,
-          );
-        }
-        if (!Qwen.deviceRunsIt) return SizedBox(height: top);
-        switch (q.state) {
-          case QwenState.downloading:
-            return _bar(
-              context,
-              key: const ValueKey('tldr-ai-downloading'),
-              words: 'Downloading the on-device model · {got} of {all}'.tf({
-                'got': fileSize(q.got),
-                'all': fileSize(Qwen.bytes),
-              }),
-              share: q.got / Qwen.bytes,
-              action: ('Stop'.t, q.stop),
-            );
-          case QwenState.absent:
-            return _bar(
-              context,
-              key: const ValueKey('tldr-ai-get'),
-              words: 'Summaries and replies on this device · {name}, {size}'.tf({
-                'name': Qwen.name,
-                'size': fileSize(Qwen.bytes),
-              }),
-              action: ('Download'.t, () => unawaited(q.download())),
-            );
-          case QwenState.failed:
-            return _bar(
-              context,
-              key: const ValueKey('tldr-ai-failed'),
-              words: q.error == Qwen.wrongFile ? 'The model downloaded wrong'.t : 'Couldn\'t download the model'.t,
-              share: q.got / Qwen.bytes,
-              action: ('Try again'.t, () => unawaited(q.download())),
-            );
-          case QwenState.ready:
-          case QwenState.unsupported:
-            return SizedBox(height: top);
-        }
+          ),
+        );
       },
     );
   }
+}
 
-  /// The bar: a sparkle, [words], [action] at its end; and a hairline under it filled to [share] where there is one.
-  Widget _bar(
-    BuildContext context, {
-    required Key key,
-    required String words,
-    double? share,
-    (String, VoidCallback)? action,
-  }) {
+/// The summarizing card itself: [words] beside a breathing sparkle, a hairline filled to [share], and a light
+/// sweeping along its rim and over its words. One controller drives it all; the rim is painted and the sparkle moved
+/// without building anything again, and only the words' shade is drawn anew each frame.
+class TldrSummingCard extends StatefulWidget {
+  const TldrSummingCard({super.key, required this.words, required this.share});
+  final String words;
+  final double share;
+
+  /// How long the light takes to cross the card once.
+  static const sweep = Duration(milliseconds: 2400);
+
+  @override
+  State<TldrSummingCard> createState() => _TldrSummingCardState();
+}
+
+class _TldrSummingCardState extends State<TldrSummingCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _run = AnimationController(vsync: this, duration: TldrSummingCard.sweep);
+
+  /// The sparkle's breath, twice a sweep: 0 at rest, 1 at its fullest.
+  late final Animation<double> _breath = _run.drive(_Breath());
+
+  /// Still where the system asks for less motion: the light stands at the card's middle, the sparkle at rest.
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context) || context.tokens.reducedMotion;
+    if (_still) {
+      _run
+        ..stop()
+        ..value = 0.5;
+    } else if (!_run.isAnimating) {
+      _run.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
-      key: key,
-      decoration: BoxDecoration(
-        color: t.color('app-paper-2'),
-        border: Border(bottom: BorderSide(color: t.color('app-rule'))),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The status bar's height, in the bar's own ground: no split under it.
-          SizedBox(height: top),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(1) + 2),
-            child: Row(
-              children: [
-                AppIcon(Lucide.sparkles, size: 13, strokeWidth: 2.2, wash: false, color: t.color('app-ink-2')),
-                SizedBox(width: t.space(2)),
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      words,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink-2')),
-                    ),
-                  ),
+    final ink = t.color('app-ink');
+    final soft = t.color('app-ink-2');
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final corner = lookCorner(t, '0.9rem');
+    final words = Text(
+      widget.words,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: pageText(t, t.fontSize('sm'), weight: 'semibold', color: const Color(0xFFFFFFFF)),
+    );
+    return RepaintBoundary(
+      child: CustomPaint(
+        foregroundPainter: _Rim(run: _run, ink: ink, rule: t.color('app-rule'), corner: corner, rtl: rtl),
+        child: Container(
+          decoration: BoxDecoration(color: t.color('app-paper-2'), borderRadius: BorderRadius.circular(corner)),
+          padding: EdgeInsets.fromLTRB(t.space(3) + 2, t.space(3), t.space(3) + 2, t.space(3) - 2),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              FadeTransition(
+                opacity: _breath.drive(Tween(begin: 0.55, end: 1.0)),
+                child: ScaleTransition(
+                  scale: _breath.drive(Tween(begin: 0.86, end: 1.08)),
+                  child: AppIcon(Lucide.sparkles, size: 15, strokeWidth: 2.2, wash: false, color: ink),
                 ),
-                if (action != null) ...[
-                  SizedBox(width: t.space(2)),
-                  GlacierPressable(
-                    key: ValueKey('tldr-ai-action'),
-                    onPressed: action.$2,
-                    semanticLabel: action.$1,
-                    builder: (context, state) => Padding(
-                      padding: EdgeInsets.symmetric(horizontal: t.space(1), vertical: 2),
-                      child: Text(
-                        action.$1,
-                        style: pageText(
-                          t,
-                          t.fontSize('xs'),
-                          weight: 'semibold',
-                          color: t.color(state.hovered || state.pressed ? 'app-ink' : 'app-ink-2'),
-                        ),
+              ),
+              SizedBox(width: t.space(2)),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  label: widget.words,
+                  child: ExcludeSemantics(
+                    // The light over the words: the ink, brighter where the light is (the page's paper mixed in).
+                    child: AnimatedBuilder(
+                      animation: _run,
+                      child: words,
+                      builder: (context, child) => ShaderMask(
+                        blendMode: BlendMode.srcIn,
+                        shaderCallback: (box) => _light(box, _run.value, rtl, [soft, ink, t.color('app-ink-4'), ink, soft]),
+                        child: child,
                       ),
                     ),
                   ),
-                ],
-              ],
-            ),
-          ),
-          // The hairline: the share done, in the page's ink, eased as it moves.
-          SizedBox(
-            height: 2,
-            child: share == null
-                ? null
-                : Align(
+                ),
+              ),
+            ]),
+            SizedBox(height: t.space(2) + 2),
+            // The hairline: the share done, in the page's ink, eased as it moves.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(t.radius('full')),
+              child: SizedBox(
+                height: 2,
+                child: ColoredBox(
+                  color: t.color('app-rule'),
+                  child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: share.clamp(0.0, 1.0)),
+                      tween: Tween(end: widget.share.clamp(0.0, 1.0)),
                       duration: const Duration(milliseconds: 300),
                       builder: (context, v, _) => FractionallySizedBox(
                         widthFactor: v,
                         heightFactor: 1,
-                        child: ColoredBox(color: t.color('app-ink')),
+                        child: ColoredBox(color: ink),
                       ),
                     ),
                   ),
-          ),
-        ],
+                ),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
+}
+
+/// A band of [colors] across [box], at [at] of its way from the reading start to the end (a little before and after,
+/// so it comes in and goes out whole).
+Shader _light(Rect box, double at, bool rtl, List<Color> colors) {
+  final band = box.width * 0.45 + 1;
+  final x = -band + (box.width + 2 * band) * at;
+  final from = rtl ? box.right - x : box.left + x;
+  final to = rtl ? from - band : from + band;
+  return LinearGradient(
+    colors: [colors.first, ...colors, colors.last],
+    stops: const [0, 0, 0.3, 0.5, 0.7, 1, 1],
+  ).createShader(Rect.fromPoints(Offset(from < to ? from : to, box.top), Offset(from < to ? to : from, box.bottom)));
+}
+
+/// 0 at rest to 1 at its fullest and back, twice a sweep.
+class _Breath extends Animatable<double> {
+  @override
+  double transform(double t) => 0.5 - 0.5 * math.cos(t * 4 * math.pi);
+}
+
+/// The card's rim: a hairline in the page's rule, and over it the light, a brighter band in the ink crossing it.
+class _Rim extends CustomPainter {
+  _Rim({required this.run, required this.ink, required this.rule, required this.corner, required this.rtl}) : super(repaint: run);
+  final Animation<double> run;
+  final Color ink, rule;
+  final double corner;
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius((Offset.zero & size).deflate(0.5), Radius.circular(corner));
+    canvas.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = rule);
+    final faint = ink.withValues(alpha: 0);
+    canvas.drawRRect(
+      r.deflate(0.25),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = _light(Offset.zero & size, run.value, rtl, [faint, ink.withValues(alpha: 0.35), ink, ink.withValues(alpha: 0.35), faint]),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Rim old) => old.ink != ink || old.rule != rule || old.corner != corner || old.rtl != rtl || old.run != run;
 }

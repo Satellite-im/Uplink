@@ -1,5 +1,10 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glacier/glacier.dart' show GlacierContext;
 import 'package:ghost_messaging/typing.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
 
@@ -81,6 +86,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Maya is typing…'), findsOneWidget);
+    expect(find.byType(TypingQuill), findsOneWidget, reason: 'a quill writes beside the words');
+    await h.again(tester, 'typing-line-on');
     expect(endGap(find.byKey(const ValueKey('writing-as'))), lessThan(10), reason: 'slid to the end');
     // The words and the chip side by side, never over each other.
     expect(tester.getRect(find.byKey(const ValueKey('typing-words'))).right, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('writing-as'))).left));
@@ -131,5 +138,99 @@ void main() {
     await tester.pump(Typing.life + const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.getSize(find.byType(TypingLine)).height, 0);
+  });
+
+  // The quill (Matt, 2026-12-09: "Add feather quill writing animation while someone is typing like claude has.").
+  QuillPainter quill(WidgetTester tester) => tester.widget<CustomPaint>(find.descendant(of: find.byType(TypingQuill), matching: find.byType(CustomPaint))).painter! as QuillPainter;
+
+  Future<Widget> typingIn(WidgetTester tester, Typing typing, {TextDirection? direction}) async {
+    final line = Align(alignment: Alignment.bottomCenter, child: TypingLine(chat: 'friend:@maya', typing: typing, nameOf: (_) => 'Maya'));
+    return GhostPage(title: 'Maya', body: direction == null ? line : Directionality(textDirection: direction, child: line));
+  }
+
+  testWidgets('a quill writes where the dots were: it moves on, writes its stroke and starts again, in the dots\' room', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    final typing = Typing();
+    typing.heard('friend:@maya', 'x', on: true);
+    await h.shoot(tester, await typingIn(tester, typing), 'typing-quill');
+    expect(find.byType(TypingQuill), findsOneWidget);
+    final box = tester.getSize(find.byType(TypingQuill));
+    expect(box.width, TypingQuill.width, reason: 'as wide as the three dots were, so the words do not move');
+    expect(box.height, tester.element(find.byType(TypingQuill)).tokens.fontSize('xs'), reason: 'as tall as the words');
+    expect(box.height, lessThanOrEqualTo(tester.getSize(find.text('Maya is typing…')).height), reason: 'and no taller, so the line does not grow');
+    final seen = <double>{};
+    for (var i = 0; i < 8; i++) {
+      seen.add(quill(tester).progress);
+      await tester.pump(TypingQuill.beat ~/ 8);
+    }
+    expect(seen, hasLength(8), reason: 'it animates');
+    expect(QuillPainter.at(0.05).s, lessThan(QuillPainter.at(0.4).s), reason: 'the nib runs along the line as it writes');
+    expect(QuillPainter.at(QuillPainter.writes).s, closeTo(1, 0.01));
+    expect(QuillPainter.at(0.99).s, lessThan(0.05), reason: 'and is back at the start to write again');
+    expect(QuillPainter.at(0.99).fade, lessThan(0.05), reason: 'the stroke faded as it went back');
+    typing.clear();
+  });
+
+  testWidgets('with motion turned down the quill rests at the end of its stroke and does not move', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final h = await SpaceHarness.load(tester);
+    final typing = Typing();
+    typing.heard('friend:@maya', 'x', on: true);
+    await h.shoot(tester, await typingIn(tester, typing), 'typing-quill-still');
+    expect(quill(tester).progress, QuillPainter.rest);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(quill(tester).progress, QuillPainter.rest, reason: 'still');
+    typing.clear();
+  });
+
+  testWidgets('mirrored, the quill writes from right to left at the line\'s right', (tester) async {
+    final h = await SpaceHarness.load(tester);
+    final typing = Typing();
+    typing.heard('friend:@maya', 'x', on: true);
+    for (final direction in TextDirection.values) {
+      await h.shoot(tester, await typingIn(tester, typing, direction: direction), 'typing-quill-${direction.name}');
+      final rtl = direction == TextDirection.rtl;
+      expect(quill(tester).rtl, rtl);
+      final q = tester.getRect(find.byType(TypingQuill)), words = tester.getRect(find.text('Maya is typing…'));
+      expect(rtl ? q.left > words.right : q.right < words.left, isTrue, reason: 'at the line\'s start, before the words');
+    }
+    // As drawn: the mirrored picture is the other one turned about, so its nib starts at the right and runs left.
+    const size = Size(TypingQuill.width * 4, 12.0 * 4);
+    Future<(ByteData, int)> draw(bool rtl) async {
+      final rec = ui.PictureRecorder();
+      final canvas = Canvas(rec)..scale(4);
+      QuillPainter(progress: 0.3, color: const Color(0xFF000000), rtl: rtl).paint(canvas, size / 4);
+      final image = await rec.endRecording().toImage(size.width.ceil(), size.height.ceil());
+      final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      if (Platform.environment['QUILL_KEEP'] case final dir?) {
+        File('$dir/quill-${rtl ? 'rtl' : 'ltr'}.png').writeAsBytesSync((await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+      }
+      return (bytes, image.width);
+    }
+
+    late (ByteData, int) ltr, rtl;
+    await tester.runAsync(() async {
+      ltr = await draw(false);
+      rtl = await draw(true);
+    });
+    final w = ltr.$2, high = size.height.ceil();
+    int alpha(ByteData b, int x, int y) => b.getUint8((y * w + x) * 4 + 3);
+    var inked = 0, differ = 0;
+    for (var y = 0; y < high; y++) {
+      for (var x = 0; x < w; x++) {
+        final a = alpha(ltr.$1, x, y);
+        if (a > 40) inked++;
+        if ((a - alpha(rtl.$1, w - 1 - x, y)).abs() > 40) differ++;
+      }
+    }
+    expect(inked, greaterThan(40), reason: 'something is drawn');
+    expect(differ, lessThan(inked ~/ 20), reason: 'mirrored, dot for dot');
+    // The stroke written so far begins at the line's start: the left read left to right, the right mirrored.
+    final begin = QuillPainter.along(0, size / 4) * 4;
+    expect(alpha(ltr.$1, begin.dx.round(), begin.dy.round()), greaterThan(0), reason: 'the stroke begins at the left');
+    expect(alpha(rtl.$1, w - 1 - begin.dx.round(), begin.dy.round()), greaterThan(0), reason: 'and, mirrored, at the right');
+    expect(alpha(ltr.$1, w - 1 - begin.dx.round(), begin.dy.round()), 0, reason: 'nothing written at the far end yet');
+    typing.clear();
   });
 }

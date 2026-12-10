@@ -66,12 +66,15 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('it stands just above Settings and wears how you are shown', (tester) async {
+  testWidgets('it is in the panel over the foot, Settings at its end, and wears how you are shown', (tester) async {
     await frame(tester);
-    // Under Contacts, now that the Marketplace's ring is Settings › Plugins (Matt, 2026-12-04).
+    // In the profile panel over the foot of the rail and the list, Settings at its end (Matt, 2026-12-10: "make the
+    // profile render over the bottom of the sidebar like discord does"; test/profile_panel_test.dart); Contacts under
+    // the circles, above it.
     final bubble = tester.getRect(_key('rail-profile')), settings = tester.getRect(_key('rail-settings')), contacts = tester.getRect(_key('rail-contacts'));
     expect(bubble.top, greaterThan(contacts.bottom - 1));
-    expect(bubble.bottom, lessThan(settings.top + 1));
+    expect(bubble.right, lessThan(settings.left + 1));
+    expect(settings.center.dy, closeTo(bubble.center.dy, 1));
     expect(_key('profile-bubble-mode-online'), findsOneWidget);
     // No card until it is pressed.
     expect(_key('profile-peek-name'), findsNothing);
@@ -79,17 +82,19 @@ void main() {
 
   // The mark was over half the rail's face twice (Matt, 2026-12-04: "The online offline etc indicator is too large on
   // the navigation rail"; 2026-12-06: "the activity indicator is humungous on profiles and in the navigation rail"):
-  // it is the rail's own share of the face, under anyone's, its middle 5 in from the face's corner, as it always was.
+  // In the profile panel the face is larger than the panel (Matt, 2026-12-10: "I want the circle for the avatar to be a
+  // bit larger than the rest of the frame"), so its mark is a profile's share of it, at its corner as the card's is.
   for (final platform in ['mobile', 'desktop']) {
-    testWidgets('its mark is the rail\'s share of the face ($platform)', (tester) async {
+    testWidgets('its mark is a profile\'s share of the panel\'s large face ($platform)', (tester) async {
       await frame(tester, platform: platform);
-      final ring = tester.element(_key('rail-profile')).tokens.len('app-rail-ring');
+      final ring = tester.element(_key('rail-profile')).tokens.lenOf('3.325rem');
       final face = tester.getRect(_key('profile-bubble-face')), mark = tester.getRect(_key('profile-bubble-mode-online'));
       expect(face.width, closeTo(ring, 0.01));
-      expect(mark.width, closeTo(Avatar.dotInRailOn(ring), 0.01));
-      expect(mark.width, lessThan(face.width * 0.4), reason: 'not humungous: well under the share a list\'s faces wear');
-      expect(face.right - mark.center.dx, closeTo(5, 0.01));
-      expect(face.bottom - mark.center.dy, closeTo(5, 0.01));
+      final dot = Avatar.dotOnProfile(ring);
+      expect(mark.width, closeTo(dot, 0.01));
+      expect(mark.width, lessThan(face.width * 0.35), reason: 'not humungous');
+      expect(face.right - mark.center.dx, closeTo(Avatar.dotAt(ring, dot) + dot / 2, 0.01));
+      expect(face.bottom - mark.center.dy, closeTo(Avatar.dotAt(ring, dot) + dot / 2, 0.01));
     });
   }
 
@@ -124,8 +129,9 @@ void main() {
       addTearDown(() => Words.instance.setForTest('en', const {}));
       await frame(tester, platform: 'desktop', direction: TextDirection.rtl);
       final face = tester.getRect(_key('profile-bubble-face')), mark = tester.getRect(_key('profile-bubble-mode-online'));
-      expect(mark.center.dx - face.left, closeTo(5, 0.01));
-      expect(face.bottom - mark.center.dy, closeTo(5, 0.01));
+      final dot = Avatar.dotOnProfile(face.width), at = Avatar.dotAt(face.width, dot) + dot / 2;
+      expect(mark.center.dx - face.left, closeTo(at, 0.01));
+      expect(face.bottom - mark.center.dy, closeTo(at, 0.01));
       await tester.tap(_key('rail-profile'));
       await settle(tester);
       final big = tester.element(_key('rail-profile')).tokens.lenOf('4.5rem');
@@ -144,10 +150,10 @@ void main() {
     await settle(tester);
     expect(find.descendant(of: _key('profile-peek-name'), matching: find.text('Matt')), findsOneWidget);
     expect(find.text('@matt'), findsOneWidget);
-    // Beside the rail, inside the window, its foot no lower than the window's.
+    // Above the panel it hangs from, inside the window.
     final card = tester.getRect(_key('profile-peek-all'));
-    expect(card.left, greaterThan(tester.getRect(_key('rail-profile')).right));
-    expect(card.bottom, lessThan(_wide.height));
+    expect(card.bottom, lessThan(tester.getRect(_key('rail-profile')).top));
+    expect(card.top, greaterThan(0));
     // The ways of being shown open out under the one chosen.
     expect(_key('profile-peek-mode-busy'), findsNothing);
     await tester.tap(_key('profile-peek-mode'));
@@ -270,12 +276,13 @@ void main() {
     expect(_key('profile-peek-badge'), findsNothing);
   });
 
-  testWidgets('on a phone the card fits beside the rail', (tester) async {
+  testWidgets('on a phone the card fits above the panel', (tester) async {
     await frame(tester, size: _phone);
     await tester.tap(_key('rail-profile'));
     await settle(tester);
     final all = tester.getRect(_key('profile-peek-all'));
-    expect(all.left, greaterThan(tester.getRect(_key('rail-profile')).right));
+    expect(all.bottom, lessThan(tester.getRect(_key('rail-profile')).top));
+    expect(all.left, greaterThan(0));
     expect(all.right, lessThan(_phone.width));
     expect(tester.takeException(), isNull);
   });

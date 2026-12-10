@@ -43,7 +43,8 @@ Each server the person is in is a workspace to the app, laid out as it lays out 
 lib/inbox/workspaces.dart; PROTOCOL.md, Servers): `workspaces` lists them in the person's own order, `channels` a
 server's text and announcement channels the person may see, in Discord's order under their categories, and a server
 channel's `chat` carries what the layout needs (its server, category, topic, whether the person may write in it, its
-slowmode, whether it is muted). Voice and stage channels are left out. Open threads are listed under their channels,
+slowmode, whether it is muted). What is muted in Discord (a server, a category, a channel, direct messages, for good
+or for a while) is said with each, kept up as it changes there and as a mute runs out. Voice and stage channels are left out. Open threads are listed under their channels,
 and a forum's posts in the forum's place.
 
 The rest of what the app offers a Slack workspace is there too: a server's people (those met, and those Discord's

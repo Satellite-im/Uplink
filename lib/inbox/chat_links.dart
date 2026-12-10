@@ -116,11 +116,10 @@ class ChatLinks extends ChangeNotifier {
   /// Every chat of [person] apart again.
   void separate(String person) => _write({for (final m in membersOf(person)) 'm:$m': '', 'v:$person': ''});
 
-  /// [person] chose to write on [address] from now on.
-  void choose(String person, String address) {
-    if (_now['v:$person']?.value == address) return;
-    _write({'v:$person': address});
-  }
+  /// [person] chose to write on [address] from now on. Written again with its new time even where it was the last
+  /// choice too: a newer message in another chat outdoes a choice made before it, and choosing the same again must win
+  /// it back (a ticket: "Can't switch to 'message on uplink' ... I have to click something else then click uplink again").
+  void choose(String person, String address) => _write({'v:$person': address});
 
   /// The last time stamp written here: each entry is later than the one before, however the clock reads.
   int _last = 0;

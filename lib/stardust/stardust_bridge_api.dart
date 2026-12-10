@@ -233,6 +233,11 @@ class StardustBridgeApi {
   }
 
   /// A one-time code to deposit with: what `sendToApp` is called with, so the relay knows whose it is.
+  /// What the souls message would say to this account on the relay where its Stardust is kept (`POST /stardust/souls`):
+  /// `n`, `special`, `owned`, `show`, `locked` and `chain`, as handles.dart says them. Throws a [StardustMoveError]
+  /// where it can't be asked.
+  Future<Map<String, dynamic>> souls() async => (await _ask('souls', {})).cast<String, dynamic>();
+
   Future<({List<int> code, int until})> code() async {
     final j = await _ask('code', {});
     final code = j['code'], until = j['until'];

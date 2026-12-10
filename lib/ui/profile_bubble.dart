@@ -27,7 +27,9 @@ import '../me/cosmetics.dart';
 import 'cosmetics_picker.dart' show chooseBannerPicture, wearBanner;
 import 'cosmetics_ui.dart';
 import 'special_badges.dart';
-import 'nav_bar.dart' show HoverTip;
+import 'dialup/dialup.dart' show Bevel, BevelStyle, isBevelChrome;
+import 'name_tags.dart' show NameTag, nameplateStyle;
+import 'nav_bar.dart' show HoverTip, NavItem, NavRing;
 import 'nav_rail.dart';
 import 'plugins_page/plugin_art.dart' show PluginHues;
 import 'profile.dart' show ModeMark, profileEditorOpen;
@@ -45,9 +47,13 @@ String profileModeLabel(String mode) => profileModes.firstWhere((m) => m.$1 == m
 
 /// The bubble in the rail. [onOpenProfile] opens the whole profile; [shown] while that is the page open.
 class ProfileBubble extends StatefulWidget {
-  const ProfileBubble({super.key, required this.onOpenProfile, this.shown = false});
+  const ProfileBubble({super.key, required this.onOpenProfile, this.shown = false, this.panel = false});
   final VoidCallback onOpenProfile;
   final bool shown;
+
+  /// In the profile panel over the rail's and the list's foot ([ProfilePanel]): the face with your name, its badges
+  /// and how you are shown beside it, as one thing to press, its card hung above it.
+  final bool panel;
 
   @override
   State<ProfileBubble> createState() => _ProfileBubbleState();
@@ -71,19 +77,112 @@ class _ProfileBubbleState extends State<ProfileBubble> {
     super.dispose();
   }
 
+  /// Your face, with how you are shown at its shoulder; ringed while its card or the profile is open.
+  Widget _face(Tokens t, PressState state, Me me, String mode) {
+    // In the panel larger than the panel itself (ProfilePanel.faceOf), standing out past it above, below and at its
+    // start (Matt, 2026-12-10: "I want the circle for the avatar to be a bit larger than the rest of the frame").
+    final big = widget.panel && !isBevelChrome(t);
+    final ring = widget.panel ? ProfilePanel.faceOf(t) : t.len('app-rail-ring');
+    // How you are shown, at the rail's own share of your face (Avatar.dotInRailOn), well under anyone's face in a list
+    // (Matt, 2026-12-04: "The online offline etc indicator is too large on the navigation rail"; then, at 0.58 of it,
+    // 2026-12-06: "the activity indicator is humungous on profiles and in the navigation rail"). On the panel's large
+    // face, a profile's share of it at its corner, as the card's face has (Avatar.dotOnProfile).
+    final mark = big ? Avatar.dotOnProfile(ring) : Avatar.dotInRailOn(ring);
+    final markAt = big ? Avatar.dotAt(ring, mark) + mark / 2 : 5.0;
+    final lit = _open || widget.shown || profileEditorOpen.value;
+    return SizedBox(
+      width: ring,
+      height: ring,
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+        // In the panel, a ring of the list's own tone round the face, so it reads as set into the panel's edge it
+        // hangs out past, as Discord's face is.
+        if (big)
+          IgnorePointer(
+            child: Container(width: ring + 6, height: ring + 6, decoration: BoxDecoration(shape: BoxShape.circle, color: t.color('glacier-bg'))),
+          ),
+        GlacierFocusRing(
+          visible: state.focused,
+          offset: 3,
+          color: t.color('app-ink'),
+          child: AnimatedScale(
+            scale: state.pressed ? 0.94 : (state.hovered && !lit ? 1.05 : 1),
+            duration: t.duration('glacier-duration-fast'),
+            curve: t.curve('glacier-ease-out'),
+            child: Container(
+              // A line of ink round it while its card or the profile is open, as the ring shown is filled.
+              // Not round a resource pack's orb, which is its own ring (lib/ui/dialup/parts.dart's PackOrb),
+              // until it is the one open. Under Uplink's own look the rail's marks wear no ring
+              // (`--app-rail-marks: plain`), so nor does the face until it is open; nor in the panel, whose own
+              // edge is round it.
+              foregroundDecoration: !lit && (widget.panel || packOf(t)?['other/minimap_orb_frame_small'] != null || t.raw('app-rail-marks')?.trim() == 'plain')
+                  ? null
+                  : BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: t.color(lit ? 'app-ink' : 'glacier-border-strong'), width: lit ? 2 : t.len('app-line')),
+                    ),
+              // Its letter, where there is no picture, on a disc a step off the panel's own tone, so it reads.
+              child: ProfileFace(key: const ValueKey('profile-bubble-face'), name: me.shownName, picture: me.pictureOwn, size: ring, ground: big ? t.color('app-paper-3') : null),
+            ),
+          ),
+        ),
+        // Its middle where it has always been, 5 in from the face's corner; on the panel's face, at its corner.
+        PositionedDirectional(end: markAt - mark / 2, bottom: markAt - mark / 2, child: ModeMark(key: ValueKey('profile-bubble-mode-$mode'), mode: mode, size: mark)),
+      ]),
+    );
+  }
+
+  /// The panel's part to press: the face, then your name on the nameplate you wear, just after the face, and its
+  /// badges. No word for how you are shown: the mark on the face says it (Matt, 2026-12-10: "don't show the \"online\"
+  /// text instead show the name inside the nametag frame and adjust the frame to be more to the left").
+  Widget _panel(Tokens t, PressState state, Me me, String mode) {
+    final name = me.shownName;
+    final ink = t.color('app-ink');
+    return Container(
+      padding: EdgeInsetsDirectional.only(end: t.space(2)),
+      decoration: BoxDecoration(
+        color: state.hovered || state.pressed || _open ? ink.withValues(alpha: 0.06) : null,
+        borderRadius: BorderRadius.circular(isBevelChrome(t) ? 0 : t.radius('md')),
+      ),
+      child: Row(children: [
+        // Laid out as wide as it is, drawn taller than the row: it stands out above and below the panel.
+        SizedBox(
+          width: ProfilePanel.faceOf(t),
+          child: OverflowBox(minHeight: 0, maxHeight: double.infinity, child: _face(t, state, me, mode)),
+        ),
+        SizedBox(width: t.space(2)),
+        Expanded(
+          child: Row(children: [
+            Flexible(
+              child: nameplateStyle(me.cosmetics.nameplate) != null
+                  // On the plate itself, as a name sits on it in a chat (lib/ui/name_tags.dart), drawn crisp on the
+                  // panel's own tone; made smaller to fit the panel, never cut.
+                  ? SizedBox(
+                      key: const ValueKey('profile-panel-name'),
+                      height: ProfilePanel.heightOf(t),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: NameTag(name.isEmpty ? 'You'.t : name, key: ValueKey('profile-panel-plate-${me.cosmetics.nameplate}'), id: me.cosmetics.nameplate, style: pageText(t, t.fontSize('sm'), weight: 'bold')),
+                      ),
+                    )
+                  : NameEffectText(name.isEmpty ? 'You'.t : name, key: const ValueKey('profile-panel-name'), id: me.cosmetics.name, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: ink, height: 1.25)),
+            ),
+            // The marks the app shows beside your name (the verified number, the badge you chose to show).
+            if (me.username != null) Padding(padding: EdgeInsetsDirectional.only(start: t.space(1)), child: VerifiedBadge(key: const ValueKey('profile-panel-badges'), id: '', username: me.username!, me: true, size: 14)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final ring = t.len('app-rail-ring');
-    // How you are shown, at the rail's own share of your face (Avatar.dotInRailOn), well under anyone's face in a list
-    // (Matt, 2026-12-04: "The online offline etc indicator is too large on the navigation rail"; then, at 0.58 of it,
-    // 2026-12-06: "the activity indicator is humungous on profiles and in the navigation rail").
-    final mark = Avatar.dotInRailOn(ring);
     final screen = MediaQuery.sizeOf(context);
     // As wide as Discord's, less where the window has no room beside the rail (a phone).
     final width = math.max(t.lenOf('15rem'), math.min(t.lenOf('20rem'), screen.width - NavRail.width(t) - t.space(6)));
     return ListenableBuilder(
-      listenable: Listenable.merge([Me.instance, profileEditorOpen]),
+      listenable: Listenable.merge([Me.instance, profileEditorOpen, if (widget.panel) SpecialBadges.instance]),
       builder: (context, _) {
         final me = Me.instance;
         final mode = me.presenceMode;
@@ -91,53 +190,19 @@ class _ProfileBubbleState extends State<ProfileBubble> {
         return GlacierPopover(
           open: _open,
           onOpenChange: _set,
-          placement: Placement.rightEnd,
+          // From the panel, above it, as Discord's hangs over its own; from the rail's face, beside it.
+          placement: widget.panel ? Placement.topStart : Placement.rightEnd,
           ariaLabel: 'Your profile',
           minWidth: width,
           maxWidth: width,
           padding: EdgeInsets.zero,
-          trigger: (context, trigger) => HoverTip(
-            message: _open ? '' : (me.shownName.isEmpty ? 'Your profile' : me.shownName),
-            beside: true,
-            child: GlacierPressable(
-              onPressed: trigger.toggle,
-              semanticLabel: label,
-              builder: (context, state) {
-                final lit = _open || widget.shown || profileEditorOpen.value;
-                return SizedBox(
-                  width: ring,
-                  height: ring,
-                  child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                    GlacierFocusRing(
-                      visible: state.focused,
-                      offset: 3,
-                      color: t.color('app-ink'),
-                      child: AnimatedScale(
-                        scale: state.pressed ? 0.94 : (state.hovered && !lit ? 1.05 : 1),
-                        duration: t.duration('glacier-duration-fast'),
-                        curve: t.curve('glacier-ease-out'),
-                        child: Container(
-                          // A line of ink round it while its card or the profile is open, as the ring shown is filled.
-                          // Not round a resource pack's orb, which is its own ring (lib/ui/dialup/parts.dart's PackOrb),
-                          // until it is the one open. Under Uplink's own look the rail's marks wear no ring
-                          // (`--app-rail-marks: plain`), so nor does the face until it is open.
-                          foregroundDecoration: !lit && (packOf(t)?['other/minimap_orb_frame_small'] != null || t.raw('app-rail-marks')?.trim() == 'plain')
-                              ? null
-                              : BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: t.color(lit ? 'app-ink' : 'glacier-border-strong'), width: lit ? 2 : t.len('app-line')),
-                                ),
-                          child: ProfileFace(key: const ValueKey('profile-bubble-face'), name: me.shownName, picture: me.pictureOwn, size: ring),
-                        ),
-                      ),
-                    ),
-                    // Its middle where it has always been, 5 in from the face's corner.
-                    PositionedDirectional(end: 5 - mark / 2, bottom: 5 - mark / 2, child: ModeMark(key: ValueKey('profile-bubble-mode-$mode'), mode: mode, size: mark)),
-                  ]),
-                );
-              },
-            ),
-          ),
+          trigger: (context, trigger) => widget.panel
+              ? GlacierPressable(onPressed: trigger.toggle, semanticLabel: label, builder: (context, state) => _panel(t, state, me, mode))
+              : HoverTip(
+                  message: _open ? '' : (me.shownName.isEmpty ? 'Your profile' : me.shownName),
+                  beside: true,
+                  child: GlacierPressable(onPressed: trigger.toggle, semanticLabel: label, builder: (context, state) => _face(t, state, me, mode)),
+                ),
           child: _open
               // Your frame round the card (lib/ui/cosmetics_ui.dart), where you wear one: out past it, never cut.
               ? CardFrame(id: me.cosmetics.frame, child: ConstrainedBox(
@@ -158,6 +223,95 @@ class _ProfileBubbleState extends State<ProfileBubble> {
                   ),
                 ))
               : const SizedBox.shrink(),
+        );
+      },
+    );
+  }
+}
+
+/// Your profile as a panel laid over the foot of the rail and the list together, as Discord's is (Matt, 2026-12-10:
+/// "make the profile render over the bottom of the sidebar like discord does in this screenshot but replace the
+/// notification bell with the settings button"): rounded, your face standing out past its start, top and foot with how
+/// you are shown on it, your name on the nameplate you wear (plain where you wear none) and its badges, and Settings, a
+/// square button at its end. A press on the face or the name hangs your card above it, as the rail's face did; Settings is
+/// the rail's Settings ring as it was, its count and its menu with it. lib/ui/shell.dart lays it there, and the rail
+/// and the lists leave its room at their foot ([roomOf]).
+class ProfilePanel extends StatelessWidget {
+  const ProfilePanel({super.key, required this.onOpenProfile, required this.settings, required this.settingsShown, required this.onSettings});
+  final VoidCallback onOpenProfile;
+
+  /// The Settings ring, with its count and its menu.
+  final NavItem settings;
+  final bool settingsShown;
+  final VoidCallback onSettings;
+
+  /// How tall the panel's frame is: slim, the face standing out past it (Matt, 2026-12-10: "also make the frame part a
+  /// bit smaller", then, with the face 30% smaller, "decrease the size of the rest to fit"). Under the bevelled chrome,
+  /// the rail's face and a step round it, the face inside.
+  static double heightOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') + t.space(2) * 2 : t.lenOf('2.625rem');
+
+  /// How large the face is: larger than the frame, as Discord's is (Matt, 2026-12-10: "I want the circle for the avatar
+  /// to be a bit larger than the rest of the frame"), then 30% smaller than it first was ("The profile picture bubble is
+  /// a little too large now I want it to be 30% smaller"); the rail's own under the bevelled chrome.
+  static double faceOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') : t.lenOf('3.325rem');
+
+  /// How far the face stands out above and below the frame.
+  static double standOf(Tokens t) => math.max(0.0, (faceOf(t) - heightOf(t)) / 2);
+
+  /// How far the face hangs out past the panel's start: none under the bevelled chrome, whose panel is square.
+  static double overhangOf(Tokens t) => isBevelChrome(t) ? 0 : t.space(1);
+
+  /// The gap round the panel: from the window's foot, and above it to what scrolls clear of it.
+  static double gapOf(Tokens t) => t.space(2);
+
+  /// How much of their foot the rail and the lists leave clear for it: the frame, the face standing out of it above
+  /// and below, and the gaps under and over that.
+  static double roomOf(Tokens t) => heightOf(t) + standOf(t) * 2 + gapOf(t) * 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bevel = isBevelChrome(t);
+    final over = overhangOf(t);
+    return ListenableBuilder(
+      listenable: Me.instance,
+      builder: (context, _) {
+        final ground = bevel
+            ? const Bevel(key: ValueKey('profile-panel'), style: BevelStyle.raised)
+            : Container(
+                key: const ValueKey('profile-panel'),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: t.color('app-paper-2'),
+                  borderRadius: BorderRadius.circular(t.radius('lg')),
+                  border: Border.all(color: t.color('app-rule'), width: t.len('app-line')),
+                  boxShadow: [BoxShadow(color: const Color(0xFF000000).withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 2))],
+                ),
+
+              );
+        return Semantics(
+          container: true,
+          explicitChildNodes: true,
+          child: SizedBox(
+            height: heightOf(t),
+            child: Stack(clipBehavior: Clip.none, children: [
+              PositionedDirectional(start: over, end: 0, top: 0, bottom: 0, child: ground),
+              Positioned.fill(
+                child: Padding(
+                  // The face out past the panel's start by [overhangOf] (inside it under the bevel); under the bevel a
+                  // step in from its top and foot, else the face standing out past both.
+                  padding: EdgeInsetsDirectional.only(start: bevel ? t.space(2) : 0, top: bevel ? t.space(2) : 0, bottom: bevel ? t.space(2) : 0),
+                  child: Row(children: [
+                    Expanded(child: ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onOpenProfile, panel: true)),
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(start: t.space(1), end: t.space(2)),
+                      child: NavRing(key: const ValueKey('rail-settings'), item: settings, shown: settingsShown, onPressed: onSettings, square: true),
+                    ),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
         );
       },
     );

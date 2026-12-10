@@ -25,6 +25,18 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.54', '2026-12-10', [
+    'Profile panel: your picture, your name on its nameplate, and Settings now sit in a panel at the bottom of the sidebar, as in Discord, and New and Contacts scroll with your circles in the rail.',
+    'Rail folders: drag circles, Slack workspaces and Discord servers into any order on the rail (hold and drag on a phone, click and drag on a computer), and drop one onto another to make a folder you can name, colour, open and close.',
+    'Choose your Discord servers: switch each server on or off on the Discord plugin\'s settings page; one switched off leaves the rail and stays quiet.',
+    'Discord mutes: a server or channel muted in Discord is quiet in Uplink too, with no unread count and no notifications, and a mute for a while ends on time.',
+    'Typing quill: a small feather quill writes beside "is typing…" and the Claude chat\'s working line, in place of the three dots.',
+    'Summarizing on TL;DR: an animated card at the top shows only while your chats are actually being summed up, and a summary reads no more than a chat\'s newest 20 messages.',
+    'Pin Claude: the Claude chat can now be pinned and unpinned like any other chat, and stays the way you left it.',
+    'Friend requests: new requests now show a number on the Contacts button and on the Mac dock icon, and it clears once you answer.',
+    'Stardust everywhere the same: your Stardust is always counted by Uplink\'s own relay, whichever relay you\'re connected through, and the Uplink wallet\'s page no longer shows Stardust while another wallet is linked.',
+    'Fixes: in a chat that joins one person\'s chats, choosing Uplink takes effect at once; on Android the strip under the status bar is one solid colour across the whole app.',
+  ]),
   ReleaseNotes('0.13.53', '2026-12-10', [
     'Discord servers on the rail: each Discord server you\'re in is on the rail as a Slack workspace is, with its text and announcement channels under their categories, threads under their channels and a forum\'s posts. People, profiles, pins, search and the server\'s emoji work as in Slack. Voice channels are left out for now, and Discord direct messages stay in Messages.',
     'Stardust in Settings › Wallet: the Stardust row opens your Stardust on Monad\'s block explorer, and with another wallet connected the page now shows the Stardust of the wallet linked to your account, its transfers, the token and the bridge.',

@@ -175,7 +175,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
     for (final ch in _joined) {
       if (channelIds.contains(ch.chatId) || ch.archived) continue;
-      channels.add((id: ch.chatId, name: ch.name, private: ch.private, unread: ch.unread, mentions: ch.mentions, muted: ch.muted, ch: ch));
+      // Whether it is muted as the network last listed it: muted or unmuted in the service since this list was taken,
+      // it is listed again there (Matt, 2026-12-09: "a muted server on discord isn't muted on uplink").
+      final muted = (_w.channelOf(ch.chatId) ?? ch).muted || ws.mutedNow;
+      channels.add((id: ch.chatId, name: ch.name, private: ch.private, unread: ch.unread, mentions: ch.mentions, muted: muted, ch: ch));
     }
     final categorised = WorkspaceChannel.categorised([for (final c in channels) if (c.ch != null) c.ch!]);
     if (categorised) {
@@ -197,6 +200,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final line = [
       if (ws.domain.isNotEmpty && _n.id == 'slack') '${ws.domain}.slack.com' else _n.name,
       '${channels.length} ${channels.length == 1 ? 'channel' : 'channels'}',
+      // Muted as a whole in the service (a Discord server muted there).
+      if (ws.mutedNow) 'Muted'.t,
     ].join(' · ');
     void menu() => showWorkspaceMenu(context, _n, ws);
     return GhostPage(

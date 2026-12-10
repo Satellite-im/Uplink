@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Os chats estão separados de novo",
   "wbc881cef": "Enviar pelo {place}",
   "we3aeecd8": "Mesma pessoa que…",
-  "w1bb507af": "O modelo foi baixado com erro",
-  "w232c300b": "Não foi possível baixar o modelo",
-  "w2d93ddda": "Resumos e respostas neste dispositivo · {name}, {size}",
   "w3e2e42c5": "Resumindo neste dispositivo · {done} de {of}",
   "w3fc80a5e": "Resposta: {words}",
   "w44cf7ad4": "Modelo no dispositivo",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Baixando o modelo no dispositivo · {got} de {all}",
   "wb898b14b": "{got} de {all}",
   "wcf85abc5": "Várias mensagens não lidas seguidas, ou uma longa, são resumidas em uma linha na lista, marcada com um brilho, e o TL;DR sugere respostas. Elas são feitas neste dispositivo pelo Qwen, o modelo no dispositivo abaixo; nada é enviado a lugar nenhum.",
   "wd3336837": "Iniciando o modelo no dispositivo…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude está trabalhando · {doing}",
   "w49017e56": "Na fila atrás de 1 outra tarefa",
   "wea94c40c": "Na fila atrás de {n} outras tarefas",
-  "w183aa9c3": "Sem notícias de {computer} há {n} min · responda para continuar"
+  "w183aa9c3": "Sem notícias de {computer} há {n} min · responda para continuar",
+  "wbe493d77": "Tirar da pasta",
+  "wfc50e373": "Remover pasta",
+  "wcd0cf113": "Servidores",
+  "waf473702": "Escolha quais dos seus servidores ficam no Uplink. Um servidor desligado fica de fora: não aparece na barra de navegação e nada dele é carregado, contado ou notificado. Servidores em que você entrar depois ficam ligados."
 }

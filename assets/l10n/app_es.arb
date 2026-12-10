@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Sus chats vuelven a estar separados",
   "wbc881cef": "Enviar por {place}",
   "we3aeecd8": "La misma persona que…",
-  "w1bb507af": "El modelo se descargó mal",
-  "w232c300b": "No se pudo descargar el modelo",
-  "w2d93ddda": "Resúmenes y respuestas en este dispositivo · {name}, {size}",
   "w3e2e42c5": "Resumiendo en este dispositivo · {done} de {of}",
   "w3fc80a5e": "Respuesta: {words}",
   "w44cf7ad4": "Modelo en el dispositivo",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Descargando el modelo para el dispositivo · {got} de {all}",
   "wb898b14b": "{got} de {all}",
   "wcf85abc5": "Varios mensajes sin leer seguidos, o uno largo, se resumen en una línea de la lista, marcada con un destello, y TL;DR sugiere respuestas. Los hace en este dispositivo Qwen, el modelo en el dispositivo de abajo; no se envía nada a ningún sitio.",
   "wd3336837": "Iniciando el modelo en el dispositivo…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude está trabajando · {doing}",
   "w49017e56": "En cola detrás de 1 tarea más",
   "wea94c40c": "En cola detrás de {n} tareas más",
-  "w183aa9c3": "Sin noticias de {computer} desde hace {n} min · responde para continuar"
+  "w183aa9c3": "Sin noticias de {computer} desde hace {n} min · responde para continuar",
+  "wbe493d77": "Sacar de la carpeta",
+  "wfc50e373": "Quitar carpeta",
+  "wcd0cf113": "Servidores",
+  "waf473702": "Elige cuáles de tus servidores están en Uplink. Uno desactivado queda fuera: no aparece en la barra de navegación y no se carga, cuenta ni notifica nada de él. Los servidores a los que te unas después estarán activados."
 }

@@ -22,6 +22,7 @@ import '../l10n/words.dart';
 import '../me/locked_souls.dart';
 import '../me/me.dart';
 import '../net/net.dart' show Net;
+import '../net/official_relays.dart' show officialRelayAt;
 import 'common.dart';
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'market/market_forms.dart' show openSettingsMe;
@@ -474,7 +475,8 @@ class SoulsSheet extends StatelessWidget implements UsagePage {
 /// satellite.im (marketplace, souls) fall back cleanly"): souls are counted by each relay apart, so the count shown is that
 /// relay's, and the ones given on Uplink's are still there. Null on ours, where there is nothing to say.
 String? soulsRelayWords(String hubUrl) {
-  if (hubUrl == Net.defaultHub) return null;
+  // Ours, or another of Uplink's relays, where the count is the box's (Me.soulsFromBox).
+  if (hubUrl == Net.defaultHub || officialRelayAt(hubUrl) != null) return null;
   final u = Uri.tryParse(hubUrl);
   final host = u == null || u.host.isEmpty ? 'the relay you chose' : u.host;
   return 'Each relay counts stardust apart. This is your count on $host, and stardust goes only between people on it. The ones you were given on Uplink\'s relay are still yours there, and show again when you go back to it. Bug bounties are given on Uplink\'s relay.';

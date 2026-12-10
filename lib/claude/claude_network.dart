@@ -1,6 +1,6 @@
-/// The Claude chat as Messages shows it (lib/claude/claude_dm.dart): a network's chat, pinned near the top while the
-/// Claude plugin is on, with its tasks as threads, drawn by lib/ui/inbox_ui.dart as every network's chat is, with the
-/// composer every chat has.
+/// The Claude chat as Messages shows it (lib/claude/claude_dm.dart): a network's chat, pinned near the top until
+/// unpinned, while the Claude plugin is on, with its tasks as threads, drawn by lib/ui/inbox_ui.dart as every network's
+/// chat is, with the composer every chat has.
 ///
 /// - **A task** is a message written in the chat itself; Claude's words about it are in its thread, as replies: its word
 ///   on how it is going as it works, then its answer. Only answers count as unread.
@@ -314,8 +314,25 @@ class ClaudeNetwork extends InboxNetwork {
                 ? 'Give Claude a task'.t
                 : last.text.split('\n').first;
     return [
-      InboxChat(network: networkId, id: chatId, title: 'Claude', date: DateTime.fromMillisecondsSinceEpoch(last?.at ?? 0), snippet: snippet, unread: _watched ? 0 : unread, lastFromMe: last?.by == ClaudeBy.me, pinned: true),
+      InboxChat(network: networkId, id: chatId, title: 'Claude', date: DateTime.fromMillisecondsSinceEpoch(last?.at ?? 0), snippet: snippet, unread: _watched ? 0 : unread, lastFromMe: last?.by == ClaudeBy.me, pinned: pinned),
     ];
+  }
+
+  static const _pinKey = 'claude_dm_pinned';
+
+  /// Whether the chat is pinned at the top of Messages: it is until unpinned, and what was chosen is kept with the
+  /// app's choices (GMFB-154: "Claude DM cannot be pinned or unpinned."). Unpinned, it stands among the other chats by
+  /// the date of its newest message.
+  bool get pinned => _app?.choice(_pinKey, '') != '0';
+
+  /// Pins the chat or unpins it, from the same menu and slide as any other chat's.
+  @override
+  Future<void> pin(String chatId, bool pinned) async {
+    if (chatId != ClaudeNetwork.chatId) return;
+    _app?.keep(_pinKey, pinned ? '1' : '0');
+    // Uplink's own pinned list, where the chat was put before its pin was its own, would hold it pinned.
+    if (localList('pinned').contains(chatId)) setLocal('pinned', chatId, false);
+    notifyListeners();
   }
 
   @override

@@ -251,6 +251,18 @@ class StardustV2 {
     }));
   }
 
+  /// Reads the balance of [id]'s wallet first where none is known here or it is old, so an answer given at once over
+  /// HTTP (`POST /stardust/souls`, which has no websocket to tell later) says it rather than 0.
+  Future<void> fresh(String id) async {
+    final wallet = walletOf(id);
+    if (wallet == null || _broken) return;
+    final b = _balances[wallet];
+    if (b != null && !b.stale(_now())) return;
+    try {
+      await refresh(wallet).timeout(const Duration(seconds: 8));
+    } catch (_) {}
+  }
+
   /// Reads [wallet]'s balance and nonce from the chain: whether the balance changed.
   Future<bool> refresh(String wallet) async {
     final before = _balances[wallet]?.value;

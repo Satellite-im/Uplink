@@ -98,6 +98,12 @@ class StardustBridge {
   /// `POST /stardust/spend`, `/stardust/sign` and `/stardust/spent` (stardust_v2.dart), answered for the asker once
   /// its request is checked here as every other: the HTTP status and the body.
   Future<(int, Map<String, Object?>)> Function(String asker, String what, Map<String, dynamic> j)? v2Route;
+
+  /// What the souls message would tell [id] here (handles.dart): its Stardust, locks, badges and what it owns, for
+  /// `POST /stardust/souls`. Each relay counts Stardust apart, and an app on another of Uplink's relays (the nearest,
+  /// since 0.13.26) asks Uplink's own for it here (Matt, 2026-12-10: "my desktop account says 50 stardust, while the
+  /// phone app is reporting 0"). Null: the route is off.
+  Future<Map<String, Object?>> Function(String id)? soulsSaid;
   final DateTime Function() _now;
   final Random _random;
 
@@ -648,7 +654,8 @@ class StardustBridge {
     return true;
   }
 
-  /// `GET /stardust`, and `POST /stardust/wallet`, `/stardust/withdraw`, `/stardust/code` and `/stardust/list`.
+  /// `GET /stardust`, and `POST /stardust/wallet`, `/stardust/withdraw`, `/stardust/code`, `/stardust/list` and
+  /// `/stardust/souls`.
   Future<void> handle(HttpRequest r, List<String> segments) async {
     Future<void> answer(int status, Map<String, Object?> body) async {
       r.response
@@ -672,7 +679,7 @@ class StardustBridge {
     if (_broken) return unread(HttpStatus.serviceUnavailable, 'off');
     final v2Asked = segments.length == 2 && const {'spend', 'sign', 'spent'}.contains(segments[1]);
     if (v2Asked && v2Route == null) return unread(HttpStatus.notFound, 'off');
-    if (segments.length != 2 || !(v2Asked || const {'wallet', 'withdraw', 'code', 'list'}.contains(segments[1]))) return unread(HttpStatus.notFound, 'bad_request');
+    if (segments.length != 2 || !(v2Asked || const {'wallet', 'withdraw', 'code', 'list', 'souls'}.contains(segments[1]))) return unread(HttpStatus.notFound, 'bad_request');
     if (r.method != 'POST') return unread(HttpStatus.methodNotAllowed, 'method');
     if (r.contentLength > most) return unread(HttpStatus.requestEntityTooLarge, 'too_large');
     final now = _now().millisecondsSinceEpoch;
@@ -734,6 +741,11 @@ class StardustBridge {
     // could grow the kept file without end).
     if ((segments[1] == 'wallet' || segments[1] == 'code') && sinceOf(asker) == null) return refuse(HttpStatus.forbidden, 'no_name');
     if ((segments[1] == 'withdraw' || segments[1] == 'code') && v2Info != null) return refuse(HttpStatus.gone, 'chain_only');
+    if (segments[1] == 'souls') {
+      final said = await soulsSaid?.call(asker);
+      if (said == null) return refuse(HttpStatus.notFound, 'off');
+      return answer(HttpStatus.ok, {...said, 'ok': true});
+    }
     final route = v2Route;
     if (v2Asked && route != null) {
       final (status, body) = await route(asker, segments[1], j);

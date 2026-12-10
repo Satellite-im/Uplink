@@ -33,6 +33,14 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.54** (2026-12-10). Matt: "work through all of these notion tickets i screenshotted then do another
+  release with them all", with the profile panel, a muted Discord server, choosing Discord servers and Stardust the same
+  on every device added on the way, and "you should have it wait so all these fixes can go in together". Carries the
+  profile panel and New/Contacts in the rail's scroll (16541eef, 9db27d9d, 801e839e, e91bf1bf), rail sorting and folders
+  (22c4da4f), Discord mutes and servers chosen (15013b41, 30916b5c; sidecar d686feb on uplink-bridges discord-mutes), the
+  typing quill (461a1195), TL;DR's summarizing card and 20-message cap (67c6d7d2), the Claude chat pinned (GMFB-154,
+  03c82236), friend requests counted (41e3754c), the merged chat's Uplink choice (29a80528), Android's one-colour status
+  strip (892acc53), and Stardust from Uplink's relay (07de491c; relay 4adc921, live on uplink-main).
 - **Uplink 0.13.53** (2026-12-10). Matt: "please address all these and do a release off main" (the Claude chat's
   typing line, stop and interrupt, its face and online, and tasks dropping off). Carries the Claude chat's working line
   with Stop, words in a thread cutting a step short, Stop ending all a task started (79ef47d6, taken up from the stopped

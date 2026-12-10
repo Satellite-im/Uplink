@@ -21,6 +21,7 @@ import 'package:ghost_messaging/local_ai.dart';
 import 'package:ghost_messaging/net/crypto.dart' show NetKeys, NetCrypto;
 import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent, KeysSigner;
 import 'package:ghost_messaging/sms.dart' show Sms;
+import 'package:ghost_messaging/summaries.dart';
 import 'package:ghost_messaging/tldr.dart';
 import 'package:ghost_messaging/ui/common.dart' show Avatar;
 import 'package:ghost_messaging/ui/inbox_ui.dart' show InboxChatScreen;
@@ -434,7 +435,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a slim bar over the cards says how far the device\'s model has got, and goes when it is done', (tester) async {
+  testWidgets('a card over the cards says how far the device\'s model has got summing up, and goes when it is done', (tester) async {
     final hold = <Completer<String?>>[];
     LocalAi.debugCalls = (method, args) async {
       if (method == 'status') return 'available';
@@ -449,10 +450,17 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('tldr-ai-thinking')), findsOneWidget);
     expect(find.textContaining(RegExp(r'^Summarizing on this device · 1 of \d+$')), findsOneWidget);
-    // Over the cards, not among them: it stays put as they scroll.
+    // Over the cards, not among them: it stays put as they scroll. A card of its own, within the page's margins.
     final bar = tester.getRect(find.byKey(const ValueKey('tldr-ai-thinking')));
-    expect(bar.height, lessThan(40), reason: 'slim');
+    final pane = tester.getRect(_dashboard);
+    expect(bar.height, lessThan(80));
+    expect(bar.left, greaterThan(pane.left));
+    expect(bar.right, lessThan(pane.right));
     expect(bar.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('tldr-scroll'))).top));
+    // Lively while it works: the light has moved on a few frames later.
+    final card = tester.state<State<TldrSummingCard>>(find.byType(TldrSummingCard));
+    expect(tester.hasRunningAnimations, isTrue);
+    expect(card.mounted, isTrue);
     if (autoUpdateGoldenFiles) await expectLater(_dashboard, matchesGoldenFile('shots/tldr-ai-thinking-light.png'));
 
     hold.first.complete('A sentence.');
@@ -477,7 +485,7 @@ void main() {
   // on this device banner goes behind the android wifi and battery". A tablet or an opened fold has the pane, under
   // the phone's status bar: the bar's ground runs up behind it, its words and the page's head start below it.
   for (final direction in TextDirection.values) {
-    testWidgets('under a phone\'s status bar the slim bar\'s words start below it, its ground behind it ($direction)', (tester) async {
+    testWidgets('under a phone\'s status bar the summarizing card starts below it, the page\'s ground behind it ($direction)', (tester) async {
       final hold = <Completer<String?>>[];
       LocalAi.debugCalls = (method, args) async {
         if (method == 'status') return 'available';
@@ -497,7 +505,7 @@ void main() {
       final pane = tester.getRect(_dashboard);
       final bar = tester.getRect(barFinder);
       final words = tester.getRect(find.textContaining(RegExp(r'^Summarizing on this device')));
-      expect(bar.top, pane.top, reason: 'its ground runs up behind the status bar: no split under it');
+      expect(bar.top, greaterThanOrEqualTo(pane.top + status), reason: 'the card clear of the wifi and battery, the page\'s ground behind them');
       expect(words.top, greaterThanOrEqualTo(pane.top + status), reason: 'its words clear of the wifi and battery');
       final sparkle = tester.getRect(find.descendant(of: barFinder, matching: find.byType(AppIcon)));
       if (direction == TextDirection.rtl) {
@@ -526,28 +534,124 @@ void main() {
     });
   }
 
-  testWidgets('where the device can run Qwen and hasn\'t it, the bar offers it; while it comes, how much has', (tester) async {
+  // Matt, 2026-12-10: "Only show the summarizing bar when the messages are actually being summarized". The model's
+  // Download and its progress are in Settings › Messages; TL;DR's top says nothing of them.
+  testWidgets('where the device can run Qwen and hasn\'t it, or while it comes, nothing is shown at the top', (tester) async {
     if (!Qwen.deviceRunsIt) return;
     Qwen.instance.debugReset(state: QwenState.absent);
     addTearDown(Qwen.instance.debugReset);
     await open(tester, choices: {tldrChoice: 'on'});
-    expect(find.byKey(const ValueKey('tldr-ai-get')), findsOneWidget);
-    expect(find.text('Summaries and replies on this device · Qwen2.5 1.5B, 1.1 GB'), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('tldr-ai-get')), matching: find.text('Download')), findsOneWidget);
-    if (autoUpdateGoldenFiles) await expectLater(_dashboard, matchesGoldenFile('shots/tldr-ai-get-light.png'));
+    expect(find.byKey(const ValueKey('tldr-ai-thinking')), findsNothing);
+    expect(find.textContaining('on-device model'), findsNothing);
+    expect(find.text('Download'), findsNothing);
 
     Qwen.instance.debugReset(state: QwenState.downloading, got: 412 * 1000 * 1000);
     Qwen.instance.notifyListeners();
     await tester.pump();
-    expect(find.text('Downloading the on-device model · 412 MB of 1.1 GB'), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('tldr-ai-downloading')), matching: find.text('Stop')), findsOneWidget);
-    if (autoUpdateGoldenFiles) await expectLater(_dashboard, matchesGoldenFile('shots/tldr-ai-downloading-light.png'));
-
-    // Turned off in Settings: no bar.
-    AppState.of(tester.element(_dashboard)).setFlag('summaries', false);
-    await tester.pump();
-    expect(find.byKey(const ValueKey('tldr-ai-downloading')), findsNothing);
+    expect(find.byKey(const ValueKey('tldr-ai-thinking')), findsNothing);
+    expect(find.textContaining('Downloading'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the summarizing card shows only while a sentence is being made: not while idle, making replies, or after one failed', (tester) async {
+    final hold = <Completer<String?>>[];
+    final replies = <Completer<List<String>?>>[];
+    var summing = 0;
+    LocalAi.debugCalls = (method, args) async {
+      if (method == 'status') return 'available';
+      if (method == 'summarize') {
+        summing++;
+        final c = Completer<String?>();
+        hold.add(c);
+        return c.future;
+      }
+      if (method == 'replies') {
+        final c = Completer<List<String>?>();
+        replies.add(c);
+        return c.future;
+      }
+      return null;
+    };
+    await open(tester, choices: {tldrChoice: 'on'});
+    await tester.pump();
+    final card = find.byKey(const ValueKey('tldr-ai-thinking'));
+    expect(card, findsOneWidget, reason: 'a sentence is being made');
+    expect(replies, isEmpty, reason: 'every sentence before any replies, so the card holds while they are made');
+    // The sentences answered, the first failing outright: the card stays while any is left, and goes with the last.
+    var first = true;
+    while (hold.any((c) => !c.isCompleted)) {
+      expect(card, findsOneWidget);
+      for (final c in hold.where((c) => !c.isCompleted).toList()) {
+        if (first) {
+          c.completeError(StateError('the model fell over'));
+          first = false;
+        } else {
+          c.complete('A sentence.');
+        }
+      }
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(summing, greaterThan(1));
+    await tester.pump();
+    expect(replies, isNotEmpty, reason: 'replies are being made now');
+    expect(card, findsNothing, reason: 'making replies is not summing up');
+    expect(tester.hasRunningAnimations, isFalse, reason: 'nothing left moving');
+    for (final c in replies) {
+      if (!c.isCompleted) c.complete(null);
+    }
+    await settle(tester);
+    expect(card, findsNothing, reason: 'idle');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with nothing to sum up, the card never shows, though replies are made', (tester) async {
+    var replied = 0;
+    final shown = <bool>[];
+    LocalAi.debugCalls = (method, args) async {
+      if (method == 'status') return 'available';
+      if (method == 'replies') replied++;
+      return null;
+    };
+    phone.messages.clear();
+    for (final c in phone.conversations) {
+      phone.messages[c['id'] as int] = [_text(900 + (c['id'] as int), '+15551230001', 'hi', const Duration(minutes: 3), read: false)];
+    }
+    Inbox.instance = Inbox.of([]);
+    await open(tester, choices: {tldrChoice: 'on'});
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 30));
+      shown.add(find.byKey(const ValueKey('tldr-ai-thinking')).evaluate().isNotEmpty);
+    }
+    expect(shown, everyElement(isFalse));
+    expect(replied, greaterThan(0), reason: 'the model was at work, on replies');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a picture of the summarizing card, and still where the system asks for less motion', (tester) async {
+    final sheet = await loadSheet(tester);
+    Widget card(bool still) => Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: still),
+            child: ColoredBox(
+              color: context.tokens.color('glacier-bg'),
+              child: const Padding(
+                padding: EdgeInsets.all(24),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: TldrSummingCard(key: ValueKey('summing-card'), words: 'Summarizing on this device · 3 of 8', share: 0.25),
+                ),
+              ),
+            ),
+          ),
+        );
+    await pumpScreen(tester, sheet, card(true), AppState(), size: const Size(520, 140));
+    expect(tester.hasRunningAnimations, isFalse, reason: 'still where the system asks for less motion');
+    await pumpScreen(tester, sheet, card(false), AppState(), size: const Size(520, 140));
+    expect(tester.hasRunningAnimations, isTrue, reason: 'the light sweeping, the sparkle breathing');
+    await tester.pump(const Duration(milliseconds: 500));
+    if (autoUpdateGoldenFiles) await expectLater(find.byKey(const ValueKey('summing-card')), matchesGoldenFile('shots/tldr-summing-card-light.png'));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a new text comes into a conversation: its card says so', (tester) async {
@@ -638,6 +742,22 @@ void main() {
     expect(c.writers, ['Sam', 'Jo'], reason: 'the newest first, each once, not the person');
     expect(c.transcript(), 'Sam: Who is driving?\nYou: I can\nJo: Saturday works\nSam: Booked');
     expect(c.transcript(most: 2), 'Jo: Saturday works\nSam: Booked');
+    // Matt, 2026-12-10: "don't summarize messages older than 20 messages in each chat".
+    final long = TldrCard(
+      key: 'l',
+      kind: TldrKind.chat,
+      title: 'Long',
+      lines: [for (var i = 1; i <= 30; i++) (who: 'Sam', text: 'm$i', at: at, mine: false)],
+      count: 30,
+      last: at,
+      opens: 'l',
+    );
+    final read = long.transcript().split('\n');
+    expect(read, hasLength(Summaries.most));
+    expect(Summaries.most, 20);
+    expect(read.first, 'Sam: m11');
+    expect(read.last, 'Sam: m30');
+    expect(long.transcript(most: 50).split('\n'), hasLength(20), reason: 'never more, whoever asks');
     expect(c.missed, isFalse);
   });
 }

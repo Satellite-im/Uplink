@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Ihre Chats sind wieder getrennt",
   "wbc881cef": "Über {place} senden",
   "we3aeecd8": "Dieselbe Person wie…",
-  "w1bb507af": "Das Modell wurde fehlerhaft heruntergeladen",
-  "w232c300b": "Das Modell konnte nicht heruntergeladen werden",
-  "w2d93ddda": "Zusammenfassungen und Antworten auf diesem Gerät · {name}, {size}",
   "w3e2e42c5": "Zusammenfassen auf diesem Gerät · {done} von {of}",
   "w3fc80a5e": "Antwort: {words}",
   "w44cf7ad4": "Modell auf dem Gerät",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Modell für das Gerät wird heruntergeladen · {got} von {all}",
   "wb898b14b": "{got} von {all}",
   "wcf85abc5": "Mehrere ungelesene Nachrichten hintereinander oder eine lange werden in der Liste in einer Zeile zusammengefasst, mit einem Funkeln markiert, und TL;DR schlägt Antworten vor. Sie entstehen auf diesem Gerät durch Qwen, das Modell auf dem Gerät unten; es wird nichts gesendet.",
   "wd3336837": "Modell auf dem Gerät wird gestartet…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude arbeitet · {doing}",
   "w49017e56": "In der Warteschlange hinter 1 anderen Aufgabe",
   "wea94c40c": "In der Warteschlange hinter {n} anderen Aufgaben",
-  "w183aa9c3": "Seit {n} Min. nichts von {computer} · antworte, um weiterzumachen"
+  "w183aa9c3": "Seit {n} Min. nichts von {computer} · antworte, um weiterzumachen",
+  "wbe493d77": "Aus dem Ordner nehmen",
+  "wfc50e373": "Ordner entfernen",
+  "wcd0cf113": "Server",
+  "waf473702": "Wähle, welche deiner Server in Uplink sind. Ein ausgeschalteter Server bleibt außen vor: nicht in der Navigationsleiste, und nichts daraus wird geladen, gezählt oder gemeldet. Server, denen du später beitrittst, sind an."
 }

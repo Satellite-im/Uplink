@@ -267,6 +267,16 @@ void main() {
     });
   });
 
+  test('fresh: a balance never read is read before an answer over HTTP (POST /stardust/souls)', () async {
+    final v = make();
+    chain.balances[alice] = BigInt.from(62122) * StardustV2.unit;
+    expect(v.usable('a'), 0, reason: 'nothing read yet');
+    await v.fresh('a');
+    expect(v.usable('a'), 62122);
+    expect(v.said('a', 0)!['balance'], 62122);
+    await v.fresh('nobody');
+  });
+
   group('earning', () {
     test('what an account with a wallet earns is minted to it, split at maxPerClaim, and shown once final', () async {
       final v = make();

@@ -7,6 +7,7 @@ import 'package:ghost_messaging/looks.dart';
 import 'package:ghost_messaging/main.dart' show InkOverrides;
 import 'package:ghost_messaging/plugins/conversation.dart' show PluginThread;
 import 'package:ghost_messaging/plugins/replies.dart';
+import 'package:ghost_messaging/summaries.dart';
 import 'package:glacier/glacier.dart';
 
 /// Smarter replies and Summarize, by the device's own small model (lib/local_ai.dart, lib/plugins/replies.dart; Matt,
@@ -30,6 +31,11 @@ void main() {
     expect(long.message, isTrue);
     expect(long.text, 'x' * catchUpLong);
     expect(catchUpOf([them('a long one ${'y' * catchUpLong}'), me('ok')]), isNull, reason: 'the person has answered');
+    // Matt, 2026-12-10: "don't summarize messages older than 20 messages in each chat".
+    final many = catchUpOf([for (var i = 1; i <= 30; i++) them('m$i')])!;
+    expect(many.count, Summaries.most);
+    expect(many.text.split('\n').first, 'Ana: m11');
+    expect(many.text.split('\n').last, 'Ana: m30');
   });
 
   test('the model is asked once for the same texts, and not at all after the person\'s own', () async {

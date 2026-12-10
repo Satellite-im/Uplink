@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Hun chats zijn weer los",
   "wbc881cef": "Versturen via {place}",
   "we3aeecd8": "Zelfde persoon als…",
-  "w1bb507af": "Het model is verkeerd gedownload",
-  "w232c300b": "Kan het model niet downloaden",
-  "w2d93ddda": "Samenvattingen en antwoorden op dit apparaat · {name}, {size}",
   "w3e2e42c5": "Samenvatten op dit apparaat · {done} van {of}",
   "w3fc80a5e": "Antwoord: {words}",
   "w44cf7ad4": "Model op het apparaat",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Model voor het apparaat downloaden · {got} van {all}",
   "wb898b14b": "{got} van {all}",
   "wcf85abc5": "Meerdere ongelezen berichten achter elkaar, of één lang bericht, worden in de lijst in één regel samengevat, gemarkeerd met een sprankel, en TL;DR stelt antwoorden voor. Ze worden op dit apparaat gemaakt door Qwen, het model op het apparaat hieronder; er wordt niets verstuurd.",
   "wd3336837": "Model op het apparaat starten…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude is bezig · {doing}",
   "w49017e56": "In de rij achter 1 andere taak",
   "wea94c40c": "In de rij achter {n} andere taken",
-  "w183aa9c3": "Al {n} min niets van {computer} · antwoord om verder te gaan"
+  "w183aa9c3": "Al {n} min niets van {computer} · antwoord om verder te gaan",
+  "wbe493d77": "Uit de map halen",
+  "wfc50e373": "Map verwijderen",
+  "wcd0cf113": "Servers",
+  "waf473702": "Kies welke van je servers in Uplink staan. Een uitgezette server blijft buiten: niet in de navigatiebalk, en er wordt niets van geladen, geteld of gemeld. Servers waar je later lid van wordt staan aan."
 }

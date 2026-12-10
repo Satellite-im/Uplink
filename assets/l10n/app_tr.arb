@@ -2973,14 +2973,10 @@
   "wa4a5c248": "Sohbetleri yeniden ayrı",
   "wbc881cef": "{place} üzerinden gönder",
   "we3aeecd8": "Aynı kişi…",
-  "w1bb507af": "Model hatalı indirildi",
-  "w232c300b": "Model indirilemedi",
-  "w2d93ddda": "Bu cihazda özetler ve yanıtlar · {name}, {size}",
   "w3e2e42c5": "Bu cihazda özetleniyor · {done}/{of}",
   "w3fc80a5e": "Yanıt: {words}",
   "w44cf7ad4": "Cihazdaki model",
   "w4eb08664": "{name} · {where}",
-  "w710e801c": "Cihazdaki model indiriliyor · {got}/{all}",
   "wb898b14b": "{got}/{all}",
   "wcf85abc5": "Art arda gelen birkaç okunmamış mesaj ya da tek bir uzun mesaj, listede bir pırıltıyla işaretlenmiş tek satırda özetlenir ve TL;DR yanıt önerir. Bunları bu cihazda, aşağıdaki cihazdaki model Qwen hazırlar; hiçbir yere bir şey gönderilmez.",
   "wd3336837": "Cihazdaki model başlatılıyor…",
@@ -3150,5 +3146,9 @@
   "w77e08e52": "Claude çalışıyor · {doing}",
   "w49017e56": "1 başka görevin ardından sırada",
   "wea94c40c": "{n} başka görevin ardından sırada",
-  "w183aa9c3": "{n} dakikadır {computer} cihazından ses yok · sürdürmek için yanıtla"
+  "w183aa9c3": "{n} dakikadır {computer} cihazından ses yok · sürdürmek için yanıtla",
+  "wbe493d77": "Klasörden çıkar",
+  "wfc50e373": "Klasörü kaldır",
+  "wcd0cf113": "Sunucular",
+  "waf473702": "Sunucularından hangilerinin Uplink'te olacağını seç. Kapatılan bir sunucu dışarıda kalır: gezinme çubuğunda olmaz ve ondan hiçbir şey yüklenmez, sayılmaz ya da bildirilmez. Sonradan katıldığın sunucular açık olur."
 }

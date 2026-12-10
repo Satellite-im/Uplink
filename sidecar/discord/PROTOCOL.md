@@ -18,26 +18,40 @@ the "heartbeat session" Discord's website keeps between runs.
 Each server is a workspace, as Slack's helper gives its workspaces (../slack/PROTOCOL.md, Workspaces), so the app lays
 both out alike. One token is every server: there is no signing in to one.
 
-- `workspaces` → `[{"id", "name", "domain", "url", "icon", "me", "my_name", "handle", "connected"}]`: every server the
+- `workspaces` → `[{"id", "name", "domain", "url", "icon", "me", "my_name", "handle", "connected", "muted",
+  "muted_until"}]`: every server the
   person is in, in their own order (READY's `user_settings.guild_positions`, the rest after in READY's order). `domain`
   is always empty; `url` is `https://discord.com/channels/<id>`; `icon` the server's picture as a file under
   `avatars/`, null until fetched (fetched beside the answer, then a `workspaces` event); `my_name` the person's nickname
-  there, else their name.
+  there, else their name. `muted` is the server muted as a whole in Discord, `muted_until` when that mute ends
+  (milliseconds since 1970; 0 for as long as it is left so).
 - `status` carries `workspaces` too, as the op gives it.
 - `channels` with `team` (a server's id; the first server without one) → `[{"id", "name", "topic", "purpose",
   "private", "archived", "member", "members", "unread", "mentions", "last", "category", "category_id",
-  "category_position", "position", "can_send", "slowmode", "nsfw", "announce", "muted"}]`: its text and announcement
+  "category_position", "position", "can_send", "slowmode", "nsfw", "announce", "muted", "muted_until"}]`: its text and
+  announcement
   channels the person may see (worked out from READY's roles and the channel's overwrites; shown where that can't be
   worked out), in Discord's order: those in no category first (`category_position` -1), then each category by its
   `category_position`, a category's channels by `position`. `private` is a channel closed to the server's @everyone;
   `member` is always true (Discord has no channels to join) and `all` gives the same list; `purpose`, `archived`
   and `members` are never said. `unread` is 1 where something is new, `mentions` Discord's count of mentions unread.
   `can_send` is whether the person may write there, `slowmode` the seconds between one person's messages, `announce`
-  an announcement channel, `muted` the channel, its category or the server muted in Discord.
+  an announcement channel, `muted` the channel, its category, a thread's channel or the server muted in Discord now
+  (a mute for a while that has run out is none), `muted_until` when it ends (0 for as long as it is left so; with
+  several mutes in force, the last to end).
 - A server channel's `chat` event carries `team`, `kind` (`channel`, or `private` as above), `name` (without #),
   `topic`, `category`, `category_id`, `category_position`, `position`, `can_send`, `slowmode`, `nsfw`, `announce`,
-  `muted` and `mentions`, as `channels` says them.
+  `muted`, `muted_until` and `mentions`, as `channels` says them. A direct message's or group's carries `muted`
+  and `muted_until` too, as Discord's settings for direct messages say.
+- `muted` (event, with `team`, or none for every server): what is muted changed, in Discord while the helper runs
+  (USER_GUILD_SETTINGS_UPDATE) or as a mute for a while ran out. The chats of it the app knows are said again first;
+  ask `workspaces` and the server's `channels` again.
 - `unlink` with `team` is refused: a server is left in Discord itself.
+- `servers_off` with `teams` (server ids) → null: the servers the person left out of Uplink, in place of those said
+  before (none: every server in). Nothing of them is passed on from then (no `chat`, `message` or other event, not
+  even a message for the person) and they are not subscribed to; `workspaces` still lists them, so they can be
+  brought back in, and one brought back is subscribed to again. Said again after each `connected`: a new session
+  starts with every server in.
 - `workspaces` (event): the servers changed (one joined, left or renamed, or icons fetched): ask `workspaces` again.
 - `edit` with `to`, `target` and `text`: the person's own message's words, 2000 characters at most, not none.
 - Threads: `channels` lists a server's open threads (not archived or locked) the person may see, each right after its

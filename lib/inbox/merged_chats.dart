@@ -247,8 +247,11 @@ class MergedChats extends InboxNetwork {
     return newest.address;
   }
 
-  /// Sends [person]'s next messages on [address], from the dropdown.
+  /// Sends [person]'s next messages on [address], from the dropdown. Kept as a choice even where it is the one already
+  /// kept, since a newer message elsewhere may have outdone it ([target]); nothing is written where it is where the next
+  /// goes already.
   void choose(String person, String address) {
+    if (target(person) == address) return;
     ChatLinks.instance.choose(person, address);
     notifyListeners();
   }
