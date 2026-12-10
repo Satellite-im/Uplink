@@ -39,7 +39,7 @@ class RailDrag {
 /// or below it.
 enum _Zone { before, onto, after }
 
-/// A place on the rail that can be taken and moved, and dropped on: a thing, a folder's head, or the plus at the end.
+/// A place on the rail that can be taken and moved, and dropped on: a thing, a folder's head, or the places at the end.
 ///
 /// A mouse takes it once it has moved a little, so a click is still a click; a finger takes it once it has been held
 /// a moment, so a finger drawn along the rail still scrolls it, and one held and lifted without moving brings up the
@@ -75,7 +75,7 @@ class _RailEntry extends StatefulWidget {
   final bool isFolder;
   final VoidCallback? onTakeOut;
 
-  /// The plus at the rail's end: dropped on, not taken.
+  /// The places at the rail's end (Contacts, My files, the plus): dropped on, not taken.
   final bool end;
 
   @override
@@ -170,8 +170,9 @@ class _RailEntryState extends State<_RailEntry> {
               Positioned(
                 left: 0,
                 right: 0,
-                top: z == _Zone.before ? -2 : null,
-                bottom: z == _Zone.after ? 0 : null,
+                // At the end's head: what is dropped there goes after the last circle, above Contacts and the plus.
+                top: z == _Zone.before || widget.end ? -2 : null,
+                bottom: z == _Zone.after && !widget.end ? 0 : null,
                 child: IgnorePointer(
                   child: Center(
                     child: KeyedSubtree(key: const ValueKey('rail-drop-line'), child: line),

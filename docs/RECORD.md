@@ -33,6 +33,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.56** (2026-12-10). Matt, in the Claude chat: "make a release". Carries pictures, files and the browser
+  use tool in the Claude chat (341b53c1, with its guard fix 89e12799; Matt: "Add the ability for the Claude plugin to
+  view and send images in chat … in addition to being able to run headless browsers for taking screenshots"), My files
+  as a folder on the rail and its + at the bottom (d010386d), only the title on the title strip before the app
+  (9e0a351c) and the Stardust sheet in icons (7d5d4545). No relay or submodule change.
 - **Uplink 0.13.55** (2026-12-10). Matt, in the Claude chat: "make a new release". Carries the message hover bar kept
   inside the chat's list (123a0ce8), Home scrolling with the rail (eb61ef65), a keyless computer leaving Claude tasks to
   one with a key (1aebea2d), the fade under the profile panel and its quieter hover and round Settings (98cdaec8,

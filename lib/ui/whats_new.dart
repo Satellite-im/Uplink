@@ -72,6 +72,14 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.56: pictures, files and the browser in the Claude chat (lib/claude/claude_runner.dart,
+  // lib/claude/claude_browser.dart), My files on the rail (lib/ui/nav_rail.dart), the title strip before the app
+  // (lib/desktop/ui/desk_title_bar.dart) and the Stardust sheet (lib/ui/souls.dart).
+  (['pictures for claude'], Lucide.image),
+  (['claude browses the web'], Lucide.globe),
+  (['my files on the rail'], Lucide.folder),
+  (['quieter sign-up'], Lucide.userPlus),
+  (['stardust in icons'], LucideMore.wallet),
   // 0.13.55: the message's hover bar kept in the list (lib/ui/message_hover_bar.dart), Home in the rail's scroll
   // (lib/ui/nav_rail.dart), Settings' sections as cards (lib/ui/settings.dart), a keyless computer leaving Claude
   // tasks to one with a key (lib/claude/claude_runner.dart) and Android's status strip (lib/ui/shell.dart).

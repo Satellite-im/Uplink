@@ -49,10 +49,14 @@ class FileCard {
   String get line => files.length == 1 ? '📎 ${files.single.name} (${fileSize(files.single.size)})' : '📎 ${files.length} files';
 
   /// The card as the words sent: its line, then where the files are and their keys, on one line.
-  String get words => '$line\n$_mark${jsonEncode({
+  String get words => '$line\n$_mark${jsonEncode(toJson())}';
+
+  /// Where the files are and their keys, as [words] carries them; the Claude chat carries it as it is
+  /// (lib/claude/claude_dm.dart).
+  Map<String, Object?> toJson() => {
         's': seed,
         'a': [for (final f in files) f.toJson()..remove('u')..remove('at')],
-      })}';
+      };
 
   static final _seed = RegExp(r'^[0-9a-f]{64}$');
 
@@ -68,6 +72,11 @@ class FileCard {
     } catch (_) {
       return null;
     }
+    return fromJson(j, by: by, at: at);
+  }
+
+  /// The card [j] is ([toJson]), sent by [by] at [at]; null where it is none.
+  static FileCard? fromJson(Object? j, {String by = '', int? at}) {
     if (j is! Map) return null;
     final seed = j['s'], list = j['a'];
     if (seed is! String || !_seed.hasMatch(seed) || list is! List || list.isEmpty || list.length > mostFiles) return null;

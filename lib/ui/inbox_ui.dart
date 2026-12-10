@@ -2242,9 +2242,23 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
         _sendingFiles = true;
       });
       _text.clear();
-      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'network', 'network': _n.id, 'files': files.length});
+      final thread = widget.thread;
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': thread != null ? 'network_thread' : 'network', 'network': _n.id, 'files': files.length});
       try {
-        await _n.sendFiles(widget.chatId, files, caption: text);
+        if (thread != null) {
+          await _n.sendFilesInThread(widget.chatId, thread, files, caption: text);
+        } else {
+          await _n.sendFiles(widget.chatId, files, caption: text);
+        }
+      } catch (e) {
+        // Kept in the box, with the network's reason said.
+        if (mounted) {
+          setState(() {
+            if (_files.isEmpty) _files.addAll(files);
+          });
+          if (_text.text.isEmpty) _text.text = text;
+          toast(context, 'Couldn\'t send: ${'$e'.replaceFirst(RegExp(r'^(Bad state|StateError|Unsupported operation|Exception): '), '')}', tone: GlacierToastTone.danger);
+        }
       } finally {
         if (mounted) setState(() => _sendingFiles = false);
       }
@@ -2292,12 +2306,13 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
         final enterSends = app.enterSends;
         // Laid out as a conversation of texts is (Matt, 2026-11-15: "The compose window should also use the exact same
         // layout as messages"): + at its start, the microphone while it is empty, Send once there is something.
-        // Into a thread a network takes words alone here (InboxNetwork.replyInThread): its files, stickers and voice
-        // messages are greyed out there, as they are wherever a network can't send them.
-        final files = _n.canSendFiles && widget.thread == null;
+        // Into a thread a network takes words alone here (InboxNetwork.replyInThread), and files where it says so
+        // (InboxNetwork.canSendFilesInThreads, the Claude chat's): what it can't send is greyed out there, as it is
+        // wherever a network can't send it. Stickers and voice messages go to the chat itself alone.
+        final files = _n.canSendFiles && (widget.thread == null || _n.canSendFilesInThreads);
         final canSend = (_text.text.trim().isNotEmpty || _files.isNotEmpty) && !_sendingFiles;
         // The phone's microphone, or a computer's own (GMFB-32).
-        final voice = files && Sms.canRecordVoice;
+        final voice = files && widget.thread == null && _n.canSendVoice && Sms.canRecordVoice;
         if (_recording != null) {
           return VoiceRecorder(limit: _recording!, onDiscard: _discardVoice, onSend: _sendVoice, note: VoiceChanger.instance.note, carrier: false);
         }
@@ -2308,7 +2323,7 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
           t,
           hasSomething: _text.text.isNotEmpty || _files.isNotEmpty,
           onAttach: files && _files.length < 10 ? _attach : null,
-          onSticker: files && _files.isEmpty && !_sendingFiles ? _sticker : null,
+          onSticker: files && widget.thread == null && _n.canSendStickers && _files.isEmpty && !_sendingFiles ? _sticker : null,
           onRecord: voice && _files.isEmpty ? _record : null,
           onSend: canSend ? _send : null,
           emoji: Sms.remote,

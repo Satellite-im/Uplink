@@ -9,11 +9,11 @@
 /// The circles and workspaces are in the order the person put them, some in folders, as Discord's servers are (Matt,
 /// 2026-12-10; lib/ui/rail_order.dart, and lib/ui/rail_folders.dart for the moving and the folders).
 ///
-/// New and Contacts are under them, scrolling with them, and your face and Settings are a panel laid over the foot of
-/// the rail and the list together, as Discord's are (Matt, 2026-12-10: "also justify the +, friends buttons under the
-/// circles in the same sliding part of the navigation rail, make the profile render over the bottom of the sidebar
-/// like discord does ... but replace the notification bell with the settings button"; lib/ui/profile_bubble.dart's
-/// ProfilePanel, laid there by lib/ui/shell.dart). Where the panel is not there (the list put away), the face and
+/// Contacts, My files and New are under them, the plus last, scrolling with them, and your face and Settings are a panel
+/// laid over the foot of the rail and the list together, as Discord's are (Matt, 2026-12-10: "also justify the +,
+/// friends buttons under the circles in the same sliding part of the navigation rail, make the profile render over the
+/// bottom of the sidebar like discord does ... but replace the notification bell with the settings button";
+/// lib/ui/profile_bubble.dart's ProfilePanel, laid there by lib/ui/shell.dart). Where the panel is not there (the list put away), the face and
 /// Settings stand at the rail's foot as they did.
 library;
 
@@ -76,12 +76,14 @@ class NavRail extends StatelessWidget {
   final bool foot;
 
   /// How much of the rail's foot is left clear for what the shell lays over it (the profile panel): the circles scroll
-  /// under it, and the last of them, and New and Contacts, scroll clear of it.
+  /// under it, and the last of them, and the places under them, scroll clear of it.
   final double footRoom;
 
-  /// The places that scroll with the circles, under them: New and Contacts (Matt, 2026-12-10: "justify the +, friends
-  /// buttons under the circles in the same sliding part of the navigation rail").
-  static const scrolled = {'new', 'contacts'};
+  /// The places that scroll with the circles, under them: Contacts, My files and New (Matt, 2026-12-10: "justify the +,
+  /// friends buttons under the circles in the same sliding part of the navigation rail"; then "Move the \"your files\"
+  /// to a file folder under the friends icon in the navigation rail instead of in the sidebar, also move the + button to
+  /// the very bottom of the list of items in the navigation rail").
+  static const scrolled = {'new', 'contacts', 'files'};
 
   /// The order the person put the circles and workspaces in, and their folders (lib/ui/rail_order.dart): each is taken
   /// and moved by a held finger or the mouse, and dropped onto another to make a folder of the two. Where it is null,
@@ -107,8 +109,8 @@ class NavRail extends StatelessWidget {
   /// The ring at its head: Home, the conversations.
   final NavItem home;
 
-  /// The app's own rings: New and Contacts under the circles ([scrolled]), the rest at its foot (unless [foot] is
-  /// false).
+  /// The app's own rings: Contacts, My files and New under the circles ([scrolled]), the rest at its foot (unless
+  /// [foot] is false).
   final List<NavItem> items;
 
   /// The ring shown now ('messages' for Home); none while a circle is open.
@@ -135,7 +137,7 @@ class NavRail extends StatelessWidget {
         for (final w in workspaces) RailOrder.workspaceKey(w.workspace.key),
       ];
 
-  /// The circles and workspaces in the person's order with the folders among them, then the plus; each one taken and
+  /// The circles and workspaces in the person's order with the folders among them, then the places under them; each one taken and
   /// dropped by [_RailEntry].
   List<Widget> _arranged(BuildContext context, RailOrder order) {
     final t = context.tokens;
@@ -265,8 +267,8 @@ class NavRail extends StatelessWidget {
           ));
       }
     }
-    // The plus last; something dropped on it goes to the rail's end. Then Contacts, under it.
-    final places = _places(context);
+    // Then the places under them, the plus last; something dropped on any of them goes to the rail's end, after the
+    // last circle or workspace.
     out.add(_RailEntry(
       key: const ValueKey('rail-entry-end'),
       id: '',
@@ -275,24 +277,27 @@ class NavRail extends StatelessWidget {
       onDrop: (d, _) => order.place(present, d.id),
       onMove: (_) {},
       onMenu: () {},
-      child: places.first,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _places(context)),
     ));
-    return [...out, ...places.skip(1)];
+    return out;
   }
 
-  /// What scrolls under the circles: the plus, then Contacts ([scrolled]), each a little apart. New's plus is the one
-  /// plus there: it starts a chat, a group, a space, a circle or joins one by its link, so the circle's own plus (New or
-  /// join a circle), which had stood just above it, would only have said part of that again. Where New is not among the
-  /// rings (a rail made with none), the circle's plus.
+  /// What scrolls under the circles ([scrolled]), each a little apart: Contacts, My files under it, and the plus at the
+  /// very bottom. New's plus is the one plus there: it starts a chat, a group, a space, a circle or joins one by its
+  /// link, so the circle's own plus (New or join a circle) would only have said part of that again. Where New is not
+  /// among the rings (a rail made with none), the circle's plus.
   List<Widget> _places(BuildContext context) {
     final t = context.tokens;
     final mine = [for (final item in items) if (scrolled.contains(item.id)) item];
     Widget ring(NavItem item) => NavRing(key: ValueKey('rail-${item.id}'), item: item, shown: item.id == active, onPressed: () => onSelect(item.id));
     final plus = mine.where((i) => i.id == 'new').firstOrNull;
+    final rest = [for (final item in mine) if (item.id != 'new') item];
     return [
-      Center(child: plus != null ? ring(plus) : NavRing(key: const ValueKey('rail-add-circle'), item: _addCircle, shown: false, onPressed: onAddCircle)),
-      for (final item in mine)
-        if (item.id != 'new') Padding(padding: EdgeInsets.only(top: t.space(2)), child: Center(child: ring(item))),
+      for (final (i, item) in rest.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : t.space(2)), child: Center(child: ring(item))),
+      Padding(
+        padding: EdgeInsets.only(top: rest.isEmpty ? 0 : t.space(2)),
+        child: Center(child: plus != null ? ring(plus) : NavRing(key: const ValueKey('rail-add-circle'), item: _addCircle, shown: false, onPressed: onAddCircle)),
+      ),
     ];
   }
 

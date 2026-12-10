@@ -75,7 +75,7 @@ void main() {
     expect(b.of('cc', username: 'Maya').map((x) => x.id), ['helper']);
   });
 
-  testWidgets('the flame and the count in the top bar; a press says what souls are, with your badges', (tester) async {
+  testWidgets('the flame and the count in the top bar; a press shows the count and its small icon buttons, no badges', (tester) async {
     final h = await SpaceHarness.load(tester);
     Me.instance.seedSouls(1250, ['bughunter', 'alpha']);
     await h.shoot(
@@ -89,7 +89,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.byKey(const ValueKey('souls-sheet')), findsOneWidget);
-    expect(find.text('Bug hunter'), findsOneWidget);
+    // Badges are chosen on the profile, not here (Matt, 2026-12-10: "remove the badge selector from that area as its
+    // unrelated"); the sheet's ways are small icon buttons, with the guide beside the count.
+    expect(find.text('Bug hunter'), findsNothing);
+    expect(find.byKey(const ValueKey('showcase-bughunter')), findsNothing);
+    for (final k in ['souls-guide', 'souls-feedback', 'souls-invite', 'souls-send', 'souls-shop']) {
+      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+    }
+    expect(tester.getSize(find.byKey(const ValueKey('souls-shop'))).height, lessThan(90), reason: 'a small button, not a wide card');
     await h.again(tester, 'souls-chip');
     // A gift while the app is open is said.
     Me.instance.hear({'dir': 'souls', 'n': 1275, 'got': 25, 'why': 'Found the crash'});
@@ -98,9 +105,8 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     // The shop, from the sheet (Matt, 2026-11-30: "also show the CTA for the shop where stardust is rendered"): the
     // sheet goes and the shop opens.
-    expect(find.byKey(const ValueKey('profile-shop')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('profile-shop')));
-    await tester.tap(find.byKey(const ValueKey('profile-shop')));
+    await tester.ensureVisible(find.byKey(const ValueKey('souls-shop')));
+    await tester.tap(find.byKey(const ValueKey('souls-shop')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

@@ -739,6 +739,17 @@ abstract class InboxNetwork extends ChangeNotifier {
   Future<void> sendFiles(String chatId, List<String> paths, {String caption = '', bool voice = false, bool sticker = false}) async =>
       throw UnsupportedError('$name can\'t send files here yet');
 
+  /// Whether files can be sent into a thread too ([sendFilesInThread]); a thread's box takes words alone where not.
+  bool get canSendFilesInThreads => false;
+
+  /// Sends the files at [paths] into the thread under [rootId] in [chatId], [caption] with them.
+  Future<void> sendFilesInThread(String chatId, String rootId, List<String> paths, {String caption = ''}) async =>
+      throw UnsupportedError('$name can\'t send files into a thread yet');
+
+  /// Whether voice messages, and Uplink's stickers, can be sent where files can ([canSendFiles]).
+  bool get canSendVoice => canSendFiles;
+  bool get canSendStickers => canSendFiles;
+
   /// The file [fileId] on this device, brought down first where it is not yet; null where it can't be.
   Future<String?> fileOf(int fileId) async => null;
 

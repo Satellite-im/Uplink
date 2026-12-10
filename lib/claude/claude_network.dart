@@ -9,16 +9,21 @@
 /// - **Stop** is that card's button, or "stop" written in the task's thread.
 /// - **Working** is said over a task's thread's box while Claude works on it, with what it is doing now, or that it
 ///   waits its turn, or that its computer has gone quiet ([busyIn]); over the chat's box, how many it works on.
+/// - **Pictures and files** go with a task or a reply in its thread from the box's + (or pasted), and come back from
+///   Claude in the thread (lib/claude/claude_files.dart; Matt, 2026-12-10: "Add the ability for the Claude plugin to
+///   view and send images in chat").
 library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
 import '../circles/claude.dart' show ClaudeHost, ClaudePlugin;
 import '../friends/buddies.dart';
+import '../friends/file_card.dart';
 import '../inbox/inbox.dart';
 import '../l10n/words.dart';
 import '../net/hub_carrier.dart';
@@ -29,7 +34,9 @@ import '../platform_info.dart';
 import '../plugins/registry.dart';
 import '../sms.dart';
 import 'claude_agent.dart';
+import 'claude_browser.dart' show ClaudeBrowsing;
 import 'claude_dm.dart';
+import 'claude_files.dart';
 import 'claude_runner.dart';
 
 /// The app's port for the chat: kept with the app's choices, sent to the account's own devices.
@@ -209,6 +216,9 @@ class ClaudeNetwork extends InboxNetwork {
         shellFor: t?.shell,
         notes: t == null ? null : (_) async => '',
         readyEvery: t == null ? ClaudeDm.readyEvery : null,
+        fetchFile: (card, i) => ClaudeFiles.fetch(card, i),
+        putFiles: (paths) => ClaudeFiles.put(paths),
+        browserFor: t == null ? null : browserForTest,
       )..start();
       notifyListeners();
     } else if (!want && runner != null) {
@@ -221,6 +231,10 @@ class ClaudeNetwork extends InboxNetwork {
   /// What a test stands in with: Anthropic, the kept conversations and the shell; nothing real is asked or run.
   @visibleForTesting
   static ({ClaudeApiSend send, ClaudeTaskLog log, ClaudeShell Function(String dir) shell, String? key})? forTest;
+
+  /// The browser a test's tasks use, with [forTest].
+  @visibleForTesting
+  static ClaudeBrowsing Function(Directory saveDir)? browserForTest;
 
   /// The name the Anthropic API key is kept under in this computer's keychain (with the circles' Claude keys).
   static const keyName = 'claude_key_desk';
@@ -312,7 +326,9 @@ class ClaudeNetwork extends InboxNetwork {
             ? (open == 1 ? 'Working on 1 task'.t : 'Working on {n} tasks'.tf({'n': '$open'}))
             : last == null
                 ? 'Give Claude a task'.t
-                : last.text.split('\n').first;
+                : last.text.trim().isEmpty
+                    ? FileCard.fromJson(last.files)?.line ?? ''
+                    : last.text.split('\n').first;
     return [
       InboxChat(network: networkId, id: chatId, title: 'Claude', date: DateTime.fromMillisecondsSinceEpoch(last?.at ?? 0), snippet: snippet, unread: _watched ? 0 : unread, lastFromMe: last?.by == ClaudeBy.me, pinned: pinned),
     ];
@@ -348,7 +364,107 @@ class ClaudeNetwork extends InboxNetwork {
         senderId: m.by == ClaudeBy.me ? '' : 'claude',
         thread: m.root,
         cards: m.isTask ? [cardOf(dm.stateOf(m.id))] : const [],
+        media: _mediaOf(m),
       );
+
+  // --- pictures and files ---------------------------------------------------------------------------------------------
+
+  /// Each message's files by a number of their own here, and back; where each is on this device once there.
+  final Map<(String, int), int> _fileIds = {};
+  final Map<int, (String, int)> _files = {};
+  final Map<int, String> _paths = {};
+  final Set<int> _fetching = {};
+  int _nextFile = 1;
+  int _fileOf(String message, int i) => _fileIds[(message, i)] ??= () {
+        final n = _nextFile++;
+        _files[n] = (message, i);
+        return n;
+      }();
+
+  List<InboxMedia> _mediaOf(ClaudeMessage m) {
+    final card = FileCard.fromJson(m.files);
+    if (card == null) return const [];
+    return [
+      for (final (i, f) in card.files.indexed)
+        InboxMedia(
+          kind: InboxMedia.kindOf(f.mime),
+          fileId: _fileOf(m.id, i),
+          path: _paths[_fileOf(m.id, i)] ?? ClaudeFiles.cached(m.files!, i),
+          name: f.name,
+          size: f.size,
+          width: f.width,
+          height: f.height,
+        ),
+    ];
+  }
+
+  /// Whether pictures and files can be sent: in the app, with its account (a test says so itself).
+  @visibleForTesting
+  bool? filesOn;
+
+  @override
+  bool get canSendFiles => filesOn ?? _app != null;
+
+  @override
+  bool get canSendFilesInThreads => canSendFiles;
+
+  /// Words and pictures are what Claude reads: no voice messages or stickers.
+  @override
+  bool get canSendVoice => false;
+
+  @override
+  bool get canSendStickers => false;
+
+  /// A task with pictures and files, [caption] its words.
+  @override
+  Future<void> sendFiles(String chatId, List<String> paths, {String caption = '', bool voice = false, bool sticker = false}) => _sendFiles(paths, caption);
+
+  /// Pictures and files into a task's thread, [caption] with them.
+  @override
+  Future<void> sendFilesInThread(String chatId, String rootId, List<String> paths, {String caption = ''}) =>
+      _sendFiles(paths, caption, root: dm.message(rootId)?.root ?? rootId);
+
+  /// Puts the files up, then writes them: a card carries five, so more go on in the task's thread, the words with the
+  /// first so Claude reads them together.
+  Future<void> _sendFiles(List<String> paths, String caption, {String? root}) async {
+    if (paths.isEmpty) return;
+    final groups = [for (var i = 0; i < paths.length; i += FileCard.mostFiles) paths.sublist(i, (i + FileCard.mostFiles).clamp(0, paths.length))];
+    final cards = [for (final g in groups) await ClaudeFiles.put(g)];
+    String? task = root;
+    for (final (n, card) in cards.indexed) {
+      final id = dm.write(n == 0 ? caption.trim() : '', root: task, files: card);
+      task ??= id;
+      // Drawn from where they are here at once, not brought back down.
+      for (final (i, p) in groups[n].indexed) {
+        if (!p.startsWith('content:')) _paths[_fileOf(id, i)] = p;
+      }
+    }
+    if (root != null && caption.trim().toLowerCase() == 'stop') stopTask(root);
+  }
+
+  @override
+  Future<String?> fileOf(int fileId) async {
+    final had = _paths[fileId];
+    if (had != null) return had;
+    final at = _files[fileId];
+    final card = at == null ? null : dm.message(at.$1)?.files;
+    if (at == null || card == null) return null;
+    try {
+      final p = await ClaudeFiles.fetch(card, at.$2);
+      _paths[fileId] = p;
+      notifyListeners();
+      return p;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Brings [fileId] down as its bubble is first drawn: tried once a run of the app.
+  @override
+  void wantFile(int fileId) {
+    if (_paths.containsKey(fileId) || !_fetching.add(fileId)) return;
+    unawaited(fileOf(fileId));
+  }
 
   /// Where a task stands, as a card under it.
   InboxCard cardOf(ClaudeTaskState s) {

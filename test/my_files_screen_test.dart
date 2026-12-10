@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/account/account.dart';
 import 'package:ghost_messaging/account/account_crypto.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/art/lucide.g.dart';
 import 'package:ghost_messaging/files/drive.dart';
 import 'package:ghost_messaging/files/files_store.dart';
 import 'package:ghost_messaging/friends/buddies.dart';
@@ -20,6 +21,8 @@ import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/ui/files_space/files_screen.dart';
 import 'package:ghost_messaging/ui/files_space/my_files.dart';
 import 'package:ghost_messaging/ui/files_space/send_to_chat.dart';
+import 'package:ghost_messaging/ui/nav_bar.dart' show NavRing;
+import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/ui/shell.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
@@ -97,27 +100,72 @@ void main() {
 
     Account account({String address = ''}) => Account(relay: HubAccountRelay(), port: SmsAccountPort(), store: MemoryMeStore()..kept['acct_address'] = address, profiles: AppAccountProfiles());
 
+    // Under the pill's navigations; beside the rail it is a folder on the rail instead (the group after this one).
     for (final (size, at) in [('phone', const Size(412, 892)), ('wide', const Size(1000, 760))]) {
       testWidgets('on a $size: there with an account signed in to, and it opens My files; not there without one', (tester) async {
         final was = Account.instance;
         addTearDown(() => Account.instance = was);
         Account.instance = account();
         final sheet = await loadSheet(tester);
-        await pumpScreen(tester, sheet, const AppShell(), AppState(), size: at);
+        AppState state() => AppState()..set(NavStyle.pref, NavStyle.dock.name);
+        await pumpScreen(tester, sheet, const AppShell(), state(), size: at);
         await settle(tester);
         expect(_key('quick-mark-read'), findsOneWidget);
         expect(_key('my-files'), findsNothing);
 
         Account.instance = account(address: '0x52908400098527886E0F7030069857D2E4169EE7');
-        await pumpScreen(tester, sheet, const AppShell(key: ValueKey('again')), AppState(), size: at);
+        await pumpScreen(tester, sheet, const AppShell(key: ValueKey('again')), state(), size: at);
         await settle(tester);
         expect(_key('my-files'), findsOneWidget);
+        expect(_key('rail-files'), findsNothing);
         expect(tester.getTopLeft(_key('my-files')).dy, greaterThan(tester.getTopLeft(_key('quick-mark-read')).dy));
         await tester.tap(_key('my-files'));
         await settle(tester);
         // This test's device keeps no recovery words, so the page says why there is no drive here.
         expect(find.byType(MyFilesScreen), findsOneWidget);
         expect(_key('my-files-says'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  // Matt, 2026-12-10: "Move the \"your files\" to a file folder under the friends icon in the navigation rail instead of
+  // in the sidebar, also move the + button to the very bottom of the list of items in the navigation rail".
+  group('on the rail', () {
+    setUp(() => ListPhone([ListPhone.conversation(1, '+15551230001', 'See you at eight', name: 'Maya Lindqvist')]).install());
+
+    Account account({String address = ''}) => Account(relay: HubAccountRelay(), port: SmsAccountPort(), store: MemoryMeStore()..kept['acct_address'] = address, profiles: AppAccountProfiles());
+
+    for (final direction in TextDirection.values) {
+      testWidgets('a folder under Contacts, the plus under it, and no row under the search (${direction.name})', (tester) async {
+        final was = Account.instance;
+        addTearDown(() => Account.instance = was);
+        Account.instance = account();
+        final sheet = await loadSheet(tester);
+        AppState state() => AppState()..set(NavStyle.pref, NavStyle.rail.name);
+        await pumpScreen(tester, sheet, const AppShell(), state(), size: const Size(1000, 760), platform: 'desktop', direction: direction);
+        await settle(tester);
+        // No account: no drive, so no folder; Contacts and the plus as before, the plus last.
+        expect(_key('rail-files'), findsNothing);
+        expect(tester.getRect(_key('rail-new')).top, greaterThan(tester.getRect(_key('rail-contacts')).bottom - 1));
+
+        Account.instance = account(address: '0x52908400098527886E0F7030069857D2E4169EE7');
+        await pumpScreen(tester, sheet, const AppShell(key: ValueKey('again')), state(), size: const Size(1000, 760), platform: 'desktop', direction: direction);
+        await settle(tester);
+        expect(_key('my-files'), findsNothing, reason: 'not under the search beside the rail');
+        final contacts = tester.getRect(_key('rail-contacts')), files = tester.getRect(_key('rail-files')), plus = tester.getRect(_key('rail-new'));
+        expect(files.top, greaterThan(contacts.bottom - 1), reason: 'My files under Contacts');
+        expect(plus.top, greaterThan(files.bottom - 1), reason: 'the plus at the very bottom');
+        expect((files.center.dx - contacts.center.dx).abs(), lessThan(1));
+        final ring = tester.widget<NavRing>(_key('rail-files'));
+        expect(ring.item.icon, Lucide.folder);
+        expect(ring.item.label, Drive.name);
+        expect(ring.shown, isFalse);
+
+        await tester.tap(_key('rail-files'));
+        await settle(tester);
+        expect(find.byType(MyFilesScreen), findsOneWidget);
+        expect(tester.widget<NavRing>(_key('rail-files')).shown, isTrue, reason: 'lit while My files is open');
         expect(tester.takeException(), isNull);
       });
     }

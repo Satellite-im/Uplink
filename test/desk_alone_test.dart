@@ -8,6 +8,7 @@ import 'package:ghost_messaging/desktop/link/link.dart';
 import 'package:ghost_messaging/desktop/main.dart';
 import 'package:ghost_messaging/desktop/remote.dart';
 import 'package:ghost_messaging/desktop/store.dart';
+import 'package:ghost_messaging/desktop/ui/desk_title_bar.dart';
 import 'package:ghost_messaging/desktop/ui/link_offer.dart';
 import 'package:ghost_messaging/desktop/ui/shell.dart';
 import 'package:ghost_messaging/desktop/ui/wizard.dart';
@@ -49,6 +50,7 @@ void main() {
   });
   tearDown(() {
     Sms.standalone = false;
+    DeskTitleBar.setup.value = false;
     dir.deleteSync(recursive: true);
   });
 
@@ -97,11 +99,15 @@ void main() {
     expect(find.text('Already have an account?'), findsOneWidget);
     expect(find.byKey(const ValueKey('welcome-sign-in')), findsOneWidget);
     expect(find.byType(SignInScreen), findsNothing);
+    // The title strip holds none of the app's buttons (Stardust, Share feedback, the pills, Back) over signing up
+    // (Matt, 2026-12-10), nor over signing in.
+    expect(DeskTitleBar.setup.value, isTrue);
     await tester.ensureVisible(find.byKey(const ValueKey('welcome-sign-in')));
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
     await settle(tester);
     expect(find.byType(SignInScreen), findsOneWidget);
+    expect(DeskTitleBar.setup.value, isTrue);
   });
 
   // No offer to link a phone after the username (Matt, 2026-11-30: "there should only be two setups to entry"): the
@@ -112,12 +118,14 @@ void main() {
     expect(find.byType(DeskShell), findsOneWidget);
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.textContaining('phone isn'), findsNothing, reason: 'nothing says a phone is missing');
+    expect(DeskTitleBar.setup.value, isFalse, reason: 'the app\'s buttons are on the title strip over the app');
     tester.state<AppShellState>(find.byType(AppShell)).settings('phone');
     await settle(tester);
     expect(find.text('Link an Android phone'), findsWidgets);
     o.link.linked(PairedPhone(id: 'd387c0690aec58b7', name: 'Galaxy Z Fold8', key: DeskCrypto.randomBytes(32), mode: 'both', relay: 'wss://gogho.st/relay', since: DateTime.now()));
     await settle(tester);
     expect(find.byType(LinkRestarting), findsOneWidget);
+    expect(DeskTitleBar.setup.value, isTrue, reason: 'and off it while the app opens again on the phone');
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1000)));
     await tester.pump(const Duration(seconds: 1));
     expect(o.restarts(), 1);

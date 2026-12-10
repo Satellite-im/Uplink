@@ -52,10 +52,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('1,050 stardust locked'), findsOneWidget);
-    expect(find.textContaining('from your welcome gift: yours to spend or withdraw once your account is 30 days old'), findsOneWidget);
-    expect(find.text('Phone number: not verified yet'), findsOneWidget);
+    // A line with an icon each (Matt, 2026-12-10: "more iconography and less text"); the whole of what it waits for is
+    // what a screen reader hears.
+    expect(find.bySemanticsLabel(RegExp('from your welcome gift: yours to spend or withdraw once your account is 30 days old.*from friends you invited')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('souls-locked-phone')), matching: find.text('Not verified')), findsOneWidget);
     expect(find.byKey(const ValueKey('souls-locked-verify')), findsOneWidget);
-    expect(find.textContaining('from friends you invited'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('souls-locked-friends')), matching: find.text('50')), findsOneWidget);
     expect(find.byKey(const ValueKey('souls-invite')), findsOneWidget);
     await h.again(tester, 'souls-locked');
   });

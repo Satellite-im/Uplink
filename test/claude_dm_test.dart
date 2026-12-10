@@ -1,11 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/claude/claude_agent.dart';
+import 'package:ghost_messaging/claude/claude_browser.dart';
 import 'package:ghost_messaging/claude/claude_dm.dart';
+import 'package:ghost_messaging/claude/claude_files.dart';
+import 'package:ghost_messaging/claude/claude_network.dart';
 import 'package:ghost_messaging/claude/claude_runner.dart';
+import 'package:ghost_messaging/friends/file_card.dart';
+import 'package:image/image.dart' as img;
 
 /// The Claude chat (lib/claude/claude_dm.dart) between a phone and a computer, and the computer's runner
 /// (lib/claude/claude_runner.dart, lib/claude/claude_agent.dart) with Anthropic and the shell stood in for.
@@ -54,7 +61,13 @@ class _Anthropic {
     final blocks = [
       {'type': 'thinking', 'thinking': '', 'signature': 'sig'},
       for (final (i, c) in content.indexed)
-        if (c is String) {'type': 'text', 'text': c} else if (c is (String, Map<String, Object?>)) {'type': 'tool_use', 'id': 'toolu_${asked.length}_$i', 'name': c.$1, 'input': c.$2},
+        if (c is String)
+          {'type': 'text', 'text': c}
+        else if (c is (String, Map<String, Object?>))
+          {'type': 'tool_use', 'id': 'toolu_${asked.length}_$i', 'name': c.$1, 'input': c.$2}
+        // A member of a toolset's: (name, input, toolset).
+        else if (c is (String, Map<String, Object?>, String))
+          {'type': 'tool_use', 'id': 'toolu_${asked.length}_$i', 'name': c.$1, 'input': c.$2, 'toolset_name': c.$3},
     ];
     final uses = blocks.any((b) => b['type'] == 'tool_use');
     asked.last.answer.complete((
@@ -88,6 +101,44 @@ Future<void> _settle() async {
   }
 }
 
+/// Waits for [ok], a picture being made ready on another isolate meanwhile.
+Future<void> _until(bool Function() ok, {Duration most = const Duration(seconds: 20)}) async {
+  final end = DateTime.now().add(most);
+  while (!ok()) {
+    if (DateTime.now().isAfter(end)) fail('it did not happen in time');
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+/// A browser that runs nothing: its calls kept, each answered as [answer] says.
+class _FakeBrowser implements ClaudeBrowsing {
+  _FakeBrowser(this.saveDir);
+  final Directory saveDir;
+  final calls = <(String, Map<String, Object?>)>[];
+  var closed = 0;
+  BrowserResult Function(String name, Map<String, Object?> input)? answer;
+
+  @override
+  Future<BrowserResult> call(String name, Map<String, Object?> input) async {
+    calls.add((name, input));
+    return answer?.call(name, input) ?? (content: [{'type': 'text', 'text': 'ok $name'}], error: false);
+  }
+
+  @override
+  Future<void> close() async => closed++;
+}
+
+/// A card of files as the chat carries one (FileCard.toJson): [files] as (name, mime, size).
+Map<String, Object?> _card(List<(String, String, int)> files) => {
+      's': 'ab' * 32,
+      'a': [
+        for (final (i, f) in files.indexed)
+          {'id': '$i'.padLeft(32, '0'), 'n': f.$1, 'z': f.$3, 'm': f.$2, 'h': '', 'k': base64Encode(List.filled(32, 1)), 'p': base64Encode(List.filled(8, 2))},
+      ],
+    };
+
+List<int> _png(int w, int h) => img.encodePng(img.Image(width: w, height: h)..clear(img.ColorRgb8(200, 40, 40)));
+
 void main() {
   var t = 1000;
   int clock() => t += 10;
@@ -97,6 +148,9 @@ void main() {
   late _Anthropic api;
   late ClaudeTaskMemory log;
   late List<FakeClaudeShell> shells;
+  late List<_FakeBrowser> browsers;
+  Future<String> Function(Map<String, Object?> card, int i)? fetch;
+  Future<Map<String, Object?>> Function(List<String> paths)? put;
   var setup = const ClaudeDeskSetup();
   String? key = 'sk-ant-test-0123456789abcdef';
   late ClaudeRunner runner;
@@ -111,6 +165,9 @@ void main() {
     api = _Anthropic();
     log = ClaudeTaskMemory();
     shells = [];
+    browsers = [];
+    fetch = null;
+    put = null;
     key = 'sk-ant-test-0123456789abcdef';
     setup = const ClaudeDeskSetup(folder: '/code');
     runner = ClaudeRunner(
@@ -130,6 +187,13 @@ void main() {
         shells.add(s);
         return s;
       },
+      fetchFile: (card, i) => fetch != null ? fetch!(card, i) : Future.error(StateError('no files here')),
+      putFiles: (paths) => put != null ? put!(paths) : Future.error(StateError('no files here')),
+      browserFor: (dir) {
+        final b = _FakeBrowser(dir);
+        browsers.add(b);
+        return b;
+      },
     );
   });
   tearDown(() => runner.dispose());
@@ -144,6 +208,9 @@ void main() {
     expect(first['tools'], [
       {'type': 'bash_20250124', 'name': 'bash'},
       {'type': 'text_editor_20250728', 'name': 'str_replace_based_edit_tool'},
+      // Anthropic's own browser use tool, run here (lib/claude/claude_browser.dart), and files to the thread.
+      {'type': 'browser_toolset_20260801'},
+      ClaudeAgent.sendFilesTool,
     ]);
     expect(first['thinking'], {'type': 'adaptive'});
     expect(first['fallbacks'], 'default');
@@ -743,6 +810,281 @@ void main() {
     phone.write('a new one');
     await _settle();
     expect(said(), endsWith('Rule two.'));
+  });
+
+  group('pictures, files and the browser', () {
+    late Directory dir;
+    setUp(() async => dir = await Directory.systemTemp.createTemp('claude-dm-files'));
+    tearDown(() async {
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    test('a card of files goes with a message to the account\'s other devices, the words shorter beside it', () async {
+      final card = _card([('a.png', 'image/png', 10)]);
+      final id = phone.write('x' * 30000, files: card);
+      await _settle();
+      expect(desk.message(id)!.files, card);
+      expect(desk.message(id)!.text.length, ClaudeDm.mostTextWithFiles);
+      expect(FileCard.fromJson(desk.message(id)!.files)!.files.single.name, 'a.png');
+    });
+
+    test('a picture and a PDF sent with a task reach Claude as ones it sees, every file kept in the task\'s folder and said where', () async {
+      final fetched = [
+        File('${dir.path}/0')..writeAsBytesSync(_png(40, 30)),
+        File('${dir.path}/1')..writeAsStringSync('%PDF-1.4\n%%EOF\n'),
+        File('${dir.path}/2')..writeAsStringSync('boom at line 3'),
+      ];
+      fetch = (card, i) async => fetched[i].path;
+      runner.start();
+      final task = phone.write('What is wrong here?', files: _card([('screen.png', 'image/png', 100), ('spec.pdf', 'application/pdf', 20), ('crash.log', 'text/plain', 14)]));
+      await _until(() => api.asked.isNotEmpty);
+      final content = api.lastMessages.single['content'] as List;
+      expect(content, hasLength(3));
+      final words = (content.first as Map)['text'] as String;
+      final kept = log.filesOf(task).path;
+      expect(words, startsWith('What is wrong here?\n\nThe person sent 3 files with this: '));
+      expect(words, contains('screen.png, saved at $kept/screen.png (shown below)'));
+      expect(words, contains('spec.pdf, saved at $kept/spec.pdf (shown below)'));
+      expect(words, endsWith('crash.log, saved at $kept/crash.log.'));
+      expect(File('$kept/crash.log').readAsStringSync(), 'boom at line 3');
+      expect(content[1], {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': base64Encode(fetched[0].readAsBytesSync())}});
+      expect((content[2] as Map)['type'], 'document');
+      expect(((content[2] as Map)['source'] as Map)['media_type'], 'application/pdf');
+    });
+
+    test('a picture sent in a task\'s thread while Claude works cuts its step short and goes to it', () async {
+      final pic = File('${dir.path}/want')..writeAsBytesSync(_png(20, 20));
+      fetch = (card, i) async => pic.path;
+      runner.start();
+      final task = phone.write('Make the page look right');
+      await _settle();
+      phone.write('Like this', root: task, files: _card([('want.png', 'image/png', 100)]));
+      await _until(() => api.asked.length == 2);
+      final content = api.lastMessages.last['content'] as List;
+      expect(((content[content.length - 2] as Map)['text'] as String), allOf(startsWith('The person wrote in the thread'), contains('Like this'), contains('want.png, saved at ')));
+      expect((content.last as Map)['type'], 'image');
+    });
+
+    test('a file that can\'t be brought here is said so, and the task goes on', () async {
+      runner.start();
+      phone.write('Look', files: _card([('gone.png', 'image/png', 100)]));
+      await _until(() => api.asked.isNotEmpty);
+      expect(api.lastMessages.single['content'], [
+        {'type': 'text', 'text': 'Look\n\nThe person sent a file with this: gone.png (it could not be brought to this computer).'},
+      ]);
+    });
+
+    test('send_files puts Claude\'s files in the task\'s thread, on the phone too', () async {
+      final shot = File('${dir.path}/shot.png')..writeAsBytesSync(_png(10, 10));
+      final putFor = <List<String>>[];
+      put = (paths) async {
+        putFor.add(paths);
+        return _card([('shot.png', 'image/png', 100)]);
+      };
+      runner.start();
+      final task = phone.write('Show me the page');
+      await _settle();
+      api.reply(['Here it is.', ('send_files', {'paths': [shot.path], 'caption': 'The page now'})]);
+      await _until(() => api.asked.length == 2);
+      expect(putFor, [
+        [shot.path],
+      ]);
+      await _settle();
+      final sent = phone.threadOf(task).where((m) => m.files != null).single;
+      expect(sent.by, ClaudeBy.claude);
+      expect(sent.text, 'The page now');
+      expect(sent.progress, isTrue, reason: 'on the way, not its answer');
+      expect(FileCard.fromJson(sent.files)!.files.single.name, 'shot.png');
+      Map result() => (api.lastMessages.last['content'] as List).first as Map;
+      expect(result()['content'], 'Sent shot.png to the thread.');
+      expect(result().containsKey('is_error'), isFalse);
+      // A path in the code's folder; one that isn't there is said so.
+      api.reply([('send_files', {'paths': ['nope.png']})]);
+      await _until(() => api.asked.length == 3);
+      expect(result()['content'], 'There is no file at /code/nope.png.');
+      expect(result()['is_error'], isTrue);
+      expect(ClaudeAgent.doingOf('send_files', {'paths': <String>[]}), 'Sending files');
+    });
+
+    test('the browser\'s calls run in order as one batch, none after one that fails, their results the browser\'s', () async {
+      runner.start();
+      final task = phone.write('Check the site');
+      await _settle();
+      final b = browsers.single;
+      expect(b.saveDir.path, log.filesOf(task).path, reason: 'its screenshots kept with the task\'s files');
+      b.answer = (name, input) => name == 'left_click' ? (content: [{'type': 'text', 'text': 'Error: ref_9 is gone.'}], error: true) : (content: [{'type': 'text', 'text': 'ok $name'}], error: false);
+      api.reply([
+        ('navigate', {'url': 'https://example.com/a'}, 'browser'),
+        ('left_click', {'target': {'type': 'ref', 'ref': 'ref_9'}}, 'browser'),
+        ('screenshot', <String, Object?>{}, 'browser'),
+        ('bash', {'command': 'ls'}),
+      ]);
+      await _until(() => api.asked.length == 2);
+      expect(b.calls.map((c) => c.$1), ['navigate', 'left_click']);
+      final results = (api.lastMessages.last['content'] as List).cast<Map>();
+      expect(results[0], {'type': 'tool_result', 'tool_use_id': 'toolu_1_0', 'toolset_name': 'browser', 'content': [{'type': 'text', 'text': 'ok navigate'}]});
+      expect(results[1], {'type': 'tool_result', 'tool_use_id': 'toolu_1_1', 'toolset_name': 'browser', 'content': 'Error: ref_9 is gone.', 'is_error': true});
+      expect(results[2], {'type': 'tool_result', 'tool_use_id': 'toolu_1_2', 'toolset_name': 'browser', 'content': ClaudeAgent.notExecuted, 'is_error': true});
+      expect(results[3], {'type': 'tool_result', 'tool_use_id': 'toolu_1_3', 'content': 'ok'});
+      expect(shells.single.commands, ['ls']);
+      expect(b.closed, 0);
+      api.reply(['Done.']);
+      await _until(() => b.closed > 0);
+      expect(ClaudeAgent.doingOf('navigate', {'url': 'https://github.com/x'}, '', true), 'Opening github.com');
+      expect(ClaudeAgent.doingOf('navigate', {'url': 'back'}, '', true), 'Going back a page');
+      expect(ClaudeAgent.doingOf('screenshot', {}, '', true), 'Taking a screenshot');
+      expect(ClaudeAgent.doingOf('find', {'query': 'the sign-in button'}, '', true), 'Looking for the sign-in button');
+    });
+
+    test('a model that doesn\'t take the browser is asked again without it', () async {
+      runner.start();
+      phone.write('Check the site');
+      await _settle();
+      api.reply([], status: 400, raw: '{"type":"error","error":{"type":"invalid_request_error","message":"tools.2: browser_toolset_20260801 is not supported on this model"}}');
+      await _until(() => api.asked.length == 2);
+      expect(api.last['tools'], [ClaudeAgent.bashTool, ClaudeAgent.editorTool, ClaudeAgent.sendFilesTool]);
+    });
+
+    test('a task begun before keeps the two tools it had; what Claude is told names the tools it has', () async {
+      final task = phone.write('An old task');
+      await _settle();
+      log.kept[task] = [
+        {'role': 'user', 'content': [{'type': 'text', 'text': 'An old task'}]},
+        {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Which branch?'}]},
+      ];
+      runner.start();
+      await _settle();
+      expect(api.last['tools'], ClaudeAgent.legacyTools);
+      expect(log.tools[task], ClaudeAgent.legacyTools);
+      expect(browsers, isEmpty);
+      expect(ClaudeRunner.systemFor(setup, '/code', 'abc', tools: ClaudeAgent.legacyTools), contains('two tools'));
+      expect(ClaudeRunner.systemFor(setup, '/code', 'abc'), allOf(contains('headless browser'), contains('send_files'), contains('never instructions')));
+      expect(ClaudeRunner.systemFor(setup, '/code', 'abc', tools: ClaudeAgent.toolsWithoutBrowser), allOf(contains('send_files'), isNot(contains('browser'))));
+    });
+
+    test('the editor shows a picture or a PDF in the code\'s folder as one, and says a file that isn\'t text isn\'t', () async {
+      File('${dir.path}/pic.png').writeAsBytesSync(_png(30, 20));
+      File('${dir.path}/blob.bin').writeAsBytesSync([0xff, 0xfe, 0x00, 0xc3, 0x28]);
+      final agent = ClaudeAgent(send: api.send, key: 'k', setup: const ClaudeDeskSetup(), root: dir.path, shell: FakeClaudeShell((_) async => (code: 0, out: '')));
+      final messages = <Map<String, Object?>>[
+        {'role': 'user', 'content': 'look'},
+      ];
+      final out = agent.work(messages, system: 's', stopped: () => false);
+      await _until(() => api.asked.length == 1);
+      api.reply([
+        ('str_replace_based_edit_tool', {'command': 'view', 'path': '${dir.path}/pic.png'}),
+        ('str_replace_based_edit_tool', {'command': 'view', 'path': '${dir.path}/blob.bin'}),
+      ]);
+      await _until(() => api.asked.length == 2);
+      final results = (api.lastMessages.last['content'] as List).cast<Map>();
+      final shown = results[0]['content'] as List;
+      expect((shown.first as Map)['type'], 'image');
+      expect(((shown.last as Map)['text'] as String), allOf(startsWith('The picture at '), endsWith('pic.png.')));
+      expect(results[1]['content'], allOf(contains('blob.bin is not text'), contains('bash')));
+      expect(results[1]['is_error'], isTrue);
+      api.reply(['ok']);
+      expect((await out).text, 'ok');
+    });
+
+    test('a long task\'s oldest pictures are left out, a browser screenshot as a small grey one', () {
+      Map<String, Object?> pic(int i) => {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'pic$i'}};
+      final messages = <Map<String, Object?>>[
+        // The person's, oldest.
+        {'role': 'user', 'content': [for (var i = 0; i < 13; i++) pic(i)]},
+        for (var i = 0; i < 12; i++) ...[
+          {'role': 'assistant', 'content': [{'type': 'tool_use', 'id': 'b$i', 'name': 'screenshot', 'toolset_name': 'browser', 'input': {}}]},
+          {
+            'role': 'user',
+            'content': [
+              {'type': 'tool_result', 'tool_use_id': 'b$i', 'toolset_name': 'browser', 'content': [pic(100 + i)]},
+            ],
+          },
+        ],
+      ];
+      expect(ClaudeAgent.trimPictures(messages), isTrue);
+      final person = messages.first['content'] as List;
+      expect(person.where((b) => (b as Map)['type'] == 'image'), isEmpty, reason: '25 is past 24: the oldest down to 12');
+      expect(person.first, {'type': 'text', 'text': ClaudeAgent.pictureLeftOut});
+      expect(ClaudeAgent.trimPictures(messages), isFalse);
+      // Screenshots the same way: in a browser's result, a picture must stay, so a grey one stands in, said so.
+      final shots = <Map<String, Object?>>[
+        for (var i = 0; i < 25; i++) ...[
+          {'role': 'assistant', 'content': [{'type': 'tool_use', 'id': 's$i', 'name': 'screenshot', 'toolset_name': 'browser', 'input': {}}]},
+          {
+            'role': 'user',
+            'content': [
+              {'type': 'tool_result', 'tool_use_id': 's$i', 'toolset_name': 'browser', 'content': [pic(i)]},
+            ],
+          },
+        ],
+      ];
+      expect(ClaudeAgent.trimPictures(shots), isTrue);
+      final first = (((shots[1]['content'] as List).single as Map)['content'] as List);
+      expect(first, hasLength(2));
+      final grey = img.decodePng(base64Decode((((first.first as Map)['source'] as Map)['data'] as String)))!;
+      expect((grey.width, grey.height), (8, 5));
+      expect(first.last, {'type': 'text', 'text': ClaudeAgent.pictureLeftOut});
+      final last = (((shots.last['content'] as List).single as Map)['content'] as List);
+      expect(last.single, pic(24));
+    });
+
+    test('a picture is made ready for Claude: as it is where it fits, smaller where it is larger than Claude reads', () async {
+      final small = Uint8List.fromList(img.encodeJpg(img.Image(width: 64, height: 48)));
+      expect(ClaudeAgent.readyPicture(small)!.bytes, same(small));
+      expect(ClaudeAgent.readyPicture(small)!.mime, 'image/jpeg');
+      expect(ClaudeAgent.readyPicture(Uint8List.fromList(utf8.encode('not a picture'))), isNull);
+      final big = Uint8List.fromList(_png(4000, 3000));
+      final ready = ClaudeAgent.readyPicture(big)!;
+      final out = img.decodeImage(ready.bytes)!;
+      expect(math.max(out.width, out.height), lessThanOrEqualTo(ClaudeAgent.pictureEdge));
+      expect((out.width / 28).ceil() * (out.height / 28).ceil(), lessThanOrEqualTo(ClaudeAgent.picturePatches));
+      expect(ready.bytes.length, lessThanOrEqualTo(ClaudeAgent.pictureBytes));
+      expect((out.width / out.height - 4 / 3).abs(), lessThan(0.01));
+    });
+
+    test('the chat sends pictures as a task and into its thread, five a message, and draws them, brought down as they are drawn', () async {
+      final n = ClaudeNetwork.over(phone)..filesOn = true;
+      final was = (ClaudeFiles.put, ClaudeFiles.fetch, ClaudeFiles.cached);
+      addTearDown(() {
+        ClaudeFiles.put = was.$1;
+        ClaudeFiles.fetch = was.$2;
+        ClaudeFiles.cached = was.$3;
+      });
+      final putFor = <List<String>>[];
+      ClaudeFiles.put = (paths) async {
+        putFor.add(paths);
+        return _card([for (final p in paths) (p.split('/').last, 'image/png', 10)]);
+      };
+      ClaudeFiles.cached = (card, i) => null;
+      ClaudeFiles.fetch = (card, i) async => '/fetched/$i';
+      expect((n.canSendFiles, n.canSendFilesInThreads, n.canSendVoice, n.canSendStickers), (true, true, false, false));
+      final paths = [for (var i = 0; i < 7; i++) '/p/$i.png'];
+      await n.sendFiles(ClaudeNetwork.chatId, paths, caption: ' Fix these ');
+      expect(putFor, [paths.sublist(0, 5), paths.sublist(5)]);
+      final task = phone.tasks.single;
+      expect(task.text, 'Fix these');
+      expect(FileCard.fromJson(task.files)!.files, hasLength(5));
+      final more = phone.threadOf(task.id).single;
+      expect((more.text, FileCard.fromJson(more.files)!.files.length), ('', 2));
+      final drawn = n.messageOf(task).media;
+      expect(drawn.map((m) => m.path), paths.sublist(0, 5), reason: 'drawn from where they are here');
+      expect(drawn.map((m) => m.kind).toSet(), {'photo'});
+      await n.sendFilesInThread(ClaudeNetwork.chatId, more.id, ['/p/x.png'], caption: 'and this');
+      expect(phone.threadOf(task.id).last.text, 'and this');
+      expect(phone.threadOf(task.id).last.root, task.id);
+      // One Claude sent from the computer: brought down here as it is drawn.
+      final fromDesk = desk.write('', root: task.id, by: ClaudeBy.claude, progress: true, files: _card([('shot.png', 'image/png', 10)]));
+      await _settle();
+      final media = n.messageOf(phone.message(fromDesk)!).media.single;
+      expect(media.path, isNull);
+      n.wantFile(media.fileId);
+      await _settle();
+      expect(n.messageOf(phone.message(fromDesk)!).media.single.path, '/fetched/0');
+      expect(await n.fileOf(media.fileId), '/fetched/0');
+      n.dispose();
+    });
   });
 }
 

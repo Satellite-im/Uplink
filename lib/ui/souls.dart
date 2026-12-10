@@ -16,6 +16,7 @@ import 'package:glacier/glacier.dart';
 import '../analytics/analytics.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
+import '../art/lucide_more.dart';
 import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
 import '../l10n/words.dart';
@@ -23,12 +24,14 @@ import '../me/locked_souls.dart';
 import '../me/me.dart';
 import '../net/net.dart' show Net;
 import '../net/official_relays.dart' show officialRelayAt;
+import '../store_build.dart';
 import 'common.dart';
 import 'dialup/bevel.dart' show isBevelChrome;
+import 'feedback_screen.dart' show FeedbackButton;
 import 'market/market_forms.dart' show openSettingsMe;
 import 'nav_bar.dart' show HoverTip;
 import 'referral_page.dart' show ReferralPage;
-import 'shop_page.dart' show ShopCta, ShopPage;
+import 'shop_page.dart' show ShopPage;
 import 'special_badges.dart';
 import 'stardust_guide.dart' show showStardustGuide;
 import 'stardust_onchain.dart';
@@ -371,14 +374,34 @@ class SoulsSheet extends StatelessWidget implements UsagePage {
               listenable: Me.instance,
               builder: (context, _) {
                 final n = Me.instance.souls;
-                final badges = specialBadgesOf(Me.instance.special);
+                // Matt, 2026-12-10: "Redo the stardust popup make it contain more iconography and less text and smaller
+                // buttons, additionally remove the badge selector from that area as its unrelated": the count, what is
+                // locked or on chain, and a row of small icon buttons where the paragraphs and the two wide buttons
+                // were. Badges are chosen on the profile (lib/ui/profile.dart), not here.
+                void then(void Function(NavigatorState nav) go) {
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  go(nav);
+                }
                 return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     SoulFlame(size: 30, twinkleOn: n),
                     SizedBox(width: t.space(2)),
                     Text(soulsCount(n), style: pageText(t, t.fontSize('3xl'), weight: 'bold', color: t.color('app-ink'), height: 1.1)),
                     SizedBox(width: t.space(2)),
-                    Text('stardust', style: pageText(t, t.fontSize('lg'), color: t.color('app-ink-2'))),
+                    Expanded(child: Text('stardust', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('lg'), color: t.color('app-ink-2')))),
+                    // How it is earned: the guide, from a small round button where its line of words was.
+                    HoverTip(
+                      message: 'How to earn Stardust'.t,
+                      below: true,
+                      end: true,
+                      child: SoulsRoundButton(
+                        key: const ValueKey('souls-guide'),
+                        icon: Lucide.circleQuestionMark,
+                        label: 'How to earn Stardust'.t,
+                        onPressed: () => then((nav) => unawaited(showStardustGuide(nav.context))),
+                      ),
+                    ),
                   ]),
                   // On chain, where it is the only ledger (Stardust v2): the wallet, what is coming, what waits for a
                   // wallet to be linked.
@@ -389,76 +412,59 @@ class SoulsSheet extends StatelessWidget implements UsagePage {
                   // Shown but not theirs yet (Matt, 2026-12-08: "can see what they WILL get").
                   if (Me.instance.locked case final locked?) ...[
                     SizedBox(height: t.space(3)),
-                    LockedSoulsCard(locked: locked, onVerify: () {
-                      Navigator.of(context).pop();
-                      openSettingsMe(context);
-                    }),
+                    LockedSoulsCard(locked: locked, onVerify: () => then((nav) => openSettingsMe(nav.context))),
                   ],
-                  SizedBox(height: t.space(3)),
-                  Text(
-                    'Stardust is Uplink\'s thank-you for helping make it better. Report a bug with Share feedback and say your username, and you may be given some.',
-                    style: pageText(t, t.fontSize('md'), color: t.color('app-ink-2'), height: 1.45),
-                  ),
-                  SizedBox(height: t.space(2)),
-                  // Since GMFB-39 some can be sent to a friend (lib/ui/souls_send.dart).
-                  Text('Send some to a friend to say thanks: press + in a chat with them. Or spend it in the shop, on name effects.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'), height: 1.4)),
-                  SizedBox(height: t.space(3)),
-                  // The shop, where Stardust is spent (Matt, 2026-11-30: "also show the CTA for the shop where stardust is
-                  // rendered"): this sheet is what the top bar's count and the profile card's Stardust open.
-                  InviteCta(onOpen: () {
-                    final nav = Navigator.of(context);
-                    nav.pop();
-                    unawaited(pushOn<void>(nav, context, (_) => const ReferralPage()));
-                  }),
-                  SizedBox(height: t.space(1)),
-                  Center(
-                    child: GlacierPressable(
-                      key: const ValueKey('souls-guide'),
-                      onPressed: () {
-                        final nav = Navigator.of(context);
-                        nav.pop();
-                        unawaited(showStardustGuide(nav.context));
-                      },
-                      semanticLabel: 'How to earn Stardust'.t,
-                      builder: (context, state) => Padding(
-                        padding: EdgeInsets.symmetric(vertical: t.space(1)),
-                        child: Tr('How to earn Stardust', style: pageText(t, t.fontSize('sm'), weight: 'medium', color: t.color(state.pressed ? 'app-ink-3' : 'app-ink-2'))),
+                  SizedBox(height: t.space(4)),
+                  // Earned by reporting bugs and inviting friends, sent to a friend from a chat, spent in the shop
+                  // (Matt, 2026-11-30: "also show the CTA for the shop where stardust is rendered"; none in the App Store
+                  // build, lib/store_build.dart).
+                  Row(key: const ValueKey('souls-ways'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: SoulsWay(
+                        key: const ValueKey('souls-feedback'),
+                        icon: LucideMore.bug,
+                        label: 'Feedback'.t,
+                        tip: 'Share feedback'.t,
+                        onPressed: () => then((nav) => FeedbackButton.open(nav.context)),
                       ),
                     ),
-                  ),
-                  SizedBox(height: t.space(1)),
-                  ShopCta(onOpen: () {
-                    final nav = Navigator.of(context);
-                    nav.pop();
-                    unawaited(pushOn<void>(nav, context, (_) => const ShopPage()));
-                  }),
+                    Expanded(
+                      child: SoulsWay(
+                        key: const ValueKey('souls-invite'),
+                        icon: Lucide.userPlus,
+                        label: 'Invite'.t,
+                        tip: 'Invite friends'.t,
+                        onPressed: () => then((nav) => unawaited(pushOn<void>(nav, nav.context, (_) => const ReferralPage()))),
+                      ),
+                    ),
+                    // Since GMFB-39 some can be sent to a friend (lib/ui/souls_send.dart), from + in a chat with them.
+                    Expanded(
+                      child: SoulsWay(
+                        key: const ValueKey('souls-send'),
+                        icon: Lucide.send,
+                        label: 'Send'.t,
+                        tip: 'Press + in a chat to send a friend Stardust'.t,
+                        onPressed: () => toast(context, 'Press + in a chat to send a friend Stardust'.t),
+                      ),
+                    ),
+                    if (!StoreBuild.on)
+                      Expanded(
+                        child: SoulsWay(
+                          key: const ValueKey('souls-shop'),
+                          icon: LucideMore.store,
+                          label: 'Shop'.t,
+                          tip: 'Name effects'.t,
+                          onPressed: () => then((nav) => unawaited(pushOn<void>(nav, nav.context, (_) => const ShopPage()))),
+                        ),
+                      ),
+                  ]),
                   // On a relay of one's own: whose count this is (GMFB-25).
                   if (soulsRelayWords(Net.instance.hubUrl) case final words?) ...[
-                    SizedBox(height: t.space(2)),
-                    Text(words, key: const ValueKey('souls-relay'), style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'), height: 1.4)),
-                  ],
-                  if (badges.isNotEmpty) ...[
-                    SizedBox(height: t.space(4)),
-                    Text('YOUR BADGES', style: pageText(t, t.fontSize('xs'), weight: 'bold', color: t.color('app-ink-3'))),
-                    SizedBox(height: t.space(1)),
-                    // One shows beside your name, everywhere: the one pressed (Matt, 2026-11-20: "allow the user to
-                    // choose one badge to showcase next to their names don't show them all").
-                    Text(badges.length > 1 ? 'Tap one to show it beside your name.' : 'Shown beside your name.', style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-                    SizedBox(height: t.space(2)),
-                    Wrap(spacing: t.space(2), runSpacing: t.space(2), children: [
-                      for (final b in badges)
-                        Builder(builder: (context) {
-                          final shown = SpecialBadges.instance.shownOf('', me: true)?.id == b.id;
-                          return GlacierPressable(
-                            key: ValueKey('showcase-${b.id}'),
-                            onPressed: badges.length > 1 && !shown ? () => unawaited(Me.instance.setShowcase(b.id).catchError((_) {})) : null,
-                            semanticLabel: shown ? '${b.name}, shown beside your name' : 'Show ${b.name} beside your name',
-                            builder: (context, state) => Row(mainAxisSize: MainAxisSize.min, children: [
-                              SpecialBadgeChip(badge: b, on: shown || badges.length == 1),
-                              if (shown && badges.length > 1) ...[SizedBox(width: t.space(1)), AppIcon(Lucide.check, size: 14, color: t.color('app-ink-2'))],
-                            ]),
-                          );
-                        }),
+                    SizedBox(height: t.space(3)),
+                    Row(key: const ValueKey('souls-relay'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Padding(padding: const EdgeInsets.only(top: 1), child: AppIcon(Lucide.info, size: 14, color: t.color('app-ink-3'))),
+                      SizedBox(width: t.space(2)),
+                      Expanded(child: Text(words, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), height: 1.4))),
                     ]),
                   ],
                 ]);
@@ -482,8 +488,9 @@ String? soulsRelayWords(String hubUrl) {
   return 'Each relay counts stardust apart. This is your count on $host, and stardust goes only between people on it. The ones you were given on Uplink\'s relay are still yours there, and show again when you go back to it. Bug bounties are given on Uplink\'s relay.';
 }
 
-/// What is locked (lib/me/locked_souls.dart), on the Stardust sheet: how much, and what each part waits for, with the
-/// days left, so a new account sees what it will have (Matt, 2026-12-08: "so it's still enticing for new users").
+/// What is locked (lib/me/locked_souls.dart), on the Stardust sheet: how much, and what each part waits for, a line
+/// with an icon each and the days left, so a new account sees what it will have (Matt, 2026-12-08: "so it's still
+/// enticing for new users"). The whole of what it waits for is the heading's tip and what a screen reader says.
 class LockedSoulsCard extends StatelessWidget {
   const LockedSoulsCard({super.key, required this.locked, this.onVerify, this.now});
   final LockedSouls locked;
@@ -498,91 +505,183 @@ class LockedSoulsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final at = now ?? DateTime.now();
-    final small = pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'), height: 1.4);
-    final faint = pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'), height: 1.4);
     final account = locked.accountDaysLeft(at), phone = locked.phoneDaysLeft(at);
+    final why = [
+      if (locked.grownN > 0)
+        '{n} from your welcome gift: yours to spend or withdraw once your account is {age} days old and your phone number has been verified for {age} days.'.tf({
+          'n': soulsCount(locked.grownN),
+          'age': '${locked.age}',
+        }),
+      if (locked.friendsN > 0) '{n} from friends you invited: yours once each of them verifies their phone number.'.tf({'n': soulsCount(locked.friendsN)}),
+    ].join(' ');
+    final done = AppIcon(Lucide.circleCheck, size: 14, color: t.color('app-ink-2'));
     return Container(
       key: const ValueKey('souls-locked'),
-      padding: EdgeInsets.all(t.space(4)),
+      padding: EdgeInsets.fromLTRB(t.space(4), t.space(3), t.space(4), t.space(2)),
       decoration: BoxDecoration(color: t.color('app-paper-3'), borderRadius: BorderRadius.circular(t.radius('lg'))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          AppIcon(Lucide.lock, size: 18, color: stardustGold(t)),
-          SizedBox(width: t.space(2)),
-          Text('{n} stardust locked'.tf({'n': soulsCount(locked.n)}), key: const ValueKey('souls-locked-n'), style: pageText(t, t.fontSize('md'), weight: 'bold', color: t.color('app-ink'))),
-        ]),
+        HoverTip(
+          message: why,
+          below: true,
+          child: Semantics(
+            label: why,
+            child: Row(children: [
+              AppIcon(Lucide.lock, size: 16, color: stardustGold(t)),
+              SizedBox(width: t.space(2)),
+              Expanded(
+                child: Text('{n} stardust locked'.tf({'n': soulsCount(locked.n)}), key: const ValueKey('souls-locked-n'), style: pageText(t, t.fontSize('md'), weight: 'bold', color: t.color('app-ink'))),
+              ),
+            ]),
+          ),
+        ),
+        SizedBox(height: t.space(1)),
         if (locked.grownN > 0) ...[
-          SizedBox(height: t.space(2)),
-          Text(
-            '{n} from your welcome gift: yours to spend or withdraw once your account is {age} days old and your phone number has been verified for {age} days.'.tf({
-              'n': soulsCount(locked.grownN),
-              'age': '${locked.age}',
-            }),
-            style: small,
-          ),
-          SizedBox(height: t.space(1)),
-          Text(
-            account == null || account > 0 ? 'Account: {d} days to go'.tf({'d': '${account ?? locked.age}'}) : 'Account: old enough'.t,
+          _LockedLine(
             key: const ValueKey('souls-locked-account'),
-            style: faint,
+            icon: Lucide.circleUser,
+            what: 'Account'.t,
+            end: account == null || account > 0 ? _days(t, account ?? locked.age) : done,
           ),
-          Text(
-            phone == null ? 'Phone number: not verified yet'.t : (phone > 0 ? 'Phone number: {d} days to go'.tf({'d': '$phone'}) : 'Phone number: verified long enough'.t),
+          _LockedLine(
             key: const ValueKey('souls-locked-phone'),
-            style: faint,
+            icon: Lucide.smartphone,
+            what: 'Phone number'.t,
+            end: phone == null ? _faint(t, 'Not verified'.t) : (phone > 0 ? _days(t, phone) : done),
+            // Not verified yet: the line itself is the way to verify it.
+            onPressed: phone == null ? onVerify : null,
+            pressKey: const ValueKey('souls-locked-verify'),
+            pressLabel: 'Verify your phone number'.t,
           ),
-          if (phone == null && onVerify != null) ...[
-            SizedBox(height: t.space(2)),
-            GlacierPressable(
-              key: const ValueKey('souls-locked-verify'),
-              onPressed: onVerify,
-              semanticLabel: 'Verify your phone number'.t,
-              builder: (context, state) => Row(mainAxisSize: MainAxisSize.min, children: [
-                AppIcon(Lucide.phone, size: 14, color: t.color(state.pressed ? 'app-ink-2' : 'app-ink')),
-                SizedBox(width: t.space(1)),
-                Tr('Verify your phone number', style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color(state.pressed ? 'app-ink-2' : 'app-ink'))),
-              ]),
-            ),
-          ],
         ],
-        if (locked.friendsN > 0) ...[
-          SizedBox(height: t.space(2)),
-          Text('{n} from friends you invited: yours once each of them verifies their phone number.'.tf({'n': soulsCount(locked.friendsN)}), style: small),
-        ],
+        if (locked.friendsN > 0)
+          _LockedLine(
+            key: const ValueKey('souls-locked-friends'),
+            icon: Lucide.users,
+            what: 'Friends'.t,
+            end: _faint(t, soulsCount(locked.friendsN)),
+          ),
       ]),
     );
   }
+
+  static Widget _faint(Tokens t, String words) => Text(words, style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink-3')));
+
+  /// Days to go, with an hourglass.
+  static Widget _days(Tokens t, int d) => Row(mainAxisSize: MainAxisSize.min, children: [
+        AppIcon(Lucide.hourglass, size: 12, color: t.color('app-ink-3')),
+        SizedBox(width: t.space(1)),
+        _faint(t, '{n} days'.tf({'n': '$d'})),
+      ]);
 }
 
-/// Into Invite friends (lib/ui/referral_page.dart), on the Stardust sheet.
-class InviteCta extends StatelessWidget {
-  const InviteCta({super.key, required this.onOpen});
-  final VoidCallback onOpen;
+/// One line of [LockedSoulsCard]: an icon, what it is, and how it stands at its end; pressable where [onPressed] says.
+class _LockedLine extends StatelessWidget {
+  const _LockedLine({super.key, required this.icon, required this.what, required this.end, this.onPressed, this.pressKey, this.pressLabel});
+  final LucideIcon icon;
+  final String what;
+  final Widget end;
+  final VoidCallback? onPressed;
+  final Key? pressKey;
+  final String? pressLabel;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    Widget line(bool pressed) => Padding(
+          padding: EdgeInsets.symmetric(vertical: t.space(1)),
+          child: Row(children: [
+            AppIcon(icon, size: 14, color: t.color(pressed ? 'app-ink-3' : 'app-ink-2')),
+            SizedBox(width: t.space(2)),
+            Expanded(child: Text(what, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color(pressed ? 'app-ink-3' : 'app-ink-2')))),
+            SizedBox(width: t.space(2)),
+            end,
+            if (onPressed != null) ...[
+              SizedBox(width: t.space(1)),
+              AppIcon(Lucide.chevronRight, size: 14, color: t.color('app-ink-3')),
+            ],
+          ]),
+        );
+    if (onPressed == null) return line(false);
     return GlacierPressable(
-      key: const ValueKey('souls-invite'),
-      onPressed: onOpen,
-      semanticLabel: 'Invite friends'.t,
-      builder: (context, state) => Container(
-        padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(3)),
-        decoration: BoxDecoration(
-          color: t.color(state.pressed ? 'app-paper-3' : 'app-paper'),
-          borderRadius: BorderRadius.circular(t.radius('full')),
+      key: pressKey,
+      onPressed: onPressed,
+      semanticLabel: pressLabel ?? what,
+      builder: (context, state) => line(state.pressed),
+    );
+  }
+}
+
+/// A small round icon button on the Stardust sheet (the guide's, beside the count).
+class SoulsRoundButton extends StatelessWidget {
+  const SoulsRoundButton({super.key, required this.icon, required this.label, required this.onPressed});
+  final LucideIcon icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final side = t.space(8);
+    return GlacierPressable(
+      onPressed: onPressed,
+      semanticLabel: label,
+      builder: (context, state) => GlacierFocusRing(
+        visible: state.focused,
+        radius: t.radius('full'),
+        child: Container(
+          width: side,
+          height: side,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: t.color(state.pressed || state.hovered ? 'app-paper-3' : 'app-paper'), shape: BoxShape.circle),
+          child: AppIcon(icon, size: 16, color: t.color('app-ink-2')),
         ),
-        child: Row(children: [
-          AppIcon(Lucide.userPlus, size: 20, color: stardustGold(t)),
-          SizedBox(width: t.space(3)),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Tr('Invite friends', style: pageText(t, t.fontSize('md'), weight: 'bold', color: t.color('app-ink'))),
-              Tr('Get Stardust when they join and stay', maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
-            ]),
+      ),
+    );
+  }
+}
+
+/// One of the Stardust sheet's small icon buttons: the icon in a round of its own, gold, and a word under it; [tip]
+/// says more on a hover and to a screen reader.
+class SoulsWay extends StatelessWidget {
+  const SoulsWay({super.key, required this.icon, required this.label, required this.tip, required this.onPressed});
+  final LucideIcon icon;
+  final String label;
+  final String tip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final side = t.space(10);
+    return HoverTip(
+      message: tip,
+      child: GlacierPressable(
+        onPressed: onPressed,
+        semanticLabel: tip,
+        builder: (context, state) => GlacierFocusRing(
+          visible: state.focused,
+          radius: t.radius('lg'),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: t.space(1), vertical: t.space(2)),
+            decoration: BoxDecoration(
+              color: state.pressed || state.hovered ? t.color('app-paper-3') : null,
+              borderRadius: BorderRadius.circular(t.radius('lg')),
+            ),
+            child: ExcludeSemantics(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: side,
+                  height: side,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: t.color('app-paper'), shape: BoxShape.circle),
+                  child: AppIcon(icon, size: 18, color: stardustGold(t)),
+                ),
+                SizedBox(height: t.space(1)),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: pageText(t, t.fontSize('xs'), weight: 'medium', color: t.color('app-ink-2'))),
+              ]),
+            ),
           ),
-          AppIcon(Lucide.chevronRight, size: 18, color: t.color('app-ink-3')),
-        ]),
+        ),
       ),
     );
   }

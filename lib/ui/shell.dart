@@ -71,6 +71,9 @@ import 'conversations.dart';
 import 'launch_gate.dart' show PhoneSplash;
 import 'nav_bar.dart';
 import 'nav_rail.dart';
+import 'files_space/my_files.dart' show MyFilesScreen;
+import '../account/account.dart' show Account;
+import '../files/drive.dart' show Drive;
 import 'profile.dart' show openProfileEditor;
 import 'profile_bubble.dart' show ProfilePanel;
 import 'nav_style.dart';
@@ -1652,9 +1655,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   Widget _rail({bool panel = false, double footRoom = 0}) => ValueListenableBuilder<int>(
         valueListenable: archivedUnread,
         builder: (context, _, _) => ListenableBuilder(
-          listenable: Listenable.merge([Me.instance, Voice.instance, Buddies.instance, Circles.instance, MarketState.instance, InstalledPlugins.instance, Inbox.instance.changes, messagesUnread]),
+          listenable: Listenable.merge([Me.instance, Voice.instance, Buddies.instance, Circles.instance, MarketState.instance, InstalledPlugins.instance, Inbox.instance.changes, messagesUnread, Account.instance]),
           builder: (context, _) {
             final rings = _appRings(_archiveBadge);
+            final files = _railFiles;
             return NavRail(
               circles: Circles.instance.all,
               openCircle: circleOpen ? _circleSeed : null,
@@ -1662,9 +1666,15 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               // Not Archive (Matt, 2026-12-04: "remove archived from the navigation rail"): the archived ones are a
               // row at the foot of Messages, with how many of them are unread (lib/ui/conversations.dart). Open, they
               // are in Messages' place, so Home is the ring lit, and pressing it goes back to Messages.
-              items: [for (final r in rings) if (r.id != 'messages' && r.id != 'archive') r],
-              active: _activeRing == 'archive' ? 'messages' : _activeRing,
-              onSelect: _dockGo,
+              // My files under Contacts, as a folder, where it had been a row under the list's search (Matt, 2026-12-10:
+              // "Move the \"your files\" to a file folder under the friends icon in the navigation rail instead of in the
+              // sidebar"); there only with an account signed in to and a build with Files, as the row was.
+              items: [
+                for (final r in rings)
+                  if (r.id != 'messages' && r.id != 'archive') ...[r, if (r.id == 'contacts' && files != null) files],
+              ],
+              active: _activeRing == 'archive' ? 'messages' : (_activeRing == 'files:mine' ? 'files' : _activeRing),
+              onSelect: (id) => id == 'files' ? _openMyFiles() : _dockGo(id),
               onCircle: _railCircle,
               onCircleMenu: (c) => showCircleMenu(context, c),
               onAddCircle: _addCircle,
@@ -1695,6 +1705,17 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
           },
         ),
       );
+
+  /// My files' ring on the rail (lib/ui/files_space/my_files.dart), or null where there is no drive to show: no account
+  /// signed in to (the drive is made from its key), or a browser whose build has no Files.
+  NavItem? get _railFiles => Sms.filesHere && Account.instance.signedIn ? const NavItem(id: 'files', icon: Lucide.folder, label: Drive.name) : null;
+
+  /// My files from the rail: in the pane, as its row under the list's search opened it (openMyFiles), with a circle open
+  /// in the list's place put away first, as the rail's other places do ([_dockGo]).
+  void _openMyFiles() {
+    if (circleOpen || _circlePage) leaveCircle();
+    show(const MyFilesScreen(key: ValueKey('my-files')), showing: 'files:mine');
+  }
 
   /// Your profile and Settings as a panel over the foot of the rail and the list together, as Discord's (Matt,
   /// 2026-12-10: "make the profile render over the bottom of the sidebar like discord does in this screenshot but

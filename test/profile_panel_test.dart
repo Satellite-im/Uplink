@@ -67,9 +67,9 @@ void main() {
 
   final circlesList = find.byKey(const PageStorageKey('rail-circles'));
 
-  testWidgets('New and Contacts are under the circles, in the part that scrolls, and scroll with them', (tester) async {
+  testWidgets('Contacts and New are under the circles, in the part that scrolls, and scroll with them', (tester) async {
     await frame(tester, size: const Size(1000, 520), circles: 10);
-    // Ten circles fill the rail: New and Contacts are past them, out of sight until the rail is scrolled.
+    // Ten circles fill the rail: Contacts and New are past them, out of sight until the rail is scrolled.
     expect(_key('rail-contacts').hitTestable(), findsNothing);
     await tester.dragUntilVisible(_key('rail-contacts'), circlesList, const Offset(0, -120));
     await tester.pumpAndSettle();
@@ -78,15 +78,16 @@ void main() {
     }
     // No circle's plus beside New's: New's plus starts a circle or joins one too.
     expect(_key('rail-add-circle'), findsNothing);
-    // Under the last circle, New and then Contacts.
+    // Under the last circle, Contacts and then New's plus, at the very bottom (Matt, 2026-12-10: "move the + button to
+    // the very bottom of the list of items in the navigation rail").
     final last = tester.getRect(_key('rail-circle-${_circle(9).seed}'));
     final plus = tester.getRect(_key('rail-new')), friends = tester.getRect(_key('rail-contacts'));
-    expect(plus.top, greaterThan(last.bottom - 1));
-    expect(friends.top, greaterThan(plus.bottom - 1));
-    // Scrolled to the end, Contacts is clear of the panel over the rail's foot.
+    expect(friends.top, greaterThan(last.bottom - 1));
+    expect(plus.top, greaterThan(friends.bottom - 1));
+    // Scrolled to the end, the plus is clear of the panel over the rail's foot.
     await tester.drag(circlesList, const Offset(0, -2000));
     await tester.pumpAndSettle();
-    expect(tester.getRect(_key('rail-contacts')).bottom, lessThanOrEqualTo(tester.getRect(_key('profile-panel')).top));
+    expect(tester.getRect(_key('rail-new')).bottom, lessThanOrEqualTo(tester.getRect(_key('profile-panel')).top));
     // And they go with the circles as the rail scrolls back.
     final before = tester.getRect(_key('rail-contacts')).top;
     await tester.drag(circlesList, const Offset(0, 60));

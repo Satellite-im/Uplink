@@ -48,7 +48,7 @@ enum ClaudeBy { me, claude }
 /// One message in the chat: a task (no [root]), or a message in a task's thread ([root] the task's id).
 @immutable
 class ClaudeMessage {
-  const ClaudeMessage({required this.id, required this.by, required this.text, required this.at, this.root, this.progress = false});
+  const ClaudeMessage({required this.id, required this.by, required this.text, required this.at, this.root, this.progress = false, this.files});
 
   final String id;
   final ClaudeBy by;
@@ -61,15 +61,29 @@ class ClaudeMessage {
   /// Claude's word on how a task is going, said while it works: not its answer, so not counted as unread.
   final bool progress;
 
+  /// Pictures and files with it (Matt, 2026-12-10: "Add the ability for the Claude plugin to view and send images in
+  /// chat"): a card of where they are and their keys (lib/friends/file_card.dart's FileCard.toJson), the files put up
+  /// sealed as a friend's are; null where it has none.
+  final Map<String, Object?>? files;
+
   bool get isTask => root == null;
 
-  Map<String, Object?> toJson() => {'i': id, 'b': by.name, 't': text, 'at': at, if (root != null) 'r': root, if (progress) 'p': 1};
+  Map<String, Object?> toJson() => {'i': id, 'b': by.name, 't': text, 'at': at, if (root != null) 'r': root, if (progress) 'p': 1, 'f': ?files};
 
   static ClaudeMessage? fromJson(Object? j) {
     if (j is! Map) return null;
     final id = j['i'], t = j['t'], at = j['at'];
     if (id is! String || t is! String || at is! int) return null;
-    return ClaudeMessage(id: id, by: j['b'] == 'claude' ? ClaudeBy.claude : ClaudeBy.me, text: t, at: at, root: j['r'] is String ? j['r'] as String : null, progress: j['p'] == 1);
+    final f = j['f'];
+    return ClaudeMessage(
+      id: id,
+      by: j['b'] == 'claude' ? ClaudeBy.claude : ClaudeBy.me,
+      text: t,
+      at: at,
+      root: j['r'] is String ? j['r'] as String : null,
+      progress: j['p'] == 1,
+      files: f is Map ? f.cast<String, Object?>() : null,
+    );
   }
 }
 
@@ -172,6 +186,9 @@ class ClaudeDm extends ChangeNotifier {
   /// The longest message kept and sent: the routes' packets have room for a little under 64 KB, sealed.
   static const mostText = 24000;
 
+  /// The longest words with files: their card takes up to about 40 KB (its small pictures, FileCard.thumbsMost).
+  static const mostTextWithFiles = 8000;
+
   final Map<String, ClaudeMessage> _messages = {};
   final Map<String, ClaudeTaskState> _states = {};
 
@@ -261,11 +278,12 @@ class ClaudeDm extends ChangeNotifier {
   final _rng = math.Random();
   String _newId() => '${_port.now().toRadixString(36)}${List.generate(6, (_) => _rng.nextInt(36).toRadixString(36)).join()}';
 
-  /// Writes a new task, or (with [root]) a message in a task's thread; with [progress], Claude's word on how it is going.
-  /// Its id.
-  String write(String text, {String? root, ClaudeBy by = ClaudeBy.me, bool progress = false}) {
-    final words = text.length > mostText ? '${text.substring(0, mostText - 1)}…' : text;
-    final m = ClaudeMessage(id: _newId(), by: by, text: words, at: _port.now(), root: root, progress: progress);
+  /// Writes a new task, or (with [root]) a message in a task's thread; with [progress], Claude's word on how it is going;
+  /// with [files], pictures and files (a card of them). Its id.
+  String write(String text, {String? root, ClaudeBy by = ClaudeBy.me, bool progress = false, Map<String, Object?>? files}) {
+    final most = files == null ? mostText : mostTextWithFiles;
+    final words = text.length > most ? '${text.substring(0, most - 1)}…' : text;
+    final m = ClaudeMessage(id: _newId(), by: by, text: words, at: _port.now(), root: root, progress: progress, files: files);
     _take(m);
     _save();
     unawaited(_port.send({'m': m.toJson()}, keep: true));

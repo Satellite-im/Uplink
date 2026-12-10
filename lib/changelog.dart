@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.56', '2026-12-10', [
+    'Pictures for Claude: send pictures, PDFs and other files to the Claude chat, with a task or in its thread, and Claude sees them; Claude can send files and screenshots back to you in the thread.',
+    'Claude browses the web: on a computer with Chrome, Claude can open web pages in a hidden browser, read them, click and type in them and take screenshots, with Anthropic\'s own browser tool.',
+    'My files on the rail: My files is now a folder on the navigation rail under Contacts, and the + is at the very bottom of the rail.',
+    'Quieter sign-up on a computer: while you sign up or sign in, the title bar shows only the title, without Stardust, Share feedback or the other buttons.',
+    'Stardust in icons: the Stardust window says more with icons and less text, with small Feedback, Invite, Send and Shop buttons, and no badge picker.',
+  ]),
   ReleaseNotes('0.13.55', '2026-12-10', [
     'Message buttons in view: the bar of quick reactions, Reply and Edit over a message now stays inside the chat, never over the chat\'s name and picture or a phone\'s status bar.',
     'Home scrolls with the rail: the Uplink button at the top of the rail now scrolls with your circles and workspaces.',

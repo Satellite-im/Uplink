@@ -10,6 +10,15 @@
 /// **The conversation** (every turn as Anthropic sent it, thinking and compaction included, and every tool's answer)
 /// is the task's, kept by [ClaudeRunner] on this computer, so a reply in the task's thread carries on with all of it.
 /// Long ones are compacted by Anthropic (compact-2026-01-12); what is sent stays append-only, as its thinking needs.
+///
+/// **Pictures, a browser, files to the thread** (Matt, 2026-12-10: "Add the ability for the Claude plugin to view and
+/// send images in chat for more robust prompting in addition to being able to run headless browsers for taking
+/// screenshots (dont roll out a custom feature for the last just use claudes existing functionality through anthropics
+/// API)"). Pictures and PDFs the person sends with a message reach Claude as they are (images and documents in their
+/// turn, by ClaudeRunner); the editor's view shows Claude a picture or a PDF in the code's folder; Anthropic's browser
+/// use tool (browser_toolset_20260801) has its members run in a headless Chrome here (lib/claude/claude_browser.dart);
+/// and [sendFilesTool] puts files (a screenshot, a picture it made) in the task's thread. A task begun before these
+/// carries on with the tools it had ([legacyTools]), its conversation naming no others.
 library;
 
 import 'dart:async';
@@ -18,8 +27,11 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 
+import '../aside.dart';
 import '../platform_info.dart';
+import 'claude_browser.dart' show ClaudeBrowsing;
 import 'claude_runner.dart' show ClaudeDeskSetup;
 
 /// Anthropic asked: the status and the body. The same shape as the circles' Claude ([ClaudeHost.send]).
@@ -45,9 +57,13 @@ class ClaudeOutcome {
   final bool refused;
 }
 
+/// What the person wrote in a task's thread since it was last asked: their words, and what they sent with them as
+/// blocks for Claude (pictures, PDFs, and where each file was saved).
+typedef ClaudeHeard = ({List<String> words, List<Map<String, Object?>> blocks});
+
 /// Asks Anthropic and runs Claude's tools, until Claude has nothing more to do.
 class ClaudeAgent {
-  ClaudeAgent({required this.send, required this.key, required this.setup, required this.root, required this.shell, this.maxRounds = 250});
+  ClaudeAgent({required this.send, required this.key, required this.setup, required this.root, required this.shell, this.browser, this.share, this.maxRounds = 250});
 
   static const api = 'https://api.anthropic.com';
   static const version = '2026-10-21';
@@ -61,6 +77,12 @@ class ClaudeAgent {
 
   /// The task's shell.
   final ClaudeShell shell;
+
+  /// Where the browser toolset's members are run: the task's headless Chrome; null where there is none.
+  final ClaudeBrowsing? browser;
+
+  /// Puts the files at the paths in the task's thread, the words with them; what to tell Claude it did (send_files).
+  final Future<String> Function(List<String> paths, String caption)? share;
 
   /// The most rounds of asking in one turn, whatever the budget.
   final int maxRounds;
@@ -87,10 +109,47 @@ class ClaudeAgent {
     return (n('input_tokens') * p.input + n('output_tokens') * p.output + n('cache_read_input_tokens') * p.read + n('cache_creation_input_tokens') * p.write) / 1e6;
   }
 
-  static const tools = [
-    {'type': 'bash_20250124', 'name': 'bash'},
-    {'type': 'text_editor_20250728', 'name': 'str_replace_based_edit_tool'},
-  ];
+  static const bashTool = {'type': 'bash_20250124', 'name': 'bash'};
+  static const editorTool = {'type': 'text_editor_20250728', 'name': 'str_replace_based_edit_tool'};
+
+  /// Anthropic's browser use tool, all of whose members but the four optional ones are on; run here
+  /// (lib/claude/claude_browser.dart).
+  static const browserTool = {'type': 'browser_toolset_20260801'};
+
+  /// Files from this computer to the task's thread.
+  static const sendFilesTool = {
+    'name': 'send_files',
+    'description': 'Sends files from this computer to the person: they appear in this task\'s thread of the Claude chat, '
+        'on their phone and their other devices, as pictures where they are pictures. Use it for a screenshot (the browser '
+        'keeps each one it takes and says where), a picture or chart you made, a PDF, a log or any other file the person '
+        'should see or asked for. Up to 5 files at a time.',
+    'input_schema': {
+      'type': 'object',
+      'properties': {
+        'paths': {
+          'type': 'array',
+          'items': {'type': 'string'},
+          'minItems': 1,
+          'maxItems': 5,
+          'description': 'The files: absolute paths, or paths in the code\'s folder.',
+        },
+        'caption': {'type': 'string', 'description': 'Words to go with them in the thread; may be left out.'},
+      },
+      'required': ['paths'],
+    },
+  };
+
+  /// The tools of a task begun before the browser and send_files.
+  static const legacyTools = [bashTool, editorTool];
+
+  /// Every tool, the browser too.
+  static const tools = [bashTool, editorTool, browserTool, sendFilesTool];
+
+  /// The tools, less the browser: on a computer with no Chrome.
+  static const toolsWithoutBrowser = [bashTool, editorTool, sendFilesTool];
+
+  /// The exact words a browser call gets that was not run because one before it in the same turn failed.
+  static const notExecuted = 'Not executed: an earlier action in this turn failed.';
 
   /// Works on [messages] (the task's conversation, its newest a message from the person) until Claude is done, the
   /// budget is spent or [stopped] says so. [messages] grows as it goes: every answer and every tool's result, in order;
@@ -98,7 +157,8 @@ class ClaudeAgent {
   ///
   /// [said] hears what Claude says on the way, with its steps (its word on how it is going, for the thread); the
   /// outcome is then only its last words, not said again. [heard] is asked after each step for what the person has
-  /// written since, which goes to Claude with the step's results.
+  /// written since, which goes to Claude with the step's results. [tools] are the ones the task has ([tools] where
+  /// null).
   Future<ClaudeOutcome> work(
     List<Map<String, Object?>> messages, {
     required String system,
@@ -106,9 +166,11 @@ class ClaudeAgent {
     void Function(String doing)? doing,
     void Function()? saved,
     void Function(String text)? said,
-    List<String> Function()? heard,
+    Future<ClaudeHeard> Function()? heard,
     Future<void> Function()? poked,
+    List<Map<String, Object?>>? tools,
   }) async {
+    var using = tools ?? ClaudeAgent.tools;
     final model = modelOf(setup.model);
     final fallback = model != 'claude-haiku-5-5';
     final headers = {
@@ -130,13 +192,15 @@ class ClaudeAgent {
           overBudget: true,
         );
       }
+      // A long task's pictures: the oldest left out, so what is sent stays small.
+      if (trimPictures(messages)) saved?.call();
       final body = <String, Object?>{
         'model': model,
         'max_tokens': 16000,
         'system': [
           {'type': 'text', 'text': system, 'cache_control': {'type': 'ephemeral'}},
         ],
-        'tools': tools,
+        'tools': using,
         'messages': messages,
         'thinking': {'type': 'adaptive'},
         'output_config': {'effort': 'high'},
@@ -163,9 +227,9 @@ class ClaudeAgent {
         if (got == null) {
           unawaited(call.then((_) {}, onError: (_) {}));
           if (stopped()) return ClaudeOutcome(text: '', cost: cost);
-          final more = heard?.call() ?? const <String>[];
-          if (more.isNotEmpty) {
-            _addToLast(messages, 'The person wrote in the thread, and your step was cut short so you read it now:\n\n${more.join('\n\n')}');
+          final more = await heard?.call();
+          if (more != null && (more.words.isNotEmpty || more.blocks.isNotEmpty)) {
+            _addToLast(messages, 'The person wrote in the thread, and your step was cut short so you read it now:\n\n${more.words.join('\n\n')}', more.blocks);
             saved?.call();
           }
           continue;
@@ -179,6 +243,11 @@ class ClaudeAgent {
       }
       if (r.status == 400 && r.body.contains('credit')) {
         return ClaudeOutcome(text: 'The Anthropic account is out of credit. Top it up at console.anthropic.com, then reply here to try again.', cost: cost, error: true);
+      }
+      // A model that doesn't take the browser: without it, where the conversation has no browser call yet.
+      if (r.status == 400 && r.body.contains('browser_toolset') && using.contains(browserTool) && !_usedBrowser(messages)) {
+        using = [for (final t in using) if (t != browserTool) t];
+        continue;
       }
       if (r.status == 429 || r.status == 529 || r.status >= 500) {
         // Busy: wait and ask again, a few times.
@@ -221,14 +290,22 @@ class ClaudeAgent {
       }
       final results = <Map<String, Object?>>[];
       var cut = false;
+      // The browser's calls of one turn are a batch: run in order, and none after one fails.
+      var browserFailed = false;
       for (final u in uses) {
         final input = u['input'] is Map ? (u['input'] as Map).cast<String, Object?>() : const <String, Object?>{};
-        doing?.call(doingOf('${u['name']}', input, root));
-        ({String out, bool error}) res;
+        final browsing = u['toolset_name'] == 'browser';
+        doing?.call(doingOf('${u['name']}', input, root, browsing));
+        ({Object out, bool error}) res;
         if (stopped()) {
           res = (out: 'Stopped by the person.', error: true);
         } else if (cut) {
           res = (out: 'Not run: the person wrote in the thread first.', error: true);
+        } else if (browsing && browserFailed) {
+          res = (out: notExecuted, error: true);
+        } else if (browsing) {
+          res = await _browse('${u['name']}', input);
+          if (res.error) browserFailed = true;
         } else {
           // The person writing meanwhile stops the command (and what it started), so their words come to you now, not
           // after a long build or test run.
@@ -242,18 +319,22 @@ class ClaudeAgent {
           over = true;
           if (hit && !stopped()) {
             cut = true;
-            res = (out: '${res.out}\n(Interrupted: the person wrote in the thread.)', error: true);
+            const note = '(Interrupted: the person wrote in the thread.)';
+            final out = res.out;
+            res = (out: out is List ? [...out, {'type': 'text', 'text': note}] : '$out\n$note', error: true);
           }
         }
-        results.add({'type': 'tool_result', 'tool_use_id': u['id'], 'content': res.out, if (res.error) 'is_error': true});
+        results.add({'type': 'tool_result', 'tool_use_id': u['id'], if (browsing) 'toolset_name': 'browser', 'content': res.out, if (res.error) 'is_error': true});
       }
       // What the person wrote meanwhile, with the results: Claude reads it before its next step.
-      final more = stopped() ? const <String>[] : heard?.call() ?? const <String>[];
+      final more = stopped() ? null : await heard?.call();
+      final words = more?.words ?? const <String>[];
       messages.add({
         'role': 'user',
         'content': [
           ...results,
-          if (more.isNotEmpty) {'type': 'text', 'text': 'The person wrote in the thread while you worked:\n\n${more.join('\n\n')}'},
+          if (words.isNotEmpty || (more?.blocks.isNotEmpty ?? false)) {'type': 'text', 'text': 'The person wrote in the thread while you worked:\n\n${words.join('\n\n')}'},
+          ...?more?.blocks,
         ],
       });
       saved?.call();
@@ -269,17 +350,57 @@ class ClaudeAgent {
     return body.length > 200 ? body.substring(0, 200) : body;
   }
 
-  Future<({String out, bool error})> _use(String name, Map<String, Object?> input) async {
+  /// Its answer: words, or blocks (a picture or a PDF the editor showed, with words).
+  Future<({Object out, bool error})> _use(String name, Map<String, Object?> input) async {
     try {
       if (name == 'bash') return await _bash(input);
       if (name == 'str_replace_based_edit_tool') return await _edit(input);
+      if (name == 'send_files') return await _sendFiles(input);
       return (out: 'There is no tool called $name here.', error: true);
     } catch (e) {
       return (out: 'Error: $e', error: true);
     }
   }
 
-  Future<({String out, bool error})> _bash(Map<String, Object?> input) async {
+  /// A member of the browser toolset run: its blocks (text, image, browser_state), or an error's words.
+  Future<({Object out, bool error})> _browse(String name, Map<String, Object?> input) async {
+    final b = browser;
+    if (b == null) return (out: 'Error: There is no browser on this computer (Chrome, Chromium, Edge or Brave).', error: true);
+    try {
+      final r = await b.call(name, input);
+      if (r.error) {
+        final words = [for (final c in r.content) if (c['type'] == 'text') '${c['text']}'].join('\n');
+        return (out: words.isEmpty ? 'Error: $name failed.' : words, error: true);
+      }
+      return (out: r.content, error: false);
+    } catch (e) {
+      return (out: 'Error: $e', error: true);
+    }
+  }
+
+  static bool _usedBrowser(List<Map<String, Object?>> messages) => messages.any((m) {
+        final c = m['content'];
+        return c is List && c.any((b) => b is Map && b['toolset_name'] == 'browser');
+      });
+
+  Future<({Object out, bool error})> _sendFiles(Map<String, Object?> input) async {
+    final share = this.share;
+    if (share == null) return (out: 'Files can\'t be sent to the thread from here.', error: true);
+    final raw = input['paths'];
+    final given = raw is List ? [for (final p in raw) '$p'.trim()] : raw is String ? [raw.trim()] : const <String>[];
+    final paths = [for (final p in given) if (p.isNotEmpty) p.startsWith('/') || RegExp(r'^[A-Za-z]:[\\/]').hasMatch(p) ? p : '$root/$p'];
+    if (paths.isEmpty) return (out: 'paths is empty: give the files to send.', error: true);
+    if (paths.length > 5) return (out: 'Up to 5 files go at a time; you gave ${paths.length}.', error: true);
+    final missing = [for (final p in paths) if (!await File(p).exists()) p];
+    if (missing.isNotEmpty) return (out: 'There is no file at ${missing.join(', ')}.', error: true);
+    try {
+      return (out: await share(paths, '${input['caption'] ?? ''}'.trim()), error: false);
+    } catch (e) {
+      return (out: 'The files could not be sent: $e', error: true);
+    }
+  }
+
+  Future<({Object out, bool error})> _bash(Map<String, Object?> input) async {
     if (input['restart'] == true) {
       await shell.restart();
       return (out: 'The shell was restarted.', error: false);
@@ -293,19 +414,176 @@ class ClaudeAgent {
     return (out: r.code == 0 ? out : '$out\n(exit code ${r.code})', error: false);
   }
 
-  /// [text] added to the person's last message (tool results, or their words), so turns still alternate.
-  static void _addToLast(List<Map<String, Object?>> messages, String text) {
-    final block = {'type': 'text', 'text': text};
+  /// [text] (and [blocks], pictures the person sent) added to the person's last message (tool results, or their
+  /// words), so turns still alternate.
+  static void _addToLast(List<Map<String, Object?>> messages, String text, [List<Map<String, Object?>> blocks = const []]) {
+    final added = [{'type': 'text', 'text': text}, ...blocks];
     final last = messages.lastOrNull;
     if (last == null || last['role'] != 'user') {
-      messages.add({'role': 'user', 'content': [block]});
+      messages.add({'role': 'user', 'content': added});
       return;
     }
     final c = last['content'];
     last['content'] = [
       if (c is String) {'type': 'text', 'text': c} else if (c is List) ...c,
-      block,
+      ...added,
     ];
+  }
+
+  /// The most pictures (and PDFs) a conversation sends, and their weight; past either, the oldest are left out until
+  /// it holds [keptPictures] and [keptPictureBytes] at most. Left out in batches, not one a round, so what Anthropic has
+  /// cached of the conversation stays so between them.
+  static const mostPictures = 24, mostPictureBytes = 16 << 20, keptPictures = 12, keptPictureBytes = 8 << 20;
+
+  /// What stands where a picture was left out.
+  static const pictureLeftOut = '(A picture shown here earlier was left out to keep the conversation small.)';
+
+  /// A tiny grey picture for a browser screenshot that was left out: the browser's screenshot results must still hold
+  /// one.
+  static const _blankPng = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAFCAIAAAD38zoCAAAAD0lEQVR42mM4gQMw0EECAOUnXcHFfSMJAAAAAElFTkSuQmCC';
+
+  /// Leaves the oldest pictures out of [messages] where it holds too many ([mostPictures], [mostPictureBytes]); whether
+  /// it did.
+  static bool trimPictures(List<Map<String, Object?>> messages) {
+    final found = <({List<Object?> list, int i, int size, bool browser})>[];
+    void scan(List<Object?> list, bool browser) {
+      for (var i = 0; i < list.length; i++) {
+        final b = list[i];
+        if (b is! Map) continue;
+        final t = b['type'], src = b['source'];
+        if ((t == 'image' || t == 'document') && src is Map && src['type'] == 'base64' && src['data'] != _blankPng) {
+          found.add((list: list, i: i, size: '${src['data']}'.length, browser: browser));
+        } else if (t == 'tool_result' && b['content'] is List) {
+          scan(b['content'] as List<Object?>, b['toolset_name'] == 'browser');
+        }
+      }
+    }
+
+    for (final m in messages) {
+      final c = m['content'];
+      if (m['role'] == 'user' && c is List) scan(c, false);
+    }
+    var count = found.length, bytes = found.fold(0, (a, f) => a + f.size);
+    if (count <= mostPictures && bytes <= mostPictureBytes) return false;
+    final noted = <List<Object?>>{};
+    for (final f in found) {
+      if (count <= keptPictures && bytes <= keptPictureBytes) break;
+      try {
+        if (f.browser && (f.list[f.i] as Map)['type'] == 'image') {
+          f.list[f.i] = {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': _blankPng}};
+          if (noted.add(f.list)) f.list.add({'type': 'text', 'text': pictureLeftOut});
+        } else {
+          f.list[f.i] = {'type': 'text', 'text': pictureLeftOut};
+        }
+      } catch (_) {
+        continue;
+      }
+      count--;
+      bytes -= f.size;
+    }
+    return true;
+  }
+
+  /// The kinds of picture Claude reads, by their file's ending: as they are, or turned into a JPEG first (HEIC).
+  static const pictureEndings = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'heif', 'bmp', 'tif', 'tiff'};
+
+  /// The longest side of a picture Claude reads as it is, and the most of its 28-pixel patches.
+  static const pictureEdge = 2576, picturePatches = 4784;
+
+  /// The most a picture weighs once made ready (before base64).
+  static const pictureBytes = 1100 * 1024;
+
+  /// The picture at [path] as an image block for Claude: made smaller where it is larger than Claude reads
+  /// ([pictureEdge], [picturePatches]) or heavier than [pictureBytes], as a JPEG where a PNG would be too heavy; null
+  /// where it isn't a picture this can read.
+  static Future<Map<String, Object?>?> pictureBlock(String path) async {
+    var file = path;
+    String? made;
+    final lower = path.toLowerCase();
+    try {
+      if ((lower.endsWith('.heic') || lower.endsWith('.heif') || lower.endsWith('.tif') || lower.endsWith('.tiff')) && PlatformInfo.isMacOS) {
+        // The Mac's own converter: the image package reads no HEIC.
+        made = '${Directory.systemTemp.path}/uplink-claude-${DateTime.now().microsecondsSinceEpoch}.jpg';
+        final r = await Process.run('sips', ['-s', 'format', 'jpeg', path, '--out', made]);
+        if (r.exitCode != 0) return null;
+        file = made;
+      }
+      final bytes = await File(file).readAsBytes();
+      final out = await runAside(() => readyPicture(bytes));
+      if (out == null) return null;
+      return {'type': 'image', 'source': {'type': 'base64', 'media_type': out.mime, 'data': base64Encode(out.bytes)}};
+    } catch (_) {
+      return null;
+    } finally {
+      if (made != null) {
+        try {
+          File(made).deleteSync();
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// [bytes] as a picture Claude reads: as they are where they fit, else smaller, or a JPEG; null where they aren't a
+  /// picture.
+  @visibleForTesting
+  static ({Uint8List bytes, String mime})? readyPicture(Uint8List bytes) {
+    final mime = _mimeOf(bytes);
+    final img.Image? image;
+    try {
+      image = img.decodeImage(bytes, frame: 0);
+    } catch (_) {
+      return null;
+    }
+    if (image == null) return null;
+    final w = image.width, h = image.height;
+    var scale = math.min(1.0, pictureEdge / math.max(w, h));
+    while (scale > 0.05 && (w * scale / 28).ceil() * (h * scale / 28).ceil() > picturePatches) {
+      scale *= 0.97;
+    }
+    if (scale >= 1 && mime != null && bytes.length <= pictureBytes) return (bytes: bytes, mime: mime);
+    var pic = scale < 1
+        ? img.copyResize(image, width: math.max(1, (w * scale).round()), height: math.max(1, (h * scale).round()), interpolation: img.Interpolation.average)
+        : image;
+    if (mime == 'image/png' || mime == 'image/gif' || pic.hasAlpha) {
+      final png = img.encodePng(pic);
+      if (png.length <= pictureBytes) return (bytes: png, mime: 'image/png');
+    }
+    if (pic.hasAlpha) {
+      // A JPEG has no see-through: on white, as a page would show it.
+      final ground = img.Image(width: pic.width, height: pic.height)..clear(img.ColorRgb8(255, 255, 255));
+      pic = img.compositeImage(ground, pic);
+    }
+    Uint8List jpg = img.encodeJpg(pic, quality: 85);
+    for (final q in const [70, 55]) {
+      if (jpg.length <= pictureBytes) break;
+      jpg = img.encodeJpg(pic, quality: q);
+    }
+    return (bytes: jpg, mime: 'image/jpeg');
+  }
+
+  /// A picture's kind from its first bytes, as Claude takes them; null for any other.
+  static String? _mimeOf(Uint8List b) {
+    if (b.length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return 'image/png';
+    if (b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return 'image/jpeg';
+    if (b.length > 6 && b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) return 'image/gif';
+    if (b.length > 12 && b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46 && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) return 'image/webp';
+    return null;
+  }
+
+  /// The most a PDF weighs that Claude is shown whole.
+  static const pdfBytes = 8 * 1024 * 1024;
+
+  /// The PDF at [path] as a document block; null where it is too heavy or isn't one.
+  static Future<Map<String, Object?>?> pdfBlock(String path) async {
+    try {
+      final f = File(path);
+      if (await f.length() > pdfBytes) return null;
+      final bytes = await f.readAsBytes();
+      if (bytes.length < 5 || String.fromCharCodes(bytes.take(5)) != '%PDF-') return null;
+      return {'type': 'document', 'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': base64Encode(bytes)}};
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Output too long for the conversation: its start and its end, the middle said to be left out.
@@ -357,7 +635,7 @@ class ClaudeAgent {
     return real == rootReal || real.startsWith('$rootReal/') ? clean : null;
   }
 
-  Future<({String out, bool error})> _edit(Map<String, Object?> input) async {
+  Future<({Object out, bool error})> _edit(Map<String, Object?> input) async {
     final command = '${input['command'] ?? ''}';
     final path = inside('${input['path'] ?? ''}');
     if (path == null) return (out: 'That path is outside $root, the folder of the code. Only files in it can be read or changed here.', error: true);
@@ -376,7 +654,26 @@ class ClaudeAgent {
         }
         final f = File(path);
         if (!await f.exists()) return (out: 'There is no file at $path.', error: true);
-        final lines = const LineSplitter().convert(await f.readAsString());
+        // A picture or a PDF: shown to Claude as it is.
+        final ending = path.contains('.') ? path.substring(path.lastIndexOf('.') + 1).toLowerCase() : '';
+        if (pictureEndings.contains(ending)) {
+          final block = await pictureBlock(path);
+          if (block == null) return (out: 'The picture at $path could not be read.', error: true);
+          return (out: [block, {'type': 'text', 'text': 'The picture at $path.'}], error: false);
+        }
+        if (ending == 'pdf') {
+          final block = await pdfBlock(path);
+          if (block == null) return (out: 'The PDF at $path is over ${pdfBytes >> 20} MB, or isn\'t one; read its text with bash (pdftotext) instead.', error: true);
+          return (out: [block, {'type': 'text', 'text': 'The PDF at $path.'}], error: false);
+        }
+        final bytes = await f.readAsBytes();
+        final String text;
+        try {
+          text = utf8.decode(bytes);
+        } on FormatException {
+          return (out: '$path is not text (${bytes.length} bytes); look into it with bash.', error: true);
+        }
+        final lines = const LineSplitter().convert(text);
         var from = 1, to = lines.length;
         final range = input['view_range'];
         if (range is List && range.length == 2 && range[0] is int && range[1] is int) {
@@ -415,8 +712,9 @@ class ClaudeAgent {
     return (out: 'The editor has no command "$command".', error: true);
   }
 
-  /// A tool's use in a few words: "Running flutter test", "Editing ui/tldr.dart".
-  static String doingOf(String tool, Map<String, Object?> input, [String root = '']) {
+  /// A tool's use in a few words: "Running flutter test", "Editing ui/tldr.dart", "Opening github.com"; [browser] for a
+  /// member of the browser toolset.
+  static String doingOf(String tool, Map<String, Object?> input, [String root = '', bool browser = false]) {
     String short(Object? s, [int most = 60]) {
       final t = '${s ?? ''}'.split('\n').first.trim();
       return t.length > most ? '${t.substring(0, most - 1)}…' : t;
@@ -427,6 +725,33 @@ class ClaudeAgent {
       return parts.length <= 2 ? parts.join('/') : parts.sublist(parts.length - 2).join('/');
     }
 
+    if (browser) {
+      String host() {
+        final raw = '${input['url'] ?? ''}'.trim();
+        final u = Uri.tryParse(raw.contains('://') ? raw : 'https://$raw');
+        return u != null && u.host.isNotEmpty ? u.host : short(raw, 40);
+      }
+
+      return switch (tool) {
+        'navigate' => switch ('${input['url'] ?? ''}'.trim().toLowerCase()) {
+          'back' => 'Going back a page',
+          'forward' => 'Going forward a page',
+          'reload' => 'Reloading the page',
+          _ => 'Opening ${host()}',
+        },
+        'screenshot' => 'Taking a screenshot',
+        'zoom' => 'Looking closer at the page',
+        'read_page' || 'get_page_text' => 'Reading the page',
+        'find' => 'Looking for ${short(input['query'], 40)}',
+        'type' || 'key' || 'hold_key' || 'form_input' => 'Typing in the browser',
+        'scroll' || 'scroll_to' => 'Scrolling the page',
+        'new_tab' || 'list_tabs' || 'switch_tab' || 'close_tab' => 'Switching tabs',
+        'wait' => 'Waiting for the page',
+        'left_click' || 'right_click' || 'middle_click' || 'double_click' || 'triple_click' => 'Clicking in the browser',
+        _ => 'Using the browser',
+      };
+    }
+    if (tool == 'send_files') return 'Sending files';
     if (tool == 'bash') return input['restart'] == true ? 'Restarting the shell' : 'Running ${short(input['command'])}';
     if (tool == 'str_replace_based_edit_tool') {
       return switch (input['command']) {

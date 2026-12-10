@@ -876,8 +876,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
           ),
           // My files: the account's own drive (GMFB-37, @matt: "A private file drive for each account, not tied to any
           // space"). Here, under the search, where a phone's list and a computer's sidebar both have it. Only with an
-          // account signed in to (the drive is made from its key), and not in a browser whose build has no Files.
-          if (!widget.archived && Sms.filesHere)
+          // account signed in to (the drive is made from its key), and not in a browser whose build has no Files. Not
+          // beside the rail, which has it as a folder under Contacts (Matt, 2026-12-10: "Move the \"your files\" to a file
+          // folder under the friends icon in the navigation rail instead of in the sidebar"; lib/ui/shell.dart).
+          if (!widget.archived && Sms.filesHere && !AppShell.railOf(context))
             ListenableBuilder(
               listenable: Account.instance,
               builder: (context, _) => Account.instance.signedIn ? QuickRow(key: const ValueKey('my-files'), icon: Lucide.hardDrive, label: Drive.name, onPress: () => openMyFiles(context)) : const SizedBox.shrink(),

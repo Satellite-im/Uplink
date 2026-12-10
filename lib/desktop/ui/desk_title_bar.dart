@@ -46,11 +46,18 @@ class DeskTitleBar extends StatelessWidget {
   /// More buttons for the strip's right end, before Share feedback, each made with the app's navigator.
   static final List<Widget Function(BuildContext context, GlobalKey<NavigatorState> navigator)> extras = [];
 
+  /// Whether signing up or in, or what comes before the app (linking a phone, the offer of an account, opening again),
+  /// fills the window: the strip then holds the title alone, with the window's own buttons, none of the app's (Matt,
+  /// 2026-12-10: "Don't show the titlebar stardust, share feedback or other controls on the sign up / onboarding
+  /// flow"). Said by the computer's home (lib/desktop/main.dart, DeskHome), and as the app starts, before its first
+  /// frame.
+  static final ValueNotifier<bool> setup = ValueNotifier<bool>(false);
+
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        valueListenable: MacChrome.covered,
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([MacChrome.covered, setup]),
         // Nothing of it under a video at full screen, which is drawn over the pages below this strip alone.
-        builder: (context, covered, _) => covered ? const SizedBox.shrink() : _strip(context),
+        builder: (context, _) => MacChrome.covered.value ? const SizedBox.shrink() : _strip(context, bare: setup.value),
       );
 
   /// Back and Forward: each lit only while it has somewhere to go; then the list's toggle.
@@ -93,7 +100,8 @@ class DeskTitleBar extends StatelessWidget {
         ),
       );
 
-  Widget _strip(BuildContext context) {
+  /// The strip; [bare] while signing up or in ([setup]): its title alone, between the window's own buttons and the end.
+  Widget _strip(BuildContext context, {required bool bare}) {
     final t = context.tokens;
     final dialup = isBevelChrome(t);
     final ground = dialup ? DialupColors.of(t).chrome : t.color('glacier-bg');
@@ -106,7 +114,7 @@ class DeskTitleBar extends StatelessWidget {
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: buttons ? t.space(2) : MacChrome.stripStart, end: t.space(2)),
         child: Row(children: [
-          _arrows(context),
+          if (!bare) _arrows(context),
           Expanded(
             child: Center(
               // The circle or conversation that is open, where one is, and the app's name otherwise (Matt,
@@ -122,37 +130,39 @@ class DeskTitleBar extends StatelessWidget {
               ),
             ),
           ),
-          for (final make in extras) Padding(padding: EdgeInsetsDirectional.only(start: room), child: make(context, navigator)),
-          // A shield, then the relay in use, its city and ping, pressed for privacy's switches and the map of every official relay, to move or to take it off the
-          // strip (lib/ui/relay_pill.dart;
-          // Matt, 2026-12-05: "add a status pill to the titlebar that we can hover to see all the offical relay status").
-          // The VPN, a globe beside the shield, pressed for its switch, the places it leaves through with their flags,
-          // and the map with where this computer appears (lib/ui/vpn_pill.dart; Matt, 2026-12-08).
-          if (!PlatformInfo.isWeb) Padding(padding: EdgeInsetsDirectional.only(start: room), child: VpnPill(side: 28, under: () => navigator.currentContext)),
-          if (!PlatformInfo.isWeb && relayPillShown(AppState.maybeOf(context))) Padding(padding: EdgeInsetsDirectional.only(start: room), child: RelayPill(side: 28, under: () => navigator.currentContext)),
-          // IP masking and Tor are in the relay pill's popunder, behind its shield (Matt, 2026-12-07: "move ip masking,
-          // onion router and the relay into one popunder that has a shield icon").
-          // Souls, with their flame, beside Share feedback (lib/ui/souls.dart; Matt, 2026-11-19).
-          Padding(
-            padding: EdgeInsetsDirectional.only(start: room),
-            child: SoulsChip(
-              side: 28,
-              onOpen: () {
-                final c = navigator.currentContext;
-                if (c != null) showSouls(c);
-              },
+          if (!bare) ...[
+            for (final make in extras) Padding(padding: EdgeInsetsDirectional.only(start: room), child: make(context, navigator)),
+            // A shield, then the relay in use, its city and ping, pressed for privacy's switches and the map of every official relay, to move or to take it off the
+            // strip (lib/ui/relay_pill.dart;
+            // Matt, 2026-12-05: "add a status pill to the titlebar that we can hover to see all the offical relay status").
+            // The VPN, a globe beside the shield, pressed for its switch, the places it leaves through with their flags,
+            // and the map with where this computer appears (lib/ui/vpn_pill.dart; Matt, 2026-12-08).
+            if (!PlatformInfo.isWeb) Padding(padding: EdgeInsetsDirectional.only(start: room), child: VpnPill(side: 28, under: () => navigator.currentContext)),
+            if (!PlatformInfo.isWeb && relayPillShown(AppState.maybeOf(context))) Padding(padding: EdgeInsetsDirectional.only(start: room), child: RelayPill(side: 28, under: () => navigator.currentContext)),
+            // IP masking and Tor are in the relay pill's popunder, behind its shield (Matt, 2026-12-07: "move ip masking,
+            // onion router and the relay into one popunder that has a shield icon").
+            // Souls, with their flame, beside Share feedback (lib/ui/souls.dart; Matt, 2026-11-19).
+            Padding(
+              padding: EdgeInsetsDirectional.only(start: room),
+              child: SoulsChip(
+                side: 28,
+                onOpen: () {
+                  final c = navigator.currentContext;
+                  if (c != null) showSouls(c);
+                },
+              ),
             ),
-          ),
-          Padding(
-            padding: EdgeInsetsDirectional.only(start: room),
-            child: FeedbackButton(
-              side: 28,
-              onOpen: () {
-                final c = navigator.currentContext;
-                if (c != null) FeedbackButton.open(c);
-              },
+            Padding(
+              padding: EdgeInsetsDirectional.only(start: room),
+              child: FeedbackButton(
+                side: 28,
+                onOpen: () {
+                  final c = navigator.currentContext;
+                  if (c != null) FeedbackButton.open(c);
+                },
+              ),
             ),
-          ),
+          ],
         ]),
       ),
     );

@@ -8,6 +8,8 @@ import 'package:ghost_messaging/ui/window_chrome.dart' show MacChrome, WindowFra
 import 'package:ghost_messaging/desktop/ui/desk_title_bar.dart';
 import 'package:ghost_messaging/desktop/ui/windows_caption.dart';
 import 'package:ghost_messaging/ui/feedback_screen.dart';
+import 'package:ghost_messaging/ui/relay_pill.dart' show RelayPill;
+import 'package:ghost_messaging/ui/vpn_pill.dart' show VpnPill;
 
 import 'support/space_call_harness.dart';
 
@@ -49,6 +51,25 @@ void main() {
     MacChrome.covered.value = false;
     await tester.pump();
     expect(tester.getRect(find.byKey(const ValueKey('desk-title-bar'))).height, DeskTitleBar.height);
+
+    // While signing up or in, or linking a phone, fills the window, the strip holds the title alone (Matt,
+    // 2026-12-10: "Don't show the titlebar stardust, share feedback or other controls on the sign up / onboarding
+    // flow"): still there to drag the window by, with none of the app's buttons; after, they are back.
+    DeskTitleBar.setup.value = true;
+    addTearDown(() => DeskTitleBar.setup.value = false);
+    await tester.pump();
+    expect(tester.getRect(find.byKey(const ValueKey('desk-title-bar'))).height, DeskTitleBar.height);
+    expect(find.text('Uplink'), findsOneWidget);
+    for (final key in ['share-feedback', 'souls', 'strip-extra', 'desk-back', 'desk-forward', 'desk-sidebar']) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: '$key is the app\'s, not signing up\'s');
+    }
+    expect(find.byType(VpnPill), findsNothing);
+    expect(find.byType(RelayPill), findsNothing);
+    DeskTitleBar.setup.value = false;
+    await tester.pump();
+    for (final key in ['share-feedback', 'souls', 'strip-extra', 'desk-back']) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: '$key back with the app');
+    }
 
     if (Platform.environment['KEEP_SHOT'] == '1') {
       await tester.runAsync(() async {

@@ -278,6 +278,9 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   logoLoop.cancel();
   await leaveSplashWindow(compact: alone && state.choice('me_username', '').isEmpty);
   usernamePromptLive = true;
+  // The title strip bare from the first frame where the app opens on signing up, or on linking a phone again (DeskHome
+  // says so for itself after each frame).
+  DeskTitleBar.setup.value = alone ? state.choice('me_username', '').isEmpty : link.phone == null;
   runApp(DesktopApp(sheet: sheet, state: state, link: link, calls: calls, store: store, envPeers: envPeers, updates: macUpdates, accents: accents));
 }
 
@@ -601,9 +604,13 @@ class _DeskHomeState extends State<DeskHome> {
       ]);
 
   /// The window small for signing up or in and the offers around it, its own size for the app and the pairing
-  /// wizard (lib/desktop/window_size.dart).
-  Widget _sized(bool compact, Widget child) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(DeskWindow.compact(compact)));
+  /// wizard (lib/desktop/window_size.dart). Anything but the app itself is [setup]: the title strip holds none of the
+  /// app's buttons over it (DeskTitleBar.setup), told after the frame, since the strip is built before this page.
+  Widget _sized(bool compact, Widget child, {bool setup = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DeskTitleBar.setup.value = setup;
+      unawaited(DeskWindow.compact(compact));
+    });
     return child;
   }
 
@@ -637,7 +644,7 @@ class _DeskHomeState extends State<DeskHome> {
                 PositionedDirectional(start: 0, end: 0, top: 0, height: 56, child: const WindowDragArea(child: SizedBox.expand())),
               ]));
             }
-            return _sized(false, DeskShell(key: ValueKey(link.phone!.id)));
+            return _sized(false, DeskShell(key: ValueKey(link.phone!.id)), setup: false);
           }
           // Unpaired since it opened: the wizard, or the app of its own again.
           return _sized(false, _wizard(skipLabel: 'Use without a phone', onSkip: _restart));
@@ -648,6 +655,7 @@ class _DeskHomeState extends State<DeskHome> {
         // Linked from here or from Settings: the app opens again on the phone.
         if (linked) {
           _restart();
+          WidgetsBinding.instance.addPostFrameCallback((_) => DeskTitleBar.setup.value = true);
           return LinkRestarting(phone: link.phone!.name);
         }
         if (_linking) {
@@ -669,7 +677,7 @@ class _DeskHomeState extends State<DeskHome> {
         // No offer to link a phone after the username (Matt, 2026-11-30: "there should only be two setups to entry"):
         // the username and the recovery words are all a computer of its own asks; a phone is linked from Settings ›
         // Your phone whenever it is wanted.
-        return _sized(false, const DeskShell(key: ValueKey('alone')));
+        return _sized(false, const DeskShell(key: ValueKey('alone')), setup: false);
       },
     );
   }
