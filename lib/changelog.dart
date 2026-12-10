@@ -25,6 +25,14 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.55', '2026-12-10', [
+    'Message buttons in view: the bar of quick reactions, Reply and Edit over a message now stays inside the chat, never over the chat\'s name and picture or a phone\'s status bar.',
+    'Home scrolls with the rail: the Uplink button at the top of the rail now scrolls with your circles and workspaces.',
+    'Profile panel: what scrolls under it fades away behind it, it no longer lights up under the pointer, and its Settings button is round.',
+    'Settings list like your chats: the sections beside Settings are chosen and hovered as a soft card, as your conversations are, with no lines between them.',
+    'Android status bar: the strip under the status bar is the sidebar\'s dark grey, not black, with a fine line under it.',
+    'Claude on the right computer: a computer with no Anthropic key leaves a Claude task to one of your computers that has a key, instead of failing it with "no API key".',
+  ]),
   ReleaseNotes('0.13.54', '2026-12-10', [
     'Profile panel: your picture, your name on its nameplate, and Settings now sit in a panel at the bottom of the sidebar, as in Discord, and New and Contacts scroll with your circles in the rail.',
     'Rail folders: drag circles, Slack workspaces and Discord servers into any order on the rail (hold and drag on a phone, click and drag on a computer), and drop one onto another to make a folder you can name, colour, open and close.',

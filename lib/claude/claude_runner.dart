@@ -354,11 +354,23 @@ class ClaudeRunner extends ChangeNotifier {
   Future<void> _claim(String task) async {
     final before = dm.stateOf(task);
     await Future<void>.delayed(claimWait * _rng.nextDouble());
+    String? k;
+    try {
+      k = await key();
+    } catch (_) {}
     final now = dm.stateOf(task);
     // Another computer took it meanwhile, or it was stopped.
     if (!_on || now.status != ClaudeTaskStatus.waiting || now.at != before.at) {
       _claiming.remove(task);
       return _look();
+    }
+    // A computer with no key here leaves the task to one that is ready for it, so it isn't failed with "no key" as
+    // the account's other computer could have run it (Matt, 2026-12-10: "Sometimes sending a claude message it says
+    // "Anthropic api key is not set""; a MacBook Pro with Run tasks here on and no key took them from the Air). Where
+    // no other computer is ready, it takes the task to say so; another going quiet is told here (ClaudeDm._armReady).
+    if ((k == null || k.trim().isEmpty) && dm.readyComputers.any((c) => c != device)) {
+      _claiming.remove(task);
+      return;
     }
     _busy.add(task);
     _claiming.remove(task);

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,9 +122,13 @@ void main() {
     // No word for how you are shown: the mark on the face says it (Matt, 2026-12-10: "don't show the \"online\" text").
     expect(_key('profile-panel-mode'), findsNothing);
     expect(find.text('Online'), findsNothing);
-    // Settings is the square at its end, and only there: no face and no Settings left at the rail's foot.
+    // Settings is the circle at its end, a step in from it, and only there: no face and no Settings left at the rail's
+    // foot.
     final settings = tester.getRect(_key('rail-settings'));
-    expect(settings.right, closeTo(panel.right - 8, 4));
+    expect(settings.right, closeTo(panel.right - 15, 4));
+    // A little room inside the bar above and below it (Matt, 2026-12-10: "add just a bit of padding inside the bar").
+    expect(settings.top - panel.top, greaterThanOrEqualTo(4));
+    expect(panel.bottom - settings.bottom, greaterThanOrEqualTo(4));
     expect(_key('rail-settings'), findsOneWidget);
     expect(_key('rail-profile'), findsOneWidget);
     expect(find.descendant(of: _key('shell-rail'), matching: _key('rail-settings')), findsNothing);
@@ -157,6 +162,32 @@ void main() {
     expect(find.text('Search settings'), findsOneWidget);
   });
 
+  // Matt, 2026-12-10: "remove the hover effects profile and make the settings button a circle".
+  testWidgets('the pointer on your face or name changes nothing, and Settings is round', (tester) async {
+    await frame(tester);
+    BoxDecoration? ringOf() => tester
+        .widgetList<Container>(find.descendant(of: _key('rail-settings'), matching: find.byType(Container)))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .firstWhere((d) => d.border != null);
+    final ring = ringOf()!;
+    final size = tester.getSize(_key('rail-settings'));
+    expect((ring.borderRadius! as BorderRadius).topLeft.x, greaterThanOrEqualTo(size.width / 2), reason: 'a circle, not a square');
+    Iterable<Object?> panelPaint() => [
+          for (final c in tester.widgetList<Container>(find.descendant(of: _key('rail-profile'), matching: find.byType(Container)))) c.decoration,
+          for (final a in tester.widgetList<AnimatedScale>(find.descendant(of: _key('rail-profile'), matching: find.byType(AnimatedScale)))) a.scale,
+        ];
+    final before = panelPaint().toList();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    for (final at in ['profile-panel-name', 'profile-bubble-face']) {
+      await mouse.moveTo(tester.getCenter(_key(at)));
+      await tester.pumpAndSettle();
+      expect(panelPaint().toList(), before, reason: 'nothing lights or grows with the pointer on $at');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a press on the face or the name hangs your card above the panel', (tester) async {
     await frame(tester);
     expect(_key('profile-peek-name'), findsNothing);
@@ -175,6 +206,34 @@ void main() {
     expect(AppShell.pillRoom(scope), greaterThanOrEqualTo(tester.getSize(_key('profile-panel')).height));
   });
 
+  // What scrolls behind the panel fades out under it, in the rail's tone and the list's (Matt, 2026-12-10: "Add a
+  // gradient overlay beneath the profile banner at the bottom of the sidebar so that content behind it is faded behind
+  // it instead of the content being full brightness and blending in to the profile").
+  testWidgets('under the panel the rail and the list fade out, each in its own tone', (tester) async {
+    await frame(tester);
+    final panel = tester.getRect(_key('profile-panel')), face = tester.getRect(_key('profile-bubble-face'));
+    final rail = tester.getRect(_key('shell-rail')), side = tester.getRect(_key('shell-side'));
+    final railFade = tester.getRect(_key('shell-profile-fade-rail')), sideFade = tester.getRect(_key('shell-profile-fade-side'));
+    expect(railFade.left, rail.left);
+    expect(railFade.right, rail.right);
+    expect(sideFade.left, side.left, reason: 'the line between the rail and the list left showing');
+    expect(sideFade.right, side.right);
+    for (final fade in [railFade, sideFade]) {
+      expect(fade.bottom, side.bottom, reason: 'down to the window\'s foot');
+      expect(fade.top, lessThan(face.top - 16), reason: 'beginning above the panel, so what nears it fades');
+    }
+    expect(panel.right, lessThan(sideFade.right));
+    // Laid under the panel, and no press is taken from what is behind it.
+    for (final fade in ['shell-profile-fade-rail', 'shell-profile-fade-side']) {
+      expect(find.descendant(of: _key(fade), matching: find.byType(IgnorePointer)), findsWidgets);
+    }
+    // At the list's end what is last stands clear of the fade: only what scrolls on fades.
+    expect(side.bottom - AppShell.pillRoom(tester.element(find.byType(ConversationsScreen).first)), lessThanOrEqualTo(sideFade.top + 0.5));
+    final order = tester.allElements.map((e) => e.widget.key).whereType<ValueKey<String>>().map((k) => k.value).toList();
+    expect(order.indexOf('shell-profile-fade-side'), lessThan(order.indexOf('shell-profile-panel')));
+    expect(tester.takeException(), isNull);
+  });
+
   // Right to left (ar, fa, he, ur): the face hangs out past the panel's right edge, Settings at its left end.
   testWidgets('right to left: the face out past the right edge, Settings at the left end', (tester) async {
     await frame(tester, direction: TextDirection.rtl);
@@ -182,9 +241,25 @@ void main() {
     final face = tester.getRect(_key('profile-bubble-face')), settings = tester.getRect(_key('rail-settings'));
     expect(face.right, greaterThan(panel.right));
     expect(face.right, lessThanOrEqualTo(tester.view.physicalSize.width / tester.view.devicePixelRatio - 6));
-    expect(settings.left, closeTo(panel.left + 8, 4));
+    expect(settings.left, closeTo(panel.left + 15, 4));
     expect(settings.right, lessThan(tester.getRect(_key('profile-panel-name')).left));
     expect(tester.takeException(), isNull);
+  });
+
+  // A picture of a list and a rail full to the panel: what is behind it fades out under it.
+  testWidgets('pictures: the panel over a full list (dark)', (tester) async {
+    // Each dated in a year gone, drawn the same whatever today is.
+    ListPhone([
+      for (var i = 1; i <= 14; i++) {...ListPhone.conversation(i, '+1555123${'$i'.padLeft(4, '0')}', 'Message $i', name: 'Person $i'), 'date': DateTime(2020, 1, 20 - i).millisecondsSinceEpoch},
+    ]).install();
+    NameTag.debugTime = 0;
+    addTearDown(() => NameTag.debugTime = null);
+    await frame(tester, size: const Size(760, 520), dark: true, circles: 10);
+    // Partway down, rows and circles under the panel.
+    await tester.drag(find.descendant(of: _key('shell-side'), matching: find.byType(Scrollable)).first, const Offset(0, -90));
+    await tester.drag(circlesList, const Offset(0, -90));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(WidgetsApp), matchesGoldenFile('shots/profile-panel-dark-full.png'));
   });
 
   // Pictures of the window's bottom left with the panel: light, dark, a nameplate worn, and right to left.

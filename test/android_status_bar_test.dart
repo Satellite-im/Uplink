@@ -12,10 +12,12 @@ import 'package:glacier/glacier.dart';
 
 import 'support/list_harness.dart';
 
-/// Under Android's status bar the shell lays one solid strip across the whole window, the navigation rail's tone, at
-/// every width and in light and dark (Matt, 2026-12-09: "make android top bar one solid color across the app (the dark
-/// color we use for the navigation rail) right now it is divided into two sections for the sidebar area and the main
-/// chat window"), with the bar's icons readable on it. Other platforms keep the strip they had (lib/ui/shell.dart).
+/// Under Android's status bar the shell lays one solid strip across the whole window, at every width and in light and
+/// dark (Matt, 2026-12-09: "make android top bar one solid color across the app (the dark color we use for the
+/// navigation rail) right now it is divided into two sections for the sidebar area and the main chat window"), in the
+/// list's tone with the list's hairline along its foot (Matt, 2026-12-10: "add a hairine border below the android
+/// titlebar and make it the middle dark color not straight black (same color as the sidebar)"), with the bar's icons
+/// readable on it. Other platforms keep the strip they had (lib/ui/shell.dart).
 Future<void> _fonts() async {
   final loader = FontLoader('Inter Variable')..addFont(File('assets/fonts/InterVariable-latin.ttf').readAsBytes().then((b) => ByteData.view(Uint8List.fromList(b).buffer)));
   await loader.load();
@@ -65,21 +67,32 @@ void main() {
 
   for (final theme in ['light', 'dark']) {
     for (final (name, size) in [('phone', Size(412, 892)), ('fold', Size(750, 832)), ('tablet', Size(1280, 800))]) {
-      testWidgets('on Android the strip under the status bar is the rail\'s tone from edge to edge ($name, $theme)', (tester) async {
+      testWidgets('on Android the strip under the status bar is the list\'s tone from edge to edge, a hairline under it ($name, $theme)', (tester) async {
         await open(tester, size, theme, NavStyle.rail);
         expect(strip, findsOneWidget);
         final rect = tester.getRect(find.byKey(const ValueKey('shell-status-bar')));
         expect(rect, Rect.fromLTWH(0, 0, size.width, top), reason: 'the whole width, as tall as the status bar');
+        final list = tester.element(find.descendant(of: find.byKey(const ValueKey('shell-side')), matching: find.byType(Offstage)).first).tokens.color('glacier-bg');
         final rail = tester.element(find.byType(NavRail)).tokens.color('glacier-bg');
         final color = tester.widget<ColoredBox>(strip).color;
-        expect(color, rail, reason: 'the rail\'s own tone');
+        expect(color, list, reason: 'the list\'s own tone');
         final page = tester.element(find.byKey(const ValueKey('shell-pane'))).tokens.color('glacier-bg');
-        if (theme == 'dark') expect(color.computeLuminance(), lessThan(page.computeLuminance()), reason: 'darker than the page under it');
+        if (theme == 'dark') {
+          expect(color.computeLuminance(), lessThan(page.computeLuminance()), reason: 'darker than the page under it');
+          expect(color.computeLuminance(), greaterThan(rail.computeLuminance()), reason: 'the middle dark, not the rail\'s near-black');
+        }
 
-        // Drawn so, over the rail, the list and the page alike: one colour, the rail's.
+        // A hairline of the list's rule along the strip's foot, the window's width.
+        final rule = find.byKey(const ValueKey('shell-status-rule'));
+        expect(tester.getRect(rule), Rect.fromLTWH(0, top - 1, size.width, 1));
+        final ruleColor = tester.element(find.descendant(of: find.byKey(const ValueKey('shell-side')), matching: find.byType(Offstage)).first).tokens.color('app-rule');
+        expect(tester.widget<ColoredBox>(find.descendant(of: rule, matching: find.byType(ColoredBox))).color, ruleColor);
+        expect(ruleColor, isNot(color), reason: 'a line that shows');
+
+        // Drawn so, over the rail, the list and the page alike: one colour, the list's.
         final xs = [4.0, size.width * 0.3, size.width / 2, size.width - 4];
         for (final (i, c) in (await drawnAt(tester, xs)).indexed) {
-          expect(_near(c, rail), isTrue, reason: 'the strip at x=${xs[i]}: $c, not the rail\'s $rail');
+          expect(_near(c, list), isTrue, reason: 'the strip at x=${xs[i]}: $c, not the list\'s $list');
         }
 
         // The icons readable on it: light on the dark strip, dark on the light one.
@@ -89,7 +102,7 @@ void main() {
 
         // Without the rail (the pill or the dock) the strip is the same tone.
         await open(tester, size, theme, NavStyle.classic);
-        expect(tester.widget<ColoredBox>(strip).color, rail, reason: 'the rail\'s tone without the rail too');
+        expect(tester.widget<ColoredBox>(strip).color, list, reason: 'the list\'s tone without the rail too');
         expect(tester.getRect(find.byKey(const ValueKey('shell-status-bar'))).width, size.width);
       }, variant: TargetPlatformVariant.only(TargetPlatform.android));
     }

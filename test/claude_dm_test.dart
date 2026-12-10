@@ -504,6 +504,27 @@ void main() {
     expect(api.asked, hasLength(1));
   });
 
+  test('no key here while another computer is ready: the task is left to it, not failed (Matt, 2026-12-10)', () async {
+    key = null;
+    desk.heard({
+      'here': {'w': 'Matt\'s Air'},
+    });
+    runner.start();
+    final task = phone.write('hello');
+    await _settle();
+    expect(api.asked, isEmpty);
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.waiting);
+    expect(phone.threadOf(task), isEmpty);
+
+    // The other computer gone: this one says there is no key here, as it would alone.
+    desk.heard({
+      'here': {'w': 'Matt\'s Air', 'off': 1},
+    });
+    await _settle();
+    expect(phone.stateOf(task).status, ClaudeTaskStatus.failed);
+    expect(phone.threadOf(task).single.text, contains('Settings › Claude'));
+  });
+
   test('a key Anthropic refuses: the task fails, saying where to fix it', () async {
     runner.start();
     final task = phone.write('hello');

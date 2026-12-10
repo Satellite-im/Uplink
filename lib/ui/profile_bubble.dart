@@ -105,7 +105,8 @@ class _ProfileBubbleState extends State<ProfileBubble> {
           offset: 3,
           color: t.color('app-ink'),
           child: AnimatedScale(
-            scale: state.pressed ? 0.94 : (state.hovered && !lit ? 1.05 : 1),
+            // No growing under the pointer in the panel (Matt, 2026-12-10: "remove the hover effects profile").
+            scale: state.pressed ? 0.94 : (state.hovered && !lit && !widget.panel ? 1.05 : 1),
             duration: t.duration('glacier-duration-fast'),
             curve: t.curve('glacier-ease-out'),
             child: Container(
@@ -137,12 +138,10 @@ class _ProfileBubbleState extends State<ProfileBubble> {
   Widget _panel(Tokens t, PressState state, Me me, String mode) {
     final name = me.shownName;
     final ink = t.color('app-ink');
-    return Container(
+    // No tint under the pointer (Matt, 2026-12-10: "remove the hover effects profile"): the card hung above says it
+    // is open.
+    return Padding(
       padding: EdgeInsetsDirectional.only(end: t.space(2)),
-      decoration: BoxDecoration(
-        color: state.hovered || state.pressed || _open ? ink.withValues(alpha: 0.06) : null,
-        borderRadius: BorderRadius.circular(isBevelChrome(t) ? 0 : t.radius('md')),
-      ),
       child: Row(children: [
         // Laid out as wide as it is, drawn taller than the row: it stands out above and below the panel.
         SizedBox(
@@ -233,7 +232,7 @@ class _ProfileBubbleState extends State<ProfileBubble> {
 /// "make the profile render over the bottom of the sidebar like discord does in this screenshot but replace the
 /// notification bell with the settings button"): rounded, your face standing out past its start, top and foot with how
 /// you are shown on it, your name on the nameplate you wear (plain where you wear none) and its badges, and Settings, a
-/// square button at its end. A press on the face or the name hangs your card above it, as the rail's face did; Settings is
+/// round button at its end. A press on the face or the name hangs your card above it, as the rail's face did; Settings is
 /// the rail's Settings ring as it was, its count and its menu with it. lib/ui/shell.dart lays it there, and the rail
 /// and the lists leave its room at their foot ([roomOf]).
 class ProfilePanel extends StatelessWidget {
@@ -248,7 +247,8 @@ class ProfilePanel extends StatelessWidget {
   /// How tall the panel's frame is: slim, the face standing out past it (Matt, 2026-12-10: "also make the frame part a
   /// bit smaller", then, with the face 30% smaller, "decrease the size of the rest to fit"). Under the bevelled chrome,
   /// the rail's face and a step round it, the face inside.
-  static double heightOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') + t.space(2) * 2 : t.lenOf('2.625rem');
+  /// A little room inside it round Settings too (Matt, 2026-12-10: "add just a bit of padding inside the bar").
+  static double heightOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') + t.space(2) * 2 : t.lenOf('2.625rem') + t.space(1);
 
   /// How large the face is: larger than the frame, as Discord's is (Matt, 2026-12-10: "I want the circle for the avatar
   /// to be a bit larger than the rest of the frame"), then 30% smaller than it first was ("The profile picture bubble is
@@ -263,6 +263,9 @@ class ProfilePanel extends StatelessWidget {
 
   /// The gap round the panel: from the window's foot, and above it to what scrolls clear of it.
   static double gapOf(Tokens t) => t.space(2);
+
+  /// How far above the panel's room what scrolls behind it begins to fade (lib/ui/shell.dart's fade under the panel).
+  static double fadeOf(Tokens t) => t.lenOf('1.5rem');
 
   /// How much of their foot the rail and the lists leave clear for it: the frame, the face standing out of it above
   /// and below, and the gaps under and over that.
@@ -304,8 +307,10 @@ class ProfilePanel extends StatelessWidget {
                   child: Row(children: [
                     Expanded(child: ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onOpenProfile, panel: true)),
                     Padding(
-                      padding: EdgeInsetsDirectional.only(start: t.space(1), end: t.space(2)),
-                      child: NavRing(key: const ValueKey('rail-settings'), item: settings, shown: settingsShown, onPressed: onSettings, square: true),
+                      // A step further in from the panel's end (Matt, 2026-12-10: "add just a bit of padding inside the
+                      // bar"); round, as the rail's rings are ("make the settings button a circle").
+                      padding: EdgeInsetsDirectional.only(start: t.space(1), end: bevel ? t.space(2) : t.space(3)),
+                      child: NavRing(key: const ValueKey('rail-settings'), item: settings, shown: settingsShown, onPressed: onSettings, onPanel: true),
                     ),
                   ]),
                 ),

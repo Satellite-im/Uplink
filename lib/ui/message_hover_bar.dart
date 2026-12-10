@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/rendering.dart' show RenderLeaderLayer, PaintingContext;
+import 'package:flutter/rendering.dart' show BoxHitTestEntry, BoxHitTestResult, PaintingContext, PipelineOwner, RenderBox, RenderLeaderLayer, RenderProxyBox;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
@@ -148,6 +148,31 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
     return (target: target, follower: follower, offset: Offset(toRight ? -inset : inset, 0));
   }
 
+  /// The list the message scrolls in, up and down; found without depending on it, as it is asked for while painting.
+  ScrollableState? _list() {
+    var at = context;
+    while (at.mounted) {
+      final list = at.findAncestorStateOfType<ScrollableState>();
+      if (list == null) return null;
+      if (axisDirectionToAxis(list.axisDirection) == Axis.vertical) return list;
+      at = list.context;
+    }
+    return null;
+  }
+
+  /// Where on the screen the bar may stand: the list the message scrolls in, so it never covers the chat's header
+  /// (its name and face) above the list nor a phone's status bar; with no list round the message, the overlay below
+  /// the status bar.
+  Rect? _area(double statusBar) {
+    if (!mounted) return null;
+    final list = _list()?.context.findRenderObject() as RenderBox?;
+    if (list != null && list.attached && list.hasSize) return list.localToGlobal(Offset.zero) & list.size;
+    final over = context.findAncestorStateOfType<OverlayState>()?.context.findRenderObject() as RenderBox?;
+    if (over == null || !over.attached || !over.hasSize) return null;
+    final at = over.localToGlobal(Offset.zero) & over.size;
+    return Rect.fromLTRB(at.left, at.top + statusBar, at.right, at.bottom);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
@@ -157,6 +182,7 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
       overlayChildBuilder: (context) {
         final rtl = Directionality.of(context) == TextDirection.rtl;
         final by = _byBubble(context, t);
+        final statusBar = MediaQuery.maybeViewPaddingOf(context)?.top ?? 0;
         return Positioned(
         left: 0,
         top: 0,
@@ -166,37 +192,47 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
           targetAnchor: by?.target ?? (rtl ? Alignment.topLeft : Alignment.topRight),
           followerAnchor: by?.follower ?? (rtl ? Alignment.centerLeft : Alignment.centerRight),
           offset: by?.offset ?? Offset(rtl ? t.space(3) : -t.space(3), 0),
-          child: MouseRegion(
-            onEnter: (_) {
-              _overBar = true;
-              _update();
+          child: _KeepInView(
+            target: () {
+              final held = by == null ? this.context : _bubble;
+              final box = held != null && held.mounted ? held.findRenderObject() as RenderBox? : null;
+              return box != null && box.attached && box.hasSize ? box : null;
             },
-            onExit: (_) {
-              _overBar = false;
-              _update();
-            },
-            child: _Bar(
-              quick: widget.onReact == null ? const [] : widget.quick,
-              onReact: (emoji) {
-                _close();
-                widget.onReact?.call(emoji);
+            area: () => _area(statusBar),
+            position: _list()?.position,
+            margin: t.space(1),
+            child: MouseRegion(
+              onEnter: (_) {
+                _overBar = true;
+                _update();
               },
-              onReply: widget.onReply == null ? null : () {
-                _close();
-                widget.onReply!();
+              onExit: (_) {
+                _overBar = false;
+                _update();
               },
-              onThread: widget.onThread == null ? null : () {
-                _close();
-                widget.onThread!();
-              },
-              onEdit: widget.onEdit == null ? null : () {
-                _close();
-                widget.onEdit!();
-              },
-              onMore: () {
-                _close();
-                widget.onMore();
-              },
+              child: _Bar(
+                quick: widget.onReact == null ? const [] : widget.quick,
+                onReact: (emoji) {
+                  _close();
+                  widget.onReact?.call(emoji);
+                },
+                onReply: widget.onReply == null ? null : () {
+                  _close();
+                  widget.onReply!();
+                },
+                onThread: widget.onThread == null ? null : () {
+                  _close();
+                  widget.onThread!();
+                },
+                onEdit: widget.onEdit == null ? null : () {
+                  _close();
+                  widget.onEdit!();
+                },
+                onMore: () {
+                  _close();
+                  widget.onMore();
+                },
+              ),
             ),
           ),
         ),
@@ -219,6 +255,103 @@ class _MessageHoverBarState extends State<MessageHoverBar> {
       ),
     );
   }
+}
+
+/// The bar kept within [area] up and down (Matt, 2026-12-10: "hovering messages can sometimes show the mesasge edit /
+/// react etc popup over top the top of the chat window overlapping the chat name avatar etc, even over top the android
+/// titlebar sometimes"). It stands over its message's top edge, half above it; for a message at the list's top, or
+/// scrolled partly up under the header, that half stood over the header, or past the window's top. Where it would, it
+/// is moved down to stand just inside the list, over the message.
+///
+/// Worked out as it is painted, when the list's layout is done, and painted again as the list scrolls: the follower
+/// moves with the message with no build, so a place worked out in a build would trail the scrolling by a frame.
+class _KeepInView extends SingleChildRenderObjectWidget {
+  const _KeepInView({required this.target, required this.area, required this.position, required this.margin, super.child});
+
+  /// What the bar follows; its top edge is the bar's middle.
+  final RenderBox? Function() target;
+  final Rect? Function() area;
+  final ScrollPosition? position;
+  final double margin;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderKeepInView(target: target, area: area, position: position, margin: margin);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderKeepInView renderObject) => renderObject
+    ..target = target
+    ..area = area
+    ..position = position
+    ..margin = margin;
+}
+
+class _RenderKeepInView extends RenderProxyBox {
+  _RenderKeepInView({required this.target, required this.area, ScrollPosition? position, required this.margin}) : _position = position;
+
+  RenderBox? Function() target;
+  Rect? Function() area;
+  double margin;
+
+  ScrollPosition? _position;
+  set position(ScrollPosition? value) {
+    if (value == _position) return;
+    if (attached) _position?.removeListener(markNeedsPaint);
+    _position = value;
+    if (attached) _position?.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  /// How far down the bar was moved, the last time it was painted.
+  Offset _shift = Offset.zero;
+
+  @override
+  void attach(covariant PipelineOwner owner) {
+    super.attach(owner);
+    _position?.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _position?.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  double _down() {
+    final on = target(), within = area();
+    if (on == null || within == null || !hasSize) return 0;
+    final top = on.localToGlobal(Offset.zero).dy - size.height / 2;
+    final highest = within.top + margin, lowest = within.bottom - margin - size.height;
+    if (top < highest) return highest - top;
+    if (top > lowest && lowest >= highest) return lowest - top;
+    return 0;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    _shift = Offset(0, _down());
+    super.paint(context, offset + _shift);
+  }
+
+  /// Pressed where it is drawn, not where it was laid out.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!(_shift & size).contains(position)) return false;
+    if (hitTestChildren(result, position: position) || hitTestSelf(position)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final child = this.child;
+    if (child == null) return false;
+    return result.addWithPaintOffset(offset: _shift, position: position, hitTest: (result, at) => child.hitTest(result, position: at));
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) => transform.translateByDouble(_shift.dx, _shift.dy, 0, 1);
 }
 
 class _HoverScope extends InheritedWidget {

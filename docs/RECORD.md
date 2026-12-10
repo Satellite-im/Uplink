@@ -33,6 +33,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.55** (2026-12-10). Matt, in the Claude chat: "make a new release". Carries the message hover bar kept
+  inside the chat's list (123a0ce8), Home scrolling with the rail (eb61ef65), a keyless computer leaving Claude tasks to
+  one with a key (1aebea2d), the fade under the profile panel and its quieter hover and round Settings (98cdaec8,
+  03c774f6), Settings' sections drawn as cards (00297c63), and Android's status strip in the list's tone with a hairline
+  under it (d5ebd34d; Matt, mid-release: "add a hairine border below the android titlebar and make it the middle dark
+  color not straight black (same color as the sidebar)"). No relay or submodule change.
 - **Uplink 0.13.54** (2026-12-10). Matt: "work through all of these notion tickets i screenshotted then do another
   release with them all", with the profile panel, a muted Discord server, choosing Discord servers and Stardust the same
   on every device added on the way, and "you should have it wait so all these fixes can go in together". Carries the

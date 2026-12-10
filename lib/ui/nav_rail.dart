@@ -1,7 +1,7 @@
 /// The rail (NavStyle.rail; Matt, 2026-11-19: "a navigation rail version of the app. It should include the circles
 /// icons like discord and slack does for the different spaces"): a column down the window's left on every page.
-/// Home at its head (the conversations), then each circle as its face, as Discord's servers and Slack's workspaces
-/// are, ringed in their own colour for the one open and dotted for one with something unread, and a way to start or join
+/// Home at its head (the conversations), scrolled with the rest, then each circle as its face, as Discord's servers
+/// and Slack's workspaces are, ringed in their own colour for the one open and dotted for one with something unread, and a way to start or join
 /// one; the app's own places at its foot, the pill's rings with their counts and their menus, all but Archive (Matt,
 /// 2026-12-04: "remove archived from the navigation rail"), which is a row at the foot of Messages. lib/ui/shell.dart
 /// puts it at the window's left and answers it.
@@ -307,6 +307,13 @@ class NavRail extends StatelessWidget {
     // What stands at the foot: the rest of the places, unless the profile panel over the foot holds them ([foot]).
     final footed = [for (final item in items) if (foot && !scrolled.contains(item.id)) item];
     final rule = Container(width: t.len('app-rail-ring') * 0.6, height: t.len('app-line'), margin: EdgeInsets.symmetric(vertical: gap), color: t.color('app-rule'));
+    // Home and the rule under it scroll with the circles, at the list's head (Matt, 2026-12-10: "Scroll the uplink home
+    // button in the navigation rail with the rest of the items in the navigation rail"), where they had stood still
+    // above it.
+    final head = [
+      Center(child: NavRing(key: const ValueKey('rail-home'), item: home, shown: active == home.id, onPressed: () => onSelect(home.id))),
+      Center(child: rule),
+    ];
     // Painted on its own: a face dragged along it repaints the rail, not the page beside it.
     return RepaintBoundary(
         child: Semantics(
@@ -320,14 +327,13 @@ class NavRail extends StatelessWidget {
           // With nothing at its foot, the circles run down under the panel laid there, and keep clear of it ([footRoom]).
           padding: EdgeInsetsDirectional.only(start: pad.left, top: pad.top + t.space(3), bottom: footed.isEmpty && footRoom > 0 ? 0 : pad.bottom + t.space(3)),
           child: Column(children: [
-            NavRing(key: const ValueKey('rail-home'), item: home, shown: active == home.id, onPressed: () => onSelect(home.id)),
-            rule,
             Expanded(
               child: order == null
                   ? ListView(
                       key: const PageStorageKey('rail-circles'),
                       padding: EdgeInsets.only(bottom: footRoom),
                       children: [
+                        ...head,
                         for (final c in circles)
                           Padding(
                             // Each a little apart: the halo's room round each face is most of the gap already.
@@ -351,7 +357,8 @@ class NavRail extends StatelessWidget {
                   // In the person's own order, with their folders.
                   : ListenableBuilder(
                       listenable: order!,
-                      builder: (context, _) => ListView(key: const PageStorageKey('rail-circles'), padding: EdgeInsets.only(bottom: footRoom), children: _arranged(context, order!)),
+                      builder: (context, _) =>
+                          ListView(key: const PageStorageKey('rail-circles'), padding: EdgeInsets.only(bottom: footRoom), children: [...head, ..._arranged(context, order!)]),
                     ),
             ),
             if (footed.isNotEmpty) ...[

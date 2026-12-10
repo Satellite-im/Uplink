@@ -169,6 +169,78 @@ void main() {
     await mouse.removePointer();
   });
 
+  // Matt, 2026-12-10: "hovering messages can sometimes show the mesasge edit / react etc popup over top the top of the
+  // chat window overlapping the chat name avatar etc, even over top the android titlebar sometimes".
+  testWidgets('the bar stays inside the list, off the chat\'s header, at the top and as the list scrolls', (tester) async {
+    final accents = (await tester.runAsync(AccentSheets.load))!;
+    final app = AppState()..setLook(Look.values.first);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final done = <String>[];
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: GlacierTheme(
+        sheet: accents.of(app),
+        attrs: ghostAttrs(app, 'desktop'),
+        child: Overlay(initialEntries: [
+          OverlayEntry(
+            builder: (_) => Column(children: [
+              const SizedBox(key: ValueKey('header'), height: 60),
+              Expanded(
+                child: ListView(key: const ValueKey('list'), controller: scroll, children: [
+                  for (var i = 0; i < 6; i++)
+                    SizedBox(
+                      height: 200,
+                      child: MessageHoverBar(
+                        quick: const ['👍'],
+                        onReact: (_) {},
+                        onMore: () => done.add('more $i'),
+                        child: ColoredBox(key: ValueKey('message $i'), color: const Color(0xFF888888)),
+                      ),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    ));
+    final list = tester.getRect(find.byKey(const ValueKey('list')));
+    Rect bar() => tester.getRect(find.byKey(const ValueKey('message-hover-bar')));
+
+    // The first message, at the list's very top: half the bar stood over the header.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('message 0'))));
+    await tester.pump(MessageHoverBar.showAfter);
+    expect(bar().top, greaterThanOrEqualTo(list.top), reason: 'not over the header');
+    expect(bar().top, lessThan(list.top + 20), reason: 'just inside the list, over the message');
+
+    // Scrolled partly up under the header, the mouse still on it: the bar goes no higher than the list's top, frame by
+    // frame, with no rebuild of its own.
+    for (final by in [30.0, 90.0, 150.0]) {
+      scroll.jumpTo(by);
+      await tester.pump();
+      expect(tester.getRect(find.byKey(const ValueKey('message 0'))).top, lessThan(list.top));
+      expect(bar().top, greaterThanOrEqualTo(list.top), reason: 'scrolled $by: not over the header');
+      expect(bar().top, lessThan(list.top + 20));
+    }
+
+    // Moved, it still takes its presses where it is drawn.
+    await tester.tap(find.byKey(const ValueKey('hover-more')), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(done, ['more 0']);
+
+    // A message lower down, with room above it, keeps its bar over its top edge as before.
+    scroll.jumpTo(0);
+    await tester.pump();
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('message 1'))));
+    await tester.pump(MessageHoverBar.showAfter);
+    final second = tester.getRect(find.byKey(const ValueKey('message 1')));
+    expect(bar().top, lessThan(second.top));
+    expect(bar().bottom, greaterThan(second.top));
+    await mouse.removePointer();
+  });
+
   // Matt, 2026-12-04: "hovering over a left aligned message shows the message reaction on the right of the screen it
   // should hover on the top right of messages recieved and top left of messages sent".
   for (final (mine, bubbleWidth, says) in [(false, 120.0, 'received'), (true, 120.0, 'sent'), (false, 560.0, 'received, the row too narrow beside it')]) {

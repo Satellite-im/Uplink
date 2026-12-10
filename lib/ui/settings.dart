@@ -14,6 +14,7 @@ import 'package:glacier/glacier.dart';
 import '../analytics/analytics.dart';
 import '../me/me.dart';
 import '../app_state.dart';
+import '../backgrounds.dart' show lookCorner;
 import '../effects.dart';
 import '../kit/fold.dart';
 import '../l10n/words.dart';
@@ -804,8 +805,8 @@ class SettingsGroup extends StatelessWidget {
   const SettingsGroup({super.key, required this.rows, this.flat = false});
   final List<Widget> rows;
 
-  /// Ruled down the side beside a page: no card, the rows flat on the side's tone and running its width, a hairline
-  /// over the first and under each ([SettingsSectionRow.flat]).
+  /// Ruled down the side beside a page: no card, the rows flat on the side's tone with no line between them, each a
+  /// card of its own when filled ([SettingsSectionRow.flat]), as the conversations' are.
   final bool flat;
 
   @override
@@ -816,10 +817,7 @@ class SettingsGroup extends StatelessWidget {
     if (flat) {
       return GlacierScope(
         classes: const {'settingsScreen__group'},
-        child: DecoratedBox(
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: rule))),
-          child: Padding(padding: const EdgeInsets.only(top: 1), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows)),
-        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows),
       );
     }
     // Under Uplink's own look a card is barely off the page, a hairline round it (`--app-card-line: hairline`).
@@ -852,8 +850,10 @@ class SettingsGroup extends StatelessWidget {
 class SettingsSectionRow extends StatelessWidget {
   const SettingsSectionRow({super.key, required this.label, required this.icon, required this.hue, required this.summary, required this.index, required this.onPress, this.selected = false, this.chevron = true, this.summaryDanger = false, this.flat = false});
 
-  /// A row of a [SettingsGroup.flat]: ruled as a conversation's row is under Uplink's own look, a hairline under it,
-  /// filled under the pointer, and the one chosen filled with a bar of the ink at its start.
+  /// A row of a [SettingsGroup.flat]: as a conversation's row is under Uplink's own look, flat on the side's tone,
+  /// filled under the pointer and the one chosen filled with a bar of the ink at its start, that fill a card with soft
+  /// corners a hair in from the side's edges (Matt, 2026-12-10: "The settings page selections should render in a card
+  /// like the sidebar chats do isntead of being full width"); its chip and words where they were.
   final bool flat;
 
   final String label;
@@ -883,18 +883,18 @@ class SettingsSectionRow extends StatelessWidget {
       child: GlacierPressable(
         onPressed: onPress,
         semanticLabel: label,
-        builder: (context, state) => DecoratedBox(
+        builder: (context, state) => _card(t, flat, DecoratedBox(
           decoration: flat
               ? BoxDecoration(
                   color: selected || state.pressed ? t.color('app-paper-2') : (state.hovered ? t.color('glacier-hover') : null),
-                  border: BorderDirectional(bottom: BorderSide(color: t.color('app-rule')), start: BorderSide(color: selected ? t.color('app-ink') : const Color(0x00000000), width: 3)),
+                  border: BorderDirectional(start: BorderSide(color: selected ? t.color('app-ink') : const Color(0x00000000), width: 3)),
                 )
               : BoxDecoration(color: selected || state.pressed ? t.color('app-paper-3') : null),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: t.lenOf('3.5rem')),
             child: Padding(
-              // Ruled, the chip starts under the search field's edge, past the chosen row's bar.
-              padding: flat ? EdgeInsetsDirectional.fromSTEB(t.space(4) - 3, gap - 1, t.space(4), gap - 1) : EdgeInsets.all(gap),
+              // Ruled, the chip starts under the search field's edge, past the chosen row's bar and the card's inset.
+              padding: flat ? EdgeInsetsDirectional.fromSTEB(t.space(4) - 3 - _inset(t), gap - 1, t.space(4) - _inset(t), gap - 1) : EdgeInsets.all(gap),
               child: Row(
                 children: [
                   GlacierScope(
@@ -931,10 +931,22 @@ class SettingsSectionRow extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
   }
+
+  /// How far a ruled row's card stands in from the side's edges: the conversations' inset.
+  static double _inset(Tokens t) => t.lenOf('0.375rem');
+
+  /// A ruled row as a card a hair in from the side's edges and a pixel off its neighbours, its corners the
+  /// conversations' (lib/ui/conversations.dart); any other row as it is.
+  static Widget _card(Tokens t, bool flat, Widget row) => !flat
+      ? row
+      : Padding(
+          padding: EdgeInsets.symmetric(horizontal: _inset(t), vertical: 1),
+          child: ClipRRect(borderRadius: BorderRadius.circular(lookCorner(t, '0.75rem')), child: row),
+        );
 }
 
 // --- the search -------------------------------------------------------------------------------------------------------

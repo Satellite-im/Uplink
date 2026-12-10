@@ -72,6 +72,14 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.55: the message's hover bar kept in the list (lib/ui/message_hover_bar.dart), Home in the rail's scroll
+  // (lib/ui/nav_rail.dart), Settings' sections as cards (lib/ui/settings.dart), a keyless computer leaving Claude
+  // tasks to one with a key (lib/claude/claude_runner.dart) and Android's status strip (lib/ui/shell.dart).
+  (['message buttons in view'], Lucide.messageSquare),
+  (['home scrolls with the rail'], uplinkLogoIcon),
+  (['settings list like your chats'], Lucide.settings),
+  (['claude on the right computer'], Lucide.laptop),
+  (['android status bar'], Lucide.smartphone),
   // 0.13.54: the profile panel (lib/ui/profile_bubble.dart), rail folders (lib/ui/rail_folders.dart), Discord servers
   // chosen and muted (lib/inbox/workspaces.dart), the typing quill (lib/typing.dart), TL;DR's summarizing card
   // (lib/ui/tldr_dashboard.dart), the Claude chat pinned (lib/claude/claude_network.dart), friend requests counted
