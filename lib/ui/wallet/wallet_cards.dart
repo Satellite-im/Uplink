@@ -54,7 +54,7 @@ typedef WalletFriend = ({String id, String name, String address, Future<bool> Fu
 List<Choice> walletChoices(BuildContext context, WalletFriend friend, {Wallet? wallet}) {
   if (!walletOn(context)) return const [];
   return [
-    Choice('Send coins', LucideMore.circleDollarSign, () => openSendCoins(context, friend, wallet: wallet), hint: 'ETH, MON, SOL or USDC, from your own wallet'),
+    Choice('Send coins', LucideMore.circleDollarSign, () => openSendCoins(context, friend, wallet: wallet), hint: 'MON or USDC on Monad, from your own wallet'),
     Choice('Request coins', Lucide.arrowDown, () => unawaited(push<void>(context, (_) => RequestCoinsScreen(name: friend.name, write: friend.write, wallet: wallet))), hint: 'A card ${friend.name} pays with a press'),
     Choice('Share my wallet address', Lucide.keyRound, () => shareWalletAddress(context, friend, wallet: wallet), hint: 'So ${friend.name} can send coins to you'),
   ];
@@ -362,8 +362,7 @@ class _WalletAddressCardState extends State<WalletAddressCard> {
     final c = widget.card;
     showChoices(context, title: c.shown, choices: [
       if (!widget.mine && widget.on) Choice('Send coins to ${widget.friend.name}', LucideMore.circleDollarSign, () => openSendCoins(context, widget.friend, wallet: widget.wallet), hint: c.receiveWords),
-      if (c.address.isNotEmpty) Choice(c.solana.isEmpty ? 'Copy the address' : 'Copy the Ethereum, Monad and Base address', Lucide.copy, () => walletCopy(context, c.address, 'Address copied')),
-      if (c.solana.isNotEmpty) Choice(c.address.isEmpty ? 'Copy the address' : 'Copy the Solana address', Lucide.copy, () => walletCopy(context, c.solana, 'Address copied')),
+      Choice('Copy the address', Lucide.copy, () => walletCopy(context, c.address, 'Address copied')),
     ]);
   }
 
@@ -376,7 +375,7 @@ class _WalletAddressCardState extends State<WalletAddressCard> {
     return _CardBox(
       icon: Lucide.keyRound,
       title: title,
-      line: c.address.isEmpty ? c.solana : (c.solana.isEmpty ? c.address : '${c.address}\n${c.solana}'),
+      line: c.address,
       after: 'Receives ${c.receiveWords}',
       maxWidth: widget.maxWidth,
       onPress: _menu,

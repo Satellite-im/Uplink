@@ -222,7 +222,7 @@ class PieceChoice {
 }
 
 /// A pack of pieces given to some people only: by a special badge they hold (lib/ui/special_badges.dart), or by the
-/// relay, to everyone or to one person from the admin page, at any time (Me.packs). Matt, 2026-11-30: "it will be given
+/// relay, to everyone or to one person, at any time (Me.packs). Matt, 2026-11-30: "it will be given
 /// to the users that have the alpha cosmetic pack", then "Distribute the alpha gift to every user we have so far and
 /// all new users until we turn it off" and "make it so gifts can be given async without updating too". Only offered to
 /// someone who has it; anyone who wears one is drawn in it for everyone, as with any piece.
@@ -269,7 +269,7 @@ class CosmeticCatalog {
     Cosmetic(CosmeticKind.name, 'ion-thruster', 'Ion Thruster', Color(0xFF46AAFF), second: Color(0xFF8CCFFF), style: NameStyle.thruster, pack: CosmeticPack.alpha),
     // The gift name effects (Matt, 2026-11-30: "come up with 5 new name effects I can give out to people that show up
     // as locked but can be gifted through the admin panel", then his picks from the "Gift Name Effects" preview page):
-    // each a GPU shader (lib/ui/shader_name.dart), sold in the shop for 500 Stardust or given from the admin page.
+    // each a GPU shader (lib/ui/shader_name.dart), sold in the shop for 500 Stardust or given by the relay.
     Cosmetic(CosmeticKind.name, 'prism', 'Prism', Color(0xFFFFFFFF), second: Color(0xFF9AF0FF), style: NameStyle.shader, price: 500),
     Cosmetic(CosmeticKind.name, 'embers', 'Embers', Color(0xFFFF7A1A), second: Color(0xFFFFD23F), style: NameStyle.shader, price: 500),
     Cosmetic(CosmeticKind.name, 'nebula', 'Nebula', Color(0xFF8A4DFF), second: Color(0xFF4FD8FF), style: NameStyle.shader, price: 500),

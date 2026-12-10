@@ -25,6 +25,12 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.58', '2026-12-10', [
+    'Usernames on Monad: a username held for a week is written on Monad, signed with your own key, so anyone can check who holds it without trusting Uplink\'s relay; Settings › Profile shows where yours stands, and adding a friend warns if the relay and Monad disagree.',
+    'A wallet on Monad alone: a connected wallet sends MON and USDC on Monad, and Ethereum, Base and Solana are gone, so there is one network to get right.',
+    'A cleaner wallet page: no top bar with a back arrow and refresh; leave it from the rail like any other place.',
+    'Open source under MIT: Uplink and its parts are now under the MIT licence, the most open there is; only the network helpers built on mautrix stay AGPL.',
+  ]),
   ReleaseNotes('0.13.57', '2026-12-10', [
     'Wallet page: a wallet on the rail under Contacts opens your wallet full screen, with Overview, Balances, Deposit, Withdraw, Stardust and Activity down the side, clear amounts and a mark for every coin and network.',
     'Withdraw to any address: on the wallet page, send coins or Stardust to any address, an exchange\'s too; Uplink checks the address is on the right network and shows the fee before you approve.',

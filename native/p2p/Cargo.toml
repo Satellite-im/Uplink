@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2024"
 # iroh 1.5 asks for 1.91, arti-client 0.49 for 1.92; built and tested here with 1.94.1.
 rust-version = "1.92"
-license = "AGPL-3.0-only"
+license = "MIT"
 publish = false
 
 [lib]

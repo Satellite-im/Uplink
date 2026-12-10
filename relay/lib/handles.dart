@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'moves.dart';
+import 'names_chain.dart';
 import 'sha256.dart';
 import 'stardust_locks.dart';
 import 'stardust_buckets.dart';
@@ -182,6 +183,36 @@ class Handles {
   /// earns minted to it, and spends and sends by signing; one without keeps it here, shown locked, until it links one.
   /// Set by bin/relay.dart.
   StardustV2? chainLedger;
+
+  /// Usernames as records on the chain (names_chain.dart), where this relay keeps the one directory and
+  /// `GHOST_NAMES_CHAIN_CONTRACT` is set; null keeps them here alone.
+  NamesChain? namesChain;
+
+  /// Why a name [id] holds as [k] can't be let go here without its holder's release signature, or null: where the chain
+  /// gives it to [id] (the chain wins, so this relay must not give out a name the chain still gives), the signature in
+  /// [chain] (`{deadline, sig}`) is checked and the release sent. `chain` where the chain couldn't be read for a name
+  /// this relay knows is there.
+  Future<String?> _chainRelease(String id, String k, String? key, Object? chain) async {
+    final nc = namesChain;
+    if (nc == null) return null;
+    final status = await nc.statusOf(id, k);
+    if (status == null) return nc.knownOn(k) ? 'chain' : null;
+    if (!status.on) return null;
+    if (chain is! Map || key == null) return 'chain-signature';
+    final deadline = chain['deadline'], sig = _sig(chain['sig']);
+    if (deadline is! int || sig == null) return 'chain-signature';
+    return nc.write(id, NamesChain.releaseOp, k, base64Decode(key), deadline, sig);
+  }
+
+  static List<int>? _sig(Object? s) {
+    if (s is! String) return null;
+    try {
+      final b = base64Decode(s);
+      return b.length == 64 ? b : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Whether v2 is on.
   bool get _chainOnly => chainLedger?.on ?? false;
@@ -1313,7 +1344,29 @@ class Handles {
           // hello or a claim, for the admin's page), so an app that moved here from another relay, or whose account
           // claimed it on another device, can show the name it holds here (GMFB-25).
           final mine = _nameOf[id];
-          tell({'dir': 'name', 'k': mine, 'n': ?(mine == null ? null : _shown[mine])});
+          final nc = namesChain;
+          final chain = nc == null || mine == null || moves?.frozen(id) != null ? null : await nc.said(id, mine, nameHeldSince(id));
+          tell({'dir': 'name', 'k': mine, 'n': ?(mine == null ? null : _shown[mine]), 'chain': ?chain});
+        case 'name-chain':
+          // The name this install holds, put on the chain with its key's signature once it is old enough
+          // (names_chain.dart): `{op: "claim", deadline, sig}`, answered `{ok, state: "waiting"}` or `{ok: false, err}`,
+          // and told `{state: "sent" | "done" | "failed"}` as it goes.
+          final nc = namesChain;
+          final k = _nameOf[id];
+          final key = _keys[id] ?? givenKey;
+          void no(String why) => tell({'dir': 'name-chain', 'op': said['op'], 'ok': false, 'err': why});
+          if (nc == null) return no('off');
+          if (said['op'] != 'claim') return no('op');
+          if (k == null) return no('no-name');
+          if (key == null) return no('connect');
+          if (moves?.frozen(id) != null) return no('frozen');
+          final since = nameHeldSince(id);
+          if (since == null || _now().difference(since) < Duration(days: nc.config.holdDays)) return no('too-new');
+          final deadline = said['deadline'], sig = _sig(said['sig']);
+          if (deadline is! int || sig == null) return no('signature');
+          final why = await nc.write(id, NamesChain.claimOp, k, base64Decode(key), deadline, sig);
+          if (why != null) return no(why);
+          tell({'dir': 'name-chain', 'op': 'claim', 'ok': true, 'state': 'waiting'});
         case 'claim':
           // Takes a username for this install, giving up the one it had; refused as taken where another holds it.
           final name = said['name'];
@@ -1324,7 +1377,11 @@ class Handles {
           final held = _names[k];
           if (held != null && held['id'] != id) return tell({'dir': 'claim', 'name': tidyName(name), 'ok': false, 'err': 'taken'});
           final before = _nameOf[id];
-          if (before != null && before != k) _names.remove(before);
+          if (before != null && before != k) {
+            final why = await _chainRelease(id, before, key, said['chain']);
+            if (why != null) return tell({'dir': 'claim', 'name': tidyName(name), 'ok': false, 'err': why});
+            _names.remove(before);
+          }
           // Claiming the name it holds again (a profile saved again) keeps the day it was first claimed: the
           // Marketplace's week from it can't be started over by accident (market.dart, claimedOn).
           final day = held != null && held['id'] == id && held['at'] != null ? held['at']! : _now().toUtc().toIso8601String().substring(0, 10);
@@ -1347,6 +1404,11 @@ class Handles {
             return tell({'dir': 'released', 'claims': [for (final e in gave) e.o]});
           }
           // Gives up this install's username: anyone may claim it from now on.
+          final held = _nameOf[id];
+          if (held != null) {
+            final why = await _chainRelease(id, held, _keys[id] ?? givenKey, said['chain']);
+            if (why != null) return tell({'dir': 'release', 'ok': false, 'err': why});
+          }
           final k = _nameOf.remove(id);
           if (k != null) {
             _remember(id, k);
@@ -1372,7 +1434,7 @@ class Handles {
           if (frozen != null) return tell(contestedWhois(tidyName(name), frozen));
           // Its holder came by it in a move: the move goes with it, so whoever had the old id learns of it.
           final came = moves?.cameBy(holder);
-          tell({'dir': 'whois', 'name': tidyName(name), 'id': holder, 'key': found['key'], 'move': ?came?.claims.single.json});
+          tell({'dir': 'whois', 'name': tidyName(name), 'id': holder, 'key': found['key'], 'move': ?came?.claims.single.json, if (namesChain?.knownOn(nameKey(name)) ?? false) 'chain': true});
         case 'badges':
           // Which of these verified a phone number by a texted code: the verified-number badge beside people in spaces
           // and circles (Matt, 2026-11-19: "add the verfied by number badge as a default feature"). Only yes or no, never

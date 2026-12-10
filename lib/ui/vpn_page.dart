@@ -259,8 +259,8 @@ class _VpnWalletState extends State<_VpnWallet> {
     final v = widget.vpn;
     final s = w.session;
     final own = w.usingOwn;
-    final evm = w.chains.where((c) => !c.isSolana).firstOrNull;
-    final address = evm == null ? null : w.addressOn(evm);
+    final chain = w.chains.firstOrNull;
+    final address = chain == null ? null : w.addressOn(chain);
     final again = !own && (v.problem?.reconnect ?? false);
     final ownAddress = own ? w.own?.address : null;
     final uri = w.ready ? null : w.connectUri;

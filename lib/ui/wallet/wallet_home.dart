@@ -625,12 +625,12 @@ class WalletHomeState extends State<WalletHome> with WidgetsBindingObserver, Wal
     final bottom = MediaQuery.paddingOf(context).bottom;
     return GhostPage(
       title: 'Wallet',
-      rule: true,
-      // The way out beside the rail too, where the list is put away while the page is open (lib/ui/shell.dart).
-      onBack: () => unawaited(Navigator.of(context).maybePop()),
-      actions: [
-        if (wallet.ready) IconTap(key: const ValueKey('wallet-home-refresh'), icon: Lucide.refreshCw, label: 'Read the balances again', size: 18, onPressed: _readAgain),
-      ],
+      // No top bar, no back arrow and no refresh: the page is left by the rail, as the rail's other places are (Matt,
+      // 2026-12-10: "remove the refresh and back arrow header top bar from the wallet page, we can just leave the page
+      // via the navigation rail").
+      noBar: true,
+      noBarStep: false,
+      back: false,
       body: SettingsPaneScope(
         finder: SettingsFinder(),
         child: LayoutBuilder(builder: (context, box) {
@@ -686,9 +686,9 @@ class WalletHomeState extends State<WalletHome> with WidgetsBindingObserver, Wal
           hue: WalletHues.wallet,
           padding: EdgeInsets.all(t.space(6)),
           child: Column(children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, spacing: t.space(2), children: [for (final a in WalletAsset.all.where((a) => a.native)) CoinIcon(a, size: 34)]),
+            Row(mainAxisAlignment: MainAxisAlignment.center, spacing: t.space(2), children: [for (final a in WalletAsset.all) CoinIcon(a, size: 34)]),
             SizedBox(height: t.space(4)),
-            Text('Connect a wallet you already have, like MetaMask, Phantom or Rainbow, to send ETH, MON, SOL and USDC to friends from a chat.'.t, textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'), height: 1.45)),
+            Text('Connect a wallet you already have, like MetaMask, Phantom or Rainbow, to send MON and USDC on Monad to friends from a chat.'.t, textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'), height: 1.45)),
             SizedBox(height: t.space(4)),
             _pill(t, key: const ValueKey('wallet-home-connect-go'), icon: LucideMore.wallet, label: 'Connect a wallet'.t, hue: WalletHues.wallet, filled: true, onPressed: () => choose(WalletPlace.settings)),
           ]),
@@ -1228,7 +1228,7 @@ class WalletHomeState extends State<WalletHome> with WidgetsBindingObserver, Wal
             child: GlacierInput(
               key: const ValueKey('wallet-home-out-to'),
               controller: _outTo,
-              placeholder: a.chain.isSolana ? 'Solana address'.t : '0x…',
+              placeholder: _addressHint,
               ariaLabel: 'The address to send to'.t,
               autoCorrect: false,
               spellCheck: false,
@@ -1427,15 +1427,16 @@ class WalletHomeState extends State<WalletHome> with WidgetsBindingObserver, Wal
     ];
   }
 
+  /// What an address on Monad starts with, shown in an empty address field: the same in every language, so not a phrase.
+  static const _addressHint = '0x…';
+
   /// The wallet Stardust is in, for the explorer's rows: the one linked to the account (Stardust v2), else this one's
-  /// address on a network of Ethereum's kind.
+  /// address on Monad.
   String? get _stardustAddress {
     final linked = Me.instance.chain?.wallet;
     if (linked != null) return EthAddress.tidy(linked) ?? linked;
-    for (final c in wallet.chains) {
-      if (!c.isSolana) return wallet.addressOn(c);
-    }
-    return null;
+    final c = wallet.chains.firstOrNull;
+    return c == null ? null : wallet.addressOn(c);
   }
 
   /// Stardust: the count in full, the ways to earn it, what is on chain and locked, moving it, and the explorer.

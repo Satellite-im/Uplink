@@ -245,8 +245,9 @@ void main() {
       expect(w.ready, isTrue);
       expect(w.chains, [OwnChain.chain]);
       expect(w.addressOn(OwnChain.chain), _index1);
-      expect(w.addressOn(WalletChain.ethereum), isNull);
-      expect(w.addressOn(WalletChain.solana), isNull);
+      for (final c in WalletChain.all) {
+        if (c != OwnChain.chain) expect(w.addressOn(c), isNull, reason: c.name);
+      }
       expect(w.assetsOn(OwnChain.chain), WalletAsset.builtIn);
       expect(w.assetsOn(OwnChain.chain), isNot(contains(WalletAsset.usdcMonad)));
       expect(w.shareable!.chains, [OwnChain.chain.id]);
@@ -254,7 +255,6 @@ void main() {
       final sig = await w.signMessage('hello uplink');
       expect((sig.chain, sig.address), (OwnChain.chain, _index1));
       expect(Secp256k1.signer(utf8.encode('hello uplink'), hexBytes(sig.signature)), _index1.toLowerCase());
-      await expectLater(w.signMessage('x', solana: true), throwsA(isA<WalletError>()));
     });
 
     test('no words (a browser, or no account): none, as before', () async {

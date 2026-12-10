@@ -1,0 +1,182 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/me/me.dart';
+import 'package:ghost_messaging/me/name_chain.dart';
+import 'package:ghost_messaging/net/crypto.dart';
+import 'package:ghost_messaging/net/hub_carrier.dart';
+import 'package:ghost_messaging/net/move_statement.dart';
+import 'package:ghost_messaging/wallet/chains.dart';
+import 'package:ghost_messaging/wallet/rpc.dart';
+
+/// Usernames as records on Monad (lib/me/name_chain.dart): the bytes this device's key signs, held to the vector the
+/// contract and the relay are held to; reading a record; how it compares with the relay; and the chain winning in a
+/// lookup, as Matt chose (2026-12-10).
+void main() {
+  final vector = jsonDecode(File('test/vectors/name_chain_v1.json').readAsStringSync()) as Map<String, dynamic>;
+  const contract = '0x5fbdb2315678afecb367f032d93f642f64180aa3';
+
+  /// `holderOf`'s answer for [key] (or nobody), as the contract encodes `(bytes, bytes16, uint64)`.
+  String answer(List<int>? key, {int since = 1767225600}) {
+    String w(int v) => v.toRadixString(16).padLeft(64, '0');
+    if (key == null) return '0x${w(96)}${w(0)}${w(0)}${w(0)}';
+    final id = NetCrypto.hex(NetCrypto.sha256(key).sublist(0, 16));
+    return '0x${w(96)}${id.padRight(64, '0')}${w(since)}${w(33)}${NetCrypto.hex(key).padRight(128, '0')}';
+  }
+
+  /// A Monad reader whose `holderOf` answers what [holder] says now.
+  ChainRpc reader(String Function() holder, {List<String>? asked}) => ChainRpc(OwnChain.chain, post: (url, body) async {
+    final j = jsonDecode(body) as Map;
+    asked?.add((j['params'] as List).first['data'] as String);
+    return (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': 1, 'result': holder()}));
+  });
+
+  late String? was;
+  setUp(() {
+    was = OwnChain.names;
+    OwnChain.names = contract;
+  });
+  tearDown(() => OwnChain.names = was);
+
+  test('a claim and a release are laid out as the shared vector, and its signatures check', () {
+    final key = base64Decode(vector['key'] as String);
+    for (final c in (vector['cases'] as List).cast<Map>()) {
+      final bytes = NameChain.signedBytes(chainId: vector['chain'] as int, contract: vector['contract'] as String, op: c['op'] as int, nameKey: NetCrypto.unhex((vector['nameKey'] as String).substring(2)), key: key, nonce: c['nonce'] as int, deadline: c['deadline'] as int);
+      expect(NetCrypto.hex(bytes), c['hex']);
+      final r = NetCrypto.unhex((c['r'] as String).substring(2));
+      expect(NetCrypto.verify(key, bytes, [...r, ...NetCrypto.unhex((c['s'] as String).substring(2))]), isTrue);
+    }
+    expect(Me.nameKeyOf('matt'), (vector['nameKey'] as String).substring(2));
+    expect(NameChain.holderOfCall(Me.nameKeyOf('matt')), '0xfe6a9a8c${Me.nameKeyOf('matt')}');
+  });
+
+  test('a record is read back: its key and the id it makes; nobody; and an answer that isn\'t one is refused', () {
+    final key = base64Decode(vector['key'] as String);
+    final got = NameChain.holderFrom(answer(key))!;
+    expect(got.key, vector['key']);
+    expect(got.id, vector['id']);
+    expect(NameChain.holderFrom(answer(null)), isNull);
+    // An id that isn't its key's: a server making one up is caught.
+    final bad = answer(key).replaceFirst(vector['id'] as String, 'ff' * 16);
+    expect(() => NameChain.holderFrom(bad), throwsFormatException);
+    expect(() => NameChain.holderFrom('0x00'), throwsFormatException);
+  });
+
+  group('compared with the relay', () {
+    final alice = NetKeys.generate(), bob = NetKeys.generate();
+    final aliceKey = base64Encode(alice.public), bobKey = base64Encode(bob.public);
+
+    test('the same key, nothing there yet, and a move on its way are all well', () async {
+      final nk = Me.nameKeyOf('matt');
+      final same = await NameChain.compare(nk, relayId: alice.id, relayKey: aliceKey, via: reader(() => answer(alice.public)));
+      expect(same.verdict, NameChainVerdict.same);
+      final none = await NameChain.compare(nk, relayId: alice.id, relayKey: aliceKey, via: reader(() => answer(null)));
+      expect(none.verdict, NameChainVerdict.notOnChain);
+      final move = (await MoveStatement.make(KeysSigner(alice), KeysSigner(bob))).toJson();
+      final moving = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, move: move, via: reader(() => answer(alice.public)));
+      expect(moving.verdict, NameChainVerdict.moving);
+      // A move that isn't from the chain's key is no excuse.
+      final carol = NetKeys.generate();
+      final other = (await MoveStatement.make(KeysSigner(carol), KeysSigner(bob))).toJson();
+      final not = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, move: other, via: reader(() => answer(alice.public)), straight: reader(() => answer(alice.public)));
+      expect(not.verdict, NameChainVerdict.differs);
+    });
+
+    test('a disagreement is read again straight from Monad, whose answer is the one taken', () async {
+      final nk = Me.nameKeyOf('matt');
+      // The relay names Bob, and passes on a chain that agrees with it; Monad itself names Alice.
+      final straightAsked = <String>[];
+      final lied = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, via: reader(() => answer(bob.public)), straight: reader(() => answer(alice.public), asked: straightAsked));
+      expect(lied.verdict, NameChainVerdict.same, reason: 'read through the relay, which agrees with itself');
+      // Through the relay the chain says Alice, the relay Bob: read again straight, still Alice.
+      final differs = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, via: reader(() => answer(alice.public)), straight: reader(() => answer(alice.public), asked: straightAsked));
+      expect(differs.verdict, NameChainVerdict.differs);
+      expect(differs.direct, isTrue);
+      expect(differs.chainId, alice.id);
+      expect(differs.chainKey, aliceKey);
+      expect(straightAsked, hasLength(1));
+      // The relay's pass-through forged a disagreement that Monad itself doesn't have: Monad's answer stands.
+      final forged = await NameChain.compare(nk, relayId: alice.id, relayKey: aliceKey, via: reader(() => answer(bob.public)), straight: reader(() => answer(alice.public)));
+      expect(forged.verdict, NameChainVerdict.same);
+      expect(forged.direct, isTrue);
+    });
+
+    test('no contract, nothing read', () async {
+      OwnChain.names = null;
+      final off = await NameChain.compare(Me.nameKeyOf('matt'), relayId: alice.id, relayKey: aliceKey, via: reader(() => throw StateError('asked')));
+      expect(off.verdict, NameChainVerdict.off);
+    });
+  });
+
+  group('in Me', () {
+    final alice = NetKeys.generate(), bob = NetKeys.generate();
+
+    Future<Me> me(Map<String, dynamic> Function(Map<String, Object?> what) relay) async {
+      final m = Me.forTest();
+      await m.start(MemoryMeStore(), ValueNotifier(0), () => null);
+      m.asking = (what) async => relay(what);
+      return m;
+    }
+
+    test('the chain wins a lookup where Monad names another key; the relay\'s stands where they agree', () async {
+      final m = await me((w) => {'dir': 'whois', 'name': 'matt', 'id': bob.id, 'key': base64Encode(bob.public)});
+      m
+        ..chainVia = reader(() => answer(alice.public))
+        ..chainStraight = reader(() => answer(alice.public));
+      final found = await m.whois('matt');
+      expect(found?.id, alice.id);
+      expect(found?.key, base64Encode(alice.public));
+      expect(m.chainSaid('@Matt')?.verdict, NameChainVerdict.differs);
+
+      final agree = await me((w) => {'dir': 'whois', 'name': 'maya', 'id': bob.id, 'key': base64Encode(bob.public)});
+      agree.chainVia = reader(() => answer(bob.public));
+      expect((await agree.whois('maya'))?.id, bob.id);
+      expect(agree.chainSaid('maya')?.verdict, NameChainVerdict.same);
+    });
+
+    test('a name the relay has frozen finds nobody, whatever the chain still names', () async {
+      final m = await me((w) => {'dir': 'whois', 'name': 'matt', 'contested': true, 'old': alice.id, 'claims': const []});
+      m.chainVia = reader(() => answer(alice.public));
+      expect(await m.whois('matt'), isNull);
+    });
+
+    test('a name held a week is signed for this app\'s own contract, never the one the relay names', () async {
+      final k = Me.nameKeyOf('matt');
+      final sent = <Map<String, Object?>>[];
+      var contractSaid = contract;
+      final m = await me((w) {
+        sent.add(w);
+        if (w['dir'] == 'name') return {'dir': 'name', 'k': k, 'n': 'matt', 'chain': {'chainId': OwnChain.chain.id, 'contract': contractSaid, 'on': false, 'nonce': 4, 'ready': true}};
+        return {'dir': 'name-chain', 'op': 'claim', 'ok': true, 'state': 'waiting'};
+      });
+      m.nameSigner = KeysSigner(alice);
+      await m.toChain();
+      final claim = sent.lastWhere((w) => w['dir'] == 'name-chain');
+      final bytes = NameChain.signedBytes(chainId: OwnChain.chain.id, contract: contract, op: 1, nameKey: NetCrypto.unhex(k), key: alice.public, nonce: 4, deadline: claim['deadline'] as int);
+      expect(NetCrypto.verify(alice.public, bytes, base64Decode(claim['sig'] as String)), isTrue);
+
+      sent.clear();
+      contractSaid = '0x000000000000000000000000000000000000dead';
+      await m.toChain();
+      expect(sent.where((w) => w['dir'] == 'name-chain'), isEmpty);
+    });
+
+    test('giving up a name on the chain carries its release signature', () async {
+      final k = Me.nameKeyOf('matt');
+      final sent = <Map<String, Object?>>[];
+      final m = await me((w) {
+        sent.add(w);
+        if (w['dir'] == 'name') return {'dir': 'name', 'k': k, 'chain': {'chainId': OwnChain.chain.id, 'contract': contract, 'on': true, 'nonce': 1, 'ready': false}};
+        return {'dir': 'released'};
+      });
+      m.nameSigner = KeysSigner(alice);
+      await m.releaseUsername();
+      final release = sent.lastWhere((w) => w['dir'] == 'release');
+      final chain = release['chain']! as Map;
+      final bytes = NameChain.signedBytes(chainId: OwnChain.chain.id, contract: contract, op: 2, nameKey: NetCrypto.unhex(k), key: alice.public, nonce: 1, deadline: chain['deadline'] as int);
+      expect(NetCrypto.verify(alice.public, bytes, base64Decode(chain['sig'] as String)), isTrue);
+    });
+  });
+}

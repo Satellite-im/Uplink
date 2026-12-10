@@ -1,0 +1,34 @@
+{
+  "about": "A claim and a release signed for UplinkNames (contracts/stardust/src/UplinkNames.sol, signedBytes): the words, chain id (32 bytes), contract (20), op (1: claim, 2: release), name hash (32), compressed key (33), nonce (8), deadline (8), all big end first; the key signs the SHA-256 with P-256. The contract takes either s of a signature. Made by a script with the Python cryptography library, private key 0xa11ce.",
+  "chain": 10143,
+  "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+  "name": "matt",
+  "nameKey": "0x8447b2b98167f944b326bc5c66f58dd588f642cbd0ae02824c5b7f55d36bb9ee",
+  "key": "AnJoh24Z2316ZR1V1fPNCLDxTw8tmaw4PVbnBcxYst4J",
+  "keyHex": "0x027268876e19db7d7a651d55d5f3cd08b0f14f0f2d99ac383d56e705cc58b2de09",
+  "x": "0x7268876e19db7d7a651d55d5f3cd08b0f14f0f2d99ac383d56e705cc58b2de09",
+  "y": "0x272f3460d10844d9d8a77c0f6f5754c8e1c7fa3a58c6671f9199d8710af43878",
+  "id": "b9ca0ffbbd8ccb7fcbcff12bfe5194e4",
+  "cases": [
+    {
+      "op": 1,
+      "nonce": 0,
+      "deadline": 1767225600,
+      "hex": "67686f73742d6e616d652d636861696e2076310a000000000000000000000000000000000000000000000000000000000000279f5fbdb2315678afecb367f032d93f642f64180aa3018447b2b98167f944b326bc5c66f58dd588f642cbd0ae02824c5b7f55d36bb9ee027268876e19db7d7a651d55d5f3cd08b0f14f0f2d99ac383d56e705cc58b2de090000000000000000000000006955b900",
+      "sha256": "cac643e002a1c55fc37faface4599a46d976732abcaf0c6c0baf7a8dcb88a5f9",
+      "r": "0xdfbf91b0ad7a80cbe278b176c2c074edc9960d1ab15fb91d11e155cbf96b29b4",
+      "s": "0x69ea3d7b65d276bafe973dba8aaf552807f1c70e522b951d7310eb3b7b65848e",
+      "sHigh": "0x9615c2839a2d89460168c2457550aad7b4f5339f54ec096780a8df8780fda0c3"
+    },
+    {
+      "op": 2,
+      "nonce": 1,
+      "deadline": 1767312000,
+      "hex": "67686f73742d6e616d652d636861696e2076310a000000000000000000000000000000000000000000000000000000000000279f5fbdb2315678afecb367f032d93f642f64180aa3028447b2b98167f944b326bc5c66f58dd588f642cbd0ae02824c5b7f55d36bb9ee027268876e19db7d7a651d55d5f3cd08b0f14f0f2d99ac383d56e705cc58b2de0900000000000000010000000069570a80",
+      "sha256": "aa34f6ca1c9db3b2525aa2b4280e8f8a312573cc73374262fe27de43dc674a14",
+      "r": "0x052b4f3184367ae3958bc237479de92027ff9b2cfb64539211d4b7411e72dec3",
+      "s": "0x0a65e04e8d28c36f1808dd605e3206b8b2001d9050ab20c4c65c3b0fa556c32c",
+      "sHigh": "0xf59a1fb072d73c91e7f7229fa1cdf9470ae6dd1d566c7dc02d5d8fb3570c6225"
+    }
+  ]
+}

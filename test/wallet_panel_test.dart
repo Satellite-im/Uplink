@@ -10,7 +10,6 @@ import 'package:ghost_messaging/ui/wallet/wallet_send.dart';
 import 'package:ghost_messaging/wallet/chains.dart';
 import 'package:ghost_messaging/wallet/pay_card.dart';
 import 'package:ghost_messaging/wallet/payments.dart';
-import 'package:ghost_messaging/wallet/solana.dart';
 import 'package:ghost_messaging/wallet/wallet.dart';
 
 import 'support/list_harness.dart';
@@ -35,9 +34,12 @@ void main() {
       expect((back.asset, back.value, back.to, back.id, back.note), (WalletAsset.usdcMonad, BigInt.from(25000000), myAddress, 'a1b2c3d4e5f60718', 'concert tickets'));
       expect(walletPreview(request.words), 'I\'m asking for 25 USDC on Monad.\nconcert tickets');
       expect(walletCardLike(request.words), isTrue);
-      final eth = WalletRequest(asset: WalletAsset.eth, value: parseCoins('0.1')!, to: myAddress, id: WalletRequest.newId());
-      expect(WalletRequest.of(eth.words)!.label, '0.1 ETH on Ethereum');
-      expect(WalletRequest.goodId(eth.id), isTrue);
+      final mon = WalletRequest(asset: WalletAsset.mon, value: parseCoins('0.1')!, to: myAddress, id: WalletRequest.newId());
+      expect(WalletRequest.of(mon.words)!.label, '0.1 MON on Monad');
+      expect(WalletRequest.goodId(mon.id), isTrue);
+      // One an older build wrote, for coins on Ethereum: words now.
+      final eth = 'I\'m asking for 25 USDC on Ethereum.\nWallet request: {"c":1,"id":"a1b2c3d4e5f60718","t":"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48","to":"$myAddress","v":"25000000"}';
+      expect(WalletRequest.of(eth), isNull);
     });
 
     test('words that don\'t agree with themselves are words', () {
@@ -60,12 +62,12 @@ void main() {
 
   test('what has gone each way counts confirmed transfers once each, and says how many are on their way', () {
     final a = WalletPayment(chain: WalletChain.monad, value: BigInt.from(25000000), to: mayaAddress, tx: txHash(1), asset: WalletAsset.usdcMonad);
-    final b = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(2));
+    final b = WalletPayment(chain: WalletChain.monad, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(2));
     final c = WalletPayment(chain: WalletChain.monad, value: BigInt.from(5000000), to: myAddress, tx: txHash(3), asset: WalletAsset.usdcMonad);
     final d = WalletPayment(chain: WalletChain.monad, value: BigInt.from(1000000), to: myAddress, tx: txHash(4), asset: WalletAsset.usdcMonad);
     final states = {a.claim: PaymentState.confirmed, b.claim: PaymentState.confirmed, c.claim: PaymentState.confirmed, d.claim: PaymentState.pending};
     final totals = chatTotals([(card: a, mine: true), (card: a, mine: true), (card: b, mine: true), (card: c, mine: false), (card: d, mine: false)], (p) => states[p.claim] ?? PaymentState.unknown);
-    expect(totalsWords(totals.sent), '0.05 ETH on Ethereum · 25 USDC on Monad');
+    expect(totalsWords(totals.sent), '0.05 MON on Monad · 25 USDC on Monad');
     expect(totalsWords(totals.received), '5 USDC on Monad');
     expect(totals.waiting, 1);
     expect(totalsWords(const {}), 'Nothing yet');
@@ -137,13 +139,13 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 1));
       await settle(tester);
-      expect(find.text('Ethereum'), findsOneWidget, reason: 'a heading a network, with its icon');
-      expect(find.text('Monad'), findsOneWidget);
-      expect(find.byType(CoinIcon), findsAtLeastNWidgets(4));
+      expect(find.text('Monad'), findsOneWidget, reason: 'a heading for the network, with its icon');
+      expect(find.text('Ethereum'), findsNothing);
+      expect(find.byType(CoinIcon), findsAtLeastNWidgets(2));
       expect(tester.widget<Text>(find.byKey(const ValueKey('wallet-panel-held-143'))).data, '12.5');
       expect(tester.widget<Text>(find.byKey(const ValueKey('wallet-panel-held-143:usdc'))).data, '80.25');
       expect(find.text('USDC on Monad'), findsOneWidget);
-      expect(find.text('USDC on Ethereum'), findsOneWidget);
+      expect(find.text('USDC on Ethereum'), findsNothing);
       expect(find.descendant(of: find.byKey(const ValueKey('wallet-panel-sent')), matching: find.text('25 USDC')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('wallet-panel-received')), matching: find.text('3 MON')), findsOneWidget);
       expect(tester.getSemantics(find.byKey(const ValueKey('wallet-panel-sent'))).label, contains('You sent: 25 USDC on Monad'));
@@ -156,44 +158,6 @@ void main() {
       final pay = tester.widget<SendCoinsScreen>(find.byType(SendCoinsScreen));
       expect(pay.paying!.id, '0011223344556677');
       expect(find.text('Pay Maya'), findsOneWidget);
-      await done(tester);
-    });
-
-    testWidgets('the panel with Solana: SOL and USDC on Solana beside Ethereum\'s, and what went each way in each', (tester) async {
-      final h = await SpaceHarness.load(tester);
-      theirs.accounts = ['eip155:1:$myAddress', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:$mySol'];
-      final sol = FakeSolana();
-      final w = Wallet(config: testConfig, vault: MemoryVault(), dial: relay.dial, rpc: (c) => c.isSolana ? sol.rpc : chain.rpc, write: (a, words) async => true);
-      wallets.add(w);
-      await w.startConnecting();
-      theirs.pair(w.connectUri!);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 4));
-      chain.balances[myAddress.toLowerCase()] = parseCoins('0.42')!;
-      chain.tokens[WalletAsset.usdcEthereum.contract!.toLowerCase()] = {myAddress.toLowerCase(): BigInt.from(150000000)};
-      sol.lamports[mySol] = parseCoins('3.75', places: 9)!.toInt();
-      sol.tokenAccounts[SolAddress.associatedTokenAddress(mySol, WalletAsset.usdcSolana.contract!)] = '240500000';
-      final ledger = Payments(app: AppState(), rpc: (c) => c.isSolana ? sol.rpc : chain.rpc);
-      final sent = WalletPayment(chain: WalletChain.solana, value: BigInt.from(25000000), to: mayaSol, tx: sig(1), asset: WalletAsset.usdcSolana);
-      final got = WalletPayment(chain: WalletChain.solana, value: parseCoins('0.5', places: 9)!, to: mySol, tx: sig(2));
-      sol.put(sent.tx, owner: mayaSol, mint: WalletAsset.usdcSolana.contract, tokens: sent.value);
-      sol.put(got.tx, from: mayaSol, to: mySol, lamportsTo: got.value);
-      sol.finalized.addAll([sent.tx, got.tx]);
-      final hers = WalletRequest(asset: WalletAsset.usdcSolana, value: BigInt.from(10000000), to: mayaSol, id: '8899aabbccddeeff', note: 'pizza');
-      await h.shoot(
-        tester,
-        WalletPanelScreen(friend: maya(), wallet: w, ledger: ledger, payments: [(card: sent, mine: true), (card: got, mine: false)], requests: [(card: hers, mine: false, paid: false)]),
-        'wallet-panel-solana',
-      );
-      await tester.pump(const Duration(seconds: 1));
-      await settle(tester);
-      expect(find.text('Solana'), findsOneWidget);
-      expect(find.text('USDC on Solana'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const ValueKey('wallet-panel-held-101'))).data, '3.75');
-      expect(tester.widget<Text>(find.byKey(const ValueKey('wallet-panel-held-101:usdc'))).data, '240.5');
-      expect(find.text('Maya asks for 10 USDC on Solana'), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const ValueKey('wallet-panel-received')), matching: find.text('0.5 SOL')), findsOneWidget);
-      await h.again(tester, 'wallet-panel-solana');
       await done(tester);
     });
 
@@ -226,7 +190,6 @@ void main() {
       await settle(tester);
       expect(find.byKey(const ValueKey('send-coins-asset-143:usdc')), findsOneWidget);
       expect(find.byKey(const ValueKey('send-coins-asset-143')), findsNothing, reason: 'only what was asked for');
-      expect(find.byKey(const ValueKey('send-coins-asset-1:usdc')), findsNothing);
       await tester.scrollUntilVisible(find.byKey(const ValueKey('send-coins-send')), 300, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
       final send = tester.widget<SettingRow>(find.byKey(const ValueKey('send-coins-send')));
       expect(send.label, 'Send 10 USDC on Monad to Maya');

@@ -1,7 +1,7 @@
 /// Special badges (Matt, 2026-11-19: "allow me to see all users who signed up on the relay and issue special badges and
-/// souls"): given from the admin page (lib/ui/admin_page.dart) and kept by the relay (relay/lib/handles.dart
-/// `specialBadges`), drawn beside a person's name where the verified-number badge is, and named on their profile card.
-/// Who has which comes with the verified-number answer (Me.badges), so drawing them asks the relay nothing more.
+/// souls"): given and kept by the relay (relay/lib/handles.dart `specialBadges`), drawn beside a person's name where
+/// the verified-number badge is, and named on their profile card. Who has which comes with the verified-number answer
+/// (Me.badges), so drawing them asks the relay nothing more.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -157,7 +157,7 @@ class SpecialBadgeMarks extends StatelessWidget {
   }
 }
 
-/// A badge as a chip, named, for a profile card and the admin page: its icon on its colour's wash, and its name.
+/// A badge as a chip, named, for a profile card: its icon on its colour's wash, and its name.
 class SpecialBadgeChip extends StatelessWidget {
   const SpecialBadgeChip({super.key, required this.badge, this.on = true});
   final SpecialBadge badge;

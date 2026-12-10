@@ -6,7 +6,7 @@
 /// - [WalletAsk]: "What's your wallet address?" A friend with the plugin answers it with a press.
 /// - [WalletAddress]: "My wallet address is 0x…", and which chains it is good on. This is how a friend's address is
 ///   learned: from the friend, in the sealed conversation with them, never typed and never looked up anywhere.
-/// - [WalletPayment]: "I sent you 0.05 ETH on Ethereum.", with the transfer's hash. Anyone can write those words, so
+/// - [WalletPayment]: "I sent you 0.05 MON on Monad.", with the transfer's hash. Anyone can write those words, so
 ///   a card says coins were sent only once the chain itself shows that transfer (lib/wallet/payments.dart).
 ///
 /// A card is the whole of a message or it is no card: words with one of these lines somewhere in them are words.
@@ -18,7 +18,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'chains.dart';
-import 'solana.dart';
 
 /// The longest note that goes with a payment, as souls' is.
 const walletNoteMost = 80;
@@ -61,49 +60,43 @@ class WalletAsk {
   static WalletAsk? of(String body) => body.trim() == '$line\n$_mark' ? const WalletAsk() : null;
 }
 
-/// A wallet address someone shared, and the chains it is theirs on: an Ethereum-style address for Ethereum, Monad and
-/// Base, a Solana address for Solana, or both.
+/// A wallet address someone shared, and the chains it is theirs on: Monad.
+///
+/// Builds before 2026-12-10 also offered Ethereum, Base and Solana, and their cards may name those chains and carry a
+/// Solana address ("s"). Such a card is still read: the chains this build doesn't send on, and the Solana address, are
+/// left out, and a card that names none of this build's chains is words.
 @immutable
 class WalletAddress {
-  const WalletAddress({required this.address, required this.chains, this.solana = ''});
+  const WalletAddress({required this.address, required this.chains});
 
-  /// One address on one chain: [address] goes in the place that chain's addresses go.
-  factory WalletAddress.on(WalletChain chain, String address) => chain.isSolana ? WalletAddress(address: '', solana: address, chains: [chain.id]) : WalletAddress(address: address, chains: [chain.id]);
+  /// One address on one chain.
+  factory WalletAddress.on(WalletChain chain, String address) => WalletAddress(address: address, chains: [chain.id]);
 
-  /// The Ethereum-style address, checksummed; '' where the card shares none.
+  /// The address, checksummed.
   final String address;
 
-  /// The Solana address; '' where the card shares none.
-  final String solana;
-
-  /// The chains it is theirs on, by number, in the order [WalletChain.all] has them: at least one. An address made by
-  /// a contract can be someone's on one chain and nobody's on another, so coins are only ever sent to an address on a
-  /// chain its owner named.
+  /// The chains it is theirs on, by number, in the order [WalletChain.known] has them: at least one. An address made
+  /// by a contract can be someone's on one chain and nobody's on another, so coins are only ever sent to an address on
+  /// a chain its owner named.
   final List<int> chains;
 
   static const _mark = 'Wallet address: ';
 
   /// Every address it shares: what is kept as this account's own.
-  List<String> get addresses => [if (address.isNotEmpty) address, if (solana.isNotEmpty) solana];
+  List<String> get addresses => [address];
 
-  /// The addresses as they are shown: "0x5290…", or "0x5290… and 5Q54… on Solana".
-  String get shown => address.isEmpty ? solana : (solana.isEmpty ? address : '$address, and $solana on Solana');
+  /// The address as it is shown.
+  String get shown => address;
 
   /// The address to send to on [chain]; null where it isn't theirs there.
-  String? addressOn(WalletChain chain) {
-    if (!goodOn(chain)) return null;
-    final a = chain.isSolana ? solana : address;
-    return a.isEmpty ? null : a;
-  }
+  String? addressOn(WalletChain chain) => goodOn(chain) ? address : null;
 
-  String get _first => address.isEmpty ? 'My Solana address is $solana.' : 'My wallet address is $shown.';
+  String get words => 'My wallet address is $address.\n$_mark${jsonEncode({'a': address, 'c': chains})}';
 
-  String get words => '$_first\n$_mark${jsonEncode({if (address.isNotEmpty) 'a': address, 'c': chains, if (solana.isNotEmpty) 's': solana})}';
-
-  /// The chains as words: "Ethereum and Monad".
+  /// The chains as words: "Monad".
   String get chainWords => _andList([for (final c in chains) WalletChain.of(c)!.name]);
 
-  /// What it receives, network by network: "ETH and USDC on Ethereum · MON and USDC on Monad".
+  /// What it receives, network by network: "MON and USDC on Monad".
   String get receiveWords => [
         for (final c in chains)
           '${[for (final a in WalletAsset.on(WalletChain.of(c)!)) a.symbol].join(' and ')} on ${WalletChain.of(c)!.name}',
@@ -111,44 +104,29 @@ class WalletAddress {
 
   bool goodOn(WalletChain chain) => chains.contains(chain.id);
 
+  static final _chainId = RegExp(r'^[1-9][0-9]{0,8}$');
+
   static WalletAddress? of(String body) {
     final lines = body.trim().split('\n');
     if (lines.length != 2) return null;
     final j = _json(lines[1], _mark);
     final a = j?['a'], c = j?['c'], sol = j?['s'];
-    if (j == null || c is! List || c.isEmpty || c.length > WalletChain.known.length) return null;
-    if (j.length != 1 + (j.containsKey('a') ? 1 : 0) + (j.containsKey('s') ? 1 : 0) || (a == null && sol == null)) return null;
-    if ((a != null && a is! String) || (sol != null && sol is! String)) return null;
-    var address = '', solana = '';
-    if (a is String) {
-      final tidy = EthAddress.tidy(a);
-      if (tidy == null || tidy != a || EthAddress.same(tidy, EthAddress.zero)) return null;
-      address = tidy;
-    }
-    if (sol is String) {
-      if (SolAddress.tidy(sol) != sol || sol == SolAddress.system) return null;
-      solana = sol;
-    }
-    final chains = <int>[];
-    for (final chain in WalletChain.known) {
-      if (c.contains(chain.id)) chains.add(chain.id);
-    }
-    // Every chain it names is one this build knows, each once, and has its kind of address on the card: a card that
-    // names another is read by a build that knows it.
-    if (chains.length != c.length) return null;
-    for (final id in chains) {
-      if ((WalletChain.of(id)!.isSolana ? solana : address).isEmpty) return null;
-    }
-    if (solana.isNotEmpty && !chains.contains(WalletChain.solana.id)) return null;
-    if (address.isNotEmpty && !chains.any((id) => !WalletChain.of(id)!.isSolana)) return null;
-    final card = WalletAddress(address: address, chains: chains, solana: solana);
-    return lines[0] == card._first ? card : null;
+    if (j == null || c is! List || c.isEmpty || c.length > 16 || c.any((x) => x is! int || !_chainId.hasMatch('$x')) || c.toSet().length != c.length) return null;
+    if (j.length != 1 + (j.containsKey('a') ? 1 : 0) + (j.containsKey('s') ? 1 : 0) || a is! String || (sol != null && (sol is! String || sol.isEmpty))) return null;
+    final address = EthAddress.tidy(a);
+    if (address == null || address != a || EthAddress.same(address, EthAddress.zero)) return null;
+    // The first line as the build that wrote the card wrote it: with a Solana address, an older build named it too.
+    if (lines[0] != (sol is String ? 'My wallet address is $address, and $sol on Solana.' : 'My wallet address is $address.')) return null;
+    // Only the chains this build sends on; a card from an older build that named none of them is words.
+    final chains = [for (final chain in WalletChain.known) if (c.contains(chain.id)) chain.id];
+    if (chains.isEmpty) return null;
+    return WalletAddress(address: address, chains: chains);
   }
 
   @override
-  bool operator ==(Object other) => other is WalletAddress && other.address == address && other.solana == solana && listEquals(other.chains, chains);
+  bool operator ==(Object other) => other is WalletAddress && other.address == address && listEquals(other.chains, chains);
   @override
-  int get hashCode => Object.hash(address, solana, Object.hashAll(chains));
+  int get hashCode => Object.hash(address, Object.hashAll(chains));
 }
 
 /// Coins sent to a friend: what ([asset]: a chain's own coin, or USDC on it), how many, to which address, the
@@ -169,10 +147,10 @@ class WalletPayment {
   /// How many, in the smallest unit: more than none.
   final BigInt value;
 
-  /// The address they went to, checksummed (on Solana, base58).
+  /// The address they went to, checksummed.
   final String to;
 
-  /// The transfer's hash: "0x" and 64 hex digits, in lower case; on Solana its signature, in base58.
+  /// The transfer's hash: "0x" and 64 hex digits, in lower case.
   final String tx;
   final String note;
 
@@ -186,16 +164,16 @@ class WalletPayment {
     return one.length > walletNoteMost ? one.substring(0, walletNoteMost).trim() : one;
   }
 
-  /// "0.05 ETH", "25 USDC".
+  /// "0.05 MON", "25 USDC".
   String get amount => '${coinsWords(value, places: asset.places)} ${asset.symbol}';
 
-  /// "0.05 ETH on Ethereum", "25 USDC on Monad": the amount with its network, as it is shown everywhere.
+  /// "0.05 MON on Monad", "25 USDC on Monad": the amount with its network, as it is shown everywhere.
   String get label => asset.amount(value);
 
   String get words => 'I sent you $label.\n${note.isEmpty ? '' : '${tidyNote(note)}\n'}$_mark${jsonEncode({'c': chain.id, if (request != null) 'r': request, if (!asset.native) 't': asset.contract, 'to': to, 'tx': tx, 'v': '$value'})}';
 
   /// What this card claims, as one line: two cards that say the same of the same transfer are one claim.
-  String get claim => chain.isSolana ? '${chain.id}:${asset.contract ?? ''}:$tx:$to:$value' : '${chain.id}:${asset.native ? '' : asset.contract!.toLowerCase()}:$tx:${to.toLowerCase()}:$value';
+  String get claim => '${chain.id}:${asset.native ? '' : asset.contract!.toLowerCase()}:$tx:${to.toLowerCase()}:$value';
 
   static WalletPayment? of(String body) {
     final lines = body.trim().split('\n');
@@ -232,7 +210,7 @@ class WalletRequest {
   /// How much, in the asset's smallest unit: more than none.
   final BigInt value;
 
-  /// Where to send it: the asker's address on [asset]'s network, checksummed (on Solana, base58).
+  /// Where to send it: the asker's address on [asset]'s network, checksummed.
   final String to;
 
   /// The request's name, 16 hex digits made up afresh: what the payment names.
@@ -278,5 +256,5 @@ class WalletRequest {
   }
 }
 
-/// "Ethereum", "Ethereum and Monad", "Ethereum, Monad and Base".
+/// "Monad", "Monad and Monad testnet": words joined as a sentence joins them.
 String _andList(List<String> words) => words.length <= 2 ? words.join(' and ') : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';

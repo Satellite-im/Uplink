@@ -283,9 +283,9 @@ uploaded is ever served as HTML or SVG.
 
 ## Review
 
-- **Where.** Settings › Admin (Developer mode, @matt, the admin password over the hub) has a **Plugin review** section:
-  the review queue, **This device's review key** and **Make a retirement for this key**; the Marketplace has the same
-  queue under Review queue. The admin session is the connection's own, with its time (`Handles.adminSignedIn`): reading
+- **Where.** The Marketplace's **Review queue** (Developer mode, @matt, the admin password over the hub): the queue, the
+  reports, and at its foot **This device's review key** and **Make a retirement for this key**. (Settings › Admin had
+  these too until 2026-12-10, when it was taken out.) The admin session is the connection's own, with its time (`Handles.adminSignedIn`): reading
   needs a sign-in within 8 hours, approving, listing, withdrawing and blocking one within 30 minutes, and a relay restart
   signs everyone out. The review screens sign in where they are and send a refused decision again with its note.
 - **What the reviewer sees**: what the pack can do (made from it, the same lines people see), "Look closely" (every
@@ -307,7 +307,7 @@ uploaded is ever served as HTML or SVG.
   key, and the review screen offers Withdraw only where this build pins the device's key, since every app drops a
   withdrawal by any other. A retirement signs `ghost-market retire v1\n<key>` with the key it retires.
 - **The pinned keys** are `marketReviewKeys` in `lib/plugins/pack/review_keys.dart`, empty until Matt gives his: copied
-  from Settings › Admin › Plugin review › This device's review key on the device he reviews from and read back to him in
+  from Marketplace › Review queue › This device's review key on the device he reviews from and read back to him in
   full, never from a `whois`, the hub or anything else the relay answers, which would make the relay the source of the
   trust. Changing the list is an app release. With it empty, a build trusts no reviewer: Discover says "This version of
   Uplink can't check plugins from other developers." and Approve is disabled.
@@ -332,7 +332,7 @@ uploaded is ever served as HTML or SVG.
 - **Reports** come from a plugin's page (route 7): a reason, words, and the username only where the person chose. Each
   address and each someone may send five a day, counted in memory; who sent one is never kept (no hub id in
   `state.json`, and `reporter` as the audit line's `by`), so with the username off the relay's files can't say whose it
-  was; the newest 200 per plugin are kept; Settings › Admin's reports page marks them done. **Blocking** a developer (route 21) stops their submissions and may unlist their plugins.
+  was; the newest 200 per plugin are kept; the review queue's reports page marks them done. **Blocking** a developer (route 21) stops their submissions and may unlist their plugins.
 
 ## The app
 
@@ -403,6 +403,6 @@ too.
 - No rules that change a message's words; Submit a plugin offered to everyone but iPhone, not only in Developer mode; a
   username a week old to submit; screenshots PNG only, made again by the app.
 - The sixteen labels; on a phone the Marketplace opens on its list, not on Discover; new submissions counted in
-  Settings › Admin and the queue, with no Notion board or notification; updates pressed, not automatic; nothing counted
+  the queue, with no Notion board or notification; updates pressed, not automatic; nothing counted
   about installs.
 - How soon reports are looked at: the guidelines page says as soon as we can, harmful ones first.

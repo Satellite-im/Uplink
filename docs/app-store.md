@@ -153,9 +153,8 @@ These need Matt; none is done.
 7. **What the relay keeps after a deletion.** `acct-delete` removes the account and its blobs, and the username is
    released first; the push token, the kept Stardust balance, the install's curl-sync blob and relayed mail waiting
    for the install are not purged by it. A relay command to forget an install would need a relay deploy.
-8. **AGPL.** Uplink is AGPL-3.0. The FSF holds that the App Store's terms conflict with the GPL family for code
-   others contributed; with every contributor's agreement, or code that is all Matt's own, it can be offered under
-   other terms in the App Store.
+8. **Licence.** Uplink is MIT since 2026-12-10, so the App Store's terms are no conflict. The AGPL-3.0 network helpers
+   (`sidecar/`) are not in the iPhone build.
 9. **Push notifications** need nothing: Runner.entitlements says `aps-environment: development`, Xcode's App Store
    export signs it for production, and the app reads which from its profile and tells the relay
    (ios/Runner/DeskChannels.swift, relay/lib/pushes.dart). Worth one check on a TestFlight install.

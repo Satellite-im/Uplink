@@ -1,8 +1,9 @@
-/// The chains the Wallet plugin sends on, and the arithmetic of coins and addresses (Matt, 2026-11-28: "Support Monad
-/// and Ethereum sends"). Nothing here talks to anything: lib/wallet/rpc.dart reads a chain, and
-/// lib/wallet/wc/ asks a wallet to sign.
+/// The chains the Wallet plugin sends on, and the arithmetic of coins and addresses. Monad alone (Matt, 2026-12-10:
+/// "Remove Ethereum from the app since we're operating on monad, it will just confuse users so just support Monad, USDC
+/// monad and Stardust"): MON and USDC on Monad from a connected wallet, MON and Stardust from the built-in one. Nothing
+/// here talks to anything: lib/wallet/rpc.dart reads a chain, and lib/wallet/wc/ asks a wallet to sign.
 ///
-/// **Coins are whole numbers.** An amount is its count of the chain's smallest unit (wei: 18 places for both coins),
+/// **Coins are whole numbers.** An amount is its count of the smallest unit (wei for MON: 18 places),
 /// as a [BigInt]. It is never a double, anywhere: 0.1 has no double, and a sum of money must be the sum that was typed.
 /// [parseCoins] reads what a person typed, [coinsWords] writes an amount back exactly, with nothing rounded.
 ///
@@ -15,36 +16,22 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/digests/keccak.dart';
 
-import 'solana.dart';
-
-/// How a chain works: Ethereum's way (addresses "0x…", eth_sendTransaction) or Solana's (lib/wallet/solana.dart).
-enum ChainKind { evm, solana }
-
 /// A chain coins can be sent on: its number (EIP-155), what it and its coin are called, where it is read
 /// ([rpc], tried in order), and where a person can look a transfer up.
 @immutable
 class WalletChain {
-  const WalletChain._({required this.id, required this.name, required this.coin, required this.symbol, required this.rpc, required this.explorer, required this.explorerName, required this.deep, this.limitIsCharged = false, this.kind = ChainKind.evm, this.reference = ''});
+  const WalletChain._({required this.id, required this.name, required this.coin, required this.symbol, required this.rpc, required this.explorer, required this.explorerName, required this.deep, this.limitIsCharged = false});
 
-  /// Its number: EIP-155's on Ethereum's chains; on Solana, which has none, the app's own (101, as wallets long called
-  /// its main network).
+  /// Its number (EIP-155): 143 for Monad.
   final int id;
 
-  /// Ethereum's way or Solana's.
-  final ChainKind kind;
-
-  /// Solana's name for the network in CAIP-2 (its genesis hash, cut); '' on Ethereum's chains.
-  final String reference;
-
-  bool get isSolana => kind == ChainKind.solana;
-
-  /// "Ethereum", "Monad".
+  /// "Monad".
   final String name;
 
-  /// "Ether", "Monad": the coin's own name, where it is said in full.
+  /// "Monad": the coin's own name, where it is said in full.
   final String coin;
 
-  /// "ETH", "MON".
+  /// "MON".
   final String symbol;
 
   /// The chain's public JSON-RPC addresses, asked in this order: the next where one fails or refuses.
@@ -54,9 +41,8 @@ class WalletChain {
   final String explorer;
   final String explorerName;
 
-  /// How many blocks must stand on a transfer's block before a card says it is confirmed. Ethereum makes a block every
-  /// twelve seconds and almost never takes one back once two more stand on it; Monad makes one in under half a second
-  /// and calls a block final two blocks later, so three there is past its finality and still about a second.
+  /// How many blocks must stand on a transfer's block before a card says it is confirmed. Monad makes one in under half
+  /// a second and calls a block final two blocks later, so three is past its finality and still about a second.
   final int deep;
 
   /// The chain charges for the gas a transfer is allowed, not the gas it uses (Monad: docs.monad.xyz, Gas pricing). A
@@ -67,37 +53,26 @@ class WalletChain {
   /// What a transfer of coins to an address with no code in it uses, on every chain here.
   static const plainGas = 21000;
 
-  /// Coins have 18 places on both chains.
+  /// MON has 18 places.
   static const places = 18;
 
-  /// The chain as WalletConnect and CAIP-2 name it: "eip155:1".
-  String get caip => isSolana ? 'solana:$reference' : 'eip155:$id';
+  /// The chain as WalletConnect and CAIP-2 name it: "eip155:143".
+  String get caip => 'eip155:$id';
 
-  /// [text] as an address on this chain, where it is one: checksummed on Ethereum's, base58 for 32 bytes on Solana.
-  String? tidyAddress(String text) => isSolana ? SolAddress.tidy(text) : EthAddress.tidy(text);
+  /// [text] as an address on this chain, checksummed, where it is one.
+  String? tidyAddress(String text) => EthAddress.tidy(text);
 
-  /// [text] as a transfer's id on this chain: a hash on Ethereum's, a signature on Solana; null where it is not one.
-  String? tidyTx(String text) => isSolana ? SolAddress.signature(text) : EthAddress.hash(text);
+  /// [text] as a transfer's hash on this chain; null where it is not one.
+  String? tidyTx(String text) => EthAddress.hash(text);
 
   /// Whether coins sent to [address] could ever be spent: not the address nobody holds.
-  bool spendable(String address) => !sameAddress(address, isSolana ? SolAddress.system : EthAddress.zero);
+  bool spendable(String address) => !sameAddress(address, EthAddress.zero);
 
   /// Where [hash] can be looked up.
   String txPage(String hash) => '$explorer/tx/$hash';
 
   /// Where [address] can be looked up: what it holds and every transfer it has made (the wallet page's Activity).
-  String addressPage(String address) => isSolana ? '$explorer/account/$address' : '$explorer/address/$address';
-
-  static const ethereum = WalletChain._(
-    id: 1,
-    name: 'Ethereum',
-    coin: 'Ether',
-    symbol: 'ETH',
-    rpc: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org', 'https://mainnet.gateway.tenderly.co'],
-    explorer: 'https://etherscan.io',
-    explorerName: 'Etherscan',
-    deep: 2,
-  );
+  String addressPage(String address) => '$explorer/address/$address';
 
   /// Monad's main network (chain 143; docs.monad.xyz, Network information). Its public addresses are rate-limited and
   /// meant for light use, which a card looked up now and then is.
@@ -111,35 +86,6 @@ class WalletChain {
     explorerName: 'Monadscan',
     deep: 3,
     limitIsCharged: true,
-  );
-
-  /// Base, Coinbase's network on Ethereum (chain 8453; docs.base.org, Network information): ETH and USDC for fees of a
-  /// cent or less. A block every two seconds; five standing on one is about ten seconds, past where its sequencer has
-  /// ever taken one back.
-  static const base = WalletChain._(
-    id: 8453,
-    name: 'Base',
-    coin: 'Ether',
-    symbol: 'ETH',
-    rpc: ['https://mainnet.base.org', 'https://base-rpc.publicnode.com', 'https://base.drpc.org'],
-    explorer: 'https://basescan.org',
-    explorerName: 'Basescan',
-    deep: 5,
-  );
-
-  /// Solana's main network (CAIP-2 `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`): SOL and USDC, fees of a fraction of a
-  /// cent. A transfer is final once the network has finalized its block, about thirteen seconds; [deep] is not used.
-  static const solana = WalletChain._(
-    id: 101,
-    name: 'Solana',
-    coin: 'Sol',
-    symbol: 'SOL',
-    rpc: ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com'],
-    explorer: 'https://solscan.io',
-    explorerName: 'Solscan',
-    deep: 0,
-    kind: ChainKind.solana,
-    reference: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
   );
 
   /// Monad's test network (chain 10143; docs.monad.xyz, Network information), with coins worth nothing: where the
@@ -156,8 +102,9 @@ class WalletChain {
     limitIsCharged: true,
   );
 
-  /// Every chain the plugin sends on, in the order they are offered.
-  static const all = [ethereum, monad, base, solana];
+  /// Every chain the plugin sends on: Monad's main network alone. Ethereum, Base and Solana were offered until
+  /// 2026-12-10; a card from an older build that names one of them is read as plain words.
+  static const all = [monad];
 
   /// Every chain a card or a kept transfer may name: [all], and the built-in wallet's where it is another.
   static final List<WalletChain> known = [...all, if (!all.contains(OwnChain.chain)) OwnChain.chain];
@@ -174,9 +121,6 @@ class WalletChain {
 
   /// The chain `eip155:<id>` names, where it is one of [all].
   static WalletChain? ofCaip(String caip) {
-    for (final c in all) {
-      if (c.isSolana && c.caip == caip) return c;
-    }
     // Only the chains a connected wallet is asked for: an account it shares on Monad's testnet is not taken.
     final m = _caip.firstMatch(caip);
     final c = m == null ? null : of(int.parse(m.group(1)!));
@@ -189,62 +133,45 @@ class WalletChain {
   String toString() => name;
 }
 
-/// Something that can be sent: a chain's own coin, or a token on a chain (Matt, 2026-11-28: "Make sure we support
-/// USDC on Ethereum and Monad USDC with clear distinctions about how to deposit each so we dont get confused").
+/// Something that can be sent: a chain's own coin, or a token on a chain: MON, USDC on Monad and Stardust.
 ///
-/// **USDC on Ethereum and USDC on Monad are two different assets.** One address receives both, but each stays on the
-/// network it was sent on, and a wallet shows them apart; moving one to the other takes a bridge. So USDC is never
-/// named without its network anywhere in the app: [label] is "USDC on Monad", and every card, page and question uses it.
-/// Both are Circle's own USDC (developers.circle.com, USDC contract addresses), 6 places each, read from the chains
-/// themselves on 2026-11-28.
+/// **USDC is named with its network.** USDC on another network never arrives as USDC on Monad, so it is never named
+/// without "on Monad" anywhere in the app: [label] is "USDC on Monad", and every card, page and question uses it. It
+/// is Circle's own USDC (developers.circle.com, USDC contract addresses), 6 places, read from the chain on 2026-11-28.
 @immutable
 class WalletAsset {
   const WalletAsset._({required this.chain, required this.symbol, required this.name, required this.places, this.contract});
 
   final WalletChain chain;
 
-  /// "ETH", "MON", "USDC".
+  /// "MON", "USDC", "SDUST".
   final String symbol;
 
-  /// "Ether", "Monad", "USD Coin".
+  /// "Monad", "USD Coin", "Stardust".
   final String name;
 
   /// How many decimal places its smallest unit has.
   final int places;
 
-  /// The token's contract, checksummed (on Solana its mint); null for the chain's own coin.
+  /// The token's contract, checksummed; null for the chain's own coin.
   final String? contract;
 
   bool get native => contract == null;
 
-  /// Its name in kept data: "1", "143:usdc".
+  /// Its name in kept data: "143", "143:usdc".
   String get id => native ? '${chain.id}' : '${chain.id}:${symbol.toLowerCase()}';
 
-  /// "ETH on Ethereum", "USDC on Monad": what it is called wherever it is shown.
+  /// "MON on Monad", "USDC on Monad": what it is called wherever it is shown.
   String get label => '$symbol on ${chain.name}';
 
   /// "25 USDC on Monad".
   String amount(BigInt units) => '${coinsWords(units, places: places)} $label';
 
-  static const eth = WalletAsset._(chain: WalletChain.ethereum, symbol: 'ETH', name: 'Ether', places: 18);
-  static const usdcEthereum = WalletAsset._(chain: WalletChain.ethereum, symbol: 'USDC', name: 'USD Coin', places: 6, contract: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48');
   static const mon = WalletAsset._(chain: WalletChain.monad, symbol: 'MON', name: 'Monad', places: 18);
   static const usdcMonad = WalletAsset._(chain: WalletChain.monad, symbol: 'USDC', name: 'USD Coin', places: 6, contract: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603');
 
-  /// ETH on Base is Ether, but not the Ether on Ethereum: as with USDC, each stays on the network it was sent on.
-  static const ethBase = WalletAsset._(chain: WalletChain.base, symbol: 'ETH', name: 'Ether', places: 18);
-
-  /// Circle's own USDC on Base (developers.circle.com, USDC contract addresses), 6 places.
-  static const usdcBase = WalletAsset._(chain: WalletChain.base, symbol: 'USDC', name: 'USD Coin', places: 6, contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
-
-  /// SOL, 9 places (lamports).
-  static const sol = WalletAsset._(chain: WalletChain.solana, symbol: 'SOL', name: 'Sol', places: 9);
-
-  /// Circle's own USDC on Solana, by its mint (developers.circle.com, USDC contract addresses), 6 places.
-  static const usdcSolana = WalletAsset._(chain: WalletChain.solana, symbol: 'USDC', name: 'USD Coin', places: 6, contract: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
-
-  /// Everything that can be sent, grouped by network in the order the networks are offered.
-  static const all = [eth, usdcEthereum, mon, usdcMonad, ethBase, usdcBase, sol, usdcSolana];
+  /// Everything a connected wallet sends: MON and USDC on Monad.
+  static const all = [mon, usdcMonad];
 
   /// MON on Monad's testnet, where the built-in wallet is for now ([OwnChain]).
   static const monTestnet = WalletAsset._(chain: WalletChain.monadTestnet, symbol: 'MON', name: 'Monad', places: 18);
@@ -306,6 +233,11 @@ abstract final class OwnChain {
   /// (lib/circles/paid_circle.dart), paid in Stardust v2: deployed 2026-12-09 (contracts/stardust/deployments/monad-testnet.json). Null
   /// would mean none: no circle can be made paid, and the screens say so. A test sets its own.
   static String? circlePass = '0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05';
+
+  /// UplinkNames (contracts/stardust/src/UplinkNames.sol) on [chain]: usernames as records anyone can read
+  /// (lib/me/name_chain.dart, docs/onchain_usernames.md): deployed 2026-12-10 (contracts/stardust/deployments/monad-testnet.json).
+  /// Null would mean none: nothing is signed or read, and the relay's word stands alone. A test sets its own.
+  static String? names = '0x012a2b1770c26b3134190013f3326D9935745407';
 }
 
 /// An ERC-20 token's `Transfer(from, to, value)` event, as its first topic: what a token transfer leaves in its receipt.
@@ -356,10 +288,10 @@ String coinsAbout(BigInt units, {int places = WalletChain.places, int most = 4})
   return coinsWords(units - units.remainder(step), places: places);
 }
 
-/// "0.05 ETH".
+/// "0.05 MON".
 String coinsOf(BigInt units, WalletChain chain) => '${coinsWords(units)} ${chain.symbol}';
 
-/// Ethereum's addresses, as both chains here write them: "0x" and forty hex digits.
+/// Monad's addresses, written as Ethereum's are (Monad runs the same machine): "0x" and forty hex digits.
 abstract final class EthAddress {
   static final _shape = RegExp(r'^0x[0-9a-fA-F]{40}$');
   static final _hash = RegExp(r'^0x[0-9a-f]{64}$');
@@ -404,14 +336,13 @@ abstract final class EthAddress {
   }
 }
 
-/// Whether the two are one address: on Ethereum's chains however each is capitalised, on Solana exactly (base58's
-/// capitals are part of it).
-bool sameAddress(String a, String b) => a.startsWith('0x') && b.startsWith('0x') ? EthAddress.same(a, b) : a == b;
+/// Whether the two are one address, however each is capitalised.
+bool sameAddress(String a, String b) => EthAddress.same(a, b);
 
-/// "0x5290…C8d2", "5Q54…e4j1": enough of both ends to tell one from another at a glance.
-String shortAddress(String address) => address.startsWith('0x') ? EthAddress.short(address) : (address.length < 12 ? address : '${address.substring(0, 4)}…${address.substring(address.length - 4)}');
+/// "0x5290…C8d2": enough of both ends to tell one from another at a glance.
+String shortAddress(String address) => EthAddress.short(address);
 
-/// Keccak-256, which Ethereum's addresses and checksums are made with (not the SHA-3 the standard became).
+/// Keccak-256, which addresses and checksums are made with (not the SHA-3 the standard became).
 Uint8List keccak256(List<int> bytes) => KeccakDigest(256).process(Uint8List.fromList(bytes));
 
 /// [v] as JSON-RPC writes a number: "0x0", "0xb1a2bc2ec50000".

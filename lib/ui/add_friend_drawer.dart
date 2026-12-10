@@ -12,6 +12,7 @@ import '../kit/settings_type.dart';
 import '../me/me.dart';
 import '../sms.dart';
 import 'common.dart';
+import 'profile.dart' show chainWarning;
 import '../kit/semantic_colors.dart';
 import '../l10n/words.dart';
 
@@ -167,6 +168,7 @@ class _AddFriendDrawerState extends State<AddFriendDrawer> {
         setState(() => _problem = addUnreachedWords(b.username, _buddies.unreachedWhy(b)));
       } else {
         toast(context, b.state == 'yes' ? 'You and @${b.username} are friends' : 'Friend request sent to @${b.username}');
+        chainWarning(context, b.username);
       }
     } catch (e) {
       if (mounted) setState(() => _problem = '$e');

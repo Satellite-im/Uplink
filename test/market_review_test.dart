@@ -13,8 +13,7 @@ import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/plugins/pack/pack.dart';
 import 'package:ghost_messaging/plugins/registry.dart';
 import 'package:ghost_messaging/sms.dart';
-import 'package:ghost_messaging/ui/admin_page.dart';
-import 'package:ghost_messaging/ui/common.dart' show GhostPage, IconTap;
+import 'package:ghost_messaging/ui/common.dart' show IconTap;
 import 'package:ghost_messaging/ui/market/reports_page.dart';
 import 'package:ghost_messaging/ui/market/review_item.dart';
 import 'package:ghost_messaging/ui/market/review_queue.dart';
@@ -23,10 +22,9 @@ import 'package:glacier/glacier.dart' show GlacierSwitch;
 import 'support/list_harness.dart';
 import 'support/market_fakes.dart';
 
-/// The review (lib/ui/admin_page.dart, lib/ui/market/review_queue.dart, review_item.dart, reports_page.dart; Matt,
-/// 2026-11-20: "I'd like to be able to verify them for the store through a review process"): Settings › Admin's Plugin
-/// review rows and this device's key, its retirement, a computer that follows its phone; the queue, signing in where it
-/// stands; a submission's checks, what to look at closely, You asked and what changed, Try it and the samples, the file;
+/// The review (lib/ui/market/review_queue.dart, review_item.dart, reports_page.dart, admin_sign_in.dart; Matt,
+/// 2026-11-20: "I'd like to be able to verify them for the store through a review process"): the queue with this
+/// device's key and its retirement, signing in where it stands; a submission's checks, what to look at closely, You asked and what changed, Try it and the samples, the file;
 /// Approve only where this build trusts the key and the package checks out, its approval and a withdrawal of the
 /// version before signed by the request's own key; a decision kept across a sign-in; notes for changes and rejection;
 /// listing, unlisting and withdrawing; the screenshots drawn in Dart; and the reports.
@@ -75,7 +73,7 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  /// The relay's answers to the admin page: the sign-in, the people, the log.
+  /// The relay's answers to the admin sign-in.
   Future<Map<String, dynamic>> ask(Map<String, Object?> what) async {
     asked.add(what);
     return switch (what['dir']) {
@@ -83,8 +81,6 @@ void main() {
           relay.store.admin = true;
           return <String, dynamic>{'ok': true};
         })() : <String, dynamic>{'ok': false, 'err': 'That isn\'t right.'},
-      'admin-users' => {'ok': true, 'users': const []},
-      'admin-log' => {'ok': true, 'grants': const []},
       _ => {'ok': false},
     };
   }
@@ -133,22 +129,19 @@ void main() {
 
   String hint(WidgetTester tester, String key) => ((tester.widget<SettingRow>(_key(key)).hint as Text?)?.data) ?? '';
 
-  testWidgets('Settings › Admin: Plugin review with the queue, this device\'s key and its retirement; with no market given, nothing throws', (tester) async {
+  testWidgets('the queue: this device\'s key and its retirement at its foot; with no identity, no key rows', (tester) async {
     relay.store.put(bills(), status: 'submitted');
     relay.store.reports['0123456789abcdef'] = {'rid': '0123456789abcdef', 'plugin': 'mybills', 'version': '1.0.0', 'reason': 'spam', 'text': '', 'username': null, 'verified': false, 'at': 1, 'done': false, 'doneAt': null};
-    Widget panel(MarketApi? market) => GhostPage(title: 'Admin', body: SettingsPaneScope(finder: SettingsFinder(), child: ListView(padding: const EdgeInsets.all(16), children: [AdminPanel(ask: ask, market: market)])));
-    await show(tester, panel(api));
-    await signIn(tester);
-    expect(_key('admin-plugin-review'), findsOneWidget);
-    expect(hint(tester, 'admin-market'), '1 waiting · 1 report');
+    await show(tester, ReviewQueueScreen(api: api, ask: ask));
+    await settle(tester);
     expect(MarketState.instance.reviewWaiting, 1, reason: 'the Marketplace\'s own row hears it');
-    expect(hint(tester, 'admin-market-key'), '${adminKey.substring(0, 12)}… · trusted by this build');
-    await tester.tap(_key('admin-market-key'));
+    expect(hint(tester, 'market-review-key'), '${adminKey.substring(0, 12)}… · trusted by this build');
+    await tester.tap(_key('market-review-key'));
     await settle(tester);
     expect(copied.last, adminKey);
     // Its retirement: asked first, signed by the key itself, copied, nothing sent.
     final sent = relay.asked.length;
-    await tester.tap(_key('admin-market-retire'));
+    await tester.tap(_key('market-review-retire'));
     await settle(tester);
     expect(find.text('Keep it offline. Sending it later makes every build stop trusting this key, for good.'), findsOneWidget);
     await tester.tap(find.text('Make the retirement'));
@@ -160,27 +153,16 @@ void main() {
     expect(relay.asked.length, sent);
     // A key this build doesn't pin.
     await ready(keys: [reviewKey]);
-    await show(tester, panel(api));
-    await signIn(tester);
-    expect(hint(tester, 'admin-market-key'), '${adminKey.substring(0, 12)}… · not trusted by this build: its approvals wouldn\'t install');
-    // No identity of its own, and the app's own Marketplace when none is given: said, never thrown.
-    await show(tester, panel(MarketApi(hubUrl: 'https://relay.test', transport: relay.call)));
-    await signIn(tester);
-    expect(hint(tester, 'admin-market-key'), 'This device has no Uplink identity of its own: review from your phone.');
-    expect(_key('admin-market-retire'), findsNothing);
-    await show(tester, panel(null));
-    await signIn(tester);
-    expect(_key('admin-market'), findsOneWidget);
+    await show(tester, ReviewQueueScreen(api: api, ask: ask));
+    await settle(tester);
+    expect(hint(tester, 'market-review-key'), '${adminKey.substring(0, 12)}… · not trusted by this build: its approvals wouldn\'t install');
+    // No identity of its own: said, and no key to copy or retire.
+    await show(tester, ReviewQueueScreen(api: MarketApi(hubUrl: 'https://relay.test', transport: relay.call), ask: ask));
+    await settle(tester);
+    expect(_key('market-review-who'), findsOneWidget);
+    expect(_key('market-review-key'), findsNothing);
+    expect(_key('market-review-retire'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a computer that follows its phone is sent to become the same you', (tester) async {
-    Sms.calls = _Followed();
-    expect(Sms.followsPhone, isTrue);
-    await show(tester, GhostPage(title: 'Admin', body: ListView(children: [AdminPanel(ask: ask, market: api)])));
-    expect(find.text('Reviewing needs your Uplink identity on this computer. Become the same you as your phone in Settings › Me.'), findsOneWidget);
-    expect(_key('admin-same-you'), findsOneWidget);
-    expect(_key('admin-sign-in'), findsNothing);
   });
 
   testWidgets('the queue: signed out by the relay it signs in right there, then reads the queue', (tester) async {

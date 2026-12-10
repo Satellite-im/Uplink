@@ -132,5 +132,26 @@
     "verified": "Sourcify, exact match",
     "gas": 2464017,
     "reviewed": "2026-12-09, docs/paid_circles.md Review"
+  },
+  "names": {
+    "address": "0x012a2b1770c26b3134190013f3326D9935745407",
+    "deployed": "2026-12-10",
+    "block": 87036086,
+    "tx": "0x06d6916a37b77409b72053a6e537216687d6cae78ba8f66f477d92ca25b066e3",
+    "owner": "0xe988F13E2819251e7D45a15454f6666a3CDee815",
+    "guardian": "0x1A0A4E3dA09CE7d6280cD0DF0ee33eB02DB2Af20",
+    "registrar": {
+      "address": "0xb53c5610b320Aa6C87A31Dc698982FA5ab2A6528",
+      "tx": "0x4d1f3ddb6a3d9f84960697deb6a3213593b128119f600243893af66cec043c9a"
+    },
+    "roleDelayDays": 7,
+    "revokeNoticeDays": 7,
+    "gas": {
+      "deploy": 3296482,
+      "setRegistrar": 71227
+    },
+    "verified": "Sourcify, exact match",
+    "design": "docs/onchain_usernames.md, Matt 2026-12-10: \"Yes, deploy\"",
+    "firstClaim": "not yet: the relay needs GHOST_NAMES_CHAIN_CONTRACT and a deploy, on Matt's word"
   }
 }

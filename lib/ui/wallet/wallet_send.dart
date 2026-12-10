@@ -1,5 +1,5 @@
 /// Sending coins to a friend from a chat with them (Matt, 2026-11-28: "the ability to send crypto between friends
-/// within the app"; "Support Monad and Ethereum sends"): the page it is done from. The transfer itself is asked of the
+/// within the app"; on Monad alone since 2026-12-10): the page it is done from. The transfer itself is asked of the
 /// person's own wallet (lib/wallet/wallet.dart); the card that says so is lib/ui/wallet/wallet_cards.dart.
 ///
 /// The page goes one way. It needs a wallet connected here, and the friend's address, which only the friend gives
@@ -309,8 +309,8 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
           ),
         ])
       else ...[
-        // What to send, network by network: USDC on Ethereum and USDC on Monad are two different things, each named
-        // with its network and drawn under it, so the one meant is the one chosen.
+        // What to send, network by network: each asset named with its network and drawn under it, so the one meant is
+        // the one chosen.
         for (final c in chains) ...[
           PaneSection(
             title: 'On ${c.name}',
@@ -321,7 +321,7 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
                   key: ValueKey('send-coins-asset-${a.id}'),
                   icon: CoinIcon(a, size: 22),
                   label: a.native ? a.symbol : a.label,
-                  hint: Text(a.native ? '${c.name}\'s own coin' : '${a.name} on ${c.name}. Not the same as ${[for (final o in WalletAsset.all) if (o.symbol == a.symbol && o.chain != c) o.label].join(', ')}.'),
+                  hint: Text(a.native ? '${c.name}\'s own coin' : _tokenHint(a)),
                   control: Pick(checked: a == asset, label: 'Send ${a.label}', disabled: _sending, onPress: () => setState(() => _chosen = a)),
                 ),
             ],
@@ -413,4 +413,11 @@ class _SendCoinsScreenState extends State<SendCoinsScreen> with WidgetsBindingOb
       ),
     );
   }
+}
+
+/// The hint under a token to send: what it is and on which network, and, where the same token is offered on another
+/// network too, that it is not that one.
+String _tokenHint(WalletAsset a) {
+  final others = [for (final o in WalletAsset.all) if (o.symbol == a.symbol && o.chain != a.chain) o.label];
+  return '${a.name} on ${a.chain.name}.${others.isEmpty ? '' : ' Not the same as ${others.join(', ')}.'}';
 }

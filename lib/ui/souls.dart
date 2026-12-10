@@ -2,9 +2,8 @@
 /// not have any use but I want to be able to give them out as rewards to people who submit bugs, display the points in
 /// the top bar next to the feedback button with a flame icon next to them").
 ///
-/// The relay keeps each person's souls (relay/lib/handles.dart); they are given from the admin page
-/// (lib/ui/admin_page.dart) and told to the person as they are given (Me.souls, Me.gifts). Here: the count with its
-/// flame in the list's top bar, and a sheet about them under it.
+/// The relay keeps each person's souls (relay/lib/handles.dart) and tells the person as they are given (Me.souls,
+/// Me.gifts). Here: the count with its flame in the list's top bar, and a sheet about them under it.
 library;
 
 import 'dart:async';

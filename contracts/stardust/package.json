@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Stardust as a token: the ERC-20 and the bridge that mints against the Uplink relay's EIP-712 vouchers (docs/stardust_token.md).",
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "scripts": {
     "build": "forge build",
     "test": "forge test -vvv"

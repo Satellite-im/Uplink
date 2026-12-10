@@ -178,7 +178,7 @@ Two things in a friend's **+** menu move value from you to them.
 <figcaption>The + menu in a friend's chat, with Stardust and coins beside photos and files.</figcaption>
 </figure>
 
-**Send coins.** With the Wallet plugin added, **+ › Send coins** sends cryptocurrency such as ETH, USDC, MON or SOL from your wallet, and **Share my wallet address** sends your address. A wallet drawer beside the composer shows your balances, what you've sent each other, and **Send**, **Request** and **My address**. Every transfer is approved in your wallet before it goes. The chapter on the wallet covers this fully.
+**Send coins.** With the Wallet plugin added, **+ › Send coins** sends MON or USDC on Monad from your wallet, and **Share my wallet address** sends your address. A wallet drawer beside the composer shows your balances, what you've sent each other, and **Send**, **Request** and **My address**. Every transfer is approved in your wallet before it goes. The chapter on the wallet covers this fully.
 
 ## Notes to self
 

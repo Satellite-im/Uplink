@@ -12,4 +12,4 @@ dependencies:
     git: https://github.com/Satellite-im/glacier-flutter.git
 ```
 
-Licensed under the GNU AGPL v3 (`LICENSE`), as Uplink is.
+Licensed under the MIT License (`LICENSE`), as Uplink is.

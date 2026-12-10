@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:ghost_messaging/net/hub_link.dart';
 import 'package:ghost_messaging/wallet/chains.dart';
 import 'package:ghost_messaging/wallet/rpc.dart';
-import 'package:ghost_messaging/wallet/solana.dart';
 import 'package:ghost_messaging/wallet/wallet.dart';
 import 'package:ghost_messaging/wallet/wc/curve25519.dart';
 import 'package:ghost_messaging/wallet/wc/wc_crypto.dart';
@@ -431,69 +430,3 @@ class FakeChain {
 
 /// A hash for a test's transfer: "0x" and the digit [n] 64 times.
 String txHash(int n) => '0x${'$n' * 64}';
-
-// --- Solana (test/wallet_solana_test.dart, the panel's Solana shot) ---------------------------------------------------
-
-const mySol = 'Dz9e2cM3pKnSGGRtEhWyZ6RbtJ2Fq6m2hUHyHNPxB9jq';
-const mayaSol = '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1';
-final blockhash = base58Encode(List.filled(32, 9));
-String sig(int n) => base58Encode(List.filled(64, n));
-
-/// A Solana server for a test: the transfers it has, by signature, and which are finalized.
-class FakeSolana {
-  final Map<String, Map<String, Object?>> txs = {};
-  final Set<String> finalized = {};
-  final Map<String, int> lamports = {};
-  final Map<String, String> tokenAccounts = {};
-  final List<String> sent = [];
-
-  void put(String signature, {String from = mySol, String? to, BigInt? lamportsTo, String? owner, String? mint, BigInt? tokens, bool ok = true}) {
-    txs[signature] = {
-      'meta': {
-        'err': ok ? null : {'InstructionError': [0, 'Custom']},
-        'preBalances': [100000000, 5],
-        'postBalances': [100000000 - (lamportsTo?.toInt() ?? 0) - 5000, 5 + (lamportsTo?.toInt() ?? 0)],
-        'preTokenBalances': const [],
-        'postTokenBalances': [
-          if (owner != null) {'accountIndex': 1, 'mint': mint, 'owner': owner, 'uiTokenAmount': {'amount': '$tokens', 'decimals': 6}},
-        ],
-      },
-      'transaction': {
-        'message': {
-          'accountKeys': [
-            {'pubkey': from, 'signer': true, 'writable': true},
-            {'pubkey': to ?? 'Other1111111111111111111111111111111111111', 'signer': false, 'writable': true},
-          ],
-        },
-      },
-    };
-  }
-
-  Future<({int status, String body})> post(Uri url, String body) async {
-    final j = jsonDecode(body) as Map;
-    final params = j['params'] as List;
-    Object? result;
-    switch (j['method']) {
-      case 'getLatestBlockhash':
-        result = {'value': {'blockhash': blockhash, 'lastValidBlockHeight': 1}};
-      case 'getTransaction':
-        result = txs[params[0]];
-      case 'getSignatureStatuses':
-        final s = (params[0] as List).single as String;
-        result = {'value': [txs.containsKey(s) ? {'confirmationStatus': finalized.contains(s) ? 'finalized' : 'confirmed'} : null]};
-      case 'getBalance':
-        result = {'value': lamports[params[0]] ?? 0};
-      case 'getAccountInfo':
-        final amount = tokenAccounts[params[0]];
-        result = {'value': amount == null ? null : {'data': {'parsed': {'info': {'tokenAmount': {'amount': amount}}}}}};
-      case 'sendTransaction':
-        sent.add(params[0] as String);
-        result = sig(7);
-      default:
-        return (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32601, 'message': 'no such method'}}));
-    }
-    return (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': 1, 'result': result}));
-  }
-
-  ChainRpc get rpc => ChainRpc(WalletChain.solana, post: post);
-}

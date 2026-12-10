@@ -21,6 +21,8 @@ import '../kept_lists.dart';
 import '../net/carrier.dart';
 import '../net/moves.dart';
 import '../net/crypto.dart';
+import '../wallet/rpc.dart' show ChainRpc;
+import 'name_chain.dart';
 import '../net/hub_carrier.dart';
 import '../net/net.dart';
 import '../net/official_relays.dart';
@@ -377,8 +379,8 @@ class Me extends ChangeNotifier {
     changed();
   }
 
-  /// Says hello, with this install's own username, so the relay's admin page can name it (relay/lib/handles.dart
-  /// `_shown`: taken only where it is the one this install holds).
+  /// Says hello, with this install's own username, so the relay can name it (relay/lib/handles.dart `_shown`: taken
+  /// only where it is the one this install holds).
   void _hello() => _hub?.sayHandles({'dir': 'hello', if (username != null) 'name': username});
 
   /// Speaks to the server for the first time, where nothing has been before (the Me page as it opens).
@@ -427,6 +429,8 @@ class Me extends ChangeNotifier {
         _write();
         // Greeted by another relay than the last (Settings › Routes › Relay server): this install's username there.
         unawaited(_relayGreeted(_hub?.url ?? ''));
+        // A username held a week goes on Monad, signed by this install's key (lib/me/name_chain.dart).
+        unawaited(_toChain().catchError((_) {}));
         // On another of Uplink's relays: the account's Stardust is the box's, asked of it.
         if (soulsElsewhere) unawaited(soulsFromBox());
       case 'souls' when soulsElsewhere:
@@ -461,10 +465,6 @@ class Me extends ChangeNotifier {
       case 'referral':
         _waiting.remove('referral:')?.complete(m);
       case 'admin':
-      case 'admin-users':
-      case 'admin-give':
-      case 'admin-badge':
-      case 'admin-log':
         _waiting.remove('${m['dir']}:')?.complete(m);
       case 'whois':
         // To the lookup of the name it names, and nobody else's ([whois]); never one asked of another relay (`at`:
@@ -489,6 +489,20 @@ class Me extends ChangeNotifier {
       case 'curl-kept':
       case 'name':
         _waiting.remove('${m['dir']}:${network ?? ''}')?.complete(m);
+      case 'release':
+        // The relay refusing to let a name go (one on Monad, without its holder's release signature): answers whoever
+        // waits for "released".
+        _waiting.remove('released:')?.complete(m);
+      case 'name-chain':
+        // The answer to putting the name on Monad (`ok`), or how it went since (`state`).
+        if (m.containsKey('ok')) {
+          _waiting.remove('name-chain:')?.complete(m);
+        } else {
+          final state = m['state'];
+          if (state == 'done' && m['op'] != 'release') _setChain('on');
+          if (state == 'done' && m['op'] == 'release') _setChain('');
+          if (state == 'failed') _setChain('failed');
+        }
       case 'linked':
         if (network != null && m['handle'] is String) {
           final fresh = links[network] == null;
@@ -1120,7 +1134,8 @@ class Me extends ChangeNotifier {
   Future<void> claimUsername(String name) async {
     final Map<String, dynamic> got;
     try {
-      got = await _ask({'dir': 'claim', 'name': tidyHandle(name)}, 'claim');
+      final chain = await _chainRelease().catchError((Object _) => null);
+      got = await _ask({'dir': 'claim', 'name': tidyHandle(name), 'chain': ?chain}, 'claim');
     } catch (_) {
       // Why a username was not had is said (never the name): taken, refused, or the server not reached.
       Analytics.instance.capture(UsageEvent.usernameRefused, {'reason': 'unreachable'});
@@ -1140,7 +1155,10 @@ class Me extends ChangeNotifier {
 
   /// Gives this install's username up on the relay server.
   Future<void> releaseUsername() async {
-    await _ask({'dir': 'release'}, 'released');
+    final chain = await _chainRelease().catchError((Object _) => null);
+    final got = await _ask({'dir': 'release', 'chain': ?chain}, 'released');
+    if (got['ok'] == false) throw MeError('@$username is on Monad, and couldn\'t be given up there. Try again in a moment.');
+    if (chain != null) _setChain('');
     _app?.set('me_username', '');
     // Given up on this relay: not claimed again by itself the next time the app comes back to it ([_relayGreeted]).
     final app = _app, url = _hub?.url;
@@ -1213,9 +1231,102 @@ class Me extends ChangeNotifier {
         Moves.instance.take(m);
       }
     }
-    if (got['contested'] == true) return null;
-    if (got['none'] == true || got['id'] is! String || got['key'] is! String) return null;
-    return (id: got['id'] as String, key: got['key'] as String);
+    if (got['contested'] == true) {
+      // Frozen while two new keys claim it: nobody, whatever the chain still names (the old keys, retired).
+      return null;
+    }
+    final found = got['none'] == true || got['id'] is! String || got['key'] is! String ? null : (id: got['id'] as String, key: got['key'] as String);
+    return _chainWins(want, found, got['move']);
+  }
+
+  // --- usernames on Monad (lib/me/name_chain.dart; docs/onchain_usernames.md) ----------------------------------------
+
+  /// What Monad said of names looked up lately, by name, kept [_chainLife]: the "On Monad" line and the warning where it
+  /// and the relay disagree.
+  final Map<String, ({NameOnChain said, DateTime at})> _namesSaid = {};
+  static const _chainLife = Duration(minutes: 10);
+
+  /// What Monad said of [name] when it was last looked up, or null.
+  NameOnChain? chainSaid(String name) => _namesSaid[tidyHandle(name)]?.said;
+
+  /// The relay's answer for [name] held to Monad's record. Where they disagree, read again straight from Monad, the
+  /// chain wins (Matt, 2026-12-10): its holder is the one written to, unless that holder is an identity known to have
+  /// moved to new keys (it is no one now).
+  Future<({String id, String key})?> _chainWins(String name, ({String id, String key})? found, Object? move) async {
+    if (NameChain.contract == null) return found;
+    final kept = _namesSaid[name];
+    NameOnChain said;
+    if (kept != null && DateTime.now().difference(kept.at) < _chainLife && (kept.said.verdict != NameChainVerdict.same || kept.said.chainId == found?.id)) {
+      said = kept.said;
+    } else {
+      said = await NameChain.compare(nameKeyOf(name), relayId: found?.id ?? '', relayKey: found?.key ?? '', move: move, via: chainVia, straight: chainStraight);
+      _namesSaid[name] = (said: said, at: DateTime.now());
+      notifyListeners();
+    }
+    final id = said.chainId, key = said.chainKey;
+    if (said.verdict == NameChainVerdict.differs && id != null && key != null && !Moves.instance.retired(id)) return (id: id, key: key);
+    return found;
+  }
+
+  /// How Monad is read for a lookup: the relay's /chain, as every chain read is (null); and, for a disagreement, straight
+  /// from Monad's server (null: [NameChain.direct]). A test sets its own.
+  ChainRpc? chainVia, chainStraight;
+
+  /// What signs this install's claims and releases on Monad: its identity key, the hub's signer. A test sets its own.
+  NetSigner? nameSigner;
+  NetSigner? get _nameSigner => nameSigner ?? _hub?.signer;
+
+  /// [_toChain], for a test.
+  @visibleForTesting
+  Future<void> toChain() => _toChain();
+
+  /// This install's own username on Monad: `on`, `waiting` (not held a week yet), `sending`, `failed`, or null (no
+  /// name, or no contract).
+  String? get ownChain {
+    if (NameChain.contract == null || username == null) return null;
+    final s = _app?.choice('me_name_chain', '') ?? '';
+    return s.isEmpty ? null : s;
+  }
+
+  void _setChain(String state) {
+    if ((_app?.choice('me_name_chain', '') ?? '') == state) return;
+    _app?.set('me_name_chain', state);
+    notifyListeners();
+  }
+
+  /// Puts this install's username on Monad where the relay says it may (held a week, not there, nothing on its way):
+  /// signed with the install's own identity key, over the bytes UplinkNames checks, for this app's own contract and
+  /// chain only, whatever the relay names.
+  Future<void> _toChain() async {
+    final c = NameChain.contract, hub = _nameSigner;
+    if (c == null || hub == null) return;
+    final got = await _askName();
+    final chain = got['chain'], k = got['k'];
+    if (chain is! Map || k is! String || k.length != 64) return;
+    if (chain['contract'] != c.toLowerCase() || chain['chainId'] != NameChain.chain.id) return;
+    if (chain['on'] == true) return _setChain('on');
+    if (chain['pending'] == true) return _setChain('sending');
+    if (chain['ready'] != true) return _setChain(chain['other'] == true ? 'failed' : 'waiting');
+    final nonce = chain['nonce'];
+    if (nonce is! int) return;
+    final deadline = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    final bytes = NameChain.signedBytes(chainId: NameChain.chain.id, contract: c, op: NameChain.claimOp, nameKey: NetCrypto.unhex(k), key: hub.publicKey, nonce: nonce, deadline: deadline);
+    final sig = await hub.sign(bytes);
+    final said = await _ask({'dir': 'name-chain', 'op': 'claim', 'deadline': deadline, 'sig': base64Encode(sig)}, 'name-chain');
+    _setChain(said['ok'] == true ? 'sending' : said['err'] == 'too-new' ? 'waiting' : 'failed');
+  }
+
+  /// The holder's release signature for the name this install holds on Monad, for a release or a new name to carry
+  /// (the relay lets a name on the chain go only with it); null where it holds none there.
+  Future<Map<String, Object?>?> _chainRelease() async {
+    final c = NameChain.contract, hub = _nameSigner;
+    if (c == null || hub == null) return null;
+    final got = await _askName();
+    final chain = got['chain'], k = got['k'];
+    if (chain is! Map || chain['on'] != true || k is! String || k.length != 64 || chain['nonce'] is! int) return null;
+    final deadline = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    final bytes = NameChain.signedBytes(chainId: NameChain.chain.id, contract: c, op: NameChain.releaseOp, nameKey: NetCrypto.unhex(k), key: hub.publicKey, nonce: chain['nonce'] as int, deadline: deadline);
+    return {'deadline': deadline, 'sig': base64Encode(await hub.sign(bytes))};
   }
 
   /// Which username this install's key holds on the relay, as the relay keeps it: the name's hash ([nameKeyOf]), or
@@ -1225,16 +1336,22 @@ class Me extends ChangeNotifier {
 
   /// The same, with the name's letters where the relay has them (one from before it said them has none). Asked once
   /// for all who ask at the same moment: an answer fills one waiting slot, and a second asking took the first's.
-  Future<({String k, String? n})?> _held() => _heldAsking ??= () async {
+  Future<({String k, String? n})?> _held() async {
+    final got = await _askName();
+    final k = got['k'], n = got['n'];
+    return k is String && k.isNotEmpty ? (k: k, n: n is String && goodUsername(n) && nameKeyOf(n) == k ? tidyHandle(n) : null) : null;
+  }
+
+  /// The relay's answer to `name`, asked once for all who ask at the same moment ([_held], and the chain's [_toChain]
+  /// and [_chainRelease]): the answers share one waiting slot, and a second asking would take the first's.
+  Future<Map<String, dynamic>> _askName() => _nameAsking ??= () async {
         try {
-          final got = await _ask({'dir': 'name'}, 'name');
-          final k = got['k'], n = got['n'];
-          return k is String && k.isNotEmpty ? (k: k, n: n is String && goodUsername(n) && nameKeyOf(n) == k ? tidyHandle(n) : null) : null;
+          return await _ask({'dir': 'name'}, 'name');
         } finally {
-          _heldAsking = null;
+          _nameAsking = null;
         }
       }();
-  Future<({String k, String? n})?>? _heldAsking;
+  Future<Map<String, dynamic>>? _nameAsking;
 
   // --- a username on each relay (GMFB-25: "The app works fully against a self-hosted hub") ---------------------------
   //
@@ -1498,7 +1615,7 @@ class Me extends ChangeNotifier {
   List<String> get special => _specialHeard ?? [for (final b in (_app?.choice('me_special', '') ?? '').split(',')) if (b.isNotEmpty) b];
 
   /// The cosmetic packs this person has (lib/me/cosmetics.dart, CosmeticPack): those their special badges give, and
-  /// every pack the relay has ever said is theirs (given to everyone, or to them from the admin page), kept for good
+  /// every pack the relay has ever said is theirs (given to everyone, or to them alone), kept for good
   /// once heard, so a pack the relay stops giving stays with whoever had it.
   List<String> get packs => {...special, ..._gifted}.toList();
   List<String> get _gifted => _giftedHeard ?? [for (final p in (_app?.choice('me_packs', '') ?? '').split(',')) if (p.isNotEmpty) p];
@@ -1761,12 +1878,9 @@ class Me extends ChangeNotifier {
   @visibleForTesting
   void seedSouls(int n, [List<String> special = const []]) => _takeSouls({'n': n, 'special': special});
 
-  /// The admin page (lib/ui/admin_page.dart): [what] said to the relay, its answer. Only Matt's account signed in with
-  /// the admin password is answered (relay/lib/handles.dart).
-  Future<Map<String, dynamic>> admin(Map<String, Object?> what) {
-    final dir = '${what['dir']}';
-    return _ask(what, dir == 'admin-login' ? 'admin' : dir, wait: const Duration(seconds: 20));
-  }
+  /// The admin sign-in (lib/ui/market/admin_sign_in.dart): [what] said to the relay, its answer. Only Matt's account
+  /// with the admin password is answered (relay/lib/handles.dart); the Marketplace's review then takes it.
+  Future<Map<String, dynamic>> admin(Map<String, Object?> what) => _ask(what, 'admin', wait: const Duration(seconds: 20));
 
   /// For a test: [m] heard from the relay server.
   @visibleForTesting

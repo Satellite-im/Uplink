@@ -192,7 +192,7 @@ jobs:
             org.opencontainers.image.description=The relay server of Uplink: sealed packets between apps, nothing it can read.
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.url=https://gogho.st/docs/self-hosting/
-            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.licenses=MIT
             org.opencontainers.image.version=${{ needs.check.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
           outputs: type=image,name=${{ needs.check.outputs.image }},push-by-digest=true,name-canonical=true,push=true

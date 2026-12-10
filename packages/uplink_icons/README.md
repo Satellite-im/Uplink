@@ -11,4 +11,4 @@ The icons Uplink (github.com/Satellite-im/Uplink) draws, for Flutter:
   paths; `icon_wash.dart` tints the duotone layer).
 
 Uplink regenerates the sets with its `tool/phosphor.mjs` and `tool/pixel_icons.py`. Uplink's own code is licensed
-under the GNU AGPL v3 (`LICENSE`); the icon sets keep their own licenses.
+under the MIT License (`LICENSE`); the icon sets keep their own licenses.

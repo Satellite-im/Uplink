@@ -1694,6 +1694,38 @@ figure.shot figcaption { margin-top: .5rem; font-size: .875rem; opacity: .75; }
 .verb.delete::before { border-color: var(--danger); }
 /* The way from one book to the other (the docs, the developer docs), at the sidebar's foot. */
 .nav-other { margin-top: .4rem; padding-top: .9rem !important; border-top: 1px solid var(--rule); border-radius: 0 !important; color: var(--ink-3) !important; }
+/* A second way out (the SDK's sidebar has two) sits under the first, with no line of its own. */
+.nav-other + .nav-other { margin-top: 0; padding-top: .45rem !important; border-top: 0; }
+
+/* --- the SDK's examples (tool/build-docs.mjs's <sdk-code>; docs.js switches them) -------------------------------------
+   One example in four languages, one shown: a strip of the languages and Copy over the code, both in one card. The
+   page's own switch sits under its summary. The colours are the page's, so the code reads in both themes. */
+.lang-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: -1rem 0 2rem; }
+.lang-pick span { color: var(--ink-3); font: italic 700 .72rem/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; margin-right: .3rem; }
+.lang-pick button, .code-langs button {
+  font: inherit; font-size: .85rem; font-weight: 600; padding: .35rem .8rem; border-radius: var(--r-sm); cursor: pointer;
+  border: 1px solid var(--rule-2); background: var(--paper); color: var(--ink-2);
+}
+.lang-pick button:hover, .code-langs button:hover { border-color: var(--ink); color: var(--ink); }
+.lang-pick button[aria-pressed="true"], .code-langs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.code-tabs { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-md); margin: 1rem 0 1.4rem; overflow: hidden; }
+.code-langs { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .5rem .55rem; border-bottom: 1px solid var(--rule); background: var(--paper-2); }
+.code-langs button { font-size: .8rem; padding: .25rem .65rem; border-color: transparent; background: none; }
+.code-langs .copy { display: inline-flex; align-items: center; gap: .35rem; margin-left: auto; }
+.code-langs .copy .i { width: .95rem; height: .95rem; }
+.code-langs .copy .done, .code-langs .copy.copied .i:not(.done) { display: none; }
+.code-langs .copy.copied .done { display: inline; color: var(--teal-ink); }
+.page .code-tabs pre { border: 0; border-radius: 0; margin: 0; background: none; tab-size: 4; }
+/* On a phone the switch's label has a line of its own, so the four languages stay on one, and Copy is its icon alone. */
+@media (max-width: 34rem) { .lang-pick span { flex-basis: 100%; } .code-langs .copy span { display: none; } }
+.t-c { color: var(--ink-3); font-style: italic; }
+.t-s { color: var(--teal-ink); }
+.t-n { color: var(--amber); }
+.t-t { color: var(--blue); }
+.t-k { font-weight: 650; }
+/* The reference's tables: what a call does, then its name in each language, kept whole. */
+.names td:first-child { color: var(--ink-2); }
+.names td code { white-space: nowrap; }
 
 /* --- an open space (docs-src/pages/open-spaces.html; tool/build-docs.mjs's openSpaceTags) ------------------------------
    The floor as lib/ui/open_space_view.dart draws it: the room's ground under a grid of faint dots, glass walls in the
@@ -2022,7 +2054,7 @@ body { font-size: var(--read-size); }
   <h1 class="sr">Uplink: The Complete Guide</h1>
   <p class="byline">By Matt Wisniewski</p>
   <p class="lede">Every part of the app, from your first message to the relays that carry it.</p>
-  <p class="meta">Written for Uplink 0.13.43 · 2026-12-08 · 33 chapters · about 6.7 hours</p>
+  <p class="meta">Written for Uplink 0.13.43 · 2026-12-10 · 33 chapters · about 6.7 hours</p>
   <div class="resume" id="resume" hidden><p>You were reading <b id="resume-title"></b>.</p><button type="button" class="go" id="resume-go">Pick up where you left off</button></div>
   <button type="button" class="go ghost" id="start">Start from the beginning</button>
   <p class="cover-links"><a href="Uplink-The-Complete-Guide.epub" download>Download for Kindle (EPUB)</a> · <a href="/docs/">Back to the docs</a> · <a href="https://github.com/Satellite-im/uplink-docs/tree/main/book">Source on GitHub</a></p>
@@ -2305,7 +2337,7 @@ body { font-size: var(--read-size); }
 <ul><li><strong>Share feedback</strong>, at the top of the window on a computer and in Settings on a phone, sends the Uplink team a report with up to three screenshots. Chapter 5 describes it.</li><li><strong>Settings&#8239;›&#8239;Developer</strong> (hidden until you tap Settings&#8239;›&#8239;About&#8239;›&#8239;Version twelve times) has <strong>Copy report</strong>, a log of what the app tried, which never includes what your messages said. If someone helping you asks for a report, this is it.</li></ul>
 <p>With the app installed and your account made, the next chapter explains what that account actually is.</p>
 </section>
-<section class="chapter" id="account-04" data-title="3. Your account and your keys" data-words="2644" hidden>
+<section class="chapter" id="account-04" data-title="3. Your account and your keys" data-words="2643" hidden>
 <div class="crumb"><span class="needle" aria-hidden="true"></span>Meeting Uplink</div>
 <h1>3. Your account and your keys</h1>
 <p class="meta">11 minute read · 10 sections</p>
@@ -2327,7 +2359,7 @@ body { font-size: var(--read-size); }
 <p>Changing your password seals the backup again under the new one. Your recovery words do not change.</p>
 <aside class="note"><div><p><strong>Note.</strong> In a web browser, Uplink always asks for a password when you make an account, because the browser cannot safely keep your recovery words. The password is what brings your account back into the browser each time.</p></div></aside>
 <h3 id="the-account-address-4">The account address</h3>
-<p>Your account also has an address starting with <code>0x</code>, shown when your account is made and in <strong>Settings&#8239;›&#8239;Me&#8239;›&#8239;Account</strong>. It is your key's public name written in the same way Ethereum writes addresses, and it is the same in any wallet app that takes your twelve words. Sharing it is safe; it is like sharing a public phone number for your key. It is not used for money.</p>
+<p>Your account also has an address starting with <code>0x</code>, shown when your account is made and in <strong>Settings&#8239;›&#8239;Me&#8239;›&#8239;Account</strong>. It is your key's public name written the way crypto wallets write addresses, and it is the same in any wallet app that takes your twelve words. Sharing it is safe; it is like sharing a public phone number for your key. It is not used for money.</p>
 <p>There is a twist since 0.13.43. Uplink's <strong>built-in wallet</strong> is made from the same twelve words, but it uses the <em>next</em> address along (in wallet-app terms, the second account from those words). So your account address and your wallet's address are different, though one set of words makes both. Part Eight explains the wallet.</p>
 <h2 id="what-the-server-keeps-and-what-it-never-sees-5">What the server keeps, and what it never sees</h2>
 <div class="table"><table><thead><tr><th>Kept by Uplink's servers</th><th>Never sent to them</th></tr></thead><tbody><tr><td>Your username, and the public key it points to</td><td>Your recovery words</td></tr><tr><td>Your sealed backup, which only your password opens</td><td>Your password</td></tr><tr><td>Your verified phone number, if you verify one, to text you codes</td><td>What you write, to anyone</td></tr><tr><td>The list of devices signed in to your account</td><td></td></tr><tr><td>Your Stardust balance and what you have bought in the shop</td><td>Your texts (SMS and picture messages)</td></tr></tbody></table></div>
@@ -2959,7 +2991,7 @@ body { font-size: var(--read-size); }
 <h2 id="in-short-20">In short</h2>
 <ul><li>One composer everywhere. Enter sends on a computer; formatting is plain marks drawn formatted.</li><li>Emoji by picker, by <code>:shortcode:</code> or by typing a face in letters.</li><li>Press and hold, right-click, or hover on a computer for reactions, replies, threads, edits and the rest.</li><li>Up in an empty box edits your last message, except in texts, which can only be corrected.</li><li>Schedule from Send's hold menu; snooze a message from its own menu.</li><li>Smart replies and reminders are worked out on your device, where it can.</li></ul>
 </section>
-<section class="chapter" id="friends-10" data-title="8. Friends" data-words="2436" hidden>
+<section class="chapter" id="friends-10" data-title="8. Friends" data-words="2433" hidden>
 <div class="crumb"><span class="needle" aria-hidden="true"></span>Talking</div>
 <h1>8. Friends</h1>
 <p class="meta">11 minute read · 12 sections</p>
@@ -3056,7 +3088,7 @@ body { font-size: var(--read-size); }
   </div>
 </div></div></figure>
 </div><figcaption>The + menu in a friend's chat, with Stardust and coins beside photos and files.</figcaption></figure>
-<p><strong>Send coins.</strong> With the Wallet plugin added, <strong>+&#8239;›&#8239;Send coins</strong> sends cryptocurrency such as ETH, USDC, MON or SOL from your wallet, and <strong>Share my wallet address</strong> sends your address. A wallet drawer beside the composer shows your balances, what you've sent each other, and <strong>Send</strong>, <strong>Request</strong> and <strong>My address</strong>. Every transfer is approved in your wallet before it goes. The chapter on the wallet covers this fully.</p>
+<p><strong>Send coins.</strong> With the Wallet plugin added, <strong>+&#8239;›&#8239;Send coins</strong> sends MON or USDC on Monad from your wallet, and <strong>Share my wallet address</strong> sends your address. A wallet drawer beside the composer shows your balances, what you've sent each other, and <strong>Send</strong>, <strong>Request</strong> and <strong>My address</strong>. Every transfer is approved in your wallet before it goes. The chapter on the wallet covers this fully.</p>
 <h2 id="notes-to-self-14">Notes to self</h2>
 <p>At the top of your conversations list is a chat with yourself. Many people use a chat with themselves as a scratchpad: a link to read later, a shopping list, a picture to find again. From 0.13.9 Uplink gave this a proper place as <strong>Notes to self</strong>, a conversation that was the same on every device.</p>
 <p>From 0.13.43 it's <strong>Notes</strong>: a single Markdown note in a proper editor, synced line by line between your devices. The first time you open Notes, everything from the old conversation is folded into it, and the old conversation is kept behind <strong>Earlier notes</strong> in its header, read-only. Chapter 10 covers Notes.</p>
@@ -4259,7 +4291,7 @@ body { font-size: var(--read-size); }
 <aside class="note"><div><p><strong>Tip.</strong> If everyone hears the music twice, the DJ's microphone is hearing their speakers. The fix is always the same: headphones.</p></div></aside>
 </section>
 <section class="chapter part" id="part-23" data-title="Part Five: Plugins" hidden><div class="part-inner"><div class="crumb"><span class="needle" aria-hidden="true"></span>Part Five</div><h1>Plugins</h1><p>Much of what Uplink does is not built into its core but added as plugins: the tab that catches your sign-in codes, the filter that keeps spam out of sight, the recorder, the soundboard, the wallet. This part explains what a plugin is, goes through every one the app ships with, and then shows how you can write one of your own and put it in the Marketplace for others.</p></div></section>
-<section class="chapter" id="plugins-24" data-title="19. Plugins" data-words="4097" hidden>
+<section class="chapter" id="plugins-24" data-title="19. Plugins" data-words="4086" hidden>
 <div class="crumb"><span class="needle" aria-hidden="true"></span>Plugins</div>
 <h1>19. Plugins</h1>
 <p class="meta">18 minute read · 12 sections</p>
@@ -4402,9 +4434,9 @@ body { font-size: var(--read-size); }
 <p><strong>Music activity</strong> shows the song you are playing, with its artist and a moving progress bar (<em>00:42 ——— 02:46</em>), on your profile card, and <em>Listening to</em> in members lists. On Windows it reads any music player that appears in Windows' media controls (Spotify, Deezer, Apple Music, TIDAL and others, but not browsers or video players). On a Mac it reads the Spotify app only, which macOS asks you about once. Nothing shows while a song is paused or an ad is playing, and a game you are playing outranks music.</p>
 <p>Both have the same two switches: <strong>Tell friends</strong> (friends by username see it on your profile) and <strong>Tell spaces and circles</strong> (people in a space you are in see it there). It is forgotten 12 minutes after your device last mentions it. Phones cannot see what else is running, so they say nothing of their own, but they do show what your friends are playing and hearing whether or not you added the plugins.</p>
 <h2 id="wallet-22">Wallet</h2>
-<p>The Wallet plugin lets you send coins to a friend from your chat with them. It is off until added, because once used it reaches two outside services: WalletConnect's relay, and the blockchains' public servers (through your relay, so they do not learn your address).</p>
-<p>Once added, a chat with a friend by username gains two lines in the composer's <strong>+</strong>: <strong>Send coins</strong> and <strong>Share my wallet address</strong>, and a wallet icon beside Stickers opens a drawer with your balances by network, what the two of you have sent each other, your friend's unpaid requests with <strong>Pay</strong>, and <strong>Send</strong>, <strong>Request</strong> and <strong>My address</strong>. Messages about money are drawn as cards: an ask for an address, an address, a payment (marked sent only once the chain shows it), and a request that is paid with one press and marked <strong>Paid</strong> afterwards.</p>
-<p>It works with wallets you already have, connected over WalletConnect: MetaMask, Coinbase Wallet, Phantom, Trust Wallet, Rainbow, Ledger Live and others. It supports ETH and USDC on Ethereum, MON and USDC on Monad, ETH and USDC on Base, and SOL and USDC on Solana. USDC is always named with its network, because USDC on one chain sent to an address on another is lost; a <strong>How to receive</strong> page explains this. Your wallet asks you to approve every transfer, and a transfer once sent cannot be taken back by anyone.</p>
+<p>The Wallet plugin lets you send coins to a friend from your chat with them. It is off until added, because once used it reaches two outside services: WalletConnect's relay, and Monad's public servers (through your relay, so they do not learn your address).</p>
+<p>Once added, a chat with a friend by username gains two lines in the composer's <strong>+</strong>: <strong>Send coins</strong> and <strong>Share my wallet address</strong>, and a wallet icon beside Stickers opens a drawer with your balances, what the two of you have sent each other, your friend's unpaid requests with <strong>Pay</strong>, and <strong>Send</strong>, <strong>Request</strong> and <strong>My address</strong>. Messages about money are drawn as cards: an ask for an address, an address, a payment (marked sent only once the chain shows it), and a request that is paid with one press and marked <strong>Paid</strong> afterwards.</p>
+<p>It works with wallets you already have, connected over WalletConnect: MetaMask, Coinbase Wallet, Phantom, Trust Wallet, Rainbow, Ledger Live and others. It sends MON and USDC on Monad, the network Uplink runs on, and nothing else. USDC is always named "USDC on Monad", because USDC sent on any other network never arrives as USDC on Monad; a <strong>How to receive</strong> page explains this. Your wallet asks you to approve every transfer, and a transfer once sent cannot be taken back by anyone.</p>
 <p>There is also the <strong>Uplink wallet</strong>, made from your account's own recovery words, with nothing to install, which carries MON and Stardust on Monad's test network and signs for the VPN. It, and moving Stardust between the app and the chain, are covered in the chapter on the wallet, Stardust and the VPN.</p>
 <h2 id="claude-in-a-circle-23">Claude in a circle</h2>
 <p>Claude is not in the Marketplace, but it plugs into a circle the same way: <strong>Circle settings&#8239;›&#8239;Plugins&#8239;›&#8239;Claude</strong>, set up by an owner or admin with an Anthropic API key that stays in that device's keychain. Members then write <em>@Claude</em> in a space and get an answer in a thread, from a member of its own with an AI tag. The chapter on blends and Claude explains it fully, including the permission <strong>Ask Claude</strong> that every role has by default, and the owner-only commands for fixing code from chat.</p>
@@ -5390,12 +5422,12 @@ body { font-size: var(--read-size); }
 <h2 id="in-short-22">In short</h2>
 <ul><li>A circle relay lends your drive and connection to your circles: a month of history, more Files room, carrying when Uplink's relays are down, and nobody seeing anyone's address.</li><li>Set it up in Settings&#8239;›&#8239;Host Relay, or move it to Uplink Relay in a Mac's menu bar, or run the uplink_relay server program on a home server, which needs no open ports.</li><li>Choosing a circle sends an offer. The owner or an admin accepts it, and the grant lasts ninety days and renews itself.</li><li>Running your own relay in full means a server, a domain, TLS in front, and TURN for calls. It suits a group that moves together.</li><li>A relay's keeper can claim it and earn Stardust for keeping it up.</li></ul>
 </section>
-<section class="chapter" id="wallet-vpn-35" data-title="27. Wallet, Stardust tokens and the VPN" data-words="2295" hidden>
+<section class="chapter" id="wallet-vpn-35" data-title="27. Wallet, Stardust tokens and the VPN" data-words="2339" hidden>
 <div class="crumb"><span class="needle" aria-hidden="true"></span>The network</div>
 <h1>27. Wallet, Stardust tokens and the VPN</h1>
 <p class="meta">10 minute read · 5 sections</p>
 <details class="outline"><summary>In this chapter</summary><ol><li><a href="#the-wallet-plugin-1">The Wallet plugin</a></li><li><a href="#the-uplink-wallet-5">The Uplink wallet</a></li><li><a href="#stardust-as-a-token-10">Stardust as a token</a></li><li><a href="#the-vpn-14">The VPN</a></li><li><a href="#in-short-21">In short</a></li></ol></details>
-<p>Three features in Uplink touch money, or something close to it. The <strong>Wallet</strong> lets you send and request cryptocurrency in a chat with a friend. The <strong>Uplink wallet</strong> is a wallet made from your own account that you don't have to install. And the <strong>VPN</strong> sends Uplink's connections out through a relay in another city, signed for by that wallet. Stardust, Uplink's points, runs through all three: it can buy VPN data, and it can be withdrawn from the app as a token into your wallet and deposited back.</p>
+<p>Three features in Uplink touch money, or something close to it. The <strong>Wallet</strong> lets you send and request MON and USDC on Monad in a chat with a friend. The <strong>Uplink wallet</strong> is a wallet made from your own account that you don't have to install. And the <strong>VPN</strong> sends Uplink's connections out through a relay in another city, signed for by that wallet. Stardust, Uplink's points, runs through all three: it can buy VPN data, and it can be withdrawn from the app as a token into your wallet and deposited back.</p>
 <p>Some of this is new and some is still on a test network, and this chapter says plainly which.</p>
 <aside class="note"><div><p><strong>Note.</strong> None of this is investment advice, and the Stardust token is not money. As of version 0.13.43, the Uplink wallet and the Stardust token live only on Monad's <strong>test network</strong>, where coins have no value, and the token's contracts have not been audited. There is no main-network version yet.</p></div></aside>
 <h2 id="the-wallet-plugin-1">The Wallet plugin</h2>
@@ -5403,18 +5435,19 @@ body { font-size: var(--read-size); }
 <h3 id="connecting-a-wallet-you-already-have-2">Connecting a wallet you already have</h3>
 <p>The Wallet doesn't hold your coins. It connects to a wallet app you already use, over <strong>WalletConnect</strong>, the standard way for apps to talk to crypto wallets. Your wallet app shows and signs every transfer; Uplink only asks.</p>
 <p>The connect sheet names wallets that work: Coinbase Wallet, MetaMask, Phantom, Trust Wallet, Binance Wallet, Kraken Wallet, OKX Wallet, Rainbow and Ledger Live, among others. It also notes that an exchange account, such as the one you buy coins on, can't connect this way, though it can send coins to your wallet. WalletConnect works on Android, Mac, Windows and Linux.</p>
-<h3 id="networks-and-coins-3">Networks and coins</h3>
-<div class="table"><table><thead><tr><th>Network</th><th>Coins</th></tr></thead><tbody><tr><td>Ethereum</td><td>ETH, USDC</td></tr><tr><td>Monad</td><td>MON, USDC</td></tr><tr><td>Base</td><td>ETH, USDC</td></tr><tr><td>Solana</td><td>SOL, USDC</td></tr></tbody></table></div>
-<p>USDC, a coin meant to stay worth one US dollar, exists separately on each of these networks, and a USDC on Ethereum is not the same as a USDC on Monad. Sending one to an address that expects the other can lose it. So the Wallet always names USDC with its network, and a <strong>How to receive</strong> page has one row per network and says plainly that the different USDCs never cross.</p>
+<h3 id="one-network-monad-3">One network: Monad</h3>
+<p>Uplink runs on Monad, and so does the Wallet. It sends two coins:</p>
+<div class="table"><table><thead><tr><th>Coin</th><th>What it is</th></tr></thead><tbody><tr><td>MON</td><td>Monad's own coin, which also pays each transfer's small fee</td></tr><tr><td>USDC on Monad</td><td>A coin meant to stay worth one US dollar</td></tr></tbody></table></div>
+<p>The Wallet asks your wallet app for its account on Monad and nothing else; a wallet app with no account on Monad can't be used. USDC exists separately on many networks, and USDC sent on any other network never shows up as USDC on Monad. So the Wallet always says "USDC on Monad", and its <strong>How to receive</strong> page tells you what to choose when sending from an exchange: the network called Monad. An exchange that doesn't offer Monad can't send to you.</p>
 <h3 id="in-a-chat-4">In a chat</h3>
 <p>In a friend's chat, the composer's <strong>+</strong> has two new choices: <strong>Send coins</strong> and <strong>Share my wallet address</strong>. A wallet button beside Stickers opens a drawer over the chat with:</p>
-<ul><li>Your <strong>balances</strong>, grouped by network.</li><li>What the two of you have <strong>sent each other</strong>.</li><li>Any <strong>requests</strong> from the friend still unpaid, each with <strong>Pay</strong>.</li><li>Coloured <strong>Send</strong>, <strong>Request</strong> and <strong>My address</strong> buttons, and the Wallet's settings.</li></ul>
+<ul><li>Your <strong>balances</strong> of MON and USDC on Monad.</li><li>What the two of you have <strong>sent each other</strong>.</li><li>Any <strong>requests</strong> from the friend still unpaid, each with <strong>Pay</strong>.</li><li>Coloured <strong>Send</strong>, <strong>Request</strong> and <strong>My address</strong> buttons, and the Wallet's settings.</li></ul>
 <figure class="fig" id="fig-138"><div class="fig-art">
 <figure class="mock"><div class="m-screen"><div class="m-head"><span class="m-iconbtn"><svg class="i" aria-hidden="true"><use href="#arrow-left"/></svg></span><span class="m-title">Maya Chen</span></div><div class="m-body">
   <div class="m-msg them"><small class="m-name">Maya Chen</small><span class="m-bubble">Dinner was 42 USDC, send me your half?</span><small class="m-time">9:12</small></div>
-  <div class="m-msg them"><small class="m-name">Maya Chen</small><span class="m-bubble">Requested 21 USDC on Base</span><small class="m-time">9:12</small></div>
+  <div class="m-msg them"><small class="m-name">Maya Chen</small><span class="m-bubble">Requested 21 USDC on Monad</span><small class="m-time">9:12</small></div>
   <span class="m-btn primary tap"><svg class="i" aria-hidden="true"><use href="#circle-dollar-sign"/></svg><span>Pay 21 USDC</span></span>
-  <div class="m-msg me"><span class="m-bubble">Sent 21 USDC on Base · confirmed</span><small class="m-time">9:14</small></div>
+  <div class="m-msg me"><span class="m-bubble">Sent 21 USDC on Monad · confirmed</span><small class="m-time">9:14</small></div>
 </div></div></figure>
 </div><figcaption>A request card is paid with one press, and the payment says sent only once the chain shows it.</figcaption></figure>
 <p>What you do appears in the chat as cards:</p>
@@ -5425,12 +5458,12 @@ body { font-size: var(--read-size); }
 <h3 id="made-from-your-words-6">Made from your words</h3>
 <p>When you made your account, you got twelve recovery words (chapter 3). Those words are, in the crypto world's terms, a seed: the same kind of seed a wallet app makes. From one seed you can make many accounts, each with its own address. Your Uplink account's own identity key is the first. The Uplink wallet is the second.</p>
 <p>That has three consequences worth knowing:</p>
-<ul><li><strong>Nothing to install.</strong> The wallet exists as soon as your account does.</li><li><strong>The same wallet on every device</strong> where you are signed in with your words.</li><li><strong>Any wallet app can open it.</strong> Type your recovery words into MetaMask or another Ethereum wallet, and the Uplink wallet is the second account it shows. That is also the reason to guard your words: anyone who has them has the wallet.</li></ul>
+<ul><li><strong>Nothing to install.</strong> The wallet exists as soon as your account does.</li><li><strong>The same wallet on every device</strong> where you are signed in with your words.</li><li><strong>Any wallet app can open it.</strong> Type your recovery words into MetaMask or another wallet app, and the Uplink wallet is the second account it shows. That is also the reason to guard your words: anyone who has them has the wallet.</li></ul>
 <p>The key is held in memory on your device and never leaves it. It is never made in a browser: the web app has no Uplink wallet, though a connected wallet works there.</p>
 <h3 id="what-it-holds-7">What it holds</h3>
 <p>The Uplink wallet works on <strong>Monad's test network</strong> only, and holds two things there:</p>
 <ul><li><strong>MON</strong>, Monad's own coin, which pays the small fee every transaction on the network costs. On the test network MON is free from Monad's faucet at faucet.monad.xyz, and the wallet page points you there.</li><li><strong>Stardust</strong>, as a token (below).</li></ul>
-<p>It doesn't hold ETH, USDC or anything on the other networks.</p>
+<p>It doesn't hold USDC; for that, connect a wallet app (above).</p>
 <h3 id="the-wallet-page-8">The wallet page</h3>
 <figure class="fig" id="fig-139"><div class="fig-art">
 <figure class="mock"><div class="m-screen"><div class="m-head"><span class="m-iconbtn"><svg class="i" aria-hidden="true"><use href="#arrow-left"/></svg></span><span class="m-title">Uplink wallet</span></div><div class="m-body">

@@ -1,6 +1,6 @@
 # 27. Wallet, Stardust tokens and the VPN
 
-Three features in Uplink touch money, or something close to it. The **Wallet** lets you send and request cryptocurrency in a chat with a friend. The **Uplink wallet** is a wallet made from your own account that you don't have to install. And the **VPN** sends Uplink's connections out through a relay in another city, signed for by that wallet. Stardust, Uplink's points, runs through all three: it can buy VPN data, and it can be withdrawn from the app as a token into your wallet and deposited back.
+Three features in Uplink touch money, or something close to it. The **Wallet** lets you send and request MON and USDC on Monad in a chat with a friend. The **Uplink wallet** is a wallet made from your own account that you don't have to install. And the **VPN** sends Uplink's connections out through a relay in another city, signed for by that wallet. Stardust, Uplink's points, runs through all three: it can buy VPN data, and it can be withdrawn from the app as a token into your wallet and deposited back.
 
 Some of this is new and some is still on a test network, and this chapter says plainly which.
 
@@ -16,22 +16,22 @@ The Wallet doesn't hold your coins. It connects to a wallet app you already use,
 
 The connect sheet names wallets that work: Coinbase Wallet, MetaMask, Phantom, Trust Wallet, Binance Wallet, Kraken Wallet, OKX Wallet, Rainbow and Ledger Live, among others. It also notes that an exchange account, such as the one you buy coins on, can't connect this way, though it can send coins to your wallet. WalletConnect works on Android, Mac, Windows and Linux.
 
-### Networks and coins
+### One network: Monad
 
-| Network | Coins |
+Uplink runs on Monad, and so does the Wallet. It sends two coins:
+
+| Coin | What it is |
 |---|---|
-| Ethereum | ETH, USDC |
-| Monad | MON, USDC |
-| Base | ETH, USDC |
-| Solana | SOL, USDC |
+| MON | Monad's own coin, which also pays each transfer's small fee |
+| USDC on Monad | A coin meant to stay worth one US dollar |
 
-USDC, a coin meant to stay worth one US dollar, exists separately on each of these networks, and a USDC on Ethereum is not the same as a USDC on Monad. Sending one to an address that expects the other can lose it. So the Wallet always names USDC with its network, and a **How to receive** page has one row per network and says plainly that the different USDCs never cross.
+The Wallet asks your wallet app for its account on Monad and nothing else; a wallet app with no account on Monad can't be used. USDC exists separately on many networks, and USDC sent on any other network never shows up as USDC on Monad. So the Wallet always says "USDC on Monad", and its **How to receive** page tells you what to choose when sending from an exchange: the network called Monad. An exchange that doesn't offer Monad can't send to you.
 
 ### In a chat
 
 In a friend's chat, the composer's **+** has two new choices: **Send coins** and **Share my wallet address**. A wallet button beside Stickers opens a drawer over the chat with:
 
-- Your **balances**, grouped by network.
+- Your **balances** of MON and USDC on Monad.
 - What the two of you have **sent each other**.
 - Any **requests** from the friend still unpaid, each with **Pay**.
 - Coloured **Send**, **Request** and **My address** buttons, and the Wallet's settings.
@@ -39,9 +39,9 @@ In a friend's chat, the composer's **+** has two new choices: **Send coins** and
 <figure>
 <m-screen title="Maya Chen" back>
   <m-bubble from="them" name="Maya Chen" time="9:12">Dinner was 42 USDC, send me your half?</m-bubble>
-  <m-bubble from="them" name="Maya Chen" time="9:12">Requested 21 USDC on Base</m-bubble>
+  <m-bubble from="them" name="Maya Chen" time="9:12">Requested 21 USDC on Monad</m-bubble>
   <m-btn kind="primary" icon="circle-dollar-sign" tap>Pay 21 USDC</m-btn>
-  <m-bubble from="me" time="9:14">Sent 21 USDC on Base · confirmed</m-bubble>
+  <m-bubble from="me" time="9:14">Sent 21 USDC on Monad · confirmed</m-bubble>
 </m-screen>
 <figcaption>A request card is paid with one press, and the payment says sent only once the chain shows it.</figcaption>
 </figure>
@@ -67,7 +67,7 @@ That has three consequences worth knowing:
 
 - **Nothing to install.** The wallet exists as soon as your account does.
 - **The same wallet on every device** where you are signed in with your words.
-- **Any wallet app can open it.** Type your recovery words into MetaMask or another Ethereum wallet, and the Uplink wallet is the second account it shows. That is also the reason to guard your words: anyone who has them has the wallet.
+- **Any wallet app can open it.** Type your recovery words into MetaMask or another wallet app, and the Uplink wallet is the second account it shows. That is also the reason to guard your words: anyone who has them has the wallet.
 
 The key is held in memory on your device and never leaves it. It is never made in a browser: the web app has no Uplink wallet, though a connected wallet works there.
 
@@ -78,7 +78,7 @@ The Uplink wallet works on **Monad's test network** only, and holds two things t
 - **MON**, Monad's own coin, which pays the small fee every transaction on the network costs. On the test network MON is free from Monad's faucet at faucet.monad.xyz, and the wallet page points you there.
 - **Stardust**, as a token (below).
 
-It doesn't hold ETH, USDC or anything on the other networks.
+It doesn't hold USDC; for that, connect a wallet app (above).
 
 ### The wallet page
 

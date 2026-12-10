@@ -33,7 +33,7 @@ import '../../market/png_view.dart';
 import '../../net/hub_carrier.dart' show NetSigner;
 import '../../plugins/pack/pack.dart';
 import '../../plugins/registry.dart' show AppStore;
-import '../admin_page.dart' show AdminSignIn;
+import 'admin_sign_in.dart' show AdminSignIn;
 import '../circles/new_circle.dart' show askCircleWords;
 import '../common.dart';
 import '../skeleton.dart';

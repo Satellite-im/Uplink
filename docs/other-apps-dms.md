@@ -47,7 +47,7 @@ WhatsApp (unofficial, needs a warning)": "Let's do the feasible ones but skip X 
 
 None of the three has an API a personal account's own app may use. Each is reached as its website is: a helper
 process signs in **with the cookies of a browser signed in to the account** and speaks the service's own web
-protocol, through the open-source bridges' client libraries (AGPL-3.0, as this app is):
+protocol, through the open-source bridges' client libraries (AGPL-3.0, as the helpers are; the app itself is MIT):
 
 | Service | Helper | Library | Cookies needed |
 | --- | --- | --- | --- |

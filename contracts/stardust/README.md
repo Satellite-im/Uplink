@@ -70,7 +70,7 @@ Shared vectors (chain 10143, token `0x5FbDB2315678afecb367f032d93F642f64180aa3`,
 - bridge v2 voucher (as v1's vector, at bridge `0x5FbD…0aa3`): digest `0x53f1c9f7abc760d57bcfdf1650baf8eb284092b8ce0c26ae38b4395c4038e7ca`
 
 Gas (`forge test --gas-report`): `spendWithSig` 54k typically, 72k at most; `transferWithSig` 57k–89k; a claim as v1's.
-The deploy is about 4.4M gas (an Anvil run of the script). Not deployed to Monad testnet yet.
+The deploy is about 4.4M gas (an Anvil run of the script). Deployed to Monad testnet 2026-12-10 at `0x012a2b1770c26b3134190013f3326D9935745407` (3,296,482 gas; Sourcify exact match; `deployments/monad-testnet.json`, `names`).
 
 ## What the 2026-12-08 review changed
 
@@ -118,6 +118,10 @@ Deployed 8 December 2026 by `script/Deploy.s.sol`, both verified on Sourcify (ex
 limits and the two earlier deployments it replaced (both bridges paused) are in
 [deployments/monad-testnet.json](deployments/monad-testnet.json).
 
+These testnet contracts were compiled when the files' SPDX line said `AGPL-3.0-only`; the files say `MIT` since
+2026-12-10, so a build from this source matches them on Sourcify partially (the same code; only the metadata hash at
+the end differs). Sourcify keeps the exact sources they were deployed from.
+
 The keys are on the deploying Mac, in `~/.config/uplink/stardust/` (mode 700):
 
 - `mnemonic.txt`, a 24-word phrase also kept on paper: index 0 owns the token and the bridge, and index 3 is the check
@@ -154,3 +158,23 @@ steps, in this order, on Monad's testnet (chain 10143) first:
    (`GHOST_STARDUST_TOKEN`, `_BRIDGE`, `_FROM_BLOCK`, `_SIGNER_KEY_FILE`, `_GUARDIAN_KEY_FILE`).
 
 The contracts are plain ERC-20 and EIP-712 and deploy unchanged on any EVM chain (Base being the fallback).
+
+## UplinkNames: usernames as records (2026-12-10)
+
+A username's hash (`sha256("ghost-name v1|<name>")`, the relay's) mapped to the identity's P-256 key, changed only with
+that key's own signature, checked with Monad's P256VERIFY precompile (0x100) through OpenZeppelin's `P256`. The relay's
+payer key is the registrar, sending claims (a name held 7 days) and moves (the app's `ghost-move v1` statement). Anyone
+may send a holder's signed release. The owner can take a name back only 7 days after announcing it on the chain. The
+design is in [docs/onchain_usernames.md](../../docs/onchain_usernames.md).
+
+| File | What |
+| --- | --- |
+| `src/UplinkNames.sol` | `claim`, `release`, `move`, `holderOf`, `nameOf`, `nonceOf`, `retired`, `announceRevoke`/`revoke`; registrar, guardian and pause as Stardust v2's. |
+| `test/UplinkNames.t.sol` | 38 tests. Moves are held to `test/vectors/move_v1.json` (the app's); claims and releases to `test/vectors/name_chain_v1.json`. |
+| `script/DeployNames.s.sol` | Deploys it and names the registrar (`NAMES_OWNER`, `NAMES_GUARDIAN`, `NAMES_REGISTRAR`). |
+
+What a claim or release signs (SHA-256 of these bytes, P-256, either `s`):
+
+```
+"ghost-name-chain v1\n" ‖ chainId (32) ‖ contract (20) ‖ op (1: claim, 2: release) ‖ nameKey (32) ‖ key (33, compressed) ‖ nonce (8) ‖ deadline (8)
+```

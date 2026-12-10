@@ -46,14 +46,13 @@ abstract final class StoreBuild {
     'updates': 'The app downloading and installing new versions of itself: the App Store updates an App Store app (2.5.2, 2.4.5).',
     'developer': 'Developer mode is a hidden feature (2.3.1); never on in this build (AppState.flag).',
     'api': 'The app\'s API, served from the phone and through the relay, for scripts to drive the app: developer mode\'s (2.3.1, 2.5.2).',
-    'admin': 'Stardust and badges given out, for the admin in developer mode (2.3.1).',
     'connections': 'The other networks\' sign-ins (lib/ui/inbox_ui.dart): this build has none of them.',
     'encryption': 'Encrypted texts, which are Android\'s: everything this build sends is sealed already.',
   };
 
   /// The built-in plugins the App Store build has none of, each with why.
   static const pluginsLeftOut = {
-    'wallet': 'Crypto: ETH and USDC sent from a connected wallet. App Review takes wallets only from an organisation\'s account, and looks hard at crypto in chats (3.1.5).',
+    'wallet': 'Crypto: MON and USDC on Monad sent from a connected wallet. App Review takes wallets only from an organisation\'s account, and looks hard at crypto in chats (3.1.5).',
     'spotify': 'Spotify DJ: the Spotify app\'s sound captured and played to everyone in a call, which Spotify\'s terms forbid (5.2.3).',
     'claude': 'Claude answering in a circle: members\' messages go to an outside AI, which App Review asks to be disclosed and agreed to by each of them first (5.1.2(i)).',
     'notion': 'Notion link cards and Claude\'s Notion tools: a token shared with every member of a circle; left out with Claude.',

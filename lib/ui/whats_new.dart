@@ -72,6 +72,12 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.58: usernames on Monad (lib/me/name_chain.dart), the wallet on Monad alone, the wallet page without its top bar
+  // (lib/ui/wallet/) and the MIT licence (LICENSE).
+  (['usernames on monad'], LucideMore.badgeCheck),
+  (['a wallet on monad alone'], LucideMore.wallet),
+  (['a cleaner wallet page'], LucideMore.wallet),
+  (['open source under mit'], Lucide.scrollText),
   // 0.13.57: the wallet page and withdrawing to any address (lib/ui/wallet/wallet_home.dart), held chats in the filter's
   // menu (lib/ui/conversations.dart), a circle's three latest threads (lib/ui/circles/circle_view.dart), the bigger
   // window (macos/, windows/) and the recovery words before the popups (lib/ui/window_chrome.dart).

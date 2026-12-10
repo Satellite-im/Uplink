@@ -118,7 +118,7 @@ void main() {
   setUp(() {
     relay = FakeWcRelay();
     theirs = FakeWallet(relay);
-    chain = FakeChain(WalletChain.ethereum);
+    chain = FakeChain(WalletChain.monad);
     written = [];
     opened = [];
   });
@@ -135,7 +135,7 @@ void main() {
     expect(PluginRegistry.shippedIds, contains('wallet'));
     expect((p.id, p.name, p.onByDefault), ('wallet', 'Wallet', false));
     expect(p.description, allOf(contains('Uplink wallet'), contains('recovery words'), contains('never gives Uplink its keys')));
-    expect(p.reaches.map((r) => r.label).join(' '), allOf(contains('WalletConnect'), contains('Ethereum, Monad, Base and Solana'), contains('Your keys, kept on your devices')));
+    expect(p.reaches.map((r) => r.label).join(' '), allOf(contains('WalletConnect'), contains('Monad\'s public servers'), contains('Your keys, kept on your devices')));
     expect(p.adds.join(' '), allOf(contains('Send coins'), contains('Share my wallet address')));
     final store = MemoryStore();
     final registry = PluginRegistry(shippedPlugins);
@@ -146,23 +146,23 @@ void main() {
   });
 
   test('what a payment card says, by where it stands', () {
-    final card = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(1), note: 'for the pizza');
+    final card = WalletPayment(chain: WalletChain.monad, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(1), note: 'for the pizza');
     final bare = WalletPayment(chain: WalletChain.monad, value: parseCoins('2')!, to: mayaAddress, tx: txHash(2));
-    expect(paymentCardWords(card, PaymentState.confirmed, mine: false, name: 'Maya'), (title: 'Maya sent you 0.05 ETH on Ethereum', line: 'for the pizza'));
+    expect(paymentCardWords(card, PaymentState.confirmed, mine: false, name: 'Maya'), (title: 'Maya sent you 0.05 MON on Monad', line: 'for the pizza'));
     expect(paymentCardWords(bare, PaymentState.confirmed, mine: true, name: 'Maya'), (title: 'You sent Maya 2 MON on Monad', line: 'Confirmed on Monad.'));
-    expect(paymentCardWords(card, PaymentState.pending, mine: false, name: 'Maya'), (title: '0.05 ETH on Ethereum from Maya', line: 'On its way. Waiting for Ethereum to confirm it.'));
-    expect(paymentCardWords(card, PaymentState.unknown, mine: true, name: 'Maya'), (title: '0.05 ETH on Ethereum to Maya', line: 'Not confirmed yet. Checking with Ethereum.'));
-    expect(paymentCardWords(card, PaymentState.failed, mine: false, name: 'Maya'), (title: 'Not sent', line: 'This transfer failed on Ethereum. No coins moved.'));
+    expect(paymentCardWords(card, PaymentState.pending, mine: false, name: 'Maya'), (title: '0.05 MON on Monad from Maya', line: 'On its way. Waiting for Monad to confirm it.'));
+    expect(paymentCardWords(card, PaymentState.unknown, mine: true, name: 'Maya'), (title: '0.05 MON on Monad to Maya', line: 'Not confirmed yet. Checking with Monad.'));
+    expect(paymentCardWords(card, PaymentState.failed, mine: false, name: 'Maya'), (title: 'Not sent', line: 'This transfer failed on Monad. No coins moved.'));
     // Nothing that isn't confirmed ever says coins were sent, except as what the message claims.
     for (final state in [PaymentState.pending, PaymentState.unknown, PaymentState.failed, PaymentState.unmatched, PaymentState.missing]) {
       final w = paymentCardWords(card, state, mine: false, name: 'Maya');
       expect(w.title, isNot(contains('sent you')), reason: '$state');
       if (w.line!.contains('sent you')) expect(w.line, startsWith('This says'), reason: '$state');
     }
-    expect(paymentCardWords(card, PaymentState.unmatched, mine: false, name: 'Maya').line, contains('Etherscan'));
+    expect(paymentCardWords(card, PaymentState.unmatched, mine: false, name: 'Maya').line, contains('Monadscan'));
     expect(paymentCardWords(card, PaymentState.confirmed, mine: false, name: 'Maya', repeat: true).line, contains('Nothing more was sent'));
     final off = paymentCardWords(card, PaymentState.confirmed, mine: false, name: 'Maya', checks: false);
-    expect(off.title, 'Maya says 0.05 ETH on Ethereum was sent to you');
+    expect(off.title, 'Maya says 0.05 MON on Monad was sent to you');
     expect(off.line, contains('Add the Wallet plugin'));
   });
 
@@ -173,13 +173,13 @@ void main() {
     var now = DateTime(2026, 11, 28, 12);
     final payments = Payments(app: app, now: () => now, rpc: (_) => chain.rpc);
     final book = WalletBook(app: app);
-    final paid = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('0.05')!, to: myAddress, tx: txHash(1), note: 'for the pizza');
-    final onItsWay = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('1')!, to: myAddress, tx: txHash(2));
-    final wrong = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('9')!, to: myAddress, tx: txHash(3));
+    final paid = WalletPayment(chain: WalletChain.monad, value: parseCoins('0.05')!, to: myAddress, tx: txHash(1), note: 'for the pizza');
+    final onItsWay = WalletPayment(chain: WalletChain.monad, value: parseCoins('1')!, to: myAddress, tx: txHash(2));
+    final wrong = WalletPayment(chain: WalletChain.monad, value: parseCoins('9')!, to: myAddress, tx: txHash(3));
     chain.put(paid.tx, to: myAddress, value: paid.value, from: mayaAddress, block: 990);
     chain.put(onItsWay.tx, to: myAddress, value: onItsWay.value, from: mayaAddress);
     chain.put(wrong.tx, to: myAddress, value: BigInt.one, from: mayaAddress, block: 990);
-    const theirAddress = WalletAddress(address: mayaAddress, chains: [1, 143]);
+    const theirAddress = WalletAddress(address: mayaAddress, chains: [143]);
     await h.shoot(
       tester,
       SingleChildScrollView(
@@ -203,29 +203,29 @@ void main() {
     expect(find.text('Maya asked for your wallet address'), findsOneWidget);
     expect(find.text('Maya\'s wallet address'), findsOneWidget);
     expect(find.textContaining(mayaAddress), findsOneWidget);
-    expect(find.textContaining('Receives ETH and USDC on Ethereum · MON and USDC on Monad'), findsOneWidget);
+    expect(find.textContaining('Receives MON and USDC on Monad'), findsOneWidget);
     expect(book.of('maya-id')!.card, theirAddress, reason: 'a friend\'s address is learned as its card is drawn');
-    expect(find.text('Maya sent you 0.05 ETH on Ethereum'), findsOneWidget);
+    expect(find.text('Maya sent you 0.05 MON on Monad'), findsOneWidget);
     expect(find.text('for the pizza'), findsOneWidget);
-    expect(find.text('1 ETH on Ethereum from Maya'), findsOneWidget);
+    expect(find.text('1 MON on Monad from Maya'), findsOneWidget);
     expect(find.textContaining('On its way'), findsOneWidget);
     expect(find.text('Not confirmed'), findsOneWidget);
-    expect(find.textContaining('This says Maya sent you 9 ETH on Ethereum'), findsOneWidget);
+    expect(find.textContaining('This says Maya sent you 9 MON on Monad'), findsOneWidget);
     expect(find.text('Payment card, repeated'), findsOneWidget);
-    expect(find.text('Maya says 0.05 ETH on Ethereum was sent to you'), findsOneWidget);
+    expect(find.text('Maya says 0.05 MON on Monad was sent to you'), findsOneWidget);
     // The transfer that was on its way lands, and its card says so by itself.
-    chain.put(onItsWay.tx, to: myAddress, value: onItsWay.value, from: mayaAddress, block: 998);
+    chain.put(onItsWay.tx, to: myAddress, value: onItsWay.value, from: mayaAddress, block: 997);
     now = now.add(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 5));
     await settle(tester);
-    expect(find.text('Maya sent you 1 ETH on Ethereum'), findsOneWidget);
-    expect(find.text('Confirmed on Ethereum.'), findsOneWidget);
+    expect(find.text('Maya sent you 1 MON on Monad'), findsOneWidget);
+    expect(find.text('Confirmed on Monad.'), findsOneWidget);
     // A press on a payment offers its page on the explorer.
-    await tester.tap(find.text('Maya sent you 0.05 ETH on Ethereum'));
+    await tester.tap(find.text('Maya sent you 0.05 MON on Monad'));
     await settle(tester);
-    await tester.tap(find.text('Look at it on Etherscan'));
+    await tester.tap(find.text('Look at it on Monadscan'));
     await settle(tester);
-    expect(opened.single, 'https://etherscan.io/tx/${txHash(1)}');
+    expect(opened.single, 'https://monadscan.com/tx/${txHash(1)}');
     await done(tester);
   });
 
@@ -262,14 +262,13 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('wallet-qr')), findsNothing);
     expect(find.text('Test Wallet'), findsOneWidget);
-    expect(find.text(myAddress), findsNWidgets(2), reason: 'the address on each chain');
-    // How to receive each, network by network, and that the two USDCs are apart.
+    expect(find.text(myAddress), findsOneWidget, reason: 'the address on Monad');
+    // How to receive: on Monad alone, and that USDC sent on any other network never arrives.
     expect(find.text('HOW TO RECEIVE'), findsOneWidget);
-    expect(find.text('On Ethereum: ETH and USDC'), findsOneWidget);
     expect(find.text('On Monad: MON and USDC'), findsOneWidget);
-    expect(find.textContaining('the network called Ethereum or ERC-20'), findsOneWidget);
-    expect(find.textContaining('the network called Monad'), findsOneWidget);
-    expect(find.textContaining('USDC sent on Ethereum stays USDC on Ethereum and never shows up as USDC on Monad'), findsOneWidget);
+    expect(find.textContaining('Ethereum'), findsNothing);
+    expect(find.textContaining('withdraw to your address on the network called Monad'), findsOneWidget);
+    expect(find.textContaining('USDC sent on any other network stays there and never shows up as USDC on Monad'), findsOneWidget);
     await h.again(tester, 'wallet-connected');
 
     await tester.scrollUntilVisible(find.byKey(const ValueKey('wallet-disconnect')), 300, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
@@ -317,7 +316,7 @@ void main() {
   testWidgets('the relay stays out of reach for a while: it is dialled again until it answers, and what the wallet said meanwhile is heard', (tester) async {
     final w = await connected(tester);
     w.hold();
-    final sending = w.send(chain: WalletChain.ethereum, to: mayaAddress, value: BigInt.one, address: '@maya');
+    final sending = w.send(chain: WalletChain.monad, to: mayaAddress, value: BigInt.one, address: '@maya');
     await tester.pump();
     final id = theirs.requests.single.id;
     final dialled = relay.dialled.length;
@@ -392,16 +391,16 @@ void main() {
     testWidgets('an amount within what the wallet holds, asked once more with the whole address, approved in the wallet, and the card written', (tester) async {
       final h = await SpaceHarness.load(tester);
       final w = await connected(tester);
-      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [1, 143]), 100);
+      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [143]), 100);
       chain.balances[myAddress.toLowerCase()] = parseCoins('1.5')!;
       await h.shoot(tester, page(w), 'wallet-send');
       await settle(tester);
       expect(find.text('Maya'), findsOneWidget);
       expect(find.text(mayaAddress), findsOneWidget);
-      for (final id in ['1', '1:usdc', '143', '143:usdc']) {
+      for (final id in ['143', '143:usdc']) {
         expect(find.byKey(ValueKey('send-coins-asset-$id')), findsOneWidget, reason: id);
       }
-      expect(find.textContaining('Your wallet holds about 1.5 ETH on Ethereum'), findsOneWidget);
+      expect(find.textContaining('Your wallet holds about 1.5 MON on Monad'), findsOneWidget);
       await reveal(tester);
       expect(send(tester).onPress, isNull, reason: 'no amount yet');
 
@@ -413,21 +412,21 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('send-coins-note')), 'for the pizza');
       await settle(tester);
       await reveal(tester);
-      expect(send(tester).label, 'Send 0.05 ETH on Ethereum to Maya');
+      expect(send(tester).label, 'Send 0.05 MON on Monad to Maya');
       await h.again(tester, 'wallet-send-ready');
 
       await reveal(tester);
       send(tester).onPress!();
       await settle(tester);
-      expect(find.textContaining('Send 0.05 ETH on Ethereum to Maya? It goes to $mayaAddress on Ethereum, and can\'t be taken back.'), findsOneWidget);
+      expect(find.textContaining('Send 0.05 MON on Monad to Maya? It goes to $mayaAddress on Monad, and can\'t be taken back.'), findsOneWidget);
       expect(theirs.requests, isEmpty, reason: 'nothing is asked of the wallet before the second yes');
-      await tester.tap(find.text('Send 0.05 ETH on Ethereum'));
+      await tester.tap(find.text('Send 0.05 MON on Monad'));
       await settle(tester);
 
       // The wallet has the request, and the page waits and says where to approve it.
       final asked = theirs.requests.single;
-      expect(asked.chain, 'eip155:1');
-      expect((asked.params as List).single, {'from': myAddress, 'to': mayaAddress, 'value': '0xb1a2bc2ec50000', 'data': '0x'});
+      expect(asked.chain, 'eip155:143');
+      expect((asked.params as List).single, {'from': myAddress, 'to': mayaAddress, 'value': '0xb1a2bc2ec50000', 'data': '0x', 'gas': '0x5208'});
       await reveal(tester);
       expect(send(tester).label, 'Waiting for Test Wallet…');
       expect(find.textContaining('Approve it in Test Wallet on your phone.'), findsOneWidget);
@@ -437,7 +436,7 @@ void main() {
       theirs.answer(asked.id, txHash(7));
       await settle(tester);
       final card = WalletPayment.of(written.single)!;
-      expect((card.chain, card.value, card.to, card.tx, card.note), (WalletChain.ethereum, parseCoins('0.05'), mayaAddress, txHash(7), 'for the pizza'));
+      expect((card.chain, card.value, card.to, card.tx, card.note), (WalletChain.monad, parseCoins('0.05'), mayaAddress, txHash(7), 'for the pizza'));
       expect(find.byType(SendCoinsScreen), findsNothing, reason: 'back in the chat');
       await done(tester);
     });
@@ -446,7 +445,7 @@ void main() {
       final sheet = await loadSheet(tester);
       final w = await connected(tester, phone: true);
       chain = FakeChain(WalletChain.monad)..balances[myAddress.toLowerCase()] = parseCoins('100')!;
-      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [1, 143]), 100);
+      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [143]), 100);
       await pumpScreen(tester, sheet, page(w), AppState());
       await settle(tester);
       tester.widget<Pick>(find.descendant(of: find.byKey(const ValueKey('send-coins-asset-143')), matching: find.byType(Pick))).onPress();
@@ -480,15 +479,13 @@ void main() {
       final w = await connected(tester);
       chain = FakeChain(WalletChain.monad);
       chain.tokens[WalletAsset.usdcMonad.contract!.toLowerCase()] = {myAddress.toLowerCase(): BigInt.from(100000000)};
-      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [1, 143]), 100);
+      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [143]), 100);
       await h.shoot(tester, page(w), 'wallet-send-usdc');
       await settle(tester);
-      expect(find.text('ON ETHEREUM'), findsOneWidget);
+      expect(find.text('ON ETHEREUM'), findsNothing);
       expect(find.text('ON MONAD'), findsOneWidget);
-      expect(find.text('USDC on Ethereum'), findsOneWidget);
       expect(find.text('USDC on Monad'), findsOneWidget);
-      expect(find.textContaining('Not the same as USDC on Monad'), findsOneWidget);
-      expect(find.textContaining('Not the same as USDC on Ethereum'), findsOneWidget);
+      expect(find.textContaining('Not the same as'), findsNothing, reason: 'USDC is offered on Monad alone');
       tester.widget<Pick>(find.descendant(of: find.byKey(const ValueKey('send-coins-asset-143:usdc')), matching: find.byType(Pick))).onPress();
       await settle(tester);
       expect(find.text('HOW MUCH USDC ON MONAD'), findsOneWidget);
@@ -502,7 +499,7 @@ void main() {
       await reveal(tester);
       send(tester).onPress!();
       await settle(tester);
-      expect(find.textContaining('It goes to $mayaAddress on Monad, as USDC on Monad, not USDC on Ethereum, and can\'t be taken back.'), findsOneWidget);
+      expect(find.textContaining('Send 25 USDC on Monad to Maya? It goes to $mayaAddress on Monad, and can\'t be taken back.'), findsOneWidget);
       await tester.tap(find.text('Send 25 USDC on Monad'));
       await settle(tester);
       final asked = theirs.requests.single;
@@ -516,7 +513,7 @@ void main() {
       await done(tester);
     });
 
-    testWidgets('the friend\'s address is good on one chain only: only that chain is offered', (tester) async {
+    testWidgets('the friend\'s address on Monad: MON and USDC on it are offered, and what isn\'t an amount can\'t be sent', (tester) async {
       final sheet = await loadSheet(tester);
       final w = await connected(tester);
       book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [143]), 100);
@@ -524,8 +521,6 @@ void main() {
       await settle(tester);
       expect(find.byKey(const ValueKey('send-coins-asset-143')), findsOneWidget);
       expect(find.byKey(const ValueKey('send-coins-asset-143:usdc')), findsOneWidget);
-      expect(find.byKey(const ValueKey('send-coins-asset-1')), findsNothing);
-      expect(find.byKey(const ValueKey('send-coins-asset-1:usdc')), findsNothing);
       await tester.enterText(find.byKey(const ValueKey('send-coins-amount')), 'lots');
       await settle(tester);
       await reveal(tester);
@@ -536,7 +531,7 @@ void main() {
     testWidgets('stopping the wait says coins may still go, and an approval afterwards still writes the card', (tester) async {
       final sheet = await loadSheet(tester);
       final w = await connected(tester);
-      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [1]), 100);
+      book.learn('maya-id', const WalletAddress(address: mayaAddress, chains: [143]), 100);
       chain.balances[myAddress.toLowerCase()] = parseCoins('3')!;
       await pumpScreen(tester, sheet, page(w), AppState());
       await settle(tester);
@@ -545,7 +540,7 @@ void main() {
       await reveal(tester);
       send(tester).onPress!();
       await settle(tester);
-      await tester.tap(find.text('Send 0.2 ETH on Ethereum'));
+      await tester.tap(find.text('Send 0.2 MON on Monad'));
       await settle(tester);
       tester.widget<SettingRow>(find.byKey(const ValueKey('send-coins-stop'))).onPress!();
       await settle(tester);
@@ -597,21 +592,21 @@ void main() {
     Map<String, Object?> message(int id, String body, {bool outgoing = false}) =>
         {'id': id, 'kind': 'sms', 'address': '@maya', 'body': body, 'date': DateTime(2026, 11, 28, 12, id).millisecondsSinceEpoch, 'outgoing': outgoing, 'state': outgoing ? 'sent' : 'received', 'read': true};
 
-    final paid = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('0.05')!, to: myAddress, tx: txHash(1));
+    final paid = WalletPayment(chain: WalletChain.monad, value: parseCoins('0.05')!, to: myAddress, tx: txHash(1));
 
     testWidgets('with the plugin added: the + offers coins and an address, and the wallet\'s messages are cards checked against the chain', (tester) async {
       final sheet = await loadSheet(tester);
       chain.put(paid.tx, to: myAddress, value: paid.value, from: mayaAddress, block: 900);
       messages = [
         message(4, paid.words),
-        message(3, const WalletAddress(address: mayaAddress, chains: [1]).words),
+        message(3, const WalletAddress(address: mayaAddress, chains: [143]).words),
         message(2, const WalletAsk().words, outgoing: true),
         message(1, 'Hello'),
       ];
       final app = AppState()..set('plugin_wallet', 'on');
       await pumpScreen(tester, sheet, const ThreadScreen(thread: 61, people: [Person(address: '@maya', name: 'Maya')]), app);
       await settle(tester);
-      expect(find.text('Maya sent you 0.05 ETH on Ethereum'), findsOneWidget, reason: 'looked up, and found');
+      expect(find.text('Maya sent you 0.05 MON on Monad'), findsOneWidget, reason: 'looked up, and found');
       expect(find.text('Maya\'s wallet address'), findsOneWidget);
       expect(find.text('You asked Maya for a wallet address'), findsOneWidget);
       expect(find.textContaining('Wallet payment:'), findsNothing, reason: 'the cards, not their words');
@@ -645,8 +640,8 @@ void main() {
       messages = [message(2, paid.words), message(1, const WalletAsk().words)];
       await pumpScreen(tester, sheet, const ThreadScreen(thread: 62, people: [Person(address: '@maya', name: 'Maya')]), AppState());
       await settle(tester);
-      expect(find.text('Maya says 0.05 ETH on Ethereum was sent to you'), findsOneWidget);
-      expect(find.text('Maya sent you 0.05 ETH on Ethereum'), findsNothing);
+      expect(find.text('Maya says 0.05 MON on Monad was sent to you'), findsOneWidget);
+      expect(find.text('Maya sent you 0.05 MON on Monad'), findsNothing);
       expect(find.textContaining('Add the Wallet plugin in Settings › Plugins to answer'), findsOneWidget);
       expect(chain.asked, isEmpty);
       expect(find.byKey(const ValueKey('composer-wallet')), findsNothing, reason: 'no wallet in the bar without the plugin');
@@ -665,7 +660,7 @@ void main() {
       ];
       await pumpScreen(tester, sheet, const ThreadScreen(thread: 63, people: [Person(address: '+15551230042', name: 'Dad')]), AppState()..set('plugin_wallet', 'on'));
       await settle(tester);
-      expect(find.text('Dad sent you 0.05 ETH on Ethereum'), findsNothing);
+      expect(find.text('Dad sent you 0.05 MON on Monad'), findsNothing);
       expect(find.textContaining('Wallet payment:', findRichText: true), findsOneWidget);
       expect(chain.asked, isEmpty);
       await done(tester);

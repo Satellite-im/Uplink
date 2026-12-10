@@ -169,7 +169,7 @@ String vpnProblemWords(VpnError e) => switch (e.code) {
       'ended_elsewhere' => 'The VPN connected on another device with this wallet, so it was turned off here.'.t,
       'permission' => 'Allow Uplink to add a VPN to turn it on.'.t,
       'no_wallet' => 'Connect a wallet to turn on the VPN.'.t,
-      'no_evm' => 'Connect a wallet with an Ethereum account to turn on the VPN.'.t,
+      'no_evm' => 'Connect a wallet with an account on Monad to turn on the VPN.'.t,
       'no_identity' => 'Sign in first, then turn on the VPN.'.t,
       'not_here' => 'The VPN isn\'t available yet. Try again later.'.t,
       'not_offered' => 'The VPN is coming soon on this device.'.t,
@@ -523,7 +523,7 @@ class Vpn extends ChangeNotifier {
     // A connected wallet, or the built-in one made from the account (lib/wallet: Matt, 2026-12-08, "generate a wallet
     // from our account").
     if (!w.ready) throw const VpnError('no_wallet');
-    final chain = w.chains.where((c) => !c.isSolana).firstOrNull;
+    final chain = w.chains.firstOrNull;
     final address = chain == null ? null : w.addressOn(chain)?.toLowerCase();
     if (address == null) throw const VpnError('no_evm');
     final challenge = await _signed('challenge', {});

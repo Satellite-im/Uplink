@@ -1,6 +1,6 @@
 /// Whether a payment card is true, and whose address is whose (lib/wallet/pay_card.dart is how they are written).
 ///
-/// **[Payments]: a card against the chain.** Anyone can write "I sent you 0.05 ETH", so a card says coins were sent
+/// **[Payments]: a card against the chain.** Anyone can write "I sent you 0.05 MON", so a card says coins were sent
 /// only once the chain shows it: the transfer of that hash exists, it carried those coins straight to that address,
 /// it went through, and enough blocks stand on it ([WalletChain.deep]). Until then a card says where it stands:
 ///
@@ -122,10 +122,6 @@ class Payments extends ChangeNotifier {
     _lastAsked[claim] = _now();
     try {
       final rpc = _rpc(card.chain);
-      if (card.chain.isSolana) {
-        _set(card, await _checkSolana(rpc, card, claim));
-        return stateOf(card);
-      }
       final tx = await rpc.transaction(card.tx);
       if (tx == null) {
         _set(card, _now().difference(_firstAsked[claim]!) >= giveUp ? PaymentState.missing : PaymentState.pending);
@@ -163,19 +159,6 @@ class Payments extends ChangeNotifier {
       _asking.remove(claim);
     }
     return stateOf(card);
-  }
-}
-
-extension on Payments {
-  /// Where a Solana card stands: the transfer went through and left exactly the card's coins with the card's address
-  /// (SOL at the address; USDC with its owner, in any token account of theirs), and is finalized.
-  Future<PaymentState> _checkSolana(ChainRpc rpc, WalletPayment card, String claim) async {
-    final moves = await rpc.solMoves(card.tx);
-    if (moves == null) return _now().difference(_firstAsked[claim]!) >= Payments.giveUp ? PaymentState.missing : PaymentState.pending;
-    if (!moves.ok) return PaymentState.failed;
-    final got = card.asset.native ? moves.sol[card.to] : moves.tokens['${card.to}:${card.asset.contract}'];
-    if (got != card.value) return PaymentState.unmatched;
-    return await rpc.solFinal(card.tx) ? PaymentState.confirmed : PaymentState.pending;
   }
 }
 
@@ -231,9 +214,10 @@ class WalletBook extends ChangeNotifier {
       if (j is Map) {
         j.forEach((id, v) {
           if (id is! String || v is! Map) return;
-          final a = v['a'], c = v['c'], at = v['at'], sol = v['s'];
+          // Kept by an older build, an entry may name Ethereum, Base or Solana too: read as a card, only Monad stays.
+          final a = v['a'], c = v['c'], at = v['at'];
           if (a is! String || c is! List || at is! int) return;
-          final card = WalletAddress.of(WalletAddress(address: a, solana: sol is String ? sol : '', chains: [for (final x in c) if (x is int) x]).words);
+          final card = WalletAddress.of(WalletAddress(address: a, chains: [for (final x in c) if (x is int) x]).words);
           if (card != null) read[id] = (card: card, at: at);
         });
       }
@@ -266,7 +250,7 @@ class WalletBook extends ChangeNotifier {
     while (book.length > mostFriends) {
       book.remove(book.keys.first);
     }
-    _app?.keep('wallet_book', jsonEncode({for (final e in book.entries) e.key: {'a': e.value.card.address, 'c': e.value.card.chains, if (e.value.card.solana.isNotEmpty) 's': e.value.card.solana, 'at': e.value.at}}));
+    _app?.keep('wallet_book', jsonEncode({for (final e in book.entries) e.key: {'a': e.value.card.address, 'c': e.value.card.chains, 'at': e.value.at}}));
     notifyListeners();
   }
 

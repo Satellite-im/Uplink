@@ -29,7 +29,7 @@ import '../../me/me.dart';
 import '../../plugins/pack/pack.dart' show InstalledPlugins;
 import '../../plugins/registry.dart';
 import '../../plugins/settings.dart' show marketPluginsScreen;
-import '../admin_page.dart' show adminOfferedFor;
+import 'admin_sign_in.dart' show adminOfferedFor;
 import '../common.dart';
 import '../plugins_page/plugins_page.dart';
 import '../settings.dart';

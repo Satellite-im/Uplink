@@ -10,7 +10,7 @@
 ///   (lib/plugins/pack/review_keys.dart), Matt's. A fresh key pair each time; for each review key, ECDH with it makes the
 ///   key that wraps the report's own random key; AES-256-GCM over the signed report. The relay keeps the envelope
 ///   (relay/lib/market.dart route 23) and can open nothing in it.
-/// - **Opened** only on a device holding a review key ([openReport]): Settings › Admin › Reports of people, on Matt's
+/// - **Opened** only on a device holding a review key ([openReport]): Marketplace › Review queue › Reports of people, on Matt's
 ///   phone or a computer that is the same him.
 ///
 /// Pure Dart, no Flutter: the relay's tests and the app's share none of this, but test/abuse_report_test.dart holds it.

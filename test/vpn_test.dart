@@ -93,10 +93,10 @@ void main() {
     expect(authority.asked, ['GET /vpn/nodes', 'POST /vpn/challenge', 'POST /vpn/lease', 'POST /node-ewr/join']);
     expect(authority.badSignatures, 0);
 
-    // The wallet was asked to sign, on Ethereum, the very words the authority builds.
+    // The wallet was asked to sign, on Monad, the very words the authority builds.
     final asked = theirs.requests.single;
     expect(asked.method, 'personal_sign');
-    expect(asked.chain, 'eip155:1');
+    expect(asked.chain, 'eip155:143');
     final params = asked.params as List;
     final lease = authority.leaseAsked!;
     final words = vpnWalletWords(wallet: myAddress.toLowerCase(), node: 'ewr', device: lease['device'] as String, hubId: signer.id, nonce: authority.nonce);
@@ -307,7 +307,7 @@ void main() {
     expect(theirs.requests.single.params, ['0x68656c6c6f', myAddress]);
     theirs.onRequest = (chain, method, params) => const FakeWalletRefusal(5101, 'Unsupported method.');
     await expectLater(w.signMessage('hello'), throwsA(isA<WalletError>().having((e) => e.reconnect, 'reconnect', isTrue)));
-    expect(w.session!.allows(WcClient.signMethods.evm), isTrue);
+    expect(w.session!.allows(WcClient.signMethod), isTrue);
   });
 
   test('the methods a session was approved with are kept; one kept from before has none', () async {

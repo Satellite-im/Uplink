@@ -29,4 +29,4 @@ The docs are built inside Uplink (https://github.com/Satellite-im/Uplink), where
 A change to the app that changes what a page says belongs in the same change as that page: commit here, push, then
 commit the new `docs-src` pointer in Uplink.
 
-Licensed under the GNU AGPL v3 (`LICENSE`), as Uplink is.
+Licensed under the MIT License (`LICENSE`), as Uplink is.

@@ -40,7 +40,7 @@ Changing your password seals the backup again under the new one. Your recovery w
 
 ### The account address
 
-Your account also has an address starting with `0x`, shown when your account is made and in **Settings › Me › Account**. It is your key's public name written in the same way Ethereum writes addresses, and it is the same in any wallet app that takes your twelve words. Sharing it is safe; it is like sharing a public phone number for your key. It is not used for money.
+Your account also has an address starting with `0x`, shown when your account is made and in **Settings › Me › Account**. It is your key's public name written the way crypto wallets write addresses, and it is the same in any wallet app that takes your twelve words. Sharing it is safe; it is like sharing a public phone number for your key. It is not used for money.
 
 There is a twist since 0.13.43. Uplink's **built-in wallet** is made from the same twelve words, but it uses the *next* address along (in wallet-app terms, the second account from those words). So your account address and your wallet's address are different, though one set of words makes both. Part Eight explains the wallet.
 

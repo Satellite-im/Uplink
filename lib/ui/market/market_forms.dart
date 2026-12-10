@@ -22,7 +22,7 @@ import '../../net/net.dart';
 import '../../plugins/pack/pack.dart' show PackIssue, PluginPack, packHere, packIssuesMost;
 import '../../plugins/plugin.dart';
 import '../../sms.dart';
-import '../admin_page.dart' show AdminSignIn;
+import 'admin_sign_in.dart' show AdminSignIn;
 import '../common.dart';
 import '../settings.dart' show SettingsSectionScreen;
 import '../shell.dart';

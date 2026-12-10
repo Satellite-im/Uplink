@@ -5,24 +5,17 @@ import 'package:ghost_messaging/net/net.dart';
 import 'package:ghost_messaging/art/app_icon.dart';
 import 'package:ghost_messaging/art/lucide.g.dart';
 import 'package:ghost_messaging/app_state.dart';
-import 'package:ghost_messaging/kit/settings_kit.dart';
-import 'package:ghost_messaging/market/market_api.dart';
-import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
-import 'package:ghost_messaging/net/crypto.dart';
-import 'package:ghost_messaging/net/hub_carrier.dart';
-import 'package:ghost_messaging/ui/admin_page.dart';
+import 'package:ghost_messaging/ui/market/admin_sign_in.dart';
 import 'package:ghost_messaging/ui/common.dart' show GhostPage;
-import 'package:ghost_messaging/ui/settings.dart';
 import 'package:ghost_messaging/ui/settings_panes.dart' show sealedWords;
 import 'package:ghost_messaging/ui/souls.dart';
 import 'package:ghost_messaging/ui/special_badges.dart';
 import 'package:glacier/glacier.dart';
 
-import 'support/market_fakes.dart';
 import 'support/space_call_harness.dart';
 
-/// Souls and the admin page (Matt, 2026-11-19: "Build a new points system into the app called souls ... display the
+/// Souls and special badges (Matt, 2026-11-19: "Build a new points system into the app called souls ... display the
 /// points in the top bar next to the feedback button with a flame icon ... create a simple admin page for me to login
 /// to ... make sure only my matt account can access it ... see all users who signed up on the relay and issue special
 /// badges and souls").
@@ -60,12 +53,11 @@ void main() {
     expect(specialBadgesOf(me.special).map((b) => b.name), ['Bug hunter', 'Alpha tester'], reason: 'in the order they are drawn');
   });
 
-  test('the admin page is offered in developer mode, to @matt alone', () {
+  test('the review queue is offered in developer mode, to @matt alone', () {
     final app = AppState();
-    final m = SettingsModel(app);
-    expect(adminOffered(m), isFalse);
+    expect(adminOfferedFor(app), isFalse);
     app.setFlag('dev_mode', true);
-    expect(adminOffered(m), Me.instance.username == 'matt');
+    expect(adminOfferedFor(app), Me.instance.username == 'matt');
   });
 
   test('special badges heard with the verified answer: by id and by username, and none for the rest', () {
@@ -195,104 +187,5 @@ void main() {
       expect(tester.widget<Transform>(find.descendant(of: mark, matching: find.byType(Transform)).last).transform.getMaxScaleOnAxis(), closeTo(1, 0.001));
     }
     Me.instance.seedSouls(0);
-  });
-
-  testWidgets('the admin page: a wrong sign-in says so; signed in, everyone listed; souls and a badge given', (tester) async {
-    // Brought into view clear of the page's header: scrolled to its very top edge, a row sits under the header.
-    Future<void> inView(Finder f) async {
-      await tester.ensureVisible(f);
-      await tester.pump();
-      if (tester.getRect(f).top < 200) {
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 220));
-        await tester.pump();
-      }
-    }
-    final h = await SpaceHarness.load(tester);
-    final said = <Map<String, Object?>>[];
-    final users = [
-      {'id': 'a1a1a1a1a1a1a1a1', 'name': 'maya', 'named': true, 'at': '2026-11-18', 'verified': true, 'links': ['discord'], 'souls': 40, 'special': ['alpha'], 'here': true},
-      {'id': 'b2b2b2b2b2b2b2b2', 'name': 'kevin', 'named': true, 'at': '2026-11-15', 'verified': false, 'links': <String>[], 'souls': 0, 'special': <String>[], 'here': false, 'account': '0x9f2c00000000000000000000000000000000b2b2', 'was': ['kev_old']},
-      {'id': 'c3c3c3c3c3c3c3c3', 'named': true, 'at': '2026-11-14', 'verified': false, 'links': <String>[], 'souls': 0, 'special': <String>[], 'here': false},
-    ];
-    Future<Map<String, dynamic>> ask(Map<String, Object?> what) async {
-      said.add(what);
-      return switch (what['dir']) {
-        'admin-login' => what['pass'] == 'right' ? {'dir': 'admin', 'ok': true} : {'dir': 'admin', 'ok': false, 'err': 'That isn\'t right.'},
-        'admin-users' => {'ok': true, 'users': users},
-        'admin-log' => {'ok': true, 'grants': [{'at': '2026-11-19T20:00:00.000Z', 'to': 'a1a1a1a1a1a1a1a1', 'souls': 40, 'why': 'First bug'}]},
-        'admin-give' => {'ok': true, 'n': 40 + (what['souls'] as int)},
-        'admin-badge' => {'ok': true, 'special': ['alpha', if (what['on'] == true) what['badge']]},
-        _ => {'ok': false},
-      };
-    }
-
-    // The Marketplace's review rows read a Marketplace of the test's own (Matt, 2026-11-20: "I'd like to be able to verify
-    // them for the store through a review process").
-    final market = MarketApi(hubUrl: 'https://relay.test', signer: KeysSigner(NetKeys.generate()), transport: FakeRelay().call);
-    await h.shoot(tester, GhostPage(title: 'Admin', body: SettingsPaneScope(finder: SettingsFinder(), child: ListView(padding: const EdgeInsets.all(16), children: [AdminPanel(ask: ask, market: market)]))), 'admin-sign-in');
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-user')), matching: find.byType(EditableText)), 'wisp-keeper-1a2b');
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-pass')), matching: find.byType(EditableText)), 'wrong');
-    await tester.tap(find.byKey(const ValueKey('admin-sign-in')));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('That isn\'t right.'), findsOneWidget);
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-pass')), matching: find.byType(EditableText)), 'right');
-    await tester.tap(find.byKey(const ValueKey('admin-sign-in')));
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.text('@maya'), findsOneWidget);
-    expect(find.text('@kevin'), findsOneWidget);
-    expect(find.textContaining('3 people · 1 connected now'), findsOneWidget);
-    // Plugin review, before Everyone, once signed in.
-    expect(find.byKey(const ValueKey('admin-plugin-review')), findsOneWidget);
-    expect(find.text('0 waiting · 0 reports'), findsOneWidget);
-    expect(tester.getTopLeft(find.byKey(const ValueKey('admin-plugin-review'))).dy, lessThan(tester.getTopLeft(find.text('@maya')).dy));
-    await h.again(tester, 'admin-list');
-
-    // Found by a name given up, by the start of the id, and by the account (Matt, 2026-11-20: "tie users names to their
-    // accounts when they sign back in later or reconnect to the app so that we can give out bug bounties properly").
-    for (final q in ['kev_old', 'b2b2', '0x9f2c']) {
-      await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-search')), matching: find.byType(EditableText)), q);
-      await tester.pump();
-      expect(find.text('@kevin'), findsOneWidget, reason: q);
-      expect(find.text('@maya'), findsNothing, reason: q);
-    }
-    expect(find.textContaining('was @kev_old'), findsOneWidget);
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-search')), matching: find.byType(EditableText)), '');
-    await tester.pump();
-
-    await tester.tap(find.text('@kevin'));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    // Who: the id the ticket's Reporter line names, the account, the names before.
-    expect(find.text('b2b2b2b2b2b2b2b2'), findsOneWidget);
-    expect(find.text('0x9f2c00000000000000000000000000000000b2b2'), findsOneWidget);
-    expect(find.text('@kev_old'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('admin-amount')));
-    await tester.pump();
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-amount')), matching: find.byType(EditableText)), '25');
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('admin-why')), matching: find.byType(EditableText)), 'Found the crash');
-    await inView(find.byKey(const ValueKey('admin-give')));
-    await tester.tap(find.byKey(const ValueKey('admin-give')));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(said.where((w) => w['dir'] == 'admin-give').single, {'dir': 'admin-give', 'to': 'b2b2b2b2b2b2b2b2', 'souls': 25, 'why': 'Found the crash'});
-    await inView(find.byKey(const ValueKey('admin-badge-bughunter')));
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('admin-badge-bughunter')), matching: find.byType(GlacierSwitch)));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(said.where((w) => w['dir'] == 'admin-badge').single, {'dir': 'admin-badge', 'to': 'b2b2b2b2b2b2b2b2', 'badge': 'bughunter', 'on': true});
-    // A cosmetic pack given from here (Matt, 2026-11-30: "make it so gifts can be given async without updating too").
-    await inView(find.byKey(const ValueKey('admin-pack-alpha')));
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('admin-pack-alpha')), matching: find.byType(GlacierSwitch)));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(said.where((w) => w['dir'] == 'admin-pack').single, {'dir': 'admin-pack', 'to': 'b2b2b2b2b2b2b2b2', 'pack': 'alpha', 'on': true});
-    // A shop name effect given for nothing (the gift effects, Matt, 2026-11-30).
-    final effect = CosmeticCatalog.forSale.first;
-    await inView(find.byKey(ValueKey('admin-own-${effect.id}')));
-    await tester.tap(find.descendant(of: find.byKey(ValueKey('admin-own-${effect.id}')), matching: find.byType(GlacierSwitch)));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(said.where((w) => w['dir'] == 'admin-own').single, {'dir': 'admin-own', 'to': 'b2b2b2b2b2b2b2b2', 'item': effect.shopId, 'on': true});
-    await h.again(tester, 'admin-person');
-    await tester.pump(const Duration(seconds: 5));
   });
 }

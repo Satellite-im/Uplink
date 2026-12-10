@@ -8,30 +8,32 @@ import 'package:ghost_messaging/wallet/wallet.dart';
 
 import 'support/wallet_harness.dart';
 
-/// USDC on Ethereum and USDC on Monad (Matt, 2026-11-28: "Make sure we support USDC on Ethereum and Monad USDC with
-/// clear distinctions about how to deposit each so we dont get confused"): two assets, each named with its network
-/// wherever it is said, each sent as a call to its own contract, and each known by its own Transfer event.
+/// USDC on Monad (Matt, 2026-11-28: "Make sure we support USDC on Ethereum and Monad USDC with clear distinctions about
+/// how to deposit each so we dont get confused"; 2026-12-10: "Remove Ethereum from the app since we're operating on
+/// monad, it will just confuse users so just support Monad, USDC monad and Stardust"): one USDC, named with its network
+/// wherever it is said, sent as a call to its own contract, and known by its own Transfer event.
 void main() {
-  group('the two USDCs', () {
-    test('are Circle\'s contracts, 6 places each, and never named without their network', () {
-      expect(WalletAsset.usdcEthereum.contract, '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48');
+  group('USDC on Monad', () {
+    test('is Circle\'s contract, 6 places, never named without its network, and the only token besides MON', () {
+      const ethereumUsdc = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
       expect(WalletAsset.usdcMonad.contract, '0x754704Bc059F8C67012fEd69BC8A327a5aafb603');
-      for (final a in [WalletAsset.usdcEthereum, WalletAsset.usdcMonad]) {
-        expect(EthAddress.tidy(a.contract!), a.contract, reason: 'its checksum is its own');
-        expect(a.places, 6);
-        expect(a.symbol, 'USDC');
-      }
-      expect(WalletAsset.usdcEthereum.label, 'USDC on Ethereum');
+      final a = WalletAsset.usdcMonad;
+      expect(EthAddress.tidy(a.contract!), a.contract, reason: 'its checksum is its own');
+      expect(a.places, 6);
+      expect(a.symbol, 'USDC');
       expect(WalletAsset.usdcMonad.label, 'USDC on Monad');
-      expect(WalletAsset.usdcBase.label, 'USDC on Base');
-      expect(WalletAsset.ethBase.label, 'ETH on Base', reason: 'Ether on Base is named with its network too');
-      expect(WalletAsset.token(8453, WalletAsset.usdcEthereum.contract!), isNull);
+      expect(WalletAsset.mon.label, 'MON on Monad');
       expect(WalletAsset.usdcMonad.amount(BigInt.from(25000000)), '25 USDC on Monad');
-      expect(WalletAsset.eth.amount(parseCoins('0.05')!), '0.05 ETH on Ethereum');
-      expect(WalletAsset.all.map((a) => a.id), ['1', '1:usdc', '143', '143:usdc', '8453', '8453:usdc', '101', '101:usdc']);
+      expect(WalletAsset.mon.amount(parseCoins('0.05')!), '0.05 MON on Monad');
+      expect(WalletAsset.all.map((a) => a.id), ['143', '143:usdc'], reason: 'Monad, USDC on Monad, and nothing on Ethereum, Base or Solana');
+      expect(WalletChain.all, [WalletChain.monad]);
       expect(WalletAsset.on(WalletChain.monad), [WalletAsset.mon, WalletAsset.usdcMonad]);
-      expect(WalletAsset.token(143, WalletAsset.usdcEthereum.contract!), isNull, reason: 'Ethereum\'s USDC is no token on Monad');
-      expect(WalletAsset.token(1, WalletAsset.usdcEthereum.contract!.toLowerCase()), WalletAsset.usdcEthereum);
+      expect(WalletAsset.token(143, ethereumUsdc), isNull, reason: 'Ethereum\'s USDC is no token on Monad');
+      expect(WalletAsset.token(1, ethereumUsdc), isNull, reason: 'nor is anything on Ethereum known');
+      expect(WalletAsset.token(143, WalletAsset.usdcMonad.contract!.toLowerCase()), WalletAsset.usdcMonad);
+      for (final gone in ['1', '1:usdc', '8453', '8453:usdc', '101', '101:usdc']) {
+        expect(WalletAsset.ofId(gone), isNull, reason: '$gone was Ethereum, Base or Solana');
+      }
     });
 
     test('amounts in USDC have six places at most', () {
@@ -68,7 +70,7 @@ void main() {
       final j = {'c': 143, 't': WalletAsset.usdcMonad.contract, 'to': mayaAddress, 'tx': txHash(4), 'v': '25000000'};
       expect(WalletPayment.of(mk('I sent you 25 USDC on Monad.', j)), isNotNull);
       expect(WalletPayment.of(mk('I sent you 25 USDC on Ethereum.', j)), isNull, reason: 'the words say Ethereum, the card Monad');
-      expect(WalletPayment.of(mk('I sent you 25 USDC on Monad.', {...j, 't': WalletAsset.usdcEthereum.contract})), isNull, reason: 'Ethereum\'s contract on Monad');
+      expect(WalletPayment.of(mk('I sent you 25 USDC on Monad.', {...j, 't': '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'})), isNull, reason: 'Ethereum\'s contract on Monad');
       expect(WalletPayment.of(mk('I sent you 25 USDC on Monad.', {...j, 't': WalletAsset.usdcMonad.contract!.toLowerCase()})), isNull);
       expect(WalletPayment.of(mk('I sent you 25 MON on Monad.', j)), isNull);
       expect(WalletPayment.of(mk('I sent you 25000000 USDC on Monad.', j)), isNull, reason: 'six places, not eighteen');
@@ -154,15 +156,12 @@ void main() {
       return w;
     }
 
-    test('as a call to that network\'s USDC contract, carrying no coin, the wallet working out the gas', () async {
+    test('as a call to Monad\'s USDC contract, carrying no coin, the wallet working out the gas', () async {
       final w = await connected();
       theirs.onRequest = (chainId, method, params) => txHash(8);
       expect(await w.send(asset: WalletAsset.usdcMonad, to: mayaAddress, value: BigInt.from(25000000), address: '@maya'), txHash(8));
       expect(theirs.requests.last.chain, 'eip155:143');
       expect((theirs.requests.last.params as List).single, {'from': myAddress, 'to': WalletAsset.usdcMonad.contract, 'value': '0x0', 'data': erc20Transfer(mayaAddress, BigInt.from(25000000))});
-      await w.send(asset: WalletAsset.usdcEthereum, to: mayaAddress, value: BigInt.from(7), address: '@maya');
-      expect(theirs.requests.last.chain, 'eip155:1');
-      expect(((theirs.requests.last.params as List).single as Map)['to'], WalletAsset.usdcEthereum.contract);
     });
 
     test('never to the contract itself', () async {
@@ -174,7 +173,7 @@ void main() {
       expect(theirs.requests, isEmpty);
     });
 
-    test('what the wallet holds of each is read from that token, on that network', () async {
+    test('what the wallet holds of USDC is read from that token, and of MON from the chain', () async {
       final w = await connected();
       chain.tokens[WalletAsset.usdcMonad.contract!.toLowerCase()] = {myAddress.toLowerCase(): BigInt.from(42000000)};
       chain.balances[myAddress.toLowerCase()] = parseCoins('3')!;
@@ -209,8 +208,10 @@ void main() {
     });
   });
 
-  test('an address card says what it receives on each network', () {
-    expect(const WalletAddress(address: mayaAddress, chains: [1, 143]).receiveWords, 'ETH and USDC on Ethereum · MON and USDC on Monad');
+  test('an address card says what it receives on Monad, and an old card naming Ethereum too says only Monad', () {
     expect(const WalletAddress(address: mayaAddress, chains: [143]).receiveWords, 'MON and USDC on Monad');
+    final old = WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: ${jsonEncode({'a': mayaAddress, 'c': [1, 143]})}')!;
+    expect(old.chains, [143]);
+    expect(old.receiveWords, 'MON and USDC on Monad');
   });
 }

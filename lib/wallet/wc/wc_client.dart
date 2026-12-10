@@ -3,7 +3,7 @@
 /// and the sealing lib/wallet/wc/wc_crypto.dart; what the app does with a session is lib/wallet/wallet.dart.
 ///
 /// **Pairing.** [WcClient.connect] makes a pairing key and its `wc:` address, listens on the pairing's topic, and
-/// leaves a proposal there: which chains and which methods (`eth_sendTransaction` and `personal_sign`; on Solana `solana_signAndSendTransaction` and `solana_signMessage`) the app would like, and a fresh
+/// leaves a proposal there: which chains and which methods (`eth_sendTransaction` and `personal_sign`) the app would like, and a fresh
 /// public key. The person opens the address in their wallet. The wallet answers on the same topic with its own public
 /// key, or with a refusal; the two keys make the session's key, and on that key's topic the wallet says what it
 /// approved (`wc_sessionSettle`): which accounts on which chains, and until when. The pairing is let go of then: one
@@ -94,7 +94,7 @@ class WcSession {
 
   /// The methods the wallet approved, on any chain (`eth_sendTransaction`, `personal_sign`, ...). Empty for a session
   /// kept from before they were kept: such a one is taken to have only what was asked for then, so a method added
-  /// since ([WcClient.signMethods]) asks for the wallet to be connected again.
+  /// since ([WcClient.signMethod]) asks for the wallet to be connected again.
   final List<String> methods;
 
   /// Whether the wallet approved [method] on this session.
@@ -114,19 +114,16 @@ class WcSession {
     return out;
   }
 
-  static final _account = RegExp(r'^(?:eip155:([1-9][0-9]{0,8}):(0x[0-9a-fA-F]{40})|solana:([1-9A-HJ-NP-Za-km-z]{32}):([1-9A-HJ-NP-Za-km-z]{32,44}))$');
+  static final _account = RegExp(r'^eip155:([1-9][0-9]{0,8}):(0x[0-9a-fA-F]{40})$');
 
-  /// The chain an account is on, by the app's number for it ([WalletChain.id]); null for a Solana network the app
-  /// doesn't send on (its test networks).
-  static int? _chainOf(RegExpMatch m) {
-    if (m.group(1) != null) return int.parse(m.group(1)!);
-    return WalletChain.ofCaip('solana:${m.group(3)}')?.id;
-  }
+  /// The chain an account is on, by its number ([WalletChain.id]).
+  static int _chainOf(RegExpMatch m) => int.parse(m.group(1)!);
 
-  static String _addressOf(RegExpMatch m) => m.group(2) ?? m.group(4)!;
+  static String _addressOf(RegExpMatch m) => m.group(2)!;
 
   /// The accounts [namespaces] shares, as a wallet's settlement or update says them: every well-formed
-  /// `eip155:<chain>:<address>` or `solana:<network>:<address>`, once each, in the wallet's own order.
+  /// `eip155:<chain>:<address>`, once each, in the wallet's own order. Any other kind (a Solana account a wallet shares
+  /// unasked) is left out.
   static List<String> accountsOf(Object? namespaces) {
     if (namespaces is! Map) return const [];
     final out = <String>[];
@@ -141,7 +138,7 @@ class WcSession {
   }
 
   /// The numbers of the chains it shares an account on.
-  Set<int> get chains => {for (final a in accounts) ?_chainOf(_account.firstMatch(a)!)};
+  Set<int> get chains => {for (final a in accounts) _chainOf(_account.firstMatch(a)!)};
 
   /// The address it shares on chain [chain]: the one the wallet last said is in use where that is shared there, else
   /// the first it listed. Null where it shares none on that chain.
@@ -197,7 +194,7 @@ class WcError implements Exception {
   static const timedOut = WcError(-1, 'Your wallet didn\'t answer in time.');
   static const noSession = WcError(-2, 'No wallet is connected.');
   static const ended = WcError(-3, 'The wallet ended the connection.');
-  static const nothingShared = WcError(-4, 'That wallet shared no account on Ethereum, Monad, Base or Solana.');
+  static const nothingShared = WcError(-4, 'That wallet shared no account on Monad.');
   static const cancelled = WcError(-5, 'Cancelled.');
 
   @override
@@ -239,9 +236,9 @@ class WcClient {
   /// meanwhile): the request's number, and its result or its error.
   void Function(int id, Object? result, WcError? error)? onLate;
 
-  /// The methods that sign words rather than a transfer, by kind of chain: what the VPN's connection is signed with
-  /// (lib/vpn/vpn.dart). Asked for in every pairing since 2026-12-08; a session from before has neither.
-  static const signMethods = (evm: 'personal_sign', solana: 'solana_signMessage');
+  /// The method that signs words rather than a transfer: what the VPN's connection is signed with (lib/vpn/vpn.dart).
+  /// Asked for in every pairing since 2026-12-08; a session from before doesn't have it.
+  static const signMethod = 'personal_sign';
 
   static const _proposeTtl = 300, _requestTtl = 300, _day = 86400, _week = 604800;
 
@@ -326,12 +323,6 @@ class WcClient {
                 'chains': [for (final c in chains) if (c.startsWith('eip155:')) c],
                 'methods': const ['eth_sendTransaction', 'personal_sign'],
                 'events': const ['chainChanged', 'accountsChanged'],
-              },
-            if (chains.any((c) => c.startsWith('solana:')))
-              'solana': {
-                'chains': [for (final c in chains) if (c.startsWith('solana:')) c],
-                'methods': const ['solana_signAndSendTransaction', 'solana_signTransaction', 'solana_signMessage'],
-                'events': const <String>[],
               },
           },
           'relays': const [

@@ -22,6 +22,7 @@ import 'package:ghost_relay/invite_rewards.dart';
 import 'package:ghost_relay/invite_words.dart';
 import 'package:ghost_relay/market.dart';
 import 'package:ghost_relay/moves.dart';
+import 'package:ghost_relay/names_chain.dart';
 import 'package:ghost_relay/chain_pass.dart';
 import 'package:ghost_relay/hop.dart';
 import 'package:ghost_relay/hop_link.dart';
@@ -343,12 +344,13 @@ Future<void> _main(List<String> args) async {
   // spender, with the chain's coin for gas). Earnings are minted to wallets, spends and sends are signed by them, and
   // an account's kept Stardust moves to its wallet the moment it links one. Withdrawing and depositing stop.
   final v2Config = StardustV2Config.from(env, stardustConfig);
+  final payer = v2Config == null ? null : PayerKey(chainId: v2Config.chainId, rpc: v2Config.rpc, key: v2Config.payerKey);
   final v2 = stardust == null || v2Config == null
       ? null
       : StardustV2(
           config: v2Config,
           chain: RpcChainV2(v2Config.rpc),
-          payer: PayerKey(chainId: v2Config.chainId, rpc: v2Config.rpc, key: v2Config.payerKey),
+          payer: payer!,
           walletOf: stardust.walletOf,
           kinds: StardustKindsOf(
             shop: handles.shopQuote,
@@ -375,6 +377,19 @@ Future<void> _main(List<String> args) async {
     vpn?.chainOnly = true;
     hub.onSettled.add(v2.moved);
   }
+  // Usernames as records on the chain (names_chain.dart; the app's docs/onchain_usernames.md), with v2 on and
+  // GHOST_NAMES_CHAIN_CONTRACT set: sent and paid for by v2's payer key, the contract's registrar. Only on the relay that
+  // keeps the one directory (uplink-main).
+  final namesConfig = NamesChainConfig.from(env, v2Config);
+  final namesChain = v2 == null || namesConfig == null ? null : NamesChain(config: namesConfig, rpc: RpcNamesChain(namesConfig.rpc), payer: payer!, dataDir: data, say: handles.sayTo);
+  if (namesChain != null) {
+    handles.namesChain = namesChain;
+    // A move settled (its 24 hours over, uncontested or given up to one): its statement goes on the chain.
+    hub.onSettled.add((old, next) {
+      final claims = moves.of(old)?.claims ?? const [];
+      if (claims.length == 1) namesChain.settled(claims.single);
+    });
+  }
   // handles.json is read as the hub starts: the buckets are turned on right after it ([Relay.onLoaded]), before any
   // request is taken, the balances there then bound once.
   void bucketsOn() {
@@ -382,6 +397,12 @@ Future<void> _main(List<String> args) async {
     // handles.json read; seen before it, none were (found as referrals went live, 2026-12-08).
     referrals?.seen(handles.phoneKeys);
     inviteRewards?.seen(handles.phoneKeys);
+    if (namesChain != null) {
+      namesChain
+        ..load()
+        ..start();
+      stdout.writeln('relay: usernames on the chain (contract ${namesConfig!.contract}, registrar ${payer!.address})');
+    }
     if (buckets == null) return;
     buckets
       ..load()

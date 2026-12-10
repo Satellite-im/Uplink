@@ -9,7 +9,7 @@ groups and blocking.
 accounts it finds using unofficial apps. Uplink says so, and asks the person to agree, before linking.
 
 It is built on [whatsmeow](https://github.com/tulir/whatsmeow) by Tulir Asokan and contributors, under the Mozilla
-Public License 2.0, and this helper's own source is under the same licence (LICENSE). It stores its keys in SQLite
+Public License 2.0, and this helper's own source is under the MIT License (LICENSE). It stores its keys in SQLite
 through [mattn/go-sqlite3](https://github.com/mattn/go-sqlite3) (MIT, cgo).
 
 Uplink itself is a separate program: it starts this one (`whatsapp-sidecar --dir <folder>`) and talks to it

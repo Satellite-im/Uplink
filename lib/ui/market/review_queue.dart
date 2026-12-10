@@ -3,26 +3,32 @@
 /// with who sent it and what to look at first (a new plugin or an update, sent again after a note, what it can now do
 /// that its listed version can't, an unverified or blocked developer), and the reports.
 ///
-/// In Settings › Admin and in Marketplace › Review queue alike. Where the relay has signed the admin out it signs in
-/// right here, never by a link that takes the Marketplace away.
+/// Marketplace › Review queue, with this device's review key and its retirement at the foot. Where the relay has signed
+/// the admin out it signs in right here, never by a link that takes the Marketplace away.
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../kit/settings_kit.dart';
+import '../../kit/settings_type.dart';
 import '../../market/market_api.dart';
 import '../../market/market_models.dart';
 import '../../market/market_state.dart';
+import '../../l10n/words.dart';
 import '../../me/me.dart' show MeError;
-import '../admin_page.dart' show AdminSignIn;
+import '../../net/hub_carrier.dart' show NetSigner;
+import '../../plugins/pack/pack.dart' show InstalledPlugins, isReviewKey, signRetirement;
 import '../common.dart';
 import '../skeleton.dart';
 import '../plugins_page/plugin_art.dart';
+import 'admin_sign_in.dart' show AdminSignIn;
 import 'market_forms.dart';
 import 'people_reports_page.dart';
 import 'reports_page.dart';
@@ -99,6 +105,37 @@ class _ReviewQueueScreenState extends State<ReviewQueueScreen> {
   String? _currentOf(ReviewQueue q, String plugin) =>
       [...q.recent, ...q.open].where((r) => r.plugin == plugin && r.status == 'approved' && r.view.listing != null && r.view.revokedAt == null).firstOrNull?.version ?? MarketState.instance.catalog?.plugins.where((e) => e.id == plugin).firstOrNull?.version;
 
+  /// This device's review key in words: whether this build trusts its approvals.
+  String _keyHint(NetSigner signer) {
+    final key = base64Encode(signer.publicKey);
+    final here = InstalledPlugins.instance;
+    final trusted = isReviewKey(signer.publicKey, keys: here.reviewKeys, retired: here.retiredKeys);
+    return '${key.substring(0, 12)}… · ${trusted ? 'trusted by this build' : 'not trusted by this build: its approvals wouldn\'t install'}';
+  }
+
+  Future<void> _copyKey(NetSigner signer) async {
+    await Clipboard.setData(ClipboardData(text: base64Encode(signer.publicKey)));
+    if (mounted) toast(context, 'Key copied');
+  }
+
+  /// A retirement of this device's review key, signed by it and copied: kept offline, and sent only if the key is ever
+  /// lost or taken (SPEC G.4). Nothing is sent from here.
+  Future<void> _retire(NetSigner signer) async {
+    final t = context.tokens;
+    var go = false;
+    await showChoices(context, title: 'Make a retirement for this key?', header: Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2)),
+      child: Text('Keep it offline. Sending it later makes every build stop trusting this key, for good.', key: const ValueKey('market-review-retire-words'), style: pageText(t, t.fontSize('md'), height: 1.4, color: t.color('app-ink-2'))),
+    ), choices: [
+      Choice('Make the retirement', Lucide.keyRound, () => go = true),
+      Choice('Not now', Lucide.x, () {}),
+    ]);
+    if (!go || !mounted) return;
+    final retirement = await signRetirement(signer);
+    await Clipboard.setData(ClipboardData(text: jsonEncode(retirement.toJson())));
+    if (mounted) toast(context, 'Retirement copied: keep it somewhere safe');
+  }
+
   Future<void> _open(ReviewRow r) async {
     await push<void>(context, (_) => ReviewItemScreen(r.sid, api: _api, ask: widget.ask));
     if (mounted) unawaited(_read());
@@ -150,8 +187,16 @@ class _ReviewQueueScreenState extends State<ReviewQueueScreen> {
         ]),
         gap,
       ]);
-      if (q.recent.isNotEmpty) children.add(PaneSection(title: 'Decided lately', children: [for (final r in q.recent) row(r, decided: true)]));
+      if (q.recent.isNotEmpty) children.addAll([PaneSection(title: 'Decided lately', children: [for (final r in q.recent) row(r, decided: true)]), gap]);
       if (error != null) children.insertAll(0, [PaneSection(children: [SettingRow(icon: const AppIcon(Lucide.globe, size: 18), label: error.message)]), gap]);
+    }
+    // The key this device signs approvals with, and its retirement, made to keep (where Settings › Admin had them).
+    final signer = _api.signer;
+    if (signer != null) {
+      children.add(PaneSection(key: const ValueKey('market-review-key-section'), children: [
+        SettingRow(key: const ValueKey('market-review-key'), icon: const AppIcon(Lucide.keyRound, size: 18), label: 'This device\'s review key', hint: Text(_keyHint(signer)), onPress: () => unawaited(_copyKey(signer))),
+        SettingRow(key: const ValueKey('market-review-retire'), icon: const AppIcon(Lucide.archive, size: 18), label: 'Make a retirement for this key', hint: const Tr('Signed by this key, copied to keep offline. Nothing is sent.'), onPress: () => unawaited(_retire(signer))),
+      ]));
     }
     return GhostPage(
       key: const ValueKey('market-review'),

@@ -89,6 +89,12 @@ class P256 {
     return [x, y, BigInt.one];
   }
 
+  /// The 33-byte key [key] as x then y, 64 bytes (what the chain's P256VERIFY takes), or null when it names no point.
+  static List<int>? uncompressed(List<int> key) {
+    final q = _point(key);
+    return q == null ? null : [..._bytes(q[0]), ..._bytes(q[1])];
+  }
+
   /// Whether [key] is a public key: 33 bytes naming a point on the curve.
   static bool isKey(List<int> key) => _point(key) != null;
 

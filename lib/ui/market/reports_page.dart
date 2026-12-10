@@ -14,7 +14,7 @@ import '../../kit/settings_type.dart';
 import '../../market/market_api.dart';
 import '../../market/market_models.dart';
 import '../../market/market_state.dart';
-import '../admin_page.dart' show AdminSignIn;
+import 'admin_sign_in.dart' show AdminSignIn;
 import '../common.dart';
 import '../skeleton.dart';
 import '../plugins_page/market_parts.dart' show MarketButton, MarketButtonLook;
@@ -74,7 +74,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (!mounted) return;
       if (e.code == 'not_admin') {
         // Signed in here, on a page over this one whose fields the keyboard leaves in sight, and marked done again: as
-        // the review screens do, never a way out of the Marketplace to Settings › Admin (D.10; review, 2026-11-20).
+        // the review screens do, never a way out of the Marketplace (D.10; review, 2026-11-20).
         await pushAdminSignIn(context, words: 'The Marketplace wants a fresh admin sign-in for that.', key: const ValueKey('market-reports-signin-sheet'), ask: widget.ask, signedIn: () {
           if (mounted) unawaited(_done(r));
         });

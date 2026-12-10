@@ -22,7 +22,7 @@ void main() {
 
   test('the relay\'s own address beside its hub, for plain requests', () {
     expect(relayHttpAt('wss://gogho.st/hub', '/usage').toString(), 'https://gogho.st/usage');
-    expect(relayHttpAt('ws://127.0.0.1:8787/hub', '/chain', query: {'u': 'https://eth.drpc.org'}).toString(), 'http://127.0.0.1:8787/chain?u=https%3A%2F%2Feth.drpc.org');
+    expect(relayHttpAt('ws://127.0.0.1:8787/hub', '/chain', query: {'u': 'https://rpc.monad.xyz'}).toString(), 'http://127.0.0.1:8787/chain?u=https%3A%2F%2Frpc.monad.xyz');
     expect(relayHttpAt('wss://relay.example/ghost/hub', '/peek').toString(), 'https://relay.example/ghost/peek');
     expect(relayHttpAt('lan://hosted', '/usage'), isNull);
     expect(relayHttpAt('', '/usage'), isNull);
@@ -51,9 +51,9 @@ void main() {
 
   group('a wallet\'s questions', () {
     test('go to the relay\'s /chain, naming the chain\'s server', () {
-      expect(ChainRpc.viaRelay(Uri.parse('https://ethereum-rpc.publicnode.com')).toString(), 'https://gogho.st/chain?u=https%3A%2F%2Fethereum-rpc.publicnode.com');
+      expect(ChainRpc.viaRelay(Uri.parse('https://rpc.monad.xyz')).toString(), 'https://gogho.st/chain?u=https%3A%2F%2Frpc.monad.xyz');
       ChainRpc.relayHub = () => 'lan://hosted';
-      expect(ChainRpc.viaRelay(Uri.parse('https://eth.drpc.org')), isNull);
+      expect(ChainRpc.viaRelay(Uri.parse('https://rpc.monad.xyz')), isNull);
     });
 
     test('the app\'s own sender asks the relay, and believes only an answer it says it passed on', () async {
@@ -72,25 +72,25 @@ void main() {
 
       // The test binding answers every HttpClient 400 by itself: this one speaks to the stand-in relay for real.
       await HttpOverrides.runWithHttpOverrides(() async {
-        final eth = WalletChain.all.firstWhere((c) => c.name == 'Ethereum');
-        expect(await ChainRpc(eth).call('eth_blockNumber', const []), '0x2a');
+        final monad = WalletChain.monad;
+        expect(await ChainRpc(monad).call('eth_blockNumber', const []), '0x2a');
         expect(asked.single.path, '/chain');
-        expect(asked.single.u, eth.rpc.first);
+        expect(asked.single.u, monad.rpc.first);
         expect(jsonDecode(asked.single.body)['method'], 'eth_blockNumber');
 
         // A relay from before: every server "fails", and nothing is asked anywhere else.
         pass = false;
         asked.clear();
-        await expectLater(ChainRpc(eth).call('eth_blockNumber', const []), throwsA(isA<RpcError>()));
-        expect(asked.map((a) => a.u), eth.rpc);
+        await expectLater(ChainRpc(monad).call('eth_blockNumber', const []), throwsA(isA<RpcError>()));
+        expect(asked.map((a) => a.u), monad.rpc);
         expect(asked.every((a) => a.path == '/chain'), isTrue);
       }, _RealHttp());
     });
 
     test('no relay to ask through: nothing is asked at all', () async {
       ChainRpc.relayHub = () => 'lan://hosted';
-      final eth = WalletChain.all.firstWhere((c) => c.name == 'Ethereum');
-      await expectLater(ChainRpc(eth).call('eth_blockNumber', const []), throwsA(isA<RpcError>()));
+      final monad = WalletChain.monad;
+      await expectLater(ChainRpc(monad).call('eth_blockNumber', const []), throwsA(isA<RpcError>()));
     });
   });
 }

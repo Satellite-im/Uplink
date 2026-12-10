@@ -3,7 +3,7 @@
 /// its own identity's key, which must be a review key the reports were sealed to (lib/plugins/pack/review_keys.dart),
 /// and checks the reporter's signature. Each is marked done on the relay (route 25).
 ///
-/// Settings › Admin › Reports of people, and the review queue's row of the same name.
+/// Marketplace › Review queue › Reports of people.
 library;
 
 import 'dart:async';
@@ -23,7 +23,7 @@ import '../../market/market_state.dart';
 import '../../net/crypto.dart';
 import '../../safety/abuse_report.dart';
 import '../../sms.dart';
-import '../admin_page.dart' show AdminSignIn;
+import 'admin_sign_in.dart' show AdminSignIn;
 import '../common.dart';
 import '../skeleton.dart';
 import '../plugins_page/market_parts.dart' show MarketButton, MarketButtonLook;

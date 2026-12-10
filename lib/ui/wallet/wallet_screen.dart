@@ -55,18 +55,12 @@ void walletCopy(BuildContext context, String text, String said) {
 }
 
 /// What [c] receives and what an exchange calls it: the wallet's page and the wallet page's Deposit say it alike.
-String walletReceiveWords(WalletChain c) => c == WalletChain.ethereum
-    ? 'ETH, and USDC on Ethereum (an ERC-20 token). From an exchange, withdraw to your address on the network called Ethereum or ERC-20. Not Base, Arbitrum or any other.'.t
-    : c == WalletChain.base
-        ? 'ETH on Base, and USDC on Base. From an exchange, withdraw to your address on the network called Base. Not Ethereum or ERC-20: that is another network.'.t
-        : c == WalletChain.solana
-            ? 'SOL, and USDC on Solana (an SPL token). From an exchange, withdraw to your Solana address on the network called Solana or SPL. Not Ethereum, Base or any other.'.t
-            : 'MON, and USDC on Monad. From an exchange, withdraw to your address on the network called Monad. If it isn\'t offered there, the exchange can\'t send to Monad.'.t;
+String walletReceiveWords(WalletChain c) => 'MON, and USDC on Monad. From an exchange, withdraw to your address on the network called Monad. If it isn\'t offered there, the exchange can\'t send to Monad.'.t;
 
 /// How MON gets into the Uplink wallet: the testnet's faucet where it is on Monad's testnet ([test]), else an exchange.
 String ownFundWords({required bool test}) => test
     ? 'Monad\'s testnet faucet (faucet.monad.xyz) gives test MON for nothing: paste your address there. Coins on Monad\'s main network or any other don\'t arrive here.'.t
-    : 'From an exchange or another wallet, on the network called Monad. Not Ethereum or any other: coins sent there don\'t arrive here. A little MON is enough for many transfers.'.t;
+    : 'From an exchange or another wallet, on the network called Monad. Coins sent on any other network don\'t arrive here. A little MON is enough for many transfers.'.t;
 
 /// Keeps the wallet's line up while a page that uses it is open, and hears what the wallet said as the app comes back
 /// to the front (the person was away in their wallet, approving).
@@ -340,34 +334,30 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     final v2 = Me.instance.chain;
     if (!StardustHere.spends || (v2 == null && WalletAsset.stardust == null)) return const [];
     final linked = v2?.wallet;
-    final address = linked == null ? _evmAddress : (EthAddress.tidy(linked) ?? linked);
+    final address = linked == null ? _address : (EthAddress.tidy(linked) ?? linked);
     return [
       StardustChainLinks(chain: StardustV2.instance.onChain, address: address, held: linked == null ? null : '${v2!.balance} SDUST', open: widget.open),
       SizedBox(height: t.space(5)),
     ];
   }
 
-  /// The connected wallet's address on a network of Ethereum's kind, where Stardust's chain is one; null with none.
-  String? get _evmAddress {
-    for (final c in wallet.chains) {
-      if (!c.isSolana) return wallet.addressOn(c);
-    }
-    return null;
+  /// The wallet's address on Monad; null with none.
+  String? get _address {
+    final c = wallet.chains.firstOrNull;
+    return c == null ? null : wallet.addressOn(c);
   }
 
-  /// How to receive each thing, network by network (Matt, 2026-11-28: "clear distinctions about how to deposit each so
-  /// we dont get confused"). One address receives everything on both networks, and that is what confuses: USDC sent on
-  /// Ethereum is USDC on Ethereum, and does not turn up as USDC on Monad. So each network says what it receives and
-  /// what an exchange calls it, and the card under them says plainly that the two USDCs are apart.
+  /// How to receive (Matt, 2026-11-28: "clear distinctions about how to deposit each so we dont get confused"): what
+  /// the address receives and what an exchange calls the network, and under it that only Monad's coins arrive.
   List<Widget> _receiving(Tokens t) {
     final chains = wallet.chains;
     if (chains.isEmpty) return const [];
     return [
       PaneSection(
         title: 'How to receive',
-        footer: Text(
-          '${_sameWords(chains)}, but each network keeps its own coins. USDC sent on Ethereum stays USDC on Ethereum and never shows up as USDC on Monad, Base or Solana, or the other way round. Tell whoever sends to you which network you want, and to choose it when they send. Moving USDC from one network to another takes a bridge.',
-          key: const ValueKey('wallet-receive-note'),
+        footer: const Tr(
+          'Only coins sent on the network called Monad arrive here. USDC sent on any other network stays there and never shows up as USDC on Monad. Tell whoever sends to you to choose Monad when they send.',
+          key: ValueKey('wallet-receive-note'),
         ),
         children: [
           for (final c in chains)
@@ -383,14 +373,6 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       ),
       SizedBox(height: t.space(5)),
     ];
-  }
-
-  /// Which networks share an address: Ethereum's kind all do, Solana has its own.
-  static String _sameWords(List<WalletChain> chains) {
-    final evm = [for (final c in chains) if (!c.isSolana) c];
-    final own = evm.length == chains.length ? '' : (evm.isEmpty ? 'Solana has an address of its own' : 'Solana has an address of its own, and the others share one');
-    if (own.isNotEmpty) return own;
-    return 'It\'s the same address on ${evm.length > 2 ? 'every network' : (evm.length > 1 ? 'both networks' : evm.single.name)}';
   }
 
   List<Widget> _connecting(Tokens t, String uri) => [
@@ -417,7 +399,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
   List<Widget> _idle(Tokens t) => [
         PaneSection(
           title: 'Your wallet',
-          description: const Tr('Connect a wallet you already have, like MetaMask, Phantom or Rainbow, to send ETH, MON, SOL and USDC to friends from a chat.'),
+          description: const Tr('Connect a wallet you already have, like MetaMask, Phantom or Rainbow, to send MON and USDC on Monad to friends from a chat.'),
           footer: Text(wallet.connectProblem ?? 'Uplink never holds your keys or your coins. Every transfer is shown and approved in your wallet.'.t, key: const ValueKey('wallet-problem')),
           children: [
             if (wallet.setUp) ...[

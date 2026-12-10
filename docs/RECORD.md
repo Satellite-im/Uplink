@@ -22,8 +22,12 @@ relay server (`relay/`) that carries messages between your own devices and betwe
 (`native/voicefx`) and the Google Messages helper (`sidecar/gmessages`, also at
 github.com/InfamousVague/ghost-gmessages-sidecar).
 
-- **Licence:** the GNU Affero General Public License v3 (`LICENSE`). Anyone who runs a changed copy, the relay
-  included, for others to use owes those people its source.
+- **Licence:** the MIT License (`LICENSE`), since 2026-12-10 (Matt: "change them across the board on all repos to MIT
+  or whatever is the most open"), where it was the GNU Affero General Public License v3; every part repository went to
+  MIT the same day, but for the network helpers built on mautrix's AGPL-3.0 libraries (`sidecar/`, uplink-bridges:
+  all but matrix/ and whatsapp/, which went to MIT), which stay under the AGPL-3.0, as separate programs the app starts. The one change by another contributor,
+  iltumio's in `linux/runner/my_application.cc` (d9eee7eb, given under the AGPL), is MIT too: he agreed (Matt,
+  2026-12-10: "agreed to make iltumios fix MIT as well").
 - **What is not here:** the keys releases are signed with (Android's and Apple's), and the server's own credentials
   (Twilio and the like, read from its environment). Builds made from this source are not signed as the releases are,
   so they install as a separate app.
@@ -33,6 +37,12 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.58** (2026-12-10). Matt: "carry it over and merge and deploy claude/onchain-usernames-82620d" and "make
+  sure all the other work recently commited to main also goes in this release". Carries usernames as records on Monad
+  (docs/onchain_usernames.md: UplinkNames 0x012a…5407 on Monad testnet, the relay side live on uplink-main since
+  20:34 UTC), the Wallet on Monad alone (2871acc3) and the docs and book saying so (a605586d), the wallet page without
+  its top bar (680c86f1), Settings › Admin gone (a24533a1), the MIT licence (37508411, afc565a9), and on the site the
+  Built on Monad section (9508e866). Relay main b12d80b (deployed before the release); docs-src 4c44a08.
 - **Uplink 0.13.57** (2026-12-10). Matt, in the Claude chat: "start a release". Carries the wallet page from a ring on
   the rail (44b29950; Matt: "add a wallet icon in the sidebar to open the wallet … make it a full screen experience with
   a sidebar and main content area") and withdrawing from it to any address (64a6a156, Matt: "carry on"), the held chats

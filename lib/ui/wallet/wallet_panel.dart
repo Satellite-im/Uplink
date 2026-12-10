@@ -61,7 +61,7 @@ typedef ChatRequest = ({WalletRequest card, bool mine, bool paid});
   return (sent: sent, received: received, waiting: waiting);
 }
 
-/// "25 USDC on Monad · 0.05 ETH on Ethereum", in the order the assets are offered; [none] for nothing.
+/// "25 USDC on Monad · 0.05 MON on Monad", in the order the assets are offered; [none] for nothing.
 String totalsWords(Map<WalletAsset, BigInt> totals, {String none = 'Nothing yet'}) {
   final parts = [
     for (final a in WalletAsset.all)
@@ -521,7 +521,7 @@ class _WalletPanelScreenState extends State<WalletPanelScreen> with WidgetsBindi
           Row(mainAxisAlignment: MainAxisAlignment.center, spacing: t.space(2), children: [for (final a in WalletAsset.all) CoinIcon(a, size: 30)]),
           SizedBox(height: t.space(3)),
           Text(
-            'Send ETH, MON and USDC to ${widget.friend.name}, ask for it, and see what you hold. Connect a wallet you already have, like MetaMask.',
+            'Send MON and USDC on Monad to ${widget.friend.name}, ask for it, and see what you hold. Connect a wallet you already have, like MetaMask.',
             textAlign: TextAlign.center,
             style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-2'), height: 1.4),
           ),

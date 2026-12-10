@@ -57,20 +57,31 @@ void main() {
   });
 
   group('the chains', () {
-    test('Ethereum is chain 1 and Monad chain 143, each with its coin and somewhere to look a transfer up', () {
-      expect((WalletChain.ethereum.id, WalletChain.ethereum.symbol, WalletChain.ethereum.caip), (1, 'ETH', 'eip155:1'));
+    test('Monad is chain 143, with its coin and somewhere to look a transfer up', () {
       expect((WalletChain.monad.id, WalletChain.monad.symbol, WalletChain.monad.caip), (143, 'MON', 'eip155:143'));
-      expect(WalletChain.ethereum.txPage(txHash(1)), 'https://etherscan.io/tx/${txHash(1)}');
       expect(WalletChain.monad.txPage(txHash(1)), 'https://monadscan.com/tx/${txHash(1)}');
       expect(WalletChain.ofCaip('eip155:143'), WalletChain.monad);
       expect(WalletChain.ofCaip('eip155:10143'), isNull, reason: 'Monad\'s test network is not Monad');
-      expect(WalletChain.of(137), isNull);
       for (final c in WalletChain.all) {
         expect(c.rpc, isNotEmpty);
         expect(c.rpc, everyElement(startsWith('https://')));
       }
       expect(WalletChain.monad.limitIsCharged, isTrue);
-      expect(WalletChain.ethereum.limitIsCharged, isFalse);
+    });
+
+    test('Monad alone, MON and USDC on it: Ethereum, Base and Solana are no longer asked for or known (2026-12-10)', () {
+      expect(WalletChain.all, [WalletChain.monad]);
+      expect(WalletAsset.all, [WalletAsset.mon, WalletAsset.usdcMonad]);
+      for (final id in [1, 8453, 137]) {
+        expect(WalletChain.of(id), isNull, reason: 'chain $id');
+      }
+      expect(WalletChain.ofCaip('eip155:1'), isNull);
+      expect(WalletChain.ofCaip('eip155:8453'), isNull);
+      expect(WalletChain.ofCaip('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'), isNull);
+      for (final id in ['1', '1:usdc', '8453', '8453:usdc']) {
+        expect(WalletAsset.ofId(id), isNull, reason: 'asset $id');
+      }
+      expect(WalletAsset.ofId('143:usdc'), WalletAsset.usdcMonad);
     });
   });
 
@@ -101,57 +112,72 @@ void main() {
   });
 
   group('the cards, as words', () {
-    final paid = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(7));
+    final paid = WalletPayment(chain: WalletChain.monad, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(7));
 
     test('a payment reads as a sentence, and reads back as itself', () {
-      expect(paid.words, 'I sent you 0.05 ETH on Ethereum.\nWallet payment: {"c":1,"to":"$mayaAddress","tx":"${txHash(7)}","v":"50000000000000000"}');
+      expect(paid.words, 'I sent you 0.05 MON on Monad.\nWallet payment: {"c":143,"to":"$mayaAddress","tx":"${txHash(7)}","v":"50000000000000000"}');
       final back = WalletPayment.of(paid.words)!;
-      expect((back.chain, back.value, back.to, back.tx, back.note), (WalletChain.ethereum, paid.value, mayaAddress, txHash(7), ''));
+      expect((back.chain, back.value, back.to, back.tx, back.note), (WalletChain.monad, paid.value, mayaAddress, txHash(7), ''));
       final noted = WalletPayment(chain: WalletChain.monad, value: parseCoins('12')!, to: mayaAddress, tx: txHash(2), note: '  for   the pizza ');
       expect(noted.words.split('\n'), ['I sent you 12 MON on Monad.', 'for the pizza', startsWith('Wallet payment: ')]);
       expect(WalletPayment.of(noted.words)!.note, 'for the pizza');
       expect(WalletPayment.of(noted.words)!.chain, WalletChain.monad);
       expect(walletPreview(noted.words), 'I sent you 12 MON on Monad.\nfor the pizza');
-      expect(walletPreview(paid.words), 'I sent you 0.05 ETH on Ethereum.');
+      expect(walletPreview(paid.words), 'I sent you 0.05 MON on Monad.');
       expect(walletPreview('I sent you the photos yesterday'), 'I sent you the photos yesterday');
     });
 
     test('words that only look like a payment are words', () {
       String with_(String first, Map<String, Object?> j) => '$first\nWallet payment: ${jsonEncode(j)}';
-      final j = {'c': 1, 'to': mayaAddress, 'tx': txHash(7), 'v': '50000000000000000'};
-      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Ethereum.', j)), isNotNull);
+      final j = {'c': 143, 'to': mayaAddress, 'tx': txHash(7), 'v': '50000000000000000'};
+      expect(WalletPayment.of(with_('I sent you 0.05 MON on Monad.', j)), isNotNull);
       // The line a person reads says more, or something else, than the line the app reads.
-      expect(WalletPayment.of(with_('I sent you 5 ETH on Ethereum.', j)), isNull);
-      expect(WalletPayment.of(with_('I sent you 0.05 MON on Monad.', j)), isNull);
+      expect(WalletPayment.of(with_('I sent you 5 MON on Monad.', j)), isNull);
+      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Ethereum.', j)), isNull);
       expect(WalletPayment.of(with_('I sent you 0.05 ETH on Monad.', j)), isNull);
-      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Ethereum.', {...j, 'c': 137})), isNull, reason: 'a chain this build doesn\'t know');
-      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Ethereum.', {...j, 'to': mayaAddress.toLowerCase()})), isNull);
-      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Ethereum.', {...j, 'tx': '0x12'})), isNull);
-      expect(WalletPayment.of(with_('I sent you 0 ETH on Ethereum.', {...j, 'v': '0'})), isNull);
-      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Ethereum.', {...j, 'extra': 1})), isNull);
+      expect(WalletPayment.of(with_('I sent you 0.05 MON on Monad.', {...j, 'c': 137})), isNull, reason: 'a chain this build doesn\'t know');
+      // A card an older build wrote about Ethereum or Base: this build no longer looks there, so it is words.
+      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Ethereum.', {...j, 'c': 1})), isNull);
+      expect(WalletPayment.of(with_('I sent you 0.05 ETH on Base.', {...j, 'c': 8453})), isNull);
+      expect(WalletPayment.of(with_('I sent you 0.05 MON on Monad.', {...j, 'to': mayaAddress.toLowerCase()})), isNull);
+      expect(WalletPayment.of(with_('I sent you 0.05 MON on Monad.', {...j, 'tx': '0x12'})), isNull);
+      expect(WalletPayment.of(with_('I sent you 0 MON on Monad.', {...j, 'v': '0'})), isNull);
+      expect(WalletPayment.of(with_('I sent you 0.05 MON on Monad.', {...j, 'extra': 1})), isNull);
       expect(WalletPayment.of('${paid.words}\nand more'), isNull);
       expect(WalletPayment.of('Look: ${paid.words}'), isNull);
-      expect(WalletPayment.of('I sent you 0.05 ETH on Ethereum.'), isNull);
-      expect(WalletPayment.of('I sent you 0.05 ETH on Ethereum.\n${'x' * 81}\nWallet payment: ${jsonEncode(j)}'), isNull);
-      expect(WalletPayment.of('I sent you 0.05 ETH on Ethereum.\nWallet payment: not json'), isNull);
+      expect(WalletPayment.of('I sent you 0.05 MON on Monad.'), isNull);
+      expect(WalletPayment.of('I sent you 0.05 MON on Monad.\n${'x' * 81}\nWallet payment: ${jsonEncode(j)}'), isNull);
+      expect(WalletPayment.of('I sent you 0.05 MON on Monad.\nWallet payment: not json'), isNull);
     });
 
     test('an address card names the address and the chains it is good on', () {
-      const card = WalletAddress(address: mayaAddress, chains: [1, 143]);
-      expect(card.words, 'My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[1,143]}');
+      const card = WalletAddress(address: mayaAddress, chains: [143]);
+      expect(card.words, 'My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[143]}');
       expect(WalletAddress.of(card.words), card);
-      expect(card.chainWords, 'Ethereum and Monad');
+      expect(card.chainWords, 'Monad');
+      expect(card.receiveWords, 'MON and USDC on Monad');
       expect(card.goodOn(WalletChain.monad), isTrue);
-      const one = WalletAddress(address: mayaAddress, chains: [143]);
-      expect(WalletAddress.of(one.words)!.goodOn(WalletChain.ethereum), isFalse);
+      expect(card.goodOn(WalletChain.monadTestnet), isFalse);
       expect(walletPreview(card.words), 'My wallet address is $mayaAddress.');
-      // Not an address, an address written for another, a chain unknown here, no chain, the nobody address.
-      expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$myAddress","c":[1]}'), isNull);
-      expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[1,137]}'), isNull);
+      // Not an address, an address written for another, no chain, the nobody address.
+      expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$myAddress","c":[143]}'), isNull);
       expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[]}'), isNull);
-      expect(WalletAddress.of('My wallet address is ${mayaAddress.toLowerCase()}.\nWallet address: {"a":"${mayaAddress.toLowerCase()}","c":[1]}'), isNull);
-      expect(WalletAddress.of(const WalletAddress(address: EthAddress.zero, chains: [1]).words), isNull);
+      expect(WalletAddress.of('My wallet address is ${mayaAddress.toLowerCase()}.\nWallet address: {"a":"${mayaAddress.toLowerCase()}","c":[143]}'), isNull);
+      expect(WalletAddress.of(const WalletAddress(address: EthAddress.zero, chains: [143]).words), isNull);
       expect(WalletAddress.of('My wallet address is $mayaAddress.'), isNull);
+    });
+
+    test('a friend\'s card from an older build still gives their address on Monad; one with no Monad is words', () {
+      const card = WalletAddress(address: mayaAddress, chains: [143]);
+      // Ethereum and Base named too: only Monad is taken.
+      expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[1,143,8453]}'), card);
+      // With a Solana address, as an older build wrote one.
+      const sol = '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1';
+      expect(WalletAddress.of('My wallet address is $mayaAddress, and $sol on Solana.\nWallet address: {"a":"$mayaAddress","c":[1,143],"s":"$sol"}'), card);
+      expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[1,143],"s":"$sol"}'), isNull, reason: 'its first line leaves the Solana address out');
+      // Naming only chains this build doesn't send on.
+      expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[1]}'), isNull);
+      expect(WalletAddress.of('My wallet address is $mayaAddress.\nWallet address: {"a":"$mayaAddress","c":[1,137]}'), isNull);
     });
 
     test('asking for an address is one fixed message', () {
@@ -168,24 +194,26 @@ void main() {
     late FakeChain chain;
     late Payments payments;
     late DateTime now;
-    final card = WalletPayment(chain: WalletChain.ethereum, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(7));
+    final card = WalletPayment(chain: WalletChain.monad, value: parseCoins('0.05')!, to: mayaAddress, tx: txHash(7));
 
     setUp(() {
-      chain = FakeChain(WalletChain.ethereum);
+      chain = FakeChain(WalletChain.monad);
       now = DateTime(2026, 11, 28, 12);
       payments = Payments(now: () => now, rpc: (_) => chain.rpc);
     });
 
-    test('unknown until asked; confirmed once the transfer is in a block with two more on it', () async {
+    test('unknown until asked; confirmed once the transfer is in a block with three more on it, about a second on Monad', () async {
       expect(payments.stateOf(card), PaymentState.unknown);
       chain.put(card.tx, to: mayaAddress, value: card.value, block: 1000);
       chain.head = 1000;
       expect(await payments.check(card), PaymentState.pending, reason: 'in the newest block: it could still be taken back');
+      for (final head in [1001, 1002]) {
+        now = now.add(const Duration(seconds: 5));
+        chain.head = head;
+        expect(await payments.check(card), PaymentState.pending, reason: 'head $head');
+      }
       now = now.add(const Duration(seconds: 5));
-      chain.head = 1001;
-      expect(await payments.check(card), PaymentState.pending);
-      now = now.add(const Duration(seconds: 5));
-      chain.head = 1002;
+      chain.head = 1003;
       expect(await payments.check(card), PaymentState.confirmed);
       expect(payments.settled(card), isTrue);
       // Never asked about again.
@@ -195,22 +223,12 @@ void main() {
       expect(chain.asked.length, asked);
     });
 
-    test('Monad wants three blocks on a transfer, which is about a second there', () async {
-      final mon = WalletPayment(chain: WalletChain.monad, value: BigInt.one, to: mayaAddress, tx: txHash(2));
-      chain.put(mon.tx, to: mayaAddress, value: BigInt.one, block: 500);
-      chain.head = 502;
-      expect(await payments.check(mon), PaymentState.pending);
-      now = now.add(const Duration(seconds: 5));
-      chain.head = 503;
-      expect(await payments.check(mon), PaymentState.confirmed);
-    });
-
     test('sent and in no block yet is pending; not found at all is pending, then missing after ten minutes', () async {
       expect(await payments.check(card), PaymentState.pending);
       chain.put(card.tx, to: mayaAddress, value: card.value);
       now = now.add(const Duration(seconds: 5));
       expect(await payments.check(card), PaymentState.pending);
-      final other = WalletPayment(chain: WalletChain.ethereum, value: BigInt.one, to: mayaAddress, tx: txHash(9));
+      final other = WalletPayment(chain: WalletChain.monad, value: BigInt.one, to: mayaAddress, tx: txHash(9));
       expect(await payments.check(other), PaymentState.pending);
       now = now.add(const Duration(minutes: 11));
       expect(await payments.check(other), PaymentState.missing);
@@ -223,37 +241,37 @@ void main() {
     test('a transfer that failed, went elsewhere or carried other coins is not a payment', () async {
       chain.put(card.tx, to: mayaAddress, value: card.value, block: 10, ok: false);
       expect(await payments.check(card), PaymentState.failed);
-      final elsewhere = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(1));
+      final elsewhere = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(1));
       chain.put(elsewhere.tx, to: myAddress, value: card.value, block: 10);
       expect(await payments.check(elsewhere), PaymentState.unmatched);
-      final less = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(2));
+      final less = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(2));
       chain.put(less.tx, to: mayaAddress, value: BigInt.one, block: 10);
       expect(await payments.check(less), PaymentState.unmatched);
-      final made = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(3));
+      final made = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(3));
       chain.put(made.tx, to: null, value: card.value, block: 10);
       expect(await payments.check(made), PaymentState.unmatched);
       // The same hash under an honest card is its own claim, judged on its own.
-      final honest = WalletPayment(chain: WalletChain.ethereum, value: BigInt.one, to: mayaAddress, tx: txHash(2));
+      final honest = WalletPayment(chain: WalletChain.monad, value: BigInt.one, to: mayaAddress, tx: txHash(2));
       expect(await payments.check(honest), PaymentState.confirmed);
       expect(payments.stateOf(less), PaymentState.unmatched);
     });
 
     test('a smart account\'s payment is found inside its calls (MetaMask on Monad)', () async {
-      final smart = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(4));
+      final smart = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(4));
       chain.putSmart(smart.tx, to: mayaAddress, value: card.value, block: 10);
       expect(await payments.check(smart), PaymentState.confirmed);
       // Inside calls that say something else, or that failed, are no payment.
-      final less = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(5));
+      final less = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(5));
       chain.putSmart(less.tx, to: mayaAddress, value: BigInt.one, block: 10);
       expect(await payments.check(less), PaymentState.unmatched);
-      final elsewhere = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(6));
+      final elsewhere = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(6));
       chain.putSmart(elsewhere.tx, to: myAddress, value: card.value, block: 10);
       expect(await payments.check(elsewhere), PaymentState.unmatched);
-      final undone = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(7));
+      final undone = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(7));
       chain.putSmart(undone.tx, to: mayaAddress, value: card.value, block: 10, failed: true);
       expect(await payments.check(undone), PaymentState.unmatched);
       // A chain with no tracer can't say: unmatched, as before.
-      final untraced = WalletPayment(chain: WalletChain.ethereum, value: card.value, to: mayaAddress, tx: txHash(8));
+      final untraced = WalletPayment(chain: WalletChain.monad, value: card.value, to: mayaAddress, tx: txHash(8));
       chain.putSmart(untraced.tx, to: mayaAddress, value: card.value, block: 10);
       chain.traces.remove(untraced.tx);
       expect(await payments.check(untraced), PaymentState.unmatched);
@@ -293,9 +311,9 @@ void main() {
 
     test('the next server is asked where one fails', () async {
       var calls = 0;
-      final rpc = ChainRpc(WalletChain.ethereum, post: (url, body) async {
+      final rpc = ChainRpc(WalletChain.monad, post: (url, body) async {
         calls++;
-        if (url.host == Uri.parse(WalletChain.ethereum.rpc.first).host) return (status: 429, body: 'slow down');
+        if (url.host == Uri.parse(WalletChain.monad.rpc.first).host) return (status: 429, body: 'slow down');
         return chain.post(url, body);
       });
       expect(await rpc.head(), 1000);
@@ -303,7 +321,7 @@ void main() {
       // The one that answered is asked first from then on.
       expect(await rpc.head(), 1000);
       expect(calls, 3);
-      final dead = ChainRpc(WalletChain.ethereum, post: (url, body) async => throw StateError('no route'));
+      final dead = ChainRpc(WalletChain.monad, post: (url, body) async => throw StateError('no route'));
       await expectLater(dead.head(), throwsA(isA<RpcError>()));
     });
   });
@@ -313,18 +331,29 @@ void main() {
       final app = AppState();
       final book = WalletBook(app: app);
       expect(book.of('maya'), isNull);
-      book.learn('maya', const WalletAddress(address: mayaAddress, chains: [1]), 200);
-      expect(book.of('maya')!.card.address, mayaAddress);
+      book.learn('maya', const WalletAddress(address: myAddress, chains: [143]), 200);
+      expect(book.of('maya')!.card.address, myAddress);
       // An older card drawn later changes nothing; a newer one does.
-      book.learn('maya', const WalletAddress(address: myAddress, chains: [1]), 100);
+      book.learn('maya', const WalletAddress(address: mayaAddress, chains: [143]), 100);
+      expect(book.of('maya')!.card.address, myAddress);
+      book.learn('maya', const WalletAddress(address: mayaAddress, chains: [143]), 300);
       expect(book.of('maya')!.card.address, mayaAddress);
-      book.learn('maya', const WalletAddress(address: mayaAddress, chains: [1, 143]), 300);
-      expect(book.of('maya')!.card.chains, [1, 143]);
-      book.learn('', const WalletAddress(address: mayaAddress, chains: [1]), 400);
+      book.learn('', const WalletAddress(address: mayaAddress, chains: [143]), 400);
       final later = WalletBook(app: app);
-      expect(later.of('maya')!.card, const WalletAddress(address: mayaAddress, chains: [1, 143]));
+      expect(later.of('maya')!.card, const WalletAddress(address: mayaAddress, chains: [143]));
       expect(later.of('maya')!.at, 300);
       expect(later.of(''), isNull);
+    });
+
+    test('a book an older build kept, with Ethereum, Base and a Solana address in it, is read for Monad', () {
+      final app = AppState();
+      app.keep('wallet_book', jsonEncode({
+        'maya': {'a': mayaAddress, 'c': [1, 143, 8453], 's': '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1', 'at': 300},
+        'sam': {'a': myAddress, 'c': [1], 'at': 200},
+      }));
+      final book = WalletBook(app: app);
+      expect(book.of('maya')!.card, const WalletAddress(address: mayaAddress, chains: [143]));
+      expect(book.of('sam'), isNull, reason: 'only on Ethereum, which this build doesn\'t send on');
     });
 
     test('this account\'s own shared addresses are remembered', () {

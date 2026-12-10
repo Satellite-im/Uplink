@@ -27,7 +27,7 @@ import 'claude_ui.dart' show ClaudeFace;
 
 /// The page under every screen: the ground, a bar with the way back (or a big title), its actions, and the body.
 class GhostPage extends StatelessWidget implements UsagePage {
-  const GhostPage({super.key, required this.title, required this.body, this.back = true, this.actions = const [], this.titleWidget, this.footer, this.top, this.subtitle, this.onTitle, this.titleLeading, this.onBack, this.bigTitle, this.headerBackground, this.headerExtra = 0, this.headerInk, this.noBar = false, this.rule = false});
+  const GhostPage({super.key, required this.title, required this.body, this.back = true, this.actions = const [], this.titleWidget, this.footer, this.top, this.subtitle, this.onTitle, this.titleLeading, this.onBack, this.bigTitle, this.headerBackground, this.headerExtra = 0, this.headerInk, this.noBar = false, this.noBarStep = true, this.rule = false});
 
   final String title;
   final Widget? titleWidget;
@@ -70,6 +70,10 @@ class GhostPage extends StatelessWidget implements UsagePage {
   /// nothing to mark read and no plugin's button; Matt, 2026-11-19: "if there is no mark as read or cleaner icons
   /// rendered at the top remove the extra space above the searchbar too").
   final bool noBar;
+
+  /// With [noBar], whether the step under the status bar is kept: not on the wallet's page, whose sidebar of its own
+  /// tone goes up to the window's top edge (lib/ui/wallet/wallet_home.dart).
+  final bool noBarStep;
 
   /// A hairline across the page under its header: a conversation's, parting its header from its messages (GMFB-138,
   /// Matt: "Missing hairline border below the chat header when talking in a conversation").
@@ -132,7 +136,7 @@ class GhostPage extends StatelessWidget implements UsagePage {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (headerBackground == null) ...[SizedBox(height: pad.top), ?top, if (noBar) SizedBox(height: t.space(3)) else row] else ...[
+          if (headerBackground == null) ...[SizedBox(height: pad.top), ?top, if (noBar) SizedBox(height: noBarStep ? t.space(3) : 0) else row] else ...[
             // The header inside its background, the background under the phone's status bar (its clock and battery)
             // rather than behind it (Matt, 2026-11-19: "add a safe area above in the app to give room for the top bar
             // on the phone like the settings batteries and clock"); the row where it always is.

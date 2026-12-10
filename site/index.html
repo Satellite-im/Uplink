@@ -330,6 +330,29 @@
   .prov-same:empty { display: none; }
   .prov-cmd { margin: 0; padding: .7rem .8rem; overflow-x: auto; font: 500 .74rem/1.5 var(--u-mono); color: var(--u-ink-2); background: var(--u-bg); border: 1px solid var(--u-rule); border-radius: var(--u-r-sm); white-space: pre; }
 
+  /* Built on Monad (Matt, 2026-12-10: "add a section on the website called "Built on Monad" and outline what we use and
+     how Monad functions within our app"): what of Uplink runs on Monad, how, and the contracts with their explorer pages.
+     Testnet for now, and it says so. */
+  .mon .head { padding-top: 1rem; }
+  .mon .after-head { padding-top: 2rem; padding-bottom: 4rem; }
+  .mon-how { display: grid; gap: .75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 1.75rem; }
+  @media (max-width: 860px) { .mon-how { grid-template-columns: minmax(0, 1fr); } }
+  .mon-how .u-sticker, .mon-grid .u-sticker { min-width: 0; padding: 1.15rem 1.2rem 1.1rem; box-shadow: none; display: flex; flex-direction: column; gap: .5rem; }
+  .mon-how b, .mon-grid b { display: flex; align-items: center; gap: .5rem; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.05rem; text-transform: uppercase; }
+  .mon-how b .u-i, .mon-grid b .u-i { width: 1.05rem; height: 1.05rem; flex: none; }
+  .mon-how p, .mon-grid p { margin: 0; font-size: .88rem; line-height: 1.45; color: var(--u-ink-2); }
+  .mon-grid { display: grid; gap: .75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 1000px) { .mon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .mon-grid { grid-template-columns: minmax(0, 1fr); } }
+  .mon-chain { margin: 1.75rem 0 0; padding: 1.15rem 1.2rem; box-shadow: none; }
+  .mon-chain h3 { margin: 0 0 .75rem; font-size: 1rem; }
+  .mon-chain dl { display: grid; gap: .45rem; margin: 0; font: 500 .8rem/1.35 var(--u-mono); }
+  .mon-chain dl div { display: flex; flex-wrap: wrap; gap: .15rem .8rem; }
+  .mon-chain dt { color: var(--u-ink); min-width: 13rem; }
+  .mon-chain dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .mon-chain dd a { color: var(--u-ink-2); text-underline-offset: 3px; }
+  .u-sticker.mon-chain > p { margin: 1rem 0 0; font-size: .84rem; line-height: 1.45; color: var(--u-ink-2); }
+
   /* newsletter: a card under the last band (news.js sends it to EmailOctopus) */
   .news { max-width: 48rem; margin: 0 auto 3rem; padding: 2rem clamp(1.25rem, 4vw, 2.5rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem 2.5rem; align-items: center; }
   @media (max-width: 700px) { .news { grid-template-columns: 1fr; margin: 0 .5rem 2.5rem; } }
@@ -379,6 +402,8 @@
     <symbol id="i-userx" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></symbol>
     <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
     <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
     <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
@@ -1646,6 +1671,42 @@
   </div>
 </section>
 
+<!-- Built on Monad (see .mon above). Addresses: contracts/stardust/deployments/monad-testnet.json (v2) and OwnChain in
+     lib/wallet/chains.dart. -->
+<section class="mon" id="monad" aria-labelledby="mon-h">
+  <div class="head">
+    <div class="u-wrap u-center">
+      <span class="u-kicker">Built on Monad</span>
+      <h2 class="u-h2" id="mon-h">Money that moves <em>like a message.</em></h2>
+      <p class="u-sub">Stardust, Uplink's own wallet, paid circles and VPN data all run on Monad, a fast blockchain that runs Ethereum's contracts. Your messages never touch a chain: only what you earn, spend and send does.</p>
+    </div>
+  </div>
+  <div class="u-wrap after-head">
+    <div class="mon-how">
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-zap"/></svg>Final in seconds</b><p>Monad makes a block in under half a second. A purchase, a payment or a circle pass is yours by the time you look back at the chat, with no spinning wheel.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-code"/></svg>Ethereum's tools</b><p>Monad runs the same contracts and signatures as Ethereum, so Uplink's are plain Solidity, checked on Sourcify, and any Ethereum wallet such as MetaMask can hold Stardust.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-coins"/></svg>Fees we can cover</b><p>Fees are low enough that Uplink pays them for you. You sign what you want to do in the app, and the relay sends it to the chain and pays its gas. No coins needed to start.</p></div>
+    </div>
+    <div class="mon-grid">
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-coins"/></svg>Stardust</b><p>Uplink's token, SDUST, capped at a billion. You earn it for joining, inviting friends and running a relay, and spend it in the shop, on VPN data and on paid circles. The chain is its only ledger: what you hold is what Monad says you hold.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-wallet"/></svg>A wallet already made</b><p>Uplink makes a wallet from your account, so there's nothing to install and no extra words to keep. It holds MON and Stardust. Or connect MetaMask, Rainbow or another wallet instead.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-user"/></svg>Paid circles</b><p>A circle's owner can charge once for life, by the period, or per post, in Stardust, through the CirclePass contract. The owner is paid directly, less a 5% fee. Only paying members get the circle's key.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-shield"/></svg>VPN data</b><p>Uplink's VPN runs on its twenty relays. Your wallet signs the first connection to tie it to your account, five gigabytes a month are free, and more is bought with Stardust.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-send"/></svg>Coins between friends</b><p>Send MON or USDC to a friend from the chat with them, or ask them for some. Uplink checks each payment on the chain before the card says it arrived, smart accounts included.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-lock"/></svg>Your address stays yours</b><p>When the app asks Monad about a balance or a payment, it asks through the relay, so the chain's servers never see your device's address beside your wallet's.</p></div>
+    </div>
+    <div class="u-sticker mon-chain">
+      <h3 class="u-h3">On Monad's testnet, in the open</h3>
+      <dl>
+        <div><dt>Stardust token (SDUST)</dt><dd><a href="https://testnet.monadscan.com/address/0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab" target="_blank" rel="noopener">0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab</a></dd></div>
+        <div><dt>Stardust bridge</dt><dd><a href="https://testnet.monadscan.com/address/0x792F43eF83F90c3577ee06D5C96921568E7e948D" target="_blank" rel="noopener">0x792F43eF83F90c3577ee06D5C96921568E7e948D</a></dd></div>
+        <div><dt>CirclePass (paid circles)</dt><dd><a href="https://testnet.monadscan.com/address/0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05" target="_blank" rel="noopener">0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05</a></dd></div>
+      </dl>
+      <p>For now Stardust and MON in Uplink are test coins on Monad's testnet, worth nothing. Mainnet comes after an outside audit. Stardust, paid circles and sending coins aren't in the iPhone app yet.</p>
+    </div>
+  </div>
+</section>
+
 <div class="final u-night u-stars" id="get">
   <img class="final-logo" src="/art/uplink-logo.webp" width="1200" height="918" alt="" loading="lazy">
   <h2 class="u-h2">Get Uplink</h2>
@@ -1731,7 +1792,7 @@ ssh-keygen -Y verify -f signers -I InfamousVague -n file -s statement.txt.sig &l
 <footer class="u-footer">
   <div class="u-wrap">
     <a href="#top"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink" loading="lazy"></a>
-    <span>By the founders of Satellite.im. <a href="/docs/">Docs and help</a> · <a href="#provenance">Provenance</a> · <a href="https://github.com/Satellite-im/uplink-docs">The docs on GitHub</a></span>
+    <span>By the founders of Satellite.im. <a href="/docs/">Docs and help</a> · <a href="#monad">Built on Monad</a> · <a href="#provenance">Provenance</a> · <a href="https://github.com/Satellite-im/uplink-docs">The docs on GitHub</a></span>
     <span>iMessage is not available to apps other than Apple's own.</span>
   </div>
 </footer>

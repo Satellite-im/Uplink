@@ -18,3 +18,11 @@ program per network, each speaking JSON lines over stdin and stdout:
 
 Each folder is its own Go module with its own `LICENSE` and, where it has one, `PROTOCOL.md`. The account helpers'
 shared protocol is in `ACCOUNT_HELPERS.md`. Uplink builds them with its `tool/build-*sidecar.sh` scripts.
+
+## Licence
+
+Uplink is under the MIT License, and so are `matrix/` and `whatsapp/`, which are built on MPL-2.0 libraries. The other
+helpers are built on mautrix's libraries (libgm, signalmeow, messagix, instameow, linkedingo, twittermeow, mautrix-slack,
+mautrix-discord's transport), which are under the GNU Affero General Public License v3, and so they are under it too
+(`LICENSE` here and in their folders): whoever is given one can have its source (its `SOURCE_URL`). Uplink starts each
+helper as a separate program and talks to it over its standard input and output.
