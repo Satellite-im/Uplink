@@ -52,7 +52,11 @@ export function signingLacks() {
  * names. Without WALLETCONNECT_PROJECT_ID the wallet says "Not available here" (lib/wallet/wallet.dart projectId), as
  * every Windows and Linux build from glyph did until 2026-12-11, since glyph had never been given it.
  */
-export const APP_SECRETS = ['WALLETCONNECT_PROJECT_ID', 'KLIPY_APP_KEY', 'POSTHOG_KEY'];
+export const APP_SECRETS = ['WALLETCONNECT_PROJECT_ID'];
+
+/** Keys a build goes on without, said aloud: Klipy's (previews of klipy.com links only) and PostHog's (counts). Matt,
+ * 2026-12-11, of Klipy's: "Just wallet connect for now". */
+export const APP_SECRETS_WISHED = ['KLIPY_APP_KEY', 'POSTHOG_KEY'];
 
 /** Which of [names] [repo] lacks among its secrets (their names alone are read); null where they could not be listed. */
 export function secretsLack(repo, names) {
@@ -90,6 +94,8 @@ export async function started({ root, on, name, versionName, versionCode, noP2p,
   const lacks = secretsLack(repo, APP_SECRETS);
   if (lacks === null) fail(`${repo}'s secrets could not be listed (gh secret list): not built, since a build without the app's keys can't be told apart.`);
   if (lacks.length) fail(`${repo} has no ${lacks.join(', ')} among its secrets: not built. Add ${lacks.length === 1 ? 'it' : 'them'} (gh secret set <name> --repo ${repo}), then run this again.`);
+  const short = secretsLack(repo, APP_SECRETS_WISHED) ?? [];
+  if (short.length) say(`  ${repo} has no ${short.join(', ')}: built without ${short.length === 1 ? 'it' : 'them'}.`);
   let sha = null;
   let at = ref ?? 'main';
   if (on === 'uplink') {

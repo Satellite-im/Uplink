@@ -37,7 +37,7 @@ final _signer = NetCrypto.unhex('5de4111afa1a4b94908f83103eb1f1706367c2e68ca870f
 StardustVoucher _voucher({String to = _address, int n = 1000, int deadline = 4102444800}) {
   final chain = StardustChain.monadTestnet;
   final v = StardustVoucher(to: to, amount: StardustUnits.of(n), id: '0x${'ab' * 32}', deadline: deadline, chain: chain.id, bridge: chain.bridge!);
-  return v.withSignature(AccountCrypto.signHash(_signer, v.digest));
+  return v.withSignature(AccountCrypto.signHash(_signer, v.digest!));
 }
 
 /// A relay's /stardust routes, as their answers are shaped, keeping what it was asked.

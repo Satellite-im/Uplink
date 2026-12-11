@@ -40,7 +40,9 @@ class _Port implements BuddiesPort {
   final _in = StreamController<({String from, Envelope envelope})>.broadcast();
   final _hellos = StreamController<({String from, Envelope envelope})>.broadcast();
 
-  bool _holds(String id) => (jsonDecode(list) as List).any((b) => (b as Map)['i'] == id);
+  /// Whether a key is held for [id]: only for those the routes reach (UsernameChats.peersOf, android Buddies.peers),
+  /// friends and those asked or asking. Nobody once let go of, and nobody blocked.
+  bool _holds(String id) => (jsonDecode(list) as List).any((b) => (b as Map)['i'] == id && const {'yes', 'asked', 'invited'}.contains(b['s']));
 
   @override
   Future<({String id, String key})> me() async => (id: keys.id, key: base64Encode(keys.public));
@@ -56,9 +58,13 @@ class _Port implements BuddiesPort {
   /// Told of each lookup asked of the directory.
   void Function()? onWhois;
 
+  /// What each lookup waits for before the directory answers it, where a test holds lookups on their way.
+  Future<void> Function()? beforeWhois;
+
   @override
   Future<({String id, String key})?> whois(String username) async {
     onWhois?.call();
+    await beforeWhois?.call();
     if (directoryDown) throw MeError('The relay server can\'t be reached right now.');
     final p = world.byName[username];
     return p == null ? null : (id: p.keys.id, key: base64Encode(p.keys.public));
@@ -319,6 +325,61 @@ void main() {
     expect(b.friends.single.username, 'maya');
     // Answered: nothing left to ask.
     expect(await a.askAgain(), 0);
+    a.dispose();
+    b.dispose();
+  });
+
+  // Found on Uplink's own relays (test/live/friends_dm_live_test.dart, 2026-12-11): the no was sent after the asker was
+  // let go of, with the key that went with them, so it went nowhere, and the asker asked again for two weeks.
+  test('a request declined: the asker is told, and asks no more', () async {
+    final world = _World();
+    final maya = _Port(world, 'maya'), sam = _Port(world, 'sam');
+    final a = Buddies(maya), b = Buddies(sam);
+    await a.start();
+    await b.start();
+    await a.add('sam');
+    await _settle();
+    await b.decline(b.requests.single);
+    await _settle();
+    expect(b.all, isEmpty);
+    expect(a.all, isEmpty, reason: 'Maya heard the no');
+    expect(await a.askAgain(), 0);
+    await _settle();
+    expect(b.requests, isEmpty, reason: 'the request never comes back by itself');
+    a.dispose();
+    b.dispose();
+  });
+
+  // Found on Uplink's own relays (2026-12-11): two who add each other at once. Maya's request came to Sam's app while it
+  // looked her up; Sam asked her meanwhile, and his request was lost on its way. Looked up, hers was left to stand as
+  // "asked from here", and both stayed asked for good.
+  test('two who ask each other at once, one request crossing the other as it is looked up, are friends', () async {
+    final world = _World();
+    final maya = _Port(world, 'maya'), sam = _Port(world, 'sam');
+    final a = Buddies(maya), b = Buddies(sam);
+    await a.start();
+    await b.start();
+    // Sam's lookups wait, each until it is let go.
+    final held = <Completer<void>>[];
+    sam.beforeWhois = () {
+      final c = Completer<void>();
+      held.add(c);
+      return c.future;
+    };
+    await a.add('sam');
+    await _settle();
+    expect(held, hasLength(1), reason: 'Sam\'s app looks up who asked');
+    sam.drop = 1;
+    final asking = b.add('maya');
+    await _settle();
+    expect(held, hasLength(2));
+    held[1].complete();
+    await asking;
+    expect(b.asked.single.username, 'maya', reason: 'Sam asked, before the request that came to him was looked up');
+    held[0].complete();
+    await _settle();
+    expect(a.friends.map((f) => f.username), ['sam']);
+    expect(b.friends.map((f) => f.username), ['maya']);
     a.dispose();
     b.dispose();
   });

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/net/hub_link_io.dart' as io;
 import 'package:ghost_messaging/net/net.dart';
 import 'package:ghost_messaging/net/tunnel/hop_bridge.dart';
 import 'package:ghost_messaging/net/tunnel/socks.dart';
@@ -34,18 +35,21 @@ void main() {
     Tunnel.torStarter = null;
     Tunnel.relayHostForTest = null;
     Tunnel.onChanged = null;
+    Tunnel.dialDirect = const Duration(seconds: 10);
     await echo.close();
   });
 
   /// A SOCKS5 proxy standing in for Tor's: what each connection asked for, each then carried to [to] ([echo]'s port
   /// where not named).
-  Future<(ServerSocket, List<SocksAsk>)> standInProxy({int? to}) async {
+  /// [answerAfter]: how long it takes to answer each, as Tor does reaching an onion address cold.
+  Future<(ServerSocket, List<SocksAsk>)> standInProxy({int? to, Duration answerAfter = Duration.zero}) async {
     final asked = <SocksAsk>[];
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((app) async {
       final bytes = SocketBytes(app);
       final ask = await readSocksAsk(app, bytes.take);
       asked.add(ask);
+      if (answerAfter > Duration.zero) await Future<void>.delayed(answerAfter);
       final out = await Socket.connect(InternetAddress.loopbackIPv4, to ?? echo.port);
       socksAnswer(app, 0);
       bytes.subscription.onData(out.add);
@@ -269,6 +273,79 @@ void main() {
       expect(Net.instance.callDirectWith('friend', isFriend: (_) => true), isFalse);
       await Tunnel.instance.choose(TunnelWay.off);
       expect(Net.instance.directChosen, before);
+    });
+  });
+
+  group('a hub dialled (hub_link_io.dart)', () {
+    test('through Tor, it is given as long as Tor itself is and TLS after; any other way, ten seconds', () async {
+      const direct = Duration(seconds: 10), throughTor = Duration(seconds: 130);
+      final onion = '${'b' * 56}.onion';
+      expect(socksWithin, const Duration(seconds: 120));
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      expect(Tunnel.instance.dialWithin('gogho.st'), direct);
+      expect(Tunnel.instance.dialWithin(onion), throughTor, reason: 'an onion address is only ever reached through Tor');
+
+      Tunnel.torStarter = () async => (port: 1, core: null);
+      await Tunnel.instance.choose(TunnelWay.tor);
+      expect(Tunnel.instance.dialWithin('deepspaceshipping.co'), throughTor);
+      expect(Tunnel.instance.dialWithin('JNB.deepspaceshipping.co'), throughTor);
+      expect(Tunnel.instance.dialWithin('relay.someone-else.example'), throughTor);
+      expect(Tunnel.instance.dialWithin('127.0.0.1'), direct, reason: 'this device is never reached through Tor');
+      expect(Tunnel.instance.dialWithin('192.168.1.20'), direct);
+
+      await Tunnel.instance.choose(TunnelWay.off);
+      expect(Tunnel.instance.dialWithin('deepspaceshipping.co'), direct);
+    });
+
+    test('through Tor, a hub slower to reach than a direct dial is given (an onion, cold) is reached on the first dial',
+        () async {
+      // The direct allowance made short, so the test needn't wait ten seconds: Tor at the stand-in takes four times it.
+      Tunnel.dialDirect = const Duration(milliseconds: 300);
+      final relay = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => relay.close(force: true));
+      relay.listen((r) async {
+        final ws = await WebSocketTransformer.upgrade(r);
+        ws.listen((m) => ws.add('hub heard $m'));
+      });
+      final (proxy, asked) = await standInProxy(to: relay.port, answerAfter: const Duration(milliseconds: 1200));
+      addTearDown(proxy.close);
+      Tunnel.torStarter = () async => (port: proxy.port, core: null);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      await Tunnel.instance.choose(TunnelWay.tor);
+      final onion = '${'c' * 56}.onion';
+      Tunnel.instance.learnOnion('relay.test', onion);
+
+      // dart:io's own WebSocket client was made before this test could put the tunnel in: one made under it is given.
+      final client = HttpOverrides.runWithHttpOverrides(() => HttpClient(), TunnelHttpOverrides());
+      addTearDown(() => client.close(force: true));
+      final took = Stopwatch()..start();
+      final link = await io.dialHub('ws://relay.test/hub', client: client);
+      took.stop();
+      expect(took.elapsed, greaterThan(Tunnel.dialDirect), reason: 'the stand-in answered sooner than a direct dial is given');
+      expect(asked.single, (host: onion, port: 80, user: 'relay.test'), reason: 'reached at its onion, through Tor');
+      final heard = StreamIterator(link.said);
+      link.say('hello');
+      expect(await heard.moveNext(), isTrue);
+      expect(heard.current, 'hub heard hello');
+      await link.close();
+    });
+
+    test('a direct dial keeps its own allowance, and one given up on that connects after all is closed', () async {
+      Tunnel.dialDirect = const Duration(milliseconds: 300);
+      // Answers the upgrade only after the dial has been given up on.
+      final closed = Completer<void>();
+      final relay = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => relay.close(force: true));
+      relay.listen((r) async {
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        final ws = await WebSocketTransformer.upgrade(r);
+        ws.listen((_) {}, onDone: closed.complete);
+      });
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      final took = Stopwatch()..start();
+      await expectLater(io.dialHub('ws://127.0.0.1:${relay.port}/hub', client: directClient()), throwsA(isA<TimeoutException>()));
+      expect(took.elapsed, lessThan(const Duration(milliseconds: 900)));
+      await closed.future.timeout(const Duration(seconds: 5), onTimeout: () => fail('the late connection was left open'));
     });
   });
 

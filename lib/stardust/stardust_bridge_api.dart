@@ -16,7 +16,7 @@ import '../net/crypto.dart';
 import '../net/hub_carrier.dart' show NetSigner;
 import '../net/net.dart';
 import '../platform_info.dart';
-import '../net/official_relays.dart' show sharedHubFor;
+import '../net/official_relays.dart' show sharedHubHere;
 import '../souls/souls_send.dart' show SoulsTransport, SoulsApi;
 import '../web/http.dart' show pageHttp;
 import '../wallet/chains.dart' show EthAddress;
@@ -104,7 +104,7 @@ class StardustBridgeApi {
   /// The relay where this account's Stardust is kept, signed with its hub key.
   factory StardustBridgeApi.live() {
     final hub = Net.instance.hub;
-    return StardustBridgeApi(hubUrl: sharedHubFor(hub?.url ?? Net.instance.hubUrl), signer: hub?.signer);
+    return StardustBridgeApi(hubUrl: sharedHubHere(hub?.url ?? Net.instance.hubUrl), signer: hub?.signer);
   }
 
   final String hubUrl;
@@ -287,7 +287,8 @@ class StardustV2Info {
   final String token;
   final String? bridge, spender;
 
-  /// The block it was deployed at, where the relay says.
+  /// How many blocks behind the chain's head the relay reads, taking a block that deep as final (its confirmation
+  /// depth, GHOST_STARDUST_DEEP, 3 by default), where the relay says.
   final int? deep;
 
   static StardustV2Info? fromJson(Object? j) {

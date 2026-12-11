@@ -18,7 +18,7 @@ import '../kit/settings_kit.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart';
 import '../net/net.dart';
-import '../net/official_relays.dart' show sharedHubFor;
+import '../net/official_relays.dart' show sharedHubFor, sharedHubHere;
 import '../platform_info.dart';
 import '../sms.dart';
 import '../voice/channels.dart';
@@ -51,8 +51,8 @@ Future<String> sendFeedbackLive(FeedbackReport report) {
   final signer = hub?.signer ?? Voice.instance.signer;
   if (signer == null) return Future.error(FeedbackError('Couldn\'t reach the server. Try again in a moment.'));
   final inUse = hub?.url ?? Net.instance.hubUrl;
-  // From any of Uplink's relays it goes to the box's board, the one Uplink reads ([sharedHubFor]).
-  return sendFeedbackOrOurs(hubUrl: PlatformInfo.isWeb ? inUse : sharedHubFor(inUse), ours: Net.defaultHub, mayLeave: !PlatformInfo.isWeb, send: (url) => sendFeedback(report, signer: signer, hubUrl: url));
+  // From any of Uplink's relays it goes to the box's board, the one Uplink reads; from a page, its own relay ([sharedHubHere]).
+  return sendFeedbackOrOurs(hubUrl: sharedHubHere(inUse), ours: Net.defaultHub, mayLeave: !PlatformInfo.isWeb, send: (url) => sendFeedback(report, signer: signer, hubUrl: url));
 }
 
 /// Under Send: who the feedback goes to. On a relay of someone's own it goes to that relay's own board where it has one.

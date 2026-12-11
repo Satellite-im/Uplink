@@ -432,6 +432,25 @@ void main() {
       expect(d.sent, isFalse);
     });
 
+    // Found on Uplink's own relays (test/live/friends_dm_live_test.dart, 2026-12-11): a key is held for someone asked, so
+    // their own request, crossing it, was dropped here, and two who asked each other at once stayed asked for good.
+    test('a greeting from someone a key is held for is shown to the app where the route vouches they sent it; nothing else in the clear', () async {
+      final hub = FakeCarrier.pair('hub');
+      final two = Two([hub]);
+      final strangers = <String>[];
+      two.right.strangers.listen((s) => strangers.add('${s.envelope.body['n']} from ${s.from.substring(0, 4)}'));
+      Uint8List clear(String kind, String n) => Packet.wrap(from: two.a.id, sealed: false, payload: Envelope(kind: kind, body: {'n': n}).encode());
+      // Vouched for by the route (the hub's stamp): a greeting goes to the app, which checks it as it checks a stranger's.
+      hub.$2._arrived.add(Arrived('hub', clear('hello', 'vouched'), from: two.a.id));
+      // Not vouched for: anyone could have sent it.
+      hub.$2._arrived.add(Arrived('hub', clear('hello', 'anyone')));
+      // Vouched for, but not a greeting: dropped, as ever.
+      hub.$2._arrived.add(Arrived('hub', clear('text', 'words'), from: two.a.id));
+      await _tick();
+      expect(two.got, isEmpty);
+      expect(strangers, ['vouched from ${two.a.id.substring(0, 4)}']);
+    });
+
     test('a route is taken out and another put in its place', () async {
       final hub = FakeCarrier.pair('hub');
       final two = Two([hub]);

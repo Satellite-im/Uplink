@@ -288,7 +288,8 @@ class Switchboard {
   /// What came, from people a key is held for.
   Stream<Received> get received => _received.stream;
 
-  /// What came in the clear from a name no key is held for: a greeting, which the app decides what to do with.
+  /// What came in the clear from a name no key is held for, or from one that is by a route that vouches who sent it: a
+  /// greeting, which the app decides what to do with.
   Stream<({String from, Envelope envelope, String via, String? address})> get strangers => _strangers.stream;
 
   /// The name of each thing sent as the other install says it has it, however late.
@@ -807,8 +808,15 @@ class Switchboard {
       if (envelope.kind == 'hello' && _fresh('${whole.from}:${envelope.id}')) _strangers.add((from: whole.from, envelope: envelope, via: a.carrier, address: a.address));
       return;
     }
-    // From someone a key is held for, only what was sealed with it: anything else could be anyone's.
-    if (!whole.sealed) return;
+    // From someone a key is held for, only what was sealed with it: anything else could be anyone's. But a greeting the
+    // route vouches they sent (the hub's stamp), which the app checks as it checks a stranger's (Buddies._greeting): a
+    // key is held for someone asked, so their own request, crossing this one, came to nothing, and two who asked each
+    // other at once stayed asked for good; as did a friend's asking again for a yes that was lost (found on Uplink's
+    // own relays, 2026-12-11).
+    if (!whole.sealed) {
+      if (envelope.kind == 'hello' && a.from == whole.from && whole.from != me && _fresh('${whole.from}:${envelope.id}')) _strangers.add((from: whole.from, envelope: envelope, via: a.carrier, address: a.address));
+      return;
+    }
     if (!(_carriers[a.carrier]?.traits.named ?? false)) _use(peer.id, cameBy: a.carrier);
     // Only a prekey, taken above: what they have not answered goes again, sealed for it too.
     if (envelope.kind == fsAsk) {

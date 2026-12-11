@@ -52,6 +52,13 @@ class HomeError implements Exception {
 ///   kept with the app's choices (`net_home`, `net_home_n`), so it is ready at every sign-in.
 /// - **The count is this account's own**: a relay's word that a newer one exists is checked against the record itself
 ///   (asked back with `home?`, and held to this account's key) before it moves anything.
+/// - **The account's other devices** ([others]): each is on the relay nearest it (lib/net/auto_relay.dart), and a relay
+///   takes what another relay passes it from someone only where their record names that relay
+///   (relay/lib/federation.dart, `_speaksFor`). A record naming one relay, the newest device's, left every other device
+///   of the account unable to write to a friend on another relay (found on Uplink's own relays, 2026-12-11). So the
+///   record names this device's relay first, where friends' relays pass what is for the account, then the relays the
+///   account's other devices are on, as their own records name them first ([fromOwnDevice]), the latest heard, up to
+///   [HomeRecord.maxAddresses] in all.
 /// - **At every sign-in** the relay is given this account's record first, then the record of each friend who lives on
 ///   another relay ([give]: only friends, and those this account asked), before anything else can be sent.
 /// - **Names on another relay** ([whois]): asked of this app's own relay where it talks to others; of the other relay
@@ -66,6 +73,8 @@ class Homes extends ChangeNotifier {
         _now = now ?? DateTime.now,
         _dial = dial {
     mine = HomeRecord.check(_json(read('net_home')), forId: signer.id, now: _now());
+    final kept = _json(read('net_home_others'));
+    if (kept is Map) others.addAll({for (final e in kept.entries) if (e.key is String && e.value is int) e.key as String: e.value as int});
   }
 
   /// The account, with a way to sign its record; and where the record and its count are kept (`net_home`,
@@ -96,6 +105,12 @@ class Homes extends ChangeNotifier {
   /// A newer record of this account's own than [mine], seen at a relay and checked, that names another relay: another
   /// device of the account moved it there. Null where there is none.
   HomeRecord? movedElsewhere;
+
+  /// The relays this account's other devices are on, as their own records name them first, each with the time of the
+  /// newest of those records (ms). Each is named in this account's record until that record of theirs would have run
+  /// out ([HomeRecord.goodFor]): a device that is still there makes another well before ([refreshAfter]) and says so,
+  /// and one that left or moved is let go of in time. Kept with the app's choices (`net_home_others`).
+  final Map<String, int> others = {};
 
   HubCarrier? _hub;
   StreamSubscription<Map<String, dynamic>>? _sub;
@@ -218,8 +233,14 @@ class Homes extends ChangeNotifier {
     return addresses.any((x) => x == mine || canonicalHub(x) == mine || (dialled != null && canonicalHub(x) == dialled) || (id != null && (x == 'ghost-relay://$id' || x.startsWith('ghost-relay://$id?'))) || (alias && canonicalHub(x) != null && isOwnRelay(x)));
   }
 
-  /// Whether the relay at [host] (as written after a username's `@`) is the one this app uses.
-  bool isHere(String host) {
+  /// Whether the relay at [host] (as written after a username's `@`) is the one this app uses; or, from any of Uplink's
+  /// relays, one of the box's names, whose usernames are the ones every official relay has ([directoryHost]): from
+  /// Frankfurt `maya@satellite.im` is `maya`, where Frankfurt's relay would dial satellite.im as another relay's and be
+  /// refused (test/live/me_directory_live_test.dart).
+  bool isHere(String host) => _isThisRelay(host) || (onOfficial && isOwnRelay(hubOfHost(host) ?? ''));
+
+  /// Whether the relay at [host] is the one this app uses, under any of its own names.
+  bool _isThisRelay(String host) {
     final hub = _hub;
     final url = hubOfHost(host);
     return hub != null && url != null && (url == here || url == canonicalHub(hub.url) || (_ownRelayByAlias && isOwnRelay(url)));
@@ -249,7 +270,7 @@ class Homes extends ChangeNotifier {
   /// Where a plain username is asked from here: null for this relay's own directory; the box's name where this app is
   /// on another official relay. Uplink's usernames are kept on the box, so `maya` is the same person from any relay of
   /// the network; the box is asked through this relay's link to it ([whois]).
-  String? get directoryHost => onOfficial && !isHere(backendHost) ? backendHost : null;
+  String? get directoryHost => onOfficial && !_isThisRelay(backendHost) ? backendHost : null;
 
   /// What is said first at each sign-in: this account's record where it names this relay, then each friend's who
   /// lives on another.
@@ -297,16 +318,47 @@ class Homes extends ChangeNotifier {
       }
     }
     final had = mine;
-    if (had != null && had.h.length == 1 && had.h.single == address && _now().millisecondsSinceEpoch - had.t < refreshAfter.inMilliseconds) return;
+    if (had != null && had.h.first == address && _now().millisecondsSinceEpoch - had.t < refreshAfter.inMilliseconds && !_namesTooFew(had, address)) return;
     await _make(address);
   }
 
-  /// Signs a record naming [address] with the next count, keeps it as [mine] and gives it to the relay where that is
-  /// up. Null, with [problem] saying why, where it could not be signed.
+  /// The addresses this account's record names for this device on the relay at [address]: that one first, then those
+  /// of the account's other devices ([others]) on other relays, the latest heard first, as many as a record holds.
+  List<String> _addresses(String address) {
+    final now = _now().millisecondsSinceEpoch;
+    final heard = others.entries.where((e) => now - e.value < HomeRecord.goodFor.inMilliseconds && e.key != address && canonicalHub(e.key) != address).toList()
+      ..sort((x, y) => y.value.compareTo(x.value));
+    return [address, for (final e in heard) e.key].take(HomeRecord.maxAddresses).toList();
+  }
+
+  /// Whether [had] leaves out a relay another device of the account is on that it has room for. Only where it has
+  /// room: two devices that know of more relays than a record holds would each make one naming theirs, again and again.
+  bool _namesTooFew(HomeRecord had, String address) => had.h.length < HomeRecord.maxAddresses && _addresses(address).any((x) => !had.names(x));
+
+  /// A record of this account's own, made by another of its devices and told by it (lib/friends/buddies.dart), or held
+  /// by a relay ([_heardOwn]): the relay it names first is that device's, named in this account's from now on. Where
+  /// this device's record doesn't name it yet, one that does is made. Not another device's word alone: held to this
+  /// account's key.
+  void fromOwnDevice(Object? json) {
+    final rec = json is HomeRecord ? json : HomeRecord.check(json, forId: signer.id, forKey: base64Encode(signer.publicKey), now: _now());
+    if (rec == null || _disposed) return;
+    if (rec.n > count) _write('net_home_n', '${rec.n}');
+    final at = rec.h.first, address = here;
+    if (at == address || canonicalHub(at) == address || (others[at] ?? -1) >= rec.t) return;
+    others[at] = rec.t;
+    final now = _now().millisecondsSinceEpoch;
+    others.removeWhere((_, t) => now - t >= HomeRecord.goodFor.inMilliseconds);
+    _write('net_home_others', jsonEncode(others));
+    if (_up) unawaited(ensure());
+  }
+
+  /// Signs a record naming [address] (and after it the relays of the account's other devices: [others]) with the next
+  /// count, keeps it as [mine] and gives it to the relay where that is up. Null, with [problem] saying why, where it
+  /// could not be signed.
   Future<HomeRecord?> _make(String address) async {
     final HomeRecord rec;
     try {
-      rec = await HomeRecord.make(signer, addresses: [address], count: _next, now: _now());
+      rec = await HomeRecord.make(signer, addresses: _addresses(address), count: _next, now: _now());
     } catch (e) {
       // Said, not swallowed: without a record nobody on another relay can reach this account.
       problem = 'Where this account lives could not be signed: $e';
@@ -330,7 +382,7 @@ class Homes extends ChangeNotifier {
   /// relay is given it as the app signs in there.
   Future<void> moveTo(String address, {Duration answer = const Duration(seconds: 4)}) => _queue(() async {
         final to = address.startsWith('ghost-relay://') ? address : canonicalHub(address);
-        if (to == null || (mine != null && mine!.h.length == 1 && mine!.h.single == to)) return;
+        if (to == null || (mine != null && mine!.h.first == to)) return;
         _movingTo = to;
         _movingAt = _now();
         final heard = _ownAnswer = Completer<Map<String, dynamic>>();
@@ -438,8 +490,8 @@ class Homes extends ChangeNotifier {
   }
 
   /// This account's own record as a relay holds it ([_heard] asked): taken where it is this account's by its key and
-  /// newer than this device's. Its count is this device's from then on; where it names another relay, another device
-  /// of the account moved there, and the person is told ([movedElsewhere]).
+  /// newer than this device's. Its count is this device's from then on; where it names another relay first, another
+  /// device of the account is there ([fromOwnDevice]; [movedElsewhere] where it doesn't name this one at all).
   void _heardOwn(Map<String, dynamic> m) {
     if (m['a'] != signer.id) return;
     final rec = HomeRecord.check(m['rec'], forId: signer.id, forKey: base64Encode(signer.publicKey), now: _now());
@@ -447,11 +499,15 @@ class Homes extends ChangeNotifier {
     final had = mine;
     if (had != null && !rec.newerThan(had)) return;
     if (rec.n > count) _write('net_home_n', '${rec.n}');
-    if (livesHere(rec)) {
+    if (namesHere([rec.h.first])) {
       mine = rec;
       _write('net_home', jsonEncode(rec.toJson()));
     } else {
-      movedElsewhere = rec;
+      // Made by a device of the account on another relay, which it names first: this device's own stays as it is, and
+      // the next it makes names that relay too. Taken as this device's, it would name another relay first, and the
+      // next start would make one naming this relay first again, for the other device to do the same.
+      if (!livesHere(rec)) movedElsewhere = rec;
+      fromOwnDevice(rec);
     }
     notifyListeners();
   }

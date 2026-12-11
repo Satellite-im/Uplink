@@ -1,8 +1,9 @@
 /// A withdrawal of Stardust as the relay hands it over, and what the app needs to put it on the chain
 /// (docs/stardust_token.md, "Withdraw" and "Deposit").
 ///
-/// **A voucher** is the relay's promise to the bridge (contracts/stardust/src/StardustBridge.sol): "mint this many
-/// tokens to this address, once, before this time", signed by the bridge's signer as EIP-712 typed data. The relay
+/// **A voucher** is the relay's promise to the bridge (contracts/stardust/src/StardustBridgeV2.sol; v1's was
+/// StardustBridge.sol): "mint this many tokens to this address, once, before this time", signed by the bridge's signer
+/// as EIP-712 typed data, under the domain of the bridge it names: v1's version "1", v2's "2" ([StardustBridgeAt]). The relay
 /// takes the Stardust from the account's free bucket when it signs, so a voucher is already paid for; the app only
 /// checks it and asks the person's wallet to send `claim(voucher, sig)`. Anyone may send that call, since the voucher
 /// names who receives.
@@ -100,24 +101,41 @@ abstract final class Eip712 {
 /// with [amount] a decimal string of the token's units (whole Stardust × 10^18; JSON's numbers can't carry 2^256),
 /// [id] 32 random bytes (never an Uplink id, so the chain can't tie two withdrawals together), [deadline] in seconds
 /// since 1970 (UTC), and [sig] 65 bytes.
+///
+/// It is hashed under the domain of the bridge it names, whose version [StardustChain.bridges] keeps: a voucher naming
+/// a bridge the app doesn't know has no [domainVersion], so no [digest] and no [signer], and is never claimed.
 @immutable
 class StardustVoucher {
   /// Throws an [ArgumentError] where a field is not what the bridge would take: [to] or [bridge] not an address (or
   /// [to] the zero address), [amount] nothing or past 2^256, [id] not 32 bytes, [deadline] or [chain] out of range,
-  /// [sig] given and not 65 bytes.
-  StardustVoucher({required String to, required this.amount, required String id, required this.deadline, required this.chain, required String bridge, String sig = ''})
+  /// [sig] given and not 65 bytes, or [version] given for a bridge the app knows, and not its own.
+  ///
+  /// [version] is the domain's version for a [bridge] the app doesn't know: a test's own, as the vector shared with the
+  /// relay's signer. A voucher from the relay never carries one; its version is the bridge's, as [StardustChain] keeps it.
+  StardustVoucher({required String to, required this.amount, required String id, required this.deadline, required this.chain, required String bridge, String sig = '', String? version})
       : to = _address(to, 'to'),
         bridge = _address(bridge, 'bridge'),
         id = _hex(id, 32, 'id'),
-        sig = sig.isEmpty ? '' : _hex(sig, 65, 'sig') {
+        sig = sig.isEmpty ? '' : _hex(sig, 65, 'sig'),
+        domainVersion = _versionOf(chain, bridge, version) {
     if (EthAddress.same(this.to, EthAddress.zero)) throw ArgumentError.value(to, 'to', 'the zero address receives nothing');
     if (amount <= BigInt.zero || amount.bitLength > 256) throw ArgumentError.value(amount, 'amount', 'not an amount');
     if (deadline < 0) throw ArgumentError.value(deadline, 'deadline');
     if (chain <= 0) throw ArgumentError.value(chain, 'chain');
   }
 
-  /// The EIP-712 domain's name and version, as StardustBridge's constructor gives them.
-  static const domainName = 'Stardust Bridge', domainVersion = '1';
+  static String? _versionOf(int chain, String bridge, String? given) {
+    final known = StardustChain.of(chain)?.bridgeVersion(bridge);
+    if (given != null && known != null && given != known) throw ArgumentError.value(given, 'version', 'the bridge at $bridge is version $known');
+    return known ?? given;
+  }
+
+  /// The EIP-712 domain's name, as both bridges' constructors give it.
+  static const domainName = 'Stardust Bridge';
+
+  /// The version of the domain of [bridge], as its constructor gives it: [StardustBridgeAt.v1] or [StardustBridgeAt.v2],
+  /// by which bridge it is ([StardustChain.bridgeVersion]); null for a bridge the app doesn't know.
+  final String? domainVersion;
 
   /// The voucher's type, exactly as the bridge's VOUCHER_TYPEHASH and the relay's signer write it.
   static const type = 'Voucher(address to,uint256 amount,bytes32 id,uint64 deadline)';
@@ -162,7 +180,7 @@ class StardustVoucher {
   Map<String, Object?> toJson() => {'to': to, 'amount': amount.toString(), 'id': id, 'deadline': deadline, 'sig': sig, 'chain': chain, 'bridge': bridge};
 
   /// The same voucher with [signature] (65 bytes) as its [sig].
-  StardustVoucher withSignature(List<int> signature) => StardustVoucher(to: to, amount: amount, id: id, deadline: deadline, chain: chain, bridge: bridge, sig: '0x${NetCrypto.hex(signature)}');
+  StardustVoucher withSignature(List<int> signature) => StardustVoucher(to: to, amount: amount, id: id, deadline: deadline, chain: chain, bridge: bridge, sig: '0x${NetCrypto.hex(signature)}', version: domainVersion);
 
   bool get signed => sig.isNotEmpty;
 
@@ -179,21 +197,33 @@ class StardustVoucher {
   /// Whether the bridge would refuse it as late at [now]: past the deadline's second, as `block.timestamp > deadline`.
   bool expiredAt(DateTime now) => now.millisecondsSinceEpoch ~/ 1000 > deadline;
 
-  /// Whether it is for [where]: that chain, and the bridge deployed there.
+  /// Whether it is for [where]: that chain, and the bridge deployed there now. A voucher for one before it (v1's) is
+  /// still read and checked against its own bridge's domain, but is not for this one.
   bool isFor(StardustChain where) => where.id == chain && where.bridge != null && EthAddress.same(where.bridge!, bridge);
 
   /// The struct's hash: the type's hash, then `to`, `amount`, `id` and `deadline`, each a word.
   Uint8List get structHash => Eip712.hashStruct(typeHash, [Eip712.address(to), Eip712.uint(amount), Eip712.bytes32(idBytes), Eip712.uint(BigInt.from(deadline))]);
 
-  /// The bridge's domain: ("Stardust Bridge", "1", [chain], [bridge]).
-  Uint8List get domainSeparator => Eip712.domainSeparator(name: domainName, version: domainVersion, chainId: chain, verifyingContract: bridge);
+  /// The bridge's domain: ("Stardust Bridge", [domainVersion], [chain], [bridge]), what its `domainSeparator()` returns;
+  /// null for a bridge the app doesn't know.
+  Uint8List? get domainSeparator {
+    final version = domainVersion;
+    return version == null ? null : Eip712.domainSeparator(name: domainName, version: version, chainId: chain, verifyingContract: bridge);
+  }
 
-  /// What the bridge's signer signed, and what `StardustBridge.digest(voucher)` returns.
-  Uint8List get digest => Eip712.digest(domainSeparator, structHash);
+  /// What the bridge's signer signed, and what the bridge's `digest(voucher)` returns; null for a bridge the app
+  /// doesn't know.
+  Uint8List? get digest {
+    final domain = domainSeparator;
+    return domain == null ? null : Eip712.digest(domain, structHash);
+  }
 
-  /// The address that signed it, checksummed; null where it is unsigned, or its signature is not one the bridge takes
-  /// ([Eip712.signer]).
-  String? signer() => signed ? Eip712.signer(digest, sigBytes) : null;
+  /// The address that signed it, checksummed; null where it is unsigned, names a bridge the app doesn't know, or its
+  /// signature is not one the bridge takes ([Eip712.signer]).
+  String? signer() {
+    final d = digest;
+    return signed && d != null ? Eip712.signer(d, sigBytes) : null;
+  }
 
   /// Whether [address] signed it: the bridge's signer, as the chain says it is, before a wallet is asked to claim it.
   bool signedBy(String address) {

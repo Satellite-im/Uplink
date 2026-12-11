@@ -29,7 +29,7 @@ abstract class HubLinkEnd {
 typedef HubDial = Future<HubLink> Function(String url);
 
 /// Dials the hub at [url] as the platform this runs on does: a WebSocket, dart:io's or the browser's. Ten seconds
-/// to connect, then a TimeoutException. A relay hosted from someone's app (`ghost-relay://…`,
+/// to connect (through Tor, as long as Tor is given: hub_link_io.dart), then a TimeoutException. A relay hosted from someone's app (`ghost-relay://…`,
 /// lib/relay_host/address.dart) is no WebSocket's: it is dialled as [HubDials.hosted] says.
 Future<HubLink> dialHub(String url) {
   if (url.trim().toLowerCase().startsWith('ghost-relay://')) {

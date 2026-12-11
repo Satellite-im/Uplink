@@ -1,13 +1,29 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'hub_link.dart';
+import 'tunnel/tunnel.dart' show Tunnel;
 
-/// [dialHub] where there is dart:io (a phone, a computer, the tests): its WebSocket, given ten seconds to connect and
-/// pinged every 25 once it has, so one that died without saying so is found out.
-Future<HubLink> dialHub(String url) async {
+/// [dialHub] where there is dart:io (a phone, a computer, the tests): its WebSocket, given as long to connect as the
+/// way there takes ([Tunnel.dialWithin]: ten seconds; through Tor, as long as Tor itself is given, since a relay's
+/// onion address reached cold often takes more than ten) and pinged every 25 once it has, so one that died without
+/// saying so is found out. One given up on that connects after all is closed, not left open and never signed in on.
+///
+/// Over [client] where one is given (a test's, made under the HttpOverrides it put in); over dart:io's own for
+/// WebSockets where not, which it makes once, at the first WebSocket, under the HttpOverrides in force then: the app's
+/// (TunnelHttpOverrides, put in on main's first line).
+Future<HubLink> dialHub(String url, {HttpClient? client}) async {
+  final within = Tunnel.instance.dialWithin(Uri.tryParse(url)?.host ?? '');
   // No compression: what a hub sends is held whole before its length is looked at, and sealed packets don't shrink.
-  final ws = await WebSocket.connect(url, compression: CompressionOptions.compressionOff).timeout(const Duration(seconds: 10));
+  final connecting = WebSocket.connect(url, customClient: client, compression: CompressionOptions.compressionOff);
+  final WebSocket ws;
+  try {
+    ws = await connecting.timeout(within);
+  } on TimeoutException {
+    unawaited(connecting.then<void>((late) => late.close(), onError: (Object _) {}));
+    rethrow;
+  }
   ws.pingInterval = const Duration(seconds: 25);
   return _WebSocketLink(ws);
 }

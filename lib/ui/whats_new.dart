@@ -72,6 +72,18 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.61: what the live suite on Uplink's relays found and was fixed: friend requests declined and crossed
+  // (lib/friends/buddies.dart, lib/net/switchboard.dart), an account's devices on two relays (lib/net/homes.dart), a
+  // username given up (lib/me/me.dart), circle keys, rules and history (lib/circles/circles.dart, lib/voice/hangout.dart),
+  // Files in the browser (sharedHubHere) and Tor's onion (Tunnel.dialWithin).
+  (['friend requests that land'], Lucide.userCheck),
+  (['phone and computer on two relays'], Lucide.smartphone),
+  (['a username given up'], Lucide.atSign),
+  (['keys for newcomers'], Lucide.keyRound),
+  (['circle rules kept'], Lucide.shieldCheck),
+  (["history in someone's own words"], Lucide.messageSquare),
+  (['files in the browser'], Lucide.folderOpen),
+  (['tor to the onion'], Lucide.globe),
   // 0.13.60: the "Verified on Monad" pill (2dd20afd), the comment permission (0f0de0e4), SDK cards in messages
   // (cdd47379), the Discord voice bot gone (bb100d55), and usage reports that say what failed and where (17a6dd8a).
   (['verified on monad'], LucideMore.badgeCheck),

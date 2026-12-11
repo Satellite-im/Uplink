@@ -22,7 +22,7 @@ import '../me/me.dart';
 import '../net/crypto.dart';
 import '../net/file_seal.dart';
 import '../net/hub_carrier.dart' show NetSigner;
-import '../net/official_relays.dart' show sharedHubFor;
+import '../net/official_relays.dart' show sharedHubHere;
 import '../voice/channels.dart';
 import '../voice/roles.dart';
 import '../voice/hangout.dart' show ChatUploads, OutgoingFile;
@@ -97,12 +97,12 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
   /// The app's: the relay the spaces' rooms are on, this install's hub key, the space's roster.
   static FilesStore instance = FilesStore._live();
 
+  /// Where the app's Files are on the route [r]: the box's from any of Uplink's relays, or the page's own relay in a
+  /// browser ([sharedHubHere]); null off the hub.
+  static Uri? baseOn(VoiceRoute? r) => r is HubVoiceRoute ? FilesApi.baseFor(sharedHubHere(r.hub.url)) : null;
+
   factory FilesStore._live() => FilesStore._(
-        base: () {
-          final r = Voice.instance.route;
-          final hub = r is HubVoiceRoute ? r.hub.url : null;
-          return hub == null ? null : FilesApi.baseFor(sharedHubFor(hub));
-        },
+        base: () => baseOn(Voice.instance.route),
         signer: () => Voice.instance.signer,
         me: () => Voice.instance.me,
         data: () => Directory('${_appDir().path}/space-files'),

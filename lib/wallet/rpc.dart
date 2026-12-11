@@ -76,25 +76,42 @@ class ChainRpc {
   int _first = 0;
 
   /// Asks [method] of the chain's servers in turn, from the one that last answered: the result of the first that
-  /// gives one. Throws an [RpcError] where none does.
+  /// gives one. Throws an [RpcError] where none does: what a server that answered said where one refused it (a
+  /// JSON-RPC error: "insufficient balance", "execution reverted"), else that none could be reached.
   Future<Object?> call(String method, List<Object?> params) async {
     final body = jsonEncode({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params});
     Object? last;
+    String? said;
     for (var i = 0; i < chain.rpc.length; i++) {
       final at = (_first + i) % chain.rpc.length;
       try {
         final r = await (_post ?? post)(Uri.parse(chain.rpc[at]), body).timeout(const Duration(seconds: 10));
-        final Object? j = r.status == 200 ? jsonDecode(r.body) : null;
-        if (j is Map && j.containsKey('result') && j['error'] == null) {
+        final j = _json(r.body);
+        if (r.status == 200 && j is Map && j.containsKey('result') && j['error'] == null) {
           _first = at;
           return j['result'];
         }
-        last = j is Map && j['error'] is Map ? (j['error'] as Map)['message'] : 'status ${r.status}';
+        final error = j is Map ? j['error'] : null;
+        final message = error is Map ? error['message'] : null;
+        if (message is String && message.trim().isNotEmpty) {
+          said = message.trim();
+        } else {
+          last = 'status ${r.status}';
+        }
       } catch (e) {
         last = e;
       }
     }
+    if (said != null) throw RpcError('${chain.name} refused it ($said).');
     throw RpcError('Couldn\'t reach ${chain.name} ($last).');
+  }
+
+  static Object? _json(String body) {
+    try {
+      return jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
   }
 
   /// The transfer [hash], where the chain has it; null where it has none (not sent, or not in a block yet on a chain

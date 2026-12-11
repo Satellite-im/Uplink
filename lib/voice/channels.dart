@@ -994,8 +994,9 @@ class Voice extends ChangeNotifier {
     room.onRoster = (_) => _enforce();
     // In a circle's space, whoever the circle put out is not heard (Circles.removeMember).
     room.shut = (id) => Circles.instance.putOutOf(c, id);
-    // In a circle's read-only space, only its owner and admins are heard, and its room is the one bound to the owner's
-    // key, where the relay holds everyone else to it too (Matt, 2026-11-20; lib/circles/welcome.dart).
+    // Only whoever the circle's roles let write in this space is heard; in a read-only space, only its owner and admins,
+    // and its room is the one bound to the owner's key, where the relay holds everyone else to it too (Matt,
+    // 2026-11-20; lib/circles/welcome.dart).
     room.mayPost = (id) => Circles.instance.mayPostIn(room.channel, id);
     // In a paid circle where posts cost: each post's receipt, signed as it goes and checked as it comes
     // (lib/circles/paid_circle.dart).

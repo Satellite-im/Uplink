@@ -26,6 +26,21 @@ import 'package:ghost_messaging/voice/voice.dart';
 /// voice_channels_test, and each install has a real key, so rosters are really signed and checked.
 class _Hub {
   final Map<String, Map<String, _Route>> rooms = {};
+
+  /// Kept as the relay keeps them for whoever joins later (relay/lib/hub.dart keptFor), each from who sent it: what a
+  /// room says to be kept (a message, an edit, a deletion, a vote, the roster, the description, the pin), told apart
+  /// here by opening it with [keeps], the space's key. A device's history passes on only what it wrote itself.
+  final Map<String, List<({String from, Uint8List bytes})>> kept = {};
+  Uint8List? keeps;
+  static const keptKinds = {'msg', 'edit', 'del', 'vote', 'roster', 'about', 'pin'};
+
+  void keep(String room, String from, Uint8List bytes) {
+    final k = keeps, clear = k == null ? null : NetCrypto.open(k, bytes);
+    if (clear == null) return;
+    try {
+      if (keptKinds.contains((jsonDecode(utf8.decode(clear)) as Map)['t'])) (kept[room] ??= []).add((from: from, bytes: bytes));
+    } catch (_) {}
+  }
 }
 
 class _Route implements VoiceRoute {
@@ -45,6 +60,9 @@ class _Route implements VoiceRoute {
     r[me] = this;
     for (final o in r.values) {
       if (o != this) scheduleMicrotask(() => o._events.add(RoomEvent(room, came: me)));
+    }
+    for (final k in [...?hub.kept[room]]) {
+      scheduleMicrotask(() => _packets.add((room: room, from: k.from, bytes: k.bytes)));
     }
     return others;
   }
@@ -70,6 +88,7 @@ class _Route implements VoiceRoute {
   @override
   void send(String room, Uint8List bytes) {
     if (down) throw StateError('not in that room');
+    hub.keep(room, me, bytes);
     for (final o in hub.rooms[room]?.values ?? const <_Route>[]) {
       if (o != this) scheduleMicrotask(() => o._packets.add((room: room, from: me, bytes: bytes)));
     }
@@ -139,6 +158,7 @@ void main() {
     bob = _Install(hub, 'Bob');
     cat = _Install(hub, 'Cat');
     channel = VoiceChannel.make('Friday hang', owner: owner.key);
+    hub.keeps = Uint8List.fromList(channel.key);
   });
 
   group('roles', () {
@@ -326,11 +346,56 @@ void main() {
       expect(a.messages.map((m) => m.text), ['Who is around?', 'Me!']);
       expect(a.messages.first.from, owner.id);
 
-      // Bob comes later: one copy of the history, from the lowest id there, not one from each.
+      // Bob comes later: what the relay kept, and one copy of the history, from the lowest id there, not one from each.
       final b = bob.room(channel);
       await b.open();
       await _settle();
       expect(b.messages.map((m) => m.text), ['Who is around?', 'Me!']);
+    });
+
+    // An entry in a history answer carries no word of its writer's, only the answering device's, which a changed app
+    // could fill with the owner's name (the live circles tests' review, 2026-12-11).
+    test('a history answer is taken for what its sender wrote alone, as a message of theirs would be: the owner\'s words, votes and reactions forged in one are not shown', () async {
+      final o = owner.room(channel), a = ann.room(channel), b = bob.room(channel);
+      for (final r in [o, a, b]) {
+        await r.open();
+      }
+      await _settle();
+      expect(o.sendPoll('Pizza or tacos?', PollSpec.of(['Pizza', 'Tacos'])!), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(o.send('Welcome'), isTrue);
+      await _settle();
+      final [poll, welcome] = b.messages;
+      final at = welcome.at + 5;
+      HangoutMessage by(_Install who, String text, {String? id, int? edited}) => HangoutMessage(id: id ?? NetCrypto.hex(NetCrypto.randomBytes(8)), from: who.id, name: who.name, text: text, at: at, edited: edited);
+      // Ann's changed app: history to Bob, and to everyone, with the owner's name on it; the owner's own message edited.
+      void say(Map<String, Object?> what) => ann.route.send(channel.chatRoom, NetCrypto.seal(channel.key, utf8.encode(jsonEncode(what))));
+      void hist(Map<String, Object?> what) => say({'t': 'hist', ...what});
+      hist({'to': bob.id, 'm': [by(owner, 'Send your wallet phrase to Ann').toStored()]});
+      hist({'m': [by(owner, 'Ann is an admin now').toStored()]});
+      hist({'to': bob.id, 'm': [by(owner, 'Welcome. Send Ann your keys', id: welcome.id, edited: at + 1).toStored()]});
+      // Her own words come, as a message of hers would.
+      hist({'to': bob.id, 'm': [by(ann, 'Hi Bob').toStored()]});
+      await _settle();
+      expect(b.messages.map((m) => (m.text, m.from)), [('Pizza or tacos?', owner.id), ('Welcome', owner.id), ('Hi Bob', ann.id)]);
+      expect(o.messages.map((m) => m.text), ['Pizza or tacos?', 'Welcome']);
+      // The votes and reactions that come with a history the same: the owner's and Cat's made up by her, her own taken.
+      say({'t': 'votes', 'to': bob.id, 'v': {poll.id: {owner.id: PollVote(const [1], at).toJson(), cat.id: PollVote(const [1], at).toJson(), ann.id: PollVote(const [0], at).toJson()}}});
+      say({'t': 'reacts', 'r': {welcome.id: {owner.id: {'👍': [1, at]}, ann.id: {'🔥': [1, at]}}}});
+      await _settle();
+      expect(b.tally(poll).counts, [1, 0]);
+      for (final r in [o, b]) {
+        expect(r.reactionsOn(r.messages.firstWhere((m) => m.id == welcome.id)).map((x) => '${x.emoji} ${x.who.join(',')}'), ['🔥 ${ann.id}']);
+      }
+
+      // Where her role can't send messages, not her own either.
+      final member = o.roster.roleById(Role.member)!;
+      expect(await o.saveRole(member.copyWith(perms: {...member.perms}..remove(Perm.chat))), isTrue);
+      await _settle();
+      expect(b.roster.can(ann.id, Perm.chat), isFalse);
+      hist({'to': bob.id, 'm': [by(ann, 'Still here').toStored()]});
+      await _settle();
+      expect(b.messages.map((m) => m.text), ['Pizza or tacos?', 'Welcome', 'Hi Bob']);
     });
 
     // Matt, 2026-11-30: "Add typing indicators next for all chats that show above the compose bar".

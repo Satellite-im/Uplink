@@ -168,7 +168,8 @@ void main() {
     route.hand(ro.room, member.id, channel.key, msg('m1', 'from a changed app'));
     route.hand(ro.room, NetKeys.generate().id, channel.key, msg('m2', 'from another member'));
     route.hand(ro.room, admin.id, channel.key, msg('m3', 'Meeting moved to Friday'));
-    // History passed on by anyone holds only what the owner and admins wrote.
+    // History holds only what the one passing it on wrote, and that only where they may post: from a member, nothing,
+    // their own or with the owner's name on it; from an admin, their own.
     route.hand(ro.room, member.id, channel.key, {
       't': 'hist',
       'to': member.id,
@@ -177,8 +178,15 @@ void main() {
         {...msg('m5', 'Rules are pinned'), 'f': owner.id},
       ],
     });
+    route.hand(ro.room, admin.id, channel.key, {
+      't': 'hist',
+      'to': member.id,
+      'm': [
+        {...msg('m6', 'Doors at 7'), 'f': admin.id},
+      ],
+    });
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(room.messages.map((m) => m.text), ['Meeting moved to Friday', 'Rules are pinned']);
+    expect(room.messages.map((m) => m.text), ['Meeting moved to Friday', 'Doors at 7']);
 
     // Opened to everyone again: out of the bound room and back into the space's own; what was said stays.
     await room.setReadOnly(null);

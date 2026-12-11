@@ -574,8 +574,20 @@ class Circles extends ChangeNotifier {
     final signed = await first.signedBy(s.id, s.publicKey, s.sign);
     final c = Circle(seed: seed, owner: owner, manifest: signed, mine: true);
     all = [...all, c];
+    // In it from now: whoever joins after is told of here too (_heardJoined), as on a member's device.
+    _joinedAt[seed] = DateTime.now().millisecondsSinceEpoch;
+    _app?.set('circles_joined_at', jsonEncode(_joinedAt));
     _changed();
     _toPhone(c);
+    // Its manifest said in its room and kept once in, as every later one is (_publish, which says nothing before then):
+    // a link opened while nobody of the circle is online finds it there, not only the name.
+    final room = _rooms[seed];
+    if (room != null) {
+      unawaited(room.joined.then((ok) {
+        final now = bySeed(seed);
+        if (ok && now != null && identical(_rooms[seed], room)) room.say(now.manifest);
+      }));
+    }
     return c;
   }
 
@@ -743,13 +755,19 @@ class Circles extends ChangeNotifier {
     return s != null && !space.blend && readOnlyOf(s);
   }
 
-  /// Whether [id] may post in [space]: anyone outside a read-only space; inside one, the circle's owner and admins.
+  /// Whether [id] may post in [space]: anyone its roles let write there (CirclePerm.write, with the space's overrides),
+  /// and inside a read-only space only the circle's owner and admins. Held on every device that hears them, as the
+  /// writer's own app holds to it (lib/ui/space_chat_files.dart spaceMayWrite): what anyone else says is dropped.
   bool mayPostIn(VoiceChannel space, String id) {
     final c = circleOf(space);
     final s = c?.space(space.seed);
-    // A blend is never read-only: whose admins would it be bound to? (lib/circles/blend.dart)
-    if (c == null || s == null || space.blend || !readOnlyOf(s)) return true;
-    return c.manifest.writesReadOnly(id) || c.manifest.writesReadOnly(sameAs(id));
+    // A blend is never read-only: whose admins would it be bound to? (lib/circles/blend.dart) Nor do one circle's roles
+    // say who writes in it.
+    if (c == null || s == null || space.blend) return true;
+    final who = sameAs(id);
+    if (!c.manifest.permsIn(id, s.seed).contains(CirclePerm.write) && !c.manifest.permsIn(who, s.seed).contains(CirclePerm.write)) return false;
+    if (!readOnlyOf(s)) return true;
+    return c.manifest.writesReadOnly(id) || c.manifest.writesReadOnly(who);
   }
 
   /// The terms [space]'s posts are billed on, for [id], and the circle; null where [id]'s posts there cost nothing: a
@@ -1526,6 +1544,7 @@ class Circles extends ChangeNotifier {
       return bySeed(c.seed)!;
     }
     all = [...all, c];
+    if (!c.manifest.isSigned) _byLink.add(c.seed);
     _setJoined(c.seed);
     _cameInto(c.seed);
     _changed();
@@ -1600,6 +1619,8 @@ class Circles extends ChangeNotifier {
   /// Leaves [c]: off this device and its phone or computer. Its link brings it back.
   Future<void> leave(Circle c) async {
     Analytics.instance.capture(UsageEvent.circleLeft);
+    _outLater.remove(c.seed)?.cancel();
+    _byLink.remove(c.seed);
     _markGone(c.seed);
     all = [for (final x in all) if (x.seed != c.seed) x];
     final room = _rooms.remove(c.seed);
@@ -1686,11 +1707,36 @@ class Circles extends ChangeNotifier {
     // Put out of it by its owner or an admin (banned), or kicked since this device came in: it leaves, and says so once.
     final me = signer?.id;
     final kickedAt = me == null ? null : c.manifest.kicked[me];
-    if (me != null && c.manifest.isSigned && (c.manifest.removed.contains(me) || (kickedAt != null && kickedAt > joinedAt(c.seed)))) {
+    final banned = me != null && c.manifest.isSigned && c.manifest.removed.contains(me);
+    // Banned by a manifest heard as a circle joined by its link comes in: the room hands what it kept oldest first, so
+    // the manifest letting this identity back may be on its way. Gone only if the newest heard a moment on still says
+    // so; told `out` by the owner or an admin, at once (_bannedFrom).
+    final room = _rooms[c.seed], inAt = room?.inAt;
+    final settling = room != null && _byLink.contains(c.seed) && (inAt == null || DateTime.now().difference(inAt) < outSettles);
+    if (banned && (_outLater.containsKey(c.seed) || settling)) {
+      _outLater[c.seed] ??= Timer(outSettles, () {
+        _outLater.remove(c.seed);
+        final now = bySeed(c.seed);
+        if (now == null || !now.manifest.isSigned || !now.manifest.removed.contains(me)) return;
+        removedFrom.value = now.manifest.name;
+        unawaited(leave(now));
+      });
+    } else if (banned || (me != null && c.manifest.isSigned && kickedAt != null && kickedAt > joinedAt(c.seed))) {
       removedFrom.value = c.manifest.name;
       unawaited(leave(c));
     }
   }
+
+  /// Circles joined by a manifest banning this identity as they came in by link, waiting [outSettles] for a newer one.
+  final Map<String, Timer> _outLater = {};
+
+  /// Circles joined here by their link (only the name held at first), by seed.
+  final Set<String> _byLink = {};
+
+  /// How long after its room is in a circle joined by its link waits on a manifest banning this identity, for the newer
+  /// one the room's history may still hold.
+  @visibleForTesting
+  static Duration outSettles = const Duration(seconds: 3);
 
   /// Told by the owner or an admin that this device's identity is banned from [seed]'s circle: it leaves, and says so.
   void _bannedFrom(String seed) {
@@ -2265,6 +2311,11 @@ class Circles extends ChangeNotifier {
     _joins.clear();
     _lastJoin.clear();
     _announce.clear();
+    for (final t in _outLater.values) {
+      t.cancel();
+    }
+    _outLater.clear();
+    _byLink.clear();
     _notes.clear();
     _movesDone.clear();
     _ownerMoves.clear();
@@ -2324,6 +2375,9 @@ class CircleRoom {
   /// When each id last asked for the key (`k?`): answered at most every ten seconds (finding 10).
   final Map<String, DateTime> _askedBy = {};
 
+  /// What each `id:device` not yet heard joining asked for the key with (`k?`, as it came): asked again on its `joined`.
+  final Map<String, Uint8List> _askedUnseen = {};
+
   /// The most inboxes kept for one id (finding 10).
   static const mostInboxes = 8;
 
@@ -2370,6 +2424,9 @@ class CircleRoom {
 
   final Completer<bool> _in = Completer();
 
+  /// When this device last got into the room (null: not yet): what the room kept comes just after.
+  DateTime? inAt;
+
   /// True once this device is in the room (what is said goes nowhere before); false if it is closed first.
   Future<bool> get joined => _in.future;
 
@@ -2409,6 +2466,7 @@ class CircleRoom {
     }
     present.addAll(there);
     if (!_in.isCompleted) _in.complete(true);
+    inAt = DateTime.now();
     _ask();
     unawaited(_keysOnComing());
   }
@@ -2626,10 +2684,14 @@ class CircleRoom {
         ..clear()
         ..addAll(e.members!);
       if (!_in.isCompleted) _in.complete(true);
+      inAt = DateTime.now();
       _ask();
       unawaited(_keysOnComing());
     } else if (e.came != null) {
       present.add(e.came!);
+      // Holding only what a link said (nobody here when it came in, and nothing kept): asked again of whoever comes,
+      // since their own `sync?` is one this device can't answer.
+      if (!circle.manifest.isSigned) _ask();
     } else if (e.went != null) {
       present.remove(e.went);
       _answering.remove(e.went)?.cancel();
@@ -2717,7 +2779,15 @@ class CircleRoom {
         if (asked != null && DateTime.now().difference(asked) < const Duration(seconds: 10)) return;
         _askedBy['$from:${i.device}'] = DateTime.now();
         _keepInbox(i);
-        if (!(mayHaveKey?.call(from) ?? !circle.manifest.removed.contains(from))) return;
+        if (!(mayHaveKey?.call(from) ?? !circle.manifest.removed.contains(from))) {
+          // Asked before their `joined` came (a newcomer whose invite named a newer key asks as it gets in): asked again
+          // once it has, with the same checks, since their own app asks again only half a minute on.
+          _askedUnseen['$from:${i.device}'] = bytes;
+          while (_askedUnseen.length > 50) {
+            _askedUnseen.remove(_askedUnseen.keys.first);
+          }
+          return;
+        }
         final since = m['ke'] is int ? m['ke'] as int : 0;
         // Someone kicked who came back: only keys made after they came (B9).
         final after = epochsAfter?.call(from) ?? 0;
@@ -2791,6 +2861,12 @@ class CircleRoom {
         onJoined?.call(from, m['n'] is String ? m['n'] as String : '', at);
         // Someone who came (back) openly may be let have the key now: told of the newest header, so they ask.
         _hint(from, 0);
+        // And what they asked before this came, taken as if asked now (mayHaveKey decides again).
+        for (final name in [..._askedUnseen.keys.where((n) => n.startsWith('$from:'))]) {
+          final asked = _askedUnseen.remove(name)!;
+          _askedBy.remove(name);
+          _heard(from, asked);
+        }
       case 'was':
         // Carrying the whole move statement (stage 1 of docs/COMPROMISE_RECOVERY.md): taken as a move where it is valid
         // and its new identity is [from], who said it; its old/new pair is then not read on its own.

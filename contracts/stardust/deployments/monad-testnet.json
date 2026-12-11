@@ -152,6 +152,13 @@
     },
     "verified": "Sourcify, exact match",
     "design": "docs/onchain_usernames.md, Matt 2026-12-10: \"Yes, deploy\"",
-    "firstClaim": "not yet: the relay needs GHOST_NAMES_CHAIN_CONTRACT and a deploy, on Matt's word"
+    "firstClaim": {
+      "name": "@matt",
+      "id": "a4bbad8bc42293e443ed784d6bf79e18",
+      "tx": "0x54dede6d779b4e9b9ae03a57da66ab2dd4a31623c1df9b0eedd11e141046ceb3",
+      "block": 87044401,
+      "at": "2026-12-10T21:09:43Z",
+      "from": "0xb53c5610b320Aa6C87A31Dc698982FA5ab2A6528"
+    }
   }
 }

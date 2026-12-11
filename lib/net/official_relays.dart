@@ -101,6 +101,17 @@ OfficialRelay? officialRelayAt(String hubUrl) {
 /// the box keeps Files spaces, circle pictures and souls, and [hubUrl] itself on a relay of someone's own.
 String sharedHubFor(String hubUrl) => officialRelayAt(hubUrl) != null ? officialRelays.first.hub : hubUrl;
 
+/// Where this app sends what the box keeps (Files, souls, Stardust, feedback) from the relay [hubUrl]: [sharedHubFor],
+/// except in a browser, where a page may speak only to its own relay at the address it came from (its policy's
+/// connect-src; the box at deepspaceshipping.co is not that address for the page at satellite.im/app/, and lets no
+/// other page read its answers: test/live/files_live_test.dart).
+String sharedHubHere(String hubUrl) => (sharedHubAsPage ?? PlatformInfo.isWeb) ? hubUrl : sharedHubFor(hubUrl);
+
+/// A test's word that this is a page in a browser (true), a phone or computer (false), or as it runs (null), for
+/// [sharedHubHere].
+@visibleForTesting
+bool? sharedHubAsPage;
+
 /// Whether the app at [hubUrl] is on one of Uplink's relays other than the box: the one nearest to it, since 0.13.26.
 /// Each relay counts Stardust apart, and an account's is kept by the box (its wallet, its badges, the shop): asked of it
 /// over HTTP there (`POST /stardust/souls`, lib/me/me.dart), not taken from the relay the app is on (Matt, 2026-12-10:

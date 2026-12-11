@@ -25,6 +25,16 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.61', '2026-12-11', [
+    'Friend requests that land: a declined request reaches the person who asked and stops coming back, and two people who add each other at the same moment become friends.',
+    'Phone and computer on two relays: what you write from either reaches your friends, whichever of them signed in last.',
+    'A username given up stays given up: moving between Uplink\'s relays no longer claims it back, and name@satellite.im finds the person from every relay.',
+    'Keys for newcomers: someone who joins a circle by invite after its key changed gets the key at once, and a circle link opened while nobody is online still brings the circle.',
+    'Circle rules kept: a post in a space someone may not write to is shown to nobody, someone let back after a ban stays in, and a circle\'s maker is told when people join.',
+    'History in someone\'s own words: catching up from another member shows only what that member wrote, so nobody can put words in anyone else\'s mouth.',
+    'Files in the browser: Files spaces work again in the web app at satellite.im/app.',
+    'Tor to the onion: the first connection to the relay\'s onion through Tor is given the time it needs, not cut off after ten seconds.',
+  ]),
   ReleaseNotes('0.13.60', '2026-12-11', [
     'Verified on Monad: a username backed on Monad shows Monad\'s logo with a link to the block explorer, and its profile carries a "Verified on Monad" pill that opens the transaction.',
     'Leaders post, everyone comments: a circle\'s role can be given the comment permission, so a space\'s leaders post and everyone else talks under each post.',

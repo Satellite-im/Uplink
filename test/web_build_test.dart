@@ -132,7 +132,7 @@ void main() {
     // files, from a build with them), exactly those; and frame-ancestors, which the page's <meta> can't say.
     final page = RegExp(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">').firstMatch(File('web/index.html').readAsStringSync())!.group(1)!;
     expect(page, contains("connect-src 'self';"));
-    expect(csp, '${page.replaceFirst("connect-src 'self';", "connect-src 'self' wss://satellite.im/hub https://satellite.im/market/abuse https://satellite.im/feedback https://satellite.im/files/ https://satellite.im/share https://satellite.im/share/ https://satellite.im/usage https://satellite.im/rewards https://satellite.im/rewards/ https://us.i.posthog.com/batch/;")}; ${list['frameAncestors']}');
+    expect(csp, '${page.replaceFirst("connect-src 'self';", "connect-src 'self' wss://satellite.im/hub https://satellite.im/market/abuse https://satellite.im/feedback https://satellite.im/files/ https://satellite.im/share https://satellite.im/share/ https://satellite.im/usage https://satellite.im/souls/ https://satellite.im/rewards https://satellite.im/rewards/ https://us.i.posthog.com/batch/;")}; ${list['frameAncestors']}');
     // Where the app finds those two beside its hub, the same.
     expect(marketUrlFor('wss://satellite.im/hub', const ['abuse']).toString(), 'https://satellite.im/market/abuse');
     expect(feedbackUrlFor('wss://satellite.im/hub').toString(), 'https://satellite.im/feedback');
@@ -249,11 +249,14 @@ void main() {
     expect(stats, contains("nav.doNotTrack === '1'"));
     expect(stats, contains('nav.globalPrivacyControl === true'));
     expect(stats, contains(r'$process_person_profile: false'));
-    // The pages: every one under site/ that isn't a redirect, and the docs' template.
-    final pages = Directory('site').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.html'));
+    // The pages: every one under site/ that isn't a redirect or an email, and the docs' template. An email's HTML
+    // (site/email/, hosted beside its pictures for EmailOctopus) is sent to inboxes, where no script runs.
+    final pages = Directory('site').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.html') && !f.path.startsWith('site/email/'));
     for (final page in pages) {
       final html = page.readAsStringSync();
       if (html.contains('http-equiv="refresh"')) continue;
+      // An email's own body, hosted beside its pictures (site/email/<issue>/emailoctopus.html): mail runs no scripts.
+      if (page.path.startsWith('site/email/')) continue;
       expect(html, contains('<script src="/stats.js" defer></script>'), reason: '${page.path} doesn\'t report its visits');
       expect(html, isNot(contains('posthog.com')), reason: '${page.path} loads PostHog from elsewhere');
     }

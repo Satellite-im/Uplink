@@ -76,11 +76,15 @@ class SocketBytes {
   StreamSubscription<Uint8List> get subscription => _sub;
 }
 
+/// How long [socksConnect] waits for the proxy to make a connection, unless told otherwise: two minutes, for Tor, which
+/// may have to fetch an onion address's descriptor and make a rendezvous before it can answer.
+const socksWithin = Duration(seconds: 120);
+
 /// A connection to [host]:[port] through the SOCKS5 proxy on this device's [proxyPort]: with TLS spoken to [tlsHost]
 /// (the host itself unless named: a relay's own name, over its onion address) where [secure], as HttpClient's
 /// connection factory must hand back for an https address. [isolation], where given, goes as the username: Tor keeps
 /// connections with different ones on different circuits, so one service can't be told from another by its exit.
-Future<Socket> socksConnect(int proxyPort, String host, int port, {bool secure = false, String? tlsHost, String? isolation, SecurityContext? context, Duration timeout = const Duration(seconds: 120)}) async {
+Future<Socket> socksConnect(int proxyPort, String host, int port, {bool secure = false, String? tlsHost, String? isolation, SecurityContext? context, Duration timeout = socksWithin}) async {
   final socket = await Socket.connect(InternetAddress.loopbackIPv4, proxyPort, timeout: const Duration(seconds: 5));
   final reader = SocketBytes(socket);
   try {

@@ -7,7 +7,9 @@ import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/carrier.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
+import 'package:ghost_messaging/net/hub_link.dart' show dialHub;
 import 'package:ghost_messaging/net/net.dart' show Net;
+import 'package:ghost_messaging/net/official_relays.dart';
 import 'package:ghost_messaging/ui/profile.dart' show usernameWords;
 import 'package:ghost_relay/handles.dart';
 import 'package:ghost_relay/hub.dart';
@@ -33,13 +35,15 @@ class _Install {
   final NetKeys keys;
   final store = MemoryMeStore();
   final routes = ChangeNotifier();
-  late final Me me = Me.forTest();
+  // On one of Uplink's relays other than the box, its Stardust is asked of the box: nothing is, here.
+  late final Me me = Me.forTest()..soulsAsk = () async => const {};
   HubCarrier? hub;
   bool _started = false;
 
-  Future<void> on(String url) async {
+  /// [via]: the relay on this machine dialled for [url], where [url] is one of Uplink's relays' addresses.
+  Future<void> on(String url, {String? via}) async {
     await hub?.stop();
-    final next = hub = HubCarrier(url: url, signer: KeysSigner(keys));
+    final next = hub = HubCarrier(url: url, signer: KeysSigner(keys), dial: via == null ? null : (_) => dialHub(via));
     await next.start();
     await _until(() => next.state.value == CarrierState.up, reason: next.problem);
     if (!_started) {
@@ -162,6 +166,75 @@ void main() {
     await maya.on(urlB);
     expect(maya.me.username, 'maya');
     expect(await maya.me.heldName(), Me.nameKeyOf('maya'));
+  });
+
+  // Uplink's own relays are one directory, kept by the box (relay/lib/federation.dart passDir): a name given up on one is
+  // given up on all, and a move between two of them takes what that directory says (found by
+  // test/live/me_directory_live_test.dart, 2026-12-11: given up on Frankfurt, it came back by itself on Sydney). Here
+  // relay a, on this machine, stands for that one directory under Sydney's, Frankfurt's and the box's addresses.
+  group('Uplink\'s relays, one directory', () {
+    final syd = officialRelayByCode('syd')!.hub, fra = officialRelayByCode('fra')!.hub;
+
+    test('a name given up on one of them is not claimed again by itself on another, nor back on the first', () async {
+      final maya = install(), other = install();
+      await maya.on(syd, via: urlA);
+      await maya.me.claimUsername('maya');
+      await maya.on(fra, via: urlA);
+      expect(maya.me.username, 'maya');
+      await maya.me.releaseUsername();
+      await maya.on(syd, via: urlA);
+      expect([maya.me.username, maya.me.nameTaken, await maya.me.heldName()], [null, null, null], reason: 'given up on Frankfurt is given up on Sydney');
+      await maya.on(Net.defaultHub, via: urlA);
+      expect([maya.me.username, await maya.me.heldName()], [null, null]);
+      await other.on(urlA);
+      expect(await other.me.whois('maya'), isNull, reason: 'free for anyone');
+      // Out to a relay of her own, where she is @maya, and back: still not claimed by itself.
+      await maya.on(urlB);
+      await maya.me.claimUsername('maya');
+      await maya.on(syd, via: urlA);
+      expect([maya.me.username, await maya.me.heldName()], [null, null]);
+      await maya.on(urlB);
+      expect(maya.me.username, 'maya', reason: 'her own relay\'s directory is its own (GMFB-25)');
+      // She claims it on one of Uplink's herself: hers on all of them from then on.
+      await maya.on(fra, via: urlA);
+      await maya.me.claimUsername('maya');
+      await maya.on(syd, via: urlA);
+      expect(maya.me.username, 'maya');
+      expect(jsonDecode(maya.store.choice(Me.givenUpName, '[]')), isEmpty);
+    });
+
+    test('given up by the account\'s other device, a name is not claimed back when this one moves to another of them', () async {
+      final keys = NetKeys.generate();
+      final phone = install(keys), mac = install(keys);
+      await phone.on(syd, via: urlA);
+      await phone.me.claimUsername('maya');
+      await phone.close();
+      await mac.on(fra, via: urlA);
+      expect(mac.me.username, 'maya', reason: 'the one directory says the account holds it');
+      await mac.me.releaseUsername();
+      await mac.close();
+      await phone.on(fra, via: urlA);
+      expect([phone.me.username, phone.me.nameTaken, await phone.me.heldName()], [null, null, null]);
+      expect(jsonDecode(phone.store.choice(Me.namesName, '{}')), isEmpty);
+    });
+
+    test('a note from before, that it was given up under one of their addresses, still holds on the others', () async {
+      final maya = install();
+      await maya.on(urlB);
+      await maya.me.claimUsername('maya');
+      // As an install left it: given up on Frankfurt, still kept as Sydney's.
+      maya.store
+        ..set(Me.givenUpName, jsonEncode([fra]))
+        ..set(Me.namesName, jsonEncode({syd: 'maya', urlB: 'maya'}));
+      await maya.on(syd, via: urlA);
+      expect([maya.me.username, await maya.me.heldName()], [null, null]);
+      expect(jsonDecode(maya.store.choice(Me.namesName, '{}')), {urlB: 'maya'});
+    });
+
+    test('a relay of someone\'s own is not one of them, nor two of their own one another', () {
+      expect([Me.oneDirectory(syd, fra), Me.oneDirectory(syd, Net.defaultHub), Me.oneDirectory('wss://satellite.im/hub', fra)], [true, true, true]);
+      expect([Me.oneDirectory(syd, urlB), Me.oneDirectory(urlA, urlB), Me.oneDirectory(urlB, urlB)], [false, false, true]);
+    });
   });
 
   test('someone who used a relay of their own before this was kept keeps the name they hold there; on Uplink\'s relay nothing is asked or changed at all', () async {

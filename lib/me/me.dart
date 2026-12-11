@@ -1160,11 +1160,13 @@ class Me extends ChangeNotifier {
     if (got['ok'] == false) throw MeError('@$username is on Monad, and couldn\'t be given up there. Try again in a moment.');
     if (chain != null) _setChain('');
     _app?.set('me_username', '');
-    // Given up on this relay: not claimed again by itself the next time the app comes back to it ([_relayGreeted]).
+    // Given up on this relay, and so on every relay sharing its directory ([oneDirectory]): not claimed again by itself
+    // the next time the app comes back to one ([_relayGreeted]).
     final app = _app, url = _hub?.url;
     if (app != null && url != null) {
-      final names = _namesKept(app);
-      if (names.remove(url) != null) app.set(namesName, jsonEncode(names));
+      final names = _namesKept(app), had = names.length;
+      names.removeWhere((at, _) => oneDirectory(at, url));
+      if (names.length != had) app.set(namesName, jsonEncode(names));
     }
     _noteGivenUp(true);
     notifyListeners();
@@ -1385,7 +1387,8 @@ class Me extends ChangeNotifier {
   //
   // A username is a name on one relay: each relay is its own directory. The app kept one, wherever it was claimed, and
   // went on showing it after moving to another relay (Settings › Routes › Relay server), where nobody could find this
-  // person by it, their account couldn't be signed in to by it, and it might be someone else's.
+  // person by it, their account couldn't be signed in to by it, and it might be someone else's. Uplink's own relays
+  // are one directory, kept by the box ([oneDirectory]).
 
   /// The relay this install was last greeted by, and the username it holds on each relay it has used, by address.
   /// And the relays where this person gave their username up ([releaseUsername]): none is claimed there by itself.
@@ -1417,12 +1420,26 @@ class Me extends ChangeNotifier {
     return {};
   }
 
-  /// Keeps whether this person gave their username up on the relay in use ([gaveUp]), or has one there again.
+  /// Whether usernames on the relays at [a] and [b] are one directory: the same relay, or two of Uplink's own, whose
+  /// usernames are all kept by the box (relay/lib/federation.dart `passDir`). A relay of someone's own is its own.
+  static bool oneDirectory(String a, String b) => a == b || (officialRelayAt(a) != null && officialRelayAt(b) != null);
+
+  /// Whether this person gave their username up on the relay at [url], or on one sharing its directory: a note kept
+  /// under one of Uplink's relays' addresses counts for all of them.
+  bool _gaveUpAt(MeStore app, String url) => _givenUpAt(app).any((at) => oneDirectory(at, url));
+
+  /// Keeps whether this person gave their username up on the relay in use ([gaveUp]), or has one there again: and so
+  /// on every relay sharing its directory.
   void _noteGivenUp(bool gaveUp) {
     final app = _app, url = _hub?.url;
     if (app == null || url == null) return;
-    final at = _givenUpAt(app);
-    if (gaveUp ? at.add(url) : at.remove(url)) app.set(givenUpName, jsonEncode(at.toList()));
+    final at = _givenUpAt(app), had = at.length;
+    if (gaveUp) {
+      at.add(url);
+    } else {
+      at.removeWhere((u) => oneDirectory(u, url));
+    }
+    if (at.length != had) app.set(givenUpName, jsonEncode(at.toList()));
   }
 
   bool _settlingName = false;
@@ -1431,7 +1448,8 @@ class Me extends ChangeNotifier {
   /// the one the relay says this key holds there; else the one it had there before, or the one it goes by, claimed
   /// there now where it is free (never on a relay where the person gave their username up: [releaseUsername]). Where
   /// someone else holds it there, this install has no username on that relay, and [nameTaken] says so. The name it
-  /// had on the relay it left is kept for when it goes back.
+  /// had on the relay it left is kept for when it goes back. Between two of Uplink's relays, which share one directory
+  /// ([oneDirectory]), it is only ever the one the directory says: nothing is claimed by itself.
   ///
   /// The first greeting since this was kept settles nothing on Uplink's relay, where nothing has moved; on
   /// another, the username is taken to have been Uplink's. Whatever fails leaves everything as it was, to be
@@ -1450,16 +1468,23 @@ class Me extends ChangeNotifier {
     try {
       final names = _namesKept(app);
       final was = username ?? '';
-      if (was.isNotEmpty) names[from] = was;
-      final known = names[url];
+      // What is kept for a relay is kept for its whole directory: one name for all of Uplink's relays.
+      void keep(String at, String name) {
+        names.removeWhere((u, _) => oneDirectory(u, at));
+        if (name.isNotEmpty) names[at] = name;
+      }
+
+      if (was.isNotEmpty) keep(from, was);
+      final known = names[url] ?? names.entries.where((e) => oneDirectory(e.key, url)).firstOrNull?.value;
       final held = await _held();
       var next = '';
       String? taken;
       if (held != null) {
         // This key holds a name here already: as the relay spells it; else the one known to be it.
         next = held.n ?? (known != null && nameKeyOf(known) == held.k ? known : (was.isNotEmpty && nameKeyOf(was) == held.k ? was : ''));
-      } else if (!_givenUpAt(app).contains(url)) {
-        // It holds none here, and never gave one up here: the one it had here before, else the one it goes by.
+      } else if (!oneDirectory(from, url) && !_gaveUpAt(app, url)) {
+        // It holds none here, came from another directory, and never gave one up here: the one it had here before, else
+        // the one it goes by. From one of Uplink's relays to another it holds what the one directory says, and no more.
         final want = tidyHandle(known ?? was);
         if (want.isNotEmpty) {
           final got = await _ask({'dir': 'claim', 'name': want}, 'claim');
@@ -1472,11 +1497,7 @@ class Me extends ChangeNotifier {
       }
       // Moved again meanwhile: that relay's greeting settles it.
       if (_hub?.url != url) return;
-      if (next.isNotEmpty) {
-        names[url] = next;
-      } else {
-        names.remove(url);
-      }
+      keep(url, next);
       app.set(namesName, jsonEncode(names));
       app.set('me_username', next);
       app.set(takenName, taken == null ? '' : jsonEncode({'n': taken, 'r': url}));

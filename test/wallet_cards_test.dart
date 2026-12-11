@@ -324,6 +324,30 @@ void main() {
       final dead = ChainRpc(WalletChain.monad, post: (url, body) async => throw StateError('no route'));
       await expectLater(dead.head(), throwsA(isA<RpcError>()));
     });
+
+    test('a server that answered and refused is quoted, not taken for one that couldn\'t be reached', () async {
+      String refusal(String message) => jsonEncode({'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32000, 'message': message}});
+      Future<String> problem(RpcPost post) async {
+        try {
+          await ChainRpc(WalletChain.monad, post: post).call('eth_sendRawTransaction', ['0x02']);
+        } on RpcError catch (e) {
+          return e.message;
+        }
+        fail('no refusal');
+      }
+
+      // Every server refuses, as Monad does a transfer from an empty wallet (test/live/chain_live_test.dart).
+      expect(await problem((url, body) async => (status: 200, body: refusal('insufficient balance'))), 'Monad refused it (insufficient balance).');
+      // A refusal said with a status other than 200 is still what the server said.
+      expect(await problem((url, body) async => (status: 400, body: refusal('execution reverted'))), 'Monad refused it (execution reverted).');
+      // One refuses and the rest can't be reached: what the one that answered said.
+      final first = Uri.parse(WalletChain.monad.rpc.first).host;
+      expect(await problem((url, body) async => url.host == first ? (status: 200, body: refusal('nonce too low')) : throw StateError('no route')), 'Monad refused it (nonce too low).');
+      // None answered with words: none could be reached.
+      expect(await problem((url, body) async => (status: 429, body: 'slow down')), 'Couldn\'t reach Monad (status 429).');
+      expect(await problem((url, body) async => (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32000, 'message': ' '}}))), startsWith('Couldn\'t reach Monad'));
+      expect(await problem((url, body) async => throw StateError('no route')), 'Couldn\'t reach Monad (Bad state: no route).');
+    });
   });
 
   group('the book of addresses', () {

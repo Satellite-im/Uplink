@@ -293,6 +293,22 @@ class Tunnel extends ChangeNotifier {
     return h == relayHost().toLowerCase() || _hopTo.contains(h);
   }
 
+  /// How long a connection to [host] may take to be made, the WebSocket to a hub among them (lib/net/hub_link_io.dart):
+  /// [dialDirect], ten seconds, any way but Tor. Through Tor (it is chosen and carries [host], or [host] is an onion
+  /// address), as long as Tor itself is given ([socksWithin]) and [dialDirect] again for TLS and the WebSocket's own
+  /// handshake after: a relay's onion address reached cold (its descriptor fetched, a rendezvous made) often takes more
+  /// than ten seconds. Cut at ten, the box's onion was reached on the first dial in three runs of seven (2026-12-11,
+  /// test/live/network_tor_live_test.dart); each dial cut short came to "The relay server could not be reached" and a
+  /// wait of 3, 6, 12 s before the next, 16 to 54 s in all.
+  Duration dialWithin(String host) {
+    final h = host.toLowerCase();
+    return h.endsWith('.onion') || (_way == TunnelWay.tor && carries(h)) ? socksWithin + dialDirect : dialDirect;
+  }
+
+  /// How long a dial is given any way but through Tor ([dialWithin]); a test makes it shorter.
+  @visibleForTesting
+  static Duration dialDirect = const Duration(seconds: 10);
+
   /// The port [uri] is dialled on: its own, or the scheme's. dart:io's WebSocket hands the connection factory a
   /// `wss://host/hub` as `https://host:0/hub` (a ws or wss address has no default port in Dart's Uri, and the 0 is
   /// kept), which HttpClient itself would dial on 443 but a factory must make 443 itself. Dialled as 0, it failed at

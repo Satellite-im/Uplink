@@ -2167,11 +2167,11 @@ The progress bar follows bytes as they arrive, not lots as they are written. A f
 
 ##### Sizes
 
-| Limit | Default on a relay |
-|---|---|
-| One file | 50 GB (plus a few megabytes of sealing room) |
-| One Files space | 50 GB |
-| One request | 8 MB |
+| Limit | Default on a relay | On Uplink's relays (since 2026-12-06) |
+|---|---|---|
+| One file | 50 GB (plus a few megabytes of sealing room) | 2 GB (plus the same room) |
+| One Files space | 50 GB | 5 GB |
+| One request | 8 MB | 8 MB |
 
 A relay's keeper can change these. A member who hosts a relay for a circle adds room to its Files spaces.
 
@@ -2272,7 +2272,7 @@ A one-to-one call starts with an envelope of kind `voice` saying "call", sent **
 #### In short
 
 - Files travel over HTTPS to a store beside the relay, sealed per file in 256 KiB AES-GCM chunks bound to their position, uploaded 4 MB a request and fetched by Range, 2 to 4 lots at once.
-- Uploads and downloads resume; a finished download is checked against its SHA-256; one file can be 50 GB by default.
+- Uploads and downloads resume; a finished download is checked against its SHA-256; one file can be 50 GB by default, 2 GB on Uplink's own relays.
 - Folder sync is two-way and one-way safe: nothing it never had in step is removed, and mass disappearances wait for the person.
 - Calls are a full mesh of WebRTC connections set up through a sealed relay room, relay (TURN) first, direct only to friends with Direct on.
 - Sound is Opus at up to 510 kb/s stereo, constant rate; video up to 4K at 25 Mb/s; connections mend themselves every few seconds.

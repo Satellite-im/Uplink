@@ -822,6 +822,7 @@ class Buddies extends ChangeNotifier {
     _told.clear();
     _sentHome.clear();
     _toldWhere = const [];
+    _toldOwnHome = 0;
     final across = _across;
     if (across == null) return;
     try {
@@ -831,6 +832,7 @@ class Buddies extends ChangeNotifier {
           if (from is Map) into.addAll({for (final e in from.entries) if (e.value is int) '${e.key}': e.value as int});
         }
         if (kept['where'] is List) _toldWhere = (kept['where'] as List).whereType<String>().toList();
+        if (kept['own'] is int) _toldOwnHome = kept['own'] as int;
       }
     } catch (_) {}
   }
@@ -841,7 +843,35 @@ class Buddies extends ChangeNotifier {
     if (me == null || across == null) return;
     _told.removeWhere((k, _) => byId(k) == null);
     _sentHome.removeWhere((k, _) => byId(k) == null);
-    across.remember(_toldKey(me), jsonEncode({'told': _told, 'sent': _sentHome, 'where': _toldWhere}));
+    across.remember(_toldKey(me), jsonEncode({'told': _told, 'sent': _sentHome, 'where': _toldWhere, 'own': _toldOwnHome}));
+  }
+
+  /// The count of this account's home record last told its other devices ([homeMineKind]), and the devices told it
+  /// again this run as they said they were here.
+  int _toldOwnHome = 0;
+  final Set<String> _homeToldTo = {};
+
+  /// Tells this account's other devices its home record as this device holds it ([homeMineKind]): once for each count,
+  /// kept in the account's own room for those that are away; or [again], to the devices there now, for one that has
+  /// just said it is here.
+  void _tellOwnHome({bool again = false}) {
+    final port = _port, mine = _homes?.mine;
+    if (_remote || port is! BuddiesMine || mine == null || (!again && _toldOwnHome == mine.n)) return;
+    _toldOwnHome = mine.n;
+    _keepTold();
+    void unsent() {
+      if (_toldOwnHome == mine.n) _toldOwnHome = 0;
+    }
+
+    unawaited((port as BuddiesMine).sendMine(Envelope(kind: homeMineKind, body: {'rec': mine.toJson()}), keep: !again).then((sent) => sent ? null : unsent(), onError: (_) => unsent()));
+  }
+
+  /// This account's home record as another of its devices holds it: the relay that device is on is named in this
+  /// one's (Homes.fromOwnDevice, which holds it to the account's key).
+  void _heardOwnHome(String from, Object? rec) {
+    final me = _me;
+    if (_remote || me == null || from != me.id) return;
+    _homes?.fromOwnDevice(rec);
   }
 
   /// Queues the friends who need this account's record as it is now, a friend at a time ([spread]): all of them where
@@ -852,6 +882,7 @@ class Buddies extends ChangeNotifier {
   void _tellSoon() {
     final mine = _homes?.mine;
     if (mine == null || _toldFor == null) return;
+    _tellOwnHome();
     final moved = _toldWhere.isNotEmpty && !_sameAddresses(_toldWhere, mine.h);
     if (_toldWhere.isEmpty) {
       _toldWhere = mine.h;
@@ -1197,6 +1228,11 @@ class Buddies extends ChangeNotifier {
   /// those. Builds from before pass the kind over.
   static const profileKind = 'profile-mine';
 
+  /// This account's home record, as the device holding it tells the account's other devices: `{"rec": record}`. Each
+  /// device's record names the relays the others are on after its own (Homes.fromOwnDevice), so a friend's relay takes
+  /// what any of them sends (found on Uplink's own relays, 2026-12-11). Builds from before pass the kind over.
+  static const homeMineKind = 'home-mine';
+
   /// How what this account's devices say to each other here goes ([BuddiesMine.sendMine] in the app): by the relay,
   /// which hands it to the account's devices on it and keeps it for those away from it, straight to one that is linked,
   /// and by the account's own room (lib/net/own_room.dart), kept there for the devices that are away or on another
@@ -1356,6 +1392,8 @@ class Buddies extends ChangeNotifier {
   void _heardOwnHere(String from, Object? device) {
     final me = _me;
     if (_remote || me == null || from != me.id) return;
+    // And this account's home record, which a device new to the account has none of: once a run for each device.
+    if (_homeToldTo.add(device is String ? device : '')) _tellOwnHome(again: true);
     final at = _hereAskedAt;
     if (at != null && DateTime.now().difference(at) < const Duration(minutes: 1)) return;
     final name = device is String ? device : '';
@@ -1754,11 +1792,14 @@ class Buddies extends ChangeNotifier {
       await _ask({'op': 'decline', 'id': b.id});
       return;
     }
+    // Told first, as remove does: the no is sealed with the key held for them, which goes with them from the list (the
+    // routes reach those on it). Told after, it went nowhere, and the asker asked again every five minutes for two
+    // weeks (found on Uplink's own relays, 2026-12-11).
+    await _port.send(b.id, Envelope(kind: 'buddy', body: {'s': 'no'}));
     all = [for (final o in all) if (o.id != b.id) o];
     _homes?.forget(b.id);
     _dropVouches(b.id);
     await _save();
-    await _port.send(b.id, Envelope(kind: 'buddy', body: {'s': 'no'}));
   }
 
   /// No longer friends: removed here, and they are told.
@@ -1832,9 +1873,10 @@ class Buddies extends ChangeNotifier {
       unawaited(_tellProfile(from, 'yes').then((_) {}, onError: (_) {}));
       return;
     }
+    // Both asked: friends, under the username this phone looked up as it asked.
+    void bothAsked(Buddy asked) => unawaited(accept(asked.copyWith(name: name, bio: bio, picture: said.picture, status: said.status, links: said.links, cosmetics: said.cosmetics, home: home)).then((_) {}, onError: (_) {}));
     if (had?.state == 'asked') {
-      // Both asked: friends, under the username this phone looked up as it asked.
-      unawaited(accept(had!.copyWith(name: name, bio: bio, picture: said.picture, status: said.status, links: said.links, cosmetics: said.cosmetics, home: home)).then((_) {}, onError: (_) {}));
+      bothAsked(had!);
       return;
     }
     // A request names its own username, and anyone can send one: a new one is not kept where the relay's directory gives
@@ -1849,8 +1891,14 @@ class Buddies extends ChangeNotifier {
     var check = had?.state == 'invited' && had!.username == claimed ? had.check : '';
     if (check != 'ok') {
       final dir = await _lookUpOwn(Buddy(username: claimed, id: from, key: key, home: probe.home));
-      // Answered meanwhile (accepted, blocked, or asked from here): that stands.
+      // Answered meanwhile (accepted, or blocked): that stands. Asked from here meanwhile, as two who add each other at
+      // once do, both have asked: friends, as above. That was left to stand too, and both stayed asked for good (found
+      // on Uplink's own relays, 2026-12-11).
       final now = byId(from);
+      if (now?.state == 'asked') {
+        bothAsked(now!);
+        return;
+      }
       if (now != null && now.state != 'invited') return;
       if (dir == 'other') {
         // A new request under someone else's username is not kept; one kept already under it stays, shown so: none is
@@ -1876,6 +1924,8 @@ class Buddies extends ChangeNotifier {
     if (e.kind == 'vouch') return _heardVouch(from, e.body);
     // What another device of this account gave (GMFB-33).
     if (e.kind == ownKind) return _heardOwn(from, e.body);
+    // This account's home record as another of its devices holds it.
+    if (e.kind == homeMineKind) return _heardOwnHome(from, e.body['rec']);
     // This account's profile as another of its devices has it.
     if (e.kind == profileKind) return _heardOwnProfile(from, e.body);
     // Another device of this account saying it is here, in the account's own room (lib/net/net.dart).

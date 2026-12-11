@@ -905,15 +905,17 @@ class HangoutRoom extends ChangeNotifier {
     }
   }
 
-  /// Many polls' votes at once, as a device hands them over with its history ([_votesOf]): each taken as one heard.
-  void _heardVotes(Object? all) {
+  /// Many polls' votes at once, as a device hands them over with its history ([_votesOf]): each taken as one heard, and
+  /// only those of [from]'s own person, as the history's messages ('hist'): anyone else's would be theirs to make up.
+  void _heardVotes(String from, Object? all) {
     if (all is! Map) return;
     var any = false;
     for (final p in all.entries.take(pollsKept)) {
       if (p.key is! String || p.value is! Map) continue;
       for (final v in (p.value as Map).entries) {
-        final vote = PollVote.fromJson(v.value);
-        if (v.key is String && vote != null && roster.can(v.key as String, Perm.comment)) any = _takeVote(p.key as String, v.key as String, vote) || any;
+        final vote = PollVote.fromJson(v.value), who = v.key;
+        if (who is! String || vote == null || !samePerson(who, from)) continue;
+        if (roster.can(who, Perm.comment) && !roster.banned.contains(who) && !(shut?.call(who) ?? false) && _posts(who)) any = _takeVote(p.key as String, who, vote) || any;
       }
     }
     if (any) {
@@ -1774,11 +1776,12 @@ class HangoutRoom extends ChangeNotifier {
       case 'vote':
         if (_posts(from)) _heardVote(from, m);
       case 'votes':
-        _heardVotes(m['v']);
+        _heardVotes(from, m['v']);
       case 'react':
         _takeReaction(from, m);
       case 'reacts':
-        if (reactions.takeAll(m['r'], may: (id) => roster.can(id, Perm.comment) && !roster.banned.contains(id) && !(shut?.call(id) ?? false))) {
+        // Only the sender's own person's, as the history's messages ('hist'); with a reaction's checks ([_takeReaction]).
+        if (reactions.takeAll(m['r'], may: (id) => samePerson(id, from) && roster.can(id, Perm.comment) && !roster.banned.contains(id) && !(shut?.call(id) ?? false))) {
           _keepReactions();
           notifyListeners();
         }
@@ -1832,8 +1835,14 @@ class HangoutRoom extends ChangeNotifier {
       case 'hist':
         final got = [
           for (final j in (m['m'] as List? ?? const []))
-            // In a read-only space, only what its owner and admins wrote, whoever passes it on.
-            if (j is Map && j['f'] is String && _posts(j['f'] as String)) ?HangoutMessage.fromJson(j.cast<String, dynamic>(), j['f'] as String),
+            // Only what the one passing it on wrote, on any of their devices: an entry carries nobody's word but theirs,
+            // so one with someone else's name on it (the owner's) would be theirs to make up. Everyone else's comes as
+            // the relay kept it, stamped with who sent it. And only where its writer may write it here, as their message
+            // would be ('msg'); in a read-only space, only what its owner and admins wrote.
+            if (j is Map && j['f'] is String && samePerson(j['f'] as String, from))
+              if (HangoutMessage.fromJson(j.cast<String, dynamic>(), j['f'] as String) case final x?
+                  when roster.can(x.from, Perm.toWrite(x.thread)) && !roster.banned.contains(x.from) && !(shut?.call(x.from) ?? false) && _posts(x.from))
+                x,
         ];
         final check = pays;
         if (check == null) {

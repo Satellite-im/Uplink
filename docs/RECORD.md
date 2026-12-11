@@ -37,6 +37,15 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.61** (2026-12-11). Matt: "go through the whole E2E test suite we have so far close any gaps and report
+  any real bugs ... on the real relays and monad testent", then "Fix any gaps commit and update the tests after releasing
+  the fixed versions". A live suite on all 20 relays and Monad's testnet (test/live/, UPLINK_LIVE=1; 089edf73) found
+  them; carries the fixes: friend requests declined and crossed, an account's devices on two relays, a username given
+  up, name@satellite.im off the box (80d1f1db); circle keys for invitees, a link opened with nobody online, write-denied
+  spaces, let back after a ban, the maker told of joins, and history, votes and reactions taken for their sender's own
+  (0aed7901); Files in the browser, Tor's onion, Stardust v2 vouchers' domain (054e0fae); the 2 GB/5 GB sizes in the
+  site and books (173bd6bd, docs-src 99a2190). Relay unchanged. Not fixed here: 19 relays name no link helper for Direct
+  (GHOST_LINK_HELPERS is a server setting).
 - **Uplink 0.13.60** (2026-12-11). Matt: "publish in a release when ready without asking, first revamp the dashboard,
   then the rest and revamp again". Carries usage reports that say where people are and where they fall off (17a6dd8a:
   country by the device's region, failed messages and calls, notification permission and opens, recovery words, firsts

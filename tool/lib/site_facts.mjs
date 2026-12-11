@@ -19,7 +19,7 @@ export const FACTS = [
     title: 'What it is',
     items: [
       'One app for the people you talk to: texts (SMS and picture messages on Android, as the phone\'s texting app or beside it), chats and calls with friends on Uplink, and circles: groups with spaces for chat, voice and files.',
-      'Calls carry voice in stereo at up to 510 kb/s and video up to 4K. Files go whole, tens of gigabytes at a time.',
+      'Calls carry voice in stereo at up to 510 kb/s and video up to 4K. Files go whole, gigabytes at a time.',
       'One inbox: WhatsApp, Telegram, Signal, Matrix, Discord, Messenger, Instagram, X, Slack and RCS (Google Messages) chats can sit beside your texts, each network linked once. Messages only, not their calls. See [Telegram, Signal and more](/docs/networks/) and [the browser extension](/docs/browser-extension/).',
       'Also: a shared folder for every group, folder sync on a computer, multi-track call recording (a track per voice, everyone asked first), plugins from a reviewed Marketplace, spam filters and live captions, all on the device.',
     ],
