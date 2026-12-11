@@ -1108,20 +1108,26 @@ class Voice extends ChangeNotifier {
 
   /// Hops into [c], leaving any other first.
   Future<void> join(VoiceChannel c, {bool video = false}) async {
+    // Each way in that is refused is counted, with why: call_joined is said only once none was.
+    Never no(String reason, String why) {
+      Analytics.instance.capture(UsageEvent.callFailed, {'reason': reason, 'video': video});
+      throw StateError(why);
+    }
+
     // Not in a browser yet (Sms.callsHere): the screens there offer no way in, and this holds whatever they miss.
-    if (!Sms.callsHere) throw StateError('Calls aren\'t in the browser yet.');
+    if (!Sms.callsHere) no('browser', 'Calls aren\'t in the browser yet.');
     final route = _route;
-    if (route == null) throw StateError('The relay server isn\'t connected.');
-    Analytics.instance.capture(UsageEvent.callJoined, {'video': video});
+    if (route == null) no('no_relay', 'The relay server isn\'t connected.');
     // A texting or Files space has no call (SpaceKind).
-    if (!c.hasVoice) throw StateError('${c.name} is a ${c.kind.label.toLowerCase()} space, with no voice.');
+    if (!c.hasVoice) no('no_voice', '${c.name} is a ${c.kind.label.toLowerCase()} space, with no voice.');
     // In a circle, as its roles say (lib/circles: CirclePerm.voice).
     if (!Circles.instance.allows(c, CirclePerm.voice)) {
-      throw StateError(Circles.instance.isAdminsOnly(c) ? 'Only the circle\'s admins can join ${c.name}.' : 'Your role in this circle can\'t talk in voice spaces.');
+      no('role', Circles.instance.isAdminsOnly(c) ? 'Only the circle\'s admins can join ${c.name}.' : 'Your role in this circle can\'t talk in voice spaces.');
     }
     // A blend this device's circle was taken out of: its call is sealed under a key it no longer has, so it would
     // come in to silence (lib/circles/blends.dart outOf).
-    if (c.blend && Circles.instance.blends.outOf(c.seed)) throw StateError('Your circle is no longer in this blend.');
+    if (c.blend && Circles.instance.blends.outOf(c.seed)) no('blend', 'Your circle is no longer in this blend.');
+    Analytics.instance.capture(UsageEvent.callJoined, {'video': video});
     if (session?.channel.room == c.room) return;
     // Pressed again while it is being come into: the one coming in is enough.
     if (joining?.room == c.room) return;

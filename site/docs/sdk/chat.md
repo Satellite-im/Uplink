@@ -153,6 +153,7 @@ In Go, a listener runs on the connection's own goroutine: do anything slow, send
 | `edited` | When it was last changed, or none. |
 | `replyTo` | The id of the message it answers, or none. |
 | `thread` | The id of the message whose thread it is in, or none. |
+| `embeds` | Its cards, or none ([Cards in messages](https://uplinkmessenger.com/docs/sdk/embeds/)). |
 
 Names are chosen by whoever writes, so two people can share one. Act on `from`, never on `name`.
 
@@ -185,7 +186,7 @@ await chat.send('Hello to you', replyTo: hi.id);
 await chat.send('A thread under it', thread: hi.id);
 ```
 
-Sending answers the message as sent, with its id. A reply shows the message it answers above it, in the app as here; a thread's messages hang from their first. Your role must have `chat` ([Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation/)); without it, sending fails.
+Sending answers the message as sent, with its id. Cards go under a message the same way ([Cards in messages](https://uplinkmessenger.com/docs/sdk/embeds/)). A reply shows the message it answers above it, in the app as here; a thread's messages hang from their first. Your role must have `chat` ([Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation/)), or in a thread `comment` ([a feed](https://uplinkmessenger.com/docs/sdk/moderation/#feed)); without it, sending fails.
 
 ## Edit and delete
 

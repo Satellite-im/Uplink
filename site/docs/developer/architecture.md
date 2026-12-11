@@ -24,7 +24,7 @@ Uplink is one Flutter app for Android, iPhone, Mac, Windows, Linux and the brows
 
 **Relay server**relay/: hub, other relays, pairing, files, Marketplace, the app in a browser
 
-**Helper programs**sidecar/, discord/, extension/
+**Helper programs**sidecar/, extension/
 
 ## Where things are
 
@@ -38,9 +38,12 @@ Uplink is one Flutter app for Android, iPhone, Mac, Windows, Linux and the brows
 | `native/p2p` | The direct route's core, in Rust on iroh: a node that opens framed streams to another node by its id. It carries bytes and decides nothing; [every rule is Dart](https://uplinkmessenger.com/docs/developer/architecture/#direct). |
 | `native/link-check` | A Rust program that starts or dials a link helper and links two nodes through it, to prove one works. |
 | `packages/glacier` | Glacier, the UI kit the screens are drawn with. A copy; it is changed in its own repository. |
+| `packages/uplink_crypto` | The message cryptography, in plain Dart with no Flutter: the seal, forward secrecy, hybrid ML-KEM-768 + P-256, AES-GCM, file sealing, packets and the account's keys. Its own repository, [uplink-crypto](https://github.com/UplinkMessenger/uplink-crypto); the old paths in `lib/net` and `lib/account` export it. |
+| `packages/uplink_routes` | The carrier interface every route meets, and the routes that need no internet: the local network and LoRa through Meshtastic. Its own repository, [uplink-routes](https://github.com/UplinkMessenger/uplink-routes); `lib/net/lan` and `lib/net/lora` export it. |
+| `packages/uplink_plugin_kit` | The plugin format, in plain Dart: reading and checking a plugin file, its phrase language, its warnings, its canonical bytes and the reviewer's signature. The app keeps what a plugin is shown and may do, and the installed plugins. Its own repository, [uplink-plugin-kit](https://github.com/UplinkMessenger/uplink-plugin-kit). |
+| `packages/uplink_voice` | The voice and video engine: calls' WebRTC, the microphone's processing settings, a shared screen's sound, the leveller's arithmetic, and what a call's recording is made of. The call itself, the recorder, captions and the plugins stay in the app. Its own repository, [uplink-voice](https://github.com/UplinkMessenger/uplink-voice). |
 | `relay/` | The relay server: a Dart program with no dependencies beyond Dart's own library. `relay/deploy` holds what running one needs: a compose file for `relay/Dockerfile`, sample web server blocks, service files and `relay.env.example`. |
 | `sidecar/` | Go programs the app runs beside itself, one for each network that needs one: Google Messages, Signal, WhatsApp, Matrix, Messenger, Instagram, Discord, X and Slack. (`sidecar/linkedin` is in the tree; the app doesn't offer LinkedIn.) |
-| `discord/` | A Node program: the bot that shows a Discord server's voice channels and bridges one into a space. Not the helper for Discord's own chats, which is `sidecar/discord`. |
 | `extension/` | [The browser extension](https://uplinkmessenger.com/docs/browser-extension/), in TypeScript: it reads the sign-in cookies of the networks signed in to in the browser and keeps them, sealed, for the account's devices. |
 | `tool/` | Build, release and deploy scripts, asset generators, the browser build's own checks (`tool/web`), and tests that run against a live relay (`tool/net`). |
 | `site/`, `docs-src/` | satellite.im and these docs. `docs-src` is the source; `tool/build-docs.mjs` writes `site/docs`. |

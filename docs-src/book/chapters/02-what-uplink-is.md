@@ -147,7 +147,7 @@ Over breakfast you open the app. Your Messages list has a text from the dentist 
 
 At work you open Uplink on your laptop. It shows the same conversations, read where you read them on the phone, and your texts too, because the laptop is paired with your phone. Your team's Slack is linked in, so you answer a thread there from the same window. At lunch the book club circle lights up: someone has posted the next reading list in the circle's Files space, and a line in General says a new member just joined, with a **Wave** button to welcome them.
 
-In the evening the book club meets in the circle's voice space. Eight people join from phones and laptops, one from a browser on a library computer, and one from Discord, through a linked server. Someone records the call, with each voice on its own track, and the next morning the Scribe plugin turns the recording into a transcript, entirely on their own device.
+In the evening the book club meets in the circle's voice space. Nine people join from phones and laptops, and one from a browser on a library computer. Someone records the call, with each voice on its own track, and the next morning the Scribe plugin turns the recording into a transcript, entirely on their own device.
 
 Before bed you glance at the dashboard on your laptop, which has summed up the circles and chats you did not get to: three lines about what you missed in each, written by the laptop's own on-device model, with nothing sent anywhere.
 

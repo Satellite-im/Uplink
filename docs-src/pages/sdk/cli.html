@@ -18,7 +18,7 @@ UPLINK_SPACE=https://satellite.im/join/#…</code></pre>
   <tr><td><code>uplink id</code></td><td>The id of <code>UPLINK_KEY</code>: what others see you as.</td></tr>
   <tr><td><code>uplink info [&lt;link&gt;]</code></td><td>What a link holds: its name, kind, owner and relay, as JSON.</td></tr>
   <tr><td><code>uplink tail [--for &lt;s&gt;]</code></td><td>The chat as JSON lines: what is held, then what comes, for <code>s</code> seconds or until stopped.</td></tr>
-  <tr><td><code>uplink send &lt;text&gt;</code></td><td>Writes a message. <code>--reply &lt;id&gt;</code> answers one, <code>--thread &lt;id&gt;</code> puts it in one's thread.</td></tr>
+  <tr><td><code>uplink send &lt;text&gt;</code></td><td>Writes a message. <code>--reply &lt;id&gt;</code> answers one, <code>--thread &lt;id&gt;</code> puts it in one's thread, <code>--embed &lt;json&gt;</code> puts a card under it (<a href="/docs/sdk/embeds/#cli">Cards in messages</a>).</td></tr>
   <tr><td><code>uplink people</code></td><td>Who is there now.</td></tr>
   <tr><td><code>uplink roster</code></td><td>The roles, as the space's signed roster says them.</td></tr>
   <tr><td><code>uplink role &lt;id&gt; &lt;role&gt;</code></td><td>Gives someone a role: <code>moderator</code>, <code>member</code>, one of the space's own, or <code>admin</code> (the owner alone).</td></tr>

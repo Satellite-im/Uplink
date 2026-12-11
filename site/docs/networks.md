@@ -61,8 +61,6 @@ Both are plugins, switched on like the others under **Settings › Connections �
 | Bluesky | (Coming soon) Built; sign-in uses an app password with direct messages allowed. |
 | Mastodon | (Coming soon) Built. |
 
-Discord isn't linked as an account (Discord bans that), but its voice channels can be: see [Discord servers](https://uplinkmessenger.com/docs/discord/).
-
 ## Threads
 
 A thread in Slack, Google Chat or Matrix stays a thread in Uplink: its replies are kept off the main chat, under an **N replies** line on the message they answer. Press it to read the thread (beside the chat on a computer, as its own page on a phone). **Reply in thread** sends into the network's own thread, so people there see it where they expect it. A reply in a Slack thread doesn't move its channel to the top of Messages.
@@ -81,7 +79,7 @@ Open the network in **Settings › Connections** and sign out or unlink. Its cha
 
 ## Discord, X and Slack
 
-These three sign in with your browser's session, as Messenger and Instagram do: the [browser extension](https://uplinkmessenger.com/docs/browser-extension/) does it for every device, or paste a request copied from the site's developer tools. **Discord** brings your direct messages and group chats (this is apart from linking a server's voice channels, which uses Uplink's bot). **X** brings your direct messages; they're end-to-end encrypted, so Uplink asks once for your 4-digit X Chat passcode (the one x.com/messages asks for) and doesn't keep it. **Slack** brings one workspace's channels and direct messages.
+These three sign in with your browser's session, as Messenger and Instagram do: the [browser extension](https://uplinkmessenger.com/docs/browser-extension/) does it for every device, or paste a request copied from the site's developer tools. **Discord** brings your direct messages and group chats, and each server you choose as a workspace on the rail, with no voice: see [Discord](https://uplinkmessenger.com/docs/discord/). **X** brings your direct messages; they're end-to-end encrypted, so Uplink asks once for your 4-digit X Chat passcode (the one x.com/messages asks for) and doesn't keep it. **Slack** brings one workspace's channels and direct messages.
 
 None of them allows other apps. Discord's terms forbid automating a user account and Discord can disable an account that does; X may lock or limit an account; a Slack workspace's admins may sign the session out.
 

@@ -20,16 +20,17 @@ A key is open in one dashboard at a time. Open it in a second tab or on another 
 
 ## Put it on your site
 
-The two lines for a page, with the link filled in. Choose the layout, chat or live (one line a message, as beside a stream), and light, dark or as the visitor's system, then copy them into your page. [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web/) has the rest.
+The two lines for a page, with the link filled in. Choose the layout, chat, feed (posts, with their comments) or live (one line a message, as beside a stream), and light, dark or as the visitor's system, then copy them into your page. [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web/) has the rest.
 
 ## Who can write
 
 | Choice | What happens |
 | --- | --- |
 | **Everyone** | Newcomers write as members. For an open chat. |
+| **Leaders post, everyone comments** | Newcomers write under posts, in their comments, and nowhere else. Give your leaders Member and they post. For a feed. |
 | **Only people given a role** | Newcomers read along and are told so. Give someone Member, or a role of the space's own, and they can write. |
 
-Reading is always open to whoever has the link. The second choice gives newcomers a Viewer role that can't write, as [Roles of your own, and readers](https://uplinkmessenger.com/docs/sdk/moderation/#newcomers) does in code.
+Reading is always open to whoever has the link. The second choice gives newcomers a Commenter role with `comment`, as [A feed](https://uplinkmessenger.com/docs/sdk/moderation/#feed) does in code; the third a Viewer role that can't write, as [Roles of your own, and readers](https://uplinkmessenger.com/docs/sdk/moderation/#newcomers) does.
 
 ## People
 

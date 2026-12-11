@@ -82,8 +82,7 @@ const DOMAIN = 'satellite.im';
 const FORMER = 'gogho.st';
 // The site's first address before that. It still answers what copies installed before 2026-11-15 ask of it - their
 // updates and the relay - and the relay's sign-in pages (/link/*, whose addresses Discord, X and Telegram were given);
-// anything else there goes to the same address on satellite.im. /discord/* answers on every name (the Discord presence
-// bot, tool/deploy-discord.mjs).
+// anything else there goes to the same address on satellite.im.
 const OLD = 'ghost-sms.com';
 // Other names the site answers under itself, the same pages with nothing sent on (Matt, 2026-11-27: "update the box so
 // satellite.im and deepspaceshipping.co don't redirect simply serve the uplink page"). satellite.im was one of them until
@@ -223,12 +222,6 @@ ${RENAMES}
 			}
 		}
 	}
-	# The Discord presence bot (discord/, tool/deploy-discord.mjs): a linked Discord server's voice channels and who
-	# is in them, for the app's spaces. Passed on with the /discord prefix kept; the port is that script's PORT.
-	@discord path /discord /discord/*
-	handle @discord {
-		reverse_proxy 127.0.0.1:18788
-	}
 	# The app in a browser under /app/ (Matt, 2026-11-23: "Deploy the website version as a open in browser option on
 	# the website", choosing the site's /app over waiting for a DNS record of its own): the same folder, headers and
 	# answers as APP_BLOCK below, the prefix taken off.
@@ -329,10 +322,6 @@ ${RENAMES}
 			}
 		}
 	}
-	@discord path /discord /discord/*
-	handle @discord {
-		reverse_proxy 127.0.0.1:18788
-	}
 	# The app in a browser that was opened at gogho.st/app before it moved, signing out: what that page keeps is
 	# satellite.im's, so it is cleared from here, to the page itself alone, as under ${DOMAIN}/app.
 	@appclear {
@@ -389,10 +378,6 @@ ${RENAMES}
 			}
 		}
 	}
-	@discord path /discord /discord/*
-	handle @discord {
-		reverse_proxy 127.0.0.1:18788
-	}
 	handle {
 		redir https://${DOMAIN}{uri} permanent
 	}
@@ -404,7 +389,7 @@ www.${OLD} {
 
 // One of the site's other names (ALSO). deepspaceshipping.co is where the apps reach the backend (Matt, 2026-12-05:
 // "deepspaceshipping.co which will be the domain name for all backend actions and updates"; lib/site.dart backendHost):
-// the relay's hub and pairing channels, its plain HTTP (Files, the Marketplace, rewards and the rest), the Discord bot
+// the relay's hub and pairing channels, its plain HTTP (Files, the Marketplace, rewards and the rest)
 // and the release's files, all passed to the same services as ${DOMAIN}'s block passes them, not sent on (a WebSocket
 // can't follow a redirect). sea.<name> (RELAYS_NAME's alone) is this box under the name the other relays' (<code>.<name>) go by. What can
 // only be ${DOMAIN}'s goes there: the app in a browser (its page's policy, and the account a browser keeps, are
@@ -440,10 +425,6 @@ ${RENAMES}
 				response_header_timeout 2m
 			}
 		}
-	}
-	@discord path /discord /discord/*
-	handle @discord {
-		reverse_proxy 127.0.0.1:18788
 	}
 	@main path /app /app/* /join /join/* /add /add/* /c /c/* /pair /pair/* /d /d/*
 	handle @main {

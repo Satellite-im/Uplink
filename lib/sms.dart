@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'desktop/linux_voice.dart' show LinuxVoice;
 import 'files/file_kinds.dart';
 import 'kept_lists.dart';
+import 'analytics/analytics.dart';
 import 'store_build.dart';
 import 'net/required_version.dart';
 import 'package:flutter/services.dart';
@@ -607,6 +608,25 @@ class OpenRequest {
   /// A relay's link was opened (`ghostmsg://relay?a=…`, from the QR code of a relay hosted from someone's app;
   /// lib/relay_host): asked whether to use it.
   final String? relay;
+
+  /// What was opened, as analytics counts it (UsageEvent.notificationOpened): never whose or which.
+  String get kind => circle != null
+      ? 'circle_link'
+      : add != null
+          ? 'add_link'
+          : relay != null
+              ? 'relay_link'
+              : pairing != null
+                  ? 'pairing'
+                  : computers
+                      ? 'computers'
+                      : inbox != null
+                          ? 'network_chat'
+                          : thread != null
+                              ? 'thread'
+                              : body != null
+                                  ? 'share'
+                                  : 'conversation';
   factory OpenRequest.from(Map m) => OpenRequest(
         thread: (m['thread'] as num?)?.toInt(),
         addresses: [for (final a in (m['addresses'] as List? ?? const [])) a as String],
@@ -1218,7 +1238,11 @@ class Sms {
 
   /// Beside Google Messages: reading the SMS database and sending texts, asked for.
   Future<SmsStatus> requestSms() async => SmsStatus.from((await _calls.invokeMethod<Map>('requestSms')) ?? const {});
-  Future<SmsStatus> requestPermissions() async => SmsStatus.from(await _calls.invokeMethod('requestPermissions') as Map);
+  Future<SmsStatus> requestPermissions() async {
+    final s = SmsStatus.from(await _calls.invokeMethod('requestPermissions') as Map);
+    Analytics.instance.capture(UsageEvent.notificationPermission, {'granted': s.notifications, 'contacts': s.contacts});
+    return s;
+  }
 
   /// What the app was opened to show (a notification pressed, something shared into it), or null. Requests that
   /// come while it runs arrive on [opens].

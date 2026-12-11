@@ -113,7 +113,7 @@ class CallPictures extends ChangeNotifier {
     return [
       if (mine != null) CallPicture(id: 'me', name: s.name.isEmpty ? 'You' : s.name, stream: mine, me: true, screen: media?.localScreen.value != null, muted: s.muted || s.deafened),
       for (final m in s.members.values)
-        if (m.id != s.bridgeId && m.video && media?.remote.value[m.id] != null)
+        if (m.video && media?.remote.value[m.id] != null)
           CallPicture(
             id: m.id,
             name: v.nameOf(m.id),

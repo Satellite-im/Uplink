@@ -15,6 +15,7 @@ import '../net/net.dart' show Net;
 import '../net/relay_web.dart';
 import '../platform_info.dart';
 import '../sms.dart';
+import '../voice/channels.dart' show Voice;
 import '../web/http.dart' show pageHttp;
 
 /// Usage events, to PostHog (Matt, 2026-11-29: "implement posthog analytics for all actions in the app and track
@@ -91,6 +92,19 @@ class Analytics {
   /// A session ends after this long with no event; the next event starts another.
   static const _sessionGap = Duration(minutes: 30);
 
+  /// When this process began (main.dart sets it first thing): app_opened says how long it took to be ready.
+  static DateTime? launchedAt;
+  bool _launchSaid = false;
+
+  /// How often an app in use says it still is ([beat]): under five minutes, so a count of who was seen in the last
+  /// five finds everyone sitting in a call or reading (Matt, 2026-12-09: "three of us are online in a voice chat but
+  /// the posthog is only reporting 1 user online"; branch posthog-online's design, carried here 2026-12-11).
+  static const activeEvery = Duration(minutes: 4);
+  Timer? _activeTimer;
+
+  /// Whether this device is in a call: a phone's call goes on with the app in the background, and is someone online.
+  static bool Function() inCall = () => Voice.instance.session != null;
+
   AppState? _app;
   String _version = '';
   String? _named;
@@ -125,6 +139,9 @@ class Analytics {
     _timer = null;
     _keepTimer?.cancel();
     _keepTimer = null;
+    _activeTimer?.cancel();
+    _activeTimer = null;
+    _launchSaid = false;
     _failures = 0;
     _sending = false;
     screen = '';
@@ -212,7 +229,12 @@ class Analytics {
     } else if (ran != _version) {
       capture(UsageEvent.appUpdated, {'previous_version': ran});
     }
-    capture(UsageEvent.appOpened, {r'$set': _person});
+    // How long from the process starting to here, once a process: a launch that is slow on some phones shows.
+    final began = launchedAt;
+    final startup = !_launchSaid && began != null ? now().difference(began).inMilliseconds : null;
+    _launchSaid = true;
+    capture(UsageEvent.appOpened, {r'$set': _person, if (startup != null && startup >= 0 && startup < 600000) 'startup_ms': startup});
+    _beatStart();
     _identify();
     _keepNow();
     _flushIn(_soon);
@@ -225,7 +247,60 @@ class Analytics {
         'app_version': _version,
         'mode': _mode,
         'language': Words.instance.language,
+        'country': ?country,
       };
+
+  /// The country the device is set to (its region, as in "en-US"): where people are, without an address. App events
+  /// reach PostHog through the relay, so PostHog's own lookup by address could only ever see the relay's
+  /// (Matt, 2026-12-11: "give things like geolocation"). Null where the device names no region.
+  static String? get country {
+    try {
+      for (final l in PlatformDispatcher.instance.locales) {
+        final c = (l.countryCode ?? '').toUpperCase();
+        if (RegExp(r'^[A-Z]{2}$').hasMatch(c)) return c;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// The device's offset from UTC in hours (5.5 in India): with [country], where in a wide country.
+  static double get utcOffset => DateTime.now().timeZoneOffset.inMinutes / 60;
+
+  /// Firsts kept on the person once ($set_once): when someone first sent a message, made a friend, was in a call,
+  /// joined or made a circle. What activation is measured by.
+  static const _firsts = {
+    UsageEvent.messageSent: 'first_message_at',
+    UsageEvent.friendAccepted: 'first_friend_at',
+    UsageEvent.friendRequested: 'first_friend_request_at',
+    UsageEvent.callJoined: 'first_call_at',
+    UsageEvent.circleJoined: 'first_circle_at',
+    UsageEvent.circleCreated: 'first_circle_made_at',
+    UsageEvent.fileShared: 'first_file_at',
+  };
+
+  /// [props] with the first time of [event] set once on the person, where it is one of [_firsts] not said yet here.
+  Map<String, Object?> _withFirst(String event, Map<String, Object?> props) {
+    final key = _firsts[event];
+    final app = _app;
+    if (key == null || app == null || app.choice('analytics_$key', '').isNotEmpty) return props;
+    final at = now().toUtc().toIso8601String();
+    app.keep('analytics_$key', at);
+    final once = props[r'$set_once'];
+    return {...props, r'$set_once': {if (once is Map) ...once, key: at}};
+  }
+
+  /// The heartbeat started, once: every [activeEvery] it [beat]s.
+  void _beatStart() => _activeTimer ??= Timer.periodic(activeEvery, (_) => beat());
+
+  /// Says the app is still in use ([UsageEvent.appActive]): in front, or in a call (in front or not). Nothing from an
+  /// app in the background and not in a call, or started with no screen and not opened since ([capture]).
+  @visibleForTesting
+  void beat() {
+    final call = inCall();
+    final front = _awaySince == null;
+    if (!front && !call) return;
+    capture(UsageEvent.appActive, {'in_call': call, 'in_front': front});
+  }
 
   String? get _usernameKept {
     final u = Me.instance.started ? (Me.instance.username ?? '') : (_app?.choice('me_username', '') ?? '');
@@ -289,6 +364,8 @@ class Analytics {
     heard?.call(event);
     // Started with no screen and not opened since ([start]): nobody is using the app, and nothing is said of it.
     if (!enabled || _unopened) return;
+    props = _withFirst(event, props);
+    final country = Analytics.country;
     final at = now();
     final sheet = _sheet;
     _queue.add({
@@ -310,6 +387,8 @@ class Analytics {
         if (PlatformInfo.operatingSystemVersion.isNotEmpty) r'$os_version': PlatformInfo.operatingSystemVersion,
         r'$device_type': _deviceType,
         'language': Words.instance.language,
+        'country': ?country,
+        'utc_offset': utcOffset,
         r'$lib': 'uplink',
         r'$lib_version': _version,
         r'$geoip_disable': true,
@@ -1010,6 +1089,36 @@ abstract final class UsageEvent {
   static const feedbackSent = 'feedback_sent';
   static const updateRestarted = 'update_restarted';
   static const devicePaired = 'device_paired';
+
+  // Added 2026-12-11 (0.13.60), where data fell off (Matt: "audit our current posthog implemetation in app and see if
+  // we can capture better metrics and see where data is falling off").
+  /// The app still in use, every [Analytics.activeEvery]: in front, or in a call ([Analytics.beat]). What tells who
+  /// is online, with `in_call` for who is in a call.
+  static const appActive = 'app_active';
+
+  /// A message that did not go: {chat, kind}. message_sent is said as it is tried.
+  static const messageFailed = 'message_failed';
+
+  /// A call that could not be joined: {reason}.
+  static const callFailed = 'call_failed';
+
+  /// Asked to show notifications: {granted, from}.
+  static const notificationPermission = 'notification_permission';
+
+  /// A notification pressed: {kind}.
+  static const notificationOpened = 'notification_opened';
+
+  /// The recovery words seen through just after sign-up: {seconds}.
+  static const recoveryWordsDone = 'recovery_words_done';
+
+  /// The relay this device keeps its link to, lost or back: {state, after_s}.
+  static const relayConnection = 'relay_connection';
+
+  /// A task written to Claude in the Claude chat: {model, effort, files, reply}.
+  static const claudeTask = 'claude_task';
+
+  /// A plugin turned on or off: {plugin, on}.
+  static const pluginToggled = 'plugin_toggled';
 
   /// What goes within seconds, not with the next batch: who someone is and that they came, which a launch closed
   /// early would otherwise leave for the next.

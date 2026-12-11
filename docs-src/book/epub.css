@@ -17,6 +17,7 @@ th, td { border: 1px solid #aaa; padding: .3em .45em; vertical-align: top; text-
 th { font-weight: 700; background: #eee; }
 .figure { text-align: center; margin: 1.3em 0 1.5em; page-break-inside: avoid; }
 .figure img { width: 78%; max-width: 26em; max-height: 85vh; }
+.figure.diagram img { width: 100%; max-width: 100%; max-height: none; }
 .caption { font-size: .82em; color: #555; margin: .5em 1em 0; text-align: center; }
 hr { border: 0; border-top: 1px solid #bbb; margin: 1.5em 25%; }
 .part { text-align: center; margin-top: 25%; }
@@ -34,3 +35,11 @@ a { color: inherit; }
 .coverpage { margin: 0; padding: 0; }
 .coverart { text-align: center; margin: 0; padding: 0; height: 100%; }
 .coverart img { height: 100%; max-width: 100%; }
+pre.code { font-family: monospace; font-size: .78em; line-height: 1.4; white-space: pre-wrap; margin: .8em 0; padding: .5em .6em; border: 1px solid #999; }
+pre.code code { font-size: 1em; }
+.note.tip { border-left-color: #1f9c6a; }
+.note.key { border-left-color: #000; border-left-width: 4px; }
+.note.arch { border-left-color: #1f6fb2; }
+.note.why { border-left-color: #7c5cd6; }
+sup.fn { font-size: .7em; }
+.footnotes { margin-top: 2em; border-top: 1px solid #999; font-size: .85em; }

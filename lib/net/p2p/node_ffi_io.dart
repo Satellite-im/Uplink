@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
+import 'package:uplink_crypto/ml_kem_native_io.dart' show corePlaces;
 
 import '../../platform_info.dart';
 import 'node.dart';
@@ -231,19 +232,8 @@ class IrohNode implements P2pNode, Finalizable {
   /// `flutter run` and the tests: a release app opens the copy it carries and nothing else, whatever its process's
   /// environment or the folder it was started in. (On an iPhone the library would be in the program itself.)
   @visibleForTesting
-  static List<String> libraryPlaces({required bool release, required String os, required String program, required String current, String? named}) {
-    // The folder a path is in, by the last separator of either kind: the same answer on whatever machine asks.
-    String up(String path) => path.substring(0, [path.lastIndexOf('/'), path.lastIndexOf('\\'), 0].reduce((a, b) => a > b ? a : b));
-    final beside = up(program);
-    return [
-      if (!release && named != null && named.isNotEmpty) named,
-      if (os == 'android') 'libghost_p2p.so',
-      if (os == 'macos') '${up(beside)}/Frameworks/libghost_p2p.dylib',
-      if (os == 'macos' && !release) '$current/build/p2p/mac/libghost_p2p.dylib',
-      if (os == 'windows') '$beside\\ghost_p2p.dll',
-      if (os == 'linux') '$beside/lib/libghost_p2p.so',
-    ];
-  }
+  static List<String> libraryPlaces({required bool release, required String os, required String program, required String current, String? named}) =>
+      corePlaces(release: release, os: os, program: program, current: current, named: named);
 
   /// The command buffer's contents now, for a test.
   @visibleForTesting

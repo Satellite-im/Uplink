@@ -1,0 +1,16 @@
+name: uplink_plugin_kit
+description: Uplink's plugin format ("ghost-plugin/1") - reading and checking a plugin file, its phrase language, its warnings and the reviewer's signature - in plain Dart.
+version: 0.13.59
+repository: https://github.com/UplinkMessenger/uplink-plugin-kit
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  uplink_crypto:
+    git:
+      url: https://github.com/UplinkMessenger/uplink-crypto.git
+
+dev_dependencies:
+  test: ^1.25.0

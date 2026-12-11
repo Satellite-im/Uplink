@@ -8,11 +8,16 @@
 //
 //   node tool/build-book.mjs            both, into site/docs/the_book/ (index.html and the .epub)
 //   node tool/build-book.mjs --no-epub  the reader alone (no pictures to draw; the .epub there is kept)
-// Source: docs-src/book/. Then deploy the site as usual (tool/deploy-site.mjs).
+//   node tool/build-book.mjs --book tech  the technical book, "Uplink: Under the Hood" (Matt, 2026-12-10: "Make a
+//                                        version of the book focused on the technical side of things ... shorter ...
+//                                        heavier on the tech"): docs-src/book-tech/chapters into
+//                                        site/docs/under_the_hood/, in the same reader, its own progress kept apart
+// Source: docs-src/book/ (and docs-src/book-tech/). Then deploy the site as usual (tool/deploy-site.mjs).
 //
 // Markdown read: '# ' title (one per file), '## ', '### ', paragraphs, '- ' and '1. ' lists, '> ' asides ('> **Tip.** …'),
 // '| tables |', **bold**, *italic*, `code`, '---'. A figure is raw HTML from a line '<figure>' to a line '</figure>',
 // holding the docs' mock tags (tool/build-docs.mjs) and a <figcaption>. A file named like '07-part.md' is a part's page.
+// A fenced block, from a line '```' to the next, is code, kept as written (the technical book's excerpts and diagrams).
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,18 +28,53 @@ import { decode } from './lib/html_md.mjs';
 import { ORIGIN } from './lib/site_facts.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const HERE = join(ROOT, 'docs-src/book'); // the chapters, the reader's CSS and script, the EPUB's CSS
-const OUT = join(ROOT, 'site/docs/the_book'); // served at /docs/the_book/ (tool/build-docs.mjs leaves it be)
-const EPUB_NAME = 'Uplink-The-Complete-Guide.epub';
-const MD_NAME = 'uplink-the-complete-guide.md';
-const URL = `${ORIGIN}/docs/the_book/`; // the reader's own address, for search and AI agents
+const HERE = join(ROOT, 'docs-src/book'); // the reader's CSS and script, the EPUB's CSS (and the guide's chapters)
 const AUTHOR = 'Matt Wisniewski';
-const COVER = join(HERE, 'cover.jpg'); // 1264x1680, a Kindle Colorsoft's screen (3:4); Matt's picture, 2026-12-08
+// The books: each its chapters, its cover (1264x1680, a Kindle Colorsoft's screen, 3:4), where it is served and what
+// it is called. Both are read in the same reader; each keeps your place under its own name.
+const BOOKS = {
+  guide: {
+    chapters: join(HERE, 'chapters'),
+    cover: join(HERE, 'cover.jpg'), // Matt's picture, 2026-12-08
+    dir: 'the_book', // served at /docs/the_book/ (tool/build-docs.mjs leaves it be)
+    epub: 'Uplink-The-Complete-Guide.epub',
+    md: 'uplink-the-complete-guide.md',
+    title: 'Uplink: The Complete Guide',
+    sub: 'Every part of the app, from your first message to the relays that carry it',
+    description: `A book-length guide to the Uplink messaging app, by ${AUTHOR}: every part of the app, from your first message to the relays that carry it. Read it here a chapter at a time, or download it for a Kindle.`,
+    version: 'Uplink 0.13.43',
+    progress: 'uplink-book-progress',
+    source: 'https://github.com/UplinkMessenger/uplink-docs/tree/main/book',
+    bookId: 'urn:uuid:6b1f6b8e-5d0b-4c55-9a43-1e2f0c0d1343',
+  },
+  tech: {
+    chapters: join(ROOT, 'docs-src/book-tech/chapters'),
+    cover: join(ROOT, 'docs-src/book-tech/cover.jpg'), // drawn by docs-src/book-tech/cover.cjs from the site's look
+    dir: 'under_the_hood',
+    epub: 'Uplink-Under-the-Hood.epub',
+    md: 'uplink-under-the-hood.md',
+    title: 'Uplink: Under the Hood',
+    sub: 'How Uplink is built: its security, how data travels, the relays, the SDK and the chain',
+    description: `The technical book of the Uplink messaging app, by ${AUTHOR}: how it is built, how its security works, how data travels, the relays, the SDK and Monad. Six parts of half an hour to an hour each; read it here a chapter at a time, or download it for a Kindle.`,
+    version: 'Uplink 0.13.59',
+    progress: 'uplink-tech-book-progress',
+    source: 'https://github.com/UplinkMessenger/uplink-docs/tree/main/book-tech',
+    bookId: 'urn:uuid:3c0d7f52-8a1e-4b6f-9d2a-5e7c1b4a9f60',
+  },
+};
+const bookArg = process.argv.indexOf('--book');
+const BOOK = BOOKS[bookArg > 0 ? process.argv[bookArg + 1] : 'guide'];
+if (!BOOK) throw new Error(`--book is one of: ${Object.keys(BOOKS).join(', ')}`);
+const OUT = join(ROOT, 'site/docs', BOOK.dir);
+const EPUB_NAME = BOOK.epub;
+const MD_NAME = BOOK.md;
+const URL = `${ORIGIN}/docs/${BOOK.dir}/`; // the reader's own address, for search and AI agents
+const COVER = BOOK.cover;
 mkdirSync(OUT, { recursive: true });
-const TITLE = 'Uplink: The Complete Guide';
-const SUB = 'Every part of the app, from your first message to the relays that carry it';
-const DESCRIPTION = `A book-length guide to the Uplink messaging app, by ${AUTHOR}: every part of the app, from your first message to the relays that carry it. Read it here a chapter at a time, or download it for a Kindle.`;
-const VERSION = 'Uplink 0.13.43';
+const TITLE = BOOK.title;
+const SUB = BOOK.sub;
+const DESCRIPTION = BOOK.description;
+const VERSION = BOOK.version;
 const today = new Date().toLocaleDateString('en-CA'); // the local date, YYYY-MM-DD
 
 // --- Markdown --------------------------------------------------------------------------------------------------------
@@ -49,14 +89,17 @@ const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+
 
 function convert(md, figures) {
   const out = []; const heads = [];
-  let para = [], list = null, quote = [], table = [], fig = null;
+  let para = [], list = null, quote = [], table = [], fig = null, code = null;
   const flushPara = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; } };
   const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`); list = null; } };
   const flushQuote = () => {
     if (!quote.length) return;
     const first = quote.join(' ').match(/^\*\*([^*]+?)\.?\*\*\s*/);
     const kind = first ? first[1].toLowerCase() : '';
-    const cls = /warn|careful|caution|watch/.test(kind) ? 'warn' : /soon|coming|not yet|testnet/.test(kind) ? 'soon' : '';
+    // A card's kind is its first bold words: the technical book's tips, key ideas, architecture and reasons each have
+    // a colour of their own (Matt, 2026-12-10: "cards with helpful tips and info").
+    const cls = /warn|careful|caution|watch/.test(kind) ? 'warn' : /soon|coming|not yet|testnet/.test(kind) ? 'soon'
+      : /^tip/.test(kind) ? 'tip' : /key idea|in short|remember/.test(kind) ? 'key' : /architecture/.test(kind) ? 'arch' : /^why/.test(kind) ? 'why' : '';
     const body = convert(quote.join('\n'), figures).html;
     out.push(`<aside class="note${cls ? ` ${cls}` : ''}"><div>${body}</div></aside>`);
     quote = [];
@@ -70,6 +113,12 @@ function convert(md, figures) {
   const flushAll = () => { flushPara(); flushList(); flushQuote(); flushTable(); };
   for (const raw of md.split('\n')) {
     const line = raw.replace(/\s+$/, '');
+    if (code !== null) {
+      if (line.trim().startsWith('```')) { out.push(`<pre class="code"><code>${esc(code.join('\n'))}</code></pre>`); code = null; }
+      else code.push(raw.replace(/\s+$/, ''));
+      continue;
+    }
+    if (line.trim().startsWith('```')) { flushAll(); code = []; continue; }
     if (fig !== null) {
       fig.push(line);
       if (line.trim() === '</figure>') { figures.push(fig.join('\n')); out.push(`@@FIG${figures.length - 1}@@`); fig = null; }
@@ -99,23 +148,32 @@ function convert(md, figures) {
     para.push(line.trim());
   }
   if (fig) throw new Error(`A figure is not closed: ${fig.slice(0, 3).join(' ')}`);
+  if (code) throw new Error(`A code block is not closed: ${code.slice(0, 3).join(' ')}`);
   flushAll();
   return { html: out.join('\n'), heads };
 }
 
 // --- Chapters --------------------------------------------------------------------------------------------------------
 
-const chapDir = join(HERE, 'chapters');
+const chapDir = BOOK.chapters;
 const files = readdirSync(chapDir).filter((f) => f.endsWith('.md')).sort();
 const figures = [];
 let part = null;
 const chapters = files.map((f) => {
   const md = readFileSync(join(chapDir, f), 'utf8');
-  const { html, heads } = convert(md, figures);
+  // Footnotes (the technical book's): '[^n]' in the text, and a line '[^n]: …' for each, gathered at the chapter's end.
+  const notes = [];
+  const body = md.replace(/^\[\^([\w-]+)\]:[ \t]*(.*)$/gm, (_, n, t) => { notes.push({ n, t }); return ''; });
+  const conv = convert(body, figures);
+  const heads = conv.heads;
+  const chap = f.replace(/\.md$/, '').replace(/[^a-z0-9-]/gi, '');
+  const known = new Set(notes.map((x) => x.n));
+  let html = conv.html.replace(/\[\^([\w-]+)\]/g, (m, n) => (known.has(n) ? `<sup class="fn"><a href="#fn-${chap}-${n}" id="fnref-${chap}-${n}">${esc(n)}</a></sup>` : m));
+  if (notes.length) html += `\n<section class="footnotes"><h2 id="notes-${chap}">Notes</h2><ol>${notes.map((x) => `<li id="fn-${chap}-${x.n}">${inline(x.t)} <a class="fn-back" href="#fnref-${chap}-${x.n}" aria-label="Back to the text">↩</a></li>`).join('')}</ol></section>`;
   const isPart = /^\d+-part/.test(f);
   const title = heads[0]?.text ?? f;
   if (isPart) part = title.replace(/^Part [A-Za-z]+:\s*/, '');
-  const words = (md.replace(/<figure[\s\S]*?<\/figure>/g, '').match(/[A-Za-z0-9']+/g) ?? []).length;
+  const words = (md.replace(/<figure[\s\S]*?<\/figure>/g, '').replace(/```[\s\S]*?```/g, '').match(/[A-Za-z0-9']+/g) ?? []).length;
   return { md, file: f, id: f.replace(/\.md$/, '').replace(/^\d+-/, '').replace(/[^a-z0-9-]/g, '') + '-' + f.slice(0, 2), title, heads, html, isPart, part: isPart ? null : part, words, partTitle: isPart ? title : null };
 });
 const totalWords = chapters.reduce((n, c) => n + c.words, 0);
@@ -144,7 +202,7 @@ const figureBlock = (i) => {
 
 const css = (p) => readFileSync(join(ROOT, p), 'utf8');
 const readerCss = readFileSync(join(HERE, 'reader.css'), 'utf8');
-const readerJs = readFileSync(join(HERE, 'reader.js'), 'utf8');
+const readerJs = readFileSync(join(HERE, 'reader.js'), 'utf8').replace("'uplink-book-progress'", JSON.stringify(BOOK.progress));
 const logo = `data:image/webp;base64,${readFileSync(join(ROOT, 'site/art/uplink-logo.webp')).toString('base64')}`;
 const minutes = (w) => Math.max(1, Math.round(w / 230));
 
@@ -232,14 +290,14 @@ ${sprite}
 <div class="scrim" id="scrim" hidden></div>
 <main id="book" class="page">
 <section class="chapter cover" id="cover" data-title="${esc(TITLE)}">
-  <img class="cover-art" src="cover.jpg" alt="Uplink: The Complete Guide, by ${esc(AUTHOR)}" width="1264" height="1680">
-  <h1 class="sr">Uplink: The Complete Guide</h1>
+  <img class="cover-art" src="cover.jpg" alt="${esc(TITLE)}, by ${esc(AUTHOR)}" width="1264" height="1680">
+  <h1 class="sr">${esc(TITLE)}</h1>
   <p class="byline">By ${esc(AUTHOR)}</p>
   <p class="lede">${esc(SUB)}.</p>
   <p class="meta">Written for ${VERSION} · ${today} · ${chapters.filter((c) => !c.isPart).length} chapters · about ${Math.round(totalWords / 230 / 60 * 10) / 10} hours</p>
   <div class="resume" id="resume" hidden><p>You were reading <b id="resume-title"></b>.</p><button type="button" class="go" id="resume-go">Pick up where you left off</button></div>
   <button type="button" class="go ghost" id="start">Start from the beginning</button>
-  <p class="cover-links"><a href="${EPUB_NAME}" download>Download for Kindle (EPUB)</a> · <a href="/docs/">Back to the docs</a> · <a href="https://github.com/Satellite-im/uplink-docs/tree/main/book">Source on GitHub</a></p>
+  <p class="cover-links"><a href="${EPUB_NAME}" download>Download for Kindle (EPUB)</a> · <a href="/docs/">Back to the docs</a> · <a href="${BOOK.source}">Source on GitHub</a></p>
 </section>
 ${sections}
 <nav class="prevnext" id="prevnext"><a class="prev" id="prev" href="#"><small>Previous</small><span></span></a><a class="next" id="next" href="#"><small>Next</small><span></span></a></nav>
@@ -261,7 +319,9 @@ const captionOf = (f) => {
 };
 const mdChapter = (c) => c.md
   .replace(/^[ \t]*<figure[\s\S]*?<\/figure>[ \t]*$/gm, (f) => { const cap = captionOf(f); return cap ? `*Picture of the app: ${cap}*` : ''; })
-  .replace(/^(#{1,4}) /gm, (_, h) => `${'#'.repeat(h.length + (c.isPart || !c.part ? 1 : 2))} `)
+  .split(/(^```[^\n]*\n[\s\S]*?^```[ \t]*$)/m)
+  .map((piece, i) => (i % 2 ? piece : piece.replace(/^(#{1,4}) /gm, (_, h) => `${'#'.repeat(h.length + (c.isPart || !c.part ? 1 : 2))} `)))
+  .join('')
   .replace(/\n{3,}/g, '\n\n')
   .trim();
 writeFileSync(join(OUT, MD_NAME), `# ${TITLE}
@@ -297,6 +357,20 @@ for (let i = 0; i < figHtml.length; i++) {
   const png = await el.screenshot({ omitBackground: true, type: 'png' });
   images.push(png);
 }
+// The drawn diagrams (```) as pictures too: a Kindle's page holds about 40 characters of a fixed-width face and the
+// diagrams run to 60-100, so as text their lines wrap and the boxes fall apart; drawn sharp, the page scales them to
+// its width and a tap zooms in. Black on white, so a reader's dark mode doesn't lose them.
+const codeAt = new Map();
+const codePage = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 3 });
+await codePage.setContent('<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}pre{display:inline-block;margin:0;padding:12px 14px;font:13px/1.45 Menlo,"DejaVu Sans Mono",monospace;color:#111;background:#fff;white-space:pre}</style></head><body><pre id="d"></pre></body></html>');
+for (const c of chapters) {
+  for (const m of c.html.matchAll(/<pre class="code"><code>([\s\S]*?)<\/code><\/pre>/g)) {
+    if (codeAt.has(m[0])) continue;
+    await codePage.evaluate((h) => { document.getElementById('d').innerHTML = h; }, m[1]);
+    codeAt.set(m[0], images.length);
+    images.push(await (await codePage.$('#d')).screenshot({ type: 'png' }));
+  }
+}
 await browser.close();
 // Squeezed to a palette where pngquant is installed (the site serves the .epub from git): about a third the size.
 try {
@@ -327,7 +401,8 @@ docs.push({ id: 'cover', href: 'cover.xhtml', title: 'Cover', html: xhtml(TITLE,
 const contents = [];
 chapters.forEach((c, n) => {
   const href = `c${String(n).padStart(2, '0')}.xhtml`;
-  let body = c.html.replace(/@@FIG(\d+)@@/g, (_, i) => `<div class="figure"><img src="img/fig-${i}.png" alt="${xesc(capOf(+i).replace(/<[^>]+>/g, ''))}"/>${capOf(+i) ? `<p class="caption">${capOf(+i)}</p>` : ''}</div>`);
+  let body = c.html.replace(/<pre class="code"><code>[\s\S]*?<\/code><\/pre>/g, (b) => `<div class="figure diagram"><img src="img/fig-${codeAt.get(b)}.png" alt="A diagram"/></div>`)
+    .replace(/@@FIG(\d+)@@/g, (_, i) => `<div class="figure"><img src="img/fig-${i}.png" alt="${xesc(capOf(+i).replace(/<[^>]+>/g, ''))}"/>${capOf(+i) ? `<p class="caption">${capOf(+i)}</p>` : ''}</div>`);
   body = c.isPart
     ? `<div class="part"><p class="kicker">${esc(c.title.split(':')[0])}</p><h1>${esc(c.title.replace(/^Part [A-Za-z]+:\s*/, ''))}</h1>${body}</div>`
     : `<p class="kicker">${esc(c.part ?? 'Uplink')}</p><h1>${esc(c.title)}</h1>${body}`;
@@ -345,7 +420,7 @@ for (const d of docs.slice(2)) {
 }
 if (open) navOl += '</ol></li>';
 const nav = xhtml('Contents', toX(`<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>${navOl}</ol></nav><nav epub:type="landmarks" hidden="hidden"><ol><li><a epub:type="toc" href="toc.xhtml">Contents</a></li><li><a epub:type="bodymatter" href="${docs[2].href}">Start</a></li></ol></nav>`));
-const bookId = 'urn:uuid:6b1f6b8e-5d0b-4c55-9a43-1e2f0c0d1343';
+const bookId = BOOK.bookId;
 const ncx = `<?xml version="1.0" encoding="utf-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${bookId}"/></head><docTitle><text>${xesc(TITLE)}</text></docTitle><navMap>${docs.slice(1).map((d, i) => `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${xesc(d.title)}</text></navLabel><content src="${d.href}"/></navPoint>`).join('')}</navMap></ncx>`;
 const coverJpg = readFileSync(COVER);
 const fontPath = join(ROOT, 'site/fonts/InterVariable-latin.ttf');

@@ -1,4 +1,4 @@
-<p>Stardust is Uplink's own points. You get some when you join and more for finding bugs, send it to friends to say thanks, and spend it in the <a href="/docs/shop/">shop</a> on how you look, or on more <a href="/docs/vpn/">VPN</a> data. It isn't money and can't be bought. Your count is the gold star beside <b>Share feedback</b>: at the top of a computer's window, and at the top of the page on a phone.</p>
+<p>Stardust is Uplink's own points. You get some when you join and more for finding bugs, bringing friends or running a relay, send it to friends to say thanks, and spend it in the <a href="/docs/shop/">shop</a> on how you look, or on more <a href="/docs/vpn/">VPN</a> data. It isn't money and can't be bought. It is kept as a token on <a href="#chain">Monad's test network</a>, in your account's own <a href="/docs/wallet/">wallet</a>, and Uplink pays every fee. Your count is the gold star beside <b>Share feedback</b>: at the top of a computer's window, and at the top of the page on a phone.</p>
 
 <m-screen title="Stardust and badges" caption="Your Stardust, pressed: what it is, how much you have, and your badges.">
   <m-section>
@@ -13,11 +13,11 @@
 
 <h2 id="get">Where it comes from</h2>
 <table>
-  <tr><td><b>Joining</b></td><td>1,000 when you first pick a username, once per account and install, told as a gift from Uplink.</td></tr>
+  <tr><td><b>Joining</b></td><td>1,000 when you first pick a username, once per account, told as a gift from Uplink. It shows at once, <b>locked</b> with the days left, and becomes yours to spend once your account and your verified phone number are both 30 days old.</td></tr>
   <tr><td><b>Bug bounties and gifts</b></td><td>The Uplink team gives Stardust for bugs found through <a href="/docs/feedback/">Share feedback</a> (include your username) and for helping out, each with a reason: "40 stardust · Bug bounty". One that arrives while the app is closed waits for you as a card.</td></tr>
   <tr><td><b>Friends</b></td><td>Stardust a friend sends you.</td></tr>
+  <tr><td><b>Bringing friends</b></td><td>50 when a friend enters your invite code, 200 when they've written to people on 15 different days, and 500 when they verify a phone number never used on Uplink before. The first two stay locked until that number is verified. Up to 10 friends in 30 days, and 50 a year.</td></tr>
   <tr><td><b>Running a relay</b></td><td>A relay of yours kept up and linked with Uplink's (<a href="#relays">below</a>).</td></tr>
-  <tr><td><b>Depositing</b></td><td>Stardust tokens from your <a href="/docs/wallet/#stardust">Uplink wallet</a>, back into the app.</td></tr>
 </table>
 <p>The star twinkles now and then, and as your count goes up. It stays still where your device asks for less motion.</p>
 
@@ -25,15 +25,16 @@
 <steps>
 <step title="Open a chat with a friend">In a chat with a friend by username, press <b>+</b> beside the message box and choose <b>Send stardust</b>.</step>
 <step title="Say how much">Up to 100 at a time, with a note if you like ("Thanks for the help"), up to 80 characters. You're asked once more before it goes.</step>
-<step title="It shows as a card">A card in the chat tells them. It is drawn as sent only once the relay's record agrees; until then it says <b>Not confirmed yet</b>. Someone on an older version sees "I sent you 20 stardust."</step>
+<step title="It shows as a card">A card in the chat tells them. Your wallet signs that one send, for that amount, and it is drawn as sent once it is on Monad, in about a second; until then it says <b>Not confirmed yet</b>. Someone on an older version sees "I sent you 20 stardust."</step>
 </steps>
-<p>At most 300 a day, in at most 10 sends. Stardust goes only between people counted by the same relay network: Uplink's relays are one, and a relay of your own counts apart.</p>
+<p>At most 300 a day, in at most 10 sends. A friend who has no wallet linked yet gets theirs kept for them, locked, until they do. Stardust goes only between people counted by the same relay network: Uplink's relays are one, and a relay of your own counts apart.</p>
 
 <h2 id="spend">What it's spent on</h2>
 <ul>
   <li><a href="/docs/shop/">The shop</a>: nameplates, name effects, picture borders, profile effects and frames, from 500 to 5,000, with levels.</li>
-  <li><a href="/docs/vpn/#more">VPN data</a> beyond the free 5 GB a month: 200 a GB.</li>
+  <li><a href="/docs/vpn/#more">VPN data</a> beyond the free 5 GB a month: 200 a GB, in packs of 1, 5 or 20 GB, up to 100 GB a month.</li>
 </ul>
+<p>Before anything is spent, the app shows you what it costs, and your wallet signs that one purchase: that amount, for that item, once. The relay sends it to Monad and pays the fee, and it's yours in about a second.</p>
 
 <h2 id="badges">Badges</h2>
 <p>Badges are given by the Uplink team, never bought.</p>
@@ -50,19 +51,34 @@
 <h2 id="relays">Stardust for running a relay</h2>
 <p><ui>Settings › Routes › Relay server › Run a relay, earn Stardust</ui> says how. Run the relay on a server of yours (<a href="/docs/self-hosting/">Run your own relay</a>), add the lines it shows to its settings, restart it, and claim it there, signed with your account's key. The page lists the relays earning now.</p>
 <ul>
-  <li>A relay that is up at least 90% of the day earns 20 a day, plus 1 for every 10 MB it carries, at most 200 a day, and at most five relays for each person.</li>
-  <li>What a relay earns waits 30 days before it can be withdrawn, and is taken back if the relay was found faking.</li>
+  <li>A relay that is up at least 90% of the day earns 20 a day, plus 1 for every 10 MB it carries, at most 200 a day. All relays share a fixed pool each day, so more relays make smaller shares, not more Stardust.</li>
+  <li>A day counts only if the relay carried messages for at least three established people. Relays on the same machine or network block count once, and a person's relays count together: up to five, each worth half the one before.</li>
+  <li>To claim, your username and verified phone number must be a month old, and the relay must answer a fresh challenge signed with its own key.</li>
+  <li>What a relay earns waits 30 days before it reaches your wallet, and is taken back if the relay was found faking.</li>
 </ul>
 
-<h2 id="kinds">Kept in the app, or yours to withdraw</h2>
-<p>Stardust can leave the app as a token in your <a href="/docs/wallet/#stardust">Uplink wallet</a>, but not all of it:</p>
+<h2 id="chain">Kept on Monad</h2>
+<p>Since 0.13.52, Stardust is a token on Monad's test network, and the token is the only record of it: your Stardust is what your wallet holds. Your account's own <a href="/docs/wallet/">Uplink wallet</a> is linked to it by itself, on any device with your recovery words, so there's nothing to set up.</p>
 <table>
-  <tr><td><b>Kept in the app</b></td><td>Gifts, the 1,000 for joining, bounties and invite rewards. They spend anywhere in the app but never become a token.</td></tr>
-  <tr><td><b>Waiting</b></td><td>What a relay earned, for 30 days.</td></tr>
-  <tr><td><b>Free to withdraw</b></td><td>Everything else: earnings after their 30 days, and Stardust deposited from a wallet.</td></tr>
+  <tr><td><b>Yours</b></td><td>In your wallet, to spend or send.</td></tr>
+  <tr><td><b>Coming</b></td><td>Earned and on its way to your wallet, usually within a minute.</td></tr>
+  <tr><td><b>Locked</b></td><td>The gift for joining or for bringing friends, until its time is up; or anything kept for you until a wallet is linked.</td></tr>
+  <tr><td><b>Held</b></td><td>What a relay of yours earned, for its 30 days.</td></tr>
 </table>
-<p>The app spends what's kept in the app first, then what's free, then what's waiting. Stardust a friend sends arrives the way it left: kept stays kept, free stays free.</p>
+<ul>
+  <li><b>Uplink pays the fees.</b> You never need MON to earn, spend or send Stardust.</li>
+  <li><b>Only you can spend it.</b> Each purchase or send is one your wallet signs, for one amount and one purpose. Nothing ever asks your wallet for general permission to move your Stardust.</li>
+  <li><b>Anyone can check it.</b> Your wallet's Stardust and every spend and send are public on Monad's block explorer, under your wallet's address. Press Stardust on your wallet's page to see them.</li>
+  <li><b>Nothing to withdraw or deposit.</b> It's in your wallet already. A relay that doesn't hold Stardust on Monad yet still counts it in the app, with withdraw and deposit on the wallet's page.</li>
+</ul>
+<table>
+  <tr><td><b>Stardust token (SDUST)</b></td><td><code>0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab</code></td></tr>
+  <tr><td><b>Stardust bridge</b></td><td><code>0x792F43eF83F90c3577ee06D5C96921568E7e948D</code></td></tr>
+</table>
+<note title="Test network" kind="alpha">
+<p>Stardust is on Monad's test network for now. It is worth nothing, can't be bought or sold anywhere, and Uplink sells none. The contracts haven't had an outside audit yet, and nothing moves to Monad's main network before one. How it works, in depth: <a href="/docs/under_the_hood/">Uplink: Under the Hood</a>, Part Six.</p>
+</note>
 
 <note title="Not in every build">
-<p>The App Store's build for iPhone has no Stardust, shop or badges, under Apple's rules on in-app currency. A relay of your own counts Stardust apart from Uplink's: the sheet says whose count it shows.</p>
+<p>The App Store's build for iPhone has no Stardust, shop or badges, under Apple's rules on in-app currency. Other iPhone builds show your Stardust but leave out buying in the shop, VPN data and sending it. A relay of your own counts Stardust apart from Uplink's: the sheet says whose count it shows.</p>
 </note>

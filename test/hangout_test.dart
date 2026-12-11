@@ -196,6 +196,35 @@ void main() {
       expect(stolen.trustedFor(owner.key), isFalse);
     });
 
+    // Matt, 2026-12-10, for a trading app built on the SDK whose leaders post and whose members talk under each post:
+    // "yes" to a comment permission (lib/voice/roles.dart Perm.comment).
+    test('Comment is writing under a post: Send messages covers it, and the roles a space starts with read as before', () {
+      final r = Roster.first(owner.key);
+      expect(r.can(ann.id, Perm.comment), isTrue, reason: 'a member may send messages, so comment too');
+      expect(Roster.first('').can(ann.id, Perm.comment), isTrue, reason: 'a hangout from before roles');
+      // No role a space starts with names it, so a new roster's bytes are as a build from before writes them.
+      for (final kind in SpaceKind.values) {
+        for (final role in Role.defaultsFor(kind)) {
+          expect(role.perms, isNot(contains(Perm.comment)), reason: '${kind.name} ${role.id}');
+        }
+      }
+      expect(r.roleById(Role.admin)!.toJson()['p'], ['speak', 'video', 'chat', 'invite', 'muteOthers', 'removeMembers', 'ban', 'manageMessages']);
+      expect(r.roleById(Role.member)!.toJson()['p'], ['speak', 'video', 'chat', 'invite']);
+      // A role with Comment alone writes in a thread and not in the chat itself.
+      const commenter = Role(id: 'commenter', name: 'Commenter', rank: 5, perms: {Perm.invite, Perm.comment});
+      final feed = r.next(roles: [...r.roles, commenter], assigned: {ann.id: 'commenter'});
+      expect(feed.can(ann.id, Perm.comment), isTrue);
+      expect(feed.can(ann.id, Perm.chat), isFalse);
+      expect(feed.can(ann.id, Perm.toWrite('post')), isTrue);
+      expect(feed.can(ann.id, Perm.toWrite(null)), isFalse);
+      expect(feed.next(banned: {ann.id}).can(ann.id, Perm.comment), isFalse, reason: 'banned, nothing');
+      // Written last, the order a build from before keeps it in (Role.extra) and writes it back.
+      expect(commenter.toJson()['p'], ['invite', 'comment']);
+      expect(Role.fromJson({'id': 'commenter', 'n': 'Commenter', 'r': 5, 'p': ['invite', 'comment']}), commenter);
+      expect(Perm.tidy({Perm.chat, Perm.comment}), {Perm.chat});
+      expect(Perm.tidy({Perm.comment}), {Perm.comment});
+    });
+
     test('a hangout from before roles: everyone a member, no one can change anything', () {
       final r = Roster.first('');
       expect(r.can(ann.id, Perm.speak), isTrue);
@@ -410,6 +439,44 @@ void main() {
       expect(a.can(Perm.chat), isFalse);
       expect(a.send('hello?'), isFalse);
       expect(o.messages, isEmpty);
+    });
+
+    test('a feed: a role with Comment alone writes in a post\'s thread, reacts and votes, and what it writes in the chat is not shown', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      // Leaders post, members comment: Send messages taken off members, Comment given.
+      final member = o.roster.roleById(Role.member)!;
+      expect(await o.saveRole(member.copyWith(perms: ({...member.perms}..remove(Perm.chat))..add(Perm.comment))), isTrue);
+      await _settle();
+      expect(a.mayWrite, isFalse);
+      expect(a.mayComment, isTrue);
+      expect(o.sendPoll('In or out?', PollSpec.of(['In', 'Out'])!), isTrue);
+      expect(o.send('Long BTC at 64k'), isTrue);
+      await _settle();
+      final post = a.messages.firstWhere((m) => m.text == 'Long BTC at 64k');
+      expect(a.send('Me too'), isFalse, reason: 'not in the chat itself');
+      expect(a.send('In at 64.2k', thread: post.id), isTrue);
+      expect(a.react(post, '🔥'), isTrue);
+      expect(a.vote(a.messages.firstWhere((m) => m.poll != null), [0]), isTrue);
+      await _settle();
+      expect(o.threadOf(post.id).map((m) => m.text), ['In at 64.2k']);
+      expect(o.reactionsOn(o.messages.firstWhere((m) => m.id == post.id)).map((r) => (r.emoji, r.count)), [('🔥', 1)]);
+      expect(o.tally(o.messages.firstWhere((m) => m.poll != null)).counts, [1, 0]);
+      final mine = a.threadOf(post.id).single;
+      expect(a.canEdit(mine), isTrue, reason: 'her own comment');
+      // Her device holding a roster from before (or a build that doesn't look): what she writes in the chat goes out,
+      // and nobody shows it; her comment still is.
+      a.roster = Roster.first(owner.key);
+      expect(a.send('Pump it'), isTrue);
+      expect(a.send('Out at 66k', thread: post.id), isTrue);
+      await _settle();
+      expect(o.timeline.map((m) => m.text), isNot(contains('Pump it')));
+      expect(o.threadOf(post.id).map((m) => m.text), ['In at 64.2k', 'Out at 66k']);
+      // Saved with Send messages back, the role doesn't name Comment as well (Perm.tidy).
+      await o.saveRole(o.roster.roleById(Role.member)!.copyWith(perms: {...o.roster.roleById(Role.member)!.perms, Perm.chat}));
+      expect(o.roster.roleById(Role.member)!.perms, {Perm.speak, Perm.video, Perm.chat, Perm.invite});
     });
   });
 
@@ -805,7 +872,8 @@ void main() {
       // are a Files space's alone (Perm.of, HangoutRoom.saveRole), so this voice space's admin is not given them; the
       // test asked for Perm.values from before those two were added.
       await o.saveRole(o.roster.roleById(Role.admin)!.copyWith(perms: {Perm.chat}));
-      expect(o.roster.roleById(Role.admin)!.perms, Perm.of(channel.kind));
+      // Comment aside, which Send messages covers (Perm.tidy).
+      expect(o.roster.roleById(Role.admin)!.perms, Perm.of(channel.kind).difference({Perm.comment}));
       expect(o.roster.roleById(Role.admin)!.perms.intersection(Perm.files), isEmpty);
       expect(await o.deleteRole('dj'), isFalse, reason: 'newcomers have it');
       await o.setNewcomer(Role.member);

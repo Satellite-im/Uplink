@@ -36,12 +36,13 @@ import 'picture_overlay.dart';
 import 'files_space/file_badge.dart';
 import 'files_space/file_preview.dart' show openSpaceFile;
 
-/// Whether this device may write in [room]'s chat: the space's roster, and in a circle its roles (CirclePerm.write).
-bool spaceMayWrite(HangoutRoom room, {Circles? circles}) => room.mayWrite && (circles ?? Circles.instance).allows(room.channel, CirclePerm.write);
+/// Whether this device may write in [room]'s chat, or in [thread] where given (a feed's members comment there and
+/// nowhere else: HangoutRoom.mayWriteIn): the space's roster, and in a circle its roles (CirclePerm.write).
+bool spaceMayWrite(HangoutRoom room, {Circles? circles, String? thread}) => room.mayWriteIn(thread) && (circles ?? Circles.instance).allows(room.channel, CirclePerm.write);
 
-/// Whether this device may send files in [room]'s chat: whoever may write, and in a circle whose roles let them share
-/// files (CirclePerm.files, on for everyone unless the owner took it off).
-bool spaceMayAttach(HangoutRoom room, {Circles? circles}) => spaceMayWrite(room, circles: circles) && (circles ?? Circles.instance).allows(room.channel, CirclePerm.files);
+/// Whether this device may send files in [room]'s chat (or [thread]): whoever may write there, and in a circle whose
+/// roles let them share files (CirclePerm.files, on for everyone unless the owner took it off).
+bool spaceMayAttach(HangoutRoom room, {Circles? circles, String? thread}) => spaceMayWrite(room, circles: circles, thread: thread) && (circles ?? Circles.instance).allows(room.channel, CirclePerm.files);
 
 /// A picture no bigger than this comes down by itself as it is drawn; a bigger one waits for a tap.
 const autoFetchMost = 12 << 20;

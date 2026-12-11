@@ -16,7 +16,7 @@
   <div class="arch-row">
     <div class="arch-box"><b>Native code</b><small>android/, ios/, macos/, windows/, linux/, native/voicefx, native/p2p</small></div>
     <div class="arch-box"><b>Relay server</b><small>relay/: hub, other relays, pairing, files, Marketplace, the app in a browser</small></div>
-    <div class="arch-box"><b>Helper programs</b><small>sidecar/, discord/, extension/</small></div>
+    <div class="arch-box"><b>Helper programs</b><small>sidecar/, extension/</small></div>
   </div>
 </div>
 
@@ -31,9 +31,12 @@
   <tr><td><code>native/p2p</code></td><td>The direct route's core, in Rust on iroh: a node that opens framed streams to another node by its id. It carries bytes and decides nothing; <a href="#direct">every rule is Dart</a>.</td></tr>
   <tr><td><code>native/link-check</code></td><td>A Rust program that starts or dials a link helper and links two nodes through it, to prove one works.</td></tr>
   <tr><td><code>packages/glacier</code></td><td>Glacier, the UI kit the screens are drawn with. A copy; it is changed in its own repository.</td></tr>
+  <tr><td><code>packages/uplink_crypto</code></td><td>The message cryptography, in plain Dart with no Flutter: the seal, forward secrecy, hybrid ML-KEM-768 + P-256, AES-GCM, file sealing, packets and the account's keys. Its own repository, <a href="https://github.com/UplinkMessenger/uplink-crypto">uplink-crypto</a>; the old paths in <code>lib/net</code> and <code>lib/account</code> export it.</td></tr>
+  <tr><td><code>packages/uplink_routes</code></td><td>The carrier interface every route meets, and the routes that need no internet: the local network and LoRa through Meshtastic. Its own repository, <a href="https://github.com/UplinkMessenger/uplink-routes">uplink-routes</a>; <code>lib/net/lan</code> and <code>lib/net/lora</code> export it.</td></tr>
+  <tr><td><code>packages/uplink_plugin_kit</code></td><td>The plugin format, in plain Dart: reading and checking a plugin file, its phrase language, its warnings, its canonical bytes and the reviewer's signature. The app keeps what a plugin is shown and may do, and the installed plugins. Its own repository, <a href="https://github.com/UplinkMessenger/uplink-plugin-kit">uplink-plugin-kit</a>.</td></tr>
+  <tr><td><code>packages/uplink_voice</code></td><td>The voice and video engine: calls' WebRTC, the microphone's processing settings, a shared screen's sound, the leveller's arithmetic, and what a call's recording is made of. The call itself, the recorder, captions and the plugins stay in the app. Its own repository, <a href="https://github.com/UplinkMessenger/uplink-voice">uplink-voice</a>.</td></tr>
   <tr><td><code>relay/</code></td><td>The relay server: a Dart program with no dependencies beyond Dart's own library. <code>relay/deploy</code> holds what running one needs: a compose file for <code>relay/Dockerfile</code>, sample web server blocks, service files and <code>relay.env.example</code>.</td></tr>
   <tr><td><code>sidecar/</code></td><td>Go programs the app runs beside itself, one for each network that needs one: Google Messages, Signal, WhatsApp, Matrix, Messenger, Instagram, Discord, X and Slack. (<code>sidecar/linkedin</code> is in the tree; the app doesn't offer LinkedIn.)</td></tr>
-  <tr><td><code>discord/</code></td><td>A Node program: the bot that shows a Discord server's voice channels and bridges one into a space. Not the helper for Discord's own chats, which is <code>sidecar/discord</code>.</td></tr>
   <tr><td><code>extension/</code></td><td><a href="/docs/browser-extension/">The browser extension</a>, in TypeScript: it reads the sign-in cookies of the networks signed in to in the browser and keeps them, sealed, for the account's devices.</td></tr>
   <tr><td><code>tool/</code></td><td>Build, release and deploy scripts, asset generators, the browser build's own checks (<code>tool/web</code>), and tests that run against a live relay (<code>tool/net</code>).</td></tr>
   <tr><td><code>site/</code>, <code>docs-src/</code></td><td>satellite.im and these docs. <code>docs-src</code> is the source; <code>tool/build-docs.mjs</code> writes <code>site/docs</code>.</td></tr>

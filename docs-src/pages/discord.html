@@ -1,55 +1,40 @@
-<p>Link a Discord server and its voice channels show in Uplink as a group of spaces, with who's in each. Press one and you're in that Discord channel from Uplink: Uplink's bot joins it and carries the sound and the chat both ways, so people in Discord hear you and you hear them.</p>
+<p>The Discord plugin brings your Discord into Uplink: your direct messages and group chats among your conversations, and each server you're in as a <b>workspace</b> on the rail, which opens the way a circle does, with its channels, its people and its threads. There is no Discord voice in Uplink: voice channels aren't shown, and calls stay in Discord.</p>
 
-<h2 id="link">Link a server</h2>
-<p>You need someone who can manage the Discord server for the first step. After that, anyone with the code can link it in their app.</p>
+<note kind="warn" title="Discord doesn't allow this"><p>Discord has no way in for other apps. The plugin signs in with your browser's own Discord session, as discord.com does. Discord's terms forbid automating a user account, and Discord can disable an account it finds doing so. Uplink tells you this before you connect. Only link an account you could live without.</p></note>
+
+<h2 id="connect">Connect Discord</h2>
 <steps>
-<step title="New › Add a Discord server">
-<p>Tap <b>New</b> at the foot of the rail.</p>
-<m-screen rail="messages" railtap="new" circles="Book Club:rose|Night Owls:indigo">
-  <m-menu title="Start something new"><m-item icon="users">New circle</m-item><m-item icon="headphones">New space</m-item><m-item icon="message-circle" tap>Add a Discord server</m-item></m-menu>
-</m-screen>
+<step title="Switch the plugin on">
+<p>Open <ui>Settings › Connections › Plugins › Discord</ui>, read the warning, and turn on <b>Use Discord</b>.</p>
 </step>
-<step title="Add the bot to the server">
-<p>Tap <b>Add the bot to your server</b>. Discord opens: pick the server and authorise it. Skip this if the bot is already there.</p>
-<m-screen title="Add a Discord server" back>
-  <m-section title="1. Add the bot" foot="Opens Discord. Skip this if the bot is already there."><m-row icon="bot" hue="indigo" label="Add the bot to your server" chev tap/></m-section>
-</m-screen>
+<step title="Sign in with your browser">
+<p>The easy way is the <a href="/docs/browser-extension/">browser extension</a>: sign in to Discord in Chrome and open one of its pages once, and every device of yours is signed in. Or paste a request copied from discord.com's developer tools: any request to <code>discord.com/api</code>, the one with an authorization header.</p>
 </step>
-<step title="Get a code in Discord">
-<p>In any channel of the server, type <code>/ghost link</code>. The bot answers with a six-character code only you see. It works once, for 10 minutes.</p>
-<m-screen title="#general" wide caption="In Discord. Only you see the bot's reply.">
-  <m-bubble from="me">/ghost link</m-bubble>
-  <m-bubble from="them" name="Uplink">Your code is K7Q2XM. In Uplink tap New › Add a Discord server and enter it. It works once, for 10 minutes.</m-bubble>
-</m-screen>
-</step>
-<step title="Enter it">
-<p>Back in Uplink, type the code and tap <b>Link the server</b>.</p>
-<m-screen title="Add a Discord server" back>
-  <m-section title="3. Enter it"><m-row-raw><m-code value="K7Q2XM"/></m-row-raw></m-section>
-  <m-btn kind="primary" tap>Link the server</m-btn>
+<step title="Choose your servers">
+<p>Once you're signed in, the plugin's page and Discord's page in <ui>Settings › Connections</ui> list your servers under <b>Servers</b>, each with a switch. One switched off is left out: not on the rail, and nothing from it is loaded, counted or notified. Servers you join later are on.</p>
+<m-screen title="Discord" back>
+  <m-section title="Connection"><m-row icon="message-circle" hue="indigo" label="@you" hint="Signed in" chev/></m-section>
+  <m-section title="Servers" foot="Choose which of your servers are in Uplink."><m-row icon="users" hue="indigo" label="Night Owls" switch="on"/><m-row icon="users" hue="green" label="Speedrunners" switch="on"/><m-row icon="users" hue="slate" label="Old guild" switch="off"/></m-section>
 </m-screen>
 </step>
 </steps>
 
-<h2 id="use">Talk in a Discord voice channel</h2>
-<p>The server shows as a group in Messages, its voice and stage channels as spaces, with who's in each. Press one to join: Uplink's bot joins that channel for you, and you talk to the people there.</p>
-<m-screen title="Messages">
-  <m-section title="My Discord server">
-    <m-space kind="voice" name="General voice" line="Riley, Sam in Discord" tap/>
-    <m-space kind="voice" name="Gaming" line="Nobody yet"/>
-  </m-section>
+<h2 id="servers">Servers on the rail</h2>
+<p>Each server you keep is a face on the rail, below your circles. Press it and it opens as a circle does: its channels under their categories, in Discord's own order, with a thread or a forum's post listed under its channel.</p>
+<m-screen title="Night Owls" back actions="chevron-down" rail="circle" circles="Book Club:rose|Night Owls:indigo" open="Night Owls">
+  <m-space kind="text" name="general" line="Riley: anyone up?" unread="4"/>
+  <m-space kind="text" name="screenshots" line="Sam sent a picture"/>
+  <m-space kind="text" name="announcements" line="Read only"/>
 </m-screen>
 <ul>
-  <li>People in Discord see the bot speak as <b>Uplink · your name</b>.</li>
-  <li>Messages in the space go to the channel's chat in Discord, and theirs come back.</li>
-  <li>People in Discord are marked as such in the call; their volume and mute work as anyone's.</li>
+  <li>Read and write in its channels, with replies, reactions, pictures and files. A channel you may only read says so, and a channel's slow mode is kept.</li>
+  <li><b>People</b> lists who is in the server, with their profiles and whether they're on; you see who's typing.</li>
+  <li><b>Search</b> finds messages across the server; <b>Pinned messages</b> shows a channel's pins; the server's own emoji are there to use. Where your role in the server lets you, you can make a channel or change its topic.</li>
+  <li>Mutes follow Discord: a server, category or channel muted in Discord counts nothing in Uplink and makes no notification.</li>
+  <li>Your direct messages and group chats belong to your Discord account, not to a server, so they stay among your conversations in Messages.</li>
 </ul>
 
-<h2 id="commands">The bot's commands</h2>
-<table>
-  <tr><th>In Discord</th><th>Does</th></tr>
-  <tr><td><code>/ghost link</code></td><td>Gives a one-time code to link the server in Uplink.</td></tr>
-  <tr><td><code>/ghost status</code></td><td>Says how many Uplink links the server has.</td></tr>
-  <tr><td><code>/ghost unlink</code></td><td>Takes every link away. The server's group in Uplink says so.</td></tr>
-</table>
-<note kind="info" title="What the bot can see"><p>The bot sees what any member of a voice channel sees: who is in it, and the sound and chat of the channel it's bridging while someone from Uplink is in it. The link is a token kept on your device only.</p></note>
+<h2 id="where">Where it works</h2>
+<p>The plugin runs on a Mac and on Android phones. iPhones and browsers don't let an app start the helper Discord needs. One sign-in covers every server your account is in.</p>
+
+<note kind="alpha" title="Not yet tried on a real account"><p>Discord servers on the rail arrived in 0.13.53, and following Discord's mutes and choosing servers in 0.13.54. They were built against a stand-in for Discord and have not yet been run against a real Discord account, so the first real sign-in is their test. Please send what goes wrong with <b>Share feedback</b>.</p></note>

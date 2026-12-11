@@ -133,9 +133,11 @@ Unless you turn it off, the app tells PostHog, an analytics service, how it is u
 
 - which buttons you press, by the button's own name ("Send", "Mute"), and which pages you open and for how long;
 - actions such as sending a message, starting a call, joining a circle, sharing a screen or syncing a folder;
-- when the app is installed, updated, opened and put away;
+- when the app is installed, updated, opened (and how long it took to start) and put away, and every few minutes while it is in front or you are in a call, that it is still in use;
+- what didn't work: a message that didn't send, a call that couldn't be joined and why, whether notifications were allowed;
+- the first time you sent a message, made a friend, were in a call or joined a circle;
 - where something goes wrong, the kind of error and the place in the app's code, never its words;
-- with each, your device type, its system version, the app's version and its language;
+- with each, your device type, its system version, the app's version, its language, the country your device's region is set to (such as US) and its time zone's offset; never your address or where you are;
 - all of it under your username, or before you have one, an id made for your device.
 
 What never goes: what you write, your files, your contacts, phone numbers, or anyone else's name or username. A page or button named for a person or a circle is sent as its kind only ("a conversation", "a circle").
@@ -250,7 +252,7 @@ You can leave the moving page. It carries on, retries every two minutes if somet
 - **Paired computers** are forgotten; pair them again.
 - **My files** are copied to your new keys. Files spaces outside circles aren't moved yet.
 - **The old secrets** are deleted from this device last, once everything else is done.
-- **Stardust** stays with you, but withdrawals are frozen for 72 hours after a move, in case the move was the thief's.
+- **Stardust** stays with you, in your wallet.
 
 ### If it wasn't you
 

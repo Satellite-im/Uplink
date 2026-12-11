@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glacier/glacier.dart' show GlacierSwitch;
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/files/files_api.dart' show FilesError;
 import 'package:ghost_messaging/files/file_kinds.dart';
@@ -11,6 +12,7 @@ import 'package:ghost_messaging/net/crypto.dart' show NetKeys, NetCrypto;
 import 'package:ghost_messaging/net/hub_carrier.dart' show RoomEvent, KeysSigner;
 import 'package:ghost_messaging/ui/common.dart' show IconTap;
 import 'package:ghost_messaging/ui/hangout_screen.dart';
+import 'package:ghost_messaging/ui/space_thread.dart' show SpaceThreadView;
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
 import 'package:ghost_messaging/voice/voice.dart';
@@ -42,6 +44,52 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('composer-plus')), findsNothing);
     expect(find.text('Your role can\'t send messages here.'), findsOneWidget);
+  });
+
+  testWidgets('a feed\'s member (Comment, not Send messages): the chat\'s box says they reply in threads, and a post\'s thread has the box', (tester) async {
+    // Matt, 2026-12-10, for a trading app built on the SDK whose leaders post and whose members talk under each post:
+    // "yes" to a comment permission (Perm.comment).
+    final sheet = await loadSheet(tester);
+    final room = _room();
+    final post = HangoutMessage(id: 'post', from: 'maya', name: 'Maya', text: 'Long BTC at 64k', at: DateTime(2026, 12, 10).millisecondsSinceEpoch);
+    room.store.keepMessages(room.channel.chatRoom, [post]);
+    room.store.keepRoster(room.channel.chatRoom, room.roster.next(roles: [for (final r in room.roster.ranked) r.id == Role.member ? r.copyWith(perms: ({...r.perms}..remove(Perm.chat))..add(Perm.comment)) : r]));
+    final fresh = HangoutRoom(channel: room.channel, route: room.route, name: 'Me', signer: room.signer, store: room.store);
+    await pumpScreen(tester, sheet, HangoutChat(room: fresh, uploads: _Uploads()), AppState());
+    expect(find.byKey(const ValueKey('space-comment-only')), findsOneWidget);
+    expect(find.text('You can reply in threads here, not post.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('composer-plus')), findsNothing);
+
+    await pumpScreen(tester, sheet, SpaceThreadView(room: fresh, root: post, uploads: _Uploads()), AppState());
+    expect(find.byKey(const ValueKey('space-comment-only')), findsNothing);
+    expect(button(tester, 'composer-plus').onPressed, isNotNull, reason: 'files go in a comment too');
+    expect(button(tester, 'composer-stickers').onPressed, isNotNull);
+  });
+
+  testWidgets('a role\'s page: Comment is on and fixed where Send messages is, and a switch of its own where it is not', (tester) async {
+    final sheet = await loadSheet(tester);
+    // This device the owner, so the page changes roles.
+    final keys = NetKeys.generate();
+    final channel = VoiceChannel.make('Trades', owner: NetCrypto.hex(keys.public));
+    final room = HangoutRoom(channel: channel, route: _NoRoute(keys.id), name: 'Me', signer: KeysSigner(keys), store: MemoryHangoutStore());
+    await pumpScreen(tester, sheet, RoleScreen(room: room, roleId: Role.member), AppState());
+    final row = find.byKey(const ValueKey('role-perm-comment'));
+    await tester.scrollUntilVisible(row, 200);
+    GlacierSwitch toggle() => tester.widget<GlacierSwitch>(find.descendant(of: row, matching: find.byType(GlacierSwitch)));
+    expect(toggle().checked, isTrue);
+    expect(toggle().disabled, isTrue);
+    expect(find.text('Covered by Send messages'), findsOneWidget);
+
+    final member = room.roster.roleById(Role.member)!;
+    await tester.runAsync(() => room.saveRole(member.copyWith(perms: {...member.perms}..remove(Perm.chat))));
+    await settle(tester);
+    expect(toggle().checked, isFalse);
+    expect(toggle().disabled, isFalse);
+    toggle().onCheckedChange!(true);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await settle(tester);
+    expect(room.roster.roleById(Role.member)!.perms, {Perm.speak, Perm.video, Perm.invite, Perm.comment});
+    expect(toggle().checked, isTrue);
   });
 
   testWidgets('a picture pressed opens full screen over the chat; Escape or the cross takes it away', (tester) async {

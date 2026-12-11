@@ -151,7 +151,8 @@ void main() {
       expect(byId(files, Role.member).perms, contains(Perm.uploadFiles));
       expect(byId(files, Role.member).perms, isNot(contains(Perm.manageFiles)));
       expect(byId(files, Role.moderator).perms, containsAll([Perm.uploadFiles, Perm.manageFiles]));
-      expect(byId(files, Role.admin).perms, containsAll(Perm.values));
+      // Every one, Comment aside: Send messages covers it (Perm.tidy).
+      expect(byId(files, Role.admin).perms, containsAll(Perm.values.where((p) => p != Perm.comment)));
       // A permission this build doesn't know is kept, after the known ones, so a roster written again is as signed.
       final j = {'id': 'member', 'n': 'Member', 'r': 10, 'p': ['speak', 'chat', 'paintWalls']};
       expect(Role.fromJson(j)!.toJson()['p'], ['speak', 'chat', 'paintWalls']);

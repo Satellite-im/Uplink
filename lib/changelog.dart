@@ -25,6 +25,13 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.60', '2026-12-11', [
+    'Verified on Monad: a username backed on Monad shows Monad\'s logo with a link to the block explorer, and its profile carries a "Verified on Monad" pill that opens the transaction.',
+    'Leaders post, everyone comments: a circle\'s role can be given the comment permission, so a space\'s leaders post and everyone else talks under each post.',
+    'Cards in messages: apps built on Uplink with the SDK can put cards, such as a trade with its buttons, in a space\'s messages, and Uplink draws them.',
+    'Discord without the voice bot: Discord servers stay workspaces on the rail, and the old voice bridge bot is gone.',
+    'Clearer usage reports: with Share usage on, the app also says what didn\'t work (a message that didn\'t send, a call that couldn\'t be joined), whether notifications were allowed, how long it took to start, that it is still in use every few minutes, and the country your device is set to, never your address. Settings › Privacy › Share usage turns it off.',
+  ]),
   ReleaseNotes('0.13.59', '2026-12-10', [
     'Model and effort for Claude: choose the model (Fable, Opus, Sonnet or Haiku) and how hard Claude thinks from the buttons over the Claude chat\'s box, for a new task or a reply in its thread; Settings › Claude has a default effort.',
     'Stop in the thread: while Claude works on a task, Stop sits where Send is in the task\'s thread, and the Claude chat no longer offers emoji, stickers or voice messages.',

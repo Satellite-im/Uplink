@@ -1,0 +1,48 @@
+<p>A message can carry cards: a title, a line or two, facts in a row, buttons, a colour, a link, and data of your app's own. A trading app's channel posts a trade as a card, and a tap on it opens that trade in the trading app; a shop posts an order, a game a match. The app and <a href="/docs/sdk/web/">the chat on a web page</a> draw them, and the data is sealed with the message like its words.</p>
+
+<h2 id="send">Send one</h2>
+<sdk-code file="embeds" region="send"/>
+<p>Up to four cards go under a message, and with cards the words may be empty. Whoever may write in the space may send them (<a href="/docs/sdk/moderation/">Roles and moderation</a>): a bot that posts each trade as the trade is made, or your server on a leader's behalf.</p>
+
+<h2 id="card">What a card holds</h2>
+<table>
+  <tr><th>Field</th><th>What</th></tr>
+  <tr><td><code>kind</code></td><td>Your word for what it is: <code>trade</code>, <code>order</code>. Lowercase letters, digits and <code>_ . -</code>, 32 at most; <code>card</code> where none is given. Your screens choose what to do by it.</td></tr>
+  <tr><td><code>title</code></td><td>Its heading: 120 characters at most.</td></tr>
+  <tr><td><code>description</code></td><td>A few lines under it: 1,000 characters at most.</td></tr>
+  <tr><td><code>link</code></td><td>What a tap on the card opens: <code>https://</code> only, 1,024 characters at most.</td></tr>
+  <tr><td><code>color</code></td><td>An accent down its edge: <code>#rrggbb</code>.</td></tr>
+  <tr><td><code>fields</code></td><td>Up to 8 facts, each a name (40 characters) and a value (200).</td></tr>
+  <tr><td><code>actions</code></td><td>Up to 3 buttons, each a label (40 characters) and a link it opens, an id your app acts on, or both. An id is letters, digits and <code>_ . : -</code>, 64 at most.</td></tr>
+  <tr><td><code>footer</code></td><td>A small line at the foot: 120 characters at most.</td></tr>
+  <tr><td><code>data</code></td><td>Yours: a JSON object of 2,048 bytes at most, read back as it was sent. Put in it what your screens need to open the thing: the trade's id, its market.</td></tr>
+</table>
+<p>A card needs a title, a description, a field or a link. Text is trimmed and long text cut, as a message's is; anything else a reader would leave off (a link that isn't <code>https://</code>, a colour that isn't <code>#rrggbb</code>, a button with neither a link nor an id) is refused when you send, so you hear of it then rather than your readers seeing less.</p>
+
+<h2 id="read">Read them</h2>
+<sdk-code file="embeds" region="read"/>
+<p>A message's <code>embeds</code> are its cards, as a reader keeps them: in the order sent, with what a reader leaves off left off. A message without cards has none.</p>
+
+<h2 id="open">Open the thing in your app</h2>
+<p>On a web page, and in a web view inside your app, <code>&lt;uplink-chat&gt;</code> fires <code>uplink-embed</code> when a card or one of its buttons is clicked. Call <code>preventDefault()</code> and nothing opens; your page opens the trade itself, in place:</p>
+<pre><code>chat.addEventListener('uplink-embed', (e) =&gt; {
+  const { embed, action, link, message, index } = e.detail;
+  if (embed.kind !== 'trade') return;           // the chat opens its link in a new tab
+  e.preventDefault();
+  openTrade(embed.data.trade, action?.id);      // action: the button, or null for the card itself
+});</code></pre>
+<p>Where nothing stops it, the card's or the button's <code>https://</code> link opens in a new tab. In the Uplink app a tap opens the link, so make it a link your app answers on phones (a universal link on iOS, an App Link on Android): it opens the trade in your app where it is installed, and your site where it isn't.</p>
+<p>To draw the cards your own way, give the element <code>renderEmbed</code>: it is called for each card and hands back a node to show in its place, or <code>null</code> to leave the card to the chat. See <a href="/docs/sdk/web/#cards">Chat on a web page</a>.</p>
+
+<h2 id="older">Readers that don't know cards</h2>
+<p>A message with cards carries its words beside a line for each card, its title and link, so an older copy of the app shows those lines where a newer one draws the cards. Nothing is needed from you for this.</p>
+
+<h2 id="check">Check one before you send it</h2>
+<sdk-code file="embeds" region="check"/>
+<p>Says why a card would be refused, without sending it: for a card your server builds from what a person typed.</p>
+
+<h2 id="cli">From the command line</h2>
+<pre><code>uplink send "New position" --embed '{"kind":"trade","title":"Long BTC-PERP",
+  "link":"https://trade.example.com/t/42","fields":[{"name":"Entry","value":"64,200"}],
+  "actions":[{"label":"Open trade","id":"open"}],"data":{"trade":42}}'</code></pre>
+<p><code>--embed</code> takes a card as JSON with the names above, up to four times. <code>uplink tail</code> writes each message's cards the same way.</p>

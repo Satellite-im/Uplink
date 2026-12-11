@@ -37,6 +37,14 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.60** (2026-12-11). Matt: "publish in a release when ready without asking, first revamp the dashboard,
+  then the rest and revamp again". Carries usage reports that say where people are and where they fall off (17a6dd8a:
+  country by the device's region, failed messages and calls, notification permission and opens, recovery words, firsts
+  on the person, start-up time, app_active in front or in a call) and the Privacy page saying so (a9f35b65, docs-src
+  b90ab44), with main's 2dd20afd (Verified on Monad), 0f0de0e4 (the comment permission), cdd47379 (SDK cards in
+  messages), bb100d55 (the Discord voice bot gone), the parts split into repositories (1823f339, 1b39f987, fd5ede6a,
+  ac5c6a8f) and 28dd7945. PostHog: seven "Uplink 2 ·" dashboards (2492078, 2492081, 2492082, 2492084, 2492085,
+  2492086, 2492106). Relay unchanged (7e79d33 is a test only).
 - **Uplink 0.13.59** (2026-12-10). Matt: "yes" to releasing the fix for his phone stuck on "Putting your username on
   Monad…" as 0.13.59, and "revamp the claude code plugin a bit…" (done here, "Do it here"). Carries the username read
   again until it is on the chain (Me._watchChain), the Claude chat revamped (model and effort over the box, Stop in the

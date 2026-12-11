@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/analytics/analytics.dart';
@@ -68,6 +71,83 @@ void main() {
     expect(p[r'$geoip_disable'], true);
     expect(p.containsKey(r'$set'), isFalse, reason: 'no username claimed, none sent');
     expect(sent.single['sent_at'], isNotNull, reason: 'so PostHog can right a device whose clock is wrong');
+  });
+
+  // Matt, 2026-12-11: "revamp our dashboards to be more detailed … give things like geolocation and more … see where
+  // data is falling off".
+  group('where people are and where they fall off', () {
+    test('every event says the device\'s country by its region and its offset from UTC, never an address', () async {
+      final app = AppState();
+      Analytics.instance.useForTest(app, version: '1.0.0');
+      Analytics.instance.capture(UsageEvent.tap);
+      await Analytics.instance.flush();
+      final p = props(events().single);
+      expect(p['utc_offset'], DateTime.now().timeZoneOffset.inMinutes / 60);
+      final c = Analytics.country;
+      if (c == null) {
+        expect(p.containsKey('country'), isFalse);
+      } else {
+        expect(p['country'], matches(RegExp(r'^[A-Z]{2}$')));
+      }
+      expect(p[r'$geoip_disable'], true, reason: 'the address PostHog sees is the relay\'s, and is not looked up');
+    });
+
+    test('a first message, friend, call and circle are set once on the person, and only the first time', () async {
+      final app = AppState();
+      Analytics.instance.useForTest(app, version: '1.0.0');
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'thread'});
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'thread'});
+      Analytics.instance.capture(UsageEvent.friendAccepted);
+      Analytics.instance.capture(UsageEvent.callJoined, {'video': false});
+      Analytics.instance.capture(UsageEvent.circleJoined, {'via': 'link'});
+      Analytics.instance.capture(UsageEvent.tap);
+      await Analytics.instance.flush();
+      final once = [for (final e in events()) (props(e)[r'$set_once'] as Map?)?.keys.single];
+      expect(once, ['first_message_at', null, 'first_friend_at', 'first_call_at', 'first_circle_at', null]);
+      expect(props(events().first)['chat'], 'thread', reason: 'what the event said is kept beside it');
+      // The next launch does not say them again.
+      sent.clear();
+      Analytics.instance.useForTest(app, version: '1.0.0');
+      Analytics.instance.capture(UsageEvent.messageSent, {'chat': 'thread'});
+      await Analytics.instance.flush();
+      expect(props(events().single).containsKey(r'$set_once'), isFalse);
+    });
+
+    test('app_opened says how long the launch took, once a process; app_active beats while in front or in a call', () {
+      fakeAsync((clock) {
+        final app = AppState();
+        var call = false;
+        Analytics.inCall = () => call;
+        Analytics.launchedAt = DateTime.now().subtract(const Duration(milliseconds: 900));
+        Analytics.instance.useForTest(app, version: '1.0.0');
+        Analytics.instance.begin();
+        clock.elapse(Analytics.activeEvery * 2 + const Duration(seconds: 1));
+        Analytics.instance.wentAway();
+        clock.elapse(Analytics.activeEvery * 3);
+        Analytics.instance.cameBack();
+        Analytics.instance.begin();
+        clock.flushMicrotasks();
+        unawaited(Analytics.instance.flush());
+        clock.flushMicrotasks();
+        final opened = [for (final e in events()) if (e['event'] == 'app_opened') props(e)];
+        expect(opened.first['startup_ms'], greaterThanOrEqualTo(900));
+        expect(opened.last.containsKey('startup_ms'), isFalse, reason: 'only the process\'s first opening was a launch');
+        expect(names().where((n) => n == 'app_active'), hasLength(2), reason: 'none while away and not in a call');
+        // Away, in a call: still online.
+        sent.clear();
+        Analytics.instance.wentAway();
+        call = true;
+        clock.elapse(Analytics.activeEvery + const Duration(seconds: 1));
+        unawaited(Analytics.instance.flush());
+        clock.flushMicrotasks();
+        final beat = [for (final e in events()) if (e['event'] == 'app_active') props(e)].single;
+        expect(beat['in_call'], true);
+        expect(beat['in_front'], false);
+        Analytics.launchedAt = null;
+        Analytics.inCall = () => false;
+        Analytics.instance.useForTest(AppState());
+      });
+    });
   });
 
   test('switched off in Settings, nothing is kept or sent, and what waited from before is let go', () async {

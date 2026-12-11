@@ -39,7 +39,7 @@
 
 ## More
 
-Start with [the docs](https://uplinkmessenger.com/docs/), or read them as a book: [Uplink: The Complete Guide](https://uplinkmessenger.com/docs/the_book/). For AI agents and other readers that don't browse, every page is also Markdown, listed in [llms.txt](https://uplinkmessenger.com/llms.txt).
+Start with [the docs](https://uplinkmessenger.com/docs/), or read them as a book: [Uplink: The Complete Guide](https://uplinkmessenger.com/docs/the_book/), or how it is built in [Uplink: Under the Hood](https://uplinkmessenger.com/docs/under_the_hood/). For AI agents and other readers that don't browse, every page is also Markdown, listed in [llms.txt](https://uplinkmessenger.com/llms.txt).
 
 ---
 

@@ -817,6 +817,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
+  uplink_crypto:
+    dependency: "direct main"
+    description:
+      path: "packages/uplink_crypto"
+      relative: true
+    source: path
+    version: "0.13.59"
   uplink_icons:
     dependency: "direct main"
     description:
@@ -831,6 +838,27 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  uplink_plugin_kit:
+    dependency: "direct main"
+    description:
+      path: "packages/uplink_plugin_kit"
+      relative: true
+    source: path
+    version: "0.13.59"
+  uplink_routes:
+    dependency: "direct main"
+    description:
+      path: "packages/uplink_routes"
+      relative: true
+    source: path
+    version: "0.13.59"
+  uplink_voice:
+    dependency: "direct main"
+    description:
+      path: "packages/uplink_voice"
+      relative: true
+    source: path
+    version: "0.13.59"
   uri_parser:
     dependency: transitive
     description:

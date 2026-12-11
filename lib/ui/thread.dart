@@ -795,6 +795,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       // No sound for one's own message going: only one coming in is heard (Matt, 2026-11-18: "remove the sound for
       // sending a message we only need to hear when were sent a message not when we send one").
     } catch (e) {
+      Analytics.instance.capture(UsageEvent.messageFailed, {'chat': 'thread', 'kind': widget.usagePage.split('/').last, 'files': files.length, 'error': e.runtimeType.toString()});
       Sounds.instance.play(UiSound.messageFailed);
       if (pending != null && mounted) _dropPending(pending);
       if (mounted) {

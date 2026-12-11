@@ -12,6 +12,9 @@ import { loadMic, makeMic } from './mic.js';
 import { loadHandset, makeHandset } from './handset.js';
 import { startCalls } from './calls.js';
 import { startPair } from './pair.js';
+import { startCommunity } from './community.js';
+import { loadDuo } from '../hero3d/duo.js';
+import { makePhone } from '../hero3d/phone.js';
 
 const query = new URLSearchParams(location.search);
 const fonts = () => Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]);
@@ -44,6 +47,18 @@ if (pairStage && pairBox && pairBox.querySelector('.c3-screen')) {
     const phone = (plain ? Promise.reject() : loadHandset('/model/phone.bin')).catch(() => makeHandset());
     Promise.all([laptop(plain), phone, fonts()]).then(([l, p]) => {
       try { startPair(pairStage, pairBox, l, p); } catch (e) { pairBox.classList.remove('c3-live'); console.error('pair3d', e); }
+    });
+  });
+}
+
+// The community section's: the hero's phone, shut, with a channel on its outer screen (./community.js).
+const communityStage = document.getElementById('community-stage'), communityBox = document.getElementById('m3');
+if (communityStage && communityBox && communityBox.querySelector('.c3-screen')) {
+  near(communityStage, 'm3t', () => {
+    const plain = query.has('m3plain');
+    const duo = (plain ? Promise.reject() : loadDuo('/model/duo.bin')).catch(() => makePhone());
+    Promise.all([duo, fonts()]).then(([d]) => {
+      try { startCommunity(communityStage, communityBox, d); } catch (e) { communityBox.classList.remove('c3-live'); console.error('community3d', e); }
     });
   });
 }

@@ -217,7 +217,7 @@ Over breakfast you open the app. Your Messages list has a text from the dentist 
 
 At work you open Uplink on your laptop. It shows the same conversations, read where you read them on the phone, and your texts too, because the laptop is paired with your phone. Your team's Slack is linked in, so you answer a thread there from the same window. At lunch the book club circle lights up: someone has posted the next reading list in the circle's Files space, and a line in General says a new member just joined, with a **Wave** button to welcome them.
 
-In the evening the book club meets in the circle's voice space. Eight people join from phones and laptops, one from a browser on a library computer, and one from Discord, through a linked server. Someone records the call, with each voice on its own track, and the next morning the Scribe plugin turns the recording into a transcript, entirely on their own device.
+In the evening the book club meets in the circle's voice space. Nine people join from phones and laptops, and one from a browser on a library computer. Someone records the call, with each voice on its own track, and the next morning the Scribe plugin turns the recording into a transcript, entirely on their own device.
 
 Before bed you glance at the dashboard on your laptop, which has summed up the circles and chats you did not get to: three lines about what you missed in each, written by the laptop's own on-device model, with nothing sent anywhere.
 
@@ -1661,7 +1661,7 @@ The difference matters because many of these networks don't officially let other
 | Microsoft Teams | Work or school account | Your Teams chats |
 | Google Chat | Google Workspace account | Your Google Chat messages |
 | Messenger, Instagram | Your browser's sign-in | Direct messages |
-| Discord | Your browser's sign-in | Direct messages and group chats |
+| Discord | Your browser's sign-in | Direct messages, group chats, and your servers on the rail |
 | X | Your browser's sign-in, and your X Chat passcode | Direct messages |
 | Slack | Your browser's sign-in | One workspace's channels and direct messages |
 
@@ -1720,7 +1720,7 @@ These five have no way in for other apps at all, so Uplink signs in with your br
 What each brings:
 
 - **Messenger** and **Instagram**: your direct messages.
-- **Discord**: your direct messages and group chats. This is separate from linking a Discord server's voice channels, which uses Uplink's bot and is covered later in this chapter.
+- **Discord**: your direct messages and group chats, and the servers you choose as workspaces on the rail, covered later in this chapter.
 - **X**: your direct messages. They're end-to-end encrypted on X, so Uplink asks once for your 4-digit X Chat passcode, the one x.com/messages asks for, and doesn't keep it.
 - **Slack**: one workspace's channels and direct messages.
 
@@ -1815,38 +1815,20 @@ Held chats aren't lost. A **Held** row over Messages opens a page of everything 
 
 The questions are made and checked on your device; nothing about a chat leaves it except the question itself, sent in that chat. Two devices signed in to the same account ask the same question in the same chat, so a sender is never asked twice. Human check works on phones and computers alike.
 
-#### Discord servers' voice channels
+#### Discord servers
 
-Discord doesn't let you link your account to other apps, but a Discord server can be linked to Uplink through Uplink's bot, and then its voice channels show in Uplink. Press one and you're talking in that Discord channel from Uplink: the bot joins it and carries sound and chat both ways.
+Discord is more than a list of chats: it's servers, each with its channels, members and roles. So besides your direct messages and group chats, the Discord plugin brings each server you're in into Uplink as a **workspace**: a face on the rail, below your circles, that opens the way a circle does.
 
-##### Linking a server
+- Its channels are listed under their categories, in Discord's own order, with a thread or a forum's post under its channel. You read and write there with replies, reactions, pictures and files. A channel you may only read says so, and a channel's slow mode is kept.
+- **People** lists who is in the server, with their profiles and whether they're on. You see who's typing. **Search** finds messages across the server, **Pinned messages** shows a channel's pins, and the server's own emoji are there to use. Where your role in the server allows, you can make a channel or change its topic.
+- Mutes follow Discord. A server, category or channel muted in Discord counts nothing in Uplink and makes no notification.
+- Your direct messages and group chats belong to your account, not to a server, so they stay among your conversations.
 
-Someone who can manage the Discord server does the first step. After that, anyone with the code can link it.
+One sign-in covers every server you're in, and you choose which are in Uplink. Once you're signed in, Discord's page in **Settings › Connections** (and the plugin's own page) lists your servers under **Servers**, each with a switch. One switched off is left out: not on the rail, and nothing from it is loaded, counted or notified. Servers you join later are on.
 
-1. In Uplink, tap **New** at the foot of the rail, then **Add a Discord server**.
-2. Tap **Add the bot to your server**. Discord opens: pick the server and authorise the bot. Skip this if the bot is already there.
-3. In any channel of the server, type `/ghost link`. The bot answers with a six-character code that only you see. It works once, for 10 minutes.
-4. Back in Uplink, type the code and tap **Link the server**.
+There is no Discord voice in Uplink. Voice channels aren't shown, and calls on Discord stay in Discord.
 
-##### Talking there
-
-The server shows in Messages as a group, its voice and stage channels as spaces, with who's in each. Press one to join. Uplink's bot joins that channel on your behalf, and you talk to the people there:
-
-- People in Discord see the bot speak as **Uplink · your name**.
-- Messages you write in the space go to the channel's chat in Discord, and theirs come back.
-- People from Discord are marked as such in the call. Their volume and mute work like anyone's.
-
-*Picture of the app: A linked Discord server's voice channels, shown as spaces with who's in each.*
-
-##### The bot's commands
-
-| In Discord | Does |
-|---|---|
-| `/ghost link` | Gives a one-time code to link the server in Uplink |
-| `/ghost status` | Says how many Uplink links the server has |
-| `/ghost unlink` | Takes every link away; the server's group in Uplink says so |
-
-The bot sees what any member of a voice channel sees: who's in it, and the sound and chat of the channel it's bridging while someone from Uplink is in it. The link itself is a token kept on your device only.
+Servers as workspaces arrived in 0.13.53, and following Discord's mutes and choosing servers in 0.13.54. They were built against a stand-in for Discord and haven't yet been tried on a real Discord account, so treat them as new, and send what goes wrong with **Share feedback**.
 
 #### In short
 
@@ -1855,7 +1837,7 @@ The bot sees what any member of a voice channel sees: who's in it, and the sound
 - The Uplink keys extension signs every device in from your browser, and seals what it sends.
 - Threads from Slack, Google Chat and Matrix stay threads.
 - Human check holds strangers' first messages until they answer a simple question.
-- Discord servers' voice channels can be joined from Uplink through its bot.
+- Discord servers open on the rail as workspaces, the ones you choose; there is no Discord voice in Uplink.
 
 ### 10. Notes, TL;DR and notifications
 
@@ -2764,7 +2746,7 @@ On a phone, share a file from another app to Uplink (from Photos, a file manager
 
 #### Room, and where it comes from
 
-Each space shows how much room it has left at the foot of its page. A single file can be very large: tens of gigabytes is fine. On a relay with standard settings a Files space holds 50 GB. Recordings from **Record call** can be saved straight into a Files space.
+Each space shows how much room it has left at the foot of its page. A single file can be large: up to 2 GB on Uplink's own relays, where a Files space holds 5 GB. On a relay of your own with standard settings a file can be 50 GB, and so can a space. Recordings from **Record call** can be saved straight into a Files space.
 
 A circle can have more. When a member hosts a **circle relay** for it (their own computer or server, offering disk space and traffic to the circles they choose), that relay's room is added to the circle's Files spaces, and it keeps their files. A relay a member hosts at home gives a circle's files everything left on its drive after 100 GB for message history and 50 GB for held messages. The chapter on hosting a relay covers how; for this chapter, the point is that a circle's storage can grow with what its members give it, rather than with what a company charges.
 
@@ -3167,10 +3149,6 @@ Someone without the app can join a space's call from a web browser. Copy the spa
 
 The full web app at satellite.im/app is the same idea taken further: an Uplink you can sign in to from any browser, with calls and Files spaces included, though without the things a browser cannot do, such as Tor or the VPN.
 
-#### Discord voice, bridged
-
-If someone has linked a Discord server (Chapter 19 explains how), its voice and stage channels appear in Uplink as a group of spaces, with who is in each. Press one and Uplink's bot joins that Discord channel for you, carrying sound and chat both ways. People in Discord see the bot speak as *Uplink · your name*. People in Discord are marked as such in the call, and their volume and mute work for you like anyone else's.
-
 #### How a call reaches the other person
 
 This is the part of calls most people never think about, and it is also where Uplink has made its most careful choices about privacy.
@@ -3570,16 +3548,11 @@ Up to three Notion links in one message are opened out, and what was read is sho
 
 That design has a consequence you should understand before setting it up. The token is kept in the circle's own signed page, which every member's device holds. So everyone in the circle, and anyone given its invite, holds the token and could read whatever the integration was shared, whether or not anyone ever linked to it. Share with the integration only what the whole circle may see, give it read access only, and to cut someone off after they leave, delete the integration in Notion and make a new one.
 
-#### Discord servers
+#### Discord
 
-You can link a Discord server so that its voice channels appear in Uplink as a group of spaces, with who is in each. Press one and you are in that Discord channel from Uplink: Uplink's bot joins it and carries the sound and the chat both ways.
+The Discord plugin is one of the network plugins above: add it in the Marketplace, or switch it on in **Settings › Connections**, and sign in with your browser's Discord session. It brings your direct messages and group chats among your conversations, and each server you're in as a workspace on the rail that opens like a circle, with its channels, people, pins and search. Its page lists your servers under **Servers**, each with a switch, so you choose which are in Uplink; one switched off isn't loaded, counted or notified. Mutes set in Discord are kept. Chapter 9 covers it in full.
 
-1. Press **New** at the foot of the navigation, then **Add a Discord server**.
-2. Press **Add the bot to your server**; Discord opens, and someone who can manage the server picks it and authorises the bot. Skip this if the bot is already there.
-3. In any channel of the server, type **/ghost link**. The bot answers with a six-character code only you can see. It works once, for 10 minutes.
-4. Back in Uplink, type the code and press **Link the server**.
-
-People in Discord see the bot speak as *Uplink · your name*; messages in the space go to the channel's chat and theirs come back. **/ghost status** says how many Uplink links the server has, and **/ghost unlink** removes them all. The bot sees what any member of a voice channel sees. The link itself is a token kept on your device only.
+There is no Discord voice: voice channels aren't shown, and Uplink no longer has a bot that joins them. Discord's terms forbid automating a user account, and Discord can disable one that does, so link only an account you could live without. The servers on the rail haven't yet been tried on a real Discord account.
 
 #### Human check
 
@@ -4272,32 +4245,35 @@ A circle remembers what each member last wore, so your plate and frame are still
 
 Pieces are drawn once and reused, so a busy chat full of nameplates still scrolls smoothly.
 
-#### Bound, held and free
+#### Yours, coming, locked and held
 
-Since Stardust can now leave the app as a token (see the chapter on the wallet and the VPN), the relay keeps track of what kind of Stardust each part of your balance is. You see one number, but underneath it is split three ways:
+Since 0.13.52, Stardust is a token on Monad's test network, and the token is the only record of it: your Stardust is what your Uplink wallet holds (see the chapter on the wallet and the VPN). Your account's own wallet links itself, so there is nothing to set up. You see one number, with the rest of your Stardust shown beside it by where it stands:
 
-| Kind | Where it comes from | What it can do |
+| Kind | What it is | What it can do |
 |---|---|---|
-| Bound | the welcome gift, the team's gifts and bounties, invite rewards | spends anywhere in the app, can be sent to friends, never leaves as a token |
+| Yours | in your wallet | spends anywhere in the app, and can be sent to friends |
+| Coming | earned, on its way to your wallet | arrives by itself, usually within a minute |
+| Locked | the welcome gift and invite rewards until their time is up, or anything kept for you until a wallet is linked | shown with the days left, and becomes yours by itself |
 | Held | relay rewards, for their first 30 days | waits, and can be taken back if the earning turns out to be faked |
-| Free | held Stardust after its 30 days, and deposits from the token | everything, including withdrawing as a token |
 
-When you spend in the app, bound Stardust is used first, then free, then held. That way the most restricted kind is used up first, and held Stardust stays where it is in case it has to be taken back. Stardust a friend sends you arrives in the same split it left them: bound stays bound.
+The welcome 1,000 unlocks once your account and your verified phone number are both 30 days old, and invite rewards once the friend you brought has verified a phone number never used on Uplink before.
 
-The reason for all this is fairness rather than bookkeeping. If welcome gifts could be withdrawn, someone could make a thousand accounts and walk off with a thousand gifts. Because gifts and invite rewards are bound, farming fresh accounts only ever produces Stardust that is worth something inside the app and nothing outside it.
+The reason for all this is fairness rather than bookkeeping. If a welcome gift were yours the moment you joined, someone could make a thousand accounts and collect a thousand gifts. Because a gift waits for a month-old account and phone, and an invite pays only for a phone number never seen before, farming fresh accounts produces nothing.
+
+Uplink pays every fee on Monad, so you never need MON for Stardust. Each purchase or send is one your wallet signs, for one amount and one purpose, and it is done in about a second.
 
 #### What Stardust buys besides looks
 
 Two more uses arrived in 0.13.43:
 
 - **VPN data.** Uplink's VPN gives 5 GB free each month. More can be bought in packs of 1, 5 or 20 GB at 200 Stardust a GB, at most 100 GB in any 30 days. The app always asks before spending.
-- **The token.** Free Stardust can be withdrawn to your Uplink wallet as a token on Monad's test network, and deposited back.
+- **The token.** Your Stardust is a token in your Uplink wallet on Monad's test network, and anyone can see its mints, spends and sends on Monad's block explorer.
 
 Both are covered in full in the chapter on the wallet, Stardust as a token and the VPN, in Part Eight.
 
 #### Questions people ask
 
-**Can I buy Stardust with money?** Not in the app. Stardust comes from gifts, the welcome, running a relay, and (once you have withdrawn some) depositing tokens back. Buying VPN data with money is also switched off for now.
+**Can I buy Stardust with money?** Not in the app. Stardust comes from gifts, the welcome, bringing friends and running a relay. Buying VPN data with money is also switched off for now.
 
 **What happens to a piece I bought if it leaves the shop?** It stays yours. The sixty nameplates retired in December are the example: everyone who bought one can still wear it, and it is still drawn for everyone who sees them.
 
@@ -4637,9 +4613,11 @@ Unless you turn it off, the app tells PostHog, an analytics service, how it is u
 
 - which buttons you press, by the button's own name ("Send", "Mute"), and which pages you open and for how long;
 - actions such as sending a message, starting a call, joining a circle, sharing a screen or syncing a folder;
-- when the app is installed, updated, opened and put away;
+- when the app is installed, updated, opened (and how long it took to start) and put away, and every few minutes while it is in front or you are in a call, that it is still in use;
+- what didn't work: a message that didn't send, a call that couldn't be joined and why, whether notifications were allowed;
+- the first time you sent a message, made a friend, were in a call or joined a circle;
 - where something goes wrong, the kind of error and the place in the app's code, never its words;
-- with each, your device type, its system version, the app's version and its language;
+- with each, your device type, its system version, the app's version, its language, the country your device's region is set to (such as US) and its time zone's offset; never your address or where you are;
 - all of it under your username, or before you have one, an id made for your device.
 
 What never goes: what you write, your files, your contacts, phone numbers, or anyone else's name or username. A page or button named for a person or a circle is sent as its kind only ("a conversation", "a circle").
@@ -4736,7 +4714,7 @@ You can leave the moving page. It carries on, retries every two minutes if somet
 - **Paired computers** are forgotten; pair them again.
 - **My files** are copied to your new keys. Files spaces outside circles aren't moved yet.
 - **The old secrets** are deleted from this device last, once everything else is done.
-- **Stardust** stays with you, but withdrawals are frozen for 72 hours after a move, in case the move was the thief's.
+- **Stardust** stays with you, in your wallet.
 
 ##### If it wasn't you
 
@@ -5323,7 +5301,7 @@ It doesn't hold USDC; for that, connect a wallet app (above).
 
 ##### The wallet page
 
-*Picture of the app: The Uplink wallet's page: its address, what it holds on the test network, and the Stardust moves.*
+*Picture of the app: The Uplink wallet's page: its address, and what it holds on the test network, Stardust included.*
 
 The Uplink wallet's page shows its address and QR code, how much MON and Stardust it holds, the faucet hint, and a plain statement of how it works: the key is made from your recovery words, never leaves the device, and anyone with your words has it.
 
@@ -5335,46 +5313,34 @@ Nothing leaves the Uplink wallet without your say. Every send works out its fee 
 
 #### Stardust as a token
 
-Stardust is Uplink's points, earned and spent in the app (chapter 22). Normally it lives on Uplink's relay as a number next to your account, like air miles. Since 0.13.43 you can also **withdraw** Stardust from the app as a token in your Uplink wallet, and **deposit** tokens back to spend in the app.
+Stardust is Uplink's points, earned and spent in the app (chapter 22). Since 0.13.52 it is a token on Monad's test network, and the token is the only record of it: your Stardust is what your Uplink wallet holds. Before that, from 0.13.43, it was a number on Uplink's relay that could be withdrawn as a token and deposited back; Uplink's relays no longer work that way.
 
-Both are on the Uplink wallet's page: **Withdraw Stardust from Uplink** and **Deposit Stardust into Uplink**. They are not offered on an iPhone, because the App Store's rules don't allow an in-app currency to be cashed out.
+##### Linking
 
-##### Withdrawing
+Your Uplink wallet links itself to your account, on any device with your recovery words, by signing a short statement the relay gives it. One wallet is linked at a time. Until one is, anything you earn is kept for you and shown as **locked**, and the moment a wallet links it is sent there, once.
 
-1. **Link your wallet**, once, by signing a short statement the relay gives you. This proves the wallet is yours.
-2. **Ask for a voucher.** The relay takes the Stardust off your balance and signs a voucher: a promise that this wallet may claim this much, until a deadline.
-3. **The app checks the voucher** before spending anything: that it is for the bridge the app knows, signed by the bridge's real signer, paying this wallet, for the whole amount, and still in time. A voucher that fails any of these is refused with the reason, before any MON is spent on a fee.
-4. **Claim it** on the bridge contract, which mints the tokens into your wallet. This is a transaction, so it costs a little test MON.
+##### Earning
 
-*Picture of the app: Every transfer from the Uplink wallet waits on an approval sheet showing to whom, how much and the fee.*
+When you earn Stardust, the relay writes it down and signs a **voucher**: a promise that your wallet may receive this much, before a deadline. The relay claims the voucher on the Stardust bridge itself and pays the fee, and the bridge mints the tokens into your wallet. You see it as **coming** until it lands, usually within a minute.
 
-##### Depositing
+##### Spending and sending
 
-Deposit runs the other way. The app asks the relay for a one-time code, then calls the token's deposit function with it. The tokens are taken out of circulation, and the relay adds the same amount to your in-app balance.
+1. **You choose** something in the shop, VPN data, or an amount to send a friend.
+2. **The relay answers** with exactly what it wants your wallet to sign: this amount, for this purpose, before this deadline.
+3. **The app checks it** before the key is used: that it is for the real Stardust token on Monad, from your own wallet, for exactly the amount you were shown. Anything else is refused and nothing is signed.
+4. **Your wallet signs it**, and the relay sends it to Monad and pays the fee. It is done once Monad has made it final, in about a second.
 
-##### The rules
+Nothing ever asks your wallet for general permission to move your Stardust: every signature covers one amount, one purpose, and works once.
 
-Because Stardust can be earned by doing things in the app, the rules for taking it out are strict, to stop anyone farming it with fake accounts:
+*Picture of the app: Spending Stardust: your wallet signs this one purchase, and Uplink pays the fee.*
 
-| Rule | Default |
-|---|---|
-| Least you can withdraw at once | 1,000 |
-| Most in a day | 10,000 |
-| Most in 30 days | 50,000 |
-| Your account's age | At least 30 days |
-| Your phone number | Verified on the account at least 30 days ago |
-| After linking a wallet | Wait 7 days (changing wallet starts the week again) |
-| After starting over with new keys | 72-hour freeze |
-| A voucher lasts | 24 hours |
+##### Where it can be seen
 
-And only **free** Stardust can be withdrawn:
+Your wallet's Stardust, and every mint, spend and send, are public on Monad's block explorer under your wallet's address: press Stardust on the wallet's page to see them. If another wallet is linked to your account instead, Stardust can't be spent from the Uplink wallet, and its page says so, with one press to link it back.
 
-- **Bound** Stardust, such as gifts, the welcome 1,000 and invite rewards, can be spent in the app but not withdrawn.
-- **Held** Stardust, such as what a relay earns, becomes free thirty days after it was earned.
+On an iPhone your Stardust shows, but buying, VPN data and sending it are left out, under the App Store's rules on in-app currency.
 
-When a withdrawal isn't possible yet, the page says which of these is missing, in plain words, in every language the app speaks.
-
-> **Note.** The token and its bridge are on Monad's test network, and their contracts have not been audited. There is no main-network token. Treat withdrawing as a way to try the flow, not to move value.
+> **Note.** The token and its bridge are on Monad's test network, and their contracts have not had an outside audit. There is no main-network token, and Stardust is worth nothing. A relay of your own that doesn't keep Stardust on Monad still counts it in the app, with the older withdraw and deposit on the wallet's page.
 
 #### The VPN
 
@@ -5701,7 +5667,6 @@ Around that one app sit a few other programs:
 - **A voice library in C**, which removes noise from your microphone, evens out its level, and does the voice changer's effects.
 - **Bridges** in Go, small helper programs the app runs beside itself, one for each chat network that needs one: Google Messages, Signal, WhatsApp, Matrix, Messenger, Instagram, Discord, X and Slack.
 - **The browser extension**, which carries your sign-ins to those networks from your browser to your devices.
-- **A Discord bot** that shows a Discord server's voice channels in Uplink and can bridge one into a space.
 
 #### The same screens, answered differently
 
@@ -5775,20 +5740,25 @@ A plugin from another developer is a single file in a format called ghost-plugin
 
 #### Where the source is
 
-Uplink's source is public. The whole app is published as a snapshot with each release, at github.com/Satellite-im/Uplink, buildable as it is. Since December 2026, eight of its parts are repositories of their own under Satellite-im, each where that part is written from then on:
+Uplink's source is public. The whole app is published as a snapshot with each release, at github.com/UplinkMessenger/Uplink, buildable as it is. Since December 2026 its parts are repositories of their own under UplinkMessenger, each where that part is written from then on, and the app holds them as it is built:
 
 | Repository | What it is |
 |---|---|
 | glacier-flutter | Glacier, the kit the screens are drawn with |
 | uplink-icons | The app's icon sets |
+| uplink-notes | The Markdown editor the Notes page uses |
+| uplink-crypto | The message cryptography: sealing, forward secrecy, post-quantum keys, the account's keys |
+| uplink-routes | The routes that need no internet: the local network and LoRa radios |
+| uplink-voice | The voice and video engine: calls' connections, the microphone's processing, a shared screen's sound, recordings' mixes and pictures |
+| uplink-plugin-kit | The plugin file format, its checks, its phrases and the review signature |
 | uplink-relay | The relay server |
 | uplink-p2p | The Rust core: direct links, Tor and post-quantum keys |
 | uplink-voicefx | The voice library in C: noise removal, gain, voice effects |
 | uplink-bridges | The Go helpers for other chat networks |
 | uplink-keys-extension | The browser extension |
-| uplink-discord-bridge | The Discord voice bridge |
+| uplink-docs | These docs and this book |
 
-Notes has its own repository too, uplink-notes, holding the Markdown editor the Notes page uses.
+What stays in the app's own repository is the app itself: its screens, texts, circles and spaces, Settings, the switchboard that picks a route with the relay and Direct routes, and the platforms' native pieces.
 
 The app's design notes for its larger features live in a docs folder in the source: how the network works, forward secrecy, post-quantum encryption, circle relays, starting over with new keys, the Stardust token and more. They are written for maintainers, but they are plain prose, and the best next step for anyone who wants to go deeper than this chapter.
 
@@ -5805,7 +5775,7 @@ The app has a large suite of automated tests, run before every release, covering
 - A message is sealed on your device, chosen a route by the switchboard, carried by a relay that can't read it, and opened only by your friend's devices.
 - Calls are set up through the relay and carried by WebRTC, through the relay's call server unless both are friends with Direct on.
 - The app's API and the relay's API are documented, with a Postman collection; the app's is off until turned on in developer mode.
-- The source is public, in one snapshot repository and eight part repositories under Satellite-im.
+- The source is public, in one snapshot repository and thirteen part repositories under UplinkMessenger.
 
 ### Appendix A: Every setting
 

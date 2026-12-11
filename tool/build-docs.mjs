@@ -94,6 +94,8 @@ const SRC = join(ROOT, 'docs-src');
 const OUT = join(ROOT, 'site/docs');
 const SITE = join(ROOT, 'site');
 const BOOK_DIR = 'the_book';
+// The books (tool/build-book.mjs writes each): this tool leaves their folders be.
+const BOOK_DIRS = [BOOK_DIR, 'under_the_hood'];
 const check = process.argv.includes('--check');
 
 const { sections, developer, sdk } = await import(pathToFileURL(join(SRC, 'pages.mjs')).href);
@@ -103,8 +105,8 @@ const BACK = { href: '/docs/', label: 'Back to the docs', icon: 'arrow-left' };
 const DEVELOPER = { href: '/docs/developer/', label: 'Developer docs', icon: 'braces' };
 const SDK_BOOK = { href: '/docs/sdk/', label: 'Uplink SDK', icon: 'package' };
 const books = [
-  { name: 'Docs', called: 'docs', home: '/docs/', search: 'search.json', sections, others: [DEVELOPER, SDK_BOOK, { href: '/docs/the_book/', label: 'The complete guide, as a book', icon: 'book-open' }] },
-  { name: 'Developer docs', called: 'developer docs', home: '/docs/developer/', search: 'developer/search.json', sections: developer, others: [BACK, SDK_BOOK] },
+  { name: 'Docs', called: 'docs', home: '/docs/', search: 'search.json', sections, others: [DEVELOPER, SDK_BOOK, { href: '/docs/the_book/', label: 'The complete guide, as a book', icon: 'book-open' }, { href: '/docs/under_the_hood/', label: 'Under the hood, the technical book', icon: 'book-open' }] },
+  { name: 'Developer docs', called: 'developer docs', home: '/docs/developer/', search: 'developer/search.json', sections: developer, others: [BACK, SDK_BOOK, { href: '/docs/under_the_hood/', label: 'Under the hood, the technical book', icon: 'book-open' }] },
   { name: 'SDK', called: 'SDK', home: '/docs/sdk/', search: 'sdk/search.json', sections: sdk, others: [BACK, DEVELOPER] },
 ];
 for (const b of books) b.pages = b.sections.flatMap((s) => s.pages.map((p) => ({ ...p, section: s.title, book: b })));
@@ -572,7 +574,7 @@ ${headTags({ title, summary: p.summary ?? '', url, md: at.md ?? `/docs/${mdOf(p)
     ${p.summary ? `<p class="lede">${esc(p.summary)}</p>` : ''}${body.includes('class="code-tabs"') ? langPick() : ''}
     ${body}
     <nav class="prevnext">${prev ? `<a class="prev" href="${hrefOf(prev)}"><small>Previous</small>${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a class="next" href="${hrefOf(next)}"><small>Next</small>${esc(next.title)}</a>` : ''}</nav>
-    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub. News: <a href="https://x.com/UplinkMessenger" rel="me noopener" target="_blank">@UplinkMessenger on X</a>.</footer>
   </main>
   ${toc}
 </div>
@@ -615,7 +617,8 @@ const whole = (md) => md.replace(/\]\(\//g, `](${ORIGIN}/`);
 const factHtml = (md) => esc(md).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, h) => `<a href="${h}">${t}</a>`);
 const idOf = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const BOOK_MD = '/docs/the_book/uplink-the-complete-guide.md'; // tool/build-book.mjs writes it
-const MORE = `Start with [the docs](/docs/), or read them as a book: [Uplink: The Complete Guide](/docs/the_book/). For AI agents and other readers that don't browse, every page is also Markdown, listed in [llms.txt](/llms.txt).`;
+const TECH_MD = '/docs/under_the_hood/uplink-under-the-hood.md'; // and this, with --book tech
+const MORE = `Start with [the docs](/docs/), or read them as a book: [Uplink: The Complete Guide](/docs/the_book/), or how it is built in [Uplink: Under the Hood](/docs/under_the_hood/). For AI agents and other readers that don't browse, every page is also Markdown, listed in [llms.txt](/llms.txt).`;
 
 // "Uplink at a glance" (/about/): the facts, in the docs' frame, with the docs' sidebar.
 const about = { slug: 'about', title: 'Uplink at a glance', summary: SUMMARY, section: 'About Uplink', head: 'Uplink at a glance: what it is, who makes it, and how it keeps chats private', book: books[0] };
@@ -659,6 +662,7 @@ ${groups.map((g) => `## ${g.title}\n\n${g.pages.map((q) => linkLine(q.title, `${
 
 ${linkLine('Every page in one file', `${ORIGIN}/llms-full.txt`, 'all the pages above, as one Markdown file')}
 ${linkLine('Uplink: The Complete Guide', `${ORIGIN}${BOOK_MD}`, `the book of the app, by Matt Wisniewski, as Markdown (to read on the web: ${ORIGIN}/docs/the_book/)`)}
+${linkLine('Uplink: Under the Hood', `${ORIGIN}${TECH_MD}`, `the technical book: how Uplink is built, its security, how data travels, the relays, the SDK and Monad, by Matt Wisniewski, as Markdown (to read on the web: ${ORIGIN}/docs/under_the_hood/)`)}
 ${linkLine('Both APIs as a Postman collection', `${ORIGIN}/docs/api/ghost-messaging.postman_collection.json`, 'the app\'s API and the relay\'s HTTP routes (v2.1)')}
 `);
 
@@ -674,7 +678,7 @@ ${[`${aboutMd}\n\nSource: ${aboutUrl}`, ...pages.map((q) => `# ${q.title}${q.soo
 
 // The sitemap: the home page, the facts, every docs page and the book. No dates, so --check holds it (search engines
 // read the pages' own changes).
-const sitemapUrls = ['/', '/about/', ...pages.map(hrefOf), '/docs/the_book/'];
+const sitemapUrls = ['/', '/about/', ...pages.map(hrefOf), '/docs/the_book/', '/docs/under_the_hood/'];
 rootWritten.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${sitemapUrls.map((u) => `<url><loc>${ORIGIN}${u}</loc></url>`).join('\n')}
@@ -810,7 +814,7 @@ if (check) {
   // site/docs is written whole each time, so a file in it that docs-src no longer makes (an example taken away) is stale too.
   const walk = (dir, at = '') => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name), `${at}${e.name}/`) : [`${at}${e.name}`]));
   // site/docs/the_book is the book's (tool/build-book.mjs), not this tool's.
-  const extra = existsSync(OUT) ? walk(OUT).filter((name) => !written.has(name) && !name.startsWith(`${BOOK_DIR}/`)) : [];
+  const extra = existsSync(OUT) ? walk(OUT).filter((name) => !written.has(name) && !BOOK_DIRS.some((d) => name.startsWith(`${d}/`))) : [];
   if (stale.length || extra.length) {
     const named = [...stale, ...extra.map((n) => `${n} (not made any more)`)];
     console.error(`site/docs is not what docs-src makes: ${named.slice(0, 8).join(', ')}${named.length > 8 ? '…' : ''}. Run node tool/build-docs.mjs`);
@@ -820,7 +824,7 @@ if (check) {
   process.exit(0);
 }
 // Written whole, except the book beside it (tool/build-book.mjs).
-if (existsSync(OUT)) for (const e of readdirSync(OUT)) if (e !== BOOK_DIR) rmSync(join(OUT, e), { recursive: true, force: true });
+if (existsSync(OUT)) for (const e of readdirSync(OUT)) if (!BOOK_DIRS.includes(e)) rmSync(join(OUT, e), { recursive: true, force: true });
 for (const [name, text] of written) {
   const path = join(OUT, name);
   mkdirSync(dirname(path), { recursive: true });

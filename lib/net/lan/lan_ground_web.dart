@@ -1,7 +1,5 @@
-import 'lan_wire.dart';
+/// In the uplink_routes package (packages/uplink_routes, UplinkMessenger/uplink-routes) since 2026-12-10; this path
+/// still answers for the app's own imports.
+library;
 
-/// A page in a browser can neither say anything to a whole network nor be connected to: no local network route there.
-LanGround? makeLanGround() => null;
-
-/// Why this build has no local network route, in words for Settings › Routes; null where it has one.
-String? lanGroundMissing() => 'A browser can\'t reach other devices on the network by itself.';
+export 'package:uplink_routes/lan/lan_ground_web.dart';

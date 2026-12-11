@@ -15,15 +15,16 @@
 <p>A key is open in one dashboard at a time. Open it in a second tab or on another computer and the first lets go, and says why.</p>
 
 <h2 id="embed">Put it on your site</h2>
-<p>The two lines for a page, with the link filled in. Choose the layout, chat or live (one line a message, as beside a stream), and light, dark or as the visitor's system, then copy them into your page. <a href="/docs/sdk/web/">Chat on a web page</a> has the rest.</p>
+<p>The two lines for a page, with the link filled in. Choose the layout, chat, feed (posts, with their comments) or live (one line a message, as beside a stream), and light, dark or as the visitor's system, then copy them into your page. <a href="/docs/sdk/web/">Chat on a web page</a> has the rest.</p>
 
 <h2 id="write">Who can write</h2>
 <table>
   <tr><th>Choice</th><th>What happens</th></tr>
   <tr><td><b>Everyone</b></td><td>Newcomers write as members. For an open chat.</td></tr>
+  <tr><td><b>Leaders post, everyone comments</b></td><td>Newcomers write under posts, in their comments, and nowhere else. Give your leaders Member and they post. For a feed.</td></tr>
   <tr><td><b>Only people given a role</b></td><td>Newcomers read along and are told so. Give someone Member, or a role of the space's own, and they can write.</td></tr>
 </table>
-<p>Reading is always open to whoever has the link. The second choice gives newcomers a Viewer role that can't write, as <a href="/docs/sdk/moderation/#newcomers">Roles of your own, and readers</a> does in code.</p>
+<p>Reading is always open to whoever has the link. The second choice gives newcomers a Commenter role with <code>comment</code>, as <a href="/docs/sdk/moderation/#feed">A feed</a> does in code; the third a Viewer role that can't write, as <a href="/docs/sdk/moderation/#newcomers">Roles of your own, and readers</a> does.</p>
 
 <h2 id="people">People</h2>
 <p>Who is here now, who has a role and who wrote lately, each with their name and id. For each:</p>

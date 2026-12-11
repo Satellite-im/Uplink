@@ -40,7 +40,7 @@ final RegExp packIdPattern = RegExp(r'^[a-z][a-z0-9]{2,23}$');
 final RegExp packVersionPattern = RegExp(r'^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$');
 final RegExp packUsernamePattern = RegExp(r'^[a-z0-9][a-z0-9._]{2,19}$');
 
-// The vocabularies, the same lists as the app's lib/plugins/pack/format.dart (test/market_pack_test.dart compares them).
+// The vocabularies, the same lists as the plugin kit's format.dart (UplinkMessenger/uplink-plugin-kit) (test/market_pack_test.dart compares them).
 
 /// Ids kept for the app's own plugins and places, and any id holding `uplink`, `ghost` or `gogho`.
 const Set<String> reservedPackIds = {

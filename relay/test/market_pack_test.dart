@@ -1,7 +1,7 @@
 // The relay's copy of what it checks in a plugin pack (lib/market_pack.dart; Matt, 2026-11-20: "I would like users to be
 // able to develop and submit their own plugins to our plugin marketplace and I'd like to be able to verify them for the
 // store through a review process"), held to the same vectors and cases as the app's lib/plugins/pack/, and its lists
-// to the app's own, read out of ../lib/plugins/pack/format.dart.
+// to the app's own, read out of the plugin kit's format.dart (../packages/uplink_plugin_kit/lib/format.dart, since 2026-12-10).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -325,9 +325,9 @@ void main() {
   });
 
   group('the vocabularies', () {
-    final file = File('../lib/plugins/pack/format.dart');
+    final file = File('../packages/uplink_plugin_kit/lib/format.dart');
     final there = file.existsSync();
-    test('are the app\'s own lists, read out of lib/plugins/pack/format.dart', () {
+    test('are the app\'s own lists, read out of the plugin kit\'s format.dart', () {
       final src = file.readAsStringSync();
       List<String> listOf(String name) {
         final v = valueOf(src, name);
@@ -347,6 +347,6 @@ void main() {
       expect(at, greaterThanOrEqualTo(0), reason: 'enum PackPermission in format.dart');
       final body = bracketed(src, src.indexOf('{', at))!;
       expect([for (final m in RegExp(r"\(\s*'([a-z]+)'\s*\)").allMatches(body)) m.group(1)], packPermissions);
-    }, skip: there ? null : 'lib/plugins/pack/format.dart isn\'t on this branch yet (the app\'s, merged first)');
+    }, skip: there ? null : 'packages/uplink_plugin_kit isn\'t in this checkout');
   });
 }

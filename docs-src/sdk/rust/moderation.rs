@@ -44,6 +44,16 @@ async fn main() -> Result<(), uplink_core::Error> {
     })?;
     // #endregion
 
+    // #region feed
+    chat.update_roster(|r| {
+        r.roles.push(Role::new("commenter", "Commenter", 5, [Perm::Invite, Perm::Comment]));
+        r.newcomer = "commenter".into(); // whoever comes comments under posts
+    })?;
+    chat.set_role(id, Role::MEMBER)?; // a leader: posts, and comments too
+    let post = chat.send("Long BTC into the close.").await?;
+    chat.send_with("Stop under the 4h low.", None, Some(&post.id)).await?; // a comment, under the post
+    // #endregion
+
     // #region announce
     chat.announce_roster()?;
     // #endregion

@@ -59,6 +59,22 @@ func main() {
 	})
 	// #endregion
 
+	// #region feed
+	chat.UpdateRoster(func(r *uplink.Roster) {
+		r.Roles = append(r.Roles, uplink.Role{
+			ID: "commenter", Name: "Commenter", Rank: 5,
+			Perms: map[uplink.Perm]bool{uplink.PermInvite: true, uplink.PermComment: true},
+		})
+		r.Newcomer = "commenter" // whoever comes comments under posts
+	})
+	chat.SetRole(id, uplink.RoleMember) // a leader: posts, and comments too
+	post, err := chat.Send("Long BTC into the close.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	chat.SendWith("Stop under the 4h low.", uplink.SendOptions{Thread: post.ID}) // a comment, under the post
+	// #endregion
+
 	// #region announce
 	chat.AnnounceRoster()
 	// #endregion

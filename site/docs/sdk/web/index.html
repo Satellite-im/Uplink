@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chat on a web page · Uplink SDK</title>
-<meta name="description" content="One tag puts a space's chat on any page, as a global chat or a live chat beside a stream, with no build step.">
+<meta name="description" content="One tag puts a space's chat on any page, as a global chat, a leader's feed with comments, or a live chat beside a stream, with no build step.">
 <link rel="canonical" href="https://uplinkmessenger.com/docs/sdk/web/">
 <link rel="alternate" type="text/markdown" href="/docs/sdk/web.md" title="This page as Markdown">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Uplink">
 <meta property="og:title" content="Chat on a web page · Uplink SDK">
-<meta property="og:description" content="One tag puts a space's chat on any page, as a global chat or a live chat beside a stream, with no build step.">
+<meta property="og:description" content="One tag puts a space's chat on any page, as a global chat, a leader's feed with comments, or a live chat beside a stream, with no build step.">
 <meta property="og:url" content="https://uplinkmessenger.com/docs/sdk/web/">
 <meta property="og:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://uplinkmessenger.com/docs/sdk/web/#article","headline":"Chat on a web page","description":"One tag puts a space's chat on any page, as a global chat or a live chat beside a stream, with no build step.","url":"https://uplinkmessenger.com/docs/sdk/web/","inLanguage":"en","image":"https://uplinkmessenger.com/art/space/og.jpg?v=2","isPartOf":{"@type":"WebSite","@id":"https://uplinkmessenger.com/#website","name":"Uplink","url":"https://uplinkmessenger.com/"},"author":{"@type":"Organization","@id":"https://uplinkmessenger.com/#org","name":"Satellite.im","url":"https://uplinkmessenger.com/"},"publisher":{"@type":"Organization","@id":"https://uplinkmessenger.com/#org","name":"Satellite.im","url":"https://uplinkmessenger.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Uplink","item":"https://uplinkmessenger.com/"},{"@type":"ListItem","position":2,"name":"SDK","item":"https://uplinkmessenger.com/docs/sdk/"},{"@type":"ListItem","position":3,"name":"Chat on a web page","item":"https://uplinkmessenger.com/docs/sdk/web/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://uplinkmessenger.com/docs/sdk/web/#article","headline":"Chat on a web page","description":"One tag puts a space's chat on any page, as a global chat, a leader's feed with comments, or a live chat beside a stream, with no build step.","url":"https://uplinkmessenger.com/docs/sdk/web/","inLanguage":"en","image":"https://uplinkmessenger.com/art/space/og.jpg?v=2","isPartOf":{"@type":"WebSite","@id":"https://uplinkmessenger.com/#website","name":"Uplink","url":"https://uplinkmessenger.com/"},"author":{"@type":"Organization","@id":"https://uplinkmessenger.com/#org","name":"Satellite.im","url":"https://uplinkmessenger.com/"},"publisher":{"@type":"Organization","@id":"https://uplinkmessenger.com/#org","name":"Satellite.im","url":"https://uplinkmessenger.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Uplink","item":"https://uplinkmessenger.com/"},{"@type":"ListItem","position":2,"name":"SDK","item":"https://uplinkmessenger.com/docs/sdk/"},{"@type":"ListItem","position":3,"name":"Chat on a web page","item":"https://uplinkmessenger.com/docs/sdk/web/"}]}]}</script>
 <meta name="theme-color" content="#040406">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -42,11 +42,11 @@
   <a class="get" href="/#get"><span>Get Uplink</span></a>
 </header>
 <div class="frame">
-  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/moderation/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/embeds/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#square-arrow-out-up-right"/></svg><span>Cards in messages</span></a><a href="/docs/sdk/moderation/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
   <main id="main" class="page">
     <div class="crumb"><span class="needle" aria-hidden="true"></span>Start</div>
     <h1>Chat on a web page</h1>
-    <p class="lede">One tag puts a space's chat on any page, as a global chat or a live chat beside a stream, with no build step.</p>
+    <p class="lede">One tag puts a space's chat on any page, as a global chat, a leader's feed with comments, or a live chat beside a stream, with no build step.</p>
     <p>One tag puts a space's chat on any web page: your site's global chat, a live chat beside a stream or an event, a corner for questions. It is the TypeScript library with a face, so a message is sealed in the browser it is written in and opened in the others; the relay carries it and can't read it. People in the Uplink app who have the link are in the same chat.</p>
 
 <h2 id="add">Add it to a page</h2>
@@ -59,7 +59,7 @@
 <h2 id="visitors">Visitors</h2>
 <p>The first time someone opens the page, their browser makes them a key and keeps it in your site's storage, so they come back as the same person. They pick a name before they first write, and can change it from the chat. Each site's visitors have their own key: the same person on two sites is two people.</p>
 <p>The link is in the page, so anyone who can read the page can read the chat. That is what a site's chat is for. For anything private, use a space whose link you don't publish.</p>
-<p>A space where <a href="/docs/sdk/moderation/#newcomers">only people given a role may write</a> shows newcomers the chat and tells them they can read along.</p>
+<p>A space where <a href="/docs/sdk/moderation/#newcomers">only people given a role may write</a> shows newcomers the chat and tells them they can read along. One where <a href="/docs/sdk/moderation/#feed">newcomers may only comment</a> tells them to open a post's comments to join in.</p>
 
 <h2 id="attributes">Attributes</h2>
 <table>
@@ -67,7 +67,7 @@
   <tr><td><code>space</code></td><td>The space's link. Required.</td></tr>
   <tr><td><code>name</code></td><td>A name to write under, for a page that knows who its visitor is. Leaves out the step where they pick one.</td></tr>
   <tr><td><code>hub</code></td><td>A relay's hub, <code>wss://…/hub</code>, where it isn't the one the link names or Uplink's own.</td></tr>
-  <tr><td><code>mode</code></td><td><code>chat</code>, the default, or <code>live</code>: one line a message, as beside a stream.</td></tr>
+  <tr><td><code>mode</code></td><td><code>chat</code>, the default; <code>feed</code>: each message a post, with its comments a click away (<a href="#feed">A feed</a>); or <code>live</code>: one line a message, as beside a stream.</td></tr>
   <tr><td><code>theme</code></td><td><code>auto</code>, the default, follows the visitor's system; <code>dark</code> or <code>light</code> keep to one.</td></tr>
   <tr><td><code>header</code></td><td><code>off</code> leaves out the bar with the space's name, who is here and Open in Uplink.</td></tr>
 </table>
@@ -85,9 +85,31 @@ chat.reconnect();</code></pre>
   <tr><th>Event</th><th>When, and its detail</th></tr>
   <tr><td><code>uplink-ready</code></td><td>The chat is open. <code>{ id, space }</code>: the visitor's id and the space's name.</td></tr>
   <tr><td><code>uplink-message</code></td><td>A new message from someone else (<code>send</code> hands back the visitor's own). <code>{ message }</code>, a <a href="/docs/sdk/chat/#message">Message</a>.</td></tr>
+  <tr><td><code>uplink-embed</code></td><td>A card in a message, or one of its buttons, was clicked. <code>{ message, embed, index, action, link }</code>: the message, the card, which of its cards, the button (or <code>null</code>) and the link it would open. Cancelable: <code>preventDefault()</code> keeps the link shut (<a href="#cards">Cards</a>).</td></tr>
   <tr><td><code>uplink-error</code></td><td>The chat could not open, or the connection was lost. <code>{ error }</code>, words to show or log.</td></tr>
 </table>
 <p><code>chat.chat</code> is the <a href="/docs/sdk/chat/">SpaceChat</a> the element opened, once it is open, for a page that wants more than the element shows: the roster, threads, who is typing.</p>
+
+<h2 id="feed">A feed, and a room beside it</h2>
+<p>With <code>mode="feed"</code> each message is a post, in a card of its own, with its comments counted under it; a click opens them over the list, with a way back. Where the space's newcomers have <a href="/docs/sdk/moderation/#feed"><code>comment</code></a> and its leaders Member, leaders post and everyone else comments. In <code>chat</code> a message's thread opens the same way, from Reply in thread.</p>
+<pre><code>&lt;uplink-chat space="https://satellite.im/join/#…" mode="feed"&gt;&lt;/uplink-chat&gt;   &lt;!-- the leaders' feed --&gt;
+&lt;uplink-chat space="https://satellite.im/join/#…"&gt;&lt;/uplink-chat&gt;               &lt;!-- another space: the room anyone writes in --&gt;
+
+await chat.send('In with you.', { thread: post.id });   // from script: a comment under a post</code></pre>
+
+<h2 id="cards">Cards</h2>
+<p>Messages with <a href="/docs/sdk/embeds/">cards</a> show them under their words: title, facts, buttons and footer, with the card's colour down its edge. A click fires <code>uplink-embed</code>; where the page doesn't call <code>preventDefault()</code>, the card's or button's link opens in a new tab. An app with the chat inside it takes the click and opens the trade itself:</p>
+<pre><code>chat.addEventListener('uplink-embed', (e) =&gt; {
+  if (e.detail.embed.kind !== 'trade') return;
+  e.preventDefault();
+  openTrade(e.detail.embed.data.trade, e.detail.action?.id);
+});
+
+// The visitor can send one too:
+await chat.send('New position', { embeds: [{ kind: 'trade', title: 'Long BTC-PERP', data: { trade: 42 } }] });
+
+// Your own drawing: a node in the card's place, or null to leave it to the chat. Clicks in it are yours.
+chat.renderEmbed = (embed, message, index) =&gt; (embed.kind === 'trade' ? tradeCard(embed.data) : null);</code></pre>
 
 <h2 id="accounts">Your own accounts</h2>
 <p>A site with its own sign-in can have each person write as the same key wherever they sign in, rather than one key in each browser. Keep a key for each account on your server, and hand it to the element, before or after <code>space</code>:</p>
@@ -111,9 +133,9 @@ chat.setAttribute('name', account.displayName);</code></pre>
 <p>The element is <code>web/</code> in <a href="https://github.com/UplinkMessenger/uplink-sdk">the SDK's repository</a>. Until it is on npm, build it there: <code>npm install</code> and <code>npm run build</code> give <code>dist/uplink-chat.js</code> for a script tag, which you can serve from your own site instead of satellite.im, and <code>dist/uplink-chat.mjs</code>, where <code>import '@satellite-im/uplink-chat'</code> defines the element and hands you <code>UplinkChat</code> and <code>Keys</code>.</p>
 
     <nav class="prevnext"><a class="prev" href="/docs/sdk/global-chat/"><small>Previous</small>A global chat for your platform</a><a class="next" href="/docs/sdk/dashboard/"><small>Next</small>The dashboard</a></nav>
-    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub.</footer>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub. News: <a href="https://x.com/UplinkMessenger" rel="me noopener" target="_blank">@UplinkMessenger on X</a>.</footer>
   </main>
-  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#add">Add it to a page</a><a href="#visitors">Visitors</a><a href="#attributes">Attributes</a><a href="#script">From script</a><a href="#accounts">Your own accounts</a><a href="#look">Look</a><a href="#bundler">With a bundler, or on your own server</a></nav>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#add">Add it to a page</a><a href="#visitors">Visitors</a><a href="#attributes">Attributes</a><a href="#script">From script</a><a href="#feed">A feed, and a room beside it</a><a href="#cards">Cards</a><a href="#accounts">Your own accounts</a><a href="#look">Look</a><a href="#bundler">With a bundler, or on your own server</a></nav>
 </div>
 <script src="/docs/docs.js" defer></script>
 <script src="/stats.js" defer></script>

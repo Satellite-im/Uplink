@@ -54,7 +54,7 @@ My files holds as much as one Files space does, shown at the foot of the page. T
 
 ## Sizes and space
 
-A file can be very large (tens of gigabytes), and each space shows how much room it has left. Recordings from [Record call](https://uplinkmessenger.com/docs/record-call/) can be saved into a Files space by themselves.
+A file can be large (up to 2 GB on Uplink's relays, and up to 50 GB on a relay of your own with standard settings), and each space shows how much room it has left. Recordings from [Record call](https://uplinkmessenger.com/docs/record-call/) can be saved into a Files space by themselves.
 
 A member who hosts a relay for the circle adds room to its Files spaces, on top of what Uplink gives: [Host a relay for your circles](https://uplinkmessenger.com/docs/host-relay/).
 

@@ -113,3 +113,24 @@ body { font-size: var(--read-size); }
 /* The cover's way to the Kindle file and back to the docs. */
 .cover-links { margin-top: 1.4rem; font-size: .92em; color: var(--ink-2); }
 .cover-links a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* A block of code, a wire format or a small diagram (the technical book, "Uplink: Under the Hood"): kept as written,
+   scrolled sideways on a narrow screen rather than wrapped. */
+.chapter pre.code { margin: 1.1rem 0; padding: .85rem 1rem; overflow-x: auto; border-radius: var(--r-md); background: var(--paper-2); border: 1px solid var(--rule); font: 500 .8em/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); tab-size: 2; }
+.chapter pre.code code { font: inherit; background: none; padding: 0; border: 0; }
+
+/* Cards (the technical book's asides), each kind its colour: a tip green, a key idea the ink, architecture blue,
+   why it's built this way violet; a careful one amber and a not-yet dashed, as the docs have them. */
+.page .note.tip { border-left-color: #2fbf86; background: color-mix(in srgb, #2fbf86 7%, var(--paper)); }
+.page .note.key { border-left: 3px solid var(--ink); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+.page .note.arch { border-left-color: var(--blue); background: color-mix(in srgb, var(--blue) 7%, var(--paper)); }
+.page .note.why { border-left-color: #a78bfa; background: color-mix(in srgb, #a78bfa 7%, var(--paper)); }
+
+/* Footnotes: a small number in the text, and the notes at the chapter's end. */
+.chapter sup.fn { font-size: .68em; line-height: 0; margin-left: .08em; }
+.chapter sup.fn a { text-decoration: none; font-weight: 700; color: var(--blue); padding: 0 .1em; }
+.chapter .footnotes { margin-top: 2.6rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: .86em; color: var(--ink-2); }
+.chapter .footnotes h2 { font-size: 1rem; margin: 0 0 .6rem; }
+.chapter .footnotes ol { padding-left: 1.4rem; }
+.chapter .footnotes li { margin: .35rem 0; line-height: 1.5; }
+.chapter .footnotes .fn-back { text-decoration: none; margin-left: .2rem; }

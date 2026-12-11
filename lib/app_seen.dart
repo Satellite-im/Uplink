@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:uplink_voice/rtc.dart' show CallSeen;
 
 /// Whether anyone can see the app now: on the screen (in front, or beside another window), not put away, minimised or
 /// behind a locked screen.
@@ -58,6 +59,13 @@ class AppSeen {
     } catch (_) {
       // No binding (a plain test): nothing to follow, and everything stays as if seen.
     }
+  }
+
+  /// Hands this to a call's media (CallSeen, packages/uplink_voice/lib/rtc.dart), which can't ask the app itself:
+  /// said once as the app starts (lib/main.dart, lib/web/app.dart).
+  static void lendToCalls() {
+    CallSeen.now = now;
+    CallSeen.follow = follow;
   }
 
   /// For a test: as if the app were put away or brought back.

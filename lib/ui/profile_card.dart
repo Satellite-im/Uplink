@@ -39,6 +39,7 @@ import 'shell.dart';
 import 'special_badges.dart';
 import 'username_friends.dart' show acceptRequest;
 import 'identity_ui.dart' show theirDidWords, didWords;
+import 'name_on_monad.dart' show NameOnMonadPill;
 import 'own_links_ui.dart';
 import 'vouches_ui.dart';
 import 'verified_badge.dart';
@@ -516,6 +517,13 @@ class _ProfileCardState extends State<_ProfileCard> {
             if (g != null && (g.me || g.buddy?.state == 'yes')) VouchMark(buddy: g.me ? null : g.buddy),
           ]),
           Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+          // Their username backed on Monad, held by this very account there (Matt, 2026-12-10; name_on_monad.dart): a
+          // pill that opens the transaction on the explorer. On Uplink only; nothing where it isn't there.
+          if (who.network == null && g != null && g.username.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: t.space(2)),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: NameOnMonadPill(username: g.username, id: g.me ? (Net.instance.id ?? '') : g.id)),
+            ),
           if (status.isNotEmpty) ...[
             SizedBox(height: t.space(2)),
             // Their status as Discord's custom status: a bubble under the name.

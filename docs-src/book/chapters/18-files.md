@@ -75,7 +75,7 @@ On a phone, share a file from another app to Uplink (from Photos, a file manager
 
 ## Room, and where it comes from
 
-Each space shows how much room it has left at the foot of its page. A single file can be very large: tens of gigabytes is fine. On a relay with standard settings a Files space holds 50 GB. Recordings from **Record call** can be saved straight into a Files space.
+Each space shows how much room it has left at the foot of its page. A single file can be large: up to 2 GB on Uplink's own relays, where a Files space holds 5 GB. On a relay of your own with standard settings a file can be 50 GB, and so can a space. Recordings from **Record call** can be saved straight into a Files space.
 
 A circle can have more. When a member hosts a **circle relay** for it (their own computer or server, offering disk space and traffic to the circles they choose), that relay's room is added to the circle's Files spaces, and it keeps their files. A relay a member hosts at home gives a circle's files everything left on its drive after 100 GB for message history and 50 GB for held messages. The chapter on hosting a relay covers how; for this chapter, the point is that a circle's storage can grow with what its members give it, rather than with what a company charges.
 

@@ -25,6 +25,7 @@ import 'me/me.dart';
 import 'accent.dart';
 import 'app_lock/app_lock.dart';
 import 'summaries.dart';
+import 'app_seen.dart';
 import 'app_state.dart';
 import 'inbox/curl_sync.dart';
 import 'kept_lists.dart';
@@ -54,7 +55,6 @@ import 'plugins/plugin.dart' show MessageFacts;
 import 'plugins/plugin_sync.dart' show PluginSync;
 import 'voice/channels.dart';
 import 'voice/mention_alerts.dart';
-import 'voice/discord.dart';
 import 'voice/space_groups.dart';
 import 'snooze.dart';
 import 'sounds.dart';
@@ -125,6 +125,9 @@ void _logErrors() {
 /// before the first frame (the stylesheets, the choices, the plugins) and draws [GhostMessagingApp]. What needs the
 /// app to be usable (its network, friends, the inbox) starts later, in [_HomeState._check].
 Future<void> main() async {
+  Analytics.launchedAt = DateTime.now();
+  // A call's media (packages/uplink_voice) reads only while the app can be seen: told how to know that.
+  AppSeen.lendToCalls();
   // The app itself: someone with no username may be asked to pick one (lib/ui/username_prompt.dart).
   usernamePromptLive = true;
   // Every connection the app makes asks the tunnel first (lib/net/tunnel/tunnel.dart): through Tor or another relay
@@ -511,9 +514,8 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
       // shared in from other apps are offered to a Files space (lib/ui/files_space/share_in.dart).
       unawaited(FilesStore.instance.start());
       FilesShareIn.attach(_navigator);
-      // Spaces' groups, and Discord servers linked into Spaces (lib/voice/space_groups.dart, lib/voice/discord.dart).
+      // Spaces' groups (lib/voice/space_groups.dart).
       SpaceGroups.instance.start(app);
-      DiscordServers.instance.start(app);
       // Telegram's and Bluesky's chats (lib/inbox), each started where it was signed in before, and their Settings.
       addInboxSettings();
       // Settings › Claude, while the Claude plugin is on (lib/ui/claude_settings.dart).
@@ -597,6 +599,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   Future<void> _open(OpenRequest req) async {
     // Somewhere to go: the loading splash, if it is still up, doesn't wait for its logo to have been seen.
     LaunchGate.hurry();
+    Analytics.instance.capture(UsageEvent.notificationOpened, {'kind': req.kind});
     // A circle's link opened before the app is set up: held, and the circle opened once it is (lib/circles/pending_link.dart).
     if (req.circle != null && (_isDefault != true || _walking || (Sms.standalone && Me.instance.username == null))) {
       if (!await PendingCircleLink.hold(req.circle!) && mounted) toast(context, 'That circle link isn\'t complete. Ask for it again.');

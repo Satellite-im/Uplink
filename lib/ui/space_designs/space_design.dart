@@ -111,12 +111,11 @@ class SpacePerson {
   final bool owner;
   final String? username;
 
-  /// Where they are from when not from Uplink: 'Discord' for someone in the Discord voice channel a space is
-  /// bridged to. Shown beside their name; they can't be acted on from here.
+  /// What they are when not a person in the call: 'Music' for the music played to it. Shown beside their name; they
+  /// can't be acted on from here.
   final String? tag;
 
-  /// Not a person but the music played to the call (lib/voice/spotify.dart), listed among them as the Discord bridge's
-  /// people are: what it is doing ("Playing Cut To The Feeling"), and its song's cover where it has one.
+  /// Not a person but the music played to the call (lib/voice/spotify.dart), listed among them: what it is doing ("Playing Cut To The Feeling"), and its song's cover where it has one.
   final String? cover, doing;
   bool get music => doing != null;
 
@@ -164,7 +163,6 @@ class SpaceCall {
     this.onInvite,
     this.onDevices,
     this.chatBuilder,
-    this.bridged = false,
     this.extras = const [],
     this.chatBelow = false,
     this.chatShown = true,
@@ -247,8 +245,6 @@ class SpaceCall {
         owner: roster?.isOwner(meId) ?? false,
       ),
       for (final m in s.members.values)
-        // The bridge to Discord is a member, but not a person: the people it brings are below.
-        if (m.id != s.bridgeId)
         SpacePerson(
           id: m.id,
           // A hand raised to speak on a stage, before the name, wherever the name is drawn (GMFB-29).
@@ -265,9 +261,6 @@ class SpaceCall {
           owner: roster?.isOwner(m.id) ?? false,
           username: m.username,
         ),
-      // Everyone in the Discord voice channel the space is bridged to (VoiceSession.discordPeople).
-      for (final d in s.discordPeople)
-        if (!d.bot) SpacePerson(id: 'dc:${d.id}', name: d.name, muted: d.muted || d.deafened, tag: 'Discord'),
       ?musicPerson(),
     ];
     final stage = room != null && room.stage && s.channel.hasVoice ? stageCount(s, room) : null;
@@ -277,7 +270,6 @@ class SpaceCall {
       levels: callLevels(s),
       // The ways through and the microphone too: what the call is waiting for follows them ([wait]).
       changes: Listenable.merge([v, s, ?room, ?media?.remote, ?media?.localVideo, ?media?.localScreen, ?media?.links, ?media?.micLive, CallRecorder.instance, SpotifyMusic.instance, VideoShapes.changes, CallPin.who]),
-      bridged: s.channel.discord != null,
       chatBelow: chatBelow,
       chatShown: chatShown,
       onChatBelow: onChatBelow,
@@ -391,10 +383,6 @@ class SpaceCall {
   final void Function(BuildContext context, SpacePerson person)? onPerson;
   final void Function(BuildContext context)? onSettings, onInvite, onDevices;
   final Widget Function({double bottom})? chatBuilder;
-
-  /// The space is bridged to a Discord voice channel: its sound and chat go through the bridge, so it is not
-  /// end-to-end encrypted. The page says so.
-  final bool bridged;
 
   /// What the plugins that are on in this call offer in its menu (Slots.callControls): Record, for one.
   final List<SpaceExtra> extras;
@@ -709,10 +697,9 @@ Widget? inlineSpaceCall(BuildContext context, VoiceSession? s) {
   return SpaceCallPage(key: ValueKey('inline-call-${s.channel.room}'), inline: true);
 }
 
-/// How loud everyone in [s] is: the people in it, those in the Discord channel it is bridged to, and the music played to it.
+/// How loud everyone in [s] is: the people in it and the music played to it.
 ValueListenable<Map<String, double>> callLevels(VoiceSession s) {
   ValueListenable<Map<String, double>> all = Voice.instance.media?.levels ?? s.media.levels;
-  if (s.discordPeople.isNotEmpty) all = MergedLevels(all, s.discordLevels);
   if (SpotifyMusic.instance.state?.now != null) all = MergedLevels(all, SpotifyMusic.instance.levels);
   return all;
 }

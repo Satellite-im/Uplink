@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cards in messages · Uplink SDK</title>
+<meta name="description" content="Put a card under a message, a trade or an order with its facts and buttons, that opens the thing in your app when tapped.">
+<link rel="canonical" href="https://uplinkmessenger.com/docs/sdk/embeds/">
+<link rel="alternate" type="text/markdown" href="/docs/sdk/embeds.md" title="This page as Markdown">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Uplink">
+<meta property="og:title" content="Cards in messages · Uplink SDK">
+<meta property="og:description" content="Put a card under a message, a trade or an order with its facts and buttons, that opens the thing in your app when tapped.">
+<meta property="og:url" content="https://uplinkmessenger.com/docs/sdk/embeds/">
+<meta property="og:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://uplinkmessenger.com/docs/sdk/embeds/#article","headline":"Cards in messages","description":"Put a card under a message, a trade or an order with its facts and buttons, that opens the thing in your app when tapped.","url":"https://uplinkmessenger.com/docs/sdk/embeds/","inLanguage":"en","image":"https://uplinkmessenger.com/art/space/og.jpg?v=2","isPartOf":{"@type":"WebSite","@id":"https://uplinkmessenger.com/#website","name":"Uplink","url":"https://uplinkmessenger.com/"},"author":{"@type":"Organization","@id":"https://uplinkmessenger.com/#org","name":"Satellite.im","url":"https://uplinkmessenger.com/"},"publisher":{"@type":"Organization","@id":"https://uplinkmessenger.com/#org","name":"Satellite.im","url":"https://uplinkmessenger.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Uplink","item":"https://uplinkmessenger.com/"},{"@type":"ListItem","position":2,"name":"SDK","item":"https://uplinkmessenger.com/docs/sdk/"},{"@type":"ListItem","position":3,"name":"Cards in messages","item":"https://uplinkmessenger.com/docs/sdk/embeds/"}]}]}</script>
+<meta name="theme-color" content="#040406">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;1,700;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="/docs/glacier-tokens.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script>try{var t=localStorage.getItem('docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-search="/docs/sdk/search.json">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <button class="menu-btn" type="button" aria-label="Open the list of pages" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#menu"/></svg></button>
+  <a class="brand" href="/"><img src="/art/uplink-logo.webp" alt="Uplink" width="1200" height="918"></a>
+  <a class="brand-docs" href="/docs/sdk/">SDK</a>
+  <div class="search">
+    <svg class="i" aria-hidden="true"><use href="/docs/icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search the SDK" aria-label="Search the SDK" autocomplete="off">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme-btn" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#sun-moon"/></svg></button>
+  <a class="get" href="/#get"><span>Get Uplink</span></a>
+</header>
+<div class="frame">
+  <aside class="sidebar" id="sidebar"><div class="nav-group"><div class="nav-title">Start</div><a href="/docs/sdk/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#package"/></svg><span>Uplink SDK</span></a><a href="/docs/sdk/install/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#download"/></svg><span>Install</span></a><a href="/docs/sdk/global-chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-circle"/></svg><span>A global chat for your platform</span></a><a href="/docs/sdk/web/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#app-window"/></svg><span>Chat on a web page</span></a><a href="/docs/sdk/dashboard/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#layout-grid"/></svg><span>The dashboard</span></a><a href="/docs/sdk/cli/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#terminal"/></svg><span>The command line</span></a></div><div class="nav-group"><div class="nav-title">The library</div><a href="/docs/sdk/keys/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#key-round"/></svg><span>Keys</span></a><a href="/docs/sdk/spaces/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#link"/></svg><span>Spaces and links</span></a><a href="/docs/sdk/hub/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#globe"/></svg><span>Connecting</span></a><a href="/docs/sdk/chat/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#message-square"/></svg><span>Chat</span></a><a href="/docs/sdk/embeds/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#square-arrow-out-up-right"/></svg><span>Cards in messages</span></a><a href="/docs/sdk/moderation/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#shield"/></svg><span>Roles and moderation</span></a><a href="/docs/sdk/reference/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#languages"/></svg><span>Names in each language</span></a></div><div class="nav-group"><div class="nav-title">Coming</div><a href="/docs/sdk/roadmap/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#rocket"/></svg><span>What comes next</span> <span class="badge soon">Soon</span></a></div><a class="nav-other" href="/docs/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#arrow-left"/></svg><span>Back to the docs</span></a><a class="nav-other" href="/docs/developer/"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#braces"/></svg><span>Developer docs</span></a></aside>
+  <main id="main" class="page">
+    <div class="crumb"><span class="needle" aria-hidden="true"></span>The library</div>
+    <h1>Cards in messages</h1>
+    <p class="lede">Put a card under a message, a trade or an order with its facts and buttons, that opens the thing in your app when tapped.</p><div class="lang-pick" role="group" aria-label="The language of the examples"><span>Examples in</span><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button></div>
+    <p>A message can carry cards: a title, a line or two, facts in a row, buttons, a colour, a link, and data of your app's own. A trading app's channel posts a trade as a card, and a tap on it opens that trade in the trading app; a shop posts an order, a game a match. The app and <a href="/docs/sdk/web/">the chat on a web page</a> draw them, and the data is sealed with the message like its words.</p>
+
+<h2 id="send">Send one</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">await</span> chat.send(<span class="t-s">'New position: long on the retest'</span>, {
+  embeds: [{
+    kind: <span class="t-s">'trade'</span>,
+    title: <span class="t-s">'Long BTC-PERP'</span>,
+    description: <span class="t-s">'Entry on the retest of the breakout.'</span>,
+    link: <span class="t-s">'https://trade.example.com/t/42'</span>,
+    color: <span class="t-s">'#22aa66'</span>,
+    fields: [
+      { name: <span class="t-s">'Entry'</span>, value: <span class="t-s">'64,200'</span> },
+      { name: <span class="t-s">'Stop'</span>, value: <span class="t-s">'63,100'</span> },
+      { name: <span class="t-s">'Target'</span>, value: <span class="t-s">'66,500'</span> },
+    ],
+    actions: [
+      { label: <span class="t-s">'Open trade'</span>, id: <span class="t-s">'open'</span> },
+      { label: <span class="t-s">'Chart'</span>, link: <span class="t-s">'https://trade.example.com/c/42'</span> },
+    ],
+    footer: <span class="t-s">'Acme Desk'</span>,
+    data: { trade: <span class="t-n">42</span>, symbol: <span class="t-s">'BTC-PERP'</span> },
+  }],
+});</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> card = <span class="t-t">Embed</span>::new(<span class="t-s">"trade"</span>)
+    .title(<span class="t-s">"Long BTC-PERP"</span>)
+    .description(<span class="t-s">"Entry on the retest of the breakout."</span>)
+    .link(<span class="t-s">"https://trade.example.com/t/42"</span>)
+    .color(<span class="t-s">"#22aa66"</span>)
+    .field(<span class="t-s">"Entry"</span>, <span class="t-s">"64,200"</span>)
+    .field(<span class="t-s">"Stop"</span>, <span class="t-s">"63,100"</span>)
+    .field(<span class="t-s">"Target"</span>, <span class="t-s">"66,500"</span>)
+    .action(<span class="t-s">"Open trade"</span>, <span class="t-t">None</span>, Some(<span class="t-s">"open"</span>))
+    .action(<span class="t-s">"Chart"</span>, Some(<span class="t-s">"https://trade.example.com/c/42"</span>), <span class="t-t">None</span>)
+    .footer(<span class="t-s">"Acme Desk"</span>)
+    .data(json!({<span class="t-s">"trade"</span>: <span class="t-n">42</span>, <span class="t-s">"symbol"</span>: <span class="t-s">"BTC-PERP"</span>}));
+chat.send_embeds(<span class="t-s">"New position: long on the retest"</span>, &amp;[card]).<span class="t-k">await</span>?;</code></pre><pre data-lang="go" hidden><code>card := uplink.Embed{
+	<span class="t-t">Kind</span>:        <span class="t-s">"trade"</span>,
+	<span class="t-t">Title</span>:       <span class="t-s">"Long BTC-PERP"</span>,
+	<span class="t-t">Description</span>: <span class="t-s">"Entry on the retest of the breakout."</span>,
+	<span class="t-t">Link</span>:        <span class="t-s">"https://trade.example.com/t/42"</span>,
+	<span class="t-t">Color</span>:       <span class="t-s">"#22aa66"</span>,
+	<span class="t-t">Fields</span>: []uplink.EmbedField{
+		{<span class="t-t">Name</span>: <span class="t-s">"Entry"</span>, <span class="t-t">Value</span>: <span class="t-s">"64,200"</span>},
+		{<span class="t-t">Name</span>: <span class="t-s">"Stop"</span>, <span class="t-t">Value</span>: <span class="t-s">"63,100"</span>},
+		{<span class="t-t">Name</span>: <span class="t-s">"Target"</span>, <span class="t-t">Value</span>: <span class="t-s">"66,500"</span>},
+	},
+	<span class="t-t">Actions</span>: []uplink.EmbedAction{
+		{<span class="t-t">Label</span>: <span class="t-s">"Open trade"</span>, <span class="t-t">ID</span>: <span class="t-s">"open"</span>},
+		{<span class="t-t">Label</span>: <span class="t-s">"Chart"</span>, <span class="t-t">Link</span>: <span class="t-s">"https://trade.example.com/c/42"</span>},
+	},
+	<span class="t-t">Footer</span>: <span class="t-s">"Acme Desk"</span>,
+	<span class="t-t">Data</span>:   <span class="t-k">map</span>[string]any{<span class="t-s">"trade"</span>: <span class="t-n">42</span>, <span class="t-s">"symbol"</span>: <span class="t-s">"BTC-PERP"</span>},
+}
+<span class="t-k">if</span> _, err := chat.SendWith(<span class="t-s">"New position: long on the retest"</span>, uplink.SendOptions{<span class="t-t">Embeds</span>: []uplink.Embed{card}}); err != <span class="t-k">nil</span> {
+	log.Fatal(err)
+}</code></pre><pre data-lang="dart" hidden><code><span class="t-k">await</span> chat.send(<span class="t-s">'New position: long on the retest'</span>, embeds: [
+  <span class="t-k">const</span> Embed(
+    <span class="t-s">'trade'</span>,
+    title: <span class="t-s">'Long BTC-PERP'</span>,
+    description: <span class="t-s">'Entry on the retest of the breakout.'</span>,
+    link: <span class="t-s">'https://trade.example.com/t/42'</span>,
+    color: <span class="t-s">'#22aa66'</span>,
+    fields: [
+      EmbedField(<span class="t-s">'Entry'</span>, <span class="t-s">'64,200'</span>),
+      EmbedField(<span class="t-s">'Stop'</span>, <span class="t-s">'63,100'</span>),
+      EmbedField(<span class="t-s">'Target'</span>, <span class="t-s">'66,500'</span>),
+    ],
+    actions: [
+      EmbedAction(<span class="t-s">'Open trade'</span>, id: <span class="t-s">'open'</span>),
+      EmbedAction(<span class="t-s">'Chart'</span>, link: <span class="t-s">'https://trade.example.com/c/42'</span>),
+    ],
+    footer: <span class="t-s">'Acme Desk'</span>,
+    data: {<span class="t-s">'trade'</span>: <span class="t-n">42</span>, <span class="t-s">'symbol'</span>: <span class="t-s">'BTC-PERP'</span>},
+  ),
+]);</code></pre></div>
+<p>Up to four cards go under a message, and with cards the words may be empty. Whoever may write in the space may send them (<a href="/docs/sdk/moderation/">Roles and moderation</a>): a bot that posts each trade as the trade is made, or your server on a leader's behalf.</p>
+
+<h2 id="card">What a card holds</h2>
+<table>
+  <tr><th>Field</th><th>What</th></tr>
+  <tr><td><code>kind</code></td><td>Your word for what it is: <code>trade</code>, <code>order</code>. Lowercase letters, digits and <code>_ . -</code>, 32 at most; <code>card</code> where none is given. Your screens choose what to do by it.</td></tr>
+  <tr><td><code>title</code></td><td>Its heading: 120 characters at most.</td></tr>
+  <tr><td><code>description</code></td><td>A few lines under it: 1,000 characters at most.</td></tr>
+  <tr><td><code>link</code></td><td>What a tap on the card opens: <code>https://</code> only, 1,024 characters at most.</td></tr>
+  <tr><td><code>color</code></td><td>An accent down its edge: <code>#rrggbb</code>.</td></tr>
+  <tr><td><code>fields</code></td><td>Up to 8 facts, each a name (40 characters) and a value (200).</td></tr>
+  <tr><td><code>actions</code></td><td>Up to 3 buttons, each a label (40 characters) and a link it opens, an id your app acts on, or both. An id is letters, digits and <code>_ . : -</code>, 64 at most.</td></tr>
+  <tr><td><code>footer</code></td><td>A small line at the foot: 120 characters at most.</td></tr>
+  <tr><td><code>data</code></td><td>Yours: a JSON object of 2,048 bytes at most, read back as it was sent. Put in it what your screens need to open the thing: the trade's id, its market.</td></tr>
+</table>
+<p>A card needs a title, a description, a field or a link. Text is trimmed and long text cut, as a message's is; anything else a reader would leave off (a link that isn't <code>https://</code>, a colour that isn't <code>#rrggbb</code>, a button with neither a link nor an id) is refused when you send, so you hear of it then rather than your readers seeing less.</p>
+
+<h2 id="read">Read them</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code>chat.on((e) =&gt; {
+  <span class="t-k">if</span> (e.type !== <span class="t-s">'message'</span>) <span class="t-k">return</span>;
+  <span class="t-k">for</span> (<span class="t-k">const</span> card <span class="t-k">of</span> e.message.embeds) {
+    <span class="t-k">if</span> (card.kind === <span class="t-s">'trade'</span>) console.log(<span class="t-s">'trade'</span>, card.data?.trade, card.title, card.actions.map((a) =&gt; a.id ?? a.link));
+  }
+});</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> <span class="t-k">mut</span> events = chat.events();
+tokio::spawn(<span class="t-k">async</span> <span class="t-k">move</span> {
+    <span class="t-k">while</span> <span class="t-k">let</span> Ok(<span class="t-t">ChatEvent</span>::Message(m)) = events.recv().<span class="t-k">await</span> {
+        <span class="t-k">for</span> card <span class="t-k">in</span> m.embeds.iter().filter(|c| c.kind == <span class="t-s">"trade"</span>) {
+            <span class="t-k">let</span> trade = card.data.as_ref().and_then(|d| d.get(<span class="t-s">"trade"</span>)).cloned();
+            println!(<span class="t-s">"trade {trade:?} {}"</span>, card.title);
+        }
+    }
+});</code></pre><pre data-lang="go" hidden><code>chat.On(<span class="t-k">func</span>(e uplink.ChatEvent) {
+	m, ok := e.(uplink.MessageEvent)
+	<span class="t-k">if</span> !ok {
+		<span class="t-k">return</span>
+	}
+	<span class="t-k">for</span> _, card := <span class="t-k">range</span> m.Message.Embeds {
+		<span class="t-k">if</span> data, ok := card.Data.(uplink.Obj); ok &amp;&amp; card.Kind == <span class="t-s">"trade"</span> {
+			fmt.Println(<span class="t-s">"trade"</span>, data.Get(<span class="t-s">"trade"</span>), card.Title)
+		}
+	}
+})</code></pre><pre data-lang="dart" hidden><code>chat.events.listen((e) {
+  <span class="t-k">if</span> (e <span class="t-k">is</span>! <span class="t-t">MessageEvent</span>) <span class="t-k">return</span>;
+  <span class="t-k">for</span> (<span class="t-k">final</span> card <span class="t-k">in</span> e.message.embeds.where((c) =&gt; c.kind == <span class="t-s">'trade'</span>)) {
+    print(<span class="t-s">'trade ${card.data?['</span>trade<span class="t-s">']} ${card.title}'</span>);
+  }
+});</code></pre></div>
+<p>A message's <code>embeds</code> are its cards, as a reader keeps them: in the order sent, with what a reader leaves off left off. A message without cards has none.</p>
+
+<h2 id="open">Open the thing in your app</h2>
+<p>On a web page, and in a web view inside your app, <code>&lt;uplink-chat&gt;</code> fires <code>uplink-embed</code> when a card or one of its buttons is clicked. Call <code>preventDefault()</code> and nothing opens; your page opens the trade itself, in place:</p>
+<pre><code>chat.addEventListener('uplink-embed', (e) =&gt; {
+  const { embed, action, link, message, index } = e.detail;
+  if (embed.kind !== 'trade') return;           // the chat opens its link in a new tab
+  e.preventDefault();
+  openTrade(embed.data.trade, action?.id);      // action: the button, or null for the card itself
+});</code></pre>
+<p>Where nothing stops it, the card's or the button's <code>https://</code> link opens in a new tab. In the Uplink app a tap opens the link, so make it a link your app answers on phones (a universal link on iOS, an App Link on Android): it opens the trade in your app where it is installed, and your site where it isn't.</p>
+<p>To draw the cards your own way, give the element <code>renderEmbed</code>: it is called for each card and hands back a node to show in its place, or <code>null</code> to leave the card to the chat. See <a href="/docs/sdk/web/#cards">Chat on a web page</a>.</p>
+
+<h2 id="older">Readers that don't know cards</h2>
+<p>A message with cards carries its words beside a line for each card, its title and link, so an older copy of the app shows those lines where a newer one draws the cards. Nothing is needed from you for this.</p>
+
+<h2 id="check">Check one before you send it</h2>
+<div class="code-tabs"><div class="code-langs" role="group" aria-label="The language of the example"><button type="button" data-lang="ts" aria-pressed="true">TypeScript</button><button type="button" data-lang="rust" aria-pressed="false">Rust</button><button type="button" data-lang="go" aria-pressed="false">Go</button><button type="button" data-lang="dart" aria-pressed="false">Dart</button><button type="button" class="copy" aria-label="Copy the example"><svg class="i" aria-hidden="true"><use href="/docs/icons.svg#copy"/></svg><svg class="i done" aria-hidden="true"><use href="/docs/icons.svg#check"/></svg><span>Copy</span></button></div><pre data-lang="ts"><code><span class="t-k">const</span> card: <span class="t-t">EmbedInput</span> = { kind: <span class="t-s">'trade'</span>, title: <span class="t-s">'Short ETH'</span>, link: <span class="t-s">'http://not-https.example'</span> };
+<span class="t-k">try</span> {
+  checkEmbed(card);
+} <span class="t-k">catch</span> (e) {
+  console.log((e <span class="t-k">as</span> <span class="t-t">Error</span>).message); <span class="t-c">// an embed's link is https:// only…</span>
+}</code></pre><pre data-lang="rust" hidden><code><span class="t-k">let</span> card = <span class="t-t">Embed</span>::new(<span class="t-s">"trade"</span>).title(<span class="t-s">"Short ETH"</span>).link(<span class="t-s">"http://not-https.example"</span>);
+<span class="t-k">if</span> <span class="t-k">let</span> Err(why) = card.check() {
+    println!(<span class="t-s">"{why}"</span>); <span class="t-c">// an embed's link is https:// only…</span>
+}</code></pre><pre data-lang="go" hidden><code>bad := uplink.Embed{<span class="t-t">Kind</span>: <span class="t-s">"trade"</span>, <span class="t-t">Title</span>: <span class="t-s">"Short ETH"</span>, <span class="t-t">Link</span>: <span class="t-s">"http://not-https.example"</span>}
+<span class="t-k">if</span> err := bad.Check(); err != <span class="t-k">nil</span> {
+	fmt.Println(err) <span class="t-c">// an embed's link is https:// only…</span>
+}</code></pre><pre data-lang="dart" hidden><code><span class="t-k">const</span> bad = Embed(<span class="t-s">'trade'</span>, title: <span class="t-s">'Short ETH'</span>, link: <span class="t-s">'http://not-https.example'</span>);
+<span class="t-k">try</span> {
+  bad.check();
+} on <span class="t-t">ArgumentError</span> <span class="t-k">catch</span> (e) {
+  print(e.message); <span class="t-c">// an embed's link is https:// only…</span>
+}</code></pre></div>
+<p>Says why a card would be refused, without sending it: for a card your server builds from what a person typed.</p>
+
+<h2 id="cli">From the command line</h2>
+<pre><code>uplink send "New position" --embed '{"kind":"trade","title":"Long BTC-PERP",
+  "link":"https://trade.example.com/t/42","fields":[{"name":"Entry","value":"64,200"}],
+  "actions":[{"label":"Open trade","id":"open"}],"data":{"trade":42}}'</code></pre>
+<p><code>--embed</code> takes a card as JSON with the names above, up to four times. <code>uplink tail</code> writes each message's cards the same way.</p>
+
+    <nav class="prevnext"><a class="prev" href="/docs/sdk/chat/"><small>Previous</small>Chat</a><a class="next" href="/docs/sdk/moderation/"><small>Next</small>Roles and moderation</a></nav>
+    <footer class="foot">Something wrong or missing here? Tell us in the Alpha testers circle, or change it yourself: these docs are open source at <a href="https://github.com/Satellite-im/uplink-docs">Satellite-im/uplink-docs</a> on GitHub. News: <a href="https://x.com/UplinkMessenger" rel="me noopener" target="_blank">@UplinkMessenger on X</a>.</footer>
+  </main>
+  <nav class="toc" aria-label="On this page"><div class="nav-title">On this page</div><a href="#send">Send one</a><a href="#card">What a card holds</a><a href="#read">Read them</a><a href="#open">Open the thing in your app</a><a href="#older">Readers that don't know cards</a><a href="#check">Check one before you send it</a><a href="#cli">From the command line</a></nav>
+</div>
+<script src="/docs/docs.js" defer></script>
+<script src="/stats.js" defer></script>
+</body>
+</html>

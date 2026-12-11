@@ -14,7 +14,6 @@ Around that one app sit a few other programs:
 - **A voice library in C**, which removes noise from your microphone, evens out its level, and does the voice changer's effects.
 - **Bridges** in Go, small helper programs the app runs beside itself, one for each chat network that needs one: Google Messages, Signal, WhatsApp, Matrix, Messenger, Instagram, Discord, X and Slack.
 - **The browser extension**, which carries your sign-ins to those networks from your browser to your devices.
-- **A Discord bot** that shows a Discord server's voice channels in Uplink and can bridge one into a space.
 
 ## The same screens, answered differently
 
@@ -123,20 +122,25 @@ A plugin from another developer is a single file in a format called ghost-plugin
 
 ## Where the source is
 
-Uplink's source is public. The whole app is published as a snapshot with each release, at github.com/Satellite-im/Uplink, buildable as it is. Since December 2026, eight of its parts are repositories of their own under Satellite-im, each where that part is written from then on:
+Uplink's source is public. The whole app is published as a snapshot with each release, at github.com/UplinkMessenger/Uplink, buildable as it is. Since December 2026 its parts are repositories of their own under UplinkMessenger, each where that part is written from then on, and the app holds them as it is built:
 
 | Repository | What it is |
 |---|---|
 | glacier-flutter | Glacier, the kit the screens are drawn with |
 | uplink-icons | The app's icon sets |
+| uplink-notes | The Markdown editor the Notes page uses |
+| uplink-crypto | The message cryptography: sealing, forward secrecy, post-quantum keys, the account's keys |
+| uplink-routes | The routes that need no internet: the local network and LoRa radios |
+| uplink-voice | The voice and video engine: calls' connections, the microphone's processing, a shared screen's sound, recordings' mixes and pictures |
+| uplink-plugin-kit | The plugin file format, its checks, its phrases and the review signature |
 | uplink-relay | The relay server |
 | uplink-p2p | The Rust core: direct links, Tor and post-quantum keys |
 | uplink-voicefx | The voice library in C: noise removal, gain, voice effects |
 | uplink-bridges | The Go helpers for other chat networks |
 | uplink-keys-extension | The browser extension |
-| uplink-discord-bridge | The Discord voice bridge |
+| uplink-docs | These docs and this book |
 
-Notes has its own repository too, uplink-notes, holding the Markdown editor the Notes page uses.
+What stays in the app's own repository is the app itself: its screens, texts, circles and spaces, Settings, the switchboard that picks a route with the relay and Direct routes, and the platforms' native pieces.
 
 The app's design notes for its larger features live in a docs folder in the source: how the network works, forward secrecy, post-quantum encryption, circle relays, starting over with new keys, the Stardust token and more. They are written for maintainers, but they are plain prose, and the best next step for anyone who wants to go deeper than this chapter.
 
@@ -162,4 +166,4 @@ The app has a large suite of automated tests, run before every release, covering
 - A message is sealed on your device, chosen a route by the switchboard, carried by a relay that can't read it, and opened only by your friend's devices.
 - Calls are set up through the relay and carried by WebRTC, through the relay's call server unless both are friends with Direct on.
 - The app's API and the relay's API are documented, with a Postman collection; the app's is off until turned on in developer mode.
-- The source is public, in one snapshot repository and eight part repositories under Satellite-im.
+- The source is public, in one snapshot repository and thirteen part repositories under UplinkMessenger.

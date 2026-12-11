@@ -10,7 +10,7 @@
 <h2 id="visitors">Visitors</h2>
 <p>The first time someone opens the page, their browser makes them a key and keeps it in your site's storage, so they come back as the same person. They pick a name before they first write, and can change it from the chat. Each site's visitors have their own key: the same person on two sites is two people.</p>
 <p>The link is in the page, so anyone who can read the page can read the chat. That is what a site's chat is for. For anything private, use a space whose link you don't publish.</p>
-<p>A space where <a href="/docs/sdk/moderation/#newcomers">only people given a role may write</a> shows newcomers the chat and tells them they can read along.</p>
+<p>A space where <a href="/docs/sdk/moderation/#newcomers">only people given a role may write</a> shows newcomers the chat and tells them they can read along. One where <a href="/docs/sdk/moderation/#feed">newcomers may only comment</a> tells them to open a post's comments to join in.</p>
 
 <h2 id="attributes">Attributes</h2>
 <table>
@@ -18,7 +18,7 @@
   <tr><td><code>space</code></td><td>The space's link. Required.</td></tr>
   <tr><td><code>name</code></td><td>A name to write under, for a page that knows who its visitor is. Leaves out the step where they pick one.</td></tr>
   <tr><td><code>hub</code></td><td>A relay's hub, <code>wss://…/hub</code>, where it isn't the one the link names or Uplink's own.</td></tr>
-  <tr><td><code>mode</code></td><td><code>chat</code>, the default, or <code>live</code>: one line a message, as beside a stream.</td></tr>
+  <tr><td><code>mode</code></td><td><code>chat</code>, the default; <code>feed</code>: each message a post, with its comments a click away (<a href="#feed">A feed</a>); or <code>live</code>: one line a message, as beside a stream.</td></tr>
   <tr><td><code>theme</code></td><td><code>auto</code>, the default, follows the visitor's system; <code>dark</code> or <code>light</code> keep to one.</td></tr>
   <tr><td><code>header</code></td><td><code>off</code> leaves out the bar with the space's name, who is here and Open in Uplink.</td></tr>
 </table>
@@ -36,9 +36,31 @@ chat.reconnect();</code></pre>
   <tr><th>Event</th><th>When, and its detail</th></tr>
   <tr><td><code>uplink-ready</code></td><td>The chat is open. <code>{ id, space }</code>: the visitor's id and the space's name.</td></tr>
   <tr><td><code>uplink-message</code></td><td>A new message from someone else (<code>send</code> hands back the visitor's own). <code>{ message }</code>, a <a href="/docs/sdk/chat/#message">Message</a>.</td></tr>
+  <tr><td><code>uplink-embed</code></td><td>A card in a message, or one of its buttons, was clicked. <code>{ message, embed, index, action, link }</code>: the message, the card, which of its cards, the button (or <code>null</code>) and the link it would open. Cancelable: <code>preventDefault()</code> keeps the link shut (<a href="#cards">Cards</a>).</td></tr>
   <tr><td><code>uplink-error</code></td><td>The chat could not open, or the connection was lost. <code>{ error }</code>, words to show or log.</td></tr>
 </table>
 <p><code>chat.chat</code> is the <a href="/docs/sdk/chat/">SpaceChat</a> the element opened, once it is open, for a page that wants more than the element shows: the roster, threads, who is typing.</p>
+
+<h2 id="feed">A feed, and a room beside it</h2>
+<p>With <code>mode="feed"</code> each message is a post, in a card of its own, with its comments counted under it; a click opens them over the list, with a way back. Where the space's newcomers have <a href="/docs/sdk/moderation/#feed"><code>comment</code></a> and its leaders Member, leaders post and everyone else comments. In <code>chat</code> a message's thread opens the same way, from Reply in thread.</p>
+<pre><code>&lt;uplink-chat space="https://satellite.im/join/#…" mode="feed"&gt;&lt;/uplink-chat&gt;   &lt;!-- the leaders' feed --&gt;
+&lt;uplink-chat space="https://satellite.im/join/#…"&gt;&lt;/uplink-chat&gt;               &lt;!-- another space: the room anyone writes in --&gt;
+
+await chat.send('In with you.', { thread: post.id });   // from script: a comment under a post</code></pre>
+
+<h2 id="cards">Cards</h2>
+<p>Messages with <a href="/docs/sdk/embeds/">cards</a> show them under their words: title, facts, buttons and footer, with the card's colour down its edge. A click fires <code>uplink-embed</code>; where the page doesn't call <code>preventDefault()</code>, the card's or button's link opens in a new tab. An app with the chat inside it takes the click and opens the trade itself:</p>
+<pre><code>chat.addEventListener('uplink-embed', (e) =&gt; {
+  if (e.detail.embed.kind !== 'trade') return;
+  e.preventDefault();
+  openTrade(e.detail.embed.data.trade, e.detail.action?.id);
+});
+
+// The visitor can send one too:
+await chat.send('New position', { embeds: [{ kind: 'trade', title: 'Long BTC-PERP', data: { trade: 42 } }] });
+
+// Your own drawing: a node in the card's place, or null to leave it to the chat. Clicks in it are yours.
+chat.renderEmbed = (embed, message, index) =&gt; (embed.kind === 'trade' ? tradeCard(embed.data) : null);</code></pre>
 
 <h2 id="accounts">Your own accounts</h2>
 <p>A site with its own sign-in can have each person write as the same key wherever they sign in, rather than one key in each browser. Keep a key for each account on your server, and hand it to the element, before or after <code>space</code>:</p>

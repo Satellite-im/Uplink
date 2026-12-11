@@ -44,10 +44,22 @@ export const SIGNING_SECRETS = ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_SIG
  * where the repository's secrets could not be listed (their names alone are read; a secret's value never is).
  */
 export function signingLacks() {
-  const r = spawnSync('gh', ['secret', 'list', '--repo', UPLINK, '--json', 'name'], { encoding: 'utf8' });
+  return secretsLack(UPLINK, SIGNING_SECRETS);
+}
+
+/**
+ * The keys the app is built with (the workflows' --dart-defines): a build without one goes out quietly lacking what it
+ * names. Without WALLETCONNECT_PROJECT_ID the wallet says "Not available here" (lib/wallet/wallet.dart projectId), as
+ * every Windows and Linux build from glyph did until 2026-12-11, since glyph had never been given it.
+ */
+export const APP_SECRETS = ['WALLETCONNECT_PROJECT_ID', 'KLIPY_APP_KEY', 'POSTHOG_KEY'];
+
+/** Which of [names] [repo] lacks among its secrets (their names alone are read); null where they could not be listed. */
+export function secretsLack(repo, names) {
+  const r = spawnSync('gh', ['secret', 'list', '--repo', repo, '--json', 'name'], { encoding: 'utf8' });
   if (r.status !== 0) return null;
   const there = new Set(JSON.parse(r.stdout || '[]').map((s) => s.name));
-  return SIGNING_SECRETS.filter((name) => !there.has(name));
+  return names.filter((name) => !there.has(name));
 }
 
 /**
@@ -74,6 +86,10 @@ export function uplinkHolds(root) {
  */
 export async function started({ root, on, name, versionName, versionCode, noP2p, ref, out, say, fail, sleep }) {
   const { repo, workflow } = runnerFor(on, name);
+  // Never a build that lacks one of the app's keys: it would install and run, and only its users would find out.
+  const lacks = secretsLack(repo, APP_SECRETS);
+  if (lacks === null) fail(`${repo}'s secrets could not be listed (gh secret list): not built, since a build without the app's keys can't be told apart.`);
+  if (lacks.length) fail(`${repo} has no ${lacks.join(', ')} among its secrets: not built. Add ${lacks.length === 1 ? 'it' : 'them'} (gh secret set <name> --repo ${repo}), then run this again.`);
   let sha = null;
   let at = ref ?? 'main';
   if (on === 'uplink') {

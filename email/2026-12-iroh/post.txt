@@ -1,0 +1,22 @@
+Post (with iroh-x.png). Tag iroh's account where it says [iroh]; check the handle on X first.
+
+Dial a key, not a server 🔑
+
+Uplink's Direct route runs on [iroh]: your messages go straight to a friend's device over QUIC, hole-punched through both routers, with no public lookup of where you are.
+
+Thanks to the iroh team for building it 🙏
+
+---
+
+Reply (how we use it):
+
+How it works in Uplink:
+
+🔑 Devices find each other by public key, never an address book
+🕳️ QUIC punches straight through routers wherever they allow it
+🙈 No DNS, no DHT, no discovery. Only your friends hear where you are
+🛡️ Both ends prove their account before a byte moves
+🛰️ If a router won't open, a link helper run by our own relays steps in
+
+Open-source Rust core, beside Tor and post-quantum keys 👇
+uplinkmessenger.com/docs/under_the_hood/

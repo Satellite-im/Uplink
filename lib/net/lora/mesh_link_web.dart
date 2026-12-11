@@ -1,6 +1,5 @@
-import 'lora_carrier.dart';
+/// In the uplink_routes package (packages/uplink_routes, UplinkMessenger/uplink-routes) since 2026-12-10; this path
+/// still answers for the app's own imports.
+library;
 
-/// A browser opens no sockets or ports: no LoRa route there.
-MeshLink? tcpMeshLink(String where) => null;
-MeshLink? meshLinkFor(String where) => null;
-Future<List<String>> boardPlaces() async => const [];
+export 'package:uplink_routes/lora/mesh_link_web.dart';

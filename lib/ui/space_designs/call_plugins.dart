@@ -48,7 +48,7 @@ abstract final class CallPlugins {
       people: [
         CallPerson(id: 'me', name: s.name.isEmpty ? 'You' : s.name, me: true, muted: s.muted || s.deafened),
         for (final m in s.members.values)
-          if (m.id != s.bridgeId) CallPerson(id: m.id, name: v.nameOf(m.id), muted: m.muted),
+          CallPerson(id: m.id, name: v.nameOf(m.id), muted: m.muted),
       ],
     );
   }

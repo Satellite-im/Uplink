@@ -266,6 +266,8 @@ code { font-family: var(--u-mono); font-size: .9em; background: var(--u-rule); p
 .u-footer img { height: 2rem; width: auto; filter: drop-shadow(0 0 1px var(--u-line)); }
 .u-footer a { color: var(--u-ink-2); }
 .u-footer a:hover { color: var(--u-ink); }
+.u-social a { display: inline-flex; align-items: center; gap: .4rem; }
+.u-social svg { flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

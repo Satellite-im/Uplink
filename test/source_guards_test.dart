@@ -23,9 +23,9 @@ void main() {
     final chooses = RegExp(r"^(?:export|import)\s+'([^']+)'\s+if\s+\(dart\.library\.js_interop\)\s+'([^']+)'(?:\s+as\s+\w+)?(?:\s+(?:show|hide)\s+[\w\s,]+)?;", multiLine: true);
     final conditional = RegExp(r"^(?:export|import)\s+'[^']+'\s+if\s*\(([^)]*)\)", multiLine: true);
     final directive = RegExp(r'''^\s*(?:import|export)\s+'([^']+)'(?:\s+if\s+\([^)]*\)\s+'([^']+)')?''', multiLine: true);
-    final files = [for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) if (f.path.endsWith('.dart')) f.path.replaceAll('\\', '/')];
+    final files = _ownFiles();
     expect(files.length, greaterThan(300));
-    String resolve(String from, String uri) => uri.startsWith('package:ghost_messaging/') ? 'lib/${uri.substring('package:ghost_messaging/'.length)}' : File(from).parent.uri.resolve(uri).path.replaceFirst(RegExp(r'^.*?(?=lib/)'), '');
+    String resolve(String from, String uri) => _resolve(from, uri);
 
     // Each half, and the file that chooses it.
     final halves = <String, String>{};
@@ -54,23 +54,25 @@ void main() {
     }
     expect(choosers, {
       'lib/platform_info.dart',
-      'lib/aside.dart',
-      'lib/net/fast_gcm.dart',
+      // The voice engine's own (it can't reach the app's): the same choice, for the package.
+      'packages/uplink_voice/lib/src/platform_info.dart',
+      'packages/uplink_crypto/lib/aside.dart',
+      'packages/uplink_crypto/lib/fast_gcm.dart',
       'lib/net/hub_link.dart',
-      'lib/account/gzip.dart',
-      'lib/account/argon2_browser.dart',
+      'packages/uplink_crypto/lib/gzip.dart',
+      'packages/uplink_crypto/lib/argon2_browser.dart',
       'lib/inbox/td_json.dart',
       'lib/files/apple_sha.dart',
       'lib/voice/mpv_property.dart',
-      'lib/voice/call_sound.dart',
+      'packages/uplink_voice/lib/call_sound.dart',
       'lib/web/browser.dart',
       'lib/web/http.dart',
       'lib/net/p2p/node_ffi.dart',
       // ML-KEM-768 in the direct network's core where it is there (docs/POST_QUANTUM.md); Dart's own in a browser.
-      'lib/net/ml_kem_native.dart',
+      'packages/uplink_crypto/lib/ml_kem_native.dart',
       'lib/net/kept_files.dart',
       // A Files space in a browser (docs/OPEN_NETWORK.md, part 6).
-      'lib/net/file_seal_async.dart',
+      'packages/uplink_crypto/lib/file_seal_async.dart',
       // Uplink's official relays asked how they stand (lib/net/official_relays.dart): not from a browser.
       'lib/net/official_relays.dart',
       'lib/files/files_http.dart',
@@ -80,9 +82,9 @@ void main() {
       // What the app is spending, read from the system for the Performance plugin; nothing in a browser.
       'lib/perf/cpu_source.dart',
       // The local network route's sockets (GMFB-24); a browser has none, and no such route.
-      'lib/net/lan/lan_ground.dart',
+      'packages/uplink_routes/lib/lan/lan_ground.dart',
       // The LoRa route's link to a Meshtastic board (docs/LORA.md): TCP where dart:io is, none in a browser.
-      'lib/net/lora/mesh_link.dart',
+      'packages/uplink_routes/lib/lora/mesh_link.dart',
       // Tor in the Rust core, for "Hide it from your relay too" (lib/net/tunnel); a browser has none.
       'lib/net/tunnel/tor_core.dart',
       'lib/vpn/core_tunnel.dart',
@@ -93,7 +95,7 @@ void main() {
       // Managing a relay on another device over Uplink's relays (docs/CIRCLE_RELAYS.md, section 9); a browser has no link.
       'lib/relay_host/remote_relay.dart',
     });
-    expect(halves.keys, containsAll(['lib/platform_info_io.dart', 'lib/platform_info_web.dart', 'lib/aside_io.dart', 'lib/aside_web.dart', 'lib/net/fast_gcm_64.dart', 'lib/net/fast_gcm_web.dart', 'lib/account/gzip_io.dart', 'lib/account/gzip_web.dart', 'lib/inbox/td_json_io.dart', 'lib/inbox/td_json_web.dart', 'lib/files/apple_sha_io.dart', 'lib/files/apple_sha_web.dart', 'lib/net/hub_link_io.dart', 'lib/net/hub_link_web.dart', 'lib/voice/mpv_property_io.dart', 'lib/voice/mpv_property_web.dart', 'lib/voice/call_sound_none.dart', 'lib/voice/call_sound_web.dart', 'lib/account/argon2_browser_none.dart', 'lib/account/argon2_browser_web.dart', 'lib/web/browser_none.dart', 'lib/web/browser_web.dart', 'lib/web/http_none.dart', 'lib/web/http_web.dart', 'lib/net/p2p/node_ffi_io.dart', 'lib/net/p2p/node_ffi_web.dart', 'lib/net/file_seal_async_io.dart', 'lib/net/file_seal_async_web.dart', 'lib/files/files_http_io.dart', 'lib/files/files_http_web.dart', 'lib/files/file_sink_none.dart', 'lib/files/file_sink_web.dart', 'lib/files/browser_files_none.dart', 'lib/files/browser_files_web.dart', 'lib/relay_host/relay_host_io.dart', 'lib/relay_host/relay_host_web.dart']));
+    expect(halves.keys, containsAll(['lib/platform_info_io.dart', 'lib/platform_info_web.dart', 'packages/uplink_crypto/lib/aside_io.dart', 'packages/uplink_crypto/lib/aside_web.dart', 'packages/uplink_crypto/lib/fast_gcm_64.dart', 'packages/uplink_crypto/lib/fast_gcm_web.dart', 'packages/uplink_crypto/lib/gzip_io.dart', 'packages/uplink_crypto/lib/gzip_web.dart', 'lib/inbox/td_json_io.dart', 'lib/inbox/td_json_web.dart', 'lib/files/apple_sha_io.dart', 'lib/files/apple_sha_web.dart', 'lib/net/hub_link_io.dart', 'lib/net/hub_link_web.dart', 'lib/voice/mpv_property_io.dart', 'lib/voice/mpv_property_web.dart', 'packages/uplink_voice/lib/call_sound_none.dart', 'packages/uplink_voice/lib/call_sound_web.dart', 'packages/uplink_crypto/lib/argon2_browser_none.dart', 'packages/uplink_crypto/lib/argon2_browser_web.dart', 'lib/web/browser_none.dart', 'lib/web/browser_web.dart', 'lib/web/http_none.dart', 'lib/web/http_web.dart', 'lib/net/p2p/node_ffi_io.dart', 'lib/net/p2p/node_ffi_web.dart', 'packages/uplink_crypto/lib/file_seal_async_io.dart', 'packages/uplink_crypto/lib/file_seal_async_web.dart', 'lib/files/files_http_io.dart', 'lib/files/files_http_web.dart', 'lib/files/file_sink_none.dart', 'lib/files/file_sink_web.dart', 'lib/files/browser_files_none.dart', 'lib/files/browser_files_web.dart', 'lib/relay_host/relay_host_io.dart', 'lib/relay_host/relay_host_web.dart']));
 
     final found = <String>[];
     for (final path in files) {
@@ -127,7 +129,7 @@ void main() {
       'lib/perf/cpu_source_io.dart': 'the system\'s count of the processor time the app has used, for the Performance plugin (lib/perf/cpu_source.dart)',
       'lib/net/tunnel/tor_core_io.dart': 'Tor in the direct network\'s core, for "Hide it from your relay too" (lib/net/tunnel/tor_core.dart)',
       'lib/vpn/core_tunnel_io.dart': 'WireGuard in the direct network\'s core, the VPN for Uplink alone (lib/vpn/core_tunnel.dart)',
-      'lib/net/ml_kem_native_io.dart': 'ML-KEM-768 in the direct network\'s core (lib/net/ml_kem_native.dart)',
+      'packages/uplink_crypto/lib/ml_kem_native_io.dart': 'ML-KEM-768 in the direct network\'s core (lib/net/ml_kem_native.dart)',
     };
     final named = RegExp(r'''^\s*(?:import|export)\s+['"](?:dart:ffi|package:ffi/)''');
     final roots = [Directory('lib'), for (final p in Directory('packages').listSync().whereType<Directory>()) Directory('${p.path}/lib')];
@@ -167,7 +169,7 @@ void main() {
     final named = RegExp(r'''^\s*(?:import|export)\s+['"]package:ghost_relay/''');
     final found = <String>{};
     var files = 0;
-    for (final file in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+    for (final file in _ownFiles().map(File.new)) {
       files++;
       if (file.readAsLinesSync().any(named.hasMatch)) found.add(file.path.replaceAll('\\', '/'));
     }
@@ -181,14 +183,14 @@ void main() {
   test('nothing in lib/ shifts by 32 bits or more', () {
     // Where it may, and why.
     const allowed = {
-      'lib/net/fast_gcm_64.dart': 'the half of lib/net/fast_gcm.dart for 64-bit integers; a browser gets fast_gcm_web.dart',
-      'lib/net/keccak.dart': 'its 64-bit lanes (Int64List, << 32 and >>> 63) are used only off the web (_web); a browser runs _permute32 on 32-bit halves',
-      'lib/net/ml_kem.dart': 'Compress takes a product\'s top bits with >> 32 only off the web (_web); in a browser it divides by 2^32, exact for a double',
+      'packages/uplink_crypto/lib/fast_gcm_64.dart': 'the half of lib/net/fast_gcm.dart for 64-bit integers; a browser gets fast_gcm_web.dart',
+      'packages/uplink_crypto/lib/keccak.dart': 'its 64-bit lanes (Int64List, << 32 and >>> 63) are used only off the web (_web); a browser runs _permute32 on 32-bit halves',
+      'packages/uplink_crypto/lib/ml_kem.dart': 'Compress takes a product\'s top bits with >> 32 only off the web (_web); in a browser it divides by 2^32, exact for a double',
     };
     final shift = RegExp(r'(?:<<|>>>?)=?\s*\(?\s*(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2,})\b');
     final found = <String>[];
     var files = 0;
-    for (final file in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+    for (final file in _ownFiles().map(File.new)) {
       final path = file.path.replaceAll('\\', '/');
       files++;
       final lines = file.readAsLinesSync();
@@ -212,4 +214,25 @@ void main() {
     expect(isNetworkChat(MessageFacts(thread: ListPlugins.chatThread('a'), senders: const [], text: '', contact: false)), isTrue);
     expect(isNetworkChat(const MessageFacts(thread: 7, senders: [], text: '', contact: false)), isFalse);
   });
+}
+
+/// The app's own Dart files: lib/, and the parts split out of it on 2026-12-10, which are held to the same rules
+/// (packages/uplink_crypto, uplink_routes, uplink_plugin_kit, uplink_voice).
+List<String> _ownFiles() => [
+      for (final root in ['lib', for (final p in _splitParts) 'packages/$p/lib'])
+        for (final f in Directory(root).listSync(recursive: true).whereType<File>())
+          if (f.path.endsWith('.dart')) f.path.replaceAll('\\', '/'),
+    ];
+
+const _splitParts = ['uplink_crypto', 'uplink_routes', 'uplink_plugin_kit', 'uplink_voice'];
+
+/// Where [uri], named in [from], is, as a path from the repository's root.
+String _resolve(String from, String uri) {
+  if (uri.startsWith('package:ghost_messaging/')) return 'lib/${uri.substring('package:ghost_messaging/'.length)}';
+  for (final p in _splitParts) {
+    if (uri.startsWith('package:$p/')) return 'packages/$p/lib/${uri.substring('package:$p/'.length)}';
+  }
+  final root = Directory.current.uri.path;
+  final at = File(from).absolute.parent.uri.resolve(uri).path;
+  return at.startsWith(root) ? at.substring(root.length) : at;
 }

@@ -26,7 +26,7 @@ From 0.13.43, your account comes with a wallet of its own. It is made from your 
 - **Test network for now.** It is on Monad's test network: its MON is worth nothing, and you can get some free from Monad's faucet. Stardust tokens are on the test network too.
 - **Its key.** Made from your recovery words on your device and never sent anywhere; never kept in a browser, which has no Uplink wallet. Anyone with your recovery words has this wallet too. In another wallet app, your recovery words open it as their second account.
 - **Every transfer is approved.** A sheet shows who it goes to, how much, and the fee, before anything is sent.
-- **Its page** has your address and its QR code, what it holds, **Send MON to your address** (from an exchange or another wallet, on the network called Monad), and Stardust's withdraw and deposit. Open it from the wallet drawer's settings, or from **Settings › VPN**'s **Signed by**.
+- **Its page** has your address and its QR code, what it holds, including your Stardust, and **Send MON to your address** (from an exchange or another wallet, on the network called Monad). Open it from the wallet drawer's settings, or from **Settings › VPN**'s **Signed by**.
 - **Another wallet.** **Connect another wallet** on its page uses a wallet app in its place until you choose **Use your Uplink wallet instead**.
 
 The Uplink wallet also signs your [VPN](https://uplinkmessenger.com/docs/vpn/) connections, by itself, without asking: signing spends nothing.
@@ -39,29 +39,19 @@ A connected wallet sends **MON** and **USDC on Monad**, on Monad alone: Uplink a
 
 USDC is always named "USDC on Monad". USDC sent on any other network never shows up as USDC on Monad, so the **How to receive** page says what to choose when sending from an exchange: the network called Monad. An exchange that doesn't offer Monad can't send to you.
 
-## Moving Stardust to your wallet and back
+## Stardust in your wallet
 
-Your [Stardust](https://uplinkmessenger.com/docs/stardust/) can leave the app as tokens in your Uplink wallet, and come back. Both are on the Uplink wallet's page. Not on an iPhone, under the App Store's rules on in-app currency.
+Your [Stardust](https://uplinkmessenger.com/docs/stardust/) is a token held by your Uplink wallet on Monad's test network: since 0.13.52 the token is the only record of it. The Uplink wallet links itself to your account, on any device with your recovery words, so there's nothing to press.
 
-1. **Link your Uplink wallet**
+- **Earned Stardust arrives by itself.** The relay mints it to your linked wallet and pays the fee. Until a wallet is linked, it is kept for you and shown as locked.
+- **Spending and sending are signed.** Buying in the [shop](https://uplinkmessenger.com/docs/shop/), VPN data and sending to a friend each ask your wallet to sign that one amount for that one purpose. The relay sends it to Monad and pays the fee: you never need MON for Stardust.
+- **On the wallet's page**, Stardust shows what your wallet holds; press it to see every mint, spend and send on Monad's block explorer.
+- **Another wallet linked.** If a wallet app is linked to your account instead, Stardust can't be spent from this one; the page says so, with one press to link the Uplink wallet back.
+- **Not on an iPhone**: buying, VPN data and sending Stardust are left out there, under the App Store's rules on in-app currency.
 
-   Press **Link your Uplink wallet** once; the wallet signs the relay's own words. Stardust is only ever withdrawn to the wallet linked to your account, starting a week after it was linked. Linking another wallet starts the week again.
-2. **Withdraw**
+A relay that doesn't keep Stardust on Monad yet (one of your own, say) still counts it in the app, and the wallet's page then has **Withdraw Stardust from Uplink** and **Deposit Stardust into Uplink** to move it out as tokens and back.
 
-   Choose **Withdraw Stardust** and how much. The relay takes it from your free Stardust at once and gives the app a signed voucher. The app checks the voucher is from the bridge it knows, for this wallet and amount, and still in time, then you approve the claim, which costs a little MON. It reaches your wallet in a few seconds. Not claimed within 24 hours, it comes back to the app.
-3. **Deposit**
-
-   Choose **Deposit Stardust** and how much. The tokens are burned on Monad, and your Stardust in the app goes up by as many once Monad has made it final, in a minute or so.
-
-| **What can be withdrawn** | Only free Stardust. Gifts, the 1,000 for joining, bounties and invite rewards stay in the app, and what a relay earned waits 30 days. See [Kept in the app, or yours to withdraw](https://uplinkmessenger.com/docs/stardust/#kinds). |
-| --- | --- |
-| **How much** | At least 1,000 at a time; at most 10,000 a day and 50,000 in 30 days for each person. |
-| **Who** | An account at least 30 days old, with a phone number verified on it at least 30 days ago. |
-| **After starting over** | Nothing can be withdrawn for 72 hours after an account [moves to new keys](https://uplinkmessenger.com/docs/start-over/). |
-
-If something isn't met, the page says which, and when it will be.
-
-> **Test network only.** The Stardust token and its bridge are on Monad's test network. They haven't been audited, and there's no Stardust on Monad's main network yet.
+> **Test network only.** The Stardust token and its bridge are on Monad's test network. They haven't had an outside audit, and there's no Stardust on Monad's main network yet.
 
 ---
 

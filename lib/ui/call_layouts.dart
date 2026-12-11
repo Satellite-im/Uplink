@@ -957,8 +957,8 @@ class _PersonTile extends StatelessWidget {
         semanticLabel: p.video ? '${p.shown}, video' : p.shown,
         builder: (context, state) => LayoutBuilder(builder: (context, box) {
           final small = box.maxWidth < 132 || box.maxHeight < 100;
-          // What the list says after a name, where the tile has room for it: that they are a guest, and where they
-          // are from (a bridged call's "Discord").
+          // What the list says after a name, where the tile has room for it: that they are a guest, and what they
+          // are when not a person (the music's "Music").
           final said = small ? const <String>[] : [if (p.guest) 'guest', if (p.tag != null) p.tag!];
           final quiet = said.isEmpty ? null : said.join(' · ');
           final corner = t.radius(small ? 'lg' : 'xl');

@@ -34,7 +34,7 @@ The difference matters because many of these networks don't officially let other
 | Microsoft Teams | Work or school account | Your Teams chats |
 | Google Chat | Google Workspace account | Your Google Chat messages |
 | Messenger, Instagram | Your browser's sign-in | Direct messages |
-| Discord | Your browser's sign-in | Direct messages and group chats |
+| Discord | Your browser's sign-in | Direct messages, group chats, and your servers on the rail |
 | X | Your browser's sign-in, and your X Chat passcode | Direct messages |
 | Slack | Your browser's sign-in | One workspace's channels and direct messages |
 
@@ -99,7 +99,7 @@ These five have no way in for other apps at all, so Uplink signs in with your br
 What each brings:
 
 - **Messenger** and **Instagram**: your direct messages.
-- **Discord**: your direct messages and group chats. This is separate from linking a Discord server's voice channels, which uses Uplink's bot and is covered later in this chapter.
+- **Discord**: your direct messages and group chats, and the servers you choose as workspaces on the rail, covered later in this chapter.
 - **X**: your direct messages. They're end-to-end encrypted on X, so Uplink asks once for your 4-digit X Chat passcode, the one x.com/messages asks for, and doesn't keep it.
 - **Slack**: one workspace's channels and direct messages.
 
@@ -201,46 +201,20 @@ Held chats aren't lost. A **Held** row over Messages opens a page of everything 
 
 The questions are made and checked on your device; nothing about a chat leaves it except the question itself, sent in that chat. Two devices signed in to the same account ask the same question in the same chat, so a sender is never asked twice. Human check works on phones and computers alike.
 
-## Discord servers' voice channels
+## Discord servers
 
-Discord doesn't let you link your account to other apps, but a Discord server can be linked to Uplink through Uplink's bot, and then its voice channels show in Uplink. Press one and you're talking in that Discord channel from Uplink: the bot joins it and carries sound and chat both ways.
+Discord is more than a list of chats: it's servers, each with its channels, members and roles. So besides your direct messages and group chats, the Discord plugin brings each server you're in into Uplink as a **workspace**: a face on the rail, below your circles, that opens the way a circle does.
 
-### Linking a server
+- Its channels are listed under their categories, in Discord's own order, with a thread or a forum's post under its channel. You read and write there with replies, reactions, pictures and files. A channel you may only read says so, and a channel's slow mode is kept.
+- **People** lists who is in the server, with their profiles and whether they're on. You see who's typing. **Search** finds messages across the server, **Pinned messages** shows a channel's pins, and the server's own emoji are there to use. Where your role in the server allows, you can make a channel or change its topic.
+- Mutes follow Discord. A server, category or channel muted in Discord counts nothing in Uplink and makes no notification.
+- Your direct messages and group chats belong to your account, not to a server, so they stay among your conversations.
 
-Someone who can manage the Discord server does the first step. After that, anyone with the code can link it.
+One sign-in covers every server you're in, and you choose which are in Uplink. Once you're signed in, Discord's page in **Settings › Connections** (and the plugin's own page) lists your servers under **Servers**, each with a switch. One switched off is left out: not on the rail, and nothing from it is loaded, counted or notified. Servers you join later are on.
 
-1. In Uplink, tap **New** at the foot of the rail, then **Add a Discord server**.
-2. Tap **Add the bot to your server**. Discord opens: pick the server and authorise the bot. Skip this if the bot is already there.
-3. In any channel of the server, type `/ghost link`. The bot answers with a six-character code that only you see. It works once, for 10 minutes.
-4. Back in Uplink, type the code and tap **Link the server**.
+There is no Discord voice in Uplink. Voice channels aren't shown, and calls on Discord stay in Discord.
 
-### Talking there
-
-The server shows in Messages as a group, its voice and stage channels as spaces, with who's in each. Press one to join. Uplink's bot joins that channel on your behalf, and you talk to the people there:
-
-- People in Discord see the bot speak as **Uplink · your name**.
-- Messages you write in the space go to the channel's chat in Discord, and theirs come back.
-- People from Discord are marked as such in the call. Their volume and mute work like anyone's.
-
-<figure>
-<m-screen title="Messages">
-  <m-section title="My Discord server">
-    <m-space kind="voice" name="General voice" line="Riley, Sam in Discord" tap/>
-    <m-space kind="voice" name="Gaming" line="Nobody yet"/>
-  </m-section>
-</m-screen>
-<figcaption>A linked Discord server's voice channels, shown as spaces with who's in each.</figcaption>
-</figure>
-
-### The bot's commands
-
-| In Discord | Does |
-|---|---|
-| `/ghost link` | Gives a one-time code to link the server in Uplink |
-| `/ghost status` | Says how many Uplink links the server has |
-| `/ghost unlink` | Takes every link away; the server's group in Uplink says so |
-
-The bot sees what any member of a voice channel sees: who's in it, and the sound and chat of the channel it's bridging while someone from Uplink is in it. The link itself is a token kept on your device only.
+Servers as workspaces arrived in 0.13.53, and following Discord's mutes and choosing servers in 0.13.54. They were built against a stand-in for Discord and haven't yet been tried on a real Discord account, so treat them as new, and send what goes wrong with **Share feedback**.
 
 ## In short
 
@@ -249,4 +223,4 @@ The bot sees what any member of a voice channel sees: who's in it, and the sound
 - The Uplink keys extension signs every device in from your browser, and seals what it sends.
 - Threads from Slack, Google Chat and Matrix stay threads.
 - Human check holds strangers' first messages until they answer a simple question.
-- Discord servers' voice channels can be joined from Uplink through its bot.
+- Discord servers open on the rail as workspaces, the ones you choose; there is no Discord voice in Uplink.

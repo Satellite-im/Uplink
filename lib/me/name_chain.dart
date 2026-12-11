@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -60,6 +61,153 @@ abstract final class NameChain {
     if (NetCrypto.hex(NetCrypto.sha256(key).sublist(0, 16)) != NetCrypto.hex(id)) throw const FormatException('a key that doesn\'t make its id');
     return (key: base64Encode(key), id: NetCrypto.hex(id));
   }
+
+  /// Since when an answer of `holderOf` says its holder has held the name (Unix seconds): the block of a claim, or a
+  /// move statement's own time. Null for an answer too short to say.
+  static int? sinceFrom(String hex) {
+    final b = NetCrypto.unhex(hex.startsWith('0x') ? hex.substring(2) : hex);
+    if (b.length < 96) return null;
+    final w = b.sublist(64, 96);
+    if (w.take(24).any((x) => x != 0)) return null;
+    return w.skip(24).fold<int>(0, (v, x) => (v << 8) | x);
+  }
+
+  /// `Claimed(bytes32 indexed nameKey, bytes16 indexed id, bytes key)`'s topic.
+  static const claimedTopic = '0xb1947c4d0ce8f7bb93560a42135d90d296d74a39e8f24a83ee77ec1cf5f995f1';
+
+  /// A name's record on the chain with the transaction that put it there, as a profile shows it (Matt, 2026-12-10:
+  /// "when a username is backed on monad the profile shows a verified pill with a link to open the transaction on
+  /// monad"), by name hash. The record is read each time (one call); the search for its transaction only where the
+  /// record is new to this run of the app (another holder or another time).
+  static final Map<String, NameProof?> _proofs = {};
+  static final Map<String, Future<NameProof?>> _proving = {};
+
+  /// What was found of [nameKey] already, without asking.
+  static NameProof? provenNow(String nameKey) => _proofs[nameKey];
+
+  /// Forgets what was found (a test's).
+  static void forgetProofs() {
+    _proofs.clear();
+    _proving.clear();
+  }
+
+  /// [nameKey]'s holder on the chain, read through the relay as every chain read is ([via] for a test), with the
+  /// transaction of its claim ([claimTx]) where it can be found. Null where nobody holds it there; throws where the
+  /// chain couldn't be read.
+  static Future<NameProof?> proof(String nameKey, {ChainRpc? via}) => _proving[nameKey] ??= () async {
+        try {
+          final c = contract;
+          if (c == null) return null;
+          final rpc = via ?? ChainRpc.of(chain);
+          final r = await rpc.call('eth_call', [
+            {'to': c, 'data': holderOfCall(nameKey)},
+            'latest',
+          ]).timeout(wait);
+          if (r is! String) throw const RpcError('no answer');
+          final h = holderFrom(r), since = sinceFrom(r);
+          if (h == null || since == null) return _proofs[nameKey] = null;
+          final kept = _proofs[nameKey];
+          if (kept != null && kept.since == since && kept.id == h.id && kept.searched) return kept;
+          String? tx;
+          var searched = false;
+          try {
+            tx = await claimTx(nameKey, id: h.id, since: since, via: rpc).timeout(const Duration(seconds: 40));
+            searched = true;
+          } catch (_) {}
+          return _proofs[nameKey] = NameProof(id: h.id, key: h.key, since: since, tx: tx, searched: searched);
+        } finally {
+          // Off the event loop's turn, so a caller that asks again at once gets a new reading, not this one.
+          unawaited(Future<void>(() => _proving.remove(nameKey)));
+        }
+      }();
+
+  /// The transaction that claimed [nameKey] for [id] at [since] (a block's time, which `holderOf` gives): the first
+  /// block of that second is found by its time ([firstBlockAt]); the blocks of that second are read whole for a call
+  /// to the contract for this name, and its receipt must have gone through and said Claimed for this name and id. Null
+  /// where there is none (a name moved to new keys, whose time is its statement's, not a block's).
+  static Future<String?> claimTx(String nameKey, {required String id, required int since, ChainRpc? via}) async {
+    final c = contract;
+    if (c == null) return null;
+    final rpc = via ?? ChainRpc.of(chain);
+    final first = await firstBlockAt(since, rpc);
+    if (first == null) return null;
+    final to = c.toLowerCase(), call = nameKey.toLowerCase();
+    for (var n = first; n < first + 16; n++) {
+      final b = await rpc.call('eth_getBlockByNumber', ['0x${n.toRadixString(16)}', true]);
+      if (b is! Map) return null;
+      if (_quantity(b['timestamp']) != since) return null;
+      final txs = b['transactions'];
+      if (txs is! List) continue;
+      for (final x in txs) {
+        if (x is! Map) continue;
+        final hash = x['hash'], dest = x['to'], input = x['input'];
+        if (hash is! String || dest is! String || input is! String) continue;
+        if (dest.toLowerCase() != to || input.length < 74 || input.substring(10, 74).toLowerCase() != call) continue;
+        final r = await rpc.receipt(hash);
+        if (r == null || !r.ok) continue;
+        final said = r.logs.any((l) => l.address == to && l.topics.length >= 3 && l.topics[0] == claimedTopic && l.topics[1] == '0x$call' && l.topics[2].startsWith('0x${id.toLowerCase()}'));
+        if (said) return hash;
+      }
+    }
+    return null;
+  }
+
+  /// The number of the first block whose time is [since] or later, found by its time: back from the newest block in
+  /// steps that double, then halved between the two blocks either side, guessing from the blocks' pace each time.
+  /// Null where no block is that late yet or the chain stops answering sense; at most [reads] blocks are read.
+  static Future<int?> firstBlockAt(int since, ChainRpc rpc, {int reads = 48}) async {
+    var left = reads;
+    Future<int?> timeOf(Object n) async {
+      if (left-- <= 0) return null;
+      final b = await rpc.call('eth_getBlockByNumber', [n is int ? '0x${n.toRadixString(16)}' : n, false]);
+      return b is Map ? _quantity(b['timestamp']) : null;
+    }
+
+    final top = await rpc.call('eth_getBlockByNumber', ['latest', false]);
+    if (top is! Map) return null;
+    final topN = _quantity(top['number']), topT = _quantity(top['timestamp']);
+    if (topN == null || topT == null || topT < since) return null;
+    var hiN = topN, hiT = topT;
+    // Back from the newest, guessing two and a half blocks a second, until a block before [since].
+    int loN, loT;
+    var step = ((hiT - since) * 5 ~/ 2).clamp(1, hiN == 0 ? 1 : hiN);
+    while (true) {
+      final g = (hiN - step).clamp(0, hiN);
+      final t = await timeOf(g);
+      if (t == null) return null;
+      if (t < since) {
+        loN = g;
+        loT = t;
+        break;
+      }
+      hiN = g;
+      hiT = t;
+      if (g == 0) return 0;
+      step *= 2;
+    }
+    // Between them: guessed from the pace, every other step halved, so it ends whatever the pace.
+    var guess = true;
+    while (hiN - loN > 1) {
+      var m = guess && hiT > loT ? loN + ((since - loT) * (hiN - loN) / (hiT - loT)).floor() : loN + (hiN - loN) ~/ 2;
+      m = m.clamp(loN + 1, hiN - 1);
+      guess = !guess;
+      final t = await timeOf(m);
+      if (t == null) return null;
+      if (t < since) {
+        loN = m;
+        loT = t;
+      } else {
+        hiN = m;
+        hiT = t;
+      }
+    }
+    return hiN;
+  }
+
+  static int? _quantity(Object? v) => v is String && v.startsWith('0x') ? int.tryParse(v.substring(2), radix: 16) : null;
+
+  /// A transaction's page on the chain's explorer.
+  static String txPage(String hash) => chain.txPage(hash);
 
   /// The record's page on the chain's explorer: the contract's, where the events of every name are.
   static String? explorerPage() => contract == null ? null : '${chain.explorer}/address/$contract';
@@ -151,4 +299,20 @@ class NameOnChain {
 
   /// Whether this was read straight from Monad's server, not through the relay.
   final bool direct;
+}
+
+/// A name's holder on the chain ([NameChain.proof]): its hub [id] and compressed [key], [since] when, and the
+/// transaction that claimed it ([tx]), where it was found.
+class NameProof {
+  const NameProof({required this.id, required this.key, required this.since, this.tx, this.searched = true});
+  final String id, key;
+  final int since;
+  final String? tx;
+
+  /// Whether the search for [tx] ended (found or not), not cut short by the chain going quiet: one cut short is tried
+  /// again on the next reading.
+  final bool searched;
+
+  /// Where a press goes: the claim's own page on the explorer, else the contract's, where every name's events are.
+  String? get page => tx != null ? NameChain.txPage(tx!) : NameChain.explorerPage();
 }

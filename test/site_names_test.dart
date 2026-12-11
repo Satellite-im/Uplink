@@ -122,7 +122,7 @@ void main() {
     final at = deploy.indexOf('\${FORMER} {'), end = deploy.indexOf('\nwww.\${FORMER} {');
     expect(at, greaterThan(0));
     final former = deploy.substring(at, end);
-    for (final kept in ['@release path \${RELEASED}', '@relay path /hub /hop /relay/* /link/* /word/*', '/usage /chain', '@discord path', '@assetlinks path /.well-known/assetlinks.json', 'path /app/clear-site-data']) {
+    for (final kept in ['@release path \${RELEASED}', '@relay path /hub /hop /relay/* /link/* /word/*', '/usage /chain', '@assetlinks path /.well-known/assetlinks.json', 'path /app/clear-site-data']) {
       expect(former, contains(kept), reason: kept);
     }
     expect(former, contains('redir https://\${DOMAIN}{uri} permanent'));

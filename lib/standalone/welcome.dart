@@ -138,6 +138,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
       // The name shown is the username, until it is changed in Settings › Me.
       if (Me.instance.displayName.isEmpty) Me.instance.setProfile(displayName: want);
     } catch (e) {
+      Analytics.instance.capture(UsageEvent.signupStopped, {'at': 'username_claim', 'reason': e is MeError ? 'refused' : 'failed'});
       if (mounted) setState(() => _problem = e is MeError ? e.message : '$e');
       if (mounted) setState(() => _busy = null);
       return;
@@ -146,6 +147,7 @@ class _StandaloneWelcomeState extends State<StandaloneWelcome> {
     if (_referral.text.trim().isNotEmpty) {
       if (mounted) setState(() => _busy = 'Adding your friend\'s code…'.t);
       final said = await sendSignupReferral(_referral.text, Me.instance.claimReferral);
+      Analytics.instance.capture(UsageEvent.onboardingStep, {'step': 'referral', 'choice': said == null ? 'none' : (said.ok ? 'added' : 'refused')});
       if (said != null && mounted) toast(context, said.words);
     }
     var made = true;

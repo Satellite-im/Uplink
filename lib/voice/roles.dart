@@ -30,7 +30,13 @@ enum Perm {
   // A Files space's (Matt, 2026-11-17: "add full functionality for filesharing in a space when the space is designated
   // a Files Space"): members add files, moderators and admins rename or delete anyone's.
   uploadFiles('Add files', 'Add files to a Files space'),
-  manageFiles('Manage files', 'Rename or delete anyone\'s files');
+  manageFiles('Manage files', 'Rename or delete anyone\'s files'),
+
+  // A feed (Matt, 2026-12-10, for a trading app built on the SDK whose leaders post and whose members talk under each
+  // post; "yes" to a comment permission): writing in a thread, under a post, and not in the chat itself. Send messages
+  // covers it ([Roster.can]), so a roster from before it reads as it did, and the roles a space starts with don't name
+  // it. A build from before it keeps it as a role's [Role.extra] but shows nobody's comments who has it alone.
+  comment('Comment', 'Write under posts, in their threads, without starting new ones');
 
   const Perm(this.label, this.hint);
   final String label;
@@ -43,6 +49,12 @@ enum Perm {
 
   /// The permissions a space of [kind] has.
   static Set<Perm> of(SpaceKind kind) => kind == SpaceKind.files ? values.toSet() : values.where((p) => !files.contains(p)).toSet();
+
+  /// What writing in [thread] takes: Comment in a thread, Send messages in the chat itself (null).
+  static Perm toWrite(String? thread) => thread == null ? chat : comment;
+
+  /// [perms] as a roster writes them: Comment left out where Send messages, which covers it, is there.
+  static Set<Perm> tidy(Set<Perm> perms) => perms.contains(chat) ? perms.difference(const {comment}) : perms;
 
   /// The permission with this name on the wire; null for one this build doesn't know.
   static Perm? named(String name) {
@@ -135,7 +147,8 @@ class Role {
   static List<Role> defaultsFor(SpaceKind kind) {
     final files = kind == SpaceKind.files;
     return [
-      Role(id: admin, name: 'Admin', rank: 30, perms: Perm.of(kind)),
+      // Everything, Comment aside: Send messages covers it, so a new space's roster reads as it did before there was one.
+      Role(id: admin, name: 'Admin', rank: 30, perms: Perm.tidy(Perm.of(kind))),
       Role(id: moderator, name: 'Moderator', rank: 20, perms: {Perm.speak, Perm.video, Perm.chat, Perm.invite, Perm.muteOthers, Perm.removeMembers, Perm.manageMessages, if (files) Perm.uploadFiles, if (files) Perm.manageFiles}),
       Role(id: member, name: 'Member', rank: 10, perms: {Perm.speak, Perm.video, Perm.chat, Perm.invite, if (files) Perm.uploadFiles}),
     ];
@@ -224,14 +237,15 @@ class Roster {
 
   bool isOwner(String id) => hasOwner && id == ownerId;
 
-  /// Whether [id] may do [p]. Banned people may do nothing; muted ones may not speak.
+  /// Whether [id] may do [p]. Banned people may do nothing; muted ones may not speak. Whoever may send messages may
+  /// comment too ([Perm.comment]).
   bool can(String id, Perm p) {
     if (isOwner(id)) return true;
     if (banned.contains(id)) return false;
     if (p == Perm.speak && muted.contains(id)) return false;
     // A hangout from before roles: everyone as a member was then.
-    if (!hasOwner) return Role.defaults.last.perms.contains(p);
-    return roleOf(id).perms.contains(p);
+    final perms = hasOwner ? roleOf(id).perms : Role.defaults.last.perms;
+    return perms.contains(p) || (p == Perm.comment && perms.contains(Perm.chat));
   }
 
   /// Whether [id] may make and sign rosters: the owner and the admins they made.

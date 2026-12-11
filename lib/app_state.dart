@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:uplink_voice/voice_settings.dart' show VoiceChoices;
 
 import 'looks.dart';
 import 'sms.dart';
@@ -6,8 +7,9 @@ import 'store_build.dart';
 
 /// What the app remembers of the person's choices: Android's SharedPreferences ("ui"), read once and written through
 /// the channel. The native side reads the same file where a choice is its to act on (delivery and read reports as a
-/// message is sent, previews and the code button as a notification is made).
-class AppState extends ChangeNotifier {
+/// message is sent, previews and the code button as a notification is made). Calls' settings read their choices here
+/// ([VoiceChoices], packages/uplink_voice).
+class AppState extends ChangeNotifier implements VoiceChoices {
   /// Every choice, a string under its key, as last read or set.
   final Map<String, String> _prefs = {};
 
@@ -34,12 +36,14 @@ class AppState extends ChangeNotifier {
   }
 
   /// What was chosen under [key], or [fallback] where nothing was.
+  @override
   String choice(String key, String fallback) => _prefs[key] ?? fallback;
 
   /// The choices whose keys start with [prefix] (Uplink's own lists of a network's chats: lib/kept_lists.dart).
   Map<String, String> withPrefix(String prefix) => {for (final e in _prefs.entries) if (e.key.startsWith(prefix)) e.key: e.value};
 
   /// A switch: on unless it was switched off ([fallback] false: off unless switched on).
+  @override
   bool flag(String key, {bool fallback = true}) {
     // Developer mode is never on in the App Store build (lib/store_build.dart): App Review reads twelve taps on the
     // version as a hidden feature (guideline 2.3.1), and what it opens (the API, plugins in development) isn't there.

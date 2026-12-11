@@ -6,6 +6,7 @@ import 'package:glacier/glacier.dart';
 
 import '../accent.dart';
 import '../account/account.dart';
+import '../app_seen.dart';
 import '../app_state.dart';
 import '../emoji_sets.dart';
 import '../files/files_store.dart' show FilesStore;
@@ -51,6 +52,8 @@ import '../ui/settings_panes.dart' show appVersion;
 /// that makes sure of it is told so, and nothing is started ([Browser.unfit]).
 Future<void> webMain({Browser? browser}) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A call's media (packages/uplink_voice) reads only while the page can be seen: told how to know that.
+  AppSeen.lendToCalls();
   final b = browser ?? Browser.instance;
   final unfit = b.unfit;
   if (unfit != null) return runApp(WebNotice(words: unfit));

@@ -194,6 +194,17 @@ name. Otherwise the relay would hand out a name the chain still gives to someone
   `contracts/stardust/deployments/monad-testnet.json` (`names`). `OwnChain.names` names it. Turning it on showed that
   the app's hello asked the relay `name` twice at once and the second took the first's answer; the asks now share one.
 
+- **Shown on profiles** (Matt, 2026-12-10: "dress up the 'username on monad' with a link to the block explorer and
+  use the monad logo, additionally please make it so when a username is backed on monad the profile shows a verified
+  pill with a link to open the transaction on monad"): `lib/ui/name_on_monad.dart`. Settings › Profile's line wears
+  Monad's mark (`NetworkIcon`) and, once the name is on, opens the claim's transaction on Monadscan. A profile card shows
+  "Verified on Monad" where `holderOf` gives the username to that very account, and opens the same. The transaction is
+  found from the chain alone, since the relay's `/chain` passes no `eth_getLogs` (and Monad's servers allow only 100
+  blocks a call): `holderOf`'s `since` is the claim's block time, so `NameChain.firstBlockAt` finds that second's first
+  block by its time (about 11 reads), the blocks of that second are read whole for a call to the contract for this
+  name, and its receipt must say `Claimed` for the name and id (`NameChain.claimTx`). A name moved to new keys has its
+  statement's time, not a block's, so its pill opens the contract's page instead. `test/name_on_monad_test.dart`.
+
 ### Left to do
 
 - The relay side is live (Matt, 2026-12-10: "Yes, merge and deploy"): relay main fast-forwarded to b12d80b, the line

@@ -35,6 +35,7 @@ import 'common.dart';
 import 'connecting_banner.dart';
 import 'emoji_picker.dart';
 import 'emoji_suggestions.dart';
+import 'message_card_view.dart';
 import 'plugin_note_card.dart';
 import 'profile_card.dart';
 import 'report_sheet.dart' show reportSpaceMessage;
@@ -1152,6 +1153,8 @@ class _HangoutChatState extends State<HangoutChat> {
                   if (m.poll != null) PollCard(room: room, message: m, maxWidth: 320),
                   if (m.sticker != null) SpaceSticker(name: m.sticker!, side: 120),
                   if (m.files.isNotEmpty) SpaceChatFiles(channel: room.channel, message: m, maxWidth: 280, ground: c.paper, ink: c.ink, rim: Border.all(color: c.shadow)),
+                  // An app's cards (lib/ui/message_card_view.dart).
+                  ...messageCardsUnder(context, m, maxWidth: 320, ground: c.paper, ink: c.ink),
                 ],
                 status: lastOfRun || m.edited != null ? [if (lastOfRun) messageWhen(DateTime.fromMillisecondsSinceEpoch(m.at)), if (m.edited != null) 'edited'].join(' · ') : null,
                 onLongPress: (_) => _menu(m),
@@ -1867,7 +1870,12 @@ class _Message extends StatelessWidget {
       // Notion links, opened out under the bubble where the circle has Notion (lib/ui/notion_card.dart).
       // And every other link's card, a GIF's or a picture's link as the picture (lib/ui/link_cards.dart).
       final notion = [...notionCardsUnder(context, room.channel, m.text, maxWidth: maxWidth), ...linkCardsUnder(context, m.text, skip: (url) => NotionLink.of(url) != null)];
-      body = notion.isEmpty ? words : Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [words, ...notion]);
+      // And an app's cards, under its words or in their place (lib/ui/message_card_view.dart).
+      final cards = messageCardsUnder(context, m, maxWidth: math.min(maxWidth, t.lenOf('26rem')));
+      final said = m.text.isNotEmpty || m.reply != null;
+      body = notion.isEmpty && cards.isEmpty
+          ? words
+          : Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [if (said) words, ...notion, ...cards]);
     }
     // As pills under the bubble, as Discord and Slack show them (Matt, 2026-12-03: "emoji reactions when not in DMs to
     // be back in pill shape"; lib/ui/reaction_stickers.dart's ReactionChips).
@@ -2040,6 +2048,8 @@ extension on _Message {
       ...notionCardsUnder(context, room.channel, m.text, maxWidth: math.min(maxWidth, t.lenOf('30rem'))),
       // Every other link's card, and a GIF's or a picture's link as the picture (lib/ui/link_cards.dart).
       ...linkCardsUnder(context, m.text, skip: (url) => NotionLink.of(url) != null),
+      // An app's cards (lib/ui/message_card_view.dart).
+      ...messageCardsUnder(context, m, maxWidth: math.min(maxWidth, t.lenOf('30rem'))),
     ]);
   }
 }
@@ -2569,17 +2579,29 @@ class _RoleScreenState extends State<RoleScreen> {
                 children: [
                   // A Files space's permissions only in a Files space (Perm.files).
                   for (final p in Perm.values.where(Perm.of(room.channel.kind).contains))
-                    SettingRow(
-                      label: p.label,
-                      hint: Text(p.hint),
-                      disabled: !edit,
-                      control: GlacierSwitch(
-                        checked: admin || role.perms.contains(p),
+                    // Comment is on, and fixed, where Send messages is: it covers commenting (Roster.can). In
+                    // English, as the permissions' own words are.
+                    if (p == Perm.comment && role.perms.contains(Perm.chat))
+                      SettingRow(
+                        key: const ValueKey('role-perm-comment'),
+                        label: p.label,
+                        hint: const Text('Covered by Send messages'),
+                        disabled: true,
+                        control: GlacierSwitch(checked: true, disabled: true, ariaLabel: p.label),
+                      )
+                    else
+                      SettingRow(
+                        key: ValueKey('role-perm-${p.name}'),
+                        label: p.label,
+                        hint: Text(p.hint),
                         disabled: !edit,
-                        ariaLabel: p.label,
-                        onCheckedChange: (on) => room.saveRole(role.copyWith(perms: on ? {...role.perms, p} : ({...role.perms}..remove(p)))),
+                        control: GlacierSwitch(
+                          checked: admin || role.perms.contains(p),
+                          disabled: !edit,
+                          ariaLabel: p.label,
+                          onCheckedChange: (on) => room.saveRole(role.copyWith(perms: on ? {...role.perms, p} : ({...role.perms}..remove(p)))),
+                        ),
                       ),
-                    ),
                 ],
               ),
               if (edit && !builtIn && role.id != room.roster.newcomer)
@@ -3041,7 +3063,7 @@ class SpaceComposerState extends State<SpaceComposer> {
     });
     if (widget.write) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && spaceMayWrite(widget.room, circles: widget.circles)) _focus.requestFocus();
+        if (mounted && spaceMayWrite(widget.room, circles: widget.circles, thread: widget.thread)) _focus.requestFocus();
       });
     }
   }
@@ -3090,7 +3112,7 @@ class SpaceComposerState extends State<SpaceComposer> {
   int? _recording;
 
   ChatUploads get _uploads => widget.uploads ?? FilesStore.instance;
-  bool get _mayAttach => spaceMayAttach(widget.room, circles: widget.circles);
+  bool get _mayAttach => spaceMayAttach(widget.room, circles: widget.circles, thread: widget.thread);
 
   /// The message whose words are in the box to be changed, or null (Matt, 2026-11-20: "I'd like to be able to edit
   /// messages sent in circles from any computer or phone connected to the account that sent it").
@@ -3101,7 +3123,7 @@ class SpaceComposerState extends State<SpaceComposer> {
 
   /// Makes the next message an answer to [m], in place of any edit under way, and puts the cursor in the box.
   void _startReply(HangoutMessage m) {
-    if (!widget.room.mayWrite) return;
+    if (!widget.room.mayWriteIn(widget.thread)) return;
     setState(() {
       _replying = SpaceReply.of(m);
       _editing = null;
@@ -3390,11 +3412,16 @@ class SpaceComposerState extends State<SpaceComposer> {
         if (room.outOfBlend) return BlendOutFoot(channel: room.channel, circles: widget.circles);
         // The space's own roles, and in a circle its roles too (lib/circles: CirclePerm.write; spaceMayWrite).
         final readOnly = circles.isReadOnly(room.channel);
-        if (!spaceMayWrite(room, circles: widget.circles)) {
+        if (!spaceMayWrite(room, circles: widget.circles, thread: widget.thread)) {
           final circle = circles.circleOf(room.channel);
-          return readOnly
-              ? ReadOnlyFoot(space: room.channel, system: circle != null && circle.manifest.systemSpace == room.channel.seed)
-              : Text('Your role can\'t send messages here.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')));
+          if (readOnly) return ReadOnlyFoot(space: room.channel, system: circle != null && circle.manifest.systemSpace == room.channel.seed);
+          final style = pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'));
+          // A feed's member: they comment, in a post's thread, and only its leaders post (Perm.comment; the SDK's
+          // <uplink-chat> says it the same way).
+          if (widget.thread == null && room.mayComment && circles.allows(room.channel, CirclePerm.write)) {
+            return Tr('You can reply in threads here, not post.', key: const ValueKey('space-comment-only'), textAlign: TextAlign.center, style: style);
+          }
+          return Text('Your role can\'t send messages here.', textAlign: TextAlign.center, style: style);
         }
         if (_recording != null) return VoiceRecorder(limit: _recording!, onDiscard: _discardVoice, onSend: _sendVoice, note: VoiceChanger.instance.note, carrier: false);
         // The same buttons in the same places as every other conversation (lib/ui/composer_box.dart): files,

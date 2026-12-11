@@ -1,0 +1,22 @@
+Post (with monad-x.png):
+
+Uplink is now built on @monad 🟣
+
+Usernames are verified on-chain, you can send MON and USDC to friends right from a chat, and Stardust, paid circles and VPN data all run on Monad. We cover the gas.
+
+Live on testnet now 👉 uplinkmessenger.com/#monad
+
+---
+
+Reply (the follow-up):
+
+What's next for Uplink on Monad:
+
+- Paying people who host storage for their circles
+- Relay rewards anyone can verify on-chain
+- Tips, and pay-to-DM to kill spam
+- Staking to list community relays
+- Circle treasuries
+- Escrow in deal rooms
+
+Which should we build first?

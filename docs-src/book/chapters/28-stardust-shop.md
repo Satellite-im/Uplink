@@ -215,33 +215,36 @@ A circle remembers what each member last wore, so your plate and frame are still
 
 Pieces are drawn once and reused, so a busy chat full of nameplates still scrolls smoothly.
 
-## Bound, held and free
+## Yours, coming, locked and held
 
-Since Stardust can now leave the app as a token (see the chapter on the wallet and the VPN), the relay keeps track of what kind of Stardust each part of your balance is. You see one number, but underneath it is split three ways:
+Since 0.13.52, Stardust is a token on Monad's test network, and the token is the only record of it: your Stardust is what your Uplink wallet holds (see the chapter on the wallet and the VPN). Your account's own wallet links itself, so there is nothing to set up. You see one number, with the rest of your Stardust shown beside it by where it stands:
 
-| Kind | Where it comes from | What it can do |
+| Kind | What it is | What it can do |
 |---|---|---|
-| Bound | the welcome gift, the team's gifts and bounties, invite rewards | spends anywhere in the app, can be sent to friends, never leaves as a token |
+| Yours | in your wallet | spends anywhere in the app, and can be sent to friends |
+| Coming | earned, on its way to your wallet | arrives by itself, usually within a minute |
+| Locked | the welcome gift and invite rewards until their time is up, or anything kept for you until a wallet is linked | shown with the days left, and becomes yours by itself |
 | Held | relay rewards, for their first 30 days | waits, and can be taken back if the earning turns out to be faked |
-| Free | held Stardust after its 30 days, and deposits from the token | everything, including withdrawing as a token |
 
-When you spend in the app, bound Stardust is used first, then free, then held. That way the most restricted kind is used up first, and held Stardust stays where it is in case it has to be taken back. Stardust a friend sends you arrives in the same split it left them: bound stays bound.
+The welcome 1,000 unlocks once your account and your verified phone number are both 30 days old, and invite rewards once the friend you brought has verified a phone number never used on Uplink before.
 
-The reason for all this is fairness rather than bookkeeping. If welcome gifts could be withdrawn, someone could make a thousand accounts and walk off with a thousand gifts. Because gifts and invite rewards are bound, farming fresh accounts only ever produces Stardust that is worth something inside the app and nothing outside it.
+The reason for all this is fairness rather than bookkeeping. If a welcome gift were yours the moment you joined, someone could make a thousand accounts and collect a thousand gifts. Because a gift waits for a month-old account and phone, and an invite pays only for a phone number never seen before, farming fresh accounts produces nothing.
+
+Uplink pays every fee on Monad, so you never need MON for Stardust. Each purchase or send is one your wallet signs, for one amount and one purpose, and it is done in about a second.
 
 ## What Stardust buys besides looks
 
 Two more uses arrived in 0.13.43:
 
 - **VPN data.** Uplink's VPN gives 5 GB free each month. More can be bought in packs of 1, 5 or 20 GB at 200 Stardust a GB, at most 100 GB in any 30 days. The app always asks before spending.
-- **The token.** Free Stardust can be withdrawn to your Uplink wallet as a token on Monad's test network, and deposited back.
+- **The token.** Your Stardust is a token in your Uplink wallet on Monad's test network, and anyone can see its mints, spends and sends on Monad's block explorer.
 
 Both are covered in full in the chapter on the wallet, Stardust as a token and the VPN, in Part Eight.
 
 
 ## Questions people ask
 
-**Can I buy Stardust with money?** Not in the app. Stardust comes from gifts, the welcome, running a relay, and (once you have withdrawn some) depositing tokens back. Buying VPN data with money is also switched off for now.
+**Can I buy Stardust with money?** Not in the app. Stardust comes from gifts, the welcome, bringing friends and running a relay. Buying VPN data with money is also switched off for now.
 
 **What happens to a piece I bought if it leaves the shop?** It stays yours. The sixty nameplates retired in December are the example: everyone who bought one can still wear it, and it is still drawn for everyone who sees them.
 

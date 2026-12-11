@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../sms.dart';
 import '../circles/claude.dart' show ClaudePlugin;
@@ -390,6 +391,7 @@ class PluginRegistry with ChangeNotifier {
 
   /// Switches [plugin] on or off: its choice in [store], or its own switch where it keeps one ([OwnSwitch]).
   void setOn(GhostPlugin plugin, PluginStore store, bool on) {
+    Analytics.instance.capture(UsageEvent.pluginToggled, {'plugin': plugin.id, 'on': on});
     try {
       switched?.call(plugin, on);
     } catch (_) {}

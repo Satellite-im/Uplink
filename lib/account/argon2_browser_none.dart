@@ -1,4 +1,5 @@
-import 'dart:typed_data';
+/// In the uplink_crypto package (packages/uplink_crypto, UplinkMessenger/uplink-crypto) since 2026-12-10; this path
+/// still answers for the app's own imports.
+library;
 
-/// Not in a browser (lib/account/argon2_browser.dart): null, always.
-Future<Uint8List>? browserArgon2id(Uint8List password, Uint8List salt, {required int memoryKiB, required int passes, required int lanes, int length = 32}) => null;
+export 'package:uplink_crypto/argon2_browser_none.dart';

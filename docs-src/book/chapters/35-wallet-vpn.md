@@ -90,12 +90,10 @@ It doesn't hold USDC; for that, connect a wallet app (above).
     <m-row icon="sparkles" hue="amber" label="Stardust" value="1,000"/>
   </m-section>
   <m-section>
-    <m-row icon="arrow-up" hue="amber" label="Withdraw Stardust from Uplink" chev tap/>
-    <m-row icon="arrow-down" hue="amber" label="Deposit Stardust into Uplink" chev/>
     <m-row icon="link-2" hue="slate" label="Connect another wallet" chev/>
   </m-section>
 </m-screen>
-<figcaption>The Uplink wallet's page: its address, what it holds on the test network, and the Stardust moves.</figcaption>
+<figcaption>The Uplink wallet's page: its address, and what it holds on the test network, Stardust included.</figcaption>
 </figure>
 
 The Uplink wallet's page shows its address and QR code, how much MON and Stardust it holds, the faucet hint, and a plain statement of how it works: the key is made from your recovery words, never leaves the device, and anyone with your words has it.
@@ -108,57 +106,44 @@ Nothing leaves the Uplink wallet without your say. Every send works out its fee 
 
 ## Stardust as a token
 
-Stardust is Uplink's points, earned and spent in the app (chapter 22). Normally it lives on Uplink's relay as a number next to your account, like air miles. Since 0.13.43 you can also **withdraw** Stardust from the app as a token in your Uplink wallet, and **deposit** tokens back to spend in the app.
+Stardust is Uplink's points, earned and spent in the app (chapter 22). Since 0.13.52 it is a token on Monad's test network, and the token is the only record of it: your Stardust is what your Uplink wallet holds. Before that, from 0.13.43, it was a number on Uplink's relay that could be withdrawn as a token and deposited back; Uplink's relays no longer work that way.
 
-Both are on the Uplink wallet's page: **Withdraw Stardust from Uplink** and **Deposit Stardust into Uplink**. They are not offered on an iPhone, because the App Store's rules don't allow an in-app currency to be cashed out.
+### Linking
 
-### Withdrawing
+Your Uplink wallet links itself to your account, on any device with your recovery words, by signing a short statement the relay gives it. One wallet is linked at a time. Until one is, anything you earn is kept for you and shown as **locked**, and the moment a wallet links it is sent there, once.
 
-1. **Link your wallet**, once, by signing a short statement the relay gives you. This proves the wallet is yours.
-2. **Ask for a voucher.** The relay takes the Stardust off your balance and signs a voucher: a promise that this wallet may claim this much, until a deadline.
-3. **The app checks the voucher** before spending anything: that it is for the bridge the app knows, signed by the bridge's real signer, paying this wallet, for the whole amount, and still in time. A voucher that fails any of these is refused with the reason, before any MON is spent on a fee.
-4. **Claim it** on the bridge contract, which mints the tokens into your wallet. This is a transaction, so it costs a little test MON.
+### Earning
+
+When you earn Stardust, the relay writes it down and signs a **voucher**: a promise that your wallet may receive this much, before a deadline. The relay claims the voucher on the Stardust bridge itself and pays the fee, and the bridge mints the tokens into your wallet. You see it as **coming** until it lands, usually within a minute.
+
+### Spending and sending
+
+1. **You choose** something in the shop, VPN data, or an amount to send a friend.
+2. **The relay answers** with exactly what it wants your wallet to sign: this amount, for this purpose, before this deadline.
+3. **The app checks it** before the key is used: that it is for the real Stardust token on Monad, from your own wallet, for exactly the amount you were shown. Anything else is refused and nothing is signed.
+4. **Your wallet signs it**, and the relay sends it to Monad and pays the fee. It is done once Monad has made it final, in about a second.
+
+Nothing ever asks your wallet for general permission to move your Stardust: every signature covers one amount, one purpose, and works once.
 
 <figure>
 <m-screen title="Approve">
-  <m-section title="Claim Stardust" foot="A small fee in test MON pays the network.">
-    <m-row icon="sparkles" hue="amber" label="Amount" value="2,000 Stardust"/>
-    <m-row icon="wallet" hue="purple" label="To" value="Your Uplink wallet"/>
-    <m-row icon="gauge" hue="slate" label="Fee" value="0.002 MON"/>
+  <m-section title="Buy with Stardust" foot="Uplink pays the network's fee.">
+    <m-row icon="sparkles" hue="amber" label="Amount" value="2,500 Stardust"/>
+    <m-row icon="store" hue="purple" label="For" value="Galaxy nameplate"/>
   </m-section>
-  <m-btn kind="primary" tap>Approve</m-btn>
+  <m-btn kind="primary" tap>Buy</m-btn>
   <m-btn kind="ghost">Cancel</m-btn>
 </m-screen>
-<figcaption>Every transfer from the Uplink wallet waits on an approval sheet showing to whom, how much and the fee.</figcaption>
+<figcaption>Spending Stardust: your wallet signs this one purchase, and Uplink pays the fee.</figcaption>
 </figure>
 
-### Depositing
+### Where it can be seen
 
-Deposit runs the other way. The app asks the relay for a one-time code, then calls the token's deposit function with it. The tokens are taken out of circulation, and the relay adds the same amount to your in-app balance.
+Your wallet's Stardust, and every mint, spend and send, are public on Monad's block explorer under your wallet's address: press Stardust on the wallet's page to see them. If another wallet is linked to your account instead, Stardust can't be spent from the Uplink wallet, and its page says so, with one press to link it back.
 
-### The rules
+On an iPhone your Stardust shows, but buying, VPN data and sending it are left out, under the App Store's rules on in-app currency.
 
-Because Stardust can be earned by doing things in the app, the rules for taking it out are strict, to stop anyone farming it with fake accounts:
-
-| Rule | Default |
-|---|---|
-| Least you can withdraw at once | 1,000 |
-| Most in a day | 10,000 |
-| Most in 30 days | 50,000 |
-| Your account's age | At least 30 days |
-| Your phone number | Verified on the account at least 30 days ago |
-| After linking a wallet | Wait 7 days (changing wallet starts the week again) |
-| After starting over with new keys | 72-hour freeze |
-| A voucher lasts | 24 hours |
-
-And only **free** Stardust can be withdrawn:
-
-- **Bound** Stardust, such as gifts, the welcome 1,000 and invite rewards, can be spent in the app but not withdrawn.
-- **Held** Stardust, such as what a relay earns, becomes free thirty days after it was earned.
-
-When a withdrawal isn't possible yet, the page says which of these is missing, in plain words, in every language the app speaks.
-
-> **Note.** The token and its bridge are on Monad's test network, and their contracts have not been audited. There is no main-network token. Treat withdrawing as a way to try the flow, not to move value.
+> **Note.** The token and its bridge are on Monad's test network, and their contracts have not had an outside audit. There is no main-network token, and Stardust is worth nothing. A relay of your own that doesn't keep Stardust on Monad still counts it in the app, with the older withdraw and deposit on the wallet's page.
 
 ## The VPN
 

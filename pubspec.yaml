@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.59+287
+version: 0.13.60+288
 
 environment:
   sdk: ^3.11.0
@@ -36,6 +36,19 @@ dependencies:
   flutter_webrtc: 1.6.3
   # TDLib's C functions for the Telegram inbox (lib/inbox/td_json.dart): Dart's own FFI helpers, already in the lock.
   ffi: ^2.1.0
+  # Uplink's message cryptography, a repository of its own (UplinkMessenger/uplink-crypto, docs/REPOS.md).
+  uplink_crypto:
+    path: packages/uplink_crypto
+  # The carrier interface and the routes that need no internet: the local network and LoRa (UplinkMessenger/uplink-routes).
+  uplink_routes:
+    path: packages/uplink_routes
+  # The plugin format, reading and checking a plugin file, and the review signature (UplinkMessenger/uplink-plugin-kit).
+  uplink_plugin_kit:
+    path: packages/uplink_plugin_kit
+  # The voice and video engine: the call's WebRTC, the microphone's processing, the screen's sound, the leveler's
+  # arithmetic and the recorder's picture, mixer and files (UplinkMessenger/uplink-voice).
+  uplink_voice:
+    path: packages/uplink_voice
   # The browser's own WebSocket, for the hub's route in a web page (lib/net/hub_link_web.dart): already in the lock.
   web: ^1.1.0
   # The video player on the phone (lib/ui/video_screen.dart; Matt, 2026-11-15: "id like a video player built with
@@ -68,6 +81,9 @@ dependencies:
 dependency_overrides:
   glacier:
     path: packages/glacier
+  # uplink_routes names uplink-crypto by its repository; the app's own submodule is the one used.
+  uplink_crypto:
+    path: packages/uplink_crypto
 
 dev_dependencies:
   flutter_test:

@@ -226,16 +226,11 @@ Up to three Notion links in one message are opened out, and what was read is sho
 
 That design has a consequence you should understand before setting it up. The token is kept in the circle's own signed page, which every member's device holds. So everyone in the circle, and anyone given its invite, holds the token and could read whatever the integration was shared, whether or not anyone ever linked to it. Share with the integration only what the whole circle may see, give it read access only, and to cut someone off after they leave, delete the integration in Notion and make a new one.
 
-## Discord servers
+## Discord
 
-You can link a Discord server so that its voice channels appear in Uplink as a group of spaces, with who is in each. Press one and you are in that Discord channel from Uplink: Uplink's bot joins it and carries the sound and the chat both ways.
+The Discord plugin is one of the network plugins above: add it in the Marketplace, or switch it on in **Settings › Connections**, and sign in with your browser's Discord session. It brings your direct messages and group chats among your conversations, and each server you're in as a workspace on the rail that opens like a circle, with its channels, people, pins and search. Its page lists your servers under **Servers**, each with a switch, so you choose which are in Uplink; one switched off isn't loaded, counted or notified. Mutes set in Discord are kept. Chapter 9 covers it in full.
 
-1. Press **New** at the foot of the navigation, then **Add a Discord server**.
-2. Press **Add the bot to your server**; Discord opens, and someone who can manage the server picks it and authorises the bot. Skip this if the bot is already there.
-3. In any channel of the server, type **/ghost link**. The bot answers with a six-character code only you can see. It works once, for 10 minutes.
-4. Back in Uplink, type the code and press **Link the server**.
-
-People in Discord see the bot speak as *Uplink · your name*; messages in the space go to the channel's chat and theirs come back. **/ghost status** says how many Uplink links the server has, and **/ghost unlink** removes them all. The bot sees what any member of a voice channel sees. The link itself is a token kept on your device only.
+There is no Discord voice: voice channels aren't shown, and Uplink no longer has a bot that joins them. Discord's terms forbid automating a user account, and Discord can disable one that does, so link only an account you could live without. The servers on the rail haven't yet been tried on a real Discord account.
 
 ## Human check
 

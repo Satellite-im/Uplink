@@ -23,6 +23,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:uplink_plugin_kit/manifest.dart' show SettingOption;
 
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
@@ -30,6 +31,7 @@ import '../sms.dart';
 import '../voice/plugin_note.dart';
 
 export '../voice/plugin_note.dart' show PluginChatNote;
+export 'package:uplink_plugin_kit/manifest.dart' show SettingOption;
 
 // --- what a plugin is shown ------------------------------------------------------------------------------------------
 
@@ -965,14 +967,8 @@ class PluginSetting {
   bool get toggle => key != null && options.isEmpty && !words;
 }
 
-/// One value of a [PluginSetting.choice].
-@immutable
-class SettingOption {
-  const SettingOption(this.value, this.label, [this.hint]);
-  final String value;
-  final String label;
-  final String? hint;
-}
+// SettingOption is in uplink_plugin_kit (manifest.dart) since 2026-12-10, where a pack's settings are read; exported
+// above.
 
 /// A section of its own in Settings for a plugin (Matt, 2026-11-14: "the plugins and all being able to make their
 /// own setting sections"), for one with more to set than a card on Settings › Plugins is the place for. While the

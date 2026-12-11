@@ -1,45 +1,38 @@
-# Discord servers
+# Discord
 
-> Link a Discord server, see who is in its voice channels, and talk in them from Uplink.
+> Your Discord direct messages, and your servers as workspaces on the rail, through the Discord plugin.
 
-Link a Discord server and its voice channels show in Uplink as a group of spaces, with who's in each. Press one and you're in that Discord channel from Uplink: Uplink's bot joins it and carries the sound and the chat both ways, so people in Discord hear you and you hear them.
+The Discord plugin brings your Discord into Uplink: your direct messages and group chats among your conversations, and each server you're in as a **workspace** on the rail, which opens the way a circle does, with its channels, its people and its threads. There is no Discord voice in Uplink: voice channels aren't shown, and calls stay in Discord.
 
-## Link a server
+> **Discord doesn't allow this.** Discord has no way in for other apps. The plugin signs in with your browser's own Discord session, as discord.com does. Discord's terms forbid automating a user account, and Discord can disable an account it finds doing so. Uplink tells you this before you connect. Only link an account you could live without.
 
-You need someone who can manage the Discord server for the first step. After that, anyone with the code can link it in their app.
+## Connect Discord
 
-1. **New › Add a Discord server**
+1. **Switch the plugin on**
 
-   Tap **New** at the foot of the rail.
-2. **Add the bot to the server**
+   Open **Settings › Connections › Plugins › Discord**, read the warning, and turn on **Use Discord**.
+2. **Sign in with your browser**
 
-   Tap **Add the bot to your server**. Discord opens: pick the server and authorise it. Skip this if the bot is already there.
-3. **Get a code in Discord**
+   The easy way is the [browser extension](https://uplinkmessenger.com/docs/browser-extension/): sign in to Discord in Chrome and open one of its pages once, and every device of yours is signed in. Or paste a request copied from discord.com's developer tools: any request to `discord.com/api`, the one with an authorization header.
+3. **Choose your servers**
 
-   In any channel of the server, type `/ghost link`. The bot answers with a six-character code only you see. It works once, for 10 minutes.
+   Once you're signed in, the plugin's page and Discord's page in **Settings › Connections** list your servers under **Servers**, each with a switch. One switched off is left out: not on the rail, and nothing from it is loaded, counted or notified. Servers you join later are on.
 
-   *Picture of the app: In Discord. Only you see the bot's reply.*
-4. **Enter it**
+## Servers on the rail
 
-   Back in Uplink, type the code and tap **Link the server**.
+Each server you keep is a face on the rail, below your circles. Press it and it opens as a circle does: its channels under their categories, in Discord's own order, with a thread or a forum's post listed under its channel.
 
-## Talk in a Discord voice channel
+- Read and write in its channels, with replies, reactions, pictures and files. A channel you may only read says so, and a channel's slow mode is kept.
+- **People** lists who is in the server, with their profiles and whether they're on; you see who's typing.
+- **Search** finds messages across the server; **Pinned messages** shows a channel's pins; the server's own emoji are there to use. Where your role in the server lets you, you can make a channel or change its topic.
+- Mutes follow Discord: a server, category or channel muted in Discord counts nothing in Uplink and makes no notification.
+- Your direct messages and group chats belong to your Discord account, not to a server, so they stay among your conversations in Messages.
 
-The server shows as a group in Messages, its voice and stage channels as spaces, with who's in each. Press one to join: Uplink's bot joins that channel for you, and you talk to the people there.
+## Where it works
 
-- People in Discord see the bot speak as **Uplink · your name**.
-- Messages in the space go to the channel's chat in Discord, and theirs come back.
-- People in Discord are marked as such in the call; their volume and mute work as anyone's.
+The plugin runs on a Mac and on Android phones. iPhones and browsers don't let an app start the helper Discord needs. One sign-in covers every server your account is in.
 
-## The bot's commands
-
-| In Discord | Does |
-| --- | --- |
-| `/ghost link` | Gives a one-time code to link the server in Uplink. |
-| `/ghost status` | Says how many Uplink links the server has. |
-| `/ghost unlink` | Takes every link away. The server's group in Uplink says so. |
-
-> **What the bot can see.** The bot sees what any member of a voice channel sees: who is in it, and the sound and chat of the channel it's bridging while someone from Uplink is in it. The link is a token kept on your device only.
+> **Not yet tried on a real account.** Discord servers on the rail arrived in 0.13.53, and following Discord's mutes and choosing servers in 0.13.54. They were built against a stand-in for Discord and have not yet been run against a real Discord account, so the first real sign-in is their test. Please send what goes wrong with **Share feedback**.
 
 ---
 

@@ -36,6 +36,16 @@ Future<void> main(List<String> args) async {
   });
   // #endregion
 
+  // #region feed
+  chat.updateRoster((r) {
+    r.roles.add(Role(id: 'commenter', name: 'Commenter', rank: 5, perms: {Perm.invite, Perm.comment}));
+    r.newcomer = 'commenter'; // whoever comes comments under posts
+  });
+  chat.setRole(id, Role.member); // a leader: posts, and comments too
+  final post = await chat.send('Long BTC into the close.');
+  await chat.send('Stop under the 4h low.', thread: post.id); // a comment, under the post
+  // #endregion
+
   // #region announce
   chat.announceRoster();
   // #endregion

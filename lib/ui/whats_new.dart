@@ -72,6 +72,13 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.60: the "Verified on Monad" pill (2dd20afd), the comment permission (0f0de0e4), SDK cards in messages
+  // (cdd47379), the Discord voice bot gone (bb100d55), and usage reports that say what failed and where (17a6dd8a).
+  (['verified on monad'], LucideMore.badgeCheck),
+  (['leaders post, everyone comments'], LucideMore.messageCircle),
+  (['cards in messages'], Lucide.layoutGrid),
+  (['discord without the voice bot'], Lucide.hash),
+  (['clearer usage reports'], LucideMore.chartColumn),
   // 0.13.59: the Claude chat's model and effort, Stop in its thread's box, its tasks by where they stand and archived,
   // its questions marked (lib/claude/), its reconnects, members lists after kicks and blends (lib/circles/circles.dart),
   // the thread beside a chat dragged wider (lib/ui/shell.dart), and a username on its way to Monad read again.

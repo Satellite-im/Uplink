@@ -33,7 +33,8 @@ class PollCard extends StatelessWidget {
       listenable: room,
       builder: (context, _) {
         final tally = room.tally(message);
-        final may = room.mayWrite;
+        // A feed's commenters vote too (HangoutRoom.vote).
+        final may = room.mayComment;
         final ink = t.color('app-ink');
         final soft = t.color('app-ink-3');
         void press(int i) {

@@ -60,7 +60,7 @@ if (want('rust')) {
   writeFileSync(join(dir, 'src/lib.rs'), '');
   const names = files('rust', '.rs');
   for (const f of names) copyFileSync(join(HERE, 'rust', f), join(dir, 'examples', f.replace(/-/g, '_')));
-  writeFileSync(join(dir, 'Cargo.toml'), `[package]\nname = "sdk-docs-check"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nuplink-core = { path = ${JSON.stringify(join(SDK, 'core'))} }\ntokio = { version = "1", features = ["full"] }\n\n[workspace]\n`);
+  writeFileSync(join(dir, 'Cargo.toml'), `[package]\nname = "sdk-docs-check"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nuplink-core = { path = ${JSON.stringify(join(SDK, 'core'))} }\ntokio = { version = "1", features = ["full"] }\nserde_json = "1"\n\n[workspace]\n`);
   copyFileSync(join(SDK, 'Cargo.lock'), join(dir, 'Cargo.lock'));
   run('cargo', ['build', '--quiet', '--examples'], dir, { CARGO_TARGET_DIR: join(SDK, 'target/docs-check') });
   done.push(`Rust ${names.length}`);

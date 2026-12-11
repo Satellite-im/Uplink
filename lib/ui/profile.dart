@@ -21,6 +21,7 @@ import 'circles/circle_picture.dart' show pickProfilePicture;
 import 'dialup/bevel.dart' show isBevelChrome;
 import 'add_me.dart';
 import 'identity_ui.dart';
+import 'name_on_monad.dart' show OwnNameOnMonadRow;
 import 'own_links_ui.dart';
 import 'vouches_ui.dart';
 import 'common.dart';
@@ -332,12 +333,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   if (!me.ready) SettingRow(label: 'The relay server isn\'t connected (Settings › Routes).', disabled: true),
                   // Usernames as records on Monad (lib/me/name_chain.dart): where this one stands there.
-                  if (me.ownChain != null)
-                    SettingRow(
-                      icon: AppIcon(me.ownChain == 'on' ? Lucide.check : Lucide.clock, size: 18),
-                      label: chainWords(me.ownChain!),
-                      disabled: true,
-                    ),
+                  // With Monad's mark, and once it is there the transaction on the explorer (name_on_monad.dart).
+                  if (me.ownChain != null) OwnNameOnMonadRow(state: me.ownChain!, username: me.username!),
                 ],
               ),
               SizedBox(height: t.space(6)),

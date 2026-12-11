@@ -105,7 +105,7 @@ void main() {
     expect(worker, isNot(contains('XMLHttpRequest')));
     expect(worker.length, lessThan(40000));
     // The page starts it by this name, beside itself.
-    expect(File('lib/account/argon2_browser_web.dart').readAsStringSync(), contains("const _script = 'argon2id.js';"));
+    expect(File('packages/uplink_crypto/lib/argon2_browser_web.dart').readAsStringSync(), contains("const _script = 'argon2id.js';"));
   });
   // app.satellite.im (tool/deploy-site.mjs, tool/lib/web_site.mjs): the app at an address of its own, every answer with the
   // headers both of its addresses are held to (tool/web/headers.json; the relay's are held to it in

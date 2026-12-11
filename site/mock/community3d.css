@@ -1,0 +1,79 @@
+/* The community section's phone (site/calls3d.js, built from site-src/calls3d/community.js by tool/build-calls3d.mjs):
+   the hero's phone, shut, standing on a stage (calls3d.css has the stage's rules), and on its outer screen a trading
+   desk's channel as an app built on the Uplink SDK has it: a leader's posts with trade cards, members commenting under
+   them, and the channel's events. Each `.cm-item` is shown from its second on (data-at, set by the script), so the
+   feed fills from the foot and scrolls as a live one does.
+
+     .c3-screen[data-screen='cover']   the outer screen, 412 by 600 of the app's pixels
+     .cm                                 what is on it: status bar, the app's header, the feed, the composer
+     .cm-item.cm-msg / .cm-ev            a message (a face, a name, words, maybe a card) / an event line */
+
+.m3 { --cm-green: #2fd696; }
+.c3-screen[data-screen='cover'] .c3-paper, .c3-screen[data-screen='cover'] .c3-pane { border-radius: 30px; }
+.c3-screen[data-screen='cover'] .c3-paper { background: #0b0c0e; }
+
+.cm { color: #eef0f3; font: 400 15px/1.35 var(--font); background: radial-gradient(120% 50% at 50% 0%, rgba(47, 214, 150, .12), transparent 60%), #0b0c0e; }
+.cm svg { width: 18px; height: 18px; flex: none; }
+.cm-status { display: flex; justify-content: space-between; align-items: center; padding: 14px 26px 4px; font-weight: 600; font-size: 14px; }
+.cm-status__r { display: flex; gap: 4px; }
+.cm-status__r i { width: 5px; height: 10px; border-radius: 2px; background: #eef0f3; }
+.cm-status__r i:nth-child(1) { height: 6px; align-self: flex-end; }
+.cm-status__r i:nth-child(2) { height: 8px; align-self: flex-end; }
+
+.cm-head { display: flex; align-items: center; gap: 11px; padding: 10px 18px 12px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.cm-app { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #04140d; background: var(--cm-green); }
+.cm-app svg { width: 22px; height: 22px; }
+.cm-head__t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cm-head__t b { font-size: 16px; font-weight: 700; }
+.cm-head__t span { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #9aa1ab; }
+.cm-live { width: 7px; height: 7px; border-radius: 50%; background: var(--cm-green); box-shadow: 0 0 0 3px rgba(47, 214, 150, .25); }
+.cm-head__b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #c9ced6; background: rgba(255, 255, 255, .06); }
+
+/* The feed: what has arrived, the newest at the foot, the oldest leaving at the top. */
+.cm-feed { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 10px 14px 12px; overflow: hidden; }
+.cm-item { display: none; flex: none; }
+.cm-item.is-in { display: flex; animation: cm-in .42s cubic-bezier(.2, .9, .3, 1.15) both; }
+@keyframes cm-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cm-item.is-in { animation: none; } }
+
+.cm-msg { gap: 10px; align-items: flex-start; }
+.cm-av { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; color: #fff; background: hsl(var(--h) 55% 42%); }
+.cm-body { flex: 1; min-width: 0; }
+.cm-who { display: flex; align-items: center; gap: 7px; margin-bottom: 2px; }
+.cm-who b { font-size: 14px; font-weight: 700; }
+.cm-who time { font-size: 11.5px; color: #7d848e; }
+.cm-lead { padding: 1px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--cm-green); background: rgba(47, 214, 150, .14); }
+.cm-body > p { margin: 0; font-size: 14.5px; color: #dfe3e8; }
+
+/* A card under a message: the SDK's card, as the app draws it (lib/ui/message_card_view.dart): its accent down the
+   left, a kind, a title and a line, facts in a row, its buttons and a footer. */
+.cm-card { margin-top: 6px; padding: 11px 13px 10px 15px; border-radius: 14px; position: relative; overflow: hidden; background: rgba(255, 255, 255, .055); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+.cm-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--acc); }
+.cm-card__kind { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--acc); }
+.cm-card__title { margin-top: 2px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+.cm-card__sub { font-size: 12.5px; color: #9aa1ab; }
+.cm-card__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 9px 0 10px; }
+.cm-card__facts span { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 9px; background: rgba(255, 255, 255, .05); }
+.cm-card__facts small { font-size: 10.5px; color: #8a919b; }
+.cm-card__facts b { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cm-card__btns { display: flex; gap: 7px; }
+.cm-card__btns span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; color: #dfe3e8; background: rgba(255, 255, 255, .08); }
+.cm-card__btns .is-main { color: #061009; background: var(--acc); }
+.cm-card__btns svg { width: 15px; height: 15px; }
+.cm-card__foot { margin-top: 8px; font-size: 11px; color: #7d848e; }
+
+/* An event: a line in the channel, centred, in its own colour. */
+.cm-ev { align-self: center; align-items: center; gap: 7px; max-width: 92%; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: #c9ced6; background: color-mix(in srgb, var(--acc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent); }
+.cm-ev svg { width: 15px; height: 15px; color: var(--acc); }
+.cm-ev b { color: #fff; }
+
+.cm-compose { display: flex; align-items: center; gap: 10px; margin: 0 14px; padding: 11px 14px; border-radius: 16px; font-size: 14px; color: #7d848e; background: rgba(255, 255, 255, .06); }
+.cm-compose span { flex: 1; }
+.cm-compose svg { color: var(--cm-green); }
+.cm-by { padding: 7px 0 14px; text-align: center; font-size: 10.5px; letter-spacing: .04em; color: #646b75; }
+
+/* Before the phone is drawn, and with no script: the screen lying flat, in a plain edge, every message in. */
+.m3:not(.c3-live) .c3-cam { display: flex; align-items: center; justify-content: flex-end; padding: 0 7vw; box-sizing: border-box; }
+@media (max-width: 900px) { .m3:not(.c3-live) .c3-cam { align-items: flex-end; justify-content: center; padding: 0 0 2rem; } }
+.m3:not(.c3-live) .c3-screen[data-screen='cover'] { flex: none; display: block; visibility: visible; position: relative; width: 412px; height: 600px; margin: -60px -40px; transform: scale(.8); border-radius: 30px; box-shadow: 0 0 0 10px #060607, 0 0 0 11.5px rgba(255, 255, 255, .45), 0 40px 80px -20px rgba(0, 0, 0, .7); }
+.m3:not(.c3-live) .cm-item { display: flex; }

@@ -1,5 +1,5 @@
-import 'dart:async';
-import 'dart:isolate';
+/// In the uplink_crypto package (packages/uplink_crypto, UplinkMessenger/uplink-crypto) since 2026-12-10; this path
+/// still answers for the app's own imports.
+library;
 
-/// [work] on an isolate of its own (lib/aside.dart): `Isolate.run`, and nothing more.
-Future<R> runAside<R>(FutureOr<R> Function() work) => Isolate.run<R>(work);
+export 'package:uplink_crypto/aside_io.dart';

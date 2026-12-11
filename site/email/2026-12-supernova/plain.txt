@@ -1,0 +1,72 @@
+UPLINK · Operation: Supernova
+
+NOW LISTED ON DELTAV BY MONAD
+Believe in what forms next.
+
+Uplink is now listed on DeltaV, Monad’s home for the startups building on it. It’s where people follow a project, say they believe in it, and hear from its founders every week. If you’ve used Uplink, or you just want a messenger nobody in the middle can read, this is the moment to say so.
+
+Believe in Uplink: https://deltav.monad.xyz/startup/uplink
+See the post on X: https://x.com/UplinkMessenger/status/2131412163218551216
+
+700+ signed up · 49 releases in 2 weeks · $0 on marketing
+
+
+01 / BACK US IN A MINUTE
+Three taps that really count.
+
+- Follow Uplink on DeltaV: Open Uplink’s page on DeltaV, sign in, and press Follow.
+- Press Believe: Become a believer. You’ll get our weekly updates from the founders, and you can send us feedback right there.
+- Repost the announcement: Share our post on X so the people you know hear about Uplink. Marketing is the thing we never did well in 2022, and you can help fix that.
+
+Open Uplink on DeltaV: https://deltav.monad.xyz/startup/uplink
+
+
+02 / OPERATION: SUPERNOVA
+How Satellite.im became Uplink.
+
+When a star dies, what it throws out becomes the next generation of stars. Satellite.im raised $10.5 million in 2022, ran out of money and went quiet. I never let it go: I kept the name, the server and the code, and came back to it mostly alone. Uplink is what formed from it.
+
+- Rebuilt almost alone: 228 of Uplink’s 244 commits
+- 700+ people signed up, with no paid marketing
+- Live on Mac, Windows, Linux, Android and the web
+- On Monad, where giving 10,000 people a token costs about $2
+
+Read Operation: Supernova on Medium: https://medium.com/uplink-messenger/operation-supernova-ff1693208817
+
+
+03 / WHAT WE BELIEVE
+These haven't changed. We've gotten better at keeping them.
+
+- What you say is yours. Sealed on your device, opened only on your friend’s.
+- No account, no phone number. Start talking without handing over who you are.
+- Full quality, not good enough. 510 kb/s stereo voice, 4K video, files sent whole.
+- Open, all of it. Every Uplink repository is MIT-licensed.
+- A chain only where it removes trust. Nothing about you goes on chain.
+- Say where the gaps are. If something is unfinished or on a test network, we say so.
+
+
+04 / WHERE WE GO NEXT
+One person's rebuild, back into a team.
+
+- A team for every part: Seven engineers, one each for the app, the Rust core, the cryptography, voice and video, the relays, bridges and the extension, and the SDK. Today almost all of that is one person.
+- A real security audit: Outside reviewers go through the cryptography and the Monad contracts before anything of value rides on Uplink. We’ll publish what they find.
+- Stardust on mainnet: We’re aiming to launch the token between November 2027 and January 2028, and we’ll carry every testnet balance across.
+- The SDK, everywhere: Releases on npm, crates.io and pub.dev, and UI kits for Flutter, React Native, iOS and Android.
+
+The whole plan, in the article: https://medium.com/uplink-messenger/operation-supernova-ff1693208817
+
+
+THAT'S THE BET NOW.
+Satellite raised a lot of money and nearly disappeared anyway. Uplink came back with almost none, and it's live, open and growing without a dollar of marketing. If that's something you want to use, build on or back, press Believe and come find us.
+
+Believe on DeltaV: https://deltav.monad.xyz/startup/uplink
+Read the story: https://medium.com/uplink-messenger/operation-supernova-ff1693208817
+
+— Matt Wisniewski, founder and CEO, Uplink
+
+New here? Uplink is free on Android, Mac, Windows, Linux and the web, with no invite or waitlist.
+Download it: https://uplinkmessenger.com/#get · Join the alpha testers: https://uplinkmessenger.com/docs/alpha/
+
+uplinkmessenger.com · @UplinkMessenger on X: https://x.com/UplinkMessenger · Source on GitHub: https://github.com/UplinkMessenger
+You're getting this because you asked to hear what's next for Uplink. Unsubscribe: {{UnsubscribeURL}}
+{{SenderInfo}}

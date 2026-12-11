@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// process") are written in one file of the app and the relay's market alone: no later feature can become a way to have
 /// the review key sign an approval, a withdrawal or a retirement.
 void main() {
-  test('the review\'s words are only in lib/plugins/pack/review.dart and relay/lib/market*.dart', () {
+  test('the review\'s words are only in the plugin kit\'s review.dart and relay/lib/market*.dart', () {
     const words = ['ghost-market approve', 'ghost-market revoke', 'ghost-market retire'];
-    final allowed = RegExp(r'^(lib/plugins/pack/review\.dart|relay/lib/market[^/]*\.dart)$');
+    final allowed = RegExp(r'^(packages/uplink_plugin_kit/lib/review\.dart|relay/lib/market[^/]*\.dart)$');
     final found = <String>[];
     var read = 0;
-    for (final root in ['lib', 'relay/lib']) {
+    for (final root in ['lib', 'packages/uplink_plugin_kit/lib', 'relay/lib']) {
       final dir = Directory(root);
       if (!dir.existsSync()) continue;
       for (final f in dir.listSync(recursive: true).whereType<File>()) {
@@ -31,6 +31,6 @@ void main() {
     }
     expect(read, greaterThan(100), reason: 'run from messaging/, where lib/ is');
     expect(found, isEmpty);
-    expect(File('lib/plugins/pack/review.dart').readAsStringSync(), allOf(contains(words[0]), contains(words[1]), contains(words[2])));
+    expect(File('packages/uplink_plugin_kit/lib/review.dart').readAsStringSync(), allOf(contains(words[0]), contains(words[1]), contains(words[2])));
   });
 }

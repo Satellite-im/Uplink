@@ -45,7 +45,7 @@ The docs, the developer docs and the SDK's, page by page in reading order, as Ma
 
 ## More
 
-Start with [the docs](https://uplinkmessenger.com/docs/), or read them as a book: [Uplink: The Complete Guide](https://uplinkmessenger.com/docs/the_book/). For AI agents and other readers that don't browse, every page is also Markdown, listed in [llms.txt](https://uplinkmessenger.com/llms.txt).
+Start with [the docs](https://uplinkmessenger.com/docs/), or read them as a book: [Uplink: The Complete Guide](https://uplinkmessenger.com/docs/the_book/), or how it is built in [Uplink: Under the Hood](https://uplinkmessenger.com/docs/under_the_hood/). For AI agents and other readers that don't browse, every page is also Markdown, listed in [llms.txt](https://uplinkmessenger.com/llms.txt).
 
 Source: https://uplinkmessenger.com/about/
 
@@ -1307,7 +1307,7 @@ My files holds as much as one Files space does, shown at the foot of the page. T
 
 ## Sizes and space
 
-A file can be very large (tens of gigabytes), and each space shows how much room it has left. Recordings from [Record call](https://uplinkmessenger.com/docs/record-call/) can be saved into a Files space by themselves.
+A file can be large (up to 2 GB on Uplink's relays, and up to 50 GB on a relay of your own with standard settings), and each space shows how much room it has left. Recordings from [Record call](https://uplinkmessenger.com/docs/record-call/) can be saved into a Files space by themselves.
 
 A member who hosts a relay for the circle adds room to its Files spaces, on top of what Uplink gives: [Host a relay for your circles](https://uplinkmessenger.com/docs/host-relay/).
 
@@ -2226,50 +2226,43 @@ On from the start.
 
 ---
 
-# Discord servers
+# Discord
 
 Source: https://uplinkmessenger.com/docs/discord/
 
-> Link a Discord server, see who is in its voice channels, and talk in them from Uplink.
+> Your Discord direct messages, and your servers as workspaces on the rail, through the Discord plugin.
 
-Link a Discord server and its voice channels show in Uplink as a group of spaces, with who's in each. Press one and you're in that Discord channel from Uplink: Uplink's bot joins it and carries the sound and the chat both ways, so people in Discord hear you and you hear them.
+The Discord plugin brings your Discord into Uplink: your direct messages and group chats among your conversations, and each server you're in as a **workspace** on the rail, which opens the way a circle does, with its channels, its people and its threads. There is no Discord voice in Uplink: voice channels aren't shown, and calls stay in Discord.
 
-## Link a server
+> **Discord doesn't allow this.** Discord has no way in for other apps. The plugin signs in with your browser's own Discord session, as discord.com does. Discord's terms forbid automating a user account, and Discord can disable an account it finds doing so. Uplink tells you this before you connect. Only link an account you could live without.
 
-You need someone who can manage the Discord server for the first step. After that, anyone with the code can link it in their app.
+## Connect Discord
 
-1. **New › Add a Discord server**
+1. **Switch the plugin on**
 
-   Tap **New** at the foot of the rail.
-2. **Add the bot to the server**
+   Open **Settings › Connections › Plugins › Discord**, read the warning, and turn on **Use Discord**.
+2. **Sign in with your browser**
 
-   Tap **Add the bot to your server**. Discord opens: pick the server and authorise it. Skip this if the bot is already there.
-3. **Get a code in Discord**
+   The easy way is the [browser extension](https://uplinkmessenger.com/docs/browser-extension/): sign in to Discord in Chrome and open one of its pages once, and every device of yours is signed in. Or paste a request copied from discord.com's developer tools: any request to `discord.com/api`, the one with an authorization header.
+3. **Choose your servers**
 
-   In any channel of the server, type `/ghost link`. The bot answers with a six-character code only you see. It works once, for 10 minutes.
+   Once you're signed in, the plugin's page and Discord's page in **Settings › Connections** list your servers under **Servers**, each with a switch. One switched off is left out: not on the rail, and nothing from it is loaded, counted or notified. Servers you join later are on.
 
-   *Picture of the app: In Discord. Only you see the bot's reply.*
-4. **Enter it**
+## Servers on the rail
 
-   Back in Uplink, type the code and tap **Link the server**.
+Each server you keep is a face on the rail, below your circles. Press it and it opens as a circle does: its channels under their categories, in Discord's own order, with a thread or a forum's post listed under its channel.
 
-## Talk in a Discord voice channel
+- Read and write in its channels, with replies, reactions, pictures and files. A channel you may only read says so, and a channel's slow mode is kept.
+- **People** lists who is in the server, with their profiles and whether they're on; you see who's typing.
+- **Search** finds messages across the server; **Pinned messages** shows a channel's pins; the server's own emoji are there to use. Where your role in the server lets you, you can make a channel or change its topic.
+- Mutes follow Discord: a server, category or channel muted in Discord counts nothing in Uplink and makes no notification.
+- Your direct messages and group chats belong to your Discord account, not to a server, so they stay among your conversations in Messages.
 
-The server shows as a group in Messages, its voice and stage channels as spaces, with who's in each. Press one to join: Uplink's bot joins that channel for you, and you talk to the people there.
+## Where it works
 
-- People in Discord see the bot speak as **Uplink · your name**.
-- Messages in the space go to the channel's chat in Discord, and theirs come back.
-- People in Discord are marked as such in the call; their volume and mute work as anyone's.
+The plugin runs on a Mac and on Android phones. iPhones and browsers don't let an app start the helper Discord needs. One sign-in covers every server your account is in.
 
-## The bot's commands
-
-| In Discord | Does |
-| --- | --- |
-| `/ghost link` | Gives a one-time code to link the server in Uplink. |
-| `/ghost status` | Says how many Uplink links the server has. |
-| `/ghost unlink` | Takes every link away. The server's group in Uplink says so. |
-
-> **What the bot can see.** The bot sees what any member of a voice channel sees: who is in it, and the sound and chat of the channel it's bridging while someone from Uplink is in it. The link is a token kept on your device only.
+> **Not yet tried on a real account.** Discord servers on the rail arrived in 0.13.53, and following Discord's mutes and choosing servers in 0.13.54. They were built against a stand-in for Discord and have not yet been run against a real Discord account, so the first real sign-in is their test. Please send what goes wrong with **Share feedback**.
 
 ---
 
@@ -4014,8 +4007,6 @@ Both are plugins, switched on like the others under **Settings › Connections �
 | Bluesky | (Coming soon) Built; sign-in uses an app password with direct messages allowed. |
 | Mastodon | (Coming soon) Built. |
 
-Discord isn't linked as an account (Discord bans that), but its voice channels can be: see [Discord servers](https://uplinkmessenger.com/docs/discord/).
-
 ## Threads
 
 A thread in Slack, Google Chat or Matrix stays a thread in Uplink: its replies are kept off the main chat, under an **N replies** line on the message they answer. Press it to read the thread (beside the chat on a computer, as its own page on a phone). **Reply in thread** sends into the network's own thread, so people there see it where they expect it. A reply in a Slack thread doesn't move its channel to the top of Messages.
@@ -4034,7 +4025,7 @@ Open the network in **Settings › Connections** and sign out or unlink. Its cha
 
 ## Discord, X and Slack
 
-These three sign in with your browser's session, as Messenger and Instagram do: the [browser extension](https://uplinkmessenger.com/docs/browser-extension/) does it for every device, or paste a request copied from the site's developer tools. **Discord** brings your direct messages and group chats (this is apart from linking a server's voice channels, which uses Uplink's bot). **X** brings your direct messages; they're end-to-end encrypted, so Uplink asks once for your 4-digit X Chat passcode (the one x.com/messages asks for) and doesn't keep it. **Slack** brings one workspace's channels and direct messages.
+These three sign in with your browser's session, as Messenger and Instagram do: the [browser extension](https://uplinkmessenger.com/docs/browser-extension/) does it for every device, or paste a request copied from the site's developer tools. **Discord** brings your direct messages and group chats, and each server you choose as a workspace on the rail, with no voice: see [Discord](https://uplinkmessenger.com/docs/discord/). **X** brings your direct messages; they're end-to-end encrypted, so Uplink asks once for your 4-digit X Chat passcode (the one x.com/messages asks for) and doesn't keep it. **Slack** brings one workspace's channels and direct messages.
 
 None of them allows other apps. Discord's terms forbid automating a user account and Discord can disable an account that does; X may lock or limit an account; a Slack workspace's admins may sign the session out.
 
@@ -4267,18 +4258,18 @@ Source: https://uplinkmessenger.com/docs/stardust/
 
 > Uplink's own points: where they come from, sending them to friends, and the badges beside names.
 
-Stardust is Uplink's own points. You get some when you join and more for finding bugs, send it to friends to say thanks, and spend it in the [shop](https://uplinkmessenger.com/docs/shop/) on how you look, or on more [VPN](https://uplinkmessenger.com/docs/vpn/) data. It isn't money and can't be bought. Your count is the gold star beside **Share feedback**: at the top of a computer's window, and at the top of the page on a phone.
+Stardust is Uplink's own points. You get some when you join and more for finding bugs, bringing friends or running a relay, send it to friends to say thanks, and spend it in the [shop](https://uplinkmessenger.com/docs/shop/) on how you look, or on more [VPN](https://uplinkmessenger.com/docs/vpn/) data. It isn't money and can't be bought. It is kept as a token on [Monad's test network](https://uplinkmessenger.com/docs/stardust/#chain), in your account's own [wallet](https://uplinkmessenger.com/docs/wallet/), and Uplink pays every fee. Your count is the gold star beside **Share feedback**: at the top of a computer's window, and at the top of the page on a phone.
 
 *Picture of the app: Your Stardust, pressed: what it is, how much you have, and your badges.*
 
 ## Where it comes from
 
-| **Joining** | 1,000 when you first pick a username, once per account and install, told as a gift from Uplink. |
+| **Joining** | 1,000 when you first pick a username, once per account, told as a gift from Uplink. It shows at once, **locked** with the days left, and becomes yours to spend once your account and your verified phone number are both 30 days old. |
 | --- | --- |
 | **Bug bounties and gifts** | The Uplink team gives Stardust for bugs found through [Share feedback](https://uplinkmessenger.com/docs/feedback/) (include your username) and for helping out, each with a reason: "40 stardust · Bug bounty". One that arrives while the app is closed waits for you as a card. |
 | **Friends** | Stardust a friend sends you. |
+| **Bringing friends** | 50 when a friend enters your invite code, 200 when they've written to people on 15 different days, and 500 when they verify a phone number never used on Uplink before. The first two stay locked until that number is verified. Up to 10 friends in 30 days, and 50 a year. |
 | **Running a relay** | A relay of yours kept up and linked with Uplink's ([below](https://uplinkmessenger.com/docs/stardust/#relays)). |
-| **Depositing** | Stardust tokens from your [Uplink wallet](https://uplinkmessenger.com/docs/wallet/#stardust), back into the app. |
 
 The star twinkles now and then, and as your count goes up. It stays still where your device asks for less motion.
 
@@ -4292,14 +4283,16 @@ The star twinkles now and then, and as your count goes up. It stays still where 
    Up to 100 at a time, with a note if you like ("Thanks for the help"), up to 80 characters. You're asked once more before it goes.
 3. **It shows as a card**
 
-   A card in the chat tells them. It is drawn as sent only once the relay's record agrees; until then it says **Not confirmed yet**. Someone on an older version sees "I sent you 20 stardust."
+   A card in the chat tells them. Your wallet signs that one send, for that amount, and it is drawn as sent once it is on Monad, in about a second; until then it says **Not confirmed yet**. Someone on an older version sees "I sent you 20 stardust."
 
-At most 300 a day, in at most 10 sends. Stardust goes only between people counted by the same relay network: Uplink's relays are one, and a relay of your own counts apart.
+At most 300 a day, in at most 10 sends. A friend who has no wallet linked yet gets theirs kept for them, locked, until they do. Stardust goes only between people counted by the same relay network: Uplink's relays are one, and a relay of your own counts apart.
 
 ## What it's spent on
 
 - [The shop](https://uplinkmessenger.com/docs/shop/): nameplates, name effects, picture borders, profile effects and frames, from 500 to 5,000, with levels.
-- [VPN data](https://uplinkmessenger.com/docs/vpn/#more) beyond the free 5 GB a month: 200 a GB.
+- [VPN data](https://uplinkmessenger.com/docs/vpn/#more) beyond the free 5 GB a month: 200 a GB, in packs of 1, 5 or 20 GB, up to 100 GB a month.
+
+Before anything is spent, the app shows you what it costs, and your wallet signs that one purchase: that amount, for that item, once. The relay sends it to Monad and pays the fee, and it's yours in about a second.
 
 ## Badges
 
@@ -4319,21 +4312,33 @@ Choose which one shows beside your name from your Stardust sheet (otherwise your
 
 **Settings › Routes › Relay server › Run a relay, earn Stardust** says how. Run the relay on a server of yours ([Run your own relay](https://uplinkmessenger.com/docs/self-hosting/)), add the lines it shows to its settings, restart it, and claim it there, signed with your account's key. The page lists the relays earning now.
 
-- A relay that is up at least 90% of the day earns 20 a day, plus 1 for every 10 MB it carries, at most 200 a day, and at most five relays for each person.
-- What a relay earns waits 30 days before it can be withdrawn, and is taken back if the relay was found faking.
+- A relay that is up at least 90% of the day earns 20 a day, plus 1 for every 10 MB it carries, at most 200 a day. All relays share a fixed pool each day, so more relays make smaller shares, not more Stardust.
+- A day counts only if the relay carried messages for at least three established people. Relays on the same machine or network block count once, and a person's relays count together: up to five, each worth half the one before.
+- To claim, your username and verified phone number must be a month old, and the relay must answer a fresh challenge signed with its own key.
+- What a relay earns waits 30 days before it reaches your wallet, and is taken back if the relay was found faking.
 
-## Kept in the app, or yours to withdraw
+## Kept on Monad
 
-Stardust can leave the app as a token in your [Uplink wallet](https://uplinkmessenger.com/docs/wallet/#stardust), but not all of it:
+Since 0.13.52, Stardust is a token on Monad's test network, and the token is the only record of it: your Stardust is what your wallet holds. Your account's own [Uplink wallet](https://uplinkmessenger.com/docs/wallet/) is linked to it by itself, on any device with your recovery words, so there's nothing to set up.
 
-| **Kept in the app** | Gifts, the 1,000 for joining, bounties and invite rewards. They spend anywhere in the app but never become a token. |
+| **Yours** | In your wallet, to spend or send. |
 | --- | --- |
-| **Waiting** | What a relay earned, for 30 days. |
-| **Free to withdraw** | Everything else: earnings after their 30 days, and Stardust deposited from a wallet. |
+| **Coming** | Earned and on its way to your wallet, usually within a minute. |
+| **Locked** | The gift for joining or for bringing friends, until its time is up; or anything kept for you until a wallet is linked. |
+| **Held** | What a relay of yours earned, for its 30 days. |
 
-The app spends what's kept in the app first, then what's free, then what's waiting. Stardust a friend sends arrives the way it left: kept stays kept, free stays free.
+- **Uplink pays the fees.** You never need MON to earn, spend or send Stardust.
+- **Only you can spend it.** Each purchase or send is one your wallet signs, for one amount and one purpose. Nothing ever asks your wallet for general permission to move your Stardust.
+- **Anyone can check it.** Your wallet's Stardust and every spend and send are public on Monad's block explorer, under your wallet's address. Press Stardust on your wallet's page to see them.
+- **Nothing to withdraw or deposit.** It's in your wallet already. A relay that doesn't hold Stardust on Monad yet still counts it in the app, with withdraw and deposit on the wallet's page.
 
-> **Not in every build.** The App Store's build for iPhone has no Stardust, shop or badges, under Apple's rules on in-app currency. A relay of your own counts Stardust apart from Uplink's: the sheet says whose count it shows.
+| **Stardust token (SDUST)** | `0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab` |
+| --- | --- |
+| **Stardust bridge** | `0x792F43eF83F90c3577ee06D5C96921568E7e948D` |
+
+> **Test network.** Stardust is on Monad's test network for now. It is worth nothing, can't be bought or sold anywhere, and Uplink sells none. The contracts haven't had an outside audit yet, and nothing moves to Monad's main network before one. How it works, in depth: [Uplink: Under the Hood](https://uplinkmessenger.com/docs/under_the_hood/), Part Six.
+
+> **Not in every build.** The App Store's build for iPhone has no Stardust, shop or badges, under Apple's rules on in-app currency. Other iPhone builds show your Stardust but leave out buying in the shop, VPN data and sending it. A relay of your own counts Stardust apart from Uplink's: the sheet says whose count it shows.
 
 ---
 
@@ -4435,7 +4440,7 @@ From 0.13.43, your account comes with a wallet of its own. It is made from your 
 - **Test network for now.** It is on Monad's test network: its MON is worth nothing, and you can get some free from Monad's faucet. Stardust tokens are on the test network too.
 - **Its key.** Made from your recovery words on your device and never sent anywhere; never kept in a browser, which has no Uplink wallet. Anyone with your recovery words has this wallet too. In another wallet app, your recovery words open it as their second account.
 - **Every transfer is approved.** A sheet shows who it goes to, how much, and the fee, before anything is sent.
-- **Its page** has your address and its QR code, what it holds, **Send MON to your address** (from an exchange or another wallet, on the network called Monad), and Stardust's withdraw and deposit. Open it from the wallet drawer's settings, or from **Settings › VPN**'s **Signed by**.
+- **Its page** has your address and its QR code, what it holds, including your Stardust, and **Send MON to your address** (from an exchange or another wallet, on the network called Monad). Open it from the wallet drawer's settings, or from **Settings › VPN**'s **Signed by**.
 - **Another wallet.** **Connect another wallet** on its page uses a wallet app in its place until you choose **Use your Uplink wallet instead**.
 
 The Uplink wallet also signs your [VPN](https://uplinkmessenger.com/docs/vpn/) connections, by itself, without asking: signing spends nothing.
@@ -4448,29 +4453,19 @@ A connected wallet sends **MON** and **USDC on Monad**, on Monad alone: Uplink a
 
 USDC is always named "USDC on Monad". USDC sent on any other network never shows up as USDC on Monad, so the **How to receive** page says what to choose when sending from an exchange: the network called Monad. An exchange that doesn't offer Monad can't send to you.
 
-## Moving Stardust to your wallet and back
+## Stardust in your wallet
 
-Your [Stardust](https://uplinkmessenger.com/docs/stardust/) can leave the app as tokens in your Uplink wallet, and come back. Both are on the Uplink wallet's page. Not on an iPhone, under the App Store's rules on in-app currency.
+Your [Stardust](https://uplinkmessenger.com/docs/stardust/) is a token held by your Uplink wallet on Monad's test network: since 0.13.52 the token is the only record of it. The Uplink wallet links itself to your account, on any device with your recovery words, so there's nothing to press.
 
-1. **Link your Uplink wallet**
+- **Earned Stardust arrives by itself.** The relay mints it to your linked wallet and pays the fee. Until a wallet is linked, it is kept for you and shown as locked.
+- **Spending and sending are signed.** Buying in the [shop](https://uplinkmessenger.com/docs/shop/), VPN data and sending to a friend each ask your wallet to sign that one amount for that one purpose. The relay sends it to Monad and pays the fee: you never need MON for Stardust.
+- **On the wallet's page**, Stardust shows what your wallet holds; press it to see every mint, spend and send on Monad's block explorer.
+- **Another wallet linked.** If a wallet app is linked to your account instead, Stardust can't be spent from this one; the page says so, with one press to link the Uplink wallet back.
+- **Not on an iPhone**: buying, VPN data and sending Stardust are left out there, under the App Store's rules on in-app currency.
 
-   Press **Link your Uplink wallet** once; the wallet signs the relay's own words. Stardust is only ever withdrawn to the wallet linked to your account, starting a week after it was linked. Linking another wallet starts the week again.
-2. **Withdraw**
+A relay that doesn't keep Stardust on Monad yet (one of your own, say) still counts it in the app, and the wallet's page then has **Withdraw Stardust from Uplink** and **Deposit Stardust into Uplink** to move it out as tokens and back.
 
-   Choose **Withdraw Stardust** and how much. The relay takes it from your free Stardust at once and gives the app a signed voucher. The app checks the voucher is from the bridge it knows, for this wallet and amount, and still in time, then you approve the claim, which costs a little MON. It reaches your wallet in a few seconds. Not claimed within 24 hours, it comes back to the app.
-3. **Deposit**
-
-   Choose **Deposit Stardust** and how much. The tokens are burned on Monad, and your Stardust in the app goes up by as many once Monad has made it final, in a minute or so.
-
-| **What can be withdrawn** | Only free Stardust. Gifts, the 1,000 for joining, bounties and invite rewards stay in the app, and what a relay earned waits 30 days. See [Kept in the app, or yours to withdraw](https://uplinkmessenger.com/docs/stardust/#kinds). |
-| --- | --- |
-| **How much** | At least 1,000 at a time; at most 10,000 a day and 50,000 in 30 days for each person. |
-| **Who** | An account at least 30 days old, with a phone number verified on it at least 30 days ago. |
-| **After starting over** | Nothing can be withdrawn for 72 hours after an account [moves to new keys](https://uplinkmessenger.com/docs/start-over/). |
-
-If something isn't met, the page says which, and when it will be.
-
-> **Test network only.** The Stardust token and its bridge are on Monad's test network. They haven't been audited, and there's no Stardust on Monad's main network yet.
+> **Test network only.** The Stardust token and its bridge are on Monad's test network. They haven't had an outside audit, and there's no Stardust on Monad's main network yet.
 
 ---
 
@@ -4594,7 +4589,7 @@ The Marketplace is fetched from our server, which sees your device's address and
 
 ## Usage
 
-Unless you turn it off, the app tells PostHog, an analytics service, what you do in it, with your username (or, before you have one, an id made for your device): which buttons you press (by the button's own name, such as Send or Mute) and which pages you open and for how long, actions such as sending a message, starting a call or joining a circle, when the app is installed, updated, opened and put away, and, where something goes wrong, the kind of error and the place in the app's code (never its words). With each go your device type, its system's version, the app's version and the language the app is in. This helps us see what's used, what's confusing and what breaks.
+Unless you turn it off, the app tells PostHog, an analytics service, what you do in it, with your username (or, before you have one, an id made for your device): which buttons you press (by the button's own name, such as Send or Mute) and which pages you open and for how long, actions such as sending a message, starting a call or joining a circle, when the app is installed, updated, opened (and how long it took to start) and put away, every few minutes while it is in front or you are in a call that it is still in use, what didn't work (a message that didn't send, a call that couldn't be joined, whether notifications were allowed), the first time you sent a message, made a friend, were in a call or joined a circle, and, where something goes wrong, the kind of error and the place in the app's code (never its words). With each go your device type, its system's version, the app's version, the language the app is in, the country your device's region is set to (such as US) and its time zone's offset, never your address or where you are. This helps us see what's used, what's confusing and what breaks.
 
 - Never: what you write, your files, your contacts, phone numbers, or anyone else's name or username. A button or page named for a person, a circle or anything else of yours is sent as its kind only (a conversation, a circle), never by that name.
 - What has not been sent yet waits on your device (the newest few hundred at most), so that nothing is lost while you are offline.
@@ -5802,7 +5797,7 @@ Uplink is one Flutter app for Android, iPhone, Mac, Windows, Linux and the brows
 
 **Relay server**relay/: hub, other relays, pairing, files, Marketplace, the app in a browser
 
-**Helper programs**sidecar/, discord/, extension/
+**Helper programs**sidecar/, extension/
 
 ## Where things are
 
@@ -5816,9 +5811,12 @@ Uplink is one Flutter app for Android, iPhone, Mac, Windows, Linux and the brows
 | `native/p2p` | The direct route's core, in Rust on iroh: a node that opens framed streams to another node by its id. It carries bytes and decides nothing; [every rule is Dart](https://uplinkmessenger.com/docs/developer/architecture/#direct). |
 | `native/link-check` | A Rust program that starts or dials a link helper and links two nodes through it, to prove one works. |
 | `packages/glacier` | Glacier, the UI kit the screens are drawn with. A copy; it is changed in its own repository. |
+| `packages/uplink_crypto` | The message cryptography, in plain Dart with no Flutter: the seal, forward secrecy, hybrid ML-KEM-768 + P-256, AES-GCM, file sealing, packets and the account's keys. Its own repository, [uplink-crypto](https://github.com/UplinkMessenger/uplink-crypto); the old paths in `lib/net` and `lib/account` export it. |
+| `packages/uplink_routes` | The carrier interface every route meets, and the routes that need no internet: the local network and LoRa through Meshtastic. Its own repository, [uplink-routes](https://github.com/UplinkMessenger/uplink-routes); `lib/net/lan` and `lib/net/lora` export it. |
+| `packages/uplink_plugin_kit` | The plugin format, in plain Dart: reading and checking a plugin file, its phrase language, its warnings, its canonical bytes and the reviewer's signature. The app keeps what a plugin is shown and may do, and the installed plugins. Its own repository, [uplink-plugin-kit](https://github.com/UplinkMessenger/uplink-plugin-kit). |
+| `packages/uplink_voice` | The voice and video engine: calls' WebRTC, the microphone's processing settings, a shared screen's sound, the leveller's arithmetic, and what a call's recording is made of. The call itself, the recorder, captions and the plugins stay in the app. Its own repository, [uplink-voice](https://github.com/UplinkMessenger/uplink-voice). |
 | `relay/` | The relay server: a Dart program with no dependencies beyond Dart's own library. `relay/deploy` holds what running one needs: a compose file for `relay/Dockerfile`, sample web server blocks, service files and `relay.env.example`. |
 | `sidecar/` | Go programs the app runs beside itself, one for each network that needs one: Google Messages, Signal, WhatsApp, Matrix, Messenger, Instagram, Discord, X and Slack. (`sidecar/linkedin` is in the tree; the app doesn't offer LinkedIn.) |
-| `discord/` | A Node program: the bot that shows a Discord server's voice channels and bridges one into a space. Not the helper for Discord's own chats, which is `sidecar/discord`. |
 | `extension/` | [The browser extension](https://uplinkmessenger.com/docs/browser-extension/), in TypeScript: it reads the sign-in cookies of the networks signed in to in the browser and keeps them, sealed, for the account's devices. |
 | `tool/` | Build, release and deploy scripts, asset generators, the browser build's own checks (`tool/web`), and tests that run against a live relay (`tool/net`). |
 | `site/`, `docs-src/` | satellite.im and these docs. `docs-src` is the source; `tool/build-docs.mjs` writes `site/docs`. |
@@ -6298,7 +6296,7 @@ Everything is in one repository, [github.com/InfamousVague/ghost-messaging](http
 
 - **Flutter** (stable), which brings Dart. The relay uses the same Dart and nothing else.
 - For Android: the Android SDK and a phone or emulator. For a Mac or iPhone build: Xcode.
-- **Node** for the scripts in `tool/`, the Discord bot and the browser extension; **Go** only to build the helper programs in `sidecar/`.
+- **Node** for the scripts in `tool/` and the browser extension; **Go** only to build the helper programs in `sidecar/`.
 - **Rust** only for the direct route's core and the link helper. `native/p2p/rust-toolchain.toml` pins the version (1.94.1), and `tool/build-p2p.sh` stops with any other.
 - For the browser build's end-to-end test: Playwright's Chromium and WebKit (`npx playwright install chromium webkit`).
 
@@ -6383,7 +6381,10 @@ A link helper is iroh's own relay server, built from source by `tool/build-link.
 | `cd native/p2p && cargo test --release --locked` | The direct route's core: nodes in one process, linked over loopback and through a link helper inside the test. A workflow runs the same on Linux and Windows (`messaging-p2p-core.yml`). |
 | `native/voicefx/test/run.sh` | The microphone engine on this computer: noise down, gain, the limiter, odd block sizes. |
 | `cd extension && npm test` | The browser extension's sealing and its talk with the relay. |
-| `cd discord && npm test` | The Discord bot and its bridge. |
+| `cd packages/uplink_crypto && dart test` | The message cryptography, plain Dart: ML-KEM-768's and Argon2id's vectors, fast GCM, Keccak. |
+| `cd packages/uplink_routes && flutter test` | The routes that need no internet: the local network and LoRa. |
+| `cd packages/uplink_plugin_kit && dart test` | The plugin format, plain Dart: canonical bytes and the review signature. |
+| `cd packages/uplink_voice && flutter test` | The voice engine: MP4 merging, voice meters, the microphone let go. |
 | `go test ./...` in a `sidecar/` folder | That helper program. |
 | `node tool/web/e2e.mjs` | The browser build end to end: a relay on this machine serving it, and Chromium and WebKit driving the page as two people. |
 | `flutter test tool/net/live_hub_test.dart --dart-define=HUB=wss://…/hub` | Two made-up installs through a running relay. `tool/net` has one of these for each of the relay's parts. |
@@ -6401,7 +6402,7 @@ Where two languages must agree to the byte (Kotlin and Dart on a seal, the app a
 | `tool/build-p2p.sh`, `build-link.sh` | The direct route's core for a Mac, Android or an iPhone, and the link helper ([above](https://uplinkmessenger.com/docs/developer/build/#direct)). |
 | `tool/build-*sidecar.sh`, `build-tdlib.sh` | Build the helper programs and Telegram's library for each platform. `build-accountsidecar.sh <name> [mac\|linux\|windows\|android]` builds any of the account helpers. |
 | `tool/release*.mjs` | Build, check and publish a release for Android, Mac, Windows and Linux. The Android and Mac ones run the guard tests first (`tool/lib/guards.mjs`), and each ends by publishing the source (`tool/publish-source.mjs`). |
-| `tool/deploy-relay.mjs`, `deploy-site.mjs`, `deploy-discord.mjs`, `deploy-turn.mjs`, `deploy-link.mjs` | Put the relay, the site (and with `--app` the browser build), the Discord bot, a TURN server and a link helper on Uplink's own server. They are written for that server; for your own, follow `docs/SELF_HOSTING.md`. |
+| `tool/deploy-relay.mjs`, `deploy-site.mjs`, `deploy-turn.mjs`, `deploy-link.mjs` | Put the relay, the site (and with `--app` the browser build), a TURN server and a link helper on Uplink's own server. They are written for that server; for your own, follow `docs/SELF_HOSTING.md`. |
 | `tool/phosphor.mjs`, `cosmetic_art.sh` and the `.py` files | Make the icons, stickers, effects, sounds (the soundboard's among them) and profile decorations the app ships with. |
 
 ## Keeping the API docs true
@@ -9418,7 +9419,7 @@ Put the chat on your pages with two lines ([Chat on a web page](https://uplinkme
 
 Source: https://uplinkmessenger.com/docs/sdk/web/
 
-> One tag puts a space's chat on any page, as a global chat or a live chat beside a stream, with no build step.
+> One tag puts a space's chat on any page, as a global chat, a leader's feed with comments, or a live chat beside a stream, with no build step.
 
 One tag puts a space's chat on any web page: your site's global chat, a live chat beside a stream or an event, a corner for questions. It is the TypeScript library with a face, so a message is sealed in the browser it is written in and opened in the others; the relay carries it and can't read it. People in the Uplink app who have the link are in the same chat.
 
@@ -9443,7 +9444,7 @@ The first time someone opens the page, their browser makes them a key and keeps 
 
 The link is in the page, so anyone who can read the page can read the chat. That is what a site's chat is for. For anything private, use a space whose link you don't publish.
 
-A space where [only people given a role may write](https://uplinkmessenger.com/docs/sdk/moderation/#newcomers) shows newcomers the chat and tells them they can read along.
+A space where [only people given a role may write](https://uplinkmessenger.com/docs/sdk/moderation/#newcomers) shows newcomers the chat and tells them they can read along. One where [newcomers may only comment](https://uplinkmessenger.com/docs/sdk/moderation/#feed) tells them to open a post's comments to join in.
 
 ## Attributes
 
@@ -9452,7 +9453,7 @@ A space where [only people given a role may write](https://uplinkmessenger.com/d
 | `space` | The space's link. Required. |
 | `name` | A name to write under, for a page that knows who its visitor is. Leaves out the step where they pick one. |
 | `hub` | A relay's hub, `wss://…/hub`, where it isn't the one the link names or Uplink's own. |
-| `mode` | `chat`, the default, or `live`: one line a message, as beside a stream. |
+| `mode` | `chat`, the default; `feed`: each message a post, with its comments a click away ([A feed](https://uplinkmessenger.com/docs/sdk/web/#feed)); or `live`: one line a message, as beside a stream. |
 | `theme` | `auto`, the default, follows the visitor's system; `dark` or `light` keep to one. |
 | `header` | `off` leaves out the bar with the space's name, who is here and Open in Uplink. |
 
@@ -9474,9 +9475,39 @@ chat.reconnect();
 | --- | --- |
 | `uplink-ready` | The chat is open. `{ id, space }`: the visitor's id and the space's name. |
 | `uplink-message` | A new message from someone else (`send` hands back the visitor's own). `{ message }`, a [Message](https://uplinkmessenger.com/docs/sdk/chat/#message). |
+| `uplink-embed` | A card in a message, or one of its buttons, was clicked. `{ message, embed, index, action, link }`: the message, the card, which of its cards, the button (or `null`) and the link it would open. Cancelable: `preventDefault()` keeps the link shut ([Cards](https://uplinkmessenger.com/docs/sdk/web/#cards)). |
 | `uplink-error` | The chat could not open, or the connection was lost. `{ error }`, words to show or log. |
 
 `chat.chat` is the [SpaceChat](https://uplinkmessenger.com/docs/sdk/chat/) the element opened, once it is open, for a page that wants more than the element shows: the roster, threads, who is typing.
+
+## A feed, and a room beside it
+
+With `mode="feed"` each message is a post, in a card of its own, with its comments counted under it; a click opens them over the list, with a way back. Where the space's newcomers have [`comment`](https://uplinkmessenger.com/docs/sdk/moderation/#feed) and its leaders Member, leaders post and everyone else comments. In `chat` a message's thread opens the same way, from Reply in thread.
+
+```
+<uplink-chat space="https://satellite.im/join/#…" mode="feed"></uplink-chat>   <!-- the leaders' feed -->
+<uplink-chat space="https://satellite.im/join/#…"></uplink-chat>               <!-- another space: the room anyone writes in -->
+
+await chat.send('In with you.', { thread: post.id });   // from script: a comment under a post
+```
+
+## Cards
+
+Messages with [cards](https://uplinkmessenger.com/docs/sdk/embeds/) show them under their words: title, facts, buttons and footer, with the card's colour down its edge. A click fires `uplink-embed`; where the page doesn't call `preventDefault()`, the card's or button's link opens in a new tab. An app with the chat inside it takes the click and opens the trade itself:
+
+```
+chat.addEventListener('uplink-embed', (e) => {
+  if (e.detail.embed.kind !== 'trade') return;
+  e.preventDefault();
+  openTrade(e.detail.embed.data.trade, e.detail.action?.id);
+});
+
+// The visitor can send one too:
+await chat.send('New position', { embeds: [{ kind: 'trade', title: 'Long BTC-PERP', data: { trade: 42 } }] });
+
+// Your own drawing: a node in the card's place, or null to leave it to the chat. Clicks in it are yours.
+chat.renderEmbed = (embed, message, index) => (embed.kind === 'trade' ? tradeCard(embed.data) : null);
+```
 
 ## Your own accounts
 
@@ -9536,16 +9567,17 @@ A key is open in one dashboard at a time. Open it in a second tab or on another 
 
 ## Put it on your site
 
-The two lines for a page, with the link filled in. Choose the layout, chat or live (one line a message, as beside a stream), and light, dark or as the visitor's system, then copy them into your page. [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web/) has the rest.
+The two lines for a page, with the link filled in. Choose the layout, chat, feed (posts, with their comments) or live (one line a message, as beside a stream), and light, dark or as the visitor's system, then copy them into your page. [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web/) has the rest.
 
 ## Who can write
 
 | Choice | What happens |
 | --- | --- |
 | **Everyone** | Newcomers write as members. For an open chat. |
+| **Leaders post, everyone comments** | Newcomers write under posts, in their comments, and nowhere else. Give your leaders Member and they post. For a feed. |
 | **Only people given a role** | Newcomers read along and are told so. Give someone Member, or a role of the space's own, and they can write. |
 
-Reading is always open to whoever has the link. The second choice gives newcomers a Viewer role that can't write, as [Roles of your own, and readers](https://uplinkmessenger.com/docs/sdk/moderation/#newcomers) does in code.
+Reading is always open to whoever has the link. The second choice gives newcomers a Commenter role with `comment`, as [A feed](https://uplinkmessenger.com/docs/sdk/moderation/#feed) does in code; the third a Viewer role that can't write, as [Roles of your own, and readers](https://uplinkmessenger.com/docs/sdk/moderation/#newcomers) does.
 
 ## People
 
@@ -9602,7 +9634,7 @@ Keep the two lines: put them in your shell, a `.env` file or a service's environ
 | `uplink id` | The id of `UPLINK_KEY`: what others see you as. |
 | `uplink info [<link>]` | What a link holds: its name, kind, owner and relay, as JSON. |
 | `uplink tail [--for <s>]` | The chat as JSON lines: what is held, then what comes, for `s` seconds or until stopped. |
-| `uplink send <text>` | Writes a message. `--reply <id>` answers one, `--thread <id>` puts it in one's thread. |
+| `uplink send <text>` | Writes a message. `--reply <id>` answers one, `--thread <id>` puts it in one's thread, `--embed <json>` puts a card under it ([Cards in messages](https://uplinkmessenger.com/docs/sdk/embeds/#cli)). |
 | `uplink people` | Who is there now. |
 | `uplink roster` | The roles, as the space's signed roster says them. |
 | `uplink role <id> <role>` | Gives someone a role: `moderator`, `member`, one of the space's own, or `admin` (the owner alone). |
@@ -10177,6 +10209,7 @@ In Go, a listener runs on the connection's own goroutine: do anything slow, send
 | `edited` | When it was last changed, or none. |
 | `replyTo` | The id of the message it answers, or none. |
 | `thread` | The id of the message whose thread it is in, or none. |
+| `embeds` | Its cards, or none ([Cards in messages](https://uplinkmessenger.com/docs/sdk/embeds/)). |
 
 Names are chosen by whoever writes, so two people can share one. Act on `from`, never on `name`.
 
@@ -10209,7 +10242,7 @@ await chat.send('Hello to you', replyTo: hi.id);
 await chat.send('A thread under it', thread: hi.id);
 ```
 
-Sending answers the message as sent, with its id. A reply shows the message it answers above it, in the app as here; a thread's messages hang from their first. Your role must have `chat` ([Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation/)); without it, sending fails.
+Sending answers the message as sent, with its id. Cards go under a message the same way ([Cards in messages](https://uplinkmessenger.com/docs/sdk/embeds/)). A reply shows the message it answers above it, in the app as here; a thread's messages hang from their first. Your role must have `chat` ([Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation/)), or in a thread `comment` ([a feed](https://uplinkmessenger.com/docs/sdk/moderation/#feed)); without it, sending fails.
 
 ## Edit and delete
 
@@ -10308,11 +10341,242 @@ await hub.close();
 
 ---
 
+# Cards in messages
+
+Source: https://uplinkmessenger.com/docs/sdk/embeds/
+
+> Put a card under a message, a trade or an order with its facts and buttons, that opens the thing in your app when tapped.
+
+A message can carry cards: a title, a line or two, facts in a row, buttons, a colour, a link, and data of your app's own. A trading app's channel posts a trade as a card, and a tap on it opens that trade in the trading app; a shop posts an order, a game a match. The app and [the chat on a web page](https://uplinkmessenger.com/docs/sdk/web/) draw them, and the data is sealed with the message like its words.
+
+## Send one
+
+```ts
+await chat.send('New position: long on the retest', {
+  embeds: [{
+    kind: 'trade',
+    title: 'Long BTC-PERP',
+    description: 'Entry on the retest of the breakout.',
+    link: 'https://trade.example.com/t/42',
+    color: '#22aa66',
+    fields: [
+      { name: 'Entry', value: '64,200' },
+      { name: 'Stop', value: '63,100' },
+      { name: 'Target', value: '66,500' },
+    ],
+    actions: [
+      { label: 'Open trade', id: 'open' },
+      { label: 'Chart', link: 'https://trade.example.com/c/42' },
+    ],
+    footer: 'Acme Desk',
+    data: { trade: 42, symbol: 'BTC-PERP' },
+  }],
+});
+```
+
+```rust
+let card = Embed::new("trade")
+    .title("Long BTC-PERP")
+    .description("Entry on the retest of the breakout.")
+    .link("https://trade.example.com/t/42")
+    .color("#22aa66")
+    .field("Entry", "64,200")
+    .field("Stop", "63,100")
+    .field("Target", "66,500")
+    .action("Open trade", None, Some("open"))
+    .action("Chart", Some("https://trade.example.com/c/42"), None)
+    .footer("Acme Desk")
+    .data(json!({"trade": 42, "symbol": "BTC-PERP"}));
+chat.send_embeds("New position: long on the retest", &[card]).await?;
+```
+
+```go
+card := uplink.Embed{
+	Kind:        "trade",
+	Title:       "Long BTC-PERP",
+	Description: "Entry on the retest of the breakout.",
+	Link:        "https://trade.example.com/t/42",
+	Color:       "#22aa66",
+	Fields: []uplink.EmbedField{
+		{Name: "Entry", Value: "64,200"},
+		{Name: "Stop", Value: "63,100"},
+		{Name: "Target", Value: "66,500"},
+	},
+	Actions: []uplink.EmbedAction{
+		{Label: "Open trade", ID: "open"},
+		{Label: "Chart", Link: "https://trade.example.com/c/42"},
+	},
+	Footer: "Acme Desk",
+	Data:   map[string]any{"trade": 42, "symbol": "BTC-PERP"},
+}
+if _, err := chat.SendWith("New position: long on the retest", uplink.SendOptions{Embeds: []uplink.Embed{card}}); err != nil {
+	log.Fatal(err)
+}
+```
+
+```dart
+await chat.send('New position: long on the retest', embeds: [
+  const Embed(
+    'trade',
+    title: 'Long BTC-PERP',
+    description: 'Entry on the retest of the breakout.',
+    link: 'https://trade.example.com/t/42',
+    color: '#22aa66',
+    fields: [
+      EmbedField('Entry', '64,200'),
+      EmbedField('Stop', '63,100'),
+      EmbedField('Target', '66,500'),
+    ],
+    actions: [
+      EmbedAction('Open trade', id: 'open'),
+      EmbedAction('Chart', link: 'https://trade.example.com/c/42'),
+    ],
+    footer: 'Acme Desk',
+    data: {'trade': 42, 'symbol': 'BTC-PERP'},
+  ),
+]);
+```
+
+Up to four cards go under a message, and with cards the words may be empty. Whoever may write in the space may send them ([Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation/)): a bot that posts each trade as the trade is made, or your server on a leader's behalf.
+
+## What a card holds
+
+| Field | What |
+| --- | --- |
+| `kind` | Your word for what it is: `trade`, `order`. Lowercase letters, digits and `_ . -`, 32 at most; `card` where none is given. Your screens choose what to do by it. |
+| `title` | Its heading: 120 characters at most. |
+| `description` | A few lines under it: 1,000 characters at most. |
+| `link` | What a tap on the card opens: `https://` only, 1,024 characters at most. |
+| `color` | An accent down its edge: `#rrggbb`. |
+| `fields` | Up to 8 facts, each a name (40 characters) and a value (200). |
+| `actions` | Up to 3 buttons, each a label (40 characters) and a link it opens, an id your app acts on, or both. An id is letters, digits and `_ . : -`, 64 at most. |
+| `footer` | A small line at the foot: 120 characters at most. |
+| `data` | Yours: a JSON object of 2,048 bytes at most, read back as it was sent. Put in it what your screens need to open the thing: the trade's id, its market. |
+
+A card needs a title, a description, a field or a link. Text is trimmed and long text cut, as a message's is; anything else a reader would leave off (a link that isn't `https://`, a colour that isn't `#rrggbb`, a button with neither a link nor an id) is refused when you send, so you hear of it then rather than your readers seeing less.
+
+## Read them
+
+```ts
+chat.on((e) => {
+  if (e.type !== 'message') return;
+  for (const card of e.message.embeds) {
+    if (card.kind === 'trade') console.log('trade', card.data?.trade, card.title, card.actions.map((a) => a.id ?? a.link));
+  }
+});
+```
+
+```rust
+let mut events = chat.events();
+tokio::spawn(async move {
+    while let Ok(ChatEvent::Message(m)) = events.recv().await {
+        for card in m.embeds.iter().filter(|c| c.kind == "trade") {
+            let trade = card.data.as_ref().and_then(|d| d.get("trade")).cloned();
+            println!("trade {trade:?} {}", card.title);
+        }
+    }
+});
+```
+
+```go
+chat.On(func(e uplink.ChatEvent) {
+	m, ok := e.(uplink.MessageEvent)
+	if !ok {
+		return
+	}
+	for _, card := range m.Message.Embeds {
+		if data, ok := card.Data.(uplink.Obj); ok && card.Kind == "trade" {
+			fmt.Println("trade", data.Get("trade"), card.Title)
+		}
+	}
+})
+```
+
+```dart
+chat.events.listen((e) {
+  if (e is! MessageEvent) return;
+  for (final card in e.message.embeds.where((c) => c.kind == 'trade')) {
+    print('trade ${card.data?['trade']} ${card.title}');
+  }
+});
+```
+
+A message's `embeds` are its cards, as a reader keeps them: in the order sent, with what a reader leaves off left off. A message without cards has none.
+
+## Open the thing in your app
+
+On a web page, and in a web view inside your app, `<uplink-chat>` fires `uplink-embed` when a card or one of its buttons is clicked. Call `preventDefault()` and nothing opens; your page opens the trade itself, in place:
+
+```
+chat.addEventListener('uplink-embed', (e) => {
+  const { embed, action, link, message, index } = e.detail;
+  if (embed.kind !== 'trade') return;           // the chat opens its link in a new tab
+  e.preventDefault();
+  openTrade(embed.data.trade, action?.id);      // action: the button, or null for the card itself
+});
+```
+
+Where nothing stops it, the card's or the button's `https://` link opens in a new tab. In the Uplink app a tap opens the link, so make it a link your app answers on phones (a universal link on iOS, an App Link on Android): it opens the trade in your app where it is installed, and your site where it isn't.
+
+To draw the cards your own way, give the element `renderEmbed`: it is called for each card and hands back a node to show in its place, or `null` to leave the card to the chat. See [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web/#cards).
+
+## Readers that don't know cards
+
+A message with cards carries its words beside a line for each card, its title and link, so an older copy of the app shows those lines where a newer one draws the cards. Nothing is needed from you for this.
+
+## Check one before you send it
+
+```ts
+const card: EmbedInput = { kind: 'trade', title: 'Short ETH', link: 'http://not-https.example' };
+try {
+  checkEmbed(card);
+} catch (e) {
+  console.log((e as Error).message); // an embed's link is https:// only…
+}
+```
+
+```rust
+let card = Embed::new("trade").title("Short ETH").link("http://not-https.example");
+if let Err(why) = card.check() {
+    println!("{why}"); // an embed's link is https:// only…
+}
+```
+
+```go
+bad := uplink.Embed{Kind: "trade", Title: "Short ETH", Link: "http://not-https.example"}
+if err := bad.Check(); err != nil {
+	fmt.Println(err) // an embed's link is https:// only…
+}
+```
+
+```dart
+const bad = Embed('trade', title: 'Short ETH', link: 'http://not-https.example');
+try {
+  bad.check();
+} on ArgumentError catch (e) {
+  print(e.message); // an embed's link is https:// only…
+}
+```
+
+Says why a card would be refused, without sending it: for a card your server builds from what a person typed.
+
+## From the command line
+
+```
+uplink send "New position" --embed '{"kind":"trade","title":"Long BTC-PERP",
+  "link":"https://trade.example.com/t/42","fields":[{"name":"Entry","value":"64,200"}],
+  "actions":[{"label":"Open trade","id":"open"}],"data":{"trade":42}}'
+```
+
+`--embed` takes a card as JSON with the names above, up to four times. `uplink tail` writes each message's cards the same way.
+
+---
+
 # Roles and moderation
 
 Source: https://uplinkmessenger.com/docs/sdk/moderation/
 
-> The signed roster: roles, permissions, banning, removing, muting, and read-only newcomers.
+> The signed roster: roles, permissions, banning, removing, muting, read-only newcomers, and feeds where newcomers comment.
 
 Who may do what in a space is written in its **roster**: the roles, who has which, who is banned and who is muted. Every roster is signed, by the owner or an admin the owner named, and every app and library checks the signature against the owner in the space's link before believing it. A relay can't change it, and nor can anyone in the space without that standing.
 
@@ -10358,7 +10622,8 @@ In a files space, members and moderators have `uploadFiles` too, and moderators 
 
 | Permission | Lets them |
 | --- | --- |
-| `chat` | Write in the chat. |
+| `chat` | Write in the chat: posts, and comments under them. |
+| `comment` | Write in a thread, under a post, and nowhere else ([a feed](https://uplinkmessenger.com/docs/sdk/moderation/#feed)). Whoever has `chat` may comment too, so a role with `chat` need not name it. |
 | `speak`, `video` | Talk and show their camera in the space's calls. |
 | `invite` | Share the space with others, in the app. |
 | `manageMessages` | Delete the messages of people ranked below them. |
@@ -10477,6 +10742,60 @@ chat.updateRoster((r) {
 
 Change the roster with a function: it is handed a copy of the one held, and what it leaves is signed and said to the space. Here a Reader role without `chat` is added, and made what newcomers are: people can read, and write once a moderator gives them Member.
 
+## A feed: leaders post, everyone comments
+
+```ts
+chat.updateRoster((r) => {
+  r.roles.push(new Role({ id: 'commenter', name: 'Commenter', rank: 5, perms: ['invite', 'comment'] }));
+  r.newcomer = 'commenter'; // whoever comes comments under posts
+});
+chat.setRole(id, 'member'); // a leader: posts, and comments too
+const post = await chat.send('Long BTC into the close.');
+await chat.send('Stop under the 4h low.', { thread: post.id }); // a comment, under the post
+```
+
+```rust
+chat.update_roster(|r| {
+    r.roles.push(Role::new("commenter", "Commenter", 5, [Perm::Invite, Perm::Comment]));
+    r.newcomer = "commenter".into(); // whoever comes comments under posts
+})?;
+chat.set_role(id, Role::MEMBER)?; // a leader: posts, and comments too
+let post = chat.send("Long BTC into the close.").await?;
+chat.send_with("Stop under the 4h low.", None, Some(&post.id)).await?; // a comment, under the post
+```
+
+```go
+chat.UpdateRoster(func(r *uplink.Roster) {
+	r.Roles = append(r.Roles, uplink.Role{
+		ID: "commenter", Name: "Commenter", Rank: 5,
+		Perms: map[uplink.Perm]bool{uplink.PermInvite: true, uplink.PermComment: true},
+	})
+	r.Newcomer = "commenter" // whoever comes comments under posts
+})
+chat.SetRole(id, uplink.RoleMember) // a leader: posts, and comments too
+post, err := chat.Send("Long BTC into the close.")
+if err != nil {
+	log.Fatal(err)
+}
+chat.SendWith("Stop under the 4h low.", uplink.SendOptions{Thread: post.ID}) // a comment, under the post
+```
+
+```dart
+chat.updateRoster((r) {
+  r.roles.add(Role(id: 'commenter', name: 'Commenter', rank: 5, perms: {Perm.invite, Perm.comment}));
+  r.newcomer = 'commenter'; // whoever comes comments under posts
+});
+chat.setRole(id, Role.member); // a leader: posts, and comments too
+final post = await chat.send('Long BTC into the close.');
+await chat.send('Stop under the 4h low.', thread: post.id); // a comment, under the post
+```
+
+A feed is a space where a few post and everyone else answers under a post, in its thread: a trading desk's calls, a channel of announcements with talk under each. The `comment` permission is that. Whoever has it without `chat` writes in a thread and nowhere else; Member and up post and comment both. So give newcomers a role with `comment`, and your leaders Member.
+
+Every reader holds writers to it. Posting with only `comment` fails at once ("this space's roles let you comment, not post"), and a post from such a writer is dropped by every app and library. [`<uplink-chat mode="feed">`](https://uplinkmessenger.com/docs/sdk/web/#feed) lays a space out as posts with their comments, and [the dashboard](https://uplinkmessenger.com/docs/sdk/dashboard/#write) sets the roster up in one choice. For the room anyone talks in beside it, use a second space where newcomers write as members.
+
+> **Older Uplink apps.** An Uplink app from before `comment` leaves out what someone who may only comment writes, until it is updated. Members' posts and comments show everywhere.
+
 ## Keep the roster where newcomers find it
 
 ```ts
@@ -10555,6 +10874,10 @@ In Rust, `?` marks a call that answers a `Result`. In Go, those calls answer an 
 | Change it | `chat.rename(name)` | `chat.rename(name)` | `chat.Rename(name)` | `chat.rename(name)` |
 | Send | `await chat.send(text)` | `chat.send(text).await?` | `chat.Send(text)` | `await chat.send(text)` |
 | Reply, thread | `chat.send(text, { replyTo, thread })` | `chat.send_with(text, reply_to, thread)` | `chat.SendWith(text, uplink.SendOptions{ReplyTo, Thread})` | `chat.send(text, replyTo:, thread:)` |
+| With cards | `chat.send(text, { embeds: [{ kind, title, … }] })` | `chat.send_embeds(text, &[Embed::new(kind).title(…)]).await?` | `chat.SendWith(text, uplink.SendOptions{Embeds: []uplink.Embed{…}})` | `await chat.send(text, embeds: [Embed(kind, title: …)])` |
+| Cards, any of the above | `chat.send(text, { embeds, replyTo, thread })` | `chat.send_full(text, &embeds, reply_to, thread).await?` | `chat.SendWith(text, uplink.SendOptions{Embeds, ReplyTo, Thread})` | `chat.send(text, embeds:, replyTo:, thread:)` |
+| A message's cards | `message.embeds` | `m.embeds` | `m.Embeds` | `message.embeds` |
+| Check a card | `checkEmbed(card)` | `card.check()?` | `card.Check()` | `card.check()` |
 | Edit | `chat.edit(id, text)` | `chat.edit(id, text)?` | `chat.Edit(id, text)` | `chat.edit(id, text)` |
 | Delete | `chat.delete(id)` | `chat.delete(id)?` | `chat.Delete(id)` | `chat.delete(id)` |
 | Typing | `chat.typing(true)` | `chat.typing(true)?` | `chat.Typing(true)` | `chat.typing(true)` |
@@ -10581,6 +10904,8 @@ In Rust, `?` marks a call that answers a `Result`. In Go, those calls answer an 
 | The roster | `chat.roster` | `chat.roster()` | `chat.Roster()` | `chat.roster` |
 | Someone's role | `roster.roleOf(id)` | `roster.role_of(id)` | `roster.RoleOf(id)` | `roster.roleOf(id)` |
 | May they? | `roster.can(id, 'chat')` | `roster.can(id, Perm::Chat)` | `roster.Can(id, uplink.PermChat)` | `roster.can(id, Perm.chat)` |
+| What writing takes | `permToWrite(inThread)` | `Perm::to_write(in_thread)` | `uplink.PermToWrite(inThread)` | `Perm.toWrite(inThread: …)` |
+| A role of your own | `new Role({ id, name, rank, perms })` | `Role::new(id, name, rank, perms)` | `uplink.Role{ID, Name, Rank, Perms}` | `Role(id:, name:, rank:, perms:)` |
 | Give a role | `chat.setRole(id, 'moderator')` | `chat.set_role(id, "moderator")?` | `chat.SetRole(id, uplink.RoleModerator)` | `chat.setRole(id, 'moderator')` |
 | Name an admin | `chat.grantAdmin(id)` | `chat.grant_admin(id)?` | `chat.GrantAdmin(id)` | `chat.grantAdmin(id)` |
 | Ban, unban | `chat.ban(id), chat.unban(id)` | `chat.ban(id)?, chat.unban(id)?` | `chat.Ban(id), chat.Unban(id)` | `chat.ban(id), chat.unban(id)` |

@@ -1,0 +1,20 @@
+name: uplink_voice
+description: Uplink's voice and video engine - WebRTC calls with Opus at its highest, the microphone's own processing, the screen and its sound, the auto leveler's arithmetic, and the call recorder's picture, mixer and MP4 and FLAC files.
+version: 0.13.59
+repository: https://github.com/UplinkMessenger/uplink-voice
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_webrtc: 1.6.3
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  fake_async: ^1.3.0

@@ -1,4 +1,5 @@
-/// Where there is `dart:io` (lib/account/gzip.dart): its own `gzip`, the very one the backup has always used.
+/// In the uplink_crypto package (packages/uplink_crypto, UplinkMessenger/uplink-crypto) since 2026-12-10; this path
+/// still answers for the app's own imports.
 library;
 
-export 'dart:io' show gzip;
+export 'package:uplink_crypto/gzip_io.dart';

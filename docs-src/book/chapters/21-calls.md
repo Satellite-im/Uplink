@@ -188,10 +188,6 @@ Someone without the app can join a space's call from a web browser. Copy the spa
 
 The full web app at satellite.im/app is the same idea taken further: an Uplink you can sign in to from any browser, with calls and Files spaces included, though without the things a browser cannot do, such as Tor or the VPN.
 
-## Discord voice, bridged
-
-If someone has linked a Discord server (Chapter 19 explains how), its voice and stage channels appear in Uplink as a group of spaces, with who is in each. Press one and Uplink's bot joins that Discord channel for you, carrying sound and chat both ways. People in Discord see the bot speak as *Uplink · your name*. People in Discord are marked as such in the call, and their volume and mute work for you like anyone else's.
-
 ## How a call reaches the other person
 
 This is the part of calls most people never think about, and it is also where Uplink has made its most careful choices about privacy.

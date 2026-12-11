@@ -8,7 +8,7 @@ Everything is in one repository, [github.com/InfamousVague/ghost-messaging](http
 
 - **Flutter** (stable), which brings Dart. The relay uses the same Dart and nothing else.
 - For Android: the Android SDK and a phone or emulator. For a Mac or iPhone build: Xcode.
-- **Node** for the scripts in `tool/`, the Discord bot and the browser extension; **Go** only to build the helper programs in `sidecar/`.
+- **Node** for the scripts in `tool/` and the browser extension; **Go** only to build the helper programs in `sidecar/`.
 - **Rust** only for the direct route's core and the link helper. `native/p2p/rust-toolchain.toml` pins the version (1.94.1), and `tool/build-p2p.sh` stops with any other.
 - For the browser build's end-to-end test: Playwright's Chromium and WebKit (`npx playwright install chromium webkit`).
 
@@ -93,7 +93,10 @@ A link helper is iroh's own relay server, built from source by `tool/build-link.
 | `cd native/p2p && cargo test --release --locked` | The direct route's core: nodes in one process, linked over loopback and through a link helper inside the test. A workflow runs the same on Linux and Windows (`messaging-p2p-core.yml`). |
 | `native/voicefx/test/run.sh` | The microphone engine on this computer: noise down, gain, the limiter, odd block sizes. |
 | `cd extension && npm test` | The browser extension's sealing and its talk with the relay. |
-| `cd discord && npm test` | The Discord bot and its bridge. |
+| `cd packages/uplink_crypto && dart test` | The message cryptography, plain Dart: ML-KEM-768's and Argon2id's vectors, fast GCM, Keccak. |
+| `cd packages/uplink_routes && flutter test` | The routes that need no internet: the local network and LoRa. |
+| `cd packages/uplink_plugin_kit && dart test` | The plugin format, plain Dart: canonical bytes and the review signature. |
+| `cd packages/uplink_voice && flutter test` | The voice engine: MP4 merging, voice meters, the microphone let go. |
 | `go test ./...` in a `sidecar/` folder | That helper program. |
 | `node tool/web/e2e.mjs` | The browser build end to end: a relay on this machine serving it, and Chromium and WebKit driving the page as two people. |
 | `flutter test tool/net/live_hub_test.dart --dart-define=HUB=wss://…/hub` | Two made-up installs through a running relay. `tool/net` has one of these for each of the relay's parts. |
@@ -111,7 +114,7 @@ Where two languages must agree to the byte (Kotlin and Dart on a seal, the app a
 | `tool/build-p2p.sh`, `build-link.sh` | The direct route's core for a Mac, Android or an iPhone, and the link helper ([above](https://uplinkmessenger.com/docs/developer/build/#direct)). |
 | `tool/build-*sidecar.sh`, `build-tdlib.sh` | Build the helper programs and Telegram's library for each platform. `build-accountsidecar.sh <name> [mac\|linux\|windows\|android]` builds any of the account helpers. |
 | `tool/release*.mjs` | Build, check and publish a release for Android, Mac, Windows and Linux. The Android and Mac ones run the guard tests first (`tool/lib/guards.mjs`), and each ends by publishing the source (`tool/publish-source.mjs`). |
-| `tool/deploy-relay.mjs`, `deploy-site.mjs`, `deploy-discord.mjs`, `deploy-turn.mjs`, `deploy-link.mjs` | Put the relay, the site (and with `--app` the browser build), the Discord bot, a TURN server and a link helper on Uplink's own server. They are written for that server; for your own, follow `docs/SELF_HOSTING.md`. |
+| `tool/deploy-relay.mjs`, `deploy-site.mjs`, `deploy-turn.mjs`, `deploy-link.mjs` | Put the relay, the site (and with `--app` the browser build), a TURN server and a link helper on Uplink's own server. They are written for that server; for your own, follow `docs/SELF_HOSTING.md`. |
 | `tool/phosphor.mjs`, `cosmetic_art.sh` and the `.py` files | Make the icons, stickers, effects, sounds (the soundboard's among them) and profile decorations the app ships with. |
 
 ## Keeping the API docs true

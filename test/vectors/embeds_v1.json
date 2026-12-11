@@ -1,0 +1,867 @@
+{
+  "about": "Copied from uplink-sdk vectors/core.json, its embeds (commit fb1ed63), so the app reads an app's cards exactly as every SDK library does (lib/voice/message_card.dart, test/message_card_test.dart). em as it may come, and the cards every library reads from it (as each writes them back); messages with cards as said, with the words (w) and the line for a reader without cards (x). Copy it again when the SDK's changes.",
+  "cases": [
+    {
+      "em": [
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        }
+      ],
+      "read": [
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "em": [
+        {
+          "k": "Trade!",
+          "ti": "  \ud83d\udcc8 \u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713  ",
+          "ds": "  words\nand more  ",
+          "u": "http://trade.example/t/1",
+          "c": "#ABCDEF",
+          "fl": [
+            {
+              "n": "Empty",
+              "v": "  "
+            },
+            {
+              "v": "no name"
+            },
+            {
+              "n": 5,
+              "v": "x"
+            },
+            "not a field"
+          ],
+          "ac": [
+            {
+              "l": "No target"
+            },
+            {
+              "l": "Bad link",
+              "u": "javascript:alert(1)",
+              "id": "ok.id"
+            },
+            {
+              "l": "",
+              "id": "x"
+            },
+            {
+              "l": "Bad id",
+              "id": "has space"
+            },
+            {
+              "l": "Spaced link",
+              "u": "https://a.example/b c"
+            },
+            {
+              "l": "One",
+              "id": "1"
+            },
+            {
+              "l": "Two",
+              "id": "2"
+            },
+            {
+              "l": "Three",
+              "id": "3"
+            }
+          ],
+          "ft": 7,
+          "d": [
+            "not",
+            "an",
+            "object"
+          ]
+        }
+      ],
+      "read": [
+        {
+          "k": "card",
+          "ti": "\ud83d\udcc8 \u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713\u2713",
+          "ds": "words\nand more",
+          "c": "#abcdef",
+          "fl": [
+            {
+              "n": "",
+              "v": "no name"
+            },
+            {
+              "n": "",
+              "v": "x"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Bad link",
+              "id": "ok.id"
+            },
+            {
+              "l": "One",
+              "id": "1"
+            },
+            {
+              "l": "Two",
+              "id": "2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "em": [
+        {
+          "k": "trade",
+          "fl": [
+            {
+              "n": "F0",
+              "v": "0"
+            },
+            {
+              "n": "F1",
+              "v": "1"
+            },
+            {
+              "n": "F2",
+              "v": "2"
+            },
+            {
+              "n": "F3",
+              "v": "3"
+            },
+            {
+              "n": "F4",
+              "v": "4"
+            },
+            {
+              "n": "F5",
+              "v": "5"
+            },
+            {
+              "n": "F6",
+              "v": "6"
+            },
+            {
+              "n": "F7",
+              "v": "7"
+            },
+            {
+              "n": "F8",
+              "v": "8"
+            },
+            {
+              "n": "F9",
+              "v": "9"
+            }
+          ],
+          "c": "red",
+          "d": {
+            "big": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      ],
+      "read": [
+        {
+          "k": "trade",
+          "fl": [
+            {
+              "n": "F0",
+              "v": "0"
+            },
+            {
+              "n": "F1",
+              "v": "1"
+            },
+            {
+              "n": "F2",
+              "v": "2"
+            },
+            {
+              "n": "F3",
+              "v": "3"
+            },
+            {
+              "n": "F4",
+              "v": "4"
+            },
+            {
+              "n": "F5",
+              "v": "5"
+            },
+            {
+              "n": "F6",
+              "v": "6"
+            },
+            {
+              "n": "F7",
+              "v": "7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "em": [
+        {
+          "k": "trade"
+        },
+        {
+          "k": "only-kind",
+          "c": "#000000"
+        },
+        "nope",
+        5,
+        {
+          "u": "https://only.example/link",
+          "k": "UPPER"
+        }
+      ],
+      "read": [
+        {
+          "k": "card",
+          "u": "https://only.example/link"
+        }
+      ]
+    },
+    {
+      "em": [
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        }
+      ],
+      "read": [
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        },
+        {
+          "k": "trade",
+          "ti": "BTC/USDT long",
+          "ds": "Swing entry on the 4h retest",
+          "u": "https://trade.example/t/123",
+          "c": "#16a34a",
+          "fl": [
+            {
+              "n": "Entry",
+              "v": "64,200"
+            },
+            {
+              "n": "Stop",
+              "v": "63,100"
+            },
+            {
+              "n": "Target",
+              "v": "66,000"
+            }
+          ],
+          "ac": [
+            {
+              "l": "Open trade",
+              "u": "https://trade.example/t/123/open",
+              "id": "open"
+            },
+            {
+              "l": "Follow",
+              "id": "follow:123"
+            }
+          ],
+          "ft": "Pro signals",
+          "d": {
+            "trade": "123",
+            "symbol": "BTCUSDT",
+            "side": "long",
+            "size": 0.25,
+            "tags": [
+              "swing",
+              "4h"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "em": {
+        "not": "a list"
+      },
+      "read": []
+    }
+  ],
+  "messages": [
+    {
+      "json": {
+        "id": "0123456789abcdef",
+        "x": "BTC/USDT long \u00b7 https://trade.example/t/123\nNew signal",
+        "at": 1765000000000,
+        "n": "Signals",
+        "w": "New signal",
+        "em": [
+          {
+            "k": "trade",
+            "ti": "BTC/USDT long",
+            "ds": "Swing entry on the 4h retest",
+            "u": "https://trade.example/t/123",
+            "c": "#16a34a",
+            "fl": [
+              {
+                "n": "Entry",
+                "v": "64,200"
+              },
+              {
+                "n": "Stop",
+                "v": "63,100"
+              },
+              {
+                "n": "Target",
+                "v": "66,000"
+              }
+            ],
+            "ac": [
+              {
+                "l": "Open trade",
+                "u": "https://trade.example/t/123/open",
+                "id": "open"
+              },
+              {
+                "l": "Follow",
+                "id": "follow:123"
+              }
+            ],
+            "ft": "Pro signals",
+            "d": {
+              "trade": "123",
+              "symbol": "BTCUSDT",
+              "side": "long",
+              "size": 0.25,
+              "tags": [
+                "swing",
+                "4h"
+              ]
+            }
+          }
+        ]
+      },
+      "text": "New signal"
+    },
+    {
+      "json": {
+        "id": "0123456789abcdef",
+        "x": "BTC/USDT long \u00b7 https://trade.example/t/123\nSecond card",
+        "at": 1765000000000,
+        "n": "Signals",
+        "w": "",
+        "em": [
+          {
+            "k": "trade",
+            "ti": "BTC/USDT long",
+            "ds": "Swing entry on the 4h retest",
+            "u": "https://trade.example/t/123",
+            "c": "#16a34a",
+            "fl": [
+              {
+                "n": "Entry",
+                "v": "64,200"
+              },
+              {
+                "n": "Stop",
+                "v": "63,100"
+              },
+              {
+                "n": "Target",
+                "v": "66,000"
+              }
+            ],
+            "ac": [
+              {
+                "l": "Open trade",
+                "u": "https://trade.example/t/123/open",
+                "id": "open"
+              },
+              {
+                "l": "Follow",
+                "id": "follow:123"
+              }
+            ],
+            "ft": "Pro signals",
+            "d": {
+              "trade": "123",
+              "symbol": "BTCUSDT",
+              "side": "long",
+              "size": 0.25,
+              "tags": [
+                "swing",
+                "4h"
+              ]
+            }
+          },
+          {
+            "k": "note",
+            "ti": "Second card"
+          }
+        ]
+      },
+      "text": ""
+    }
+  ]
+}

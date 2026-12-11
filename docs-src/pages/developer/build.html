@@ -4,7 +4,7 @@
 <ul>
   <li><b>Flutter</b> (stable), which brings Dart. The relay uses the same Dart and nothing else.</li>
   <li>For Android: the Android SDK and a phone or emulator. For a Mac or iPhone build: Xcode.</li>
-  <li><b>Node</b> for the scripts in <code>tool/</code>, the Discord bot and the browser extension; <b>Go</b> only to build the helper programs in <code>sidecar/</code>.</li>
+  <li><b>Node</b> for the scripts in <code>tool/</code> and the browser extension; <b>Go</b> only to build the helper programs in <code>sidecar/</code>.</li>
   <li><b>Rust</b> only for the direct route's core and the link helper. <code>native/p2p/rust-toolchain.toml</code> pins the version (1.94.1), and <code>tool/build-p2p.sh</code> stops with any other.</li>
   <li>For the browser build's end-to-end test: Playwright's Chromium and WebKit (<code>npx playwright install chromium webkit</code>).</li>
 </ul>
@@ -67,7 +67,10 @@ sh tool/build-link.sh host                     # build/link/host/iroh-relay, for
   <tr><td><code>cd native/p2p &amp;&amp; cargo test --release --locked</code></td><td>The direct route's core: nodes in one process, linked over loopback and through a link helper inside the test. A workflow runs the same on Linux and Windows (<code>messaging-p2p-core.yml</code>).</td></tr>
   <tr><td><code>native/voicefx/test/run.sh</code></td><td>The microphone engine on this computer: noise down, gain, the limiter, odd block sizes.</td></tr>
   <tr><td><code>cd extension &amp;&amp; npm test</code></td><td>The browser extension's sealing and its talk with the relay.</td></tr>
-  <tr><td><code>cd discord &amp;&amp; npm test</code></td><td>The Discord bot and its bridge.</td></tr>
+  <tr><td><code>cd packages/uplink_crypto &amp;&amp; dart test</code></td><td>The message cryptography, plain Dart: ML-KEM-768's and Argon2id's vectors, fast GCM, Keccak.</td></tr>
+  <tr><td><code>cd packages/uplink_routes &amp;&amp; flutter test</code></td><td>The routes that need no internet: the local network and LoRa.</td></tr>
+  <tr><td><code>cd packages/uplink_plugin_kit &amp;&amp; dart test</code></td><td>The plugin format, plain Dart: canonical bytes and the review signature.</td></tr>
+  <tr><td><code>cd packages/uplink_voice &amp;&amp; flutter test</code></td><td>The voice engine: MP4 merging, voice meters, the microphone let go.</td></tr>
   <tr><td><code>go test ./...</code> in a <code>sidecar/</code> folder</td><td>That helper program.</td></tr>
   <tr><td><code>node tool/web/e2e.mjs</code></td><td>The browser build end to end: a relay on this machine serving it, and Chromium and WebKit driving the page as two people.</td></tr>
   <tr><td><code>flutter test tool/net/live_hub_test.dart --dart-define=HUB=wss://…/hub</code></td><td>Two made-up installs through a running relay. <code>tool/net</code> has one of these for each of the relay's parts.</td></tr>
@@ -84,7 +87,7 @@ sh tool/build-link.sh host                     # build/link/host/iroh-relay, for
   <tr><td><code>tool/build-p2p.sh</code>, <code>build-link.sh</code></td><td>The direct route's core for a Mac, Android or an iPhone, and the link helper (<a href="#direct">above</a>).</td></tr>
   <tr><td><code>tool/build-*sidecar.sh</code>, <code>build-tdlib.sh</code></td><td>Build the helper programs and Telegram's library for each platform. <code>build-accountsidecar.sh &lt;name&gt; [mac|linux|windows|android]</code> builds any of the account helpers.</td></tr>
   <tr><td><code>tool/release*.mjs</code></td><td>Build, check and publish a release for Android, Mac, Windows and Linux. The Android and Mac ones run the guard tests first (<code>tool/lib/guards.mjs</code>), and each ends by publishing the source (<code>tool/publish-source.mjs</code>).</td></tr>
-  <tr><td><code>tool/deploy-relay.mjs</code>, <code>deploy-site.mjs</code>, <code>deploy-discord.mjs</code>, <code>deploy-turn.mjs</code>, <code>deploy-link.mjs</code></td><td>Put the relay, the site (and with <code>--app</code> the browser build), the Discord bot, a TURN server and a link helper on Uplink's own server. They are written for that server; for your own, follow <code>docs/SELF_HOSTING.md</code>.</td></tr>
+  <tr><td><code>tool/deploy-relay.mjs</code>, <code>deploy-site.mjs</code>, <code>deploy-turn.mjs</code>, <code>deploy-link.mjs</code></td><td>Put the relay, the site (and with <code>--app</code> the browser build), a TURN server and a link helper on Uplink's own server. They are written for that server; for your own, follow <code>docs/SELF_HOSTING.md</code>.</td></tr>
   <tr><td><code>tool/phosphor.mjs</code>, <code>cosmetic_art.sh</code> and the <code>.py</code> files</td><td>Make the icons, stickers, effects, sounds (the soundboard's among them) and profile decorations the app ships with.</td></tr>
 </table>
 

@@ -90,7 +90,7 @@ The facts in brief follow; [Uplink at a glance](https://uplinkmessenger.com/abou
 - [Quick actions](https://uplinkmessenger.com/docs/quick-actions.md): Dates, addresses, tracking numbers and phone numbers become buttons.
 - [Replies](https://uplinkmessenger.com/docs/replies.md): Suggested replies, and reminders to follow up.
 - [Cleaner](https://uplinkmessenger.com/docs/cleaner.md): Delete conversations in bulk by kind.
-- [Discord servers](https://uplinkmessenger.com/docs/discord.md): Link a Discord server, see who is in its voice channels, and talk in them from Uplink.
+- [Discord](https://uplinkmessenger.com/docs/discord.md): Your Discord direct messages, and your servers as workspaces on the rail, through the Discord plugin.
 - [Human check](https://uplinkmessenger.com/docs/human-check.md): First messages from strangers held until they answer a question.
 - [Game activity](https://uplinkmessenger.com/docs/game-activity.md): The game you're playing beside your name, on a Mac or a PC.
 - [Music activity](https://uplinkmessenger.com/docs/music-activity.md): The song you're playing beside your name, with its progress.
@@ -168,7 +168,7 @@ The facts in brief follow; [Uplink at a glance](https://uplinkmessenger.com/abou
 - [Uplink SDK](https://uplinkmessenger.com/docs/sdk.md): Put Uplink's sealed chat in your own platform: a global chat, a bot, a moderation tool, from TypeScript, Rust, Go or Dart.
 - [Install](https://uplinkmessenger.com/docs/sdk/install.md): Add the library for your language to a project, or install the command line.
 - [A global chat for your platform](https://uplinkmessenger.com/docs/sdk/global-chat.md): One space everyone on your platform shares: make it once, keep its key, run a bot and a keeper beside it.
-- [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web.md): One tag puts a space's chat on any page, as a global chat or a live chat beside a stream, with no build step.
+- [Chat on a web page](https://uplinkmessenger.com/docs/sdk/web.md): One tag puts a space's chat on any page, as a global chat, a leader's feed with comments, or a live chat beside a stream, with no build step.
 - [The dashboard](https://uplinkmessenger.com/docs/sdk/dashboard.md): A web page to make a space, put it on your site and run it: who may write, roles, bans. Your key stays in the tab.
 - [The command line](https://uplinkmessenger.com/docs/sdk/cli.md): uplink: make a space, read and send, and moderate it from a shell or a script.
 
@@ -178,7 +178,8 @@ The facts in brief follow; [Uplink at a glance](https://uplinkmessenger.com/abou
 - [Spaces and links](https://uplinkmessenger.com/docs/sdk/spaces.md): Make a space, the kinds there are, and the link that lets people in.
 - [Connecting](https://uplinkmessenger.com/docs/sdk/hub.md): Sign in to a relay's hub, on Uplink's relays or your own, and stay connected.
 - [Chat](https://uplinkmessenger.com/docs/sdk/chat.md): Open a space's chat: its history, what happens in it, sending, replying, threads, editing and typing.
-- [Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation.md): The signed roster: roles, permissions, banning, removing, muting, and read-only newcomers.
+- [Cards in messages](https://uplinkmessenger.com/docs/sdk/embeds.md): Put a card under a message, a trade or an order with its facts and buttons, that opens the thing in your app when tapped.
+- [Roles and moderation](https://uplinkmessenger.com/docs/sdk/moderation.md): The signed roster: roles, permissions, banning, removing, muting, read-only newcomers, and feeds where newcomers comment.
 - [Names in each language](https://uplinkmessenger.com/docs/sdk/reference.md): Every call and event, side by side in TypeScript, Rust, Go and Dart.
 
 ## SDK: Coming
@@ -189,4 +190,5 @@ The facts in brief follow; [Uplink at a glance](https://uplinkmessenger.com/abou
 
 - [Every page in one file](https://uplinkmessenger.com/llms-full.txt): all the pages above, as one Markdown file
 - [Uplink: The Complete Guide](https://uplinkmessenger.com/docs/the_book/uplink-the-complete-guide.md): the book of the app, by Matt Wisniewski, as Markdown (to read on the web: https://uplinkmessenger.com/docs/the_book/)
+- [Uplink: Under the Hood](https://uplinkmessenger.com/docs/under_the_hood/uplink-under-the-hood.md): the technical book: how Uplink is built, its security, how data travels, the relays, the SDK and Monad, by Matt Wisniewski, as Markdown (to read on the web: https://uplinkmessenger.com/docs/under_the_hood/)
 - [Both APIs as a Postman collection](https://uplinkmessenger.com/docs/api/ghost-messaging.postman_collection.json): the app's API and the relay's HTTP routes (v2.1)

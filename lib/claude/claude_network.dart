@@ -20,6 +20,7 @@ import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
 
+import '../analytics/analytics.dart';
 import '../app_state.dart';
 import '../circles/claude.dart' show ClaudeHost, ClaudePlugin;
 import '../friends/buddies.dart';
@@ -673,6 +674,7 @@ class ClaudeNetwork extends InboxNetwork {
   Future<void> send(String chatId, String text) async {
     if (text.trim().isEmpty) return;
     dm.write(text.trim(), model: pickedModel, effort: pickedEffort);
+    Analytics.instance.capture(UsageEvent.claudeTask, {'model': pickedModel, 'effort': pickedEffort, 'reply': false});
     // A new task is seen where it is written: not under a view that leaves it out.
     if (_filter == 'archived' || _filter == 'done' || _filter == 'you') setFilterIn(ClaudeNetwork.chatId, 'all');
   }
@@ -692,6 +694,7 @@ class ClaudeNetwork extends InboxNetwork {
     if (words.isEmpty) return;
     final root = dm.message(rootId)?.root ?? rootId;
     dm.write(words, root: root, model: pickedModel, effort: pickedEffort);
+    Analytics.instance.capture(UsageEvent.claudeTask, {'model': pickedModel, 'effort': pickedEffort, 'reply': true});
     // Words in a task put away bring it back.
     if (dm.archived(root)) dm.archive(root, on: false);
     if (words.toLowerCase() == 'stop') stopTask(root);

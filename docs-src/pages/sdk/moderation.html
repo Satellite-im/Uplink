@@ -13,7 +13,8 @@
 <p>In a files space, members and moderators have <code>uploadFiles</code> too, and moderators <code>manageFiles</code>. Whoever has no role is a newcomer, given the role the roster names for newcomers: Member, unless you change it. The owner is above every role.</p>
 <table>
   <tr><th>Permission</th><th>Lets them</th></tr>
-  <tr><td><code>chat</code></td><td>Write in the chat.</td></tr>
+  <tr><td><code>chat</code></td><td>Write in the chat: posts, and comments under them.</td></tr>
+  <tr><td><code>comment</code></td><td>Write in a thread, under a post, and nowhere else (<a href="#feed">a feed</a>). Whoever has <code>chat</code> may comment too, so a role with <code>chat</code> need not name it.</td></tr>
   <tr><td><code>speak</code>, <code>video</code></td><td>Talk and show their camera in the space's calls.</td></tr>
   <tr><td><code>invite</code></td><td>Share the space with others, in the app.</td></tr>
   <tr><td><code>manageMessages</code></td><td>Delete the messages of people ranked below them.</td></tr>
@@ -41,6 +42,14 @@
 <h2 id="newcomers">Roles of your own, and readers</h2>
 <sdk-code file="moderation" region="newcomers"/>
 <p>Change the roster with a function: it is handed a copy of the one held, and what it leaves is signed and said to the space. Here a Reader role without <code>chat</code> is added, and made what newcomers are: people can read, and write once a moderator gives them Member.</p>
+
+<h2 id="feed">A feed: leaders post, everyone comments</h2>
+<sdk-code file="moderation" region="feed"/>
+<p>A feed is a space where a few post and everyone else answers under a post, in its thread: a trading desk's calls, a channel of announcements with talk under each. The <code>comment</code> permission is that. Whoever has it without <code>chat</code> writes in a thread and nowhere else; Member and up post and comment both. So give newcomers a role with <code>comment</code>, and your leaders Member.</p>
+<p>Every reader holds writers to it. Posting with only <code>comment</code> fails at once ("this space's roles let you comment, not post"), and a post from such a writer is dropped by every app and library. <a href="/docs/sdk/web/#feed"><code>&lt;uplink-chat mode="feed"&gt;</code></a> lays a space out as posts with their comments, and <a href="/docs/sdk/dashboard/#write">the dashboard</a> sets the roster up in one choice. For the room anyone talks in beside it, use a second space where newcomers write as members.</p>
+<note kind="warn" title="Older Uplink apps">
+<p>An Uplink app from before <code>comment</code> leaves out what someone who may only comment writes, until it is updated. Members' posts and comments show everywhere.</p>
+</note>
 
 <h2 id="announce">Keep the roster where newcomers find it</h2>
 <sdk-code file="moderation" region="announce"/>

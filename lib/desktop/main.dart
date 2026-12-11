@@ -45,7 +45,6 @@ import 'notices.dart';
 import 'platform.dart';
 import 'remote.dart';
 import '../voice/channels.dart';
-import '../voice/discord.dart';
 import '../voice/space_groups.dart';
 import 'store.dart';
 import 'ui/shell.dart';
@@ -237,7 +236,6 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   FolderSync.instance.start();
   FilesShareIn.attach();
   SpaceGroups.instance.start(state);
-  DiscordServers.instance.start(state);
   // Telegram's and Bluesky's chats (lib/inbox): the computer signs in to them itself, as their own apps do.
   addInboxSettings();
   // Settings › Claude, while the Claude plugin is on (lib/ui/claude_settings.dart).

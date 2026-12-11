@@ -1,0 +1,18 @@
+name: uplink_crypto
+description: Uplink's message cryptography in plain Dart - the seal, forward secrecy, hybrid ML-KEM-768 + P-256, file sealing, packets and the account's keys.
+version: 0.13.59
+repository: https://github.com/UplinkMessenger/uplink-crypto
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  archive: ^4.7.1
+  crypto: ^3.0.6
+  ffi: ^2.1.0
+  pointycastle: ^4.0.0
+  web: ^1.1.0
+
+dev_dependencies:
+  test: ^1.25.0

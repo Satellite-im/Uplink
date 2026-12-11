@@ -30,7 +30,7 @@ Keep the two lines: put them in your shell, a `.env` file or a service's environ
 | `uplink id` | The id of `UPLINK_KEY`: what others see you as. |
 | `uplink info [<link>]` | What a link holds: its name, kind, owner and relay, as JSON. |
 | `uplink tail [--for <s>]` | The chat as JSON lines: what is held, then what comes, for `s` seconds or until stopped. |
-| `uplink send <text>` | Writes a message. `--reply <id>` answers one, `--thread <id>` puts it in one's thread. |
+| `uplink send <text>` | Writes a message. `--reply <id>` answers one, `--thread <id>` puts it in one's thread, `--embed <json>` puts a card under it ([Cards in messages](https://uplinkmessenger.com/docs/sdk/embeds/#cli)). |
 | `uplink people` | Who is there now. |
 | `uplink roster` | The roles, as the space's signed roster says them. |
 | `uplink role <id> <role>` | Gives someone a role: `moderator`, `member`, one of the space's own, or `admin` (the owner alone). |

@@ -2278,6 +2278,7 @@ class InboxComposerState extends State<InboxComposer> with WidgetsBindingObserve
       try {
         await _n.replyInThread(widget.chatId, thread, text);
       } catch (e) {
+        Analytics.instance.capture(UsageEvent.messageFailed, {'chat': 'network_thread', 'network': _n.id, 'error': e.runtimeType.toString()});
         if (mounted) {
           if (_text.text.isEmpty) _text.text = text;
           toast(context, 'Couldn\'t send: ${'$e'.replaceFirst(RegExp(r'^(Bad state|StateError|Unsupported operation|Exception): '), '')}', tone: GlacierToastTone.danger);

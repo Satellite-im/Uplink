@@ -518,17 +518,22 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
   /// The check passed by (Matt, 2026-11-20: "add a button to skip verifying the seed phrase"): the words can be seen
   /// again any time in Settings › Me, after the password.
-  void _skipCheck() => widget.made ? Navigator.of(context).pop() : _make(checked: false);
+  void _skipCheck() {
+    Analytics.instance.capture(UsageEvent.recoveryWordsDone, {'checked': false, 'made': widget.made});
+    widget.made ? Navigator.of(context).pop() : _make(checked: false);
+  }
 
   /// Makes the account from the draft and the password, then shows its address; a failure goes back to the check
   /// with what went wrong. Where the account is made already this only closes the screen.
   Future<void> _make({bool checked = true}) async {
     if (widget.made) {
       // Seen and checked: nothing to remind of (GMFB-3).
+      if (checked) Analytics.instance.capture(UsageEvent.recoveryWordsDone, {'checked': true, 'made': true});
       AppState.of(context).setFlag(wordsLater, false);
       return Navigator.of(context).pop();
     }
     if (checked && !_confirmed) return setState(() => _problem = _typed ? 'Those aren\'t the words in those places. Look at what you wrote down.' : 'Tap all twelve in order.');
+    if (checked) Analytics.instance.capture(UsageEvent.recoveryWordsDone, {'checked': true, 'made': widget.made});
     setState(() {
       _problem = null;
       _step = CreateStep.working;
