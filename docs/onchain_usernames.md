@@ -51,7 +51,10 @@ the gas:
 - **Why the registrar is required.** Only the relay's payer key may submit. Its submitting a change is the relay's
   word that its own rules passed: reserved names, rate limits, who is moving. Without that, anyone could claim names
   on the chain straight away, around the relay's rules, and the two would split at once.
-- **If the payer key is stolen,** the thief can claim *free* names for keys they make up (squatting, which costs them
+- **The registrar's key** is the payer's on the testnet. On mainnet it is a key of its own
+  (`GHOST_NAMES_REGISTRAR_KEY_FILE`, Matt, 2026-12-11), so one stolen key can't both spend and register: the relay keeps
+  names off the chain there without one, and `script/DeployNames.s.sol` refuses the spender's address.
+- **If the registrar's key is stolen,** the thief can claim *free* names for keys they make up (squatting, which costs them
   nothing but our gas). They cannot take, move or release anyone's name, because that needs the holder's key. The
   guardian can pause, as on Stardust.
 - **Roles** copy StardustV2: an owner (`0xe988…e815` now, a multisig on mainnet), a guardian that can only pause, and
@@ -114,7 +117,8 @@ chain:
 
 That is why question 1 matters.
 
-**Reading without trusting the relay.** The app reads chains through the relay's `/chain` pass-through, which closed
+**Reading without trusting the relay** (as first written; since 2026-12-11 every read of a name goes straight to Monad,
+see Decided). The app reads chains through the relay's `/chain` pass-through, which closed
 the IP leak. But a relay that forged `whois` could forge `/chain` answers too. So the "disagree" check is only as
 strong as where the app reads from (question 4).
 
@@ -154,7 +158,10 @@ Matt picked the recommended answer to each of questions 1–4:
 2. **Free.** The relay's payer key pays the gas, within daily limits.
 3. **The holder's key at any time, or the contract owner after a 7-day notice announced on the chain.**
 4. **The chain wins.** The app uses the chain's key and warns. On a disagreement, or when the person taps "Check on
-   Monad", it reads Monad's public RPC directly; routine reads go through the relay's `/chain`.
+   Monad", it reads Monad's public RPC directly; routine reads go through the relay's `/chain`. **Changed 2026-12-11**
+   (Matt, on the contracts' audit's M2: "Straight from Monad"): every read of a name goes straight to Monad's RPC, never
+   through the relay, since a relay that lied in `whois` could lie in `/chain` and no disagreement would ever show.
+   Monad's server sees the device's address and the hash of the name.
 
 Question 5 (iPhone) wasn't asked. The tick shows there, as recommended, because it involves no wallet or Stardust.
 

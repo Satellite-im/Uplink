@@ -17,6 +17,16 @@ the helper keeps (`session.json`: the cookies and what it needs to connect again
 
 Everything is named by the service's own ids, as strings: a chat `id`, a person `id`, a message `id`.
 
+## The session file's key
+
+A helper started with `UPLINK_SEAL=stdin` in its environment is sent a key as the first line on its stdin, before any
+request: `{"op":"seal_key","key":"<32 bytes, base64>"}`. It has no `id` and gets no answer. The session file is then kept
+sealed with it (seal.go): `uplink-sealed-1` and a newline, twelve bytes of nonce, then AES-256-GCM's output and tag, with
+the mark and the file's name authenticated beside it. A file from before there was a key is sealed as it is first read.
+One sealed with a key the helper was not given is left as it is, and the helper is signed out. Without `UPLINK_SEAL` the
+file is kept in the open, readable by the person alone. Signal's and WhatsApp's helpers keep no session file: theirs is
+in their database, which is not sealed.
+
 ## Requests (stdin), one JSON object a line
 
 Every request has `id` (a number the app picks) and `op`. No other field of a request is called `id`. Each is answered by one line

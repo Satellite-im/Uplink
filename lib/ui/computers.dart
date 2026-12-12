@@ -516,7 +516,10 @@ class PairButton extends StatelessWidget {
     // frame the era put round the button Enter presses. Filled with ink it was a bar of Runestone's yellow.
     if (isBevelChrome(t)) return RetroButton(onPressed: onPressed, icon: icon, label: label, primary: !quiet, bold: !quiet, faceHeight: 44, minFaceWidth: double.infinity);
     final off = onPressed == null;
-    final ink = quiet ? t.color('app-ink') : t.color('app-paper');
+    // Filled with the page's ink, or what a look gives it (`--app-pair-fill` and `--app-on-pair-fill`: Uplink Admin's
+    // blueprint fills it with its blue).
+    final fill = t.colorOf('var(--app-pair-fill, var(--app-ink))');
+    final ink = quiet ? t.color('app-ink') : t.colorOf('var(--app-on-pair-fill, var(--app-paper))');
     return GlacierPressable(
       onPressed: onPressed,
       semanticLabel: label,
@@ -529,7 +532,7 @@ class PairButton extends StatelessWidget {
             constraints: BoxConstraints(minHeight: t.lenOf('3rem')),
             padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2)),
             decoration: BoxDecoration(
-              color: quiet ? (state.pressed ? t.color('app-paper-3') : const Color(0x00000000)) : t.color('app-ink'),
+              color: quiet ? (state.pressed ? t.color('app-paper-3') : const Color(0x00000000)) : fill,
               borderRadius: BorderRadius.circular(t.radius('lg')),
               border: quiet ? Border.all(color: t.color('app-ink-4')) : null,
             ),

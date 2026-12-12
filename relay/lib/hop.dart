@@ -19,8 +19,11 @@
 /// hop_link.dart). The circle relay sees this relay in place of the device, and the device never learns where the
 /// circle relay is; this relay never learns which circle it is for.
 ///
-/// **How much.** Each place ([Hub.clientOf]) may have [mostEach] hops open at once and open [mostAMinute] a minute;
-/// [mostAtOnce] run in all. One that carries nothing either way for [idle] is closed.
+/// **How much.** Each place ([Hub.clientOf], [Hub.placeOf]) may have [mostEach] hops open at once and open
+/// [mostAMinute] a minute; [mostAtOnce] run in all. One that carries nothing either way for [idle] is closed. A circle
+/// relay's link carries only so many hops (hop_link.dart), and nobody signs in to open one: where it carries no more,
+/// a place holding more than [fairEach] of them gives up its oldest to a place holding fewer, so a few addresses can't
+/// keep a circle's members from their relay by holding every hop to it (audit of 2026-12-11, L7).
 library;
 
 import 'dart:async';
@@ -71,6 +74,15 @@ class Hop {
 
   static const mostEach = 16, mostAMinute = 60, mostAtOnce = 2000;
 
+  /// What one place may hold of a circle relay's hops and never be made to give one up for another place.
+  static const fairEach = 4;
+
+  /// The hops open to each circle relay now, by its name, the oldest first: whose each is, and how it is ended.
+  final Map<String, List<({String place, void Function() end})>> _toRelays = {};
+
+  /// How many hops are open to the circle relay named [relay] now, and how many of them are [place]'s.
+  int toRelayOpen(String relay, {String? place}) => (_toRelays[relay] ?? const []).where((h) => place == null || h.place == place).length;
+
   /// The longest WebSocket message taken from an app: a TCP read's worth, with room.
   static const messageMost = 256 * 1024;
 
@@ -114,7 +126,9 @@ class Hop {
     final relay = request.uri.queryParameters['relay'];
     final host = (request.uri.queryParameters['to'] ?? '').trim().toLowerCase();
     if (relay != null ? (toRelay == null || !RegExp(r'^[0-9a-f]{32}$').hasMatch(relay)) : !to.contains(host)) return refuse(HttpStatus.forbidden);
-    final place = Hub.clientOf(request.connectionInfo?.remoteAddress, request.headers.value('x-forwarded-for'));
+    // The place it is counted by, as the hub counts a connection: through the proxy in front, the last address in
+    // `X-Forwarded-For` (the one that proxy saw), and an IPv6 address by its first 48 bits.
+    final place = Hub.placeOf(Hub.clientOf(request.connectionInfo?.remoteAddress, request.headers['x-forwarded-for']?.last));
     if ((_open[place] ?? 0) >= mostEach || !_mayOpen(place)) return refuse(HttpStatus.tooManyRequests);
     if (_running >= mostAtOnce) return refuse(HttpStatus.serviceUnavailable);
     if (traffic?.capped ?? false) return refuse(HttpStatus.serviceUnavailable);
@@ -154,7 +168,25 @@ class Hop {
 
   /// A hop to the circle relay named [relay], over its link: refused where there is none.
   Future<void> _toRelay(HttpRequest request, String relay, String place) async {
-    final far = toRelay?.call(relay);
+    var far = toRelay?.call(relay);
+    if (far == null) {
+      // Its link carries no more. Where one place holds more of its hops than [fairEach], and more than this place
+      // would with one more, that place's oldest is ended for this one (audit of 2026-12-11, L7): its app opens another,
+      // and is the one refused while it holds the most.
+      final open = _toRelays[relay] ?? const [];
+      final each = <String, int>{};
+      for (final h in open) {
+        each[h.place] = (each[h.place] ?? 0) + 1;
+      }
+      String? most;
+      for (final e in each.entries) {
+        if (most == null || e.value > each[most]!) most = e.key;
+      }
+      if (most != null && most != place && each[most]! > fairEach && each[most]! > (each[place] ?? 0) + 1) {
+        open.firstWhere((h) => h.place == most).end();
+        far = toRelay?.call(relay);
+      }
+    }
     if (far == null) {
       request.response.statusCode = HttpStatus.notFound;
       return request.response.close();
@@ -165,6 +197,17 @@ class Hop {
     _running++;
     final done = Completer<void>();
     final near = StreamPipe(ws, ws, () => ws.close());
+    final pipe = far;
+    late final ({String place, void Function() end}) mine;
+    mine = (
+      place: place,
+      end: () {
+        _toRelays[relay]?.remove(mine);
+        near.end();
+        pipe.end();
+        if (!done.isCompleted) done.complete();
+      },
+    );
     if (far.ended) {
       near.end();
       _running--;
@@ -173,6 +216,7 @@ class Hop {
       return;
     }
     splice(near, far);
+    (_toRelays[relay] ??= []).add(mine);
     // Whichever ends first ends the other ([splice]); either way it is no longer counted.
     for (final p in [near, far]) {
       final then = p.onEnd;
@@ -184,6 +228,8 @@ class Hop {
     try {
       await done.future;
     } finally {
+      _toRelays[relay]?.remove(mine);
+      if (_toRelays[relay]?.isEmpty ?? false) _toRelays.remove(relay);
       _running--;
       final left = (_open[place] ?? 1) - 1;
       if (left <= 0) {

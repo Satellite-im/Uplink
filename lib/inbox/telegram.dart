@@ -9,6 +9,7 @@ import '../app_state.dart';
 import '../desktop/store.dart';
 import 'inbox.dart';
 import 'kept_writer.dart';
+import 'helper_store.dart';
 import 'td_json.dart';
 
 /// Telegram, as a Telegram app: TDLib (Telegram's own client library, lib/inbox/td_json.dart) signed in to the
@@ -23,8 +24,13 @@ import 'td_json.dart';
 /// `TELEGRAM_API_HASH`, which tool/release.mjs and tool/release-mac.mjs read from ~/.config/ghostmessaging/telegram.env)
 /// and are never in the repository. Without them, or without the library in the app, Telegram is [InboxState.unavailable].
 class Telegram extends InboxNetwork {
+  // TDLib, where a computer fetches it rather than carrying it (lib/inbox/helper_store.dart).
   @override
-  bool get official => true;
+  String? get helperName => 'tdjson';
+
+  // Someone who began signing in to Telegram on this device: TDLib is not loaded, nor fetched, for anyone else.
+  @override
+  Future<bool> keptHere(AppState app) async => app.flag('tg_used', fallback: false);
 
   // A private chat Telegram does not mark as a stranger's is a contact's: is_contact, or no "Report spam" bar.
   @override
@@ -175,13 +181,21 @@ class Telegram extends InboxNetwork {
     }
   }
 
+  /// TDLib where this copy of the app carries it, else fetched and held to its pin (lib/inbox/helper_store.dart).
+  static Future<TdTransport?> _tdlib() async {
+    final carried = await TdJson.start();
+    if (carried != null || !HelperStore.instance.offers('tdjson')) return carried;
+    final fetched = await HelperStore.instance.ensure('tdjson');
+    return fetched == null ? null : TdJson.start(fetched: fetched);
+  }
+
   /// Starts TDLib (or the test's stand-in) and listens to it, once. Unavailable where the library isn't in the build.
   Future<void> _open() async {
     if (_td != null) return;
-    final td = await (transport ?? TdJson.start)();
+    final td = await (transport ?? _tdlib)();
     if (td == null) {
       _state = InboxState.unavailable;
-      _error = 'Telegram isn\'t in this build of the app.';
+      _error = HelperStore.instance.error('tdjson') ?? 'Telegram isn\'t in this build of the app.';
       notifyListeners();
       return;
     }

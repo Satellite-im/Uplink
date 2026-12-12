@@ -23,7 +23,8 @@ class DeviceTextHost implements TextHost {
   }
 
   @override
-  bool get canTranslate => !Sms.standalone;
+  // The phone translates, for itself and for a computer linked to it for its texts (Sms.texts).
+  bool get canTranslate => Sms.texts;
 
   @override
   Future<DeviceTranslation> translate(String text, {required String to, List<String> known = const [], bool fetch = true, bool wifiOnly = true}) async =>

@@ -4,6 +4,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'federation.dart' show Federation;
+
+/// [file], there and readable by the user the relay runs as alone (mode 600), before anything is written to it (audit of
+/// 2026-12-11, L23: what the relay keeps, who signed in and what is held for whom among it, was readable by everyone
+/// on the machine). Made empty where it isn't there; nothing on Windows, where a file has no such mode. Never fatal.
+File ownerOnly(File file) {
+  try {
+    if (!file.existsSync()) file.createSync(recursive: true);
+    if (!Platform.isWindows) Federation.onlyOwner(file.path);
+  } catch (_) {}
+  return file;
+}
+
 /// Something keyed, kept on disk as a log of what changed: a line for each change, appended as changes are put
 /// together ([flush]), so the whole is never written on the event loop; now and then written whole again (compacted),
 /// in an isolate, off the event loop (found in the second review, 2026-11-23: `hub-v2.json` was rewritten whole within
@@ -112,6 +125,7 @@ class KeptLog {
     _writing = _writing.then((_) async {
       try {
         file.parent.createSync(recursive: true);
+        if (!file.existsSync()) ownerOnly(file);
         await file.writeAsString(text, mode: FileMode.append, flush: true);
       } catch (e) {
         stderr.writeln('relay: ${file.path} could not be written (${'$e'.split('\n').first})');
@@ -128,12 +142,13 @@ class KeptLog {
       if (_rewrite && all != null) {
         _rewrite = false;
         _pending.clear();
-        final tmp = File('${file.path}.tmp')..writeAsStringSync([for (final e in all().entries) '${jsonEncode({'s': e.key, 'x': e.value})}\n'].join());
+        final tmp = ownerOnly(File('${file.path}.tmp'))..writeAsStringSync([for (final e in all().entries) '${jsonEncode({'s': e.key, 'x': e.value})}\n'].join());
         tmp.renameSync(file.path);
         _lines = standing;
         return;
       }
       if (_pending.isEmpty) return;
+      if (!file.existsSync()) ownerOnly(file);
       file.writeAsStringSync('${_pending.join('\n')}\n', mode: FileMode.append, flush: true);
       _lines += _pending.length;
       _pending.clear();
@@ -148,7 +163,7 @@ class KeptLog {
     try {
       await Isolate.run(() {
         File(path).parent.createSync(recursive: true);
-        final tmp = File('$path.tmp')..writeAsStringSync(lines.isEmpty ? '' : '${lines.join('\n')}\n');
+        final tmp = ownerOnly(File('$path.tmp'))..writeAsStringSync(lines.isEmpty ? '' : '${lines.join('\n')}\n');
         tmp.renameSync(path);
       });
       _lines = lines.length;
@@ -168,7 +183,7 @@ class KeptLog {
         final bytes = f.readAsBytesSync();
         final kept = LinkedHashMap<String, Object?>();
         replay(utf8.decode(bytes, allowMalformed: true), kept);
-        final tmp = File('$path.tmp')..writeAsStringSync([for (final e in kept.entries) '${jsonEncode({'s': e.key, 'x': e.value})}\n'].join());
+        final tmp = ownerOnly(File('$path.tmp'))..writeAsStringSync([for (final e in kept.entries) '${jsonEncode({'s': e.key, 'x': e.value})}\n'].join());
         // Anything appended meanwhile (written as the relay stopped) goes after, not lost.
         final now = f.lengthSync();
         if (now > bytes.length) {

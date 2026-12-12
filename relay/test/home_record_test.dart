@@ -9,7 +9,11 @@ import 'package:test/test.dart';
 /// records in it were signed by the app's own code and by this folder's arithmetic; here nothing of the app's is in
 /// reach, and the relay's reading must come to the same.
 void main() {
-  final v = jsonDecode(File('../test/home_record_vectors.json').readAsStringSync()) as Map<String, dynamic>;
+  // The app's own file where the app's repository is beside this one; else the copy kept here
+  // (test/vectors/home_record_vectors.json, as it was on 2026-12-11), so a clone of the relay alone is still held to
+  // it (audit of 2026-12-11, L30).
+  final beside = File('../test/home_record_vectors.json');
+  final v = jsonDecode((beside.existsSync() ? beside : File('test/vectors/home_record_vectors.json')).readAsStringSync()) as Map<String, dynamic>;
   final now = DateTime.fromMillisecondsSinceEpoch(v['now'] as int, isUtc: true);
   String hex(List<int> b) => [for (final x in b) x.toRadixString(16).padLeft(2, '0')].join();
 

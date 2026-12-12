@@ -45,7 +45,7 @@ class CallPip {
     channel.setMethodCallHandler(_heard);
     CallPictures.instance.addListener(_sync);
     VideoShapes.changes.addListener(_sync);
-    Voice.instance.addListener(_sync);
+    Voice.instance.shape.addListener(_sync);
     _sync();
   }
 
@@ -57,7 +57,7 @@ class CallPip {
     channel.setMethodCallHandler(null);
     CallPictures.instance.removeListener(_sync);
     VideoShapes.changes.removeListener(_sync);
-    Voice.instance.removeListener(_sync);
+    Voice.instance.shape.removeListener(_sync);
     _s?.removeListener(_sync);
     _s = null;
     _said = null;

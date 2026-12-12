@@ -1,3 +1,4 @@
+import '../automod/automod.dart' show automodCheckName;
 import 'dart:async';
 import '../l10n/words.dart';
 import '../platform_info.dart';
@@ -735,17 +736,59 @@ class Me extends ChangeNotifier {
   /// Forgets the cached cURL key (on sign-out, when the account's words change).
   void forgetCurlKey() => _curlKeyCache = null;
 
-  /// Keeps [what] (the synced cURL entries) on the relay for the account, sealed.
+  // --- which copy of the account's blob is the newest (the extension's audit, 2026-12-11, finding L4) -------------
+  //
+  // The blob said nothing of which copy it was, so a relay could hand back an older one and nobody could tell: a
+  // service the person stopped syncing came back, and their devices signed in to it again. Every copy written now
+  // carries a whole number `n` in its JSON, one higher than the highest its writer has seen, and each device remembers
+  // the highest it has seen for the account, in its own preferences: a copy under that is refused. The browser
+  // extension does the same, with the same `n`.
+
+  /// From when a blob without `n` is refused by a device that has seen one with it. Until then it is read as before:
+  /// an Uplink before this one, or the extension before its own counter, makes a first blob without one.
+  static final curlCounterNeededFrom = DateTime.utc(2027, 2, 1);
+
+  /// The time, for [curlCounterNeededFrom]: a test's own.
+  @visibleForTesting
+  DateTime Function() curlNow = DateTime.now;
+
+  /// Where this device keeps the highest `n` it has seen for the account whose blob key is [key]: by a name made from
+  /// the key that says nothing of it, so another account signed in to here later starts from nothing.
+  static String curlSeenName(List<int> key) => 'curl_n_${NetCrypto.hex(NetCrypto.derive(key, 'curl counter')).substring(0, 16)}';
+
+  int _curlSeen(List<int> key) => int.tryParse(_app?.choice(curlSeenName(key), '') ?? '') ?? 0;
+
+  void _curlSaw(List<int> key, int n) {
+    if (n > _curlSeen(key)) _app?.set(curlSeenName(key), '$n');
+  }
+
+  /// The counter [whole] carries: a whole number above nothing; null where it carries none (or something else there).
+  static int? curlCounterOf(Map<String, Object?> whole) {
+    final n = whole['n'];
+    return n is int && n > 0 ? n : null;
+  }
+
+  /// Keeps [what] (the synced cURL entries, the plugin list, the profile's words) on the relay for the account, sealed,
+  /// with a counter one above the higher of [what]'s own and the highest this device has seen: whatever the caller
+  /// read and wrote back, or made afresh, the copy it leaves is newer than any this device knows of.
   Future<void> curlKeep(Map<String, Object?> what) async {
     final key = await _curlKey();
     if (key == null) throw MeError('The relay server can\'t be reached right now.');
-    await _ask({'dir': 'curl-keep', 'blob': base64Encode(NetCrypto.seal(key, utf8.encode(jsonEncode(what))))}, 'curl-keep');
+    final seen = _curlSeen(key), own = curlCounterOf(what) ?? 0;
+    final n = (own > seen ? own : seen) + 1;
+    await _ask({'dir': 'curl-keep', 'blob': base64Encode(NetCrypto.seal(key, utf8.encode(jsonEncode({...what, 'n': n}))))}, 'curl-keep');
+    // Only once the relay has answered: a write that never arrived must not make this device refuse the copy that
+    // is still there.
+    _curlSaw(key, n);
   }
 
   /// The reading of what the account keeps that is under way, shared by whoever asks meanwhile.
   Future<Map<String, dynamic>>? _curlReading;
 
   /// The synced cURL entries the account keeps on the relay, opened; null where none or it can't be opened.
+  ///
+  /// A copy older than one this device has seen (its `n` lower), or after [curlCounterNeededFrom] one with no `n` at
+  /// all where this device has seen one, is one that can't be opened: nothing is taken from it.
   ///
   /// [strict] throws (a MeError) where a blob is kept but can't be opened, rather than answering null: a reader that
   /// writes the blob back (plugin sync, which keeps its list beside the cURL entries) must not take an unreadable blob
@@ -768,6 +811,15 @@ class Me extends ChangeNotifier {
       final clear = NetCrypto.open(key, base64Decode(blob));
       if (clear != null) opened = (jsonDecode(utf8.decode(clear)) as Map).cast<String, Object?>();
     } catch (_) {}
+    if (opened != null) {
+      final seen = _curlSeen(key), n = curlCounterOf(opened);
+      final old = n != null ? n < seen : seen > 0 && !curlNow().isBefore(curlCounterNeededFrom);
+      if (old) {
+        if (strict) throw MeError('What the account keeps is older than what this device has seen.');
+        return null;
+      }
+      if (n != null) _curlSaw(key, n);
+    }
     if (opened == null && strict) throw MeError('What the account keeps couldn\'t be opened.');
     return opened;
   }
@@ -1132,6 +1184,11 @@ class Me extends ChangeNotifier {
 
   /// Claims [name] for this install. Throws [MeError] where it is taken or the server cannot be reached.
   Future<void> claimUsername(String name) async {
+    // One with a slur or hate in it isn't asked for: the relay refuses it as the automod reads names (`unfit`).
+    if (!automodCheckName(tidyHandle(name)).ok) {
+      Analytics.instance.capture(UsageEvent.usernameRefused, {'reason': 'unfit'});
+      throw MeError('That username isn\'t allowed. Choose another.');
+    }
     final Map<String, dynamic> got;
     try {
       final chain = await _chainRelease().catchError((Object _) => null);
@@ -1142,8 +1199,12 @@ class Me extends ChangeNotifier {
       rethrow;
     }
     if (got['ok'] != true) {
-      Analytics.instance.capture(UsageEvent.usernameRefused, {'reason': got['err'] == 'taken' ? 'taken' : 'refused'});
-      throw MeError(got['err'] == 'taken' ? '@${tidyHandle(name)} is taken.' : 'That username can\'t be used.');
+      Analytics.instance.capture(UsageEvent.usernameRefused, {'reason': got['err'] == 'taken' || got['err'] == 'unfit' ? got['err'] : 'refused'});
+      throw MeError(switch (got['err']) {
+        'taken' => '@${tidyHandle(name)} is taken.',
+        'unfit' => 'That username isn\'t allowed. Choose another.',
+        _ => 'That username can\'t be used.',
+      });
     }
     _app?.set('me_username', tidyHandle(name));
     Analytics.instance.capture(UsageEvent.usernameClaimed);
@@ -1251,7 +1312,7 @@ class Me extends ChangeNotifier {
   /// What Monad said of [name] when it was last looked up, or null.
   NameOnChain? chainSaid(String name) => _namesSaid[tidyHandle(name)]?.said;
 
-  /// The relay's answer for [name] held to Monad's record. Where they disagree, read again straight from Monad, the
+  /// The relay's answer for [name] held to Monad's record, read straight from Monad. Where they disagree, the
   /// chain wins (Matt, 2026-12-10): its holder is the one written to, unless that holder is an identity known to have
   /// moved to new keys (it is no one now).
   Future<({String id, String key})?> _chainWins(String name, ({String id, String key})? found, Object? move) async {
@@ -1261,7 +1322,7 @@ class Me extends ChangeNotifier {
     if (kept != null && DateTime.now().difference(kept.at) < _chainLife && (kept.said.verdict != NameChainVerdict.same || kept.said.chainId == found?.id)) {
       said = kept.said;
     } else {
-      said = await NameChain.compare(nameKeyOf(name), relayId: found?.id ?? '', relayKey: found?.key ?? '', move: move, via: chainVia, straight: chainStraight);
+      said = await NameChain.compare(nameKeyOf(name), relayId: found?.id ?? '', relayKey: found?.key ?? '', move: move, via: chainVia);
       _namesSaid[name] = (said: said, at: DateTime.now());
       notifyListeners();
     }
@@ -1270,9 +1331,8 @@ class Me extends ChangeNotifier {
     return found;
   }
 
-  /// How Monad is read for a lookup: the relay's /chain, as every chain read is (null); and, for a disagreement, straight
-  /// from Monad's server (null: [NameChain.direct]). A test sets its own.
-  ChainRpc? chainVia, chainStraight;
+  /// How Monad is read for a lookup: straight from its server (null: [NameChain.direct]). A test sets its own.
+  ChainRpc? chainVia;
 
   /// What signs this install's claims and releases on Monad: its identity key, the hub's signer. A test sets its own.
   NetSigner? nameSigner;

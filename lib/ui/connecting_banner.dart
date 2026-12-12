@@ -70,7 +70,7 @@ class _CallWaitBuilderState extends State<CallWaitBuilder> {
   @override
   void initState() {
     super.initState();
-    _voice.addListener(_changed);
+    _voice.shape.addListener(_changed);
     _follow();
     _wait = CallWaitBuilder.now(_voice);
     _arm();
@@ -78,7 +78,7 @@ class _CallWaitBuilderState extends State<CallWaitBuilder> {
 
   @override
   void dispose() {
-    _voice.removeListener(_changed);
+    _voice.shape.removeListener(_changed);
     _session?.removeListener(_changed);
     _media?.links.removeListener(_changed);
     _media?.micLive.removeListener(_changed);

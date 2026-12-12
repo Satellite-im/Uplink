@@ -7,11 +7,17 @@ import '../platform_info.dart';
 import 'forward_secrecy.dart' show FsStore;
 import 'kept_paths.dart';
 
+/// Where another app built on this one keeps these folders instead (apps/admin: Uplink Admin, its own folder), so it
+/// never shares Uplink's on Windows and Linux, which name theirs by the app's name. Null for Uplink itself.
+String? keptBase;
+
 /// Where there are files (kept_files.dart): the folder [name] is kept in on this device, out of any backup and this
 /// build's own ([keptPathFor]); null where none can be named. Android and the Apple platforms are asked for theirs:
 /// the app's no-backup folder (MainActivity.kt, Context.getNoBackupFilesDir), and its Caches folder
 /// (ios/Runner/DeskChannels.swift; on a Mac, under its bundle id: macos/Runner/DeskChannels.swift).
 Future<Directory?> keptDir(String name) async {
+  final own = keptBase;
+  if (own != null) return Directory('$own${PlatformInfo.pathSeparator}$name');
   try {
     final os = PlatformInfo.isAndroid
         ? 'android'

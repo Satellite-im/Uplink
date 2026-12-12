@@ -204,13 +204,13 @@ class _Dropping implements Accounts {
   final String drop;
   int? times;
   @override
-  Future<void> said(String id, Map said, void Function(Map<String, Object?>) tell, {String device = ''}) async {
+  Future<void> said(String id, Map said, void Function(Map<String, Object?>) tell, {String device = '', String place = ''}) async {
     final body = said['body'];
     if (body is String && body.contains(drop) && (times == null || times! > 0)) {
       if (times != null) times = times! - 1;
       return tell({'dir': 'err', 'about': said['dir'], 'err': 'The relay server did not answer.'});
     }
-    return real.said(id, said, tell, device: device);
+    return real.said(id, said, tell, device: device, place: place);
   }
 
   @override

@@ -8,6 +8,9 @@
  *   node tool/build-web.mjs --app             the build for app.satellite.im, into build/web-app: served from /, speaking
  *                                             to satellite.im's hub (tool/lib/web_site.mjs); tool/deploy-site.mjs --app
  *                                             build/web-app ships it
+ *   node tool/build-web.mjs --admin           Uplink Admin (apps/admin) in place of Uplink, into build/web-admin: served
+ *                                             from /app/admin/ inside the app's folder, speaking to satellite.im's hub;
+ *                                             tool/deploy-site.mjs --admin build/web-admin ships it
  *   node tool/build-web.mjs --profile         names kept in the JavaScript, for reading what went wrong
  *   node tool/build-web.mjs --out <folder>    somewhere else
  *   node tool/build-web.mjs --base /app/      where it will be served from (/app/, as the relay serves it)
@@ -78,10 +81,14 @@ const fail = (words) => {
 };
 // The build for app.satellite.im: served from its own address's top, speaking to satellite.im's hub.
 const forApp = args.includes('--app');
-const out = resolve(option('out', join(ROOT, 'build', forApp ? 'web-app' : 'web')));
+// Uplink Admin (apps/admin): its own project, built the same way, served from /app/admin/ beside the app.
+const forAdmin = args.includes('--admin');
+const project = forAdmin ? join(ROOT, 'apps', 'admin') : ROOT;
+const target = forAdmin ? 'lib/main.dart' : 'lib/web/main.dart';
+const out = resolve(option('out', join(ROOT, 'build', forAdmin ? 'web-admin' : forApp ? 'web-app' : 'web')));
 const profile = args.includes('--profile');
-const base = option('base', forApp ? '/' : '/app/');
-const hub = option('hub', forApp ? APP_HUB : '');
+const base = option('base', forAdmin ? '/app/admin/' : forApp ? '/' : '/app/');
+const hub = option('hub', forApp || forAdmin ? APP_HUB : '');
 // Calls and Files spaces are in every build unless left out (GMFB-30: the full web client).
 const withCalls = !args.includes('--no-calls');
 const withFiles = !args.includes('--no-files');
@@ -91,6 +98,10 @@ if (hub && !goodHub(hub)) fail(`--hub is a wss:// address with a path (or ws:// 
 // 1. The page, before anything is built.
 const pageTest = spawnSync('flutter', ['test', 'test/web_build_test.dart'], { cwd: ROOT, stdio: 'inherit' });
 if (pageTest.status !== 0) fail('test/web_build_test.dart failed: the page in web/, or the app\'s block, is not what it must be. Nothing was built.');
+if (forAdmin) {
+  const adminPage = spawnSync('flutter', ['test', 'test/web_page_test.dart'], { cwd: project, stdio: 'inherit' });
+  if (adminPage.status !== 0) fail('apps/admin/test/web_page_test.dart failed: Uplink Admin\'s page is not Uplink\'s policy, worker and loader. Nothing was built.');
+}
 
 // 2. The one file of JavaScript the app carries beside itself.
 try {
@@ -110,8 +121,8 @@ if (existsSync(join(ROOT, 'extension', 'node_modules', '@noble', 'hashes'))) {
 const version = /^version:\s*(\S+?)\+(\d+)/m.exec(readFileSync(join(ROOT, 'pubspec.yaml'), 'utf8'));
 const built = spawnSync(
   'flutter',
-  ['build', 'web', '-t', 'lib/web/main.dart', profile ? '--profile' : '--release', '--no-web-resources-cdn', '--csp', '--pwa-strategy=none', '--no-wasm-dry-run', `--base-href=${base}`, ...(hub ? [`--dart-define=GHOST_WEB_HUB=${hub}`] : []), `--dart-define=GHOST_WEB_CALLS=${withCalls}`, `--dart-define=GHOST_WEB_FILES=${withFiles}`, ...posthogDefine(), '-o', out],
-  { cwd: ROOT, stdio: 'inherit' },
+  ['build', 'web', '-t', target, profile ? '--profile' : '--release', '--no-web-resources-cdn', '--csp', '--pwa-strategy=none', '--no-wasm-dry-run', `--base-href=${base}`, ...(hub ? [`--dart-define=GHOST_WEB_HUB=${hub}`] : []), `--dart-define=GHOST_WEB_CALLS=${withCalls}`, `--dart-define=GHOST_WEB_FILES=${withFiles}`, ...posthogDefine(), '-o', out],
+  { cwd: project, stdio: 'inherit' },
 );
 if (built.status !== 0) fail('flutter build web failed.');
 for (const needed of ['index.html', 'main.dart.js', 'flutter_bootstrap.js', 'argon2id.js', 'assets/FontManifest.json', 'canvaskit/canvaskit.wasm']) {
@@ -218,7 +229,7 @@ const first = ['index.html', 'flutter_bootstrap.js', named, 'canvaskit/chromium/
 const emojiInUse = 'assets/assets/emoji/NotoColor.ttf';
 const sum = (names, key) => names.reduce((n, name) => n + (sizes.get(name)?.[key] ?? 0), 0);
 const all = [...sizes.keys()];
-console.log(`\nGhost Messaging for a browser${version ? ` ${version[1]} (${version[2]})` : ''}, ${profile ? 'profile' : 'release'}, to be served from ${base}${forApp ? ' of satellite.im (or app.satellite.im)' : ''}, speaking to ${hub || 'the hub beside it'}, ${withCalls ? 'with calls' : 'without calls (--no-calls)'}, ${withFiles ? 'with Files spaces' : 'without Files spaces (--no-files)'}: ${out}`);
+console.log(`\n${forAdmin ? 'Uplink Admin' : 'Ghost Messaging'} for a browser${version ? ` ${version[1]} (${version[2]})` : ''}, ${profile ? 'profile' : 'release'}, to be served from ${base}${forApp ? ' of satellite.im (or app.satellite.im)' : ''}, speaking to ${hub || 'the hub beside it'}, ${withCalls ? 'with calls' : 'without calls (--no-calls)'}, ${withFiles ? 'with Files spaces' : 'without Files spaces (--no-files)'}: ${out}`);
 console.log(`  the app's JavaScript   ${show(named)}`);
 console.log(`  Argon2id, as a worker  ${show('argon2id.js')}`);
 console.log('  a first visit fetches, before the first screen:');
@@ -228,7 +239,9 @@ console.log(`  then the emoji set in use (Noto where none was chosen):\n    ${sh
 console.log(`  the whole folder: ${mb(sum(all, 'raw'))} in ${all.length} files (every engine variant, every emoji set, stickers, sounds), fetched only as wanted.`);
 console.log(`  not on the font list any more: ${emoji.map((f) => f.family).join(', ')}.`);
 console.log(`  the fonts for letters outside the app's own: ${fallback}`);
-if (forApp) {
+if (forAdmin) {
+  console.log(`\nShip it to satellite.im/app/admin/: node tool/deploy-site.mjs --admin ${relative(process.cwd(), out) || '.'} --print first, to see what it does.`);
+} else if (forApp) {
   console.log(`\nShip it to satellite.im/app: node tool/deploy-site.mjs --app ${relative(process.cwd(), out) || '.'} --print first, to see what it does.`);
 } else {
   console.log(`\nServe it: dart run relay/bin/relay.dart --web ${relative(process.cwd(), out) || '.'}    Try it: node tool/web/e2e.mjs${out === join(ROOT, 'build', 'web') ? '' : ` --web ${out}`}${withCalls ? '' : ' --no-calls'}${withFiles ? '' : ' --no-files'}`);

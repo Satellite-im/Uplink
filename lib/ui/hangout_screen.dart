@@ -32,6 +32,7 @@ import '../voice/voice.dart';
 import '../voice/voice_changer.dart';
 import 'call_float.dart' show CallPageMark;
 import 'common.dart';
+import 'automod_screens.dart';
 import 'connecting_banner.dart';
 import 'emoji_picker.dart';
 import 'emoji_suggestions.dart';
@@ -930,7 +931,7 @@ class _HangoutChatState extends State<HangoutChat> {
   void initState() {
     super.initState();
     widget.room.addListener(_roomChanged);
-    Voice.instance.addListener(_voiceChanged);
+    Voice.instance.shape.addListener(_voiceChanged);
     AppSeen.follow();
     AppSeen.front.addListener(_frontChanged);
     _roomChanged(first: true);
@@ -963,7 +964,7 @@ class _HangoutChatState extends State<HangoutChat> {
     AppSeen.front.removeListener(_frontChanged);
     if (MentionAlerts.showing == widget.room.channel.seed) MentionAlerts.showing = null;
     widget.room.removeListener(_roomChanged);
-    Voice.instance.removeListener(_voiceChanged);
+    Voice.instance.shape.removeListener(_voiceChanged);
     _scroll.dispose();
     super.dispose();
   }
@@ -1156,7 +1157,7 @@ class _HangoutChatState extends State<HangoutChat> {
                   // An app's cards (lib/ui/message_card_view.dart).
                   ...messageCardsUnder(context, m, maxWidth: 320, ground: c.paper, ink: c.ink),
                 ],
-                status: lastOfRun || m.edited != null ? [if (lastOfRun) messageWhen(DateTime.fromMillisecondsSinceEpoch(m.at)), if (m.edited != null) 'edited'].join(' · ') : null,
+                status: lastOfRun || m.edited != null || room.heldOwn.contains(m.id) ? [if (lastOfRun) messageWhen(DateTime.fromMillisecondsSinceEpoch(m.at)), if (m.edited != null) 'edited', if (room.heldOwn.contains(m.id)) 'held for review'.t].join(' · ') : null,
                 onLongPress: (_) => _menu(m),
               )),
             );
@@ -1226,6 +1227,8 @@ class _HangoutChatState extends State<HangoutChat> {
         final chat = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // The message the owner or an admin pinned, over everything (GMFB-134).
           _PinnedBar(room: room, onShow: _showMessage),
+          // For a moderator, while the automod holds something here: how many, and the way to them.
+          AutomodHeldBar(room: room),
           // Messages back from a snooze, pinned at the top until shown (GMFB-36).
           SnoozedReminders(chat: _snoozeKey, onShow: _showMessage),
           Expanded(
@@ -1974,6 +1977,8 @@ extension on _Message {
         // Changed by its writer since (Matt, 2026-11-20: "I'd like to be able to edit messages sent in circles").
         after: [
           if (message.edited != null) editedMark(style, ink),
+          // This person's own, held by the automod as it went: others see it once a moderator lets it through.
+          if (room.heldOwn.contains(message.id)) heldMark(style, ink),
         ],
         mentions: shown == null ? message.mentions : const [],
         mentionStyle: mentionStyle(t, on: message.from == room.me && !flat ? ink : null),
@@ -2381,6 +2386,15 @@ class RolesScreen extends StatelessWidget {
                     label: 'Description',
                     hint: Text(room.about ?? (manage ? 'None yet. Shown under the space\'s name.' : 'None'), maxLines: 2, overflow: TextOverflow.ellipsis),
                     onPress: manage ? () => editSpaceAbout(context, room) : null,
+                  ),
+                  // What the automod holds and blocks here (lib/ui/automod_screens.dart); a circle's space follows the circle's.
+                  SettingRow(
+                    key: const ValueKey('space-automod'),
+                    icon: AppIcon(Lucide.shield, size: 18),
+                    label: 'Automod',
+                    hint: Text(room.circleAutomod != null ? 'Set for the whole circle in its settings.'.t : automodLevelLabel(room.automod.level)),
+                    value: room.mayReview && room.reviewable.isNotEmpty ? Text('{n} held'.tf({'n': '${room.reviewable.length}'})) : null,
+                    onPress: () => push<void>(context, (_) => SpaceAutomodScreen(room: room)),
                   ),
                 ])),
                 gap,
@@ -3155,6 +3169,12 @@ class SpaceComposerState extends State<SpaceComposer> {
     _shortcodes.finishFaces();
     final room = widget.room;
     final editing = _editing;
+    // What the automod would block here isn't sent or saved: said why, and the words kept to change.
+    final refused = _text.text.trim().isEmpty ? null : room.automodRefuses(_text.text);
+    if (refused != null) {
+      toast(context, automodRefusalWords(refused), tone: GlacierToastTone.danger);
+      return;
+    }
     if (editing != null) {
       // Saved; unchanged words just stop the editing.
       room.edit(editing, _text.text, mentions: _text.mentions);
@@ -3177,6 +3197,7 @@ class SpaceComposerState extends State<SpaceComposer> {
       return;
     }
     if (room.send(_text.text, mentions: _text.mentions, reply: _replying, thread: widget.thread)) {
+      if (room.heldOwn.isNotEmpty && room.messages.isNotEmpty && room.heldOwn.contains(room.messages.last.id)) toast(context, 'Sent, and held for a moderator: others see it once they let it through.'.t);
       Analytics.instance.capture(UsageEvent.messageSent, widget.thread != null ? {'chat': 'space_thread'} : {'chat': 'space', 'reply': _replying != null});
       _text.clear();
       if (_replying != null) setState(() => _replying = null);

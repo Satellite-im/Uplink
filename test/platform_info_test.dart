@@ -17,6 +17,7 @@ void main() {
     expect(PlatformInfo.isLinux, Platform.isLinux);
     expect(PlatformInfo.operatingSystem, Platform.operatingSystem);
     expect(PlatformInfo.operatingSystemVersion, Platform.operatingSystemVersion);
+    expect(PlatformInfo.runtimeVersion, Platform.version);
     expect(PlatformInfo.localHostname, Platform.localHostname);
     expect(PlatformInfo.numberOfProcessors, Platform.numberOfProcessors);
     expect(PlatformInfo.pathSeparator, Platform.pathSeparator);
@@ -31,6 +32,7 @@ void main() {
     expect([web.PlatformInfo.isAndroid, web.PlatformInfo.isIOS, web.PlatformInfo.isMacOS, web.PlatformInfo.isWindows, web.PlatformInfo.isLinux], everyElement(isFalse));
     expect(web.PlatformInfo.operatingSystem, 'web');
     expect(web.PlatformInfo.operatingSystemVersion, '');
+    expect(web.PlatformInfo.runtimeVersion, '');
     expect(web.PlatformInfo.localHostname, 'browser');
     expect(web.PlatformInfo.numberOfProcessors, 1);
     expect(web.PlatformInfo.pathSeparator, '/');

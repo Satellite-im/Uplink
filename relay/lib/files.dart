@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -6,7 +7,9 @@ import 'dart:typed_data';
 
 import 'circle_relays.dart';
 import 'files_roster.dart';
+import 'hub.dart';
 import 'p256.dart';
+import 'replays.dart';
 import 'sha256.dart';
 import 'traffic.dart';
 
@@ -111,7 +114,12 @@ class Files {
   final Map<String, _Space> _spaces = {};
   // Signed requests already taken (a hash of the key and what it signed -> the time it carried), so none is taken
   // twice ([_who]); forgotten once past twice [skew].
-  final Map<String, int> _replays = {};
+  // Each with the place it came from, so a full list forgets a flooding place's own first and never refuses everyone
+  // (audit of 2026-12-11, L27).
+  final Replays _replays = Replays(keep: skew * 2);
+  // Signatures that failed, by place: a place whose signatures keep failing is not checked again this minute (audit
+  // of 2026-12-11, L26).
+  final BadSignatures _bad = BadSignatures();
   // Writes by each hub name in the minute numbered [_minute], held to [FilesConfig.writesPerMinute] ([_allowed]).
   final Map<String, int> _writes = {};
   int _minute = 0;
@@ -123,11 +131,12 @@ class Files {
   /// Bytes held (files and lists), and promised to blobs still being written, across every space.
   int get used => _used;
 
-  /// The address a request came from: what Caddy, the one proxy in front, says it was; else the connection's own.
-  static String addressOf(HttpRequest r) {
-    final said = r.headers.value('x-forwarded-for')?.split(',').first.trim();
-    return said != null && said.isNotEmpty ? said : (r.connectionInfo?.remoteAddress.address ?? '');
-  }
+  /// The address a request is counted by: as the hub counts a connection ([Hub.clientOf], [Hub.placeOf]). Where it came
+  /// through a proxy on this machine or its private network (Caddy, in front), the last address in `X-Forwarded-For`,
+  /// the one that proxy saw: anything before it is what the asker wrote, and taking the first let each request name a
+  /// new address of its own and pass every limit by address (audit of 2026-12-11, M7). Else the connection's own
+  /// address, whatever its headers say. An IPv6 address counts by its first 48 bits.
+  static String addressOf(HttpRequest r) => Hub.placeOf(Hub.clientOf(r.connectionInfo?.remoteAddress, r.headers['x-forwarded-for']?.last));
 
   /// Unfinished bytes promised to blobs whose room was asked for from [ip].
   int _promisedTo(String ip) {
@@ -146,6 +155,8 @@ class Files {
 
   /// Reads every space from the disk, then sweeps every ten minutes.
   Future<void> start() async {
+    // The folder is this user's alone, whatever mode each file in it was written with (audit of 2026-12-11, L23).
+    ownerOnlyDir(dir);
     await _load();
     _sweeper ??= Timer.periodic(const Duration(minutes: 10), (_) => unawaited(sweep()));
   }
@@ -210,6 +221,7 @@ class Files {
         _used += s.used - _placedOf(s) + _keptChunksOf(s);
         final room = s.circle;
         if (room != null) _placedIn[room] = (_placedIn[room] ?? 0) + _placedOf(s);
+        if (room != null) (_circleSpaces[room] ??= {}).add(id);
       } catch (err) {
         stderr.writeln('files: $id/meta.json could not be read: $err');
       }
@@ -292,32 +304,53 @@ class Files {
   /// rosters for good. So: never older than the newest believed, and at the same version only the same bytes; a newer
   /// one signed by the owner, at any version; one signed by an admin only one version on, and only by one of the admins
   /// of the version before (a space that has believed nothing yet: its first version only).
-  ({FilesRoster? roster, String why}) _rosterOf(_Space s, Object? proof) {
-    if (proof is! Map || proof['r'] is! String || proof['s'] is! String) return (roster: null, why: 'No roster.');
-    if (s.owner.isEmpty) return (roster: null, why: 'This space\'s owner hasn\'t opened it yet, so no roster can be checked.');
+  ///
+  /// In this order (audit of 2026-12-11, M1): everything that costs no signature first (its shape, its version against
+  /// what the space has believed, who signed it), so a roster that could never be taken costs nothing; one whose
+  /// signatures failed before is remembered by its hash and refused at once ([_refusedRosters]); a signature that
+  /// checked out before is not checked again ([_checkedBefore]); and the signatures still to check are checked one at a
+  /// time, one roster at a time, with everything else the relay does let through in between ([_checkRoster]). Before,
+  /// all 66 signatures of a 64-admin roster were checked in one go ahead of the cheap rules, and again each time the
+  /// same refused roster was sent. What the space believes may have moved on while the signatures were being checked,
+  /// so the rules are asked again after.
+  Future<({FilesRoster? roster, String why, bool busy})> _rosterOf(_Space s, Object? proof, String place) async {
+    ({FilesRoster? roster, String why, bool busy}) no(String why, {bool busy = false}) => (roster: null, why: why, busy: busy);
+    if (proof is! Map || proof['r'] is! String || proof['s'] is! String) return no('No roster.');
+    if (s.owner.isEmpty) return no('This space\'s owner hasn\'t opened it yet, so no roster can be checked.');
     List<int> signed, sig;
     try {
       signed = base64Decode(proof['r'] as String);
       final hex = proof['s'] as String;
-      if (!_hex(hex, 128)) return (roster: null, why: 'Not a roster.');
+      if (!_hex(hex, 128)) return no('Not a roster.');
       sig = FilesRoster.unhex(hex);
     } catch (_) {
-      return (roster: null, why: 'Not a roster.');
+      return no('Not a roster.');
     }
+    const unsigned = 'That roster isn\'t signed by this space\'s owner or an admin.';
     final h = hexOf(sha256(signed));
     final said = '$h:${_lowS(sig)}';
+    final owner = s.owner;
     var roster = s.rosterSaid == said ? s.roster : null;
     if (roster == null) {
-      roster = FilesRoster.check(owner: s.owner, signed: signed, sig: sig);
-      if (roster == null) return (roster: null, why: 'That roster isn\'t signed by this space\'s owner or an admin.');
+      final known = '$owner:$said';
+      if (_refusedRosters.contains(known)) return no(unsigned);
+      final draft = FilesRoster.read(owner: owner, signed: signed, sig: sig);
+      if (draft == null) return no(unsigned);
+      final early = _mayFollow(s, draft.roster, h);
+      if (early != null) return no(early);
+      final ok = await _checkRoster(known, draft, place);
+      if (ok == null) return no('Slow down.', busy: true);
+      if (!ok) {
+        if (_refusedRosters.length >= 2000) _refusedRosters.remove(_refusedRosters.first);
+        _refusedRosters.add(known);
+        return no(unsigned);
+      }
+      // The space may have gone, or been given its owner anew, while the signatures were checked.
+      if (s.removed || s.owner != owner) return no('No such space.');
+      roster = draft.roster;
     }
-    if (roster.version < s.rosterV) return (roster: null, why: 'That roster is older than one this space has seen.');
-    if (roster.version == s.rosterV && s.rosterH != null && s.rosterH != h) return (roster: null, why: 'This space has seen another roster at that version.');
-    if (roster.version > s.rosterV && roster.by != roster.owner) {
-      final admins = s.admins;
-      final follows = roster.version == s.rosterV + 1 && (admins == null ? s.rosterV == 0 : admins.contains(roster.by));
-      if (!follows) return (roster: null, why: 'That roster skips ahead of what this space has seen.');
-    }
+    final why = _mayFollow(s, roster, h);
+    if (why != null) return no(why);
     s.roster = roster;
     s.rosterSaid = said;
     if (roster.version > s.rosterV || s.rosterH == null) {
@@ -326,7 +359,85 @@ class Files {
       s.admins = roster.admins;
       _saveSoon(s);
     }
-    return (roster: roster, why: '');
+    return (roster: roster, why: '', busy: false);
+  }
+
+  /// Why [roster], whose signed bytes hash to [h], may not follow what [s] has believed; null where it may. No
+  /// signature is checked for it.
+  String? _mayFollow(_Space s, FilesRoster roster, String h) {
+    if (roster.version < s.rosterV) return 'That roster is older than one this space has seen.';
+    if (roster.version == s.rosterV && s.rosterH != null && s.rosterH != h) return 'This space has seen another roster at that version.';
+    if (roster.version > s.rosterV && roster.by != roster.owner) {
+      final admins = s.admins;
+      final follows = roster.version == s.rosterV + 1 && (admins == null ? s.rosterV == 0 : admins.contains(roster.by));
+      if (!follows) return 'That roster skips ahead of what this space has seen.';
+    }
+    return null;
+  }
+
+  /// Rosters whose signatures did not check out, by the space's owner, the hash of their bytes and their signature:
+  /// the newest 2000, so the same one sent again costs nothing.
+  final LinkedHashSet<String> _refusedRosters = LinkedHashSet();
+
+  /// Signatures that checked out (a hash of key, message and signature), the newest [_checkedMost]: a roster is sent
+  /// again with each change of it, and the owner's grant to each admin is the same signature every time.
+  final LinkedHashSet<String> _checkedBefore = LinkedHashSet();
+  static const _checkedMost = 8192;
+
+  /// How many signatures have been checked for rosters since the relay started: for the tests.
+  int rosterSignaturesChecked = 0;
+
+  /// Rosters being checked now, by what [_rosterOf] knows them by: the same one sent again meanwhile (a moderator
+  /// removing twenty files at once) waits for the one check.
+  final Map<String, Future<bool>> _rosterChecks = {};
+
+  /// The one roster whose signatures are being checked, which the next waits for; how many wait, in all and by place.
+  Future<void> _rosterTurn = Future.value();
+  int _rostersWaiting = 0;
+  final Map<String, int> _rostersWaitingBy = {};
+
+  /// How many rosters may wait to be checked, in all and from one place: more are asked to come back (429).
+  static const rostersWaiting = 16, rostersWaitingAPlace = 3;
+
+  /// Whether every signature of [draft] checks out; null where too many rosters wait already. One roster at a time, and
+  /// after each signature checked everything else waiting on the relay's one thread is let through, so the hub and
+  /// every other request wait one signature at most, not a roster's 66.
+  Future<bool?> _checkRoster(String known, RosterDraft draft, String place) async {
+    final going = _rosterChecks[known];
+    if (going != null) return going;
+    final unknown = place.isEmpty || place.endsWith('|');
+    if (_rostersWaiting >= rostersWaiting || (!unknown && (_rostersWaitingBy[place] ?? 0) >= rostersWaitingAPlace)) return null;
+    _rostersWaiting++;
+    _rostersWaitingBy[place] = (_rostersWaitingBy[place] ?? 0) + 1;
+    final turn = Completer<void>();
+    final before = _rosterTurn;
+    _rosterTurn = turn.future;
+    Future<bool> run() async {
+      try {
+        await before;
+        for (final c in draft.checks) {
+          final key = hexOf(sha256([...c.key, ...c.sig, ...c.message]));
+          if (_checkedBefore.contains(key)) continue;
+          rosterSignaturesChecked++;
+          final ok = P256.verify(c.key, c.message, c.sig);
+          await Future<void>.delayed(Duration.zero);
+          if (!ok) return false;
+          if (_checkedBefore.length >= _checkedMost) _checkedBefore.remove(_checkedBefore.first);
+          _checkedBefore.add(key);
+        }
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        turn.complete();
+        _rostersWaiting--;
+        final n = (_rostersWaitingBy[place] ?? 1) - 1;
+        n <= 0 ? _rostersWaitingBy.remove(place) : _rostersWaitingBy[place] = n;
+        unawaited(_rosterChecks.remove(known));
+      }
+    }
+
+    return _rosterChecks[known] = run();
   }
 
   /// What an owner's or admin's device says of the space's newest roster as it opens it (`rv` in the PUT's body, signed
@@ -376,6 +487,7 @@ class Files {
 
   /// Who signed [r], having checked their signature over [bodySha]: null where it does not check out.
   _Who? _who(HttpRequest r, String bodySha) {
+    _unchecked = false;
     try {
       final key = base64Decode(r.headers.value('x-ghost-key') ?? '');
       final sig = base64Decode(r.headers.value('x-ghost-sig') ?? '');
@@ -386,16 +498,36 @@ class Files {
       // Remembered by what was signed, not by the signature: a signature has a twin (s and n - s) that checks out as
       // well, which a cache of signatures would let through once more.
       final said = hexOf(sha256([...key, ...utf8.encode(words)]));
-      if (_replays.containsKey(said)) return null;
-      // Full (a flood of fresh keys): no write is taken until it empties, rather than forgetting recent ones, which
-      // would let a captured request be sent again.
-      if (_replays.length >= 100000) return null;
-      if (!P256.verify(key, utf8.encode(words), sig)) return null;
-      _replays[said] = time;
+      if (_replays.has(said)) return null;
+      // A place whose signatures keep failing is not checked again this minute: a signature costs nothing to make up
+      // and milliseconds of the one thread to check (audit of 2026-12-11, L26). [_unsigned] says so.
+      final place = addressOf(r);
+      if (!_bad.mayCheck(place, now)) {
+        _unchecked = true;
+        return null;
+      }
+      if (!P256.verify(key, utf8.encode(words), sig)) {
+        _bad.failed(place, now);
+        return null;
+      }
+      // A full list forgets the oldest of the place holding the most of it, where it used to refuse every write from
+      // everyone until it emptied (audit of 2026-12-11, L27).
+      _replays.add(said, place, now);
       return _Who(hexOf(sha256(key).sublist(0, 16)), hexOf(key));
     } catch (_) {
       return null;
     }
+  }
+
+  /// Whether the last request [_who] refused was refused unchecked, its place's signatures having failed too often.
+  bool _unchecked = false;
+
+  /// Answers a request whose signature [_who] did not take: 401, or 429 where this place's signatures are not being
+  /// checked just now ([BadSignatures]), which an app takes as "later", not as "wrong".
+  Future<void> _unsigned(HttpRequest r, {bool unread = false}) {
+    final busy = _unchecked;
+    final status = busy ? HttpStatus.tooManyRequests : HttpStatus.unauthorized, why = busy ? 'Slow down.' : 'Bad signature.';
+    return unread ? _refuseUnread(r, status, why) : _refuse(r, status, why);
   }
 
   /// A write [id] was charged for and didn't make.
@@ -422,6 +554,14 @@ class Files {
     final s = _spaces[space];
     return s != null && !s.removed && _hex(token, 64) && s.hash == hexOf(sha256(utf8.encode(token)));
   }
+
+  /// Told of a space its owner removed (`DELETE /files/<space>`), by its id: a deal room's links to it go with it
+  /// (shares.dart; audit of 2026-12-11, M6). Not of one that went unused, or that this relay merely doesn't hold.
+  void Function(String space)? onRemoved;
+
+  /// The key (hex) of [space]'s owner, '' where there is no such space or nobody is its owner yet: a deal room's link
+  /// may be taken back by the owner of the space it reads from, as by whoever made it (shares.dart).
+  String ownerKeyOf(String space) => _spaces[space]?.owner ?? '';
 
   /// Whether [blob] in [space] is finished, and so may be read: what a link may name.
   bool blobReady(String space, String blob) => _spaces[space]?.blobs[blob]?.done == true;
@@ -476,10 +616,24 @@ class Files {
     // newest roster version as well ([_learn]), so the relay hears of a demotion before a moderator's old roster could
     // be shown to it.
     if (parts.length == 1 && method == 'PUT') {
+      // What costs nothing to ask comes before the signature, which costs milliseconds of the one thread (audit of
+      // 2026-12-11, L26): a space that is there and isn't this token's, and for a new one the limits by address.
+      if (s != null && s.hash != hash) return _refuse(r, HttpStatus.notFound, 'No such space.');
+      final ip = addressOf(r);
+      if (s == null) {
+        if (_madeDay != _day()) {
+          _madeDay = _day();
+          _madeBy.clear();
+        }
+        if ((_madeBy[ip] ?? 0) >= config.spacesPerAddress) return _refuse(r, HttpStatus.tooManyRequests, 'Too many Files spaces made from here today.');
+        if (_spaces.length >= config.maxSpaces) return _refuse(r, HttpStatus.insufficientStorage, 'Full.');
+      }
       final body = await _small(r, _proofMost);
       if (body == null) return _refuse(r, HttpStatus.requestEntityTooLarge, 'Too big.');
       final who = _who(r, hexOf(sha256(body)));
-      if (who == null) return _refuse(r, HttpStatus.unauthorized, 'Bad signature.');
+      if (who == null) return _unsigned(r);
+      // The body was waited for: the space may have been made, or removed, meanwhile.
+      s = _spaces[id];
       // The owner the body names is taken only from the owner themselves (the signer's own key): anyone else opening
       // the space first can't make themselves its owner, and the owner opening it later becomes it.
       String named = '';
@@ -494,8 +648,14 @@ class Files {
       final owner = named == who.key ? named : '';
       if (s != null) {
         if (s.hash != hash) return _refuse(r, HttpStatus.notFound, 'No such space.');
-        if (s.owner.isEmpty && owner.isNotEmpty) {
+        // Whoever opened it before its owner did said whose it is ([_Space.named]): only that key becomes its owner,
+        // so a member who comes after can't name themselves (audit of 2026-12-11, L1). A space from before this was
+        // kept, or one whose first opener named nobody, takes the first to name themselves, as it did.
+        if (s.owner.isEmpty && owner.isNotEmpty && (s.named.isEmpty || s.named == owner)) {
           s.owner = owner;
+          _saveSoon(s);
+        } else if (s.owner.isEmpty && s.named.isEmpty && named.isNotEmpty) {
+          s.named = named;
           _saveSoon(s);
         }
         // What it says of the roster is learnt from where it may be ([_learn]), and costs a write (an admin's is a
@@ -509,15 +669,10 @@ class Files {
       if (!_allowed(who.id)) return _refuse(r, HttpStatus.tooManyRequests, 'Slow down.');
       if (_spaces.values.where((x) => x.by == who.id).length >= config.spacesPerId) return _refuse(r, HttpStatus.forbidden, 'Too many Files spaces made by this device.');
       // And by address: a fresh key costs nothing, an address does.
-      final ip = addressOf(r);
-      if (_madeDay != _day()) {
-        _madeDay = _day();
-        _madeBy.clear();
-      }
       if ((_madeBy[ip] ?? 0) >= config.spacesPerAddress) return _refuse(r, HttpStatus.tooManyRequests, 'Too many Files spaces made from here today.');
       if (_spaces.length >= config.maxSpaces) return _refuse(r, HttpStatus.insufficientStorage, 'Full.');
       _madeBy[ip] = (_madeBy[ip] ?? 0) + 1;
-      s = _spaces[id] = _Space(id: id, hash: hash, owner: owner, by: who.id, created: _now().millisecondsSinceEpoch, day: _day());
+      s = _spaces[id] = _Space(id: id, hash: hash, owner: owner, by: who.id, created: _now().millisecondsSinceEpoch, day: _day())..named = owner.isEmpty ? named : '';
       Directory('${_dirOf(id).path}/blobs').createSync(recursive: true);
       if (said != null) _learn(s, who, said);
       _learnCircle(s, who, circle);
@@ -533,10 +688,13 @@ class Files {
       if (method == 'GET') return _answer(r, HttpStatus.ok, _info(s));
       if (method == 'DELETE') {
         final who = _who(r, hexOf(sha256(const [])));
-        if (who == null) return _refuse(r, HttpStatus.unauthorized, 'Bad signature.');
+        if (who == null) return _unsigned(r);
         // Only a known owner: with none named, nobody may (not even whoever opened it first, who may not be its owner).
         if (s.owner.isEmpty || who.key != s.owner) return _refuse(r, HttpStatus.forbidden, 'Only the space\'s owner can remove it.');
         _remove(s, 'removed');
+        try {
+          onRemoved?.call(s.id);
+        } catch (_) {}
         return _answer(r, HttpStatus.ok, {'ok': true});
       }
       return _refuse(r, HttpStatus.methodNotAllowed, 'No.');
@@ -549,7 +707,7 @@ class Files {
         final body = await _small(r, config.maxOp);
         if (body == null || body.isEmpty) return _refuse(r, HttpStatus.requestEntityTooLarge, 'An operation is at most ${config.maxOp} bytes.');
         final who = _who(r, hexOf(sha256(body)));
-        if (who == null) return _refuse(r, HttpStatus.unauthorized, 'Bad signature.');
+        if (who == null) return _unsigned(r);
         if (!_allowed(who.id)) return _refuse(r, HttpStatus.tooManyRequests, 'Slow down.');
         // One entry at a time per space: two written at once were both given the same number (the next number was
         // taken before the line was written, the line written, and only then the number moved on), and a device
@@ -570,11 +728,39 @@ class Files {
         }
         if (status == HttpStatus.ok) _saveSoon(s);
         return _answer(r, status, answer);
+      case 'log' when parts.length == 2 && method == 'DELETE':
+        // The owner empties the list (audit of 2026-12-11, L2): anyone with the space's token can fill it to
+        // [FilesConfig.maxOps] and nothing shortened it, so one member could end a space's list for good. The files
+        // stay; every device finds the list shorter than it knew and starts it over, as it does on a relay that lost
+        // it. No app asks for this by itself: it is the owner's way out of a list someone filled.
+        final who = _who(r, hexOf(sha256(const [])));
+        if (who == null) return _unsigned(r);
+        if (s.owner.isEmpty || who.key != s.owner) return _refuse(r, HttpStatus.forbidden, 'Only the space\'s owner can empty its list.');
+        if (!_allowed(who.id)) return _refuse(r, HttpStatus.tooManyRequests, 'Slow down.');
+        final turn = Completer<void>();
+        final before = s.appending;
+        s.appending = turn.future;
+        await before;
+        try {
+          if (s.removed) return _refuse(r, HttpStatus.notFound, 'No such space.');
+          final log = File('${_dirOf(s.id).path}/log.jsonl');
+          if (log.existsSync()) log.deleteSync();
+          s.used -= s.logBytes;
+          _used -= s.logBytes;
+          s.logBytes = 0;
+          s.seq = 0;
+          s.marks = null;
+          _saveNow(s);
+        } finally {
+          turn.complete();
+        }
+        _say('${s.id.substring(0, 6)} list emptied by its owner');
+        return _answer(r, HttpStatus.ok, {'seq': 0});
       case 'blobs' when parts.length == 2 && method == 'POST':
         final body = await _small(r, 1024);
         if (body == null) return _refuse(r, HttpStatus.requestEntityTooLarge, 'Too big.');
         final who = _who(r, hexOf(sha256(body)));
-        if (who == null) return _refuse(r, HttpStatus.unauthorized, 'Bad signature.');
+        if (who == null) return _unsigned(r);
         if (!_allowed(who.id)) return _refuse(r, HttpStatus.tooManyRequests, 'Slow down.');
         int size;
         bool pre;
@@ -588,6 +774,9 @@ class Files {
         if (size < 16) return _refuse(r, HttpStatus.badRequest, 'Too small.');
         if (size > config.maxFile) return _refuse(r, HttpStatus.requestEntityTooLarge, 'A file may be at most ${config.maxFile} bytes.');
         if (s.used + size > _quotaOf(s)) return _refuse(r, HttpStatus.insufficientStorage, 'This space is full.');
+        // Full, perhaps only of room promised and left: what was promised and has had no byte for an hour is let go
+        // first (audit of 2026-12-11, L8).
+        if (_used + size > config.total) _reclaim(_used + size - config.total);
         if (_used + size > config.total) return _refuse(r, HttpStatus.insufficientStorage, 'The files server is full.');
         final t = traffic;
         if (t != null && t.capped) return _refuse(r, HttpStatus.insufficientStorage, 'This relay has passed its month\'s traffic.');
@@ -616,7 +805,7 @@ class Files {
           final body = await _small(r, _proofMost);
           if (body == null) return _refuse(r, HttpStatus.requestEntityTooLarge, 'Too big.');
           final who = _who(r, hexOf(sha256(body)));
-          if (who == null) return _refuse(r, HttpStatus.unauthorized, 'Bad signature.');
+          if (who == null) return _unsigned(r);
           if (who.id != b.by && (s.owner.isEmpty || who.key != s.owner)) {
             Object? proof;
             try {
@@ -625,9 +814,12 @@ class Files {
             if (proof == null) return _refuse(r, HttpStatus.forbidden, 'Only whoever added it, the space\'s owner, or a moderator can remove it.');
             // A roster is up to 65 signatures to check: it costs a write, so it can't be sent without end.
             if (!_allowed(who.id)) return _refuse(r, HttpStatus.tooManyRequests, 'Slow down.');
-            final got = _rosterOf(s, proof);
-            if (got.roster == null) return _refuse(r, HttpStatus.forbidden, got.why);
+            final got = await _rosterOf(s, proof, addressOf(r));
+            if (got.roster == null) return _refuse(r, got.busy ? HttpStatus.tooManyRequests : HttpStatus.forbidden, got.why);
             if (!got.roster!.mayRemove(who.id, b.by)) return _refuse(r, HttpStatus.forbidden, 'This space\'s roles don\'t let you remove that file.');
+            // The roster's signatures were checked with other requests let through in between: the file may have been
+            // removed, or the space, meanwhile.
+            if (s.removed || s.blobs[b.id] != b) return _refuse(r, HttpStatus.notFound, 'No such file.');
           }
           _dropBlob(s, b);
           _saveNow(s);
@@ -637,7 +829,7 @@ class Files {
         if (parts.length == 4 && parts[3] == 'done' && method == 'POST') {
           await _small(r, 1024);
           final who = _who(r, hexOf(sha256(const [])));
-          if (who == null) return _refuse(r, HttpStatus.unauthorized, 'Bad signature.');
+          if (who == null) return _unsigned(r);
           if (who.id != b.by) return _refuse(r, HttpStatus.forbidden, 'Not yours.');
           if (b.done) return _answer(r, HttpStatus.ok, {'have': b.have, 'done': true});
           if (b.writing || b.have != b.size) return _refuse(r, HttpStatus.conflict, 'Not all of it is here yet.');
@@ -825,6 +1017,12 @@ class Files {
       ..headers.contentType = ContentType.binary
       ..headers.set('Accept-Ranges', 'bytes')
       ..headers.set('Cache-Control', 'no-store')
+      // A blob is sealed bytes for an app to open, never a page: said by the relay itself, where only dart:io's own
+      // `nosniff` stood between a link's blob and a browser showing it under this relay's name (audit of 2026-12-11).
+      // An app or the viewer page reading it with a request of its own is told nothing new.
+      ..headers.set('X-Content-Type-Options', 'nosniff')
+      ..headers.set('Content-Disposition', 'attachment')
+      ..headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
       ..contentLength = end - start + 1;
     if (range != null) res.headers.set('Content-Range', 'bytes $start-$end/$length');
     if (r.method == 'HEAD') return res.close();
@@ -876,8 +1074,51 @@ class Files {
     if (circles == null || circle is! String || !_hex(circle, 64)) return;
     if (s.owner.isEmpty || who.key != s.owner || s.circle == circle) return;
     if (s.circle != null && _placedOf(s) > 0) return;
+    _circleSpaces[s.circle]?.remove(s.id);
     s.circle = circle;
+    s.circleAt = _now().millisecondsSinceEpoch;
+    (_circleSpaces[circle] ??= {}).add(s.id);
     _saveSoon(s);
+  }
+
+  /// The spaces that say they are a circle's, by the circle's room hash.
+  final Map<String, Set<String>> _circleSpaces = {};
+
+  /// The owner of the circle whose room's hash is [roomHash] (the `room` of a grant, [roomHashOf]), as the files store
+  /// knows it: their Uplink id ([FilesRoster.idOf] of their key, what a grant's `owner` is), or '' where no space here
+  /// says (audit of 2026-12-11, M3: a grant names its own owner, and nothing else on the relay ties a room to whose it
+  /// is).
+  ///
+  /// A space says which circle it is only by its owner's own signed request ([_learnCircle]), so this is the owner of
+  /// a space here that names the room. Anyone can make a space of their own and have it name any room, so where
+  /// several spaces with different owners name one room, the one that named it first is believed and the others never
+  /// are: someone who learns a room's hash from a grant comes after the circle's own space. Spaces kept from before
+  /// the time was written count as first; two of those that disagree, or two that named it in the same millisecond,
+  /// say nothing ('').
+  ///
+  /// What it rests on, and can't do: a space's owner is whoever first named themselves with its token ([_handle]), so
+  /// a member of the circle who opens its files space on this relay before its owner does is believed here; and on a
+  /// relay where the circle has no files space, the first stranger to name the room is. Nothing the relay holds says
+  /// more: the room hash is all it knows of a circle.
+  String ownerOfCircleRoom(String roomHash) {
+    _Space? first;
+    var tied = false;
+    for (final id in _circleSpaces[roomHash] ?? const <String>{}) {
+      final s = _spaces[id];
+      if (s == null || s.removed || s.circle != roomHash || s.owner.isEmpty) continue;
+      if (first == null || s.circleAt < first.circleAt) {
+        first = s;
+        tied = false;
+      } else if (s.circleAt == first.circleAt && s.owner != first.owner) {
+        tied = true;
+      }
+    }
+    if (first == null || tied) return '';
+    try {
+      return FilesRoster.idOf(FilesRoster.unhex(first.owner));
+    } catch (_) {
+      return '';
+    }
   }
 
   /// The relays of [s]'s circle that may hold its files: those whose grant names the space's owner as the circle's.
@@ -1193,7 +1434,7 @@ class Files {
       if (!_hex(said, 64) || length == null || length < 0 || length != r.contentLength) return _refuseUnread(r, HttpStatus.badRequest, 'The body\'s hash and length don\'t match the request.');
       if (offset + length > b.size) return _refuseUnread(r, HttpStatus.requestEntityTooLarge, 'More than the file was said to be.');
       final who = _who(r, said);
-      if (who == null) return _refuseUnread(r, HttpStatus.unauthorized, 'Bad signature.');
+      if (who == null) return _unsigned(r, unread: true);
       if (who.id != b.by) return _refuseUnread(r, HttpStatus.forbidden, 'Not yours.');
       saidSha = said;
     } else {
@@ -1288,11 +1529,42 @@ class Files {
     }
   }
 
+  /// How long an unfinished upload may go without a byte before its room is taken back for someone else's, once the
+  /// store is full ([_reclaim]).
+  static const promiseIdle = Duration(hours: 1);
+
+  /// Frees at least [need] bytes, where it can, of room promised to uploads that have had no byte for [promiseIdle]:
+  /// the longest idle first. Only asked for when the whole store is full: seven addresses could hold all of it as
+  /// uploads begun and left for a day (audit of 2026-12-11, L8), and everyone else was told the store was full. An
+  /// upload paused for the night keeps its place unless the store has no other room to give.
+  void _reclaim(int need) {
+    final idle = _now().subtract(promiseIdle).millisecondsSinceEpoch;
+    final left = [
+      for (final s in _spaces.values)
+        for (final b in s.blobs.values)
+          if (!b.done && !b.writing && b.at < idle) (s: s, b: b),
+    ]..sort((x, y) => x.b.at.compareTo(y.b.at));
+    var freed = 0;
+    final changed = <_Space>{};
+    for (final e in left) {
+      if (freed >= need) break;
+      freed += e.b.size;
+      _dropBlob(e.s, e.b);
+      changed.add(e.s);
+    }
+    for (final s in changed) {
+      _saveNow(s);
+    }
+    if (freed > 0) _say('full: $freed bytes of uploads left unfinished let go');
+  }
+
   /// Removes the space [s] and its whole folder; [why] is only for the log line.
   void _remove(_Space s, String why) {
     _spaces.remove(s.id);
     s.removed = true;
     s.saver?.cancel();
+    final circle = s.circle;
+    if (circle != null && (_circleSpaces[circle]?..remove(s.id))?.isEmpty == true) _circleSpaces.remove(circle);
     _used -= s.used - _placedOf(s) + _keptChunksOf(s);
     for (final b in s.blobs.values.where((b) => b.placed).toList()) {
       _unplace(s, b, here: false);
@@ -1321,8 +1593,7 @@ class Files {
       }
       if (old.isNotEmpty) _saveNow(s);
     }
-    final oldest = now.subtract(skew * 2).millisecondsSinceEpoch;
-    _replays.removeWhere((_, at) => at < oldest);
+    _replays.prune(now.millisecondsSinceEpoch);
     if (circles != null) _track(rebalance());
   }
 }
@@ -1512,6 +1783,14 @@ class _Space {
   /// known. Kept.
   String? circle;
 
+  /// When [circle] was first said of this space (ms), for [Files.ownerOfCircleRoom]; 0 for one kept from before the
+  /// time was. Kept.
+  int circleAt = 0;
+
+  /// The owner's key as whoever opened the space before its owner named it ('' where nobody did, or the owner made
+  /// it): only that key may become its owner ([Files._handle]; audit of 2026-12-11, L1). Kept.
+  String named = '';
+
   /// The entry being added to its log, which the next waits for ([Files._handle]).
   Future<void> appending = Future.value();
   final Map<String, _Blob> blobs = {};
@@ -1529,6 +1808,8 @@ class _Space {
         'rh': ?rosterH,
         if (admins != null) 'ad': admins!.toList()..sort(),
         'cr': ?circle,
+        if (circle != null && circleAt > 0) 'ca': circleAt,
+        if (named.isNotEmpty) 'on': named,
         'blobs': [for (final b in blobs.values) b.toJson()],
       };
 
@@ -1537,7 +1818,9 @@ class _Space {
       ..rosterV = (j['rv'] as num?)?.toInt() ?? 0
       ..rosterH = j['rh'] is String ? j['rh'] as String : null
       ..admins = j['ad'] is List ? {for (final a in j['ad'] as List) '$a'} : null
-      ..circle = j['cr'] is String ? j['cr'] as String : null;
+      ..circle = j['cr'] is String ? j['cr'] as String : null
+      ..circleAt = (j['ca'] as num?)?.toInt() ?? 0
+      ..named = j['on'] is String ? j['on'] as String : '';
     for (final b in (j['blobs'] as List? ?? const [])) {
       final blob = _Blob.fromJson(b as Map);
       s.blobs[blob.id] = blob;

@@ -146,7 +146,7 @@ func main() {
 	}
 	_ = os.MkdirAll(dir, 0o700)
 	// whatsmeow's log goes to standard error (Uplink's developer log) and whatsapp.log beside the store; never stdout.
-	log = zerolog.New(zerolog.MultiLevelWriter(os.Stderr, logFile())).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{zerolog.MultiLevelWriter(os.Stderr, openLog("whatsapp.log"))}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	out.SetEscapeHTML(false)
 	// The name WhatsApp shows for this device in Linked devices.
 	store.SetOSInfo(deviceName, [3]uint32{0, 8, 0})
@@ -175,6 +175,7 @@ func main() {
 		}
 		inflight.Add(1)
 		go func() {
+			defer guard("background")
 			defer inflight.Done()
 			handle(r)
 		}()
@@ -182,6 +183,7 @@ func main() {
 	// Uplink closed its end: the app is quitting. What was asked is answered first, for a few seconds at most.
 	waited := make(chan struct{})
 	go func() {
+		defer guard("background")
 		inflight.Wait()
 		close(waited)
 	}()
@@ -214,7 +216,7 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does one request and says its answer.
 func handle(r request) {
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }
 
@@ -273,6 +275,7 @@ func start(dev *store.Device) {
 	c := newClient(dev)
 	cli = c
 	go func() {
+		defer guard("background")
 		if err := c.Connect(); err != nil {
 			log.Err(err).Msg("connect")
 		}
@@ -312,6 +315,7 @@ func setConnected(c *whatsmeow.Client, now bool) {
 
 // unlinked is WhatsApp removing this device: everything is forgotten and the app told.
 func unlinked(c *whatsmeow.Client) {
+	defer guard("unlinked")
 	mu.Lock()
 	if cli != c {
 		mu.Unlock()
@@ -338,6 +342,8 @@ func forget() error {
 		_ = os.Remove(dbPath() + suffix)
 	}
 	_ = os.RemoveAll(avatarDir())
+	// The log names chats and people by id: it is emptied too (the helper keeps writing to the same file).
+	_ = os.Truncate(filepath.Join(dir, "whatsapp.log"), 0)
 	return openStore()
 }
 
@@ -651,11 +657,45 @@ func download(ctx context.Context, c *whatsmeow.Client, msg whatsmeow.Downloadab
 	if path == "" {
 		return errors.New("no path")
 	}
-	data, err := c.Download(ctx, msg)
+	tmp := path + ".part"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	return writeWhole(path, data)
+	err = c.DownloadToFile(ctx, msg, &heldFile{File: f, left: mostFile})
+	if errors.Is(err, whatsmeow.ErrInvalidMediaHMAC) || errors.Is(err, whatsmeow.ErrInvalidMediaSHA256) || errors.Is(err, whatsmeow.ErrInvalidMediaEncSHA256) {
+		// A server that broke off halfway leaves its part in the file before the next one is asked: once more, from an
+		// empty file.
+		if _, serr := f.Seek(0, io.SeekStart); serr == nil && f.Truncate(0) == nil {
+			err = c.DownloadToFile(ctx, msg, &heldFile{File: f, left: mostFile})
+		}
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
+}
+
+// heldFile is the file a download is written to, held to [left] bytes. (The interface hides the file's ReadFrom, which
+// would go round Write.)
+type heldFile struct {
+	whatsmeow.File
+	left int64
+}
+
+func (h *heldFile) Write(p []byte) (int, error) {
+	if int64(len(p)) > h.left {
+		return 0, errTooBig
+	}
+	n, err := h.File.Write(p)
+	h.left -= int64(n)
+	return n, err
 }
 
 // writeWhole writes [data] to [path] whole or not at all: beside it first, then moved into place, and nothing is left
@@ -760,6 +800,7 @@ func link(name string) error {
 	firstQR = ready
 	pairMu.Unlock()
 	go func() {
+		defer guard("background")
 		defer cancel()
 		for round := 0; round < 4; round++ {
 			done, failed := linkRound(ctx, ct, ready)
@@ -1107,6 +1148,7 @@ func once(key string) bool {
 
 // onEvent takes what whatsmeow hears for [c], on its event loop, and tells the app.
 func onEvent(c *whatsmeow.Client, raw any) {
+	defer guard("onEvent")
 	switch evt := raw.(type) {
 	case *events.Connected:
 		setConnected(c, true)
@@ -1170,6 +1212,7 @@ func announceGroup(c *whatsmeow.Client, jid types.JID, changed bool) {
 		return
 	}
 	go func() {
+		defer guard("background")
 		ctx, cancel := context.WithTimeout(bg(), 30*time.Second)
 		defer cancel()
 		g, err := c.GetGroupInfo(ctx, jid)
@@ -1397,17 +1440,3 @@ func reactionsOf(c *whatsmeow.Client, web *waWeb.WebMessageInfo) map[string]stri
 }
 
 // --- the log file ---------------------------------------------------------------------------------------------------
-
-// logFile is whatsapp.log in the store's folder, begun afresh past a megabyte; standard error alone where it can't open.
-func logFile() io.Writer {
-	path := filepath.Join(dir, "whatsapp.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		// Not os.Stderr: the logger writes there already, and each line would be written twice.
-		return io.Discard
-	}
-	return f
-}

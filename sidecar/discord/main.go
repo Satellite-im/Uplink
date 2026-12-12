@@ -160,6 +160,9 @@ var (
 	connected bool
 	// One sign-in or sign-out at a time.
 	signLock sync.Mutex
+	// One at a time with the session file: a save that had seen its account in use must not write the file again
+	// after a sign-out removed it. Never taken with mu held.
+	saveLock sync.Mutex
 	// The requests being answered, which quitting waits for.
 	inflight sync.WaitGroup
 	// What the helper does beside the requests (spawn).
@@ -170,6 +173,7 @@ var (
 func spawn(f func()) {
 	background.Add(1)
 	go func() {
+		defer guard("background")
 		defer background.Done()
 		f()
 	}()
@@ -200,13 +204,17 @@ func main() {
 	}
 	_ = os.MkdirAll(dir, 0o700)
 	// The log goes to standard error (Uplink's developer log) and discord.log beside the session; never stdout.
-	log = zerolog.New(zerolog.MultiLevelWriter(os.Stderr, logFile())).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{zerolog.MultiLevelWriter(os.Stderr, openLog("discord.log"))}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	out.SetEscapeHTML(false)
 	serve(os.Stdin)
 }
 
 // serve says "ready", then answers each line of [in] until it ends.
 func serve(in io.Reader) {
+	scan := bufio.NewScanner(in)
+	scan.Buffer(make([]byte, 1<<20), 8<<20)
+	// Uplink's key for the session file comes before anything else (seal.go).
+	takeSealKey(scan)
 	var a *account
 	if s := loadSession(sessionPath()); s != nil {
 		made, err := newAccount(*s)
@@ -214,6 +222,8 @@ func serve(in io.Reader) {
 			log.Err(err).Msg("make the client for the saved session")
 		} else {
 			a = made
+			// Before it connects: nothing of a server left out is passed on, from the first moment.
+			a.keptOut()
 			mu.Lock()
 			acct = a
 			mu.Unlock()
@@ -224,8 +234,6 @@ func serve(in io.Reader) {
 		start(a)
 	}
 
-	scan := bufio.NewScanner(in)
-	scan.Buffer(make([]byte, 1<<20), 8<<20)
 	for scan.Scan() {
 		r, err := parseRequest(scan.Bytes())
 		if err != nil {
@@ -233,6 +241,7 @@ func serve(in io.Reader) {
 		}
 		inflight.Add(1)
 		go func() {
+			defer guard("background")
 			defer inflight.Done()
 			handle(r)
 		}()
@@ -240,6 +249,7 @@ func serve(in io.Reader) {
 	// Uplink closed its end: the app is quitting. What was asked is answered first, for a few seconds at most.
 	waited := make(chan struct{})
 	go func() {
+		defer guard("background")
 		inflight.Wait()
 		if a := current(); a != nil {
 			a.keep()
@@ -274,7 +284,7 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does what [r] asks and says its answer.
 func handle(r request) {
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }
 
@@ -377,13 +387,23 @@ func ended(a *account, err error) {
 
 // forgetFiles removes what a session keeps on disk: the saved sign-in, one half written, and the cached pictures.
 func forgetFiles() {
-	_ = os.Remove(sessionPath())
-	_ = os.Remove(sessionPath() + ".new")
+	saveLock.Lock()
+	defer saveLock.Unlock()
+	// Signed in again meanwhile: what is kept is the new sign-in's.
+	if current() != nil {
+		return
+	}
+	forgetSealed(sessionPath())
+	_ = os.Remove(offPath())
 	_ = os.RemoveAll(avatarDir())
+	// The log names chats and people by id: it is emptied too (the helper keeps writing to the same file).
+	_ = os.Truncate(filepath.Join(dir, "discord.log"), 0)
 }
 
 // keep writes the session again, with the app's heartbeat session as it now is.
 func (a *account) keep() {
+	saveLock.Lock()
+	defer saveLock.Unlock()
 	if current() != a {
 		return
 	}
@@ -441,7 +461,10 @@ func signIn(cookies map[string]string) (any, error) {
 	if old := current(); old != nil {
 		drop(old)
 	}
+	a.keptOut()
+	saveLock.Lock()
 	if err := saveSession(sessionPath(), a.session()); err != nil {
+		saveLock.Unlock()
 		a.cli.Close()
 		log.Err(err).Msg("save session")
 		return nil, errors.New("the sign-in could not be kept on this device: " + err.Error())
@@ -450,6 +473,7 @@ func signIn(cookies map[string]string) (any, error) {
 	mu.Lock()
 	acct, connected = a, true
 	mu.Unlock()
+	saveLock.Unlock()
 	event("linked", a.identity())
 	event("connected", nil)
 	// READY reached the event handler before the session was kept, and was let pass: what it said, now.
@@ -881,6 +905,7 @@ func (a *account) sayChats(ctx context.Context, n int) []chatOut {
 	for i, ch := range chans {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -1185,11 +1210,7 @@ func (a *account) onEvent(raw any) {
 	if current() != a {
 		return
 	}
-	defer func() {
-		if p := recover(); p != nil {
-			log.Error().Any("panic", p).Msg("in a Discord event")
-		}
-	}()
+	defer guard("onEvent")
 	switch ev := raw.(type) {
 	case *discordgo.Ready:
 		a.takeReads(ev.ReadState)
@@ -1278,6 +1299,13 @@ func (a *account) resayChat(channel string) {
 // passed is whether the app hears of what happens in a chat: every direct message and group, a server channel once it
 // has been told of it, and any text channel the person can see in their servers (servers.go).
 func (a *account) passed(c chatRef) bool {
+	if c.Guild == "" {
+		// An event that names no server is a direct message's, unless the channel is known to be a server's: then that
+		// server's switch holds for it too.
+		if ch := a.cli.Channel(c.Channel); ch != nil && ch.GuildID != "" {
+			c.Guild = ch.GuildID
+		}
+	}
 	if a.leftOut(c.Guild) {
 		return false
 	}
@@ -1370,18 +1398,3 @@ func (a *account) onAck(ev *discordgo.MessageAck) {
 }
 
 // --- the log file ---------------------------------------------------------------------------------------------------
-
-// logFile is discord.log in the session's folder, begun afresh past a megabyte; standard error alone where it can't
-// open.
-func logFile() io.Writer {
-	path := filepath.Join(dir, "discord.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		// Not os.Stderr: the logger writes there already, and each line would be written twice.
-		return io.Discard
-	}
-	return f
-}

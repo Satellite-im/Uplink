@@ -10,6 +10,8 @@ import '../app_state.dart';
 import '../desktop/store.dart';
 import '../sms.dart';
 import 'cookie_paste.dart';
+import 'helper_start.dart';
+import 'helper_store.dart';
 import 'inbox.dart';
 import 'signal.dart' show signalReactions;
 import 'workspaces.dart';
@@ -35,6 +37,7 @@ class HelperService {
     required this.cookieSite,
     required this.needed,
     this.optional = const [],
+    this.onlyNeeded = false,
     required this.copyFrom,
     this.also = '',
     this.passcode = false,
@@ -88,6 +91,16 @@ class HelperService {
   /// The cookies the helper cannot do without, and those it takes too where they are there.
   final List<String> needed;
   final List<String> optional;
+
+  /// The helper uses none of the site's cookies but the [needed] ones (Discord's, whose sign-in is its token alone:
+  /// sidecar/discord/session.go), so no other is taken though [optional] names none.
+  final bool onlyNeeded;
+
+  /// The names of the cookies taken from a sign-in, pasted or held, and so shared with the account's devices: the
+  /// needed and the optional ones; null for every cookie of the site, where the service names no optional ones and
+  /// its helper is given the whole site's (LinkedIn's). The browser extension's audit of 2026-12-11 (L5): what a
+  /// sign-in does not need is not synced.
+  Set<String>? get taken => optional.isEmpty && !onlyNeeded ? null : {...needed, ...optional};
 
   /// Which request to copy in the browser's developer tools, in words.
   final String copyFrom;
@@ -151,6 +164,8 @@ const discordService = HelperService(
   signInUrl: 'https://discord.com/channels/@me',
   cookieSite: 'discord.com',
   needed: ['token'],
+  // The helper takes the token and uses no cookie (sidecar/discord/session.go).
+  onlyNeeded: true,
   copyFrom: 'any request to discord.com/api (the one with an authorization header)',
   also: 'Discord\'s terms forbid automating a user account, and Discord can disable an account it finds doing so.',
   // Each server the account is in is a workspace on the rail, its text channels under their categories (Matt,
@@ -169,8 +184,9 @@ const xService = HelperService(
   signInUrl: 'https://x.com/messages',
   cookieSite: 'x.com',
   needed: ['auth_token', 'ct0'],
-  // The helper takes every cookie of the site it is given.
-  optional: [],
+  // What the helper names (sidecar/twitter/session.go): twid names the account, wanted but not needed. Not tried
+  // against x.com with the rest of the site's cookies left out (the extension's audit, 2026-12-11, L5).
+  optional: ['twid'],
   copyFrom: 'any request to x.com/i/api',
   passcode: true,
   also: 'X\'s messages are end-to-end encrypted (X Chat): Uplink asks for your 4-digit X Chat passcode once, to open their keys. X locks X Chat after a few wrong passcodes.',
@@ -183,7 +199,9 @@ const slackService = HelperService(
   signInUrl: 'https://app.slack.com/client',
   cookieSite: 'slack.com',
   needed: ['d', 'token'],
-  optional: [],
+  // What the helper names beside them (sidecar/slack/session.go). Not tried against slack.com with the rest of the
+  // site's cookies left out (the extension's audit, 2026-12-11, L5).
+  optional: ['d-s', 'b'],
   copyFrom: 'any request to your workspace\'s slack.com/api (one with a token in it)',
   also: 'Each workspace is signed in with its own token, and its admins may sign the session out.',
   people: true,
@@ -307,7 +325,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     final link = await (this.link ?? _process)();
     if (link == null) {
       _state = InboxState.unavailable;
-      _error = 'The ${service.name} helper isn\'t in this build.';
+      _error = HelperStore.instance.error(service.helper) ?? 'The ${service.name} helper isn\'t in this build.';
       notifyListeners();
       return;
     }
@@ -322,8 +340,20 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     } catch (_) {}
   }
 
-  /// The helper: beside the app on a computer (Contents/Helpers on a Mac, the program's folder on Windows and Linux),
-  /// the phone's native libraries on Android.
+  @override
+  String? get helperName => service.helper;
+
+  @override
+  Future<bool> keptHere(AppState app) async {
+    final dir = Directory(_dir);
+    return await dir.exists() && !await dir.list().isEmpty;
+  }
+
+  /// The key the helper's session file is sealed with (lib/inbox/helper_start.dart), once it has been started.
+  Uint8List? _sealKey;
+
+  /// The helper: beside the app on a computer where this copy carries it (Contents/Helpers on a Mac, the program's
+  /// folder on Windows and Linux), else fetched (lib/inbox/helper_store.dart); the phone's native libraries on Android.
   Future<HelperLink?> _process() async {
     String? binary;
     final h = service.helper;
@@ -332,25 +362,15 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
         binary = await const MethodChannel('ghost_messaging/sms').invokeMethod<String>('helperPath', {'name': '${h}sidecar'});
       } catch (_) {}
     } else if (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) {
-      final named = PlatformInfo.environment['GHOST_${h.toUpperCase()}SIDECAR'];
-      final exe = File(PlatformInfo.resolvedExecutable).parent.path;
-      final os = PlatformInfo.isWindows ? 'windows' : (PlatformInfo.isLinux ? 'linux' : 'mac');
-      final file = PlatformInfo.isWindows ? '$h-sidecar.exe' : '$h-sidecar';
-      for (final c in [
-        ?named,
-        if (PlatformInfo.isWindows) '$exe\\$file' else if (PlatformInfo.isLinux) '$exe/$file' else '$exe/../Helpers/$file',
-        '${Directory.current.path}/build/$h-sidecar/$os/$file',
-      ]) {
-        if (File(c).existsSync()) {
-          binary = c;
-          break;
-        }
-      }
+      // Beside the app where this copy carries it (and, in a build of one's own, where helperPlace says), else fetched
+      // and held to its pin (lib/inbox/helper_store.dart).
+      binary = await HelperStore.instance.locate(h, beside: [?helperPlace('$h-sidecar', env: 'GHOST_${h.toUpperCase()}SIDECAR')]);
     }
     if (binary == null || !File(binary).existsSync()) return null;
     await Directory(_dir).create(recursive: true);
     try {
-      return _ProcessLink(await Process.start(binary, ['--dir', _dir]), service.id);
+      _sealKey = await HelperSeal.keyFor(service.id, _dir);
+      return _ProcessLink(await HelperSeal.start(binary, _dir, key: _sealKey), service.id);
     } catch (_) {
       return null;
     }
@@ -366,15 +386,17 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     try {
       // A helper of several workspaces keeps a list of sign-ins, one each (Slack's sessions.json): the first is the one a
       // synced entry carries, as a service has one entry; the rest are added on each device by hand.
-      final many = File('$_dir/sessions.json');
-      final f = await many.exists() ? many : File('$_dir/session.json');
+      final name = await File('$_dir/sessions.json').exists() ? 'sessions.json' : 'session.json';
+      final f = File('$_dir/$name');
       if (!await f.exists()) return null;
-      final read = jsonDecode(await f.readAsString());
+      final text = HelperSeal.open(await f.readAsBytes(), name: name, key: _sealKey);
+      if (text == null) return null;
+      final read = jsonDecode(text);
       final first = read is List ? read.whereType<Map>().firstOrNull : read;
       if (first is! Map) return null;
       final m = first.cast<String, Object?>();
       // Only the cookies the service takes, as a pasted sign-in shares ([cookiesOf]): a helper may keep more of the site's.
-      final named = service.optional.isEmpty ? null : {...service.needed, ...service.optional};
+      final named = service.taken;
       final out = <String, String>{
         for (final e in ((m['cookies'] as Map?) ?? const {}).entries)
           if ('${e.value}'.isNotEmpty && (named == null || named.contains('${e.key}'))) '${e.key}': '${e.value}',
@@ -393,7 +415,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
   /// The cookies in what was pasted that this service's helper takes: the needed and the optional ones, or every
   /// cookie where the service names no optional ones (LinkedIn's helper is given the whole site's).
   Map<String, String> cookiesOf(String pasted) {
-    final cookies = cookiesIn(pasted, names: service.optional.isEmpty ? const {} : {...service.needed, ...service.optional});
+    final cookies = cookiesIn(pasted, names: service.taken ?? const {});
     // Discord's and Slack's token is not a cookie: it is in the request itself (or in the synced entry, already there).
     if (service.needed.contains('token') && !cookies.containsKey('token')) {
       final token = tokenIn(pasted);
@@ -494,12 +516,20 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     } catch (_) {}
   }
 
+  /// Told of a service signed out of here, so that the account stops keeping its sign-in (CurlSync.unshare; Matt,
+  /// 2026-12-11: signing out removes it from the relay's copy). Null in a test.
+  static void Function(String serviceId)? onUnshare;
+
+  /// [shared] false: this device is signed out of the Uplink account, not the person out of the service, so what the
+  /// account keeps for its other devices stays.
   @override
-  Future<void> signOut() async {
+  Future<void> signOut({bool shared = true}) async {
+    if (shared) onUnshare?.call(service.id);
     try {
       await _ask('unlink');
     } catch (_) {}
     _forget();
+    await forgetHelperFiles(_dir);
     _state = _link == null ? InboxState.unavailable : InboxState.signedOut;
     _error = null;
     _save();
@@ -512,6 +542,8 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     _messages.clear();
     _names.clear();
     _avatars.clear();
+    _files.clear();
+    _pointers.clear();
     _exhausted.clear();
     _listed.clear();
     _workspaces.clear();
@@ -1571,6 +1603,9 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
     await _ask('unlink', {'team': workspace});
     _dropWorkspace(workspace);
     notifyListeners();
+    // The account keeps one sign-in of the service: one still signed in, in place of what may be the one let go.
+    final held = await heldSignIn();
+    if (held != null) onShare?.call(service.id, held);
   }
 
   /// Whether [m] is a reply in a thread, where the service keeps threads ([HelperService.threads]): it leaves its chat's

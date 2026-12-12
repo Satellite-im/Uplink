@@ -63,6 +63,7 @@ import '../voice/channels.dart';
 import '../voice/friend_calls.dart';
 import '../voice/open_space.dart' show OpenSpaces;
 import '../voice/voice.dart' show VoiceChannel;
+import 'command_palette.dart';
 import 'compose.dart';
 import 'dialup/dialup.dart';
 import 'contacts.dart';
@@ -70,7 +71,7 @@ import 'conversations.dart';
 import 'launch_gate.dart' show PhoneSplash;
 import 'nav_bar.dart';
 import 'nav_rail.dart';
-import 'files_space/my_files.dart' show MyFilesScreen;
+import 'files_space/my_files.dart' show MyFilesScreen, myFilesHere;
 import 'wallet/wallet_home.dart' show WalletHome;
 import '../account/account.dart' show Account;
 import '../files/drive.dart' show Drive;
@@ -694,7 +695,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     });
     // The keyboard's commands and push to talk, heard on every page (lib/keys.dart).
     HardwareKeyboard.instance.addHandler(_key);
-    Voice.instance.addListener(_voiceChanged);
+    Voice.instance.shape.addListener(_voiceChanged);
     FriendCalls.instance.ended.addListener(_callEnded);
     _ringActions = Sms.instance.ringAction.stream.listen(_ringAction);
     Circles.instance.removedFrom.addListener(_removed);
@@ -777,7 +778,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// A key pressed anywhere in the app: a command of lib/keys.dart, or push to talk. True where it was one, so the
   /// page under it does not also take it. Not while Settings is waiting for keys to put a command on.
   bool _key(KeyEvent e) {
-    // The quick switcher open: its field and its list have the keys.
+    // The command palette open: its field and its list have the keys.
     if (!mounted || KeyRecorder.listening || _switcher) return false;
     final keys = Keys.instance;
     final session = Voice.instance.session;
@@ -796,13 +797,26 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     if (e is! KeyDownEvent) return e is KeyRepeatEvent && _talking != null && e.logicalKey == _talking;
     final command = keys.commandFor(e, typing: Keys.typing);
     if (command == null) return false;
+    if (command == KeyCommand.pushToTalk) {
+      // Only in a call, with push to talk on: otherwise the key is the key.
+      if (session == null || !keys.pushToTalk || session.locked) return false;
+      _talking = e.logicalKey;
+      session.setMuted(false, quiet: true);
+      Sounds.instance.play(UiSound.pushToTalkOn);
+      return true;
+    }
+    return runCommand(command);
+  }
+
+  /// Does what [command] is for: asked by its keys ([_key]) and by its row in the command palette
+  /// (lib/ui/command_palette.dart), so the two never differ. False where it did nothing here (no call to mute, nowhere
+  /// to go back to), which lets a key go on to whatever else wants it. Push to talk is not done here: it is a key
+  /// held, and [_key] keeps it.
+  bool runCommand(KeyCommand command) {
+    final session = Voice.instance.session;
     switch (command) {
       case KeyCommand.pushToTalk:
-        // Only in a call, with push to talk on: otherwise the key is the key.
-        if (session == null || !keys.pushToTalk || session.locked) return false;
-        _talking = e.logicalKey;
-        session.setMuted(false, quiet: true);
-        Sounds.instance.play(UiSound.pushToTalkOn);
+        return false;
       case KeyCommand.toggleMute:
         if (session == null) return false;
         session.setMuted(!session.muted);
@@ -877,16 +891,27 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   /// Puts the list away or brings it back (KeyCommand.toggleSidebar, the title strip's toggle). Only where the list
   /// stands beside the pane with something open in it: on a phone the list is the page. False where it did nothing.
   bool toggleSide() {
-    if (!_wide || _open == null || _showing == 'wallet') return false;
+    if (!canToggleSide) return false;
     setState(() => _sideHidden = !_sideHidden);
     return true;
   }
 
-  /// The quick switcher is up (KeyCommand.quickSwitch).
+  /// The command palette is up (KeyCommand.quickSwitch).
   bool _switcher = false;
 
-  /// Opens the quick switcher: every conversation by name, and the app's places (GMFB-41).
+  /// Opens the command palette (lib/ui/command_palette.dart): the conversations, circles and people by name, the
+  /// app's places and Settings' pages, and what the app can do, each run from one field. It was the quick switcher
+  /// (GMFB-41), and keeps its keys.
   void quickSwitch() => setState(() => _switcher = true);
+
+  /// Whether the command palette is up.
+  bool get paletteOpen => _switcher;
+
+  /// Whether a page is open in the pane, or Settings in the list's place: what Close the page would close.
+  bool get pageOpen => _open != null || settingsOpen;
+
+  /// Whether the list can be put away or brought back now ([toggleSide]).
+  bool get canToggleSide => _wide && _open != null && _showing != 'wallet';
 
   /// Opens the conversation [by] rows below the one open (above, where negative) in the list as it is shown: the first
   /// or the last where none of the list's is open. False where there is no list or nothing in it.
@@ -899,60 +924,6 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     if (next == at) return true;
     list.openConversation(order[next]);
     return true;
-  }
-
-  /// The places the quick switcher offers beside the conversations, with the keys each is on.
-  static const _places = [
-    ('new', 'Start something new', KeyCommand.newChat),
-    ('messages', 'Messages', KeyCommand.messages),
-    ('contacts', 'Contacts', KeyCommand.contacts),
-    ('archive', 'Archive', KeyCommand.archive),
-    ('voice', 'Spaces', KeyCommand.voice),
-    ('settings', 'Settings', KeyCommand.settings),
-    ('plugins', 'Plugins', KeyCommand.plugins),
-    ('shortcuts', 'Keyboard shortcuts', KeyCommand.shortcuts),
-  ];
-
-  /// The most conversations the switcher lists: the newest, which are the ones jumped to.
-  static const _switchMost = 400;
-
-  /// What the quick switcher lists: the newest conversations ('c:<id>'), then the places to go to ('go:<place>').
-  List<CommandDescriptor> _switchCommands() {
-    final every = ConversationsScreen.live?.every ?? const <Conversation>[];
-    return [
-      for (final c in every.take(_switchMost))
-        CommandDescriptor(
-          id: 'c:${c.id}',
-          label: c.title,
-          group: 'Conversations',
-          keywords: [for (final p in c.people) p.address].join(' '),
-          detail: c.unread ? 'Unread' : null,
-        ),
-      // Only the places this device has (Keys.offered): no Plugins in a browser.
-      for (final (id, label, command) in _places)
-        if (Keys.offered(command)) CommandDescriptor(id: 'go:$id', label: label, group: 'Go to', shortcut: Keys.instance.of(command)?.label),
-    ];
-  }
-
-  /// Opens what was chosen in the switcher, by the id [_switchCommands] gave it.
-  void _runSwitch(String id) {
-    if (id.startsWith('c:')) {
-      final want = int.tryParse(id.substring(2));
-      final list = ConversationsScreen.live;
-      final c = list?.every.where((c) => c.id == want).firstOrNull;
-      if (list != null && c != null) list.openConversation(c);
-      return;
-    }
-    switch (id.substring(3)) {
-      case 'settings':
-        settings();
-      case 'shortcuts':
-        settings('shortcuts');
-      case 'plugins':
-        settings('plugins');
-      case final place:
-        go(place);
-    }
   }
 
   void _notice(PackNotice n) {
@@ -1048,7 +1019,7 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (identical(NavHistory.live.value, was)) NavHistory.live.value = null;
     });
-    Voice.instance.removeListener(_voiceChanged);
+    Voice.instance.shape.removeListener(_voiceChanged);
     Circles.instance.removedFrom.removeListener(_removed);
     Circles.instance.removeListener(_landIfReady);
     unawaited(_joins?.cancel());
@@ -1722,9 +1693,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
         ),
       );
 
-  /// My files' ring on the rail (lib/ui/files_space/my_files.dart), or null where there is no drive to show: no account
-  /// signed in to (the drive is made from its key), or a browser whose build has no Files.
-  NavItem? get _railFiles => Sms.filesHere && Account.instance.signedIn ? const NavItem(id: 'files', icon: Lucide.folder, label: Drive.name) : null;
+  /// My files' ring on the rail (lib/ui/files_space/my_files.dart), or null where there is no drive to show (myFilesHere):
+  /// no account here or on the phone this computer is paired with (the drive is made from its key), or a browser whose
+  /// build has no Files.
+  NavItem? get _railFiles => myFilesHere() ? const NavItem(id: 'files', icon: Lucide.folder, label: Drive.name) : null;
 
   /// My files from the rail: in the pane, as its row under the list's search opened it (openMyFiles), with a circle open
   /// in the list's place put away first, as the rail's other places do ([_dockGo]).
@@ -1747,11 +1719,13 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
 
   /// Your profile and Settings as a panel over the foot of the rail and the list together, as Discord's (Matt,
   /// 2026-12-10: "make the profile render over the bottom of the sidebar like discord does in this screenshot but
-  /// replace the notification bell with the settings button"; lib/ui/profile_bubble.dart).
-  Widget _profilePanel() => ListenableBuilder(
+  /// replace the notification bell with the settings button"; lib/ui/profile_bubble.dart). [call] is the call you
+  /// are in, for the island that panel now is to hold (lib/ui/profile_island.dart), while its bar would be shown.
+  Widget _profilePanel({Widget? call}) => ListenableBuilder(
         listenable: Listenable.merge([Me.instance, MarketState.instance]),
         builder: (context, _) => ProfilePanel(
           key: const ValueKey('shell-profile-panel'),
+          call: call,
           onOpenProfile: () => unawaited(openProfileEditor(context)),
           settings: _appRings(_archiveBadge).firstWhere((r) => r.id == 'settings'),
           settingsShown: _activeRing == 'settings',
@@ -2139,7 +2113,10 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                         // itself is open, nor under a page on a phone. Beside a dock stood up, it keeps clear of it.
                         // Beside the call's own space in the pane (SpaceSplit) the call is there to see: the banner is for
                         // looking at another space.
-                        if (_showing != 'voice' && !(!wide && (settingsOpen || _open != null)) && !(wide && (_paneShowsCall || OpenSpaces.isCall(Voice.instance.session))))
+                        // Not where your profile is an island at the sidebar's foot, which holds the call itself (below;
+                        // Matt, 2026-12-11: "I like the "from your face" version with the settings cog included to the
+                        // right"): only the bevelled chrome's square panel keeps the bar above it.
+                        if (!(panel && !dialup) && _showing != 'voice' && !(!wide && (settingsOpen || _open != null)) && !(wide && (_paneShowsCall || OpenSpaces.isCall(Voice.instance.session))))
                           PositionedDirectional(
                             start: t.space(3),
                             end: docked ? edges.right + NavPill.railWidth(t) : t.space(3),
@@ -2172,7 +2149,19 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
                   start: edges.left + ProfilePanel.gapOf(t),
                   width: railW + side - ProfilePanel.gapOf(t) * 2 - edges.left,
                   bottom: edges.bottom + ProfilePanel.gapOf(t) + ProfilePanel.standOf(t),
-                  child: Offstage(offstage: covered, child: TickerMode(enabled: !covered, child: _sideTone(_profilePanel()))),
+                  // The island holds the call you are in while its bar would be shown: not with the call itself open,
+                  // nor under a page on a phone.
+                  child: Offstage(
+                    offstage: covered,
+                    child: TickerMode(
+                      enabled: !covered,
+                      child: _sideTone(_profilePanel(
+                        call: !dialup && _showing != 'voice' && !(!wide && (settingsOpen || _open != null)) && !(wide && (_paneShowsCall || OpenSpaces.isCall(Voice.instance.session)))
+                            ? CallBanner(onOpen: openCall, island: true)
+                            : null,
+                      )),
+                    ),
+                  ),
                 ),
               // Under a phone's or a tablet's status bar the bar is one colour across (Matt, 2026-12-03: "The navbar and
               // sidebar color split bleeds into the top bar on android where the time and everything is"): beside an
@@ -2342,23 +2331,14 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
               // (lib/ui/circles/alpha_invite.dart); under a call ringing and a friend's invite, which it gives way to.
               const PositionedDirectional(start: 0, end: 0, top: 0, child: AlphaInviteBanner()),
               const PositionedDirectional(start: 0, end: 0, top: 0, child: CircleInviteBanner()),
-              // The quick switcher (KeyCommand.quickSwitch): it takes no room here and draws over everything while up.
+              // The command palette (KeyCommand.quickSwitch; lib/ui/command_palette.dart): it takes no room here and
+              // draws over everything while up. What it lists is made only while it is up.
               PositionedDirectional(
                 start: 0,
                 top: 0,
                 width: 0,
                 height: 0,
-                child: GlacierCommandPalette(
-                  key: const ValueKey('quick-switcher'),
-                  open: _switcher,
-                  onOpenChange: (v) => setState(() => _switcher = v),
-                  // Its keys are Settings' to change (lib/keys.dart), not the kit's own Cmd+K.
-                  shortcut: false,
-                  placeholder: 'Jump to a conversation or a place…'.t,
-                  emptyLabel: const Tr('Nothing by that name'),
-                  commands: _switcher ? _switchCommands() : const [],
-                  onRun: _runSwitch,
-                ),
+                child: CommandPalette(shell: this, open: _switcher, onOpenChange: (v) => setState(() => _switcher = v)),
               ),
             ]),
           ),

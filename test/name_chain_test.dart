@@ -80,27 +80,38 @@ void main() {
       // A move that isn't from the chain's key is no excuse.
       final carol = NetKeys.generate();
       final other = (await MoveStatement.make(KeysSigner(carol), KeysSigner(bob))).toJson();
-      final not = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, move: other, via: reader(() => answer(alice.public)), straight: reader(() => answer(alice.public)));
+      final not = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, move: other, via: reader(() => answer(alice.public)));
       expect(not.verdict, NameChainVerdict.differs);
     });
 
-    test('a disagreement is read again straight from Monad, whose answer is the one taken', () async {
-      final nk = Me.nameKeyOf('matt');
-      // The relay names Bob, and passes on a chain that agrees with it; Monad itself names Alice.
-      final straightAsked = <String>[];
-      final lied = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, via: reader(() => answer(bob.public)), straight: reader(() => answer(alice.public), asked: straightAsked));
-      expect(lied.verdict, NameChainVerdict.same, reason: 'read through the relay, which agrees with itself');
-      // Through the relay the chain says Alice, the relay Bob: read again straight, still Alice.
-      final differs = await NameChain.compare(nk, relayId: bob.id, relayKey: bobKey, via: reader(() => answer(alice.public)), straight: reader(() => answer(alice.public), asked: straightAsked));
+    // The contracts' audit, M2 (2026-12-11): read through the relay, a relay that lied about a name could make the chain
+    // agree with it. No reading of a name asks the relay now.
+    test('a disagreement is said with the chain\'s holder, in one reading', () async {
+      final asked = <String>[];
+      final differs = await NameChain.compare(Me.nameKeyOf('matt'), relayId: bob.id, relayKey: bobKey, via: reader(() => answer(alice.public), asked: asked));
       expect(differs.verdict, NameChainVerdict.differs);
-      expect(differs.direct, isTrue);
-      expect(differs.chainId, alice.id);
-      expect(differs.chainKey, aliceKey);
-      expect(straightAsked, hasLength(1));
-      // The relay's pass-through forged a disagreement that Monad itself doesn't have: Monad's answer stands.
-      final forged = await NameChain.compare(nk, relayId: alice.id, relayKey: aliceKey, via: reader(() => answer(bob.public)), straight: reader(() => answer(alice.public)));
-      expect(forged.verdict, NameChainVerdict.same);
-      expect(forged.direct, isTrue);
+      expect([differs.chainId, differs.chainKey], [alice.id, aliceKey]);
+      expect(asked, hasLength(1));
+    });
+
+    test('with no reader given, a name is asked of Monad\'s own server and never of the relay', () async {
+      final was = ChainRpc.relayHub;
+      addTearDown(() => ChainRpc.relayHub = was);
+      var relayAsked = false;
+      ChainRpc.relayHub = () {
+        relayAsked = true;
+        return 'wss://relay.test/hub';
+      };
+      final urls = <Uri>[];
+      await HttpOverrides.runZoned(() async {
+        final said = await NameChain.compare(Me.nameKeyOf('matt'), relayId: bob.id, relayKey: bobKey);
+        expect(said.verdict, NameChainVerdict.unknown, reason: 'the server didn\'t answer');
+        NameChain.forgetProofs();
+        await expectLater(NameChain.proof(Me.nameKeyOf('matt')), throwsA(anything));
+      }, createHttpClient: (_) => _Refusing(urls));
+      expect(relayAsked, isFalse);
+      expect(urls, isNotEmpty);
+      expect(urls.map((u) => u.host).toSet(), {for (final u in OwnChain.chain.rpc) Uri.parse(u).host});
     });
 
     test('no contract, nothing read', () async {
@@ -122,9 +133,7 @@ void main() {
 
     test('the chain wins a lookup where Monad names another key; the relay\'s stands where they agree', () async {
       final m = await me((w) => {'dir': 'whois', 'name': 'matt', 'id': bob.id, 'key': base64Encode(bob.public)});
-      m
-        ..chainVia = reader(() => answer(alice.public))
-        ..chainStraight = reader(() => answer(alice.public));
+      m.chainVia = reader(() => answer(alice.public));
       final found = await m.whois('matt');
       expect(found?.id, alice.id);
       expect(found?.key, base64Encode(alice.public));
@@ -204,4 +213,22 @@ void main() {
       expect(NetCrypto.verify(alice.public, bytes, base64Decode(chain['sig'] as String)), isTrue);
     });
   });
+}
+
+/// An HttpClient that notes where it is asked to go and goes nowhere.
+class _Refusing implements HttpClient {
+  _Refusing(this.urls);
+  final List<Uri> urls;
+  @override
+  Duration? connectionTimeout;
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async {
+    urls.add(url);
+    throw const SocketException('refused');
+  }
+
+  @override
+  void close({bool force = false}) {}
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

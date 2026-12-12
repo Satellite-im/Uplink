@@ -147,7 +147,7 @@ class CallPictures extends ChangeNotifier {
     super.addListener(listener);
     if (!_on) {
       _on = true;
-      Voice.instance.addListener(_rewire);
+      Voice.instance.shape.addListener(_rewire);
       OpenSpaces.instance.addListener(_read);
       _rewire();
     }
@@ -158,7 +158,7 @@ class CallPictures extends ChangeNotifier {
     super.removeListener(listener);
     if (_on && !hasListeners) {
       _on = false;
-      Voice.instance.removeListener(_rewire);
+      Voice.instance.shape.removeListener(_rewire);
       OpenSpaces.instance.removeListener(_read);
       _unwire();
       _s = null;
@@ -296,7 +296,7 @@ class CallFloat extends ChangeNotifier {
     super.addListener(listener);
     if (!_on) {
       _on = true;
-      Voice.instance.addListener(_update);
+      Voice.instance.shape.addListener(_update);
       CallPictures.instance.addListener(_update);
       AppSeen.now.addListener(_update);
       CallPip.instance.inPip.addListener(_update);
@@ -309,7 +309,7 @@ class CallFloat extends ChangeNotifier {
     super.removeListener(listener);
     if (_on && !hasListeners) {
       _on = false;
-      Voice.instance.removeListener(_update);
+      Voice.instance.shape.removeListener(_update);
       CallPictures.instance.removeListener(_update);
       AppSeen.now.removeListener(_update);
       CallPip.instance.inPip.removeListener(_update);

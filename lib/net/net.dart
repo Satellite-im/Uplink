@@ -34,6 +34,7 @@ import 'p2p/node_factory.dart' show letP2pNodeGo;
 import 'p2p/p2p.dart';
 import 'p2p/p2p_carrier.dart' show P2pCarrier;
 import 'packet.dart';
+import 'seen.dart';
 import 'official_relays.dart' show roomsKeptAt;
 import 'own_room.dart';
 import 'auto_relay.dart';
@@ -896,7 +897,10 @@ class Net extends ChangeNotifier implements PeerBook {
           ..changed.addListener(_lanChanged);
         routes.add(lan);
       }
-      final board = _board = Switchboard(me: me.id, peers: this, carriers: routes, fs: fs);
+      // Which envelopes came before, kept forty days beside what forward secrecy keeps (the audit of 2026-12-11, M2).
+      final seen = SeenEnvelopes(store: _ChoiceFsStore(app));
+      unawaited(seen.load().catchError((_) {}));
+      final board = _board = Switchboard(me: me.id, peers: this, carriers: routes, fs: fs, seen: seen);
       if (lora case final LoraCarrier c) _watchLora(c);
       // The routes the person switched off; Direct and the local network by their own choices, whatever `net_off` says
       // of them.

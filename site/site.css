@@ -1,0 +1,413 @@
+/* The site's own styles, shared by its pages (the home page carried them in two <style> blocks while it was the
+   whole site). The look itself is /uplink.css; what the pages add is /pages.css. */
+  /* --- hero: always night --- */
+  .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--u-rule); }
+  .hero .u-slot--bg::before { /* keeps the words on the left readable over the picture */
+    content: ""; position: absolute; inset: 0; z-index: 0;
+    background: linear-gradient(90deg, rgba(4,4,6,.92) 0%, rgba(4,4,6,.6) 45%, rgba(4,4,6,.15) 100%), linear-gradient(0deg, rgba(4,4,6,.9), transparent 35%);
+  }
+  .hero .u-wrap { position: relative; z-index: 1; display: grid; grid-template-columns: 1.05fr .95fr; gap: 1rem; align-items: center; padding-top: 3.5rem; padding-bottom: 4rem; min-height: calc(46rem + var(--u-wide) * .25); }
+  @media (max-width: 940px) { .hero .u-wrap { grid-template-columns: minmax(0, 1fr); padding-top: 2.5rem; min-height: 0; } }
+  .hero .u-needle { left: 64%; height: 135%; width: 2px; opacity: .55; z-index: 0; }
+  @media (max-width: 940px) { .hero .u-needle { left: 93%; height: 30%; bottom: auto; top: -4%; transform-origin: 50% 0; opacity: .4; } }
+  /* On a wide screen the hero's words are larger and its lines longer (--u-wide, in uplink.css). */
+  .hero .u-h1 { font-size: clamp(2.5rem, 5.6vw, 4.6rem + var(--u-wide) * .03); margin-top: 1.3rem; }
+  .hero .u-lede { font-size: clamp(1.05rem, 2.1vw, 1.2rem + var(--u-wide) * .006); max-width: calc(36rem + var(--u-wide) * .2); }
+  .hero .note { margin: 1.2rem 0 0; font-size: .88rem; color: var(--u-ink-3); display: flex; gap: .6rem 1.2rem; flex-wrap: wrap; }
+  .hero .note span { display: inline-flex; align-items: center; gap: .4rem; }
+  .hero .note .u-i { width: 1rem; height: 1rem; color: var(--u-ink); }
+  /* One button for the platform this is, and the rest under its arrow (Matt, 2026-11-27: "convert the download buttons
+     to an automatic platofrm detection with a down arrow to see other versions"). */
+  .getit { position: relative; display: inline-flex; align-items: stretch; gap: 3px; max-width: 100%; }
+  .getit--center { margin: 0 auto; }
+  .getit, .final > .getit[data-getit] { z-index: 20; }
+  .getit.up .getit-menu { top: auto; bottom: calc(100% + .5rem); }
+  .getit-main { min-width: 0; }
+  .getit-face { display: flex; align-items: center; gap: .7rem; }
+  .getit-face b { font-weight: 700; }
+  .getit-more { padding-inline: .9rem; }
+  .getit-more .u-i { transition: transform .2s; }
+  .getit-more[aria-expanded="true"] .u-i { transform: rotate(180deg); }
+  .getit-menu { position: absolute; z-index: 30; top: calc(100% + .5rem); left: 0; width: min(22rem, calc(100vw - 32px)); padding: .4rem; display: grid; gap: 2px; background: var(--u-paper); }
+  .getit--center .getit-menu { left: 50%; transform: translateX(-50%); }
+  .getit-menu[hidden] { display: none; }
+  .getit-menu > span[hidden], .getit-item[hidden] { display: none; }
+  .getit-item { display: flex; align-items: center; gap: .75rem; padding: .6rem .7rem; border-radius: var(--u-r-sm); color: var(--u-ink); text-decoration: none; text-align: left; }
+  .getit-item:hover, .getit-item:focus-visible { background: color-mix(in srgb, var(--u-ink) 9%, transparent); outline: none; }
+  .getit-item .u-i { width: 1.15rem; height: 1.15rem; flex: none; color: var(--u-ink-2); }
+  .getit-item span { display: flex; flex-direction: column; font-weight: 600; font-size: .95rem; }
+  .getit-item small { font-weight: 400; font-size: .8rem; color: var(--u-ink-3); }
+  .getit-item small:empty { display: none; }
+  .getit-item.picked { display: none; }
+  a.dl small:empty { display: none; }
+
+  /* the phone: a foldable in 3D, the app on its screens lifted apart and drawn back in (site/mock/hero3d.css) */
+  .stage { position: relative; height: calc(40rem + var(--u-wide) * .25); }
+  @media (max-width: 940px) { .stage { height: 34rem; margin-top: -1rem; } }
+  .hero .u-wrap > div:first-child { position: relative; z-index: 2; }
+
+  /* section heads over their space picture */
+  .head { position: relative; padding: 6rem 0 0; }
+  .head .u-slot--bg { bottom: auto; height: 34rem; }
+  .head .u-slot--bg::before { content: ""; position: absolute; inset: 0; z-index: 0; background: radial-gradient(80% 70% at 50% 40%, rgba(4,4,6,.55), rgba(4,4,6,.2) 70%); }
+  .head > .u-wrap { position: relative; z-index: 1; }
+  @media (max-width: 700px) { .head { padding-top: 4.25rem; } .head .u-slot--bg { height: 26rem; } }
+  .after-head { padding-top: 3rem; padding-bottom: 6rem; }
+
+  /* the features: a deck of cards, each playing its own (site/mock/features.css) */
+
+  /* calls: a panel of night sky */
+  .calls { position: relative; margin: 0 var(--u-gutter); border-radius: var(--u-r-lg); border: 1px solid var(--u-rule); overflow: hidden; padding: 6rem 0; }
+  .calls .u-slot--bg::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(90deg, rgba(4,4,6,.88), rgba(4,4,6,.45) 60%, rgba(4,4,6,.2)); }
+  .calls > .u-wrap { position: relative; z-index: 1; }
+  @media (max-width: 700px) { .calls { padding: 4.25rem 0; margin: 0 .5rem; } }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  .split .u-chips { margin-top: 1.8rem; }
+
+  /* one inbox: the flow is site/mock/inbox.css; these are the two paragraphs under it */
+  .ext { font-size: .95rem; text-align: center; margin: 1.6rem auto 0; }
+  .netnote { display: flex; gap: .6rem; align-items: flex-start; max-width: 46rem; margin: 1.2rem auto 0; color: var(--u-ink-3); font-size: .9rem; }
+  .netnote .u-i { width: 1.1rem; height: 1.1rem; color: var(--u-ink-2); margin-top: .15rem; }
+
+  /* desktop */
+  .desk { position: relative; margin: 0 var(--u-gutter); border-radius: var(--u-r-lg); border: 1px solid var(--u-rule); overflow: hidden; padding: 6rem 0; }
+  /* Its picture the other way round (the sun at the left): the planet under the laptop and the phone, the dark sky under the words. */
+  .desk .u-slot-img { transform: scaleX(-1); }
+  .desk .u-slot--bg::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(270deg, rgba(4,4,6,.9), rgba(4,4,6,.55) 52%, rgba(4,4,6,.12)); }
+  .desk > .u-wrap { position: relative; z-index: 1; }
+  @media (max-width: 900px) { .desk .u-slot--bg::before { background: linear-gradient(180deg, rgba(4,4,6,.15), rgba(4,4,6,.6) 45%, rgba(4,4,6,.9)); } }
+  @media (max-width: 700px) { .desk { padding: 4.25rem 0; margin: 0 .5rem; } }
+  .steps { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 1rem; counter-reset: s; }
+  .steps li { display: flex; gap: 1rem; align-items: flex-start; color: var(--u-ink-2); }
+  .steps li::before { counter-increment: s; content: counter(s); flex: none; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; font-family: var(--u-display); font-style: italic; font-weight: 900; border: 1.5px solid var(--u-ink); border-radius: var(--u-r-sm); color: var(--u-ink); transform: skewX(var(--u-slant)); }
+  .steps b { color: var(--u-ink); }
+
+  /* privacy */
+  .privacy-grid { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+
+  /* get it: the last band, night */
+  .final { position: relative; margin: 0 var(--u-gutter) 3rem; border: 1px solid var(--u-rule); border-radius: var(--u-r-lg); text-align: center; padding: 5rem var(--u-gutter) 4.5rem; }
+  @media (max-width: 700px) { .final { margin: 0 .5rem 2.5rem; padding: 4rem var(--u-gutter) 3.5rem; } }
+  .final > :not(.u-needle) { position: relative; z-index: 1; }
+  .final-logo { width: 9rem; height: auto; margin: 0 auto 1.6rem; filter: drop-shadow(0 0 1px rgba(255,255,255,.9)); }
+  .final .u-sub { margin: 0 auto 2.2rem; }
+  .final .u-btns { justify-content: center; }
+  .install { max-width: 48rem; margin: 2.8rem auto 0; text-align: left; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .install .u-sticker { font-size: .93rem; }
+  .install b { display: flex; align-items: center; gap: .55rem; margin-bottom: .5rem; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.1rem; text-transform: uppercase; }
+  .install ol { margin: 0; padding-left: 1.1rem; color: var(--u-ink-2); }
+  .install li + li { margin-top: .3rem; }
+
+  /* security: the algorithms first, by name, then what each thing gets, a line each. Second band down, then Features,
+     then the press (Matt, 2026-12-04: "the website doesn't mention RSA or whatever encryption algorythm we're using
+     also the section takes up too much space"). */
+  .sec .head { padding-top: 4.5rem; }
+  .sec .after-head { padding-top: 2rem; padding-bottom: 3.5rem; }
+  @media (max-width: 700px) { .sec .head { padding-top: 3.5rem; } }
+  .sec-algos { display: grid; gap: .75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .sec-algos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .sec-algos small { display: inline-block; margin-left: .35rem; font-family: var(--u-body); font-size: .66rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--u-ink-3); vertical-align: .15em; }
+  .sec-algos .u-sticker { padding: 1.15rem 1.2rem 1.1rem; box-shadow: none; }
+  .sec-algos b { display: block; font-family: var(--u-mono); font-size: clamp(1rem, 1.6vw, 1.2rem); font-weight: 700; letter-spacing: -.01em; margin-bottom: .3rem; }
+  .sec-algos .u-sticker p { font-size: .86rem; line-height: 1.4; }
+  .sec-list { display: grid; gap: .55rem 2rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 1.6rem 0 0; padding: 0; list-style: none; }
+  @media (max-width: 760px) { .sec-list { grid-template-columns: 1fr; } }
+  .sec-list li { display: flex; gap: .65rem; align-items: baseline; color: var(--u-ink-2); font-size: .95rem; line-height: 1.45; }
+  .sec-list li .u-i { width: 1rem; height: 1rem; flex: none; position: relative; top: .15rem; color: var(--u-ink); }
+  .sec-list b { color: var(--u-ink); font-weight: 650; }
+  .sec-soon { display: inline-block; margin-left: .3rem; padding: .05rem .4rem; vertical-align: .1em; font-family: var(--u-mono); font-size: .64rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--u-ink-2); border: 1px dashed var(--u-ink-3); border-radius: var(--u-r-sm); }
+  .sec-more { margin: 1.6rem 0 0; text-align: center; }
+
+  /* relays: Uplink's twenty relays as one network on the map the app draws (tool/site-relay-map.mjs writes it from
+     lib/ui/world_land.dart and lib/net/official_relays.dart; Matt, 2026-12-06: "Yes, update the site", of showing the
+     relays that work as one network since 0.13.24; seventeen with the eight Matt added that day, twenty with Santiago, Madrid and Paris). Black and white like the rest: faint land, hairline links, white
+     dots that breathe one after another (still where motion is turned down). */
+  .rm .head { padding-top: 4.5rem; }
+  .rm .after-head { padding-top: 2rem; padding-bottom: 3.5rem; }
+  @media (max-width: 700px) { .rm .head { padding-top: 3.5rem; } }
+  .rm-frame { position: relative; padding: clamp(.75rem, 2vw, 1.5rem); border: 1px solid var(--u-rule); border-radius: var(--u-r-lg); background: var(--u-paper); }
+  .rm-map { display: block; width: 100%; height: auto; overflow: visible; }
+  .rm-land { fill: var(--u-ink); opacity: .09; }
+  .rm-links path { fill: none; stroke: var(--u-ink); stroke-width: 1.4; opacity: .28; vector-effect: non-scaling-stroke; }
+  .rm-dot { fill: var(--u-ink); stroke: var(--u-paper); stroke-width: 2.5; }
+  .rm-halo { fill: var(--u-ink); opacity: 0; transform-box: fill-box; transform-origin: center; animation: rm-breathe 3.6s ease-out infinite; animation-delay: calc(var(--i) * .4s); }
+  @keyframes rm-breathe { 0% { opacity: .35; transform: scale(.45); } 70%, 100% { opacity: 0; transform: scale(1.6); } }
+  @media (prefers-reduced-motion: reduce) { .rm-halo { animation: none; } }
+  .rm-relay text { fill: var(--u-ink); font-family: var(--u-body); font-size: 19px; font-weight: 650; text-anchor: middle; paint-order: stroke; stroke: var(--u-paper); stroke-width: 5px; stroke-linejoin: round; }
+  @media (max-width: 640px) { .rm-relay text { font-size: 30px; stroke-width: 7px; } .rm-dot { r: 9; } }
+  /* The tiled map over the drawn one (site/map/relay-map.js; Matt, 2026-12-06: "use something like mapbox tiles",
+     then "I want them on a flat map, not a globe"): our own OpenStreetMap tiles, as wide as the world's Mercator shape
+     from 168°W to 180° and 50°S to 74°N. The drawn map stays where WebGL or scripts can't. */
+  .rm-tiles { display: none; position: relative; aspect-ratio: 2.043; opacity: 0; transition: opacity .8s ease; }
+  .rm-frame.is-tiled .rm-map { display: none; }
+  .rm-frame.is-tiled { padding: 0; overflow: hidden; }
+  .rm-frame.is-tiled .rm-tiles { display: block; }
+  @media (max-width: 640px) { .rm-tiles { aspect-ratio: 1.3; } .rm-pin span { font-size: 12px; bottom: 9px; } .rm-pin--below span { top: 9px; } .rm-pin--left span { right: 8px; } .rm-pin--right span { left: 8px; } .rm-pin-dot { width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--u-paper); } .rm-pin-halo { width: 20px; height: 20px; } .rm-pin span small { font-size: 9.5px; margin-top: 2px; }
+    /* São Paulo's and Johannesburg's names lean apart on a phone, where centred they meet. */
+    .rm-pin[data-code="sao"] span { transform: translateX(-80%); } .rm-pin[data-code="jnb"] span { transform: translateX(-25%); } }
+  .rm-frame.is-tiled-ready .rm-tiles { opacity: 1; }
+  .rm-tiles .maplibregl-canvas { outline: none; }
+  .rm-pin { position: relative; width: 0; height: 0; pointer-events: none; }
+  .rm-pin i { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--u-ink); transform: translate(-50%, -50%); }
+  .rm-pin-dot { width: 12px; height: 12px; box-shadow: 0 0 0 2.5px var(--u-paper); }
+  .rm-pin-halo { width: 28px; height: 28px; opacity: 0; animation: rm-pin-breathe 3.6s ease-out infinite; animation-delay: calc(var(--i) * .4s); }
+  @keyframes rm-pin-breathe { 0% { opacity: .35; transform: translate(-50%, -50%) scale(.45); } 70%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } }
+  @media (prefers-reduced-motion: reduce) { .rm-pin-halo { animation: none; } }
+  .rm-pin span { position: absolute; left: 0; bottom: 12px; transform: translateX(-50%); white-space: nowrap; color: var(--u-ink); font: 650 15px/1 var(--u-body); text-shadow: 0 0 3px var(--u-paper), 0 0 3px var(--u-paper), 0 0 6px var(--u-paper); }
+  .rm-pin span b { display: block; font-weight: inherit; }
+  .rm-pin span small { display: block; margin-top: 3px; font: 600 11.5px/1 var(--u-mono); color: var(--u-ink-2); text-align: center; }
+  .rm-pin span small:empty { display: none; }
+  .rm-pin--left span small { text-align: right; } .rm-pin--right span small { text-align: left; }
+  .rm-pin--down .rm-pin-dot { background: var(--u-ink-3); }
+  .rm-ping-note { position: absolute; left: .9rem; bottom: .6rem; font-size: .7rem; color: var(--u-ink-3); display: none; }
+  .rm-frame.is-tiled .rm-ping-note { display: block; }
+  @media (max-width: 640px) { .rm-frame.is-tiled .rm-ping-note { bottom: 1.6rem; } }
+  .rm-pin--below span { bottom: auto; top: 13px; }
+  .rm-pin--left span, .rm-pin--right span { bottom: auto; top: 0; transform: translateY(-50%); }
+  .rm-pin--left span { left: auto; right: 11px; }
+  .rm-pin--right span { left: 11px; }
+  .rm-osm { position: absolute; right: .9rem; bottom: .6rem; font-size: .7rem; color: var(--u-ink-3); text-decoration: none; display: none; }
+  .rm-frame.is-tiled .rm-osm { display: block; }
+  .rm-osm:hover { color: var(--u-ink-2); }
+  .rm-points { display: grid; gap: .75rem; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 1rem; }
+  @media (max-width: 1000px) { .rm-points { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .rm-points { grid-template-columns: 1fr; } }
+  .rm-points .u-sticker { padding: 1.15rem 1.2rem 1.1rem; box-shadow: none; }
+  .rm-points b { display: flex; align-items: center; gap: .5rem; margin-bottom: .35rem; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.05rem; text-transform: uppercase; }
+  .rm-points b .u-i { width: 1.05rem; height: 1.05rem; }
+  .rm-points p { font-size: .88rem; line-height: 1.45; }
+  .rm-points a { color: var(--u-ink); }
+  /* The Mac's title bar under the computer section's steps: the relay pill, Tor and Mask my IP as the app draws
+     them (lib/desktop/ui/desk_title_bar.dart), in its dark look; green is the app's colour for being online. */
+  .dt { margin-top: 1.6rem; }
+  .dt-bar { display: flex; align-items: center; gap: .5rem; padding: .55rem .7rem; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: #161616; color: #d8d8d8; font: 600 .82rem/1 var(--u-body); max-width: 34rem; }
+  .dt-lights { display: flex; gap: .4rem; margin-right: auto; }
+  .dt-lights i { width: .72rem; height: .72rem; border-radius: 50%; background: #3a3a3a; }
+  .dt-name { position: absolute; left: 50%; transform: translateX(-50%); color: #8a8a8a; }
+  .dt-bar { position: relative; }
+  .dt-pill, .dt-chip { display: inline-flex; align-items: center; gap: .4rem; height: 1.75rem; padding: 0 .75rem; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; background: #232323; white-space: nowrap; }
+  .dt-chip--round { width: 1.75rem; padding: 0; justify-content: center; flex: none; }
+  .dt-dot { width: .5rem; height: .5rem; border-radius: 50%; background: #2fbf5b; }
+  .dt-bar .gm-i { width: 15px; height: 15px; }
+  .dt-chip .gm-i { color: #6f6f6f; }
+  .dt-pill--on .gm-i { color: #2fbf5b; }
+  .dt-say { margin-top: .7rem; font-size: .92rem; line-height: 1.45; opacity: .8; max-width: 34rem; }
+  @media (max-width: 520px) { .dt-name { display: none; } .dt-bar { font-size: .74rem; gap: .35rem; } .dt-pill { padding: 0 .55rem; } }
+  /* The table of how Uplink compares (Matt, 2026-12-05: "do a comparisons table of us to discord as well as other
+     popular apps"; then "Remove the further than signal card add more apps than just signal to the comparison chart like
+     discord and slack so it isn't just us vs signal"). Each cell is what that app's own documentation and published
+     research said in December 2026, rows where Uplink is behind included; the sources are listed under the table. */
+  .sec-vs { display: grid; gap: 1.2rem; margin-top: 2.4rem; }
+  .cmp-wrap { overflow-x: auto; border: 1px solid var(--u-rule); border-radius: var(--u-r-lg); -webkit-overflow-scrolling: touch; }
+  .cmp-wrap:focus-visible { outline: 2px solid var(--u-ink); outline-offset: 3px; }
+  .cmp { width: 100%; min-width: 900px; border-collapse: collapse; font-size: .86rem; line-height: 1.3; }
+  .cmp caption { padding: 1.05rem 1.1rem .5rem; text-align: left; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.1rem; text-transform: uppercase; color: var(--u-ink); }
+  .cmp th, .cmp td { padding: .62rem .6rem; border-top: 1px solid var(--u-rule); text-align: center; vertical-align: middle; }
+  .cmp thead th { border-top: 0; padding-top: .3rem; font-weight: 700; font-size: .8rem; color: var(--u-ink); white-space: nowrap; }
+  .cmp tbody th { position: sticky; left: 0; z-index: 1; min-width: 11rem; padding-left: 1.1rem; text-align: left; font-weight: 600; color: var(--u-ink); background: var(--u-bg); }
+  .cmp thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--u-bg); }
+  .cmp .is-us { background: var(--u-glow); }
+  .cmp thead .is-us { font-family: var(--u-display); font-style: italic; font-weight: 900; font-size: .95rem; text-transform: uppercase; }
+  .cmp .m { display: block; width: 1.05rem; height: 1.05rem; margin: 0 auto; }
+  .cmp .y .m { color: var(--u-ink); }
+  .cmp .p .m { color: var(--u-ink-2); }
+  .cmp .n .m { color: var(--u-ink-3); }
+  .cmp small { display: block; margin-top: .22rem; font-size: .68rem; line-height: 1.2; color: var(--u-ink-3); }
+  .cmp-note { margin: .2rem 0 0; font-size: .8rem; color: var(--u-ink-3); }
+  .cmp-note details { margin-top: .5rem; }
+  .cmp-note summary { cursor: pointer; color: var(--u-ink-2); }
+  .cmp-note ul { margin: .5rem 0 0; padding-left: 1.1rem; columns: 2 22rem; column-gap: 2rem; }
+  .cmp-note li { break-inside: avoid; margin-bottom: .25rem; }
+  .cmp-note a { color: var(--u-ink-2); }
+
+  /* in the news: press about Satellite.im, the company that makes Uplink, a card each, newest first. Text only: an
+     outlet's own pictures are theirs, so a card shows its name, the headline as they wrote it, and a line of ours. */
+  .press { position: relative; padding: 0 0 4.5rem; scroll-margin-top: 7rem; }
+  @media (max-width: 700px) { .press { padding-bottom: 3.5rem; } }
+  .press-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 2rem; margin-bottom: 1.8rem; }
+  .press-top .u-h2 { margin: 0; font-size: clamp(1.8rem, 4.2vw, 2.8rem); }
+  .press-top p { margin: 0; max-width: 30rem; color: var(--u-ink-2); }
+  .press-list { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); }
+  .press-card { display: flex; flex-direction: column; gap: .7rem; text-decoration: none; color: inherit; padding: 1.35rem 1.35rem 1.25rem; transition: transform .15s ease; }
+  .press-card:hover { transform: translateY(-3px); }
+  .press-card:focus-visible { outline: 2px solid var(--u-ink); outline-offset: 3px; }
+  .press-out { display: flex; flex-direction: column; gap: .3rem; padding-bottom: .8rem; border-bottom: 1px solid var(--u-rule); }
+  .press-out b { font-family: var(--u-display); font-style: italic; font-weight: 900; font-size: 1.15rem; line-height: 1.1; letter-spacing: .01em; text-transform: uppercase; }
+  .press-out time { font-family: var(--u-mono); font-size: .74rem; color: var(--u-ink-3); white-space: nowrap; }
+  .press-card h3 { margin: 0; font-size: 1.02rem; font-weight: 700; line-height: 1.35; }
+  .press-card p { flex: 1; }
+  .press-go { display: inline-flex; align-items: center; gap: .4rem; font-size: .86rem; font-weight: 600; color: var(--u-ink); }
+  .press-go svg { width: 15px; height: 15px; transition: transform .15s ease; }
+  .press-card:hover .press-go svg { transform: translateX(3px); }
+  @media (prefers-reduced-motion: reduce) { .press-card, .press-go svg { transition: none; } .press-card:hover { transform: none; } }
+
+  /* provenance: the same Satellite.im, the same maker, near the foot (Matt, 2026-12-10: "validate to users that we're
+     actually the same Satellite.im and that I am matt wisniewski the original github commiter ... shows that I've been
+     the owner of the domain the whole time and link to commit validation ... towards the bottom"; "outline that we
+     switched the domain from Satellite.im to UplinkMessenger.com and show that Satellite.im still points to the domain
+     and that I've remained the registered owner"). Every card links to a record anyone can check. */
+  .prov { max-width: 64rem; margin: 0 auto 3rem; padding: 0 var(--u-gutter); }
+  @media (max-width: 700px) { .prov { padding: 0 .5rem; margin-bottom: 2.5rem; } }
+  .prov-head { max-width: 44rem; margin: 0 0 1.5rem; }
+  .prov-head .u-h3 { margin: 0 0 .5rem; }
+  .prov-head p { margin: 0; color: var(--u-ink-2); }
+  .prov-grid { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .prov-grid { grid-template-columns: minmax(0, 1fr); } }
+  .prov-grid .u-sticker { min-width: 0; padding: 1.15rem 1.2rem 1.1rem; box-shadow: none; display: flex; flex-direction: column; gap: .55rem; }
+  .prov-grid b { display: flex; align-items: center; gap: .5rem; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.05rem; text-transform: uppercase; overflow-wrap: anywhere; }
+  .prov-grid b .u-i { width: 1.05rem; height: 1.05rem; flex: none; }
+  .prov-grid .u-sticker p { font-size: .88rem; line-height: 1.45; }
+  .prov-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: auto 0 0; padding: .2rem 0 0; list-style: none; font-size: .84rem; }
+  .prov-links a { color: var(--u-ink); font-weight: 600; text-underline-offset: 3px; }
+  .prov-dns { display: grid; gap: .3rem; margin: 0; font: 500 .8rem/1.35 var(--u-mono); color: var(--u-ink-2); }
+  .prov-dns div { display: flex; flex-wrap: wrap; gap: .2rem .6rem; }
+  .prov-dns dt { color: var(--u-ink); min-width: 11.5rem; }
+  .prov-dns dd { margin: 0; }
+  .prov-same { font: 600 .8rem/1.3 var(--u-mono); color: var(--u-ink); }
+  .prov-same:empty { display: none; }
+  .prov-cmd { margin: 0; padding: .7rem .8rem; overflow-x: auto; font: 500 .74rem/1.5 var(--u-mono); color: var(--u-ink-2); background: var(--u-bg); border: 1px solid var(--u-rule); border-radius: var(--u-r-sm); white-space: pre; }
+
+  /* Built on Monad (Matt, 2026-12-10: "add a section on the website called "Built on Monad""; then "update the monad
+     section of the website to use the code behind the image we generated"): the X picture's design
+     (email/2026-12-monad/draw.cjs) as a section. Uplink's logo beside Monad's own full logo (its brand kit's Full Logo
+     Inverted, as given, with the mark's width clear around it), the headline, six tiles in the app's icon kit
+     (packages/uplink_icons, Phosphor's duotone) on Monad's purple, and the contracts. Testnet for now, and it says so. */
+  .mon { position: relative; overflow: hidden; padding: 5rem 0 4.5rem; }
+  .mon::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(42% 55% at 88% 12%, rgba(110,84,255,.26), transparent 70%), radial-gradient(55% 45% at 8% 100%, rgba(110,84,255,.12), transparent 70%); }
+  .mon > .u-wrap { position: relative; }
+  .mon-top { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; margin: 0 0 2.75rem; }
+  .mon-logos { display: flex; align-items: center; gap: clamp(1.25rem, 3vw, 2.25rem); }
+  .mon-logos img { height: clamp(46px, 5vw, 62px); width: auto; display: block; }
+  .mon-logos .x { font: italic 700 clamp(1.4rem, 2.4vw, 1.9rem)/1 var(--u-display); color: var(--u-ink-2); }
+  .mon-logos svg { height: clamp(28px, 3.2vw, 38px); width: auto; display: block; }
+  .mon-live { display: inline-flex; align-items: center; gap: .7rem; font: italic 700 .82rem/1 var(--u-display); letter-spacing: .18em; text-transform: uppercase; color: var(--u-ink-2); }
+  .mon-live i { width: 9px; height: 9px; border-radius: 50%; background: #6E54FF; box-shadow: 0 0 0 4px rgba(110,84,255,.25); }
+  .mon h2 { margin: 0; font-family: var(--u-display); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: clamp(2.6rem, 7.2vw, 6.2rem); line-height: .96; letter-spacing: -.005em; }
+  .mon h2 em { font-style: italic; color: transparent; -webkit-text-stroke: 2px var(--u-ink); paint-order: stroke fill; }
+  .mon-sub { max-width: 46rem; margin: 1.4rem 0 2.5rem; font-size: clamp(1.05rem, 1.6vw, 1.3rem); line-height: 1.45; color: var(--u-ink-2); }
+  .mon-tiles { display: grid; gap: 1rem; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  @media (max-width: 1180px) { .mon-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .mon-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; } }
+  .mon-tile { min-width: 0; border-radius: 18px; padding: 1.15rem 1.05rem 1.2rem; display: flex; flex-direction: column; gap: .7rem;
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.13); }
+  .mon-tile .ic { width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; color: #fff; background: rgba(110,84,255,.32); box-shadow: inset 0 0 0 1.5px rgba(160,140,255,.55); }
+  .mon-tile .ic svg { width: 29px; height: 29px; }
+  .mon-tile b { font: italic 800 1.08rem/1.08 var(--u-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .mon-tile p { margin: 0; font-size: .9rem; line-height: 1.42; color: var(--u-ink-2); }
+  .mon-chain { margin: 1.5rem 0 0; padding: 1.1rem 1.2rem; border-radius: 18px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.13); background: rgba(255,255,255,.03); }
+  .mon-chain dl { display: grid; gap: .45rem; margin: 0; font: 500 .8rem/1.35 var(--u-mono); }
+  .mon-chain dl div { display: flex; flex-wrap: wrap; gap: .15rem .8rem; }
+  .mon-chain dt { color: var(--u-ink); min-width: 15rem; }
+  .mon-chain dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .mon-chain dd a { color: var(--u-ink-2); text-underline-offset: 3px; }
+  .mon-chain p { margin: .9rem 0 0; font-size: .84rem; line-height: 1.45; color: var(--u-ink-2); }
+  .mon-foot { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 1.4rem 0 0; font-size: .95rem; color: var(--u-ink-2); }
+  .mon-foot a { color: var(--u-ink); font-weight: 600; text-underline-offset: 3px; }
+  html.light .mon h2 em, [data-theme="light"] .mon h2 em { -webkit-text-stroke-color: var(--u-ink); }
+
+  /* Your community, in your app (Matt, 2026-12-10: "redo the your community inside your trading app to just be your
+     community in your app, show a trading app as the example but make it more agnostic ... more like the monad section
+     where it's more iconography and colors and less text, show the phone screen on the duo going by in real time with a
+     loop of trader messages and events"; "Make the cards not all about trading too just show trading as the example on
+     the phone"). The tiles are the Monad section's (.mon-tile), in the SDK's own green; the phone is the hero's, shut,
+     in 3D (site-src/calls3d/community.js), its outer screen a trading desk's channel as an app built on the SDK has it
+     (site/mock/community3d.css). uplink-sdk fb1ed63 (cards in messages) and f8d0622 (a leader's feed). */
+  .cmn { position: relative; overflow: hidden; padding: 5rem 0 4.5rem; --cmn: 47, 214, 150; }
+  .cmn::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(40% 55% at 78% 30%, rgba(var(--cmn), .16), transparent 70%), radial-gradient(50% 45% at 6% 100%, rgba(var(--cmn), .08), transparent 70%); }
+  .cmn-hero { position: relative; }
+  .cmn-hero > .u-wrap { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 2rem; align-items: center; }
+  @media (max-width: 900px) { .cmn-hero > .u-wrap { grid-template-columns: minmax(0, 1fr); } }
+  .cmn-hero .c3-stage { height: 38rem; }
+  @media (max-width: 900px) { .cmn-hero .c3-stage { height: 34rem; } }
+  @media (max-width: 520px) { .cmn-hero .c3-stage { height: 30rem; } }
+  .cmn .u-kicker { margin-bottom: 1.1rem; }
+  .cmn h2 { margin: 0; font-family: var(--u-display); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: clamp(2.6rem, 6.4vw, 5.6rem); line-height: .96; letter-spacing: -.005em; }
+  .cmn h2 em { font-style: italic; color: transparent; -webkit-text-stroke: 2px var(--u-ink); paint-order: stroke fill; }
+  .cmn-sub { max-width: 34rem; margin: 1.4rem 0 1.6rem; font-size: clamp(1.05rem, 1.5vw, 1.25rem); line-height: 1.45; color: var(--u-ink-2); }
+  .cmn-tag { display: inline-flex; align-items: center; gap: .6rem; max-width: 100%; padding: .7rem 1rem; border-radius: 14px; font: 500 .86rem/1.3 var(--u-mono); color: var(--u-ink); background: rgba(var(--cmn), .1); box-shadow: inset 0 0 0 1.5px rgba(var(--cmn), .45); overflow-x: auto; white-space: nowrap; }
+  .cmn-tag i { font-style: normal; color: rgb(var(--cmn)); }
+  .cmn-uses { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.3rem 0 0; padding: 0; list-style: none; }
+  .cmn-uses li { display: inline-flex; align-items: center; gap: .45rem; padding: .42rem .8rem .42rem .55rem; border-radius: 999px; font: italic 700 .78rem/1 var(--u-display); letter-spacing: .06em; text-transform: uppercase; color: var(--u-ink-2); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.14); }
+  .cmn-uses svg { width: 1.05rem; height: 1.05rem; color: rgb(var(--cmn)); }
+  .cmn .mon-tiles { margin-top: 1.5rem; position: relative; z-index: 1; }
+  .cmn .mon-tile .ic { background: rgba(var(--cmn), .2); box-shadow: inset 0 0 0 1.5px rgba(var(--cmn), .55); color: #eafff6; }
+  .cmn-foot { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 1.4rem 0 0; padding: 0; list-style: none; font-size: .95rem; }
+  .cmn-foot a { color: var(--u-ink); font-weight: 600; text-underline-offset: 3px; }
+  html.light .cmn h2 em, [data-theme="light"] .cmn h2 em { -webkit-text-stroke-color: var(--u-ink); }
+
+  /* newsletter: a small card just below the hero, with room around it (news.js sends it to EmailOctopus).
+     Violet for the card (the colour of the Supernova email), a colour per chip. */
+  .news-dock { width: 100%; max-width: var(--u-max); margin: 0 auto; padding: 2rem calc(var(--u-gutter) + clamp(0rem, 4vw, 3rem)) .5rem; }
+  .news { --nv: 167, 139, 250; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 27rem); gap: .9rem 1.4rem; align-items: center;
+    padding: 1.45rem 1.7rem; border-color: rgba(var(--nv), .45);
+    background: linear-gradient(100deg, rgba(var(--nv), .2), rgba(var(--nv), .05) 45%, var(--u-paper) 80%), var(--u-paper); }
+  .news::after { border-color: rgba(var(--nv), .7); }
+  .news-ic { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--u-r); color: #fff;
+    background: linear-gradient(135deg, #a78bfa, #7c5cf5); box-shadow: 0 6px 18px -6px rgba(124, 92, 245, .8); transform: skewX(var(--u-slant)); }
+  .news-ic .u-i { width: 1.3rem; height: 1.3rem; transform: skewX(calc(var(--u-slant) * -1)); }
+  .news-copy { min-width: 0; }
+  /* the list's real count (/newsletter.json, kept by tool/deploy-newsletter.mjs on the box; site/news.js) */
+  .news-top { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; }
+  .news-count { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .6rem .22rem .45rem; border-radius: 999px; font-size: .78rem; color: var(--u-ink-2);
+    background: rgba(var(--nv), .16); box-shadow: inset 0 0 0 1px rgba(var(--nv), .5); white-space: nowrap; }
+  .news-count[hidden] { display: none; }
+  .news-count b { color: var(--u-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .news-count .u-i { width: .9rem; height: .9rem; color: #a78bfa; }
+  .news h2 { margin: 0; font: italic 800 1.1rem/1.15 var(--u-display); letter-spacing: .02em; text-transform: uppercase; color: var(--u-ink); }
+  .news-chips { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .45rem 0 0; padding: 0; list-style: none; font-size: .8rem; color: var(--u-ink-2); }
+  .news-chips li { display: inline-flex; align-items: center; gap: .32rem; white-space: nowrap; }
+  .news-chips .u-i { width: .95rem; height: .95rem; }
+  .news-chips .c-rel .u-i { color: #a78bfa; }
+  .news-chips .c-next .u-i { color: #fbbf24; }
+  .news-chips .c-alpha .u-i { color: #34d399; }
+  .news-act { min-width: 0; }
+  .news-form { display: flex; gap: .45rem; }
+  .news-form[hidden] { display: none; }
+  .news-form input[type=email] { flex: 1; min-width: 0; font: inherit; font-size: .92rem; color: var(--u-ink); background: var(--u-bg); border: 1px solid rgba(var(--nv), .4); border-radius: var(--u-r-sm); padding: .62rem .8rem; }
+  .news-form input[type=email]::placeholder { color: var(--u-ink-3); }
+  .news-form input[type=email]:focus { outline: none; border-color: rgb(var(--nv)); box-shadow: 0 0 0 3px rgba(var(--nv), .25); }
+  .news-form .u-btn { flex: none; padding: .62rem 1rem; font-size: .88rem; }
+  .news-form .u-btn > span { display: flex; align-items: center; gap: .4rem; }
+  .news-form .u-btn .u-i { width: 1rem; height: 1rem; }
+  .news-form .u-btn[disabled] { opacity: .6; cursor: progress; }
+  .news-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .news .grecaptcha-badge { display: none !important; }
+  .news-said { min-height: 1.2em; margin: .35rem 0 0 !important; font-size: .84rem !important; color: var(--u-ink) !important; }
+  .news-said:empty { min-height: 0; margin: 0 !important; }
+  .news-said.is-ok { margin: 0 !important; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1rem !important; }
+  .news-small { margin-top: .45rem !important; font-size: .66rem !important; line-height: 1.35; color: var(--u-ink-3) !important; }
+  .news-small a { color: inherit; }
+  .news.is-done .news-small { display: none; }
+  @media (max-width: 860px) { .news { grid-template-columns: auto minmax(0, 1fr); } .news-act { grid-column: 1 / -1; } }
+  @media (max-width: 600px) { .news-dock { padding: 1.5rem var(--u-gutter) 0; } .news { padding: 1.2rem 1.25rem; } }
+  @media (max-width: 420px) { .news-chips { font-size: .74rem; gap: .25rem .7rem; } .news-ic { width: 2.5rem; height: 2.5rem; } }
+
+  .u-icon-btn .sun { display: none; }
+  /* Nine sections in the header (Relays added 2026-12-06): each on one line, closer together where the bar is narrow. */
+  .u-nav a { white-space: nowrap; }
+  @media (max-width: 1180px) { .u-nav { gap: 1rem; font-size: .88rem; } }
+  @media (max-width: 960px) { .u-nav { display: none; } .u-bar .u-push { margin-left: auto; } }
+  :root[data-theme="light"] .u-icon-btn .sun { display: block; }
+  :root[data-theme="light"] .u-icon-btn .moon { display: none; }
+  .u-bar .u-btn--sm { white-space: nowrap; }
+  @media (max-width: 1080px) and (min-width: 961px) { .u-nav { gap: .5rem; font-size: .78rem; } .u-bar .u-btn--sm { padding-left: .8rem; padding-right: .8rem; font-size: .85rem; } }
+  /* The row under the bar: the book, Uplink Relay (which was the bar's own Get the relay, Matt, 2026-12-06) and the
+     Chrome extension, each with a line of what it is; on a phone the names alone, side by side. */
+  .u-extras { border-top: 1px solid var(--u-rule); }
+  .u-bar .u-extras .u-wrap { height: 2.5rem; gap: 1.5rem; justify-content: center; }
+  .u-extras a { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; color: var(--u-ink-2); font-size: .86rem; white-space: nowrap; min-width: 0; }
+  .u-extras a b { font-weight: 650; color: var(--u-ink); }
+  .u-extras a small { color: var(--u-ink-3, var(--u-ink-2)); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; }
+  .u-extras a small::before { content: "·"; margin-right: .45rem; }
+  .u-extras a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .u-extras .u-i { width: 1rem; height: 1rem; flex: none; }
+  @media (max-width: 1080px) { .u-extras a small { display: none; } }
+  /* Five on a phone (the SDK and the technical book added 2026-12-10): their names alone, and the Chrome extension's
+     left to wider screens, so the row fits a 360 px screen. */
+  @media (max-width: 480px) { .u-bar .u-extras .u-wrap { gap: .8rem; justify-content: space-between; } .u-extras a { font-size: .8rem; } .u-extras .u-i { display: none; } .u-extras a[href="/uplink-keys.zip"] { display: none; } }
+  /* The bar is taller by the row: a section jumped to lands below both. */
+  html { scroll-padding-top: 7rem; }
+  @media (max-width: 400px) { .u-bar .u-btn--sm { padding: .45rem .75rem; font-size: .88rem; } .u-brand img { height: 2.3rem; } }

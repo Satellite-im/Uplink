@@ -110,11 +110,15 @@ void main() {
     test('the ways of writing this machine that only the system\'s own lookup understands are caught by it', () async {
       // No stand-in here: these need no network to resolve, and the system turns each into 127.0.0.1 or ::1.
       final real = DialGuard();
-      for (final host in ['localhost', '127.1', '2130706433', '0x7f.0.0.1', '0177.0.0.1', '127.0.0.01', '010.0.0.1']) {
+      for (final host in ['localhost', '127.1', '2130706433', '0x7f.0.0.1', '0177.0.0.1', '127.0.0.01']) {
         final no = await real.check(u('wss://$host/hub'));
         expect(no.problem, isNotNull, reason: host);
         expect(no.addresses, isEmpty, reason: host);
       }
+      // 010.0.0.1 is 10.0.0.1 to one system (refused) and, the leading zero meaning octal, 8.0.0.1 to another (Linux:
+      // a public address). Whichever it is, what is allowed is the address that was looked up, never the private one.
+      final eight = await real.check(u('wss://010.0.0.1/hub'));
+      expect(eight.addresses.map((a) => a.address), eight.problem == null ? ['8.0.0.1'] : isEmpty);
     });
 
     test('what may not be dialled is not dialled: dial throws, and no connection is tried', () async {

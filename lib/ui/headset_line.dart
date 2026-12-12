@@ -45,13 +45,13 @@ class _HeadsetLineState extends State<HeadsetLine> {
   @override
   void initState() {
     super.initState();
-    _voice.addListener(_follow);
+    _voice.shape.addListener(_follow);
     _follow();
   }
 
   @override
   void dispose() {
-    _voice.removeListener(_follow);
+    _voice.shape.removeListener(_follow);
     _media?.speaker.removeListener(_look);
     _again?.cancel();
     super.dispose();

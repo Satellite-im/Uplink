@@ -440,13 +440,18 @@ class PasswordKey {
     }
   }
 
+  /// The least settings taken from a blob or a relay: what an account is made with. Cheaper ones would be a relay
+  /// after a proof it could try passwords against more cheaply than the copy it keeps (audit 2026-12-11, L3; the
+  /// library took as little as 8 MiB and one pass, and only the app refused them). A test sets its own.
+  static int leastMemoryKiB = AccountCrypto.argonMemoryKiB, leastPasses = AccountCrypto.argonPasses;
+
   /// The same from the settings and salt alone (`{"v":1,"k":"argon2id","m","t","p","s"}`), as `acct-find` gives them.
   static Future<PasswordKey?> forKdf(Map m, String password) async {
     try {
       if (m['v'] != 1 || m['k'] != 'argon2id') return null;
       final memory = (m['m'] as num).toInt(), passes = (m['t'] as num).toInt(), lanes = (m['p'] as num).toInt();
       // Settings past these would be someone making the phone spend minutes or run out of memory.
-      if (memory < 8 * 1024 || memory > 256 * 1024 || passes < 1 || passes > 10 || lanes < 1 || lanes > 4) return null;
+      if (memory < leastMemoryKiB || memory > 256 * 1024 || passes < leastPasses || passes > 10 || lanes < 1 || lanes > 4) return null;
       final salt = base64Decode(m['s'] as String);
       if (salt.length < 16) return null;
       return PasswordKey(await AccountCrypto.passwordKeyAway(password, salt, memoryKiB: memory, passes: passes, lanes: lanes), salt, memoryKiB: memory, passes: passes, lanes: lanes);

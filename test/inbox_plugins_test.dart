@@ -1,17 +1,22 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/inbox/helper_store.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
 import 'package:ghost_messaging/plugins/networks.dart';
 import 'package:ghost_messaging/plugins/plugin.dart';
 import 'package:ghost_messaging/plugins/registry.dart';
 
-/// Telegram and Signal are official; the rest are plugins, off until switched on (Matt, 2026-11-20: "only keep telegram
-/// and signal as the official services ... Setup all these other services as plugins"). lib/inbox/inbox.dart.
+/// Every network is a plugin, off until switched on (lib/inbox/inbox.dart). Telegram and Signal were official, built
+/// in and always started (Matt, 2026-11-20: "only keep telegram and signal as the official services ... Setup all
+/// these other services as plugins"), until 2026-12-11 (Matt: "I'd like to move telegram and signal to bridge plugins
+/// as well instead of baking them in by default"). The mechanism of an official network stays, and is tested here with
+/// stand-ins.
 class _Net extends InboxNetwork {
-  _Net(this.id, {this.officialOverride = false, this.linkedOnStart = false, this.held});
+  _Net(this.id, {this.officialOverride = false, this.linkedOnStart = false, this.held, this.helper, this.kept = false});
   @override
   final String id;
   final bool officialOverride;
@@ -22,9 +27,18 @@ class _Net extends InboxNetwork {
   /// A network slow to start: its start ends when this does.
   final Completer<void>? held;
 
+  /// What a computer would fetch for it first (lib/inbox/helper_store.dart), and whether it kept anything from before.
+  final String? helper;
+  final bool kept;
+
   int starts = 0;
   int signOuts = 0;
-  InboxState _state = InboxState.signedOut;
+  late InboxState _state = helper == null ? InboxState.signedOut : InboxState.unavailable;
+
+  @override
+  String? get helperName => helper;
+  @override
+  Future<bool> keptHere(AppState app) async => kept;
 
   @override
   bool get official => officialOverride;
@@ -71,7 +85,7 @@ void main() {
   // be in the marketplace" (lib/plugins/networks.dart).
   test('every network that is a plugin is a plugin in the Marketplace, on its own shelf, off until added', () {
     final ids = [for (final p in shippedPlugins.whereType<NetworkPlugin>()) p.network];
-    expect(ids, ['whatsapp', 'matrix', 'teams', 'googlechat', 'messenger', 'instagram', 'discord', 'twitter', 'slack']);
+    expect(ids, ['telegram', 'signal', 'whatsapp', 'matrix', 'teams', 'googlechat', 'messenger', 'instagram', 'discord', 'twitter', 'slack']);
     // Matt, 2026-11-21: "linked in keeps automatically signing our sessions out remove the plugin".
     expect(Inbox.instance.named('linkedin'), isNull);
     // Each names a network the app has, that is a plugin there and is offered.
@@ -199,6 +213,75 @@ void main() {
     await started;
     expect(app.choice('inbox_on_messenger', ''), 'on', reason: 'the first look settles off only what is still unset');
     expect(registry.isOn(messenger, AppStore(app)), isTrue);
+  });
+
+  // Matt, 2026-12-11: "I'd like to move telegram and signal to bridge plugins as well instead of baking them in by
+  // default".
+  test('no network is official: Telegram and Signal are plugins like the rest', () {
+    expect(Inbox.instance.official, isEmpty);
+    expect(Inbox.instance.named('telegram')!.official, isFalse);
+    expect(Inbox.instance.named('signal')!.official, isFalse);
+    expect(Inbox.instance.named('telegram')!.helperName, 'tdjson');
+    expect(Inbox.instance.named('signal')!.helperName, 'signal');
+  });
+
+  group('a network whose helper this computer would fetch first', () {
+    late Directory root;
+    var fetched = 0;
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('helpers');
+      fetched = 0;
+      HelperStore.instance = HelperStore(
+        pins: const {'mac-arm64/signal': HelperPin(file: 'signal-sidecar', version: 'v', sha256: 'aa', bytes: 3)},
+        root: root,
+        platform: 'mac-arm64',
+        fetch: (url, path, {required got, required stop}) async => fetched++,
+      );
+    });
+    tearDown(() async {
+      HelperStore.instance = HelperStore();
+      await root.delete(recursive: true);
+    });
+
+    test('is not started, and nothing is downloaded, for a switch nobody set', () async {
+      final sg = _Net('signal', helper: 'signal');
+      Inbox.instance = Inbox.of([sg]);
+      final app = AppState();
+      expect(sg.wanting, isTrue);
+      await Inbox.instance.start(app);
+      expect(sg.starts, 0);
+      expect(fetched, 0);
+      expect(app.choice('inbox_on_signal', ''), 'off');
+    });
+
+    test('is started where it kept something from before, and stays on', () async {
+      final sg = _Net('signal', helper: 'signal', kept: true, linkedOnStart: true);
+      Inbox.instance = Inbox.of([sg]);
+      final app = AppState();
+      await Inbox.instance.start(app);
+      expect(sg.starts, 1);
+      expect(app.choice('inbox_on_signal', ''), 'on');
+    });
+
+    test('is started when switched on, whatever it kept', () async {
+      final sg = _Net('signal', helper: 'signal');
+      Inbox.instance = Inbox.of([sg]);
+      final app = AppState();
+      await Inbox.instance.start(app);
+      await Inbox.instance.enable(sg);
+      expect(sg.starts, 1);
+      await Inbox.instance.start(app);
+      expect(sg.starts, 2, reason: 'on now: started every launch, fetching what it runs on');
+    });
+
+    test('where this build pins nothing for it, it is looked at once as before', () async {
+      final wa = _Net('whatsapp', helper: 'whatsapp');
+      Inbox.instance = Inbox.of([wa]);
+      final app = AppState();
+      expect(wa.wanting, isFalse);
+      await Inbox.instance.start(app);
+      expect(wa.starts, 1);
+    });
   });
 
   test('official and plugins are told apart', () {

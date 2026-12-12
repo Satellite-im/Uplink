@@ -114,6 +114,13 @@ void main() {
     test('a synced entry already holds the token', () {
       final discord = AccountHelper(discordService, link: () async => null);
       expect(discord.cookiesOf('{"token": "abc"}'), {'token': 'abc'});
+      // Only what each helper names is taken (the extension's audit of 2026-12-11, L5): the site's other cookies stay.
+      expect(discordService.taken, {'token'});
+      expect(xService.taken, {'auth_token', 'ct0', 'twid'});
+      expect(slackService.taken, {'d', 'token', 'd-s', 'b'});
+      expect(cookiesIn('token=abc; __dcfduid=x; locale=en', names: discordService.taken!), {'token': 'abc'});
+      expect(cookiesIn('auth_token=a; ct0=c; twid=u; guest_id=g; _ga=t', names: xService.taken!), {'auth_token': 'a', 'ct0': 'c', 'twid': 'u'});
+      expect(cookiesIn('d=xoxd-1; d-s=17; b=bb; _ga=t; OptanonConsent=o', names: slackService.taken!), {'d': 'xoxd-1', 'd-s': '17', 'b': 'bb'});
     });
   });
 

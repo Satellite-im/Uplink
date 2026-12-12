@@ -81,13 +81,13 @@ class CircleHuePicker extends StatelessWidget {
               height: 38,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                shape: bevel ? BoxShape.rectangle : BoxShape.circle,
+                shape: bevel || circleFaceSquare(t) ? BoxShape.rectangle : BoxShape.circle,
                 border: Border.all(color: chosen ? t.color('app-ink') : const Color(0x00000000), width: 2),
               ),
               child: Container(
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  shape: bevel ? BoxShape.rectangle : BoxShape.circle,
+                  shape: bevel || circleFaceSquare(t) ? BoxShape.rectangle : BoxShape.circle,
                   color: fill,
                   border: bevel ? Border.all(color: DialupColors.of(t).dark) : null,
                 ),

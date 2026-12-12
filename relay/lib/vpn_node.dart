@@ -88,6 +88,9 @@ class VpnNodeService {
   final Map<String, int> _ended = {};
   final Map<String, List<int>> _byAddress = {};
 
+  /// The number (`at`) of the authority's last answer whose `cut` was ended here; 0 before any.
+  int _after = 0;
+
   File? get _file => dataDir == null ? null : File('${dataDir!.path}/vpn_node.json');
 
   void _read() {
@@ -102,6 +105,7 @@ class VpnNodeService {
       for (final e in ((j['ended'] as Map?) ?? const {}).entries) {
         if (e.value is int) _ended[e.key as String] = e.value as int;
       }
+      if (j['after'] is int) _after = j['after'] as int;
     } catch (e) {
       stderr.writeln('vpn-node: vpn_node.json could not be read ($e)');
     }
@@ -111,7 +115,7 @@ class VpnNodeService {
     final f = _file;
     if (f == null) return;
     final tmp = File('${f.path}.tmp');
-    tmp.writeAsStringSync(jsonEncode({'leases': [for (final l in _leases.values) l.json], 'ended': _ended}));
+    tmp.writeAsStringSync(jsonEncode({'leases': [for (final l in _leases.values) l.json], 'ended': _ended, 'after': _after}));
     tmp.renameSync(f.path);
   }
 
@@ -244,7 +248,10 @@ class VpnNodeService {
         } catch (_) {}
       }
     }
-    final body = utf8.encode(jsonEncode({'node': code, 'leases': totals}));
+    // `after`: the number of the authority's last answer taken in here, so it knows which ended leases this node will
+    // never let in again and may give their addresses to others (audit of 2026-12-11, M20). Kept across a restart
+    // with what was ended.
+    final body = utf8.encode(jsonEncode({'node': code, 'leases': totals, if (_after > 0) 'after': _after}));
     final path = '${authority.path}/report';
     final headers = vpnSignedHeaders(key, vpnNodeWords(path, now, hexOf(sha256(body))), now);
     final said = await _post(authority.replace(path: path), headers, body);
@@ -255,6 +262,8 @@ class VpnNodeService {
     for (final id in (said['cut'] as List? ?? const [])) {
       if (id is String) await _end(id);
     }
+    final at = said['at'];
+    if (at is int && at > _after) _after = at;
     final left = said['left'];
     if (left is Map) {
       for (final e in left.entries) {

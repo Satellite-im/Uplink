@@ -551,9 +551,9 @@ For now, both devices need to be on the same relay for scanning, and scanning is
 
 Signing in makes the device your account. If the device was already being used as someone else (a new install that made its own account before you remembered you had one, say), that identity is replaced and the app starts again. Your texts are never touched.
 
-##### A computer paired with your phone
+##### A computer and your phone
 
-A Mac or PC can be *paired* with your Android phone to show the phone's texts (Part Nine). Paired computers used to be a separate identity of their own. Now they can be the same you: in **Settings › Me › Account** on the computer, press **Become the same you as your phone**, or sign in to the account your phone uses.
+A Mac or PC is a device of its own, with its own account. It can be *linked* with your Android phone to show the phone's texts as well (Part Nine), and linking changes nothing else. To be the same you on both, sign both in to one account. With a phone linked, **Settings › Your phone** on the computer says which account the phone is on, and offers **Use @name on this computer too** when it is another. A computer linked before version 0.13.62 may have taken on its phone's identity; it keeps it as its own account.
 
 #### The devices list
 
@@ -564,8 +564,8 @@ A Mac or PC can be *paired* with your Android phone to show the phone's texts (P
 What a removed device does depends on what it is.
 
 - **A browser** is signed out within a few minutes, or as soon as it is next opened.
-- **An iPhone, a computer without a phone, or a browser** deletes everything of your account from itself the next time it starts: conversations, other networks' sign-ins, call recordings, all of it.
-- **An Android phone, or a computer linked to one,** forgets your recovery words and its keys for circles and forward secrecy. It keeps its username, friends and conversation history, because those also belong to the phone's texting life.
+- **An iPhone, a computer, or a browser** deletes everything of your account from itself the next time it starts: conversations, other networks' sign-ins, call recordings, all of it.
+- **An Android phone, or a computer that took on its phone's identity before 0.13.62,** forgets your recovery words and its keys for circles and forward secrecy. It keeps its username, friends and conversation history, because those also belong to the phone's texting life.
 
 ##### A device that is not on your list
 
@@ -577,7 +577,7 @@ Every 30 minutes, a device that holds your recovery words compares the devices i
 - a row in **Settings › Me**;
 - a section headed **Not on your list** on the devices page.
 
-The section explains: *These use your account but aren't signed in to it.* A common innocent case is a computer linked to your phone that never signed in. If it is yours, sign in on it, or tap it and choose **It's mine**. If it is not yours, someone has your recovery words, and you should read the section on starting over below.
+The section explains: *These use your account but aren't signed in to it.* A common innocent case is a computer that was linked to your phone before 0.13.62 and never signed in. If it is yours, sign in on it, or tap it and choose **It's mine**. If it is not yours, someone has your recovery words, and you should read the section on starting over below.
 
 ##### What your friends see
 
@@ -587,7 +587,7 @@ The same idea works in the other direction. When a friend's account gains a new 
 
 **Settings › Me › Account** has two ways to leave.
 
-- **Sign out of this device.** The device becomes someone new. Your friends and circles stay with your account and come back when you sign in again. On an iPhone or a computer without a phone, your conversations, spaces and choices stay on the device. On an Android phone your texts and conversations stay.
+- **Sign out of this device.** The device becomes someone new. Your friends and circles stay with your account and come back when you sign in again. On an iPhone or a computer, your conversations, spaces and choices stay on the device. On an Android phone your texts and conversations stay.
 - **Sign out and delete everything here.** As above, but also deletes everything of your account from the device, signs out of your other networks there, and deletes its call recordings.
 
 In a browser there is only **Sign out of this browser**, and it always deletes everything.
@@ -601,7 +601,7 @@ Your account is safe from strangers on the internet, but not from someone who pi
 #### If you lose a device
 
 1. Sign in on another device, with your username and password or your recovery words.
-2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It is signed out the next time it connects. A lost iPhone, computer without a phone, or browser then deletes everything of your account from itself; a lost Android phone forgets your recovery words and keys.
+2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It is signed out the next time it connects. A lost iPhone, computer, or browser then deletes everything of your account from itself; a lost Android phone forgets your recovery words and keys.
 
 If the lost device was not locked and might be in someone's hands, the next section is for you.
 
@@ -5434,20 +5434,22 @@ Uplink comes straight from its own website, not an app store, and keeps itself u
 
 #### With a phone, or without one
 
-*Picture of the app: A computer's first screen: sign in on its own, or link an Android phone for your texts.*
+*Picture of the app: Settings › Your phone on a computer: linking a phone is an extra, for its texts.*
 
-A computer can run Uplink in two ways, and the difference is texts.
+A computer is a whole Uplink device on its own. The first time, you choose a username or sign in to your Uplink account with your username and password, or your recovery words, and the app opens. It has everything that isn't a text message: your friends and direct messages, circles, spaces, calls, files, notes, plugins, and your chats from other networks, such as Telegram, Matrix, Slack or Discord. Signed in to the same account as your phone, it has the same friends and the same circles, kept in step over the network. This is how most people use Uplink on a computer, and the only way if your phone is an iPhone.
 
-**On its own**, a computer has everything that isn't a text message: your friends and direct messages, circles, spaces, calls, files, notes, plugins, and your chats from other networks, such as Telegram, Matrix, Slack or Discord. You sign in to your Uplink account with your username and password, or your recovery words, and you are the same you as on your phone: the same friends, the same circles. This is how most people use Uplink on a computer, and the only way if your phone is an iPhone.
+**Linking an Android phone is an optional extra, for your texts.** The phone does the texting, because it is the one with the SIM card. The computer shows the phone's text conversations in its list beside its own, sends what you type to a number through the phone, and keeps what it has read, sealed, so it opens quickly next time. Linking adds the texts and changes nothing else: the computer stays itself, with its own account, friends and circles. If the phone can't be reached, everything but the texts carries on.
 
-**Paired with an Android phone**, a computer adds your texts. The phone does the texting, because it is the one with the SIM card. The computer shows the conversations, sends what you type through the phone, and keeps what it has read, sealed, so it opens quickly next time. A paired computer can also take on its own identity from the phone, so friends and circles run on the computer itself while texts still come from the phone.
+**Use one account on both.** Your chats, friends and circles are the same on the computer and the phone when both are signed in to the same Uplink account, linked or not. Once a phone is linked, **Settings › Your phone** says which account it is on: the same one, none (sign the phone in, in its Settings › Me), or another, with **Use @name on this computer too** to sign the computer in to it.
+
+Computers linked before version 0.13.62 may have taken on their phone's identity; they keep it, as their own account.
 
 What works where:
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
 | Friends, circles, calls, files | Yes | Yes | Yes |
-| Your texts | When paired | When paired | When paired |
+| Your texts | With a phone linked | With a phone linked | With a phone linked |
 | Telegram, Matrix, Slack, Discord and others | Yes | Yes | Yes |
 | Signal and WhatsApp | Yes | Not yet | |
 | Google Messages (RCS) on the computer | Yes | Yes | |
@@ -5456,11 +5458,11 @@ What works where:
 | Voice messages | Yes | Yes | Yes |
 | Title bar with shield and globe | Yes | Yes | No |
 
-#### Pairing a computer with your phone
+#### Linking your phone for texts
 
-Pairing puts your phone's texts on your computer. Everything between the two is sealed with a key only they share.
+Linking (pairing) puts your phone's texts on your computer, next to everything the computer already has. Everything between the two is sealed with a key only they share.
 
-1. **On the computer**, choose **Link an Android phone** (later, it is in Settings). Choose how they'll talk, and a QR code appears.
+1. **On the computer**, open **Settings › Your phone** and choose **Link an Android phone**. Choose how they'll talk, and a QR code appears.
 2. **On the phone**, point the camera at the code, or open **Settings › Computers › Pair a computer** and press **Scan the code**. No camera? **Paste the code instead**.
 3. **Both screens show six digits.** If they're the same, press **They match** on the phone, then confirm on the computer. If they're not, press **They don't match**: someone may be in between, and pairing stops.
 
@@ -5470,7 +5472,7 @@ The six digits are the important part. They are worked out on each device from t
 
 **Keeping the phone reachable.** Android stops apps it thinks are idle. So that texts keep reaching the computer overnight, let Uplink run in the background: **Settings › Computers › Battery use** explains how and opens the right Android page. While paired, a quiet "Paired with…" notification stays on the phone, because Android requires one for apps that keep running.
 
-**Unpairing.** On the phone, Settings › Computers, press the computer, then **Unpair**. It stops showing your texts and its key is deleted. On the computer, the same is in Settings, and **Clear what is kept** removes what it stored.
+**Unpairing.** On the phone, Settings › Computers, press the computer, then **Unpair**. It stops showing your texts and its key is deleted. On the computer, the same is in Settings › Your phone, and **Clear what is kept** removes what it stored. Either way the computer opens again without the texts, and keeps everything else.
 
 On the same Wi-Fi, the computer finds the phone by itself. Elsewhere, or on a network that blocks that, they talk through the relay. Each connection between them is freshly keyed.
 
@@ -5644,7 +5646,7 @@ The first time the app opens after an update, **What's new** lists what the upda
 
 #### In short
 
-- Uplink runs on Mac, Windows and Linux, on its own or paired with an Android phone for texts. Pairing is safe because you compare six digits.
+- Uplink runs on Mac, Windows and Linux as a device of its own. Linking an Android phone is optional and adds its texts; one account on both keeps the rest the same. Pairing is safe because you compare six digits.
 - The Uplink keys browser extension signs your devices in to Messenger, Instagram, Discord, X, Slack and Google Messages from your browser.
 - On a Mac and Windows the title bar holds Back and Forward, the VPN globe, the privacy shield with the relay map, Stardust and Share feedback.
 - The mini window keeps a call above your other windows, and a call on one device can be controlled from another.

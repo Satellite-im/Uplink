@@ -25,6 +25,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -33,7 +34,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -152,9 +152,13 @@ func main() {
 	}
 	_ = os.MkdirAll(dir, 0o700)
 	// The log goes to standard error (Uplink's developer log) and linkedin.log beside the session; never stdout.
-	log = zerolog.New(zerolog.MultiLevelWriter(os.Stderr, logFile())).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{zerolog.MultiLevelWriter(os.Stderr, openLog("linkedin.log"))}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	out.SetEscapeHTML(false)
 
+	scan := bufio.NewScanner(os.Stdin)
+	scan.Buffer(make([]byte, 1<<20), 8<<20)
+	// Uplink's key for the session file comes before anything else (seal.go).
+	takeSealKey(scan)
 	var a *account
 	if s := loadSession(sessionPath()); s != nil {
 		a = newAccount(*s)
@@ -167,8 +171,6 @@ func main() {
 		start(a)
 	}
 
-	scan := bufio.NewScanner(os.Stdin)
-	scan.Buffer(make([]byte, 1<<20), 8<<20)
 	for scan.Scan() {
 		r, err := parseRequest(scan.Bytes())
 		if err != nil {
@@ -176,6 +178,7 @@ func main() {
 		}
 		inflight.Add(1)
 		go func() {
+			defer guard("background")
 			defer inflight.Done()
 			handle(r)
 		}()
@@ -183,6 +186,7 @@ func main() {
 	// Uplink closed its end: the app is quitting. What was asked is answered first, for a few seconds at most.
 	waited := make(chan struct{})
 	go func() {
+		defer guard("background")
 		inflight.Wait()
 		if a := current(); a != nil {
 			a.keepCookies()
@@ -217,7 +221,7 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does what [r] asks and says its answer.
 func handle(r request) {
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }
 
@@ -266,6 +270,7 @@ func newAccount(s session) *account {
 // start checks the session by asking for the conversations (said as `chat` events), then opens the live stream.
 func start(a *account) {
 	go func() {
+		defer guard("background")
 		a.syncChats(bg())
 		mu.Lock()
 		defer mu.Unlock()
@@ -324,9 +329,20 @@ func ended(a *account, err error) {
 
 // forgetFiles removes what a session keeps on disk: the saved sign-in, one half written, and the cached pictures.
 func forgetFiles() {
-	_ = os.Remove(sessionPath())
-	_ = os.Remove(sessionPath() + ".new")
+	forgetSealed(sessionPath())
 	_ = os.RemoveAll(avatarDir())
+	// The log names chats and people by id: it is emptied too (the helper keeps writing to the same file).
+	_ = os.Truncate(filepath.Join(dir, "linkedin.log"), 0)
+}
+
+// forgetAccount is forgetFiles once [a] has finished any save it was in the middle of: without the wait, a save that
+// had already seen [a] as the account in use wrote session.json again after it was removed.
+func forgetAccount(a *account) {
+	if a != nil {
+		a.saveLock.Lock()
+		defer a.saveLock.Unlock()
+	}
+	forgetFiles()
 }
 
 // keepCookies writes the session again when LinkedIn has changed a cookie, as it does now and then.
@@ -406,10 +422,11 @@ func signIn(ctx context.Context, cookies map[string]string) (any, error) {
 func unlink() {
 	signLock.Lock()
 	defer signLock.Unlock()
-	if a := current(); a != nil {
+	a := current()
+	if a != nil {
 		drop(a)
 	}
-	forgetFiles()
+	forgetAccount(a)
 }
 
 // --- requests -------------------------------------------------------------------------------------------------------
@@ -696,8 +713,10 @@ func (a *account) avatar(ctx context.Context, who person) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	data, err := a.cli.DownloadBytes(ctx, who.Pic.RootURL+art.FileIdentifyingURLPathSegment)
-	if err != nil || len(data) == 0 || len(data) > 4<<20 {
+	var buf bytes.Buffer
+	err := a.cli.Download(ctx, &capped{&buf, 4 << 20}, who.Pic.RootURL+art.FileIdentifyingURLPathSegment)
+	data := buf.Bytes()
+	if err != nil || len(data) == 0 {
 		return ""
 	}
 	_ = os.MkdirAll(avatarDir(), 0o700)
@@ -765,6 +784,7 @@ func (a *account) chatsOf(ctx context.Context, convs []linkedingo.Conversation) 
 	for i, conv := range kept {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -893,6 +913,7 @@ func (a *account) history(ctx context.Context, chat, before string, beforeTS int
 	sort.SliceStable(list, func(i, j int) bool { return list[i].TS < list[j].TS })
 	a.fillAll(ctx, list)
 	go func() {
+		defer guard("background")
 		for _, m := range resp.Elements {
 			a.sayName(personOf(m.Sender))
 		}
@@ -949,6 +970,7 @@ func (a *account) fillAll(ctx context.Context, list []messageOut) {
 		}
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -1100,6 +1122,7 @@ func (a *account) download(ctx context.Context, raw json.RawMessage, path string
 // onEvent takes one thing the live stream said, told apart by its topic: a conversation changed, a message, a read
 // receipt, a reaction. Nothing once [a] is no longer the session.
 func (a *account) onEvent(ctx context.Context, ev *linkedingo.DecoratedEvent) {
+	defer guard("onEvent")
 	if ev == nil || current() != a {
 		return
 	}
@@ -1173,6 +1196,7 @@ func (a *account) onMessage(ctx context.Context, msg linkedingo.Message) {
 	if !known && !mine {
 		// As the website does on receiving a message: it is what turns the sender's tick to "delivered".
 		go func() {
+			defer guard("background")
 			if err := a.cli.AcknowledgeDelivery(bg(), linkedingo.DeliveryMechanismRealtime, msg.EntityURN); err != nil {
 				log.Warn().Err(err).Msg("acknowledge delivery")
 			}
@@ -1206,18 +1230,3 @@ func (a *account) onReaction(r linkedingo.RealtimeReactionSummary) {
 }
 
 // --- the log file ---------------------------------------------------------------------------------------------------
-
-// logFile is linkedin.log in the session's folder, begun afresh past a megabyte; standard error alone where it can't
-// open.
-func logFile() io.Writer {
-	path := filepath.Join(dir, "linkedin.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		// Not os.Stderr: the logger writes there already, and each line would be written twice.
-		return io.Discard
-	}
-	return f
-}

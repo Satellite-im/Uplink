@@ -17,6 +17,7 @@ import 'package:ghost_relay/shares.dart';
 import 'package:ghost_relay/handles.dart';
 import 'package:ghost_relay/pushes.dart';
 import 'package:ghost_relay/hub.dart';
+import 'package:ghost_relay/kept_log.dart' show ownerOnly;
 import 'package:ghost_relay/invites.dart';
 import 'package:ghost_relay/invite_rewards.dart';
 import 'package:ghost_relay/invite_words.dart';
@@ -85,7 +86,7 @@ Future<void> _main(List<String> args) async {
       stderr.writeln('relay: ${file.path} is there already; --force writes it over');
       exit(1);
     }
-    file.writeAsStringSync(standardSettings(publicHub: publicHub, port: int.tryParse(option('port', '8787')) ?? 8787));
+    ownerOnly(file).writeAsStringSync(standardSettings(publicHub: publicHub, port: int.tryParse(option('port', '8787')) ?? 8787));
     stdout.writeln('Wrote ${file.path}: linked with Uplink\'s relays${publicHub == null ? '. Set GHOST_PUBLIC_HUB in it to your relay\'s address, so people can add it in Uplink.' : ' at $publicHub.'}\nStart the relay in this folder to use it.');
     return;
   }
@@ -93,7 +94,7 @@ Future<void> _main(List<String> args) async {
   // Only for a start with no arguments at all, as a downloaded program is run: a service set up by hand (`--host`,
   // `--port`, `--data`) or a test is never handed a file it didn't ask for.
   if (args.isEmpty && !file.existsSync() && !environmentSaysAnything(Platform.environment)) {
-    file.writeAsStringSync(standardSettings());
+    ownerOnly(file).writeAsStringSync(standardSettings());
     stdout.writeln('relay: first start, so ${file.path} was written with Uplink\'s standard settings (linked with Uplink\'s relays). Set GHOST_PUBLIC_HUB in it to your relay\'s address.');
   }
   final env = mergedSettings(file.existsSync() ? parseSettings(file.readAsStringSync()) : const {}, Platform.environment);
@@ -123,6 +124,9 @@ Future<void> _main(List<String> args) async {
   // spaces also have its circle relays' room, their files' chunks placed on them over their links (circle_relays.dart;
   // the app's docs/CIRCLE_RELAYS.md, section 5).
   final files = Files(dir: Directory('${data.path}/files'), config: FilesConfig.fromEnvironment(env), verbose: verbose, circles: federation != null && fedConfig.circles ? federation.circleLink : null);
+  // Whose a circle's room is, for a relay's grant to keep it (audit of 2026-12-11, M3): the owner of the circle's Files
+  // space here, where it has one.
+  federation?.ownerOfRoom = files.ownerOfCircleRoom;
   // Invites waiting for someone not on the app yet, kept by a hash of their number and taken only by the install that
   // verified it (invites.dart; Matt, 2026-11-17: "a link that eventually follows through after they setup their account").
   final invites = Invites(dataDir: data, phoneKeyOf: handles.phoneKeyOf, whoOf: handles.whoOf, verbose: verbose);
@@ -144,7 +148,7 @@ Future<void> _main(List<String> args) async {
   // plugins to our plugin marketplace and I'd like to be able to verify them for the store through a review process"):
   // what it keeps under the data folder, its limits from the environment (GHOST_MARKET_*), and who is who from the
   // handles: a username's owner and when it was claimed, the number or account behind a key, and the admin's sign-in.
-  final market = Market(dir: Directory('${data.path}/market'), config: MarketConfig.fromEnvironment(env), ownsName: handles.ownsName, whoOf: handles.whoOf, adminSignedIn: handles.adminSignedIn, claimedOn: handles.claimedOn, usernameOf: handles.usernameOf, verbose: verbose);
+  final market = Market(dir: Directory('${data.path}/market'), config: MarketConfig.fromEnvironment(env), ownsName: handles.ownsName, whoOf: handles.whoKept, adminSignedIn: handles.adminSignedIn, claimedOn: handles.claimedOn, usernameOf: handles.usernameOf, verbose: verbose);
   // The media relay calls fall back on where two devices can't reach each other (turn.dart): coturn's shared secret
   // and where it is (GHOST_TURN_SECRET, GHOST_TURN_URLS); without them calls are direct only.
   final turn = TurnConfig.fromEnvironment(env);
@@ -230,7 +234,7 @@ Future<void> _main(List<String> args) async {
           pool: buckets == null ? poolSaid : (poolSaid != null && poolSaid > 0 ? poolSaid : 5000),
           signedOnly: buckets != null || env['GHOST_REWARDS_SIGNED'] == '1',
           unpaid: {for (final n in (env['GHOST_REWARDS_UNPAID'] ?? '').split(',')) if (n.trim().isNotEmpty) n.trim()},
-          personOf: handles.establishedPerson,
+          personOf: handles.establishedKept,
         )
       : null;
   if (rewards != null) federation?.onCarried = rewards.carried;
@@ -312,7 +316,7 @@ Future<void> _main(List<String> args) async {
           takeFree: handles.takeFree,
           creditFree: handles.creditFree,
           phoneKeyOf: handles.phoneKeyOf,
-          whoOf: handles.whoOf,
+          whoOf: handles.whoKept,
           sinceOf: handles.sinceOf,
           phoneSinceOf: handles.phoneSinceOf,
           alarm: (words) => stderr.writeln('STARDUST ALARM: $words'),
@@ -378,10 +382,16 @@ Future<void> _main(List<String> args) async {
     hub.onSettled.add(v2.moved);
   }
   // Usernames as records on the chain (names_chain.dart; the app's docs/onchain_usernames.md), with v2 on and
-  // GHOST_NAMES_CHAIN_CONTRACT set: sent and paid for by v2's payer key, the contract's registrar. Only on the relay that
+  // GHOST_NAMES_CHAIN_CONTRACT set: sent and paid for by the contract's registrar, the key in
+  // GHOST_NAMES_REGISTRAR_KEY_FILE, else v2's payer (never on a main network). Only on the relay that
   // keeps the one directory (uplink-main).
   final namesConfig = NamesChainConfig.from(env, v2Config);
-  final namesChain = v2 == null || namesConfig == null ? null : NamesChain(config: namesConfig, rpc: RpcNamesChain(namesConfig.rpc), payer: payer!, dataDir: data, say: handles.sayTo);
+  if (v2 != null && namesConfig == null && (env['GHOST_NAMES_CHAIN_CONTRACT'] ?? '').trim().isNotEmpty) {
+    stderr.writeln('relay: usernames stay off the chain: the contract isn\'t an address, or its registrar\'s key (GHOST_NAMES_REGISTRAR_KEY_FILE) is missing or does another job');
+  }
+  final ownRegistrar = namesConfig?.registrarKey;
+  final registrar = ownRegistrar == null ? payer : PayerKey(chainId: namesConfig!.chainId, rpc: namesConfig.rpc, key: ownRegistrar, maxGwei: ChainFees.maxGweiFrom(env));
+  final namesChain = v2 == null || namesConfig == null ? null : NamesChain(config: namesConfig, rpc: RpcNamesChain(namesConfig.rpc), payer: registrar!, dataDir: data, say: handles.sayTo);
   if (namesChain != null) {
     handles.namesChain = namesChain;
     // A move settled (its 24 hours over, uncontested or given up to one): its statement goes on the chain.
@@ -401,7 +411,7 @@ Future<void> _main(List<String> args) async {
       namesChain
         ..load()
         ..start();
-      stdout.writeln('relay: usernames on the chain (contract ${namesConfig!.contract}, registrar ${payer!.address})');
+      stdout.writeln('relay: usernames on the chain (contract ${namesConfig!.contract}, registrar ${registrar!.address})');
     }
     if (buckets == null) return;
     buckets

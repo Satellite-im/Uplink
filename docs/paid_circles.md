@@ -47,22 +47,29 @@ which, and nobody can set or change another owner's terms.
 - `deposit(owner, tag, member, amount)`: a balance for posts, held by the contract in an account of **that member and
   the depositing wallet**. Only that wallet signs its receipts, adds to it, leaves and withdraws; someone else
   depositing for the member makes an account of their own wallet's, so nobody can take a member's place.
-- `collect(owner, tag, member, wallet, total, signature)`: pays the payee (less the fee) what the newest receipt of
-  that account says was spent beyond what was collected before. Anyone may bring it.
+- `collect(owner, tag, member, wallet, total, post, signature)`: pays the payee (less the fee) what the newest receipt
+  of that account says was spent beyond what was collected before. `post` is the post it was signed for; the contract
+  only checks it was signed. Anyone may bring it.
 - `leave`, then `withdraw` after `NOTICE` (7 days): the rest comes back to the wallet. The week lets the payee collect
   the receipts already given. A deposit calls a `leave` off. A withdraw ends the account's **epoch**: receipts name
   the epoch they were signed in, so none given before pays after, whatever is deposited later.
 - The fee: `feeBps`, 500 at deploy, never above 1000 (10%); the owner (a multisig, in two steps, never given up) sets
-  it and the treasury.
+  it and the treasury. A fee lowered, and a new treasury, stand at once; a fee raised waits 7 days (`setFee` proposes it,
+  `acceptFee`, which anyone may send, sets it), as long as a member's leave. On mainnet the treasury is an address of
+  its own, apart from the owner's Safe (Matt, 2026-12-11; `script/DeployCirclePass.s.sol` refuses otherwise).
 
 `member` is `keccak256(tag ‖ Uplink id)`. The chain shows that a wallet paid for something, never who it is in Uplink,
 though a wallet that pays is tied to that tag for anyone who reads the chain.
 
-A receipt is EIP-712: `Spend(address circleOwner, bytes32 tag, bytes32 member, uint32 epoch, uint256 total)` under the
-domain `("Uplink Circle Pass", "1", chain, contract)`. The app and the contract's tests share a vector: chain 10143,
+A receipt is EIP-712: `Spend(address circleOwner, bytes32 tag, bytes32 member, uint32 epoch, uint256 total, bytes32
+post)` under the domain `("Uplink Circle Pass", "2", chain, contract)`, where `post` is `keccak256("uplink-post v1\n" ‖
+the room's name ‖ "/" ‖ the post's id)`, so a receipt copied from one post is none for another (the contracts' audit of
+2026-12-11, L8). **The CirclePasses deployed so far** (`OwnChain.circlePassesBefore`) were made before that: for those two
+addresses alone the app signs and reads the receipt without `post`, version `"1"`, digest of the vector below
+`0x5f090263a54e351a76cb6fa771174c3d93c124c9bd1dfee8d2c9959022204037`. The app and the contract's tests share a vector: chain 10143,
 contract `0x5FbDB2315678afecb367f032d93F642f64180aa3`, owner `0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf`, tag
-`0x0101…01`, member `0x0202…02`, epoch 2, total 1.5 Stardust: digest
-`0x5f090263a54e351a76cb6fa771174c3d93c124c9bd1dfee8d2c9959022204037`.
+`0x0101…01`, member `0x0202…02`, epoch 2, total 1.5 Stardust, post `0x0303…03`:
+digest `0xdf9c887865261c1316578b48e334ec255f721ae211ae050fa6c3e91c069935b3`.
 
 ### Who reads: the circle's key
 
@@ -98,9 +105,11 @@ Where a circle bills posts, each post a member makes in one of its chat spaces c
 `e` the epoch, `w` the wallet, `s` the signature) that the built-in wallet signs as it goes; the total goes up by the
 post's price each time and is kept across restarts (`circles_paid_spent`). The wallet signs only while the post price
 in the manifest is the one on the chain (`termsOf`), so a price raised in the manifest alone is never signed for.
-Every reader checks a receipt before showing the post: a whole number of posts, signed by the wallet it names, in that
-account's current epoch, within what is deposited, while it isn't leaving, with `v` 27 or 28 as the contract takes it,
-and not a total already paying for another post. A post without a good receipt isn't shown.
+Every reader checks a receipt before showing the post: signed by the wallet it names, for this very post (where the
+contract's receipts name one, as `p`), in that account's current epoch, within what is deposited, while it isn't
+leaving, with `v` 27 or 28 as the contract takes it, and for a post's price nobody has spent yet: the stretch from the
+total less the price up to the total may not overlap another post's. Which totals paid for which posts is kept across
+restarts (`circles_paid_seen`, the newest 300 an account). A post without a good receipt isn't shown.
 
 Never billed: the owner, admins, those let in free, and anything in a read-only space (announcements), replies there
 included. Where the balance doesn't hold one more post, the composer is shut and the card offers to put aside 10, 50
@@ -122,6 +131,9 @@ it withdraws. Putting more aside in the meantime calls it off, as the contract d
 - **Collecting** happens only from the owner's device, and only for receipts it saw: posts made while it was away and
   never synced to it aren't listed. An owner who doesn't collect within a week of a member's `leave` loses those posts'
   pay.
+- **What a reader can't know**: a total collected long ago, signed again for a new post by a member's changed app, is
+  caught only by readers who still remember the post it paid for; and after the price goes up, someone new to the circle
+  may not be shown a few older posts not collected yet.
 - **Two devices of one person posting at once** can sign the same total; readers take the first and drop the second.
 - **Someone who starts over with new keys** (COMPROMISE_RECOVERY.md) has a new id, so a new member hash: what they
   paid under the old one doesn't carry over.

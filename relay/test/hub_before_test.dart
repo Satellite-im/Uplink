@@ -107,10 +107,12 @@ void main() {
     List of(String who, String what) => none.firstWhere((e) => e[0] == who && e[1] == what) as List;
     final a = (of('a', 'said')[2] as List).cast<Map>();
     expect(a.where((m) => m.containsKey('ack')).take(3).toList(), [{'ack': 1, 'here': true}, {'ack': 2, 'here': false}, {'ack': 3, 'here': false}], reason: 'an answer to a packet is ack and here, and nothing more');
-    expect(a.where((m) => m['err'] == 'full'), hasLength(1));
+    // One sender fills three quarters of a mailbox and no more (audit of 2026-12-11, M11): told `full` past it, as ever.
+    final share = Hub.mailboxFrames * Hub.boxShareOf4 ~/ 4;
+    expect(a.where((m) => m['err'] == 'full'), hasLength(Hub.mailboxFrames + 1 - share));
     expect(of('b', 'said')[2], anyElement(equals({'dir': 'whois', 'name': 'anna', 'id': '<a>', 'key': '<a\'s key>'})));
     expect(withoutClock(of('c', 'signed in')[2] as Map), {'ok': true, 'held': 1});
-    expect(withoutClock(of('d', 'signed in')[2] as Map), {'ok': true, 'held': Hub.mailboxFrames});
+    expect(withoutClock(of('d', 'signed in')[2] as Map), {'ok': true, 'held': share});
     expect(of('b', 'said')[5], ['01${'<a>'}010203'], reason: 'a packet handed over is [1], who sent it, and the packet');
   });
 

@@ -43,6 +43,31 @@ void main() {
     expect(app.choice('hangout_${room}_m', ''), '');
   });
 
+  test('a burst of messages is made into JSON once, when it is written or read, and the newest of it is what is kept', () async {
+    var made = 0;
+    for (var i = 1; i <= 50; i++) {
+      SpaceHistory.instance.writeLater(room, () {
+        made++;
+        return jsonEncode([for (var j = 0; j < i; j++) m(j, 1000 + j).toStored()]);
+      });
+    }
+    expect(made, 0, reason: 'nothing is made while messages are still coming');
+    expect((jsonDecode(SpaceHistory.instance.read(room)!) as List).length, 50, reason: 'read before it is written, it is the newest');
+    expect(made, 1);
+    await SpaceHistory.instance.flush();
+    expect(made, 1);
+    expect((jsonDecode(File('${dir.path}/$room.json').readAsStringSync()) as List).length, 50);
+
+    // The store keeps the list as it stood, whatever becomes of the room's own after.
+    final app = AppState();
+    final store = AppHangoutStore(app);
+    final held = [m(1, 1000), m(2, 2000)];
+    store.keepMessages(room, held);
+    held.clear();
+    await SpaceHistory.instance.flush();
+    expect(store.messages(room).map((x) => x.id), ['id000001', 'id000002']);
+  });
+
   test('a month kept where there are files: up to 5,000, none older than 30 days but the newest 300; 300 without files', () {
     final now = DateTime.utc(2026, 12, 5);
     final day = const Duration(days: 1).inMilliseconds;

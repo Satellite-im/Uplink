@@ -25,7 +25,7 @@ logged at info level; nothing but the protocol is written to standard output.
 Each start loads Messenger's page afresh with the cookies, as opening the site does, then holds one live connection
 (and a second one for encrypted chats). The page is loaded again every 20 hours.
 
-Build (Go 1.26 or later):
+Build (Go 1.26.12 or later, which go.mod names):
 
     go build -trimpath -ldflags=-s -o messenger-sidecar .                 # with cgo: mattn/go-sqlite3
     CGO_ENABLED=0 go build -trimpath -ldflags=-s -o messenger-sidecar .   # without: modernc.org/sqlite

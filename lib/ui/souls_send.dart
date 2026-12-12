@@ -31,7 +31,7 @@ import '../l10n/words.dart';
 ///
 /// [api] and [receipts] are for a test; the app's own otherwise.
 class SendSoulsScreen extends StatefulWidget {
-  const SendSoulsScreen({super.key, required this.to, required this.name, required this.write, this.api, this.receipts, this.stardust});
+  const SendSoulsScreen({super.key, required this.to, required this.name, required this.write, this.api, this.receipts, this.stardust, this.wallet});
   final String to;
   final String name;
   final Future<bool> Function(String words) write;
@@ -41,6 +41,9 @@ class SendSoulsScreen extends StatefulWidget {
   /// Stardust on chain, where it is the only ledger: sent by a Transfer (or a Spend kept for them) the built-in wallet
   /// signs. The app's own unless a test says.
   final StardustV2? stardust;
+
+  /// The friend's wallet as they signed it (Buddies.walletOf), or null where their app hasn't said one.
+  final String? Function()? wallet;
 
   @override
   State<SendSoulsScreen> createState() => _SendSoulsScreenState();
@@ -96,7 +99,12 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
     final n = _n;
     if (_why != null || n == null || _sending) return;
     // Asked once more, with the number and the name: souls sent are the friend's from then on.
-    showChoices(context, title: 'Send ${soulsWords(n)} to ${widget.name}? They can\'t be taken back.', choices: [
+    // On the chain it goes to a wallet: one the friend's own app signed as theirs, or else the relay's word alone, which is
+    // said (Matt, 2026-12-11; the contracts' audit, L7).
+    final unsure = (widget.stardust ?? StardustV2.instance).on && widget.wallet?.call() == null;
+    final ask = 'Send ${soulsWords(n)} to ${widget.name}? They can\'t be taken back.';
+    final note = '{name}\'s app hasn\'t confirmed which wallet is theirs yet, so Uplink has only the relay\'s word for where this goes.'.tf({'name': widget.name});
+    showChoices(context, title: unsure ? '$ask\n\n$note' : ask, choices: [
       Choice('Send ${soulsWords(n)}', Lucide.sparkles, () => unawaited(_send(n))),
     ]);
   }
@@ -145,7 +153,7 @@ class _SendSoulsScreenState extends State<SendSoulsScreen> {
   /// the chat once the relay has it.
   Future<void> _sendOnChain(StardustV2 v2, int n) async {
     try {
-      final done = await v2.send(widget.to, n, _id!);
+      final done = await v2.send(widget.to, n, _id!, wallet: widget.wallet?.call());
       final card = SoulsCard(souls: n, id: _id!, note: SoulsCard.tidyNote(_note.text));
       var written = false;
       try {

@@ -108,5 +108,6 @@ export async function resume(ids: string[]): Promise<void> {
 /** Signed out: everything above let go of. */
 export async function dropAll(): Promise<void> {
   await chrome.storage.session.remove(TOKENS);
-  await chrome.storage.local.remove([SYNCED, STOPPED, ...OLD]);
+  // With them the note of the newest blob seen for the account (account.ts): it names the account's address.
+  await chrome.storage.local.remove([SYNCED, STOPPED, 'blob-seen', ...OLD]);
 }

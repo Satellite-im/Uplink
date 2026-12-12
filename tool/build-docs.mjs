@@ -18,7 +18,8 @@
  *   docs-src/docs.css, docs.js the frame's style and behaviour (theme, sidebar, search, outline)
  *   packages/glacier/assets/css/tokens.css  Glacier's own tokens, copied so the mocks are drawn with the app's sizes
  *   lib/art/lucide.g.dart, lib/art/lucide_more.dart  the app's icons (Phosphor duotone): only those a page uses go in the sprite
- *   examples/plugins/*.uplinkplugin  the example plugins, copied byte for byte into site/docs/examples/ (below)
+ *   plugins/examples/*.uplinkplugin  the example plugins (uplink-plugins, a submodule), copied byte for byte into
+ *                                    site/docs/examples/ (below)
  *   docs-src/api/app-methods.json    the app's API as its own registry describes it (test/api_reference_test.dart writes it)
  *   docs-src/api/relay-routes.mjs    the relay server's HTTP routes, by hand from relay/lib (a route added there is added here)
  *
@@ -74,7 +75,7 @@
  *   <steps><step title>…</step></steps>   numbered steps        <note kind=tip|warn|alpha|soon title>…</note>
  *   <ui>Settings › Me</ui>  a place in the app                 <soon/>  a Coming soon badge
  *   <icon-names/>  every icon name a plugin may use, read from lib/art/lucide.g.dart
- *   <example-file name="bills"/>  an example plugin's whole file, from examples/plugins
+ *   <example-file name="bills"/>  an example plugin's whole file, from plugins/examples
  *   <api-methods/>  every method of the app's API: what it takes, what it answers, a call to try
  *   <relay-routes group="market"/>  one group of the relay's HTTP routes, the same way
  *   <sdk-code file="chat" region="send"/>  an SDK example in all four languages, one shown at a time (docs.js switches them
@@ -334,8 +335,8 @@ const render = {
   ui: (a, inner) => `<span class="ui-path">${inner}</span>`,
   soon: () => `<span class="badge soon">Coming soon</span>`,
   'icon-names': () => `<p class="icon-names">${iconNames().map((n) => `<code>${n}</code>`).join(' ')}</p>`,
-  // An example plugin's whole file (examples/plugins/<name>.uplinkplugin), read as it is, so the page never drifts from it.
-  'example-file': (a) => `<pre><code>${readFileSync(join(ROOT, 'examples/plugins', `${a.name}.uplinkplugin`), 'utf8').trimEnd().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>`,
+  // An example plugin's whole file (plugins/examples/<name>.uplinkplugin), read as it is, so the page never drifts from it.
+  'example-file': (a) => `<pre><code>${readFileSync(join(ROOT, 'plugins/examples', `${a.name}.uplinkplugin`), 'utf8').trimEnd().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>`,
 };
 
 // --- the API reference -------------------------------------------------------------------------------------------------
@@ -678,7 +679,9 @@ ${[`${aboutMd}\n\nSource: ${aboutUrl}`, ...pages.map((q) => `# ${q.title}${q.soo
 
 // The sitemap: the home page, the facts, every docs page and the book. No dates, so --check holds it (search engines
 // read the pages' own changes).
-const sitemapUrls = ['/', '/about/', ...pages.map(hrefOf), '/docs/the_book/', '/docs/under_the_hood/'];
+// The site's own pages (site/calls and the rest), since it was dealt onto pages of its own (2026-12-11).
+const SITE_PAGES = ['/calls/', '/inbox/', '/desktop/', '/security/', '/relays/', '/partners/', '/download/', '/provenance/', '/provenance/audits/', '/provenance/contracts/'];
+const sitemapUrls = ['/', ...SITE_PAGES, '/about/', ...pages.map(hrefOf), '/docs/the_book/', '/docs/under_the_hood/'];
 rootWritten.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${sitemapUrls.map((u) => `<url><loc>${ORIGIN}${u}</loc></url>`).join('\n')}
@@ -794,7 +797,7 @@ written.set('api/ghost-messaging.postman_collection.json', `${JSON.stringify(pos
 // The example plugins, byte for byte (Buffers, never re-encoded), so https://satellite.im/docs/examples/bills.uplinkplugin is
 // a link Settings › Developer › Plugins in development can load on every platform once the site is deployed
 // (docs-src/pages/plugin-quick-start.html).
-const EXAMPLES = join(ROOT, 'examples/plugins');
+const EXAMPLES = join(ROOT, 'plugins/examples');
 if (existsSync(EXAMPLES)) {
   for (const f of readdirSync(EXAMPLES).filter((f) => f.endsWith('.uplinkplugin')).sort()) {
     written.set(`examples/${f}`, readFileSync(join(EXAMPLES, f)));

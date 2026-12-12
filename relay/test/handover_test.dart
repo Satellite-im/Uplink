@@ -271,8 +271,9 @@ void main() {
     expect(await c.until(() => roomIndexes(c, room).contains(1000)), isTrue, reason: 'C, after B in the room, got the packet');
     expect(roomIndexes(c, room), [for (var i = 0; i < 160; i++) i, 1000]);
     expect(wire.ended, 1);
+    // What the system had already taken for B is read first, a 16 KB window at a time: megabytes of it on Linux.
     b.back();
-    expect(await b.until(() => b.isClosed, within: const Duration(seconds: 10)), isTrue, reason: 'B was ended');
+    expect(await b.until(() => b.isClosed, within: const Duration(seconds: 120)), isTrue, reason: 'B was ended');
     expect(r.errors, isEmpty, reason: 'the room\'s list of members was not changed under its loop');
     a.cut();
     c.cut();

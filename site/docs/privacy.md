@@ -25,6 +25,12 @@ Uplink is built so the people running its server can't read what you say. There 
 - What it passes on for you so others see its address and not yours: your [usage](https://uplinkmessenger.com/docs/privacy/#usage) to PostHog, the pages and pictures behind [link previews](https://uplinkmessenger.com/docs/link-previews/), and with the [Wallet](https://uplinkmessenger.com/docs/wallet/), the transfers and addresses the app looks up on a chain's public servers. It keeps no copy and no record of who asked.
 - Never: what you write, your files, your recovery words or your password.
 
+## Looking up usernames
+
+Once you've held a username for a week, it's recorded on Monad, a public blockchain (its test network for now), so nobody has to take our server's word for whose it is. The record holds a scrambled form of the name (a hash) and the public key of the account that has it. Anyone can read it, and someone who guesses a name can check the guess against it.
+
+When you look someone up by username, open the profile of someone who has one, or open your own profile in Settings, your device reads that record straight from Monad's public server, not through our relay, so the relay can't change the answer. Monad's server sees your device's network address and the scrambled name, and could work out a name that's easy to guess. It isn't sent who is asking, your messages or your contacts. With **Route through Tor** or the [VPN](https://uplinkmessenger.com/docs/vpn/) on, it sees their address instead of yours; **Route through another relay** doesn't cover this.
+
 ## In calls
 
 What the other people in a call can learn about you, and who else is involved:

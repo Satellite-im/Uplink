@@ -35,7 +35,8 @@ import 'support/wallet_harness.dart';
 /// of a stand-in relay that answers as the stardust-v2 protocol note says, checked, signed and followed, and the pages.
 const _words = 'test test test test test test test test test test test junk';
 const _address = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
-const _token = '0x5FbDB2315678afecb367f032d93F642f64180aa3';
+// The token this build knows: no other is signed for (the contracts' audit, 2026-12-11, L7).
+const _token = '0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab';
 const _bridge = '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512';
 const _friend = '0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF';
 final _e18 = BigInt.from(10).pow(18);
@@ -73,6 +74,7 @@ class _Relay {
   int? price;
   String? from;
   int chain = 10143;
+  String? thing;
 
   /// The friend's wallet, where they have one: a send to them is a Transfer.
   String? friendWallet;
@@ -111,7 +113,7 @@ class _Relay {
           'from': from ?? EthAddress.checksummed(wallet!),
           if (transfer) 'to': friendWallet,
           'amount': '${_e18 * BigInt.from(n)}',
-          if (!transfer) 'what': '0x${NetCrypto.hex(StardustTypes.what(id))}',
+          if (!transfer) 'what': '0x${NetCrypto.hex(StardustTypes.what(thing ?? id))}',
           'nonce': '${_n++}',
           'deadline': 4102444800,
         };
@@ -319,6 +321,7 @@ void main() {
       ('another price than shown', (_Relay r) => r.price = 4000),
       ('another wallet\'s', (_Relay r) => r.from = _friend),
       ('another chain', (_Relay r) => r.chain = 143),
+      ('another thing than the one bought', (_Relay r) => r.thing = 'shop:np:squiggle'),
     ]) {
       test('typed data for $what is never signed', () async {
         final (v, r) = await ready();
@@ -369,6 +372,28 @@ void main() {
       await v.send('f' * 32, 20, id);
       expect(r.signed.last.typed.transfer, isFalse);
       expect(r.signed.last.typed.what, StardustTypes.what('send:$id'));
+    });
+
+    test('a send to a friend who signed which wallet is theirs goes nowhere else, nor to the relay to keep', () async {
+      final (v, r) = await ready();
+      final id = 'ce' * 16;
+      r.friendWallet = _bridge;
+      final refused = throwsA(isA<StardustSpendError>().having((e) => e.code, 'code', 'friend_wallet'));
+      await expectLater(v.send('f' * 32, 20, id, wallet: _friend), refused);
+      r.friendWallet = null;
+      await expectLater(v.send('f' * 32, 20, id, wallet: _friend), refused);
+      expect(r.signed, isEmpty);
+      r.friendWallet = _friend;
+      await v.send('f' * 32, 20, id, wallet: _friend);
+      expect(r.signed.single.typed.to, _friend);
+    });
+
+    test('this account\'s wallet is told while it is the one linked and held here', () async {
+      final (v, _) = await ready();
+      final told = <String>[];
+      v.onLinkedHere = (chain, address) => told.add('$chain $address');
+      v.watch();
+      expect(told.toSet(), {'10143 $_address'});
     });
 
     test('VPN data: a Spend at the price shown, then the usage asked again', () async {
@@ -557,7 +582,7 @@ void main() {
       expect(find.text('950 SDUST'), findsOneWidget);
       expect(_key('wallet-own-withdraw'), findsNothing);
       expect(_key('wallet-own-deposit'), findsNothing);
-      expect(find.text('0x5FbD…0aa3'), findsOneWidget, reason: 'v2\'s token, not v1\'s');
+      expect(find.text('0xaeeA…D7ab'), findsOneWidget, reason: 'v2\'s token, not v1\'s');
       await pump(tester, StardustMoveScreen(deposit: false, wallet: w));
       expect(_key('stardust-move-chain-only'), findsOneWidget);
       expect(_key('stardust-move-go'), findsNothing);

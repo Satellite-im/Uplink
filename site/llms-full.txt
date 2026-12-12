@@ -501,16 +501,18 @@ Uplink's main server keeps your username and a backup of your key, sealed with y
 | Your sealed backup (only your password opens it) | Your password |
 | Your verified number, if you verify one, to text you codes | What you write, to anyone |
 
-## A computer paired with your phone
+## A computer and your phone
 
-A Mac or PC paired with your phone used to be someone of its own. Now it can be the same you: in **Settings › Me › Account** on the computer, tap **Become the same you as your phone**, or sign in to the account your phone is in.
+A Mac or PC is a device of its own, with its own account, whether or not your phone is linked to it for texts. To be the same you on both, sign both in to one account. With a phone linked, **Settings › Your phone** on the computer says whether they are, and offers **Use @name on this computer too** when the phone is on another account. See [One account on both](https://uplinkmessenger.com/docs/pairing/#account).
 
-*Picture of the app: On a paired computer.*
+*Picture of the app: On a computer with a phone linked.*
+
+A computer linked before version 0.13.62 may have taken on its phone's identity; it keeps it as its own account.
 
 ## If you lose a device
 
 1. Sign in on another device, with your username and password or your words.
-2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It's signed out the next time it connects: a lost iPhone, computer without a phone or browser then deletes everything of your account from itself, and a lost Android phone forgets your recovery words and its keys.
+2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It's signed out the next time it connects: a lost iPhone, computer or browser then deletes everything of your account from itself, and a lost Android phone forgets your recovery words and its keys.
 3. If you think someone has your words, or a device of yours was copied, [start over with new keys](https://uplinkmessenger.com/docs/start-over/): you get new words and keys, and your friends, circles and files come with you.
 
 ---
@@ -1440,6 +1442,65 @@ For the circle's owner, on a computer with Uplink's own source code: **Take fixe
 ## Turn it off
 
 **Take Claude out** at the foot of its page: Claude stops answering, and the key is forgotten on that device.
+
+---
+
+# Uplink Admin
+
+Source: https://uplinkmessenger.com/docs/uplink-admin/
+
+> An app for looking after your circles and spaces: people, roles, kicks and bans, invites, the automod and the chat. Downloads for a Mac, Windows and Linux, or in a browser.
+
+It shows Uplink's own screens for all of it, so a change you make there is the same signed change you'd make in Uplink. It is for circles you own or help run, and for spaces a website made with the [SDK](https://uplinkmessenger.com/docs/sdk/).
+
+[**Download**For a Mac, Windows or Linux.](https://uplinkmessenger.com/docs/uplink-admin/#download) [**In your browser**Nothing to install: satellite.im/app/admin.](https://satellite.im/app/admin/) [**SDK spaces**A website's space, by its link and its owner's key.](https://uplinkmessenger.com/docs/uplink-admin/#sdk-spaces)
+
+## Download
+
+| For | Download |
+| --- | --- |
+| A Mac (Apple silicon or Intel, macOS 12 or later) | [uplink-admin-mac.dmg](https://uplinkmessenger.com/uplink-admin-mac.dmg) |
+| Windows 10 or 11, x64 | [uplink-admin-setup.exe](https://uplinkmessenger.com/uplink-admin-setup.exe) |
+| Linux, Ubuntu, Debian and their family, x64 | [uplink-admin-linux.deb](https://uplinkmessenger.com/uplink-admin-linux.deb) |
+| Linux, any, x64 | [uplink-admin-linux-x64.tar.gz](https://uplinkmessenger.com/uplink-admin-linux-x64.tar.gz) |
+| A browser | [satellite.im/app/admin](https://satellite.im/app/admin/) |
+
+On a Mac, open the disk image and drag Uplink Admin to Applications. On Windows, run the installer. On Ubuntu or Debian, open the .deb; anywhere else, unpack the .tar.gz and run `uplink-admin`. Each file's size and SHA-256 are in [admin-apps.json](https://uplinkmessenger.com/admin-apps.json). Uplink Admin doesn't update itself yet: download it again for a newer version.
+
+## Sign in
+
+1. **Open it and sign in**
+
+   Choose **Sign in with your phone** and scan the code with Uplink on your phone (**Settings › Computers**), or sign in with your username and password, or your recovery words. It is the account you already have: Uplink Admin never makes a new one.
+2. **It becomes another device of yours**
+
+   As Uplink on a second computer does. It keeps a folder of its own, apart from Uplink's on the same computer, and starts only what looking after circles needs: no messages from friends come to it. In a browser, sign out when you're done on a computer that isn't yours.
+
+## Overview
+
+The first page has your figures across the top (circles, spaces, people, who is here now, who is banned), every circle you look after as a row with your role and its counts, every space beside them, and who is here and who is banned down the side. Press a row to open it.
+
+## People
+
+Everyone seen in your circles, in one list you can search by name or id, or narrow to those banned. Choose someone to see each circle they're in with their role there, and to **Kick** (they can come back if invited), **Ban** (kept out, and not heard in it) or **Unban** them circle by circle. **Ban from all** bans them from every circle of yours they're in at once. You can't put out a circle's owner, or an admin the owner made unless you are the owner.
+
+## A circle
+
+A circle opens on Uplink's own circle settings: its name, picture and colour, [roles and permissions](https://uplinkmessenger.com/docs/roles/), members, invites and the invite word, the welcome, a paid circle's price, the [automod](https://uplinkmessenger.com/docs/uplink-admin/#automod), and its spaces. **Chats** shows each space's chat, where you delete messages and mute people as in Uplink.
+
+## A space of your own
+
+A space of no circle has four tabs: **People & roles** (roles, bans and who is in it), **Posting** (who may post, and the two lines that put its chat on a web page), **Automod**, and **Chat**.
+
+## The automod
+
+What it blocks and what it holds for a moderator, set for a whole circle in its settings or for a space of its own. Held messages wait in a review list for you to let through or remove. [Roles and permissions](https://uplinkmessenger.com/docs/roles/) says who may change it.
+
+## SDK spaces
+
+A space a website made with the SDK is looked after here too. **Add a space by its link** takes its link and its owner's key, or the key of someone the owner made an admin; it then has the same tabs as a space of your own. **Make a new one** makes a space and its owner's key for your site, and shows both to copy.
+
+> **Keep the owner's key safe.** Whoever has a space's owner's key owns it, and nobody can give it back to you. Uplink Admin keeps the key in its own folder, readable only by you on that computer (in a browser, in that browser's storage for this site). **Forget on this computer** takes it off; the space and everything in it go on.
 
 ---
 
@@ -3416,7 +3477,7 @@ When your plugin works, send it to the Marketplace from **Settings › Plugins �
 ## What you need first
 
 - **A username**, claimed in **Settings › Me** a week ago or more: your plugin is listed under it ("A username can submit plugins a week after it's claimed.").
-- **Your Uplink identity on the device you send from.** A computer that follows its phone doesn't have one of its own: on it, use **Settings › Me › Become the same you as your phone**, or send from the phone.
+- **Your Uplink identity on the device you send from.** A computer linked to its phone before version 0.13.62 that never signed in doesn't have one of its own: on it, use **Settings › Me › Become the same you as your phone**, or send from the phone. Any other computer has its own.
 - **The app on Uplink's own server.** Plugins are reviewed there; if **Settings › Routes** has the app on another, **Send for review** says so and waits until you switch back.
 - **Not an iPhone**: plugins from other developers aren't on iPhone, so neither is Submit a plugin.
 
@@ -4081,9 +4142,9 @@ In the conversation's **Encryption**, tap **Turn off encryption**. If their text
 
 Source: https://uplinkmessenger.com/docs/computers/
 
-> Uplink on a computer, with or without your phone.
+> Uplink on a computer, a device of its own; your phone's texts too, if you like.
 
-Uplink runs on a Mac, on Windows and on Linux as well as your phone, and in a browser at [satellite.im/app](https://satellite.im/app). On its own, a computer has your friends, circles, calls, files and your Telegram and Signal chats. Paired with your Android phone, it has your texts too.
+Uplink runs on a Mac, on Windows and on Linux as well as your phone, and in a browser at [satellite.im/app](https://satellite.im/app). A computer stands on its own: your friends, circles, calls, files and your Telegram and Signal chats, with no phone needed. Linking your Android phone is an optional extra that adds your texts.
 
 ## Install
 
@@ -4095,15 +4156,17 @@ All three update themselves, checking every hour. See [Install the app](https://
 
 ## The first time
 
-- **Sign in to your Uplink account** to be the same you as on your phone: same friends, same circles. See [Your account](https://uplinkmessenger.com/docs/account/).
-- **Link an Android phone** to see and send your texts: see [Pair a computer with your phone](https://uplinkmessenger.com/docs/pairing/). It's optional.
+- **Choose a username**, or **sign in to your Uplink account** to be the same you as on your phone: same friends, same circles, kept in step over the network. See [Your account](https://uplinkmessenger.com/docs/account/). Then the app opens: nothing else is needed.
+- **Your texts too, if you like.** Whenever you want them, **Settings › Your phone › Link an Android phone** brings your phone's texts onto the computer, beside everything else. See [Link your phone for texts](https://uplinkmessenger.com/docs/pairing/).
+
+*Picture of the app: Settings › Your phone: linking is an optional extra.*
 
 ## What works where
 
 | Feature | Mac | Windows |
 | --- | --- | --- |
 | Friends, circles, calls, files | Yes | Yes |
-| Your texts | When paired with your phone | When paired with your phone |
+| Your texts | With your phone linked | With your phone linked |
 | Telegram, Matrix | Yes | Yes |
 | Signal, WhatsApp | Yes | (Coming soon) |
 | Google Messages (RCS) on the computer | Yes | Yes |
@@ -4114,7 +4177,7 @@ All three update themselves, checking every hour. See [Install the app](https://
 | Notifications for friends' messages | Yes | (Coming soon) |
 | Mini window for a call | Yes | Yes |
 
-On Linux, friends, circles, calls, files and voice messages work, recording included, and pairing with your phone brings your texts. Linux has no title bar of Uplink's own: the VPN and the privacy choices are in Settings.
+On Linux, friends, circles, calls, files and voice messages work, recording included, and linking your phone brings your texts. Linux has no title bar of Uplink's own: the VPN and the privacy choices are in Settings.
 
 ## Voice messages
 
@@ -4151,19 +4214,19 @@ In a call, `Cmd`+`Shift`+`O`, or the button in the call's dock, puts the call in
 
 ---
 
-# Pair a computer with your phone
+# Link your phone for texts
 
 Source: https://uplinkmessenger.com/docs/pairing/
 
-> Your texts on your computer: scan, match the six digits, and keep it connected.
+> Optional: your phone's texts on your computer too. Scan, match the six digits, and keep it connected.
 
-Pairing puts your phone's texts on your Mac or PC: read them, reply, send pictures. Everything between the two is sealed with a key only they share. Your phone does the texting, so it needs to be on, with Uplink able to run.
+Uplink on a computer works on its own. Linking (pairing) your Android phone is an optional extra that puts the phone's texts on your Mac or PC too: read them, reply, send pictures. Nothing else changes: the computer keeps its own account, friends and circles. Everything between the two is sealed with a key only they share. Your phone does the texting, so it needs to be on, with Uplink able to run.
 
 ## Pair them
 
 1. **On the computer: Link an Android phone**
 
-   Open Uplink on the computer and choose **Link an Android phone** (or, later, **Settings › Your phone**). Choose how they'll talk, then a QR code shows.
+   On the computer, open **Settings › Your phone** and choose **Link an Android phone**. Choose how they'll talk, then a QR code shows.
 2. **On the phone: scan it**
 
    Point the phone's camera at the code, or open **Settings › Computers › Pair a computer** and tap **Scan the code**. No camera? **Paste the code instead**.
@@ -4172,7 +4235,17 @@ Pairing puts your phone's texts on your Mac or PC: read them, reply, send pictur
    Both screens show six digits. If they're the same, tap **They match** on the phone, then say so on the computer. If not, tap **They don't match**: someone may be in between.
 4. **Done**
 
-   **Paired with MacBook Air.** Your conversations arrive on the computer. It keeps what it has read, sealed, so it opens quickly next time.
+   **Paired with MacBook Air.** Uplink opens again on the computer once, and your texts are in its list beside its own conversations. It keeps what it has read, sealed, so it opens quickly next time.
+
+## One account on both
+
+Linking brings texts only. Your chats, friends and circles are the same on the computer and the phone when both are signed in to the same Uplink account. Once linked, **Settings › Your phone** on the computer says which account the phone is on:
+
+- **@name on both**: the same account, nothing to do.
+- **Your phone isn't signed in**: sign in on the phone, in **Settings › Me**, to the computer's account.
+- **Use @name on this computer too**: the phone is on another account. Press it to sign the computer in to the phone's account. Keep the computer's recovery words if you might want its own account back.
+
+Texts come through whichever it is.
 
 ## Keep your phone reachable
 
@@ -4182,7 +4255,7 @@ While paired, a quiet **Paired with…** notification stays on the phone: that's
 
 ## Unpair
 
-On the phone, **Settings › Computers**, tap the computer, then **Unpair**. It stops showing your texts, and its key is deleted. On the computer, **Settings › Your phone** has the same, and **Clear what is kept** removes what it stored.
+On the phone, **Settings › Computers**, tap the computer, then **Unpair**. It stops showing your texts, and its key is deleted. The computer opens again without them and keeps everything else. On the computer, **Settings › Your phone** has the same, and **Clear what is kept** removes what it stored.
 
 ## If it won't connect
 
@@ -4202,7 +4275,7 @@ Some chat networks have no way in for other apps, so Uplink signs in to them wit
 
 Today that's **Messenger**, **Instagram**, **Discord**, **X**, **Slack** and **Google Messages** (RCS). Networks that sign in this way are added to the extension as Uplink gains them.
 
-**[Download the extension](https://uplinkmessenger.com/uplink-keys.zip)** (for Chrome and browsers built on it; version 0.2.1)
+**[Download the extension](https://uplinkmessenger.com/uplink-keys.zip)** (for Chrome and browsers built on it; version 0.2.6)
 
 ## Add it to Chrome
 
@@ -4558,6 +4631,12 @@ Uplink is built so the people running its server can't read what you say. There 
 - For a call it carries, the network addresses of the devices in it and how much they send, never what is said or shown.
 - What it passes on for you so others see its address and not yours: your [usage](https://uplinkmessenger.com/docs/privacy/#usage) to PostHog, the pages and pictures behind [link previews](https://uplinkmessenger.com/docs/link-previews/), and with the [Wallet](https://uplinkmessenger.com/docs/wallet/), the transfers and addresses the app looks up on a chain's public servers. It keeps no copy and no record of who asked.
 - Never: what you write, your files, your recovery words or your password.
+
+## Looking up usernames
+
+Once you've held a username for a week, it's recorded on Monad, a public blockchain (its test network for now), so nobody has to take our server's word for whose it is. The record holds a scrambled form of the name (a hash) and the public key of the account that has it. Anyone can read it, and someone who guesses a name can check the guess against it.
+
+When you look someone up by username, open the profile of someone who has one, or open your own profile in Settings, your device reads that record straight from Monad's public server, not through our relay, so the relay can't change the answer. Monad's server sees your device's network address and the scrambled name, and could work out a name that's easy to guess. It isn't sent who is asking, your messages or your contacts. With **Route through Tor** or the [VPN](https://uplinkmessenger.com/docs/vpn/) on, it sees their address instead of yours; **Route through another relay** doesn't cover this.
 
 ## In calls
 
@@ -9549,9 +9628,9 @@ Source: https://uplinkmessenger.com/docs/sdk/dashboard/
 
 > A web page to make a space, put it on your site and run it: who may write, roles, bans. Your key stays in the tab.
 
-The dashboard is a web page for looking after a space from a browser: make one for your site, get the two lines that put it on a page, and run it with the owner's key or an admin's. It is at [satellite.im/sdk/admin](https://satellite.im/sdk/admin/).
+The dashboard is [Uplink Admin](https://uplinkmessenger.com/docs/uplink-admin/): an app for looking after a space from a computer or a browser. Make one for your site, get the two lines that put it on a page, and run it with the owner's key or an admin's. Download it for a Mac, Windows or Linux, or open it at [satellite.im/app/admin](https://satellite.im/app/admin/) (satellite.im/sdk/admin brings you there).
 
-> **Your key stays in the tab.** The page has no server. The key you open a space with is held in the tab's memory while it is open and never sent anywhere: it signs in to the relay and signs the roster in your browser, as the library does in a program. Close the tab and it is gone from there.
+> **Your key stays with you.** There is no server of ours in between. The key you add a space with is kept on that computer, in Uplink Admin's own folder and readable only by you (in a browser, in that browser's storage for the site), and never sent anywhere: it signs in to the relay and signs the roster where it is, as the library does in a program. **Forget on this computer** takes it off.
 
 ## Make a space
 

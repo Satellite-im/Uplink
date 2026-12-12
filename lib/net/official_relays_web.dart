@@ -5,3 +5,5 @@ library;
 import 'official_relays.dart';
 
 Future<({int ms, Map<String, Object?>? mesh})?> askRelay(OfficialRelay relay) async => null;
+
+Future<List<({int ms, Map<String, Object?>? mesh})?>> askRelays(List<OfficialRelay> relays) async => [for (final _ in relays) null];

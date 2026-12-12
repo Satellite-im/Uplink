@@ -52,7 +52,7 @@ class CallMini extends ChangeNotifier {
   bool get on => _on;
 
   bool get _calling => (_inCall ?? () => Voice.instance.session != null)();
-  Listenable get _voice => _calls ?? Voice.instance;
+  Listenable get _voice => _calls ?? Voice.instance.shape;
 
   /// Makes the window small and keeps it on top: true where it is now. False where there is no call, the device has
   /// none ([here]), or the window would not (a Mac's window at full screen, or a runner from before).

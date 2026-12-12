@@ -1,0 +1,22 @@
+Post (with supernova-x.png):
+
+When a star dies, what it throws out becomes the next generation of stars 💫
+
+Satellite.im raised $10.5M in 2022, ran out and went quiet. Uplink was one of its products, and we kept building on its code. Uplink is what formed from it.
+
+The whole story 👇
+medium.com/uplink-messenger/operation-supernova-ff1693208817
+
+---
+
+Reply (the follow-up):
+
+Where it stands:
+
+🛠️ 228 of Uplink's 244 commits, rebuilt almost alone
+👥 700+ signed up, $0 on marketing
+💻 Live on Mac, Windows, Linux, Android, web
+🔓 Every repository MIT-licensed
+🟣 Stardust and usernames on @monad
+
+Believe in what forms next 👉 deltav.monad.xyz/startup/uplink

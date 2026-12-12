@@ -6,7 +6,7 @@
  * between two as the same gentle arc, each name above or below its dot as the app places it. Colours are the page's
  * own (classes styled in site/uplink.css), so it follows the site's dark and light looks.
  *
- *   node tool/site-relay-map.mjs          writes the map into site/index.html, between its relay-map markers
+ *   node tool/site-relay-map.mjs          writes the map into site/relays/index.html, between its relay-map markers
  *   node tool/site-relay-map.mjs --print  prints the SVG and writes nothing
  *
  * Beside the drawn SVG it writes the tiled map's place (#rm-tiles) with the relays as data: site/map/relay-map.js
@@ -95,13 +95,13 @@ const out = svg + tiled;
 if (process.argv.includes('--print')) {
   console.log(out);
 } else {
-  const page = join(ROOT, 'site/index.html');
+  const page = join(ROOT, 'site/relays/index.html');
   const html = readFileSync(page, 'utf8');
   const start = '<!-- relay-map:start -->';
   const stop = '<!-- relay-map:end -->';
   const a = html.indexOf(start);
   const b = html.indexOf(stop);
-  if (a < 0 || b < a) throw new Error(`site/index.html has no ${start} … ${stop} markers`);
+  if (a < 0 || b < a) throw new Error(`site/relays/index.html has no ${start} … ${stop} markers`);
   writeFileSync(page, html.slice(0, a + start.length) + out + html.slice(b));
-  console.log(`ok the map of ${relays.length} relays and ${links.length} links is in site/index.html (${out.length} bytes)`);
+  console.log(`ok the map of ${relays.length} relays and ${links.length} links is in site/relays/index.html (${out.length} bytes)`);
 }

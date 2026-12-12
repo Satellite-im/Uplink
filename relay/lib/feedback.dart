@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'files.dart';
 import 'files_roster.dart';
 import 'p256.dart';
+import 'replays.dart';
 import 'sha256.dart';
 
 /// Feedback from the app's Share feedback button, filed as a ticket in a Notion board (Matt, 2026-11-19: "wire up
@@ -101,7 +102,7 @@ class Feedback {
   // of the key and what it signed -> its time), so one is not taken twice.
   final Map<String, List<DateTime>> _byId = {};
   final List<DateTime> _all = [];
-  final Map<String, int> _replays = {};
+  final Replays _replays = Replays(most: 10000, keep: skew * 2);
 
   // Bodies being read now, and how many each address had read in which hour (at most [_addressesMost] addresses, the
   // longest unseen forgotten first).
@@ -192,6 +193,9 @@ class Feedback {
     final id = _who(r, hexOf(sha256(bytes)));
     if (id == null) return answer(HttpStatus.unauthorized, {'error': 'The app\'s signature didn\'t check out. Make sure your clock is right, then try again.'});
     final now = _now();
+    // Senders with nothing in the last day are forgotten: the map grew by one for every key that ever sent a report
+    // (audit of 2026-12-11, L3).
+    if (_byId.length > 256) _byId.removeWhere((k, times) => k != id && (times.isEmpty || now.difference(times.last) > const Duration(days: 1)));
     final mine = _byId[id] ??= [];
     mine.removeWhere((t) => now.difference(t) > const Duration(days: 1));
     _all.removeWhere((t) => now.difference(t) > const Duration(days: 1));
@@ -238,10 +242,11 @@ class Feedback {
       if ((now - time).abs() > skew.inMilliseconds) return null;
       final words = signedWords(r.uri.path, time, bodySha);
       final said = hexOf(sha256([...key, ...utf8.encode(words)]));
-      _replays.removeWhere((_, at) => (now - at).abs() > skew.inMilliseconds * 2);
-      if (_replays.containsKey(said) || _replays.length >= 10000) return null;
+      // A full list forgets the oldest of the place holding the most of it, where it refused every report from
+      // everyone until it emptied (audit of 2026-12-11, L27).
+      if (_replays.has(said)) return null;
       if (!P256.verify(key, utf8.encode(words), sig)) return null;
-      _replays[said] = time;
+      _replays.add(said, Files.addressOf(r), now);
       return FilesRoster.idOf(key);
     } catch (_) {
       return null;

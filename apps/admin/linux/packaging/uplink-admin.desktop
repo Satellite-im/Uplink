@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Uplink Admin
+Comment=Look after your Uplink circles and spaces
+Exec=uplink-admin
+Icon=uplink-admin
+Terminal=false
+Categories=Network;Chat;
+StartupWMClass=com.infamousvague.uplinkadmin

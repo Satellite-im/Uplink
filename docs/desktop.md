@@ -8,6 +8,30 @@ same day, and what has and has not been tried. It sits on the phone app's 0.6.2.
 
 The phone stays the only thing that texts. The Mac shows what the phone has and asks the phone to send.
 
+## Since 2026-12-11: the computer stands on its own
+
+Matt, 2026-12-11: "Rework the app so that desktop stands on it's own by default linking a phone should be a secondary
+optional step that you can do just to sync things over the network and sync SMS". He chose the same account on both
+devices for syncing, and that computers linked the old way are converted quietly.
+
+- **A computer is its own device.** First run is a username (or signing in), as since 2026-11-30. Its identity,
+  account, friends, circles, chats and choices are kept in its own store (`lib/standalone`, the `standalone/` folder)
+  whether or not a phone is linked.
+- **Linking a phone adds its texts and nothing else** (`lib/desktop/desk_texts.dart`, `DeskTexts`). The phone's
+  conversations are laid beside the computer's own: a conversation the computer keeps, an `@` address or a call only
+  the computer answers goes to its own store; a phone conversation, a number or a call only the phone answers goes
+  across the link; the lists are both together. The computer never takes on the phone's identity, and nothing is
+  moved. `Sms.standalone` stays true and `Sms.phoneTexts` says the texts are there (`Sms.texts` for screens that ask
+  whether numbers can be texted here).
+- **Syncing chats, friends and circles is the account's job**, not the link's: both devices signed in to one Uplink
+  account. Settings › Your phone says which account the phone is on (`DeskPhoneAccount`, asked read-only with a
+  handover of the friends' list alone, which changes nothing on the phone): the same one, none (sign the phone in), or
+  another, with **Use @name on this computer too**, the ordinary sign-in.
+- **Linking or unlinking opens the app again** once, as before; a computer already linked opens as itself.
+- **Computers linked before this are left as they were** (`DeskOwnCalls`, `lib/desktop/own_calls.dart`): one that
+  took on the phone's identity keeps it as its own account; one linked before it had a username of its own takes the
+  phone's identity once, as it always did, and then is the same.
+
 | Part | Where | What |
 | --- | --- | --- |
 | The phone's half | `android/…/Desk*.kt`, `WsClient.kt`, `ScanActivity.kt`; `lib/ui/computers.dart` | Answers the Mac from Android's own messages, sends what it asks; Settings › Computers |

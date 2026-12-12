@@ -288,6 +288,7 @@ func resume(s *session) {
 // connection. A refusal ends the session; anything else (no network, Instagram unwell) is tried again, slower each
 // time.
 func run(ctx context.Context, c *instameow.Client) {
+	defer guard("run")
 	for attempt := 0; ctx.Err() == nil && isCurrent(c); attempt++ {
 		user, mailbox, err := c.LoadIndex(ctx)
 		if err == nil {
@@ -428,9 +429,10 @@ func takeDown() *instameow.Client {
 
 // forgetFiles removes what is kept for a session: the cookies and the pictures of the people in it.
 func forgetFiles() {
-	_ = os.Remove(sessionPath())
-	_ = os.Remove(sessionPath() + ".tmp")
+	forgetSealed(sessionPath())
 	_ = os.RemoveAll(avatarDir())
+	// The log names chats and people by id: it is emptied too (the helper keeps writing to the same file).
+	_ = os.Truncate(filepath.Join(dir, "instagram.log"), 0)
 }
 
 // unlink is the person signing out here. The browser's own session is left alone: signing that out would sign the
@@ -463,6 +465,7 @@ func unlinkNow(c *instameow.Client, words string) {
 // restart begins again with a fresh client and the same cookies, as the bridge's FullReconnect does: after Instagram
 // says its stream of changes can no longer be followed, or refuses the live connection once.
 func restart(old *instameow.Client) {
+	defer guard("restart")
 	mu.Lock()
 	if cli != old || sess == nil {
 		mu.Unlock()
@@ -526,7 +529,7 @@ func setConnected(c *instameow.Client, now bool) {
 func onEvent(ctx context.Context, c *instameow.Client, evt slidetypes.ClientEvent) (err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			log.Error().Interface("panic", v).Type("event", evt).Msg("an event from Instagram could not be handled")
+			crashed("onEvent", v)
 			err = nil
 		}
 	}()

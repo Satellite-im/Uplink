@@ -33,6 +33,9 @@ contract DeployCirclePass {
         address treasury = vm.envAddress("CIRCLE_PASS_TREASURY");
         uint256 fee = vm.envOr("CIRCLE_PASS_FEE_BPS", uint256(500));
         if (fee > 1000) revert Mismatch("fee above 10%");
+        if (block.chainid == 143 && admin.code.length == 0) revert Mismatch("mainnet's owner is a multisig");
+        // The fees go somewhere the owner's power isn't (Matt, 2026-12-11; audit M3).
+        if (block.chainid == 143 && treasury == admin) revert Mismatch("mainnet's treasury is an address of its own");
 
         vm.startBroadcast();
         pass = new CirclePass(IERC20(token), admin, treasury, uint16(fee));

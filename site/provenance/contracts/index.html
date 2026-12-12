@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contracts · Uplink</title>
+<meta name="description" content="Every contract Uplink has on Monad, with its address, its source and its page on the block explorer.">
+<link rel="canonical" href="https://uplinkmessenger.com/provenance/contracts/">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#040406">
+<meta property="og:title" content="Contracts · Uplink">
+<meta property="og:site_name" content="Uplink">
+<meta property="og:description" content="Every contract Uplink has on Monad, with its address, its source and its page on the block explorer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://uplinkmessenger.com/provenance/contracts/">
+<meta property="og:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Contracts · Uplink">
+<meta name="twitter:description" content="Every contract Uplink has on Monad, with its address, its source and its page on the block explorer.">
+<meta name="twitter:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
+<!--
+  The site as Uplink (Matt, 2026-11-27: "Redo the whole website with branding geared towards uplink, remove the ghost
+  images and give me space type images prompts to generate").
+  - The look is /uplink.css, shared with every page: black and white, slanted display type, sticker cards, the needle.
+  - Every picture of the app is the app, drawn in HTML by the kit in site/mock. The hero is a foldable phone in 3D
+    (site/hero3d.js, from site-src/hero3d) with the app on its screens, lifted apart into its layers and drawn back.
+  - The space pictures under /art/space/ are Matt's to make. Only the hero's is there (Matt, 2026-11-28: "use the
+    "new hero" hero image from the desktop for the hero on the website as well, remove the rest of the hero
+    background images I'm going to slowly replace them"): every other slot stands without its <img>, showing the
+    CSS starfield, with a comment naming the picture it waits for. One is put back as uplink.css has it ("A space
+    picture's slot"): an <img> that removes itself on error.
+  - The logo is in the bar and not in the hero as well (Matt, the same day: "remove the duplicate UPLINK logo
+    that's in the hero it's enough to have it only in the navbar").
+  - Icons are Lucide's (ISC licence), inline. The display face is Saira (OFL), from Google Fonts; no scripts from
+    anywhere else.
+-->
+<script>
+  // The theme before anything is drawn: dark unless this visitor chose light (the toggle in the bar).
+  // A link ending #light shows the light page without changing what this visitor chose.
+  try { if (location.hash === '#light' || localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (_) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/uplink.css">
+<!-- The app's screens are drawn in HTML by the mock kit (site/mock): mock.css/js, then each section's own. -->
+<link rel="stylesheet" href="/mock/mock.css">
+<link rel="stylesheet" href="/mock/hero.css">
+<link rel="stylesheet" href="/mock/hero3d.css">
+<link rel="stylesheet" href="/mock/h3-plugins.css">
+<link rel="stylesheet" href="/mock/h3-space.css">
+<link rel="stylesheet" href="/mock/features.css">
+<link rel="stylesheet" href="/mock/calls3d.css">
+<link rel="stylesheet" href="/mock/pair3d.css">
+<link rel="stylesheet" href="/mock/community3d.css">
+<link rel="stylesheet" href="/mock/inbox.css">
+<link rel="stylesheet" href="/mock/blends.css">
+<script src="/mock/mock.js" defer></script>
+<script src="/mock/hero.js" defer></script>
+<script src="/mock/features.js" defer></script>
+<script src="/mock/inbox.js" defer></script>
+<script src="/mock/blends.js" defer></script>
+<script src="/news.js" defer></script>
+<link rel="stylesheet" href="/site.css?mxjlfu09">
+<link rel="stylesheet" href="/pages.css?mxjlfu09">
+</head>
+<script src="/pages.js?mxjlfu09" defer></script>
+</head>
+<body class="pv v12 pg-about" style="--ac:150,132,255">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="i-msgs" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+    <symbol id="i-check2" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+    <symbol id="i-userx" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-foldersync" viewBox="0 0 24 24"><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5"/><path d="M12 10v4h4"/><path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5"/><path d="M22 22v-4h-4"/><path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-funnel" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4"/><path d="M15 15h2"/><path d="M7 11h2"/><path d="M13 11h4"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  </defs>
+</svg>
+
+
+
+<header class="u-bar pv-bar">
+  <div class="u-wrap">
+    <a class="u-brand" href="/"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink"></a>
+    <nav class="u-nav pv-mega" aria-label="Sections">
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Product<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/calls/">Voice and video</a><a href="/inbox/">One inbox</a><a href="/desktop/">Desktop</a><a href="/security/">Security</a><a href="/audit/">Security audit</a></div>
+      </div>
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Developers<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/docs/">Docs</a><a href="/docs/sdk/">SDK</a><a href="/sdk/">SDK dashboard</a><a href="/docs/uplink-admin/">Uplink Admin</a><a href="/docs/under_the_hood/">Under the hood</a><a href="/docs/host-relay/">Host a relay</a><a href="https://github.com/UplinkMessenger" target="_blank" rel="noopener">GitHub</a></div>
+      </div>
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Company<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/relays/">Relays</a><a href="/partners/">Partners</a></div>
+      </div>
+      <div class="pv-mega-g is-cur"><button type="button" aria-expanded="false">Provenance<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/provenance/">Reorg</a><a href="/provenance/audits/">Audit reports</a><a href="/provenance/contracts/" aria-current="page">Contracts</a></div>
+      </div></nav>
+    <button class="u-icon-btn u-push" id="mode" type="button" aria-label="Switch to light mode"><svg class="u-i moon"><use href="#i-moon"/></svg><svg class="u-i sun"><use href="#i-sun"/></svg></button>
+    <a class="u-btn u-btn--solid u-btn--sm" href="/download/"><span>Get Uplink</span></a>
+    <button class="u-icon-btn pv-burger" type="button" aria-label="Menu" aria-controls="pv-drawer" aria-expanded="false"><svg class="u-i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <div class="pv-drawer" id="pv-drawer" hidden><div class="u-wrap"><a href="/calls/"><span class="ek-num">01</span>Voice and video</a><a href="/inbox/"><span class="ek-num">02</span>One inbox</a><a href="/desktop/"><span class="ek-num">03</span>Desktop</a><a href="/security/"><span class="ek-num">04</span>Security</a><a href="/audit/"><span class="ek-num">✓</span>Security audit</a><a href="/relays/"><span class="ek-num">05</span>Relays</a><a href="/partners/"><span class="ek-num">06</span>Partners</a><a href="/provenance/"><span class="ek-num">07</span>Reorg</a><a href="/provenance/audits/"><span class="ek-num">08</span>Audit reports</a><a href="/provenance/contracts/" aria-current="page"><span class="ek-num">09</span>Contracts</a><a href="/download/"><span class="ek-num">↓</span>Download</a><a href="/docs/"><span class="ek-num">&lt;/&gt;</span>Docs</a><a href="/docs/sdk/"><span class="ek-num">&lt;/&gt;</span>SDK</a><a href="/sdk/"><span class="ek-num">&lt;/&gt;</span>SDK dashboard</a><a href="/docs/uplink-admin/"><span class="ek-num">&lt;/&gt;</span>Uplink Admin</a><a href="/docs/under_the_hood/"><span class="ek-num">&lt;/&gt;</span>Under the hood</a><a href="/docs/host-relay/"><span class="ek-num">&lt;/&gt;</span>Host a relay</a><a href="https://github.com/UplinkMessenger"><span class="ek-num">&lt;/&gt;</span>GitHub</a></div></div>
+  <nav class="pv-tick" aria-label="More from Uplink"><div class="pv-tick-track"><div class="pv-tick-run"><a href="/docs/"><svg class="u-i"><use href="#i-book"/></svg><b>Docs and help</b><small>How everything works</small></a><a href="/docs/the_book/"><svg class="u-i"><use href="#i-book"/></svg><b>The book</b><small>Uplink: The Complete Guide</small></a><a href="/docs/under_the_hood/"><svg class="u-i"><use href="#i-code"/></svg><b>Under the hood</b><small>The technical book</small></a><a href="/docs/sdk/"><svg class="u-i"><use href="#i-code"/></svg><b>SDK</b><small>Put Uplink’s chat in your app</small></a><a href="/docs/host-relay/#download"><svg class="u-i"><use href="#i-cloud"/></svg><b>Uplink Relay</b><small>Host one for your circles</small></a><a href="/uplink-keys.zip" download><svg class="u-i"><use href="#i-puzzle"/></svg><b>Chrome extension</b><small>Link your chat networks once</small></a></div><div class="pv-tick-run" aria-hidden="true"><a href="/docs/" tabindex="-1"><svg class="u-i"><use href="#i-book"/></svg><b>Docs and help</b><small>How everything works</small></a><a href="/docs/the_book/" tabindex="-1"><svg class="u-i"><use href="#i-book"/></svg><b>The book</b><small>Uplink: The Complete Guide</small></a><a href="/docs/under_the_hood/" tabindex="-1"><svg class="u-i"><use href="#i-code"/></svg><b>Under the hood</b><small>The technical book</small></a><a href="/docs/sdk/" tabindex="-1"><svg class="u-i"><use href="#i-code"/></svg><b>SDK</b><small>Put Uplink’s chat in your app</small></a><a href="/docs/host-relay/#download" tabindex="-1"><svg class="u-i"><use href="#i-cloud"/></svg><b>Uplink Relay</b><small>Host one for your circles</small></a><a href="/uplink-keys.zip" download tabindex="-1"><svg class="u-i"><use href="#i-puzzle"/></svg><b>Chrome extension</b><small>Link your chat networks once</small></a></div></div></nav>
+</header>
+
+<main>
+<div class="pv-crumb"><div class="u-wrap"><span class="ek-num">09 <i>/</i> Provenance <i>/</i> Contracts</span><span class="pv-crumb-pn"><a href="/provenance/audits/">← Audit reports</a></span></div></div>
+<section class="prov" id="contracts" aria-labelledby="con-h">
+  <div class="prov-head">
+    <span class="u-kicker">Contracts</span>
+    <h2 class="u-h3" id="con-h">Uplink on Monad, <em>address by address.</em></h2>
+    <p>Everything Uplink keeps on Monad is in the contracts below. They are on Monad's testnet for now (chain 10143). Each card gives the address, its page on the block explorer and the source it was built from, so you can check any of it without taking our word for it.</p>
+  </div>
+  <div class="prov-grid">
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-code"/></svg>Stardust</b>
+      <p>The Stardust token (SDUST), capped at one billion. Deployed 9 December 2026.</p>
+      <pre class="prov-cmd">0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab</pre>
+      <ul class="prov-links"><li><a href="https://testnet.monadscan.com/address/0xaeeA20c8B730bE209a62D8D82375662ac8A1D7ab" target="_blank" rel="noopener">On Monadscan</a></li><li><a href="https://github.com/UplinkMessenger/Uplink/blob/main/contracts/stardust/src/StardustV2.sol" target="_blank" rel="noopener">Its source</a></li></ul>
+    </div>
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-code"/></svg>Stardust bridge</b>
+      <p>Mints the Stardust people earn in the app into their wallets, within a daily cap. Deployed 9 December 2026.</p>
+      <pre class="prov-cmd">0x792F43eF83F90c3577ee06D5C96921568E7e948D</pre>
+      <ul class="prov-links"><li><a href="https://testnet.monadscan.com/address/0x792F43eF83F90c3577ee06D5C96921568E7e948D" target="_blank" rel="noopener">On Monadscan</a></li><li><a href="https://github.com/UplinkMessenger/Uplink/blob/main/contracts/stardust/src/StardustBridgeV2.sol" target="_blank" rel="noopener">Its source</a></li></ul>
+    </div>
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-code"/></svg>CirclePass</b>
+      <p>What paid circles are paid through, in Stardust. Deployed 9 December 2026.</p>
+      <pre class="prov-cmd">0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05</pre>
+      <ul class="prov-links"><li><a href="https://testnet.monadscan.com/address/0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05" target="_blank" rel="noopener">On Monadscan</a></li><li><a href="https://github.com/UplinkMessenger/Uplink/blob/main/contracts/stardust/src/CirclePass.sol" target="_blank" rel="noopener">Its source</a></li></ul>
+    </div>
+    <div class="u-sticker">
+      <b><svg class="u-i"><use href="#i-user"/></svg>UplinkNames</b>
+      <p>Usernames as records anyone can read. Deployed 10 December 2026.</p>
+      <pre class="prov-cmd">0x012a2b1770c26b3134190013f3326D9935745407</pre>
+      <ul class="prov-links"><li><a href="https://testnet.monadscan.com/address/0x012a2b1770c26b3134190013f3326D9935745407" target="_blank" rel="noopener">On Monadscan</a></li><li><a href="https://github.com/UplinkMessenger/Uplink/blob/main/contracts/stardust/src/UplinkNames.sol" target="_blank" rel="noopener">Its source</a></li><li><a href="https://testnet.monadscan.com/tx/0x54dede6d779b4e9b9ae03a57da66ab2dd4a31623c1df9b0eedd11e141046ceb3" target="_blank" rel="noopener">The first claim</a></li></ul>
+    </div>
+  </div>
+  <h3 class="pv-sub">Retired</h3>
+  <p class="pv-after">Earlier versions, replaced by the contracts above. The Stardust ones are paused. They stay listed so the history can be followed.</p>
+  <dl class="pv-old">
+      <div><dt>Stardust v1</dt><dd><a href="https://testnet.monadscan.com/address/0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB" target="_blank" rel="noopener">0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB</a><span>Token, 8 December 2026. Replaced by Stardust above.</span></dd></div>
+      <div><dt>Stardust bridge v1</dt><dd><a href="https://testnet.monadscan.com/address/0x930E25719b31b4FF3f3F6169518409bfd3Fe2693" target="_blank" rel="noopener">0x930E25719b31b4FF3f3F6169518409bfd3Fe2693</a><span>8 December 2026. Paused.</span></dd></div>
+      <div><dt>CirclePass v1</dt><dd><a href="https://testnet.monadscan.com/address/0xA42dd249d9744c80C6354B27045BBae2b0662Cb5" target="_blank" rel="noopener">0xA42dd249d9744c80C6354B27045BBae2b0662Cb5</a><span>9 December 2026. Took the v1 token.</span></dd></div>
+      <div><dt>Stardust, second draft</dt><dd><a href="https://testnet.monadscan.com/address/0x6eA9Db7cA8Bb3d21D810c773D160d626f2C6b225" target="_blank" rel="noopener">0x6eA9Db7cA8Bb3d21D810c773D160d626f2C6b225</a><span>Token, replaced after review on 8 December 2026.</span></dd></div>
+      <div><dt>Bridge, second draft</dt><dd><a href="https://testnet.monadscan.com/address/0x0D6ed01CE3eDCbc19c52be58CEBCdae12C8c255d" target="_blank" rel="noopener">0x0D6ed01CE3eDCbc19c52be58CEBCdae12C8c255d</a><span>Paused.</span></dd></div>
+      <div><dt>Stardust, first draft</dt><dd><a href="https://testnet.monadscan.com/address/0xe91003a0DB71E25B705B2f97fDD03739B4C30ee6" target="_blank" rel="noopener">0xe91003a0DB71E25B705B2f97fDD03739B4C30ee6</a><span>Token, replaced after review on 8 December 2026.</span></dd></div>
+      <div><dt>Bridge, first draft</dt><dd><a href="https://testnet.monadscan.com/address/0x76210Ae6b7b7527da46ec1211ef656bB95590203" target="_blank" rel="noopener">0x76210Ae6b7b7527da46ec1211ef656bB95590203</a><span>Paused.</span></dd></div>
+  </dl>
+  <p class="pv-after">Reviews of these contracts go on the <a href="/provenance/audits/">Audit reports</a> page.</p>
+</section>
+<nav class="pv-pager" aria-label="More pages"><div class="u-wrap"><a class="ek-card pv-prev" href="/provenance/audits/"><span class="ek-num">← Before</span><h3>Audit reports</h3><p>Every audit of Uplink, published in full.</p></a><span></span></div></nav>
+<section class="pv-cta"><div class="u-wrap"><div><span class="ek-kicker">Ready when you are</span><h2 class="ek-h sm">Get Uplink.<span>Free, straight from us.</span></h2></div>
+  <div class="u-btns"><a class="u-btn u-btn--solid" href="/download/"><span>Get Uplink</span></a><a class="u-btn u-btn--line" href="/partners/"><span>Partner with us</span></a></div></div></section>
+</main>
+<footer class="pv-foot">
+  <div class="u-wrap">
+    <div class="pv-foot-top">
+      <div class="pv-foot-brand"><a href="/"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink" loading="lazy"></a><p>Private text, voice and video in full quality. By the founders of Satellite.im.</p>
+        <span class="u-social"><a href="https://x.com/UplinkMessenger" rel="me noopener" target="_blank">@UplinkMessenger on X</a><a href="https://github.com/UplinkMessenger" rel="me noopener" target="_blank">GitHub</a></span></div>
+      <div><b>Uplink</b><a href="/calls/">Voice and video</a><a href="/inbox/">One inbox</a><a href="/desktop/">Desktop</a><a href="/security/">Security</a><a href="/audit/">Security audit</a></div>
+      <div><b>More</b><a href="/relays/">Relays</a><a href="/partners/">Partners</a><a href="/download/">Download</a></div>
+      <div><b>Provenance</b><a href="/provenance/">Reorg</a><a href="/provenance/audits/">Audit reports</a><a href="/provenance/contracts/">Contracts</a></div>
+      <div><b>Read</b><a href="/docs/">Docs and help</a><a href="/docs/the_book/">The book</a><a href="/docs/under_the_hood/">Under the hood</a><a href="/docs/host-relay/#download">Host a relay</a><a href="/docs/sdk/">SDK</a><a href="/uplink-keys.zip">Chrome extension</a></div>
+    </div>
+    <p class="pv-foot-fine">iMessage is not available to apps other than Apple’s own.</p>
+  </div>
+</footer>
+
+
+<script>
+  // Each release's own word for its version: apk.json (tool/release.mjs), mac.json (tool/release-mac.mjs) and
+  // windows.json (tool/release-windows.mjs) and linux.json (tool/release-linux.mjs), beside the downloads. A computer's
+  // button shows once its release is here.
+  const mb = (b) => (b / 1e6).toFixed(1) + ' MB';
+  for (const [id, feed] of [['apk', '/apk.json'], ['mac', '/mac.json'], ['windows', '/windows.json'], ['linux', '/linux.json']]) {
+    fetch(feed, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (!info) return;
+        // The Mac's download is the notarised disk image where the release made one (mac.json's dmg; Matt, 2026-11-19:
+        // "deploy it from a dmg"). Its url stays the zip, which installed copies update from.
+        const file = info.dmg && /^[A-Za-z0-9._-]+$/.test(info.dmg.url) ? info.dmg : info;
+        for (const a of document.querySelectorAll('[data-feed="' + id + '"]')) {
+          if (/^[A-Za-z0-9._-]+$/.test(file.url)) a.href = '/' + file.url;
+          a.hidden = false;
+        }
+        for (const s of document.querySelectorAll('[data-version="' + id + '"]')) s.textContent = 'Version ' + info.version + ' · ' + mb(file.bytes ?? info.bytes);
+        // Linux's other download, the .tar.gz for any distribution (linux.json's tar).
+        if (id === 'linux' && info.tar && /^[A-Za-z0-9._-]+$/.test(info.tar.url)) {
+          for (const a of document.querySelectorAll('[data-feed="linux-tar"]')) a.href = '/' + info.tar.url;
+        }
+        // The tag over the hero's heading is the latest release's version (Matt, 2026-11-28, of the "New" that
+        // stood there until this answered: "do the version number instead"). The number written in the page is
+        // what shows until then, and where there is no apk.json (a copy of the site on a computer).
+        if (id === 'apk' && document.getElementById('now')) document.getElementById('now').textContent = info.version;
+        pick();
+      })
+      .catch(() => {});
+  }
+
+  // Which download is this device's: the main button says it, and the arrow beside it lists the rest. An iPhone, or
+  // anything else, is given the app in the browser. Read again as each release's feed arrives (its button shows then).
+  const os = (() => {
+    const ua = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    if (/android/i.test(ua)) return 'android';
+    if (/iphone|ipad|ipod/i.test(ua) || (/mac/i.test(p) && navigator.maxTouchPoints > 1)) return 'web';
+    if (/mac/i.test(p) || /mac os x/i.test(ua)) return 'mac';
+    if (/win/i.test(p) || /windows/i.test(ua)) return 'windows';
+    if (/linux|x11|cros/i.test(p + ' ' + ua)) return /cros/i.test(ua) ? 'web' : 'linux';
+    return 'web';
+  })();
+  const named = { android: 'Download for Android', mac: 'Download for Mac', windows: 'Download for Windows', linux: 'Download for Linux', web: 'Open Uplink in your browser' };
+  const getits = [...document.querySelectorAll('[data-getit]')];
+  const pick = () => {
+    for (const g of getits) {
+      const items = [...g.querySelectorAll('.getit-item[data-os]')];
+      const want = items.find((a) => a.dataset.os === os && !a.hidden) || items.find((a) => a.dataset.os === 'web');
+      const main = g.querySelector('.getit-main');
+      main.href = want.href;
+      for (const at of ['target', 'rel']) { if (want.hasAttribute(at)) main.setAttribute(at, want.getAttribute(at)); else main.removeAttribute(at); }
+      main.querySelector('.getit-name').textContent = named[want.dataset.os] || 'Get Uplink';
+      main.querySelector('.getit-ver').textContent = want.querySelector('small').textContent;
+      main.querySelector('use').setAttribute('href', want.dataset.os === 'web' ? '#i-globe' : '#i-down');
+      for (const a of items) a.classList.toggle('picked', a === want);
+    }
+  };
+  pick();
+  for (const g of getits) {
+    const more = g.querySelector('.getit-more'), menu = g.querySelector('.getit-menu');
+    const shut = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); };
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      for (const other of getits) if (other !== g) { other.querySelector('.getit-menu').hidden = true; other.querySelector('.getit-more').setAttribute('aria-expanded', 'false'); }
+      menu.hidden = !open;
+      more.setAttribute('aria-expanded', String(open));
+      // Up, where the hero would cut it off below (it hides what spills out of it): the room measured inside the hero,
+      // not the window, so a page scrolled down far enough that the button is near the top still opens it upward (Matt,
+      // 2026-12-11: "the download dropdown gets cut off by the newsletter"); then scrolled into view where it isn't.
+      if (open) {
+        g.classList.remove('up');
+        const box = g.closest('.hero');
+        if (box) {
+          const hero = box.getBoundingClientRect(), at = g.getBoundingClientRect(), need = menu.offsetHeight + 16;
+          if (need > hero.bottom - at.bottom && at.top - hero.top > need) g.classList.add('up');
+          const m = menu.getBoundingClientRect(), bar = document.querySelector('.u-bar')?.getBoundingClientRect().bottom || 0;
+          if (m.top < bar + 8) window.scrollBy({ top: m.top - bar - 16, behavior: 'smooth' });
+        }
+      }
+      if (open) menu.querySelector('.getit-item:not([hidden]):not(.picked)')?.focus();
+    });
+    document.addEventListener('click', (e) => { if (!g.contains(e.target)) shut(); });
+    g.addEventListener('keydown', (e) => { if (e.key === 'Escape') { shut(); more.focus(); } });
+  }
+
+  // Dark or light: the page's colours. The app's screens (site/mock) follow html[data-theme] by CSS alone.
+  const root = document.documentElement, mode = document.getElementById('mode');
+  const shots = () => {
+    const light = root.dataset.theme === 'light';
+    mode.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+    document.querySelector('meta[name="theme-color"]').content = light ? '#f5f5f2' : '#040406';
+  };
+  if (root.dataset.theme === 'light') shots();
+  mode.addEventListener('click', () => {
+    if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
+    try { localStorage.setItem('theme', root.dataset.theme === 'light' ? 'light' : 'dark'); } catch (_) {}
+    shots();
+  });
+
+  // The hero's phone (site/hero3d.js draws it). Until it has, the page shows the outer screen flat: at the size the
+  // phone will first be drawn, so nothing jumps when it arrives.
+  const stage = document.getElementById('stage'), h3 = document.getElementById('h3');
+  const fit = () => h3.style.setProperty('--h3-fit', Math.min((stage.clientWidth * 0.8) / 436, (stage.clientHeight * 0.86) / 624).toFixed(4));
+  if (stage && h3) { fit(); addEventListener('resize', fit); }
+</script>
+
+<script type="module">
+  // The page's 3D pictures after the hero (site/calls3d.js, which brings three.js with it: the calls section's and
+  // the computer section's, and the community section's phone) are fetched as the first of their stages comes near, or at once where the page's
+  // address holds one at a moment (?c3t=..., ?p3t=...). Each begins by itself when its own stage is near.
+  const stages = ['calls-stage', 'pair-stage', 'community-stage'].map((id) => document.getElementById(id)).filter(Boolean);
+  if (stages.length) {
+    const held = new URLSearchParams(location.search);
+    const load = () => import('/calls3d.js').catch((e) => console.error('calls3d', e));
+    if (held.has('c3t') || held.has('p3t') || held.has('m3t') || !('IntersectionObserver' in window)) load();
+    else { const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '900px' }); for (const s of stages) near.observe(s); }
+  }
+</script>
+<script src="/stats.js" defer></script>
+<script>
+  // The relays' tiled map (site/map/relay-map.js), fetched only as its section comes near and only where WebGL is.
+  (() => {
+    const g = document.getElementById('rm-tiles');
+    if (!g || !('IntersectionObserver' in window)) return;
+    try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (_) { return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); import('/map/relay-map.js'); } }, { rootMargin: '600px 0px' });
+    io.observe(g.closest('.rm-frame') || g);
+  })();
+</script>
+<script>
+  // Provenance: both names asked of public DNS (Cloudflare's DNS over HTTPS) from the reader's own browser. The page
+  // shows the address written in it until the answers come, and keeps it where the lookup fails.
+  (() => {
+    const box = document.getElementById('prov-dns'), said = document.getElementById('prov-same');
+    if (!box || !('IntersectionObserver' in window)) return;
+    const ask = (name) => fetch('https://cloudflare-dns.com/dns-query?type=A&name=' + name, { headers: { accept: 'application/dns-json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && j.Answer ? j.Answer.filter((a) => a.type === 1).map((a) => a.data).sort() : null));
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      const dds = [...box.querySelectorAll('[data-dns]')];
+      Promise.all(dds.map((dd) => ask(dd.dataset.dns).catch(() => null))).then((got) => {
+        got.forEach((ips, i) => { if (ips && ips.length) dds[i].textContent = ips.join(', '); });
+        if (got.every((ips) => ips && ips.length) && got.every((ips) => ips.join() === got[0].join())) said.textContent = '✓ Same server, checked live';
+      });
+    }, { rootMargin: '400px 0px' });
+    io.observe(box);
+  })();
+</script>
+
+</body>
+</html>

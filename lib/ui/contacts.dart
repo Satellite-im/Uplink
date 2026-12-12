@@ -309,7 +309,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
         chip('all', 'All', null),
         chip('friends', 'Friends', AppIcon(Lucide.userCheck, size: 15, wash: false, color: markInk('friends'))),
         // A device of its own (a browser, an iPhone or computer not paired with a phone) has no phone's contacts to show.
-        if (!Sms.browser && !Sms.standalone) chip('phone', 'Phone', AppIcon(Lucide.smartphone, size: 15, wash: false, color: markInk('phone'))),
+        if (!Sms.browser && Sms.texts) chip('phone', 'Phone', AppIcon(Lucide.smartphone, size: 15, wash: false, color: markInk('phone'))),
         for (final n in networks) chip(n.id, n.name, inboxMark(n, size: 16, badge: true)),
       ]),
     );
@@ -399,7 +399,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                             ? (_filter == 'friends'
                                 ? 'People you add on Uplink appear here.'
                                 : _filter == 'all' || _filter == 'phone'
-                                    ? (Sms.browser || Sms.standalone ? 'People you add on Uplink appear here.' : 'People in the phone\'s contacts appear here.')
+                                    ? (Sms.browser || !Sms.texts ? 'People you add on Uplink appear here.' : 'People in the phone\'s contacts appear here.')
                                     : 'Nobody in your ${Inbox.instance.named(_filter)?.name ?? ''} contacts yet.')
                             : 'No name or number in your contacts matches "$_query".'),
                       ),
@@ -415,7 +415,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         if (i == rows.length) {
                           return Padding(
                             padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(3), t.space(4), 0),
-                            child: Text(Sms.browser || Sms.standalone ? 'Your friends on Uplink. Add another by their username.' : 'The people you text most. Search to find anyone else.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+                            child: Text(Sms.browser || !Sms.texts ? 'Your friends on Uplink. Add another by their username.' : 'The people you text most. Search to find anyone else.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
                           );
                         }
                         final row = rows[i];

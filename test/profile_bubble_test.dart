@@ -23,6 +23,10 @@ import 'support/list_harness.dart';
 /// navigation rail just above the settings add a profile bubble with our indicator status (online afk etc) and have a
 /// popup for quickly managing a few profile settings ... and have a button at the bottom to open all profile
 /// settings"): where it stands, the mark it wears, and what its card does.
+///
+/// Since 2026-12-11 it is the face of the island at the sidebar's foot (Matt: "I like the "from your face" version
+/// with the settings cog included to the right"; lib/ui/profile_island.dart). Your status and the ways of being shown
+/// are written and chosen in the island itself (test/profile_island_test.dart), so the card hung from it has neither.
 Finder _key(String k) => find.byKey(ValueKey(k));
 
 const _phone = Size(412, 892), _wide = Size(1000, 760);
@@ -84,12 +88,12 @@ void main() {
 
   // The mark was over half the rail's face twice (Matt, 2026-12-04: "The online offline etc indicator is too large on
   // the navigation rail"; 2026-12-06: "the activity indicator is humungous on profiles and in the navigation rail"):
-  // In the profile panel the face is larger than the panel (Matt, 2026-12-10: "I want the circle for the avatar to be a
-  // bit larger than the rest of the frame"), so its mark is a profile's share of it, at its corner as the card's is.
+  // In the island the face is large, most of the island's own height, so its mark is a profile's share of it, at its
+  // corner as the card's is.
   for (final platform in ['mobile', 'desktop']) {
-    testWidgets('its mark is a profile\'s share of the panel\'s large face ($platform)', (tester) async {
+    testWidgets('its mark is a profile\'s share of the island\'s large face ($platform)', (tester) async {
       await frame(tester, platform: platform);
-      final ring = tester.element(_key('rail-profile')).tokens.lenOf('3.325rem');
+      final ring = tester.element(_key('rail-profile')).tokens.lenOf('2.875rem');
       final face = tester.getRect(_key('profile-bubble-face')), mark = tester.getRect(_key('profile-bubble-mode-online'));
       expect(face.width, closeTo(ring, 0.01));
       final dot = Avatar.dotOnProfile(ring);
@@ -146,42 +150,29 @@ void main() {
     });
   }
 
-  testWidgets('its card: who you are, how you are shown changed in place, the status kept', (tester) async {
+  testWidgets('its card: who you are, hung above the island; your status and how you are shown are the island\'s', (tester) async {
     await frame(tester);
     await tester.tap(_key('rail-profile'));
     await settle(tester);
     expect(find.descendant(of: _key('profile-peek-name'), matching: find.text('Matt')), findsOneWidget);
     expect(find.text('@matt'), findsOneWidget);
-    // Above the panel it hangs from, inside the window.
+    // Above the island it hangs from, inside the window.
     final card = tester.getRect(_key('profile-peek-all'));
     expect(card.bottom, lessThan(tester.getRect(_key('rail-profile')).top));
     expect(card.top, greaterThan(0));
-    // The ways of being shown open out under the one chosen.
-    expect(_key('profile-peek-mode-busy'), findsNothing);
-    await tester.tap(_key('profile-peek-mode'));
-    await settle(tester);
-    await tester.tap(_key('profile-peek-mode-busy'));
+    // The status and the ways of being shown are in the island under it, once: not in the card too.
+    expect(_key('profile-peek-status'), findsNothing);
+    expect(_key('profile-peek-mode'), findsNothing);
+    expect(_key('island-status'), findsOneWidget);
+    await tester.tap(_key('island-mode-busy'));
     await settle(tester);
     expect(Me.instance.presenceMode, 'busy');
     expect(_key('profile-bubble-mode-busy'), findsOneWidget);
-    expect(_key('profile-peek-mode-busy'), findsNothing);
-    // A status written and Enter pressed.
-    await tester.enterText(find.descendant(of: _key('profile-peek-status'), matching: find.byType(EditableText)), 'Out  walking');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
-    expect(Me.instance.status, 'Out walking');
-  });
-
-  testWidgets('a status half written is kept as the card is put away', (tester) async {
-    await frame(tester);
-    await tester.tap(_key('rail-profile'));
-    await settle(tester);
-    await tester.enterText(find.descendant(of: _key('profile-peek-status'), matching: find.byType(EditableText)), 'Heads down');
+    expect(_key('profile-peek-mark-busy'), findsOneWidget, reason: 'the card\'s face wears it too');
     // A press anywhere else puts the card away.
     await tester.tapAt(const Offset(700, 100));
     await settle(tester);
     expect(_key('profile-peek-name'), findsNothing);
-    expect(Me.instance.status, 'Heads down');
   });
 
   // Matt, 2026-12-03: "Unify the edit profile right now there are two different pages that open, additionally make it

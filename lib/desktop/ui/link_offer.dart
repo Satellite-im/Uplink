@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
 
 import '../../analytics/analytics.dart';
+import '../../l10n/words.dart';
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
 import '../../art/lucide_more.dart';
@@ -120,7 +121,9 @@ class LinkOffer extends StatelessWidget {
 /// it (restartApp).
 class LinkRestarting extends StatelessWidget {
   const LinkRestarting({super.key, required this.phone});
-  final String phone;
+
+  /// The phone just linked; null where it was just unlinked, and the app opens again on its own.
+  final String? phone;
 
   @override
   Widget build(BuildContext context) => UsageScreen('pair/restarting', child: _page(context));
@@ -133,9 +136,9 @@ class LinkRestarting extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const GhostSpinner(size: 24),
           SizedBox(height: t.space(4)),
-          Text('Linked with $phone', style: pageText(t, t.fontSize('lg'), weight: 'semibold', color: t.color('app-ink'))),
+          Text(phone == null ? 'Your phone is unlinked'.t : 'Linked with $phone', style: pageText(t, t.fontSize('lg'), weight: 'semibold', color: t.color('app-ink'))),
           SizedBox(height: t.space(1)),
-          Text('Opening Uplink again with your texts…', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
+          Text(phone == null ? 'Opening Uplink again without its texts…'.t : 'Opening Uplink again with your texts…', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
         ]),
       ),
     );

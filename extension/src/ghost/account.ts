@@ -11,6 +11,7 @@ import {
   curlKeyOf,
   hex,
   identityScalarOf,
+  kdfUsable,
   netOpen,
   netSeal,
   openPasswordBackup,
@@ -24,7 +25,6 @@ import {
   unb64,
   unhex,
   utf8,
-  type Kdf,
 } from './crypto.ts';
 import { Hub, HUB_URL } from './relay.ts';
 import { type Session } from './keeper.ts';
@@ -43,6 +43,43 @@ export interface CaptureEntry {
 }
 
 const CURL_VERSION = 1;
+
+/** The relay holds a blob for the account and it does not open: nothing is written over it. */
+export class BlobUnreadable extends Error {
+  constructor() {
+    super('The sign-ins kept for your account could not be opened, so nothing was changed. Try again; if it keeps happening, open Uplink on a device.');
+  }
+}
+
+/** The relay handed back a blob older than one this browser has already seen. */
+export class BlobOlder extends Error {
+  constructor() {
+    super('The relay answered with an older copy of your sign-ins than this browser has seen, so nothing was changed.');
+  }
+}
+
+/** The counter a blob carries (`n`): 0 where it has none (one the app wrote before it carried the counter). */
+export const counterOf = (whole: Record<string, unknown>): number => (typeof whole.n === 'number' && Number.isInteger(whole.n) && whole.n > 0 ? whole.n : 0);
+
+/** The highest counter this browser has seen for an account, kept beside the session's other notes. */
+const SEEN = 'blob-seen';
+async function seenCounter(address: string): Promise<number> {
+  try {
+    const all = ((await chrome.storage.local.get(SEEN))[SEEN] as Record<string, number> | undefined) ?? {};
+    return all[address.toLowerCase()] ?? 0;
+  } catch {
+    return 0;
+  }
+}
+async function sawCounter(address: string, n: number): Promise<void> {
+  try {
+    const all = ((await chrome.storage.local.get(SEEN))[SEEN] as Record<string, number> | undefined) ?? {};
+    if ((all[address.toLowerCase()] ?? 0) >= n) return;
+    await chrome.storage.local.set({ [SEEN]: { ...all, [address.toLowerCase()]: n } });
+  } catch {
+    // No storage (a test without one): nothing to remember.
+  }
+}
 const DEVICE = 'Chrome extension';
 
 export class GhostAccount {
@@ -96,10 +133,8 @@ export class GhostAccount {
       const found = await hub.ask('acct-find', { name });
       if (found.none === true) throw new Error('No account has that username.');
       if (found.phone === true && !opts.code) throw new NeedsCode();
-      const kdf = found.kdf as Kdf | undefined;
-      if (!kdf || typeof kdf.m !== 'number' || typeof kdf.t !== 'number' || typeof kdf.p !== 'number' || typeof kdf.s !== 'string') {
-        throw new Error('That account could not be read.');
-      }
+      const kdf = found.kdf;
+      if (!kdfUsable(kdf)) throw new Error('That account could not be read.');
       const pwKey = passwordKey(password, unb64(kdf.s), kdf.m, kdf.t, kdf.p);
       const got = await hub.ask('acct-get', { name, number: opts.number, code: opts.code, auth: hex(passwordAuth(pwKey)) });
       if (got.phone === true) throw new NeedsCode();
@@ -107,7 +142,13 @@ export class GhostAccount {
       const address = checksummed(got.a);
       const backup = await openPasswordBackup(got.blob, pwKey, address);
       if (!backup) throw new Error('That password isn’t right.');
+      // The seal key for the cookies is made from the words: a backup without them would give the key of the empty
+      // phrase, which anyone can make.
+      if (backup.words.filter((w) => w.length > 0).length < 12) throw new Error('That account could not be read.');
       const seed = await seedOf(backup.words);
+      // The app's own check (account.dart signInWithPassword): the words in a backup are the account's, or it is not
+      // this account's backup, and the key made from them would seal for nobody.
+      if (addressOf(accountKeyOf(seed)) !== address) throw new Error('That account could not be read.');
       return new GhostAccount(address, backup.username || name, backup.identity, hex(curlKeyOf(seed)), hubUrl);
     } finally {
       hub.close();
@@ -125,33 +166,53 @@ export class GhostAccount {
     }
   }
 
-  /** Reads the account's synced cURL entries off the relay (opened); {} when none or unreadable. */
+  /** Reads the account's synced cURL entries off the relay (opened); {} when none. Throws as [readWhole] does. */
   private async read(hub: Hub): Promise<Record<string, CaptureEntry>> {
     const obj = await this.readWhole(hub);
     return obj.v === CURL_VERSION && obj.entries && typeof obj.entries === 'object' ? (obj.entries as Record<string, CaptureEntry>) : {};
   }
 
   /**
-   * The account's whole blob, opened; {} when none or unreadable. The app keeps more in it than the cURL entries (the
+   * The account's whole blob, opened; {} when the relay holds none. The app keeps more in it than the cURL entries (the
    * synced plugin list under `plugins`, messaging/lib/plugins/plugin_sync.dart, GMFB-9), so a write keeps the rest.
+   *
+   * One that is there and does not open throws [BlobUnreadable]: read as empty, the next write would replace it and
+   * the plugin list with it. One whose counter is under what this browser has seen throws [BlobOlder]: a relay
+   * handing back the blob from before a Stop would otherwise sign the other devices in again. A blob with no counter
+   * passes (the app does not carry it yet), so the second check holds only once the app does.
    */
   private async readWhole(hub: Hub): Promise<Record<string, unknown>> {
     const kept = await hub.ask('curl-kept');
     if (typeof kept.blob !== 'string' || !kept.blob) return {};
-    const clear = await netOpen(unhex(this.curlKey), unb64(kept.blob));
-    if (!clear) return {};
+    let clear: Uint8Array | null = null;
     try {
-      const obj = JSON.parse(new TextDecoder().decode(clear));
-      return obj && typeof obj === 'object' ? (obj as Record<string, unknown>) : {};
+      clear = await netOpen(unhex(this.curlKey), unb64(kept.blob));
     } catch {
-      return {};
+      clear = null;
     }
+    if (!clear) throw new BlobUnreadable();
+    let obj: unknown;
+    try {
+      obj = JSON.parse(new TextDecoder().decode(clear));
+    } catch {
+      throw new BlobUnreadable();
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new BlobUnreadable();
+    const whole = obj as Record<string, unknown>;
+    const n = counterOf(whole);
+    if (n > 0) {
+      if (n < (await seenCounter(this.address))) throw new BlobOlder();
+      await sawCounter(this.address, n);
+    }
+    return whole;
   }
 
   /** Keeps `entries` as the blob's cURL entries, whatever else the blob holds left as it was. */
   private async write(hub: Hub, whole: Record<string, unknown>, entries: Record<string, CaptureEntry>): Promise<void> {
-    const sealed = await netSeal(unhex(this.curlKey), utf8(JSON.stringify({ ...whole, v: CURL_VERSION, entries })));
+    const n = Math.max(counterOf(whole), await seenCounter(this.address)) + 1;
+    const sealed = await netSeal(unhex(this.curlKey), utf8(JSON.stringify({ ...whole, v: CURL_VERSION, entries, n })));
     await hub.ask('curl-keep', { blob: b64(sealed) });
+    await sawCounter(this.address, n);
   }
 
   /**

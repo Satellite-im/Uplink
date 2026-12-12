@@ -83,6 +83,10 @@ class PublicConfig {
   final int eachRange;
   final int all;
 
+  /// How many may be watched or admitted from one wider range ([wideOf]: a /16 of IPv4, a /32 of IPv6): four ranges'
+  /// worth.
+  int get eachWide => eachRange * 4;
+
   /// On a relay hosted from an app: whether it shares with everyone on Uplink (`GHOST_FED_SHARE_PUBLIC=on`; the app
   /// sets it from `limits.json`'s `"public"`), and how much of its disk it gives them (`GHOST_FED_PUBLIC_DISK`).
   final bool share;
@@ -106,6 +110,21 @@ String rangeOf(String place) {
   if (a.type == InternetAddressType.IPv4) return '${b[0]}.${b[1]}.${b[2]}.0/24';
   if (b.sublist(0, 10).every((x) => x == 0) && b[10] == 0xff && b[11] == 0xff) return '${b[12]}.${b[13]}.${b[14]}.0/24';
   return '${[for (var i = 0; i < 6; i += 2) ((b[i] << 8) | b[i + 1]).toRadixString(16)].join(':')}::/48';
+}
+
+/// The wider network [range] (from [rangeOf]) is in: an IPv4 /24's /16, an IPv6 /48's /32; '' for none. What one
+/// provider hands out by the thousand: a /48 each from one tunnel broker's /32 filled every watch place there is
+/// (audit of 2026-12-11, L7), so the wider range has a share too ([PublicConfig.eachWide]).
+String wideOf(String range) {
+  if (range.endsWith('/24')) {
+    final p = range.split('.');
+    return p.length < 2 ? '' : '${p[0]}.${p[1]}.0.0/16';
+  }
+  if (range.endsWith('::/48')) {
+    final p = range.substring(0, range.length - 5).split(':');
+    return p.length < 2 ? '' : '${p[0]}:${p[1]}::/32';
+  }
+  return '';
 }
 
 /// What a relay that asked to share with everyone is told: admitted (`public`), watched for so long yet (`waiting`),
@@ -179,6 +198,8 @@ class PublicBook {
     final inRange = _w.entries.where((e) => e.key != relay && e.value.range == range && _holds(e.value, now)).length;
     final inAll = _w.entries.where((e) => e.key != relay && _holds(e.value, now)).length;
     if (inRange >= config.eachRange) return const PublicVerdict.full('range');
+    final wide = wideOf(range);
+    if (wide.isNotEmpty && _w.entries.where((e) => e.key != relay && wideOf(e.value.range) == wide && _holds(e.value, now)).length >= config.eachWide) return const PublicVerdict.full('range');
     if (inAll >= config.all) return const PublicVerdict.full('all');
     if (x == null) {
       x = _w[relay] = _Watched(range, now);

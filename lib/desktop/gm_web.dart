@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../inbox/account_helper.dart' show AccountHelper;
+import '../inbox/helper_start.dart';
+import '../inbox/helper_store.dart';
 import '../platform_info.dart';
 
 import 'package:flutter/foundation.dart';
@@ -36,8 +39,9 @@ class GmWeb extends ChangeNotifier {
   Timer? _restart;
   var _restarts = 0;
 
-  /// The sidecar is on this computer (built with the app); without it there is nothing to pair.
-  bool get available => _binary != null;
+  /// The sidecar is on this computer (built with the app), or this build can fetch it for this computer
+  /// (lib/inbox/helper_store.dart); without it there is nothing to pair.
+  bool get available => _binary != null || HelperStore.instance.offers('gm');
 
   /// Paired with the phone's Google Messages, and connected to it now, as the sidecar last said.
   bool paired = false;
@@ -74,26 +78,32 @@ class GmWeb extends ChangeNotifier {
   /// Told the thread that changed (-1 for the list): the desktop's own Sms.changes is fed from it.
   final changed = StreamController<int>.broadcast();
 
-  /// Finds the sidecar: `GHOST_GMSIDECAR`, then beside the app (Contents/Helpers on a Mac, the app's folder on
-  /// Windows), then a build in the working folder (a developer's run).
+  /// Finds the sidecar: beside the app (Contents/Helpers on a Mac, the app's folder on Windows); in a build of one's
+  /// own, also where `GHOST_GMSIDECAR` says and in the checkout's build folder (lib/inbox/helper_start.dart).
   static String? find(Map<String, String> env) {
-    final named = env['GHOST_GMSIDECAR'];
-    if (named != null && named.isNotEmpty && File(named).existsSync()) return named;
-    final exe = File(PlatformInfo.resolvedExecutable).parent.path;
-    final candidates = PlatformInfo.isWindows
-        ? ['$exe\\gmsidecar.exe', '${Directory.current.path}\\build\\gmsidecar\\windows\\gmsidecar.exe']
-        : ['$exe/../Helpers/gmsidecar', '${Directory.current.path}/build/gmsidecar/mac/gmsidecar'];
-    for (final c in candidates) {
-      if (File(c).existsSync()) return c;
-    }
-    return null;
+    return helperPlace('gmsidecar', env: 'GHOST_GMSIDECAR', environment: env);
   }
 
   /// Starts the sidecar with its session kept in [dir]; nothing where it is not on this computer.
   Future<void> start(Directory dir, {Map<String, String>? env}) async {
     _binary = find(env ?? PlatformInfo.environment);
     _dir = Directory('${dir.path}${PlatformInfo.pathSeparator}gmessages');
+    // Not beside the app: fetched, but only for a computer that paired before (its session is here). Anyone else's is
+    // fetched when they start pairing ([_ready]), so nothing is downloaded for someone who never does.
+    if (_binary == null && await _dir!.exists() && !await _dir!.list().isEmpty) _binary = await HelperStore.instance.locate('gm', beside: const []);
     if (_binary == null) return;
+    await _spawn();
+  }
+
+  /// The sidecar running, fetched first where this computer has none yet: asked for as pairing starts.
+  Future<void> _ready() async {
+    if (standIn != null || _process != null) return;
+    _binary ??= await HelperStore.instance.locate('gm', beside: const []);
+    if (_binary == null) {
+      problem = HelperStore.instance.error('gm') ?? problem;
+      notifyListeners();
+      return;
+    }
     await _spawn();
   }
 
@@ -102,7 +112,7 @@ class GmWeb extends ChangeNotifier {
     final binary = _binary, dir = _dir;
     if (binary == null || dir == null) return;
     try {
-      final p = await Process.start(binary, ['--dir', dir.path]);
+      final p = await HelperSeal.start(binary, dir.path, key: await HelperSeal.keyFor('gmessages', dir.path));
       _process = p;
       p.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(_heard);
       p.stderr.transform(utf8.decoder).listen((_) {});
@@ -277,6 +287,7 @@ class GmWeb extends ChangeNotifier {
   Future<void> pair() async {
     problem = null;
     notifyListeners();
+    await _ready();
     await ask('pair');
   }
 
@@ -287,6 +298,7 @@ class GmWeb extends ChangeNotifier {
     emoji = null;
     notifyListeners();
     try {
+      await _ready();
       await ask('pair_google', {'cookies': cookies});
       return null;
     } catch (e) {
@@ -295,6 +307,8 @@ class GmWeb extends ChangeNotifier {
   }
 
   Future<void> unpair() async {
+    // The Google cookies the account keeps for its devices go with it (lib/inbox/curl_sync.dart).
+    AccountHelper.onUnshare?.call('gmessages');
     await ask('unpair');
     paired = false;
     conversations.clear();

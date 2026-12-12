@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'kept_whole.dart';
 import 'sha256.dart';
 
 /// Stardust for bringing people to Uplink (Matt, 2026-12-08: "we should be able to earn them by running relays or
@@ -89,33 +90,42 @@ class InviteRewards {
     if (file == null || !file.existsSync()) return;
     try {
       final j = jsonDecode(file.readAsStringSync()) as Map;
-      (j['left'] as Map? ?? const {}).forEach((h, l) => _left[h as String] = (by: (l as Map)['by'] as String, at: (l['at'] as num).toInt()));
-      _seen.addAll((j['seen'] as List? ?? const []).cast<String>());
-      (j['invitees'] as Map? ?? const {}).forEach((id, i) => _invitees[id as String] = _Invitee.fromJson(i as Map));
-      _paid.addAll([for (final p in (j['paid'] as List? ?? const [])) _Paid.fromJson(p as Map)]);
-      (j['yearly'] as Map? ?? const {}).forEach((who, list) => _yearly[who as String] = [for (final at in list as List) (at as num).toInt()]);
+      // Numbers' hashes, and the someones made of them, are kept under the phone key (kept_whole.dart; audit of
+      // 2026-12-11, L23), and read back as they are everywhere else.
+      final pk = _phones!.reading(j);
+      String hash(String h) => pk?.open(h) ?? h;
+      String who(String w) => pk?.openWho(w) ?? w;
+      (j['left'] as Map? ?? const {}).forEach((h, l) => _left[hash(h as String)] = (by: (l as Map)['by'] as String, at: (l['at'] as num).toInt()));
+      _seen.addAll((j['seen'] as List? ?? const []).cast<String>().map(hash));
+      (j['invitees'] as Map? ?? const {}).forEach((id, i) => _invitees[id as String] = _Invitee.fromJson({...i as Map, 'someone': who(i['someone'] as String)}));
+      _paid.addAll([for (final p in (j['paid'] as List? ?? const [])) _Paid.fromJson({...p as Map, 'someone': who(p['someone'] as String)})]);
+      (j['yearly'] as Map? ?? const {}).forEach((w, list) => _yearly[who(w as String)] = [for (final at in list as List) (at as num).toInt()]);
+      if (_phones.rewrite) _dirty = true;
     } catch (_) {}
   }
 
   /// Writes invite_rewards.json where anything changed.
   void save() {
     final file = _file;
-    if (file == null || !_dirty) return;
+    if (file == null || !_dirty || _phones!.lost) return;
     _dirty = false;
     try {
-      file.parent.createSync(recursive: true);
-      final tmp = File('${file.path}.tmp')
-        ..writeAsStringSync(jsonEncode({
-          'v': 1,
-          'left': {for (final e in _left.entries) e.key: {'by': e.value.by, 'at': e.value.at}},
-          'seen': _seen.toList(),
-          'invitees': {for (final e in _invitees.entries) e.key: e.value.toJson()},
-          'paid': [for (final p in _paid) p.toJson()],
-          'yearly': _yearly,
-        }));
-      tmp.renameSync(file.path);
+      final pk = _phones.writing();
+      String hash(String h) => pk?.seal(h) ?? h;
+      String who(String w) => pk?.sealWho(w) ?? w;
+      KeptWhole.writeOwnerOnly(file, jsonEncode({
+        'v': 1,
+        if (pk != null) 'pk': 1,
+        'left': {for (final e in _left.entries) hash(e.key): {'by': e.value.by, 'at': e.value.at}},
+        'seen': [for (final h in _seen) hash(h)],
+        'invitees': {for (final e in _invitees.entries) e.key: {...e.value.toJson(), 'someone': who(e.value.someone)}},
+        'paid': [for (final p in _paid) {...p.toJson(), 'someone': who(p.someone)}],
+        'yearly': {for (final e in _yearly.entries) who(e.key): e.value},
+      }));
     } catch (_) {}
   }
+
+  late final PhoneKept? _phones = _file == null ? null : PhoneKept(dataDir!, _file!);
 
   static String _day(DateTime at) => at.toUtc().toIso8601String().substring(0, 10);
 

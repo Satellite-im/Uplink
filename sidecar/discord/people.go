@@ -137,11 +137,18 @@ func (a *account) personIn(g *discordgo.Guild, m *discordgo.Member) personOut {
 		if p, ok := cachedAvatar(pic); ok {
 			out.Avatar = &p
 		} else {
-			spawn(func() { a.avatar(bg(), pic) })
+			spawn(func() {
+				picturesAtOnce <- struct{}{}
+				defer func() { <-picturesAtOnce }()
+				a.avatar(bg(), pic)
+			})
 		}
 	}
 	return out
 }
+
+// picturesAtOnce holds the pictures fetched for lists of people to a few at a time: a large server lists thousands.
+var picturesAtOnce = make(chan struct{}, 6)
 
 // byName orders people as a list of names is read.
 func byName(x, y personOut) int {

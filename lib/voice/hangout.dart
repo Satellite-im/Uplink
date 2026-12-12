@@ -29,6 +29,9 @@ import 'space_history.dart';
 import 'polls.dart';
 import '../analytics/analytics.dart';
 import '../typing.dart';
+import '../l10n/words.dart';
+import '../automod/automod.dart';
+import '../automod/automod_signed.dart';
 
 export 'plugin_note.dart';
 export 'space_reactions.dart';
@@ -111,6 +114,7 @@ class HangoutRoom extends ChangeNotifier {
     messages = this.store.messages(channel.chatRoom);
     _loadAbout();
     _loadPin();
+    _loadAutomod();
     _loadVotes();
     _loadReactions();
     _loadUnsaid();
@@ -740,11 +744,16 @@ class HangoutRoom extends ChangeNotifier {
       thread: thread,
       circle: channel.blend ? blendTag?.call() : null,
     ));
+    // What the automod would block isn't sent at all (the composer asks [automodRefuses] first, to say why); what it
+    // would hold goes, shown here marked, and waits for a moderator everywhere else.
+    final verdict = _ownVerdict(automodTextOf(m));
+    if (verdict?.action == AutomodAction.block) return false;
     if (stamp != null) {
       final stamped = stamp!(m);
       if (stamped == null) return false;
       m = stamped;
     }
+    if (verdict != null) _heldMine(m.id);
     _add([m]);
     _say({'t': 'msg', ...m.toJson()}, keep: true);
     _noteSaid();
@@ -771,6 +780,9 @@ class HangoutRoom extends ChangeNotifier {
     if (q.isEmpty || poll.options.length < PollSpec.least || !mayWrite) return false;
     if (q.length > PollSpec.questionMost) q = q.substring(0, PollSpec.questionMost);
     var m = HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: me, name: name, text: q, at: DateTime.now().millisecondsSinceEpoch, poll: poll, circle: channel.blend ? blendTag?.call() : null);
+    final verdict = _ownVerdict(automodTextOf(m));
+    if (verdict?.action == AutomodAction.block) return false;
+    if (verdict != null) _heldMine(m.id);
     if (stamp != null) {
       final stamped = stamp!(m);
       if (stamped == null) return false;
@@ -1091,6 +1103,11 @@ class HangoutRoom extends ChangeNotifier {
     final most = m.files.isNotEmpty ? HangoutMessage.mostWordsWith : 4000;
     if (words.length > most) words = words.substring(0, most);
     if (words == m.text) return false;
+    // Changed into what the automod would block: not changed (the composer asks [automodRefuses] first, to say why).
+    // Into what it would hold: changed, and held everywhere else until a moderator lets it through.
+    final verdict = _ownVerdict(automodTextOf(m.copyWith(text: words)));
+    if (verdict?.action == AutomodAction.block) return false;
+    if (verdict != null) _heldMine(m.id);
     // Always later than the message and its last edit, whatever this device's clock says: the newest edit wins.
     final at = math.max(DateTime.now().millisecondsSinceEpoch, (m.edited ?? m.at) + 1);
     final checked = Mention.checked(Mention.trimmed(mentions, text), words);
@@ -1139,29 +1156,20 @@ class HangoutRoom extends ChangeNotifier {
     _say({'t': 'del', 'id': m.id}, keep: true);
   }
 
+  /// [m] with the edit that came before it, if one did (the hub hands over what it kept in its own order).
+  HangoutMessage _withPendingEdit(HangoutMessage m) {
+    final e = _pendingEdits.remove(m.id);
+    return e != null && m.editable && samePerson(m.from, e.from) && e.at > (m.edited ?? 0) ? m.copyWith(text: e.text, mentions: e.mentions, edited: e.at) : m;
+  }
+
   /// Takes in messages sent here or heard: those not held are added in order of time, the newest [keep] are kept and
   /// saved, and [onFresh] is told of the new ones.
   void _add(Iterable<HangoutMessage> fresh) {
-    // A message held already that comes again edited later than this device has it (a device's history): its words
-    // taken. Its writer's own edit, as the history has it from them.
-    for (final m in fresh) {
-      final held = messages.where((x) => x.id == m.id).firstOrNull;
-      if (held != null && (m.edited ?? 0) > (held.edited ?? 0) && held.editable && samePerson(held.from, m.from)) _applyEdit(m.id, m.text, m.mentions, m.edited!);
-    }
     final have = {for (final m in messages) m.id};
     var more = [for (final m in fresh) if (have.add(m.id)) m];
     if (_pendingDeletes.isNotEmpty) more = [for (final m in more) if (!_deletedEarly(m)) m];
     if (more.isEmpty) return;
-    // An edit that came before the message it changes (the hub hands over what it kept in its own order).
-    if (_pendingEdits.isNotEmpty) {
-      more = [
-        for (final m in more)
-          if (_pendingEdits.remove(m.id) case final e? when m.editable && samePerson(m.from, e.from) && e.at > (m.edited ?? 0))
-            m.copyWith(text: e.text, mentions: e.mentions, edited: e.at)
-          else
-            m,
-      ];
-    }
+    if (_pendingEdits.isNotEmpty) more = [for (final m in more) _withPendingEdit(m)];
     // By when they were written, and two written in the same millisecond by id: each device kept those in the order it
     // happened to hear them, so the writer saw its own first and everyone else the other's (hangout_test's chat case
     // caught the two devices disagreeing).
@@ -1179,6 +1187,370 @@ class HangoutRoom extends ChangeNotifier {
     if (messages.length == before) return;
     store.keepMessages(channel.chatRoom, messages);
     notifyListeners();
+  }
+
+  // --- the automod (lib/automod/; the SDK's automod/README.md) -------------------------------------------------------
+  //
+  // Matt, 2026-12-11: "building in an Automod into our circles and the SDK to prevent hate speech, racism, bad
+  // usernames ... avoid flagging every message but it should be trusted to block most". Every reader's device looks
+  // at each message as it comes, since the relay can't read them: what it holds or blocks is kept out of the chat, in
+  // [held], for the space's moderators to let through ([approve]) or take away ([delete]). A writer's own messages, the
+  // owner's and moderators' are never looked at. Names unfit to show are shown as a stand-in ([automodStandIn]).
+
+  /// The rules where a circle says them (its signed list, `am`: Circles.automodOf), set by Channels for a circle's
+  /// space; null outside a circle, where the space's own signed rules say ([setAutomod]).
+  AutomodRules Function()? circleAutomod;
+
+  /// Whether [id] moderates this space by what its circle says (its owner, or whoever may change the circle), set by
+  /// Channels for a circle's space: they review what the automod holds there, and are never held themselves.
+  bool Function(String id)? moderates;
+
+  /// The space's own rules, signed; null where none were set (so the default's, on at standard).
+  SpaceAutomod? _automod;
+
+  /// The rules let go when a roster no longer let their signer set them: what an admin sets next goes on from them,
+  /// so it wins on a device that still has them, and they come back with their signer.
+  SpaceAutomod? _automodGone;
+
+  /// Rules heard that the roster doesn't yet trust (their admin's roster not here yet): each signer's newest, a few
+  /// signers, the first heard going first, so nobody's own rules keep an admin's out.
+  final Map<String, SpaceAutomod> _waitingAutomod = {};
+
+  void _waitRules(SpaceAutomod a) {
+    final had = _waitingAutomod[a.by];
+    if (!a.newerThan(had)) return;
+    _waitingAutomod.remove(a.by);
+    _waitingAutomod[a.by] = a;
+    while (_waitingAutomod.length > signersMost) {
+      _waitingAutomod.remove(_waitingAutomod.keys.first);
+    }
+  }
+
+  /// The rules in force: the circle's, else the space's own, else the default's.
+  AutomodRules get automod => circleAutomod?.call() ?? _automod?.rules ?? AutomodRules.defaults;
+
+  @visibleForTesting
+  SpaceAutomod? get ownAutomod => _automod;
+
+  /// The rules [automod] had when held messages were last looked at, to look at them again when they change.
+  AutomodRules? _rulesSeen;
+
+  /// What the automod held or blocked, by id, oldest first in [heldMessages].
+  final Map<String, HeldMessage> _held = {};
+
+  /// The held, oldest first: for the review list. Told of every change, as the room is.
+  List<HeldMessage> get heldMessages => [..._held.values]..sort((a, b) => a.message.at != b.message.at ? a.message.at.compareTo(b.message.at) : a.message.id.compareTo(b.message.id));
+
+  /// Those this device may review, as [heldMessages]; none where it may review none.
+  List<HeldMessage> get reviewable => [for (final h in heldMessages) if (_letsThrough(me, h.message)) h];
+
+  /// This device's own messages the automod held as they were sent: shown here marked, until let through.
+  final Set<String> heldOwn = {};
+
+  /// Approvals heard, by message id and then signer (each one's newest): a message may come after its approval, and
+  /// newcomers are handed them. One for each signer, so nobody stands in a moderator's way by approving first.
+  final Map<String, Map<String, AutomodApproval>> _approvals = {};
+
+  /// The most messages whose approvals are kept of one space, signers kept of one message, and approvals handed on in
+  /// one packet (each about 360 bytes as said, a hundred well under the relay's most).
+  static const approvalsKept = 2000, signersMost = 8, approvalsAtOnce = 100;
+
+  /// The most held messages kept of one space, the newest kept.
+  static const heldKept = 500;
+
+  /// Whether [id] is a moderator here: the owner, whoever may manage messages, a circle's moderators.
+  bool _moderator(String id) => roster.isOwner(id) || roster.can(id, Perm.manageMessages) || (moderates?.call(id) ?? false);
+
+  /// Whether this device may review what the automod holds here.
+  bool get mayReview => _moderator(me) || (channel.blend && _held.values.any((h) => _letsThrough(me, h.message)));
+
+  /// Whether [by] may let [m] through, or take it away while held: whoever could delete it ([canDelete]'s rule), and a
+  /// circle's moderators.
+  bool _letsThrough(String by, HangoutMessage m) =>
+      roster.isOwner(by) ||
+      (roster.can(by, Perm.manageMessages) && roster.outranks(by, m.from)) ||
+      (moderates?.call(by) ?? false) ||
+      (channel.blend && (mayModerate?.call(by, m.from, m.circle ?? blendTags[m.from]) ?? false));
+
+  /// What the automod would do with words this device writes: null where they go as they are (or it doesn't look at
+  /// this device's: a moderator's).
+  AutomodVerdict? _ownVerdict(String words) {
+    if (_moderator(me)) return null;
+    final v = automodCheck(words, automod);
+    return v.action == AutomodAction.allow ? null : v;
+  }
+
+  /// Why [words] can't be sent here, where the automod would block them; null where they may go. The composer asks
+  /// first, to say so and keep the words to change.
+  AutomodVerdict? automodRefuses(String words) {
+    final v = _ownVerdict(words);
+    return v?.action == AutomodAction.block ? v : null;
+  }
+
+  /// Why [m] is held or blocked; null where it is shown: this person's own, a moderator's, let through, or fine.
+  AutomodVerdict? _verdict(HangoutMessage m) {
+    if (samePerson(m.from, me) || _moderator(m.from)) return null;
+    if (_letThrough(m)) return null;
+    final v = automodCheck(automodTextOf(m), automod);
+    return v.action == AutomodAction.allow ? null : v;
+  }
+
+  /// Whether a moderator let [m] through as it stands, words and all, who may under the roster held now.
+  bool _letThrough(HangoutMessage m) {
+    final all = _approvals[m.id];
+    if (all == null) return false;
+    final text = automodTextOf(m);
+    return all.values.any((a) => a.covers(m.edited ?? 0, text) && _letsThrough(a.by, m));
+  }
+
+  /// The stand-in for an unfit name ([automodStandIn]), in this device's language: "Member" and four letters of the id.
+  static String _standIn(String id) => 'Member {id}'.tf({'id': String.fromCharCodes(id.runes.take(4))});
+
+  /// [name] as this device shows [id]'s: a stand-in where the automod finds it unfit to show.
+  String _shownName(String id, String name) {
+    if (name.isEmpty || samePerson(id, me) || _moderator(id)) return name;
+    return automodCheckName(name, automod).ok ? name : _standIn(id);
+  }
+
+  /// [m] as this device shows it: a stand-in for a name unfit to show, and nothing unfit beside the words, which
+  /// [automodTextOf] leaves out (its writer may quote what was let through, and no approval of theirs covers it). A
+  /// quote's words go where they are unfit and not what the message it quotes says here; a plugin's card goes where its
+  /// own are, the message's words being the same news.
+  HangoutMessage _fit(HangoutMessage m) {
+    if (samePerson(m.from, me) || _moderator(m.from)) return m;
+    bool unfit(String words) => words.isNotEmpty && automodCheck(words, automod).action != AutomodAction.allow;
+    final name = _shownName(m.from, m.name);
+    var reply = m.reply, note = m.note;
+    if (reply case final r?) {
+      final quoted = messages.where((x) => x.id == r.id).firstOrNull;
+      final badName = r.name.isNotEmpty && r.name != quoted?.name && !automodCheckName(r.name, automod).ok;
+      final badWords = unfit(r.text) && (quoted == null || SpaceReply.of(quoted).text != r.text);
+      if (badName || badWords) reply = SpaceReply(id: r.id, from: r.from, name: badName ? _standIn(r.from) : r.name, text: badWords ? '…' : r.text);
+    }
+    if (note != null && unfit(note.details.values.join('\n'))) note = null;
+    return name == m.name && identical(reply, m.reply) && identical(note, m.note) ? m : m.fit(name: name, reply: reply, note: note);
+  }
+
+  /// Messages heard or handed on: each shown, or held for review. Looked at as it stands once the edit heard before it
+  /// is on it, and again where what is here already comes edited later (its writer's history).
+  void _admit(Iterable<HangoutMessage> fresh) {
+    final have = {for (final m in messages) m.id};
+    final shown = <HangoutMessage>[];
+    for (final m in fresh) {
+      if (have.contains(m.id) || _held.containsKey(m.id)) {
+        if (m.edited case final at?) _heardEdit(m.id, m.from, m.text, m.mentions, at);
+        continue;
+      }
+      final now = _fit(_withPendingEdit(m));
+      final v = _verdict(now);
+      if (v == null) {
+        shown.add(now);
+      } else if (!_deletedEarly(now)) {
+        _hold(now, v);
+      }
+    }
+    if (shown.isNotEmpty) _add(shown);
+  }
+
+  /// An edit by [from] of the message with [id], shown or held here: its words changed, where the message is theirs and
+  /// the edit later than what it has. Changed into what the automod holds, it is out of sight until a moderator lets it
+  /// through; a held one is let through where it is fine now.
+  void _heardEdit(String id, String from, String words, List<Mention> mentions, int at) {
+    final held = _held[id];
+    if (held != null) {
+      if (held.message.editable && samePerson(held.message.from, from) && at > (held.message.edited ?? 0)) _reheld(held.message.copyWith(text: words, mentions: mentions, edited: at));
+      return;
+    }
+    final msg = messages.where((x) => x.id == id).firstOrNull;
+    if (msg == null || !msg.editable || !samePerson(msg.from, from) || at <= (msg.edited ?? 0)) return;
+    final now = msg.copyWith(text: words, mentions: mentions, edited: at), v = _verdict(now);
+    if (v == null) {
+      _applyEdit(id, words, mentions, at);
+    } else {
+      _drop(id);
+      _hold(now, v);
+    }
+  }
+
+  void _hold(HangoutMessage m, AutomodVerdict v) {
+    _held[m.id] = HeldMessage(m, v);
+    while (_held.length > heldKept) {
+      _held.remove(heldMessages.first.message.id);
+    }
+    _keepHeld();
+    notifyListeners();
+  }
+
+  /// [m], held, as it is now: let through where it is fine now, else held as it reads.
+  void _reheld(HangoutMessage m) {
+    final v = _verdict(m);
+    if (v == null) return _release(m.id, edited: m);
+    _held[m.id] = HeldMessage(m, v);
+    _keepHeld();
+    notifyListeners();
+  }
+
+  void _unhold(String id) {
+    if (_held.remove(id) == null) return;
+    _keepHeld();
+    notifyListeners();
+  }
+
+  /// Shows a held message: let through, or [edited] into what is fine.
+  void _release(String id, {HangoutMessage? edited}) {
+    final h = _held.remove(id);
+    if (h == null) return;
+    _keepHeld();
+    _add([edited ?? h.message]);
+    notifyListeners();
+  }
+
+  void _heldMine(String id) {
+    heldOwn.add(id);
+    while (heldOwn.length > heldKept) {
+      heldOwn.remove(heldOwn.first);
+    }
+  }
+
+  /// Lets [h] through, for everyone, signed; false where this device may not (or can't sign).
+  Future<bool> approve(HeldMessage h) async {
+    final s = signer;
+    if (s == null || !_letsThrough(me, h.message)) return false;
+    final a = await AutomodApproval.sign(channel.chatRoom, h.message.id, h.message.edited ?? 0, automodTextOf(h.message), me, s.publicKey, s.sign);
+    _takeApproval(a);
+    _say({'t': 'amok', 'a': a.toJson()}, keep: true);
+    return true;
+  }
+
+  /// Takes [h] away, for everyone; false where this device may not.
+  bool dismiss(HeldMessage h) {
+    if (!_letsThrough(me, h.message)) return false;
+    _unhold(h.message.id);
+    _say({'t': 'del', 'id': h.message.id}, keep: true);
+    return true;
+  }
+
+  void _takeApproval(AutomodApproval a) {
+    // Where its message is here, only one that counts for its writer is kept, nor one of other words under the same id
+    // and time.
+    final m = _held[a.id]?.message ?? messages.where((x) => x.id == a.id).firstOrNull;
+    if (m != null && !_letsThrough(a.by, m)) return;
+    if (m != null && a.edited == (m.edited ?? 0) && !a.covers(a.edited, automodTextOf(m))) return;
+    final bySigner = _approvals.remove(a.id) ?? {};
+    _approvals[a.id] = bySigner;
+    final had = bySigner[a.by];
+    if (had != null && (had.edited > a.edited || (had.edited == a.edited && had.words == a.words))) return;
+    bySigner.remove(a.by);
+    bySigner[a.by] = a;
+    while (bySigner.length > signersMost) {
+      bySigner.remove(bySigner.keys.first);
+    }
+    while (_approvals.length > approvalsKept) {
+      _approvals.remove(_approvals.keys.first);
+    }
+    _keepApprovals();
+    final h = _held[a.id];
+    if (h != null && _verdict(h.message) == null) _release(a.id);
+    // Its writer's own, held as it went: shown as any other now.
+    if (m != null && heldOwn.contains(a.id) && _letThrough(m)) {
+      heldOwn.remove(a.id);
+      notifyListeners();
+    }
+  }
+
+  /// Sets the space's own rules, for everyone in it; false where this device may not (only the owner and admins), or
+  /// the space is a circle's, whose say goes there instead (Circles.setAutomod).
+  Future<bool> setAutomod(AutomodRules rules) async {
+    final s = signer;
+    if (s == null || !canManage || circleAutomod != null) return false;
+    final next = await SpaceAutomod.next(channel.chatRoom, rules, _automod ?? _automodGone, owner: roster.isOwner(me), now: DateTime.now().millisecondsSinceEpoch, by: me, publicKey: s.publicKey, sign: s.sign);
+    if (next == null || !next.trustedFor(channel.chatRoom, roster)) return false;
+    _takeAutomod(next);
+    _say({'t': 'automod', 'a': next.toJson()}, keep: true);
+    return true;
+  }
+
+  void _heardAutomod(Object? j) {
+    final a = SpaceAutomod.fromJson(j);
+    // Signed wrongly is nobody's: kept waiting under the name it gives, it would keep that admin's own out.
+    if (a == null || !a.newerThan(_automod) || !a.signedIn(channel.chatRoom, roster)) return;
+    if (roster.canManage(a.by)) {
+      _takeAutomod(a);
+    } else {
+      _waitRules(a);
+    }
+  }
+
+  void _takeAutomod(SpaceAutomod a) {
+    _automod = a;
+    _automodGone = null;
+    _waitingAutomod.removeWhere((_, w) => !w.newerThan(a));
+    _keepAutomodPart('r', jsonEncode(a.toJson()));
+    automodChanged();
+  }
+
+  /// The rules in force may have changed (the space's own, or its circle's list): what is held is looked at again, and
+  /// what they let through now is shown.
+  void automodChanged() {
+    final now = automod;
+    if (now == _rulesSeen) return;
+    _rulesSeen = now;
+    for (final h in [..._held.values]) {
+      _reheld(h.message);
+    }
+    notifyListeners();
+  }
+
+  // Kept under keys of their own beside the description's (`hangout_<room>_am<part>`): the rules (`r`), what is held
+  // (`h`) and the approvals (`a`), so a review list and what was let through outlast a restart.
+  static String _automodKey(String room, String part) => 'hangout_${room}_am$part';
+
+  void _keepAutomodPart(String part, String words) {
+    final s = store;
+    if (s is HangoutAutomodStore) {
+      (s as HangoutAutomodStore).keepAutomod(channel.chatRoom, part, words);
+    } else if (s is AppHangoutStore) {
+      s.app.set(_automodKey(channel.chatRoom, part), words);
+    }
+  }
+
+  String? _automodPart(String part) {
+    final s = store;
+    if (s is HangoutAutomodStore) return (s as HangoutAutomodStore).automodOf(channel.chatRoom, part);
+    if (s is AppHangoutStore) return s.app.choice(_automodKey(channel.chatRoom, part), '');
+    return null;
+  }
+
+  void _keepHeld() => _keepAutomodPart('h', jsonEncode([for (final h in heldMessages) {...h.message.toJson(), 'f': h.message.from}]));
+  void _keepApprovals() => _keepAutomodPart('a', jsonEncode([for (final m in _approvals.values) for (final a in m.values) a.toJson()]));
+
+  void _loadAutomod() {
+    try {
+      final r = _automodPart('r');
+      if (r != null && r.isNotEmpty) {
+        final a = SpaceAutomod.fromJson(jsonDecode(r));
+        if (a != null && a.signedIn(channel.chatRoom, roster)) roster.canManage(a.by) ? _automod = a : _automodGone = a;
+      }
+      final a = _automodPart('a');
+      if (a != null && a.isNotEmpty) {
+        for (final j in jsonDecode(a) as List) {
+          final x = AutomodApproval.fromJson(j);
+          if (x != null && x.signedIn(channel.chatRoom)) (_approvals[x.id] ??= {})[x.by] = x;
+        }
+      }
+      final h = _automodPart('h');
+      if (h != null && h.isNotEmpty) {
+        final have = {for (final m in messages) m.id};
+        for (final j in jsonDecode(h) as List) {
+          if (j is! Map || j['f'] is! String) continue;
+          final m = HangoutMessage.fromJson(j.cast<String, dynamic>(), j['f'] as String);
+          if (m == null || have.contains(m.id)) continue;
+          final v = _verdict(m);
+          if (v != null) _held[m.id] = HeldMessage(m, v);
+        }
+      }
+    } catch (_) {}
+    _rulesSeen = automod;
   }
 
   // --- roles and moderation -------------------------------------------------------------------------------------
@@ -1416,6 +1788,25 @@ class HangoutRoom extends ChangeNotifier {
       _waitingPin = null;
       _takePin(waitingPin);
     }
+    // The automod's rules the same way; and a new roster may make a held message's writer a moderator.
+    final am = _automod;
+    if (am != null && !am.trustedFor(channel.chatRoom, r)) {
+      _automod = null;
+      _automodGone = am;
+    }
+    SpaceAutomod? best;
+    for (final w in [..._waitingAutomod.values, ?_automodGone]) {
+      if (w.newerThan(best) && w.trustedFor(channel.chatRoom, r)) best = w;
+    }
+    if (best != null && best.newerThan(_automod)) {
+      final taken = best;
+      _automod = taken;
+      _automodGone = null;
+      _waitingAutomod.removeWhere((_, w) => !w.newerThan(taken));
+      _keepAutomodPart('r', jsonEncode(taken.toJson()));
+    }
+    _rulesSeen = null;
+    automodChanged();
     if (r.banned.contains(me)) {
       putOut = 'You were banned from this space.';
     }
@@ -1653,11 +2044,16 @@ class HangoutRoom extends ChangeNotifier {
       'v': roster.version,
       'av': _about?.version ?? 0,
       'pv': _pin?.version ?? 0,
+      'amv': _automod?.version ?? 0,
+      'ame': _automod?.epoch ?? 0,
     });
   }
 
   /// The newest [askMost] of what is held: what a catching up says it has.
-  List<HangoutMessage> get _asking => messages.length > askMost ? messages.sublist(messages.length - askMost) : messages;
+  List<HangoutMessage> get _asking {
+    final all = _held.isEmpty ? messages : ([...messages, for (final h in _held.values) h.message]..sort((a, b) => a.at != b.at ? a.at.compareTo(b.at) : a.id.compareTo(b.id)));
+    return all.length > askMost ? all.sublist(all.length - askMost) : all;
+  }
 
   /// A message's id as a catching up asks by it: its first 12 characters, enough to tell [keep] of them apart.
   static String syncMark(String id) => id.length > 12 ? id.substring(0, 12) : id;
@@ -1716,7 +2112,7 @@ class HangoutRoom extends ChangeNotifier {
         // Another device of this identity is this person, not someone else here (counted with "here" otherwise).
         if (from == me) return;
         present[from] = HangoutPerson(from,
-            name: bareName('${m['n'] ?? ''}'),
+            name: _shownName(from, bareName('${m['n'] ?? ''}')),
             username: m['u'] is String ? m['u'] as String : null,
             inVoice: m['a'] == true,
             guest: m['g'] == true,
@@ -1762,13 +2158,13 @@ class HangoutRoom extends ChangeNotifier {
           if (msg.circle != null) blendTags[from] = msg.circle!;
           final check = pays;
           if (check == null) {
-            _add([msg]);
+            _admit([msg]);
             _noteSaid();
           } else {
             // In a paid circle: shown once its receipt checks out (lib/circles/paid_circle.dart).
             unawaited(check(msg).then((ok) {
               if (!ok || _closedForPay) return;
-              _add([msg]);
+              _admit([msg]);
               _noteSaid();
             }, onError: (_) {}));
           }
@@ -1791,14 +2187,19 @@ class HangoutRoom extends ChangeNotifier {
         if (text is! String || at is! int || !_posts(from)) return;
         final words = text.trim();
         final mentions = Mention.checked(Mention.listFromJson(m['mn'], text), words);
-        final msg = messages.where((x) => x.id == id).firstOrNull;
-        if (msg == null) {
-          if (_pendingEdits.length < _pendingEditsKept) _pendingEdits[id] = (from: from, text: words, mentions: mentions, at: at);
-        } else if (msg.editable && samePerson(msg.from, from)) {
-          _applyEdit(id, words, mentions, at);
+        if (_held.containsKey(id) || messages.any((x) => x.id == id)) {
+          _heardEdit(id, from, words, mentions, at);
+        } else if (_pendingEdits.length < _pendingEditsKept) {
+          _pendingEdits[id] = (from: from, text: words, mentions: mentions, at: at);
         }
       case 'del':
         final id = '${m['id']}';
+        final held = _held[id];
+        if (held != null) {
+          // Taken away by its writer, or by anyone who may let it through: it was shown to nobody else anyway.
+          if (samePerson(held.message.from, from) || _letsThrough(from, held.message)) _unhold(id);
+          return;
+        }
         final msg = messages.where((x) => x.id == id).firstOrNull;
         if (msg == null) {
           // Before the message it takes away: held for it.
@@ -1832,6 +2233,27 @@ class HangoutRoom extends ChangeNotifier {
         // And the pin (GMFB-134): an older build has no case for `pin` and passes over it.
         final p = _pin;
         if (p != null && (m['pv'] is! int || p.version > (m['pv'] as int))) _say({'t': 'pin', 'to': from, 'p': p.toJson()});
+        // And the automod's: its rules where newer, and every approval held (each signed by its moderator, whoever passes
+        // it on), for the messages the relay hands a newcomer. An older build has no case for either and passes over them.
+        final am = _automod;
+        final ame = m['ame'] is int ? m['ame'] as int : 0, amv = m['amv'] is int ? m['amv'] as int : 0;
+        if (am != null && (am.epoch > ame || (am.epoch == ame && am.version > amv))) _say({'t': 'automod', 'to': from, 'a': am.toJson()});
+        if (_answers(from) && _approvals.isNotEmpty) {
+          final all = [for (final m in _approvals.values) for (final a in m.values) a.toJson()];
+          for (var i = 0; i < all.length; i += approvalsAtOnce) {
+            _say({'t': 'amoks', 'to': from, 'a': all.sublist(i, math.min(i + approvalsAtOnce, all.length))});
+          }
+        }
+      case 'automod':
+        _heardAutomod(m['a']);
+      case 'amok':
+        final a = AutomodApproval.fromJson(m['a']);
+        if (a != null && a.by == from && a.signedIn(channel.chatRoom)) _takeApproval(a);
+      case 'amoks':
+        for (final j in (m['a'] is List ? m['a'] as List : const []).take(approvalsKept)) {
+          final a = AutomodApproval.fromJson(j);
+          if (a != null && a.signedIn(channel.chatRoom)) _takeApproval(a);
+        }
       case 'hist':
         final got = [
           for (final j in (m['m'] as List? ?? const []))
@@ -1846,11 +2268,11 @@ class HangoutRoom extends ChangeNotifier {
         ];
         final check = pays;
         if (check == null) {
-          _add(got);
+          _admit(got);
         } else {
           // In a paid circle, each as its receipt checks out, whoever passed it on.
           unawaited(Future.wait([for (final x in got) check(x).then((ok) => ok ? x : null, onError: (_) => null)]).then((ok) {
-            if (!_closedForPay) _add([for (final x in ok) ?x]);
+            if (!_closedForPay) _admit([for (final x in ok) ?x]);
           }));
         }
       case 'roster':
@@ -2040,6 +2462,28 @@ class HangoutMessage {
         poll: poll,
         note: note,
         edited: edited ?? this.edited,
+        reply: reply,
+        thread: thread,
+        circle: circle,
+        paid: paid,
+        cards: cards,
+      );
+
+  /// The same message as it is fit to show: under another name, with another quote, with no plugin's card
+  /// (HangoutRoom, where the automod finds its own unfit).
+  HangoutMessage fit({required String name, required SpaceReply? reply, required PluginChatNote? note}) => HangoutMessage(
+        id: id,
+        from: from,
+        name: name,
+        text: text,
+        at: at,
+        files: files,
+        sticker: sticker,
+        voice: voice,
+        mentions: mentions,
+        poll: poll,
+        note: note,
+        edited: edited,
         reply: reply,
         thread: thread,
         circle: circle,
@@ -2324,6 +2768,37 @@ abstract class HangoutPinStore {
   void keepPin(String room, String pin);
 }
 
+/// A message the automod held or blocked ([HangoutRoom.heldMessages]), and why.
+@immutable
+class HeldMessage {
+  const HeldMessage(this.message, this.verdict);
+  final HangoutMessage message;
+  final AutomodVerdict verdict;
+}
+
+/// What the automod reads of [m], and what an approval of it covers ([AutomodApproval.words]): its words, a poll's
+/// answers, its files' names, then each card's title (its kind where it has none, which is what is shown), words,
+/// footer, facts and buttons; the empty ones left out, each on a line of its own. The SDK reads the same, in this order
+/// (its automod/README.md), or an approval made in one would not count in the other.
+String automodTextOf(HangoutMessage m) => [
+      m.text,
+      ...?m.poll?.options,
+      for (final f in m.files) f.name,
+      for (final c in m.cards) ...[
+        c.head,
+        c.description,
+        c.footer,
+        for (final f in c.fields) f.name.isEmpty ? f.value : '${f.name} ${f.value}',
+        for (final a in c.actions) a.label,
+      ],
+    ].where((s) => s.isNotEmpty).join('\n');
+
+/// A store that keeps a space's automod too: its rules, what is held, and the approvals (each as JSON, by [part]).
+abstract class HangoutAutomodStore {
+  String? automodOf(String room, String part);
+  void keepAutomod(String room, String part, String words);
+}
+
 /// A store that keeps a space's polls' votes too (JSON: poll's id, then voter's id, to [PollVote.toJson]).
 abstract class HangoutVotesStore {
   String? votesOf(String room);
@@ -2346,7 +2821,12 @@ abstract class HangoutStore {
 }
 
 /// A store that keeps everything in memory only: what a room has where it is given none, and what tests use.
-class MemoryHangoutStore implements HangoutStore, HangoutAboutStore, HangoutVotesStore, HangoutPinStore {
+class MemoryHangoutStore implements HangoutStore, HangoutAboutStore, HangoutVotesStore, HangoutPinStore, HangoutAutomodStore {
+  final Map<String, String> _automod = {};
+  @override
+  String? automodOf(String room, String part) => _automod['$room/$part'];
+  @override
+  void keepAutomod(String room, String part, String words) => _automod['$room/$part'] = words;
   final Map<String, String> _pins = {};
   @override
   String? pinOf(String room) => _pins[room];

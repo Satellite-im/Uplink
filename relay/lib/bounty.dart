@@ -99,7 +99,10 @@ class Bounty {
       final now = _now().millisecondsSinceEpoch;
       if ((now - time).abs() > skew.inMilliseconds) return false;
       final words = signedWords(time, bodySha);
-      final said = hexOf(sha256(utf8.encode('$words|${base64Encode(sig)}')));
+      // Remembered by what was signed, not by the signature's bytes: every P-256 signature (r, s) has a twin (r, n - s)
+      // that checks out as well, and remembered by its bytes the twin paid a bounty heard once a second time (audit
+      // of 2026-12-11, L16).
+      final said = hexOf(sha256(utf8.encode(words)));
       _replays.removeWhere((_, at) => (now - at).abs() > skew.inMilliseconds * 2);
       if (_replays.containsKey(said)) return false;
       if (!P256.verify(k, utf8.encode(words), sig)) return false;

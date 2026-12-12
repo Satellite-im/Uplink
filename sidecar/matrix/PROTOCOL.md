@@ -8,6 +8,9 @@ JSON lines over its stdin and stdout, as it does with the Signal helper (sidecar
 Run: `matrix-sidecar --dir <folder>`. The folder holds `session.json`, `matrix.db`, `rooms.json` and `avatars/`
 (README.md). Logs go to stderr.
 
+`session.json` is sealed with the key the app sends first: [../ACCOUNT_HELPERS.md](../ACCOUNT_HELPERS.md), The session
+file's key.
+
 ## Requests (stdin), one JSON object a line
 
 Every request has `id` (a number the app picks) and `op`. Each is answered by one line
@@ -16,8 +19,8 @@ Every request has `id` (a number the app picks) and `op`. Each is answered by on
 | op | fields | result |
 | --- | --- | --- |
 | `status` | | `{"logged_in": bool, "user_id": "@me:server", "device_id", "homeserver": "<client API address>", "name": "<display name>", "verified": bool}`; while a kept session waits for the network, `{"logged_in": false, "resuming": true, "user_id"}` |
-| `login_password` | `homeserver` (a server name, an address with its scheme, or a user id; empty is matrix.org), `user` (a name or a full `@name:server`), `password` | the status, signed in. The server is found by `.well-known/matrix/client` |
-| `sso_url` | `homeserver`, `redirect` (the address the browser comes back to: the app listens on `http://127.0.0.1:<port>/`) | `{"url": "<homeserver>/_matrix/client/v3/login/sso/redirect?redirectUrl=…", "homeserver", "password": bool (the server also takes passwords)}`; refused where the server offers no SSO |
+| `login_password` | `homeserver` (a server name, an address with its scheme, or a user id; empty is matrix.org), `user` (a name or a full `@name:server`), `password` | the status, signed in. The server is found by `.well-known/matrix/client`. Where it is at an `http://` address that is neither this computer's nor its own network's, refused with `insecure server <address>` and nothing sent, unless `insecure` is true: the app asks the person first |
+| `sso_url` | `homeserver`, `redirect` (the address the browser comes back to: the app listens on `http://127.0.0.1:<port>/<secret>`), `insecure` as for `login_password` | `{"url": "<homeserver>/_matrix/client/v3/login/sso/redirect?redirectUrl=…", "homeserver", "password": bool (the server also takes passwords)}`; refused where the server offers no SSO |
 | `login_token` | `token` (the `loginToken` the redirect brought), optional `homeserver` (else the one `sso_url` was asked for) | the status, signed in |
 | `logout` | | `null`; this device signed out on the server, and everything here forgotten |
 | `verify_recovery_key` | `key` (the recovery key, Element's Security Key: "EsT… …") | `{"verified": true, "backup_version": "<version>" or null, "backup_error": "<words>" (where the backup could not be had)}`. Unlocks secret storage, signs this device with the account's cross-signing keys, and restores the server-side key backup |

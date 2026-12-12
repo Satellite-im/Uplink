@@ -38,19 +38,12 @@ func saveSession(dir string, s *session) error {
 	if err != nil {
 		return err
 	}
-	tmp := sessionPath(dir) + ".part"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, sessionPath(dir))
+	return writeSealed(sessionPath(dir), data)
 }
 
 // loadSession is the session kept, or nil where there is none (or it cannot be read: then the person signs in again).
 func loadSession(dir string) *session {
-	data, err := os.ReadFile(sessionPath(dir))
+	data, err := readSealed(sessionPath(dir))
 	if err != nil {
 		return nil
 	}

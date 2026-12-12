@@ -25,13 +25,14 @@ contract CirclePassTest is TestBase {
 
     bytes32 internal constant TAG = keccak256("circle");
     bytes32 internal constant MEMBER = keccak256("alice in the circle");
+    bytes32 internal constant POST = keccak256("a post");
 
     // The vector the app is held to: chain 10143, the contract at 0x5FbDB2315678afecb367f032d93F642f64180aa3, a
     // receipt from circle owner 0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf, tag and member 0x0101…01 and 0x0202…02, epoch 2,
-    // total 1.5 Stardust.
+    // total 1.5 Stardust, post 0x0303…03.
     address internal constant SHARED_PASS = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
     address internal constant SHARED_OWNER = 0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf;
-    bytes32 internal constant SHARED_DIGEST = 0x5f090263a54e351a76cb6fa771174c3d93c124c9bd1dfee8d2c9959022204037;
+    bytes32 internal constant SHARED_DIGEST = 0xdf9c887865261c1316578b48e334ec255f721ae211ae050fa6c3e91c069935b3;
 
     Stardust internal token;
     CirclePass internal pass;
@@ -53,7 +54,7 @@ contract CirclePassTest is TestBase {
 
     function _receipt(uint256 key, bytes32 member, uint32 epoch, uint256 total) internal view returns (bytes memory) {
         // Worked out here, not asked of the contract, so an expectRevert before a collect meets the collect.
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, _digest(_domain(block.chainid, address(pass)), TRADER, TAG, member, epoch, total));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, _digest(_domain(block.chainid, address(pass)), TRADER, TAG, member, epoch, total, POST));
         return abi.encodePacked(r, s, v);
     }
 
@@ -201,7 +202,7 @@ contract CirclePassTest is TestBase {
         // His receipt can't draw on hers.
         bytes memory r = _receipt(OTHER_KEY, MEMBER, 0, ONE);
         vm.expectRevert(CirclePass.BadReceipt.selector);
-        pass.collect(TRADER, TAG, MEMBER, alice, ONE, r);
+        pass.collect(TRADER, TAG, MEMBER, alice, ONE, POST, r);
     }
 
     function test_noDepositWhereThePostsCostNothing() public {
@@ -216,17 +217,17 @@ contract CirclePassTest is TestBase {
         _postPaid();
         // Three posts at 0.1: a receipt for 0.3 all told.
         vm.prank(PAYEE);
-        uint256 paid = pass.collect(TRADER, TAG, MEMBER, alice, 3 * ONE / 10, _receipt(ALICE_KEY, MEMBER, 0, 3 * ONE / 10));
+        uint256 paid = pass.collect(TRADER, TAG, MEMBER, alice, 3 * ONE / 10, POST, _receipt(ALICE_KEY, MEMBER, 0, 3 * ONE / 10));
         assertEq(paid, 3 * ONE / 10, "paid");
         assertEq(token.balanceOf(PAYEE), 285 * ONE / 1000, "payee less 5%");
         assertEq(token.balanceOf(TREASURY), 15 * ONE / 1000, "fee");
         // The same receipt again pays nothing.
         bytes memory again = _receipt(ALICE_KEY, MEMBER, 0, 3 * ONE / 10);
         vm.expectRevert(abi.encodeWithSelector(CirclePass.NothingNew.selector, 3 * ONE / 10, 3 * ONE / 10));
-        pass.collect(TRADER, TAG, MEMBER, alice, 3 * ONE / 10, again);
+        pass.collect(TRADER, TAG, MEMBER, alice, 3 * ONE / 10, POST, again);
         // Anyone may bring a newer one; the payee is paid.
         vm.prank(BOB);
-        pass.collect(TRADER, TAG, MEMBER, alice, ONE, _receipt(ALICE_KEY, MEMBER, 0, ONE));
+        pass.collect(TRADER, TAG, MEMBER, alice, ONE, POST, _receipt(ALICE_KEY, MEMBER, 0, ONE));
         assertEq(token.balanceOf(PAYEE), 95 * ONE / 100, "payee for 1.0 less 5%");
         assertEq(token.balanceOf(BOB), 10_000 * ONE, "the bringer gets nothing");
     }
@@ -235,18 +236,18 @@ contract CirclePassTest is TestBase {
         _postPaid();
         bytes memory other = _receipt(OTHER_KEY, MEMBER, 0, ONE);
         vm.expectRevert(CirclePass.BadReceipt.selector);
-        pass.collect(TRADER, TAG, MEMBER, alice, ONE, other);
+        pass.collect(TRADER, TAG, MEMBER, alice, ONE, POST, other);
         // Signed for another member: a different digest, so a different signer comes out.
         bytes memory elsewhere = _receipt(ALICE_KEY, keccak256("someone else"), 0, ONE);
         vm.expectRevert(CirclePass.BadReceipt.selector);
-        pass.collect(TRADER, TAG, MEMBER, alice, ONE, elsewhere);
+        pass.collect(TRADER, TAG, MEMBER, alice, ONE, POST, elsewhere);
     }
 
     function test_aReceiptAboveTheDepositPaysNothing() public {
         _postPaid();
         bytes memory r = _receipt(ALICE_KEY, MEMBER, 0, 6 * ONE);
         vm.expectRevert(abi.encodeWithSelector(CirclePass.ReceiptAboveDeposit.selector, 6 * ONE, 5 * ONE));
-        pass.collect(TRADER, TAG, MEMBER, alice, 6 * ONE, r);
+        pass.collect(TRADER, TAG, MEMBER, alice, 6 * ONE, POST, r);
     }
 
     function test_leavingGivesBackTheRestAfterNotice() public {
@@ -261,7 +262,7 @@ contract CirclePassTest is TestBase {
         pass.withdraw(TRADER, TAG, MEMBER);
         // During the notice the payee collects what was spent.
         vm.warp(NOON + 6 days);
-        pass.collect(TRADER, TAG, MEMBER, alice, 2 * ONE, _receipt(ALICE_KEY, MEMBER, 0, 2 * ONE));
+        pass.collect(TRADER, TAG, MEMBER, alice, 2 * ONE, POST, _receipt(ALICE_KEY, MEMBER, 0, 2 * ONE));
         vm.warp(NOON + 7 days);
         // Someone else's withdraw is of their own (empty) account.
         vm.prank(BOB);
@@ -277,13 +278,13 @@ contract CirclePassTest is TestBase {
         // A receipt given before, above what was collected, is worth nothing now.
         bytes memory old = _receipt(ALICE_KEY, MEMBER, 0, 3 * ONE);
         vm.expectRevert(abi.encodeWithSelector(CirclePass.ReceiptAboveDeposit.selector, 3 * ONE, 2 * ONE));
-        pass.collect(TRADER, TAG, MEMBER, alice, 3 * ONE, old);
+        pass.collect(TRADER, TAG, MEMBER, alice, 3 * ONE, POST, old);
     }
 
     // Review M-1: an old receipt stays worth nothing after the member deposits again.
     function test_aReceiptOfAnEndedEpochNeverComesBack() public {
         _postPaid();
-        pass.collect(TRADER, TAG, MEMBER, alice, 2 * ONE, _receipt(ALICE_KEY, MEMBER, 0, 2 * ONE));
+        pass.collect(TRADER, TAG, MEMBER, alice, 2 * ONE, POST, _receipt(ALICE_KEY, MEMBER, 0, 2 * ONE));
         bytes memory old = _receipt(ALICE_KEY, MEMBER, 0, 4 * ONE);
         vm.prank(alice);
         pass.leave(TRADER, TAG, MEMBER);
@@ -294,9 +295,9 @@ contract CirclePassTest is TestBase {
         vm.prank(alice);
         pass.deposit(TRADER, TAG, MEMBER, 5 * ONE);
         vm.expectRevert(CirclePass.BadReceipt.selector);
-        pass.collect(TRADER, TAG, MEMBER, alice, 4 * ONE, old);
+        pass.collect(TRADER, TAG, MEMBER, alice, 4 * ONE, POST, old);
         // The new epoch's receipts count on from what was collected.
-        uint256 paid = pass.collect(TRADER, TAG, MEMBER, alice, 2 * ONE + ONE / 10, _receipt(ALICE_KEY, MEMBER, 1, 2 * ONE + ONE / 10));
+        uint256 paid = pass.collect(TRADER, TAG, MEMBER, alice, 2 * ONE + ONE / 10, POST, _receipt(ALICE_KEY, MEMBER, 1, 2 * ONE + ONE / 10));
         assertEq(paid, ONE / 10, "one post of the new epoch");
     }
 
@@ -351,29 +352,32 @@ contract CirclePassTest is TestBase {
             abi.encode(
                 keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
                 keccak256("Uplink Circle Pass"),
-                keccak256("1"),
+                keccak256("2"),
                 chainId,
                 at
             )
         );
     }
 
-    function _digest(bytes32 domain, address circleOwner, bytes32 tag, bytes32 member, uint32 epoch, uint256 total) internal pure returns (bytes32) {
+    function _digest(bytes32 domain, address circleOwner, bytes32 tag, bytes32 member, uint32 epoch, uint256 total, bytes32 post) internal pure returns (bytes32) {
         bytes32 h = keccak256(
-            abi.encode(keccak256("Spend(address circleOwner,bytes32 tag,bytes32 member,uint32 epoch,uint256 total)"), circleOwner, tag, member, epoch, total)
+            abi.encode(
+                keccak256("Spend(address circleOwner,bytes32 tag,bytes32 member,uint32 epoch,uint256 total,bytes32 post)"), circleOwner, tag, member, epoch, total, post
+            )
         );
         return keccak256(abi.encodePacked("\x19\x01", domain, h));
     }
 
     function test_theDigestIsEip712() public view {
         assertEq(pass.domainSeparator(), _domain(block.chainid, address(pass)), "domain");
-        assertEq(pass.spendDigest(TRADER, TAG, MEMBER, 3, ONE), _digest(_domain(block.chainid, address(pass)), TRADER, TAG, MEMBER, 3, ONE), "digest");
+        assertEq(pass.spendDigest(TRADER, TAG, MEMBER, 3, ONE, POST), _digest(_domain(block.chainid, address(pass)), TRADER, TAG, MEMBER, 3, ONE, POST), "digest");
     }
 
     function test_theSharedVector() public pure {
         bytes32 d = _digest(
             _domain(10143, SHARED_PASS), SHARED_OWNER, bytes32(uint256(0x0101010101010101010101010101010101010101010101010101010101010101)),
-            bytes32(uint256(0x0202020202020202020202020202020202020202020202020202020202020202)), 2, 15 * ONE / 10
+            bytes32(uint256(0x0202020202020202020202020202020202020202020202020202020202020202)), 2, 15 * ONE / 10,
+            bytes32(uint256(0x0303030303030303030303030303030303030303030303030303030303030303))
         );
         assertEq(d, SHARED_DIGEST, "the app's vector");
     }

@@ -52,7 +52,11 @@ class StardustV2 {
     DateTime Function()? now,
     Random? random,
   }) : _now = now ?? DateTime.now,
-       _random = random ?? Random.secure();
+       _random = random ?? Random.secure() {
+    // The payer offers no more for gas than these settings say (M21); the usernames' writes go out by the same key.
+    final p = payer;
+    if (p is PayerKey) p.ceiling = BigInt.from(config.maxGwei) * ChainFees.gwei;
+  }
 
   final StardustV2Config config;
   final StardustV2Chain chain;
@@ -969,6 +973,7 @@ class StardustV2Config {
     this.resendAfter = const Duration(minutes: 3),
     this.claimGas = 200000,
     this.spendGas = 150000,
+    this.maxGwei = ChainFees.defaultMaxGwei,
   }) : token = token.toLowerCase(),
        bridge = bridge.toLowerCase();
 
@@ -992,6 +997,10 @@ class StardustV2Config {
   /// claim to a new holder took 145,811 on Monad's testnet; a spend or send takes 54–89k on Ethereum's schedule
   /// (contracts/stardust/README.md), more on Monad's for its cold storage. At 102 gwei, 0.020 and 0.015 MON.
   final int claimGas, spendGas;
+
+  /// The most the payer offers for a unit of gas, in gwei (`GHOST_STARDUST_MAX_GWEI`, 500 unless set; [ChainFees]).
+  /// At 500 gwei a claim costs at most 0.1 of the chain's coin and a spend 0.075; Monad's own price is about 100.
+  final int maxGwei;
 
   late final String payer = Secp256k1.addressOfScalar(payerKey);
 
@@ -1026,6 +1035,7 @@ class StardustV2Config {
       window: v1.window,
       spendLife: Duration(minutes: number('GHOST_STARDUST_V2_SPEND_MINUTES', 15)),
       voucherLife: Duration(days: number('GHOST_STARDUST_V2_VOUCHER_DAYS', 30)),
+      maxGwei: ChainFees.maxGweiFrom(env),
     );
   }
 }
@@ -1079,14 +1089,49 @@ class RpcChainV2 extends RpcChain implements StardustV2Chain {
 /// The payer key, sending from this relay: claims of earnings' vouchers, and spends and sends people signed. It keeps
 /// its own count of nonces, so several sent in one tick don't take the same one, and asks the RPCs again when they say
 /// more (a restart, or one sent by hand).
+///
+/// **One send at a time** (audit of 2026-12-11, L19). A mint's tick, someone's signed spend and a username's write
+/// all send from this key, and each reads the nonce, waits for the fees, signs and sends: two at once signed the same
+/// nonce, the chain took one, and the other (a person's purchase, say) failed for no reason they could see. Each now
+/// waits for the one before.
+///
+/// **A gap is filled.** The count kept here only ever rose, so a transaction an RPC took and the pool then dropped
+/// left its nonce unused, and everything sent after it waited behind the gap until the relay was started again. Now:
+/// where the chain's own count (the highest any RPC says, pending ones included) is still below the count kept here
+/// [gapAfter] after the transaction with that nonce was sent, that transaction is no longer in any pool, and the next
+/// send takes its nonce. This can never pay twice. What is sent again is never the dropped transaction itself but
+/// whatever the caller sends next, and each thing sent is good once only on the chain's side whatever nonce carries
+/// it: a voucher by its id, a spend or send by the wallet's own nonce in the token, a username's write by the
+/// identity's nonce in the names contract. Were the "dropped" transaction still alive after all, it and the new one
+/// would hold one nonce and the chain would take exactly one; the other is then sent again by its caller as any
+/// failed send is (a spend is only called failed once its deadline is long past, when no block can take it).
+///
+/// **What it offers for gas** is [ChainFees]'s: the middle of what the RPCs say, never over [ceiling].
 class PayerKey implements StardustSend {
-  PayerKey({required this.chainId, required this.rpc, required this.key, Future<Object?> Function(String url, Map<String, Object?> body)? post}) : _post = post;
+  PayerKey({required this.chainId, required this.rpc, required this.key, int maxGwei = ChainFees.defaultMaxGwei, Future<Object?> Function(String url, Map<String, Object?> body)? post, DateTime Function()? now})
+    : ceiling = BigInt.from(maxGwei) * ChainFees.gwei,
+      _post = post,
+      _now = now ?? DateTime.now;
 
   final int chainId;
   final List<String> rpc;
   final List<int> key;
   final Future<Object?> Function(String url, Map<String, Object?> body)? _post;
+  final DateTime Function() _now;
   int _next = 0, _n = 0;
+
+  /// The most offered for a unit of gas ([ChainFees]; `GHOST_STARDUST_MAX_GWEI`, 500 gwei unless set). [StardustV2]
+  /// sets it from its settings, so whoever makes the key need not.
+  BigInt ceiling;
+
+  /// How long after a transaction was sent the chain's count may stay below its nonce before it is taken as dropped.
+  /// A pool counts a transaction it holds at once, and Monad makes a block in under a second; two minutes is far past
+  /// an RPC that is merely behind.
+  static const gapAfter = Duration(minutes: 2);
+
+  /// When the transaction with each nonce was sent (those the chain doesn't yet count), and the line sends wait in.
+  final Map<int, int> _sentAt = {};
+  Future<void> _line = Future.value();
 
   @override
   late final String address = Secp256k1.addressOfScalar(key);
@@ -1097,32 +1142,52 @@ class PayerKey implements StardustSend {
     return post != null ? post(url, body) : RpcChain.postTo(url, body);
   }
 
-  Future<BigInt?> _most(String method, List<Object?> params) async {
-    BigInt? most;
+  /// What each RPC that answers says of [method].
+  Future<List<BigInt>> _all(String method, List<Object?> params) async {
+    final said = <BigInt>[];
     for (final url in rpc) {
-      final v = await _ask(url, method, params);
-      final n = v is String && v.startsWith('0x') ? BigInt.tryParse(v.substring(2), radix: 16) : null;
-      if (n != null && (most == null || n > most)) most = n;
+      final n = ChainFees.number(await _ask(url, method, params));
+      if (n != null) said.add(n);
     }
-    return most;
+    return said;
   }
 
   @override
-  Future<String?> send(String to, List<int> data, int gas) async {
+  Future<String?> send(String to, List<int> data, int gas) {
+    final mine = _line.then((_) => _send(to, data, gas));
+    _line = mine.then((_) {}, onError: (_) {});
+    return mine;
+  }
+
+  Future<String?> _send(String to, List<int> data, int gas) async {
     try {
-      final pending = await _most('eth_getTransactionCount', [address, 'pending']);
-      final price = await _most('eth_gasPrice', const []);
-      if (pending == null || price == null) return null;
-      final tip = await _most('eth_maxPriorityFeePerGas', const []) ?? StardustGuardian.leastTip;
-      final nonce = max(_next, pending.toInt());
-      final raw = Eip1559Tx(chainId: chainId, nonce: nonce, maxPriorityFee: tip, maxFee: price * BigInt.two + tip, gas: gas, to: to, data: data).signed(key);
+      // The nonce is the highest any RPC says (one that is behind says less, never more than was sent), or the count
+      // kept here where that is more: unless what was sent with the chain's count is long gone (the class's words).
+      final counts = await _all('eth_getTransactionCount', [address, 'pending']);
+      final price = ChainFees.middle(await _all('eth_gasPrice', const []));
+      if (counts.isEmpty || price == null) return null;
+      final fees = ChainFees.bid(price, ChainFees.middle(await _all('eth_maxPriorityFeePerGas', const [])) ?? StardustGuardian.leastTip, ceiling);
+      // Dearer than the ceiling: not sent, and tried again by whoever asked, as a send that failed is.
+      if (fees == null) return null;
+      final pending = counts.reduce((a, b) => a > b ? a : b).toInt();
+      final now = _now().millisecondsSinceEpoch;
+      _sentAt.removeWhere((n, _) => n < pending);
+      var nonce = max(_next, pending);
+      if (pending < _next) {
+        final at = _sentAt[pending];
+        if (at == null || now - at >= gapAfter.inMilliseconds) nonce = pending;
+      }
+      final raw = Eip1559Tx(chainId: chainId, nonce: nonce, maxPriorityFee: fees.tip, maxFee: fees.maxFee, gas: gas, to: to, data: data).signed(key);
       final hash = Eip712.hex0x(keccak256(raw));
       var took = false;
       for (final url in rpc) {
         final got = await _ask(url, 'eth_sendRawTransaction', [Eip712.hex0x(raw)]);
         if (got is String && got.toLowerCase() == hash) took = true;
       }
-      if (took) _next = nonce + 1;
+      if (took) {
+        _sentAt[nonce] = now;
+        if (nonce + 1 > _next) _next = nonce + 1;
+      }
       return took ? hash : null;
     } catch (_) {
       return null;

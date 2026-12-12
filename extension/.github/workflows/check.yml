@@ -1,0 +1,34 @@
+# Every push and pull request: the tests, the types, and the build, with the zip a release would be and its SHA-256
+# kept as an artifact. Nothing is published from here; the stores are submitted to by hand (store/SUBMIT.md).
+name: check
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --omit=dev
+      - name: The zip and its hash
+        run: |
+          cd dist/chrome && zip -r -X ../../uplink-keys.zip . && cd ../..
+          sha256sum uplink-keys.zip | tee uplink-keys.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uplink-keys
+          path: |
+            uplink-keys.zip
+            uplink-keys.zip.sha256

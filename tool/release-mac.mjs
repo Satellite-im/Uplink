@@ -9,6 +9,7 @@
  *   node tool/release-mac.mjs --notarize             # ...and have Apple notarise it and staple the ticket
  *   node tool/release-mac.mjs --publish [--keep-connection] [--again]
  *                                                    # ...and put the zip and its description on the box
+ *   --thin            ...and make one download for each kind of Mac as well (Apple silicon, Intel): see thinRelease
  *   --no-p2p          leave the direct network's core out (the app then has no direct route, and is otherwise the same)
  *   --version 0.6.2   the version's name (pubspec.yaml's otherwise)
  *   --build 455123    its number (see below)
@@ -56,6 +57,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { telegramDefines } from './telegram-defines.mjs';
 import { requireNotes } from './lib/notes.mjs';
 import { requireGuards } from './lib/guards.mjs';
+import { macFetches, macStale, readPins, sourceVersion } from './lib/helper_pins.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The site's address since 2026-11-15 (tool/deploy-site.mjs); /opt/ghost-sms-* keep their names on the box.
@@ -173,18 +175,32 @@ mkdirSync(OUT, { recursive: true });
 const app = join(OUT, APP);
 run('ditto', [built, app]);
 
+// A helper the app fetches on this kind of computer (lib/inbox/helper_pins.g.dart, written by tool/release-helpers.mjs
+// when helpers are published apart from the app) is not carried in the app as well: Matt, 2026-12-11, "make them
+// download into the app". One with no pin is carried as before.
+const pins = readPins(ROOT);
+// A pin is for one version of a helper's source. Where the bridges have moved on since it was published (or this
+// copy cannot tell what it holds), the helper is carried as before, and the app runs the one beside it: a release
+// never fetches a helper older than its source.
+const fetched = (name) => macFetches(pins, name, sourceVersion(ROOT, name));
+const helperNames = ['gm', 'signal', 'whatsapp', 'messenger', 'instagram', 'discord', 'twitter', 'slack', 'matrix', 'tdjson'];
+const left = helperNames.filter(fetched);
+if (left.length) say(`  (fetched by the app, so not carried in it: ${left.join(', ')})`);
+const stale = helperNames.filter((name) => macStale(pins, name, sourceVersion(ROOT, name)));
+if (stale.length) say(`! carried in the app, though pinned: ${stale.join(', ')}. Each pin is for other source than this copy's (sidecar/): node tool/release-helpers.mjs --notarize publishes the new ones, and the app is smaller again.`);
+
 // The Google Messages sidecar (sidecar/gmessages, AGPL-3.0), in Contents/Helpers: only once its source is public
 // (sidecar/gmessages/SOURCE_URL names where), since the AGPL asks that of every copy given out.
 const sidecarSource = join(ROOT, 'sidecar/gmessages/SOURCE_URL');
 const helper = join(app, 'Contents/Helpers/gmsidecar');
-if (existsSync(sidecarSource)) {
+if (existsSync(sidecarSource) && !fetched('gm')) {
   say('> Building the Google Messages sidecar');
   run('sh', [join(ROOT, 'tool/build-gmsidecar.sh'), 'mac'], { cwd: ROOT });
   mkdirSync(join(app, 'Contents/Helpers'), { recursive: true });
   run('ditto', [join(ROOT, 'build/gmsidecar/mac/gmsidecar'), helper]);
   run('ditto', [join(ROOT, 'sidecar/gmessages/LICENSE'), join(app, 'Contents/Resources/gmsidecar-LICENSE.txt')]);
   run('ditto', [sidecarSource, join(app, 'Contents/Resources/gmsidecar-SOURCE.txt')]);
-} else {
+} else if (!fetched('gm')) {
   say('  (no Google Messages sidecar: its source is not published yet, sidecar/gmessages/SOURCE_URL)');
 }
 
@@ -192,7 +208,7 @@ if (existsSync(sidecarSource)) {
 // one, Apple silicon only (on an Intel Mac Signal says it isn't in this build); signed with the rest below.
 const signalSource = join(ROOT, 'sidecar/signal/SOURCE_URL');
 const signalHelper = join(app, 'Contents/Helpers/signal-sidecar');
-if (existsSync(signalSource)) {
+if (existsSync(signalSource) && !fetched('signal')) {
   say('> Building the Signal helper');
   run('sh', [join(ROOT, 'tool/build-signalsidecar.sh'), 'mac'], { cwd: ROOT });
   mkdirSync(join(app, 'Contents/Helpers'), { recursive: true });
@@ -205,7 +221,7 @@ if (existsSync(signalSource)) {
 // whatsapp but warn the user that it's unsupported by whatsapp"), beside Signal's, signed with the rest below.
 const waSource = join(ROOT, 'sidecar/whatsapp/SOURCE_URL');
 const waHelper = join(app, 'Contents/Helpers/whatsapp-sidecar');
-if (existsSync(waSource)) {
+if (existsSync(waSource) && !fetched('whatsapp')) {
   say('> Building the WhatsApp helper');
   run('sh', [join(ROOT, 'tool/build-whatsappsidecar.sh'), 'mac'], { cwd: ROOT });
   mkdirSync(join(app, 'Contents/Helpers'), { recursive: true });
@@ -221,7 +237,7 @@ const accountHelpers = [];
 // LinkedIn's is no longer carried (Matt, 2026-11-21: "remove the plugin"; lib/inbox/inbox.dart).
 for (const name of ['messenger', 'instagram', 'discord', 'twitter', 'slack']) {
   const source = join(ROOT, `sidecar/${name}/SOURCE_URL`);
-  if (!existsSync(source)) continue;
+  if (!existsSync(source) || fetched(name)) continue;
   say(`> Building the ${name} helper`);
   run('sh', [join(ROOT, 'tool/build-accountsidecar.sh'), name, 'mac'], { cwd: ROOT });
   mkdirSync(join(app, 'Contents/Helpers'), { recursive: true });
@@ -236,7 +252,7 @@ for (const name of ['messenger', 'instagram', 'discord', 'twitter', 'slack']) {
 // "Let's add support for matrix"), beside Signal's, signed with the rest below.
 const matrixSource = join(ROOT, 'sidecar/matrix/SOURCE_URL');
 const matrixHelper = join(app, 'Contents/Helpers/matrix-sidecar');
-if (existsSync(matrixSource)) {
+if (existsSync(matrixSource) && !fetched('matrix')) {
   say('> Building the Matrix helper');
   run('sh', [join(ROOT, 'tool/build-matrixsidecar.sh'), 'mac'], { cwd: ROOT });
   mkdirSync(join(app, 'Contents/Helpers'), { recursive: true });
@@ -248,7 +264,7 @@ if (existsSync(matrixSource)) {
 // TDLib in Contents/Frameworks, where lib/inbox/td_json.dart opens it; signed with the rest below. Apple silicon
 // only: on an Intel Mac Telegram says it isn't in this build.
 mkdirSync(join(app, 'Contents/Frameworks'), { recursive: true });
-run('ditto', [join(ROOT, 'build/tdlib/mac/libtdjson.dylib'), join(app, 'Contents/Frameworks/libtdjson.dylib')]);
+if (!fetched('tdjson')) run('ditto', [join(ROOT, 'build/tdlib/mac/libtdjson.dylib'), join(app, 'Contents/Frameworks/libtdjson.dylib')]);
 // The direct network's core beside it, where lib/net/p2p/node_ffi_io.dart opens it; signed with the rest below (its
 // own signature is nobody's: tool/build-p2p.sh). Left out with --no-p2p, and the app finds none.
 if (!has('no-p2p')) run('ditto', [p2pCore, join(app, 'Contents/Frameworks/libghost_p2p.dylib')]);
@@ -278,10 +294,17 @@ function walk(dir) {
   return found;
 }
 
-say('> Signing the app, inside out');
 const entitlements = join(ROOT, 'macos/Runner/Release.entitlements');
 // Developer ID, a secure timestamp and the hardened runtime: what notarisation asks of every piece of code.
 const sign = (target, more = []) => run('codesign', ['--force', '--timestamp', '--options', 'runtime', '--sign', IDENTITY, ...more, target], { stdio: ['ignore', 'ignore', 'inherit'] });
+
+/**
+ * Signs the app at [app] inside out and checks it is what an installed copy asks of an update. [kinds] says what it
+ * is built for, for the lines it says. The app itself, and each of the two made from it for one kind of processor
+ * (--thin), is signed this way.
+ */
+function signApp(app, kinds) {
+say(`> Signing the app (${kinds}), inside out`);
 const frameworks = join(app, 'Contents/Frameworks');
 if (existsSync(frameworks)) {
   for (const at of walk(frameworks)) {
@@ -290,11 +313,9 @@ if (existsSync(frameworks)) {
     if (isBundle || isCode) sign(at);
   }
 }
-if (existsSync(helper)) sign(helper);
-if (existsSync(signalHelper)) sign(signalHelper);
-if (existsSync(waHelper)) sign(waHelper);
-if (existsSync(matrixHelper)) sign(matrixHelper);
-for (const helper of accountHelpers) sign(helper);
+// The helpers this copy carries (Contents/Helpers), each a program of its own.
+const helpers = join(app, 'Contents/Helpers');
+if (existsSync(helpers)) for (const at of walk(helpers)) if (statSync(at).isFile()) sign(at);
 
 // The built-in VPN's tunnel, a system extension, in the app only when the project's UPLINK_VPN_SIGNED is YES
 // (macos/UplinkVpn/README.md). Its keys need the Developer ID provisioning profiles, one for the app and one for the
@@ -348,7 +369,38 @@ if (!/flags=\S*\(.*runtime.*\)/.test(signing)) fail('The app is not signed with 
 const asked = spawnSync('codesign', ['--verify', '--deep', '--strict', `-R=anchor apple generic and certificate leaf[subject.OU] = "${TEAM}"`, app], { encoding: 'utf8' });
 if (asked.status !== 0) fail(`The app does not meet what an installed copy asks of an update:\n${asked.stderr}`);
 if (read('codesign', ['-d', '--entitlements', ':-', app]).includes('com.apple.security.app-sandbox')) fail('The app is sandboxed: it could not replace itself with an update.');
-say(`ok signed by team ${TEAM} (Developer ID, hardened runtime), ${archs.join(' + ')}, macOS ${plist.LSMinimumSystemVersion}+`);
+say(`ok signed by team ${TEAM} (Developer ID, hardened runtime), ${kinds}, macOS ${plist.LSMinimumSystemVersion}+`);
+}
+
+/**
+ * A copy of the assembled app for one kind of processor (--thin), made before anything is signed, so it is the same
+ * bytes the app for both is made of. ditto keeps only [arch]'s half of each program and library and leaves out one
+ * built for the other kind alone (the helpers and TDLib, which are Apple silicon's); each is then looked at, so
+ * nothing for the other kind is left in it.
+ */
+function thinCopy(arch, key) {
+  const dir = join(OUT, key);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const thin = join(dir, APP);
+  run('ditto', ['--arch', arch, app, thin]);
+  let out = 0;
+  for (const at of walk(thin)) {
+    if (!statSync(at).isFile()) continue;
+    const sides = read('lipo', ['-archs', at]).trim().split(/\s+/).filter(Boolean);
+    if (sides.length === 0 || (sides.length === 1 && sides[0] === arch)) continue;
+    if (sides.includes(arch)) fail(`${at} still carries ${sides.join(' + ')} in the app made for ${arch}.`);
+    rmSync(at);
+    out++;
+  }
+  const main = read('lipo', ['-archs', join(thin, 'Contents/MacOS', String(plist.CFBundleExecutable ?? ''))]).trim();
+  if (main !== arch) fail(`The app made for ${arch} is built for ${main || 'nothing'}.`);
+  say(`  the app for ${arch} alone, in build/release-mac/${key}${out ? ` (${out} file${out === 1 ? '' : 's'} for the other kind left out)` : ''}`);
+  return { arch, key, thin };
+}
+const thinCopies = has('thin') ? [thinCopy('arm64', 'arm64'), ...(archs.includes('x86_64') ? [thinCopy('x86_64', 'x64')] : [])] : [];
+
+signApp(app, archs.join(' + '));
 
 // --- notarising, when asked -----------------------------------------------------------------------------------------
 
@@ -378,8 +430,8 @@ function notaryCredentials() {
   return issuer && keyId && keyPath && existsSync(keyPath) ? { issuer, keyId, keyPath } : null;
 }
 
-let notarised = false;
-if (has('notarize')) {
+/** Has Apple notarise the signed app at [app], and staples its ticket. */
+function notariseApp(app) {
   const notary = notaryCredentials();
   if (!notary) fail('No notarisation key: set APPLE_API_ISSUER, APPLE_API_KEY and APPLE_API_KEY_PATH, or keep the shared one in ~/.config/mattssoftware/signing/asc-api.env.');
   say('> Notarising the app (Apple reads it; a few minutes)');
@@ -389,13 +441,19 @@ if (has('notarize')) {
   rmSync(sent);
   run('xcrun', ['stapler', 'staple', app]);
   if (spawnSync('xcrun', ['stapler', 'validate', app], { encoding: 'utf8' }).status !== 0) fail('The app has no notarisation ticket stapled to it.');
-  notarised = true;
   say('ok notarised, and the ticket stapled');
+}
+
+let notarised = false;
+if (has('notarize')) {
+  notariseApp(app);
+  notarised = true;
 }
 
 // --- what an installed copy reads -----------------------------------------------------------------------------------
 
-const zip = join(OUT, ZIP);
+/** Zips the signed app at [app] as [zip], as an installed copy and every unarchiver can unpack it. */
+function zipApp(app, zip) {
 // Without the files' extended attributes (Matt, 2026-11-19: "my friend is not able to launch the mac app it says apple
 // can't verify it's free from malware"). ditto keeps them in a zip as "._" files beside each file; Finder folds those
 // back, but unzip and most other unarchivers write them into the app as files of their own, inside a sealed, signed
@@ -404,6 +462,9 @@ const zip = join(OUT, ZIP);
 run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--keepParent', app, zip]);
 // What a person downloads must open however it is unpacked: no "._" file in it.
 if (spawnSync('unzip', ['-Z1', zip], { encoding: 'utf8', maxBuffer: 64 * 1048576 }).stdout.split('\n').some((n) => /(^|\/)\._/.test(n) || n.startsWith('__MACOSX'))) fail('The zip still carries "._" files, which break the app\'s signature where unzip unpacks it. Nothing was published.');
+}
+const zip = join(OUT, ZIP);
+zipApp(app, zip);
 const bytes = readFileSync(zip);
 // Under 220 MB, Signal's helper and all (Matt, 2026-11-16: "it's okay as long as our app bundle stays under 200mb";
 // raised on 2026-12-08, when 0.13.43's Notes editor took it to 204 MB: "Raise the limit to 220 MB"; and on 2026-12-09,
@@ -412,15 +473,15 @@ if (bytes.length > 240 * 1048576) fail(`The Mac app's zip is ${(bytes.length / 1
 say(`  the zip is ${(bytes.length / 1048576).toFixed(1)} MB`);
 // --- what a person downloads: a disk image, notarised in its own right -------------------------------------------------
 
-let dmg = null;
-if (notarised) {
+/** The notarised app at [app] as the disk image [name] in build/release-mac, signed, notarised and stapled: how mac.json names it. */
+function makeDmg(app, name) {
   say('> Making the disk image');
   const stage = join(OUT, 'dmg-stage');
   rmSync(stage, { recursive: true, force: true });
   mkdirSync(stage, { recursive: true });
   run('ditto', ['--norsrc', '--noextattr', '--noqtn', '--noacl', app, join(stage, APP)]);
   run('ln', ['-s', '/Applications', join(stage, 'Applications')]);
-  const path = join(OUT, DMG);
+  const path = join(OUT, name);
   rmSync(path, { force: true });
   run('hdiutil', ['create', '-volname', 'Uplink', '-srcfolder', stage, '-fs', 'HFS+', '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-ov', path]);
   rmSync(stage, { recursive: true, force: true });
@@ -434,9 +495,33 @@ if (notarised) {
   const gate = spawnSync('spctl', ['-a', '-t', 'open', '--context', 'context:primary-signature', '-vv', path], { encoding: 'utf8' });
   if (gate.status !== 0 || !/source=Notarized Developer ID/.test(gate.stderr)) fail(`Gatekeeper would not open the disk image:\n${gate.stderr}`);
   const image = readFileSync(path);
-  dmg = { url: DMG, sha256: createHash('sha256').update(image).digest('hex'), bytes: image.length };
   say(`ok the disk image is ${(image.length / 1048576).toFixed(1)} MB, signed, notarised and stapled`);
+  return { url: name, sha256: createHash('sha256').update(image).digest('hex'), bytes: image.length };
 }
+const dmg = notarised ? makeDmg(app, DMG) : null;
+
+// --- one download for each kind of Mac (--thin) ---------------------------------------------------------------------
+
+/**
+ * The app for one kind of processor, made from the one built for both (Matt, 2026-12-11: "Two downloads"; the Intel
+ * half was 160 MB of a 523 MB app, and Telegram and the helpers run on Apple silicon alone). Every program and library
+ * in the copy keeps only [arch]'s half; one built for the other kind alone is left out. Signed, notarised and zipped
+ * as the app for both is, and described under its own key in mac.json (`arm64`, `x64`), which a copy of that kind
+ * takes in place of the top (lib/desktop/updates.dart, MacRelease.parse). The top stays the app for both, so a copy
+ * from before the two still updates, and everything that reads mac.json's version reads what it always read.
+ */
+function thinRelease({ arch, key, thin }) {
+  signApp(thin, arch);
+  if (notarised) notariseApp(thin);
+  const zipName = `ghost-messaging-mac-${key}.zip`;
+  zipApp(thin, join(OUT, zipName));
+  const zipped = readFileSync(join(OUT, zipName));
+  const image = notarised ? makeDmg(thin, `ghost-messaging-mac-${key}.dmg`) : null;
+  rmSync(dirname(thin), { recursive: true, force: true });
+  say(`ok the app for ${arch}: ${(zipped.length / 1048576).toFixed(1)} MB zipped`);
+  return { version: versionName, versionCode, sha256: createHash('sha256').update(zipped).digest('hex'), bytes: zipped.length, url: zipName, ...(image ? { dmg: image } : {}) };
+}
+const thins = Object.fromEntries(thinCopies.map((copy) => [copy.key, thinRelease(copy)]));
 
 const info = {
   version: versionName,
@@ -449,6 +534,9 @@ const info = {
   // The least version let on (tool/require-version.mjs) is kept from the live description to this one.
   ...(live?.minVersion ? { minVersion: live.minVersion } : {}),
   ...(dmg ? { dmg } : {}),
+  // One for each kind of Mac (--thin). Without --thin the live ones are not carried on: they would name an older
+  // version than the top, and a copy takes its own kind's wherever there is one.
+  ...thins,
 };
 writeFileSync(join(OUT, FEED), `${JSON.stringify(info, null, 2)}\n`);
 say(`ok Uplink for the Mac ${info.version} (${info.versionCode}), ${(info.bytes / 1e6).toFixed(1)} MB zipped${notarised ? ', notarised' : ''}, in build/release-mac`);
@@ -502,6 +590,9 @@ box.ssh(`rm -rf ${STAGE} && mkdir -p ${STAGE}`);
 say(`> Uploading (${(info.bytes / 1e6).toFixed(1)} MB)`);
 box.rsync(['--progress'], zip, `${STAGE}/${ZIP}`);
 if (dmg) box.rsync(['--progress'], join(OUT, DMG), `${STAGE}/${DMG}`);
+// The app for each kind of Mac (--thin): its zip, and its disk image where one was made.
+const more = Object.values(thins).flatMap((t) => [{ name: t.url, sha256: t.sha256 }, ...(t.dmg ? [{ name: t.dmg.url, sha256: t.dmg.sha256 }] : [])]);
+for (const f of more) box.rsync(['--progress'], join(OUT, f.name), `${STAGE}/${f.name}`);
 box.rsync([], join(OUT, FEED), `${STAGE}/${FEED}`);
 say('> Publishing');
 // The zip first, whole, by rename; mac.json last, so no installed copy is told of a zip still arriving. The live
@@ -518,6 +609,9 @@ $SUDO mv -f ${RELEASE}/.${ZIP}.new ${RELEASE}/${ZIP}
 ${dmg ? `[ "$(sha256sum ${STAGE}/${DMG} | cut -d' ' -f1)" = "${dmg.sha256}" ] || { echo "x the disk image arrived changed"; exit 1; }
 $SUDO install -m 644 -o root -g root ${STAGE}/${DMG} ${RELEASE}/.${DMG}.new
 $SUDO mv -f ${RELEASE}/.${DMG}.new ${RELEASE}/${DMG}` : ''}
+${more.map((f) => `[ "$(sha256sum ${STAGE}/${f.name} | cut -d' ' -f1)" = "${f.sha256}" ] || { echo "x ${f.name} arrived changed"; exit 1; }
+$SUDO install -m 644 -o root -g root ${STAGE}/${f.name} ${RELEASE}/.${f.name}.new
+$SUDO mv -f ${RELEASE}/.${f.name}.new ${RELEASE}/${f.name}`).join('\n')}
 $SUDO install -m 644 -o root -g root ${STAGE}/${FEED} ${RELEASE}/.${FEED}.new
 $SUDO mv -f ${RELEASE}/.${FEED}.new ${RELEASE}/${FEED}
 $SUDO chmod 755 ${RELEASE}

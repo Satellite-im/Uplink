@@ -4,6 +4,8 @@
 /// app holds the two to the same bytes. Runs on the Dart VM (64-bit ints), which is where the relay runs.
 library;
 
+import 'dart:typed_data';
+
 // Bytes taken in per round of the permutation: 1600 bits of state less twice the 256-bit digest, in bytes.
 const _rate = 136;
 
@@ -20,9 +22,10 @@ const _rot = [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15
 
 int _rotl(int x, int n) => n == 0 ? x : (x << n) | (x >>> (64 - n));
 
-/// Keccak-f[1600] on the 25 lanes of [a], in place: 24 rounds of theta, rho and pi, chi, iota.
-void _permute(List<int> a) {
-  final c = List<int>.filled(5, 0), b = List<int>.filled(25, 0);
+/// Keccak-f[1600] on the 25 lanes of [a], in place: 24 rounds of theta, rho and pi, chi, iota. The lanes are kept in
+/// typed 64-bit lists ([c] and [b] are its scratch): in a plain `List<int>` every lane past 62 bits is an object made
+/// anew at each step, and a body of 190 KB took over two seconds of the relay's one thread (audit of 2026-12-11, L25).
+void _permute(Int64List a, Int64List c, Int64List b) {
   for (var round = 0; round < 24; round++) {
     for (var x = 0; x < 5; x++) {
       c[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
@@ -49,21 +52,31 @@ void _permute(List<int> a) {
 
 /// The 32-byte Keccak-256 of [data].
 List<int> keccak256(List<int> data) {
-  final state = List<int>.filled(25, 0);
-  final padded = [...data, 0x01];
-  while (padded.length % _rate != 0) {
-    padded.add(0);
-  }
-  padded[padded.length - 1] |= 0x80;
-  for (var off = 0; off < padded.length; off += _rate) {
+  final state = Int64List(25), c = Int64List(5), b = Int64List(25);
+  // Taken in a block at a time, straight from [data]; the last block is the tail, the padding's 0x01 after it and
+  // 0x80 in its last byte.
+  final bytes = data is Uint8List ? data : Uint8List.fromList(data);
+  final block = Uint8List(_rate);
+  void absorb(Uint8List from, int off) {
     for (var i = 0; i < _rate ~/ 8; i++) {
       var lane = 0;
+      final at = off + i * 8;
       for (var j = 7; j >= 0; j--) {
-        lane = (lane << 8) | (padded[off + i * 8 + j] & 0xff);
+        lane = (lane << 8) | from[at + j];
       }
       state[i] ^= lane;
     }
-    _permute(state);
+    _permute(state, c, b);
   }
+
+  var off = 0;
+  for (; off + _rate <= bytes.length; off += _rate) {
+    absorb(bytes, off);
+  }
+  final left = bytes.length - off;
+  block.setRange(0, left, bytes, off);
+  block[left] = 0x01;
+  block[_rate - 1] |= 0x80;
+  absorb(block, 0);
   return [for (var i = 0; i < 32; i++) (state[i ~/ 8] >>> (8 * (i % 8))) & 0xff];
 }

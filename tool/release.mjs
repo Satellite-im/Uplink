@@ -285,13 +285,13 @@ box.rsync(['--progress'], join(out, APK), `${STAGE}/${APK}`);
 box.rsync([], join(out, 'apk.json'), `${STAGE}/apk.json`);
 say('> Publishing');
 // The APK first, whole, by rename; apk.json last, so no installed copy is told of an APK still arriving. The live
-// files are kept outside the web root first.
+// files are kept outside the web root first, but not its folders: helpers/ (tool/release-helpers.mjs) is only added to.
 box.ssh(`set -e
 SUDO=; [ "$(id -u)" -eq 0 ] || SUDO=sudo
 [ "$(sha256sum ${STAGE}/${APK} | cut -d' ' -f1)" = "${info.sha256}" ] || { echo "x the APK arrived changed"; exit 1; }
 stamp=$(date -u +%Y%m%d%H%M%S)
 $SUDO mkdir -p ${RELEASE} ${BACKUPS}
-if [ -f ${RELEASE}/apk.json ]; then $SUDO mkdir -p ${BACKUPS}/before-$stamp && $SUDO cp -p ${RELEASE}/* ${BACKUPS}/before-$stamp/; fi
+if [ -f ${RELEASE}/apk.json ]; then $SUDO mkdir -p ${BACKUPS}/before-$stamp && $SUDO find ${RELEASE} -maxdepth 1 -type f -exec cp -p -t ${BACKUPS}/before-$stamp/ {} +; fi
 $SUDO install -m 644 -o root -g root ${STAGE}/${APK} ${RELEASE}/.${APK}.new
 $SUDO mv -f ${RELEASE}/.${APK}.new ${RELEASE}/${APK}
 $SUDO install -m 644 -o root -g root ${STAGE}/apk.json ${RELEASE}/.apk.json.new

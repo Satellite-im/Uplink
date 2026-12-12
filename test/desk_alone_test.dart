@@ -37,7 +37,7 @@ class _Store implements LinkStore {
 
 class _Link extends PhoneLink {
   _Link() : super(store: _Store(), name: 'Test Mac', app: '0.9.3');
-  void linked(PairedPhone p) {
+  void linked(PairedPhone? p) {
     phone = p;
     notifyListeners();
   }
@@ -50,11 +50,12 @@ void main() {
   });
   tearDown(() {
     Sms.standalone = false;
+    Sms.phoneTexts = false;
     DeskTitleBar.setup.value = false;
     dir.deleteSync(recursive: true);
   });
 
-  Future<({_Link link, DeskStore store, int Function() restarts})> open(WidgetTester tester, {String? username, Size size = const Size(1100, 740)}) async {
+  Future<({_Link link, DeskStore store, int Function() restarts})> open(WidgetTester tester, {String? username, Size size = const Size(1100, 740), PairedPhone? phone}) async {
     tester.view.physicalSize = size * 2.0;
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -70,6 +71,8 @@ void main() {
     addTearDown(() => tester.runAsync(() => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null)));
     final store = DeskStore(dir, keychain: false);
     final link = _Link();
+    // A phone linked before the app opens, as lib/desktop/main.dart has it from the pairing kept.
+    if (phone != null) link.linked(phone);
     var restarts = 0;
     await tester.pumpWidget(DesktopApp(sheet: sheet, state: AppState(), link: link, calls: LinkCalls(link, store), store: store, relaunch: () async => restarts++));
     await settle(tester);
@@ -126,6 +129,30 @@ void main() {
     await settle(tester);
     expect(find.byType(LinkRestarting), findsOneWidget);
     expect(DeskTitleBar.setup.value, isTrue, reason: 'and off it while the app opens again on the phone');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1000)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(o.restarts(), 1);
+  });
+
+  // Linked, it stays itself (Matt, 2026-12-11: "desktop stands on it's own by default linking a phone should be a
+  // secondary optional step that you can do just to sync things over the network and sync SMS"): opened with its phone
+  // linked, the app opens at once and never again on its own; unlinked, it opens again, on its own.
+  testWidgets('opened with a phone linked for its texts: the app at once, no restart; unlinked, it opens again on its own', (tester) async {
+    Sms.phoneTexts = true;
+    final o = await open(tester, username: 'matt', phone: PairedPhone(id: 'd387c0690aec58b7', name: 'Galaxy Z Fold8', key: DeskCrypto.randomBytes(32), mode: 'both', relay: 'wss://gogho.st/relay', since: DateTime.now()));
+    expect(find.byType(DeskShell), findsOneWidget);
+    expect(find.byType(LinkRestarting), findsNothing);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1000)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(o.restarts(), 0, reason: 'a computer already linked opens as itself');
+    // Settings › Your phone: the account each is on, said once the phone says.
+    tester.state<AppShellState>(find.byType(AppShell)).settings('phone');
+    await settle(tester);
+    expect(find.text('Your phone\'s account'), findsOneWidget);
+    o.link.linked(null);
+    await settle(tester);
+    expect(find.byType(LinkRestarting), findsOneWidget);
+    expect(find.text('Your phone is unlinked'), findsOneWidget);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1000)));
     await tester.pump(const Duration(seconds: 1));
     expect(o.restarts(), 1);

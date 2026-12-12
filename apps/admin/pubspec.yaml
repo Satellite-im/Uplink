@@ -1,0 +1,161 @@
+name: uplink_admin
+description: "Uplink Admin: look after your circles and spaces, with Uplink's own screens."
+publish_to: 'none'
+version: 0.1.1+2
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The app itself: its account, circles and spaces, and the screens that change them (circle settings, roles, members
+  # and bans, the chat), the same code rather than a copy, as Uplink Relay does (apps/relay/README.md).
+  ghost_messaging:
+    path: ../..
+  glacier:
+    path: ../../packages/glacier
+  window_manager: ^0.6.0
+
+# As the app's own pubspec: uplink_icons names Glacier by its repository, and the app's submodule is the one used.
+dependency_overrides:
+  glacier:
+    path: ../../packages/glacier
+  uplink_crypto:
+    path: ../../packages/uplink_crypto
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+# Uplink's own assets, shaders and fonts, as the app's pubspec has them (test/pubspec_test.dart holds the two the
+# same): its screens draw with them. Reached through assets/ and shaders/, links to the app's own folders.
+flutter:
+  uses-material-design: false
+  # GPU shaders (FragmentProgram): the Ion Thruster name effect (lib/ui/ion_name.dart).
+  shaders:
+    - shaders/ion_name.frag
+    # The nameplates' moving panels (lib/ui/name_tag_inline.dart), every effect in one.
+    - shaders/plates/plate.frag
+    # The gift name effects (lib/ui/shader_name.dart), one each.
+    - shaders/names/prism.frag
+    - shaders/names/embers.frag
+    - shaders/names/nebula.frag
+    - shaders/names/quantum.frag
+    - shaders/names/ghost-trail.frag
+    - shaders/names/gold-drip.frag
+    - shaders/names/kaleidoscope.frag
+    - shaders/names/holo-card.frag
+    - shaders/names/shadow-clones.frag
+    - shaders/names/spotlight.frag
+    - shaders/names/hearts.frag
+    - shaders/names/shards.frag
+    - shaders/names/blue-flame.frag
+    - shaders/names/god-rays.frag
+    - shaders/names/rainbow-flame.frag
+    - shaders/names/one-bit.frag
+    - shaders/names/chroma-pulse.frag
+    - shaders/names/moonlight.frag
+    - shaders/names/sakura.frag
+    - shaders/names/crystal.frag
+    - shaders/names/velvet.frag
+    - shaders/names/scanner.frag
+    - shaders/names/demo-plasma.frag
+    # The shader decorations and profile effects (lib/ui/shader_cosmetics.dart).
+    - shaders/decorations/aurora-ring.frag
+    - shaders/decorations/fire-crown.frag
+    - shaders/decorations/galaxy-swirl.frag
+    - shaders/decorations/glitch.frag
+    - shaders/decorations/corona.frag
+    - shaders/decorations/saturn.frag
+    - shaders/decorations/nebula-ring.frag
+    - shaders/decorations/diamond-ring.frag
+    - shaders/effects/aurora.frag
+    - shaders/effects/nebula.frag
+    - shaders/effects/thunderstorm.frag
+    - shaders/effects/god-rays.frag
+    - shaders/effects/meteor-shower.frag
+    - shaders/effects/ink-drift.frag
+    - shaders/effects/solar-wind.frag
+    - shaders/effects/fireworks.frag
+    - shaders/effects/love.frag
+  assets:
+    # Ghost.md's stylesheets, read by the token engine over Glacier's own (lib/main.dart).
+    - assets/css/ink.css
+    - assets/css/app.css
+    # Overlays that play in place of a drawn effect, where one has been added (docs/effects.md).
+    - assets/effects/
+    # The sticker packs, made from the effects' ghost by tool/sticker_packs.py (lib/stickers.dart).
+    - assets/stickers/ghost/
+    - assets/stickers/love/
+    - assets/stickers/party/
+    - assets/stickers/sweet/
+    - assets/stickers/mischief/
+    # The walkthrough's voice, ElevenLabs' at build time (tool/onboarding_voice.py, lib/onboarding/narration.dart).
+    - assets/onboarding/
+    # The app's own mark, cut from its icon (tool/app_icon.py).
+    - assets/art/
+    # The app's words in each language but English, which is in the code (lib/l10n/words.dart, tool/l10n.dart).
+    - assets/l10n/
+    # The interface sounds, made by tool/ui_sounds.py (lib/sounds.dart).
+    - assets/sounds/
+    # The Soundboard plugin's own sounds (tool/soundboard_sounds.py; lib/voice/soundboard.dart).
+    - assets/soundboard/
+    # Profile cosmetics (GMFB-34; lib/me/cosmetics.dart): Lovart's art, from ~/Desktop/ghost-profile-cosmetics-prompts.md,
+    # one file per piece by its id. A piece without its file is drawn as a stand-in (lib/ui/cosmetics_ui.dart).
+    - assets/cosmetics/decorations/
+    - assets/cosmetics/borders/
+    - assets/cosmetics/banners/
+    - assets/cosmetics/names/
+    - assets/cosmetics/effects/
+    - assets/cosmetics/frames/
+    # The packs' pictures, shown as one is given (lib/ui/pack_gift.dart).
+    - assets/cosmetics/packs/
+    # Every emoji with its names, keywords and skin tones, for the app's own picker (lib/emoji_data.dart; emojibase,
+    # MIT, assets/emoji/LICENSE-emojibase).
+    - assets/emoji/emoji.tsv
+  fonts:
+    - family: Inter Variable
+      fonts:
+        - asset: assets/fonts/InterVariable-latin.ttf
+    - family: JetBrains Mono Variable
+      fonts:
+        - asset: assets/fonts/JetBrainsMonoVariable-latin.ttf
+    # Classic, a custom look's face (lib/custom_theme.dart; Dial-Up's until it went): Arial's metrics, under the OFL (assets/fonts/OFL-Arimo.txt).
+    - family: Arimo
+      fonts:
+        - asset: assets/fonts/ArimoVariable.ttf
+    # The Readable font, for anyone who finds letters hard to tell apart (Settings › Appearance; GMFB-41): Atkinson
+    # Hyperlegible Next, drawn by the Braille Institute so that no two letters look alike, under the OFL
+    # (assets/fonts/OFL-Atkinson.txt). Latin, variable in weight, with its italic: 170 KB.
+    - family: Atkinson Hyperlegible Next Variable
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegibleNextVariable-latin.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNextVariable-latin-Italic.ttf
+          style: italic
+    # The emoji sets the person chooses between (lib/emoji_sets.dart, assets/emoji/LICENSES.md).
+    - family: Ghost Emoji Noto
+      fonts:
+        - asset: assets/emoji/NotoColor.ttf
+    - family: Ghost Emoji Twemoji
+      fonts:
+        - asset: assets/emoji/Twemoji.ttf
+    - family: Ghost Emoji OpenMoji
+      fonts:
+        - asset: assets/emoji/OpenMoji.ttf
+    - family: Ghost Emoji Outline
+      fonts:
+        - asset: assets/emoji/NotoOutline.ttf
+
+# llamadart bundles only llama.cpp, not its default second runtime, LiteRT-LM, which the app never loads; and nothing
+# into the iPhone's build, where App Store Connect refuses the framework Flutter wraps the hook's library in (it says
+# iOS 13 while the library needs 16.4). The iPhone keeps Apple Intelligence (lib/local_ai.dart) until its companion
+# package can be added, which would also raise the Mac's floor to macOS 14.
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes:
+        runtimes: llama_cpp
+        platforms:
+          ios: none

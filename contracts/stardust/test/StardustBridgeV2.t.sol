@@ -294,19 +294,27 @@ contract StardustBridgeV2Test is TestBase {
         vm.prank(OWNER);
         bridge.setLimits(MAX_PER_CLAIM, MAX_PER_CLAIM);
         assertEq(bridge.mintable(), MAX_PER_CLAIM, "lowered at once");
-        // Raised: no fuller than it was; it fills at the new rate from now.
+        // Raised: proposed, and set a week on; no fuller than it was then; it fills at the new rate from there.
         vm.prank(OWNER);
         bridge.setLimits(MAX_PER_CLAIM, HARD_DAILY_CAP);
+        assertEq(bridge.dailyMintCap(), MAX_PER_CLAIM, "a raise waits");
+        vm.expectRevert(abi.encodeWithSelector(StardustBridgeV2.NotReady.selector, NOON + 7 days));
+        bridge.acceptLimits();
+        vm.warp(NOON + 7 days);
+        bridge.acceptLimits();
         assertEq(bridge.mintable(), MAX_PER_CLAIM, "raising fills nothing at once");
-        vm.warp(NOON + 1 hours);
+        vm.warp(NOON + 7 days + 1 hours);
         assertEq(bridge.mintable(), MAX_PER_CLAIM + HARD_DAILY_CAP / 24, "an hour at the new rate");
     }
 
     function test_theOwnerSetsLimitsUnderTheHardCap() public {
-        vm.expectEmit(false, false, false, true, address(bridge));
-        emit StardustBridgeV2.LimitsChanged(10 * ONE, HARD_DAILY_CAP);
         vm.prank(OWNER);
         bridge.setLimits(10 * ONE, HARD_DAILY_CAP);
+        assertEq(bridge.maxPerClaim(), MAX_PER_CLAIM, "a change that raises the cap waits whole");
+        vm.warp(NOON + 7 days);
+        vm.expectEmit(false, false, false, true, address(bridge));
+        emit StardustBridgeV2.LimitsChanged(10 * ONE, HARD_DAILY_CAP);
+        bridge.acceptLimits();
         assertEq(bridge.maxPerClaim(), 10 * ONE, "per claim");
         assertEq(bridge.dailyMintCap(), HARD_DAILY_CAP, "per day");
 
@@ -425,10 +433,22 @@ contract StardustBridgeV2Test is TestBase {
         StardustBridgeV2.Voucher memory old = _voucher(ALICE, ONE, keccak256("old key"));
         bytes memory oldSig = _sign(old, SIGNER_KEY);
 
-        vm.expectEmit(true, true, false, false, address(bridge));
-        emit StardustBridgeV2.SignerChanged(signer, next);
         vm.prank(OWNER);
         bridge.setSigner(next);
+        assertEq(bridge.signer(), signer, "a new signer waits a week");
+        StardustBridgeV2.Voucher memory early = _voucher(ALICE, ONE, keccak256("too early"));
+        bytes memory earlySig = _sign(early, OTHER_KEY);
+        vm.expectRevert(abi.encodeWithSelector(StardustBridgeV2.WrongSigner.selector, next));
+        bridge.claim(early, earlySig);
+        vm.expectRevert(abi.encodeWithSelector(StardustBridgeV2.NotReady.selector, NOON + 7 days));
+        bridge.acceptSigner();
+
+        vm.warp(NOON + 7 days);
+        old = _voucher(ALICE, ONE, keccak256("old key"));
+        oldSig = _sign(old, SIGNER_KEY);
+        vm.expectEmit(true, true, false, false, address(bridge));
+        emit StardustBridgeV2.SignerChanged(signer, next);
+        bridge.acceptSigner();
 
         vm.expectRevert(abi.encodeWithSelector(StardustBridgeV2.WrongSigner.selector, signer));
         bridge.claim(old, oldSig);
@@ -436,9 +456,19 @@ contract StardustBridgeV2Test is TestBase {
         bridge.claim(fresh, _sign(fresh, OTHER_KEY));
         assertEq(token.balanceOf(ALICE), ONE, "the new key's voucher");
 
-        vm.expectRevert(StardustBridgeV2.ZeroAddress.selector);
+        // Taken away at once, which only stops claims; the next one waits again, and lapses if left.
         vm.prank(OWNER);
         bridge.setSigner(address(0));
+        assertEq(bridge.signer(), address(0), "taken away at once");
+        StardustBridgeV2.Voucher memory none = _voucher(ALICE, ONE, keccak256("no signer"));
+        bytes memory noneSig = _sign(none, OTHER_KEY);
+        vm.expectRevert(abi.encodeWithSelector(StardustBridgeV2.WrongSigner.selector, next));
+        bridge.claim(none, noneSig);
+        vm.prank(OWNER);
+        bridge.setSigner(next);
+        vm.warp(NOON + 7 days + 7 days + 30 days + 1);
+        vm.expectRevert(abi.encodeWithSelector(StardustBridgeV2.NotReady.selector, NOON + 14 days));
+        bridge.acceptSigner();
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, next));
         vm.prank(next);
         bridge.setSigner(next);

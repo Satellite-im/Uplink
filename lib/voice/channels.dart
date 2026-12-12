@@ -1,3 +1,5 @@
+import '../automod/automod.dart' show AutomodRules;
+import '../automod/automod_ai.dart' show AutomodAssistant;
 import 'space_history.dart';
 import '../circles/circles.dart' show Circles, CirclePerm;
 import 'dart:async';
@@ -85,6 +87,23 @@ class VoiceRing {
 class Voice extends ChangeNotifier {
   Voice._();
   static final Voice instance = Voice._();
+
+  /// Everything Voice says but a room's own news (a message, a reaction, someone typing, who is here): the calls, the
+  /// session, the channels and the route. For what shows or follows a call and reads nothing a room holds: a busy
+  /// space says something of itself many times a second, and all of Voice's listeners were told each time, the call's
+  /// cards and the circles' wiring among them (docs/performance-audit-2.md, finding 2). Whatever shows a room's words
+  /// or people listens to the room, or to Voice itself, which says both as it always has.
+  Listenable get shape => _shape;
+  final _Said _shape = _Said();
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    _shape.say();
+  }
+
+  /// A room said something of itself, or was read: Voice's own listeners hear of it, [shape]'s do not.
+  void _roomSaid() => super.notifyListeners();
 
   StreamSubscription<void>? _leaveCall;
 
@@ -278,6 +297,7 @@ class Voice extends ChangeNotifier {
     if (_app != null) return;
     _app = app;
     OpenSpaces.instance.app = app;
+    AutomodAssistant.instance.start(choice: app.choice, set: app.set);
     // How a call here stands, said to this account's other devices, and theirs heard (GMFB-67).
     RemoteCall.instance.watch();
     try {
@@ -753,7 +773,9 @@ class Voice extends ChangeNotifier {
     _app?.keep('voice_read', jsonEncode(_readAt));
     MentionAlerts.instance?.read(c);
     Friends.ifStarted?.noteRead('s:${c.seed}', at);
-    notifyListeners();
+    // What is read is news of a room, as what is said in it is: an open space is read again at every message, and
+    // [shape]'s listeners (the call's cards, the circles' wiring) have nothing to do with it.
+    _roomSaid();
   }
 
   /// Another device of the account has read the space with [seed] up to [at]: the mark here moves forward to it,
@@ -998,6 +1020,18 @@ class Voice extends ChangeNotifier {
     // and its room is the one bound to the owner's key, where the relay holds everyone else to it too (Matt,
     // 2026-11-20; lib/circles/welcome.dart).
     room.mayPost = (id) => Circles.instance.mayPostIn(room.channel, id);
+    // The automod (lib/automod/): in a circle's space, the circle's rules and its moderators; outside one, the space's
+    // own signed rules. A circle's list changing may change its rules: what is held is looked at again.
+    if (c.circle != null) {
+      room.circleAutomod = () {
+        final circle = Circles.instance.circleOf(room.channel);
+        return circle == null ? AutomodRules.defaults : Circles.instance.automodOf(circle);
+      };
+      room.moderates = (id) => Circles.instance.moderatesIn(room.channel, id);
+      Circles.instance.addListener(room.automodChanged);
+    }
+    // A moderator's model, where they chose one: a second look at what is held (lib/automod/automod_ai.dart).
+    AutomodAssistant.instance.watch(room);
     // In a paid circle where posts cost: each post's receipt, signed as it goes and checked as it comes
     // (lib/circles/paid_circle.dart).
     Circles.instance.wirePaidPosts(room);
@@ -1016,7 +1050,7 @@ class Voice extends ChangeNotifier {
     // An SMS space's phone asking members' phones for their numbers, and their answers (lib/circles/sms_space.dart).
     room.onSignal = (from, said) => SmsSpaces.instance.signal(room, from, said);
     room.addListener(() => SmsSpaces.instance.roomChanged(room));
-    room.addListener(notifyListeners);
+    room.addListener(_roomSaid);
     return _hangouts[c.seed] = room;
   }
 
@@ -1495,10 +1529,12 @@ class AppHangoutStore implements HangoutStore, HangoutVotesStore {
 
   @override
   void keepMessages(String room, List<HangoutMessage> messages) {
-    final json = jsonEncode([for (final m in messages) m.toStored()]);
     final files = SpaceHistory.instance;
-    if (!files.on) return app.keep('hangout_${room}_m', json);
-    files.write(room, json);
+    if (!files.on) return app.keep('hangout_${room}_m', jsonEncode([for (final m in messages) m.toStored()]));
+    // Made into JSON when the file is written, a moment after the last change, not at each message: the list as it
+    // stands now, whatever becomes of the room's own.
+    final held = List<HangoutMessage>.of(messages, growable: false);
+    files.writeLater(room, () => jsonEncode([for (final m in held) m.toStored()]));
     if (app.choice('hangout_${room}_m', '').isNotEmpty) app.keep('hangout_${room}_m', '');
   }
 
@@ -1524,4 +1560,9 @@ class SpaceThreadEntry {
   final int lastAt;
 
   String get id => root.id;
+}
+
+/// [Voice.shape]'s teller.
+class _Said extends ChangeNotifier {
+  void say() => notifyListeners();
 }

@@ -1,0 +1,232 @@
+# Uplink Admin (apps/admin) for Windows and Linux (Matt, 2026-12-11: "offer uplink admin through the docs pages ...
+# and offer downloads for all systems"): the Windows installer, signed as Uplink's is where the repository has the Azure
+# Artifact Signing account (windows.yml says how), and the Linux .deb and .tar.gz, as linux.yml makes Uplink's. The Mac's
+# is made on a Mac (tool/release-admin-mac.mjs). tool/release-admin.mjs fetches the two runs' files and publishes them
+# beside the Mac's, at satellite.im/docs/uplink-admin/#download.
+#
+# Until Uplink's own runners work, the developing repository keeps a copy at its root (messaging-admin.yml), the same
+# steps under messaging/ (tool/lib/runners.mjs).
+
+name: Uplink Admin for Windows and Linux
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version name, as apps/admin/pubspec.yaml has it (0.1.0)
+        required: false
+
+concurrency:
+  group: admin-${{ github.ref }}
+  cancel-in-progress: true
+
+# The OIDC token, for signing in to Azure without a client secret.
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/admin
+    env:
+      SIGNING: ${{ secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_SIGNING_PROFILE != '' }}
+      CLIENT_SECRET_SET: ${{ secrets.AZURE_CLIENT_SECRET != '' }}
+      AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+      AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+      AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - name: The version
+        shell: bash
+        run: |
+          line=$(grep -E '^version:' pubspec.yaml | sed 's/version: *//')
+          echo "VERSION=${line%%+*}" >> "$GITHUB_ENV"
+          echo "BUILD=${line##*+}" >> "$GITHUB_ENV"
+
+      - run: flutter pub get
+
+      - name: Build the app
+        run: flutter build windows --release --build-name=${{ env.VERSION }} --build-number=${{ env.BUILD }}
+
+      - name: Sign in to Azure (OIDC)
+        if: env.SIGNING == 'true' && env.CLIENT_SECRET_SET != 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Sign the app
+        if: env.SIGNING == 'true'
+        uses: Azure/artifact-signing-action@v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\apps\admin\build\windows\x64\runner\Release
+          files-folder-filter: exe,dll
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Uplink Admin
+          description-url: https://satellite.im/docs/uplink-admin/
+
+      - name: Build the installer
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+            $env:PATH += ';C:\Program Files (x86)\Inno Setup 6'
+          }
+          $sign = @()
+          if ($env:SIGNING -eq 'true') {
+            # Uplink's own signing script, at the repository's root.
+            $script = (Resolve-Path '..\..\windows\sign.ps1').Path
+            $sign = @('/DSign', ("/Sghost=pwsh -NoProfile -ExecutionPolicy Bypass -File $script " + '$f'))
+          }
+          iscc /DAppVersion=$env:VERSION /DSource=build\windows\x64\runner\Release @sign windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "iscc failed (exit $LASTEXITCODE)" }
+          Get-Item build\windows-installer\uplink-admin-setup.exe | Format-List Name, Length
+
+      - name: Install it and start it
+        shell: pwsh
+        run: |
+          $setup = Start-Process -FilePath build\windows-installer\uplink-admin-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru
+          $setup.WaitForExit()
+          if ($setup.ExitCode -ne 0) { throw "the installer failed (exit $($setup.ExitCode))" }
+          $exe = "$env:LOCALAPPDATA\Programs\Uplink Admin\uplink_admin.exe"
+          if (-not (Test-Path $exe)) { throw "not installed at $exe" }
+          foreach ($f in @('build\windows-installer\uplink-admin-setup.exe', $exe)) {
+            $sig = Get-AuthenticodeSignature -FilePath $f
+            Write-Host "$f : $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($env:SIGNING -eq 'true' -and $sig.Status -ne 'Valid') { throw "$f is not signed ($($sig.Status))" }
+          }
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 20
+          $p.Refresh()
+          if ($p.HasExited) { throw "the app closed by itself (exit $($p.ExitCode))" }
+          if ($p.MainWindowHandle -eq 0) { throw "the app is running with no window" }
+          Write-Host "running, window '$($p.MainWindowTitle)'"
+          Stop-Process -Id $p.Id
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uplink-admin-windows
+          path: apps/admin/build/windows-installer/uplink-admin-setup.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build tools and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libmpv-dev mpv patchelf
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - name: The version
+        run: |
+          line=$(grep -E '^version:' pubspec.yaml | sed 's/version: *//')
+          echo "VERSION=${line%%+*}" >> "$GITHUB_ENV"
+          echo "BUILD=${line##*+}" >> "$GITHUB_ENV"
+
+      - run: flutter pub get
+
+      - name: Build the app
+        run: flutter build linux --release --build-name=$VERSION --build-number=$BUILD
+
+      - name: Package it
+        run: |
+          set -e
+          BUNDLE=build/linux/x64/release/bundle
+          OUT=build/linux-packages
+          rm -rf "$OUT" && mkdir -p "$OUT"
+          cp linux/packaging/uplink-admin.desktop linux/packaging/uplink-admin.png "$BUNDLE/"
+          tar -C build/linux/x64/release -czf "$OUT/uplink-admin-linux-x64.tar.gz" --transform 's,^bundle,uplink-admin,' bundle
+          PKG=build/deb/uplink-admin
+          rm -rf build/deb && mkdir -p "$PKG/DEBIAN" "$PKG/opt" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/512x512/apps"
+          cp -r "$BUNDLE" "$PKG/opt/uplink-admin"
+          ln -s /opt/uplink-admin/uplink-admin "$PKG/usr/bin/uplink-admin"
+          cp linux/packaging/uplink-admin.desktop "$PKG/usr/share/applications/"
+          cp linux/packaging/uplink-admin.png "$PKG/usr/share/icons/hicolor/512x512/apps/"
+          SIZE=$(du -sk "$PKG/opt" | cut -f1)
+          printf '%s\n' \
+            'Package: uplink-admin' \
+            "Version: $VERSION" \
+            'Section: net' \
+            'Priority: optional' \
+            'Architecture: amd64' \
+            "Installed-Size: $SIZE" \
+            'Depends: libgtk-3-0, libgles2, libegl1, libmpv2 | libmpv1' \
+            'Maintainer: Uplink <hello@satellite.im>' \
+            'Homepage: https://satellite.im/docs/uplink-admin/' \
+            'Description: Uplink Admin' \
+            ' Look after your Uplink circles and spaces: people, roles, bans and the chat.' > "$PKG/DEBIAN/control"
+          printf '#!/bin/sh\nset -e\nif command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi\n' > "$PKG/DEBIAN/postinst"
+          cp "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/postrm"
+          chmod 755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/postrm"
+          dpkg-deb --build --root-owner-group "$PKG" "$OUT/uplink-admin_${VERSION}_amd64.deb"
+          ls -la "$OUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uplink-admin-linux
+          path: apps/admin/build/linux-packages/*
+          if-no-files-found: error
+
+  try-linux:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: uplink-admin-linux
+          path: packages
+
+      - name: Install it and start it
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils xvfb
+          sudo apt-get install -y ./packages/uplink-admin_*_amd64.deb
+          if ldd /opt/uplink-admin/uplink-admin | grep 'not found'; then exit 1; fi
+          xvfb-run -a -s '-screen 0 1280x800x24' uplink-admin > run.log 2>&1 &
+          sleep 20
+          if pgrep -x uplink-admin > /dev/null; then echo "Uplink Admin is running"; else echo "It stopped:"; cat run.log; exit 1; fi
+          pkill -x uplink-admin || true

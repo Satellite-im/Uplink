@@ -393,7 +393,7 @@ void main() {
         'message': {'from': from.toLowerCase(), 'amount': StardustUnits.of(n).toString(), 'what': '0x${NetCrypto.hex(StardustTypes.what('shop:e2e-live'))}', 'nonce': '$nonce', 'deadline': deadline},
       };
       final spend = StardustTyped.fromJson(spendJson)!;
-      expect(spend.problemFor(wallet: from, chain: Testnet.chainId, token: v2Token, n: n, now: DateTime.now()), isNull);
+      expect(spend.problemFor(wallet: from, chain: Testnet.chainId, token: v2Token, n: n, what: 'shop:e2e-live', now: DateTime.now()), isNull);
       final spendArgs = '${wordA(from)}${word(StardustUnits.of(n))}${wordB(StardustTypes.what('shop:e2e-live'))}${word(nonce)}${wordN(deadline)}';
       expect(await readW(v2Token, 'spendDigest((address,uint256,bytes32,uint256,uint64))', spendArgs), '0x${NetCrypto.hex(spend.digest)}', reason: 'the app\'s Spend digest is the token\'s');
       final spendSig = bytesOf(me.wallet.signDigestHex(spend.digest));
@@ -417,7 +417,7 @@ void main() {
         'message': {'from': from, 'to': to, 'amount': StardustUnits.of(n).toString(), 'nonce': '$nonce', 'deadline': deadline},
       };
       final transfer = StardustTyped.fromJson(transferJson)!;
-      expect(transfer.problemFor(wallet: from, chain: Testnet.chainId, token: v2Token, n: n, sendId: 'e2e', now: DateTime.now()), isNull);
+      expect(transfer.problemFor(wallet: from, chain: Testnet.chainId, token: v2Token, n: n, what: 'send:e2e', send: true, to: to, now: DateTime.now()), isNull);
       final transferArgs = '${wordA(from)}${wordA(to)}${word(StardustUnits.of(n))}${word(nonce)}${wordN(deadline)}';
       expect(await readW(v2Token, 'transferDigest((address,address,uint256,uint256,uint64))', transferArgs), '0x${NetCrypto.hex(transfer.digest)}');
       final transferSig = bytesOf(me.wallet.signDigestHex(transfer.digest));
@@ -589,11 +589,11 @@ void main() {
       print('whois $firstName: id ${w['id']}, chain ${w['chain']}');
       expect(w['id'], isA<String>());
       expect(w['chain'], isTrue, reason: 'the relay knows @$firstName is on the chain');
-      final verdict = await NameChain.compare(Me.nameKeyOf(firstName), relayId: w['id'] as String, relayKey: w['key'] as String, move: w['move'], via: viaRelay(), straight: straight());
+      final verdict = await NameChain.compare(Me.nameKeyOf(firstName), relayId: w['id'] as String, relayKey: w['key'] as String, move: w['move'], via: straight());
       expect(verdict.verdict, NameChainVerdict.same);
       expect(verdict.chainId, w['id']);
       // A name nobody holds reads as not on the chain.
-      final nobody = await NameChain.compare(Me.nameKeyOf('e2e_${NetCrypto.hex(NetCrypto.randomBytes(5))}'), relayId: '', relayKey: '', via: viaRelay());
+      final nobody = await NameChain.compare(Me.nameKeyOf('e2e_${NetCrypto.hex(NetCrypto.randomBytes(5))}'), relayId: '', relayKey: '', via: straight());
       expect(nobody.verdict, NameChainVerdict.notOnChain);
     }, skip: unlessLive);
 
@@ -673,10 +673,12 @@ void main() {
       expect(await simulate(circlePass, PassCalls.depositCall(p, id, p.postPrice), from: member.wallet.address), errNoTerms);
       // A post's receipt: the app's digest is the contract's, and Monad's ecrecover gets the member's wallet from it.
       final total = StardustUnits.of(2);
-      final r = SpendReceipt.sign(p, id, member.wallet.address, 0, total, member.wallet.signDigest);
-      expect(r.signedFor(p, id), isTrue);
-      final chainDigest = await readW(circlePass, 'spendDigest(address,bytes32,bytes32,uint32,uint256)', '${wordA(p.owner)}${wordB(p.tagBytes)}${wordB(memberOf(p.tag, id))}${wordN(0)}${word(total)}');
-      expect('0x${NetCrypto.hex(SpendReceipt.digest(p, id, 0, total))}', chainDigest);
+      final r = SpendReceipt.sign(p, id, 'e2e', member.wallet.address, 0, total, member.wallet.signDigest);
+      expect(r.signedFor(p, id, 'e2e'), isTrue);
+      // Whichever CirclePass is deployed: the ones from before receipts named their post, or the one that does.
+      final post = r.post;
+      final chainDigest = await readW(circlePass, 'spendDigest(address,bytes32,bytes32,uint32,uint256${post == null ? '' : ',bytes32'})', '${wordA(p.owner)}${wordB(p.tagBytes)}${wordB(memberOf(p.tag, id))}${wordN(0)}${word(total)}${post == null ? '' : wordB(post)}');
+      expect('0x${NetCrypto.hex(SpendReceipt.digest(p, id, 0, total, post: post))}', chainDigest);
       expect(await ecrecoverOnChain(bytesOf(chainDigest), r.sig), member.wallet.address);
       expect(SpendReceipt.fromJson(r.toJson()), isNotNull, reason: 'v 27 or 28, as the contract takes');
       expect(await simulate(circlePass, PassCalls.collectCall(p, id, r), from: circleOwner.wallet.address), errNothingDeposited);

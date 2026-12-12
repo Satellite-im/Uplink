@@ -41,7 +41,6 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -187,7 +186,7 @@ func main() {
 	// signalmeow's and libsignal's log to standard error, for Uplink's developer log; never standard output. And to
 	// signal.log in the store's folder, so a stuck send can be traced on the device afterwards (Matt, 2026-11-16:
 	// "Sending signal messages get stuck on sending"): started afresh once it passes a megabyte.
-	log = zerolog.New(zerolog.MultiLevelWriter(os.Stderr, logFile())).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{zerolog.MultiLevelWriter(os.Stderr, openLog("signal.log"))}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	signalmeow.SetLogger(log)
 	// The QR address carries "&": kept as it is, not as \u0026.
 	out.SetEscapeHTML(false)
@@ -241,7 +240,7 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does one request and says its answer.
 func handle(r request) {
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }
 
@@ -392,6 +391,7 @@ func stop() {
 
 // unlinked is Signal removing this device: everything is forgotten and the app told.
 func unlinked(c *signalmeow.Client) {
+	defer guard("unlinked")
 	mu.Lock()
 	if cli != c {
 		mu.Unlock()
@@ -418,6 +418,8 @@ func forget() error {
 		_ = os.Remove(dbPath() + suffix)
 	}
 	_ = os.RemoveAll(avatarDir())
+	// The log names chats and people by id: it is emptied too (the helper keeps writing to the same file).
+	_ = os.Truncate(filepath.Join(dir, "signal.log"), 0)
 	return openStore()
 }
 
@@ -777,12 +779,35 @@ func download(ctx context.Context, ptr *signalpb.AttachmentPointer, path string)
 	if path == "" {
 		return errors.New("no path")
 	}
+	if int64(ptr.GetSize()) > mostFile {
+		return errTooBig
+	}
 	tmp := path + ".part"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
+	// The library writes whatever the server sends to the file itself: watched, and stopped once it is past what is
+	// taken.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	whole := make(chan struct{})
+	go func() {
+		defer guard("download")
+		for {
+			select {
+			case <-whole:
+				return
+			case <-time.After(250 * time.Millisecond):
+				if st, err := f.Stat(); err == nil && st.Size() > mostFile {
+					cancel()
+					return
+				}
+			}
+		}
+	}()
 	_, err = signalmeow.DownloadAttachmentWithPointer(ctx, ptr, nil, f)
+	close(whole)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -811,6 +836,7 @@ func link(name string) error {
 		return errors.New("the Signal store is not open")
 	}
 	go func() {
+		defer guard("background")
 		defer cancel()
 		// Twenty codes of 45 seconds each: the fifteen minutes.
 		for round := 0; round < 20; round++ {
@@ -1092,6 +1118,7 @@ func announceName(c *signalmeow.Client, aci uuid.UUID) {
 	announced[key] = true
 	announcedMu.Unlock()
 	go func() {
+		defer guard("background")
 		ctx, cancel := context.WithTimeout(bg(), 30*time.Second)
 		defer cancel()
 		m, err := who(ctx, c, aci, false)
@@ -1365,7 +1392,9 @@ func senderName(c *signalmeow.Client, aci uuid.UUID) string {
 
 // onEvent takes what signalmeow hears, on its receive loop, and tells the app. Always true: the event is dealt with,
 // so Signal's server need not send it again.
-func onEvent(raw events.SignalEvent) bool {
+func onEvent(raw events.SignalEvent) (dealt bool) {
+	defer func() { dealt = true }()
+	defer guard("onEvent")
 	mu.Lock()
 	c := cli
 	mu.Unlock()
@@ -1537,20 +1566,6 @@ func mediaOf(a *signalpb.AttachmentPointer) map[string]any {
 
 // --- the log file and groups told as they are met -------------------------------------------------------------------
 
-// logFile is signal.log in the store's folder, begun afresh past a megabyte; standard error alone where it can't open.
-func logFile() io.Writer {
-	path := filepath.Join(dir, "signal.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		// Not os.Stderr: the logger writes there already, and each line would be written twice.
-		return io.Discard
-	}
-	return f
-}
-
 // announced is what has been told to the app this run: group ids (announceGroup) and "name:<aci>" (announceName).
 var (
 	announcedMu sync.Mutex
@@ -1567,6 +1582,7 @@ func announceGroup(c *signalmeow.Client, chat string) {
 	announced[chat] = true
 	announcedMu.Unlock()
 	go func() {
+		defer guard("background")
 		ctx, cancel := context.WithTimeout(bg(), 30*time.Second)
 		defer cancel()
 		g, err := describeGroup(ctx, c, chat)

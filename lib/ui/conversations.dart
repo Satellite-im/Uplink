@@ -67,7 +67,7 @@ import '../inbox/workspaces.dart' show inAWorkspace;
 import '../friends/groups.dart';
 import 'notes_screen.dart';
 import 'feedback_screen.dart' show FeedbackButton;
-import 'files_space/my_files.dart' show openMyFiles;
+import 'files_space/my_files.dart' show myFilesHere, openMyFiles;
 import '../account/account.dart' show Account;
 import '../files/drive.dart' show Drive;
 import '../souls/souls_send.dart' show SoulsCard;
@@ -136,6 +136,30 @@ abstract class ConversationList {
 
   /// Every unread conversation in the tab shown marked read.
   Future<void> markShownRead();
+
+  // What the command palette asks besides (lib/ui/command_palette.dart; Matt, 2026-12-11: "I think adding the command
+  // pallete is good either way"): each is what a row or a menu of the list already does.
+
+  /// How many conversations, chats and spaces are unread in the tab shown: what [markShownRead] would mark, and the
+  /// number on the list's own Mark all read row.
+  int get unreadShown;
+
+  /// The conversations, of every tab, whose newest message or unsent draft the list's search finds [query] in, the
+  /// newest first: the same folded words its search field looks through, less the names.
+  List<Conversation> saying(String query);
+
+  /// The rows the plugins put under the search, as the list has them now (the cleaner's Clean up, while there is
+  /// something to clean).
+  List<({LucideIcon icon, String label, VoidCallback press})> get quickActions;
+
+  /// Archives [c], or takes it back out, as its menu does: said, with Undo.
+  Future<void> archive(Conversation c);
+
+  /// Mutes [c]'s notifications, or lets them sound again, as its menu does.
+  Future<void> mute(Conversation c);
+
+  /// Opens a space of one's own, as a press on its row in Messages does.
+  void openSpace(VoiceChannel v);
 }
 
 /// A row brought up in the list: a conversation with something unread that is not muted, a space with unread messages.
@@ -169,6 +193,29 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
 
   @override
   Future<void> markShownRead() => _markAllRead(_section);
+
+  @override
+  int get unreadShown => _unreadTexts(_section).length + _unreadChats(_section).length + _unreadSpaces(_section).length;
+
+  @override
+  List<Conversation> saying(String query) {
+    final q = fold(query.trim());
+    if (q.isEmpty) return const [];
+    return [for (final c in _all ?? const <Conversation>[]) if (!c.archived && _folded(c).$1.contains(q)) c];
+  }
+
+  @override
+  List<({LucideIcon icon, String label, VoidCallback press})> get quickActions =>
+      _plugins.headerActions(context, ListPlace(section: _section, groups: _plugins.groups(_all ?? const [])));
+
+  @override
+  Future<void> archive(Conversation c) => _archive(c);
+
+  @override
+  Future<void> mute(Conversation c) => _mute(c);
+
+  @override
+  void openSpace(VoiceChannel v) => unawaited(_openVoice(v));
 
   /// The conversations and how the reading of them stands (lib/conversation_feed.dart): read there, drawn here.
   late final ConversationFeed _feed = ConversationFeed(archived: widget.archived, onRead: (lot) => _plugins.take(lot))..addListener(_fed);
@@ -765,16 +812,21 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     // Each conversation's words and numbers are folded once for as long as it is held, not at every key pressed
     // (docs/performance-audit.md, finding 8): a search of thousands is then a look through strings made already.
     return list.where((c) {
-      final (words, numbers) = _searched[c] ??= (
-        [fold(c.snippet), if (c.draft != null) fold(c.draft!), for (final p in c.people) fold(p.label)].join('\u001f'),
-        [for (final p in c.people) p.address.replaceAll(_notDigit, '')].join('\u001f'),
-      );
-      return words.contains(q) || (digits.length >= 3 && numbers.contains(digits));
+      final (said, names, numbers) = _folded(c);
+      return said.contains(q) || names.contains(q) || (digits.length >= 3 && numbers.contains(digits));
     }).toList();
   }
 
+  /// What the search looks through of [c], folded once for as long as it is held: what was last said in it and what is
+  /// half written ([saying] looks through these alone), its people's names, and their numbers' digits.
+  static (String, String, String) _folded(Conversation c) => _searched[c] ??= (
+        [fold(c.snippet), if (c.draft != null) fold(c.draft!)].join('\u001f'),
+        [for (final p in c.people) fold(p.label)].join('\u001f'),
+        [for (final p in c.people) p.address.replaceAll(_notDigit, '')].join('\u001f'),
+      );
+
   static final RegExp _notDigit = RegExp(r'[^0-9]');
-  static final Expando<(String, String)> _searched = Expando();
+  static final Expando<(String, String, String)> _searched = Expando();
 
   // --- the tabs --------------------------------------------------------------------------------------------------------
 
@@ -867,7 +919,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
           // A plugin's (the cleaner's Clean up, while there is something to clean; Matt, 2026-11-20: "also the clean
           // button is still in the header we should remove that"). Dial-Up keeps them in its title bar.
           if (!isBevelChrome(t))
-            for (final a in _plugins.headerActions(context, ListPlace(section: _section, groups: _plugins.groups(_all ?? const []))))
+            for (final a in quickActions)
               QuickRow(key: ValueKey('quick-${a.label}'), icon: a.icon, label: a.label, onPress: a.press),
           QuickRow(
             key: const ValueKey('quick-mark-read'),
@@ -878,13 +930,14 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
           ),
           // My files: the account's own drive (GMFB-37, @matt: "A private file drive for each account, not tied to any
           // space"). Here, under the search, where a phone's list and a computer's sidebar both have it. Only with an
-          // account signed in to (the drive is made from its key), and not in a browser whose build has no Files. Not
-          // beside the rail, which has it as a folder under Contacts (Matt, 2026-12-10: "Move the \"your files\" to a file
-          // folder under the friends icon in the navigation rail instead of in the sidebar"; lib/ui/shell.dart).
+          // account here or on the phone this computer is paired with (the drive is made from its key; myFilesHere), and
+          // not in a browser whose build has no Files. Not beside the rail, which has it as a folder under Contacts (Matt,
+          // 2026-12-10: "Move the \"your files\" to a file folder under the friends icon in the navigation rail instead of
+          // in the sidebar"; lib/ui/shell.dart).
           if (!widget.archived && Sms.filesHere && !AppShell.railOf(context))
             ListenableBuilder(
               listenable: Account.instance,
-              builder: (context, _) => Account.instance.signedIn ? QuickRow(key: const ValueKey('my-files'), icon: Lucide.hardDrive, label: Drive.name, onPress: () => openMyFiles(context)) : const SizedBox.shrink(),
+              builder: (context, _) => myFilesHere() ? QuickRow(key: const ValueKey('my-files'), icon: Lucide.hardDrive, label: Drive.name, onPress: () => openMyFiles(context)) : const SizedBox.shrink(),
             ),
           // In a browser too, words alone (it can't choose a picture yet), sent by the page's own fetch.
           if (!MacChrome.stripEnabled)
@@ -1198,11 +1251,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
       Choice(c.pinned ? 'Unpin' : 'Pin to top', c.pinned ? Lucide.pinOff : Lucide.pin, () => _pin(c)),
       // Snooze (GMFB-36): out of Messages until a time, then back at the top.
       if (!widget.archived) _snoozeChoice(Snoozed.text(c.id), c.title),
-      Choice(c.muted ? 'Unmute' : 'Mute notifications', c.muted ? Lucide.bell : GhostIcons.bellOff, () async {
-        await Sms.instance.threadFlag('muted', c.id, !c.muted);
-        await _load();
-        if (mounted) toast(context, c.muted ? 'Notifications on' : 'Muted. Messages still arrive, quietly.');
-      }),
+      Choice(c.muted ? 'Unmute' : 'Mute notifications', c.muted ? Lucide.bell : GhostIcons.bellOff, () => _mute(c)),
       Choice(c.archived ? 'Unarchive' : 'Archive', c.archived ? Lucide.archiveRestore : Lucide.archive, () => _archive(c)),
       // A conversation with one person linked to their chats elsewhere (lib/ui/merged_chat_ui.dart).
       if (c.people.length == 1 && c.groupId == null) combineChoice(context, ChatLinks.text(c.people.first.address), c.title),
@@ -1216,6 +1265,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
   /// What the list holds of one conversation is changed at once, before Android has answered: the row moves as the
   /// finger lets go, not when the read that follows comes back.
   void _patch(int id, Conversation Function(Conversation) change) => _feed.patch(id, change);
+
+  /// Mutes [c]'s notifications, or lets them sound again: from its menu, or the command palette.
+  Future<void> _mute(Conversation c) async {
+    await Sms.instance.threadFlag('muted', c.id, !c.muted);
+    await _load();
+    if (mounted) toast(context, c.muted ? 'Notifications on' : 'Muted. Messages still arrive, quietly.');
+  }
 
   /// Archives [c], or takes it back out: from its menu, or by dragging its row to the left.
   Future<void> _archive(Conversation c) async {
@@ -1439,7 +1495,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     // flat across the well, so its actions are too.
     final card = dialup ? (inset: EdgeInsets.zero, radius: 0.0) : (inset: EdgeInsets.symmetric(horizontal: t.space(2), vertical: t.lenOf('0.1875rem')), radius: t.lenOf('1rem'));
 
-    final unreadHere = _unreadTexts(_section).length + _unreadChats(_section).length + _unreadSpaces(_section).length;
+    final unreadHere = unreadShown;
     // The Messages ring's number (GMFB-17): what is unread in Messages itself, whichever tab is open here.
     if (!widget.archived && _all != null) {
       final inMessages = _unreadTexts(null).length + _unreadChats(null).length + _unreadSpaces(null).length;

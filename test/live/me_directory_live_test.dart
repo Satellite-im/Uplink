@@ -452,6 +452,27 @@ void main() {
       }
       expect((await _ask(a.hub, {'dir': 'name'}))['k'], isNull);
     }, skip: unlessLive, timeout: long);
+
+    // Asked plainly, as an app from before the automod (or a changed one) asks: the relay itself refuses it.
+    test('on every relay: a username with a slur or hate in it, however hidden, is not given', () async {
+      await timed('every relay', () => _walk(liveRelays, (r) async {
+            final c = await _up(r, within: _walkSignIn);
+            for (final bad in ['n1gg3r', 'kill.all.jews']) {
+              final said = await _ask(c.hub, {'dir': 'claim', 'name': bad});
+              if (said['ok'] == true) await _ask(c.hub, {'dir': 'release'}, answers: {'released', 'release'});
+              expect([said['dir'], said['ok'], said['err']], ['claim', false, 'unfit'], reason: '"$bad": $said');
+              expect((await _whois(c.hub, bad))['none'], isTrue, reason: 'somebody holds "$bad"');
+            }
+            expect((await _ask(c.hub, {'dir': 'name'}))['k'], isNull);
+            await c.stop();
+          }));
+    }, skip: unlessLive, timeout: long);
+
+    test('the app refuses a username with hate in it before asking, and says so', () async {
+      final a = await _up(relay('syd'), me: true);
+      await expectLater(a.me.claimUsername('n1gg3r'), throwsA(isA<MeError>().having((e) => e.message, 'message', 'That username isn\'t allowed. Choose another.')));
+      expect(a.me.username, isNull);
+    }, skip: unlessLive, timeout: long);
   });
 
   group('homes', () {

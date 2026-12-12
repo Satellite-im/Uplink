@@ -106,7 +106,10 @@ describe('stopped', () => {
     expect(await stopped()).toEqual(new Set(['discord', 'twitter']));
     await resume(['discord', 'instagram']);
     expect(await stopped()).toEqual(new Set(['twitter']));
+    (globalThis as unknown as { chrome: { storage: { local: { set(i: object): Promise<void>; get(k: string): Promise<object> } } } }).chrome.storage.local.set({ 'blob-seen': { '0xabc': 3 } });
     await dropAll();
     expect(await stopped()).toEqual(new Set());
+    // The note of the newest blob seen names the account: gone with the rest (audit of 2026-12-11).
+    expect(await (globalThis as unknown as { chrome: { storage: { local: { get(k: string): Promise<object> } } } }).chrome.storage.local.get('blob-seen')).toEqual({});
   });
 });

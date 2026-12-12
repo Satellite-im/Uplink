@@ -230,6 +230,8 @@ class CircleFace extends StatelessWidget {
           child: Builder(builder: (context) {
             final t = context.tokens;
             final bevel = isBevelChrome(t);
+            // A look that draws its faces square (`--app-face-shape: square`: Uplink Admin's blueprint).
+            final square = circleFaceSquare(t);
             final bytes = picture == null ? null : _bytes(picture!);
             final colour = settingsHue(t);
             // The picture: the full one where it is here, decoded at the size it is drawn, with the stand-in under any
@@ -249,13 +251,15 @@ class CircleFace extends StatelessWidget {
                 dimension: size,
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: selected && ringed ? Border.all(color: colour, width: 2) : null),
-                  child: ClipOval(
-                    child: Transform.scale(
-                      scale: 1.08,
-                      child: pictured(bytes, quality: FilterQuality.medium, none: () => ColoredBox(color: settingsHueWash(t), child: Center(child: _icon(t, colour, bevel)))),
-                    ),
-                  ),
+                  decoration: BoxDecoration(shape: square ? BoxShape.rectangle : BoxShape.circle, border: selected && ringed ? Border.all(color: colour, width: 2) : null),
+                  child: square
+                      ? ClipRect(child: pictured(bytes, quality: FilterQuality.medium, none: () => ColoredBox(color: settingsHueWash(t), child: Center(child: _icon(t, colour, bevel)))))
+                      : ClipOval(
+                          child: Transform.scale(
+                            scale: 1.08,
+                            child: pictured(bytes, quality: FilterQuality.medium, none: () => ColoredBox(color: settingsHueWash(t), child: Center(child: _icon(t, colour, bevel)))),
+                          ),
+                        ),
                 ),
               );
             }
@@ -265,7 +269,7 @@ class CircleFace extends StatelessWidget {
               alignment: Alignment.center,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: square ? BoxShape.rectangle : BoxShape.circle,
                 // Dial-Up's faces are plain: ink on the well, a ring round them.
                 color: bevel ? null : (selected ? colour : settingsHueWash(t)),
                 border: bevel || (selected && ringed) ? Border.all(color: bevel ? DialupColors.of(t).dark : colour, width: bevel ? 1 : 2) : null,
@@ -278,6 +282,9 @@ class CircleFace extends StatelessWidget {
 
   Widget _icon(Tokens t, Color colour, bool bevel) => AppIcon(circleIconOf(icon), size: size * 0.48, color: selected && !bevel ? t.color('glacier-bg') : colour, wash: !selected);
 }
+
+/// Whether the look draws circles' faces square (`--app-face-shape: square`), as Uplink Admin's blueprint does.
+bool circleFaceSquare(Tokens t) => t.raw('app-face-shape')?.trim() == 'square';
 
 /// A space's kind mark in a small round of its colour: voice green, texting blue, files amber (the app's hues).
 class SpaceKindBadge extends StatelessWidget {
@@ -316,7 +323,7 @@ class SpaceKindBadge extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: bevel ? null : (live ? colour : settingsHueWash(t)),
-              borderRadius: BorderRadius.circular(bevel ? 0 : size * 0.32),
+              borderRadius: BorderRadius.circular(bevel || circleFaceSquare(t) ? 0 : size * 0.32),
             ),
             child: AppIcon(spaceKindIcon(kind), size: size * 0.56, color: live && !bevel ? t.color('glacier-bg') : colour, wash: !live),
           );

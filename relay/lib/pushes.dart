@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'kept_log.dart' show ownerOnly;
 import 'p256.dart';
 
 /// Waking an app that is closed when something is held for it (Matt, 2026-11-16: "Yes, wake-ups"; Android checks
@@ -60,14 +61,45 @@ class Pushes {
     } catch (_) {}
   }
 
-  /// Writes every token to a file beside and renames it over, after each change.
+  /// Writes every token to a file beside and renames it over: at once, and then at most every two seconds, so many
+  /// changes are one write (audit of 2026-12-11, L13: the whole file was written again, on the relay's one thread, each time
+  /// anyone said a token), and readable by the relay's user alone (L23). [flush] writes what waits now, for stopping.
   void _save() {
-    final f = _file;
-    if (f == null) return;
-    f.parent.createSync(recursive: true);
-    final temp = File('${f.path}.new')..writeAsStringSync(jsonEncode({for (final e in _tokens.entries) e.key: {'t': e.value.token, 's': e.value.sandbox, 'd': e.value.day}}));
-    temp.renameSync(f.path);
+    if (_file == null) return;
+    // At once where nothing was written lately; else once, two seconds on.
+    final last = _saved;
+    if (last == null || _now().difference(last).abs() >= const Duration(seconds: 2)) {
+      _dirty = true;
+      return flush();
+    }
+    _dirty = true;
+    _saver ??= Timer(const Duration(seconds: 2), flush);
   }
+
+  Timer? _saver;
+  DateTime? _saved;
+  bool _dirty = false;
+
+  void flush() {
+    final f = _file;
+    _saver?.cancel();
+    _saver = null;
+    if (f == null || !_dirty) return;
+    _dirty = false;
+    _saved = _now();
+    try {
+      f.parent.createSync(recursive: true);
+      final temp = ownerOnly(File('${f.path}.new'))..writeAsStringSync(jsonEncode({for (final e in _tokens.entries) e.key: {'t': e.value.token, 's': e.value.sandbox, 'd': e.value.day}}));
+      temp.renameSync(f.path);
+    } catch (e) {
+      stderr.writeln('relay: pushes.json could not be written (${'$e'.split('\n').first})');
+    }
+  }
+
+  /// The most devices of one install a token is kept for (as many as may be signed in under one name at once), and
+  /// the most tokens kept in all: one key said a token for device after device it made up, and each was kept (L13).
+  /// Past the first the install's oldest goes; past the second a new one is not kept.
+  static const devicesMost = 8, tokensMost = 200000;
 
   /// What an install's [device] says about its token (`{"push": {"apns": "<hex>", "sandbox": true}}`, or
   /// `{"push": null}` to forget it). Said over its own connection, so only it can set its own; and its own device's
@@ -78,6 +110,15 @@ class Pushes {
     if (what is Map && what['apns'] is String && RegExp(r'^[0-9a-fA-F]{32,200}$').hasMatch(what['apns'] as String)) {
       final token = (what['apns'] as String).toLowerCase();
       _tokens.removeWhere((k, v) => k != key && _idOf(k) == id && v.token == token);
+      if (!_tokens.containsKey(key)) {
+        final mine = [for (final e in _tokens.entries) if (_idOf(e.key) == id) e];
+        if (mine.length >= devicesMost) {
+          mine.sort((a, b) => a.value.day.compareTo(b.value.day));
+          _tokens.remove(mine.first.key);
+        } else if (_tokens.length >= tokensMost) {
+          return;
+        }
+      }
       _tokens[key] = (token: token, sandbox: what['sandbox'] == true, day: _now().toIso8601String().substring(0, 10));
     } else {
       _tokens.remove(key);
@@ -94,6 +135,8 @@ class Pushes {
     final last = _last[id];
     if (last != null && now.difference(last) < quiet) return;
     _last[id] = now;
+    // (Only those of the last [quiet] matter: the rest are let go once there are many.)
+    if (_last.length > 50000) _last.removeWhere((_, at) => now.difference(at) >= quiet);
     for (final e in mine) {
       unawaited(_deliver(e.key, e.value.token, e.value.sandbox));
     }

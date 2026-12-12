@@ -26,13 +26,14 @@ import '../sms.dart';
 import '../sounds.dart';
 import 'friend_devices.dart';
 import 'vouches.dart';
+import 'wallet_word.dart';
 import '../analytics/analytics.dart';
 
 /// Someone added by their username on Uplink, with no phone number between the two (Matt, 2026-11-14:
 /// "create a profile and username under "me" to register a username and add friends on the platform").
 @immutable
 class Buddy {
-  const Buddy({required this.username, required this.id, required this.key, this.name = '', this.bio = '', this.state = 'yes', this.at = 0, this.picture = '', this.status = '', this.links = const {}, this.cosmetics = Cosmetics.none, this.home, this.check = '', this.banner = '', this.own = const [], this.was = const []});
+  const Buddy({required this.username, required this.id, required this.key, this.name = '', this.bio = '', this.state = 'yes', this.at = 0, this.picture = '', this.status = '', this.links = const {}, this.cosmetics = Cosmetics.none, this.home, this.check = '', this.banner = '', this.own = const [], this.was = const [], this.wallet});
 
   /// Their username, as the relay server's directory has it: `maya`, or `maya@relay.example` for someone who was
   /// added on another relay (lib/net/home_record.dart, splitUsername).
@@ -95,6 +96,10 @@ class Buddy {
   /// to them.
   final List<String> was;
 
+  /// The wallet they say is theirs, as they signed it (lib/friends/wallet_word.dart); null where they said none, as a
+  /// build from before. Held to their key as it is read for use: [Buddies.walletOf].
+  final WalletWord? wallet;
+
   /// What the relay's directory last said of [username], for a request (found in review, 2026-11-23): `ok`, it gives
   /// [id] for it; `other`, it gives it to another install; `nobody`, it knows no such name (it may be another relay's);
   /// '' not asked yet, or the relay couldn't be asked. A request names its own username, and anyone can send one: an
@@ -106,7 +111,7 @@ class Buddy {
   /// The directory gives [username] for this install ([check]).
   bool get checked => check == 'ok';
 
-  Buddy copyWith({String? username, String? id, String? key, String? name, String? bio, String? state, String? picture, String? status, Map<String, String>? links, Cosmetics? cosmetics, Map<String, Object?>? home, String? check, String? banner, List<OwnLink>? own, List<String>? was}) => Buddy(
+  Buddy copyWith({String? username, String? id, String? key, String? name, String? bio, String? state, String? picture, String? status, Map<String, String>? links, Cosmetics? cosmetics, Map<String, Object?>? home, String? check, String? banner, List<OwnLink>? own, List<String>? was, WalletWord? wallet}) => Buddy(
       username: username ?? this.username,
       id: id ?? this.id,
       key: key ?? this.key,
@@ -122,9 +127,10 @@ class Buddy {
       check: check ?? this.check,
       banner: banner ?? this.banner,
       own: own ?? this.own,
-      was: was ?? this.was);
+      was: was ?? this.was,
+      wallet: wallet ?? this.wallet);
 
-  Map<String, Object> toJson() => {'u': username, 'i': id, 'k': key, 'n': name, 'b': bio, 's': state, 'a': at, if (picture.isNotEmpty) 'p': picture, if (status.isNotEmpty) 'st': status, if (links.isNotEmpty) 'l': links, if (!cosmetics.isEmpty) 'cx': cosmetics.toJson(), 'h': ?home, if (check.isNotEmpty) 'ck': check, if (banner.isNotEmpty) 'bp': banner, if (own.isNotEmpty) 'ol': [for (final l in own) l.toJson()], if (was.isNotEmpty) 'w': was};
+  Map<String, Object> toJson() => {'u': username, 'i': id, 'k': key, 'n': name, 'b': bio, 's': state, 'a': at, if (picture.isNotEmpty) 'p': picture, if (status.isNotEmpty) 'st': status, if (links.isNotEmpty) 'l': links, if (!cosmetics.isEmpty) 'cx': cosmetics.toJson(), 'h': ?home, if (check.isNotEmpty) 'ck': check, if (banner.isNotEmpty) 'bp': banner, if (own.isNotEmpty) 'ol': [for (final l in own) l.toJson()], if (was.isNotEmpty) 'w': was, if (wallet != null) 'sw': wallet!.toJson()};
 
   /// Links as sent or kept: network to handle, short strings only; null where none were said.
   static Map<String, String>? _linksOf(Object? l) {
@@ -139,7 +145,7 @@ class Buddy {
     if (u is! String || i is! String || k is! String) return null;
     final p = j['p'] is String && (j['p'] as String).length <= ProfilePictures.most ? j['p'] as String : '';
     final ck = j['ck'];
-    return Buddy(username: u, id: i, key: k, name: '${j['n'] ?? ''}', bio: '${j['b'] ?? ''}', state: '${j['s'] ?? 'yes'}', at: (j['a'] as num?)?.toInt() ?? 0, picture: p, status: '${j['st'] ?? ''}', links: _linksOf(j['l']) ?? const {}, cosmetics: Cosmetics.fromJson(j['cx']) ?? Cosmetics.none, home: j['h'] is Map ? (j['h'] as Map).cast<String, Object?>() : null, check: ck == true ? 'ok' : (const {'ok', 'other', 'nobody'}.contains(ck) ? ck as String : ''), banner: _bannerOf(j['bp']) ?? '', own: OwnLink.listOf(j['ol']) ?? const [], was: j['w'] is List ? [for (final w in (j['w'] as List).take(Moves.maxHops)) if (w is String) w] : const []);
+    return Buddy(username: u, id: i, key: k, name: '${j['n'] ?? ''}', bio: '${j['b'] ?? ''}', state: '${j['s'] ?? 'yes'}', at: (j['a'] as num?)?.toInt() ?? 0, picture: p, status: '${j['st'] ?? ''}', links: _linksOf(j['l']) ?? const {}, cosmetics: Cosmetics.fromJson(j['cx']) ?? Cosmetics.none, home: j['h'] is Map ? (j['h'] as Map).cast<String, Object?>() : null, check: ck == true ? 'ok' : (const {'ok', 'other', 'nobody'}.contains(ck) ? ck as String : ''), banner: _bannerOf(j['bp']) ?? '', own: OwnLink.listOf(j['ol']) ?? const [], was: j['w'] is List ? [for (final w in (j['w'] as List).take(Moves.maxHops)) if (w is String) w] : const [], wallet: WalletWord.fromJson(j['sw']));
   }
 
   /// A banner picture as sent or kept: '' for none or one that can't be one; null where nothing was said.
@@ -638,6 +644,7 @@ class Buddies extends ChangeNotifier {
     try {
       final me = _me = await _port.me();
       vouches.load(me.id, key: me.key);
+      _readWallet(me);
       _carryIfOwed();
     } catch (_) {}
     _subs.add(_port.greetings.listen((g) => unawaited(_greeting(g.from, g.envelope))));
@@ -671,6 +678,7 @@ class Buddies extends ChangeNotifier {
         unawaited(syncVouches(ask: true, keep: false));
         unawaited(askOwnProfile());
       }
+      unawaited(_tellWallet());
       // And the words as the relay keeps them, for a change made while every other device was away (Me.syncOwnWords).
       if (!_remote) unawaited(Me.instance.syncOwnWords());
     });
@@ -680,6 +688,7 @@ class Buddies extends ChangeNotifier {
       if (!_ownAsked) unawaited(syncVouches(ask: true, keep: false));
       if (!_profileAsked) unawaited(askOwnProfile());
       if (!_remote) unawaited(Me.instance.syncOwnWords());
+      unawaited(_tellWallet());
       // And whoever has not heard this account's home record yet (the relay was away when they were to be told).
       _tellSoon();
     });
@@ -1158,6 +1167,89 @@ class Buddies extends ChangeNotifier {
     ProfilePictures.instance.keep(b.id, b.picture);
   }
 
+  // --- wallets (lib/friends/wallet_word.dart; Matt, 2026-12-11) -------------------------------------------------------
+  //
+  // Each account tells its friends, sealed, which wallet is its own, signed with its identity key: with its sealed
+  // profile (`sw` in `buddy` `yes` and `me`), and in a small envelope of its own (`buddy` `sw`) to each friend not yet
+  // told. Never in a request, which goes in the clear.
+
+  WalletWord? _walletWord;
+  Set<String> _walletTold = {};
+
+  /// A wallet said before this account's own name was known ([sayWallet]).
+  ({int chain, String address})? _walletLater;
+  bool _sayingWallet = false;
+
+  static String _walletKey(String me) => 'buddies_wallet:$me';
+
+  /// The wallet [id] signed as theirs on [chain], held to their key here; null where they said none that checks.
+  String? walletOf(String id, {required int chain}) {
+    final b = byId(id), w = b?.wallet;
+    return b == null || w == null || w.chain != chain || !w.checks(by: b.id, byKey: b.key) ? null : w.address;
+  }
+
+  /// What [body] says [had]'s wallet is, where it is theirs by its signature and newer than the one held; else null.
+  WalletWord? _newerWallet(Buddy had, Object? said) {
+    final w = WalletWord.fromJson(said), held = had.wallet;
+    if (w == null || w.t > DateTime.now().add(WalletWord.ahead).millisecondsSinceEpoch) return null;
+    if (held != null && held.checks(by: had.id, byKey: had.key) && held.t >= w.t) return null;
+    return w.checks(by: had.id, byKey: had.key) ? w : null;
+  }
+
+  /// This account's own wallet is [address], one this device holds the key of: signed, and each friend told once.
+  Future<void> sayWallet(int chain, String address) async {
+    final me = _me, signer = _port is BuddiesSigner ? _port as BuddiesSigner : null;
+    if (_remote || signer == null) return;
+    if (me == null) {
+      _walletLater = (chain: chain, address: address);
+      return;
+    }
+    final had = _walletWord;
+    if (_sayingWallet || (had != null && had.chain == chain && had.address.toLowerCase() == address.toLowerCase())) return;
+    _sayingWallet = true;
+    try {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      _walletWord = await WalletWord.make(by: me.id, chain: chain, address: address, t: had != null && had.t >= now ? had.t + 1 : now, sign: signer.sign);
+      _walletTold = {};
+      _keepWallet(me.id);
+    } catch (_) {
+      return;
+    } finally {
+      _sayingWallet = false;
+    }
+    await _tellWallet();
+  }
+
+  void _keepWallet(String me) => _across?.remember(_walletKey(me), jsonEncode({'w': _walletWord?.toJson(), 'd': [..._walletTold]}));
+
+  void _readWallet(({String id, String key}) me) {
+    try {
+      final j = jsonDecode(_across?.recall(_walletKey(me.id)) ?? '');
+      final w = WalletWord.fromJson((j as Map)['w']);
+      if (w != null && w.checks(by: me.id, byKey: me.key)) {
+        _walletWord = w;
+        _walletTold = {for (final d in j['d'] as List) '$d'};
+      }
+    } catch (_) {}
+    final later = _walletLater;
+    _walletLater = null;
+    if (later != null) unawaited(sayWallet(later.chain, later.address));
+  }
+
+  /// Tells each friend not told yet; one the routes wouldn't take it for is told at the next asking ([askEvery]).
+  Future<void> _tellWallet() async {
+    final w = _walletWord, me = _me;
+    if (_remote || w == null || me == null) return;
+    var changed = false;
+    for (final b in friends) {
+      if (_walletTold.contains(b.id)) continue;
+      try {
+        if (await _port.send(b.id, Envelope(kind: 'buddy', body: {'s': 'sw', 'sw': w.toJson()})) && identical(w, _walletWord)) changed = _walletTold.add(b.id) || changed;
+      } catch (_) {}
+    }
+    if (changed) _keepWallet(me.id);
+  }
+
   // --- vouches (GMFB-33; lib/friends/vouches.dart) ------------------------------------------------------------------
   //
   // A friend vouches for another with a sealed envelope of kind `vouch` (the signed word, `{"b","f","t","s","x"?}`),
@@ -1572,8 +1664,9 @@ class Buddies extends ChangeNotifier {
   }
 
   /// What friends are told of this person in a sealed envelope: [_profile], the links they typed for their profile
-  /// (`ol`, GMFB-34; never in a request, which goes in the clear), and the vouches it holds.
-  Map<String, Object> _sealedProfile(String friend) => {..._profile(), 'ol': [for (final l in Me.instance.ownLinks) l.toJson()], ..._carryBody(friend)};
+  /// (`ol`, GMFB-34; never in a request, which goes in the clear), its wallet (`sw`, as never), and the vouches it
+  /// holds.
+  Map<String, Object> _sealedProfile(String friend) => {..._profile(), 'ol': [for (final l in Me.instance.ownLinks) l.toJson()], 'sw': ?_walletWord?.toJson(), ..._carryBody(friend)};
 
   /// The most a sealed profile may be, as the JSON that goes, with the banner picture in it: the hub takes a packet of
   /// 60 KB (HubCarrier.maxPacket), and the envelope, its sealing and forward secrecy's keys need room besides.
@@ -1944,7 +2037,7 @@ class Buddies extends ChangeNotifier {
       case 'yes':
         if (had.state == 'asked') Sounds.instance.play(UiSound.notification);
         if (had.state == 'asked' || had.state == 'yes') {
-          _put(had.copyWith(state: 'yes', name: name, bio: bio, picture: said.picture, status: said.status, links: said.links, cosmetics: said.cosmetics, banner: said.banner, own: said.own));
+          _put(had.copyWith(state: 'yes', name: name, bio: bio, picture: said.picture, status: said.status, links: said.links, cosmetics: said.cosmetics, banner: said.banner, own: said.own, wallet: _newerWallet(had, e.body['sw'])));
           _heardCarried(had, e.body);
         }
         // Friends now: they are told where this account lives (they heard it with the request; again costs little).
@@ -1954,13 +2047,18 @@ class Buddies extends ChangeNotifier {
         }
       case 'me':
         if (had.state == 'yes') {
-          _put(had.copyWith(name: name, bio: bio, picture: said.picture, status: said.status, links: said.links, cosmetics: said.cosmetics, banner: said.banner, own: said.own));
+          _put(had.copyWith(name: name, bio: bio, picture: said.picture, status: said.status, links: said.links, cosmetics: said.cosmetics, banner: said.banner, own: said.own, wallet: _newerWallet(had, e.body['sw'])));
           _heardCarried(had, e.body);
         }
       case 'bn':
         // A friend's banner picture, where it had no room beside their pictures in the profile (GMFB-34).
         if (had.state != 'yes' || said.banner == null) return;
         _put(had.copyWith(banner: said.banner));
+      case 'sw':
+        // A friend's wallet, as they sign it is theirs (lib/friends/wallet_word.dart).
+        final word = _newerWallet(had, e.body['sw']);
+        if (had.state != 'yes' || word == null) return;
+        _put(had.copyWith(wallet: word));
       case 'vo':
         // The vouches a friend holds, changed: kept apart from the list, which the phone reads its keys from.
         if (had.state == 'yes') _heardCarried(had, e.body);

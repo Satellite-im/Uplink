@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, TextCapitalization;
 import 'package:flutter/widgets.dart';
@@ -951,7 +952,8 @@ class RingCard extends StatelessWidget {
     final t = context.tokens;
     final v = Voice.instance;
     return ListenableBuilder(
-      listenable: v,
+      // A ring is Voice's own news, not a room's (Voice.shape).
+      listenable: v.shape,
       builder: (context, _) {
         final r = v.ringing;
         if (r == null) return const SizedBox.shrink();
@@ -1107,9 +1109,17 @@ class VoiceRow extends StatelessWidget {
 /// The call you're in, as a banner in the sidebar just above the dock (Matt, 2026-11-15: "switch the active call to
 /// be a banner again in the sidebar just above the navigation bar"): a beating green dot, the channel, how long and
 /// who is talking, their faces rippling, and mute and leave. Pressed, it opens the call.
+///
+/// Beside the rail, where your profile is an island at the sidebar's foot (lib/ui/profile_island.dart), the island
+/// holds the call instead ([island]; Matt, 2026-12-11: "I like the "from your face" version with the settings cog
+/// included to the right"): the same words, Mute and Leave, with no ground of their own, the call's sound as a few
+/// bars where the dot was.
 class CallBanner extends StatefulWidget {
-  const CallBanner({super.key, required this.onOpen});
+  const CallBanner({super.key, required this.onOpen, this.island = false});
   final VoidCallback onOpen;
+
+  /// Drawn for the island to hold: no bar of its own round it, and no faces (the words say who is talking).
+  final bool island;
 
   @override
   State<CallBanner> createState() => _CallBannerState();
@@ -1119,34 +1129,74 @@ class _CallBannerState extends State<CallBanner> with SingleTickerProviderStateM
   late final AnimationController _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   Timer? _tick;
 
-  /// The dot's beat and the call's clock run only while there is a call. The banner stays in the sidebar for the
-  /// app's whole life, and a beat started at the first call and never stopped had the window drawn again at every
-  /// refresh from then on, call or none (docs/performance-audit.md).
+  /// How loud each voice in the call is, as the call says it, while there is one; and the moment after the last of
+  /// them that the beat is let run on, so it does not stop between words.
+  ValueListenable<Map<String, double>>? _levels;
+  Timer? _hush;
+
+  /// The call's clock runs only while there is a call, and the beat (the island's bars, the banner's dot) only while
+  /// someone in it is heard. The banner stays in the sidebar for the app's whole life, and a beat started at the first
+  /// call and never stopped had the window drawn again at every refresh from then on, call or none
+  /// (docs/performance-audit.md); then it ran for the whole of a call, sixty frames a second for an hour of silence
+  /// (docs/performance-audit-2.md, finding 3).
   void _sync() {
-    final calling = Voice.instance.session != null;
-    if (calling && !_beat.isAnimating) {
-      _beat.repeat(reverse: true);
+    final v = Voice.instance, s = v.session;
+    final calling = s != null;
+    final levels = s == null ? null : (v.media?.levels ?? s.media.levels);
+    if (!identical(levels, _levels)) {
+      _levels?.removeListener(_heard);
+      _levels = levels?..addListener(_heard);
+    }
+    if (calling) {
       // The time in the call, a second at a time.
       _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted && Voice.instance.session != null) setState(() {});
       });
-    } else if (!calling && (_beat.isAnimating || _tick != null)) {
-      _beat.stop();
+      _heard();
+    } else {
+      _rest();
       _tick?.cancel();
       _tick = null;
     }
   }
 
+  /// A voice's level came: the beat runs while any is above talking, and for a moment after the last.
+  void _heard() {
+    final talking = _levels?.value.values.any((l) => l > RippleAvatar.talking) ?? false;
+    if (!talking) return;
+    _hush?.cancel();
+    _hush = Timer(const Duration(milliseconds: 900), _rest);
+    if (!_beat.isAnimating || _beat.status == AnimationStatus.completed || _resting) {
+      _resting = false;
+      _beat.repeat(reverse: true);
+    }
+  }
+
+  bool _resting = false;
+
+  /// Nobody is heard: the beat settles at its middle and stops there.
+  void _rest() {
+    _hush?.cancel();
+    _hush = null;
+    if (_resting) return;
+    _resting = true;
+    if (mounted) _beat.animateTo(0.5, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  }
+
   @override
   void initState() {
     super.initState();
-    Voice.instance.addListener(_sync);
+    _beat.value = 0.5;
+    _resting = true;
+    Voice.instance.shape.addListener(_sync);
     _sync();
   }
 
   @override
   void dispose() {
-    Voice.instance.removeListener(_sync);
+    Voice.instance.shape.removeListener(_sync);
+    _levels?.removeListener(_heard);
+    _hush?.cancel();
     _beat.dispose();
     _tick?.cancel();
     super.dispose();
@@ -1184,6 +1234,59 @@ class _CallBannerState extends State<CallBanner> with SingleTickerProviderStateM
             // Still connecting (lib/voice/call_wait.dart): amber, and what it is waiting for where the clock goes.
             final wait = CallWaitBuilder.now();
             final green = wait == null ? t.online : ConnectingBanner.amber(t);
+            if (widget.island) {
+              final line = wait != null
+                  ? wait.line
+                  : '${_clock(DateTime.now().difference(s.since ?? DateTime.now()))} · ${talking.isEmpty ? (people == 1 ? 'just you' : '$people here') : '${talking.map((x) => x.$2).join(', ')} talking'}';
+              return Row(key: const ValueKey('call-island'), children: [
+                Expanded(
+                  child: GlacierPressable(
+                    key: const ValueKey('call-island-open'),
+                    onPressed: widget.onOpen,
+                    semanticLabel: wait != null ? '${s.channel.name}. ${wait.line}. Open the call.' : 'In ${s.channel.name}, $people connected${s.muted ? ', muted' : ''}. Open the call.',
+                    builder: (context, state) => GlacierFocusRing(
+                      visible: state.focused,
+                      child: Opacity(
+                        opacity: state.pressed ? 0.7 : 1,
+                        child: Row(children: [
+                          // Painted by itself: the bars' beat does not have the island painted again.
+                          RepaintBoundary(child: _CallBars(beat: _beat, color: green)),
+                          SizedBox(width: t.space(2)),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                              Text(s.channel.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'))),
+                              Text(
+                                line,
+                                key: wait != null ? const ValueKey('call-banner-connecting') : null,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: pageText(t, t.fontSize('xs'), color: wait != null ? green : (talking.isEmpty ? t.color('app-ink-3') : green)),
+                              ),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+                // The picture closed for this call: brought back over the app from here (GMFB-64).
+                if (CallFloat.instance.canPopOut) IconTap(key: const ValueKey('call-banner-pop-out'), icon: LucideMore.pictureInPicture, label: FloatWords.popOut, size: 18, box: 34, onPressed: CallFloat.instance.reopen),
+                IconTap(key: const ValueKey('call-island-mute'), icon: s.muted ? LucideMore.micOff : Lucide.mic, label: s.muted ? 'Unmute' : 'Mute', size: 18, box: 34, color: s.muted ? red : null, onPressed: () => s.locked ? sayMicLocked(context, s) : s.setMuted(!s.muted)),
+                SizedBox(width: t.space(1)),
+                GlacierPressable(
+                  key: const ValueKey('call-island-leave'),
+                  onPressed: () => v.leave(),
+                  semanticLabel: 'Leave the call',
+                  builder: (context, state) => Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: red.withValues(alpha: state.pressed ? 0.8 : 1)),
+                    alignment: Alignment.center,
+                    child: const AppIcon(LucideMore.phoneOff, size: 15, wash: false, color: Color(0xFFFFFFFF)),
+                  ),
+                ),
+              ]);
+            }
             return GlacierPressable(
               onPressed: widget.onOpen,
               semanticLabel: wait != null ? '${s.channel.name}. ${wait.line}. Open the call.' : 'In ${s.channel.name}, $people connected${s.muted ? ', muted' : ''}. Open the call.',
@@ -1252,6 +1355,41 @@ class _CallBannerState extends State<CallBanner> with SingleTickerProviderStateM
       },
     );
   }
+}
+
+/// The call's sound in the island: a few bars that rise and fall with the banner's beat, in the call's colour (amber
+/// while it is still connecting).
+class _CallBars extends StatelessWidget {
+  const _CallBars({required this.beat, required this.color});
+  final Animation<double> beat;
+  final Color color;
+
+  // Painted from the beat, not built from it: a build of the row at every frame of a call was most of what the
+  // window did in one (docs/performance-audit-2.md, finding 3).
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: const Size(21, 20), painter: _CallBarsPainter(beat, color));
+}
+
+class _CallBarsPainter extends CustomPainter {
+  _CallBarsPainter(this.beat, this.color) : super(repaint: beat);
+  final Animation<double> beat;
+  final Color color;
+
+  static const _tall = [8.0, 14.0, 18.0, 11.0];
+  static const _wide = 3.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final step = (size.width - _wide) / (_tall.length - 1);
+    for (final (i, h) in _tall.indexed) {
+      final tall = h * (0.5 + 0.5 * (i.isEven ? beat.value : 1 - beat.value));
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(i * step, (size.height - tall) / 2, _wide, tall), const Radius.circular(1.5)), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CallBarsPainter old) => old.color != color || !identical(old.beat, beat);
 }
 
 /// Someone in a call on [channel] as a face that rings out while they talk: their picture as the space's own room keeps

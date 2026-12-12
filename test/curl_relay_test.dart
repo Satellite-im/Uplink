@@ -108,11 +108,13 @@ void main() {
     };
     await desktop.curlKeep(blob).timeout(const Duration(seconds: 5));
     final phone = await device();
-    expect(await phone.curlKept(strict: true).timeout(const Duration(seconds: 5)), blob);
+    // As it was written, and the counter Me put in it (test/curl_counter_test.dart).
+    final counted = {...blob, 'n': 1};
+    expect(await phone.curlKept(strict: true).timeout(const Duration(seconds: 5)), counted);
     // Two readings at one moment both have the answer (GMFB-69): the second took the first's place and the first,
     // the sign-ins' sync, waited out its 25 seconds for nothing.
     final both = await Future.wait([phone.curlKept(), phone.curlKept(strict: true)]).timeout(const Duration(seconds: 5));
-    expect(both, [blob, blob]);
+    expect(both, [counted, counted]);
   });
 
   // Matt, 2026-12-03: "when switching devices I have to re apply cosmetics to the profile it should save to the relay".
@@ -227,6 +229,60 @@ void main() {
     final (againSync, _, _) = await on(again, phoneDir, linked: true, app: AppState()..set('curl_mine_discord', '1000')..set('curl_seen_discord', ''));
     await againSync.pull().timeout(const Duration(seconds: 10));
     expect((((await again.curlKept(strict: true))!['entries'] as Map)['discord'] as Map)['cookies'], {'token': 'newer-token'});
+  });
+
+  test('a service signed out of is no longer kept for the account; a device still signed in does not put it back, a new sign-in does', () async {
+    final keys = NetKeys.generate();
+    final hub = HubCarrier(url: 'ws://127.0.0.1:$port/hub', signer: KeysSigner(keys));
+    await hub.start();
+    await _until(() => hub.state.value == CarrierState.up, reason: hub.problem);
+    final me = Me.forTest();
+    await me.start(MemoryMeStore(), ChangeNotifier(), () => hub);
+    await me.curlKeep({
+      'v': 1,
+      'plugins': {'kept': true},
+      'entries': {
+        'discord': {'cookies': {'token': 'old-token'}, 'at': 1000, 'from': 'Phone'},
+        'slack': {'cookies': {'d': 'dee', 'token': 'xoxc'}, 'at': 5, 'from': 'Chrome'},
+      },
+    });
+    Future<Map> entries() async => (await me.curlKept(strict: true))!['entries'] as Map;
+    Future<CurlSync> on(String name, AppState app, {required String token}) async {
+      final folder = Directory('${dir.path}/$name')..createSync();
+      File('${folder.path}/session.json').writeAsStringSync('{"token":"$token"}');
+      final n = AccountHelper(discordService, link: () async => _Helper(linked: true), folder: folder.path);
+      await n.start(AppState());
+      await _until(() => n.state == InboxState.ready);
+      final sync = CurlSync.forTest(networks: () => [n], me: () => me)..app = app;
+      addTearDown(() => sync.app = null);
+      return sync;
+    }
+
+    // Signed out on one device: gone from the relay's copy, the rest of it as it was.
+    final one = await on('gone-one', AppState(), token: 'old-token')..now = () => 2000;
+    await one.unshare('discord').timeout(const Duration(seconds: 10));
+    expect((await entries())['discord'], {'gone': 2000});
+    expect((await entries())['slack'], isNotNull);
+    expect((await me.curlKept())!['plugins'], {'kept': true});
+
+    // Another, signed in since before: it stays signed in, and the account is not given it back.
+    final two = await on('gone-two', AppState()..set('curl_mine_discord', '1000')..set('curl_seen_discord', CurlSync.hashForTest({'token': 'old-token'})), token: 'old-token');
+    await two.pull().timeout(const Duration(seconds: 10));
+    expect((await entries())['discord'], {'gone': 2000});
+
+    // Signed in again: kept, and a removal that waited for the relay does not take it.
+    final app = AppState()..set('curl_gone', 'discord:3000');
+    final three = await on('gone-three', app, token: 'new-token');
+    await three.share('discord', {'token': 'new-token'}).timeout(const Duration(seconds: 10));
+    await three.pull().timeout(const Duration(seconds: 10));
+    expect((await entries())['discord']['cookies'], {'token': 'new-token'});
+
+    // Signed out while the relay was away: done at the next pull.
+    final late = AppState()..set('curl_gone', 'slack:9');
+    final four = await on('gone-four', late, token: 'new-token');
+    await four.pull().timeout(const Duration(seconds: 10));
+    expect((await entries())['slack'], {'gone': 9});
+    expect(late.choice('curl_gone', ''), '');
   });
 
   test('a phone hands its paired computer the sign-ins it holds and those the account keeps', () async {

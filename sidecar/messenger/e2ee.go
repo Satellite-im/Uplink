@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -223,6 +224,7 @@ func (c *conn) dropDevice(e2 *whatsmeow.Client, dev *store.Device) {
 // onSealed is whatsmeow's handler: decrypted messages and receipts are said as events, and what it says of the
 // connection is logged or acted on (a device Meta dropped is registered anew, a token grown old means a new page).
 func (c *conn) onSealed(e2 *whatsmeow.Client, dev *store.Device, raw any) {
+	defer guard("onSealed")
 	if !c.current() {
 		return
 	}
@@ -274,6 +276,7 @@ func (c *conn) onSealed(e2 *whatsmeow.Client, dev *store.Device, raw any) {
 
 // introduce says a chat first met through an encrypted message: Messenger's tables had not listed it.
 func (c *conn) introduce(b *book, chat waTypes.JID) {
+	defer guard("introduce")
 	k, ok := parseID(chat.User)
 	if !ok {
 		return
@@ -764,13 +767,53 @@ func downloadSealed(ctx context.Context, c *conn, s *sealed, dest string) error 
 	if err != nil {
 		return err
 	}
-	data, err := e2.DownloadMediaWithPath(ctx, s.Path, unb64(s.Enc), unb64(s.Hash), unb64(s.Key), whatsmeow.MediaType(s.Kind), "", false)
+	tmp := dest + ".part"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o600)
 	if err != nil {
-		log.Err(err).Msg("fetch a file of an encrypted chat")
-		return errors.New("The file could not be fetched or opened; it may be gone from Messenger's servers")
-	}
-	if err := os.WriteFile(dest+".part", data, 0o600); err != nil {
 		return fmt.Errorf("The file could not be written: %w", err)
 	}
-	return os.Rename(dest+".part", dest)
+	fetch := func() error {
+		return e2.DownloadMediaWithPathToFile(ctx, s.Path, unb64(s.Enc), unb64(s.Hash), unb64(s.Key), whatsmeow.MediaType(s.Kind), "", false, &heldFile{File: f, left: mostFile})
+	}
+	err = fetch()
+	if errors.Is(err, whatsmeow.ErrInvalidMediaHMAC) || errors.Is(err, whatsmeow.ErrInvalidMediaSHA256) || errors.Is(err, whatsmeow.ErrInvalidMediaEncSHA256) {
+		// A server that broke off halfway leaves its part in the file before the next one is asked: once more, from an
+		// empty file.
+		if _, serr := f.Seek(0, io.SeekStart); serr == nil && f.Truncate(0) == nil {
+			err = fetch()
+		}
+	}
+	cerr := f.Close()
+	if err != nil {
+		_ = os.Remove(tmp)
+		log.Err(err).Msg("fetch a file of an encrypted chat")
+		if errors.Is(err, errTooBig) {
+			return errTooBig
+		}
+		return errors.New("The file could not be fetched or opened; it may be gone from Messenger's servers")
+	}
+	if cerr == nil {
+		cerr = os.Rename(tmp, dest)
+	}
+	if cerr != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("The file could not be written: %w", cerr)
+	}
+	return nil
+}
+
+// heldFile is the file a download is written to, held to [left] bytes. (The interface hides the file's ReadFrom, which
+// would go round Write.)
+type heldFile struct {
+	whatsmeow.File
+	left int64
+}
+
+func (h *heldFile) Write(p []byte) (int, error) {
+	if int64(len(p)) > h.left {
+		return 0, errTooBig
+	}
+	n, err := h.File.Write(p)
+	h.left -= int64(n)
+	return n, err
 }

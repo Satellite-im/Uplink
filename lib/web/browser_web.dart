@@ -52,7 +52,7 @@ class _PageBrowser implements Browser {
   // --- one tab at a time ---------------------------------------------------------------------------------------------
 
   /// What the tabs of one browser are all asking for, and where they speak to each other.
-  static const _name = 'ghost-messaging-tab';
+  static String get _name => '$browserKeptName-tab';
 
   /// The channel the tabs speak on, opened when first used.
   web.BroadcastChannel? _channel;
@@ -233,7 +233,8 @@ class _PageStore implements BrowserStore {
     }).toJS;
   }
 
-  static const _dbName = 'ghost-messaging', _records = 'kept', _keyName = 'seal-key';
+  static String get _dbName => browserKeptName;
+  static const _records = 'kept', _keyName = 'seal-key';
 
   final web.IDBDatabase _db;
 

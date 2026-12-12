@@ -208,6 +208,8 @@ Future<void> main() async {
   if (Vpn.instance.offered) unawaited(Vpn.instance.resume());
   // Stardust on chain (lib/stardust/stardust_v2.dart): the Uplink wallet links itself once the relay says the chain is
   // the only ledger, and spends by signature are followed to the end.
+  // Friends are told which wallet is this account's own, so what they send can't be sent elsewhere by the relay.
+  StardustV2.instance.onLinkedHere = (chain, address) => unawaited(Buddies.instance.sayWallet(chain, address));
   StardustV2.instance.watch();
   // The app's lock (GMFB-46, lib/app_lock), read before the first page is drawn: with a PIN set the app opens locked.
   // An iPhone keeps the lock's record as a computer does (the Keychain, and a file that says it is set).

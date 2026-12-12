@@ -222,6 +222,22 @@ void main() {
     expect(last(carol, 'err'), containsPair('about', 'whois'));
   });
 
+  // Matt, 2026-12-11: "building in an Automod ... to prevent hate speech, racism, bad usernames".
+  test('usernames: one with a slur or hate in it, however hidden, is not given; one that only looks like one is', () async {
+    for (final name in ['n1gg3r', 'nigger_king', 'Kill.All.Jews', 'f4gg0t99', 'r3tard']) {
+      expect(Handles.fitName(name), isFalse, reason: name);
+      await h.said(alice, {'dir': 'claim', 'name': name});
+      expect(last(alice, 'claim'), allOf(containsPair('ok', false), containsPair('err', 'unfit')), reason: name);
+    }
+    await h.said(bob, {'dir': 'whois', 'name': 'n1gg3r'});
+    expect(last(bob, 'whois'), containsPair('none', true), reason: 'nobody has it');
+    for (final name in ['retardant', 'scunthorpe', 'Snigger', 'cocktail_bar', 'shitake']) {
+      expect(Handles.fitName(name), isTrue, reason: name);
+    }
+    await h.said(alice, {'dir': 'claim', 'name': 'scunthorpe'});
+    expect(last(alice, 'claim'), containsPair('ok', true));
+  });
+
   // Matt, 2026-11-19: "Build a new points system into the app called souls ... a simple admin page for me to login to
   // ... make sure only my matt account can access it and allow me to see all users who signed up on the relay and issue
   // special badges and souls".
@@ -996,7 +1012,9 @@ void main() {
       t.save();
       final kept = File('${dir.path}/handles.json').readAsStringSync();
       expect(kept, isNot(contains('5550100199')));
-      expect(kept, contains(Handles.keyOf('phone', hers)));
+      // Nor its bare hash, which anyone could run every number through: it is kept under the phone key (audit of
+      // 2026-12-11, L23).
+      expect(kept, isNot(contains(Handles.keyOf('phone', hers))));
 
       // A code is not a profile's: the other ways of linking refuse a number.
       await t.said(alice, {'dir': 'proof', 'p': 'phone', 'handle': hers});

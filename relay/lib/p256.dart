@@ -107,8 +107,46 @@ class P256 {
     if (r <= BigInt.zero || r >= n || s <= BigInt.zero || s >= n) return false;
     final z = _int(sha256(message));
     final w = s.modInverse(n);
-    final at = _affine(_add(_times([_gx, _gy, BigInt.one], z * w % n), _times(q, r * w % n)));
+    final at = _affine(_both(z * w % n, q, r * w % n));
     return at != null && at.$1 % n == r;
+  }
+
+  // Nothing: the point at infinity.
+  static final List<BigInt> _nothing = [BigInt.one, BigInt.one, BigInt.zero];
+
+  // [point] one to fifteen times over ([0] is nothing), for [_both].
+  static List<List<BigInt>> _tableOf(List<BigInt> point) {
+    final t = <List<BigInt>>[_nothing, point];
+    for (var i = 2; i < 16; i++) {
+      t.add(i.isEven ? _double(t[i >> 1]) : _add(t[i - 1], point));
+    }
+    return t;
+  }
+
+  // The base point's table, each with its own x and y (Z of one), made once.
+  static final List<List<BigInt>> _gTable = [
+    for (final e in _tableOf([_gx, _gy, BigInt.one]))
+      if (_affine(e) case (final x, final y)) [x, y, BigInt.one] else _nothing,
+  ];
+
+  // a·G + b·[q], for a and b under the order: the same point as [_times] of each, added, in about half the steps
+  // (audit of 2026-12-11: a check cost 3.5 ms of the relay's one thread, and most of what a stranger could make the
+  // relay do was counted in checks). Both numbers are walked together four bits at a time from the top, so the 256
+  // doublings are done once for the two of them, and each four bits cost one addition from a table of the point's
+  // first fifteen multiples in place of four doublings and two additions on average. The same [_double] and [_add],
+  // which know a point met twice and a point met with its opposite, so no input comes out otherwise than it did.
+  static List<BigInt> _both(BigInt a, List<BigInt> q, BigInt b) {
+    final tq = _tableOf(q);
+    final x = _bytes(a), y = _bytes(b);
+    var out = _nothing;
+    for (var i = 0; i < 64; i++) {
+      if (out[2] != BigInt.zero) out = _double(_double(_double(_double(out))));
+      final shift = i.isEven ? 4 : 0;
+      final g = (x[i >> 1] >> shift) & 15, m = (y[i >> 1] >> shift) & 15;
+      if (g != 0) out = _add(out, _gTable[g]);
+      if (m != 0) out = _add(out, tq[m]);
+    }
+    return out;
   }
 
   /// The public key of the private key [scalar] (32 bytes): for the tests, which need someone to connect as.

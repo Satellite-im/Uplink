@@ -31,6 +31,7 @@ import 'inbox.dart';
 class CurlSync {
   CurlSync._() {
     AccountHelper.onShare = (id, cookies) => unawaited(share(id, cookies));
+    AccountHelper.onUnshare = (id) => unawaited(unshare(id));
   }
   static final CurlSync instance = CurlSync._();
 
@@ -65,7 +66,8 @@ class CurlSync {
   /// A [pull] is running: another asked for meanwhile is passed over.
   bool _busy = false;
 
-  /// What the account keeps: `{v:1, entries:{<serviceId>:{cookies:{name:value}, at:ms, from:'<label>'}}}`.
+  /// What the account keeps: `{v:1, entries:{<serviceId>:{cookies:{name:value}, at:ms, from:'<label>'}}}`. A service
+  /// signed out of leaves `{gone:ms}` in its entry's place ([unshare]): when that was, and nothing of the sign-in.
   static const _version = 1;
 
   /// Brings this device and the account's others into step, as the app starts (the relay's hello) and every few
@@ -87,6 +89,8 @@ class CurlSync {
     if (app == null || _busy || StoreBuild.on) return;
     _busy = true;
     try {
+      // Signed out of here while the relay was away: first, so that nothing of it is read back below.
+      await _removeGone(app);
       Map<String, Object?>? kept;
       try {
         kept = await _me().curlKept();
@@ -123,6 +127,52 @@ class CurlSync {
     final cookies = (entry['cookies'] as Map?)?.cast<String, Object?>();
     if (cookies == null || cookies.isEmpty) return null;
     return (cookies: {for (final c in cookies.entries) c.key: '${c.value}'}, at: (entry['at'] as num?)?.toInt() ?? 0);
+  }
+
+  /// When an entry was signed out of ([unshare]), in milliseconds; 0 for one that was not.
+  static int _goneAt(Object? entry) => entry is Map ? (entry['gone'] as num?)?.toInt() ?? 0 : 0;
+
+  /// The services signed out of here that the account may still keep, and when each was: `<service>:<ms>`, comma
+  /// between, until the relay has taken the removal.
+  static const _goneKey = 'curl_gone';
+  static Map<String, int> _goneOf(AppState app) => {
+        for (final e in app.choice(_goneKey, '').split(','))
+          if (e.split(':') case [final id, final at] when id.isNotEmpty && int.tryParse(at) != null) id: int.parse(at),
+      };
+  static void _setGone(AppState app, Map<String, int> gone) => app.set(_goneKey, [for (final e in gone.entries) '${e.key}:${e.value}'].join(','));
+
+  /// Signed out of [serviceId] on this device: its sign-in is removed from what the account keeps (Matt, 2026-12-11,
+  /// from the audit of the bridges: a working sign-in stayed there for good). The account's other devices stay signed
+  /// in, and do not put it back; a sign-in made after this one is kept as any. Where the relay is away it is done at a
+  /// later [pull].
+  Future<void> unshare(String serviceId) async {
+    final app = this.app;
+    if (app == null || StoreBuild.on) return;
+    _setGone(app, {..._goneOf(app), serviceId: _now()});
+    await _removeGone(app);
+  }
+
+  Future<void> _removeGone(AppState app) async {
+    final gone = _goneOf(app);
+    if (gone.isEmpty) return;
+    try {
+      final kept = await _me().curlKept(strict: true);
+      if (kept != null && kept['v'] != _version) return;
+      final entries = Map<String, Object?>.from((kept?['entries'] as Map?)?.cast<String, Object?>() ?? const {});
+      var changed = false;
+      for (final e in gone.entries) {
+        final there = _entry(entries[e.key]);
+        // Nothing kept, or a sign-in made since: left as it is.
+        if (there == null || there.at > e.value) continue;
+        entries[e.key] = {'gone': e.value};
+        changed = true;
+      }
+      if (changed) await _me().curlKeep({...kept!, 'entries': entries});
+      // Only what was done: another may have been signed out of meanwhile.
+      _setGone(app, {for (final e in _goneOf(app).entries) if (gone[e.key] != e.value) e.key: e.value});
+    } catch (_) {
+      // No account here, the relay away, or the blob unreadable: again at the next pull.
+    }
   }
 
   /// The sign-ins this device holds now, by service, with when each was made here where this device knows
@@ -163,6 +213,8 @@ class CurlSync {
       // Kept already from another device, and this one's is not known to be newer: theirs stands (this device is
       // signed in anyway, and a sign-in made earlier may be the one the service has since turned away).
       if (there != null && e.value.at <= there.at) continue;
+      // Signed out of on another device since this one signed in: not kept for the account again by it.
+      if (e.value.at <= _goneAt(entries[e.key])) continue;
       entries[e.key] = {'cookies': e.value.cookies, 'at': e.value.at, 'from': from};
       changed.add(e.key);
     }
@@ -175,6 +227,8 @@ class CurlSync {
       final there = _entry(merged[id]), was = _entry((kept['entries'] as Map?)?[id]);
       // Another device kept this service between the two readings: theirs is the newer.
       if (there != null && (was == null || there.at > was.at)) continue;
+      // Or signed out of it.
+      if ((held[id]?.at ?? 0) <= _goneAt(merged[id])) continue;
       merged[id] = entries[id];
     }
     await _me().curlKeep({...fresh, 'entries': merged});
@@ -239,6 +293,8 @@ class CurlSync {
   Future<void> share(String serviceId, Map<String, String> cookies) async {
     final app = this.app;
     if (app == null || cookies.isEmpty || StoreBuild.on) return;
+    // Signed in again: a removal still waiting is not to take this one.
+    _setGone(app, _goneOf(app)..remove(serviceId));
     try {
       final kept = await _me().curlKept(strict: true) ?? {'v': _version};
       if (kept['v'] != _version) return;

@@ -26,7 +26,7 @@ typedef PassSend = Future<Passed?> Function(Uri to, Uint8List body, int most);
 
 /// The part both share: how often a place may ask, how many run at once, how long a request and an answer may be.
 class PassOn {
-  PassOn({required this.what, required this.mostIn, required this.mostOut, this.mostAMinute = 120, this.mostAtOnce = 32, PassSend? send, DateTime Function()? now})
+  PassOn({required this.what, required this.mostIn, required this.mostOut, this.mostAMinute = 120, this.mostAtOnce = 32, this.mostAtOnceAPlace = 8, PassSend? send, DateTime Function()? now})
       : _send = send ?? sendJson,
         _now = now ?? DateTime.now;
 
@@ -38,6 +38,13 @@ class PassOn {
 
   /// How often each place may ask in a minute, and how many requests are passed on at once in all.
   final int mostAMinute, mostAtOnce;
+
+  /// How many of [mostAtOnce] one place may have under way ([pass]'s `place`): a quarter. Before, one address holding
+  /// 32 slow requests open (each may take twenty seconds) left everyone else 503 (audit of 2026-12-11, L28). A wallet
+  /// asks a few things at once and each is answered in well under a second, so eight at a time is far over what one
+  /// household, or an office behind one address, has under way.
+  final int mostAtOnceAPlace;
+  final Map<String, int> _runningAt = {};
 
   final PassSend _send;
   final DateTime Function() _now;
@@ -90,10 +97,13 @@ class PassOn {
 
   /// Passes [body] on to [to] and answers [request] with what came back: its status, kind and body, [passHeader]
   /// said. 502 where the service couldn't be reached or answered too much, 504 where it took longer than twenty
-  /// seconds, 503 where [mostAtOnce] are already under way.
-  Future<void> pass(HttpRequest request, Uri to, Uint8List body) async {
+  /// seconds, 503 where [mostAtOnce] are already under way, or [mostAtOnceAPlace] of them for [place] (the address the
+  /// asker counts as; '' where the caller doesn't say, and then only the whole is counted).
+  Future<void> pass(HttpRequest request, Uri to, Uint8List body, {String place = ''}) async {
     if (_running >= mostAtOnce) return refuse(request, HttpStatus.serviceUnavailable);
+    if (place.isNotEmpty && (_runningAt[place] ?? 0) >= mostAtOnceAPlace) return refuse(request, HttpStatus.serviceUnavailable);
     _running++;
+    if (place.isNotEmpty) _runningAt[place] = (_runningAt[place] ?? 0) + 1;
     try {
       final got = await _send(to, body, mostOut).timeout(const Duration(seconds: 20));
       if (got == null) return refuse(request, HttpStatus.badGateway);
@@ -112,6 +122,10 @@ class PassOn {
       await refuse(request, HttpStatus.badGateway);
     } finally {
       _running--;
+      if (place.isNotEmpty) {
+        final left = (_runningAt[place] ?? 1) - 1;
+        left > 0 ? _runningAt[place] = left : _runningAt.remove(place);
+      }
     }
   }
 

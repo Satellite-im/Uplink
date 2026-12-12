@@ -195,19 +195,32 @@ void main() {
       Voice.instance.putLook(channel.room, const []);
     });
 
-    testWidgets('asks for no frames with no call, beats during one, and is still again after it', (tester) async {
+    testWidgets('asks for no frames with no call or a silent one, beats while a voice is heard, and is still again after', (tester) async {
       final sheet = await loadSheet(tester);
       await pumpScreen(tester, sheet, CallBanner(onOpen: () {}), AppState());
       int tickers() => SchedulerBinding.instance.transientCallbackCount;
       expect(tickers(), 0, reason: 'no call: nothing animating');
       expect(tester.binding.hasScheduledFrame, isFalse);
 
-      Voice.instance.session = VoiceSession(channel: channel, route: _NoRoute(), media: _NoMedia(), name: 'Me');
+      final media = _NoMedia();
+      Voice.instance.session = VoiceSession(channel: channel, route: _NoRoute(), media: media, name: 'Me');
       Voice.instance.putLook(channel.room, const ['a']);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Lounge'), findsOneWidget);
-      expect(tickers(), greaterThan(0), reason: 'in a call the dot beats');
+      // docs/performance-audit-2.md, finding 3: the beat ran for the whole of a call, sixty frames a second of silence.
+      expect(tickers(), 0, reason: 'in a call with nobody heard, nothing moves');
+
+      media.levels.value = const {'a': 0.3};
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tickers(), greaterThan(0), reason: 'someone is heard: the beat runs');
+
+      media.levels.value = const {'a': 0.0};
+      await tester.pump(const Duration(milliseconds: 950));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(tickers(), 0, reason: 'a moment after the last voice it has settled and stopped');
 
       Voice.instance.session = null;
       Voice.instance.putLook(channel.room, const []);

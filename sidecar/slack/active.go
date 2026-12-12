@@ -42,6 +42,7 @@ func setActive(on bool) {
 	stop := make(chan struct{})
 	activeStop = stop
 	go func() {
+		defer guard("background")
 		sayActive(true)
 		t := time.NewTicker(activeEvery)
 		defer t.Stop()

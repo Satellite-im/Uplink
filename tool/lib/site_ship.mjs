@@ -99,7 +99,9 @@ export function shipCopy(siteDir, feeds, into) {
     const html = readFileSync(page, 'utf8');
     let out = stripComments(html);
     if (out !== html) stripped++;
-    if (page === join(dir, 'index.html')) out = withVersions(out, feeds);
+    // The pages that show a version: the home page's hero and the download page (site/download), since the site was
+    // dealt onto pages of its own (2026-12-11).
+    if (page === join(dir, 'index.html') || page === join(dir, 'download', 'index.html')) out = withVersions(out, feeds);
     if (out !== html) writeFileSync(page, out);
   }
   const got = FEEDS.filter((id) => feeds[id]?.version).map((id) => `${id} ${feeds[id].version}`);

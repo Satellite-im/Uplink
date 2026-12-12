@@ -128,13 +128,11 @@ void main() {
   group('shown', () {
     late RpcPost wasPost;
     setUp(() {
-      wasPost = ChainRpc.post;
-      ChainRpc.post = chain();
-      ChainRpc.forget();
+      wasPost = NameChain.straight;
+      NameChain.straight = chain();
     });
     tearDown(() {
-      ChainRpc.post = wasPost;
-      ChainRpc.forget();
+      NameChain.straight = wasPost;
     });
 
     Future<void> show(WidgetTester tester, Widget w, {TextDirection? direction}) async {

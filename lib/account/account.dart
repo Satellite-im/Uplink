@@ -835,6 +835,7 @@ class Account extends ChangeNotifier {
     // And this device's forward-secrecy prekeys and what it knew of others' (GMFB-26): nothing of the account left.
     try {
       await Net.instance.board?.fs?.wipe();
+      await Net.instance.board?.seen?.wipe();
     } catch (_) {}
     try {
       await Circles.instance.keys?.wipe();
@@ -1390,7 +1391,8 @@ class AppAccountProfiles implements AccountProfiles, AccountTakesIn {
       for (final n in networks)
         () async {
           try {
-            await n.signOut().timeout(const Duration(seconds: 12));
+            // This device stops being the person: what the account keeps for its other devices stays.
+            await (n is AccountHelper ? n.signOut(shared: false) : n.signOut()).timeout(const Duration(seconds: 12));
           } catch (_) {}
         }(),
     ]);

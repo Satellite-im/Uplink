@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -62,21 +61,12 @@ func saveSession(path string, s session) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".new"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	// WriteFile keeps the mode of a file already there; this one is the token.
-	if err := os.Chmod(tmp, 0o600); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
+	return writeSealed(path, data)
 }
 
 // loadSession reads a saved session; nil where there is none, or one without the token to sign in with.
 func loadSession(path string) *session {
-	data, err := os.ReadFile(path)
+	data, err := readSealed(path)
 	if err != nil {
 		return nil
 	}

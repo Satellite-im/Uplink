@@ -305,6 +305,11 @@ class _QuoteGroundPainter extends CustomPainter {
 
 /// "(edited)" after a message's words, small and faint, changed by its writer since (Matt, 2026-11-20: "I'd like to be
 /// able to edit messages sent in circles"). [onTap], where what it said before can be shown, makes it a press.
+/// After a message of this person's own the automod held as it went (lib/automod/): "(held for review)", as small as
+/// [editedMark].
+InlineSpan heldMark(TextStyle style, Color ink) =>
+    TextSpan(text: '  (${'held for review'.t})', style: style.copyWith(fontSize: (style.fontSize ?? 14) * 0.78, color: ink.withValues(alpha: 0.55), fontWeight: FontWeight.w400));
+
 InlineSpan editedMark(TextStyle style, Color ink, {Key? key, VoidCallback? onTap}) {
   final small = style.copyWith(fontSize: (style.fontSize ?? 14) * 0.78, color: ink.withValues(alpha: 0.55), fontWeight: FontWeight.w400);
   if (onTap == null) return TextSpan(text: '  (edited)', style: small);

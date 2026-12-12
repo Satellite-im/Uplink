@@ -1,2 +1,6 @@
 .dart_tool/
 relay-data/
+# What the relay writes where it is started (`init`, and its tests): settings, and with them an operator's secrets.
+relay.env
+*.env
+!deploy/relay.env.example

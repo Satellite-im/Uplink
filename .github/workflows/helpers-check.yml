@@ -1,0 +1,141 @@
+# The helpers a Windows or Linux computer fetches (lib/inbox/helper_store.dart; lib/inbox/helper_pins.g.dart), tried on
+# Windows and on Linux themselves: each one this build pins for them is taken from the backend's address as a copy of
+# the app takes it, held to its size and SHA-256, found signed (Windows), and started as the app starts it. Run after
+# `node tool/release-helpers.mjs ... --publish` and before its pins are committed: the Mac that publishes them cannot
+# run them (there, test/helper_release_test.dart does the same for the Mac's).
+#
+# Matt, 2026-12-11: "go ahead and break out plugins and integrations as well and make them download into the app";
+# asked whether to do the Windows helpers next, "Yes, Windows next".
+name: Uplink's fetched helpers on Windows and Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch each pinned helper as the app does, and start it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          # Where a copy asks: the backend's name, from the app's own source.
+          $backend = [regex]::Match((Get-Content lib\site.dart -Raw), "const backendHost = '([a-z0-9.-]+)';").Groups[1].Value
+          if (-not $backend) { throw 'lib/site.dart names no backendHost' }
+          $base = "https://$backend/helpers"
+          $pins = [regex]::Matches((Get-Content lib\inbox\helper_pins.g.dart -Raw), "'windows-x64/([a-z]+)': HelperPin\(file: '([^']+)', version: '([^']+)', sha256: '([0-9a-f]{64})', bytes: (\d+)\)")
+          if ($pins.Count -eq 0) { Write-Host '::warning::no helper is pinned for Windows in lib/inbox/helper_pins.g.dart'; exit 0 }
+          foreach ($p in $pins) {
+            $name = $p.Groups[1].Value; $file = $p.Groups[2].Value; $sha = $p.Groups[4].Value; $bytes = [long]$p.Groups[5].Value
+            # Kept as the app keeps it: helpers\<name>\<sha256>\<file>, in a folder of this run's.
+            $dir = Join-Path $env:RUNNER_TEMP "helpers\$name\$sha"
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            $path = Join-Path $dir $file
+            Invoke-WebRequest "$base/$name/$sha/$file" -OutFile $path
+            if ((Get-Item $path).Length -ne $bytes) { throw "$name is $((Get-Item $path).Length) bytes, not the $bytes pinned" }
+            if ((Get-FileHash $path -Algorithm SHA256).Hash.ToLower() -ne $sha) { throw "$name is not the file pinned" }
+            # Beside it, as the AGPL asks: its licence, and where its source is.
+            foreach ($paper in 'LICENSE.txt', 'SOURCE.txt') {
+              $got = Join-Path $dir $paper
+              Invoke-WebRequest "$base/$name/$sha/$paper" -OutFile $got
+              if ((Get-Item $got).Length -lt 20) { throw "$name has no $paper beside it" }
+            }
+            # Windows refuses, or warns of, a program nobody signed.
+            $sig = Get-AuthenticodeSignature -FilePath $path
+            if ($sig.Status -ne 'Valid') { throw "$name is not signed as Windows wants it: $($sig.Status) $($sig.StatusMessage)" }
+            # Started as the app starts it: --dir, its input and output held. Every helper says a line of JSON first;
+            # the Google Messages one waits to be asked, so it is only seen to start and stay up.
+            $run = Join-Path $env:RUNNER_TEMP "run-$name"
+            New-Item -ItemType Directory -Force $run | Out-Null
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $path
+            $psi.Arguments = "--dir `"$run`""
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.UseShellExecute = $false
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            try {
+              if ($name -eq 'gm') {
+                Start-Sleep -Seconds 2
+                if ($proc.HasExited) { throw "$name ended by itself as soon as it started ($($proc.ExitCode))" }
+                $said = 'started, and waits to be asked'
+              } else {
+                $line = $proc.StandardOutput.ReadLineAsync()
+                if (-not $line.Wait(20000)) { throw "$name said nothing in 20 seconds" }
+                $said = $line.Result
+                $null = $said | ConvertFrom-Json
+              }
+            } finally {
+              if (-not $proc.HasExited) { $proc.Kill() }
+            }
+            Write-Host "ok windows-x64/$name : $file, $bytes bytes, $($sig.SignerCertificate.Subject) : $said"
+          }
+          Write-Host "ok $($pins.Count) helpers fetched from $base, signed, and started on Windows"
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch each pinned helper as the app does, and start it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Where a copy asks: the backend's name, from the app's own source.
+          backend=$(sed -n "s/^const backendHost = '\([a-z0-9.-]*\)';$/\1/p" lib/site.dart)
+          [ -n "$backend" ] || { echo "lib/site.dart names no backendHost"; exit 1; }
+          base="https://$backend/helpers"
+          pins=$(sed -n "s/^ *'linux-x64\/\([a-z]*\)': HelperPin(file: '\([^']*\)', version: '[^']*', sha256: '\([0-9a-f]\{64\}\)', bytes: \([0-9]*\)),$/\1 \2 \3 \4/p" lib/inbox/helper_pins.g.dart)
+          if [ -z "$pins" ]; then echo "::warning::no helper is pinned for Linux in lib/inbox/helper_pins.g.dart"; exit 0; fi
+          count=0
+          while read -r name file sha bytes; do
+            # Kept as the app keeps it: helpers/<name>/<sha256>/<file>, in a folder of this run's.
+            dir="$RUNNER_TEMP/helpers/$name/$sha"
+            mkdir -p "$dir"
+            path="$dir/$file"
+            curl -fsS --retry 3 -o "$path" "$base/$name/$sha/$file"
+            [ "$(stat -c %s "$path")" = "$bytes" ] || { echo "$name is $(stat -c %s "$path") bytes, not the $bytes pinned"; exit 1; }
+            [ "$(sha256sum "$path" | cut -d' ' -f1)" = "$sha" ] || { echo "$name is not the file pinned"; exit 1; }
+            # Beside it, as the AGPL asks: its licence, and where its source is.
+            for paper in LICENSE.txt SOURCE.txt; do
+              curl -fsS --retry 3 -o "$dir/$paper" "$base/$name/$sha/$paper"
+              [ "$(stat -c %s "$dir/$paper")" -ge 20 ] || { echo "$name has no $paper beside it"; exit 1; }
+            done
+            chmod 755 "$path"
+            # Started as the app starts it: --dir, its input and output held. Every helper says a line of JSON first;
+            # the Google Messages one waits to be asked, so it is only seen to start and stay up.
+            run="$RUNNER_TEMP/run-$name"
+            mkdir -p "$run"
+            mkfifo "$run.in"
+            "$path" --dir "$run" < "$run.in" > "$run.out" &
+            pid=$!
+            exec 9> "$run.in"
+            if [ "$name" = gm ]; then
+              sleep 2
+              kill -0 "$pid" 2>/dev/null || { echo "$name ended by itself as soon as it started"; exit 1; }
+              said="started, and waits to be asked"
+            else
+              for _ in $(seq 1 40); do
+                [ -s "$run.out" ] && break
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 0.5
+              done
+              said=$(head -n 1 "$run.out")
+              [ -n "$said" ] || { echo "$name said nothing in 20 seconds"; exit 1; }
+              python3 -c 'import json, sys; json.loads(sys.argv[1])' "$said" || { echo "$name said \"$said\""; exit 1; }
+            fi
+            exec 9>&-
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            echo "ok linux-x64/$name : $file, $bytes bytes, $(file -b "$path" | cut -d, -f1-2) : $said"
+            count=$((count + 1))
+          done <<< "$pins"
+          echo "ok $count helpers fetched from $base and started on Linux"

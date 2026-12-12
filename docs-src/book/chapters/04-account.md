@@ -120,9 +120,9 @@ For now, both devices need to be on the same relay for scanning, and scanning is
 
 Signing in makes the device your account. If the device was already being used as someone else (a new install that made its own account before you remembered you had one, say), that identity is replaced and the app starts again. Your texts are never touched.
 
-### A computer paired with your phone
+### A computer and your phone
 
-A Mac or PC can be *paired* with your Android phone to show the phone's texts (Part Nine). Paired computers used to be a separate identity of their own. Now they can be the same you: in **Settings › Me › Account** on the computer, press **Become the same you as your phone**, or sign in to the account your phone uses.
+A Mac or PC is a device of its own, with its own account. It can be *linked* with your Android phone to show the phone's texts as well (Part Nine), and linking changes nothing else. To be the same you on both, sign both in to one account. With a phone linked, **Settings › Your phone** on the computer says which account the phone is on, and offers **Use @name on this computer too** when it is another. A computer linked before version 0.13.62 may have taken on its phone's identity; it keeps it as its own account.
 
 ## The devices list
 
@@ -146,8 +146,8 @@ A Mac or PC can be *paired* with your Android phone to show the phone's texts (P
 What a removed device does depends on what it is.
 
 - **A browser** is signed out within a few minutes, or as soon as it is next opened.
-- **An iPhone, a computer without a phone, or a browser** deletes everything of your account from itself the next time it starts: conversations, other networks' sign-ins, call recordings, all of it.
-- **An Android phone, or a computer linked to one,** forgets your recovery words and its keys for circles and forward secrecy. It keeps its username, friends and conversation history, because those also belong to the phone's texting life.
+- **An iPhone, a computer, or a browser** deletes everything of your account from itself the next time it starts: conversations, other networks' sign-ins, call recordings, all of it.
+- **An Android phone, or a computer that took on its phone's identity before 0.13.62,** forgets your recovery words and its keys for circles and forward secrecy. It keeps its username, friends and conversation history, because those also belong to the phone's texting life.
 
 ### A device that is not on your list
 
@@ -159,7 +159,7 @@ Every 30 minutes, a device that holds your recovery words compares the devices i
 - a row in **Settings › Me**;
 - a section headed **Not on your list** on the devices page.
 
-The section explains: *These use your account but aren't signed in to it.* A common innocent case is a computer linked to your phone that never signed in. If it is yours, sign in on it, or tap it and choose **It's mine**. If it is not yours, someone has your recovery words, and you should read the section on starting over below.
+The section explains: *These use your account but aren't signed in to it.* A common innocent case is a computer that was linked to your phone before 0.13.62 and never signed in. If it is yours, sign in on it, or tap it and choose **It's mine**. If it is not yours, someone has your recovery words, and you should read the section on starting over below.
 
 ### What your friends see
 
@@ -169,7 +169,7 @@ The same idea works in the other direction. When a friend's account gains a new 
 
 **Settings › Me › Account** has two ways to leave.
 
-- **Sign out of this device.** The device becomes someone new. Your friends and circles stay with your account and come back when you sign in again. On an iPhone or a computer without a phone, your conversations, spaces and choices stay on the device. On an Android phone your texts and conversations stay.
+- **Sign out of this device.** The device becomes someone new. Your friends and circles stay with your account and come back when you sign in again. On an iPhone or a computer, your conversations, spaces and choices stay on the device. On an Android phone your texts and conversations stay.
 - **Sign out and delete everything here.** As above, but also deletes everything of your account from the device, signs out of your other networks there, and deletes its call recordings.
 
 In a browser there is only **Sign out of this browser**, and it always deletes everything.
@@ -183,7 +183,7 @@ Your account is safe from strangers on the internet, but not from someone who pi
 ## If you lose a device
 
 1. Sign in on another device, with your username and password or your recovery words.
-2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It is signed out the next time it connects. A lost iPhone, computer without a phone, or browser then deletes everything of your account from itself; a lost Android phone forgets your recovery words and keys.
+2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It is signed out the next time it connects. A lost iPhone, computer, or browser then deletes everything of your account from itself; a lost Android phone forgets your recovery words and keys.
 
 If the lost device was not locked and might be in someone's hands, the next section is for you.
 

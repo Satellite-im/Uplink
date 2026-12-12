@@ -76,6 +76,10 @@ class SoulsSend {
   final Map<String, List<int>> _receiptsBy = {};
   static const _kept = 20000;
 
+  /// How many signed requests are remembered at once, so none is taken twice; past it the oldest is let go (L27). Not
+  /// a constant only so a test can fill it without twenty thousand signatures.
+  static int replaysKept = 20000;
+
   /// Whether [who] has asked fewer than [most] times in the last hour in [list]: counted where so.
   static bool _room(Map<String, List<int>> list, String who, int most, int now) {
     final mine = list.remove(who) ?? [];
@@ -149,7 +153,7 @@ class SoulsSend {
     // Remembered by what was signed, not by the signature, which has a twin that checks out as well (market.dart).
     final said = hexOf(sha256([...key, ...signed]));
     _replays.removeWhere((_, at) => (now - at).abs() > skew.inMilliseconds * 2);
-    if (_replays.containsKey(said) || _replays.length >= _kept) return refuse(HttpStatus.unauthorized, 'bad_signature');
+    if (_replays.containsKey(said)) return refuse(HttpStatus.unauthorized, 'bad_signature');
     bool good;
     try {
       good = P256.verify(key, signed, sig);
@@ -158,6 +162,11 @@ class SoulsSend {
     }
     if (!good) return refuse(HttpStatus.unauthorized, 'bad_signature');
     _replays[said] = time;
+    // Full, the oldest goes (as the Stardust bridge's list does), where once everyone was refused until some aged out
+    // (audit of 2026-12-11, L27).
+    while (_replays.length > replaysKept) {
+      _replays.remove(_replays.keys.first);
+    }
     final asker = FilesRoster.idOf(key);
     final Map<String, dynamic> j;
     try {

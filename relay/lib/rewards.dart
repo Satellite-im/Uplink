@@ -67,6 +67,7 @@ class Rewards {
     this.signedOnly = false,
     this.unpaid = const {},
     this.personOf,
+    this.localForTests = false,
     Future<Map<String, dynamic>?> Function(Uri url)? fetch,
     Future<String?> Function(String host)? netOf,
     DateTime Function()? now,
@@ -100,6 +101,10 @@ class Rewards {
   /// id is a person of its own.
   final String? Function(String id)? personOf;
 
+  /// A test's own relay on this machine may be asked, over plain http (`127.0.0.1:port`, `localhost:port`). Never set
+  /// by the relay itself: there every look at `/reward` is https to a public address ([publicAddress]).
+  final bool localForTests;
+
   final Future<Map<String, dynamic>?> Function(Uri url)? _fetchWith;
   final Future<String?> Function(String host)? _netOfWith;
   Future<Map<String, dynamic>?> _fetch(Uri url) => (_fetchWith ?? _get)(url);
@@ -127,9 +132,15 @@ class Rewards {
   /// How many relays one keeper may claim, and claims tried a minute in all.
   static const mostPerKeeper = 5, claimsAMinute = 20;
 
+  /// Claims a minute from one place before any is read, and from one person once signed (audit of 2026-12-11, L17). A
+  /// keeper claims a handful of relays, once each; five a minute is all of them at once, and thirty from an address
+  /// is six such keepers behind it in the same minute.
+  static const claimsAMinuteAPlace = 30, claimsAMinuteEach = 5;
+  final Map<String, int> _claimsBy = {};
+
   final Map<String, _Claimed> _relays = {};
   Timer? _timer;
-  int _claimsMinute = 0, _claimsN = 0;
+  int _claimsMinute = 0, _claimsN = 0, _claimsByMinute = 0;
   final Map<String, int> _replays = {};
 
   File get _file => File('${dataDir.path}/rewards.json');
@@ -336,10 +347,46 @@ class Rewards {
     _save();
   }
 
+  /// Whether [a] is an address out on the internet: not this machine, not a private or shared network, not a
+  /// link-local one (a cloud's metadata service lives there), not multicast or reserved. An IPv4 address written as
+  /// IPv6 (::ffff:a.b.c.d, 64:ff9b::a.b.c.d) is read as the IPv4 one it is.
+  static bool publicAddress(InternetAddress a) {
+    final b = a.rawAddress;
+    bool v4(int b0, int b1, int b2) =>
+        !(b0 == 0 || b0 == 10 || b0 == 127 || b0 >= 224 || (b0 == 100 && b1 >= 64 && b1 < 128) || (b0 == 169 && b1 == 254) || (b0 == 172 && b1 >= 16 && b1 < 32) || (b0 == 192 && b1 == 168) || (b0 == 192 && b1 == 0 && b2 == 0) || (b0 == 198 && (b1 == 18 || b1 == 19)));
+    if (b.length == 4) return v4(b[0], b[1], b[2]);
+    if (b.length != 16) return false;
+    if (b.sublist(0, 10).every((x) => x == 0) && b[10] == 0xff && b[11] == 0xff) return v4(b[12], b[13], b[14]);
+    if (b[0] == 0 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && b.sublist(4, 12).every((x) => x == 0)) return v4(b[12], b[13], b[14]);
+    if (b.sublist(0, 15).every((x) => x == 0)) return false; // :: and ::1
+    if ((b[0] & 0xfe) == 0xfc || (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) || b[0] == 0xff) return false;
+    return true;
+  }
+
+  /// A connection for [uri] to an address checked first: every address the name gives must be public
+  /// ([publicAddress]), and the one connected to is one of those looked at, so a name can't answer with a public
+  /// address for the look and a private one for the connection. [localForTests] lets this machine through.
+  Future<ConnectionTask<Socket>> _connect(Uri uri, String? proxyHost, int? proxyPort) async {
+    final literal = InternetAddress.tryParse(uri.host);
+    final all = literal != null ? [literal] : await InternetAddress.lookup(uri.host).timeout(const Duration(seconds: 10));
+    if (all.isEmpty || !all.every((a) => publicAddress(a) || (localForTests && a.isLoopback))) throw const SocketException('not a public address');
+    final task = await Socket.startConnect(all.first, uri.port);
+    if (uri.scheme != 'https') return task;
+    return ConnectionTask.fromSocket(task.socket.then((plain) => SecureSocket.secure(plain, host: uri.host)), task.cancel);
+  }
+
   Future<Map<String, dynamic>?> _get(Uri url) async {
-    final http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    // Only ever https to a public address, and never wherever an answer points next (audit of 2026-12-11, L17: any
+    // key could have this relay GET a host and port of its choosing, this machine's and its private network's
+    // included, over plain http for a name that began "localhost", following redirects).
+    if (url.scheme != 'https' && !localForTests) return null;
+    final http = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10)
+      ..findProxy = ((_) => 'DIRECT')
+      ..connectionFactory = _connect;
     try {
       final req = await http.getUrl(url).timeout(const Duration(seconds: 10));
+      req.followRedirects = false;
       final res = await req.close().timeout(const Duration(seconds: 10));
       final peer = res.connectionInfo?.remoteAddress;
       if (peer != null) {
@@ -366,7 +413,8 @@ class Rewards {
   /// Asks the relay at [host] whose it is, with a fresh number for it to sign: its name and keeper where it answers
   /// (signed, where [signedOnly]), or null.
   Future<({String relay, String to, bool signed})?> _ask(String host) async {
-    final local = host.startsWith('127.0.0.1') || host.startsWith('localhost');
+    final name = host.split(':').first;
+    final local = localForTests && (name == '127.0.0.1' || name == 'localhost');
     final c = hexOf([for (var i = 0; i < 16; i++) _random.nextInt(256)]);
     final j = await _fetch(Uri.parse('${local ? 'http' : 'https'}://$host/reward?c=$c'));
     final relay = j?['relay'], to = j?['to'];
@@ -447,7 +495,28 @@ class Rewards {
       _claimsMinute = minute;
       _claimsN = 0;
     }
-    if (++_claimsN > claimsAMinute) return _answer(r, HttpStatus.tooManyRequests, {'err': 'Too many at once. Try again in a minute.'});
+    // Counted in three places (audit of 2026-12-11, L17: the one count, for the whole relay and taken before the
+    // signature was looked at, let anyone sending twenty a minute keep every keeper out): by place before anything is
+    // read; by person once signed; and in all, as before, but only of claims that get as far as asking another relay,
+    // which now takes an established person.
+    bool room(String who, int most) {
+      if (_claimsBy.length > 20000) _claimsBy.clear();
+      final n = (_claimsBy[who] ?? 0) + 1;
+      _claimsBy[who] = n;
+      return n <= most;
+    }
+
+    Future<void> tooMany() => _answer(r, HttpStatus.tooManyRequests, {'err': 'Too many at once. Try again in a minute.'});
+    if (minute != _claimsByMinute) {
+      _claimsByMinute = minute;
+      _claimsBy.clear();
+    }
+    if (!room('at ${Files.addressOf(r)}', claimsAMinuteAPlace)) {
+      try {
+        r.response.persistentConnection = false;
+      } catch (_) {}
+      return tooMany();
+    }
     final body = BytesBuilder(copy: false);
     await for (final piece in r.timeout(const Duration(seconds: 30))) {
       body.add(piece);
@@ -462,15 +531,18 @@ class Rewards {
     if (url == null || !{'wss', 'ws', 'https', 'http'}.contains(url.scheme) || !_hostRe.hasMatch(host) || host.isEmpty) {
       return _answer(r, HttpStatus.badRequest, {'err': 'That isn\'t a relay\'s address, like wss://relay.example.com/hub.'});
     }
+    // Who asks is looked at before any relay is asked on their word (L17): before, a key made a moment ago had this
+    // relay fetch from wherever it named.
+    final person = personOf == null ? who : personOf!(who);
+    if (person == null) {
+      return _answer(r, HttpStatus.forbidden, {'err': 'Relays are claimed by an account with a username a month old and a phone number verified a month ago.'});
+    }
+    if (!room('by $person', claimsAMinuteEach) || ++_claimsN > claimsAMinute) return tooMany();
     final said = await _ask(host);
     if (said == null) {
       return _answer(r, HttpStatus.badRequest, {'err': 'That relay doesn\'t say whose it is. Set GHOST_REWARD_TO to your Uplink id and GHOST_FED to open on it, restart it, and try again.'});
     }
     if (said.to != who) return _answer(r, HttpStatus.forbidden, {'err': 'That relay names another Uplink id as its keeper. Set GHOST_REWARD_TO to yours.'});
-    final person = personOf == null ? who : personOf!(who);
-    if (person == null) {
-      return _answer(r, HttpStatus.forbidden, {'err': 'Relays are claimed by an account with a username a month old and a phone number verified a month ago.'});
-    }
     final had = _relays[said.relay];
     if (had != null && had.to != who) return _answer(r, HttpStatus.conflict, {'err': 'That relay is claimed by someone else.'});
     if (had == null && _relays.values.where((c) => c.to == who || (personOf != null && personOf!(c.to) == person)).length >= mostPerKeeper) return _answer(r, HttpStatus.tooManyRequests, {'err': 'You have claimed $mostPerKeeper relays already.'});

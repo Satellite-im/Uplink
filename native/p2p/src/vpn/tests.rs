@@ -593,3 +593,65 @@ fn a_start_that_cannot_be_made_says_why() {
     assert_eq!(state(), OFF);
     assert_eq!(stats(), None);
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The audit of 2026-12-11.
+
+/// I-V1: a line that is no `name = value` and stands before any section was said back in the problem, which the app
+/// shows: with a key on it, that was the key (lower-cased), whose own padding is the one `=` the line has.
+#[test]
+fn audit_a_problem_never_says_a_key_back() {
+    let key = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWY=";
+    for line in [format!("PrivateKey: {key}"), format!("PrivateKey {key}"), format!("PresharedKey: {key}")] {
+        let problem = parse(&format!("{line}\n{GOOD}")).unwrap_err();
+        assert!(problem.contains("before any section"), "{problem}");
+        assert!(!problem.to_ascii_lowercase().contains(&key[..43].to_ascii_lowercase()), "the problem says the key: {problem}");
+    }
+}
+
+/// I-V2: the username is compared whole, whatever it shares with the one that is taken.
+#[test]
+fn audit_usernames_are_compared_whole() {
+    assert!(same(b"uplink-test", b"uplink-test"));
+    assert!(same(b"", b""));
+    for other in [&b"uplink-tesT"[..], b"Uplink-test", b"uplink-tes", b"uplink-test1", b""] {
+        assert!(!same(other, b"uplink-test"), "{other:?}");
+    }
+}
+
+/// Configurations changed at random, 200,000 of them: each is read or refused, never a panic, and one that is read has
+/// a port, a host and an MTU in its range.
+#[test]
+fn audit_changed_configurations_never_panic() {
+    let mut x = 0x2026_1211u64;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        x
+    };
+    const CHARS: &[u8] = b"[]=:/,.#\n AaZz09+-x";
+    let (mut read, mut refused) = (0, 0);
+    for _ in 0..200_000 {
+        let mut text = GOOD.as_bytes().to_vec();
+        for _ in 0..next() % 4 {
+            let at = next() as usize % text.len();
+            let c = CHARS[next() as usize % CHARS.len()];
+            match next() % 3 {
+                0 => text[at] = c,
+                1 => text.insert(at, c),
+                _ => {
+                    text.remove(at);
+                }
+            }
+        }
+        match parse(std::str::from_utf8(&text).unwrap()) {
+            Ok(config) => {
+                assert!(config.endpoint_port != 0 && !config.endpoint_host.is_empty() && (576..=9000).contains(&config.mtu));
+                read += 1;
+            }
+            Err(_) => refused += 1,
+        }
+    }
+    assert!(read > 1_000 && refused > 1_000, "{read} read, {refused} refused: it shows little");
+}

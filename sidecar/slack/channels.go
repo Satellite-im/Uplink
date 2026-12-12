@@ -236,6 +236,7 @@ func (a *account) channelMembers(ctx context.Context, ch, cursor string) (any, e
 	for i, id := range ids {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -493,6 +494,7 @@ func (a *account) presence(ctx context.Context, ids []string) (any, error) {
 	for _, id := range want {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()

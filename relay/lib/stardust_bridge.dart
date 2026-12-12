@@ -264,9 +264,11 @@ class StardustBridge {
     }
   }
 
-  void _save() {
+  /// Writes everything down: false where it couldn't be (a full disk). A relay with no data folder (a test) keeps
+  /// nothing and says true.
+  bool _save() {
     final file = _file;
-    if (file == null || _broken) return;
+    if (file == null || _broken) return true;
     try {
       file.parent.createSync(recursive: true);
       final tmp = File('${file.path}.tmp')
@@ -285,8 +287,17 @@ class StardustBridge {
           'stopped': ?_stopped,
         }));
       tmp.renameSync(file.path);
-    } catch (_) {}
+      _unwritten = false;
+      return true;
+    } catch (e) {
+      // Said once each time writing stops working, not at every try.
+      if (!_unwritten) stderr.writeln('stardust bridge: stardust_bridge.json could not be written ($e); no voucher is given until it can be');
+      _unwritten = true;
+      return false;
+    }
   }
+
+  bool _unwritten = false;
 
   /// The bridge's signer: the address its contract checks vouchers against.
   String get signer => config.signer;
@@ -409,7 +420,15 @@ class StardustBridge {
     final v = _Voucher(id: key, who: id, someone: whoOf(id) ?? id, n: n, to: voucher.to, deadline: voucher.deadline, at: _now().millisecondsSinceEpoch, sig: Eip712.hex0x(sig), ask: ask, chain: config.chainId, bridge: config.bridge);
     _vouchers[key] = v;
     _asks['$id|$ask'] = key;
-    _save();
+    if (!_save()) {
+      // Not written down, not handed out (audit of 2026-12-11, L29): a voucher this relay has no record of after a
+      // restart is claimed all the same, and its claim reads as one made with a stolen key (alarm, stop, pause). The
+      // Stardust goes back where it came from, and they are asked to try later.
+      _vouchers.remove(key);
+      _asks.remove('$id|$ask');
+      creditFree(id, n, 'A withdrawal that could not be made', 'chain');
+      return (error: 'paused', voucher: null, again: false);
+    }
     return (error: null, voucher: _said(v), again: false);
   }
 

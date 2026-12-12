@@ -44,6 +44,8 @@ The relay **never sees**: what you write, what you send, your files, your recove
 
 A relay also passes things on for you, so that others see its address rather than yours: the app's usage reports to PostHog (below), the Wallet's lookups on a blockchain's public servers, and the pages and pictures behind link previews. It keeps no copy and no record of who asked.
 
+Usernames are the exception. Whose a username is, your device asks Monad's public server itself, so the relay can't change the answer. That server sees your device's address and a scrambled form of the name, which could be worked out if the name is easy to guess. With **Route through Tor** or the **VPN** on, it sees their address instead of yours; **Route through another relay** doesn't cover this.
+
 Messages for someone who is away are held for up to 30 days, still sealed, then dropped.
 
 ## Your address and the people you talk to

@@ -1,0 +1,69 @@
+# Every helper, on each push and pull request: built, vetted, tested and scanned for known faults in what it is made of.
+# Nothing here signs in anywhere: the tests use stand-ins for each service.
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sh tool/same.sh
+
+  helper:
+    strategy:
+      fail-fast: false
+      matrix:
+        helper: [discord, gmessages, instagram, linkedin, matrix, messenger, slack, twitter, whatsapp]
+        include:
+          - helper: matrix
+            tags: goolm
+            cgo: "0"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ matrix.helper }}
+    env:
+      CGO_ENABLED: ${{ matrix.cgo || '1' }}
+      TAGS: ${{ matrix.tags }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The version go.mod names, which is what a release is built with.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.helper }}/go.mod
+          cache-dependency-path: ${{ matrix.helper }}/go.sum
+      - run: go mod verify
+      - run: go build -tags "$TAGS" ./...
+      - run: go vet -tags "$TAGS" ./...
+      - run: go test -tags "$TAGS" ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -tags "$TAGS" ./...
+
+  # Signal's helper is linked with libsignal, a Rust library built apart, so it can't be built here without it: what
+  # can be checked is that its modules are the ones go.sum names and that it holds no fault known of.
+  signal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: signal
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: signal/go.mod
+          cache-dependency-path: signal/go.sum
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...

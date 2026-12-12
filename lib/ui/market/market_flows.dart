@@ -38,7 +38,7 @@ import '../../plugins/plugin_sync.dart';
 import '../../l10n/words.dart';
 
 /// A computer on its own, with no phone's texts: a plugin from another developer has nothing here to sort.
-bool get marketNoTexts => Sms.standalone && !PlatformInfo.isAndroid && !PlatformInfo.isIOS;
+bool get marketNoTexts => !Sms.texts && !PlatformInfo.isAndroid && !PlatformInfo.isIOS;
 
 /// The words a page says where a pack can't sort here.
 const String marketNoTextsWords = 'This plugin sorts texts, which this computer doesn\'t have.';

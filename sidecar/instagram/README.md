@@ -24,7 +24,7 @@ says is logged.
 Only the cookie sign-in is here. Signing in with a password, and Instagram's phone-app sign-in, are in the library
 and deliberately not used.
 
-Build (Go 1.26 or later; no cgo needed):
+Build (Go 1.26.12 or later, which go.mod names; no cgo needed):
 
     CGO_ENABLED=0 go build -trimpath -ldflags=-s -o instagram-sidecar .
 

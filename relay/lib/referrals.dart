@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'kept_whole.dart';
 import 'stardust_locks.dart';
 
 /// Referring a friend (Matt, 2026-12-08: "build a refferal system into the app so people can refer a friend and if
@@ -76,6 +77,7 @@ class Referrals {
   final Map<String, List<int>> _paid = {};
 
   File? get _file => dataDir == null ? null : File('${dataDir!.path}/referrals.json');
+  late final PhoneKept? _phones = _file == null ? null : PhoneKept(dataDir!, _file!);
 
   void load() {
     final file = _file;
@@ -87,8 +89,12 @@ class Referrals {
         _idOf[code] = id;
       });
       (j['friends'] as Map? ?? const {}).forEach((id, f) => _friends[id as String] = Friend.fromJson(f as Map));
-      (j['seen'] as Map? ?? const {}).forEach((h, id) => _seen[h as String] = id as String);
-      (j['paid'] as Map? ?? const {}).forEach((who, list) => _paid[who as String] = [for (final t in list as List) (t as num).toInt()]);
+      // Numbers' hashes, and the someones made of them, are kept under the phone key (kept_whole.dart; audit of
+      // 2026-12-11, L23), and read back as they are everywhere else.
+      final pk = _phones!.reading(j);
+      (j['seen'] as Map? ?? const {}).forEach((h, id) => _seen[pk?.open(h as String) ?? h as String] = id as String);
+      (j['paid'] as Map? ?? const {}).forEach((who, list) => _paid[pk?.openWho(who as String) ?? who as String] = [for (final t in list as List) (t as num).toInt()]);
+      if (_phones.rewrite) save();
     } catch (e) {
       stderr.writeln('referrals: referrals.json could not be read ($e)');
     }
@@ -96,18 +102,17 @@ class Referrals {
 
   void save() {
     final file = _file;
-    if (file == null) return;
+    if (file == null || _phones!.lost) return;
     try {
-      file.parent.createSync(recursive: true);
-      final tmp = File('${file.path}.tmp')
-        ..writeAsStringSync(jsonEncode({
-          'v': 1,
-          'codes': _codeOf,
-          'friends': {for (final e in _friends.entries) e.key: e.value.toJson()},
-          'seen': _seen,
-          'paid': _paid,
-        }));
-      tmp.renameSync(file.path);
+      final pk = _phones.writing();
+      KeptWhole.writeOwnerOnly(file, jsonEncode({
+        'v': 1,
+        if (pk != null) 'pk': 1,
+        'codes': _codeOf,
+        'friends': {for (final e in _friends.entries) e.key: e.value.toJson()},
+        'seen': {for (final e in _seen.entries) pk?.seal(e.key) ?? e.key: e.value},
+        'paid': {for (final e in _paid.entries) pk?.sealWho(e.key) ?? e.key: e.value},
+      }));
     } catch (e) {
       stderr.writeln('referrals: referrals.json could not be written ($e)');
     }

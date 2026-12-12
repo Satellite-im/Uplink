@@ -23,8 +23,10 @@ export type Bytes = Uint8Array;
 const enc = new TextEncoder();
 export const utf8 = (s: string): Bytes => enc.encode(s);
 export const hex = (b: Bytes): string => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+/** The bytes `s` names: hex digits only, two to a byte, or it throws (parseInt alone reads "-f", " f" and "1x"). */
 export function unhex(s: string): Bytes {
-  const out = new Uint8Array(Math.floor(s.length / 2));
+  if (typeof s !== 'string' || s.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(s)) throw new Error('not hex');
+  const out = new Uint8Array(s.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(s.substr(i * 2, 2), 16);
   return out;
 }
@@ -38,7 +40,12 @@ export const concat = (...parts: Bytes[]): Bytes => {
   }
   return out;
 };
-export const b64 = (b: Bytes): string => btoa(String.fromCharCode(...b));
+/** Base64 of `b`, built in pieces: one call with every byte as an argument throws past about 125 KB. */
+export function b64(b: Bytes): string {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 export const unb64 = (s: string): Bytes => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const randomBytes = (n: number): Bytes => crypto.getRandomValues(new Uint8Array(n));
 
@@ -273,6 +280,29 @@ export async function openPasswordBackup(blob: string, pwKey: Bytes, address: st
     return { words: String(m.w ?? '').split(' '), identity: m.i as string, keptKey: (m.k as string) ?? '', username: (m.u as string) ?? '' };
   } catch {
     return null;
+  }
+}
+
+/** The app's own Argon2id settings (AccountCrypto.argonMemoryKiB / argonPasses): 64 MiB, 3 passes. */
+export const ARGON_MEMORY_KIB = 64 * 1024;
+export const ARGON_PASSES = 3;
+
+/**
+ * Whether `kdf` is settings a password may be stretched with. The relay names them, and the proof it is then sent is
+ * as cheap to guess against as they are, so nothing under the app's own is taken (the app refuses the same,
+ * account.dart signInWithPassword); the ceilings keep a relay from stalling the worker.
+ */
+export function kdfUsable(kdf: unknown): kdf is Kdf {
+  const k = kdf as Partial<Kdf> | null | undefined;
+  if (!k || typeof k.s !== 'string') return false;
+  for (const n of [k.m, k.t, k.p]) if (typeof n !== 'number' || !Number.isInteger(n)) return false;
+  if (k.m! < ARGON_MEMORY_KIB || k.m! > 1024 * 1024) return false;
+  if (k.t! < ARGON_PASSES || k.t! > 64) return false;
+  if (k.p! < 1 || k.p! > 16) return false;
+  try {
+    return unb64(k.s).length >= 16;
+  } catch {
+    return false;
   }
 }
 

@@ -98,8 +98,10 @@ void main() {
       final sent = [for (var i = 0; i < Hub.mailboxFrames + 1; i++) alice.send(bob.id, [i & 0xff])];
       await net.settle();
       await net.settle();
-      expect(b.hub.heldFor(bob.id), Hub.mailboxFrames);
-      expect(alice.answerTo(sent[Hub.mailboxFrames - 1]), {'ack': sent[Hub.mailboxFrames - 1], 'here': false, 'fed': true});
+      // One sender's share of a mailbox, three quarters of it, as for a sender on the relay itself (audit of 2026-12-11, M11).
+      final share = Hub.mailboxFrames * Hub.boxShareOf4 ~/ 4;
+      expect(b.hub.heldFor(bob.id), share);
+      expect(alice.answerTo(sent[share - 1]), {'ack': sent[share - 1], 'here': false, 'fed': true});
       expect(alice.answerTo(sent.last), {'nak': sent.last, 'err': 'full'});
       expect(a.fed.waiting, 0);
     });

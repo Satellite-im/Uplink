@@ -22,6 +22,10 @@
   <li>Never: what you write, your files, your recovery words or your password.</li>
 </ul>
 
+<h2 id="names">Looking up usernames</h2>
+<p>Once you've held a username for a week, it's recorded on Monad, a public blockchain (its test network for now), so nobody has to take our server's word for whose it is. The record holds a scrambled form of the name (a hash) and the public key of the account that has it. Anyone can read it, and someone who guesses a name can check the guess against it.</p>
+<p>When you look someone up by username, open the profile of someone who has one, or open your own profile in Settings, your device reads that record straight from Monad's public server, not through our relay, so the relay can't change the answer. Monad's server sees your device's network address and the scrambled name, and could work out a name that's easy to guess. It isn't sent who is asking, your messages or your contacts. With <b>Route through Tor</b> or the <a href="/docs/vpn/">VPN</a> on, it sees their address instead of yours; <b>Route through another relay</b> doesn't cover this.</p>
+
 <h2 id="calls">In calls</h2>
 <p>What the other people in a call can learn about you, and who else is involved:</p>
 <ul>

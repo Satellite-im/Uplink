@@ -63,6 +63,7 @@ import '../people.dart';
 import '../plugins/pack/pack.dart' show InstalledPlugins;
 import '../plugins/plugin_sync.dart' show PluginSync;
 import '../plugins/human_check.dart' show startHumanCheck;
+import 'desk_texts.dart';
 import 'own_calls.dart';
 import '../friends/buddies.dart';
 import '../friends/friends.dart';
@@ -132,27 +133,41 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   // "a user can use the app without linking the phone since some people may be joining just to enter circles or use
   // telegram and signal but not SMS"): friends by username, circles, Telegram and Signal, answered here. Linking a
   // phone later is a step of its own, and the app opens again on its link (restartApp).
-  final alone = await store.load() == null;
-  if (alone) {
-    final own = StandaloneCalls(Directory('${store.dir.path}/standalone'), keychain: const bool.fromEnvironment('GHOST_DESK_KEYCHAIN', defaultValue: kReleaseMode));
+  //
+  // Linked or not, a computer with an account of its own stays itself (Matt, 2026-12-11: "Rework the app so that desktop
+  // stands on it's own by default linking a phone should be a secondary optional step that you can do just to sync
+  // things over the network and sync SMS"): the phone's texts are laid beside its own conversations (DeskTexts), and
+  // nothing of the phone's takes its place. Only a computer linked before this, the old way, is the phone's: one that
+  // has taken on the phone's identity keeps it as its own (DeskOwnCalls, below), and one linked before it had a
+  // username of its own takes the phone's identity once, as it always did.
+  final paired = await store.load() != null;
+  final ownDir = Directory('${store.dir.path}/own');
+  final adopted = paired && DeskOwnCalls.adoptedIn(ownDir);
+  var alone = !paired;
+  if (!adopted) {
+    final mine = StandaloneCalls(Directory('${store.dir.path}/standalone'), keychain: const bool.fromEnvironment('GHOST_DESK_KEYCHAIN', defaultValue: kReleaseMode));
     try {
-      await own.loadAgain();
+      await mine.loadAgain();
     } catch (_) {
       // What it keeps couldn't be read: said, and nothing started, so nothing is written over it.
       return runApp(const StoreUnreadableNotice(device: 'computer'));
     }
-    Sms.calls = own;
-    Sms.standalone = true;
+    final named = '${(await mine.invokeMethod<Map>('prefs'))?['me_username'] ?? ''}'.isNotEmpty;
+    if (!paired || named) {
+      alone = true;
+      Sms.calls = paired ? DeskTexts(mine, calls) : mine;
+      Sms.standalone = true;
+      Sms.phoneTexts = paired;
+    }
   }
   // Where a voice message the Mac is playing has got to, told to the screens as the phone tells its own.
   MacPlatform.listenToVoice((m) => Sms.instance.voice.add(VoicePlayback.from(m)));
   // Paired, and the phone has handed over its identity (lib/desktop/own_calls.dart; Matt, 2026-11-18: "I want desktop
   // to be able to run standalone for internal friends and circles please fix that even if the desktop is linked"):
   // friends by username and the routes are this computer's own, texts the phone's.
-  final ownDir = Directory('${store.dir.path}/own');
   const ownKeychain = bool.fromEnvironment('GHOST_DESK_KEYCHAIN', defaultValue: kReleaseMode);
   DeskOwnCalls? own;
-  if (!alone && DeskOwnCalls.adoptedIn(ownDir)) {
+  if (adopted) {
     own = DeskOwnCalls(calls, ownDir, keychain: ownKeychain);
     await own.load();
   }
@@ -216,6 +231,8 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   // (lib/people.dart). Paired, those are the phone's, asked across the link.
   if (alone) {
     startPeople(state);
+    // A phone linked for its texts: which account it is on, for Settings › Your phone to set beside this computer's.
+    if (Sms.phoneTexts) DeskPhoneAccount.watch(link, calls);
   } else {
     unawaited(Voice.instance.start(state).then((_) => Circles.instance.start(state)));
     if (own != null) {
@@ -650,8 +667,15 @@ class _DeskHomeState extends State<DeskHome> {
         // Everything of its account deleted (signed out with everything, or removed from another device) on a computer
         // that can't open itself again (Windows, Linux): only that it is to be opened again, offline.
         if (Account.instance.ended) return _sized(true, const RestartScreen());
-        // Linked from here or from Settings: the app opens again on the phone.
-        if (linked) {
+        // Its phone unpaired since it opened (Settings › Your phone): the app opens again on its own, its conversations
+        // without the texts.
+        if (Sms.phoneTexts && link.phone == null && a == null) {
+          _restart();
+          WidgetsBinding.instance.addPostFrameCallback((_) => DeskTitleBar.setup.value = true);
+          return const LinkRestarting(phone: null);
+        }
+        // Linked from here or from Settings: the app opens again with the phone's texts beside its own.
+        if (linked && !Sms.phoneTexts) {
           _restart();
           WidgetsBinding.instance.addPostFrameCallback((_) => DeskTitleBar.setup.value = true);
           return LinkRestarting(phone: link.phone!.name);

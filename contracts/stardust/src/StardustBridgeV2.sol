@@ -51,8 +51,23 @@ contract StardustBridgeV2 is EIP712, Ownable2Step, Pausable {
     /// @notice The most the owner may ever set `dailyMintCap` to, fixed at deploy.
     uint256 public immutable hardDailyCap;
 
-    /// @notice The key vouchers must be signed with.
+    /// @notice How long a new signer, or higher limits, wait between being proposed and taking effect, and how long
+    /// after that they may still be accepted (2026-12-11 audit, M1: the token makes a new minter wait a week, and the
+    /// signer is what the minter obeys).
+    uint256 public constant ROLE_DELAY = 7 days;
+    uint256 public constant ROLE_WINDOW = 30 days;
+
+    /// @notice The key vouchers must be signed with. Nobody while it is taken away: no voucher is good then.
     address public signer;
+
+    /// @notice A signer proposed, and the time from which `acceptSigner` makes it the signer.
+    address public pendingSigner;
+    uint256 public pendingSignerAt;
+
+    /// @notice Higher limits proposed, and the time from which `acceptLimits` sets them (zero: none proposed).
+    uint256 public pendingMaxPerClaim;
+    uint256 public pendingDailyMintCap;
+    uint256 public pendingLimitsAt;
 
     /// @notice The hot key that can pause, and nothing else.
     address public guardian;
@@ -76,6 +91,8 @@ contract StardustBridgeV2 is EIP712, Ownable2Step, Pausable {
     event Claimed(bytes32 indexed id, address indexed to, uint256 amount);
     event Cancelled(bytes32 indexed id);
     event SignerChanged(address indexed previous, address indexed next);
+    event SignerProposed(address indexed next, uint256 at);
+    event LimitsProposed(uint256 maxPerClaim, uint256 dailyMintCap, uint256 at);
     event GuardianChanged(address indexed previous, address indexed next);
     event LimitsChanged(uint256 maxPerClaim, uint256 dailyMintCap);
 
@@ -91,6 +108,7 @@ contract StardustBridgeV2 is EIP712, Ownable2Step, Pausable {
     error NotGuardianOrOwner(address caller);
     error OverHardCap(uint256 dailyMintCap, uint256 hardDailyCap);
     error OwnerRequired();
+    error NotReady(uint256 at);
 
     /// @param token_ The Stardust token, deployed first.
     /// @param signer_ The relay's voucher key.
@@ -134,7 +152,7 @@ contract StardustBridgeV2 is EIP712, Ownable2Step, Pausable {
         if (v.amount > left) revert OverDailyCap(v.amount, left);
 
         address recovered = ECDSA.recover(_hashTypedDataV4(_structHash(v)), signature);
-        if (recovered != signer) revert WrongSigner(recovered);
+        if (recovered != signer || recovered == address(0)) revert WrongSigner(recovered);
 
         statusOf[v.id] = CLAIMED;
         budget = left - v.amount;
@@ -146,7 +164,7 @@ contract StardustBridgeV2 is EIP712, Ownable2Step, Pausable {
     /// @notice Closes a voucher without minting it: the relay, giving Stardust back for a voucher it no longer stands
     /// behind, or the owner. Refused for one already claimed, which is how the relay learns it was.
     function cancel(bytes32 id) external {
-        if (msg.sender != signer && msg.sender != owner()) revert NotSignerOrOwner(msg.sender);
+        if ((msg.sender != signer || msg.sender == address(0)) && msg.sender != owner()) revert NotSignerOrOwner(msg.sender);
         if (statusOf[id] != OPEN) revert VoucherUsed(id);
         statusOf[id] = CANCELLED;
         emit Cancelled(id);
@@ -195,9 +213,29 @@ contract StardustBridgeV2 is EIP712, Ownable2Step, Pausable {
 
     // --- the owner's settings --------------------------------------------------------------------------------------
 
-    /// @notice A new voucher key, when the old one is lost or retired. Vouchers signed with the old key stop working.
+    /// @notice Takes the voucher key away (`next` the zero address) at once, which only stops claims: for a key lost
+    /// or stolen. Any other key is proposed, and becomes the signer by `acceptSigner` after `ROLE_DELAY`, announced on
+    /// the chain for anyone to see coming, as the token's minter is. Proposing again starts the wait over.
     function setSigner(address next) external onlyOwner {
-        if (next == address(0)) revert ZeroAddress();
+        if (next == address(0)) {
+            delete pendingSigner;
+            delete pendingSignerAt;
+            emit SignerChanged(signer, address(0));
+            signer = address(0);
+            return;
+        }
+        pendingSigner = next;
+        pendingSignerAt = block.timestamp + ROLE_DELAY;
+        emit SignerProposed(next, pendingSignerAt);
+    }
+
+    /// @notice Makes the proposed signer the signer, once its wait is over and before it lapses. Anyone may send it.
+    function acceptSigner() external {
+        address next = pendingSigner;
+        uint256 at = pendingSignerAt;
+        if (next == address(0) || block.timestamp < at || block.timestamp > at + ROLE_WINDOW) revert NotReady(at);
+        delete pendingSigner;
+        delete pendingSignerAt;
         emit SignerChanged(signer, next);
         signer = next;
     }
@@ -209,9 +247,38 @@ contract StardustBridgeV2 is EIP712, Ownable2Step, Pausable {
         guardian = next;
     }
 
-    /// @notice New limits, in the token's units. The cap never past `hardDailyCap`. The budget is counted at the old
-    /// rate up to now, then refills at the new one: lowering the cap lowers it at once, raising it fills it no faster.
+    /// @notice New limits, in the token's units. The cap never past `hardDailyCap`. Limits no higher than they are
+    /// take effect at once (and drop any proposed); a limit raised is proposed, and set by `acceptLimits` after
+    /// `ROLE_DELAY`. The budget is counted at the old rate up to the change, then refills at the new one: lowering the
+    /// cap lowers it at once, raising it fills it no faster.
     function setLimits(uint256 maxPerClaim_, uint256 dailyMintCap_) external onlyOwner {
+        if (dailyMintCap_ > hardDailyCap) revert OverHardCap(dailyMintCap_, hardDailyCap);
+        delete pendingMaxPerClaim;
+        delete pendingDailyMintCap;
+        delete pendingLimitsAt;
+        if (maxPerClaim_ <= maxPerClaim && dailyMintCap_ <= dailyMintCap) {
+            _applyLimits(maxPerClaim_, dailyMintCap_);
+            return;
+        }
+        pendingMaxPerClaim = maxPerClaim_;
+        pendingDailyMintCap = dailyMintCap_;
+        pendingLimitsAt = block.timestamp + ROLE_DELAY;
+        emit LimitsProposed(maxPerClaim_, dailyMintCap_, pendingLimitsAt);
+    }
+
+    /// @notice Sets the proposed limits, once their wait is over and before they lapse. Anyone may send it.
+    function acceptLimits() external {
+        uint256 at = pendingLimitsAt;
+        if (at == 0 || block.timestamp < at || block.timestamp > at + ROLE_WINDOW) revert NotReady(at);
+        uint256 maxPerClaim_ = pendingMaxPerClaim;
+        uint256 dailyMintCap_ = pendingDailyMintCap;
+        delete pendingMaxPerClaim;
+        delete pendingDailyMintCap;
+        delete pendingLimitsAt;
+        _applyLimits(maxPerClaim_, dailyMintCap_);
+    }
+
+    function _applyLimits(uint256 maxPerClaim_, uint256 dailyMintCap_) private {
         uint256 now_ = mintable();
         _setLimits(maxPerClaim_, dailyMintCap_, hardDailyCap);
         budget = now_ > dailyMintCap_ ? dailyMintCap_ : now_;

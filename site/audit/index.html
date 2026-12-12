@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security audit · Uplink</title>
+<meta name="description" content="Every part of Uplink was audited on 11 December 2026. What was found, in plain words, and a timeline of what has been fixed.">
+<link rel="canonical" href="https://uplinkmessenger.com/audit/">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#040406">
+<meta property="og:title" content="Security audit · Uplink">
+<meta property="og:site_name" content="Uplink">
+<meta property="og:description" content="Every part of Uplink was audited on 11 December 2026. What was found, in plain words, and a timeline of what has been fixed.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://uplinkmessenger.com/audit/">
+<meta property="og:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Security audit · Uplink">
+<meta name="twitter:description" content="Every part of Uplink was audited on 11 December 2026. What was found, in plain words, and a timeline of what has been fixed.">
+<meta name="twitter:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
+<!--
+  The site as Uplink (Matt, 2026-11-27: "Redo the whole website with branding geared towards uplink, remove the ghost
+  images and give me space type images prompts to generate").
+  - The look is /uplink.css, shared with every page: black and white, slanted display type, sticker cards, the needle.
+  - Every picture of the app is the app, drawn in HTML by the kit in site/mock. The hero is a foldable phone in 3D
+    (site/hero3d.js, from site-src/hero3d) with the app on its screens, lifted apart into its layers and drawn back.
+  - The space pictures under /art/space/ are Matt's to make. Only the hero's is there (Matt, 2026-11-28: "use the
+    "new hero" hero image from the desktop for the hero on the website as well, remove the rest of the hero
+    background images I'm going to slowly replace them"): every other slot stands without its <img>, showing the
+    CSS starfield, with a comment naming the picture it waits for. One is put back as uplink.css has it ("A space
+    picture's slot"): an <img> that removes itself on error.
+  - The logo is in the bar and not in the hero as well (Matt, the same day: "remove the duplicate UPLINK logo
+    that's in the hero it's enough to have it only in the navbar").
+  - Icons are Lucide's (ISC licence), inline. The display face is Saira (OFL), from Google Fonts; no scripts from
+    anywhere else.
+-->
+<script>
+  // The theme before anything is drawn: dark unless this visitor chose light (the toggle in the bar).
+  // A link ending #light shows the light page without changing what this visitor chose.
+  try { if (location.hash === '#light' || localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (_) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/uplink.css">
+<!-- The app's screens are drawn in HTML by the mock kit (site/mock): mock.css/js, then each section's own. -->
+<link rel="stylesheet" href="/mock/mock.css">
+<link rel="stylesheet" href="/mock/hero.css">
+<link rel="stylesheet" href="/mock/hero3d.css">
+<link rel="stylesheet" href="/mock/h3-plugins.css">
+<link rel="stylesheet" href="/mock/h3-space.css">
+<link rel="stylesheet" href="/mock/features.css">
+<link rel="stylesheet" href="/mock/calls3d.css">
+<link rel="stylesheet" href="/mock/pair3d.css">
+<link rel="stylesheet" href="/mock/community3d.css">
+<link rel="stylesheet" href="/mock/inbox.css">
+<link rel="stylesheet" href="/mock/blends.css">
+<script src="/mock/mock.js" defer></script>
+<script src="/mock/hero.js" defer></script>
+<script src="/mock/features.js" defer></script>
+<script src="/mock/inbox.js" defer></script>
+<script src="/mock/blends.js" defer></script>
+<script src="/news.js" defer></script>
+<link rel="stylesheet" href="/site.css?mxjlfu09">
+<link rel="stylesheet" href="/pages.css?mxjlfu09">
+</head>
+<script src="/pages.js?mxjlfu09" defer></script>
+</head>
+<body class="pv v12 pg-audit" style="--ac:167,139,250">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="i-msgs" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+    <symbol id="i-check2" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+    <symbol id="i-userx" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-foldersync" viewBox="0 0 24 24"><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5"/><path d="M12 10v4h4"/><path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5"/><path d="M22 22v-4h-4"/><path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-funnel" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4"/><path d="M15 15h2"/><path d="M7 11h2"/><path d="M13 11h4"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  </defs>
+</svg>
+
+
+
+<header class="u-bar pv-bar">
+  <div class="u-wrap">
+    <a class="u-brand" href="/"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink"></a>
+    <nav class="u-nav pv-mega" aria-label="Sections">
+      <div class="pv-mega-g is-cur"><button type="button" aria-expanded="false">Product<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/calls/">Voice and video</a><a href="/inbox/">One inbox</a><a href="/desktop/">Desktop</a><a href="/security/">Security</a><a href="/audit/" aria-current="page">Security audit</a></div>
+      </div>
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Developers<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/docs/">Docs</a><a href="/docs/sdk/">SDK</a><a href="/sdk/">SDK dashboard</a><a href="/docs/uplink-admin/">Uplink Admin</a><a href="/docs/under_the_hood/">Under the hood</a><a href="/docs/host-relay/">Host a relay</a><a href="https://github.com/UplinkMessenger" target="_blank" rel="noopener">GitHub</a></div>
+      </div>
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Company<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/relays/">Relays</a><a href="/partners/">Partners</a></div>
+      </div>
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Provenance<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/provenance/">Reorg</a><a href="/provenance/audits/">Audit reports</a><a href="/provenance/contracts/">Contracts</a></div>
+      </div></nav>
+    <button class="u-icon-btn u-push" id="mode" type="button" aria-label="Switch to light mode"><svg class="u-i moon"><use href="#i-moon"/></svg><svg class="u-i sun"><use href="#i-sun"/></svg></button>
+    <a class="u-btn u-btn--solid u-btn--sm" href="/download/"><span>Get Uplink</span></a>
+    <button class="u-icon-btn pv-burger" type="button" aria-label="Menu" aria-controls="pv-drawer" aria-expanded="false"><svg class="u-i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <div class="pv-drawer" id="pv-drawer" hidden><div class="u-wrap"><a href="/calls/"><span class="ek-num">01</span>Voice and video</a><a href="/inbox/"><span class="ek-num">02</span>One inbox</a><a href="/desktop/"><span class="ek-num">03</span>Desktop</a><a href="/security/"><span class="ek-num">04</span>Security</a><a href="/audit/" aria-current="page"><span class="ek-num">✓</span>Security audit</a><a href="/relays/"><span class="ek-num">05</span>Relays</a><a href="/partners/"><span class="ek-num">06</span>Partners</a><a href="/provenance/"><span class="ek-num">07</span>Reorg</a><a href="/provenance/audits/"><span class="ek-num">08</span>Audit reports</a><a href="/provenance/contracts/"><span class="ek-num">09</span>Contracts</a><a href="/download/"><span class="ek-num">↓</span>Download</a><a href="/docs/"><span class="ek-num">&lt;/&gt;</span>Docs</a><a href="/docs/sdk/"><span class="ek-num">&lt;/&gt;</span>SDK</a><a href="/sdk/"><span class="ek-num">&lt;/&gt;</span>SDK dashboard</a><a href="/docs/uplink-admin/"><span class="ek-num">&lt;/&gt;</span>Uplink Admin</a><a href="/docs/under_the_hood/"><span class="ek-num">&lt;/&gt;</span>Under the hood</a><a href="/docs/host-relay/"><span class="ek-num">&lt;/&gt;</span>Host a relay</a><a href="https://github.com/UplinkMessenger"><span class="ek-num">&lt;/&gt;</span>GitHub</a></div></div>
+  <nav class="pv-tick" aria-label="More from Uplink"><div class="pv-tick-track"><div class="pv-tick-run"><a href="/docs/"><svg class="u-i"><use href="#i-book"/></svg><b>Docs and help</b><small>How everything works</small></a><a href="/docs/the_book/"><svg class="u-i"><use href="#i-book"/></svg><b>The book</b><small>Uplink: The Complete Guide</small></a><a href="/docs/under_the_hood/"><svg class="u-i"><use href="#i-code"/></svg><b>Under the hood</b><small>The technical book</small></a><a href="/docs/sdk/"><svg class="u-i"><use href="#i-code"/></svg><b>SDK</b><small>Put Uplink’s chat in your app</small></a><a href="/docs/host-relay/#download"><svg class="u-i"><use href="#i-cloud"/></svg><b>Uplink Relay</b><small>Host one for your circles</small></a><a href="/uplink-keys.zip" download><svg class="u-i"><use href="#i-puzzle"/></svg><b>Chrome extension</b><small>Link your chat networks once</small></a></div><div class="pv-tick-run" aria-hidden="true"><a href="/docs/" tabindex="-1"><svg class="u-i"><use href="#i-book"/></svg><b>Docs and help</b><small>How everything works</small></a><a href="/docs/the_book/" tabindex="-1"><svg class="u-i"><use href="#i-book"/></svg><b>The book</b><small>Uplink: The Complete Guide</small></a><a href="/docs/under_the_hood/" tabindex="-1"><svg class="u-i"><use href="#i-code"/></svg><b>Under the hood</b><small>The technical book</small></a><a href="/docs/sdk/" tabindex="-1"><svg class="u-i"><use href="#i-code"/></svg><b>SDK</b><small>Put Uplink’s chat in your app</small></a><a href="/docs/host-relay/#download" tabindex="-1"><svg class="u-i"><use href="#i-cloud"/></svg><b>Uplink Relay</b><small>Host one for your circles</small></a><a href="/uplink-keys.zip" download tabindex="-1"><svg class="u-i"><use href="#i-puzzle"/></svg><b>Chrome extension</b><small>Link your chat networks once</small></a></div></div></nav>
+</header>
+
+<main>
+<div class="pv-crumb"><div class="u-wrap"><span class="ek-num">04 <i>/</i> Security <i>/</i> Audit</span><span class="pv-crumb-pn"><a href="/security/">← Security</a><a href="/relays/">Relays →</a></span></div></div>
+<style>
+  /* The Audit page's own: a timeline down the left, and each part's fixes behind a fold. */
+  .au-head { padding: clamp(2.6rem, 7vw, 5rem) 0 clamp(1.6rem, 4vw, 2.6rem); }
+  .au-stats { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 44rem; margin: 2.2rem auto 0; border-top: 1px solid var(--u-rule); border-bottom: 1px solid var(--u-rule); }
+  .au-stats div { padding: 1rem .9rem .9rem; border-left: 1px solid var(--u-rule); text-align: left; }
+  .au-stats div:first-child { border-left: 0; padding-left: 0; }
+  .au-stats b { display: block; font: italic 900 clamp(1.5rem, 4.4vw, 2.1rem)/1 var(--u-display); color: rgb(var(--ac)); }
+  .au-stats span { font: 500 .66rem/1.3 var(--u-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--u-ink-3); }
+  .au-short { max-width: 44rem; margin: 1.6rem auto 0; display: grid; gap: .6rem; text-align: left; padding: 0; list-style: none; }
+  .au-short li { display: flex; gap: .7rem; align-items: flex-start; color: var(--u-ink-2); font-size: .98rem; line-height: 1.5; }
+  .au-short .u-i { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .2rem; color: rgb(var(--ac)); }
+  .au-short b { color: var(--u-ink); }
+  .au-sec { padding: clamp(1.6rem, 4vw, 2.8rem) 0; }
+  .au-sec > .u-wrap { max-width: 52rem; }
+  .au-sec h2 { font: italic 900 clamp(1.5rem, 3.6vw, 2.1rem)/1.05 var(--u-display); text-transform: uppercase; margin: 0 0 .5rem; }
+  .au-sec .au-lede { color: var(--u-ink-2); margin: 0 0 1.8rem; max-width: 40rem; }
+  .au-line { list-style: none; margin: 0; padding: 0; position: relative; }
+  .au-line::before { content: ""; position: absolute; left: 5.35rem; top: .6rem; bottom: .6rem; width: 2px; background: var(--u-rule); }
+  .au-step { display: grid; grid-template-columns: 4.2rem 2.3rem 1fr; align-items: start; padding: 0 0 1.1rem; position: relative; }
+  .au-when { font: 500 .7rem/1.2 var(--u-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--u-ink-3); padding-top: 1.15rem; text-align: right; }
+  .au-dot { justify-self: center; margin-top: 1.05rem; width: .85rem; height: .85rem; border-radius: 50%; background: rgb(var(--ac)); box-shadow: 0 0 0 4px var(--u-bg); position: relative; z-index: 1; }
+  .au-step.is-next .au-dot { background: var(--u-bg); border: 2px solid var(--u-ink-3); }
+  .au-step.is-now .au-dot { background: var(--u-bg); border: 2px solid rgb(var(--ac)); box-shadow: 0 0 0 4px var(--u-bg), 0 0 0 7px rgba(var(--ac), .25); }
+  .au-card { border: 1px solid var(--u-rule); border-radius: var(--u-r-lg); background: var(--u-paper); padding: 1rem 1.15rem 1rem; min-width: 0; }
+  .au-step.is-now .au-card { border-color: rgba(var(--ac), .7); }
+  .au-step.is-next .au-card { background: transparent; }
+  .au-state { margin: 0 0 .35rem; font: 500 .66rem/1.2 var(--u-mono); letter-spacing: .16em; text-transform: uppercase; color: rgb(var(--ac)); }
+  .au-step.is-next .au-state { color: var(--u-ink-3); }
+  .au-card h3 { margin: 0 0 .35rem; font-size: 1.05rem; line-height: 1.3; }
+  .au-card p { margin: 0; color: var(--u-ink-2); font-size: .95rem; line-height: 1.55; }
+  .au-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem !important; }
+  .au-chips span { font: 500 .66rem/1 var(--u-mono); letter-spacing: .1em; text-transform: uppercase; padding: .38rem .55rem; border-radius: 4px; color: rgb(var(--ac)); background: rgba(var(--ac), .12); }
+  .au-step.is-next .au-chips span { color: var(--u-ink-3); background: var(--u-glow); }
+  .au-part { border: 1px solid var(--u-rule); border-radius: var(--u-r-lg); background: var(--u-paper); margin: 0 0 .7rem; }
+  .au-part summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 11rem 1fr auto 1.2rem; gap: .9rem; align-items: center; padding: 1rem 1.15rem; }
+  .au-part summary::-webkit-details-marker { display: none; }
+  .au-part summary b { font-size: 1.02rem; }
+  .au-found { color: var(--u-ink-2); font-size: .92rem; line-height: 1.4; }
+  .au-where { font: 500 .66rem/1 var(--u-mono); letter-spacing: .1em; text-transform: uppercase; padding: .38rem .55rem; border-radius: 4px; color: rgb(var(--ac)); background: rgba(var(--ac), .12); white-space: nowrap; }
+  .au-part summary .u-i { width: 1.1rem; height: 1.1rem; color: var(--u-ink-3); transition: transform .15s; }
+  .au-part[open] summary .u-i { transform: rotate(180deg); }
+  .au-part ul { list-style: none; margin: 0; padding: 0 1.15rem .5rem; border-top: 1px solid var(--u-rule); }
+  .au-part li { padding: .7rem 0; border-bottom: 1px solid var(--u-rule); color: var(--u-ink-2); font-size: .95rem; line-height: 1.5; }
+  .au-part li:last-child { border-bottom: 0; }
+  .au-part li b { color: var(--u-ink); }
+  .au-open { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+  .au-open li { padding: .9rem 1.15rem; border: 1px solid var(--u-rule); border-radius: var(--u-r-lg); color: var(--u-ink-2); font-size: .95rem; line-height: 1.5; }
+  .au-open b { color: var(--u-ink); }
+  .au-more { margin: 1.6rem 0 0; display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; }
+  .au-fine { margin: 1.2rem 0 0; font-size: .82rem; color: var(--u-ink-3); }
+  @media (max-width: 640px) {
+    .au-stats { grid-template-columns: repeat(2, 1fr); }
+    .au-stats div:nth-child(3) { border-left: 0; padding-left: 0; }
+    .au-stats div:nth-child(n+3) { border-top: 1px solid var(--u-rule); }
+    .au-line::before { left: .4rem; }
+    .au-step { grid-template-columns: 1.6rem 1fr; }
+    .au-when { grid-column: 2; grid-row: 1; text-align: left; padding: 0 0 .4rem; }
+    .au-dot { grid-column: 1; grid-row: 1 / span 2; justify-self: start; margin-top: .1rem; }
+    .au-card { grid-column: 2; }
+    .au-part summary { grid-template-columns: 1fr auto 1.2rem; }
+    .au-found { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>
+<section class="au-head" id="audit">
+  <div class="u-wrap u-center">
+    <span class="u-kicker">Security audit</span>
+    <h2 class="u-h2">We went looking for <em>our own holes.</em></h2>
+    <p class="u-sub">On 11 December 2026 we audited every part of Uplink. This page follows what was found and what has been fixed, and it changes as the fixes go out.</p>
+    <div class="au-stats">
+      <div><b>7</b><span>Parts audited</span></div>
+      <div><b>129</b><span>Findings</span></div>
+      <div><b>1</b><span>High risk</span></div>
+      <div><b>43</b><span>Medium risk</span></div>
+    </div>
+    <ul class="au-short">
+      <li><svg class="u-i"><use href="#i-check"/></svg><span><b>Nobody could read your messages.</b> No audit found a way for a relay or a stranger to read a message, a file or a backup.</span></li>
+      <li><svg class="u-i"><use href="#i-check"/></svg><span><b>The high-risk finding and 40 of the 43 medium ones are fixed.</b> Two are partly fixed and one is left as designed.</span></li>
+      <li><svg class="u-i"><use href="#i-check"/></svg><span><b>Most fixes reach you with the next update, 0.13.62.</b> The browser extension and the bridge helpers are live already.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="au-sec" id="timeline">
+  <div class="u-wrap">
+    <span class="ek-kicker">Timeline</span>
+    <h2>What happened, in order.</h2>
+    <p class="au-lede">A filled dot is finished. A ring is under way. An empty dot is still to come.</p>
+    <ol class="au-line">
+      <li class="au-step is-done">
+        <span class="au-when">11 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Done</p>
+          <h3>The audit starts with the encryption</h3>
+          <p>The code that seals your messages was read line by line, and every suspected flaw had to be proven with a test before it was listed. No way was found to read a message, a file or a backup.</p>
+          <p class="au-chips"><span>3 medium</span><span>8 low</span></p>
+        </div>
+      </li>
+      <li class="au-step is-done">
+        <span class="au-when">11 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Done</p>
+          <h3>Six more audits run side by side</h3>
+          <p>The relays, the core under the app, the developer kit, the browser extension, the bridges to other networks and the Monad contracts each got the same treatment.</p>
+          <p class="au-chips"><span>7 audits</span><span>129 findings</span></p>
+        </div>
+      </li>
+      <li class="au-step is-done">
+        <span class="au-when">11 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Done</p>
+          <h3>Encryption fixes merged</h3>
+          <p>Each direction of a conversation gets its own key, and the app refuses a message it has already received. Both are in the app&rsquo;s code, waiting for the next release.</p>
+          <p class="au-chips"><span>In the code</span></p>
+        </div>
+      </li>
+      <li class="au-step is-live">
+        <span class="au-when">11 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Live</p>
+          <h3>Browser extension 0.2.6 on the site</h3>
+          <p>Your account key is sealed under a PIN, only the cookies a sign-in needs are sent, and weak password settings from a relay are refused. If you installed the extension earlier, download it again.</p>
+          <p class="au-chips"><span>Live</span></p>
+        </div>
+      </li>
+      <li class="au-step is-done">
+        <span class="au-when">11 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Done</p>
+          <h3>Developer kit: every message is signed</h3>
+          <p>The audit&rsquo;s one high-risk finding: in spaces built with the kit, a member could post under someone else&rsquo;s name. Messages, edits and deletes are now signed by their writer in all four languages.</p>
+          <p class="au-chips"><span>In the code</span><span>Tests pass</span></p>
+        </div>
+      </li>
+      <li class="au-step is-live">
+        <span class="au-when">11 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Live</p>
+          <h3>Bridge helpers rebuilt and published</h3>
+          <p>The helpers for WhatsApp, Signal, Discord, X, Slack and the rest were rebuilt on a current toolchain for Mac, Windows and Linux. The app only runs a helper that matches a fingerprint built into it.</p>
+          <p class="au-chips"><span>Live</span></p>
+        </div>
+      </li>
+      <li class="au-step is-done">
+        <span class="au-when">11 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Done</p>
+          <h3>Core fixes merged</h3>
+          <p>A relay you host from your own app can no longer be filled by one stranger, and fake packets can&rsquo;t shut a friend out.</p>
+          <p class="au-chips"><span>In the code</span></p>
+        </div>
+      </li>
+      <li class="au-step is-done">
+        <span class="au-when">12 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Done</p>
+          <h3>Fixed contracts deployed on the Monad testnet</h3>
+          <p>Stardust, paid circles and usernames, with the safety delays closed up. They sit beside the current contracts; the app moves over in a later update. Nothing of real value rides on the testnet.</p>
+          <p class="au-chips"><span>On testnet</span></p>
+        </div>
+      </li>
+      <li class="au-step is-now">
+        <span class="au-when">12 Dec</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">Under way</p>
+          <h3>Relays: fixed in the code, rolling out</h3>
+          <p>All twenty medium findings are fixed, most of them ways a stranger could crowd other people out. The update goes to one relay, then the main one, then the rest. It is held while two failing checks are understood.</p>
+          <p class="au-chips"><span>In progress</span></p>
+        </div>
+      </li>
+      <li class="au-step is-next">
+        <span class="au-when">Next</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">To come</p>
+          <h3>Uplink 0.13.62</h3>
+          <p>One full run of every test suite, then the release that carries the encryption, core, bridge and contract fixes to your device.</p>
+          <p class="au-chips"><span>Not started</span></p>
+        </div>
+      </li>
+      <li class="au-step is-next">
+        <span class="au-when">After</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">To come</p>
+          <h3>Device approval and the kit&rsquo;s new packages</h3>
+          <p>A new sign-in by password will need a yes from a device you already use (extension 0.2.7). The developer kit&rsquo;s packages and web chat are published.</p>
+          <p class="au-chips"><span>Not started</span></p>
+        </div>
+      </li>
+      <li class="au-step is-next">
+        <span class="au-when">Then</span>
+        <span class="au-dot" aria-hidden="true"></span>
+        <div class="au-card">
+          <p class="au-state">To come</p>
+          <h3>Audit again, and publish the reports</h3>
+          <p>Everything that was fixed is audited a second time. The full technical reports go public once the fixes have reached everyone. An outside audit by people is still planned.</p>
+          <p class="au-chips"><span>Not started</span></p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="au-sec" id="parts">
+  <div class="u-wrap">
+    <span class="ek-kicker">Part by part</span>
+    <h2>What was found, and the fix.</h2>
+    <p class="au-lede">Open a part to see each finding in a line.</p>
+    <div>
+      <details class="au-part" name="au-part" open>
+        <summary><b>Encryption</b><span class="au-found">3 medium, 8 low. Nobody could read your messages.</span><span class="au-where">With 0.13.62</span><svg class="u-i"><use href="#i-chev"/></svg></summary>
+        <ul><li><b>Your own message could come back as your friend&rsquo;s.</b> Each direction of a conversation has its own key.</li><li><b>An old message could be delivered twice.</b> The app remembers what it received for 40 days and refuses repeats.</li><li><b>Recovery words sit inside your password-protected backup.</b> Left as designed. The password lock has a higher floor; use a long password.</li><li><b>Eight smaller things.</b> Stricter reading of keys and signatures, a harder post-quantum key, automatic tests on every change.</li></ul>
+      </details>
+      <details class="au-part" name="au-part">
+        <summary><b>Relays</b><span class="au-found">20 medium, 30 low. No way to read or forge messages, take an account or create Stardust.</span><span class="au-where">Rolling out</span><svg class="u-i"><use href="#i-chev"/></svg></summary>
+        <ul><li><b>A username could be taken from its owner.</b> Two claims that cross can&rsquo;t both succeed; only the holder can give a name up.</li><li><b>Anyone who knew your username could lock you out.</b> Wrong guesses are counted by where they come from, with a growing wait.</li><li><b>Verification texts could be used up.</b> Sign-in codes have their own daily allowance.</li><li><b>A stranger could stall or fill a relay (eleven findings).</b> Limits per place on rooms, connections, held mail, history and links; heavy checks are rationed and remembered.</li><li><b>A relay could be made to run out of memory.</b> Waiting messages and history are kept on disk, with limits that fit the machine.</li><li><b>Circles and linked relays trusted too easily (four findings).</b> A relay believes only a circle&rsquo;s real owner and the relay it asked.</li><li><b>The relay could overpay a network fee.</b> It offers the middle price, never above a ceiling.</li><li><b>Thirty smaller things.</b> Most are fixed, among them a bounty that could be paid twice and phone-number records now kept under a secret key.</li></ul>
+      </details>
+      <details class="au-part" name="au-part">
+        <summary><b>Browser extension</b><span class="au-found">4 medium, 10 low.</span><span class="au-where">Live: 0.2.6</span><svg class="u-i"><use href="#i-chev"/></svg></summary>
+        <ul><li><b>A relay could ask for a weak password lock.</b> Any setting weaker than the app&rsquo;s own is refused.</li><li><b>Your account key sat unlocked on disk.</b> Sealed under a PIN asked at each browser start.</li><li><b>The download on the site was an old build.</b> The site offers 0.2.6. Download it again if yours is older.</li><li><b>One password opened everything.</b> Partly done: approval from a device you already use arrives with 0.2.7.</li><li><b>Ten smaller things.</b> Fewer cookies sent, tokens taken only from the real site, the popup names the account.</li></ul>
+      </details>
+      <details class="au-part" name="au-part">
+        <summary><b>Bridges</b><span class="au-found">5 medium, 11 low.</span><span class="au-where">Helpers live</span><svg class="u-i"><use href="#i-chev"/></svg></summary>
+        <ul><li><b>A link in an X message was fetched with your sign-in.</b> Your sign-in goes only to X&rsquo;s own addresses.</li><li><b>Sign-ins stayed on the relay after signing out.</b> Signing out removes that network&rsquo;s sign-in from the sealed copy.</li><li><b>The app could be pointed at the wrong helper.</b> One place only, and each helper must match its fingerprint.</li><li><b>Sign-ins were stored as plain files.</b> Sealed with a key in your system&rsquo;s keychain.</li><li><b>Helpers built with an out-of-date toolchain.</b> Rebuilt on the current one; the scan comes back clean.</li><li><b>Eleven smaller things.</b> Signing out leaves nothing behind, crashes are contained, logs say less.</li></ul>
+      </details>
+      <details class="au-part" name="au-part">
+        <summary><b>Developer kit</b><span class="au-found">1 high, 7 medium, 12 low.</span><span class="au-where">In the code</span><svg class="u-i"><use href="#i-chev"/></svg></summary>
+        <ul><li><b>Anyone in a space could post as anyone else.</b> Every message, edit, delete and kick is signed and checked.</li><li><b>The relay was trusted for who wrote each message.</b> Partly fixed: a signed message can&rsquo;t be changed. Unsigned ones are refused once the app signs too.</li><li><b>An admin could freeze a space&rsquo;s member list or its moderation rules.</b> The owner&rsquo;s version always wins.</li><li><b>An admin&rsquo;s permission worked in the owner&rsquo;s other spaces.</b> Each permission names its space.</li><li><b>A moderator&rsquo;s approval could be reused for other words.</b> An approval covers the words themselves.</li><li><b>Twelve smaller things.</b> Length limits, links that can&rsquo;t hide where they go, an embed pinned to a fingerprinted file.</li></ul>
+      </details>
+      <details class="au-part" name="au-part">
+        <summary><b>Monad contracts</b><span class="au-found">3 medium, 9 low. Testnet only.</span><span class="au-where">On testnet</span><svg class="u-i"><use href="#i-chev"/></svg></summary>
+        <ul><li><b>A safety delay on new Stardust could be skipped.</b> The bridge&rsquo;s signer and limits wait the same seven days.</li><li><b>&ldquo;Verified on Monad&rdquo; was checked through the relay.</b> The app reads usernames straight from Monad.</li><li><b>Too much rested on single keys.</b> The set-up scripts refuse it; the main network will use shared-control keys.</li><li><b>Nine smaller things.</b> Fee changes wait seven days, proposals expire, the app checks the wallet it signs to.</li></ul>
+      </details>
+      <details class="au-part" name="au-part">
+        <summary><b>Core</b><span class="au-found">1 medium, 5 low. Tor and the VPN held.</span><span class="au-where">With 0.13.62</span><svg class="u-i"><use href="#i-chev"/></svg></summary>
+        <ul><li><b>One stranger could fill a relay you host.</b> One address can hold 16 places at most.</li><li><b>Fake packets could shut a friend out.</b> Fixed.</li><li><b>Three smaller things left for later.</b> Among them: any program on your device can use the app&rsquo;s Tor connection.</li></ul>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="au-sec" id="open">
+  <div class="u-wrap">
+    <span class="ek-kicker">Still open</span>
+    <h2>Where the gaps are.</h2>
+    <p class="au-lede">A number of low-risk items are also left for later.</p>
+    <ul class="au-open"><li><b>Your password guards your backup.</b> Your recovery words are inside it, by design. Use a long one.</li><li><b>Spaces are not fully signed yet.</b> The app has to sign its own messages before the protection is complete.</li><li><b>Device approval is not switched on.</b> Until it is, a password alone still signs the browser extension in.</li><li><b>Both people need the update</b> before the new per-direction keys protect a conversation.</li><li><b>No person outside Uplink has reviewed this yet.</b> These were audits by AI (Anthropic&rsquo;s Claude). We will publish what outside auditors find, too.</li></ul>
+    <p class="au-more"><a class="u-btn u-btn--line u-btn--sm" href="https://github.com/UplinkMessenger" target="_blank" rel="noopener"><span>See the code</span></a></p>
+    <p class="au-fine">Updated 12 December 2026.</p>
+  </div>
+</section>
+<script>
+  // One part open at a time: opening one shuts the others (Matt, 2026-12-12: "when clicking one of the sections
+  // collapse the others"). The name on each <details> does this by itself in newer browsers; this is for the rest.
+  for (const d of document.querySelectorAll('.au-part')) d.addEventListener('toggle', () => {
+    if (d.open) for (const o of document.querySelectorAll('.au-part[open]')) if (o !== d) o.open = false;
+  });
+</script>
+<section class="pv-cta"><div class="u-wrap"><div><span class="ek-kicker">Ready when you are</span><h2 class="ek-h sm">Get Uplink.<span>Free, straight from us.</span></h2></div>
+  <div class="u-btns"><a class="u-btn u-btn--solid" href="/download/"><span>Get Uplink</span></a><a class="u-btn u-btn--line" href="/partners/"><span>Partner with us</span></a></div></div></section>
+</main>
+<footer class="pv-foot">
+  <div class="u-wrap">
+    <div class="pv-foot-top">
+      <div class="pv-foot-brand"><a href="/"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink" loading="lazy"></a><p>Private text, voice and video in full quality. By the founders of Satellite.im.</p>
+        <span class="u-social"><a href="https://x.com/UplinkMessenger" rel="me noopener" target="_blank">@UplinkMessenger on X</a><a href="https://github.com/UplinkMessenger" rel="me noopener" target="_blank">GitHub</a></span></div>
+      <div><b>Uplink</b><a href="/calls/">Voice and video</a><a href="/inbox/">One inbox</a><a href="/desktop/">Desktop</a><a href="/security/">Security</a><a href="/audit/" aria-current="page">Security audit</a></div>
+      <div><b>More</b><a href="/relays/">Relays</a><a href="/partners/">Partners</a><a href="/download/">Download</a></div>
+      <div><b>Provenance</b><a href="/provenance/">Reorg</a><a href="/provenance/audits/">Audit reports</a><a href="/provenance/contracts/">Contracts</a></div>
+      <div><b>Read</b><a href="/docs/">Docs and help</a><a href="/docs/the_book/">The book</a><a href="/docs/under_the_hood/">Under the hood</a><a href="/docs/host-relay/#download">Host a relay</a><a href="/docs/sdk/">SDK</a><a href="/uplink-keys.zip">Chrome extension</a></div>
+    </div>
+    <p class="pv-foot-fine">iMessage is not available to apps other than Apple’s own.</p>
+  </div>
+</footer>
+
+
+<script>
+  // Each release's own word for its version: apk.json (tool/release.mjs), mac.json (tool/release-mac.mjs) and
+  // windows.json (tool/release-windows.mjs) and linux.json (tool/release-linux.mjs), beside the downloads. A computer's
+  // button shows once its release is here.
+  const mb = (b) => (b / 1e6).toFixed(1) + ' MB';
+  for (const [id, feed] of [['apk', '/apk.json'], ['mac', '/mac.json'], ['windows', '/windows.json'], ['linux', '/linux.json']]) {
+    fetch(feed, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (!info) return;
+        // The Mac's download is the notarised disk image where the release made one (mac.json's dmg; Matt, 2026-11-19:
+        // "deploy it from a dmg"). Its url stays the zip, which installed copies update from.
+        const file = info.dmg && /^[A-Za-z0-9._-]+$/.test(info.dmg.url) ? info.dmg : info;
+        for (const a of document.querySelectorAll('[data-feed="' + id + '"]')) {
+          if (/^[A-Za-z0-9._-]+$/.test(file.url)) a.href = '/' + file.url;
+          a.hidden = false;
+        }
+        for (const s of document.querySelectorAll('[data-version="' + id + '"]')) s.textContent = 'Version ' + info.version + ' · ' + mb(file.bytes ?? info.bytes);
+        // Linux's other download, the .tar.gz for any distribution (linux.json's tar).
+        if (id === 'linux' && info.tar && /^[A-Za-z0-9._-]+$/.test(info.tar.url)) {
+          for (const a of document.querySelectorAll('[data-feed="linux-tar"]')) a.href = '/' + info.tar.url;
+        }
+        // The tag over the hero's heading is the latest release's version (Matt, 2026-11-28, of the "New" that
+        // stood there until this answered: "do the version number instead"). The number written in the page is
+        // what shows until then, and where there is no apk.json (a copy of the site on a computer).
+        if (id === 'apk' && document.getElementById('now')) document.getElementById('now').textContent = info.version;
+        pick();
+      })
+      .catch(() => {});
+  }
+
+  // Which download is this device's: the main button says it, and the arrow beside it lists the rest. An iPhone, or
+  // anything else, is given the app in the browser. Read again as each release's feed arrives (its button shows then).
+  const os = (() => {
+    const ua = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    if (/android/i.test(ua)) return 'android';
+    if (/iphone|ipad|ipod/i.test(ua) || (/mac/i.test(p) && navigator.maxTouchPoints > 1)) return 'web';
+    if (/mac/i.test(p) || /mac os x/i.test(ua)) return 'mac';
+    if (/win/i.test(p) || /windows/i.test(ua)) return 'windows';
+    if (/linux|x11|cros/i.test(p + ' ' + ua)) return /cros/i.test(ua) ? 'web' : 'linux';
+    return 'web';
+  })();
+  const named = { android: 'Download for Android', mac: 'Download for Mac', windows: 'Download for Windows', linux: 'Download for Linux', web: 'Open Uplink in your browser' };
+  const getits = [...document.querySelectorAll('[data-getit]')];
+  const pick = () => {
+    for (const g of getits) {
+      const items = [...g.querySelectorAll('.getit-item[data-os]')];
+      const want = items.find((a) => a.dataset.os === os && !a.hidden) || items.find((a) => a.dataset.os === 'web');
+      const main = g.querySelector('.getit-main');
+      main.href = want.href;
+      for (const at of ['target', 'rel']) { if (want.hasAttribute(at)) main.setAttribute(at, want.getAttribute(at)); else main.removeAttribute(at); }
+      main.querySelector('.getit-name').textContent = named[want.dataset.os] || 'Get Uplink';
+      main.querySelector('.getit-ver').textContent = want.querySelector('small').textContent;
+      main.querySelector('use').setAttribute('href', want.dataset.os === 'web' ? '#i-globe' : '#i-down');
+      for (const a of items) a.classList.toggle('picked', a === want);
+    }
+  };
+  pick();
+  for (const g of getits) {
+    const more = g.querySelector('.getit-more'), menu = g.querySelector('.getit-menu');
+    const shut = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); };
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      for (const other of getits) if (other !== g) { other.querySelector('.getit-menu').hidden = true; other.querySelector('.getit-more').setAttribute('aria-expanded', 'false'); }
+      menu.hidden = !open;
+      more.setAttribute('aria-expanded', String(open));
+      // Up, where the hero would cut it off below (it hides what spills out of it): the room measured inside the hero,
+      // not the window, so a page scrolled down far enough that the button is near the top still opens it upward (Matt,
+      // 2026-12-11: "the download dropdown gets cut off by the newsletter"); then scrolled into view where it isn't.
+      if (open) {
+        g.classList.remove('up');
+        const box = g.closest('.hero');
+        if (box) {
+          const hero = box.getBoundingClientRect(), at = g.getBoundingClientRect(), need = menu.offsetHeight + 16;
+          if (need > hero.bottom - at.bottom && at.top - hero.top > need) g.classList.add('up');
+          const m = menu.getBoundingClientRect(), bar = document.querySelector('.u-bar')?.getBoundingClientRect().bottom || 0;
+          if (m.top < bar + 8) window.scrollBy({ top: m.top - bar - 16, behavior: 'smooth' });
+        }
+      }
+      if (open) menu.querySelector('.getit-item:not([hidden]):not(.picked)')?.focus();
+    });
+    document.addEventListener('click', (e) => { if (!g.contains(e.target)) shut(); });
+    g.addEventListener('keydown', (e) => { if (e.key === 'Escape') { shut(); more.focus(); } });
+  }
+
+  // Dark or light: the page's colours. The app's screens (site/mock) follow html[data-theme] by CSS alone.
+  const root = document.documentElement, mode = document.getElementById('mode');
+  const shots = () => {
+    const light = root.dataset.theme === 'light';
+    mode.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+    document.querySelector('meta[name="theme-color"]').content = light ? '#f5f5f2' : '#040406';
+  };
+  if (root.dataset.theme === 'light') shots();
+  mode.addEventListener('click', () => {
+    if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
+    try { localStorage.setItem('theme', root.dataset.theme === 'light' ? 'light' : 'dark'); } catch (_) {}
+    shots();
+  });
+
+  // The hero's phone (site/hero3d.js draws it). Until it has, the page shows the outer screen flat: at the size the
+  // phone will first be drawn, so nothing jumps when it arrives.
+  const stage = document.getElementById('stage'), h3 = document.getElementById('h3');
+  const fit = () => h3.style.setProperty('--h3-fit', Math.min((stage.clientWidth * 0.8) / 436, (stage.clientHeight * 0.86) / 624).toFixed(4));
+  if (stage && h3) { fit(); addEventListener('resize', fit); }
+</script>
+
+<script type="module">
+  // The page's 3D pictures after the hero (site/calls3d.js, which brings three.js with it: the calls section's and
+  // the computer section's, and the community section's phone) are fetched as the first of their stages comes near, or at once where the page's
+  // address holds one at a moment (?c3t=..., ?p3t=...). Each begins by itself when its own stage is near.
+  const stages = ['calls-stage', 'pair-stage', 'community-stage'].map((id) => document.getElementById(id)).filter(Boolean);
+  if (stages.length) {
+    const held = new URLSearchParams(location.search);
+    const load = () => import('/calls3d.js').catch((e) => console.error('calls3d', e));
+    if (held.has('c3t') || held.has('p3t') || held.has('m3t') || !('IntersectionObserver' in window)) load();
+    else { const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '900px' }); for (const s of stages) near.observe(s); }
+  }
+</script>
+<script src="/stats.js" defer></script>
+<script>
+  // The relays' tiled map (site/map/relay-map.js), fetched only as its section comes near and only where WebGL is.
+  (() => {
+    const g = document.getElementById('rm-tiles');
+    if (!g || !('IntersectionObserver' in window)) return;
+    try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (_) { return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); import('/map/relay-map.js'); } }, { rootMargin: '600px 0px' });
+    io.observe(g.closest('.rm-frame') || g);
+  })();
+</script>
+<script>
+  // Provenance: both names asked of public DNS (Cloudflare's DNS over HTTPS) from the reader's own browser. The page
+  // shows the address written in it until the answers come, and keeps it where the lookup fails.
+  (() => {
+    const box = document.getElementById('prov-dns'), said = document.getElementById('prov-same');
+    if (!box || !('IntersectionObserver' in window)) return;
+    const ask = (name) => fetch('https://cloudflare-dns.com/dns-query?type=A&name=' + name, { headers: { accept: 'application/dns-json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && j.Answer ? j.Answer.filter((a) => a.type === 1).map((a) => a.data).sort() : null));
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      const dds = [...box.querySelectorAll('[data-dns]')];
+      Promise.all(dds.map((dd) => ask(dd.dataset.dns).catch(() => null))).then((got) => {
+        got.forEach((ips, i) => { if (ips && ips.length) dds[i].textContent = ips.join(', '); });
+        if (got.every((ips) => ips && ips.length) && got.every((ips) => ips.join() === got[0].join())) said.textContent = '✓ Same server, checked live';
+      });
+    }, { rootMargin: '400px 0px' });
+    io.observe(box);
+  })();
+</script>
+
+</body>
+</html>

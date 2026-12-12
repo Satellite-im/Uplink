@@ -26,8 +26,12 @@ EnvironmentFile=-/etc/ghost-relay.env
 ExecStart=/opt/ghost-relay/ghost-relay --host 127.0.0.1 --port 8787 --data /var/lib/ghost-relay
 Restart=always
 RestartSec=2
-# Held messages for people who are away are kept in memory (at most 96 MB), so leave it room.
+# What is held for people away and what rooms keep is on disk where GHOST_HUB_KEEP_HELD=1 (memory keeps a note of each
+# packet, 80 MB of notes at the very most); without it up to 64 MB of packets are kept in memory. Uplink's own relays
+# run with 300M.
 MemoryMax=512M
+# What the relay writes (who signed in, what is held for whom, push tokens) is its own user's alone to read.
+UMask=0077
 LimitNOFILE=65536
 NoNewPrivileges=true
 ProtectSystem=strict

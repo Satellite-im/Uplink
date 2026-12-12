@@ -21,6 +21,7 @@ import '../backgrounds.dart';
 import '../inbox/bluesky.dart';
 import '../inbox/alerts.dart';
 import '../claude/claude_network.dart' show ClaudeNetwork;
+import '../inbox/helper_store.dart';
 import '../inbox/inbox.dart';
 import '../inbox/workspaces.dart' show WorkspaceFeature, workspacesOf;
 import '../inbox/mastodon.dart';
@@ -1570,7 +1571,7 @@ List<SettingsSection> inboxSettingsSections() => [
 /// other services as plugins"). Each row shows where it stands and opens its own page.
 List<Widget> _connections(BuildContext context) => [
       ListenableBuilder(
-        listenable: Listenable.merge([Inbox.instance.switches, ...Inbox.instance.networks]),
+        listenable: Listenable.merge([Inbox.instance.switches, HelperStore.instance, ...Inbox.instance.networks]),
         builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _connectionsBody(context)),
       ),
     ];
@@ -1592,18 +1593,18 @@ List<Widget> _connectionsBody(BuildContext context) {
         onPress: () => push<void>(context, (_) => SettingsSectionScreen('inbox-${n.id}')),
       );
   const intro = Tr('Your chats on other networks among your texts in Messages, each marked with its logo. Uplink signs in to each as an app of its own, on this device; its own server never sees your chats.');
-  const pluginIntro = Tr('Beyond Telegram and Signal, Uplink can bring in other networks as plugins. These aren\'t official Uplink connections — each signs in the way that network\'s own website or app does, and some don\'t allow other apps at all. Switch one on to connect it.');
+  const pluginIntro = Tr('Uplink can bring in other networks as plugins. These aren\'t official Uplink connections — each signs in the way that network\'s own website or app does, and some don\'t allow other apps at all. Switch one on to connect it.');
   return [
     if (on.isNotEmpty) PaneSection(title: 'Connected', description: intro, children: [for (final n in on) row(n)]),
     if (off.isNotEmpty) PaneSection(title: on.isEmpty ? 'Official networks' : 'Add a connection', description: on.isEmpty ? intro : null, children: [for (final n in off) row(n)]),
     if (pluginRows.isNotEmpty)
-      PaneSection(title: 'Plugins', description: pluginIntro, children: [for (final n in pluginRows) row(n, hint: n.enabled ? _summary(n) : 'Off')]),
+      PaneSection(title: 'Plugins', description: on.isEmpty && off.isEmpty ? const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [intro, SizedBox(height: 8), pluginIntro]) : pluginIntro, children: [for (final n in pluginRows) row(n, hint: n.enabled ? _summary(n) : 'Off')]),
     if (soon.isNotEmpty) PaneSection(title: 'Coming soon', children: [for (final n in soon) row(n)]),
   ];
 }
 
 /// Where a network stands, in a few words: the line under its name on the Connections page.
-String _summary(InboxNetwork n) => n.soon ? 'Coming soon' : switch (n.state) {
+String _summary(InboxNetwork n) => n.soon ? 'Coming soon' : n.fetching != null ? 'Downloading…' : switch (n.state) {
       InboxState.ready => 'Signed in${n.account == null ? '' : ' as ${n.account}'}',
       InboxState.signingIn => 'Signing in…',
       InboxState.signedOut => 'Not signed in',
@@ -1613,7 +1614,7 @@ String _summary(InboxNetwork n) => n.soon ? 'Coming soon' : switch (n.state) {
 /// One network's own page ([_paneBody]), drawn again whenever the network or the plugins' switches change.
 List<Widget> _pane(BuildContext context, InboxNetwork n) => [
       ListenableBuilder(
-        listenable: Listenable.merge([Inbox.instance.switches, n]),
+        listenable: Listenable.merge([Inbox.instance.switches, HelperStore.instance, n]),
         builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _paneBody(context, n)),
       ),
     ];
@@ -1644,11 +1645,14 @@ void openInboxSignIn(BuildContext context, InboxNetwork n) {
 List<Widget> _paneBody(BuildContext context, InboxNetwork n) {
   void signIn() => openInboxSignIn(context, n);
 
-  // A plugin (every network but Telegram and Signal) is off until switched on here, and not signed in to until it is.
-  // One not in this build shows why instead of a switch it can't honour.
+  // A plugin (every network) is off until switched on here, and not signed in to until it is. One not in this build
+  // shows why instead of a switch it can't honour; one whose helper this computer would fetch first (n.wanting) is
+  // not such a one, and keeps its switch.
   final plugin = !n.official && !n.soon;
-  final showToggle = plugin && n.state != InboxState.unavailable;
-  final showMain = !plugin || n.enabled || n.state == InboxState.unavailable;
+  final fetching = n.fetching;
+  final absent = n.state == InboxState.unavailable && !n.wanting && fetching == null;
+  final showToggle = plugin && !absent;
+  final showMain = !plugin || n.enabled || absent;
   return [
     if (showToggle)
       PaneSection(
@@ -1693,7 +1697,13 @@ List<Widget> _paneBody(BuildContext context, InboxNetwork n) {
               }, danger: true),
             ]),
           ),
-        ] else if (n.state == InboxState.unavailable)
+        ] else if (fetching != null)
+          // What it runs on is being fetched (lib/inbox/helper_store.dart): signing in waits for it.
+          SettingRow(key: const ValueKey('helper-fetching'), icon: _icon(Lucide.download), label: 'Downloading…', hint: Text('{percent}% of what {name} needs on this computer'.tf({'percent': '${(fetching * 100).round()}', 'name': n.name})), disabled: true)
+        else if (n.state == InboxState.unavailable && n.wanting)
+          // The fetch failed (the footer says why): asked for again.
+          SettingRow(key: const ValueKey('helper-retry'), icon: _icon(Lucide.download), label: 'Try the download again', onPress: () => unawaited(Inbox.instance.enable(n)))
+        else if (n.state == InboxState.unavailable)
           SettingRow(icon: _icon(Lucide.info), label: 'Not in this build', hint: Text(n.error ?? '${n.name} isn\'t set up in this build of the app.'), disabled: true)
         else
           SettingRow(icon: _icon(Lucide.arrowRight), label: n.state == InboxState.signingIn ? 'Carry on signing in' : 'Sign in', onPress: signIn),
@@ -1732,7 +1742,7 @@ Widget? workspacesSyncSection(InboxNetwork n) {
 /// A network's card on its plugin's page in the Marketplace (lib/plugins/networks.dart): where it stands, and the way
 /// to its own page in Settings › Connections to sign in or out; and for Discord, which of its servers are in Uplink.
 Widget networkPluginCard(BuildContext context, InboxNetwork n) => ListenableBuilder(
-      listenable: Listenable.merge([Inbox.instance.switches, n]),
+      listenable: Listenable.merge([Inbox.instance.switches, HelperStore.instance, n]),
       builder: (context, _) {
         final servers = workspacesSyncSection(n);
         if (servers == null) return _connectionCard(context, n);

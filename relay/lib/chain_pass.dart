@@ -88,7 +88,7 @@ class ChainPass {
     final body = await _on.bodyOf(request);
     if (body == null) return _on.refuse(request, HttpStatus.requestEntityTooLarge);
     if (!askOk(body)) return _on.refuse(request, HttpStatus.badRequest);
-    return _on.pass(request, to, body);
+    return _on.pass(request, to, body, place: Hub.placeOf(Hub.clientOf(request.connectionInfo?.remoteAddress, request.headers.value('x-forwarded-for'))));
   }
 
   /// The server [u] names, where it is one passed on to: https, one of [hosts], port 443, no name and password, no

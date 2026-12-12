@@ -1,8 +1,8 @@
 # Mac, Windows and Linux apps
 
-> Uplink on a computer, with or without your phone.
+> Uplink on a computer, a device of its own; your phone's texts too, if you like.
 
-Uplink runs on a Mac, on Windows and on Linux as well as your phone, and in a browser at [satellite.im/app](https://satellite.im/app). On its own, a computer has your friends, circles, calls, files and your Telegram and Signal chats. Paired with your Android phone, it has your texts too.
+Uplink runs on a Mac, on Windows and on Linux as well as your phone, and in a browser at [satellite.im/app](https://satellite.im/app). A computer stands on its own: your friends, circles, calls, files and your Telegram and Signal chats, with no phone needed. Linking your Android phone is an optional extra that adds your texts.
 
 ## Install
 
@@ -14,15 +14,17 @@ All three update themselves, checking every hour. See [Install the app](https://
 
 ## The first time
 
-- **Sign in to your Uplink account** to be the same you as on your phone: same friends, same circles. See [Your account](https://uplinkmessenger.com/docs/account/).
-- **Link an Android phone** to see and send your texts: see [Pair a computer with your phone](https://uplinkmessenger.com/docs/pairing/). It's optional.
+- **Choose a username**, or **sign in to your Uplink account** to be the same you as on your phone: same friends, same circles, kept in step over the network. See [Your account](https://uplinkmessenger.com/docs/account/). Then the app opens: nothing else is needed.
+- **Your texts too, if you like.** Whenever you want them, **Settings › Your phone › Link an Android phone** brings your phone's texts onto the computer, beside everything else. See [Link your phone for texts](https://uplinkmessenger.com/docs/pairing/).
+
+*Picture of the app: Settings › Your phone: linking is an optional extra.*
 
 ## What works where
 
 | Feature | Mac | Windows |
 | --- | --- | --- |
 | Friends, circles, calls, files | Yes | Yes |
-| Your texts | When paired with your phone | When paired with your phone |
+| Your texts | With your phone linked | With your phone linked |
 | Telegram, Matrix | Yes | Yes |
 | Signal, WhatsApp | Yes | (Coming soon) |
 | Google Messages (RCS) on the computer | Yes | Yes |
@@ -33,7 +35,7 @@ All three update themselves, checking every hour. See [Install the app](https://
 | Notifications for friends' messages | Yes | (Coming soon) |
 | Mini window for a call | Yes | Yes |
 
-On Linux, friends, circles, calls, files and voice messages work, recording included, and pairing with your phone brings your texts. Linux has no title bar of Uplink's own: the VPN and the privacy choices are in Settings.
+On Linux, friends, circles, calls, files and voice messages work, recording included, and linking your phone brings your texts. Linux has no title bar of Uplink's own: the VPN and the privacy choices are in Settings.
 
 ## Voice messages
 

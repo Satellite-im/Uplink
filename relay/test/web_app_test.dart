@@ -86,6 +86,8 @@ void main() {
   // The list both of the app's addresses are held to (the app's tool/web/headers.json): app.gogho.st's block in
   // tool/deploy-site.mjs (test/web_build_test.dart), and this.
   test('every answer says what the app may do: the page\'s own policy as a header, the worker\'s too, and the rest of the list', () async {
+    // In a clone of the relay alone the app's list isn't there (audit of 2026-12-11, L30).
+    if (!File('../tool/web/headers.json').existsSync()) return markTestSkipped("needs the app's repository beside this one (../tool/web/headers.json)");
     final list = jsonDecode(File('../tool/web/headers.json').readAsStringSync()) as Map;
     const policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://hub.example/hub; base-uri 'self'";
     File('${web.path}/index.html').writeAsStringSync('<!DOCTYPE html><head><meta http-equiv="Content-Security-Policy" content="$policy"></head><title>Uplink</title>');

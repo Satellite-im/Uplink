@@ -45,6 +45,7 @@ class SpaceHistory {
     _dir = d;
     _ready = true;
     _waiting.clear();
+    _unmade.clear();
     _going.clear();
   }
 
@@ -67,8 +68,24 @@ class SpaceHistory {
   /// How long after a change it is written: one write for a burst of messages.
   static const settle = Duration(milliseconds: 600);
 
+  /// What is waiting to be written and not yet made into JSON, by space ([writeLater]): made when it is written or
+  /// read, once, however many messages came meanwhile.
+  final Map<String, String Function()> _unmade = {};
+
+  /// Makes [room]'s waiting JSON, where it is still to be made.
+  void _make(String room) {
+    final make = _unmade.remove(room);
+    if (make == null) return;
+    try {
+      _waiting[room] = make();
+    } catch (_) {
+      // What could not be made is not written: what was kept before stays.
+    }
+  }
+
   /// [room]'s messages as kept, or null where none are in a file yet. What waits to be written is the newest.
   String? read(String room) {
+    _make(room);
     final w = _waiting[room] ?? _going[room];
     if (w != null) return w;
     final f = _file(room);
@@ -83,7 +100,22 @@ class SpaceHistory {
   /// Keeps [json] as [room]'s messages, a moment from now.
   void write(String room, String json) {
     if (_file(room) == null) return;
+    _unmade.remove(room);
     _waiting[room] = json;
+    _soon();
+  }
+
+  /// Keeps what [make] gives as [room]'s messages, a moment from now, and makes it only then: a space's whole
+  /// history was turned into JSON again at every message that came, to be thrown away at the next
+  /// (docs/performance-audit-2.md, finding 2).
+  void writeLater(String room, String Function() make) {
+    if (_file(room) == null) return;
+    _waiting.remove(room);
+    _unmade[room] = make;
+    _soon();
+  }
+
+  void _soon() {
     _timer ??= Timer(settle, () {
       _timer = null;
       unawaited(flush());
@@ -94,6 +126,9 @@ class SpaceHistory {
   Future<void> flush() {
     _timer?.cancel();
     _timer = null;
+    for (final room in _unmade.keys.toList()) {
+      _make(room);
+    }
     final now = Map.of(_waiting);
     _waiting.clear();
     _going.addAll(now);

@@ -9,6 +9,7 @@ import 'rewards.dart';
 import 'stardust_bridge.dart';
 import 'shares.dart';
 import 'hub.dart';
+import 'kept_log.dart' show ownerOnly;
 import 'market.dart';
 import 'chain_pass.dart';
 import 'hop.dart';
@@ -341,11 +342,13 @@ class Relay {
       await request.response.close();
       return;
     }
+    // Where it is from, as the hub counts places; read before the upgrade, as there.
+    final from = Hub.placeOf(Hub.clientOf(request.connectionInfo?.remoteAddress, request.headers['x-forwarded-for']?.last));
     final WebSocket ws;
     try {
       // No compression, as the hub (hub.dart, accept): a deflated message opens out before its length is looked at.
       // And no message longer than a frame this door takes, with a margin, is held at all (ws_door.dart).
-      final up = await upgradeGuarded(request, most: maxMessage, budget: wire);
+      final up = await upgradeGuarded(request, most: maxMessage, budget: wire, place: from == '127.0.0.1' || from == '0:0:0::/48' ? '' : from);
       if (up == null) return;
       ws = up;
     } catch (_) {
@@ -368,9 +371,13 @@ class Relay {
       if (c.socket(role) != ws) return; // replaced by a newer connection of the same end
       c.set(role, null);
       _tell(c.other(role), {'peer': false});
+      if (c.phone == null && c.desk == null) c.emptyAt = _now();
       _say('${name.substring(0, 6)} $role left');
       // A channel made for pairing is done with once both ends have gone: it does not wait out its ten minutes.
-      if (c.expires != null && c.phone == null && c.desk == null && identical(_channels[name], c)) _channels.remove(name);
+      if (c.expires != null && c.phone == null && c.desk == null && identical(_channels[name], c)) {
+        _channels.remove(name);
+        if (!c.paired) _unpaired(c, -1);
+      }
     }
 
     ws.listen((data) {
@@ -388,7 +395,7 @@ class Relay {
           ws.close(4400, 'bad hello');
           return;
         }
-        final joined = _join(name, token as String, hello?['temp'] == true);
+        final joined = _join(name, token as String, hello?['temp'] == true, from);
         if (joined == null) {
           _tell(ws, {'ok': false, 'err': 'refused'});
           ws.close(4403, 'refused');
@@ -399,6 +406,12 @@ class Relay {
         joined.socket(role)?.close(4409, 'replaced');
         joined.set(role, ws);
         channel = joined;
+        // Both ends have been in it: a pairing's own, kept from now on.
+        if (!joined.paired && joined.expires == null && joined.other(role) != null) {
+          joined.paired = true;
+          _unpaired(joined, -1);
+          _saveSoon();
+        }
         _tell(ws, {'ok': true, 'peer': joined.other(role) != null});
         _tell(joined.other(role), {'peer': true});
         _say('${name.substring(0, 6)} $role joined${joined.expires != null ? ' (pairing)' : ''}');
@@ -440,7 +453,12 @@ class Relay {
   }
 
   /// The channel [name] for a holder of [token]: made if it is new, null if the token is not its own.
-  _Channel? _join(String name, String token, bool temp) {
+  ///
+  /// A channel is a pairing's own, written to disk and kept ninety days, only once both ends have been in it (audit
+  /// of 2026-12-11, L14: anyone made channels by the hundred thousand, each kept ninety days with nobody in it, and
+  /// then no one could pair). Until then it lasts while an end is connected and [unpairedLife] after, and one place
+  /// ([from]) has [unpairedMost] of them at the most. An end that comes back to one forgotten makes it again.
+  _Channel? _join(String name, String token, bool temp, [String from = '']) {
     final hash = hexOf(sha256(utf8.encode(token)));
     final had = _channels[name];
     if (had != null && had.expires != null && !_now().isBefore(had.expires!)) {
@@ -451,28 +469,44 @@ class Relay {
       if (c.hash != hash) return null;
       if (c.expires == null && c.day != _day()) {
         c.day = _day();
-        _saveSoon();
+        if (c.paired) _saveSoon();
       }
       return c;
     }
-    if (_channels.length >= maxChannels) return null;
-    final made = _Channel(hash, _day(), temp ? _now().add(tempLife) : null);
+    final by = from.isEmpty || from == '127.0.0.1' || from == '0:0:0::/48' ? '' : from;
+    if (_channels.length >= maxChannels || (by.isNotEmpty && (_unpairedBy[by] ?? 0) >= unpairedMost)) return null;
+    final made = _Channel(hash, _day(), temp ? _now().add(tempLife) : null)
+      ..by = by
+      ..emptyAt = _now();
     _channels[name] = made;
-    if (!temp) _saveSoon();
+    _unpaired(made, 1);
     return made;
+  }
+
+  /// How long a channel only one end has ever been in lasts with nobody in it, and how many such one place may have.
+  static const unpairedLife = Duration(days: 1);
+  static const unpairedMost = 2000;
+  final Map<String, int> _unpairedBy = {};
+
+  /// One more ([n] 1) or fewer (-1) channels not yet a pairing's own from [c]'s place.
+  void _unpaired(_Channel c, int n) {
+    if (c.by.isEmpty) return;
+    final now = (_unpairedBy[c.by] ?? 0) + n;
+    now > 0 ? _unpairedBy[c.by] = now : _unpairedBy.remove(c.by);
   }
 
   /// Forgets the channel [name] and closes both its ends with 4410 and [why].
   void _remove(String name, String why) {
     final c = _channels.remove(name);
     if (c == null) return;
+    if (!c.paired) _unpaired(c, -1);
     final ends = [c.phone, c.desk];
     c.phone = null;
     c.desk = null;
     for (final ws in ends) {
       ws?.close(4410, why);
     }
-    if (c.expires == null) _saveSoon();
+    if (c.expires == null && c.paired) _saveSoon();
     _say('${name.substring(0, 6)} $why');
   }
 
@@ -484,7 +518,7 @@ class Relay {
       final c = _channels[name]!;
       if (c.expires != null) {
         if (!now.isBefore(c.expires!)) _remove(name, 'expired');
-      } else if (c.phone == null && c.desk == null && c.day.compareTo(cutoff) < 0) {
+      } else if (c.phone == null && c.desk == null && (c.day.compareTo(cutoff) < 0 || (!c.paired && now.difference(c.emptyAt) >= unpairedLife))) {
         _remove(name, 'unused');
       }
     }
@@ -502,7 +536,7 @@ class Relay {
       final all = (jsonDecode(f.readAsStringSync()) as Map)['channels'] as Map;
       for (final e in all.entries) {
         final v = e.value as Map;
-        if (_hex(e.key, 32) && _hex(v['h'], 64) && v['d'] is String) _channels[e.key as String] = _Channel(v['h'] as String, v['d'] as String, null);
+        if (_hex(e.key, 32) && _hex(v['h'], 64) && v['d'] is String) _channels[e.key as String] = _Channel(v['h'] as String, v['d'] as String, null)..paired = true;
       }
     } catch (e) {
       stderr.writeln('channels.json could not be read: $e');
@@ -526,9 +560,9 @@ class Relay {
       dataDir!.createSync(recursive: true);
       final kept = {
         for (final e in _channels.entries)
-          if (e.value.expires == null) e.key: {'h': e.value.hash, 'd': e.value.day},
+          if (e.value.expires == null && e.value.paired) e.key: {'h': e.value.hash, 'd': e.value.day},
       };
-      final tmp = File('${f.path}.tmp')..writeAsStringSync(jsonEncode({'v': 1, 'channels': kept}));
+      final tmp = ownerOnly(File('${f.path}.tmp'))..writeAsStringSync(jsonEncode({'v': 1, 'channels': kept}));
       tmp.renameSync(f.path);
     } catch (e) {
       stderr.writeln('channels.json could not be written: $e');
@@ -548,6 +582,12 @@ class _Channel {
 
   /// When a channel made for pairing ends; null for a pairing's own.
   final DateTime? expires;
+
+  /// Whether both ends have ever been in it (a channel read back from disk has: only those are written); the place
+  /// that made it; and since when nobody has been in it.
+  bool paired = false;
+  String by = '';
+  DateTime emptyAt = DateTime.fromMillisecondsSinceEpoch(0);
   WebSocket? phone;
   WebSocket? desk;
 

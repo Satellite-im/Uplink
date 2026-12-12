@@ -497,10 +497,15 @@ void main() {
     expect(problems.single, contains('GHOST_WIRE_IN_STALL_S'));
     final d = WireBudget.fromEnvironment(const {});
     expect([d.most, d.eachOut, d.stallFor, d.inStallFor], [64 << 20, 8 << 20, const Duration(seconds: 10), const Duration(seconds: 20)]);
-    final deploy = File('../tool/deploy-relay.mjs').readAsStringSync(), example = File('deploy/relay.env.example').readAsStringSync();
+    final example = File('deploy/relay.env.example').readAsStringSync();
+    for (final n in WireBudget.names) {
+      expect(example, contains(n), reason: '$n in relay.env.example');
+    }
+    // In a clone of the relay alone the app's file isn't there (audit of 2026-12-11, L30).
+    if (!File('../tool/deploy-relay.mjs').existsSync()) return markTestSkipped("needs the app's repository beside this one (../tool/deploy-relay.mjs): the deploy script's names not checked");
+    final deploy = File('../tool/deploy-relay.mjs').readAsStringSync();
     for (final n in WireBudget.names) {
       expect(deploy, contains('$n:'), reason: '$n in the deploy script\'s known names');
-      expect(example, contains(n), reason: '$n in relay.env.example');
     }
   });
 }

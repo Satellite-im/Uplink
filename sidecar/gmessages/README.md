@@ -14,4 +14,4 @@ one JSON object a line (see main.go for the requests and the events). Nothing of
 The session (the keys from pairing) is kept in the folder Uplink gives it (`--dir`), readable by the person alone.
 Everything stays on the computer: nothing is sent anywhere but to Google, as messages.google.com does.
 
-Build: `go build -o gmsidecar .` (Go 1.26 or later).
+Build: `go build -o gmsidecar .` (Go 1.26.12 or later, which go.mod names).

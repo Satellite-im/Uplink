@@ -12,6 +12,7 @@ app on 2026-12-10 as its book's first chapter says it was designed to be.
 | `fast_gcm*.dart` | AES-256-GCM quicker than pointycastle's, on 64-bit and in a browser |
 | `file_seal*.dart` | Files sealed in runs, off the screen's thread |
 | `packet.dart` | The packet a sealed envelope travels in |
+| `seen.dart` | Which envelopes came before, kept a month, so one sent again is known for a second copy |
 | `signer.dart` | `NetSigner`: a name, a public key and a way to sign, wherever the private key is kept |
 | `account_crypto.dart`, `bip39_words.dart`, `argon2_browser*.dart`, `gzip*.dart` | The account: recovery words, the keys made from them, the password-sealed backup |
 | `aside*.dart` | Heavy work on another isolate, or in place in a browser |

@@ -13,7 +13,10 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
+	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -543,11 +546,59 @@ func (a *account) leaveOut(teams []string) {
 	}
 	a.off = off
 	a.subLock.Unlock()
+	a.keepOut(off)
 	for _, g := range back {
 		if a.cli.Guild(g) != nil {
 			a.subscribe(g)
 		}
 	}
+}
+
+// leftOutFile is what servers_off.json holds: whose choice it is, and the servers left out. Beside the session, so they
+// stay out at the next start from before the gateway connects, not only once the app has said them again.
+type leftOutFile struct {
+	Me  string   `json:"me"`
+	Off []string `json:"off"`
+}
+
+func offPath() string { return filepath.Join(dir, "servers_off.json") }
+
+// keepOut writes the servers left out, while [a] is the session.
+func (a *account) keepOut(off map[string]bool) {
+	saveLock.Lock()
+	defer saveLock.Unlock()
+	if current() != a {
+		return
+	}
+	data, err := json.Marshal(leftOutFile{Me: a.me, Off: slices.Sorted(maps.Keys(off))})
+	if err == nil {
+		err = writeSealed(offPath(), data)
+	}
+	if err != nil {
+		log.Err(err).Msg("keep the servers left out")
+	}
+}
+
+// keptOut takes up the servers left out that were kept, where they are this person's. Called before the session is in
+// use.
+func (a *account) keptOut() {
+	data, err := readSealed(offPath())
+	if err != nil {
+		return
+	}
+	var kept leftOutFile
+	if json.Unmarshal(data, &kept) != nil || kept.Me != a.me {
+		return
+	}
+	off := map[string]bool{}
+	for _, g := range kept.Off {
+		if snowflake(g) {
+			off[g] = true
+		}
+	}
+	a.subLock.Lock()
+	a.off = off
+	a.subLock.Unlock()
 }
 
 // leftOut is whether the person left server [guild] out of Uplink.

@@ -345,6 +345,7 @@ class Federation {
     HomeBook? homes,
     GrantCheck? grantCheck,
     WithdrawCheck? withdrawCheck,
+    this.ownerOfRoom,
   })  : _now = now ?? DateTime.now,
         grantCheck = grantCheck ?? refuseGrants,
         withdrawCheck = withdrawCheck ?? refuseWithdraws,
@@ -371,6 +372,13 @@ class Federation {
   /// How long an app waits for a managed relay's answer, and how many wait at once.
   static const manageWithin = Duration(seconds: 15);
   static const manageMost = 256;
+
+  /// How many of those one connection may have waiting, and how many may wait on one relay.
+  static const manageEach = 8;
+  static const manageEachRelay = 32;
+
+  /// How many times a minute a circle relay may say its grants again on its link.
+  static const grantsAMinute = 12;
 
   /// How a circle relay's grant is checked, and a withdraw of one (circle_link.dart): stage 2's verifier once it is
   /// wired in; until then every one is refused, so circles turned on link none.
@@ -806,8 +814,15 @@ class Federation {
     if (!_carriesHops(link)) return;
     switch (m['t']) {
       case 'grants' when link.circle:
+        // Counted: each frame may hold [CircleLimits.grantsEach] grants, an admin's costing a signature for every
+        // admin its list names, and nothing held them to any number (audit of 2026-12-11, M3). A circle relay says
+        // its grants again when its file changes, looked at every ten seconds, and when one is withdrawn.
+        if (!link.grantsSaid.take(_now(), const Duration(minutes: 1), grantsAMinute)) return;
         link.used = _now();
-        _setGrants(link, _goodGrants(link.id, m['grants'], other: link));
+        final shown = m['grants'];
+        unawaited(_ownersOf(_grantRooms(link.id, shown)).then((owners) {
+          if (link.socket.isOpen && _links.contains(link)) _setGrants(link, _goodGrants(link.id, shown, owners, other: link));
+        }));
       case 'withdrawn' when link.circleStays:
         final room = m['room'];
         if (room is String && _ownGrants.any((g) => g['room'] == room)) {
@@ -925,20 +940,155 @@ class Federation {
   /// The circle links open, the newest last.
   Iterable<_Link> get _circleLinks => _links.where((l) => l.circle && l.socket.isOpen);
 
-  /// [said] read as grants for the relay named [relay]: each checked ([grantCheck]), not withdrawn, the latest for each
-  /// circle, and only for circles that have room for one more circle relay here ([CircleLimits.each]), [other]
-  /// (the link being looked at again) not counted.
-  Map<String, CircleGrant> _goodGrants(String relay, Object? said, {_Link? other}) {
+  // --- whose a circle is (audit of 2026-12-11, M3) ------------------------------------------------------------------
+
+  /// The owner of the circle whose room's hash is given, as this relay's own Files store knows it (files.dart,
+  /// `ownerOfCircleRoom`: the owner of that circle's Files space, by their Uplink id), or '' where no space here says.
+  /// Set by bin/relay.dart. A grant names its circle's owner itself, and signs with whatever key it names: before, a
+  /// stranger who made a key, called it a room's owner and signed a grant with it stood as a circle relay, took a
+  /// room's places here and kept its real owner's relays out (audit of 2026-12-11, M3; Matt: "The circle's Files
+  /// space"). Now a grant is believed only where the owner it names is the one the Files space is kept for.
+  String Function(String roomHash)? ownerOfRoom;
+
+  /// On a relay whose people's rooms are on another ([FedConfig.roomHome], where the Files spaces are too): the owner
+  /// that relay named for each room asked after, and when. Asked again once [roomOwnerFresh] old; where the rooms' relay
+  /// can't be asked (down, or from before it answered this), what it said in the last [roomOwnerKept] still stands, so
+  /// a circle relay that dials again meanwhile stays, and nothing new is believed.
+  final LinkedHashMap<String, ({String owner, DateTime at})> _roomOwners = LinkedHashMap();
+  final Map<int, Completer<Map?>> _ownerAsks = {};
+  int _ownerSeq = 0;
+  static const roomOwnerFresh = Duration(minutes: 10);
+  static const roomOwnerKept = Duration(days: 7);
+  static const roomOwnerWithin = Duration(seconds: 5);
+  static const roomOwnersMost = 4096;
+
+  /// The owner of each of [rooms] (room hashes): their Uplink id; '' where the circle has no Files space that says;
+  /// null where nobody can be asked now. On the rooms' relay (or a relay on its own) this relay's Files store says. On
+  /// any other, the rooms' relay is asked over the link kept with it (`{"fed": "room-owner", "q", "rooms": [...]}`,
+  /// answered `{"fed": "room-owner", "q", "owners": {<room>: <id or "">}}`), and only where it knows of no space does
+  /// this relay's own store say.
+  Future<Map<String, String?>> _ownersOf(Set<String> rooms) async {
+    final out = <String, String?>{};
+    if (rooms.isEmpty) return out;
+    final here = ownerOfRoom;
+    if (config.roomHome.isEmpty || _isSelfUrl(config.roomHome)) {
+      for (final r in rooms) {
+        out[r] = here?.call(r) ?? '';
+      }
+      return out;
+    }
+    final now = _now();
+    final ask = <String>[];
+    for (final r in rooms) {
+      final had = _roomOwners[r];
+      if (had != null && now.difference(had.at) < roomOwnerFresh) {
+        out[r] = had.owner;
+      } else {
+        ask.add(r);
+      }
+    }
+    if (ask.isNotEmpty) {
+      final link = _homeLink;
+      Map? said;
+      if (link != null) {
+        final q = _ownerSeq = (_ownerSeq + 1) & 0x7fffffff;
+        final answer = _ownerAsks[q] = Completer<Map?>();
+        _tell(link, {'fed': 'room-owner', 'q': q, 'rooms': ask});
+        said = await answer.future.timeout(roomOwnerWithin, onTimeout: () => null);
+        _ownerAsks.remove(q);
+      }
+      final at = _now();
+      for (final r in ask) {
+        final o = said?[r];
+        if (o is String && _hex(o, 32)) {
+          _roomOwners.remove(r);
+          _roomOwners[r] = (owner: o, at: at);
+          out[r] = o;
+        } else if (o == '') {
+          // No space says: not remembered, so rooms anyone can make up never push out what is known of real ones.
+          _roomOwners.remove(r);
+          out[r] = '';
+        } else {
+          // Not said: what it said within the week stands; else nobody knows.
+          final had = _roomOwners[r];
+          out[r] = had != null && at.difference(had.at) < roomOwnerKept ? had.owner : null;
+        }
+      }
+      while (_roomOwners.length > roomOwnersMost) {
+        _roomOwners.remove(_roomOwners.keys.first);
+      }
+    }
+    // A circle whose space the rooms' relay doesn't keep: this relay's own store, where it keeps one.
+    if (here != null) {
+      for (final r in rooms) {
+        if (out[r] == '') out[r] = here(r);
+      }
+    }
+    return out;
+  }
+
+  /// A relay this one keeps linked asks whose some rooms are ([_ownersOf]): answered from this relay's Files store, for
+  /// as many as one circle relay may show grants for.
+  void _ownersAsked(_Link link, Map m) {
+    final q = m['q'], rooms = m['rooms'];
+    if (q is! int || rooms is! List || !_kept(link)) return;
+    final here = ownerOfRoom;
+    link.used = _now();
+    _tell(link, {
+      'fed': 'room-owner',
+      'q': q,
+      'owners': {
+        for (final r in rooms.take(max(32, config.circleLimits.grantsEach)))
+          if (r is String && _hex(r, 64)) r: here?.call(r) ?? '',
+      },
+    });
+  }
+
+  /// Whether [named], the owner a grant names, is the circle's whose Files space is kept for [owner]: the same id, or
+  /// the id that owner has since moved to (a circle handed to its owner's new keys names the new id in its grants,
+  /// while the space is still kept under the old).
+  bool _ownerIs(String owner, Object? named) => owner.isNotEmpty && named is String && (named == owner || (_moves != null && _moves!.follow(owner) == named));
+
+  /// The room hashes [said] names grants for, for the relay named [relay]: what [_ownersOf] is asked.
+  Set<String> _grantRooms(String relay, Object? said) {
+    final out = <String>{};
+    if (!config.circles || said is! List) return out;
+    for (final g in said.take(config.circleLimits.grantsEach)) {
+      final room = g is Map ? g['room'] : null;
+      if (room is String && _hex(room, 64)) out.add(room);
+    }
+    return out;
+  }
+
+  /// [said] read as grants for the relay named [relay]: each for a circle whose owner ([owners], from [_ownersOf]) is
+  /// the one it names, checked ([grantCheck]), not withdrawn, the latest for each circle, and only for circles that
+  /// have room for one more circle relay here ([CircleLimits.each]), [other] (the link being looked at again) not
+  /// counted. The owner is looked at before the signature, so nothing a stranger made up costs a check or is remembered
+  /// by the verifier (its admin list's generation among it). A grant [other] holds already, the very same, is not
+  /// checked again; and where nobody can say whose a circle is just now, what [other] holds for it stays and nothing
+  /// new is taken.
+  Map<String, CircleGrant> _goodGrants(String relay, Object? said, Map<String, String?> owners, {_Link? other}) {
     final out = <String, CircleGrant>{};
     if (!config.circles || said is! List) return out;
     final now = _now();
     for (final g in said.take(config.circleLimits.grantsEach)) {
       final shaped = CircleGrant.shape(g);
       if (shaped == null || shaped.relay != relay || _withdrawn.containsKey('$relay ${shaped.room}')) continue;
-      final room = grantCheck(g as Map, relay: relay, now: now);
-      if (room == null || room != shaped.room) continue;
-      final had = out[room];
-      if (had == null || had.until < shaped.until) out[room] = shaped;
+      final owner = owners[shaped.room];
+      if (owner != null && !_ownerIs(owner, shaped.json['owner'])) continue;
+      final held = other?.grants[shaped.room];
+      final same = held != null && held.until > now.millisecondsSinceEpoch && jsonEncode(held.json) == jsonEncode(shaped.json);
+      if (owner == null && !same) {
+        // Nobody can say whose it is just now: the grant held for that circle stays as it is, the new one is not taken.
+        if (held != null && held.until > now.millisecondsSinceEpoch) out[shaped.room] ??= held;
+        continue;
+      }
+      if (!same) {
+        final room = grantCheck(g as Map, relay: relay, now: now);
+        if (room == null || room != shaped.room) continue;
+      }
+      final had = out[shaped.room];
+      if (had == null || had.until < shaped.until) out[shaped.room] = shaped;
     }
     // Each circle's share: the circle relays linked here for it now, this one and the link looked at again left out.
     out.removeWhere((room, _) {
@@ -976,7 +1126,26 @@ class Federation {
     final relay = said['relay'];
     void no(String why) => tell({'dir': 'relay-manage', 'relay': ?(relay is String ? relay : null), 'ok': false, 'err': why});
     if (relay is! String || said['m'] is! Map) return no('bad');
-    if (_managing.length >= manageMost) return no('busy');
+    // Each connection may have [manageEach] waiting, and each relay asked [manageEachRelay]: before, one app asking a
+    // relay that never answers held every place, and everyone else was told `busy` (audit of 2026-12-11, L6). A
+    // connection is known by what it is answered through ([tell], the hub's own for it).
+    var mine = 0, theirs = 0;
+    final each = <void Function(Map<String, Object?>), int>{};
+    for (final w in _managing.values) {
+      if (identical(w.tell, tell)) mine++;
+      if (w.link.id == relay) theirs++;
+      each[w.tell] = (each[w.tell] ?? 0) + 1;
+    }
+    if (mine >= manageEach || theirs >= manageEachRelay) return no('busy');
+    if (_managing.length >= manageMost) {
+      // Full all the same (many connections, many relays that don't answer): the connection with the most waiting
+      // gives up its oldest to one with fewer.
+      final most = each.entries.reduce((a, b) => b.value > a.value ? b : a);
+      if (most.value <= mine + 1) return no('busy');
+      final q = _managing.entries.firstWhere((e) => identical(e.value.tell, most.key));
+      _managing.remove(q.key);
+      q.value.tell({'dir': 'relay-manage', 'relay': q.value.link.id, 'ok': false, 'err': 'busy'});
+    }
     _Link? link;
     for (final l in _links.reversed) {
       if (l.id == relay && !l.outbound && l.wantsStay && l.socket.isOpen) {
@@ -1518,23 +1687,108 @@ class Federation {
     while (_checks.length > 50000) {
       _checks.remove(_checks.keys.first);
     }
+    // Someone else's record, new to this relay, takes a place among the others' ([HomeBook.maxOthers], the least lately
+    // used let go): each giver has a share of those places in [othersEvery], so no one giver's records can push out
+    // what the rest gave and is still in use (audit of 2026-12-11, L5). Not a relay this one keeps linked or stays
+    // with: Uplink's own give everyone's.
+    final share = held == null && !(byOwner && shape.rec!.a == from) ? _othersShare(from) : null;
+    if (share != null && !own.others.take(now, othersEvery, share)) return 'busy';
     final hourly = perHour ?? checksAnHour;
-    if (!own.hour.take(now, const Duration(hours: 1), hourly)) return 'busy';
+    if (!own.hour.take(now, const Duration(hours: 1), hourly)) {
+      if (share != null) own.others.back();
+      return 'busy';
+    }
     if (!own.second.take(now, const Duration(seconds: 1), max(1, hourly > checksAnHour ? checksASecond ~/ 2 : checksASecond ~/ 4))) {
       own.hour.back();
+      if (share != null) own.others.back();
       return 'busy';
     }
     if (!_checksNow.take(now, const Duration(seconds: 1), checksASecond)) {
       own.hour.back();
       own.second.back();
+      if (share != null) own.others.back();
       return 'busy';
     }
     final read = HomeRecord.read(json, now: now);
     final rec = read.rec;
-    if (rec == null) return read.err!;
+    if (rec == null) {
+      if (share != null) own.others.back();
+      return read.err!;
+    }
     final kept = homes.keep(rec, byOwner: byOwner && rec.a == from);
     _changed();
     return kept ? 'kept' : 'held';
+  }
+
+  /// Moves from relays this one doesn't keep linked (audit of 2026-12-11, M5). Whether one is being taken now, so the
+  /// hub's telling of it is not said on ([tellMove]); the old ids of those this relay has from such relays alone, the
+  /// newest [strangerMovesMost] (as many as moves.dart keeps of them), never said on; and how many new ones each such
+  /// relay ([_whoOf]: every relay with no address shares one count) and all of them together have given today.
+  bool _movesQuiet = false;
+  final LinkedHashSet<String> _strangerMoves = LinkedHashSet();
+  final Map<String, _Count> _movesBy = {};
+  final _Count _movesByAll = _Count();
+  static const strangerMovesMost = 5000;
+  static const movesALinkADay = 50;
+  static const movesStrangersADay = 500;
+
+  /// Whether [entry], a move said by [link] (a relay this one doesn't keep), is taken: only one with a statement not
+  /// known here already, under that relay's count of records, its share of new moves today and everyone's, and, as a
+  /// move in a home record is ([_takeMove]), its count of checks and everyone's this second. Before, such a move
+  /// skipped the checks every other signature waits its turn under.
+  bool _mayTakeMove(_Link link, String who, Object? entry) {
+    final moves = _moves;
+    if (moves == null || entry is! Map) return false;
+    final now = _now();
+    if (!_meter(who).records.take(now, const Duration(minutes: 1), recordsAMinute)) return false;
+    var fresh = 0;
+    for (final s in [entry['move'], entry['contest']]) {
+      if (s == null) continue;
+      if (s is! Map || s['o'] is! String) return false;
+      final had = moves.of(s['o'] as String);
+      if (had != null && (had.move.sameAs(s) || (had.contest?.sameAs(s) ?? false))) continue;
+      fresh++;
+    }
+    if (fresh == 0) return false;
+    const day = Duration(days: 1);
+    final mine = _movesBy[who] ??= _Count();
+    if (_movesBy.length > 2048) _movesBy.removeWhere((_, c) => c.over(now, day));
+    if (!mine.take(now, day, movesALinkADay, by: fresh)) return false;
+    if (!_movesByAll.take(now, day, movesStrangersADay, by: fresh)) {
+      mine.back(fresh);
+      return false;
+    }
+    final own = _checks.remove('relay:$who') ?? _Checks();
+    _checks['relay:$who'] = own;
+    if (!own.hour.take(now, const Duration(hours: 1), link.url != null ? checksAnHour * 10 : checksAnHour, by: fresh)) {
+      mine.back(fresh);
+      _movesByAll.back(fresh);
+      return false;
+    }
+    if (!_checksNow.take(now, const Duration(seconds: 1), checksASecond, by: fresh)) {
+      mine.back(fresh);
+      _movesByAll.back(fresh);
+      own.hour.back(fresh);
+      return false;
+    }
+    return true;
+  }
+
+  /// How many records of other relays' people, new to this relay, the giver [from] may add in [othersEvery]: an eighth
+  /// of the places there are for a relay at an address this relay has checked, a sixteenth for anyone else (an install;
+  /// a relay with no address that stays; all the relays with no address and no standing together). Null for a relay
+  /// this one keeps linked or stays linked to, which has no share to keep to. One giver alone can then let go only what
+  /// nobody has used for two days (four, for those with the smaller share).
+  /// Never fewer than [othersLeast], however few places a relay is given.
+  static const othersEvery = Duration(hours: 6);
+  static const othersLeast = 8;
+  int? _othersShare(String from) {
+    if (from.startsWith('relay:u:')) {
+      final url = from.substring(8);
+      if (url == config.via || config.keep.contains(url)) return null;
+      return max(othersLeast, homes.maxOthers ~/ 8);
+    }
+    return max(othersLeast, homes.maxOthers ~/ 16);
   }
 
   /// A move that came in a home record ([_takeRecord]): one known already costs nothing; any other is checked (two
@@ -1570,6 +1824,8 @@ class Federation {
         final a = rec is Map && rec['a'] is String ? rec['a'] as String : null;
         final took = _takeRecord(rec, from: id, byOwner: true);
         if (took == 'kept' || took == 'held') {
+          // Its own, where the box holds this relay's usernames: given there too (_giveToDirectory).
+          if (a == id) _giveToDirectory(a!);
           final n = a == null ? null : homes.of(a)?.n;
           tell(n == null ? {'dir': 'home', 'a': ?a, 'ok': false, 'err': 'bad'} : {'dir': 'home', 'a': a, 'ok': true, 'n': n});
         } else {
@@ -1583,6 +1839,20 @@ class Federation {
         tell({'dir': 'home?', 'a': a, if (rec == null) 'none': true else 'rec': rec.toJson()});
       case 'whois':
         _whoisFromApp(id, said, tell, place);
+    }
+  }
+
+  /// Gives [a]'s own record, held here, to the relay that holds this one's usernames ([FedConfig.dirVia]) over the link
+  /// kept with it, once for each record (an app gives its own at every sign-in). Found in the app's live end-to-end run
+  /// (2026-12-10): with the rooms on the box (GHOST_ROOM_HOME) a claim goes there over the guest connection, never with
+  /// the record passDir sends, so the box held the username of someone new on Frankfurt and not where they live; New
+  /// Jersey, asking the box, got their id and no record, and kept the friend request for someone who never connects
+  /// there. Held by the box, it is said with every whois, and the relay asking keeps it and routes by it.
+  void _giveToDirectory(String a) {
+    final url = config.dirVia;
+    if (url.isEmpty || _stopped || _isSelfUrl(url)) return;
+    for (final l in _links.reversed) {
+      if (l.socket.isOpen && l.url == url) return _give(l, a);
     }
   }
 
@@ -1649,6 +1919,11 @@ class Federation {
     Map<String, Object?> none([Object? why]) => {'dir': 'whois', 'name': name is String ? Handles.tidyName(name) : name, 'at': at, 'none': true, if (_whys.contains(why)) 'why': why};
     final url = at is String ? hubAt(at) : null;
     if (name is! String || !Handles.goodName(name) || url == null) return tell(none());
+    // This relay itself, whose usernames are held by the one directory: asked of the directory, under this install's
+    // limit there, and answered with what was asked.
+    if (_isSelfUrl(url) && _dirAway) {
+      return passDir(asker, {'dir': 'whois', 'name': name}, (m) => tell(m['dir'] == 'whois' ? {...m, 'at': at, 'here': true} : (m['dir'] == 'err' ? {...m, 'at': at} : m)), place: place);
+    }
     // This relay itself: an ordinary lookup, under its own limit, answered with what was asked.
     if (_isSelfUrl(url)) {
       final h = _handles;
@@ -2031,7 +2306,14 @@ class Federation {
 
   /// Says [e] to every relay linked now: `{"fed": "move", "entry": <MoveEntry.toJson>}`. A relay this one keeps linked
   /// takes all of it; any other only its statements, which check themselves.
+  ///
+  /// A move this relay has only from a relay it doesn't keep is said to nobody (audit of 2026-12-11, M5): any linked
+  /// relay could make up identities that never were and "move" them, and each one was said on to every relay, which
+  /// kept it for good. A real person's move still reaches the others: their own app says it to the relay their account
+  /// is on (`{"dir": "move"}`, hub.dart), which says it on as before; it goes with their home record wherever that is
+  /// given ([_takeRecord]); and a relay of theirs says it to each relay as it links with it.
   void tellMove(MoveEntry e) {
+    if (_movesQuiet || e.far || _strangerMoves.contains(e.o)) return;
     final said = {'fed': 'move', 'entry': e.toJson()..remove('holder')};
     for (final l in _links) {
       _tell(l, said);
@@ -2200,10 +2482,13 @@ class Federation {
     return seen != null && seen.key == key && _now().difference(seen.at) < believedFor;
   }
 
-  /// Makes room for one more link: at the most, the one used longest ago that nothing is waiting on goes.
+  /// Makes room for one more link: at the most, the one used longest ago that nothing is waiting on goes. Never one
+  /// to a relay this one keeps linked ([FedConfig.keep], the rooms' relay among them): strangers with nothing but a
+  /// key each could otherwise fill the table and have those let go, and everyone in a room closed with them (audit of
+  /// 2026-12-11, M4).
   bool _room() {
     if (_links.length < maxLinks) return true;
-    final idle = _links.where((l) => l.flying.isEmpty && l.asked.isEmpty && !l.isVia).toList()..sort((a, b) => a.used.compareTo(b.used));
+    final idle = _links.where((l) => l.flying.isEmpty && l.asked.isEmpty && !l.isVia && !_kept(l)).toList()..sort((a, b) => a.used.compareTo(b.used));
     if (idle.isEmpty) return false;
     idle.first.socket.close(1000, 'room');
     _lost(idle.first);
@@ -2378,8 +2663,12 @@ class Federation {
     _hellosOut.remove(hello);
     _believe(url, base64Encode(hello.key!));
     _remember(_linkedOnce, url, _now(), 4096);
-    final made = hello.link = _Link(hello.socket, hello.id!, hello.key!, url, _now(), outbound: true, isVia: url == config.via)..circleStays = m['stay'] == true && m['standing'] == 'circle';
-    if (_sharesPublic) _heardPublic(made, m);
+    // Standing is believed only of a relay it was asked of (the one it is reached through, or one it keeps linked):
+    // any other relay this one happened to dial could say it too, be shown every grant, and withdraw them (audit of
+    // 2026-12-11, M8). The same for what it says of sharing with everyone.
+    final askedOf = url == config.via || config.keep.contains(url);
+    final made = hello.link = _Link(hello.socket, hello.id!, hello.key!, url, _now(), outbound: true, isVia: url == config.via)..circleStays = askedOf && config.publicHub.isEmpty && _circle && m['stay'] == true && m['standing'] == 'circle';
+    if (_sharesPublic && askedOf) _heardPublic(made, m);
     _links.add(made);
     // Grants that did not fit in the hello follow it.
     if (made.circleStays && hello.grantsSent < _ownGrants.length) _tell(made, {'t': 'grants', 'grants': _ownGrants});
@@ -2422,6 +2711,7 @@ class Federation {
   void _linked(_Link link) {
     // The moves of the last month, so a relay that was down meanwhile retires those ids too.
     for (final e in _moves?.since(movesSaidBack) ?? const <MoveEntry>[]) {
+      if (_strangerMoves.contains(e.o)) continue;
       _tell(link, {'fed': 'move', 'entry': e.toJson()..remove('holder')});
     }
     if (config.roomHome.isNotEmpty && link.url == config.roomHome) onRoomHome();
@@ -2566,7 +2856,14 @@ class Federation {
     }
     // A circle relay: its grants, each checked, where circles are on here ([FedConfig.circles]); it stays while one is
     // good. One already linked here as a circle relay is looked at again in place of the old link, which goes.
-    final grants = url == null && stay ? _goodGrants(theirs, hello['grants']) : const <String, CircleGrant>{};
+    // Whose each circle is is asked first (audit of 2026-12-11, M3): of this relay's Files store, or of the rooms' relay.
+    var grants = const <String, CircleGrant>{};
+    if (url == null && stay && config.circles && hello['grants'] is List) {
+      final owners = await _ownersOf(_grantRooms(theirs, hello['grants']));
+      if (end.left || !socket.isOpen) return;
+      if (_stopped) return no('fed off');
+      grants = _goodGrants(theirs, hello['grants'], owners);
+    }
     final circle = grants.isNotEmpty;
     if (circle) {
       final others = {for (final l in _circleLinks) if (l.id != theirs) l.id};
@@ -2650,6 +2947,15 @@ class Federation {
   /// Whether the link numbered [n] is up, for a connection on it ([onGuest]).
   bool guestLinkOpen(int n) => _links.any((l) => l.n == n && l.socket.isOpen);
 
+  /// How the words that open a connection on the rooms' relay begin (hub.dart writes them, `present` first).
+  static const _present = '{"present":true';
+
+  /// What stands for [place] in what this relay says to the rooms' relay: 16 hex digits of the SHA-256 of a secret made
+  /// as this relay starts, then the place. The same place gives the same mark until this relay starts again; nobody
+  /// without the secret can tell which address it is, or try addresses against it.
+  String placeMark(String place) => hexOf(sha256([..._placeSecret, ...utf8.encode(place)]).sublist(0, 8));
+  late final List<int> _placeSecret = [for (var i = 0; i < 32; i++) _random.nextInt(256)];
+
   static List<int> _said(Object data) => data is String ? [0, ...utf8.encode(data)] : [1, ...(data as List<int>)];
   static Object? _unsaid(List<int> bytes) {
     if (bytes.isEmpty) return null;
@@ -2666,11 +2972,22 @@ class Federation {
 
   /// What the connection numbered [u] here ([id], its [device]) said about rooms, sent to the rooms' relay over the
   /// link numbered [over], the one it signed in over ([homeLinkNumber]). False where that link is gone.
-  bool roomTo(int u, String id, String device, Object data, {required int over}) {
+  ///
+  /// [place] is the place that connection is counted by here ([Hub.placeOf]). The rooms' relay sees every such
+  /// connection as coming from this relay, and so could hold none of them to what one place may do there (audit of
+  /// 2026-12-11): what opens the connection there (`{"present": true, ...}`) carries `g`, [placeMark] of the place, so
+  /// the rooms' relay can tell this relay's places apart without learning anyone's address. A rooms' relay from before
+  /// reads past it.
+  bool roomTo(int u, String id, String device, Object data, {required int over, String place = ''}) {
     final link = _homeLinkNumbered(over);
     if (link == null) return false;
     final dev = utf8.encode(device);
     if (dev.length > 255) return false;
+    if (place.isNotEmpty && data is String && data.startsWith(_present) && data.length <= 4096) {
+      try {
+        data = jsonEncode({...(jsonDecode(data) as Map), 'g': placeMark(place)});
+      } catch (_) {}
+    }
     try {
       link.socket.add(Uint8List.fromList([roomOut, ..._u(u), ..._unhex(id), dev.length, ...dev, ..._said(data)]));
       link.used = _now();
@@ -2726,7 +3043,24 @@ class Federation {
       return;
     }
     final said = _unsaid(data.sublist(22 + len));
-    if (said != null) onGuest(link.n, u, id, device, said);
+    if (said == null) return;
+    // Where it is from, for the hub to count it by: the relay it is on, then the mark that relay gave its place
+    // (`g`, in the words that open the connection: [roomTo]); nothing after the `|` where it gave none (a relay from
+    // before, or words that open nothing), which the hub takes as a place it doesn't know.
+    var place = '${link.id}|';
+    if (said is String && said.startsWith(_present) && said.length <= 4096) {
+      try {
+        final g = (jsonDecode(said) as Map)['g'];
+        if (_hex(g, 16)) place = '${link.id}|$g';
+      } catch (_) {}
+    }
+    // A hub that takes the place takes it by name (`{String place}`); one from before is told as before.
+    final told = onGuest;
+    if (told is void Function(int, int, String, String, Object, {String place})) {
+      told(link.n, u, id, device, said, place: place);
+    } else {
+      told(link.n, u, id, device, said);
+    }
   }
 
   // --- what a linked relay says ---------------------------------------------------------------------------------------
@@ -2798,13 +3132,38 @@ class Federation {
     }
     final who = _whoOf(link);
     switch (m['fed']) {
+      case 'room-owner':
+        // Whose a circle's room is (audit of 2026-12-11, M3): asked of the rooms' relay by a relay it keeps, or its
+        // answer to what this relay asked it.
+        if (m['rooms'] != null) return _ownersAsked(link, m);
+        final owners = m['owners'];
+        if (config.roomHome.isNotEmpty && link.url == config.roomHome && owners is Map) _ownerAsks.remove(m['q'])?.complete(owners);
       case 'move':
         // A move another relay took. From one this relay keeps linked (Uplink's own), all of it as it says; from any
         // other, its statements alone, under that relay's count of records (each costs two signatures checked).
         final trusted = _kept(link);
-        if (!trusted && !_meter(who).records.take(_now(), const Duration(minutes: 1), recordsAMinute)) return;
+        final entry = m['entry'];
+        if (!trusted && !_mayTakeMove(link, who, entry)) return;
         link.used = _now();
-        _moves?.merge(m['entry'], trusted: trusted, authority: trusted && config.roomHome.isNotEmpty && link.url == config.roomHome);
+        final old = entry is Map && entry['move'] is Map ? (entry['move'] as Map)['o'] : null;
+        final known = old is String && _moves?.of(old) != null;
+        // What a relay that isn't kept says is never said on ([tellMove]): not now, as the hub hears of it, nor later.
+        _movesQuiet = !trusted;
+        try {
+          _moves?.merge(entry, trusted: trusted, authority: trusted && config.roomHome.isNotEmpty && link.url == config.roomHome, from: who);
+        } finally {
+          _movesQuiet = false;
+        }
+        if (old is String) {
+          if (trusted) {
+            _strangerMoves.remove(old);
+          } else if (!known && _moves?.of(old) != null) {
+            _strangerMoves.add(old);
+            while (_strangerMoves.length > strangerMovesMost) {
+              _strangerMoves.remove(_strangerMoves.first);
+            }
+          }
+        }
       case 'home':
         // A record it gives: to show whom it speaks for, or where someone lives. Checked like any other, under that
         // relay's own counts; one too many to check just now is remembered, so a packet from them is answered busy.
@@ -2826,8 +3185,14 @@ class Federation {
           // It asks who has a username here.
           if (q is! int) return;
           if (!_meter(who).lookups.take(_now(), const Duration(hours: 1), config.lookupsAnHour)) return _tell(link, {'fed': 'whois', 'q': q, 'none': true, 'why': 'busy'});
-          final found = _handles?.holder(m['name'] as String);
           link.used = _now();
+          // This relay's usernames are held by the one directory: asked of it, and its answer given as this relay's.
+          if (_dirAway) {
+            return _askDirectory(m['name'] as String, (a) {
+              _tell(link, a['none'] == true ? {'fed': 'whois', 'q': q, 'none': true, if (_whys.contains(a['why'])) 'why': a['why']} : {'fed': 'whois', 'q': q, 'id': a['id'], 'key': a['key'], 'home': ?a['home']});
+            });
+          }
+          final found = _handles?.holder(m['name'] as String);
           _tell(link, found == null ? {'fed': 'whois', 'q': q, 'none': true} : {'fed': 'whois', 'q': q, 'id': found.id, 'key': found.key, 'home': ?homes.of(found.id)?.toJson()});
         } else {
           // It answers one this relay asked: only on a link this relay dialled, as it was asked.
@@ -2857,6 +3222,60 @@ class Federation {
   /// How long a holder the directory named is remembered here, to answer `whois` with while it can't be reached.
   static const dirRemembered = Duration(hours: 1);
   final Map<String, ({Map<String, Object?> answer, DateTime at})> _dirSeen = {};
+
+  /// Whether this relay's usernames are held by the one directory, elsewhere ([FedConfig.dirVia]).
+  bool get _dirAway => on && config.dirVia.isNotEmpty && !_isSelfUrl(config.dirVia);
+
+  /// Asks the one directory, relay to relay, who holds [name] there (found in the app's live end-to-end run,
+  /// 2026-12-10: Frankfurt asking New Jersey of a username claimed on New Jersey was told nobody has it, New Jersey's
+  /// usernames being held on the box): [done] with `{id, key, home?}` (the record, where the directory gave one that is
+  /// theirs, kept here too) or `{none: true, why?}`. A holder the directory named in the last [dirRemembered] answers
+  /// while it can't be reached.
+  void _askDirectory(String name, void Function(Map<String, Object?>) done) {
+    final tidy = Handles.goodName(name) ? Handles.tidyName(name) : null;
+    if (tidy == null) return done({'none': true});
+    void down() {
+      final seen = _dirSeen[tidy];
+      if (seen != null && _now().difference(seen.at) < dirRemembered && seen.answer['id'] is String) {
+        return done({'id': seen.answer['id'], 'key': seen.answer['key'], 'home': ?homes.of(seen.answer['id'] as String)?.toJson()});
+      }
+      done({'none': true, 'why': 'down'});
+    }
+
+    final url = config.dirVia;
+    if (_stopped || _deadNow(url)) return down();
+    var peer = _peers['u:$url'];
+    if (peer == null) {
+      peer = _peerAt(url);
+      if (peer == null) return down();
+    }
+    if (_refusedNow(peer) || peer.asks.length >= asksWaiting) return down();
+    peer.asks.add(_Ask(tidy, _now(), (m) {
+      final id = m['id'], key = m['key'];
+      if (m['none'] == true || id is! String || key is! String) return m['why'] == 'down' ? down() : done({'none': true, 'why': ?m['why']});
+      // Nothing is taken on the directory's say-so but which key holds the name: it must be a key, and the name its.
+      try {
+        final k = base64Decode(key);
+        if (!P256.isKey(k) || Hub.nameOf(k) != id) return done({'none': true});
+      } catch (_) {
+        return done({'none': true});
+      }
+      Map<String, Object>? home;
+      final rec = m['home'];
+      if (rec is Map && rec['a'] == id && rec['k'] == key) {
+        final took = _takeRecord(rec, from: 'relay:u:$url', perHour: checksAnHour * 10);
+        if (took == 'kept' || took == 'held') home = homes.of(id)?.toJson();
+      }
+      final out = <String, Object?>{'dir': 'whois', 'name': tidy, 'id': id, 'key': key, 'home': ?home};
+      _dirSeen[tidy] = (answer: out, at: _now());
+      while (_dirSeen.length > 5000) {
+        _dirSeen.remove(_dirSeen.keys.first);
+      }
+      done({'id': id, 'key': key, 'home': ?home});
+    }));
+    peer.lastUsed = _now();
+    _pump(peer);
+  }
 
   /// Whether what an app said goes to the one directory: this relay's usernames are held there, and it is one of
   /// [dirMessages] (a `whois` with `at` asks a relay by name, as before: [takes]).
@@ -3174,6 +3593,9 @@ class _Count {
 class _Checks {
   final hour = _Count();
   final second = _Count();
+
+  /// The records of other relays' people, new to this relay, it has given lately ([Federation._othersShare]).
+  final others = _Count();
 }
 
 /// What one linked relay (by [Federation._whoOf]) has sent lately.
@@ -3253,6 +3675,9 @@ class _Link implements HopWire {
   /// official relay it dialled).
   final bool circle;
   final Map<String, CircleGrant> grants = {};
+
+  /// The `grants` frames it has said lately ([Federation.grantsAMinute]).
+  final grantsSaid = _Count();
 
   /// On the circle relay: the relay it dialled said it stays as one (`"standing": "circle"`).
   bool circleStays = false;

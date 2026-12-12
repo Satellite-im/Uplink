@@ -810,6 +810,16 @@ class Sms {
   /// on the phone. Set before anything is drawn.
   static bool standalone = false;
 
+  /// A computer of its own ([standalone]) with a phone linked for its texts (lib/desktop/desk_texts.dart; Matt,
+  /// 2026-12-11: "linking a phone should be a secondary optional step that you can do just to sync things over the
+  /// network and sync SMS"): everything is the computer's, and the phone's texts are laid beside its conversations.
+  /// Set before anything is drawn.
+  static bool phoneTexts = false;
+
+  /// Whether texts to phone numbers can be had here: on the phone itself, on a computer whose phone gives it them
+  /// (linked the old way, or [phoneTexts]); not on a device of its own with none.
+  static bool get texts => !standalone || phoneTexts;
+
   /// An Android phone that passed texts by in the walkthrough and is not (yet) the texting app (Matt, 2026-11-20:
   /// "rework the onboarding on mobile so that SMS is not required"): Android is asked for no conversations, which it
   /// would refuse without the texting app's permissions; friends' chats, circles and the networks go on as ever.

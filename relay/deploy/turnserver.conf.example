@@ -26,6 +26,15 @@ denied-peer-ip=192.168.0.0-192.168.255.255
 denied-peer-ip=127.0.0.0-127.255.255.255
 denied-peer-ip=169.254.0.0-169.254.255.255
 denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=0.0.0.0-0.255.255.255
+# The same over IPv6 (audit of 2026-12-11): this machine, private (fc00::/7) and link-local (fe80::/10) addresses,
+# and IPv4 ones written as IPv6. Without these, on a server with IPv6, a call could be relayed to what listens on its
+# own ::1.
+denied-peer-ip=::1
+denied-peer-ip=::
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255
 # If coturn runs on the same machine as clients relay to each other through it, it must be allowed to relay to its
 # own public address: allowed-peer-ip=<this machine's public address>
 # allowed-peer-ip=203.0.113.10

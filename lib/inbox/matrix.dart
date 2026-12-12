@@ -9,6 +9,9 @@ import 'package:flutter/services.dart' show MethodChannel;
 import '../app_state.dart';
 import '../desktop/store.dart';
 import '../sms.dart';
+import '../net/crypto.dart' show NetCrypto;
+import 'helper_start.dart';
+import 'helper_store.dart';
 import 'inbox.dart';
 import 'kept_writer.dart';
 
@@ -96,7 +99,7 @@ class Matrix extends InboxNetwork {
     final link = await (this.link ?? _process)();
     if (link == null) {
       _state = InboxState.unavailable;
-      _error = 'The Matrix helper isn\'t in this build.';
+      _error = HelperStore.instance.error('matrix') ?? 'The Matrix helper isn\'t in this build.';
       notifyListeners();
       return;
     }
@@ -119,31 +122,32 @@ class Matrix extends InboxNetwork {
     } catch (_) {}
   }
 
-  /// The helper: beside the app on a computer (Contents/Helpers on a Mac), the phone's native libraries on Android.
+  @override
+  String? get helperName => 'matrix';
+
+  @override
+  Future<bool> keptHere(AppState app) async {
+    final dir = Directory(_dir);
+    return await dir.exists() && !await dir.list().isEmpty;
+  }
+
+  /// The helper: beside the app on a computer where this copy carries it (Contents/Helpers on a Mac), else fetched
+  /// (lib/inbox/helper_store.dart); the phone's native libraries on Android.
   Future<MatrixLink?> _process() async {
     String? binary;
     if (PlatformInfo.isAndroid) {
       try {
         binary = await const MethodChannel('ghost_messaging/sms').invokeMethod<String>('helperPath', {'name': 'matrixsidecar'});
       } catch (_) {}
-    } else if (PlatformInfo.isMacOS || PlatformInfo.isWindows) {
-      final named = PlatformInfo.environment['GHOST_MATRIXSIDECAR'];
-      final exe = File(PlatformInfo.resolvedExecutable).parent.path;
-      for (final c in [
-        ?named,
-        if (PlatformInfo.isWindows) '$exe\\matrix-sidecar.exe' else '$exe/../Helpers/matrix-sidecar',
-        '${Directory.current.path}/build/matrix-sidecar/${PlatformInfo.isWindows ? 'windows/matrix-sidecar.exe' : 'mac/matrix-sidecar'}',
-      ]) {
-        if (File(c).existsSync()) {
-          binary = c;
-          break;
-        }
-      }
+    } else if (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) {
+      // Beside the app where this copy carries it (and, in a build of one's own, where helperPlace says), else fetched
+      // and held to its pin (lib/inbox/helper_store.dart).
+      binary = await HelperStore.instance.locate('matrix', beside: [?helperPlace('matrix-sidecar', env: 'GHOST_MATRIXSIDECAR')]);
     }
     if (binary == null || !File(binary).existsSync()) return null;
     await Directory(_dir).create(recursive: true);
     try {
-      return _ProcessLink(await Process.start(binary, ['--dir', _dir]));
+      return _ProcessLink(await HelperSeal.start(binary, _dir, key: await HelperSeal.keyFor(id, _dir)));
     } catch (_) {
       return null;
     }
@@ -167,19 +171,57 @@ class Matrix extends InboxNetwork {
   /// A sign-in that didn't work: signed out, with the helper's reason to show.
   void _failed(Object e) {
     _error = '$e'.replaceFirst('Bad state: ', '');
+    if (_error!.startsWith(_plainWords)) {
+      _plainServer = _error!.substring(_plainWords.length).trim();
+      _error = null;
+    }
     _state = InboxState.signedOut;
     notifyListeners();
   }
 
+  /// The server a sign-in was about to go to without encryption (an `http://` address that is not this computer's or
+  /// its own network's), and did not: the person is asked, and the sign-in asked for again with `plain: true` where
+  /// they go on (lib/ui/inbox_signin_matrix.dart; Matt, 2026-12-11: warn, and allow). Null otherwise.
+  String? get plainServer => _plainServer;
+  String? _plainServer;
+
+  /// What the helper begins its refusal with where a server's own records send to such an address, which only it sees.
+  static const _plainWords = 'insecure server ';
+
+  /// Whether [server], as typed, is an address anyone on the way could read: `http://` to somewhere that is neither this
+  /// computer nor its own network.
+  static bool isPlain(String server) {
+    final u = Uri.tryParse(server.trim());
+    if (u == null || u.scheme.toLowerCase() != 'http' || u.host.isEmpty) return false;
+    final host = u.host.toLowerCase();
+    if (host == 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return false;
+    final ip = InternetAddress.tryParse(host);
+    if (ip == null) return true;
+    if (ip.isLoopback || ip.isLinkLocal) return false;
+    final b = ip.rawAddress;
+    if (b.length == 16) return (b[0] & 0xfe) != 0xfc;
+    return !(b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] < 32) || (b[0] == 192 && b[1] == 168));
+  }
+
+  /// Whether a sign-in to [homeserver] waits for the person: [plainServer] then names it, and nothing was sent.
+  bool _asksFirst(String homeserver, bool plain) {
+    _plainServer = !plain && isPlain(homeserver) ? homeserver.trim() : null;
+    if (_plainServer == null) return false;
+    _error = null;
+    _state = InboxState.signedOut;
+    notifyListeners();
+    return true;
+  }
+
   /// Signs in with a user name and password. [homeserver] is a server name, an address, or a user id; empty is
   /// matrix.org. Servers on Matrix Authentication Service (matrix.org among them) may take only the browser.
-  Future<void> signInWithPassword(String homeserver, String user, String password) async {
-    if (_link == null) return;
+  Future<void> signInWithPassword(String homeserver, String user, String password, {bool plain = false}) async {
+    if (_link == null || _asksFirst(homeserver, plain)) return;
     _error = null;
     _state = InboxState.signingIn;
     notifyListeners();
     try {
-      final s = await _ask('login_password', {'homeserver': homeserver.trim(), 'user': user.trim(), 'password': password}) as Map?;
+      final s = await _ask('login_password', {'homeserver': homeserver.trim(), 'user': user.trim(), 'password': password, if (plain) 'insecure': true}) as Map?;
       _signedIn(s ?? const {});
     } catch (e) {
       _failed(e);
@@ -191,8 +233,11 @@ class Matrix extends InboxNetwork {
   /// Signs in with the browser (Matrix's single sign-on, which matrix.org's Matrix Authentication Service keeps for
   /// apps like this one): a listener on 127.0.0.1 on a free port, the homeserver's sign-in opened by [open], and the
   /// login token the browser brings back to the listener. Waits up to ten minutes; [cancelBrowser] stops waiting.
-  Future<void> signInWithBrowser(String homeserver, {required Future<bool> Function(String url) open}) async {
-    if (_link == null) return;
+  ///
+  /// The address it comes back to ends in a secret made for this sign-in, and only a visit there is heard: a page or a
+  /// program that found the port could otherwise hand over a token of its own, and sign this device in to its account.
+  Future<void> signInWithBrowser(String homeserver, {required Future<bool> Function(String url) open, bool plain = false}) async {
+    if (_link == null || _asksFirst(homeserver, plain)) return;
     await cancelBrowser();
     _error = null;
     _state = InboxState.signingIn;
@@ -206,7 +251,13 @@ class Matrix extends InboxNetwork {
     }
     _loopback = server;
     final token = Completer<String?>();
+    final secret = NetCrypto.hex(NetCrypto.randomBytes(16));
     server.listen((req) async {
+      if (req.uri.path != '/$secret') {
+        req.response.statusCode = HttpStatus.notFound;
+        await req.response.close();
+        return;
+      }
       final got = req.uri.queryParameters['loginToken'];
       req.response.headers.contentType = ContentType.html;
       req.response.write(got == null || got.isEmpty
@@ -218,7 +269,7 @@ class Matrix extends InboxNetwork {
       if (!token.isCompleted) token.complete(null);
     });
     try {
-      final r = await _ask('sso_url', {'homeserver': homeserver.trim(), 'redirect': 'http://127.0.0.1:${server.port}/'}) as Map?;
+      final r = await _ask('sso_url', {'homeserver': homeserver.trim(), 'redirect': 'http://127.0.0.1:${server.port}/$secret', if (plain) 'insecure': true}) as Map?;
       final url = r?['url'] as String?;
       if (url == null) throw StateError('Matrix gave no sign-in page');
       await open(url);
@@ -266,6 +317,8 @@ class Matrix extends InboxNetwork {
     _rooms.clear();
     _messages.clear();
     _end.clear();
+    _files.clear();
+    await forgetHelperFiles(_dir);
     _account = null;
     _me = null;
     _verified = false;

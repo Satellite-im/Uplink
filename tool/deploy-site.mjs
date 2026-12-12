@@ -11,6 +11,11 @@
  *   node tool/deploy-site.mjs --app build/web-app
  *                                        the site, and the app in a browser (tool/build-web.mjs --app) into
  *                                        /opt/ghost-sms-app, swapped in whole as the site is, for satellite.im/app
+ *   node tool/deploy-site.mjs --admin build/web-admin
+ *                                        the site, and Uplink Admin in a browser (tool/build-web.mjs --admin) into
+ *                                        /opt/ghost-sms-app/admin, for satellite.im/app/admin/: inside the app's folder,
+ *                                        under its block and headers, so no block changes. Swapped in whole; an --app
+ *                                        without it carries the admin there over to the new app folder
  *   node tool/deploy-site.mjs --print    the script the box would run, and nothing sent (with the others: what they do)
  *
  * THE APP IN A BROWSER is at satellite.im/app, and will be at an address of its own, app.satellite.im (APP_BLOCK below,
@@ -99,8 +104,16 @@ const RELAYS_NAME = 'deepspaceshipping.co';
 // Uplink Relay, the circle relay that runs with Uplink closed (tool/release-relay-apps.mjs --publish puts them beside the
 // release's own): the Mac's window, the server program for a Mac and Linux, and what they are.
 const RELAY_APPS = '/uplink-relay-mac.dmg /uplink-relay-server-macos-arm64.zip /uplink-relay-server-linux-x64.tar.gz /uplink-relay-server-linux-arm64.tar.gz /relay-apps.json';
+// The Mac app for one kind of processor each (tool/release-mac.mjs --thin; Matt, 2026-12-11: "Two downloads"), and the
+// helpers a computer fetches when a network is first switched on (tool/release-helpers.mjs; lib/inbox/helper_store.dart),
+// each kept under its own SHA-256 with its licence and where its source is beside it.
+const MAC_THIN = '/ghost-messaging-mac-arm64.zip /ghost-messaging-mac-arm64.dmg /ghost-messaging-mac-x64.zip /ghost-messaging-mac-x64.dmg';
+const HELPERS = '/helpers/*';
+// Uplink Admin for every computer (tool/release-admin.mjs --publish), linked from /docs/uplink-admin/#download. Kept with
+// the release's files and linked into each copy of the site, as the newsletter's count is, so no block names them.
+const ADMIN_APPS = ['uplink-admin-mac.dmg', 'uplink-admin-setup.exe', 'uplink-admin-linux.deb', 'uplink-admin-linux-x64.tar.gz', 'admin-apps.json'];
 // The release's own files, as every block that serves them names them.
-const RELEASED = `/${APK} /apk.json /${MAC_ZIP} /${MAC_DMG} /mac.json /ghost-messaging-setup.exe /windows.json /ghost-messaging-linux.deb /ghost-messaging-linux-x64.tar.gz /linux.json ${RELAY_APPS}`;
+const RELEASED = `/${APK} /apk.json /${MAC_ZIP} /${MAC_DMG} ${MAC_THIN} ${HELPERS} /mac.json /ghost-messaging-setup.exe /windows.json /ghost-messaging-linux.deb /ghost-messaging-linux-x64.tar.gz /linux.json ${RELAY_APPS}`;
 // The downloads by Uplink's name (GMFB-121, tintin: "for windows it downloads ghost-messaging-setup.exe should be renamed
 // to uplink setup"; Matt, 2026-12-03: "All downloads"): each the same file as its old name, which the release scripts
 // still write and installed copies still update from. A browser names a download after its address, so these are what
@@ -108,6 +121,8 @@ const RELEASED = `/${APK} /apk.json /${MAC_ZIP} /${MAC_DMG} /mac.json /ghost-mes
 const RENAMED = {
   '/uplink.apk': `/${APK}`,
   '/uplink-mac.dmg': `/${MAC_DMG}`,
+  '/uplink-mac-apple-silicon.dmg': '/ghost-messaging-mac-arm64.dmg',
+  '/uplink-mac-intel.dmg': '/ghost-messaging-mac-x64.dmg',
   '/uplink-mac.zip': `/${MAC_ZIP}`,
   '/uplink-setup.exe': '/ghost-messaging-setup.exe',
   '/uplink-linux.deb': '/ghost-messaging-linux.deb',
@@ -122,6 +137,11 @@ const fail = (message) => { console.error(`x ${message}`); process.exit(1); };
 const appAt = args.indexOf('--app');
 if (appAt >= 0 && (appAt + 1 >= args.length || args[appAt + 1].startsWith('--'))) fail('--app takes the built folder: node tool/build-web.mjs --app, then --app build/web-app.');
 const APP_BUILD = appAt >= 0 ? resolve(args[appAt + 1]) : null;
+const adminAt = args.indexOf('--admin');
+if (adminAt >= 0 && (adminAt + 1 >= args.length || args[adminAt + 1].startsWith('--'))) fail('--admin takes the built folder: node tool/build-web.mjs --admin, then --admin build/web-admin.');
+const ADMIN_BUILD = adminAt >= 0 ? resolve(args[adminAt + 1]) : null;
+// The site goes under site/ in the tarball, beside the app's or the admin's build, where either is shipped.
+const SPLIT = Boolean(APP_BUILD || ADMIN_BUILD);
 
 // The app's policy: the page's own (web/index.html) with satellite.im's hub, and frame-ancestors, which only a header
 // can say. Written out in APP_BLOCK, where a test reads it (test/web_build_test.dart), and held here to the page.
@@ -151,6 +171,17 @@ if (APP_BUILD) {
   }
 }
 
+// Uplink Admin's build, held as the app's is: served from /app/admin/, under the app's block, so its page's policy is
+// the block's.
+if (ADMIN_BUILD) {
+  if (!existsSync(join(ADMIN_BUILD, 'index.html'))) fail(`No index.html in ${ADMIN_BUILD}: build it with node tool/build-web.mjs --admin.`);
+  const page = readFileSync(join(ADMIN_BUILD, 'index.html'), 'utf8');
+  if (!page.includes('<base href="/app/admin/">')) fail(`${ADMIN_BUILD} was not built to be served from /app/admin/: build it with node tool/build-web.mjs --admin.`);
+  if (!page.includes('<title>Uplink Admin</title>')) fail(`${ADMIN_BUILD} is not Uplink Admin's build: build it with node tool/build-web.mjs --admin.`);
+  if (`${policyOf(page)}; frame-ancestors 'none'` !== APP_CSP) fail(`${ADMIN_BUILD}'s page has another policy than the app's block sends: build it again with node tool/build-web.mjs --admin.`);
+  if (!readdirSync(ADMIN_BUILD).some((n) => /^main\.dart\.[0-9a-f]{8,}\.js$/.test(n))) fail(`${ADMIN_BUILD} has no main.dart.<hash>.js: it is not what tool/build-web.mjs builds.`);
+}
+
 if (!existsSync(join(SITE_DIR, 'index.html'))) fail('No site/index.html to ship.');
 // The App Links file goes with the rest (the tarball takes dot folders too): without it, installed copies stop
 // opening satellite.im/join (and gogho.st/join) links straight away the next time Android checks.
@@ -170,6 +201,15 @@ ${RENAMES}
 		root * ${RELEASE}
 		header Cache-Control "no-cache"
 		file_server
+	}
+	# Partnership requests from the Partners page (site/partners, tool/deploy-partners.mjs): the form's JSON, passed to
+	# the small service on this box that files it on a Notion board. The port is tool/deploy-partners.mjs's PORT.
+	@partners path /partners/send
+	handle @partners {
+		request_body {
+			max_size 32KB
+		}
+		reverse_proxy 127.0.0.1:18796
 	}
 	# The relay (relay/, tool/deploy-relay.mjs): a phone and the computer it is paired with at /relay/<channel>, and
 	# the hub two people's apps find each other through at /hub. WebSockets, passed to the service on this box.
@@ -405,6 +445,15 @@ ${RENAMES}
 		header Cache-Control "no-cache"
 		file_server
 	}
+	# Partnership requests from the Partners page (site/partners, tool/deploy-partners.mjs): the form's JSON, passed to
+	# the small service on this box that files it on a Notion board. The port is tool/deploy-partners.mjs's PORT.
+	@partners path /partners/send
+	handle @partners {
+		request_body {
+			max_size 32KB
+		}
+		reverse_proxy 127.0.0.1:18796
+	}
 	@vpnnode path /vpn-node/*
 	handle @vpnnode {
 		reverse_proxy 127.0.0.1:18790
@@ -516,13 +565,19 @@ const REMOTE = `set -e
 SUDO=; [ "$(id -u)" -eq 0 ] || SUDO=sudo
 STAGE="$HOME/.ghost-sms-site-stage"
 rm -rf "$STAGE"; mkdir -p "$STAGE"; tar xzf - -C "$STAGE"
-SRC="$STAGE${APP_BUILD ? '/site' : ''}"
+SRC="$STAGE${SPLIT ? '/site' : ''}"
 [ -f "$SRC/index.html" ] || { echo "x the site arrived without its index.html"; exit 1; }
 [ -f "$SRC/.well-known/assetlinks.json" ] || { echo "x the site arrived without .well-known/assetlinks.json"; exit 1; }
 $SUDO mkdir -p ${SITE}.next
 $SUDO rm -rf ${SITE}.next/*
 $SUDO cp -a "$SRC"/. ${SITE}.next/
 $SUDO chmod -R a+rX ${SITE}.next
+# The newsletter's count (tool/deploy-newsletter.mjs), kept outside the site by a timer and linked into each copy of it.
+[ -f /var/lib/uplink-newsletter/newsletter.json ] && $SUDO ln -sfn /var/lib/uplink-newsletter/newsletter.json ${SITE}.next/newsletter.json || true
+# Uplink Admin's downloads (tool/release-admin.mjs), linked the same way where they are published.
+for f in ${ADMIN_APPS.join(' ')}; do
+  if [ -f ${RELEASE}/$f ]; then $SUDO ln -sfn ${RELEASE}/$f ${SITE}.next/$f; fi
+done
 # Swapped in whole, so a visitor never gets a page of one version with scripts of another.
 if [ -d ${SITE} ]; then $SUDO rm -rf ${SITE}.old; $SUDO mv ${SITE} ${SITE}.old; fi
 $SUDO mv ${SITE}.next ${SITE}
@@ -535,11 +590,26 @@ if [ -d "$STAGE/app" ]; then
   $SUDO rm -rf ${APP_DIR}.next
   $SUDO mkdir -p ${APP_DIR}.next
   $SUDO cp -a "$STAGE/app"/. ${APP_DIR}.next/
+  # Uplink Admin, in the app's folder: the one there carried over, where none comes with this.
+  if [ ! -d "$STAGE/admin" ] && [ -d ${APP_DIR}/admin ]; then $SUDO cp -a ${APP_DIR}/admin ${APP_DIR}.next/admin; fi
   $SUDO chmod -R a+rX ${APP_DIR}.next
   if [ -d ${APP_DIR} ]; then $SUDO rm -rf ${APP_DIR}.old; $SUDO mv ${APP_DIR} ${APP_DIR}.old; fi
   $SUDO mv ${APP_DIR}.next ${APP_DIR}
   $SUDO rm -rf ${APP_DIR}.old
   echo "ok app in ${APP_DIR}: $(find ${APP_DIR} -type f | wc -l | tr -d ' ') files"
+fi
+# Uplink Admin in a browser, for ${DOMAIN}/app/admin/: swapped in whole inside the app's folder.
+if [ -d "$STAGE/admin" ]; then
+  [ -f "$STAGE/admin/index.html" ] || { echo "x Uplink Admin arrived without its index.html"; exit 1; }
+  $SUDO mkdir -p ${APP_DIR}
+  $SUDO rm -rf ${APP_DIR}/admin.next
+  $SUDO mkdir -p ${APP_DIR}/admin.next
+  $SUDO cp -a "$STAGE/admin"/. ${APP_DIR}/admin.next/
+  $SUDO chmod -R a+rX ${APP_DIR}/admin.next
+  if [ -d ${APP_DIR}/admin ]; then $SUDO rm -rf ${APP_DIR}/admin.old; $SUDO mv ${APP_DIR}/admin ${APP_DIR}/admin.old; fi
+  $SUDO mv ${APP_DIR}/admin.next ${APP_DIR}/admin
+  $SUDO rm -rf ${APP_DIR}/admin.old
+  echo "ok Uplink Admin in ${APP_DIR}/admin: $(find ${APP_DIR}/admin -type f | wc -l | tr -d ' ') files"
 fi
 rm -rf "$STAGE"
 [ "${withCaddy ? 1 : 0}" = 1 ] || exit 0
@@ -671,6 +741,10 @@ if (APP_BUILD) {
   const { files, bytes } = measure(APP_BUILD);
   console.log(`> and the app in a browser for ${APP_HOST}, from ${APP_BUILD} (${files} files, ${(bytes / 1048576).toFixed(1)} MB), into ${APP_DIR}`);
 }
+if (ADMIN_BUILD) {
+  const { files, bytes } = measure(ADMIN_BUILD);
+  console.log(`> and Uplink Admin in a browser for ${DOMAIN}/app/admin/, from ${ADMIN_BUILD} (${files} files, ${(bytes / 1048576).toFixed(1)} MB), into ${APP_DIR}/admin`);
+}
 if (printOnly) {
   process.stdout.write(REMOTE);
   process.exit(0);
@@ -683,8 +757,9 @@ const both = (siteDir) => {
   const stage = mkdtempSync(join(tmpdir(), 'ghost-site-'));
   try {
     symlinkSync(siteDir, join(stage, 'site'));
-    symlinkSync(APP_BUILD, join(stage, 'app'));
-    const tar = spawnSync('tar', ['-czhf', '-', '--no-xattrs', '--no-mac-metadata', '-C', stage, 'site', 'app'], { maxBuffer: 1024 * 1024 * 1024 });
+    if (APP_BUILD) symlinkSync(APP_BUILD, join(stage, 'app'));
+    if (ADMIN_BUILD) symlinkSync(ADMIN_BUILD, join(stage, 'admin'));
+    const tar = spawnSync('tar', ['-czhf', '-', '--no-xattrs', '--no-mac-metadata', '-C', stage, 'site', ...(APP_BUILD ? ['app'] : []), ...(ADMIN_BUILD ? ['admin'] : [])], { maxBuffer: 1024 * 1024 * 1024 });
     if (tar.status !== 0) fail(`tar failed: ${String(tar.stderr)}`);
     return tar.stdout;
   } finally {
@@ -704,7 +779,7 @@ const shipped = shipCopy(SITE_DIR, await readFeeds());
 console.log(`+ shipped as a copy: ${shipped.words}`);
 let site;
 try {
-  site = APP_BUILD ? both(shipped.dir) : tarball(shipped.dir, 64 * 1024 * 1024);
+  site = SPLIT ? both(shipped.dir) : tarball(shipped.dir, 64 * 1024 * 1024);
 } finally {
   rmSync(shipped.temp, { recursive: true, force: true });
 }
@@ -731,6 +806,15 @@ if (withCaddy) {
   for (const name of ALSO) {
     const got = curl(['-o', '/dev/null', '-w', '%{http_code} %{redirect_url}', `https://${name}/`]).stdout.trim();
     console.log(`  https://${name}/ answers ${got && !got.startsWith('000') ? got : 'nothing (its DNS record does not point at the box, or its certificate is still coming)'}`);
+  }
+}
+if (ADMIN_BUILD) {
+  // Uplink Admin as a visitor: its page and worker, under the app's headers.
+  for (const path of ['/app/admin/', '/app/admin/argon2id.js']) {
+    const got = curl(['-sS', '-D', '-', '-o', '/dev/null', `https://${DOMAIN}${path}`]);
+    const lines = got.stdout.split(/\r?\n/).map((l) => l.toLowerCase());
+    const missing = APP_WANTED.filter((w) => !lines.includes(w.toLowerCase()));
+    console.log(`  https://${DOMAIN}${path}: ${!got.stdout ? 'answers nothing' : `${lines[0]}, ${missing.length ? `lacks ${missing.join(' | ')}` : 'every header on the list'}`}`);
   }
 }
 if (APP_BUILD || withCaddy) {

@@ -7,6 +7,7 @@ import '../inbox/inbox.dart';
 import '../inbox/matrix.dart';
 import '../kit/semantic_colors.dart';
 import '../kit/settings_kit.dart';
+import '../kit/settings_type.dart';
 import '../sms.dart';
 import 'common.dart';
 import '../l10n/words.dart';
@@ -52,16 +53,44 @@ class _MatrixSignInScreenState extends State<MatrixSignInScreen> {
   }
 
   Future<void> _withBrowser() async {
-    setState(() => _browser = true);
-    await widget.network.signInWithBrowser(_server.text, open: widget.openLink ?? Sms.instance.openLink);
-    if (mounted) setState(() => _browser = false);
+    Future<void> go({bool plain = false}) async {
+      setState(() => _browser = true);
+      await widget.network.signInWithBrowser(_server.text, open: widget.openLink ?? Sms.instance.openLink, plain: plain);
+      if (mounted) setState(() => _browser = false);
+    }
+
+    await go();
+    if (await _goesOnPlain()) await go(plain: true);
     _signedIn();
+  }
+
+  /// Where the server is not encrypted, says so and asks: true where the person signs in all the same (Matt, 2026-12-11).
+  Future<bool> _goesOnPlain() async {
+    final server = widget.network.plainServer;
+    if (server == null || !mounted) return false;
+    final t = context.tokens;
+    var go = false;
+    await showChoices(
+      context,
+      title: 'This server isn\'t encrypted'.t,
+      header: Padding(
+        padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2)),
+        child: Text('Your password and messages would go to {server} where anyone on the way can read them.'.tf({'server': server}), style: pageText(t, t.fontSize('md'), height: 1.4, color: t.color('app-ink-2'))),
+      ),
+      choices: [
+        Choice('Sign in anyway', Lucide.triangleAlert, () => go = true, danger: true),
+        Choice('Not now', Lucide.x, () {}),
+      ],
+    );
+    return go && mounted;
   }
 
   /// With no server typed, a whole user id (@you:server) stands in for it.
   Future<void> _withPassword() async {
     if (_user.text.trim().isEmpty || _password.text.isEmpty) return;
-    await widget.network.signInWithPassword(_server.text.trim().isEmpty && _user.text.trim().startsWith('@') ? _user.text : _server.text, _user.text, _password.text);
+    final server = _server.text.trim().isEmpty && _user.text.trim().startsWith('@') ? _user.text : _server.text;
+    await widget.network.signInWithPassword(server, _user.text, _password.text);
+    if (await _goesOnPlain()) await widget.network.signInWithPassword(server, _user.text, _password.text, plain: true);
     _signedIn();
   }
 

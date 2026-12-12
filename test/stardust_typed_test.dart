@@ -90,8 +90,8 @@ void main() {
   });
 
   group('checked before it is signed', () {
-    String? problem(Map<String, Object?> j, {String wallet = _from, int n = 250, String? sendId, DateTime? now}) =>
-        StardustTyped.fromJson(j)!.problemFor(wallet: wallet, chain: 10143, token: _token, n: n, sendId: sendId, now: now ?? before);
+    String? problem(Map<String, Object?> j, {String wallet = _from, int n = 250, String what = 'shop:frame-galaxy', bool send = false, String? to, DateTime? now}) =>
+        StardustTyped.fromJson(j)!.problemFor(wallet: wallet, chain: 10143, token: _token, n: n, what: what, send: send, to: to, now: now ?? before);
 
     test('the vector holds', () => expect(problem(_spend()), isNull));
     test('another wallet\'s', () => expect(problem(_spend(from: _to)), 'from'));
@@ -106,11 +106,19 @@ void main() {
     });
     test('past its deadline', () => expect(problem(_spend(), now: DateTime.utc(2026, 6, 1)), 'expired'));
     test('a Transfer where a purchase was asked', () => expect(problem(_transfer(), n: 100), 'kind'));
+    // The contracts' audit of 2026-12-11, L7.
+    test('another thing than the one bought', () => expect(problem(_spend(), what: 'shop:np:galaxy'), 'what'));
+    test('a send to another wallet than the friend signed as theirs, or to none', () {
+      expect(problem(_transfer(), n: 100, what: 'send:x', send: true), isNull, reason: 'none signed: not looked at');
+      expect(problem(_transfer(), n: 100, what: 'send:x', send: true, to: _to.toLowerCase()), isNull);
+      expect(problem(_transfer(), n: 100, what: 'send:x', send: true, to: _from), 'to');
+      expect(problem(_spend(what: _hex(StardustTypes.what('send:x'))), what: 'send:x', send: true, to: _to), 'to');
+    });
     test('a send kept for someone with no wallet: its what is send:<id>\'s', () {
       final id = 'ab' * 16;
-      expect(problem(_spend(what: _hex(StardustTypes.what('send:$id'))), sendId: id), isNull);
-      expect(problem(_spend(), sendId: id), 'what');
-      expect(problem(_transfer(), n: 100, sendId: id), isNull);
+      expect(problem(_spend(what: _hex(StardustTypes.what('send:$id'))), what: 'send:$id', send: true), isNull);
+      expect(problem(_spend(), what: 'send:$id', send: true), 'what');
+      expect(problem(_transfer(), n: 100, what: 'send:$id', send: true), isNull);
     });
   });
 

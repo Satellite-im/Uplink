@@ -76,7 +76,7 @@ A circle that bills posts needs a way to charge for each message without a trans
 
 1. **Deposit.** The member puts Stardust aside. The contract holds it in an account of that member **and the wallet that deposited**. Only that wallet may sign receipts for it, add to it, leave or withdraw.
 2. **Post.** With each post, the member's built-in wallet signs a receipt whose total is one post's price higher than the last. The receipt travels inside the sealed post.
-3. **Read.** Every reader checks the receipt before showing the post: a whole number of posts, signed by the wallet it names, in the account's current epoch, within what is deposited, while the account is not leaving, and not a total already used for another post. A post without a good receipt is not shown.
+3. **Read.** Every reader checks the receipt before showing the post: signed by the wallet it names, for this post, in the account's current epoch, within what is deposited, while the account is not leaving, and for an amount no other post has already used. A post without a good receipt is not shown.
 4. **Collect.** Anyone may bring the newest receipt of an account to the contract. It pays the payee, less the fee, whatever the receipt says was spent beyond what was collected before.
 5. **Leave.** The member announces they are leaving and their posting stops. After a seven-day notice they withdraw what is left. The week lets the owner collect receipts already given.
 

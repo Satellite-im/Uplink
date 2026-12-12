@@ -206,6 +206,13 @@ class VpnAuthority {
   final Map<String, List<int>> _byAddress = {}, _leasesBy = {}, _challengesBy = {};
   static const _kept = 20000;
 
+  /// How many signed requests are remembered at once, so none is taken twice; past it the oldest is let go (L27). Not
+  /// a constant only so a test can fill it without twenty thousand signatures.
+  static int replaysKept = 20000;
+
+  /// The number of the last answer given to a node's report ([_report]).
+  int _answered = 0;
+
   File? get _file => dataDir == null ? null : File('${dataDir!.path}/vpn.json');
 
   void _read() {
@@ -385,7 +392,7 @@ class VpnAuthority {
     final signed = utf8.encode((node ? vpnNodeWords : vpnAppWords)(r.uri.path, time, hexOf(sha256(bytes))));
     final said = hexOf(sha256([...key, ...signed]));
     _replays.removeWhere((_, at) => (now - at).abs() > skew.inMilliseconds * 2);
-    if (_replays.containsKey(said) || _replays.length >= _kept) return refuse(HttpStatus.unauthorized, 'bad_signature');
+    if (_replays.containsKey(said)) return refuse(HttpStatus.unauthorized, 'bad_signature');
     bool good;
     try {
       good = P256.verify(key, signed, sig);
@@ -394,6 +401,12 @@ class VpnAuthority {
     }
     if (!good) return refuse(HttpStatus.unauthorized, 'bad_signature');
     _replays[said] = time;
+    // Full, the oldest goes (as the Stardust bridge's list does), where once everyone was refused until some aged out:
+    // any key at all signs a challenge, so one machine could fill it and keep every person and every node's report out
+    // (audit of 2026-12-11, L27). What is let go is the request heard longest ago, the likeliest to be past its time.
+    while (_replays.length > replaysKept) {
+      _replays.remove(_replays.keys.first);
+    }
     final Map<String, dynamic> j;
     try {
       j = (jsonDecode(utf8.decode(bytes)) as Map).cast<String, dynamic>();
@@ -416,7 +429,7 @@ class VpnAuthority {
         final id = j['lease'];
         final l = id is String ? _leases[id] : null;
         if (l == null || l['wallet'] != _ids[hubId]) return refuse(HttpStatus.notFound, 'no_lease');
-        l['ended'] = true;
+        _endLease(l);
         _write();
         return answer(HttpStatus.ok, {'ok': true, 'usage': _usage(_ids[hubId], hubId)});
       case 'lease':
@@ -472,11 +485,30 @@ class VpnAuthority {
     if (left <= 0) return refuse(HttpStatus.forbidden, 'out_of_data');
     // One connection to a wallet: a new one ends the one before (its node drops it at its next report).
     for (final l in _leases.values) {
-      if (l['wallet'] == wallet && _live(l)) l['ended'] = true;
+      if (l['wallet'] == wallet && _live(l)) _endLease(l);
     }
     if (_full(n)) return refuse(HttpStatus.serviceUnavailable, 'node_full');
-    final taken = {for (final e in _leases.values.where((l) => l['node'] == code && (l['until'] as int) > now.millisecondsSinceEpoch)) e['ip']};
+    // The address: the one this wallet last had on this node, where it still stands in its name; else the first that is
+    // nobody's. An address is somebody's while a lease on it is live, and, once the lease is ended, until its node is
+    // known to have dropped it ([_report]) or its time is up. Before (audit of 2026-12-11, M20) an ended lease kept its
+    // address its whole 24 hours and each new lease took another, so one account asking again and again held all 253
+    // of a node's addresses within ten hours and everyone else was told the node was full.
+    //
+    // Why a wallet may have its own back at once, and nobody else may: the node takes any lease the authority signed
+    // that it has not been told is ended, and puts whoever held the address before off it (vpn_node.dart: "another
+    // lease on the same address or device goes first", and WireGuard itself moves an allowed address to the peer it is
+    // set on, so no two peers ever hold one). So an ended lease the node has not heard of could put a stranger given
+    // its address off the node; against the wallet's own newer lease it only ever puts off itself.
+    final at = now.millisecondsSinceEpoch;
+    final here = _leases.values.where((l) => l['node'] == code && (l['until'] as int) > at).toList();
+    final taken = {for (final l in here) if (l['wallet'] != wallet && (l['ended'] != true || l['dropped'] != true)) l['ip']};
     String? ip;
+    for (final l in here.reversed) {
+      if (l['wallet'] == wallet && !taken.contains(l['ip'])) {
+        ip = l['ip'] as String?;
+        break;
+      }
+    }
     for (var host = 2; host <= 254 && ip == null; host++) {
       final a = '10.64.${n.subnet}.$host';
       if (!taken.contains(a)) ip = a;
@@ -556,11 +588,31 @@ class VpnAuthority {
     return gb;
   }
 
+  /// Ends [l]: its node drops it when it is next told ([_report]), and its address is kept from everyone but its own
+  /// wallet until then.
+  void _endLease(Map<String, Object?> l) {
+    if (l['ended'] == true) return;
+    l['ended'] = true;
+    l.remove('told');
+    l.remove('dropped');
+  }
+
   Future<void> _report(List<int> key, Map<String, dynamic> j, Future<void> Function(int, Map<String, Object?>) answer, Future<void> Function(int, String) refuse) async {
     final code = j['node'], counts = j['leases'];
     final n = config.nodes.where((x) => x.code == code).firstOrNull;
     if (n == null || !_same(n.key, key)) return refuse(HttpStatus.unauthorized, 'bad_signature');
     if (counts is! Map) return refuse(HttpStatus.badRequest, 'bad_request');
+    // Which ended leases the node is known to have dropped (M20: their addresses are then anybody's). A node says the
+    // `at` of the last answer it took in (`after`); every lease named in that answer's `cut`, or an earlier one's, it
+    // has ended and will never let in again. A node from before this says no `after`: there, a lease it was told of
+    // in two answers is taken as dropped at the third report (one answer lost on the way is covered, two are not
+    // expected of a node that goes on reporting each minute).
+    final after = j['after'];
+    for (final l in _leases.values) {
+      final told = l['told'];
+      if (l['node'] != n.code || l['ended'] != true || l['dropped'] == true || told is! int) continue;
+      if (after is int ? after >= told : (l['tolds'] as int? ?? 0) >= 2) l['dropped'] = true;
+    }
     final node = _node(n.code);
     final cut = <String>[];
     final left = <String, int>{};
@@ -590,8 +642,18 @@ class VpnAuthority {
     for (final e in _leases.entries) {
       if (e.value['node'] == n.code && !_live(e.value) && !counts.containsKey(e.key) && !cut.contains(e.key)) cut.add(e.key);
     }
+    // Each answer has a number of its own, rising (the clock's, or one more than the last where the clock stood still
+    // or went back), which the node says back.
+    final now = _now().millisecondsSinceEpoch;
+    final at = _answered = now > _answered ? now : _answered + 1;
+    for (final id in cut) {
+      final l = _leases[id];
+      if (l == null || l['ended'] != true) continue;
+      l['told'] ??= at;
+      l['tolds'] = (l['tolds'] as int? ?? 0) + 1;
+    }
     _write();
-    return answer(HttpStatus.ok, {'ok': true, 'cut': cut, 'left': left});
+    return answer(HttpStatus.ok, {'ok': true, 'cut': cut, 'left': left, 'at': at});
   }
 
   static bool _same(List<int> a, List<int> b) {

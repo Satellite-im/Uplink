@@ -44,6 +44,7 @@ type request struct {
 	Homeserver string          `json:"homeserver"`
 	User       string          `json:"user"`
 	Password   string          `json:"password"`
+	Insecure   bool            `json:"insecure"`
 	Redirect   string          `json:"redirect"`
 	Token      string          `json:"token"`
 	Key        string          `json:"key"`
@@ -99,17 +100,19 @@ func main() {
 	}
 	_ = os.MkdirAll(dir, 0o700)
 	// mautrix's log goes to standard error, for Uplink's developer log; never standard output, which is the protocol's.
-	log = zerolog.New(os.Stderr).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{os.Stderr}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	// The SSO address carries "&": kept as it is, not escaped for HTML.
 	out.SetEscapeHTML(false)
 
+	scan := bufio.NewScanner(os.Stdin)
+	scan.Buffer(make([]byte, 1<<20), 8<<20)
+	// Uplink's key for the session file comes before anything else (seal.go).
+	takeSealKey(scan)
 	if s, err := readSession(); err == nil && s != nil {
 		resumeOrRetry(s)
 	}
 	emit("ready", map[string]any{"logged_in": loggedIn(), "resuming": isResuming()})
 
-	scan := bufio.NewScanner(os.Stdin)
-	scan.Buffer(make([]byte, 1<<20), 8<<20)
 	for scan.Scan() {
 		r, err := parseRequest(scan.Bytes())
 		if err != nil {
@@ -141,6 +144,6 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does one request and says its answer.
 func handle(r request) {
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }

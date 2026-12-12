@@ -14,6 +14,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'dart:ui' show AppLifecycleState;
 
 import '../platform_info.dart';
 import '../site.dart';
@@ -137,18 +139,39 @@ class RelayStatus {
 /// What one ask of a relay brought: the time there and back and what `/mesh` said, or null where nothing answered.
 typedef RelayAsk = Future<({int ms, Map<String, Object?>? mesh})?> Function(OfficialRelay relay);
 
-/// How the official relays stand, asked again every [every] while anything listens.
+/// How the official relays stand, asked again while anything listens: every [every] while something shows them all
+/// as they change (the web of relays, open: [closely]), every [everyQuiet] while only the title bar's pill or a row
+/// does, and not at all while the window is out of sight. It was every twenty seconds whatever was shown, for as long
+/// as the app ran: sixty connections a minute for a number in the title bar (docs/performance-audit-2.md, 2026-12-11).
 class OfficialRelays extends ChangeNotifier {
-  OfficialRelays({RelayAsk? ask, this.every = const Duration(seconds: 20)}) : _ask = ask ?? io.askRelay;
+  OfficialRelays({RelayAsk? ask, this.every = const Duration(seconds: 20), this.everyQuiet = const Duration(minutes: 2), bool Function()? outOfSight})
+      : _ask = ask,
+        _outOfSight = outOfSight ?? _windowHidden;
 
   /// The app's own. Under the tests it asks nothing (a test gives its own [RelayAsk]): no test reaches the relays.
   static final OfficialRelays instance = OfficialRelays(ask: PlatformInfo.environment.containsKey('FLUTTER_TEST') ? (_) async => null : null);
 
-  final RelayAsk _ask;
-  final Duration every;
+  /// How one relay is asked, where a test says; the app's own way asks them all in one go (official_relays_io.dart).
+  final RelayAsk? _ask;
+  final Duration every, everyQuiet;
+  final bool Function() _outOfSight;
   Timer? _timer;
-  int _listeners = 0;
+  int _listeners = 0, _close = 0;
   bool _asking = false;
+  DateTime? _askedAt;
+
+  /// The same news for what shows every relay as it stands: while anything listens here they are asked every [every].
+  late final Listenable closely = _Closely(this);
+
+  /// Whether the app's window is hidden or the app put away: nothing is shown, so nothing is asked.
+  static bool _windowHidden() {
+    try {
+      final s = SchedulerBinding.instance.lifecycleState;
+      return s == AppLifecycleState.hidden || s == AppLifecycleState.paused || s == AppLifecycleState.detached;
+    } catch (_) {
+      return false;
+    }
+  }
 
   final Map<String, RelayStatus> _status = {};
 
@@ -178,17 +201,32 @@ class OfficialRelays extends ChangeNotifier {
     super.addListener(listener);
     if (_listeners++ == 0) {
       unawaited(refresh());
-      _timer = Timer.periodic(every, (_) => unawaited(refresh()));
+      _retime();
     }
   }
 
   @override
   void removeListener(VoidCallback listener) {
     super.removeListener(listener);
-    if (_listeners > 0 && --_listeners == 0) {
-      _timer?.cancel();
-      _timer = null;
-    }
+    if (_listeners > 0 && --_listeners == 0) _retime();
+  }
+
+  /// Something began ([by] 1) or stopped (-1) showing every relay: asked now where the last answers are older than
+  /// [every], and at that pace while it looks.
+  void _looking(int by) {
+    final was = _close;
+    _close = (_close + by).clamp(0, 1 << 30);
+    if ((was == 0) == (_close == 0)) return;
+    final at = _askedAt;
+    if (_close > 0 && (at == null || DateTime.now().difference(at) >= every)) unawaited(refresh());
+    _retime();
+  }
+
+  void _retime() {
+    _timer?.cancel();
+    _timer = _listeners == 0 ? null : Timer.periodic(_close > 0 ? every : everyQuiet, (_) {
+      if (!_outOfSight()) unawaited(refresh());
+    });
   }
 
   @override
@@ -202,8 +240,11 @@ class OfficialRelays extends ChangeNotifier {
     if (_asking) return;
     _asking = true;
     try {
-      final now = DateTime.now();
-      final answers = await Future.wait(officialRelays.map((r) => _ask(r).timeout(const Duration(seconds: 8), onTimeout: () => null).catchError((Object _) => null)));
+      final now = _askedAt = DateTime.now();
+      final ask = _ask;
+      final answers = ask != null
+          ? await Future.wait(officialRelays.map((r) => ask(r).timeout(const Duration(seconds: 8), onTimeout: () => null).catchError((Object _) => null)))
+          : await io.askRelays(officialRelays).timeout(const Duration(seconds: 12), onTimeout: () => [for (final _ in officialRelays) null]).catchError((Object _) => [for (final _ in officialRelays) null]);
       for (var i = 0; i < officialRelays.length; i++) {
         final a = answers[i];
         _status[officialRelays[i].code] = a == null ? RelayStatus(up: false, at: now) : RelayStatus(up: true, ms: a.ms, links: linksFrom(a.mesh), at: now);
@@ -239,5 +280,23 @@ class OfficialRelays extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+}
+
+/// [OfficialRelays.closely]: its listeners are the relays' own, counted as looking closely while they listen.
+class _Closely implements Listenable {
+  _Closely(this._relays);
+  final OfficialRelays _relays;
+
+  @override
+  void addListener(VoidCallback listener) {
+    _relays.addListener(listener);
+    _relays._looking(1);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    _relays._looking(-1);
+    _relays.removeListener(listener);
   }
 }

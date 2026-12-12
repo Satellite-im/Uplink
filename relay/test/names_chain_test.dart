@@ -435,6 +435,34 @@ void main() {
       expect(chain.sent, 3);
     });
   });
+
+  // Matt, 2026-12-11 (the contracts' audit, M3): one relay key for spending and another for names, always on mainnet.
+  group('the registrar\'s key', () {
+    final token = '0x${'11' * 20}', bridge = '0x${'22' * 20}', names = '0x${'33' * 20}';
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('registrar-key'));
+    tearDown(() => dir.deleteSync(recursive: true));
+    StardustV2Config v2(int chain) =>
+        StardustV2Config(chainId: chain, rpc: const [], token: token, bridge: bridge, signerKey: List.filled(32, 1), payerKey: List.filled(32, 2), fromBlock: 1);
+    Map<String, String> env([String? key]) => {
+      'GHOST_NAMES_CHAIN_CONTRACT': names,
+      if (key != null) 'GHOST_NAMES_REGISTRAR_KEY_FILE': (File('${dir.path}/key')..writeAsStringSync(key)).path,
+    };
+
+    test('its own where given; the payer\'s stands in on a testnet alone', () {
+      expect(NamesChainConfig.from(env('03' * 32), v2(10143))!.registrarKey, List.filled(32, 3));
+      expect(NamesChainConfig.from(env('03' * 32), v2(143))!.registrarKey, List.filled(32, 3));
+      expect(NamesChainConfig.from(env(), v2(10143))!.registrarKey, isNull);
+      expect(NamesChainConfig.from(env(), v2(143)), isNull);
+    });
+
+    test('off where the key asked for can\'t be read, or is the payer\'s or the signer\'s', () {
+      expect(NamesChainConfig.from({...env(), 'GHOST_NAMES_REGISTRAR_KEY_FILE': '${dir.path}/none'}, v2(10143)), isNull);
+      expect(NamesChainConfig.from(env('not a key'), v2(10143)), isNull);
+      expect(NamesChainConfig.from(env('02' * 32), v2(10143)), isNull);
+      expect(NamesChainConfig.from(env('01' * 32), v2(10143)), isNull);
+    });
+  });
 }
 
 /// A payer whose one send goes through and is said to [sent], for the restart test.

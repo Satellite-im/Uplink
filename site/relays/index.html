@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relays · Uplink</title>
+<meta name="description" content="Twenty relays, one network. Twenty relays around the world pass sealed messages along. Host one of your own for your circles.">
+<link rel="canonical" href="https://uplinkmessenger.com/relays/">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#040406">
+<meta property="og:title" content="Relays · Uplink">
+<meta property="og:site_name" content="Uplink">
+<meta property="og:description" content="Twenty relays, one network. Twenty relays around the world pass sealed messages along. Host one of your own for your circles.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://uplinkmessenger.com/relays/">
+<meta property="og:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Relays · Uplink">
+<meta name="twitter:description" content="Twenty relays, one network. Twenty relays around the world pass sealed messages along. Host one of your own for your circles.">
+<meta name="twitter:image" content="https://uplinkmessenger.com/art/space/og.jpg?v=2">
+<!--
+  The site as Uplink (Matt, 2026-11-27: "Redo the whole website with branding geared towards uplink, remove the ghost
+  images and give me space type images prompts to generate").
+  - The look is /uplink.css, shared with every page: black and white, slanted display type, sticker cards, the needle.
+  - Every picture of the app is the app, drawn in HTML by the kit in site/mock. The hero is a foldable phone in 3D
+    (site/hero3d.js, from site-src/hero3d) with the app on its screens, lifted apart into its layers and drawn back.
+  - The space pictures under /art/space/ are Matt's to make. Only the hero's is there (Matt, 2026-11-28: "use the
+    "new hero" hero image from the desktop for the hero on the website as well, remove the rest of the hero
+    background images I'm going to slowly replace them"): every other slot stands without its <img>, showing the
+    CSS starfield, with a comment naming the picture it waits for. One is put back as uplink.css has it ("A space
+    picture's slot"): an <img> that removes itself on error.
+  - The logo is in the bar and not in the hero as well (Matt, the same day: "remove the duplicate UPLINK logo
+    that's in the hero it's enough to have it only in the navbar").
+  - Icons are Lucide's (ISC licence), inline. The display face is Saira (OFL), from Google Fonts; no scripts from
+    anywhere else.
+-->
+<script>
+  // The theme before anything is drawn: dark unless this visitor chose light (the toggle in the bar).
+  // A link ending #light shows the light page without changing what this visitor chose.
+  try { if (location.hash === '#light' || localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (_) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/uplink.css">
+<!-- The app's screens are drawn in HTML by the mock kit (site/mock): mock.css/js, then each section's own. -->
+<link rel="stylesheet" href="/mock/mock.css">
+<link rel="stylesheet" href="/mock/hero.css">
+<link rel="stylesheet" href="/mock/hero3d.css">
+<link rel="stylesheet" href="/mock/h3-plugins.css">
+<link rel="stylesheet" href="/mock/h3-space.css">
+<link rel="stylesheet" href="/mock/features.css">
+<link rel="stylesheet" href="/mock/calls3d.css">
+<link rel="stylesheet" href="/mock/pair3d.css">
+<link rel="stylesheet" href="/mock/community3d.css">
+<link rel="stylesheet" href="/mock/inbox.css">
+<link rel="stylesheet" href="/mock/blends.css">
+<script src="/mock/mock.js" defer></script>
+<script src="/mock/hero.js" defer></script>
+<script src="/mock/features.js" defer></script>
+<script src="/mock/inbox.js" defer></script>
+<script src="/mock/blends.js" defer></script>
+<script src="/news.js" defer></script>
+<link rel="stylesheet" href="/site.css?mxjlfu09">
+<link rel="stylesheet" href="/pages.css?mxjlfu09">
+</head>
+<script src="/pages.js?mxjlfu09" defer></script>
+</head>
+<body class="pv v12 pg-network" style="--ac:129,140,248">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="i-msgs" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+    <symbol id="i-check2" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+    <symbol id="i-userx" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-foldersync" viewBox="0 0 24 24"><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5"/><path d="M12 10v4h4"/><path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5"/><path d="M22 22v-4h-4"/><path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-funnel" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4"/><path d="M15 15h2"/><path d="M7 11h2"/><path d="M13 11h4"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  </defs>
+</svg>
+
+
+
+<header class="u-bar pv-bar">
+  <div class="u-wrap">
+    <a class="u-brand" href="/"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink"></a>
+    <nav class="u-nav pv-mega" aria-label="Sections">
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Product<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/calls/">Voice and video</a><a href="/inbox/">One inbox</a><a href="/desktop/">Desktop</a><a href="/security/">Security</a><a href="/audit/">Security audit</a></div>
+      </div>
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Developers<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/docs/">Docs</a><a href="/docs/sdk/">SDK</a><a href="/sdk/">SDK dashboard</a><a href="/docs/uplink-admin/">Uplink Admin</a><a href="/docs/under_the_hood/">Under the hood</a><a href="/docs/host-relay/">Host a relay</a><a href="https://github.com/UplinkMessenger" target="_blank" rel="noopener">GitHub</a></div>
+      </div>
+      <div class="pv-mega-g is-cur"><button type="button" aria-expanded="false">Company<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/relays/" aria-current="page">Relays</a><a href="/partners/">Partners</a></div>
+      </div>
+      <div class="pv-mega-g"><button type="button" aria-expanded="false">Provenance<svg class="u-i"><use href="#i-chev"/></svg></button>
+        <div class="pv-mega-p"><a href="/provenance/">Reorg</a><a href="/provenance/audits/">Audit reports</a><a href="/provenance/contracts/">Contracts</a></div>
+      </div></nav>
+    <button class="u-icon-btn u-push" id="mode" type="button" aria-label="Switch to light mode"><svg class="u-i moon"><use href="#i-moon"/></svg><svg class="u-i sun"><use href="#i-sun"/></svg></button>
+    <a class="u-btn u-btn--solid u-btn--sm" href="/download/"><span>Get Uplink</span></a>
+    <button class="u-icon-btn pv-burger" type="button" aria-label="Menu" aria-controls="pv-drawer" aria-expanded="false"><svg class="u-i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <div class="pv-drawer" id="pv-drawer" hidden><div class="u-wrap"><a href="/calls/"><span class="ek-num">01</span>Voice and video</a><a href="/inbox/"><span class="ek-num">02</span>One inbox</a><a href="/desktop/"><span class="ek-num">03</span>Desktop</a><a href="/security/"><span class="ek-num">04</span>Security</a><a href="/audit/"><span class="ek-num">✓</span>Security audit</a><a href="/relays/" aria-current="page"><span class="ek-num">05</span>Relays</a><a href="/partners/"><span class="ek-num">06</span>Partners</a><a href="/provenance/"><span class="ek-num">07</span>Reorg</a><a href="/provenance/audits/"><span class="ek-num">08</span>Audit reports</a><a href="/provenance/contracts/"><span class="ek-num">09</span>Contracts</a><a href="/download/"><span class="ek-num">↓</span>Download</a><a href="/docs/"><span class="ek-num">&lt;/&gt;</span>Docs</a><a href="/docs/sdk/"><span class="ek-num">&lt;/&gt;</span>SDK</a><a href="/sdk/"><span class="ek-num">&lt;/&gt;</span>SDK dashboard</a><a href="/docs/uplink-admin/"><span class="ek-num">&lt;/&gt;</span>Uplink Admin</a><a href="/docs/under_the_hood/"><span class="ek-num">&lt;/&gt;</span>Under the hood</a><a href="/docs/host-relay/"><span class="ek-num">&lt;/&gt;</span>Host a relay</a><a href="https://github.com/UplinkMessenger"><span class="ek-num">&lt;/&gt;</span>GitHub</a></div></div>
+  <nav class="pv-tick" aria-label="More from Uplink"><div class="pv-tick-track"><div class="pv-tick-run"><a href="/docs/"><svg class="u-i"><use href="#i-book"/></svg><b>Docs and help</b><small>How everything works</small></a><a href="/docs/the_book/"><svg class="u-i"><use href="#i-book"/></svg><b>The book</b><small>Uplink: The Complete Guide</small></a><a href="/docs/under_the_hood/"><svg class="u-i"><use href="#i-code"/></svg><b>Under the hood</b><small>The technical book</small></a><a href="/docs/sdk/"><svg class="u-i"><use href="#i-code"/></svg><b>SDK</b><small>Put Uplink’s chat in your app</small></a><a href="/docs/host-relay/#download"><svg class="u-i"><use href="#i-cloud"/></svg><b>Uplink Relay</b><small>Host one for your circles</small></a><a href="/uplink-keys.zip" download><svg class="u-i"><use href="#i-puzzle"/></svg><b>Chrome extension</b><small>Link your chat networks once</small></a></div><div class="pv-tick-run" aria-hidden="true"><a href="/docs/" tabindex="-1"><svg class="u-i"><use href="#i-book"/></svg><b>Docs and help</b><small>How everything works</small></a><a href="/docs/the_book/" tabindex="-1"><svg class="u-i"><use href="#i-book"/></svg><b>The book</b><small>Uplink: The Complete Guide</small></a><a href="/docs/under_the_hood/" tabindex="-1"><svg class="u-i"><use href="#i-code"/></svg><b>Under the hood</b><small>The technical book</small></a><a href="/docs/sdk/" tabindex="-1"><svg class="u-i"><use href="#i-code"/></svg><b>SDK</b><small>Put Uplink’s chat in your app</small></a><a href="/docs/host-relay/#download" tabindex="-1"><svg class="u-i"><use href="#i-cloud"/></svg><b>Uplink Relay</b><small>Host one for your circles</small></a><a href="/uplink-keys.zip" download tabindex="-1"><svg class="u-i"><use href="#i-puzzle"/></svg><b>Chrome extension</b><small>Link your chat networks once</small></a></div></div></nav>
+</header>
+
+<main>
+<div class="pv-crumb"><div class="u-wrap"><span class="ek-num">05 <i>/</i> Relays</span><span class="pv-crumb-pn"><a href="/security/">← Security</a><a href="/partners/">Partners →</a></span></div></div>
+<section class="rm" id="relays">
+  <div class="head">
+    <div class="u-wrap u-center">
+      <span class="u-kicker">Relays</span>
+      <h2 class="u-h2">Twenty relays, <em>one network.</em></h2>
+      <p class="u-sub">Uplink’s relays sit on six continents and stay linked to each other. Use the one nearest you, and friends on any of them still reach you.</p>
+    </div>
+  </div>
+  <div class="u-wrap after-head">
+    <div class="rm-frame"><!-- relay-map:start --><svg class="rm-map" viewBox="0 0 1392 496" role="img" aria-labelledby="rm-title"><title id="rm-title">Uplink's 20 relays on a map of the world: Seattle, Mexico City, Toronto, New Jersey, Santiago, São Paulo, Madrid, London, Paris, Amsterdam, Frankfurt, Stockholm, Warsaw, Johannesburg, Tel Aviv, Mumbai, Singapore, Seoul, Tokyo, Sydney, each linked to every other</title><path class="rm-land" d="M0,32L24,16L48,10.8L112,17.6L160,16L212,22L292,8L344,20L352,44L296,60L304,68L344,76L356,88L368,68L360,48L384,52L416,56L428,72L448,88L432,108L408,116L392,124L392,129.6L376,134L368,148L370,155.2L348,170L352,194L344,190L336,176L316,175.2L296,178L282,188L282,208L292,221.6L308,220L310,212L324,210L320,232L336,234L338,252L354,258L362,262L352,266L340,262.8L328,252L306,240L292,232L252,218L250,204L232,186L214,172L204,166L190,158L182,146L176,134L176,112L173.2,102.4L164,94L150,78L132,64L112,56.8L88,54L64,60L40,68L16,78L40,62L24,56L12,46L14,38ZM380,-16L432,-32L532,-38L592,-32L600,-12L588,12L576,24L532,33.6L500,56L476,50L460,32L456,16L440,-6ZM332,208.8L344,203.6L362,208.8L375.2,215.2L362,216.4L352,209.6ZM374.4,222L380.8,216.4L396,217.6L398.4,222L386.4,225.6ZM362,262L384,248L420,253.2L432,262L464,276L472,296L496,306L532,318L532,332L516,350L508,384L480,398L460,432L440,450L424,452L412,464L402,482L408,488L396,502L398,515.2L384,512L372,496L376,472L378,444L386,416L390.8,370L368,352L348,320L352,306L352,292L362,280ZM582,40.4L617.6,35.2L612,30.8L584,30.4L574.8,34ZM649.2,96L678,91.2L678.8,85.2L672,82L666,76L664,68L664.8,65.6L658.8,61.6L652,61.6L647.2,66L649.6,72L652.8,76.8L660,80L660,82.8L654,84.8L651.2,89.2L660,90.4ZM648,87.2L647.2,80L650,77.6L642.8,74.8L638,78L632,82L633.2,89.6ZM604,212L602,237.2L612,252L624,268L640,278L664,276L688,270.8L708,278L710,292L720,316L726,340L720,364L730,388L738,410L746,433.2L752,435.2L774,432L792,420L803.2,400L814,392L812,376L834,356L834,338L830,316L840,300L860,278L876.8,248.8L848,254L845.2,245.6L830,234L822,220.8L814.4,202L806,186L802,176L788,172.4L772,169.2L752,172.8L750,167.2L734,166.8L716,162L712.8,148L704,148.4L684,148.8L664,155.6L648,152.8L632.8,176L620,185.2ZM848,396L860,398L874,358L869.2,344L849.2,362L845.2,384ZM636,141.2L634.8,124L666,122L667.2,112L654,102.4L666,97.2L680,92L690,86L706.4,80.4L706.4,68L714,65.2L714,78L728,80L750,78L756.8,74L758,66L769.2,64.8L766,59.2L792,56L762,54L757.6,42L774,35.2L762,32.8L742,46L747.2,56L736,71.2L724,74L716,60.8L704,63.6L694,60L692,48L720,32L740,20L756,16L784,12L804,18L836,26.8L816,38L848,32L846,22L884,22L912,16.8L944,22L948,6L964,4.8L992,7.2L1020,-4L1072,-10L1090,-14.8L1124,-8L1126,2L1184,6L1232,6L1272,10L1312,16L1352,16L1392,20L1392,34L1384,38L1388,46L1368,48.8L1336,54.8L1324,68L1298.8,92L1294.4,68L1312,50L1276,59.2L1240,58.8L1214,78L1236,86L1234,104L1212,122L1196,125.6L1190,132L1190,155.2L1178,158L1176,145.2L1170.8,137.6L1158,140L1160,134L1143.2,140L1148,147.2L1162,148.4L1152,158L1159.2,172L1160,180.8L1150,194L1138,204L1124,207.2L1112,212L1106,209.6L1098,217.6L1094.8,224L1108.8,248L1100,254.4L1092,261.6L1091.2,254L1074,242L1068.8,256L1074,268L1086,290.4L1076,285.2L1065.2,264L1066.4,232.8L1050,231.2L1048,220L1040,210L1032,208.8L1020,210L1012,218L992.8,234L992.8,244L991.2,256L982,264L977.2,258L971.2,244L963.6,220L962.4,210.4L952,206L946,201.2L938.4,194.4L918.4,195.2L901.2,192.8L897.6,187.6L880,184.8L872.8,176L864,176L873.2,192L878.4,199.2L896,191.2L897.6,196.8L911.2,206L903.2,220L880.8,232L852,244.8L845.6,245.2L842.4,230L828,208.8L811.6,178L808.8,170.8L814,160.4L816,150L800,151.2L788,149.6L781.2,146L776.8,138L776,132.8L764,134.4L768,144L762,150L756.4,142.8L749.6,128.8L734.4,119.2L726.4,113.6L721.2,118L736,130L746,135.2L738,142L734.4,144L736,138L734.4,135.6L720.8,128.8L714,124L707.2,118.4L698,123.6L684.8,122.8L684,128L672,138L669.2,145.6L664,149.2L649.6,152L646.4,148.8L636.4,148ZM991.2,271.2L999.2,266L992.8,256.8ZM1192,171.2L1198,170L1200,160.8L1212,162L1220,158L1231.2,156L1236,152L1236,142.8L1240,137.6L1237.6,130.4L1232,134L1230,143.2L1218.8,147.2L1216,153.6L1204,154L1195.6,158.8L1190.4,163.2ZM1232,130L1236.8,128.8L1244.8,128L1254,122.8L1250,120L1238.8,114.4L1237.6,122.8L1232,126ZM1053.2,273.6L1064,280L1088,302L1096,320L1076,308ZM1092.8,323.2L1096,319.6L1116,322L1130,326.8L1104,327.2ZM1108,290L1112,302L1116,308L1136,312L1138,304L1142,292L1148,276L1138,268L1132,276L1116,286ZM1149.6,318L1154,304L1148,294L1156,290.8L1172,290L1162,300L1160,315.2L1153.6,318.4ZM1152,222L1161.2,222L1158,234L1168,244L1154.4,240.4L1152,232ZM1160,268L1178,268L1176,258L1166,261.6ZM1196,300L1212,310L1224,302.4L1248,311.2L1262,320.8L1274,338L1260,336L1244,332L1236,332.4L1224,329.2L1223.2,317.2L1204,312ZM1126,384L1128,402L1132,432L1143.6,436.4L1166,431.6L1188,422.4L1198,422L1212,434.4L1223.2,426.8L1224,438.4L1232,447.6L1256,452L1272,446L1284,424L1286,408L1284,396L1270,384L1256,370L1253.6,356L1242,338.8L1238,348L1238,364L1232,366.8L1216,356L1220,344L1202,342L1192,348L1190,356L1178,352L1160,366L1156,374L1140,378.8ZM1250.8,458.8L1265.2,459.6L1264,468.8L1256,470.4ZM1362.8,433.6L1370,442L1386,446.8L1380,454L1372,462L1370.4,455.2ZM1362.8,458L1369.2,462L1364,470.8L1356,479.6L1348,482.4L1338,480L1344,472ZM784,130.8L786.4,122L793.2,110L806,112L818,114.8L824,108L830,110L822,118L838.4,129.6L816,129.2L798,131.2ZM860,118L868,109.6L884,108.8L887.2,117.6L876.8,120.8L884,130L887.6,146.8L873.2,146.8L868,142L870,133.6Z" fill-rule="evenodd"/><g class="rm-links"><path d="M182.8,105.6Q229.2,140.1 275.6,218.4"/><path d="M182.8,105.6Q268.6,87.6 354.4,121.2"/><path d="M182.8,105.6Q279,90.2 375.2,133.2"/><path d="M182.8,105.6Q286,210 389.2,429.6"/><path d="M182.8,105.6Q334.2,185.5 485.6,390"/><path d="M182.8,105.6Q420,48.7 657.2,134.4"/><path d="M182.8,105.6Q427.2,24.4 671.6,90"/><path d="M182.8,105.6Q432.2,28.2 681.6,100.4"/><path d="M182.8,105.6Q437.2,19.6 691.6,86.4"/><path d="M182.8,105.6Q444.8,22 706.8,95.6"/><path d="M182.8,105.6Q463.6,-2.3 744.4,58.8"/><path d="M182.8,105.6Q469.4,10.4 756,87.2"/><path d="M182.8,105.6Q483.4,152.7 784,400.8"/><path d="M182.8,105.6Q497,41.9 811.2,167.6"/><path d="M182.8,105.6Q573.2,44.2 963.6,219.6"/><path d="M182.8,105.6Q635,59.5 1087.2,290.4"/><path d="M182.8,105.6Q681.2,-24 1179.6,145.6"/><path d="M182.8,105.6Q706.8,-28 1230.8,153.2"/><path d="M182.8,105.6Q729.8,97.4 1276.8,431.6"/><path d="M275.6,218.4Q315,151 354.4,121.2"/><path d="M275.6,218.4Q325.4,156.1 375.2,133.2"/><path d="M275.6,218.4Q332.4,288 389.2,429.6"/><path d="M275.6,218.4Q380.6,263.5 485.6,390"/><path d="M275.6,218.4Q466.4,117.8 657.2,134.4"/><path d="M275.6,218.4Q473.6,91.8 671.6,90"/><path d="M275.6,218.4Q478.6,96 681.6,100.4"/><path d="M275.6,218.4Q483.6,86.9 691.6,86.4"/><path d="M275.6,218.4Q491.2,89.7 706.8,95.6"/><path d="M275.6,218.4Q510,64.3 744.4,58.8"/><path d="M275.6,218.4Q515.8,78.1 756,87.2"/><path d="M275.6,218.4Q529.8,228.6 784,400.8"/><path d="M275.6,218.4Q543.4,112.3 811.2,167.6"/><path d="M275.6,218.4Q619.6,115.8 963.6,219.6"/><path d="M275.6,218.4Q681.4,132.2 1087.2,290.4"/><path d="M275.6,218.4Q727.6,46 1179.6,145.6"/><path d="M275.6,218.4Q753.2,42.2 1230.8,153.2"/><path d="M275.6,218.4Q776.2,171.5 1276.8,431.6"/><path d="M354.4,121.2Q364.8,123.6 375.2,133.2"/><path d="M354.4,121.2Q371.8,228.8 389.2,429.6"/><path d="M354.4,121.2Q420,210.7 485.6,390"/><path d="M354.4,121.2Q505.8,82.3 657.2,134.4"/><path d="M354.4,121.2Q513,57.8 671.6,90"/><path d="M354.4,121.2Q518,61.6 681.6,100.4"/><path d="M354.4,121.2Q523,53 691.6,86.4"/><path d="M354.4,121.2Q530.6,55.4 706.8,95.6"/><path d="M354.4,121.2Q549.4,30.8 744.4,58.8"/><path d="M354.4,121.2Q555.2,43.7 756,87.2"/><path d="M354.4,121.2Q569.2,184.1 784,400.8"/><path d="M354.4,121.2Q582.8,75.5 811.2,167.6"/><path d="M354.4,121.2Q659,77.8 963.6,219.6"/><path d="M354.4,121.2Q720.8,93 1087.2,290.4"/><path d="M354.4,121.2Q767,9.6 1179.6,145.6"/><path d="M354.4,121.2Q792.6,5.7 1230.8,153.2"/><path d="M354.4,121.2Q815.6,130.4 1276.8,431.6"/><path d="M375.2,133.2Q382.2,236.9 389.2,429.6"/><path d="M375.2,133.2Q430.4,219.7 485.6,390"/><path d="M375.2,133.2Q516.2,91.5 657.2,134.4"/><path d="M375.2,133.2Q523.4,66.7 671.6,90"/><path d="M375.2,133.2Q528.4,70.6 681.6,100.4"/><path d="M375.2,133.2Q533.4,61.8 691.6,86.4"/><path d="M375.2,133.2Q541,64.3 706.8,95.6"/><path d="M375.2,133.2Q559.8,39.5 744.4,58.8"/><path d="M375.2,133.2Q565.6,52.7 756,87.2"/><path d="M375.2,133.2Q579.6,193.7 784,400.8"/><path d="M375.2,133.2Q593.2,84.8 811.2,167.6"/><path d="M375.2,133.2Q669.4,87.2 963.6,219.6"/><path d="M375.2,133.2Q731.2,102.4 1087.2,290.4"/><path d="M375.2,133.2Q777.4,18.7 1179.6,145.6"/><path d="M375.2,133.2Q803,14.8 1230.8,153.2"/><path d="M375.2,133.2Q826,139.9 1276.8,431.6"/><path d="M389.2,429.6Q437.4,394.2 485.6,390"/><path d="M389.2,429.6Q523.2,222.2 657.2,134.4"/><path d="M389.2,429.6Q530.4,193.5 671.6,90"/><path d="M389.2,429.6Q535.4,199 681.6,100.4"/><path d="M389.2,429.6Q540.4,189.4 691.6,86.4"/><path d="M389.2,429.6Q548,193.5 706.8,95.6"/><path d="M389.2,429.6Q566.8,167.2 744.4,58.8"/><path d="M389.2,429.6Q572.6,183.1 756,87.2"/><path d="M389.2,429.6Q586.6,355.8 784,400.8"/><path d="M389.2,429.6Q600.2,224.1 811.2,167.6"/><path d="M389.2,429.6Q676.4,232.9 963.6,219.6"/><path d="M389.2,429.6Q738.2,253.2 1087.2,290.4"/><path d="M389.2,429.6Q784.4,161.6 1179.6,145.6"/><path d="M389.2,429.6Q810,158.5 1230.8,153.2"/><path d="M389.2,429.6Q833,297.5 1276.8,431.6"/><path d="M485.6,390Q571.4,216 657.2,134.4"/><path d="M485.6,390Q578.6,187.1 671.6,90"/><path d="M485.6,390Q583.6,192.7 681.6,100.4"/><path d="M485.6,390Q588.6,183.2 691.6,86.4"/><path d="M485.6,390Q596.2,187.6 706.8,95.6"/><path d="M485.6,390Q615,161.4 744.4,58.8"/><path d="M485.6,390Q620.8,177.7 756,87.2"/><path d="M485.6,390Q634.8,350.6 784,400.8"/><path d="M485.6,390Q648.4,219.7 811.2,167.6"/><path d="M485.6,390Q724.6,228.7 963.6,219.6"/><path d="M485.6,390Q786.4,248.7 1087.2,290.4"/><path d="M485.6,390Q832.6,157.4 1179.6,145.6"/><path d="M485.6,390Q858.2,154.3 1230.8,153.2"/><path d="M485.6,390Q881.2,292 1276.8,431.6"/><path d="M657.2,134.4Q664.4,105.2 671.6,90"/><path d="M657.2,134.4Q669.4,111.1 681.6,100.4"/><path d="M657.2,134.4Q674.4,101.5 691.6,86.4"/><path d="M657.2,134.4Q682,105.6 706.8,95.6"/><path d="M657.2,134.4Q700.8,79.3 744.4,58.8"/><path d="M657.2,134.4Q706.6,94.4 756,87.2"/><path d="M657.2,134.4Q720.6,223.3 784,400.8"/><path d="M657.2,134.4Q734.2,127.4 811.2,167.6"/><path d="M657.2,134.4Q810.4,129.3 963.6,219.6"/><path d="M657.2,134.4Q872.2,143.8 1087.2,290.4"/><path d="M657.2,134.4Q918.4,61.6 1179.6,145.6"/><path d="M657.2,134.4Q944,57.7 1230.8,153.2"/><path d="M657.2,134.4Q967,179.9 1276.8,431.6"/><path d="M671.6,90Q676.6,93 681.6,100.4"/><path d="M671.6,90Q681.6,85.2 691.6,86.4"/><path d="M671.6,90Q689.2,87.5 706.8,95.6"/><path d="M671.6,90Q708,62.5 744.4,58.8"/><path d="M671.6,90Q713.8,75.9 756,87.2"/><path d="M671.6,90Q727.8,195.8 784,400.8"/><path d="M671.6,90Q741.4,104.8 811.2,167.6"/><path d="M671.6,90Q817.6,106.9 963.6,219.6"/><path d="M671.6,90Q879.4,121 1087.2,290.4"/><path d="M671.6,90Q925.6,41.1 1179.6,145.6"/><path d="M671.6,90Q951.2,37.2 1230.8,153.2"/><path d="M671.6,90Q974.2,156.6 1276.8,431.6"/><path d="M681.6,100.4Q686.6,90.8 691.6,86.4"/><path d="M681.6,100.4Q694.2,94.2 706.8,95.6"/><path d="M681.6,100.4Q713,68.3 744.4,58.8"/><path d="M681.6,100.4Q718.8,82.5 756,87.2"/><path d="M681.6,100.4Q732.8,203 784,400.8"/><path d="M681.6,100.4Q746.4,112.1 811.2,167.6"/><path d="M681.6,100.4Q822.6,114.1 963.6,219.6"/><path d="M681.6,100.4Q884.4,128.2 1087.2,290.4"/><path d="M681.6,100.4Q930.6,48 1179.6,145.6"/><path d="M681.6,100.4Q956.2,44 1230.8,153.2"/><path d="M681.6,100.4Q979.2,163.8 1276.8,431.6"/><path d="M691.6,86.4Q699.2,88.3 706.8,95.6"/><path d="M691.6,86.4Q718,63.7 744.4,58.8"/><path d="M691.6,86.4Q723.8,77.1 756,87.2"/><path d="M691.6,86.4Q737.8,194.4 784,400.8"/><path d="M691.6,86.4Q751.4,105.3 811.2,167.6"/><path d="M691.6,86.4Q827.6,107.6 963.6,219.6"/><path d="M691.6,86.4Q889.4,121.6 1087.2,290.4"/><path d="M691.6,86.4Q935.6,42.3 1179.6,145.6"/><path d="M691.6,86.4Q961.2,38.3 1230.8,153.2"/><path d="M691.6,86.4Q984.2,157.1 1276.8,431.6"/><path d="M706.8,95.6Q725.6,69.3 744.4,58.8"/><path d="M706.8,95.6Q731.4,83.9 756,87.2"/><path d="M706.8,95.6Q745.4,201 784,400.8"/><path d="M706.8,95.6Q759,112.6 811.2,167.6"/><path d="M706.8,95.6Q835.2,114.8 963.6,219.6"/><path d="M706.8,95.6Q897,128.9 1087.2,290.4"/><path d="M706.8,95.6Q943.2,49.3 1179.6,145.6"/><path d="M706.8,95.6Q968.8,45.3 1230.8,153.2"/><path d="M706.8,95.6Q991.8,164.4 1276.8,431.6"/><path d="M744.4,58.8Q750.2,68.4 756,87.2"/><path d="M744.4,58.8Q764.2,178.2 784,400.8"/><path d="M744.4,58.8Q777.8,94 811.2,167.6"/><path d="M744.4,58.8Q854,98.4 963.6,219.6"/><path d="M744.4,58.8Q915.8,112.5 1087.2,290.4"/><path d="M744.4,58.8Q962,35.6 1179.6,145.6"/><path d="M744.4,58.8Q987.6,31.7 1230.8,153.2"/><path d="M744.4,58.8Q1010.6,147.7 1276.8,431.6"/><path d="M756,87.2Q770,196.8 784,400.8"/><path d="M756,87.2Q783.6,112.8 811.2,167.6"/><path d="M756,87.2Q859.8,116.5 963.6,219.6"/><path d="M756,87.2Q921.6,130.5 1087.2,290.4"/><path d="M756,87.2Q967.8,52.3 1179.6,145.6"/><path d="M756,87.2Q993.4,48.3 1230.8,153.2"/><path d="M756,87.2Q1016.4,165.7 1276.8,431.6"/><path d="M784,400.8Q797.6,249 811.2,167.6"/><path d="M784,400.8Q873.8,271.9 963.6,219.6"/><path d="M784,400.8Q935.6,297.2 1087.2,290.4"/><path d="M784,400.8Q981.8,202.6 1179.6,145.6"/><path d="M784,400.8Q1007.4,200.4 1230.8,153.2"/><path d="M784,400.8Q1030.4,342.1 1276.8,431.6"/><path d="M811.2,167.6Q887.4,169.4 963.6,219.6"/><path d="M811.2,167.6Q949.2,183.7 1087.2,290.4"/><path d="M811.2,167.6Q995.4,101.2 1179.6,145.6"/><path d="M811.2,167.6Q1021,97.4 1230.8,153.2"/><path d="M811.2,167.6Q1044,219.3 1276.8,431.6"/><path d="M963.6,219.6Q1025.4,233.6 1087.2,290.4"/><path d="M963.6,219.6Q1071.6,148.4 1179.6,145.6"/><path d="M963.6,219.6Q1097.2,145.1 1230.8,153.2"/><path d="M963.6,219.6Q1120.2,268.9 1276.8,431.6"/><path d="M1087.2,290.4Q1133.4,192.2 1179.6,145.6"/><path d="M1087.2,290.4Q1159,192 1230.8,153.2"/><path d="M1087.2,290.4Q1182,325.5 1276.8,431.6"/><path d="M1179.6,145.6Q1205.2,141.6 1230.8,153.2"/><path d="M1179.6,145.6Q1228.2,243.3 1276.8,431.6"/><path d="M1230.8,153.2Q1253.8,250.1 1276.8,431.6"/></g><g class="rm-relay" style="--i:0"><circle class="rm-halo" cx="182.8" cy="105.6" r="14"/><circle class="rm-dot" cx="182.8" cy="105.6" r="6.5"/><text x="182.8" y="87.6">Seattle</text></g><g class="rm-relay" style="--i:1"><circle class="rm-halo" cx="275.6" cy="218.4" r="14"/><circle class="rm-dot" cx="275.6" cy="218.4" r="6.5"/><text x="275.6" y="200.4">Mexico City</text></g><g class="rm-relay" style="--i:2"><circle class="rm-halo" cx="354.4" cy="121.2" r="14"/><circle class="rm-dot" cx="354.4" cy="121.2" r="6.5"/><text x="354.4" y="103.2">Toronto</text></g><g class="rm-relay" style="--i:3"><circle class="rm-halo" cx="375.2" cy="133.2" r="14"/><circle class="rm-dot" cx="375.2" cy="133.2" r="6.5"/><text x="389.2" y="139.2" style="text-anchor:start">New Jersey</text></g><g class="rm-relay" style="--i:4"><circle class="rm-halo" cx="389.2" cy="429.6" r="14"/><circle class="rm-dot" cx="389.2" cy="429.6" r="6.5"/><text x="375.2" y="435.6" style="text-anchor:end">Santiago</text></g><g class="rm-relay" style="--i:5"><circle class="rm-halo" cx="485.6" cy="390" r="14"/><circle class="rm-dot" cx="485.6" cy="390" r="6.5"/><text x="485.6" y="420">São Paulo</text></g><g class="rm-relay" style="--i:6"><circle class="rm-halo" cx="657.2" cy="134.4" r="14"/><circle class="rm-dot" cx="657.2" cy="134.4" r="6.5"/><text x="657.2" y="116.4">Madrid</text></g><g class="rm-relay" style="--i:7"><circle class="rm-halo" cx="671.6" cy="90" r="14"/><circle class="rm-dot" cx="671.6" cy="90" r="6.5"/><text x="657.6" y="96" style="text-anchor:end">London</text></g><g class="rm-relay" style="--i:8"><circle class="rm-halo" cx="681.6" cy="100.4" r="14"/><circle class="rm-dot" cx="681.6" cy="100.4" r="6.5"/><text x="681.6" y="82.4">Paris</text></g><g class="rm-relay" style="--i:9"><circle class="rm-halo" cx="691.6" cy="86.4" r="14"/><circle class="rm-dot" cx="691.6" cy="86.4" r="6.5"/><text x="691.6" y="68.4">Amsterdam</text></g><g class="rm-relay" style="--i:10"><circle class="rm-halo" cx="706.8" cy="95.6" r="14"/><circle class="rm-dot" cx="706.8" cy="95.6" r="6.5"/><text x="706.8" y="125.6">Frankfurt</text></g><g class="rm-relay" style="--i:11"><circle class="rm-halo" cx="744.4" cy="58.8" r="14"/><circle class="rm-dot" cx="744.4" cy="58.8" r="6.5"/><text x="744.4" y="40.8">Stockholm</text></g><g class="rm-relay" style="--i:12"><circle class="rm-halo" cx="756" cy="87.2" r="14"/><circle class="rm-dot" cx="756" cy="87.2" r="6.5"/><text x="770" y="93.2" style="text-anchor:start">Warsaw</text></g><g class="rm-relay" style="--i:13"><circle class="rm-halo" cx="784" cy="400.8" r="14"/><circle class="rm-dot" cx="784" cy="400.8" r="6.5"/><text x="784" y="430.8">Johannesburg</text></g><g class="rm-relay" style="--i:14"><circle class="rm-halo" cx="811.2" cy="167.6" r="14"/><circle class="rm-dot" cx="811.2" cy="167.6" r="6.5"/><text x="811.2" y="149.6">Tel Aviv</text></g><g class="rm-relay" style="--i:15"><circle class="rm-halo" cx="963.6" cy="219.6" r="14"/><circle class="rm-dot" cx="963.6" cy="219.6" r="6.5"/><text x="963.6" y="249.6">Mumbai</text></g><g class="rm-relay" style="--i:16"><circle class="rm-halo" cx="1087.2" cy="290.4" r="14"/><circle class="rm-dot" cx="1087.2" cy="290.4" r="6.5"/><text x="1087.2" y="320.4">Singapore</text></g><g class="rm-relay" style="--i:17"><circle class="rm-halo" cx="1179.6" cy="145.6" r="14"/><circle class="rm-dot" cx="1179.6" cy="145.6" r="6.5"/><text x="1165.6" y="151.6" style="text-anchor:end">Seoul</text></g><g class="rm-relay" style="--i:18"><circle class="rm-halo" cx="1230.8" cy="153.2" r="14"/><circle class="rm-dot" cx="1230.8" cy="153.2" r="6.5"/><text x="1230.8" y="183.2">Tokyo</text></g><g class="rm-relay" style="--i:19"><circle class="rm-halo" cx="1276.8" cy="431.6" r="14"/><circle class="rm-dot" cx="1276.8" cy="431.6" r="6.5"/><text x="1276.8" y="461.6">Sydney</text></g></svg><div class="rm-tiles" id="rm-tiles" aria-hidden="true" data-relays='[{"code":"sea","city":"Seattle","lon":-122.3,"lat":47.6,"side":"above","host":"deepspaceshipping.co"},{"code":"mex","city":"Mexico City","lon":-99.1,"lat":19.4,"side":"above","host":"mex.deepspaceshipping.co"},{"code":"yto","city":"Toronto","lon":-79.4,"lat":43.7,"side":"above","host":"yto.deepspaceshipping.co"},{"code":"ewr","city":"New Jersey","lon":-74.2,"lat":40.7,"side":"right","host":"ewr.deepspaceshipping.co"},{"code":"scl","city":"Santiago","lon":-70.7,"lat":-33.4,"side":"left","host":"scl.deepspaceshipping.co"},{"code":"sao","city":"São Paulo","lon":-46.6,"lat":-23.5,"side":"below","host":"sao.deepspaceshipping.co"},{"code":"mad","city":"Madrid","lon":-3.7,"lat":40.4,"side":"above","host":"mad.deepspaceshipping.co"},{"code":"lhr","city":"London","lon":-0.1,"lat":51.5,"side":"left","host":"lhr.deepspaceshipping.co"},{"code":"cdg","city":"Paris","lon":2.4,"lat":48.9,"side":"above","host":"cdg.deepspaceshipping.co"},{"code":"ams","city":"Amsterdam","lon":4.9,"lat":52.4,"side":"above","host":"ams.deepspaceshipping.co"},{"code":"fra","city":"Frankfurt","lon":8.7,"lat":50.1,"side":"below","host":"fra.deepspaceshipping.co"},{"code":"sto","city":"Stockholm","lon":18.1,"lat":59.3,"side":"above","host":"sto.deepspaceshipping.co"},{"code":"waw","city":"Warsaw","lon":21,"lat":52.2,"side":"right","host":"waw.deepspaceshipping.co"},{"code":"jnb","city":"Johannesburg","lon":28,"lat":-26.2,"side":"below","host":"jnb.deepspaceshipping.co"},{"code":"tlv","city":"Tel Aviv","lon":34.8,"lat":32.1,"side":"above","host":"tlv.deepspaceshipping.co"},{"code":"bom","city":"Mumbai","lon":72.9,"lat":19.1,"side":"below","host":"bom.deepspaceshipping.co"},{"code":"sgp","city":"Singapore","lon":103.8,"lat":1.4,"side":"below","host":"sgp.deepspaceshipping.co"},{"code":"icn","city":"Seoul","lon":126.9,"lat":37.6,"side":"left","host":"icn.deepspaceshipping.co"},{"code":"nrt","city":"Tokyo","lon":139.7,"lat":35.7,"side":"below","host":"nrt.deepspaceshipping.co"},{"code":"syd","city":"Sydney","lon":151.2,"lat":-33.9,"side":"below","host":"syd.deepspaceshipping.co"}]'></div><!-- relay-map:end --><span class="rm-ping-note">Pings from your browser to each relay</span><a class="rm-osm" href="https://www.openstreetmap.org/copyright" rel="noopener">Protomaps &copy; OpenStreetMap</a></div>
+    <div class="rm-points">
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-zap"/></svg>Nearest is fastest</b><p>Each relay’s ping is in Settings and on the Mac’s title bar. One press moves you to another.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-globe"/></svg>One network</b><p>Circles, who’s online, usernames, files and invites work the same whichever relay you and your friends are on.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-lock"/></svg>Sealed in transit</b><p>A relay passes along what your device sealed and can’t read it. A space’s last month waits there, still sealed, for whoever was away.</p></div>
+      <div class="u-sticker"><b><svg class="u-i"><use href="#i-code"/></svg>Run your own</b><p>Give your circles some of your drive and connection with <a href="/docs/host-relay/">Uplink Relay</a>, on a Mac or a server, even behind a home router. The relay is open source too: <a href="https://github.com/Satellite-im/uplink-relay" rel="noopener">run a whole one of your own</a>.</p></div>
+    </div>
+  </div>
+</section>
+<nav class="pv-pager" aria-label="More pages"><div class="u-wrap"><a class="ek-card pv-prev" href="/security/"><span class="ek-num">← 04 <i>/</i> Before</span><h3>Security</h3><p>Standard, well-studied algorithms and nothing homemade. No account, and nothing goes where it shouldn’t.</p></a><a class="ek-card pv-next" href="/partners/"><span class="ek-num">06 <i>/</i> Next →</span><h3>Partners</h3><p>Integrations, communities, relay hosts and press: tell us what you have in mind.</p></a></div></nav>
+<section class="pv-cta"><div class="u-wrap"><div><span class="ek-kicker">Ready when you are</span><h2 class="ek-h sm">Get Uplink.<span>Free, straight from us.</span></h2></div>
+  <div class="u-btns"><a class="u-btn u-btn--solid" href="/download/"><span>Get Uplink</span></a><a class="u-btn u-btn--line" href="/partners/"><span>Partner with us</span></a></div></div></section>
+</main>
+<footer class="pv-foot">
+  <div class="u-wrap">
+    <div class="pv-foot-top">
+      <div class="pv-foot-brand"><a href="/"><img src="/art/uplink-logo.webp" width="1200" height="918" alt="Uplink" loading="lazy"></a><p>Private text, voice and video in full quality. By the founders of Satellite.im.</p>
+        <span class="u-social"><a href="https://x.com/UplinkMessenger" rel="me noopener" target="_blank">@UplinkMessenger on X</a><a href="https://github.com/UplinkMessenger" rel="me noopener" target="_blank">GitHub</a></span></div>
+      <div><b>Uplink</b><a href="/calls/">Voice and video</a><a href="/inbox/">One inbox</a><a href="/desktop/">Desktop</a><a href="/security/">Security</a><a href="/audit/">Security audit</a></div>
+      <div><b>More</b><a href="/relays/">Relays</a><a href="/partners/">Partners</a><a href="/download/">Download</a></div>
+      <div><b>Provenance</b><a href="/provenance/">Reorg</a><a href="/provenance/audits/">Audit reports</a><a href="/provenance/contracts/">Contracts</a></div>
+      <div><b>Read</b><a href="/docs/">Docs and help</a><a href="/docs/the_book/">The book</a><a href="/docs/under_the_hood/">Under the hood</a><a href="/docs/host-relay/#download">Host a relay</a><a href="/docs/sdk/">SDK</a><a href="/uplink-keys.zip">Chrome extension</a></div>
+    </div>
+    <p class="pv-foot-fine">iMessage is not available to apps other than Apple’s own.</p>
+  </div>
+</footer>
+
+
+<script>
+  // Each release's own word for its version: apk.json (tool/release.mjs), mac.json (tool/release-mac.mjs) and
+  // windows.json (tool/release-windows.mjs) and linux.json (tool/release-linux.mjs), beside the downloads. A computer's
+  // button shows once its release is here.
+  const mb = (b) => (b / 1e6).toFixed(1) + ' MB';
+  for (const [id, feed] of [['apk', '/apk.json'], ['mac', '/mac.json'], ['windows', '/windows.json'], ['linux', '/linux.json']]) {
+    fetch(feed, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (!info) return;
+        // The Mac's download is the notarised disk image where the release made one (mac.json's dmg; Matt, 2026-11-19:
+        // "deploy it from a dmg"). Its url stays the zip, which installed copies update from.
+        const file = info.dmg && /^[A-Za-z0-9._-]+$/.test(info.dmg.url) ? info.dmg : info;
+        for (const a of document.querySelectorAll('[data-feed="' + id + '"]')) {
+          if (/^[A-Za-z0-9._-]+$/.test(file.url)) a.href = '/' + file.url;
+          a.hidden = false;
+        }
+        for (const s of document.querySelectorAll('[data-version="' + id + '"]')) s.textContent = 'Version ' + info.version + ' · ' + mb(file.bytes ?? info.bytes);
+        // Linux's other download, the .tar.gz for any distribution (linux.json's tar).
+        if (id === 'linux' && info.tar && /^[A-Za-z0-9._-]+$/.test(info.tar.url)) {
+          for (const a of document.querySelectorAll('[data-feed="linux-tar"]')) a.href = '/' + info.tar.url;
+        }
+        // The tag over the hero's heading is the latest release's version (Matt, 2026-11-28, of the "New" that
+        // stood there until this answered: "do the version number instead"). The number written in the page is
+        // what shows until then, and where there is no apk.json (a copy of the site on a computer).
+        if (id === 'apk' && document.getElementById('now')) document.getElementById('now').textContent = info.version;
+        pick();
+      })
+      .catch(() => {});
+  }
+
+  // Which download is this device's: the main button says it, and the arrow beside it lists the rest. An iPhone, or
+  // anything else, is given the app in the browser. Read again as each release's feed arrives (its button shows then).
+  const os = (() => {
+    const ua = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    if (/android/i.test(ua)) return 'android';
+    if (/iphone|ipad|ipod/i.test(ua) || (/mac/i.test(p) && navigator.maxTouchPoints > 1)) return 'web';
+    if (/mac/i.test(p) || /mac os x/i.test(ua)) return 'mac';
+    if (/win/i.test(p) || /windows/i.test(ua)) return 'windows';
+    if (/linux|x11|cros/i.test(p + ' ' + ua)) return /cros/i.test(ua) ? 'web' : 'linux';
+    return 'web';
+  })();
+  const named = { android: 'Download for Android', mac: 'Download for Mac', windows: 'Download for Windows', linux: 'Download for Linux', web: 'Open Uplink in your browser' };
+  const getits = [...document.querySelectorAll('[data-getit]')];
+  const pick = () => {
+    for (const g of getits) {
+      const items = [...g.querySelectorAll('.getit-item[data-os]')];
+      const want = items.find((a) => a.dataset.os === os && !a.hidden) || items.find((a) => a.dataset.os === 'web');
+      const main = g.querySelector('.getit-main');
+      main.href = want.href;
+      for (const at of ['target', 'rel']) { if (want.hasAttribute(at)) main.setAttribute(at, want.getAttribute(at)); else main.removeAttribute(at); }
+      main.querySelector('.getit-name').textContent = named[want.dataset.os] || 'Get Uplink';
+      main.querySelector('.getit-ver').textContent = want.querySelector('small').textContent;
+      main.querySelector('use').setAttribute('href', want.dataset.os === 'web' ? '#i-globe' : '#i-down');
+      for (const a of items) a.classList.toggle('picked', a === want);
+    }
+  };
+  pick();
+  for (const g of getits) {
+    const more = g.querySelector('.getit-more'), menu = g.querySelector('.getit-menu');
+    const shut = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); };
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      for (const other of getits) if (other !== g) { other.querySelector('.getit-menu').hidden = true; other.querySelector('.getit-more').setAttribute('aria-expanded', 'false'); }
+      menu.hidden = !open;
+      more.setAttribute('aria-expanded', String(open));
+      // Up, where the hero would cut it off below (it hides what spills out of it): the room measured inside the hero,
+      // not the window, so a page scrolled down far enough that the button is near the top still opens it upward (Matt,
+      // 2026-12-11: "the download dropdown gets cut off by the newsletter"); then scrolled into view where it isn't.
+      if (open) {
+        g.classList.remove('up');
+        const box = g.closest('.hero');
+        if (box) {
+          const hero = box.getBoundingClientRect(), at = g.getBoundingClientRect(), need = menu.offsetHeight + 16;
+          if (need > hero.bottom - at.bottom && at.top - hero.top > need) g.classList.add('up');
+          const m = menu.getBoundingClientRect(), bar = document.querySelector('.u-bar')?.getBoundingClientRect().bottom || 0;
+          if (m.top < bar + 8) window.scrollBy({ top: m.top - bar - 16, behavior: 'smooth' });
+        }
+      }
+      if (open) menu.querySelector('.getit-item:not([hidden]):not(.picked)')?.focus();
+    });
+    document.addEventListener('click', (e) => { if (!g.contains(e.target)) shut(); });
+    g.addEventListener('keydown', (e) => { if (e.key === 'Escape') { shut(); more.focus(); } });
+  }
+
+  // Dark or light: the page's colours. The app's screens (site/mock) follow html[data-theme] by CSS alone.
+  const root = document.documentElement, mode = document.getElementById('mode');
+  const shots = () => {
+    const light = root.dataset.theme === 'light';
+    mode.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+    document.querySelector('meta[name="theme-color"]').content = light ? '#f5f5f2' : '#040406';
+  };
+  if (root.dataset.theme === 'light') shots();
+  mode.addEventListener('click', () => {
+    if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
+    try { localStorage.setItem('theme', root.dataset.theme === 'light' ? 'light' : 'dark'); } catch (_) {}
+    shots();
+  });
+
+  // The hero's phone (site/hero3d.js draws it). Until it has, the page shows the outer screen flat: at the size the
+  // phone will first be drawn, so nothing jumps when it arrives.
+  const stage = document.getElementById('stage'), h3 = document.getElementById('h3');
+  const fit = () => h3.style.setProperty('--h3-fit', Math.min((stage.clientWidth * 0.8) / 436, (stage.clientHeight * 0.86) / 624).toFixed(4));
+  if (stage && h3) { fit(); addEventListener('resize', fit); }
+</script>
+
+<script type="module">
+  // The page's 3D pictures after the hero (site/calls3d.js, which brings three.js with it: the calls section's and
+  // the computer section's, and the community section's phone) are fetched as the first of their stages comes near, or at once where the page's
+  // address holds one at a moment (?c3t=..., ?p3t=...). Each begins by itself when its own stage is near.
+  const stages = ['calls-stage', 'pair-stage', 'community-stage'].map((id) => document.getElementById(id)).filter(Boolean);
+  if (stages.length) {
+    const held = new URLSearchParams(location.search);
+    const load = () => import('/calls3d.js').catch((e) => console.error('calls3d', e));
+    if (held.has('c3t') || held.has('p3t') || held.has('m3t') || !('IntersectionObserver' in window)) load();
+    else { const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '900px' }); for (const s of stages) near.observe(s); }
+  }
+</script>
+<script src="/stats.js" defer></script>
+<script>
+  // The relays' tiled map (site/map/relay-map.js), fetched only as its section comes near and only where WebGL is.
+  (() => {
+    const g = document.getElementById('rm-tiles');
+    if (!g || !('IntersectionObserver' in window)) return;
+    try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (_) { return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); import('/map/relay-map.js'); } }, { rootMargin: '600px 0px' });
+    io.observe(g.closest('.rm-frame') || g);
+  })();
+</script>
+<script>
+  // Provenance: both names asked of public DNS (Cloudflare's DNS over HTTPS) from the reader's own browser. The page
+  // shows the address written in it until the answers come, and keeps it where the lookup fails.
+  (() => {
+    const box = document.getElementById('prov-dns'), said = document.getElementById('prov-same');
+    if (!box || !('IntersectionObserver' in window)) return;
+    const ask = (name) => fetch('https://cloudflare-dns.com/dns-query?type=A&name=' + name, { headers: { accept: 'application/dns-json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && j.Answer ? j.Answer.filter((a) => a.type === 1).map((a) => a.data).sort() : null));
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      const dds = [...box.querySelectorAll('[data-dns]')];
+      Promise.all(dds.map((dd) => ask(dd.dataset.dns).catch(() => null))).then((got) => {
+        got.forEach((ips, i) => { if (ips && ips.length) dds[i].textContent = ips.join(', '); });
+        if (got.every((ips) => ips && ips.length) && got.every((ips) => ips.join() === got[0].join())) said.textContent = '✓ Same server, checked live';
+      });
+    }, { rootMargin: '400px 0px' });
+    io.observe(box);
+  })();
+</script>
+
+</body>
+</html>

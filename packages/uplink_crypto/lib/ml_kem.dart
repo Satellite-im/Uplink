@@ -29,7 +29,7 @@ import 'ml_kem_native.dart';
 /// them can. What can be done is done: decapsulation compares the whole re-encrypted ciphertext, with no early way
 /// out, and picks the real secret or the rejection one with a mask, not an if; nothing branches on a secret;
 /// Compress, where a division's timing gave keys away in other implementations (KyberSlash, 2023), multiplies and
-/// shifts instead. Reductions mod q are `%` by a constant.
+/// shifts instead, and so does every reduction mod q ([_mod]).
 ///
 /// So where the app's Rust core is there (a computer, Android), the work is done there instead ([usesNative];
 /// lib/net/ml_kem_native.dart): Cryspen's libcrux-ml-kem (native/p2p, src/mlkem.rs), formally verified, constant time,
@@ -248,6 +248,19 @@ class MlKem768 {
     return b + (b >> 31 & _q);
   }
 
+  /// [a] mod q for 0 <= a < 2^26 (every product and sum of two products here is below 2^25), without a division: a
+  /// division's time can follow its operands, and `%` by a constant is one wherever the compiler doesn't make it a
+  /// multiplication, which nothing promises (KyberSlash; audit 2026-12-11, L6). Barrett's way, as [_compress] does it:
+  /// ⌊a × ⌊2^32 / q⌋ / 2^32⌋ is a's quotient or one less, so what is left is below 2q and [_fold] finishes it. The
+  /// product is below 2^47; on the web its top bits are taken by dividing by 2^32, which is exact for a double.
+  static int _mod(int a) {
+    final p = a * 1290167;
+    return _fold(a - (_web ? p ~/ 0x100000000 : p >> 32) * _q);
+  }
+
+  /// [_mod], for test/ml_kem_test.dart to hold to `%` for every value it can meet.
+  static int debugMod(int a) => _mod(a);
+
   /// ζ^BitRev7(i) for the NTT's layers, and ζ^(2·BitRev7(i) + 1) for multiplying in its domain, with ζ = 17
   /// (FIPS 203, appendix A).
   static final Uint16List _zetas = Uint16List.fromList([for (var i = 0; i < 128; i++) _power(_bitRev7(i))]);
@@ -276,7 +289,7 @@ class MlKem768 {
       for (var start = 0; start < 256; start += 2 * len) {
         final zeta = _zetas[k++];
         for (var j = start; j < start + len; j++) {
-          final t = zeta * f[j + len] % _q;
+          final t = _mod(zeta * f[j + len]);
           f[j + len] = _fold(f[j] - t + _q);
           f[j] = _fold(f[j] + t);
         }
@@ -293,12 +306,12 @@ class MlKem768 {
         for (var j = start; j < start + len; j++) {
           final t = f[j];
           f[j] = _fold(t + f[j + len]);
-          f[j + len] = zeta * (f[j + len] - t + _q) % _q;
+          f[j + len] = _mod(zeta * (f[j + len] - t + _q));
         }
       }
     }
     for (var j = 0; j < 256; j++) {
-      f[j] = f[j] * 3303 % _q;
+      f[j] = _mod(f[j] * 3303);
     }
   }
 
@@ -307,8 +320,8 @@ class MlKem768 {
   static void _multiplyAdd(Uint16List into, Uint16List a, Uint16List b) {
     for (var i = 0; i < 128; i++) {
       final a0 = a[2 * i], a1 = a[2 * i + 1], b0 = b[2 * i], b1 = b[2 * i + 1];
-      final c0 = (a0 * b0 + a1 * b1 % _q * _gammas[i]) % _q;
-      final c1 = (a0 * b1 + a1 * b0) % _q;
+      final c0 = _mod(a0 * b0 + _mod(a1 * b1) * _gammas[i]);
+      final c1 = _mod(a0 * b1 + a1 * b0);
       into[2 * i] = _fold(into[2 * i] + c0);
       into[2 * i + 1] = _fold(into[2 * i + 1] + c1);
     }
@@ -339,7 +352,7 @@ class MlKem768 {
         held |= b[at++] << bits;
         bits += 8;
       }
-      f[i] = d == 12 ? (held & mask) % _q : held & mask;
+      f[i] = d == 12 ? _fold(held & mask) : held & mask;
       held >>= d;
       bits -= d;
     }

@@ -20,7 +20,7 @@ LinkedIn's own). The folder holds `session.json` (the cookies, readable by the p
 cached pictures (`avatars/`). Nothing a message says is logged; nothing but the protocol is written to standard
 output.
 
-Build (Go 1.26 or later):
+Build (Go 1.26.12 or later, which go.mod names):
 
     CGO_ENABLED=0 go build -trimpath -ldflags=-s -o linkedin-sidecar .
 

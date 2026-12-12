@@ -257,7 +257,7 @@ every few seconds. The next OPEN dials again.
 4. A caller let in **only because a channel is open to all** is never handed to iroh: its link is carried on the
    connection the handshake left. So iroh sends it no list of this node's addresses, follows no path to it and
    keeps nothing of it; its link keeps QUIC's smaller window (128 KiB), which is counted against the budget while it
-   is up (no more than 128 such links, half the budget); it is never used for a stream of this node's own; and no
+   is up (no more than 128 such links, half the budget, and 16 from one address, or with one node through a helper, and no more than 64 through helpers in all); it is never used for a stream of this node's own; and no
    PATH is said of it.
 5. Every stream's channel is checked as it is opened, and again when who is allowed changes; a link takes no more
    than 32 streams opened by the other node at once and 2 a second after, and turns back the rest unread.
@@ -274,12 +274,13 @@ So that callers this node does not let in cannot hold its door shut for those it
 | Of those, from one address (one `/64` for IPv6), or one node through a helper | 4 |
 | Handshakes under way with callers through a link helper that this node let in by name: places of their own | 32, 2 for any one node |
 | How long a caller has to say who it is | 3 seconds; then the rest of the handshake, up to 10 in all |
-| When a caller straight to the address must first show it is where it says (QUIC's retry, before anything is set aside for it; a caller that cannot be answered there never gets past it) | once 32 handshakes are under way |
+| When a caller straight to the address must first show it is where it says (QUIC's retry, before anything is set aside for it; a caller that cannot be answered there never gets past it) | once 32 handshakes are under way, or 2 from its own address |
 | A caller turned away 8 times in 10 seconds | not answered for the rest of the 10 seconds: no handshake's arithmetic is done for it |
 
 What this does not give: a caller with many addresses still fills the pool for others straight to the address
 (though not the places of those let in by name who come through a helper), and one behind the same address as a
-friend shares that address's four places with them.
+friend shares that address's four places with them. Strangers behind one address share its 16 links, and since node
+ids are free to make, a caller with many of them can still take the 64 places strangers have through helpers, though not the rest.
 
 ### What a node that links can learn
 
@@ -330,7 +331,7 @@ So that no other device, however it behaves, makes this one hold more than it ch
 | What a stream has read that the app has not taken | 1 MiB + 64 KiB |
 | What one other node has read, over all its streams and links, that the app has not taken | 3 MiB (its share) |
 | What the whole node has read that the app has not taken | 32 MiB |
-| A link with a node let in only by a channel open to all | 128 KiB of that budget while it is up, 128 such links at most |
+| A link with a node let in only by a channel open to all | 128 KiB of that budget while it is up, 128 such links at most, and 16 of those from one address (one `/64` for IPv6), or with one node through a helper; no more than 64 of them through helpers |
 | Frames one stream hands the app | 1000 a second (and 1000 at once) |
 | How long a frame whose length was said has for its bytes | 10 seconds, and a second for every 32 KiB |
 | Handshakes under way | see "The door" |

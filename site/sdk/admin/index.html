@@ -4,206 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Space dashboard · Uplink</title>
-<meta name="description" content="Run your site's Uplink chat: make a space, embed it, and moderate it. Your key stays in this tab.">
+<!-- The SDK's dashboard was here until Uplink Admin in a browser took its place (2026-12-11): the same app as the
+     desktop one (apps/admin), at /app/admin/, which looks after SDK spaces, circles and spaces alike. Links to here
+     go on there. -->
+<meta http-equiv="refresh" content="0; url=/app/admin/">
+<link rel="canonical" href="https://satellite.im/app/admin/">
+<title>Uplink Admin</title>
+<meta name="description" content="The space dashboard is now Uplink Admin: look after your website's spaces, your circles and your spaces, in a browser or as a desktop app.">
 <style>
-  :root {
-    color-scheme: dark;
-    --bg: #040406; --paper: #0d0d12; --paper-2: #121219; --mist: rgba(255, 255, 255, .06);
-    --ink: #ffffff; --ink-2: rgba(255, 255, 255, .74); --ink-3: rgba(255, 255, 255, .5);
-    --rule: rgba(255, 255, 255, .12); --rule-2: rgba(255, 255, 255, .22);
-    --accent: #ffffff; --on-accent: #040406; --danger: #ff7a6e;
-    --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  @media (prefers-color-scheme: light) {
-    :root {
-      color-scheme: light;
-      --bg: #f5f5f2; --paper: #ffffff; --paper-2: #f0f0ec; --mist: rgba(5, 5, 7, .05);
-      --ink: #050507; --ink-2: rgba(5, 5, 7, .74); --ink-3: rgba(5, 5, 7, .52);
-      --rule: rgba(5, 5, 7, .13); --rule-2: rgba(5, 5, 7, .24);
-      --accent: #050507; --on-accent: #ffffff; --danger: #c8372c;
-    }
-  }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
-  a { color: var(--ink); text-decoration-color: var(--ink-3); text-underline-offset: .2em; }
-  button, input, select, textarea { font: inherit; color: inherit; }
-  button { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .top { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--rule); }
-  .top b { font-weight: 700; letter-spacing: .01em; }
-  .top .sep { color: var(--ink-3); }
-  .top .grow { flex: 1; }
-  .top a { font-size: 13px; color: var(--ink-2); }
-  main { max-width: 1080px; margin: 0 auto; padding: 28px 24px 64px; }
-  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; }
-  h2 { font-size: 15px; margin: 0 0 4px; }
-  .lede { color: var(--ink-2); margin: 0 0 24px; max-width: 46rem; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-  @media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-  .card { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; min-width: 0; }
-  .card.wide { grid-column: 1 / -1; }
-  .card p, .hint { color: var(--ink-2); font-size: 13px; margin: 0 0 12px; }
-  label { display: block; font-size: 12px; color: var(--ink-2); margin: 10px 0 4px; }
-  input[type="text"], input[type="password"], select, textarea {
-    width: 100%; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-size: 14px;
-  }
-  textarea { resize: vertical; min-height: 64px; }
-  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--rule-2); }
-  .mono { font-family: var(--mono); font-size: 12.5px; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .row > input, .row > select { flex: 1; min-width: 140px; width: auto; }
-  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule-2); background: none; border-radius: 8px; padding: 7px 12px; font-size: 13px; white-space: nowrap; }
-  .btn:hover { background: var(--mist); }
-  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
-  .btn.primary:hover { opacity: .9; }
-  .btn.danger { color: var(--danger); }
-  .btn.small { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
-  .btn:disabled { opacity: .4; cursor: default; }
-  .actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .err { color: var(--danger); font-size: 13px; margin: 10px 0 0; }
-  .ok { color: var(--ink-2); font-size: 13px; margin: 10px 0 0; }
-  .made { margin-top: 14px; padding: 12px; border: 1px dashed var(--rule-2); border-radius: 8px; }
-  .made .warn { font-size: 13px; color: var(--ink); margin: 8px 0 0; }
-  .copyline { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
-  .copyline code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; font: 12px/1.5 var(--mono); }
-  pre { margin: 8px 0 0; padding: 10px 12px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
-  .head h1 { margin: 0; }
-  .pill { font-size: 12px; padding: 2px 9px; border: 1px solid var(--rule-2); border-radius: 999px; color: var(--ink-2); white-space: nowrap; }
-  .pill.on::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); margin-right: 6px; vertical-align: 1px; }
-  .head .grow { flex: 1; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 0 8px 6px 0; border-bottom: 1px solid var(--rule); }
-  td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
-  td select { width: auto; padding: 4px 6px; font-size: 13px; }
-  td .btn + .btn { margin-left: 4px; }
-  .who b { font-weight: 600; }
-  .who .id { display: block; color: var(--ink-3); font: 11px/1.4 var(--mono); }
-  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); margin-right: 6px; vertical-align: 2px; }
-  .dot.off { background: none; box-shadow: inset 0 0 0 1px var(--ink-3); }
-  .empty { color: var(--ink-3); font-size: 13px; padding: 8px 0; }
-  .msgs { max-height: 460px; overflow-y: auto; border-top: 1px solid var(--rule); }
-  .msg { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
-  .msg time { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
-  .msg .t { white-space: pre-wrap; overflow-wrap: anywhere; grid-column: 2; }
-  .msg time { grid-row: 1; }
-  .msg .n { font-weight: 600; grid-column: 2; }
-  .msg .btn { grid-row: 1 / span 2; grid-column: 3; align-self: start; }
-  .radio { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; font-size: 14px; color: var(--ink); cursor: pointer; }
-  .radio input { margin-top: 4px; }
-  .radio small { display: block; color: var(--ink-2); font-size: 12px; }
-  @media (max-width: 560px) {
-    .top { padding: 12px 16px; }
-    main { padding: 20px 16px 48px; }
-    .hide-sm { display: none; }
-  }
+  :root { color-scheme: dark light; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #040406; color: #fff; }
+  @media (prefers-color-scheme: light) { body { background: #f5f5f2; color: #050507; } }
+  a { color: inherit; }
 </style>
 </head>
 <body>
-<div class="top"><b>Uplink</b><span class="sep">/</span><span>Space dashboard</span><span class="grow"></span><a href="https://satellite.im/docs/sdk/dashboard/" target="_blank" rel="noopener">How it works</a></div>
-<main>
-  <section id="start">
-    <h1>Your site’s chat</h1>
-    <p class="lede">Make a space for your site, put it on your pages with two lines, and look after it here. Your key stays in this tab: this page has no server, and nothing you type is sent anywhere but to your space, sealed.</p>
-    <div class="grid">
-      <div class="card">
-        <h2>Open a space</h2>
-        <p>The space’s link and its owner’s key, or the key of someone the owner made an admin.</p>
-        <label for="link">Space link</label>
-        <input id="link" type="text" class="mono" placeholder="https://satellite.im/join/#…" autocomplete="off" spellcheck="false">
-        <label for="key">Key</label>
-        <input id="key" type="password" class="mono" placeholder="64 hex digits" autocomplete="off" spellcheck="false">
-        <label for="hub">Relay <span class="hint">(optional: where the link names none, Uplink’s own)</span></label>
-        <input id="hub" type="text" class="mono" placeholder="wss://satellite.im/hub" autocomplete="off" spellcheck="false">
-        <label for="as">Your name in the chat</label>
-        <input id="as" type="text" value="Team" maxlength="40">
-        <div class="actions"><button id="go" class="btn primary">Open</button></div>
-        <p id="go-err" class="err" hidden></p>
-      </div>
-      <div class="card">
-        <h2>Make a new space</h2>
-        <p>A new space and a new key that owns it: whoever holds the key decides who may write, moderate and ban.</p>
-        <label for="new-name">Name</label>
-        <input id="new-name" type="text" placeholder="My site’s chat" maxlength="60">
-        <label for="new-relay">Relay <span class="hint">(optional: a relay of your own, by its host)</span></label>
-        <input id="new-relay" type="text" class="mono" placeholder="relay.example.com" autocomplete="off" spellcheck="false">
-        <div class="actions"><button id="make" class="btn">Make a space</button></div>
-        <div id="made" class="made" hidden>
-          <label>Link: put it on your pages</label>
-          <div class="copyline"><code id="made-link"></code><button class="btn small" data-copy="made-link">Copy</button></div>
-          <label>Owner key: keep it secret</label>
-          <div class="copyline"><code id="made-key"></code><button class="btn small" data-copy="made-key">Copy</button></div>
-          <p class="warn">Keep the key somewhere safe, like a password manager. Nobody can get it back for you, and anyone who has it owns the space.</p>
-          <div class="actions"><button id="made-open" class="btn primary">Open it</button></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="space" hidden>
-    <div class="head">
-      <h1 id="s-name"></h1>
-      <span id="s-role" class="pill"></span>
-      <span id="s-here" class="pill on"></span>
-      <span class="grow"></span>
-      <button id="s-again" class="btn small" hidden>Reconnect</button>
-      <button id="s-close" class="btn small">Close</button>
-    </div>
-    <p id="s-warn" class="err" hidden></p>
-    <div class="grid">
-      <div class="card">
-        <h2>Put it on your site</h2>
-        <p>Paste this where the chat goes. Each visitor gets a key of their own in their browser, and picks a name before they first write.</p>
-        <div class="row">
-          <select id="e-mode" aria-label="Layout"><option value="chat">Chat</option><option value="live">Live (one line a message)</option><option value="feed">Feed (posts with comments)</option></select>
-          <select id="e-theme" aria-label="Theme"><option value="auto">Light or dark, as the visitor’s</option><option value="dark">Dark</option><option value="light">Light</option></select>
-        </div>
-        <pre id="e-code"></pre>
-        <div class="actions"><button class="btn small" data-copy="e-code">Copy</button></div>
-      </div>
-      <div class="card">
-        <h2>Who can write</h2>
-        <p>Newcomers are anyone not given a role. Reading is always open to whoever has the link.</p>
-        <label class="radio"><input type="radio" name="w" value="all"><span>Everyone<small>Newcomers write as members.</small></span></label>
-        <label class="radio"><input type="radio" name="w" value="comment"><span>Leaders post, everyone comments<small>Newcomers write under posts, in their comments; give someone Member to let them post.</small></span></label>
-        <label class="radio"><input type="radio" name="w" value="some"><span>Only people given a role<small>Newcomers read along; give someone Member to let them write.</small></span></label>
-        <p id="w-note" class="ok" hidden></p>
-      </div>
-      <div class="card wide">
-        <h2>People</h2>
-        <p>Who is here now, who has a role, and who wrote lately.</p>
-        <table><thead><tr><th>Who</th><th>Role</th><th></th></tr></thead><tbody id="p-rows"></tbody></table>
-        <div id="p-empty" class="empty" hidden>Nobody else is here yet.</div>
-        <label for="p-id">Someone not here, by their id</label>
-        <div class="row">
-          <input id="p-id" type="text" class="mono" placeholder="32 hex digits" autocomplete="off" spellcheck="false">
-          <select id="p-role" aria-label="Role"></select>
-          <button id="p-give" class="btn small">Give role</button>
-          <button id="p-ban" class="btn small danger">Ban</button>
-        </div>
-        <p id="p-err" class="err" hidden></p>
-      </div>
-      <div class="card">
-        <h2>Banned</h2>
-        <div id="b-list"></div>
-      </div>
-      <div class="card">
-        <h2>Write as the team</h2>
-        <textarea id="post" placeholder="A message for everyone here" maxlength="4000"></textarea>
-        <div class="actions"><button id="post-go" class="btn primary">Send</button></div>
-      </div>
-      <div class="card wide">
-        <h2>Messages</h2>
-        <p>The newest, as everyone sees them. Deleting takes a message away for everyone.</p>
-        <div id="m-list" class="msgs"></div>
-      </div>
-    </div>
-  </section>
-</main>
-<script src="admin.js"></script>
-<script src="/stats.js" defer></script>
+<p>The space dashboard is now <a href="/app/admin/">Uplink Admin</a>.</p>
 </body>
 </html>

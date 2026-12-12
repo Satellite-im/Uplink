@@ -66,6 +66,7 @@ The facts in brief follow; [Uplink at a glance](https://uplinkmessenger.com/abou
 - [Share files as a link](https://uplinkmessenger.com/docs/share-links.md): Give anyone a link to a file or folder, with a time limit, a watermark, and a list of who opened it.
 - [Blends](https://uplinkmessenger.com/docs/blends.md): One space shared by up to eight circles: one chat, one call, each person tagged with their circle.
 - [Claude in a circle](https://uplinkmessenger.com/docs/claude.md): Ask Claude in any space with @Claude, with your circle's own API key.
+- [Uplink Admin](https://uplinkmessenger.com/docs/uplink-admin.md): An app for looking after your circles and spaces: people, roles, kicks and bans, invites, the automod and the chat. Downloads for a Mac, Windows and Linux, or in a browser.
 
 ## Plugins
 
@@ -121,8 +122,8 @@ The facts in brief follow; [Uplink at a glance](https://uplinkmessenger.com/abou
 
 ## Computers
 
-- [Mac, Windows and Linux apps](https://uplinkmessenger.com/docs/computers.md): Uplink on a computer, with or without your phone.
-- [Pair a computer with your phone](https://uplinkmessenger.com/docs/pairing.md): Your texts on your computer: scan, match the six digits, and keep it connected.
+- [Mac, Windows and Linux apps](https://uplinkmessenger.com/docs/computers.md): Uplink on a computer, a device of its own; your phone's texts too, if you like.
+- [Link your phone for texts](https://uplinkmessenger.com/docs/pairing.md): Optional: your phone's texts on your computer too. Scan, match the six digits, and keep it connected.
 - [The browser extension](https://uplinkmessenger.com/docs/browser-extension.md): Sign in to your chat networks once, in your browser, and every device of yours is signed in too.
 
 ## Stardust, wallet and VPN

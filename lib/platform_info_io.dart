@@ -24,6 +24,9 @@ abstract final class PlatformInfo {
   @pragma('vm:platform-const')
   static String get operatingSystem => Platform.operatingSystem;
   static String get operatingSystemVersion => Platform.operatingSystemVersion;
+
+  /// The Dart runtime's own words for itself, ending in what it was built for ('... on "macos_arm64"').
+  static String get runtimeVersion => Platform.version;
   static String get localHostname => Platform.localHostname;
   static int get numberOfProcessors => Platform.numberOfProcessors;
   @pragma('vm:platform-const')

@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://uplinkmessenger.com/</loc></url>
+<url><loc>https://uplinkmessenger.com/calls/</loc></url>
+<url><loc>https://uplinkmessenger.com/inbox/</loc></url>
+<url><loc>https://uplinkmessenger.com/desktop/</loc></url>
+<url><loc>https://uplinkmessenger.com/security/</loc></url>
+<url><loc>https://uplinkmessenger.com/audit/</loc></url>
+<url><loc>https://uplinkmessenger.com/relays/</loc></url>
+<url><loc>https://uplinkmessenger.com/provenance/</loc></url>
+<url><loc>https://uplinkmessenger.com/provenance/audits/</loc></url>
+<url><loc>https://uplinkmessenger.com/provenance/contracts/</loc></url>
+<url><loc>https://uplinkmessenger.com/partners/</loc></url>
+<url><loc>https://uplinkmessenger.com/download/</loc></url>
 <url><loc>https://uplinkmessenger.com/about/</loc></url>
 <url><loc>https://uplinkmessenger.com/docs/</loc></url>
 <url><loc>https://uplinkmessenger.com/docs/alpha/</loc></url>
@@ -20,6 +31,7 @@
 <url><loc>https://uplinkmessenger.com/docs/share-links/</loc></url>
 <url><loc>https://uplinkmessenger.com/docs/blends/</loc></url>
 <url><loc>https://uplinkmessenger.com/docs/claude/</loc></url>
+<url><loc>https://uplinkmessenger.com/docs/uplink-admin/</loc></url>
 <url><loc>https://uplinkmessenger.com/docs/plugins/</loc></url>
 <url><loc>https://uplinkmessenger.com/docs/record-call/</loc></url>
 <url><loc>https://uplinkmessenger.com/docs/scribe/</loc></url>

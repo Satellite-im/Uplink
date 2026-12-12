@@ -6,7 +6,7 @@ Some chat networks have no way in for other apps, so Uplink signs in to them wit
 
 Today that's **Messenger**, **Instagram**, **Discord**, **X**, **Slack** and **Google Messages** (RCS). Networks that sign in this way are added to the extension as Uplink gains them.
 
-**[Download the extension](https://uplinkmessenger.com/uplink-keys.zip)** (for Chrome and browsers built on it; version 0.2.1)
+**[Download the extension](https://uplinkmessenger.com/uplink-keys.zip)** (for Chrome and browsers built on it; version 0.2.6)
 
 ## Add it to Chrome
 

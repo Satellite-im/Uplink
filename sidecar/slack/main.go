@@ -236,12 +236,16 @@ func main() {
 // never stdout.
 func setup(errOut io.Writer) {
 	_ = os.MkdirAll(dir, 0o700)
-	log = zerolog.New(zerolog.MultiLevelWriter(errOut, logFile())).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{zerolog.MultiLevelWriter(errOut, openLog("slack.log"))}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	out.SetEscapeHTML(false)
 }
 
 // serve says the helper is ready, answers what [in] asks until it closes, then lets the session go.
 func serve(in io.Reader) {
+	scan := bufio.NewScanner(in)
+	scan.Buffer(make([]byte, 1<<20), 8<<20)
+	// Uplink's key for the session file comes before anything else (seal.go).
+	takeSealKey(scan)
 	var kept []*account
 	for _, s := range keptSessions() {
 		kept = append(kept, newAccount(s, nil))
@@ -254,8 +258,6 @@ func serve(in io.Reader) {
 		start(a)
 	}
 
-	scan := bufio.NewScanner(in)
-	scan.Buffer(make([]byte, 1<<20), 8<<20)
 	for scan.Scan() {
 		r, err := parseRequest(scan.Bytes())
 		if err != nil {
@@ -263,6 +265,7 @@ func serve(in io.Reader) {
 		}
 		inflight.Add(1)
 		go func() {
+			defer guard("background")
 			defer inflight.Done()
 			handle(r)
 		}()
@@ -270,6 +273,7 @@ func serve(in io.Reader) {
 	// Uplink closed its end: the app is quitting. What was asked is answered first, for a few seconds at most.
 	waited := make(chan struct{})
 	go func() {
+		defer guard("background")
 		inflight.Wait()
 		for _, a := range accounts() {
 			drop(a)
@@ -304,7 +308,7 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does what [r] asks and says its answer.
 func handle(r request) {
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }
 
@@ -312,6 +316,7 @@ func handle(r request) {
 func later(f func()) {
 	behind.Add(1)
 	go func() {
+		defer guard("background")
 		defer behind.Done()
 		f()
 	}()
@@ -425,6 +430,7 @@ func (a *account) connect() {
 // consume hands what the stream says to onEvent until the stream is let go, then reads on until it falls quiet, so
 // the library's own goroutine is never left waiting to say something.
 func (a *account) consume(ctx context.Context, rtm *slack.RTM) {
+	defer guard("consume")
 	for {
 		select {
 		case <-ctx.Done():
@@ -545,7 +551,7 @@ func ended(a *account, err error) {
 		return
 	}
 	log.Warn().Err(err).Str("team", a.s.Team).Msg("Slack ended the session")
-	keepOrForget()
+	_ = keepOrForget()
 	event("unlinked", map[string]any{"error": endedWords(err), "team": a.s.Team})
 }
 
@@ -560,15 +566,18 @@ func persist() error {
 	return saveSessions(sessionsPath(), list)
 }
 
-// keepOrForget writes sessions.json where a workspace is left, and forgets everything kept on disk where none is.
-func keepOrForget() {
+// keepOrForget writes sessions.json where a workspace is left, and forgets everything kept on disk where none is. An
+// error means that the workspace let go is still in the file.
+func keepOrForget() error {
 	if len(accounts()) == 0 {
 		forgetFiles()
-		return
+		return nil
 	}
 	if err := persist(); err != nil {
 		log.Err(err).Msg("save sessions")
+		return errors.New("signed out, but the sign-in could not be removed from this device; sign out again: " + err.Error())
 	}
+	return nil
 }
 
 // forgetFiles removes what the sessions keep on disk: the saved sign-ins (and one half written, and the session.json
@@ -577,10 +586,11 @@ func forgetFiles() {
 	persistLock.Lock()
 	defer persistLock.Unlock()
 	for _, p := range []string{sessionsPath(), oldSessionPath()} {
-		_ = os.Remove(p)
-		_ = os.Remove(p + ".new")
+		forgetSealed(p)
 	}
 	_ = os.RemoveAll(avatarDir())
+	// The log names chats and people by id: it is emptied too (the helper keeps writing to the same file).
+	_ = os.Truncate(filepath.Join(dir, "slack.log"), 0)
 }
 
 // identity is who the account is and in which workspace, as sign_in's answer and the `linked` event give it.
@@ -696,7 +706,7 @@ func signIn(ctx context.Context, given map[string]string) (any, error) {
 
 // unlink forgets the session of workspace [team] here, or every session where [team] is "". Slack is not told: its
 // sign-out would end the browser's session too, since the token and cookie are the browser's own.
-func unlink(team string) {
+func unlink(team string) error {
 	signLock.Lock()
 	defer signLock.Unlock()
 	if team == "" {
@@ -704,12 +714,12 @@ func unlink(team string) {
 			drop(a)
 		}
 		forgetFiles()
-		return
+		return nil
 	}
 	if a := byTeam(team); a != nil {
 		drop(a)
 	}
-	keepOrForget()
+	return keepOrForget()
 }
 
 // --- requests -------------------------------------------------------------------------------------------------------
@@ -743,8 +753,7 @@ func do(r request) (any, error) {
 	case "sign_in":
 		return signIn(ctx, r.Cookies)
 	case "unlink":
-		unlink(strings.TrimSpace(r.Team))
-		return nil, nil
+		return nil, unlink(strings.TrimSpace(r.Team))
 	}
 	if first() == nil {
 		return nil, errNotLinked
@@ -1133,6 +1142,7 @@ func (a *account) lookUp(ctx context.Context, ids []string) {
 	for _, id := range want {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -1407,6 +1417,7 @@ func (a *account) chatsOf(ctx context.Context, list []slack.Channel, side map[st
 	for i, ch := range list {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -1438,6 +1449,7 @@ func (a *account) chatsOf(ctx context.Context, list []slack.Channel, side map[st
 	for i, ch := range full {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -1578,6 +1590,7 @@ func (a *account) history(ctx context.Context, ch, before string) (any, error) {
 	for i, root := range parents {
 		wg.Add(1)
 		go func() {
+			defer guard("background")
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
@@ -1819,7 +1832,7 @@ func (a *account) download(ctx context.Context, raw json.RawMessage, path string
 		if err != nil {
 			return errors.New("the file could not be written: " + err.Error())
 		}
-		_, err = io.Copy(f, resp.Body)
+		_, err = io.Copy(&capped{f, mostFile}, resp.Body)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
@@ -1857,6 +1870,7 @@ func (a *account) chatOfChannel(ch string) string { return chatID(a.s.Team, ch) 
 // onEvent takes one thing the live stream said: the connection's own state, messages, reactions, reads, and changes
 // to chats and people. Nothing once [a] is no longer the session.
 func (a *account) onEvent(ctx context.Context, data any) {
+	defer guard("onEvent")
 	if !live(a) {
 		return
 	}
@@ -1879,6 +1893,7 @@ func (a *account) onEvent(ctx context.Context, data any) {
 		setConnected(a, false)
 		log.Warn().Err(ev.ErrorObj).Msg("the live connection could not be opened; the library tries again")
 		go func() {
+			defer guard("background")
 			// A refusal at the door may be the session ended: auth.test says which.
 			if _, err := a.cli.AuthTestContext(bg()); err != nil && rejected(err) {
 				ended(a, err)
@@ -1888,6 +1903,7 @@ func (a *account) onEvent(ctx context.Context, data any) {
 		setConnected(a, false)
 		log.Error().Msg("the live connection gave up; trying again in a minute")
 		go func() {
+			defer guard("background")
 			time.Sleep(reconnectAfterFatal)
 			if live(a) {
 				a.connect()
@@ -2068,17 +2084,3 @@ func (a *account) onMarked(ch, ts string) {
 }
 
 // --- the log file ---------------------------------------------------------------------------------------------------
-
-// logFile is slack.log in the session's folder, begun afresh past a megabyte; standard error alone where it can't
-// open.
-func logFile() io.Writer {
-	path := filepath.Join(dir, "slack.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return io.Discard
-	}
-	return f
-}

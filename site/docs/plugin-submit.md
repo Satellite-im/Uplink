@@ -7,7 +7,7 @@ When your plugin works, send it to the Marketplace from **Settings › Plugins �
 ## What you need first
 
 - **A username**, claimed in **Settings › Me** a week ago or more: your plugin is listed under it ("A username can submit plugins a week after it's claimed.").
-- **Your Uplink identity on the device you send from.** A computer that follows its phone doesn't have one of its own: on it, use **Settings › Me › Become the same you as your phone**, or send from the phone.
+- **Your Uplink identity on the device you send from.** A computer linked to its phone before version 0.13.62 that never signed in doesn't have one of its own: on it, use **Settings › Me › Become the same you as your phone**, or send from the phone. Any other computer has its own.
 - **The app on Uplink's own server.** Plugins are reviewed there; if **Settings › Routes** has the app on another, **Send for review** says so and waits until you switch back.
 - **Not an iPhone**: plugins from other developers aren't on iPhone, so neither is Submit a plugin.
 

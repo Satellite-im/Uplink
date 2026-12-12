@@ -45,6 +45,10 @@ var mediaHTTP = &http.Client{
 		if len(via) >= 10 {
 			return errors.New("too many redirects")
 		}
+		// A file is asked for over https, and a redirect does not take that away.
+		if req.URL.Scheme != "https" {
+			return errors.New("a redirect to an address that is not https")
+		}
 		return nil
 	},
 }
@@ -256,7 +260,7 @@ func fetchAvatar(ctx context.Context, address string) string {
 		return p
 	}
 	p := avatarPath(address)
-	if p == "" {
+	if p == "" || !strings.HasPrefix(address, "https://") {
 		return ""
 	}
 	_ = os.MkdirAll(avatarDir(), 0o700)
@@ -285,6 +289,7 @@ var (
 func later(c *instameow.Client, address string, then func(file string)) {
 	avatarOnce.Do(func() {
 		go func() {
+			defer guard("background")
 			for job := range avatarJobs {
 				// A session since ended has no use for the picture, and its folder is gone.
 				if !isCurrent(job.c) {

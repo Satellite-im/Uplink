@@ -2,12 +2,13 @@
 // keeps the ready ones synced to the account so every device signs in. The popup drives sign-in and manual captures;
 // this also re-syncs on its own a few seconds after a service's cookies change, so a fresh sign-in in the browser
 // reaches the other devices without another click.
-import { GhostAccount, NeedsCode, type CaptureEntry } from './ghost/account.ts';
+import { BlobOlder, BlobUnreadable, GhostAccount, NeedsCode, type CaptureEntry } from './ghost/account.ts';
 import { capture } from './ghost/cookies.ts';
 import { hex, randomIdentity, unhex } from './ghost/crypto.ts';
 import { dropAll, dropOld, dropTokens, fingerprint, forgetSynced, keepToken, rememberSynced, resume, stop, stopped, syncedPrints } from './ghost/held.ts';
-import { Keeper } from './ghost/keeper.ts';
+import { Keeper, PIN_MIN, PinTooShort } from './ghost/keeper.ts';
 import { GOOGLE, GOOGLE_KEEP, SERVICES, serviceById } from './ghost/services.ts';
+import { hostOfService, ownPage, tokenIn } from './ghost/tokens.ts';
 
 type Reply = Record<string, unknown>;
 
@@ -52,7 +53,9 @@ async function status(): Promise<Reply> {
     }),
   );
   const google = { synced: !!synced[GOOGLE.id], syncedAt: synced[GOOGLE.id]?.at ?? null, open: google_ !== null, incognito: await chrome.extension.isAllowedIncognitoAccess() };
-  return { signedIn: !!acct, address: acct?.address ?? null, username: acct?.username ?? null, services, google };
+  // A session kept under a PIN and not yet opened in this run of the browser: the popup asks for the PIN.
+  const locked = acct ? null : await Keeper.locked();
+  return { signedIn: !!acct, address: acct?.address ?? null, username: acct?.username ?? null, services, google, locked };
 }
 
 /** Captures the ready services (or just `only`) and syncs them. Returns the updated status. */
@@ -135,9 +138,8 @@ for (const s of SERVICES) {
   if (t.from === 'header') {
     chrome.webRequest.onBeforeSendHeaders.addListener(
       (d) => {
-        const value = d.requestHeaders?.find((h) => h.name.toLowerCase() === 'authorization')?.value?.trim();
-        // A user token is one word; "Bearer …" and "Bot …" are an app's, not the person's.
-        if (value && !value.includes(' ') && value.length > 30) void heardToken(s.id, value);
+        const value = tokenIn(s, d);
+        if (value) void heardToken(s.id, value);
         return undefined;
       },
       { urls: t.urls },
@@ -146,9 +148,8 @@ for (const s of SERVICES) {
   } else {
     chrome.webRequest.onBeforeRequest.addListener(
       (d) => {
-        const field = d.requestBody?.formData?.token?.[0];
-        const value = (typeof field === 'string' ? field : undefined) ?? new URL(d.url).searchParams.get('token') ?? undefined;
-        if (value && /^xox[cp]-/.test(value)) void heardToken(s.id, value);
+        const value = tokenIn(s, d);
+        if (value) void heardToken(s.id, value);
         return undefined;
       },
       { urls: t.urls },
@@ -203,7 +204,7 @@ async function googleCapture(): Promise<void> {
 
 chrome.cookies.onChanged.addListener((info) => {
   const g = google_;
-  if (!g || info.cookie.storeId !== g.storeId || !info.cookie.domain.replace(/^\./, '').endsWith('google.com')) return;
+  if (!g || info.cookie.storeId !== g.storeId || !hostOfService(GOOGLE, info.cookie.domain.replace(/^\./, ''))) return;
   clearTimeout(googleTimer);
   googleTimer = setTimeout(() => void googleCapture(), 2500);
 });
@@ -214,7 +215,10 @@ chrome.windows.onRemoved.addListener((id) => {
 
 // --- messages from the popup ----------------------------------------------------------------------------------------
 
-chrome.runtime.onMessage.addListener((msg: { type: string; [k: string]: unknown }, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg: { type: string; [k: string]: unknown }, sender, sendResponse) => {
+  // Only the extension's own pages are answered. Nothing else can reach this listener as the manifest stands (no
+  // content scripts, no externally_connectable); this keeps it so if either is ever added.
+  if (!ownPage(sender, chrome.runtime.id, chrome.runtime.getURL(''))) return false;
   (async (): Promise<Reply> => {
     switch (msg.type) {
       case 'status':
@@ -227,7 +231,18 @@ chrome.runtime.onMessage.addListener((msg: { type: string; [k: string]: unknown 
           return { ...(await status()), error: (e as Error).message, needsCode: true };
         }
       }
+      case 'unlock': {
+        // Argon2id runs here, a few seconds: the PIN's key opens what "Stay signed in" kept.
+        const session = await Keeper.unlock(`${msg.pin ?? ''}`);
+        if (!session) return { ...(await status()), error: 'That PIN isn’t right.' };
+        account = GhostAccount.fromSession(session);
+        loaded = true;
+        void autoSync();
+        return status();
+      }
       case 'signInPassword': {
+        // Asked before the password is sent anywhere, so a PIN too short costs nothing.
+        if (msg.stay && `${msg.pin ?? ''}`.length < PIN_MIN) return { error: new PinTooShort().message };
         try {
           const acct = await GhostAccount.signInWithPassword(msg.username as string, msg.password as string, {
             number: msg.number as string | undefined,
@@ -235,7 +250,7 @@ chrome.runtime.onMessage.addListener((msg: { type: string; [k: string]: unknown 
             identity: msg.code ? await signInIdentity() : undefined,
           });
           await chrome.storage.session.remove('signin-identity');
-          await Keeper.save({ ...acct.session, stay: !!msg.stay });
+          await Keeper.save({ ...acct.session, stay: !!msg.stay }, msg.stay ? `${msg.pin}` : undefined);
           account = acct;
           loaded = true;
           return captureAndSync();
@@ -263,7 +278,13 @@ chrome.runtime.onMessage.addListener((msg: { type: string; [k: string]: unknown 
         const acct = await current();
         const id = msg.serviceId as string;
         if (acct && serviceById(id)) {
-          await acct.forget(id).catch(() => undefined);
+          try {
+            await acct.forget(id);
+          } catch (e) {
+            // The blob could not be read: nothing was removed from it, and saying "stopped" would not be true.
+            if (e instanceof BlobUnreadable || e instanceof BlobOlder) return { ...(await status()), error: e.message };
+            // Offline: stopped here all the same; the entry goes at the next Stop that reaches the relay.
+          }
           // Stopped for good, not until its cookies next change: no print to compare, its token let go of, and marked
           // so the automatic sync passes it by until a press of Sync.
           await forgetSynced(id);

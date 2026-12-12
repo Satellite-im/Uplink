@@ -118,27 +118,13 @@ func sessionsPath() string { return filepath.Join(dir, "sessions.json") }
 // sessions.json, and removed.
 func oldSessionPath() string { return filepath.Join(dir, "session.json") }
 
-// writePrivate writes [data] to [path] for the person alone to read (0600), whole or not at all.
-func writePrivate(path string, data []byte) error {
-	tmp := path + ".new"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	// WriteFile keeps the mode of a file already there; this one holds sessions.
-	if err := os.Chmod(tmp, 0o600); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
 // saveSession writes one session as session.json held it, for the person alone to read, whole or not at all.
 func saveSession(path string, s session) error {
 	data, err := json.Marshal(s)
 	if err != nil {
 		return err
 	}
-	return writePrivate(path, data)
+	return writeSealed(path, data)
 }
 
 // saveSessions writes the list of sessions, in order, for the person alone to read, whole or not at all.
@@ -150,13 +136,13 @@ func saveSessions(path string, list []session) error {
 	if err != nil {
 		return err
 	}
-	return writePrivate(path, data)
+	return writeSealed(path, data)
 }
 
 // loadSession reads a session kept alone (the old session.json); nil where there is none, or one without what
 // signing in needs.
 func loadSession(path string) *session {
-	data, err := os.ReadFile(path)
+	data, err := readSealed(path)
 	if err != nil {
 		return nil
 	}
@@ -170,7 +156,7 @@ func loadSession(path string) *session {
 // loadSessions reads the list of sessions, leaving out any without what signing in needs and any second one of a
 // workspace.
 func loadSessions(path string) []session {
-	data, err := os.ReadFile(path)
+	data, err := readSealed(path)
 	if err != nil {
 		return nil
 	}
@@ -194,6 +180,8 @@ func loadSessions(path string) []session {
 // helper of one workspace, moved into sessions.json.
 func keptSessions() []session {
 	if _, err := os.Stat(sessionsPath()); err == nil {
+		// One left beside it, from before, is a sign-in no one would think to remove.
+		_ = os.Remove(oldSessionPath())
 		return loadSessions(sessionsPath())
 	}
 	old := loadSession(oldSessionPath())

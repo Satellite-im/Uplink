@@ -72,6 +72,19 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.62: the computer on its own (lib/standalone, desk_texts.dart), the command palette, the profile island, the
+  // automod (lib/automod), helpers fetched when switched on (lib/inbox/helper_store.dart), the audits' fixes and the
+  // performance audit's first three.
+  (['a computer on its own'], Lucide.laptop),
+  (['go anywhere with one press'], Lucide.search),
+  (['you, at the foot of the list'], Lucide.circleUser),
+  (['an automod for circles and spaces'], Lucide.shieldCheck),
+  (['networks when you want them'], Lucide.download),
+  (['more networks on linux'], Lucide.network),
+  (['a security review, and its fixes'], Lucide.lock),
+  (['signing out means signed out'], Lucide.logOut),
+  (['my files beside a linked phone'], Lucide.folderOpen),
+  (['lighter while it runs'], Lucide.gauge),
   // 0.13.61: what the live suite on Uplink's relays found and was fixed: friend requests declined and crossed
   // (lib/friends/buddies.dart, lib/net/switchboard.dart), an account's devices on two relays (lib/net/homes.dart), a
   // username given up (lib/me/me.dart), circle keys, rules and history (lib/circles/circles.dart, lib/voice/hangout.dart),

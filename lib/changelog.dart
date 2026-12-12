@@ -25,6 +25,18 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.62', '2026-12-11', [
+    'A computer on its own: a computer keeps its own account, friends and chats. Linking a phone is now an extra that adds its texts, under Settings › Your phone.',
+    'Go anywhere with one press: Cmd+K or Ctrl+K finds any chat, circle or setting and runs what Uplink can do.',
+    'You, at the foot of the list: your face, your nameplate and Settings in one place, which opens up for a call or a new message.',
+    'An automod for circles and spaces: slurs, hate, death threats and urging self-harm are blocked, abuse is held for a moderator, and the owner sets each kind.',
+    'Networks when you want them: on a computer, the part that connects a network is downloaded when you first switch it on, so Uplink itself is smaller. Telegram and Signal are plugins like the rest.',
+    'More networks on Linux: Google Messages, Messenger, Instagram, Discord, X and Slack.',
+    'A security review, and its fixes: Uplink\'s encryption, sign-ins, relays and direct connections were gone through with AI reviews, and most of what they found is fixed here. The site\'s Audit page has the list.',
+    'Signing out means signed out: signing out of a network also takes its sign-in off the relay and deletes the files it brought to your device.',
+    'My files beside a linked phone: My files is in the sidebar on a computer that is linked to a phone.',
+    'Lighter while it runs: checking the relays no longer leaves connections open, and calls and saved history ask less of your device.',
+  ]),
   ReleaseNotes('0.13.61', '2026-12-11', [
     'Friend requests that land: a declined request reaches the person who asked and stops coming back, and two people who add each other at the same moment become friends.',
     'Phone and computer on two relays: what you write from either reaches your friends, whichever of them signed in last.',

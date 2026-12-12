@@ -12,5 +12,7 @@ class SpaceHistory {
 
   void write(String room, String json) {}
 
+  void writeLater(String room, String Function() make) {}
+
   Future<void> flush() async {}
 }

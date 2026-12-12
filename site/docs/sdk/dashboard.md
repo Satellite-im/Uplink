@@ -2,9 +2,9 @@
 
 > A web page to make a space, put it on your site and run it: who may write, roles, bans. Your key stays in the tab.
 
-The dashboard is a web page for looking after a space from a browser: make one for your site, get the two lines that put it on a page, and run it with the owner's key or an admin's. It is at [satellite.im/sdk/admin](https://satellite.im/sdk/admin/).
+The dashboard is [Uplink Admin](https://uplinkmessenger.com/docs/uplink-admin/): an app for looking after a space from a computer or a browser. Make one for your site, get the two lines that put it on a page, and run it with the owner's key or an admin's. Download it for a Mac, Windows or Linux, or open it at [satellite.im/app/admin](https://satellite.im/app/admin/) (satellite.im/sdk/admin brings you there).
 
-> **Your key stays in the tab.** The page has no server. The key you open a space with is held in the tab's memory while it is open and never sent anywhere: it signs in to the relay and signs the roster in your browser, as the library does in a program. Close the tab and it is gone from there.
+> **Your key stays with you.** There is no server of ours in between. The key you add a space with is kept on that computer, in Uplink Admin's own folder and readable only by you (in a browser, in that browser's storage for the site), and never sent anywhere: it signs in to the relay and signs the roster where it is, as the library does in a program. **Forget on this computer** takes it off.
 
 ## Make a space
 

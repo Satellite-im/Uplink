@@ -130,15 +130,19 @@ class StardustTyped {
   /// - `domain`: not the token's domain, or another chain or token than [chain] and [token], the ones the app knows.
   /// - `from`: from another address than [wallet], this device's own.
   /// - `amount`: not [n] whole Stardust, the amount the person was shown.
-  /// - `what`: a send to someone with no wallet ([sendId] given, a Spend) whose `what` is not `send:<id>`'s.
-  /// - `kind`: a Transfer asked where only a Spend can be (a purchase, [sendId] null).
+  /// - `what`: a Spend whose `what` is not the hash of [what], what the relay calls the thing asked for (`shop:<item>`,
+  ///   `vpn:<id>`, or `send:<id>` for a send kept for someone with no wallet).
+  /// - `to`: a send to another wallet than [to], the one the friend signed as theirs (lib/friends/wallet_word.dart), or
+  ///   to none though they have one; not looked at where they signed none.
+  /// - `kind`: a Transfer asked where only a Spend can be ([send] false).
   /// - `expired`: past its deadline at [now].
-  String? problemFor({required String wallet, required int chain, required String token, required int n, String? sendId, required DateTime now}) {
+  String? problemFor({required String wallet, required int chain, required String token, required int n, required String what, bool send = false, String? to, required DateTime now}) {
     if (name != StardustTypes.domainName || version != StardustTypes.domainVersion || chainId != chain || !EthAddress.same(this.token, token)) return 'domain';
     if (!EthAddress.same(from, wallet)) return 'from';
     if (n <= 0 || amount != StardustUnits.of(n)) return 'amount';
-    if (transfer && sendId == null) return 'kind';
-    if (!transfer && sendId != null && !listEquals(what, StardustTypes.what('send:$sendId'))) return 'what';
+    if (transfer && !send) return 'kind';
+    if (!transfer && !listEquals(this.what, StardustTypes.what(what))) return 'what';
+    if (send && to != null && !(transfer && EthAddress.same(this.to!, to))) return 'to';
     if (now.millisecondsSinceEpoch ~/ 1000 > deadline) return 'expired';
     return null;
   }

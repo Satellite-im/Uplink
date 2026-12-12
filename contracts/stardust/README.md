@@ -111,6 +111,11 @@ A stolen signer key can therefore mint at most what the budget holds (one day's 
 | --- | --- | --- | --- |
 | Monad testnet (10143) | `0x8df96Ad3F991B50A23D94b5ab51ed87a266b5adB` | `0x930E25719b31b4FF3f3F6169518409bfd3Fe2693` | 86469255 |
 
+The contracts in `src/` are ahead of what is deployed since 2026-12-11: the audit of that day (waits for a new signer,
+raised limits and a raised fee, proposals that lapse after 30 days, receipts that name their post, and more; see
+`test/Audit20261211.t.sol`) reaches the chain only with new deployments. `StardustBridgeV2`, `CirclePass`, `StardustV2` and
+`UplinkNames` each changed.
+
 The CirclePass (paid circles) is at `0xA42dd249d9744c80C6354B27045BBae2b0662Cb5` on the testnet, from block 86751123, deployed 9 December 2026 by
 `script/DeployCirclePass.s.sol` and verified on Sourcify (exact match); its admin and treasury are the token's owner.
 
@@ -129,7 +134,9 @@ The keys are on the deploying Mac, in `~/.config/uplink/stardust/` (mode 700):
 - `signer.key` and `guardian.key`: random keys of their own, not derived from the phrase, so a relay that holds them
   holds nothing that leads to the owner. `setSigner` and `setGuardian` replace them without a new deployment.
 
-Mainnet's owner should be a Safe or a hardware wallet, not a phrase on a computer.
+Mainnet's owner is a Safe, not a phrase on a computer; the treasury is an address of its own; and the relay spends with
+one key and registers names with another (Matt, 2026-12-11). The V2, names and CirclePass scripts refuse anything else on
+chain 143.
 
 Measured on Monad's testnet, which bills the whole gas limit: deploying both and naming the minter 3.15M gas, a claim
 146k (a new holder), `sendToApp` 49k.

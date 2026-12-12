@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"net"
 	"net/url"
 	"sort"
 	"strings"
@@ -49,6 +50,21 @@ func parseHomeserver(in string) (homeserverInput, error) {
 		return homeserverInput{}, errors.New("that isn't a homeserver: try matrix.org, or your user id")
 	}
 	return homeserverInput{Server: strings.ToLower(in)}, nil
+}
+
+// plainBase is whether [base] is an address anyone on the way could read: http:// to somewhere that is neither this
+// computer nor its own network.
+func plainBase(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil || !strings.EqualFold(u.Scheme, "http") {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip == nil || !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }
 
 // ssoURL is the address that sends the person's browser to their homeserver's sign-in, which comes back to

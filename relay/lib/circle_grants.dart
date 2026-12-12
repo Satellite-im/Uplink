@@ -88,7 +88,7 @@ class CircleGrant {
       var generation = 0;
       var admins = <String>{};
       if (by != owner) {
-        final list = adminList(g['roster'], owner: owner);
+        final list = adminList(g['roster'], owner: owner, by: by);
         if (list == null || !list.admins.contains(by)) return null;
         generation = list.generation;
         admins = list.admins;
@@ -113,7 +113,11 @@ class CircleGrant {
 
   /// The admin list in [roster] (base64 of its canonical JSON) where the owner whose hub id is [owner] signed it: its
   /// generation and the admins whose grant checks out. Null where it isn't the owner's.
-  static ({int generation, Set<String> admins})? adminList(Object? roster, {required String owner}) {
+  ///
+  /// [by], where given, is the admin whose grant must be among them: theirs is checked first, so a list that doesn't
+  /// name them, or names them with a signature that isn't the owner's, costs one check and not one for every admin it
+  /// lists (audit of 2026-12-11, M3).
+  static ({int generation, Set<String> admins})? adminList(Object? roster, {required String owner, String? by}) {
     if (roster is! String || roster.isEmpty) return null;
     try {
       final j = jsonDecode(utf8.decode(base64.decode(roster)));
@@ -125,12 +129,20 @@ class CircleGrant {
       if (grants.length > mostAdmins) return null;
       final gv = j['gv'] as int;
       if (gv < 0) return null;
+      if (by != null) {
+        final theirs = grants[by];
+        if (theirs == null || !P256.verify(ownerKey, utf8.encode('ghost-circle admin|$o|$by'), FilesRoster.unhex(theirs))) return null;
+      }
       if (gv > 0) {
         final gs = j['gs'];
         if (gs is! String || !P256.verify(ownerKey, utf8.encode('ghost-circle grants|$o|$gv|${jsonEncode(_sorted(grants))}'), FilesRoster.unhex(gs))) return null;
       }
       final admins = <String>{};
       for (final e in grants.entries) {
+        if (e.key == by) {
+          admins.add(e.key);
+          continue;
+        }
         if (P256.verify(ownerKey, utf8.encode('ghost-circle admin|$o|${e.key}'), FilesRoster.unhex(e.value))) admins.add(e.key);
       }
       return (generation: gv, admins: admins);
@@ -173,11 +185,14 @@ class CircleGrantBook {
   CircleGrant? take(Object? json) {
     final g = CircleGrant.check(json, now: now?.call());
     if (g == null) return null;
-    if (g.by != g.owner && g.generation < (_generation[g.room] ?? 0)) return null;
+    // By the room and the owner the list is signed by: one owner's list says nothing of another's, so a list someone
+    // made up under a key of their own can't put a room's real admins' out of date (audit of 2026-12-11, M3).
+    final of = '${g.room}|${g.owner}';
+    if (g.by != g.owner && g.generation < (_generation[of] ?? 0)) return null;
     final key = '${g.relay}|${g.room}';
     final had = _grants[key];
     if (had != null && had.until >= g.until) return null;
-    if (g.by != g.owner) _generation[g.room] = g.generation;
+    if (g.by != g.owner) _generation[of] = g.generation;
     return _grants[key] = g;
   }
 
@@ -209,6 +224,9 @@ class CircleGrantBook {
 /// and its admin list is no older than the newest believed for its room; a withdraw where it ends a grant believed here
 /// (signed by the circle's owner, or an admin that grant's list names). The same grant shown again, as a relay dials
 /// again, is believed again.
+///
+/// Whose a circle is is not this class's to say: a grant names its owner itself. [Federation] gives it only grants
+/// whose owner is the one the circle's Files space is kept for (`Federation.ownerOfRoom`; audit of 2026-12-11, M3).
 class CircleGrantChecks {
   final Map<String, CircleGrant> _held = {};
   final Map<String, int> _generation = {};
@@ -218,8 +236,16 @@ class CircleGrantChecks {
     final g = CircleGrant.check(grant, now: now);
     if (g == null || g.relay != relay) return null;
     if (g.by != g.owner) {
-      if (g.generation < (_generation[g.room] ?? 0)) return null;
-      _generation[g.room] = g.generation;
+      // By the room and the owner the list is signed by (audit of 2026-12-11, M3): a list made up under another key
+      // says nothing of the real owner's. The newest 100,000 are kept.
+      final of = '${g.room}|${g.owner}';
+      final had = _generation.remove(of) ?? 0;
+      _generation[of] = had;
+      if (g.generation < had) return null;
+      _generation[of] = g.generation;
+      while (_generation.length > 100000) {
+        _generation.remove(_generation.keys.first);
+      }
     }
     _held['$relay|${g.room}'] = g;
     while (_held.length > 100000) {

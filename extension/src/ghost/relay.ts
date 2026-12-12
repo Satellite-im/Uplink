@@ -21,6 +21,8 @@ export function hostOf(url: string): string {
 /** What is signed for the hub's number `nonceHex`: v2, bound to `v2Host`, where the hub offers it; else v1. */
 export function helloBytes(nonceHex: string, v2Host: string | null): Uint8Array {
   const nonce = unhex(nonceHex);
+  // The hub's number is 32 bytes (hub.dart). Anything else is not a sign-in to be signed for.
+  if (nonce.length !== 32) throw new Error('not a hub number');
   if (v2Host == null) return new Uint8Array([...utf8(GREETING), ...nonce]);
   const host = utf8(v2Host).slice(0, 255);
   return new Uint8Array([...utf8(GREETING_V2), host.length, ...host, ...nonce]);
@@ -91,7 +93,20 @@ export class Hub {
     }
     if (!this.ready) {
       if (typeof m.hello === 'string') {
-        this.sayHello(m.hello, m.v2 === true);
+        try {
+          // A hub reached over TLS that does not take the sign-in bound to its host (v2) is not signed in to: the
+          // old one (v1) says nothing of where it was made, so a relay could pass it on (audit of 2026-12-11, L9;
+          // Uplink's relays all take v2 since 2026-12-11). A developer's own relay on this computer is still taken.
+          if (m.v2 !== true && !this.url.startsWith('ws://')) {
+            this.fail(new RelayError('This relay does not take the newer sign-in. Update the relay, then try again.'));
+            this.close();
+            return;
+          }
+          this.sayHello(m.hello, m.v2 === true);
+        } catch {
+          this.fail(new RelayError('The relay could not be signed in to.'));
+          this.close();
+        }
         return;
       }
       if (m.ok === true) {

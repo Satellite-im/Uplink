@@ -15,6 +15,7 @@ program per network, each speaking JSON lines over stdin and stdout:
 | `discord/` | Discord | see its `SOURCE_URL` |
 | `twitter/` | X | see its `SOURCE_URL` |
 | `gmessages/` | Google Messages | see its `SOURCE_URL` |
+| `telegram/` | Telegram | no helper: how TDLib, Telegram's own library, is built (`telegram/README.md`) |
 
 Each folder is its own Go module with its own `LICENSE` and, where it has one, `PROTOCOL.md`. The account helpers'
 shared protocol is in `ACCOUNT_HELPERS.md`. Uplink builds them with its `tool/build-*sidecar.sh` scripts.

@@ -7,6 +7,12 @@ import 'package:llamadart/llamadart.dart';
 import '../platform_info.dart';
 import 'qwen_files_io.dart' if (dart.library.js_interop) 'qwen_files_web.dart' as files;
 
+/// The fetch the model's own file is brought in by, for whatever else is fetched whole and believed only by its
+/// SHA-256 (the other networks' helpers, lib/inbox/helper_store.dart): into [path]`.part`, going on from what an
+/// earlier try left. A browser has no files, and its half refuses.
+Future<void> fetchFileInto(String url, String path, {required void Function(int got, int? whole) got, required bool Function() stop}) =>
+    files.fetchInto(url, path, got: got, stop: stop);
+
 /// Where the device's own model stands (lib/ai/qwen.dart).
 enum QwenState {
   /// Not on this device: a browser, or before the app's folder is known.
@@ -206,6 +212,10 @@ class Qwen extends ChangeNotifier {
       return null;
     }
   }
+
+  /// [system]'s question of [user]'s words, answered in a line or two; null where it can't. For the automod's second
+  /// look at what it held (lib/automod/automod_ai.dart).
+  Future<String?> answer(String system, String user) => _ask(system, user);
 
   static const _repliesFormat = {
     'type': 'json_schema',

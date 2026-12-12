@@ -155,8 +155,11 @@ void main() {
     var port = await relay.start(port: 0);
     final pairing = await End.join(port, 'f' * 32, token, 'desk', temp: true);
     final kept = await End.join(port, channel, token, 'desk');
+    // Both ends have been in a pairing's own: only then is it one (audit of 2026-12-11, L14).
+    final other = await End.join(port, channel, token, 'phone');
     await pairing.until(() => pairing.said.isNotEmpty);
     await kept.until(() => kept.said.isNotEmpty);
+    await other.until(() => other.said.isNotEmpty);
     expect(relay.channelCount, 2);
     now = now.add(const Duration(minutes: 11));
     relay.sweep();

@@ -15,9 +15,11 @@ import '../wallet/rpc.dart';
 /// relay said.
 ///
 /// Matt's choices (2026-12-10): a name goes on the chain once it has been held 7 days, signed in the background
-/// ([Me]); where the relay and the chain disagree, **the chain wins**: its key is the one written to, and the
-/// disagreement is read again straight from Monad's own server ([direct]), not through the relay, which could forge
-/// what it passes on.
+/// ([Me]); where the relay and the chain disagree, **the chain wins**: its key is the one written to. Every reading here
+/// is asked straight of Monad's own server ([direct]), never through the relay, which could forge what it passes on and
+/// so make the chain agree with it (Matt, 2026-12-11, "Straight from Monad", after the contracts' audit, M2: until then
+/// only a disagreement was read straight). Monad's server sees this device's address and the name's hash; through
+/// Tor or the VPN it sees theirs. A hop carries only connections to relays (lib/net/tunnel/tunnel.dart), so not this.
 abstract final class NameChain {
   static const words = 'ghost-name-chain v1\n';
   static const claimOp = 1, releaseOp = 2;
@@ -91,14 +93,14 @@ abstract final class NameChain {
     _proving.clear();
   }
 
-  /// [nameKey]'s holder on the chain, read through the relay as every chain read is ([via] for a test), with the
+  /// [nameKey]'s holder on the chain, read straight from Monad ([direct]; [via] for a test), with the
   /// transaction of its claim ([claimTx]) where it can be found. Null where nobody holds it there; throws where the
   /// chain couldn't be read.
   static Future<NameProof?> proof(String nameKey, {ChainRpc? via}) => _proving[nameKey] ??= () async {
         try {
           final c = contract;
           if (c == null) return null;
-          final rpc = via ?? ChainRpc.of(chain);
+          final rpc = via ?? direct();
           final r = await rpc.call('eth_call', [
             {'to': c, 'data': holderOfCall(nameKey)},
             'latest',
@@ -117,7 +119,11 @@ abstract final class NameChain {
           return _proofs[nameKey] = NameProof(id: h.id, key: h.key, since: since, tx: tx, searched: searched);
         } finally {
           // Off the event loop's turn, so a caller that asks again at once gets a new reading, not this one.
-          unawaited(Future<void>(() => _proving.remove(nameKey)));
+          // Nothing is returned: what is removed is this very reading, and one that failed would fail here again, with
+          // nobody to hear it.
+          unawaited(Future<void>(() {
+            _proving.remove(nameKey);
+          }));
         }
       }();
 
@@ -128,7 +134,7 @@ abstract final class NameChain {
   static Future<String?> claimTx(String nameKey, {required String id, required int since, ChainRpc? via}) async {
     final c = contract;
     if (c == null) return null;
-    final rpc = via ?? ChainRpc.of(chain);
+    final rpc = via ?? direct();
     final first = await firstBlockAt(since, rpc);
     if (first == null) return null;
     final to = c.toLowerCase(), call = nameKey.toLowerCase();
@@ -212,12 +218,12 @@ abstract final class NameChain {
   /// The record's page on the chain's explorer: the contract's, where the events of every name are.
   static String? explorerPage() => contract == null ? null : '${chain.explorer}/address/$contract';
 
-  /// What the chain says of [name], through the relay ([via], the app's usual way) or, with [straight], from Monad's
-  /// own server ([direct]). Null where it couldn't be asked.
+  /// Who the chain says holds [nameKey], from Monad's own server ([direct]; [via] for a test): null for nobody. Throws
+  /// where it couldn't be asked.
   static Future<({String key, String id})?> holder(String nameKey, {ChainRpc? via}) async {
     final c = contract;
     if (c == null) throw const RpcError('no names contract');
-    final r = await (via ?? ChainRpc.of(chain)).call('eth_call', [
+    final r = await (via ?? direct()).call('eth_call', [
       {'to': c, 'data': holderOfCall(nameKey)},
       'latest',
     ]);
@@ -226,43 +232,35 @@ abstract final class NameChain {
   }
 
   /// How the relay's answer to `whois` ([relayId], [relayKey], and a move it came with, [move]) compares with the
-  /// chain's record for [nameKey]. Read through the relay first; where that disagrees, read again from Monad's own
-  /// server ([straight], [direct] unless a test gives its own), and that answer is the one taken.
-  /// How long a lookup waits on each read of the chain before going on with the relay's word alone ([NameChainVerdict.unknown]).
-  static const wait = Duration(seconds: 6);
-
-  static Future<NameOnChain> compare(String nameKey, {required String relayId, required String relayKey, Object? move, ChainRpc? via, ChainRpc? straight}) async {
+  /// chain's record for [nameKey], read straight from Monad's own server ([direct]; [via] for a test).
+  static Future<NameOnChain> compare(String nameKey, {required String relayId, required String relayKey, Object? move, ChainRpc? via}) async {
     if (contract == null) return const NameOnChain(NameChainVerdict.off);
-    ({String key, String id})? said;
+    final ({String key, String id})? on;
     try {
-      said = await holder(nameKey, via: via).timeout(wait);
+      on = await holder(nameKey, via: via).timeout(wait);
     } catch (_) {
       return const NameOnChain(NameChainVerdict.unknown);
     }
-    NameOnChain judge(({String key, String id})? on, {required bool direct}) {
-      if (on == null) return NameOnChain(NameChainVerdict.notOnChain, direct: direct);
-      if (on.id == relayId && on.key == relayKey) return NameOnChain(NameChainVerdict.same, chainId: on.id, chainKey: on.key, direct: direct);
-      // The relay names the new keys of a move from the chain's: the move is on its way there (it is sent once its
-      // 24 hours are over), and checks out here.
-      final m = MoveStatement.check(move, forOld: on.id);
-      if (m != null && base64Encode(m.ok) == on.key && m.n == relayId && base64Encode(m.nk) == relayKey) {
-        return NameOnChain(NameChainVerdict.moving, chainId: on.id, chainKey: on.key, direct: direct);
-      }
-      return NameOnChain(NameChainVerdict.differs, chainId: on.id, chainKey: on.key, direct: direct);
+    if (on == null) return const NameOnChain(NameChainVerdict.notOnChain);
+    if (on.id == relayId && on.key == relayKey) return NameOnChain(NameChainVerdict.same, chainId: on.id, chainKey: on.key);
+    // The relay names the new keys of a move from the chain's: the move is on its way there (it is sent once its 24
+    // hours are over), and checks out here.
+    final m = MoveStatement.check(move, forOld: on.id);
+    if (m != null && base64Encode(m.ok) == on.key && m.n == relayId && base64Encode(m.nk) == relayKey) {
+      return NameOnChain(NameChainVerdict.moving, chainId: on.id, chainKey: on.key);
     }
-
-    final first = judge(said, direct: false);
-    if (first.verdict == NameChainVerdict.same || first.verdict == NameChainVerdict.notOnChain || first.verdict == NameChainVerdict.moving) return first;
-    try {
-      return judge(await holder(nameKey, via: straight ?? direct()).timeout(wait), direct: true);
-    } catch (_) {
-      return first;
-    }
+    return NameOnChain(NameChainVerdict.differs, chainId: on.id, chainKey: on.key);
   }
 
-  /// Monad's own server, asked straight from this device: only for a disagreement, or "Check on Monad" (Matt's choice:
-  /// the server sees this device's address and the name's hash, and the relay can't stand in the way).
-  static ChainRpc direct() => ChainRpc(chain, post: _straight);
+  /// How long a lookup waits on each read of the chain before going on with the relay's word alone ([NameChainVerdict.unknown]).
+  static const wait = Duration(seconds: 6);
+
+  /// Monad's own server, asked straight from this device: the relay can't stand in the way (the server sees this
+  /// device's address and the name's hash).
+  static ChainRpc direct() => ChainRpc(chain, post: straight);
+
+  /// How [direct] asks. A test puts its own here.
+  static RpcPost straight = _straight;
 
   static Future<({int status, String body})> _straight(Uri url, String body) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
@@ -276,7 +274,8 @@ abstract final class NameChain {
       final read = BytesBuilder(copy: false);
       await for (final piece in res) {
         read.add(piece);
-        if (read.length > 64 * 1024) throw const RpcError('an answer too long to read');
+        // Whole blocks are read for a claim's transaction ([claimTx]): as much as the relay lets through for one.
+        if (read.length > 512 * 1024) throw const RpcError('an answer too long to read');
       }
       return (status: res.statusCode, body: utf8.decode(read.takeBytes(), allowMalformed: true));
     } finally {
@@ -291,14 +290,11 @@ abstract final class NameChain {
 enum NameChainVerdict { same, notOnChain, moving, differs, unknown, off }
 
 class NameOnChain {
-  const NameOnChain(this.verdict, {this.chainId, this.chainKey, this.direct = false});
+  const NameOnChain(this.verdict, {this.chainId, this.chainKey});
   final NameChainVerdict verdict;
 
   /// The chain's holder, where it has one.
   final String? chainId, chainKey;
-
-  /// Whether this was read straight from Monad's server, not through the relay.
-  final bool direct;
 }
 
 /// A name's holder on the chain ([NameChain.proof]): its hub [id] and compressed [key], [since] when, and the

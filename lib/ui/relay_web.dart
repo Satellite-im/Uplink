@@ -87,7 +87,7 @@ class RelayWeb extends StatelessWidget {
     final mine = added ?? AddedRelays.instance;
     final theirs = circles ?? CircleRelayPlaces.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([rs, n, mine, theirs]),
+      listenable: Listenable.merge([rs.closely, n, mine, theirs]),
       builder: (context, _) {
         final here = officialRelayAt(n.hubUrl);
         final placed = mine.placed;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'kept_whole.dart';
 
 /// A circle's invite word (Matt, 2026-11-19: "add the custom invite code word as a default feature"): satellite.im/c/bookclub
 /// in place of a long link, as a Discord server's vanity invite is, for every circle and for nothing.
@@ -64,13 +65,11 @@ class InviteWords {
     final f = _file;
     if (f == null || !_dirty) return;
     _dirty = false;
-    f.parent.createSync(recursive: true);
-    final tmp = File('${f.path}.tmp')
-      ..writeAsStringSync(jsonEncode({
-        'v': 1,
-        'words': {for (final e in _words.entries) e.key: {'o': e.value.owner, 'b': e.value.blob, 't': e.value.at}},
-      }));
-    tmp.renameSync(f.path);
+    // The relay's own user's alone to read (audit of 2026-12-11, L23).
+    KeptWhole.writeOwnerOnly(f, jsonEncode({
+      'v': 1,
+      'words': {for (final e in _words.entries) e.key: {'o': e.value.owner, 'b': e.value.blob, 't': e.value.at}},
+    }));
   }
 
   /// Lets go of words not set again for [life]; the hub calls it every ten minutes.

@@ -4151,7 +4151,7 @@ The app needs to read the chain often: a name's holder, a balance, whether a pay
 
 ##### Through the relay
 
-A public chain server sees the network address of whoever asks, beside what they asked about. Asking it straight from a phone ties a person's IP address to their wallet or to the username they looked up. So by default every chain read goes through the relay in use, which passes it on with nothing of the device's.
+A public chain server sees the network address of whoever asks, beside what they asked about. Asking it straight from a phone ties a person's IP address to their wallet or to the username they looked up. So every chain read but a username's goes through the relay in use, which passes it on with nothing of the device's.
 
 ```
  app ── one JSON-RPC request ──▶ relay's chain pass ──▶ a public Monad server
@@ -4167,9 +4167,9 @@ The pass is deliberately narrow[^2]:
 
 ##### What an answer is worth
 
-The app runs no node of its own and checks no proofs. It believes the answer it is given. That has a consequence the design says plainly: a relay that forged a username's record could forge the chain's answer about it too, since both come through the same relay.
+The app runs no node of its own and checks no proofs. It believes the answer it is given. That has a consequence the design says plainly: a relay that forged a username's record could forge the chain's answer about it too, were both to come through the same relay.
 
-So the place where it matters most has a second path. When a username lookup finds that the relay and the chain disagree, the app reads the chain again **straight from Monad's own public server**, from the device itself, and takes that answer[^3]. The person also has a "Check on Monad" control that does the same. That direct read reveals the device's address and the name's hash to Monad's server, which is why it is used only then.
+So the place where it matters most has a path of its own. A username's record is always read **straight from Monad's own public server**, from the device itself[^3]. Until December 2026 that happened only when the relay and the chain disagreed, which a relay lying in both places would never let show. The cost is that Monad's server sees the device's address and the name's hash.
 
 > **Tip.** Anything the app shows as confirmed on the chain also offers its page on the block explorer (Monadscan). A reader who doubts the app, or the relay it read through, can look again from any browser.
 
@@ -4250,7 +4250,7 @@ The iPhone app keeps Stardust as app points. Spending and sending Stardust, movi
 - Messages never touch the chain. Monad keeps three kinds of public record: usernames, Stardust, and paid circles' access.
 - The relay keeps deciding what is allowed and pays the gas, but the contracts refuse changes without the person's own signature.
 - Monad was chosen for cost per holder, sub-second finality, EVM compatibility and native P-256 checks.
-- The app reads the chain through the relay to hide its address, and goes straight to Monad when a username's record disagrees.
+- The app reads the chain through the relay to hide its address, except for usernames, which it reads straight from Monad so a relay can't vouch for its own answer.
 - Every account has a built-in wallet derived from its recovery words at m/44'/60'/0'/0/1, which signs only what the app has checked.
 - It is all testnet, unaudited, and kept off the iPhone for now.
 
@@ -4392,14 +4392,12 @@ When someone adds a friend by username, the app asks the relay as before, then r
 
 ```
   relay says: @maya → id A, key K
-  chain says (read through the relay):
+  chain says (read straight from Monad):
      ├─ id A, key K ...................... same       → "On Monad"
      ├─ nobody ........................... not yet    → nothing alarming
      ├─ old id, and the relay shows a
      │  valid move from it to A .......... moving     → expected, on chain soon
-     └─ a different key .................. differs    → read again straight
-                                                         from Monad, and the
-                                                         chain wins
+     └─ a different key .................. differs    → the chain wins
 ```
 
 The verdicts, and what each does:
@@ -4409,10 +4407,10 @@ The verdicts, and what each does:
 | **Same** | The chain's key is the relay's | Shows the name as on Monad |
 | **Not on the chain** | A name less than a week old, or not yet signed | Uses the relay's answer; nothing alarming |
 | **Moving** | The relay names new keys and holds a valid move from the chain's key | Uses the new keys; the chain catches up once the move's window closes |
-| **Differs** | The chain names another key and there is no valid move | Reads Monad again directly; if it still differs, uses the chain's key and warns that the relay and Monad disagree |
+| **Differs** | The chain names another key and there is no valid move | Uses the chain's key and warns that the relay and Monad disagree |
 | **Unknown** | The chain could not be read within 6 seconds | Goes on with the relay's word |
 
-The direct read is the important step. A relay that forged its directory could also forge its relay of the chain's answer, so on a disagreement the app bypasses the relay and asks Monad's own public server from the device. That read shows Monad's server the device's address and the name's hash, which is why it happens only on a disagreement or when the person taps "Check on Monad".
+The direct read is the important step. A relay that forged its directory could also forge the chain's answer on its way through, so the app never asks the relay about a name's record: it asks Monad's own public server from the device. That read shows Monad's server the device's address and the name's hash.
 
 If the chain's holder is an identity the app knows has moved to new keys, the chain is not taken at its word, since that identity is no one now. Verdicts are remembered for ten minutes.
 
@@ -4799,7 +4797,7 @@ A circle that bills posts needs a way to charge for each message without a trans
 
 1. **Deposit.** The member puts Stardust aside. The contract holds it in an account of that member **and the wallet that deposited**. Only that wallet may sign receipts for it, add to it, leave or withdraw.
 2. **Post.** With each post, the member's built-in wallet signs a receipt whose total is one post's price higher than the last. The receipt travels inside the sealed post.
-3. **Read.** Every reader checks the receipt before showing the post: a whole number of posts, signed by the wallet it names, in the account's current epoch, within what is deposited, while the account is not leaving, and not a total already used for another post. A post without a good receipt is not shown.
+3. **Read.** Every reader checks the receipt before showing the post: signed by the wallet it names, for this post, in the account's current epoch, within what is deposited, while the account is not leaving, and for an amount no other post has already used. A post without a good receipt is not shown.
 4. **Collect.** Anyone may bring the newest receipt of an account to the contract. It pays the payee, less the fee, whatever the receipt says was spent beyond what was collected before.
 5. **Leave.** The member announces they are leaving and their posting stops. After a seven-day notice they withdraw what is left. The week lets the owner collect receipts already given.
 
@@ -5420,7 +5418,7 @@ The extension adds no new exposure *to the networks*: it reads cookies the brows
 
 The extension isn't in the Chrome Web Store yet. A person downloads a zip from Uplink's site and loads it unpacked in Developer mode. No store review stands between the build and the person, and there are no automatic updates: a fix arrives only when they load a new copy. Its relay is fixed when it is built, so someone running their own relay builds their own copy.
 
-> **Not yet.** A Chrome Web Store listing is prepared but not published, and the build has a Firefox target that isn't offered. The documentation page offers version 0.2.1, while the source is at 0.2.3.
+> **Not yet.** A Chrome Web Store listing is prepared but not published, and the build has a Firefox target that isn't offered. The documentation page offers version 0.2.6, built from the source as it stands.
 
 ##### Who can see what
 

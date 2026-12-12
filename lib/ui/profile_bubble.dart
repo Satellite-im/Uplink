@@ -17,10 +17,14 @@ import 'package:glacier/glacier.dart';
 import '../art/app_icon.dart';
 import '../art/lucide.g.dart';
 import '../friends/buddies.dart';
+import '../island_notice.dart';
+import '../kit/semantic_colors.dart';
 import '../kit/settings_type.dart';
 import '../me/me.dart';
 import '../packs/pack_paint.dart';
-import '../sms.dart' show Sms;
+import '../sms.dart' show Person, Sms;
+import '../voice/channels.dart' show Voice;
+import 'call_float.dart' show CallFloat;
 import 'circles/circle_picture.dart' show pickProfilePicture;
 import 'common.dart';
 import '../me/cosmetics.dart';
@@ -34,10 +38,13 @@ import 'nav_rail.dart';
 import 'plugins_page/plugin_art.dart' show PluginHues;
 import 'profile.dart' show ModeMark, profileEditorOpen;
 import 'profile_card.dart' show ProfileFace;
+import 'shell.dart' show AppShell;
 import 'souls.dart' show SoulFlame, showSouls;
 import 'verified_badge.dart';
 import '../l10n/words.dart';
 import '../store_build.dart';
+
+part 'profile_island.dart';
 
 /// What each way of being shown is called, in the order they are offered.
 const profileModes = [('online', 'Online'), ('away', 'Away'), ('busy', 'Busy'), ('invisible', 'Invisible')];
@@ -79,27 +86,19 @@ class _ProfileBubbleState extends State<ProfileBubble> {
 
   /// Your face, with how you are shown at its shoulder; ringed while its card or the profile is open.
   Widget _face(Tokens t, PressState state, Me me, String mode) {
-    // In the panel larger than the panel itself (ProfilePanel.faceOf), standing out past it above, below and at its
-    // start (Matt, 2026-12-10: "I want the circle for the avatar to be a bit larger than the rest of the frame").
-    final big = widget.panel && !isBevelChrome(t);
+    // The rail's own ring in the bevelled chrome's panel too (ProfilePanel.faceOf), the only panel this face is still
+    // in: under every other look the island draws its own, larger (lib/ui/profile_island.dart).
     final ring = widget.panel ? ProfilePanel.faceOf(t) : t.len('app-rail-ring');
     // How you are shown, at the rail's own share of your face (Avatar.dotInRailOn), well under anyone's face in a list
     // (Matt, 2026-12-04: "The online offline etc indicator is too large on the navigation rail"; then, at 0.58 of it,
-    // 2026-12-06: "the activity indicator is humungous on profiles and in the navigation rail"). On the panel's large
-    // face, a profile's share of it at its corner, as the card's face has (Avatar.dotOnProfile).
-    final mark = big ? Avatar.dotOnProfile(ring) : Avatar.dotInRailOn(ring);
-    final markAt = big ? Avatar.dotAt(ring, mark) + mark / 2 : 5.0;
+    // 2026-12-06: "the activity indicator is humungous on profiles and in the navigation rail").
+    final mark = Avatar.dotInRailOn(ring);
+    const markAt = 5.0;
     final lit = _open || widget.shown || profileEditorOpen.value;
     return SizedBox(
       width: ring,
       height: ring,
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-        // In the panel, a ring of the list's own tone round the face, so it reads as set into the panel's edge it
-        // hangs out past, as Discord's face is.
-        if (big)
-          IgnorePointer(
-            child: Container(width: ring + 6, height: ring + 6, decoration: BoxDecoration(shape: BoxShape.circle, color: t.color('glacier-bg'))),
-          ),
         GlacierFocusRing(
           visible: state.focused,
           offset: 3,
@@ -121,12 +120,11 @@ class _ProfileBubbleState extends State<ProfileBubble> {
                       shape: BoxShape.circle,
                       border: Border.all(color: t.color(lit ? 'app-ink' : 'glacier-border-strong'), width: lit ? 2 : t.len('app-line')),
                     ),
-              // Its letter, where there is no picture, on a disc a step off the panel's own tone, so it reads.
-              child: ProfileFace(key: const ValueKey('profile-bubble-face'), name: me.shownName, picture: me.pictureOwn, size: ring, ground: big ? t.color('app-paper-3') : null),
+              child: ProfileFace(key: const ValueKey('profile-bubble-face'), name: me.shownName, picture: me.pictureOwn, size: ring),
             ),
           ),
         ),
-        // Its middle where it has always been, 5 in from the face's corner; on the panel's face, at its corner.
+        // Its middle where it has always been, 5 in from the face's corner.
         PositionedDirectional(end: markAt - mark / 2, bottom: markAt - mark / 2, child: ModeMark(key: ValueKey('profile-bubble-mode-$mode'), mode: mode, size: mark)),
       ]),
     );
@@ -235,9 +233,18 @@ class _ProfileBubbleState extends State<ProfileBubble> {
 /// round button at its end. A press on the face or the name hangs your card above it, as the rail's face did; Settings is
 /// the rail's Settings ring as it was, its count and its menu with it. lib/ui/shell.dart lays it there, and the rail
 /// and the lists leave its room at their foot ([roomOf]).
+///
+/// Since 2026-12-11 that panel is the bevelled chrome's alone. Under every other look it is an island (Matt: "I like
+/// the "from your face" version with the settings cog included to the right"): one capsule, your face and Settings at
+/// rest, that grows across the foot for a call, a message that came, or your status under a press, and draws back
+/// (lib/ui/profile_island.dart's [_Island]). It keeps the panel's room, so nothing round it moves.
 class ProfilePanel extends StatelessWidget {
-  const ProfilePanel({super.key, required this.onOpenProfile, required this.settings, required this.settingsShown, required this.onSettings});
+  const ProfilePanel({super.key, required this.onOpenProfile, required this.settings, required this.settingsShown, required this.onSettings, this.call});
   final VoidCallback onOpenProfile;
+
+  /// The call you are in, drawn for the island to hold (lib/ui/voice_screen.dart's CallBanner, `island`); null while
+  /// the call is on the screen itself. The bevelled chrome's panel holds none: its bar stays above it.
+  final Widget? call;
 
   /// The Settings ring, with its count and its menu.
   final NavItem settings;
@@ -250,18 +257,22 @@ class ProfilePanel extends StatelessWidget {
   /// A little room inside it round Settings too (Matt, 2026-12-10: "add just a bit of padding inside the bar"). Not
   /// taller for more room round Settings and the nameplate: the face must still stand out past it, so those are drawn
   /// a step smaller inside it instead ([NavRing.onPanel]).
-  static double heightOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') + t.space(2) * 2 : t.lenOf('2.625rem') + t.space(1);
+  ///
+  /// The island is as tall as the face that stood out of that frame was, so the room it takes is the frame's.
+  static double heightOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') + t.space(2) * 2 : t.lenOf('3.325rem');
 
   /// How large the face is: larger than the frame, as Discord's is (Matt, 2026-12-10: "I want the circle for the avatar
   /// to be a bit larger than the rest of the frame"), then 30% smaller than it first was ("The profile picture bubble is
   /// a little too large now I want it to be 30% smaller"); the rail's own under the bevelled chrome.
-  static double faceOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') : t.lenOf('3.325rem');
+  /// In the island, inside it with a step round it.
+  static double faceOf(Tokens t) => isBevelChrome(t) ? t.len('app-rail-ring') : t.lenOf('2.875rem');
 
   /// How far the face stands out above and below the frame.
   static double standOf(Tokens t) => math.max(0.0, (faceOf(t) - heightOf(t)) / 2);
 
-  /// How far the face hangs out past the panel's start: none under the bevelled chrome, whose panel is square.
-  static double overhangOf(Tokens t) => isBevelChrome(t) ? 0 : t.space(1);
+  /// How far the face hangs out past the panel's start: none, since the island holds its face inside it, as the
+  /// bevelled chrome's square panel does.
+  static double overhangOf(Tokens t) => 0;
 
   /// The gap round the panel: from the window's foot, and above it to what scrolls clear of it.
   static double gapOf(Tokens t) => t.space(2);
@@ -276,52 +287,35 @@ class ProfilePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final bevel = isBevelChrome(t);
-    final over = overhangOf(t);
+    if (!isBevelChrome(t)) return _Island(onOpenProfile: onOpenProfile, settings: settings, settingsShown: settingsShown, onSettings: onSettings, call: call);
+    // The bevelled chrome's own: a raised, square frame, the face inside it a step in from its start, top and foot.
     return ListenableBuilder(
       listenable: Me.instance,
-      builder: (context, _) {
-        final ground = bevel
-            ? const Bevel(key: ValueKey('profile-panel'), style: BevelStyle.raised)
-            : Container(
-                key: const ValueKey('profile-panel'),
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: t.color('app-paper-2'),
-                  borderRadius: BorderRadius.circular(t.radius('lg')),
-                  border: Border.all(color: t.color('app-rule'), width: t.len('app-line')),
-                  boxShadow: [BoxShadow(color: const Color(0xFF000000).withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 2))],
-                ),
-
-              );
-        return Semantics(
-          container: true,
-          explicitChildNodes: true,
-          child: SizedBox(
-            height: heightOf(t),
-            child: Stack(clipBehavior: Clip.none, children: [
-              PositionedDirectional(start: over, end: 0, top: 0, bottom: 0, child: ground),
-              Positioned.fill(
-                child: Padding(
-                  // The face out past the panel's start by [overhangOf] (inside it under the bevel); under the bevel a
-                  // step in from its top and foot, else the face standing out past both.
-                  padding: EdgeInsetsDirectional.only(start: bevel ? t.space(2) : 0, top: bevel ? t.space(2) : 0, bottom: bevel ? t.space(2) : 0),
-                  child: Row(children: [
-                    Expanded(child: ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onOpenProfile, panel: true)),
-                    Padding(
-                      // A step further in from the panel's end (Matt, 2026-12-10: "add just a bit of padding inside the
-                      // bar"); round, as the rail's rings are ("make the settings button a circle"); a step clear of the
-                      // name before it ("so the settings button has some space around it").
-                      padding: EdgeInsetsDirectional.only(start: t.space(2), end: bevel ? t.space(2) : t.space(3)),
-                      child: NavRing(key: const ValueKey('rail-settings'), item: settings, shown: settingsShown, onPressed: onSettings, onPanel: true),
-                    ),
-                  ]),
-                ),
+      builder: (context, _) => Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: SizedBox(
+          height: heightOf(t),
+          child: Stack(clipBehavior: Clip.none, children: [
+            const Positioned.fill(child: Bevel(key: ValueKey('profile-panel'), style: BevelStyle.raised)),
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(start: t.space(2), top: t.space(2), bottom: t.space(2)),
+                child: Row(children: [
+                  Expanded(child: ProfileBubble(key: const ValueKey('rail-profile'), onOpenProfile: onOpenProfile, panel: true)),
+                  Padding(
+                    // A step in from the panel's end (Matt, 2026-12-10: "add just a bit of padding inside the bar");
+                    // round, as the rail's rings are ("make the settings button a circle"); a step clear of the name
+                    // before it ("so the settings button has some space around it").
+                    padding: EdgeInsetsDirectional.symmetric(horizontal: t.space(2)),
+                    child: NavRing(key: const ValueKey('rail-settings'), item: settings, shown: settingsShown, onPressed: onSettings, onPanel: true),
+                  ),
+                ]),
               ),
-            ]),
-          ),
-        );
-      },
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -329,7 +323,11 @@ class ProfilePanel extends StatelessWidget {
 /// The card hung beside the bubble. [host] is the bubble's own place in the app, for what opens from here (a page, a
 /// sheet, a toast): the card itself is drawn over everything and goes when it closes.
 class _Peek extends StatefulWidget {
-  const _Peek({required this.host, required this.held, required this.close, required this.openProfile});
+  const _Peek({required this.host, required this.held, required this.close, required this.openProfile, this.island = false});
+
+  /// Hung from the island ([_Island]), which holds the status and the ways of being shown itself while it is open:
+  /// the card leaves both out.
+  final bool island;
 
   /// True while the badges are open over the card ([_ProfileBubbleState._held]).
   final ValueNotifier<bool> held;
@@ -373,13 +371,16 @@ class _PeekState extends State<_Peek> {
   void dispose() {
     // After this frame: the card goes while the rail is being built, and saving tells the rail to build again.
     final words = _status.text;
-    scheduleMicrotask(() {
-      final me = Me.instance;
-      final tidy = words.trim().replaceAll(RegExp(r'\s+'), ' ');
-      if (tidy == me.status) return;
-      me.setProfile(status: tidy);
-      Buddies.instance.shareProfile();
-    });
+    // Hung from the island the status is the island's to keep: the card has no field for it.
+    if (!widget.island) {
+      scheduleMicrotask(() {
+        final me = Me.instance;
+        final tidy = words.trim().replaceAll(RegExp(r'\s+'), ' ');
+        if (tidy == me.status) return;
+        me.setProfile(status: tidy);
+        Buddies.instance.shareProfile();
+      });
+    }
     _status.dispose();
     super.dispose();
   }
@@ -484,7 +485,20 @@ class _PeekState extends State<_Peek> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 Flexible(
-                  child: NameEffectText(name.isEmpty ? 'You' : name, key: const ValueKey('profile-peek-name'), id: dress.name, style: pageText(t, t.fontSize('xl'), weight: 'bold', color: t.color('app-ink'))),
+                  // On your nameplate where you wear one, as anyone's profile shows theirs (lib/ui/profile_card.dart),
+                  // with room above and below for what it draws past its box (Matt, 2026-12-11, asked whether to draw
+                  // it on this card: "Yes, on the card"); else in your name effect.
+                  child: nameplateStyle(dress.nameplate) != null
+                      ? Padding(
+                          key: const ValueKey('profile-peek-name'),
+                          padding: EdgeInsets.only(top: t.space(1), bottom: t.space(3)),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: NameTag(name.isEmpty ? 'You' : name, key: const ValueKey('profile-peek-plate'), id: dress.nameplate, style: pageText(t, t.fontSize('lg'), weight: 'bold')),
+                          ),
+                        )
+                      : NameEffectText(name.isEmpty ? 'You' : name, key: const ValueKey('profile-peek-name'), id: dress.name, style: pageText(t, t.fontSize('xl'), weight: 'bold', color: t.color('app-ink'))),
                 ),
                 if (me.username != null) VerifiedBadge(id: '', username: me.username!, me: true, size: 20, special: false),
                 if (specialBadgesOf(me.special).isNotEmpty) _badgePick(t),
@@ -497,9 +511,9 @@ class _PeekState extends State<_Peek> {
                 style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')),
               ),
               if (_banners) _bannerPick(t),
-              SizedBox(height: t.space(3)),
+              if (!widget.island) SizedBox(height: t.space(3)),
               // The status, written where it is read: kept at Enter, and as the card goes.
-              GlacierInput(
+              if (!widget.island) GlacierInput(
                 key: const ValueKey('profile-peek-status'),
                 controller: _status,
                 placeholder: 'What are you up to?'.t,
@@ -509,7 +523,7 @@ class _PeekState extends State<_Peek> {
                 onSubmitted: (_) => _saveStatus(),
                 onBlur: _saveStatus,
               ),
-              group([
+              if (!widget.island) group([
                 _PeekRow(
                   key: const ValueKey('profile-peek-mode'),
                   icon: Center(child: ModeMark(mode: mode)),

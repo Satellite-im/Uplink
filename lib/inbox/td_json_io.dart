@@ -6,6 +6,7 @@ import '../platform_info.dart';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 
 import 'td_json.dart' show TdTransport;
 
@@ -32,15 +33,18 @@ class TdJson implements TdTransport {
   static String? _path;
   static DynamicLibrary? _opened;
 
-  /// Where the library is: inside the app on a Mac (Contents/Frameworks), by name on Android (the APK's lib folder).
-  static DynamicLibrary? open() {
+  /// Where the library is: inside the app on a Mac (Contents/Frameworks), by name on Android (the APK's lib folder),
+  /// or [fetched], the path of one a computer fetched (lib/inbox/helper_store.dart).
+  static DynamicLibrary? open({String? fetched}) {
     if (_opened != null) return _opened;
     final tries = <String>[
+      ?fetched,
       if (PlatformInfo.isAndroid) 'libtdjson.so',
       if (PlatformInfo.isMacOS) ...[
         '${File(PlatformInfo.resolvedExecutable).parent.parent.path}/Frameworks/libtdjson.dylib',
         // A build run from the checkout (flutter run, flutter test), before the release puts it in the app.
-        '${Directory.current.path}/build/tdlib/mac/libtdjson.dylib',
+        // Never looked for by a released app: whatever folder it was started in could hold anything.
+        if (!kReleaseMode) '${Directory.current.path}/build/tdlib/mac/libtdjson.dylib',
       ],
     ];
     for (final path in tries) {
@@ -54,8 +58,8 @@ class TdJson implements TdTransport {
   }
 
   /// A new TDLib client, or null where the library is not in this build.
-  static Future<TdJson?> start() async {
-    final lib = open();
+  static Future<TdJson?> start({String? fetched}) async {
+    final lib = open(fetched: fetched);
     if (lib == null) return null;
     final all = await _Receiver.start(lib, _path!);
     final create = lib.lookupFunction<Int32 Function(), int Function()>('td_create_client_id');

@@ -10,7 +10,10 @@ import 'package:ghost_relay/sha256.dart';
 /// the bounties for me", then "A bounty key on the relay").
 ///
 ///     dart run tool/pay_bounty.dart key                      makes the key once; prints its public half for GHOST_BOUNTY_KEY
-///     dart run tool/pay_bounty.dart pay <ghost id> <souls> <why> [--relay https://gogho.st]
+///     dart run tool/pay_bounty.dart pay <ghost id> <souls> <why> --relay https://relay.example.com
+///
+/// `--relay` is always said (audit of 2026-12-11): it once fell back to the live relay, so a run with it left off,
+/// meant for a test relay, paid real Stardust.
 ///
 /// The key is kept in ~/.config/mattssoftware/ghost-bounty-key.json (readable by this Mac's user alone), never in the
 /// repository, which is public.
@@ -26,8 +29,10 @@ List<int> _scalar() {
   final r = Random.secure();
   final scalar = sha256([for (var i = 0; i < 64; i++) r.nextInt(256)]);
   _file.parent.createSync(recursive: true);
-  _file.writeAsStringSync(jsonEncode({'scalar': hexOf(scalar), 'public': hexOf(P256.publicOf(scalar))}));
+  // Made empty and closed to others first, then written: the key is never in a file others can read.
+  _file.writeAsStringSync('');
   Process.runSync('chmod', ['600', _file.path]);
+  _file.writeAsStringSync(jsonEncode({'scalar': hexOf(scalar), 'public': hexOf(P256.publicOf(scalar))}));
   return scalar;
 }
 
@@ -40,12 +45,12 @@ Future<void> main(List<String> args) async {
     stdout.writeln('GHOST_BOUNTY_KEY=${hexOf(public)}');
     return;
   }
-  if (args.first != 'pay' || args.length < 4) {
-    stderr.writeln('usage: pay <ghost id> <souls> <why> [--relay https://gogho.st]');
+  final at = args.indexOf('--relay');
+  if (args.first != 'pay' || args.length < 4 || at < 4 || at + 1 >= args.length || !RegExp(r'^https?://').hasMatch(args[at + 1])) {
+    stderr.writeln('usage: pay <ghost id> <souls> <why> --relay https://relay.example.com   (the relay is always named: none is assumed)');
     exit(2);
   }
-  final at = args.indexOf('--relay');
-  final relay = at >= 0 ? args[at + 1] : 'https://gogho.st';
+  final relay = args[at + 1];
   final body = utf8.encode(jsonEncode({'to': args[1], 'souls': int.parse(args[2]), 'why': args[3]}));
   final time = DateTime.now().millisecondsSinceEpoch;
   final words = Bounty.signedWords(time, hexOf(sha256(body)));

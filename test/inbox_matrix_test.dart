@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/widgets.dart' show EditableText, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/inbox/inbox.dart';
@@ -246,6 +246,11 @@ void main() {
       // The browser, once the person has signed in: back to the redirect with the token.
       final back = Uri.parse(Uri.parse(url).queryParameters['redirectUrl']!).replace(queryParameters: {'loginToken': 'tok-123'});
       expect(back.host, '127.0.0.1');
+      // Someone else's token, brought to the port without the secret: not heard.
+      expect(back.path, matches(RegExp(r'^/[0-9a-f]{32}$')));
+      final stray = await (await HttpClient().getUrl(back.replace(path: '/', queryParameters: {'loginToken': 'theirs'}))).close();
+      expect(stray.statusCode, 404);
+      await stray.drain<void>();
       final req = await HttpClient().getUrl(back);
       final res = await req.close();
       expect(await res.transform(utf8.decoder).join(), contains('Signed in to Matrix'));
@@ -256,6 +261,74 @@ void main() {
     expect(helper.last('login_token')['token'], 'tok-123');
     expect(m.state, InboxState.ready);
     m.dispose();
+  });
+
+  test('a server without encryption is asked about before anything is sent to it', () async {
+    for (final s in ['http://matrix.example.com', ' HTTP://8.8.8.8:8008 ']) {
+      expect(Matrix.isPlain(s), isTrue, reason: s);
+    }
+    for (final s in ['matrix.org', 'https://matrix.example.com', '@me:matrix.org', 'http://localhost:8008', 'http://127.0.0.1', 'http://192.168.1.4:8008', 'http://10.0.0.2', 'http://[::1]:8008', 'http://nas.local', '']) {
+      expect(Matrix.isPlain(s), isFalse, reason: s);
+    }
+    final helper = FakeHelper();
+    // A server name whose own records send to an address in the open: only the helper sees that.
+    helper.answer = (r) => r['op'] != 'login_password'
+        ? null
+        : r['homeserver'] == 'sly.example' && r['insecure'] != true
+            ? throw 'insecure server http://sly.example:8008'
+            : signedIn;
+    final m = Matrix(link: () async => helper, folder: dir.path);
+    await m.start(AppState());
+    await settle();
+    await m.signInWithPassword('http://matrix.example.com', 'matt', 'hunter2');
+    expect(m.plainServer, 'http://matrix.example.com');
+    expect(m.state, InboxState.signedOut);
+    expect(helper.all('login_password'), isEmpty);
+    await m.signInWithPassword('sly.example', 'matt', 'hunter2');
+    expect(m.plainServer, 'http://sly.example:8008');
+    expect(m.error, isNull);
+    await m.signInWithPassword('sly.example', 'matt', 'hunter2', plain: true);
+    expect(m.plainServer, isNull);
+    expect(m.state, InboxState.ready);
+
+    // Signed out: the files it brought down go with it.
+    File('${dir.path}/files/1.jpg').createSync(recursive: true);
+    await m.signOut();
+    expect(Directory('${dir.path}/files').existsSync(), isFalse);
+    m.dispose();
+  });
+
+  testWidgets('the sign-in page warns of a server without encryption, and goes on only where told to', (tester) async {
+    final sheet = await loadSheet(tester);
+    await tester.binding.setSurfaceSize(const Size(400, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final helper = FakeHelper()..answer = (r) => r['op'] == 'login_password' ? signedIn : null;
+    final m = Matrix(link: () async => helper, folder: dir.path);
+    await tester.runAsync(() async {
+      await m.start(AppState());
+      await settle();
+    });
+    await pumpScreen(tester, sheet, MatrixSignInScreen(network: m, openLink: (_) async => true), AppState());
+    final fields = find.byType(EditableText);
+    await tester.enterText(fields.at(0), 'http://matrix.example.com');
+    await tester.enterText(fields.at(1), 'matt');
+    await tester.enterText(fields.at(2), 'hunter2');
+    Future<void> press(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await press('Sign in');
+    expect(find.text('This server isn\'t encrypted'), findsOneWidget);
+    await press('Not now');
+    expect(helper.all('login_password'), isEmpty);
+    await press('Sign in');
+    await press('Sign in anyway');
+    await tester.pumpAndSettle();
+    expect(helper.last('login_password')['insecure'], isTrue);
+    await tester.pumpWidget(const SizedBox());
+    m.dispose();
+    await tester.pump(const Duration(seconds: 1));
   });
 
   test('a password the server refuses says why and stays signed out', () async {

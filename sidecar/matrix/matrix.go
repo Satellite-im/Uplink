@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -88,7 +89,7 @@ func avatarDir() string   { return filepath.Join(dir, "avatars") }
 
 // readSession reads the kept session: nil with no error for a file that lacks a token, user or device.
 func readSession() (*session, error) {
-	b, err := os.ReadFile(sessionPath())
+	b, err := readSealed(sessionPath())
 	if err != nil {
 		return nil, err
 	}
@@ -108,11 +109,7 @@ func writeSession(s *session) error {
 	if err != nil {
 		return err
 	}
-	tmp := sessionPath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, sessionPath())
+	return writeSealed(sessionPath(), b)
 }
 
 // loggedIn is whether a client is started, with its encryption.
@@ -167,6 +164,7 @@ func resumeOrRetry(s *session) {
 	resuming, resumingUser = true, s.UserID
 	mu.Unlock()
 	go func() {
+		defer guard("background")
 		for {
 			time.Sleep(30 * time.Second)
 			mu.Lock()
@@ -248,7 +246,10 @@ func start(c *mautrix.Client, s *session) error {
 	stopSync = cancel
 	mu.Unlock()
 	// The homeserver's versions, so media goes by the authenticated routes where it has them.
-	go func() { _, _ = c.Versions(ctx) }()
+	go func() {
+		defer guard("versions")
+		_, _ = c.Versions(ctx)
+	}()
 	go syncLoop(ctx, c)
 	return nil
 }
@@ -308,7 +309,7 @@ func forget() {
 	for _, suffix := range []string{"", "-wal", "-shm"} {
 		_ = os.Remove(dbPath() + suffix)
 	}
-	_ = os.Remove(sessionPath())
+	forgetSealed(sessionPath())
 	_ = os.Remove(roomsPath())
 	_ = os.RemoveAll(avatarDir())
 }
@@ -339,6 +340,10 @@ func client() (*mautrix.Client, *cryptohelper.CryptoHelper, error) {
 }
 
 // --- signing in -----------------------------------------------------------------------------------------------------
+
+// errPlain refuses a sign-in that would go over the network in the open, until Uplink has asked the person and says
+// "insecure". Uplink knows it by its first words.
+func errPlain(base string) error { return errors.New("insecure server " + base) }
 
 // resolve finds the client API's address for what the person typed: .well-known first, else the server itself.
 func resolve(ctx context.Context, in string) (base string, parsed homeserverInput, err error) {
@@ -420,6 +425,9 @@ func loginPassword(ctx context.Context, r request) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if plainBase(base) && !r.Insecure {
+		return nil, errPlain(base)
+	}
 	user := r.User
 	if user == "" {
 		user = parsed.User
@@ -443,6 +451,9 @@ func beginSSO(ctx context.Context, r request) (map[string]any, error) {
 	base, _, err := resolve(ctx, r.Homeserver)
 	if err != nil {
 		return nil, err
+	}
+	if plainBase(base) && !r.Insecure {
+		return nil, errPlain(base)
 	}
 	c, err := mautrix.NewClient(base, "", "")
 	if err != nil {
@@ -1336,37 +1347,52 @@ func download(ctx context.Context, r request) error {
 		return err
 	}
 	// The server can only make a thumbnail of a file it can read: an encrypted one comes down whole.
-	var data []byte
-	if r.Thumb && file == nil {
-		resp, err := c.DownloadThumbnail(ctx, uri, 320, 320, mautrix.DownloadThumbnailExtra{Method: "scale"})
-		if err != nil {
-			return err
-		}
-		data, err = io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if err != nil {
-			return err
-		}
-	} else {
-		data, err = c.DownloadBytes(ctx, uri)
-		if err != nil {
-			return err
-		}
+	if err := os.MkdirAll(filepath.Dir(r.Path), 0o700); err != nil {
+		return err
 	}
+	var resp *http.Response
+	if r.Thumb && file == nil {
+		resp, err = c.DownloadThumbnail(ctx, uri, 320, 320, mautrix.DownloadThumbnailExtra{Method: "scale"})
+	} else {
+		resp, err = c.Download(ctx, uri)
+	}
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	// Written as it comes, never held whole in memory: its size is whatever the server sends.
+	tmp := r.Path + ".tmp"
+	if err := writeMedia(tmp, resp.Body, file, mostFile); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, r.Path)
+}
+
+// writeMedia writes what [from] holds to [path], [most] bytes of it at most, decrypted where [file] carries its key. An
+// error where it is not the file its sender encrypted: what was written is then not to be used.
+func writeMedia(path string, from io.Reader, file *event.EncryptedFileInfo, most int64) error {
+	var opened io.ReadSeekCloser
 	if file != nil {
 		if err := file.PrepareForDecryption(); err != nil {
 			return err
 		}
-		if err := file.DecryptInPlace(data); err != nil {
-			return err
+		opened = file.DecryptStream(from)
+		from = opened
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(&capped{f, most}, from)
+	if opened != nil {
+		// The file's hash is checked as it is closed.
+		if cerr := opened.Close(); err == nil {
+			err = cerr
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(r.Path), 0o700); err != nil {
-		return err
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	tmp := r.Path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, r.Path)
+	return err
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
+import 'kept_whole.dart';
 import 'sha256.dart';
 
 /// Invites waiting for someone who is not on Uplink yet (Matt, 2026-11-17: "when adding people to the space we
@@ -121,8 +122,11 @@ class Invites {
     try {
       if (file != null && file.existsSync()) {
         final all = jsonDecode(file.readAsStringSync()) as Map;
-        (all['waiting'] as Map? ?? const {}).forEach((h, list) {
-          if (h is! String || !_hash.hasMatch(h) || list is! List) return;
+        // The numbers' hashes are kept under the phone key (kept_whole.dart; audit of 2026-12-11, L23).
+        final pk = _phones!.reading(all);
+        (all['waiting'] as Map? ?? const {}).forEach((kept, list) {
+          if (kept is! String || !_hash.hasMatch(kept) || list is! List) return;
+          final h = pk?.open(kept) ?? kept;
           _waiting[h] = [
             for (final e in list)
               if (e is Map && e['i'] is String && e['b'] is String && e['at'] is int)
@@ -134,6 +138,7 @@ class Invites {
       // A file that cannot be read is started again from nothing rather than stopping the relay.
     }
     _bytes = _waiting.values.fold(0, (n, l) => l.fold(n, (m, e) => m + (e['b'] as String).length));
+    if (_phones?.rewrite ?? false) _dirty = true;
     _sweepNow();
   }
 
@@ -143,12 +148,18 @@ class Invites {
     if (file == null) return;
     // Any write still under way is older than this one, and must not land after it.
     _written++;
+    if (_phones!.lost) return;
     try {
-      file.parent.createSync(recursive: true);
-      final tmp = File('${file.path}.tmp');
-      tmp.writeAsStringSync(jsonEncode({'waiting': _waiting}));
-      tmp.renameSync(file.path);
+      KeptWhole.writeOwnerOnly(file, jsonEncode(_all(_waiting)));
     } catch (_) {}
+  }
+
+  late final PhoneKept? _phones = _file == null ? null : PhoneKept(dataDir!, _file!);
+
+  /// The file's words: each number's hash under the phone key, where there is one.
+  Map<String, Object?> _all(Map<String, List<Map<String, Object>>> waiting) {
+    final pk = _phones?.writing();
+    return {if (pk != null) 'pk': 1, 'waiting': {for (final e in waiting.entries) pk?.seal(e.key) ?? e.key: e.value}};
   }
 
   // The write under way, which the next waits for; and the number of the newest write asked for, by which an older
@@ -160,17 +171,19 @@ class Invites {
   /// full store never stalls everyone's websockets (0.9.2's calls among them) while it is written out.
   Future<void> _saveSoon() {
     final file = _file;
-    if (file == null) return Future.value();
+    if (file == null || _phones!.lost) return Future.value();
     final before = _saving;
-    final copy = {for (final e in _waiting.entries) e.key: [for (final i in e.value) Map<String, Object>.of(i)]};
+    final copy = _all({for (final e in _waiting.entries) e.key: [for (final i in e.value) Map<String, Object>.of(i)]});
     final mine = ++_written;
     return _saving = () async {
       if (before != null) await before;
       try {
-        final words = await Isolate.run(() => jsonEncode({'waiting': copy}));
+        final words = await Isolate.run(() => jsonEncode(copy));
         if (mine != _written) return;
         await file.parent.create(recursive: true);
         final tmp = File('${file.path}.async.tmp');
+        await tmp.writeAsString('');
+        KeptWhole.ownerOnly(tmp.path);
         await tmp.writeAsString(words, flush: true);
         if (mine != _written) return;
         await tmp.rename(file.path);

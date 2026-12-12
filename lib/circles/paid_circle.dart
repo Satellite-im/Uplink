@@ -11,8 +11,8 @@
 /// it a new key; once a day its owner's or an admin's device gives it another where someone's time ran out under the
 /// newest (Circles.lookRenewKeys). Someone whose time ran out keeps what they read before, as anyone put out does.
 ///
-/// **Posts that cost** carry a receipt ([SpendReceipt]): the poster's wallet signing "I have spent `total` here, all
-/// told". Every reader checks it against the poster's balance on the chain, and a post without a good one is not shown.
+/// **Posts that cost** carry a receipt ([SpendReceipt]): the poster's wallet signing "with this post I have spent
+/// `total` here, all told". Every reader checks it against the poster's balance on the chain, and a post without a good one is not shown.
 /// The circle's payee collects the newest receipt on the chain.
 ///
 /// Nothing here sends a transaction: the screens do, through the built-in wallet's approval sheet.
@@ -114,6 +114,10 @@ class CirclePay {
     );
   }
 
+  /// Whether receipts for this contract name the post they pay for: every CirclePass but those deployed before it did
+  /// ([OwnChain.circlePassesBefore]).
+  bool get namesPosts => !OwnChain.circlePassesBefore.contains(contract.toLowerCase());
+
   static final _address = RegExp(r'^0x[0-9a-fA-F]{40}$');
   static final _word = RegExp(r'^0x[0-9a-fA-F]{64}$');
   static final _most = BigInt.from(10).pow(30);
@@ -141,7 +145,8 @@ abstract final class PassCalls {
   static final accountOf = StardustCalls.selector('accountOf(address,bytes32,bytes32,address)');
   static final leave = StardustCalls.selector('leave(address,bytes32,bytes32)');
   static final withdraw = StardustCalls.selector('withdraw(address,bytes32,bytes32)');
-  static final collect = StardustCalls.selector('collect(address,bytes32,bytes32,address,uint256,bytes)');
+  static final collect = StardustCalls.selector('collect(address,bytes32,bytes32,address,uint256,bytes32,bytes)');
+  static final collectBefore = StardustCalls.selector('collect(address,bytes32,bytes32,address,uint256,bytes)');
   static final approve = StardustCalls.selector('approve(address,uint256)');
 
   static List<int> _who(CirclePay p, String id) => [...Eip712.address(p.owner), ...Eip712.bytes32(p.tagBytes), ...Eip712.bytes32(memberOf(p.tag, id))];
@@ -160,13 +165,14 @@ abstract final class PassCalls {
   static String leaveCall(CirclePay p, String id) => StardustCalls.hexOf([...leave, ..._who(p, id)]);
   static String withdrawCall(CirclePay p, String id) => StardustCalls.hexOf([...withdraw, ..._who(p, id)]);
 
-  /// Collects [r], [id]'s: its `bytes` written after the six head words, at their offset.
+  /// Collects [r], [id]'s: its `bytes` written after the seven head words (six with no post), at their offset.
   static String collectCall(CirclePay p, String id, SpendReceipt r) => StardustCalls.hexOf([
-    ...collect,
+    ...(r.post == null ? collectBefore : collect),
     ..._who(p, id),
     ...Eip712.address(r.wallet),
     ...Eip712.uint(r.total),
-    ...Eip712.uint(BigInt.from(6 * 32)),
+    if (r.post != null) ...Eip712.bytes32(r.post!),
+    ...Eip712.uint(BigInt.from((r.post == null ? 6 : 7) * 32)),
     ...Eip712.uint(BigInt.from(r.sig.length)),
     ...r.sig,
     ...List<int>.filled((32 - r.sig.length % 32) % 32, 0),
@@ -227,36 +233,52 @@ TakeBack? takeBackOf(PassAccount a, int now) {
   return (open: false, waiting: false, ready: true, rest: rest, days: 0);
 }
 
-/// A post's receipt: [wallet] signing `Spend(circleOwner, tag, member, epoch, total)`, EIP-712 under the domain
-/// ("Uplink Circle Pass", "1", chain, contract). Travels in the post as `pr`:
-/// `{"n": "<total>", "e": <epoch>, "w": "0x…wallet", "s": "0x…130 hex"}`.
+/// A post's receipt: [wallet] signing `Spend(circleOwner, tag, member, epoch, total, post)`, EIP-712 under the domain
+/// ("Uplink Circle Pass", "2", chain, contract). Travels in the post as `pr`:
+/// `{"n": "<total>", "e": <epoch>, "w": "0x…wallet", "s": "0x…130 hex", "p": "0x…post"}`. For a contract from before
+/// receipts named their post ([CirclePay.namesPosts]): no `post`, no `p`, and version "1".
 @immutable
 class SpendReceipt {
-  const SpendReceipt({required this.wallet, required this.epoch, required this.total, required this.sig});
+  const SpendReceipt({required this.wallet, required this.epoch, required this.total, required this.sig, this.post});
   final String wallet;
   final int epoch;
   final BigInt total;
   final Uint8List sig;
 
-  static const typeString = 'Spend(address circleOwner,bytes32 tag,bytes32 member,uint32 epoch,uint256 total)';
-  static final typeHash = Eip712.typeHash(typeString);
+  /// The post it pays for, as [postOf] makes it; null for a contract from before.
+  final Uint8List? post;
 
-  static Uint8List digest(CirclePay p, String id, int epoch, BigInt total) => digestOf(p, memberOf(p.tag, id), epoch, total);
+  static const typeString = 'Spend(address circleOwner,bytes32 tag,bytes32 member,uint32 epoch,uint256 total,bytes32 post)';
+  static const typeStringBefore = 'Spend(address circleOwner,bytes32 tag,bytes32 member,uint32 epoch,uint256 total)';
+  static final typeHash = Eip712.typeHash(typeString), typeHashBefore = Eip712.typeHash(typeStringBefore);
+
+  /// What a receipt names the post [postId] by (its space's room and its id there: Circles.wirePaidPosts): a hash, so
+  /// the chain shows neither when one is collected.
+  static Uint8List postOf(String postId) => keccak256(utf8.encode('uplink-post v1\n$postId'));
+
+  static Uint8List digest(CirclePay p, String id, int epoch, BigInt total, {List<int>? post}) => digestOf(p, memberOf(p.tag, id), epoch, total, post: post);
 
   /// As [digest], for a member already hashed: what the contract's tests and this app's share a vector by.
-  static Uint8List digestOf(CirclePay p, List<int> member, int epoch, BigInt total) => Eip712.digest(
-    Eip712.domainSeparator(name: 'Uplink Circle Pass', version: '1', chainId: p.chain, verifyingContract: p.contract),
-    Eip712.hashStruct(typeHash, [Eip712.address(p.owner), Eip712.bytes32(p.tagBytes), Eip712.bytes32(member), Eip712.uint(BigInt.from(epoch)), Eip712.uint(total)]),
+  static Uint8List digestOf(CirclePay p, List<int> member, int epoch, BigInt total, {List<int>? post}) => Eip712.digest(
+    Eip712.domainSeparator(name: 'Uplink Circle Pass', version: post == null ? '1' : '2', chainId: p.chain, verifyingContract: p.contract),
+    Eip712.hashStruct(post == null ? typeHashBefore : typeHash, [Eip712.address(p.owner), Eip712.bytes32(p.tagBytes), Eip712.bytes32(member), Eip712.uint(BigInt.from(epoch)), Eip712.uint(total), if (post != null) Eip712.bytes32(post)]),
   );
 
-  /// [id]'s receipt for [total] in [epoch], from [wallet], signed with [signHash] (the built-in wallet's key).
-  static SpendReceipt sign(CirclePay p, String id, String wallet, int epoch, BigInt total, Uint8List Function(Uint8List digest) signHash) =>
-      SpendReceipt(wallet: wallet, epoch: epoch, total: total, sig: signHash(digest(p, id, epoch, total)));
+  /// [id]'s receipt on the post [postId] for [total] in [epoch], from [wallet], signed with [signHash] (the built-in
+  /// wallet's key).
+  static SpendReceipt sign(CirclePay p, String id, String postId, String wallet, int epoch, BigInt total, Uint8List Function(Uint8List digest) signHash) {
+    final post = p.namesPosts ? postOf(postId) : null;
+    return SpendReceipt(wallet: wallet, epoch: epoch, total: total, sig: signHash(digest(p, id, epoch, total, post: post)), post: post);
+  }
 
-  /// Whether [wallet] signed it for [id], as the contract checks it.
-  bool signedFor(CirclePay p, String id) => Eip712.signer(digest(p, id, epoch, total), sig)?.toLowerCase() == wallet.toLowerCase();
+  /// Whether [wallet] signed it for [id] and the post [postId], as the contract checks it: a receipt with no post is
+  /// good only for a contract from before they were named.
+  bool signedFor(CirclePay p, String id, String postId) {
+    if (p.namesPosts ? !listEquals(post, postOf(postId)) : post != null) return false;
+    return Eip712.signer(digest(p, id, epoch, total, post: post), sig)?.toLowerCase() == wallet.toLowerCase();
+  }
 
-  Map<String, Object> toJson() => {'n': total.toString(), 'e': epoch, 'w': wallet, 's': '0x${NetCrypto.hex(sig)}'};
+  Map<String, Object> toJson() => {'n': total.toString(), 'e': epoch, 'w': wallet, 's': '0x${NetCrypto.hex(sig)}', if (post != null) 'p': '0x${NetCrypto.hex(post!)}'};
 
   /// One as a post carries it; null where it isn't one the contract would take: v other than 27 or 28 included, which
   /// OpenZeppelin's ECDSA refuses though a recovery here would read it (review L-1).
@@ -266,7 +288,9 @@ class SpendReceipt {
     if (n == null || n <= BigInt.zero || e < 0 || !RegExp(r'^0x[0-9a-fA-F]{130}$').hasMatch(s) || !RegExp(r'^0x[0-9a-fA-F]{40}$').hasMatch(w)) return null;
     final sig = NetCrypto.unhex(s.substring(2).toLowerCase());
     if (sig[64] != 27 && sig[64] != 28) return null;
-    return SpendReceipt(wallet: AccountCrypto.checksummed(w.substring(2)), epoch: e, total: n, sig: sig);
+    final p = j['p'];
+    if (p != null && (p is! String || !RegExp(r'^0x[0-9a-fA-F]{64}$').hasMatch(p))) return null;
+    return SpendReceipt(wallet: AccountCrypto.checksummed(w.substring(2)), epoch: e, total: n, sig: sig, post: p == null ? null : NetCrypto.unhex((p as String).substring(2).toLowerCase()));
   }
 }
 
@@ -393,8 +417,8 @@ class PaidAccess extends ChangeNotifier {
 }
 
 /// Posts that cost, in every paid circle: the totals this identity has signed for (so the next is higher, across
-/// restarts), the totals each poster's receipts said (so one receipt pays for one post), and the newest receipt of
-/// each, for the payee to collect ([toCollect]).
+/// restarts), the totals each poster's receipts said and the posts they paid for (across restarts too, so one payment
+/// pays for one post), and the newest receipt of each, for the payee to collect ([toCollect]).
 class PaidPosts {
   PaidPosts({PaidAccess? access}) : access = access ?? PaidAccess.instance;
 
@@ -405,8 +429,58 @@ class PaidPosts {
   /// The highest total signed, or seen signed by this identity, by circle tag, wallet and epoch.
   final Map<String, BigInt> _spent = {};
 
-  /// The totals seen in each circle by poster, wallet and epoch, each with the post it paid for.
-  final Map<String, Map<BigInt, String>> _seen = {};
+  /// The totals seen in each circle by poster, wallet and epoch, each with the post it paid for (a short hash of it)
+  /// and what a post cost then: the newest [seenKept] of each, kept across restarts.
+  final Map<String, Map<BigInt, ({String post, BigInt price})>> _seen = {};
+
+  /// The most totals kept of one poster's account.
+  static const seenKept = 300;
+
+  /// Told a moment after [_seen] changes, to keep it: at once for what was seen together.
+  void Function(Map<String, Object?> seen)? onSeen;
+  Timer? _keepingSeen;
+
+  static String _short(String postId) => NetCrypto.hex(NetCrypto.sha256(utf8.encode(postId)).sublist(0, 8));
+
+  void loadSeen(Map<String, Object?> kept) {
+    for (final a in kept.entries) {
+      if (a.value is! Map) continue;
+      for (final e in (a.value as Map).entries) {
+        final t = BigInt.tryParse('${e.key}'), v = e.value;
+        final price = v is List && v.length == 2 ? BigInt.tryParse('${v[1]}') : null;
+        if (t != null && price != null && v is List && v[0] is String) (_seen[a.key] ??= {})[t] = (post: v[0] as String, price: price);
+      }
+    }
+  }
+
+  void _keepSeen() {
+    if (onSeen == null) return;
+    _keepingSeen ??= Timer(const Duration(seconds: 1), keepSeenNow);
+  }
+
+  /// Keeps what was seen now, where it changed and wasn't yet.
+  void keepSeenNow() {
+    if (_keepingSeen == null) return;
+    _keepingSeen!.cancel();
+    _keepingSeen = null;
+    onSeen?.call({
+      for (final a in _seen.entries) a.key: {for (final e in a.value.entries) '${e.key}': [e.value.post, '${e.value.price}']},
+    });
+  }
+
+  /// Whether the payment up to [total] for the post [postId], at [price], is one of its own among [seen]: each post
+  /// takes the stretch of Stardust that ends at its total, as long as a post cost then, and no two may share any of it.
+  /// So a price changed between posts is no matter, nor is the order they come in; and a total signed again for another
+  /// post, or a step shorter than the price, is refused.
+  static bool _ownStretch(Map<BigInt, ({String post, BigInt price})> seen, BigInt total, String post, BigInt price) {
+    if (total < price) return false;
+    final had = seen[total];
+    if (had != null) return had.post == post;
+    for (final e in seen.entries) {
+      if (e.key < total ? total - e.key < price : e.key - total < e.value.price) return false;
+    }
+    return true;
+  }
 
   /// The newest receipt seen of each poster and wallet, by circle tag: what the payee collects.
   final Map<String, Map<String, ({String id, SpendReceipt r})>> _newest = {};
@@ -463,25 +537,25 @@ class PaidPosts {
     return (left(p, me, wallet) ?? BigInt.zero) >= p.postPrice;
   }
 
-  /// The receipt for [me]'s next post from [wallet], signed with [signHash], and counted as spent; null where it may
-  /// not ([mayPost]).
-  SpendReceipt? next(CirclePay p, String me, String wallet, Uint8List Function(Uint8List digest) signHash) {
+  /// The receipt for [me]'s next post, [postId], from [wallet], signed with [signHash], and counted as spent; null where
+  /// it may not ([mayPost]).
+  SpendReceipt? next(CirclePay p, String me, String postId, String wallet, Uint8List Function(Uint8List digest) signHash) {
     if (!mayPost(p, me, wallet)) return null;
     final a = access.heldAccount(p, me, wallet)!;
     final total = _spentIn(p, wallet, a) + p.postPrice;
-    final r = SpendReceipt.sign(p, me, wallet, a.epoch, total, signHash);
+    final r = SpendReceipt.sign(p, me, postId, wallet, a.epoch, total, signHash);
     _spent[_account(p, wallet, a.epoch)] = total;
     onSpent?.call({for (final e in _spent.entries) e.key: e.value.toString()});
     return r;
   }
 
-  /// Whether [r], on the post [postId] by [from], pays for it: a whole number of posts, signed by the wallet it names
-  /// in that account's current epoch, within what is deposited, while it isn't leaving, and not a total already paying
-  /// for another post. Waits for the chain where nothing is held. [me] (this identity) learns from its own posts how
+  /// Whether [r], on the post [postId] by [from], pays for it: signed for that post by the wallet it names in that
+  /// account's current epoch, within what is deposited, while it isn't leaving, and a post's price on from every other
+  /// payment seen ([_ownStretch]). Waits for the chain where nothing is held. [me] (this identity) learns from its own posts how
   /// far it got.
   Future<bool> pays(CirclePay p, String from, String postId, SpendReceipt? r, {String? me}) async {
     if (!p.billsPosts) return true;
-    if (r == null || r.total <= BigInt.zero || r.total % p.postPrice != BigInt.zero) return false;
+    if (r == null || r.total < p.postPrice) return false;
     final PassAccount a;
     try {
       a = await access.account(p, from, r.wallet);
@@ -489,12 +563,15 @@ class PaidPosts {
       return false;
     }
     if (!a.open || r.epoch != a.epoch || r.total > a.deposited) return false;
-    if (!r.signedFor(p, from)) return false;
+    if (!r.signedFor(p, from, postId)) return false;
     final key = '$from:${_account(p, r.wallet, r.epoch)}';
-    final seen = _seen[key] ??= {};
-    final had = seen[r.total];
-    if (had != null && had != postId) return false;
-    seen[r.total] = postId;
+    final seen = _seen[key] ??= {}, post = _short(postId);
+    if (!_ownStretch(seen, r.total, post, p.postPrice)) return false;
+    if (!seen.containsKey(r.total)) {
+      seen[r.total] = (post: post, price: p.postPrice);
+      if (seen.length > seenKept) seen.remove(seen.keys.reduce((a, b) => a < b ? a : b));
+      _keepSeen();
+    }
     final mine = '$from:${r.wallet.toLowerCase()}';
     final newest = _newest[p.tag]?[mine];
     if (newest == null || newest.r.epoch < r.epoch || (newest.r.epoch == r.epoch && newest.r.total < r.total)) {

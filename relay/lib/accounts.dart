@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'handles.dart';
+import 'kept_whole.dart';
 import 'move.dart';
 import 'moves.dart';
 import 'p256.dart';
@@ -133,10 +134,43 @@ class Accounts {
   static const maxDevicesBody = 2048;
   static const skew = Duration(minutes: 10);
 
-  /// Lookups by username, and blobs handed over, per connection and per account, in an hour.
+  /// Lookups by username, and blobs handed over, per connection and per account, in an hour. The account's ten are
+  /// what a guess is held to where nothing says where it came from ([_mayGuess]).
   static const findsAnHour = 30;
   static const getsAnHour = 6;
   static const getsForAccountAnHour = 10;
+
+  /// Guesses at an account's password by where they come from (audit of 2026-12-11, M17; Matt: "Count by address").
+  /// Counted by the account alone, ten wrong guesses an hour from anyone locked the owner out, hour after hour. Now
+  /// each place (the address the hub counts a connection by) has its own [guessesAnHourAPlace] at an account, and
+  /// after [guessWaitAfter] wrong ones in a day waits before the next, twice as long each time ([guessWaitFirst] to
+  /// [guessWaitMost]); a stranger's wrong guesses cost the owner, somewhere else, nothing. Over them all an account
+  /// takes [guessesADay] tries in a day from everywhere together, right or wrong: a right one past that is refused
+  /// too, or guessing would have no end. The same for a number typed for an account's verified one
+  /// ([numbersAnHourAPlace], [numbersADay]).
+  static const guessesAnHourAPlace = 10;
+  static const guessesADay = 200;
+  static const guessWaitAfter = 3;
+  static const guessWaitFirst = Duration(seconds: 15);
+  static const guessWaitMost = Duration(hours: 1);
+  static const numbersAnHourAPlace = 5;
+  static const numbersADay = 100;
+
+  /// What one place may add to the accounts kept in a day: bytes of blobs, and accounts made (M19: identities and
+  /// addresses cost nothing, and 2,049 made-up accounts were all of [maxBytes], after which nobody could make one).
+  /// An account is a few kilobytes, so a place makes hundreds a day inside this; the whole takes a month of such
+  /// places to fill.
+  static const putBytesADayAPlace = 8 << 20;
+  static const newAccountsADayAPlace = 1000;
+
+  /// `acct-hello` from one place in an hour (L21: it was not counted at all, and says whether an address has an
+  /// account). A device asks once as it starts.
+  static const hellosAnHourAPlace = 3000;
+
+  /// The most a signed body may be, by what it is for: a backup's two blobs and what goes with them, or a few lines
+  /// (L25: every kind was hashed whole up to three blobs' length before anything was known of who sent it).
+  static const maxPutBody = 2 * maxBlob + 4096;
+  static const maxSmallBody = 4096;
   // Signed changes (acct-put, acct-devices, acct-delete) from one connection in an hour.
   static const writesAnHour = 60;
 
@@ -161,10 +195,114 @@ class Accounts {
   // account's address: what [_room] counts.
   final Map<String, List<DateTime>> _finds = {};
   final Map<String, List<DateTime>> _gets = {};
-  final Map<String, List<DateTime>> _getsFor = {};
   final Map<String, List<DateTime>> _writes = {};
   final Map<String, List<DateTime>> _numbers = {};
-  final Map<String, List<DateTime>> _numbersFor = {};
+  final Map<String, List<DateTime>> _hellos = {};
+
+  /// When each place added to the accounts in the last day, and how many bytes (0 and up) and whether an account was
+  /// made: what [putBytesADayAPlace] and [newAccountsADayAPlace] count. In memory.
+  final Map<String, List<({int at, int bytes, bool made})>> _putBy = {};
+
+  // --- guesses, kept across restarts (L20: in memory, every restart gave ten more at once) -----------------------------
+
+  /// When each guess was made (ms), at most a day back, by `kind|address` (every try at the account, from anywhere)
+  /// and by `kind|address|where` (the wrong ones from one place; `?` for all those whose place is not known). `kind`
+  /// is `p` for a password, `n` for a number. A place is kept as a hash's first half, never the address.
+  final Map<String, List<int>> _tries = {};
+  bool _triesDirty = false;
+  Timer? _triesSoon;
+
+  static bool _placed(String place) => place.isNotEmpty && !place.endsWith('|');
+  static String _where(String place) => _placed(place) ? hexOf(sha256(utf8.encode('ghost-place v1|$place'))).substring(0, 16) : '?';
+
+  List<int> _freshTries(String key, int now) {
+    final l = _tries[key];
+    if (l == null) return const [];
+    l.removeWhere((t) => now - t > Duration.millisecondsPerDay);
+    if (l.isEmpty) _tries.remove(key);
+    return l;
+  }
+
+  /// Why a guess ([kind]: `p` a password, `n` a number) at the account [address] from [place] is not looked at, or
+  /// null where it may be. With [count] it is counted, as a wrong one from that place: `acct-get` counts before it
+  /// looks, so guesses side by side can't outrun the count, and takes a right one back off the place ([_wasRight]).
+  /// Where the place isn't known (a build of the hub or a linked relay from before it was said) all such guesses at
+  /// the account share what there was before: ten an hour, five for a number.
+  String? _mayGuess(String kind, String address, String place, DateTime now, {required bool count}) {
+    final ms = now.millisecondsSinceEpoch;
+    final allKey = '$kind|$address', mineKey = '$kind|$address|${_where(place)}';
+    final all = _freshTries(allKey, ms), mine = _freshTries(mineKey, ms);
+    if (all.length >= (kind == 'p' ? guessesADay : numbersADay)) return 'Too many tries for this account. Try again tomorrow.';
+    final placed = _placed(place);
+    final anHour = kind == 'p' ? (placed ? guessesAnHourAPlace : getsForAccountAnHour) : (placed ? numbersAnHourAPlace : numbersForAccountAnHour);
+    if (mine.where((t) => ms - t <= Duration.millisecondsPerHour).length >= anHour) return 'Too many tries for this account. Try again in an hour.';
+    if (placed && mine.length >= guessWaitAfter) {
+      final doubled = guessWaitFirst.inMilliseconds << (mine.length - guessWaitAfter).clamp(0, 12);
+      final wait = doubled > guessWaitMost.inMilliseconds ? guessWaitMost.inMilliseconds : doubled;
+      final left = mine.last + wait - ms;
+      if (left > 0) return left <= 60000 ? 'Too many tries for this account. Try again in a minute.' : 'Too many tries for this account. Try again in ${(left / 60000).ceil()} minutes.';
+    }
+    if (count) {
+      (_tries[allKey] ??= []).add(ms);
+      (_tries[mineKey] ??= []).add(ms);
+      _triesChanged();
+    }
+    return null;
+  }
+
+  /// The guess just counted ([_mayGuess]) was right: it stays one of the account's day, and is no wrong one of its
+  /// place's. Where the place isn't known it stays counted, as every try was before.
+  void _wasRight(String kind, String address, String place) {
+    if (!_placed(place)) return;
+    final key = '$kind|$address|${_where(place)}';
+    final mine = _tries[key];
+    if (mine == null || mine.isEmpty) return;
+    mine.removeLast();
+    if (mine.isEmpty) _tries.remove(key);
+    _triesChanged();
+  }
+
+  File? get _triesFile => dataDir == null ? null : File('${dataDir!.path}/account-tries.json');
+  late final KeptWhole? _triesKept = _triesFile == null ? null : KeptWhole(_triesFile as File);
+
+  void _triesChanged() {
+    _triesDirty = true;
+    if (_triesKept == null) return;
+    _triesSoon ??= Timer(const Duration(seconds: 2), () {
+      _triesSoon = null;
+      if (!_triesDirty) return;
+      _triesDirty = false;
+      _triesKept.soon(() => {'v': 1, 'tries': _tries});
+    });
+  }
+
+  void _loadTries() {
+    final f = _triesFile;
+    if (f == null || !f.existsSync()) return;
+    try {
+      final all = (jsonDecode(f.readAsStringSync()) as Map)['tries'] as Map;
+      final now = _now().millisecondsSinceEpoch;
+      for (final e in all.entries) {
+        final times = [for (final t in e.value as List) if (t is int && now - t <= Duration.millisecondsPerDay) t];
+        if (times.isNotEmpty) _tries[e.key as String] = times;
+      }
+    } catch (e) {
+      // Counts that can't be read are counts started again: said, and nothing else stops for it.
+      stderr.writeln('account-tries.json could not be read ($e): the counts of guesses start again.');
+    }
+  }
+
+  /// Whether [place] may add [bytes] to the accounts today, an account made with them where [made]; counted where so.
+  bool _mayPut(String place, int bytes, bool made, DateTime now) {
+    if (!_placed(place) || (bytes <= 0 && !made)) return true;
+    final ms = now.millisecondsSinceEpoch;
+    final list = _putBy[_where(place)] ??= [];
+    list.removeWhere((p) => ms - p.at > Duration.millisecondsPerDay);
+    final had = list.fold<int>(0, (n, p) => n + p.bytes);
+    if (had + (bytes > 0 ? bytes : 0) > putBytesADayAPlace || (made && list.where((p) => p.made).length >= newAccountsADayAPlace)) return false;
+    list.add((at: ms, bytes: bytes > 0 ? bytes : 0, made: made));
+    return true;
+  }
 
   /// `connection|address` -> when a right code was checked for it ([passedFor]).
   final Map<String, DateTime> _passed = {};
@@ -238,6 +376,7 @@ class Accounts {
   bool _unreadable = false;
 
   void load() {
+    _loadTries();
     final f = _file;
     if (f == null || !f.existsSync()) return;
     try {
@@ -270,39 +409,51 @@ class Accounts {
     }
   }
 
-  /// Written when something changed (the hub calls this every ten minutes and as it stops; [said] after each write too,
-  /// since an account's blobs are not to be lost to a restart).
+  /// Written when something changed, before this returns (the hub calls this every ten minutes and as it stops):
+  /// on this thread, and owner-only (L23).
   void save() {
+    if (_triesDirty && _triesKept != null) {
+      _triesDirty = false;
+      _triesKept.now({'v': 1, 'tries': _tries});
+    }
     final f = _file;
     if (f == null || !_dirty || _unreadable) return;
-    try {
-      f.parent.createSync(recursive: true);
-      final tmp = File('${f.path}.tmp')..writeAsStringSync(jsonEncode({'v': 1, 'accounts': _accounts, if (_tombs.isNotEmpty) 'tombs': _tombs}));
-      tmp.renameSync(f.path);
-      _dirty = false;
-    } catch (e) {
-      stderr.writeln('accounts.json could not be written: $e');
-    }
+    if ((_whole?.now(_all()) ?? false)) _dirty = false;
   }
 
+  Map<String, Object?> _all() => {'v': 1, 'accounts': _accounts, if (_tombs.isNotEmpty) 'tombs': _tombs};
+
+  late final KeptWhole? _whole = _file == null ? null : KeptWhole(_file as File);
   DateTime? _savedAt;
   Timer? _saveSoon;
 
-  /// Written now, or where it was written less than five seconds ago, in five seconds: the whole file is written each
-  /// time, and a burst of writes would otherwise write it for each.
+  /// Written at once where nothing was written in the last five seconds, else in five. The whole file is written each
+  /// time: while all the accounts are under [writtenHerePast] that is done here, before the answer, as it always was
+  /// (a few milliseconds); past it the words are made and the file written off this thread ([KeptWhole.soon]). With
+  /// every blob there may be the file is a quarter of a gigabyte, and it was put into words on the relay's one thread
+  /// at every change (audit of 2026-12-11, M19).
+  static const writtenHerePast = 1 << 20;
+
   void _changed() {
     _dirty = true;
     _generation++;
-    final now = DateTime.now();
+    if (_file == null || _unreadable) return;
+    void write() {
+      _savedAt = DateTime.now();
+      if (_bytes <= writtenHerePast) return save();
+      final at = _generation;
+      _whole?.soon(_all, done: () {
+        if (at == _generation) _dirty = false;
+      });
+    }
+
     final last = _savedAt;
-    if (last == null || now.difference(last) >= const Duration(seconds: 5)) {
-      _savedAt = now;
-      save();
+    if (last == null || DateTime.now().difference(last) >= const Duration(seconds: 5)) {
+      write();
     } else {
       _saveSoon ??= Timer(const Duration(seconds: 5), () {
         _saveSoon = null;
-        _savedAt = DateTime.now();
-        save();
+        write();
       });
     }
   }
@@ -319,9 +470,14 @@ class Accounts {
   /// Forgets counts older than an hour.
   void sweep() {
     final now = _now();
-    for (final lists in [_finds, _gets, _getsFor, _writes, _numbers, _numbersFor]) {
+    for (final lists in [_finds, _gets, _writes, _numbers, _hellos]) {
       lists.removeWhere((_, l) => !l.any((t) => now.difference(t) <= const Duration(hours: 1)));
     }
+    final ms = now.millisecondsSinceEpoch;
+    for (final key in _tries.keys.toList()) {
+      _freshTries(key, ms);
+    }
+    _putBy.removeWhere((_, l) => !l.any((p) => ms - p.at <= Duration.millisecondsPerDay));
     _passed.removeWhere((_, t) => now.difference(t) > passedFor);
     _used.removeWhere((_, t) => now.difference(t) > skew * 2);
   }
@@ -363,7 +519,8 @@ class Accounts {
   (Map<String, Object?>?, String?) _signed(Map said, String op, String id) {
     final text = said['body'];
     final sig = _unhex(said['sig']);
-    if (text is! String || text.length > 3 * maxBlob || sig == null) return (null, 'That is not signed.');
+    // Its length first, by what it is for: the signature is checked by hashing all of it.
+    if (text is! String || text.length > (op == 'put' ? maxPutBody : maxSmallBody) || sig == null) return (null, 'That is not signed.');
     Map<String, Object?> body;
     try {
       body = (jsonDecode(text) as Map).cast<String, Object?>();
@@ -387,7 +544,10 @@ class Accounts {
 
   /// Something [id] (the hub's name for the connection) said that starts `{"dir": "acct-…"}`; answered with [tell].
   /// [device]: the device name the connection's hello gave (`acct-move` and `acct-wasnt` are held to it).
-  Future<void> said(String id, Map said, void Function(Map<String, Object?>) tell, {String device = ''}) async {
+  ///
+  /// [place]: where the connection is from, as the hub counts it (an address, or a linked relay's name and a hash of
+  /// one); empty, or ending in `|`, where that isn't known. Guesses, new accounts and `acct-hello` are counted by it.
+  Future<void> said(String id, Map said, void Function(Map<String, Object?>) tell, {String device = '', String place = ''}) async {
     final dir = said['dir'];
     void err(String why) => tell({'dir': 'err', 'about': dir, 'err': why});
     // An account that moved: said so, with its tombstone, where its words or its old password are tried.
@@ -441,6 +601,8 @@ class Accounts {
           };
           final grows = _sizeOf(record) - (had == null ? 0 : _sizeOf(had));
           if ((had == null && _accounts.length >= maxAccounts) || _bytes + grows > maxBytes) return err('No more accounts can be made on this server just now.');
+          // One place's share of what all the accounts may be, a day (M19).
+          if (!_mayPut(place, grows, had == null, now)) return err('Too many accounts were made or grown from where you are today. Try again tomorrow.');
           _bytes += grows;
           _accounts[address] = record;
           _byId[identity] = address;
@@ -479,9 +641,10 @@ class Accounts {
           if (phone == null) return err('That account has no verified number.');
           final number = said['number'] is String ? Handles.tidyNumber(said['number'] as String) : '';
           // The number has to be the one verified: this server texts no other on an account's behalf.
-          final wrong = _wrongNumber(id, account.$1, phone, number, now);
+          final wrong = _wrongNumber(id, account.$1, phone, number, now, place);
           if (wrong != null) return err(wrong);
-          final problem = await h.sendCode(id, number);
+          // The account's own verified number, for signing in: an allowance of its own (handles.dart, M18).
+          final problem = await h.sendCode(id, number, place: place, signIn: true);
           if (problem != null) return err(problem);
           tell({'dir': 'acct-text', 'name': name, 'sent': true});
         case 'acct-get':
@@ -500,14 +663,17 @@ class Accounts {
           if (phone != null && (passed == null || now.difference(passed) > passedFor)) {
             final number = said['number'] is String ? Handles.tidyNumber(said['number'] as String) : '';
             if (said['code'] == null) return tell({'dir': 'acct-get', 'name': name, 'phone': true});
-            final wrong = _wrongNumber(id, account.$1, phone, number, now);
+            final wrong = _wrongNumber(id, account.$1, phone, number, now, place);
             if (wrong != null) return err(wrong);
             final problem = await handles!.checkCode(id, number, said['code']);
             if (problem != null) return err(problem);
             // The code is used up: tries at the password for the next few minutes need no other.
             _passed[passedKey] = now;
           }
-          if (!_room(_gets, id, now, getsAnHour) || !_room(_getsFor, account.$1, now, getsForAccountAnHour)) return err('Too many tries for this account. Try again in an hour.');
+          if (!_room(_gets, id, now, getsAnHour)) return err('Too many tries for this account. Try again in an hour.');
+          // Counted before it is looked at, by the account and by where it comes from ([_mayGuess]; M17, L20).
+          final refused = _mayGuess('p', account.$1, place, now, count: true);
+          if (refused != null) return err(refused);
           final auth = _unhex(said['auth']);
           final pwv = _unhex(account.$2['pwv']);
           if (pwv == null) return err('Sign in to this account with its recovery words.');
@@ -518,6 +684,7 @@ class Accounts {
             if (auth != null && auth.length == 32 && oldPwv != null && _same(sha256(auth), oldPwv)) return moved(_tombSaid(_tombs[from]!));
             return err('That password isn\'t right.');
           }
+          _wasRight('p', account.$1, place);
           _passed.remove(passedKey);
           _say('${account.$1.substring(0, 8)} handed out by username');
           tell({'dir': 'acct-get', 'name': name, 'a': account.$1, 'blob': account.$2['pw']});
@@ -591,6 +758,7 @@ class Accounts {
         case 'acct-hello':
           // A device asking whether it is still signed in (it is not once removed): no signature, the device's own
           // number being 128 random bits only it and the account know.
+          if (_placed(place) && !_room(_hellos, _where(place), now, hellosAnHourAPlace)) return err('Too many lookups. Try again in a while.');
           final address = said['a'] is String ? (said['a'] as String).toLowerCase() : '';
           final d = said['d'];
           final list = _accounts[address]?['devices'] as List?;
@@ -656,7 +824,7 @@ class Accounts {
           final next = _accounts[to];
           if (next != null && next['id'] != stmt.n) return err('The new account belongs to another Uplink identity.');
           // The identity's move, where this relay hadn't taken it: taken now, listed by the list as it stands.
-          final took = m.take(stmt.json, listed: listedMove(stmt.o, stmt.d, device));
+          final took = m.take(stmt.json, listed: listedMove(stmt.o, stmt.d, device), place: place);
           if (took.take == MoveTake.bad || took.entry == null || (took.entry!.move.n != stmt.n && took.entry!.contest?.n != stmt.n)) return err('That move was not taken: ${took.take.name}.');
           final day = now.toUtc().toIso8601String().substring(0, 10);
           final tomb = <String, Object?>{
@@ -750,14 +918,17 @@ class Accounts {
   }
 
   /// Why [number] will not do for the account at [address] whose verified number hashes to [phone], or null where it
-  /// is that number. A wrong one counts against the connection and the account, and once either has had its few,
-  /// even the right one is refused for the hour: otherwise the answer would tell whose number an account has.
-  String? _wrongNumber(String id, String address, String phone, String number, DateTime now) {
-    bool full(Map<String, List<DateTime>> lists, String key, int most) => (lists[key] ?? const []).where((t) => now.difference(t) <= const Duration(hours: 1)).length >= most;
-    if (full(_numbers, id, numbersAnHour) || full(_numbersFor, address, numbersForAccountAnHour)) return 'Too many tries for this account. Try again in an hour.';
+  /// is that number. A wrong one counts against the connection, and against the account by where it came from
+  /// ([_mayGuess]: a few an hour from one place with a wait that grows, and a day's worth for the account from
+  /// everywhere); once any is spent even the right one is refused, or the answer would tell whose number an account
+  /// has. Counted by the account alone, as it was, five wrong numbers from anyone shut its owner out (M17).
+  String? _wrongNumber(String id, String address, String phone, String number, DateTime now, String place) {
+    if ((_numbers[id] ?? const []).where((t) => now.difference(t) <= const Duration(hours: 1)).length >= numbersAnHour) return 'Too many tries for this account. Try again in an hour.';
+    final refused = _mayGuess('n', address, place, now, count: false);
+    if (refused != null) return refused;
     if (Handles.keyOf('phone', number) == phone) return null;
     _room(_numbers, id, now, numbersAnHour);
-    _room(_numbersFor, address, now, numbersForAccountAnHour);
+    _mayGuess('n', address, place, now, count: true);
     return 'That isn\'t the number verified on this account.';
   }
 

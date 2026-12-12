@@ -129,7 +129,7 @@ class CircleInviteBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final circles = this.circles ?? Circles.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([circles, Voice.instance, ConversationsScreen.shownTab]),
+      listenable: Listenable.merge([circles, Voice.instance.shape, ConversationsScreen.shownTab]),
       builder: (context, _) {
         final i = circles.invite;
         final shell = AppShell.maybeOf(context);

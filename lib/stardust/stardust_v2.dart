@@ -8,7 +8,8 @@
 ///   nothing can be spent from here until this one is linked instead ([link], one press).
 /// - **Spending and sending.** The shop, VPN data and Stardust sent to a friend: the relay is asked
 ///   (`POST /stardust/spend`), its typed data checked (lib/stardust/stardust_typed.dart: this wallet's, the token and
-///   chain the relay names, the amount the person was shown), the EIP-712 digest signed with the built-in wallet's key,
+///   chain this build knows, the amount the person was shown, the thing asked for, and for a send the wallet the friend
+///   signed as theirs), the EIP-712 digest signed with the built-in wallet's key,
 ///   handed back (`POST /stardust/sign`), and followed until the chain has made it final: the websocket's
 ///   `stardust-spent`, or `POST /stardust/spent` asked now and then. No fee sheet: the relay pays the network's fee, and
 ///   what the person approved is what is spent.
@@ -23,6 +24,7 @@ import 'package:flutter/foundation.dart';
 import '../l10n/words.dart';
 import '../me/chain_stardust.dart';
 import '../me/me.dart';
+import '../wallet/chains.dart' show OwnChain;
 import '../wallet/own_wallet.dart';
 import '../wallet/wallet.dart';
 import 'stardust_bridge_api.dart';
@@ -45,6 +47,7 @@ class StardustSpendError implements Exception {
 /// app's own.
 String stardustSpendWords(String code) => switch (code) {
   'no_wallet' => 'Link your Uplink wallet first. It links itself on a device that has your recovery words.'.t,
+  'friend_wallet' => 'The relay named a different wallet from the one your friend\'s app says is theirs. Nothing was sent.'.t,
   'other_wallet' => 'Another wallet is linked to your account, so Stardust can\'t be spent from here. Link this one instead.'.t,
   'no_own_wallet' => 'This device has no Uplink wallet to sign with. Spend from a device that has your recovery words.'.t,
   'not_enough' => 'You don\'t have enough Stardust for that yet.'.t,
@@ -155,8 +158,13 @@ class StardustV2 extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Told this account's wallet each time it is seen linked here, this device holding its key: friends are told it is
+  /// theirs (lib/main.dart; Buddies.sayWallet).
+  void Function(int chain, String address)? onLinkedHere;
+
   void _changed() {
     notifyListeners();
+    if (linkedHere) onLinkedHere?.call(chain!.chain, own!.address);
     unawaited(autoLink());
   }
 
@@ -211,12 +219,13 @@ class StardustV2 extends ChangeNotifier {
   /// Buys [gb] more VPN data for [price], under [id] (32 hex), the name the relay buys it once by.
   Future<StardustSpent> buyVpn(int gb, int price, String id) => spend({'kind': 'vpn', 'gb': gb, 'id': id}, n: price);
 
-  /// Sends [n] to [to] (an Uplink id), under [id] (32 hex).
-  Future<StardustSpent> send(String to, int n, String id) => spend({'kind': 'send', 'to': to, 'n': n, 'id': id}, n: n, sendId: id);
+  /// Sends [n] to [to] (an Uplink id), under [id] (32 hex); [wallet] the one they signed as theirs, where they did: a
+  /// relay that names another is refused.
+  Future<StardustSpent> send(String to, int n, String id, {String? wallet}) => spend({'kind': 'send', 'to': to, 'n': n, 'id': id}, n: n, to: wallet);
 
-  /// Asks the relay for [what], checks what it asks to be signed against [n] (and [sendId] for a send), signs it and
+  /// Asks the relay for [what], checks what it asks to be signed against [n], [what] (and [to] for a send), signs it and
   /// follows it to the chain. Throws a [StardustSpendError] where it didn't go.
-  Future<StardustSpent> spend(Map<String, Object?> what, {required int n, String? sendId}) async {
+  Future<StardustSpent> spend(Map<String, Object?> what, {required int n, String? to}) async {
     if (!linkedHere) {
       if (own == null) throw StardustSpendError.of('no_own_wallet');
       if (otherLinked) throw StardustSpendError.of('other_wallet');
@@ -230,10 +239,10 @@ class StardustV2 extends ChangeNotifier {
       throw StardustSpendError.of(e.code);
     }
     if (info == null) throw StardustSpendError.of('off');
-    // The token and chain the app knows: the relay's GET /stardust and its souls message name the same, on Monad's
-    // testnet.
+    // The token and chain this build knows, which the relay's GET /stardust and its souls message must name too (the
+    // contracts' audit, 2026-12-11, L7).
     final c = chain;
-    if (info.chain != StardustChain.monadTestnet.id || (c != null && (c.chain != info.chain || !_sameAddress(c.token, info.token)))) throw StardustSpendError.of('bad_ask');
+    if (info.chain != StardustChain.monadTestnet.id || (c != null && (c.chain != info.chain || !_sameAddress(c.token, info.token))) || !_sameAddress(info.token, OwnChain.stardustToken!)) throw StardustSpendError.of('bad_ask');
     for (var round = 0; ; round++) {
       final StardustAsk ask;
       try {
@@ -246,9 +255,10 @@ class StardustV2 extends ChangeNotifier {
         }
         throw StardustSpendError.of(e.code);
       }
-      if (ask.n != n || ask.typed.problemFor(wallet: o.address, chain: info.chain, token: info.token, n: n, sendId: sendId, now: _now()) != null) {
-        throw StardustSpendError.of('bad_ask');
-      }
+      final send = what['kind'] == 'send';
+      final name = what['kind'] == 'shop' ? 'shop:${what['item']}' : '${what['kind']}:${what['id']}';
+      final wrong = ask.n != n ? 'amount' : ask.typed.problemFor(wallet: o.address, chain: info.chain, token: info.token, n: n, what: name, send: send, to: to, now: _now());
+      if (wrong != null) throw StardustSpendError.of(wrong == 'to' ? 'friend_wallet' : 'bad_ask');
       final String sig;
       try {
         sig = o.signDigestHex(ask.typed.digest);

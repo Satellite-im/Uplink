@@ -25,7 +25,7 @@ void main() {
   final bridges = <ServerSocket>[];
 
   setUp(() {
-    net = FakeNet();
+    net = FakeNet()..anyOwner = 'a' * 32;
     dir = Directory.systemTemp.createTempSync('circle_hop_test');
   });
   tearDown(() async {

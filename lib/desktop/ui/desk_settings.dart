@@ -19,7 +19,10 @@ import '../../ui/settings_panes.dart' show aboutLicences, versionTapped;
 import '../../gm/google_signin.dart';
 import '../../gm/google_signin_flow.dart';
 import '../../gm/rcs_share.dart';
+import '../../me/me.dart' show Me;
 import '../../sms.dart' show Sms;
+import '../../ui/account_screens.dart' show SignInScreen;
+import '../desk_texts.dart' show DeskPhoneAccount;
 import '../gm_web.dart';
 import '../private_browser.dart';
 import '../link/link.dart';
@@ -315,7 +318,9 @@ List<Widget> _phonePage(BuildContext context, DeskSettings d) {
     return [
       PaneSection(
         title: 'Texts from an Android phone',
-        description: Text('Optional. Link Uplink on your Android phone and this $computerWord shows your texts and sends through it. Friends, circles, Telegram and Signal work without one.'),
+        // The computer is whole without a phone (Matt, 2026-12-11: "desktop stands on it's own by default"): a phone
+        // adds its texts, and nothing else of the computer becomes the phone's.
+        description: Tr('Optional. Everything else already works on this computer on its own. Link Uplink on your Android phone to read and send its texts here too; with the same Uplink account on both, your chats, friends and circles are the same on each.'),
         children: [
           SettingRow(
             key: const ValueKey('link-phone'),
@@ -329,6 +334,9 @@ List<Widget> _phonePage(BuildContext context, DeskSettings d) {
     ];
   }
   return [
+    // Which account each is on: the phone's texts come through either way, and one account on both is what keeps the
+    // rest the same on each (Matt, 2026-12-11).
+    if (Sms.phoneTexts) const _PhoneAccountSection(),
     PaneSection(title: 'Paired with', children: [
       SettingRow(
         icon: _icon(LucideMore.smartphone),
@@ -360,6 +368,47 @@ List<Widget> _phonePage(BuildContext context, DeskSettings d) {
       ),
     ]),
   ];
+}
+
+/// Which Uplink account the linked phone is on, beside this computer's ([DeskPhoneAccount]): the same one, said; another,
+/// with a way to sign this computer in to it; none, with where the phone signs in.
+class _PhoneAccountSection extends StatelessWidget {
+  const _PhoneAccountSection();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: DeskPhoneAccount.state,
+        builder: (context, phone, _) {
+          final mine = Me.instance.username ?? '';
+          final Widget row;
+          if (phone == null) {
+            row = SettingRow(icon: _icon(Lucide.userRound), label: 'Your phone\'s account'.t, hint: const Tr('Said once your phone is connected, with Uplink open on it.'));
+          } else if (phone.same) {
+            row = SettingRow(
+              key: const ValueKey('phone-account-same'),
+              icon: _icon(LucideMore.badgeCheck),
+              label: '@{name} on both'.tf({'name': phone.username.ifEmpty(mine)}),
+              hint: const Tr('The same account on this computer and your phone: your chats, friends and circles are the same on each.'),
+            );
+          } else if (phone.address.isEmpty) {
+            row = SettingRow(
+              key: const ValueKey('phone-account-none'),
+              icon: _icon(Lucide.userRound),
+              label: 'Your phone isn\'t signed in'.t,
+              hint: Text('Sign in to @{name} on your phone, in Settings › Me, for your chats, friends and circles to be the same on each. Texts come through either way.'.tf({'name': mine})),
+            );
+          } else {
+            row = SettingRow(
+              key: const ValueKey('phone-account-other'),
+              icon: _icon(Lucide.userCheck),
+              label: 'Use @{name} on this computer too'.tf({'name': phone.username}),
+              hint: Text('Your phone is @{phone} and this computer is @{mine}: texts come through either way, but chats, friends and circles stay apart. Signing in here makes this computer @{phone}; keep your recovery words for @{mine} to come back to it.'.tf({'phone': phone.username, 'mine': mine})),
+              onPress: () => push<void>(context, (_) => SignInScreen(username: phone.username)),
+            );
+          }
+          return PaneSection(title: 'Account'.t, children: [row]);
+        },
+      );
 }
 
 /// The phone's address, given by hand for a network where it is not found by itself.
@@ -514,7 +563,8 @@ List<Widget> _aboutPage(BuildContext context, DeskSettings d, AppState app) {
       // The release notes again (lib/ui/whats_new.dart).
       SettingRow(icon: _icon(Lucide.sparkles), label: 'What\'s new', hint: const Tr('What the last update brought.'), onPress: () => showWhatsNew(context)),
       SettingRow(icon: _icon(Lucide.bookOpen), label: 'Help and docs', hint: const Tr('How everything works, step by step, at satellite.im/docs.'), onPress: openDocs),
-      SettingRow(
+      // Only with a phone linked: a computer of its own sends and receives itself.
+      if (d.link.phone != null) SettingRow(
         icon: _icon(LucideMore.smartphone),
         label: 'Your phone sends and receives',
         hint: Text('This $computerWord shows what your phone has and sends through it, sealed between the two. A relay, where one is used, only ever carries sealed data.'),

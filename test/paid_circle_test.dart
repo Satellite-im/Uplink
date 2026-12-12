@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -32,8 +33,25 @@ void main() {
   );
 
   test('a receipt\'s digest is the one the contract signs for', () {
-    final d = SpendReceipt.digestOf(pay(), Uint8List.fromList(List.filled(32, 2)), 2, one * BigInt.from(15) ~/ BigInt.from(10));
-    expect('0x${NetCrypto.hex(d)}', '0x5f090263a54e351a76cb6fa771174c3d93c124c9bd1dfee8d2c9959022204037');
+    final total = one * BigInt.from(15) ~/ BigInt.from(10), member = Uint8List.fromList(List.filled(32, 2));
+    final d = SpendReceipt.digestOf(pay(), member, 2, total, post: Uint8List.fromList(List.filled(32, 3)));
+    expect('0x${NetCrypto.hex(d)}', '0xdf9c887865261c1316578b48e334ec255f721ae211ae050fa6c3e91c069935b3');
+    // As the contracts deployed before receipts named their post have it (version "1", no post).
+    final before = SpendReceipt.digestOf(pay(), member, 2, total);
+    expect('0x${NetCrypto.hex(before)}', '0x5f090263a54e351a76cb6fa771174c3d93c124c9bd1dfee8d2c9959022204037');
+  });
+
+  // The contracts' audit of 2026-12-11, L8: the one deployed then is paid through until a new one is, as it was.
+  test('for a contract from before, a receipt names no post, and collects as that contract takes it', () {
+    final old = CirclePay.fromJson({...pay(post: one).toJson(), 'a': '0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05'})!;
+    expect([old.namesPosts, pay().namesPosts], [false, true]);
+    final r = SpendReceipt.sign(old, 'someone', 'm1', alice, 0, one, signA);
+    expect([r.post, r.toJson().containsKey('p')], [null, false]);
+    expect(r.signedFor(old, 'someone', 'm1'), isTrue);
+    expect(r.signedFor(pay(post: one), 'someone', 'm1'), isFalse, reason: 'the new one wants the post named');
+    final call = PassCalls.collectCall(old, 'someone', r);
+    expect(call.length, 2 + 8 + (6 + 1 + 3) * 64);
+    expect(call.substring(2, 10), NetCrypto.hex(PassCalls.collectBefore));
   });
 
   test('terms go round the manifest, and nonsense is no terms', () {
@@ -79,12 +97,14 @@ void main() {
     expect(buy.length, 2 + 8 + 6 * 64);
     expect(buy.substring(2, 10), NetCrypto.hex(PassCalls.buy));
     expect(buy.substring(2 + 8 + 4 * 64, 2 + 8 + 5 * 64), 7.toRadixString(16).padLeft(64, '0'));
-    final r = SpendReceipt.sign(pay(post: one), 'someone', alice, 0, one, signA);
+    final r = SpendReceipt.sign(pay(post: one), 'someone', 'm1', alice, 0, one, signA);
     final collect = PassCalls.collectCall(pay(post: one), 'someone', r);
-    // Six head words (the fourth the wallet, the last the bytes' offset), the bytes' length, 65 bytes in three words.
-    expect(collect.length, 2 + 8 + (6 + 1 + 3) * 64);
+    // Seven head words (the fourth the wallet, the sixth the post, the last the bytes' offset), the bytes' length, 65
+    // bytes in three words.
+    expect(collect.length, 2 + 8 + (7 + 1 + 3) * 64);
+    expect(collect.substring(2 + 8 + 5 * 64, 2 + 8 + 6 * 64), NetCrypto.hex(SpendReceipt.postOf('m1')));
     expect(collect.substring(2 + 8 + 3 * 64 + 24, 2 + 8 + 4 * 64), alice.substring(2).toLowerCase());
-    expect(collect.substring(2 + 8 + 5 * 64, 2 + 8 + 6 * 64), (6 * 32).toRadixString(16).padLeft(64, '0'));
+    expect(collect.substring(2 + 8 + 6 * 64, 2 + 8 + 7 * 64), (7 * 32).toRadixString(16).padLeft(64, '0'));
     final account = PassAccount.fromWords([...List.filled(31, 0), 9, ...List.filled(31, 0), 4, ...List.filled(32, 0), ...List.filled(31, 0), 3])!;
     expect(account.deposited, BigInt.from(9));
     expect(account.collected, BigInt.from(4));
@@ -94,12 +114,12 @@ void main() {
 
   // Review L-1: a v the contract's ECDSA refuses is no receipt.
   test('a receipt goes round a post, and one with v 0 or 1 is none', () {
-    final r = SpendReceipt.sign(pay(post: one), 'someone', alice, 1, one, signA);
+    final r = SpendReceipt.sign(pay(post: one), 'someone', 'm1', alice, 1, one, signA);
     final back = SpendReceipt.fromJson(r.toJson())!;
     expect(back.total, one);
     expect(back.epoch, 1);
     expect(back.wallet, alice);
-    expect(back.signedFor(pay(post: one), 'someone'), isTrue);
+    expect(back.signedFor(pay(post: one), 'someone', 'm1'), isTrue);
     final low = Uint8List.fromList(r.sig)..[64] = r.sig[64] - 27;
     expect(SpendReceipt.fromJson({...r.toJson(), 's': '0x${NetCrypto.hex(low)}'}), isNull);
   });
@@ -142,10 +162,10 @@ void main() {
     });
 
     test('each post signs a higher total, until the balance runs out', () async {
-      final a = posts.next(p, 'alice', alice, signA)!, b = posts.next(p, 'alice', alice, signA)!;
+      final a = posts.next(p, 'alice', 'm1', alice, signA)!, b = posts.next(p, 'alice', 'm2', alice, signA)!;
       expect(a.total, tenth);
       expect(b.total, tenth * BigInt.two);
-      expect(posts.next(p, 'alice', alice, signA), isNull, reason: '0.25 holds two posts at 0.1');
+      expect(posts.next(p, 'alice', 'm1', alice, signA), isNull, reason: '0.25 holds two posts at 0.1');
       expect(posts.mayPost(p, 'alice', alice), isFalse);
       final reader = PaidPosts(access: access);
       expect(await reader.pays(p, 'alice', 'm1', a), isTrue);
@@ -159,11 +179,11 @@ void main() {
       access.hold(dearer, 'alice', account: holds(one * BigInt.from(4)), wallet: alice);
       access.hold(dearer, 'alice', terms: PassTerms(payee: alice, price: BigInt.zero, periodDays: 0, postPrice: tenth));
       expect(posts.mayPost(dearer, 'alice', alice), isFalse);
-      expect(posts.next(dearer, 'alice', alice, signA), isNull);
+      expect(posts.next(dearer, 'alice', 'm1', alice, signA), isNull);
     });
 
     test('a receipt pays for one post only', () async {
-      final a = posts.next(p, 'alice', alice, signA)!;
+      final a = posts.next(p, 'alice', 'm1', alice, signA)!;
       expect(await posts.pays(p, 'alice', 'm1', a), isTrue);
       expect(await posts.pays(p, 'alice', 'm1', a), isTrue, reason: 'the same post again');
       expect(await posts.pays(p, 'alice', 'm2', a), isFalse, reason: 'copied onto another');
@@ -172,20 +192,52 @@ void main() {
     test('a receipt that isn\'t good pays for nothing', () async {
       final other = AccountCrypto.addressOf(AccountCrypto.publicOf(otherKey));
       expect(await posts.pays(p, 'alice', 'm', null), isFalse);
-      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', alice, 0, tenth, signB)), isFalse, reason: 'not the wallet it names');
+      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 0, tenth, signB)), isFalse, reason: 'not the wallet it names');
       access.hold(p, 'alice', account: PassAccount.none, wallet: other);
-      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', other, 0, tenth, signB)), isFalse, reason: 'a wallet with nothing deposited');
-      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', alice, 0, tenth ~/ BigInt.two, signA)), isFalse, reason: 'not a whole post');
-      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', alice, 0, tenth * BigInt.from(3), signA)), isFalse, reason: 'above the deposit');
-      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', alice, 1, tenth, signA)), isFalse, reason: 'another epoch');
-      expect(await posts.pays(p, 'bob', 'm', SpendReceipt.sign(p, 'alice', alice, 0, tenth, signA)), isFalse, reason: 'another member\'s');
+      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', other, 0, tenth, signB)), isFalse, reason: 'a wallet with nothing deposited');
+      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 0, tenth ~/ BigInt.two, signA)), isFalse, reason: 'not a whole post');
+      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 0, tenth * BigInt.from(3), signA)), isFalse, reason: 'above the deposit');
+      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 1, tenth, signA)), isFalse, reason: 'another epoch');
+      expect(await posts.pays(p, 'bob', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 0, tenth, signA)), isFalse, reason: 'another member\'s');
       access.hold(p, 'alice', account: holds(one, leavingAt: 1), wallet: alice);
-      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', alice, 0, tenth, signA)), isFalse, reason: 'leaving');
+      expect(await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 0, tenth, signA)), isFalse, reason: 'leaving');
+    });
+
+    // The contracts' audit of 2026-12-11, L8.
+    test('a receipt copied onto another post is refused by a reader that never saw the first', () async {
+      final a = posts.next(p, 'alice', 'm1', alice, signA)!;
+      expect(await PaidPosts(access: access).pays(p, 'alice', 'm2', a), isFalse);
+    });
+
+    test('a total signed again for another post pays for nothing, after a restart too', () async {
+      Map<String, Object?>? kept;
+      posts.onSeen = (s) => kept = (jsonDecode(jsonEncode(s)) as Map).cast<String, Object?>();
+      expect(await posts.pays(p, 'alice', 'm1', SpendReceipt.sign(p, 'alice', 'm1', alice, 0, tenth, signA)), isTrue);
+      posts.keepSeenNow();
+      final again = PaidPosts(access: access)..loadSeen(kept!);
+      expect(await again.pays(p, 'alice', 'm2', SpendReceipt.sign(p, 'alice', 'm2', alice, 0, tenth, signA)), isFalse);
+      expect(await again.pays(p, 'alice', 'm1', SpendReceipt.sign(p, 'alice', 'm1', alice, 0, tenth, signA)), isTrue, reason: 'the same post again');
+      expect(await again.pays(p, 'alice', 'm3', SpendReceipt.sign(p, 'alice', 'm3', alice, 0, tenth + BigInt.one, signA)), isFalse, reason: 'a step shorter than the price');
+      expect(await again.pays(p, 'alice', 'm3', SpendReceipt.sign(p, 'alice', 'm3', alice, 0, tenth * BigInt.two, signA)), isTrue);
+    });
+
+    test('posts are shown after the price changes, whatever the totals then are, and in any order', () async {
+      final three = pay(post: one * BigInt.from(3)), two = pay(post: one * BigInt.two);
+      for (final (q, price) in [(three, 3), (two, 2)]) {
+        access.hold(q, 'alice', account: holds(one * BigInt.from(100)), wallet: alice);
+        access.hold(q, 'alice', terms: PassTerms(payee: alice, price: BigInt.zero, periodDays: 0, postPrice: one * BigInt.from(price)));
+        final r = posts.next(q, 'alice', 'm$price', alice, signA)!;
+        expect(r.total, one * BigInt.from(price == 3 ? 3 : 5));
+        expect(await posts.pays(q, 'alice', 'm$price', r), isTrue);
+      }
+      final a = posts.next(two, 'alice', 'a', alice, signA)!, b = posts.next(two, 'alice', 'b', alice, signA)!;
+      expect(await posts.pays(two, 'alice', 'b', b), isTrue, reason: 'the later first');
+      expect(await posts.pays(two, 'alice', 'a', a), isTrue);
     });
 
     test('a new epoch signs on from what was collected', () {
       access.hold(p, 'alice', account: holds(one, collected: tenth * BigInt.from(3), epoch: 2), wallet: alice);
-      final r = posts.next(p, 'alice', alice, signA)!;
+      final r = posts.next(p, 'alice', 'm1', alice, signA)!;
       expect(r.epoch, 2);
       expect(r.total, tenth * BigInt.from(4));
     });
@@ -197,18 +249,18 @@ void main() {
     test('totals signed are kept across a restart, and learned from its own posts', () async {
       final kept = <String, String>{};
       posts.onSpent = kept.addAll;
-      posts.next(p, 'alice', alice, signA);
+      posts.next(p, 'alice', 'm1', alice, signA);
       final again = PaidPosts(access: access)..load(kept);
-      expect(again.next(p, 'alice', alice, signA)!.total, tenth * BigInt.two);
+      expect(again.next(p, 'alice', 'm1', alice, signA)!.total, tenth * BigInt.two);
       final other = PaidPosts(access: access);
-      await other.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', alice, 0, tenth, signA), me: 'alice');
-      expect(other.next(p, 'alice', alice, signA)!.total, tenth * BigInt.two);
+      await other.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 0, tenth, signA), me: 'alice');
+      expect(other.next(p, 'alice', 'm1', alice, signA)!.total, tenth * BigInt.two);
     });
 
     test('receipts to collect are kept, and forgotten once collected', () async {
       Map<String, Object?>? kept;
       posts.onReceipts = (r) => kept = r;
-      await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', alice, 0, tenth, signA));
+      await posts.pays(p, 'alice', 'm', SpendReceipt.sign(p, 'alice', 'm', alice, 0, tenth, signA));
       final again = PaidPosts(access: access)..loadReceipts(kept!);
       expect(again.toCollect(p).single.id, 'alice');
       again.collected(p, 'alice', alice);

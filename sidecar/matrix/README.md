@@ -26,7 +26,7 @@ object a line (PROTOCOL.md). The folder holds:
 - `rooms.json`: each room's name, picture, unread count and last message, as syncs told them.
 - `avatars/`: small pictures of rooms and people.
 
-Build (Go 1.26 or later): `tool/build-matrixsidecar.sh [mac|android|windows|all]`, or by hand
+Build (Go 1.26.12 or later, which go.mod names): `tool/build-matrixsidecar.sh [mac|android|windows|all]`, or by hand
 
     CGO_ENABLED=0 go build -tags goolm -trimpath -ldflags=-s -o matrix-sidecar .
 

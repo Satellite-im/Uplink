@@ -1069,9 +1069,10 @@ void main() {
       final sealed = ForwardSecrecy.seal(from: from, to: to, pairKey: key, clear: utf8.encode('x'), targets: [b.fs.bundle!], pq: true);
       Uint8List changed(int at, int to) => Uint8List.fromList(sealed)..[at] = to;
       expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(36 + 20 + 100, sealed[36 + 20 + 100] ^ 1)).result, FsResult.bad, reason: 'the ML-KEM ciphertext');
-      expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(1, 2)).result, FsResult.bad, reason: 'a scheme this build doesn\'t know');
+      expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(1, 3)).result, FsResult.bad, reason: 'a scheme this build doesn\'t know');
+      expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(1, 2)).result, FsResult.bad, reason: 'scheme 2 is another key: one sealed as scheme 1 does not open as it');
       expect(b.fs.open(from: from, to: to, pairKey: key, payload: changed(2, 0)).result, FsResult.bad, reason: 'no devices');
-      expect(ForwardSecrecy.devicesIn(changed(1, 2)), isEmpty);
+      expect(ForwardSecrecy.devicesIn(changed(1, 3)), isEmpty);
       expect(b.fs.open(from: from, to: to, pairKey: key, payload: sealed).result, FsResult.opened);
     });
 
@@ -1098,10 +1099,11 @@ void main() {
 
     test('what is offered: nothing new where it isn\'t used; where it is, the ML-KEM key until every device of theirs holds it, which of theirs are held, and the choice', () async {
       final a = await dev(), b = await dev();
-      expect(a.fs.bundleFor(bobId, me: aliceId)!.toJson().keys, unorderedEquals(['d', 'p', 'k', 'm']));
+      // And what this build reads (`v`, the audit of 2026-12-11), which is said to everyone.
+      expect(a.fs.bundleFor(bobId, me: aliceId)!.toJson().keys, unorderedEquals(['d', 'p', 'k', 'm', 'v']));
       a.fs.wantsPq = true;
       var fromA = a.fs.bundleFor(bobId, me: aliceId)!.toJson();
-      expect(fromA.keys, unorderedEquals(['d', 'p', 'k', 'm', 'q', 'w']), reason: 'nothing of Bob\'s held yet');
+      expect(fromA.keys, unorderedEquals(['d', 'p', 'k', 'm', 'q', 'w', 'v']), reason: 'nothing of Bob\'s held yet');
       b.fs.heard(aliceId, fromA);
       expect(b.fs.pqWith(aliceId, me: bobId), isTrue, reason: 'Alice is set to it, so Bob does it with her too');
       var fromB = b.fs.bundleFor(aliceId, me: bobId)!.toJson();

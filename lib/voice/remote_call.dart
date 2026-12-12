@@ -127,7 +127,7 @@ class _VoiceHere implements RemoteCallHere {
   }
 
   @override
-  Listenable get changes => Listenable.merge([_v, if (_v.app != null) _v.app!]);
+  Listenable get changes => Listenable.merge([_v.shape, if (_v.app != null) _v.app!]);
 
   @override
   void setMuted(bool on) => _v.session?.setMuted(on);

@@ -28,16 +28,18 @@ Uplink's main server keeps your username and a backup of your key, sealed with y
 | Your sealed backup (only your password opens it) | Your password |
 | Your verified number, if you verify one, to text you codes | What you write, to anyone |
 
-## A computer paired with your phone
+## A computer and your phone
 
-A Mac or PC paired with your phone used to be someone of its own. Now it can be the same you: in **Settings › Me › Account** on the computer, tap **Become the same you as your phone**, or sign in to the account your phone is in.
+A Mac or PC is a device of its own, with its own account, whether or not your phone is linked to it for texts. To be the same you on both, sign both in to one account. With a phone linked, **Settings › Your phone** on the computer says whether they are, and offers **Use @name on this computer too** when the phone is on another account. See [One account on both](https://uplinkmessenger.com/docs/pairing/#account).
 
-*Picture of the app: On a paired computer.*
+*Picture of the app: On a computer with a phone linked.*
+
+A computer linked before version 0.13.62 may have taken on its phone's identity; it keeps it as its own account.
 
 ## If you lose a device
 
 1. Sign in on another device, with your username and password or your words.
-2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It's signed out the next time it connects: a lost iPhone, computer without a phone or browser then deletes everything of your account from itself, and a lost Android phone forgets your recovery words and its keys.
+2. In **Settings › Me › Account › Signed in on these devices**, remove the lost one. It's signed out the next time it connects: a lost iPhone, computer or browser then deletes everything of your account from itself, and a lost Android phone forgets your recovery words and its keys.
 3. If you think someone has your words, or a device of yours was copied, [start over with new keys](https://uplinkmessenger.com/docs/start-over/): you get new words and keys, and your friends, circles and files come with you.
 
 ---

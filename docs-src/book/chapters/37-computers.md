@@ -20,27 +20,28 @@ Uplink comes straight from its own website, not an app store, and keeps itself u
 ## With a phone, or without one
 
 <figure>
-<m-screen title="Uplink" wide>
-  <m-section>
-    <m-row icon="key-round" hue="blue" label="Sign in to your Uplink account" hint="With your username and password, or your recovery words" chev tap/>
-    <m-row icon="smartphone" hue="green" label="Link an Android phone" hint="Your texts on this computer" chev/>
+<m-screen title="Your phone" wide>
+  <m-section title="Texts from an Android phone">
+    <m-row icon="smartphone" hue="green" label="Link an Android phone" hint="Optional: your texts on this computer too" chev tap/>
   </m-section>
 </m-screen>
-<figcaption>A computer's first screen: sign in on its own, or link an Android phone for your texts.</figcaption>
+<figcaption>Settings › Your phone on a computer: linking a phone is an extra, for its texts.</figcaption>
 </figure>
 
-A computer can run Uplink in two ways, and the difference is texts.
+A computer is a whole Uplink device on its own. The first time, you choose a username or sign in to your Uplink account with your username and password, or your recovery words, and the app opens. It has everything that isn't a text message: your friends and direct messages, circles, spaces, calls, files, notes, plugins, and your chats from other networks, such as Telegram, Matrix, Slack or Discord. Signed in to the same account as your phone, it has the same friends and the same circles, kept in step over the network. This is how most people use Uplink on a computer, and the only way if your phone is an iPhone.
 
-**On its own**, a computer has everything that isn't a text message: your friends and direct messages, circles, spaces, calls, files, notes, plugins, and your chats from other networks, such as Telegram, Matrix, Slack or Discord. You sign in to your Uplink account with your username and password, or your recovery words, and you are the same you as on your phone: the same friends, the same circles. This is how most people use Uplink on a computer, and the only way if your phone is an iPhone.
+**Linking an Android phone is an optional extra, for your texts.** The phone does the texting, because it is the one with the SIM card. The computer shows the phone's text conversations in its list beside its own, sends what you type to a number through the phone, and keeps what it has read, sealed, so it opens quickly next time. Linking adds the texts and changes nothing else: the computer stays itself, with its own account, friends and circles. If the phone can't be reached, everything but the texts carries on.
 
-**Paired with an Android phone**, a computer adds your texts. The phone does the texting, because it is the one with the SIM card. The computer shows the conversations, sends what you type through the phone, and keeps what it has read, sealed, so it opens quickly next time. A paired computer can also take on its own identity from the phone, so friends and circles run on the computer itself while texts still come from the phone.
+**Use one account on both.** Your chats, friends and circles are the same on the computer and the phone when both are signed in to the same Uplink account, linked or not. Once a phone is linked, **Settings › Your phone** says which account it is on: the same one, none (sign the phone in, in its Settings › Me), or another, with **Use @name on this computer too** to sign the computer in to it.
+
+Computers linked before version 0.13.62 may have taken on their phone's identity; they keep it, as their own account.
 
 What works where:
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
 | Friends, circles, calls, files | Yes | Yes | Yes |
-| Your texts | When paired | When paired | When paired |
+| Your texts | With a phone linked | With a phone linked | With a phone linked |
 | Telegram, Matrix, Slack, Discord and others | Yes | Yes | Yes |
 | Signal and WhatsApp | Yes | Not yet | |
 | Google Messages (RCS) on the computer | Yes | Yes | |
@@ -49,11 +50,11 @@ What works where:
 | Voice messages | Yes | Yes | Yes |
 | Title bar with shield and globe | Yes | Yes | No |
 
-## Pairing a computer with your phone
+## Linking your phone for texts
 
-Pairing puts your phone's texts on your computer. Everything between the two is sealed with a key only they share.
+Linking (pairing) puts your phone's texts on your computer, next to everything the computer already has. Everything between the two is sealed with a key only they share.
 
-1. **On the computer**, choose **Link an Android phone** (later, it is in Settings). Choose how they'll talk, and a QR code appears.
+1. **On the computer**, open **Settings › Your phone** and choose **Link an Android phone**. Choose how they'll talk, and a QR code appears.
 2. **On the phone**, point the camera at the code, or open **Settings › Computers › Pair a computer** and press **Scan the code**. No camera? **Paste the code instead**.
 3. **Both screens show six digits.** If they're the same, press **They match** on the phone, then confirm on the computer. If they're not, press **They don't match**: someone may be in between, and pairing stops.
 
@@ -71,7 +72,7 @@ The six digits are the important part. They are worked out on each device from t
 
 **Keeping the phone reachable.** Android stops apps it thinks are idle. So that texts keep reaching the computer overnight, let Uplink run in the background: **Settings › Computers › Battery use** explains how and opens the right Android page. While paired, a quiet "Paired with…" notification stays on the phone, because Android requires one for apps that keep running.
 
-**Unpairing.** On the phone, Settings › Computers, press the computer, then **Unpair**. It stops showing your texts and its key is deleted. On the computer, the same is in Settings, and **Clear what is kept** removes what it stored.
+**Unpairing.** On the phone, Settings › Computers, press the computer, then **Unpair**. It stops showing your texts and its key is deleted. On the computer, the same is in Settings › Your phone, and **Clear what is kept** removes what it stored. Either way the computer opens again without the texts, and keeps everything else.
 
 On the same Wi-Fi, the computer finds the phone by itself. Elsewhere, or on a network that blocks that, they talk through the relay. Each connection between them is freshly keyed.
 
@@ -290,7 +291,7 @@ The first time the app opens after an update, **What's new** lists what the upda
 
 ## In short
 
-- Uplink runs on Mac, Windows and Linux, on its own or paired with an Android phone for texts. Pairing is safe because you compare six digits.
+- Uplink runs on Mac, Windows and Linux as a device of its own. Linking an Android phone is optional and adds its texts; one account on both keeps the rest the same. Pairing is safe because you compare six digits.
 - The Uplink keys browser extension signs your devices in to Messenger, Instagram, Discord, X, Slack and Google Messages from your browser.
 - On a Mac and Windows the title bar holds Back and Forward, the VPN globe, the privacy shield with the relay map, Stardust and Share feedback.
 - The mini window keeps a call above your other windows, and a call on one device can be controlled from another.

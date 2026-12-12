@@ -16,6 +16,9 @@ abstract final class PlatformInfo {
 
   /// Not known without asking the browser itself.
   static String get operatingSystemVersion => '';
+
+  /// No Dart runtime to ask in a browser.
+  static String get runtimeVersion => '';
   static String get localHostname => 'browser';
 
   /// One: a browser has no isolates to share work between (lib/aside.dart), so there is nothing to split it for.

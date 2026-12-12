@@ -43,7 +43,10 @@ enum KeyCommand {
   forward('Forward', 'To where you came back from', group: 'Go to'),
   // GMFB-41 (from the Uplink gap review: "Customization: ... keybinds"): moving between conversations and formatting
   // what is written.
-  quickSwitch('Jump to a conversation', 'Type a name to go straight there', group: 'Conversations'),
+  // The command palette since 2026-12-11 (lib/ui/command_palette.dart; Matt: "I think adding the command pallete is
+  // good either way"): it was Jump to a conversation, the quick switcher, and is kept under its old name, so the keys
+  // someone chose for it are still its keys.
+  quickSwitch('Command palette', 'Go to a conversation, a circle or a page by name, or run a command', group: 'Conversations'),
   nextChat('Next conversation', 'The one below in the list', group: 'Conversations'),
   previousChat('Previous conversation', 'The one above in the list', group: 'Conversations'),
   markRead('Mark all as read', 'Every conversation in the tab shown', group: 'Conversations'),
@@ -190,7 +193,8 @@ class Keys extends ChangeNotifier {
     // O for overlay, with Shift as the calls' others are.
     KeyCommand.miniWindow: KeyBinding(LogicalKeyboardKey.keyO, primary: true, shift: true),
     KeyCommand.newChat: KeyBinding(LogicalKeyboardKey.keyN, primary: true),
-    // Cmd+K jumps to a conversation, as most messengers have it; Search moved to Cmd+F for it (GMFB-41).
+    // Cmd+K opens the command palette, which jumps to a conversation as most messengers have it; Search moved to
+    // Cmd+F for it (GMFB-41).
     KeyCommand.search: KeyBinding(LogicalKeyboardKey.keyF, primary: true),
     KeyCommand.messages: KeyBinding(LogicalKeyboardKey.digit1, primary: true),
     KeyCommand.contacts: KeyBinding(LogicalKeyboardKey.digit2, primary: true),
@@ -307,8 +311,8 @@ class Keys extends ChangeNotifier {
 
   /// Whether [c] is a command of something this device has: not the calls' where there are no calls (a browser, for
   /// now: Sms.callsHere), nor Plugins where there are none (a browser, which has nowhere to keep a plugin). One
-  /// that isn't is on no key ([commandFor]), and in neither Settings' list of shortcuts nor the quick switcher
-  /// (lib/ui/settings_shortcuts.dart, lib/ui/shell.dart). Everywhere else, every one is.
+  /// that isn't is on no key ([commandFor]), and in neither Settings' list of shortcuts nor the command palette
+  /// (lib/ui/settings_shortcuts.dart, lib/ui/command_palette.dart). Everywhere else, every one is.
   static bool offered(KeyCommand c) => c == KeyCommand.miniWindow ? CallMini.here : c.group == 'Calls' ? Sms.callsHere : c == KeyCommand.plugins ? !Sms.browser : true;
 
   /// The command [e] is, given whether the cursor is in a text field ([typing]): one on a key alone is not taken

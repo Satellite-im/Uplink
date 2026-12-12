@@ -24,6 +24,8 @@ interface Status {
   error?: string;
   note?: string;
   needsCode?: boolean;
+  /** A session kept under a PIN, not yet opened since the browser started. */
+  locked?: { address: string; username: string } | null;
 }
 type Said = { text: string; tone: 'danger' | 'success' | 'info' } | null;
 
@@ -79,7 +81,13 @@ function Popup() {
           </Button>
         )}
       </Row>
-      {status === null ? null : status.signedIn ? <SignedIn status={status} busy={busy} act={act} /> : <SignIn busy={busy} act={act} say={setSaid} />}
+      {status === null ? null : status.signedIn ? (
+        <SignedIn status={status} busy={busy} act={act} />
+      ) : status.locked ? (
+        <Locked who={status.locked} busy={busy} act={act} />
+      ) : (
+        <SignIn busy={busy} act={act} say={setSaid} />
+      )}
       {said && (
         <Callout tone={said.tone} role={said.tone === 'danger' ? 'alert' : 'status'}>
           {said.text}
@@ -100,12 +108,14 @@ function SignIn({ busy, act, say }: { busy: boolean; act: Act; say: (s: Said) =>
   const [number, setNumber] = useState('');
   const [code, setCode] = useState('');
   const [stay, setStay] = useState(false);
+  const [pin, setPin] = useState('');
 
   async function signIn(e: FormEvent) {
     e.preventDefault();
     if (!username.trim() || !password) return say({ text: 'Enter your username and password.', tone: 'danger' });
+    if (stay && pin.length < 6) return say({ text: 'Choose a PIN of 6 characters or more to stay signed in.', tone: 'danger' });
     const s = await act(() =>
-      send({ type: 'signInPassword', username: username.trim(), password, code: code.trim() || undefined, number: number.trim() || undefined, stay }),
+      send({ type: 'signInPassword', username: username.trim(), password, code: code.trim() || undefined, number: number.trim() || undefined, stay, pin: stay ? pin : undefined }),
     );
     if (s?.needsCode) setNeedsCode(true);
   }
@@ -147,8 +157,46 @@ function SignIn({ busy, act, say }: { busy: boolean; act: Act; say: (s: Said) =>
           </Card>
         )}
         <Checkbox label="Stay signed in on this computer" checked={stay} onCheckedChange={(v: boolean) => setStay(v)} />
+        {stay && (
+          <Field label="A PIN for this computer">
+            <Input type="password" value={pin} onChange={(e) => setPin(e.currentTarget.value)} autoComplete="new-password" placeholder="6 characters or more" />
+            <Text size="sm" tone="muted">
+              Your account is kept on this computer sealed under this PIN, and the browser asks for it once each time it starts. Longer is safer; it is
+              not your Uplink password.
+            </Text>
+          </Field>
+        )}
         <Button type="submit" variant="solid" fullWidth loading={busy} disabled={busy}>
           Sign in
+        </Button>
+      </Stack>
+    </form>
+  );
+}
+
+/** Kept under a PIN and not yet opened since the browser started: the PIN, or signing out. Nothing syncs until then. */
+function Locked({ who, busy, act }: { who: { address: string; username: string }; busy: boolean; act: Act }) {
+  const [pin, setPin] = useState('');
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pin) void act(() => send({ type: 'unlock', pin }));
+      }}
+    >
+      <Stack gap={3}>
+        <Text tone="muted" size="sm">
+          <b>{who.username ? `@${who.username}` : who.address}</b> is kept on this computer under a PIN. Enter it to carry on syncing; nothing syncs until
+          you do.
+        </Text>
+        <Field label="PIN">
+          <Input type="password" value={pin} onChange={(e) => setPin(e.currentTarget.value)} autoComplete="off" autoFocus />
+        </Field>
+        <Button type="submit" variant="solid" fullWidth loading={busy} disabled={busy}>
+          Unlock
+        </Button>
+        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void act(() => send({ type: 'signOut' }))}>
+          Forgot it? Sign out, then sign in again
         </Button>
       </Stack>
     </form>
@@ -160,9 +208,12 @@ function SignedIn({ status, busy, act }: { status: Status; busy: boolean; act: A
   const g = status.google;
   return (
     <Stack gap={4}>
-      <Text tone="muted" size="sm">
-        Signed in as <b>{status.username ? `@${status.username}` : (status.address ?? 'your account')}</b>
-      </Text>
+      {/* Always in sight: whose devices this browser's sign-ins go to. Someone who finds another account here
+          should see it at once (audit 2026-12-11, L6). */}
+      <Callout tone="info">
+        This browser&apos;s sign-ins are synced to the Uplink account <b>{status.username ? `@${status.username}` : (status.address ?? 'signed in here')}</b>
+        {status.username && status.address ? ` (${status.address.slice(0, 6)}…${status.address.slice(-4)})` : ''}. Not you? Sign out.
+      </Callout>
       <Card elevation={1}>
         <List divided>
           {status.services.map((svc) => (

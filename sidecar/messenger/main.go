@@ -151,10 +151,15 @@ func main() {
 	_ = os.MkdirAll(dir, 0o700)
 	// The log goes to standard error (Uplink's developer log) and messenger.log beside the session; never stdout.
 	// Info level: messagix says what a message holds only at trace level.
-	log = zerolog.New(zerolog.MultiLevelWriter(os.Stderr, logFile())).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{zerolog.MultiLevelWriter(os.Stderr, openLog("messenger.log"))}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	globallog.Logger = log
 	out.SetEscapeHTML(false)
 
+	// A request is one line, 8 MB at most.
+	scan := bufio.NewScanner(os.Stdin)
+	scan.Buffer(make([]byte, 1<<20), 8<<20)
+	// Uplink's key for the session file comes before anything else (seal.go).
+	takeSealKey(scan)
 	mu.Lock()
 	sess = loadSession(dir)
 	linked := sess != nil
@@ -164,9 +169,6 @@ func main() {
 		go resume()
 	}
 
-	// A request is one line, 8 MB at most.
-	scan := bufio.NewScanner(os.Stdin)
-	scan.Buffer(make([]byte, 1<<20), 8<<20)
 	for scan.Scan() {
 		r, err := parseRequest(scan.Bytes())
 		if err != nil {
@@ -174,6 +176,7 @@ func main() {
 		}
 		inflight.Add(1)
 		go func() {
+			defer guard("background")
 			defer inflight.Done()
 			handle(r)
 		}()
@@ -181,6 +184,7 @@ func main() {
 	// Uplink closed its end: the app is quitting. What was asked is answered first, for a few seconds at most.
 	waited := make(chan struct{})
 	go func() {
+		defer guard("background")
 		inflight.Wait()
 		close(waited)
 	}()
@@ -219,26 +223,12 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does what [r] asks and says its answer.
 func handle(r request) {
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }
 
 // bg is a context with no end that carries the helper's log.
 func bg() context.Context { return log.WithContext(context.Background()) }
-
-// logFile is messenger.log in the session's folder, begun afresh past a megabyte; standard error alone where it
-// can't open.
-func logFile() *os.File {
-	path := filepath.Join(dir, "messenger.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return os.Stderr
-	}
-	return f
-}
 
 // --- cookies and signing in -----------------------------------------------------------------------------------------
 
@@ -400,6 +390,7 @@ func signIn(ctx context.Context, r request) (any, error) {
 // resume connects with the session kept, trying again while Messenger cannot be reached and giving the session up
 // where Messenger will not have it.
 func resume() {
+	defer guard("resume")
 	wait := 2 * time.Second
 	for {
 		mu.Lock()
@@ -511,6 +502,7 @@ func setConnected(c *conn, now bool) {
 // reload loads Messenger's page again and connects anew, as reloading the tab does: for a page grown old, or a
 // connection Messenger will not sync.
 func reload(c *conn, why string) {
+	defer guard("reload")
 	if !c.current() || !reloading.CompareAndSwap(false, true) {
 		return
 	}
@@ -531,6 +523,7 @@ func reload(c *conn, why string) {
 
 // unlinked is Messenger ending the session: everything is forgotten and the app told why.
 func unlinked(c *conn, words, address string) {
+	defer guard("unlinked")
 	mu.Lock()
 	if c != nil && cur != c {
 		mu.Unlock()
@@ -571,6 +564,10 @@ func wipe() error {
 		_ = os.Remove(keysPath() + suffix)
 	}
 	_ = os.RemoveAll(avatarDir())
+	// A session half written holds the cookies too; the log names chats and people by id, and is emptied (the helper
+	// keeps writing to the same file).
+	halves(sessionPath(dir))
+	_ = os.Truncate(filepath.Join(dir, "messenger.log"), 0)
 	return dropSession(dir)
 }
 
@@ -611,6 +608,7 @@ func keep(c *conn, now bool) {
 // onEvent is the library's handler: a table of rows is taken in, and what it says of the connection is passed on
 // or acted on (the page loaded again, or the session ended where Messenger signed it out).
 func (c *conn) onEvent(ctx context.Context, raw any) {
+	defer guard("onEvent")
 	if !c.current() {
 		return
 	}
@@ -636,6 +634,7 @@ func (c *conn) onEvent(ctx context.Context, raw any) {
 		}
 		setConnected(c, false)
 		go func() {
+			defer guard("background")
 			time.Sleep(30 * time.Second)
 			reload(c, "the connection was closed for good")
 		}()

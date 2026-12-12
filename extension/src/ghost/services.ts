@@ -16,6 +16,11 @@ export interface Service {
   domains: string[];
   /** The cookies that must be present for a sign-in; the capture is "ready" once they all are. */
   needed: string[];
+  /**
+   * The cookies besides [needed] that the app's helper takes (account_helper.dart's `optional`). Where given, only
+   * the needed and these are synced; where not, the app gives the helper the whole site's, so they all are.
+   */
+  optional?: string[];
   /** Where the person signs in, opened from the popup. */
   signInUrl: string;
   /**
@@ -33,6 +38,7 @@ export const SERVICES: Service[] = [
     name: 'Messenger',
     domains: ['.messenger.com', '.facebook.com'],
     needed: ['xs', 'c_user', 'datr'],
+    optional: ['sb', 'fr', 'wd', 'presence', 'oo', 'dpr'],
     signInUrl: 'https://www.messenger.com/',
   },
   {
@@ -40,6 +46,7 @@ export const SERVICES: Service[] = [
     name: 'Instagram',
     domains: ['.instagram.com'],
     needed: ['sessionid', 'csrftoken', 'ds_user_id'],
+    optional: ['mid', 'ig_did', 'rur', 'shbid', 'shbts', 'datr', 'dpr'],
     signInUrl: 'https://www.instagram.com/direct/inbox/',
   },
   // Discord, X and Slack (Matt, 2026-11-21: "Implement the discord one Twitter and slack").
@@ -48,6 +55,8 @@ export const SERVICES: Service[] = [
     name: 'Discord',
     domains: ['.discord.com'],
     needed: ['token'],
+    // The helper takes the token and uses no cookie (uplink-bridges discord/session.go): none is synced.
+    optional: [],
     signInUrl: 'https://discord.com/channels/@me',
     token: { urls: ['https://discord.com/api/*'], from: 'header' },
   },
@@ -56,6 +65,8 @@ export const SERVICES: Service[] = [
     name: 'X',
     domains: ['.x.com'],
     needed: ['auth_token', 'ct0'],
+    // What the helper names (uplink-bridges twitter/session.go). Not tried against x.com with the rest left out.
+    optional: ['twid'],
     signInUrl: 'https://x.com/messages',
   },
   {
@@ -63,6 +74,8 @@ export const SERVICES: Service[] = [
     name: 'Slack',
     domains: ['.slack.com'],
     needed: ['d', 'token'],
+    // What the helper names beside them (uplink-bridges slack/session.go). Not tried against slack.com with the rest left out.
+    optional: ['d-s', 'b'],
     signInUrl: 'https://app.slack.com/client',
     token: { urls: ['https://*.slack.com/api/*'], from: 'body' },
   },

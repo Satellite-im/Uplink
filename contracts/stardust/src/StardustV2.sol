@@ -64,6 +64,10 @@ contract StardustV2 is ERC20, ERC20Capped, Ownable2Step, EIP712, Nonces, Pausabl
     /// @notice How long a new minter or spender waits between being proposed and acting.
     uint256 public constant ROLE_DELAY = 7 days;
 
+    /// @notice How long after its wait a proposed minter or spender may still be accepted: one left longer lapses, so a
+    /// proposal forgotten can't be taken up years on (2026-12-11 audit, L1).
+    uint256 public constant ROLE_WINDOW = 30 days;
+
     /// @notice Who may mint: the bridge. Nobody until the owner names it.
     address public minter;
     bool public minterNamed;
@@ -140,7 +144,9 @@ contract StardustV2 is ERC20, ERC20Capped, Ownable2Step, EIP712, Nonces, Pausabl
     /// @notice Makes the pending minter the minter once its wait is over. Anyone may send it.
     function acceptMinter() external {
         address next = pendingMinter;
-        if (next == address(0) || block.timestamp < pendingMinterAt) revert RoleNotReady(next, pendingMinterAt);
+        if (next == address(0) || block.timestamp < pendingMinterAt || block.timestamp > pendingMinterAt + ROLE_WINDOW) {
+            revert RoleNotReady(next, pendingMinterAt);
+        }
         delete pendingMinter;
         delete pendingMinterAt;
         emit MinterChanged(minter, next);
@@ -173,7 +179,9 @@ contract StardustV2 is ERC20, ERC20Capped, Ownable2Step, EIP712, Nonces, Pausabl
     /// @notice Makes the pending spender the spender once its wait is over. Anyone may send it.
     function acceptSpender() external {
         address next = pendingSpender;
-        if (next == address(0) || block.timestamp < pendingSpenderAt) revert RoleNotReady(next, pendingSpenderAt);
+        if (next == address(0) || block.timestamp < pendingSpenderAt || block.timestamp > pendingSpenderAt + ROLE_WINDOW) {
+            revert RoleNotReady(next, pendingSpenderAt);
+        }
         delete pendingSpender;
         delete pendingSpenderAt;
         emit SpenderChanged(spender, next);

@@ -104,9 +104,14 @@ func main() {
 	_ = os.MkdirAll(dir, 0o700)
 	// The log goes to standard error (Uplink's developer log) and instagram.log beside the session; never stdout, and
 	// at info level, where neither the library nor this helper writes what a message says.
-	log = zerolog.New(zerolog.MultiLevelWriter(os.Stderr, logFile())).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{zerolog.MultiLevelWriter(os.Stderr, openLog("instagram.log"))}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
 	out.SetEscapeHTML(false)
 
+	// A request is one line, 8 MB at most.
+	scan := bufio.NewScanner(os.Stdin)
+	scan.Buffer(make([]byte, 1<<20), 8<<20)
+	// Uplink's key for the session file comes before anything else (seal.go).
+	takeSealKey(scan)
 	s, err := loadSession(sessionPath())
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Err(err).Msg("the kept session could not be read; starting signed out")
@@ -118,9 +123,6 @@ func main() {
 		resume(s)
 	}
 
-	// A request is one line, 8 MB at most.
-	scan := bufio.NewScanner(os.Stdin)
-	scan.Buffer(make([]byte, 1<<20), 8<<20)
 	for scan.Scan() {
 		r, err := parseRequest(scan.Bytes())
 		if err != nil {
@@ -128,6 +130,7 @@ func main() {
 		}
 		inflight.Add(1)
 		go func() {
+			defer guard("background")
 			defer inflight.Done()
 			handle(r)
 		}()
@@ -135,6 +138,7 @@ func main() {
 	// Uplink closed its end: the app is quitting. What was asked is answered first, for a few seconds at most.
 	waited := make(chan struct{})
 	go func() {
+		defer guard("background")
 		inflight.Wait()
 		close(waited)
 	}()
@@ -165,14 +169,7 @@ func answer(id int64, result any, err error) map[string]any {
 
 // handle does what [r] asks and says its answer, even where doing it panicked.
 func handle(r request) {
-	defer func() {
-		// A shape of Instagram's the library did not expect must not take the helper down with the request.
-		if v := recover(); v != nil {
-			log.Error().Str("op", r.Op).Interface("panic", v).Msg("request failed badly")
-			say(answer(r.ID, nil, errors.New("Instagram answered in a way this app did not expect")))
-		}
-	}()
-	result, err := do(r)
+	result, err := safely(r.Op, func() (any, error) { return do(r) })
 	say(answer(r.ID, result, err))
 }
 
@@ -239,20 +236,12 @@ func saveSession(path string, s *session) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err = os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	// WriteFile keeps an older file's mode; the session is the account, so make sure of it.
-	if err = os.Chmod(tmp, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return writeSealed(path, data)
 }
 
 // loadSession reads a kept session; one without the cookies Instagram needs is no session.
 func loadSession(path string) (*session, error) {
-	data, err := os.ReadFile(path)
+	data, err := readSealed(path)
 	if err != nil {
 		return nil, err
 	}
@@ -268,17 +257,3 @@ func loadSession(path string) (*session, error) {
 
 // avatarDir is where people's pictures are kept once fetched.
 func avatarDir() string { return filepath.Join(dir, "avatars") }
-
-// logFile is instagram.log in the session's folder, begun afresh past a megabyte; standard error alone where it
-// can't open.
-func logFile() *os.File {
-	path := filepath.Join(dir, "instagram.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return os.Stderr
-	}
-	return f
-}

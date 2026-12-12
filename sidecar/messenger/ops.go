@@ -372,7 +372,19 @@ func metaAddress(address string) bool {
 }
 
 // fileClient fetches files and pictures, five minutes at most for each. It holds no cookies.
-var fileClient = &http.Client{Timeout: 5 * time.Minute}
+// A redirect is followed only to another of Meta's addresses.
+var fileClient = &http.Client{
+	Timeout: 5 * time.Minute,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("too many redirects")
+		}
+		if !metaAddress(req.URL.String()) {
+			return errors.New("a redirect to an address that is not Meta's")
+		}
+		return nil
+	},
+}
 
 // fetch asks one of Meta's file servers for a file, as the website's page would.
 func fetch(ctx context.Context, address, mime string) (*http.Response, error) {
@@ -497,6 +509,7 @@ func avatarFile(owner, address string) string {
 	avatarLock.Unlock()
 	if !busy {
 		go func() {
+			defer guard("background")
 			avatarSlots <- struct{}{}
 			ok := fetchAvatar(bg(), address, p)
 			<-avatarSlots

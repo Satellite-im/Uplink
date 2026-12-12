@@ -728,8 +728,9 @@ void main() {
 
     test('what is held for everyone together has a limit, and what was handed over no longer counts', () async {
       await relay.stop();
-      // Room for two packets of a thousand bytes, each counted with what holding it costs (Hub.heldOverhead), not three.
-      relay = Relay(hub: Hub(heldBytes: 2500 + 2 * Hub.heldOverhead));
+      // Room for two packets of a thousand bytes from one place, each counted with what holding it costs
+      // (Hub.heldOverhead), not three: one place has a quarter of what is held for everyone (Hub.mailShare).
+      relay = Relay(hub: Hub(heldBytes: Hub.mailShare * (2500 + 2 * Hub.heldOverhead)));
       url = 'ws://127.0.0.1:${await relay.start(port: 0)}/hub';
       final a = NetKeys.generate(), b = NetKeys.generate(), c = NetKeys.generate();
       final hubA = HubCarrier(url: url, signer: KeysSigner(a));

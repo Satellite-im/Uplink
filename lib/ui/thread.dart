@@ -75,6 +75,7 @@ import '../net/moves.dart';
 import 'safety_number_ui.dart';
 import '../net/net.dart' show Net;
 import '../souls/souls_send.dart' show SoulsCard;
+import '../wallet/chains.dart' show OwnChain;
 import 'souls_send.dart';
 import '../wallet/pay_card.dart' show WalletPayment, WalletRequest, walletCardLike;
 import 'wallet/wallet_cards.dart';
@@ -123,6 +124,46 @@ class ThreadScreen extends StatefulWidget implements UsagePage {
 
   @override
   State<ThreadScreen> createState() => _ThreadScreenState();
+}
+
+/// The friend by username a conversation with [people] is with, where they can be called: one person, a friend. Not a
+/// [group]'s, whose call is its space. The conversation's own buttons ask it, and the command palette for the
+/// conversation open (lib/ui/command_palette.dart).
+Buddy? callableFriend(List<Person> people, {bool group = false}) {
+  if (group || people.length != 1 || !people.first.address.startsWith('@')) return null;
+  final name = people.first.address.substring(1).toLowerCase();
+  return Buddies.instance.all.where((b) => b.state == 'yes' && b.username.toLowerCase() == name).firstOrNull;
+}
+
+/// Rings [b] with a voice or a [video] call and goes to the call (GMFB-28). Where they couldn't be reached, says so
+/// and leaves the call it had made. [context] is where it is said; [shell] is the app's frame where [context] is not
+/// under it (the frame's own, for the command palette).
+Future<void> callFriend(BuildContext context, Buddy b, {required bool video, AppShellState? shell}) async {
+  // A call's room is on one relay (docs/OPEN_NETWORK.md, section 4: rooms don't cross relays yet): a friend on
+  // another would ring and never be met in it, so they are not rung.
+  if (Buddies.instance.apart(b)) {
+    toast(context, callElsewhereWords(b.shown, Buddies.instance.relayOf(b)));
+    return;
+  }
+  bool rang;
+  try {
+    rang = await FriendCalls.instance.call(b, video: video);
+  } catch (e) {
+    if (context.mounted) toast(context, 'Couldn\'t call: $e', tone: GlacierToastTone.danger);
+    return;
+  }
+  if (!context.mounted) return;
+  if (!rang) {
+    toast(context, '${b.shown} can\'t be reached right now');
+    if (Voice.instance.session != null && FriendCalls.isCall(Voice.instance.session!.channel)) unawaited(Voice.instance.leave());
+    return;
+  }
+  final frame = shell ?? AppShell.maybeOf(context);
+  if (frame != null) {
+    frame.go('voice');
+  } else {
+    push(context, (_) => const VoiceScreen());
+  }
 }
 
 class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver {
@@ -1201,11 +1242,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   }
 
   /// The friend by username this conversation is with, where they can be called: one person, a friend.
-  Buddy? get _callable {
-    if (_group || _people.length != 1 || !_people.first.address.startsWith('@')) return null;
-    final name = _people.first.address.substring(1).toLowerCase();
-    return Buddies.instance.all.where((b) => b.state == 'yes' && b.username.toLowerCase() == name).firstOrNull;
-  }
+  Buddy? get _callable => callableFriend(_people, group: _group);
 
   /// The friend by username souls can be sent to from here, and whose souls cards are drawn here (GMFB-39, "Payments
   /// between friends"; Matt, 2026-11-23: "Tip souls in a chat"): one person, a friend, written to by this app itself
@@ -1381,7 +1418,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
       return;
     }
     final address = _people.first.address;
-    await push<void>(context, (_) => SendSoulsScreen(to: b.id, name: b.shown, write: (words) => Friends.instance.sendText(address, words)));
+    await push<void>(context, (_) => SendSoulsScreen(to: b.id, name: b.shown, wallet: () => Buddies.instance.walletOf(b.id, chain: OwnChain.chain.id), write: (words) => Friends.instance.sendText(address, words)));
     if (mounted) _load();
   }
 
@@ -1419,32 +1456,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   /// so and leaves the call it had made.
   Future<void> _callFriend({required bool video}) async {
     final b = _callable;
-    if (b == null) return;
-    // A call's room is on one relay (docs/OPEN_NETWORK.md, section 4: rooms don't cross relays yet): a friend on
-    // another would ring and never be met in it, so they are not rung.
-    if (Buddies.instance.apart(b)) {
-      toast(context, callElsewhereWords(b.shown, Buddies.instance.relayOf(b)));
-      return;
-    }
-    bool rang;
-    try {
-      rang = await FriendCalls.instance.call(b, video: video);
-    } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t call: $e', tone: GlacierToastTone.danger);
-      return;
-    }
-    if (!mounted) return;
-    if (!rang) {
-      toast(context, '${b.shown} can\'t be reached right now');
-      if (Voice.instance.session != null && FriendCalls.isCall(Voice.instance.session!.channel)) unawaited(Voice.instance.leave());
-      return;
-    }
-    final shell = AppShell.maybeOf(context);
-    if (shell != null) {
-      shell.go('voice');
-    } else {
-      push(context, (_) => const VoiceScreen());
-    }
+    if (b != null) await callFriend(context, b, video: video);
   }
 
   /// Rings everyone in the group, and hops into its channel.
@@ -2202,9 +2214,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
           // laid out, so the keyboard stays up as it changes.
           Builder(builder: (context) {
             final typing = _text.text.isNotEmpty || editing;
-            // An iPhone or a computer of its own sends no texts: a conversation not (or no longer) sealed there is a
+            // An iPhone or a computer of its own sends no texts (unless a phone is linked for them, Sms.texts): a conversation not (or no longer) sealed there is a
             // plain "Message", never "Text message".
-            final hint = _isGhost || (Sms.standalone && !sealed) ? 'Message' : isMms ? 'Picture message' : (sealed ? 'Encrypted message' : 'Text message');
+            final hint = _isGhost || (!Sms.texts && !sealed) ? 'Message' : isMms ? 'Picture message' : (sealed ? 'Encrypted message' : 'Text message');
             final field = Listener(
                       behavior: HitTestBehavior.translucent,
                       onPointerDown: (e) => _fieldDown = e.position,

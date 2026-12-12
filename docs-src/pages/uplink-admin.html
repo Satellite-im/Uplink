@@ -1,0 +1,49 @@
+<p>It shows Uplink's own screens for all of it, so a change you make there is the same signed change you'd make in Uplink. It is for circles you own or help run, and for spaces a website made with the <a href="/docs/sdk/">SDK</a>.</p>
+
+<div class="cards">
+  <a href="#download"><svg class="i"><use href="/docs/icons.svg#download"/></svg><b>Download</b><small>For a Mac, Windows or Linux.</small></a>
+  <a href="https://satellite.im/app/admin/"><svg class="i"><use href="/docs/icons.svg#globe"/></svg><b>In your browser</b><small>Nothing to install: satellite.im/app/admin.</small></a>
+  <a href="#sdk-spaces"><svg class="i"><use href="/docs/icons.svg#code"/></svg><b>SDK spaces</b><small>A website's space, by its link and its owner's key.</small></a>
+</div>
+
+<h2 id="download">Download</h2>
+<table>
+  <tr><th>For</th><th>Download</th></tr>
+  <tr><td>A Mac (Apple silicon or Intel, macOS 12 or later)</td><td><a href="/uplink-admin-mac.dmg">uplink-admin-mac.dmg</a></td></tr>
+  <tr><td>Windows 10 or 11, x64</td><td><a href="/uplink-admin-setup.exe">uplink-admin-setup.exe</a></td></tr>
+  <tr><td>Linux, Ubuntu, Debian and their family, x64</td><td><a href="/uplink-admin-linux.deb">uplink-admin-linux.deb</a></td></tr>
+  <tr><td>Linux, any, x64</td><td><a href="/uplink-admin-linux-x64.tar.gz">uplink-admin-linux-x64.tar.gz</a></td></tr>
+  <tr><td>A browser</td><td><a href="https://satellite.im/app/admin/">satellite.im/app/admin</a></td></tr>
+</table>
+<p>On a Mac, open the disk image and drag Uplink Admin to Applications. On Windows, run the installer. On Ubuntu or Debian, open the .deb; anywhere else, unpack the .tar.gz and run <code>uplink-admin</code>. Each file's size and SHA-256 are in <a href="/admin-apps.json">admin-apps.json</a>. Uplink Admin doesn't update itself yet: download it again for a newer version.</p>
+
+<h2 id="sign-in">Sign in</h2>
+<steps>
+<step title="Open it and sign in">
+<p>Choose <ui>Sign in with your phone</ui> and scan the code with Uplink on your phone (<ui>Settings › Computers</ui>), or sign in with your username and password, or your recovery words. It is the account you already have: Uplink Admin never makes a new one.</p>
+</step>
+<step title="It becomes another device of yours">
+<p>As Uplink on a second computer does. It keeps a folder of its own, apart from Uplink's on the same computer, and starts only what looking after circles needs: no messages from friends come to it. In a browser, sign out when you're done on a computer that isn't yours.</p>
+</step>
+</steps>
+
+<h2 id="overview">Overview</h2>
+<p>The first page has your figures across the top (circles, spaces, people, who is here now, who is banned), every circle you look after as a row with your role and its counts, every space beside them, and who is here and who is banned down the side. Press a row to open it.</p>
+
+<h2 id="people">People</h2>
+<p>Everyone seen in your circles, in one list you can search by name or id, or narrow to those banned. Choose someone to see each circle they're in with their role there, and to <b>Kick</b> (they can come back if invited), <b>Ban</b> (kept out, and not heard in it) or <b>Unban</b> them circle by circle. <b>Ban from all</b> bans them from every circle of yours they're in at once. You can't put out a circle's owner, or an admin the owner made unless you are the owner.</p>
+
+<h2 id="circles">A circle</h2>
+<p>A circle opens on Uplink's own circle settings: its name, picture and colour, <a href="/docs/roles/">roles and permissions</a>, members, invites and the invite word, the welcome, a paid circle's price, the <a href="#automod">automod</a>, and its spaces. <ui>Chats</ui> shows each space's chat, where you delete messages and mute people as in Uplink.</p>
+
+<h2 id="spaces">A space of your own</h2>
+<p>A space of no circle has four tabs: <ui>People &amp; roles</ui> (roles, bans and who is in it), <ui>Posting</ui> (who may post, and the two lines that put its chat on a web page), <ui>Automod</ui>, and <ui>Chat</ui>.</p>
+
+<h2 id="automod">The automod</h2>
+<p>What it blocks and what it holds for a moderator, set for a whole circle in its settings or for a space of its own. Held messages wait in a review list for you to let through or remove. <a href="/docs/roles/">Roles and permissions</a> says who may change it.</p>
+
+<h2 id="sdk-spaces">SDK spaces</h2>
+<p>A space a website made with the SDK is looked after here too. <ui>Add a space by its link</ui> takes its link and its owner's key, or the key of someone the owner made an admin; it then has the same tabs as a space of your own. <ui>Make a new one</ui> makes a space and its owner's key for your site, and shows both to copy.</p>
+<note kind="warn" title="Keep the owner's key safe">
+<p>Whoever has a space's owner's key owns it, and nobody can give it back to you. Uplink Admin keeps the key in its own folder, readable only by you on that computer (in a browser, in that browser's storage for this site). <ui>Forget on this computer</ui> takes it off; the space and everything in it go on.</p>
+</note>

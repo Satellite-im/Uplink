@@ -425,7 +425,8 @@ func mentions(text string) []string {
 	var ids []string
 	for _, m := range tagPattern.FindAllStringSubmatch(text, -1) {
 		target, _, _ := strings.Cut(m[1], "|")
-		if id, ok := strings.CutPrefix(target, "@"); ok && id != "" {
+		// Only what has the shape of one of Slack's ids is looked up: anything else is words someone typed.
+		if id, ok := strings.CutPrefix(target, "@"); ok && slackIDPattern.MatchString(id) {
 			ids = append(ids, id)
 		}
 	}

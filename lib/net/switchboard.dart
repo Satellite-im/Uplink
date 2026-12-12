@@ -8,6 +8,7 @@ import 'crypto.dart';
 import 'forward_secrecy.dart';
 import 'moves.dart';
 import 'packet.dart';
+import 'seen.dart';
 
 /// What became of something sent.
 class Delivery {
@@ -137,7 +138,7 @@ abstract class PeerBook {
 /// [held] (what is still held to send again), [sendOn] (by the link that asked, never another way) and [answeredBy] (an
 /// answer that was lost).
 class Switchboard {
-  Switchboard({required this.me, required this.peers, List<Carrier> carriers = const [], List<String>? order, DateTime Function()? now, Timer Function(Duration after, void Function() then)? timer, this.fs})
+  Switchboard({required this.me, required this.peers, List<Carrier> carriers = const [], List<String>? order, DateTime Function()? now, Timer Function(Duration after, void Function() then)? timer, this.fs, this.seen})
       : order = order ?? ['hub', 'p2p', 'lan', 'sms'],
         _now = now ?? DateTime.now,
         _timer = timer ?? Timer.new,
@@ -151,6 +152,11 @@ class Switchboard {
   /// This device's forward secrecy; null where it has none (a build or a test without it): everything is sealed the
   /// old way then, as before.
   final ForwardSecrecy? fs;
+
+  /// Which envelopes came before, kept across restarts (packages/uplink_crypto/lib/seen.dart; the audit of 2026-12-11,
+  /// M2): what someone wrote, or did, is taken once however long ago its first copy came. Null, or not yet loaded:
+  /// only the last two thousand names of this run are held ([_fresh]), as before.
+  final SeenEnvelopes? seen;
   final DateTime Function() _now;
 
   /// What a device that couldn't open a forward-secret packet answers with: nothing but its prekey (Envelope.fs).
@@ -420,6 +426,7 @@ class Switchboard {
     // The packet for routes that carry big ones: with this device's prekey, and sealed for forward secrecy where the
     // other end's devices have offered theirs. The one for small routes: sealed the old way, nothing added.
     Uint8List? big, small, oldCopy;
+    var newer = false;
     if (sealed && envelope.ack) _remember(peer, envelope, metered: metered, only: only);
     final fs = sealed ? this.fs : null;
     if (fs != null && fs.loaded) {
@@ -438,9 +445,12 @@ class Switchboard {
       // Post-quantum where it is used with them and every device sealed for has offered its ML-KEM key, and the packet,
       // 1,088 bytes a device bigger, still fits the largest route that takes big packets (docs/POST_QUANTUM.md).
       final pq = !old && fs.pqReady(peer.id, targets, me: me) && Packet.head + ForwardSecrecy.pqSize(targets.length, clear.length) <= _bigRoom;
+      // Their devices all read what the audit of 2026-12-11 added: what goes sealed the old way goes under the key of
+      // its own direction (M1), and a post-quantum packet bound to the keys it was sealed to (L5).
+      newer = peer.id != me && fs.readsNew(peer.id);
       big = old
-          ? Packet.wrap(from: me, sealed: true, payload: NetCrypto.seal(key!, clear))
-          : Packet.wrap(from: me, sealed: true, fs: true, payload: await ForwardSecrecy.sealAway(from: me, to: peer.id, pairKey: key!, clear: clear, targets: targets, pq: pq));
+          ? _oldSealed(key!, clear, peer.id, newer)
+          : Packet.wrap(from: me, sealed: true, fs: true, payload: await ForwardSecrecy.sealAway(from: me, to: peer.id, pairKey: key!, clear: clear, targets: targets, pq: pq, bound: pq && newer));
       // A device of theirs that can't do forward secrecy now: an old-sealed copy besides, for it (third review, item
       // 3). Their other devices take the forward-secret one; the envelope's id drops whichever comes second.
       if (!old && fs.needsOld(peer.id)) oldCopy = Packet.wrap(from: me, sealed: true, payload: NetCrypto.seal(key, clear));
@@ -448,7 +458,7 @@ class Switchboard {
     Uint8List packetFor(Carrier c) {
       if (big != null && c.traits.maxPacket > smallRoute) return big;
       final clear = envelope.encode();
-      return small ??= Packet.wrap(from: me, sealed: sealed, payload: sealed ? NetCrypto.seal(key!, clear) : clear);
+      return small ??= sealed ? _oldSealed(key!, clear, peer.id, newer) : Packet.wrap(from: me, sealed: false, payload: clear);
     }
 
     final tried = <String>[];
@@ -738,6 +748,28 @@ class Switchboard {
   /// The packets being passed on now, by tag ([_passOn]).
   final Set<String> _passing = {};
 
+  /// [clear] sealed the old way for [to]: under the key of its own direction where [directed] (their devices all said
+  /// they read it), else under the pair's key as ever, which a build from before, a bot or the browser's extension reads.
+  Uint8List _oldSealed(List<int> key, List<int> clear, String to, bool directed) => directed
+      ? Packet.wrap(from: me, sealed: true, directed: true, payload: NetCrypto.sealFrom(key, clear, from: me, to: to))
+      : Packet.wrap(from: me, sealed: true, payload: NetCrypto.seal(key, clear));
+
+  /// Of the ways a packet's parts could be joined ([PartJoiner.join]: more than one only where two different pieces
+  /// claimed one place, one of them forged), the one that opens; the first where none does, to be dropped as it was.
+  Packet? _whole(List<Packet> wholes) {
+    if (wholes.length < 2) return wholes.firstOrNull;
+    final key = peers.byId(wholes.first.from)?.key;
+    if (key == null) return wholes.first;
+    for (final w in wholes) {
+      if (!w.sealed) continue;
+      final opens = w.fs
+          ? (fs?.loaded ?? false) && fs!.wouldOpen(from: w.from, to: me, pairKey: key, payload: w.payload)
+          : (w.directed ? NetCrypto.openFrom(key, w.payload, from: w.from, to: me) : NetCrypto.open(key, w.payload)) != null;
+      if (opens) return w;
+    }
+    return wholes.first;
+  }
+
   /// What a route brought: parsed, held to whom the route vouches sent it, joined where it came in parts, opened, and
   /// handed to whoever listens.
   Future<void> _arrived(Arrived a) async {
@@ -748,7 +780,7 @@ class Switchboard {
     // Who the route vouches sent it (the hub's stamp): the packet's own name, or this account's for one passed on.
     final vouched = a.from;
     if (vouched != null && vouched != (parsed.passed ? me : parsed.from)) return;
-    final whole = _joiner.add(parsed);
+    final whole = _whole(_joiner.join(parsed));
     if (whole == null) return;
     final peer = peers.byId(whole.from);
     final Uint8List? clear;
@@ -781,7 +813,8 @@ class Switchboard {
         }
         clear = o.clear;
       } else {
-        clear = NetCrypto.open(peer!.key!, whole.payload);
+        // Under the key of its own direction where it says so: this install's own, handed back as theirs, does not open.
+        clear = whole.directed ? NetCrypto.openFrom(peer!.key!, whole.payload, from: whole.from, to: me) : NetCrypto.open(peer!.key!, whole.payload);
       }
     } else {
       clear = whole.payload;
@@ -795,7 +828,8 @@ class Switchboard {
     // what goes to them must reach. Taken only from an envelope that is new and of now (A2), so a replayed one can't
     // turn forward secrecy off.
     void maybeOld() {
-      if (!whole.sealed || whole.fs || envelope.fs != null || (_carriers[a.carrier]?.traits.maxPacket ?? 0) <= smallRoute) return;
+      // Nor from a packet under the key of its direction: only a build that does forward secrecy seals so.
+      if (!whole.sealed || whole.fs || whole.directed || envelope.fs != null || (_carriers[a.carrier]?.traits.maxPacket ?? 0) <= smallRoute) return;
       if ((_now().millisecondsSinceEpoch - envelope.at).abs() > freshFor.inMilliseconds) return;
       if (!(fs?.loaded ?? false)) return;
       // A device that said which it is ('nofs' in an ask), or one that can't (a build from before).
@@ -844,6 +878,11 @@ class Switchboard {
     // Opened before (ForwardSecrecy remembers it across restarts): answered, not passed on again.
     if (replay) return;
     if (!_fresh('${peer.id}:${envelope.id}')) return;
+    // And not come before in the last forty days, whatever was closed or forgotten since (M2). What nobody wrote
+    // (typing, a receipt, a profile) is not kept: it says nothing twice that it didn't say once. A packet sealed the old
+    // way opens for ever, so its envelope is held to its date besides; a forward-secret one's prekey is its limit.
+    final seen = this.seen;
+    if (seen != null && seen.loaded && !envelope.nobodyWrote && seen.take('${peer.id}:${envelope.id}', envelope.at, aged: !whole.fs) != Seen.fresh) return;
     maybeOld();
     _logged(() => log?.came(peer, envelope, via: a.carrier));
     _received.add(Received(peer, envelope, a.carrier, arrived: a));

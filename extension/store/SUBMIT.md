@@ -5,16 +5,17 @@ fee). Everything in this folder is ready to upload.
 
 ## In this folder
 
-- `LISTING.md` — all the listing copy: name, summary, description, single purpose, the three
+- `LISTING.md` — all the listing copy: name, summary, description, single purpose, the
   permission justifications, the data-use declarations, and the privacy-policy URL. Paste as-is.
 - `promo/icon-128.png` — the 128×128 store icon.
 - `promo/screenshot-1280x800.png` — the required screenshot.
 - `promo/tile-440x280.png` — the optional small promo tile (worth including).
 - `promo-src/` + `render.mjs` — the sources; `node store/render.mjs` re-renders the PNGs.
 
-**Upload package:** `messaging/site/ghost-messaging-keys.zip` — the current hosted build (v0.1.2,
-built against `wss://satellite.im/hub`), files at the zip root, which is what the store expects. To make a
-fresh one: `cd messaging/extension && npm run build && (cd dist/chrome && zip -r -X ../../ghost-keys-upload.zip .)`.
+**Upload package:** a fresh build of this repository for the live hub, files at the zip root, which is what the
+store expects: `npm ci && npm run build && (cd dist/chrome && zip -r -X ../../uplink-keys-upload.zip .)`. Do not
+upload the zip that happens to be on the site without checking its version against `package.json`: on 2026-12-11 it
+was two versions behind (audit of that date, M4).
 
 ## Steps (yours — needs the account)
 
@@ -25,7 +26,7 @@ fresh one: `cd messaging/extension && npm run build && (cd dist/chrome && zip -r
 3. **Store listing tab:** paste the name, summary, description and category from `LISTING.md`; upload
    the icon, screenshot and promo tile from `promo/`.
 4. **Privacy practices tab:** paste the single-purpose statement and the three permission
-   justifications; tick the three data-use declarations; set the privacy-policy URL
+   justifications (cookies, webRequest, host permissions, storage); tick the three data-use declarations; set the privacy-policy URL
    (`https://satellite.im/docs/privacy/`). This tab is what the review hinges on — `cookies` + host
    permissions always draw a closer look, so the justifications are written to answer it head-on.
 5. **Distribution:** Public (or Unlisted if you'd rather hand out the link while it's in alpha).

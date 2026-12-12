@@ -247,7 +247,7 @@ class _InvitePeopleSheetState extends State<InvitePeopleSheet> {
   bool _contactsFailed = false;
 
   Buddies get _buddies => widget.buddies ?? Buddies.instance;
-  bool get _canText => widget.canText ?? !Sms.standalone;
+  bool get _canText => widget.canText ?? Sms.texts;
   String get _me => widget.me ?? inviterName();
 
   @override

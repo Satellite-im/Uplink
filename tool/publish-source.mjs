@@ -28,7 +28,7 @@
  * whenever a release changed the relay.
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,14 +48,16 @@ const run = (cmd, args, opts = {}) => {
 
 const version = (readFileSync(join(ROOT, 'pubspec.yaml'), 'utf8').match(/^version:\s*([0-9.]+)\+(\d+)/m) ?? fail('No version in pubspec.yaml.'))[1];
 
-/** Mirrors [files] (relative to [from]) into the checkout at [to], removing what is no longer there. */
+/** Mirrors [files] (relative to [from]) into the checkout at [to], removing what is no longer there. A link is made
+ * again as the link it is (apps/admin's assets and shaders are the app's own): cpSync took one for a folder and threw. */
 function mirror(from, files, to) {
   for (const name of readdirSync(to)) if (name !== '.git') rmSync(join(to, name), { recursive: true, force: true });
   for (const f of files) {
     const src = join(from, f);
     if (!existsSync(src)) continue; // tracked but deleted in the working tree
     mkdirSync(dirname(join(to, f)), { recursive: true });
-    cpSync(src, join(to, f));
+    if (lstatSync(src).isSymbolicLink()) symlinkSync(readlinkSync(src), join(to, f));
+    else cpSync(src, join(to, f));
   }
 }
 

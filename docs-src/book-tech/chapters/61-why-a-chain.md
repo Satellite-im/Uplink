@@ -98,7 +98,7 @@ The app needs to read the chain often: a name's holder, a balance, whether a pay
 
 ### Through the relay
 
-A public chain server sees the network address of whoever asks, beside what they asked about. Asking it straight from a phone ties a person's IP address to their wallet or to the username they looked up. So by default every chain read goes through the relay in use, which passes it on with nothing of the device's.
+A public chain server sees the network address of whoever asks, beside what they asked about. Asking it straight from a phone ties a person's IP address to their wallet or to the username they looked up. So every chain read but a username's goes through the relay in use, which passes it on with nothing of the device's.
 
 ```
  app ── one JSON-RPC request ──▶ relay's chain pass ──▶ a public Monad server
@@ -114,9 +114,9 @@ The pass is deliberately narrow[^2]:
 
 ### What an answer is worth
 
-The app runs no node of its own and checks no proofs. It believes the answer it is given. That has a consequence the design says plainly: a relay that forged a username's record could forge the chain's answer about it too, since both come through the same relay.
+The app runs no node of its own and checks no proofs. It believes the answer it is given. That has a consequence the design says plainly: a relay that forged a username's record could forge the chain's answer about it too, were both to come through the same relay.
 
-So the place where it matters most has a second path. When a username lookup finds that the relay and the chain disagree, the app reads the chain again **straight from Monad's own public server**, from the device itself, and takes that answer[^3]. The person also has a "Check on Monad" control that does the same. That direct read reveals the device's address and the name's hash to Monad's server, which is why it is used only then.
+So the place where it matters most has a path of its own. A username's record is always read **straight from Monad's own public server**, from the device itself[^3]. Until December 2026 that happened only when the relay and the chain disagreed, which a relay lying in both places would never let show. The cost is that Monad's server sees the device's address and the name's hash.
 
 > **Tip.** Anything the app shows as confirmed on the chain also offers its page on the block explorer (Monadscan). A reader who doubts the app, or the relay it read through, can look again from any browser.
 
@@ -197,7 +197,7 @@ The iPhone app keeps Stardust as app points. Spending and sending Stardust, movi
 - Messages never touch the chain. Monad keeps three kinds of public record: usernames, Stardust, and paid circles' access.
 - The relay keeps deciding what is allowed and pays the gas, but the contracts refuse changes without the person's own signature.
 - Monad was chosen for cost per holder, sub-second finality, EVM compatibility and native P-256 checks.
-- The app reads the chain through the relay to hide its address, and goes straight to Monad when a username's record disagrees.
+- The app reads the chain through the relay to hide its address, except for usernames, which it reads straight from Monad so a relay can't vouch for its own answer.
 - Every account has a built-in wallet derived from its recovery words at m/44'/60'/0'/0/1, which signs only what the app has checked.
 - It is all testnet, unaudited, and kept off the iPhone for now.
 

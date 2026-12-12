@@ -23,7 +23,7 @@ over its standard input and output, one JSON object a line (../ACCOUNT_HELPERS.m
 Discord's own). The folder holds `session.json` (the token, readable by the person alone), `discord.log` and cached
 pictures (`avatars/`). Nothing a message says is logged; nothing but the protocol is written to standard output.
 
-Build (Go 1.26 or later):
+Build (Go 1.26.12 or later, which go.mod names):
 
     CGO_ENABLED=0 go build -trimpath -ldflags=-s -o discord-sidecar .
 

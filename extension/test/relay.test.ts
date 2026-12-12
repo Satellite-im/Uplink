@@ -67,10 +67,13 @@ describe('the sign-in said', () => {
     expect(verifies(key, sent.sig as string, helloBytes(NONCE, null))).toBe(false);
   });
 
-  it('to a hub from before: v1, as ever', async () => {
-    const { sent, key } = await signIn({ hello: NONCE, peek: true, react: true });
+  it('to a hub from before, reached over TLS: not signed in to at all (audit of 2026-12-11, L9)', async () => {
+    await expect(signIn({ hello: NONCE, peek: true, react: true })).rejects.toThrow(/newer sign-in/);
+  });
+
+  it('to a developer\'s own relay on this computer (ws://): v1, as ever', async () => {
+    const { sent, key } = await signIn({ hello: NONCE, peek: true, react: true }, 'ws://127.0.0.1:8787/hub');
     expect('v' in sent).toBe(false);
-    expect('host' in sent).toBe(false);
     expect(verifies(key, sent.sig as string, helloBytes(NONCE, null))).toBe(true);
   });
 });

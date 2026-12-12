@@ -59,7 +59,9 @@ class Peek {
     if (request.method != 'GET' && request.method != 'HEAD') return refuse(HttpStatus.methodNotAllowed);
     final url = Uri.tryParse(request.uri.queryParameters['u'] ?? '');
     if (url == null || !_shapeOk(url)) return refuse(HttpStatus.badRequest);
-    if (!_mayAsk(Hub.clientOf(request.connectionInfo?.remoteAddress, request.headers.value('x-forwarded-for')))) return refuse(HttpStatus.tooManyRequests);
+    // The proxy's own line, the last (audit of 2026-12-11: read as one value, a request with two such lines threw and
+    // was never answered), and counted by place as the hub counts ([Hub.placeOf]).
+    if (!_mayAsk(Hub.placeOf(Hub.clientOf(request.connectionInfo?.remoteAddress, request.headers['x-forwarded-for']?.last)))) return refuse(HttpStatus.tooManyRequests);
     if (_running >= mostAtOnce) return refuse(HttpStatus.serviceUnavailable);
     _running++;
     try {

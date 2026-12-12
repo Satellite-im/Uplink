@@ -88,7 +88,13 @@ class MacRelease {
   /// Reads a description read from [feed]; null where it is not one: a field missing or of the wrong kind, a size
   /// no app is, or a zip somewhere other than beside the description. With [part] the file is the one described under
   /// that key (linux.json's `tar`: `{url, bytes, sha256}`), the version still the description's own.
-  static MacRelease? parse(String text, Uri feed, {String? part}) {
+  ///
+  /// With [own] (a Mac's kind of processor, 'arm64' or 'x64'), the release is the one described whole under that key
+  /// where the description has one (mac.json's `arm64`: `{version, versionCode, sha256, bytes, url}`), and the one at
+  /// its top otherwise. The Mac app is two downloads since 2026-12-11 (Matt: "Two downloads"), one for Apple silicon
+  /// and one for Intel; the top of mac.json stays the last release that ran on both, which a copy from before the two
+  /// takes first, and which then takes its own.
+  static MacRelease? parse(String text, Uri feed, {String? part, String? own}) {
     final Object? said;
     try {
       said = jsonDecode(text);
@@ -96,9 +102,11 @@ class MacRelease {
       return null;
     }
     if (said is! Map) return null;
-    final file = part == null ? said : said[part];
+    final mine = own == null ? null : said[own];
+    final top = mine is Map ? mine : said;
+    final file = part == null ? top : top[part];
     if (file is! Map) return null;
-    final version = said['version'], build = said['versionCode'], sha256 = file['sha256'], bytes = file['bytes'], url = file['url'], sig = file['sig'];
+    final version = top['version'], build = top['versionCode'], sha256 = file['sha256'], bytes = file['bytes'], url = file['url'], sig = file['sig'];
     if (version is! String || !RegExp(r'^\d+(\.\d+){1,3}$').hasMatch(version)) return null;
     if (build is! int || build <= 0) return null;
     if (sha256 is! String || !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(sha256)) return null;
@@ -235,7 +243,7 @@ enum MacUpdatePhase {
 
 /// Looks for a newer Mac app, brings it down and has it put in place (the header).
 class MacUpdates extends ChangeNotifier {
-  MacUpdates({Uri? feed, UpdateHost? host, HttpClient Function()? client, this.every = const Duration(hours: 1), this.restartWhenReady = false, this.part, this.keys = updateKeys, RequiredVersion? floor})
+  MacUpdates({Uri? feed, UpdateHost? host, HttpClient Function()? client, this.every = const Duration(hours: 1), this.restartWhenReady = false, this.part, this.own, this.keys = updateKeys, RequiredVersion? floor})
       : feed = feed ?? Uri.parse(macFeed),
         floor = floor ?? RequiredVersion.instance,
         _host = host ?? const ChannelUpdateHost(),
@@ -248,6 +256,7 @@ class MacUpdates extends ChangeNotifier {
         every = const Duration(hours: 6),
         restartWhenReady = false,
         part = null,
+        own = null,
         keys = updateKeys,
         floor = RequiredVersion(),
         _host = host ?? const ChannelUpdateHost(),
@@ -283,6 +292,8 @@ class MacUpdates extends ChangeNotifier {
       host: windows ? WindowsUpdateHost(env: env) : lin,
       restartWhenReady: env['GHOST_DESK_UPDATE_RESTART'] == 'now',
       part: lin?.part,
+      // A Mac takes the release made for its own processor, where the description has one.
+      own: windows || linux ? null : macKind,
     );
   }
 
@@ -292,6 +303,13 @@ class MacUpdates extends ChangeNotifier {
   /// Which file of the description this copy takes, where it describes more than one (linux.json's `tar`); null for
   /// the one at its top.
   final String? part;
+
+  /// This Mac's kind of processor as mac.json names a release for it ('arm64' or 'x64': [MacRelease.parse]); null on
+  /// Windows and Linux, and where the top of the description is the one to take.
+  final String? own;
+
+  /// What the Dart runtime says it was built for: Apple silicon, or Intel (an Intel copy under Rosetta stays Intel's).
+  static String get macKind => PlatformInfo.runtimeVersion.contains('arm64') ? 'arm64' : 'x64';
 
   /// The release keys a Windows or Linux update must be signed with ([updateKeys]; a test gives its own).
   final List<String> keys;
@@ -475,7 +493,7 @@ class MacUpdates extends ChangeNotifier {
         bytes.addAll(chunk);
         if (bytes.length > 64 * 1024) throw const UpdateProblem('The release\'s description is too long to be one');
       }
-      final found = MacRelease.parse(utf8.decode(bytes, allowMalformed: true), feed, part: part);
+      final found = MacRelease.parse(utf8.decode(bytes, allowMalformed: true), feed, part: part, own: own);
       if (found == null) throw const UpdateProblem('The release\'s description could not be read');
       return found;
     } finally {

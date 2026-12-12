@@ -46,6 +46,11 @@ String browserNameOf(String userAgent) {
 /// (lib/standalone/welcome.dart): why the account is no longer in this browser.
 const pageNotes = {'signed-out', 'removed', 'lost'};
 
+/// What this app keeps in the browser under, and the name its tabs share a lock and speak by: Uplink's own. Another app
+/// built on this one and served from the same address names its own (apps/admin: `uplink-admin`), so the two never
+/// open one store or take one tab's place.
+String browserKeptName = 'ghost-messaging';
+
 /// What the app in a web page asks of its browser: the page's address, somewhere to keep things, being the only tab,
 /// loading the page again. The page's own is lib/web/browser_web.dart; a test's is [MemoryBrowser].
 abstract class Browser {

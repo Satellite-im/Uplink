@@ -10,6 +10,7 @@ import 'files_roster.dart';
 import 'market_pack.dart';
 import 'market_store.dart';
 import 'p256.dart';
+import 'replays.dart';
 import 'sha256.dart';
 
 /// The Marketplace's limits, from the environment where they are set (`GHOST_MARKET_*`, tool/deploy-relay.mjs's KNOWN
@@ -418,6 +419,8 @@ class Market {
   Future<void> start() async {
     if (_started) return;
     _started = true;
+    // The folder is this user's alone (audit of 2026-12-11, L23).
+    ownerOnlyDir(dir);
     try {
       await _store.load();
     } catch (e) {
@@ -1046,9 +1049,11 @@ class Market {
     final rid = _newId(8, _store.abuse.containsKey);
     _store.abuse[rid] = MarketAbuse(rid: rid, sealed: sealed, at: now);
     // Past the most kept: the oldest marked done goes first, else the oldest.
+    _abuseFrom[rid] = a.address;
     while (_store.abuse.length > abuseKept) {
-      final going = _store.abuse.values.where((x) => x.done).firstOrNull ?? _store.abuse.values.first;
+      final going = _store.abuse.values.where((x) => x.done).firstOrNull ?? _abuseToGo();
       _store.abuse.remove(going.rid);
+      _abuseFrom.remove(going.rid);
     }
     _store.changed();
     _store.audit('reporter', 'abuse', note: rid);
@@ -1056,6 +1061,27 @@ class Market {
   }
 
   /// Route 24: the reports of people, newest first, for review to open with its own key.
+  /// Where each waiting report of a person came from, since the relay started: never written down.
+  final Map<String, String> _abuseFrom = {};
+
+  /// Which waiting report goes when the queue is full of them (audit of 2026-12-11, L4): the oldest from the address
+  /// that has the most waiting, so a flood from throwaway keys pushes out its own reports and a real one, alone from
+  /// where it came, stays. The oldest of all went before, whoever sent it: 150 throwaway reports emptied the queue of
+  /// every real one. Only where no address has more than one waiting does the oldest of all go, as before; a report
+  /// from before the relay last started counts as alone.
+  MarketAbuse _abuseToGo() {
+    final by = <String, List<MarketAbuse>>{};
+    for (final x in _store.abuse.values) {
+      final from = _abuseFrom[x.rid];
+      if (from != null) (by[from] ??= []).add(x);
+    }
+    List<MarketAbuse>? most;
+    for (final g in by.values) {
+      if (g.length > 1 && (most == null || g.length > most.length)) most = g;
+    }
+    return most?.first ?? _store.abuse.values.first;
+  }
+
   Future<void> _abuseList(HttpRequest r, _Asker a) {
     _admin(a);
     return _answer(r, 200, {

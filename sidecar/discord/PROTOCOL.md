@@ -3,7 +3,8 @@
 The protocol is the one all of Uplink's account helpers share: [../ACCOUNT_HELPERS.md](../ACCOUNT_HELPERS.md).
 This file says only what is Discord's own.
 
-Run: `discord-sidecar --dir <folder>`. The folder holds `session.json` (mode 0600), `discord.log` and `avatars/`.
+Run: `discord-sidecar --dir <folder>`. The folder holds `session.json` and `servers_off.json` (mode 0600),
+`discord.log` and `avatars/`.
 
 ## Signing in
 
@@ -50,8 +51,9 @@ both out alike. One token is every server: there is no signing in to one.
 - `servers_off` with `teams` (server ids) → null: the servers the person left out of Uplink, in place of those said
   before (none: every server in). Nothing of them is passed on from then (no `chat`, `message` or other event, not
   even a message for the person) and they are not subscribed to; `workspaces` still lists them, so they can be
-  brought back in, and one brought back is subscribed to again. Said again after each `connected`: a new session
-  starts with every server in.
+  brought back in, and one brought back is subscribed to again. Kept beside the session, so a
+  later start leaves them out from before it connects. The app says them again after each `connected`: a new
+  sign-in starts with every server in.
 - `workspaces` (event): the servers changed (one joined, left or renamed, or icons fetched): ask `workspaces` again.
 - `edit` with `to`, `target` and `text`: the person's own message's words, 2000 characters at most, not none.
 - Threads: `channels` lists a server's open threads (not archived or locked) the person may see, each right after its

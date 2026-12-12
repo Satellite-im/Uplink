@@ -1,9 +1,11 @@
+import 'automod/automod.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'kept_whole.dart';
 import 'moves.dart';
 import 'names_chain.dart';
 import 'sha256.dart';
@@ -938,6 +940,61 @@ class Handles {
   final Map<String, List<DateTime>> _textedTo = {};
   final List<DateTime> _textedAll = [];
   final Map<String, Map<String, DateTime>> _codeFor = {};
+
+  // Codes for signing in to an account, to its own verified number: when each number was sent one, and when any was
+  // ([sendCode]). And when each place asked for a code to a number being verified.
+  final Map<String, List<DateTime>> _textedToSignIn = {};
+  final List<DateTime> _textedSignIn = [];
+  final Map<String, List<DateTime>> _textedFrom = {};
+
+  /// Codes to numbers being verified that one place may ask for, in an hour and in a day: more than an identity's
+  /// ([textsAnHour], [textsADay]), since an office or a carrier's address is one place, and a fifth of the relay's day.
+  static const textsAnHourAPlace = 10;
+  static const textsADayAPlace = 40;
+
+  /// Whether [place] says where a connection is from: not empty, and not a linked relay's name alone (`…|`).
+  static bool _placed(String place) => place.isNotEmpty && !place.endsWith('|');
+
+  /// Badge questions one place may ask in an hour: ten identities' worth.
+  static const badgesAnHourAPlace = 2400;
+  final Map<String, List<DateTime>> _badgeAsksFrom = {};
+
+  // --- what installs keep here, in all (audit of 2026-12-11, M19: 384 KB for every made-up identity, with no total) ---
+
+  /// The most all `keep` and `curl-keep` blobs together may be, and what one place may add to them in a day. A blob is
+  /// a few kilobytes (lists of what was archived), a browser's cookies some tens.
+  static const maxKeptAll = 64 << 20;
+  static const keptADayAPlace = 8 << 20;
+  int _keptBytes = 0;
+  final Map<String, List<({int at, int bytes})>> _keptBy = {};
+
+  /// The bytes of every `keep` and `curl-keep` blob held.
+  int get keptBytes => _keptBytes;
+
+  /// Whether [id], at [place], may keep [grows] more bytes; counted against the place where so. Where all that may be
+  /// kept is, room is made first from what identities with no username and no connection keep, the first kept first:
+  /// a made-up identity's is let go before a person's is refused.
+  bool _mayKeep(String id, String place, int grows) {
+    if (grows <= 0) return true;
+    final now = _now().millisecondsSinceEpoch;
+    final list = _placed(place) ? (_keptBy[place] ??= []) : null;
+    if (list != null) {
+      list.removeWhere((p) => now - p.at > Duration.millisecondsPerDay);
+      if (list.fold<int>(0, (n, p) => n + p.bytes) + grows > keptADayAPlace) return false;
+    }
+    if (_keptBytes + grows > maxKeptAll) {
+      for (final store in [_kept, _curl]) {
+        for (final other in store.keys.toList()) {
+          if (_keptBytes + grows <= maxKeptAll) break;
+          if (other == id || _nameOf.containsKey(other) || _here.containsKey(other)) continue;
+          _keptBytes -= store.remove(other)!.length;
+        }
+      }
+      if (_keptBytes + grows > maxKeptAll) return false;
+    }
+    list?.add((at: now, bytes: grows));
+    return true;
+  }
   final Map<String, List<DateTime>> _tried = {};
   Timer? _saver;
 
@@ -1017,6 +1074,11 @@ class Handles {
     return RegExp(r'^[a-z0-9][a-z0-9._]{2,19}$').hasMatch(n) && !n.contains('..') && !reserved.contains(n);
   }
 
+  /// Whether [name] may be claimed: no slur, hate or the like in it, as the automod reads names (lib/automod/, the same
+  /// file as the app's lib/automod/ and the SDK's dart/lib/src/automod.dart; Matt, 2026-12-11: "prevent hate speech,
+  /// racism, bad usernames").
+  static bool fitName(String name) => automodCheckName(tidyName(name)).ok;
+
   /// Usernames nobody may claim: ones that would read as the service or its staff, and a few words with a meaning of
   /// their own (everyone, here, null).
   static const reserved = {'admin', 'administrator', 'uplink', 'ghost', 'ghostmessaging', 'ghost_messaging', 'support', 'help', 'official', 'staff', 'moderator', 'mod', 'system', 'root', 'security', 'team', 'everyone', 'here', 'null', 'undefined'};
@@ -1087,12 +1149,53 @@ class Handles {
       if (file != null && file.existsSync()) {
         final all = jsonDecode(file.readAsStringSync()) as Map;
         _secret = (all['secret'] as String?) ?? '';
+        // Verified numbers' hashes are kept under the phone key ([PhoneKey]; audit of 2026-12-11, L23): `pk` says this
+        // file's are. One written before has them plain: read as they are, a copy of the file set aside for going
+        // back, and kept under the key from the next save. A file kept under a key that is gone is said loudly, its
+        // numbers left as they are in the file (nobody is verified until the key is put back) and no other key made.
+        final sealed = all['pk'] == 1;
+        final off = PhoneKey.off(dataDir!);
+        final pk = _phoneKey = PhoneKey.of(dataDir!, make: !sealed && !off, random: _random);
+        if (sealed && pk != null && off) _rekeyed = true;
+        if (sealed && pk == null) {
+          _phoneKeyLost = true;
+          stderr.writeln('relay: WARNING: ${file.path} keeps its verified numbers under the phone key, and ${dataDir!.path}/phone-key is not there or cannot be read. '
+              'No number counts as verified, and none can be verified, until that file is put back as it was; no new key is made, since it would open nothing. '
+              'To go back to before the key instead, put ${file.path}.before-phone-key in the place of ${file.path}.');
+        }
+        var plainNumbers = false;
         (all['links'] as Map? ?? const {}).forEach((id, nets) {
-          _links[id as String] = {for (final e in (nets as Map).entries) e.key as String: (e.value as Map).cast<String, String>()};
+          final mine = <String, Map<String, String>>{};
+          for (final e in (nets as Map).entries) {
+            final link = (e.value as Map).cast<String, String>();
+            if (e.key != 'phone') {
+              mine[e.key as String] = link;
+            } else if (!sealed) {
+              plainNumbers = true;
+              mine['phone'] = link;
+            } else if (pk != null) {
+              mine['phone'] = {...link, if (link['k'] != null) 'k': pk.open(link['k']!), if (link['a'] != null) 'a': pk.open(link['a']!)};
+            } else {
+              _lostNumbers[id as String] = link;
+            }
+          }
+          if (mine.isNotEmpty) _links[id as String] = mine;
         });
+        // The hashes installs watch for, and those waiting to be told of, are numbers' hashes as much as a verified
+        // one's (contacts' numbers): kept the same way.
+        Iterable<String> opened(Object? keys) => [for (final k in (keys as List).cast<String>()) sealed && pk != null ? pk.open(k) : k];
+        if (sealed && pk == null) {
+          _lostWatch = all['watch'];
+          _lostPending = all['pending'];
+        } else {
+          (all['watch'] as Map? ?? const {}).forEach((id, keys) => _watch[id as String] = opened(keys).toSet());
+          (all['pending'] as Map? ?? const {}).forEach((id, keys) => _pending[id as String] = opened(keys).toList());
+        }
+        if (!sealed && pk != null && (plainNumbers || _watch.isNotEmpty || _pending.isNotEmpty)) {
+          PhoneKey.setAside(file);
+          _rekeyed = true;
+        }
         _listed.addAll((all['listed'] as List? ?? const []).cast<String>());
-        (all['watch'] as Map? ?? const {}).forEach((id, keys) => _watch[id as String] = (keys as List).cast<String>().toSet());
-        (all['pending'] as Map? ?? const {}).forEach((id, keys) => _pending[id as String] = (keys as List).cast<String>().toList());
         (all['names'] as Map? ?? const {}).forEach((k, v) => _names[k as String] = (v as Map).cast<String, String>());
         (all['kept'] as Map? ?? const {}).forEach((id, blob) => _kept[id as String] = blob as String);
         (all['curl'] as Map? ?? const {}).forEach((id, blob) => _curl[id as String] = blob as String);
@@ -1123,10 +1226,31 @@ class Handles {
           }
         }
       }
-    } catch (_) {
-      // A file that cannot be read is started again from nothing rather than stopping the relay.
+    } catch (e) {
+      // A file that cannot be read is started again from nothing rather than stopping the relay. What was there is
+      // set aside first, not written over at the next save: it held every username, soul and verified number (audit
+      // of 2026-12-11, L22).
+      try {
+        final aside = '${file!.path}.unreadable-${_now().millisecondsSinceEpoch}';
+        file.copySync(aside);
+        stderr.writeln('handles.json could not be read ($e): started from nothing, and what was there is kept as $aside.');
+      } catch (_) {}
     }
     if (_secret.length != 64) _secret = hexOf([for (var i = 0; i < 32; i++) _random.nextInt(256)]);
+    _keptBytes = _kept.values.fold(0, (n, b) => n + b.length) + _curl.values.fold(0, (n, b) => n + b.length);
+    if (dataDir != null) {
+      _copiesLooked = _now();
+      PhoneKey.forgetOldCopies(dataDir!, _now());
+    }
+    // Numbers read plain are written under the key at once, so the plain file is gone from now; or, where the keeper
+    // asked for them plain again ([PhoneKey.off]), written plain at once.
+    if (_rekeyed) {
+      _rekeyed = false;
+      save();
+      stderr.writeln(PhoneKey.off(dataDir!)
+          ? 'relay: phone-key.off is in ${dataDir!.path}: verified numbers in ${file!.path} are written plain again, as before the phone key.'
+          : 'relay: verified numbers in ${file!.path} are kept under ${dataDir!.path}/phone-key from now on (keep that file with it); the file as it was is ${file.path}.before-phone-key.');
+    }
     for (final e in _links.entries) {
       for (final link in e.value.values) {
         final a = link['a'];
@@ -1144,42 +1268,109 @@ class Handles {
     }
   }
 
-  /// Writes all that is kept to handles.json now (to a file beside, renamed over).
+  /// The key verified numbers' hashes are kept under ([PhoneKey]); null with no data folder, or where it can't be had.
+  PhoneKey? _phoneKey;
+
+  /// handles.json keeps its numbers under a key that isn't there ([load]): they wait here as the file has them, by
+  /// install, and are written back untouched; none can be verified meanwhile.
+  bool _phoneKeyLost = false;
+  final Map<String, Map<String, String>> _lostNumbers = {};
+  bool _rekeyed = false;
+  DateTime? _copiesLooked;
+
+  /// Whether verified numbers can't be read just now (the phone key's file is gone).
+  bool get phoneKeyLost => _phoneKeyLost;
+
+  /// The watch and pending lists of a file kept under a key that isn't there, as the file has them: written back
+  /// untouched, and what installs ask to watch meanwhile is not kept (each says its list again as it connects).
+  Object? _lostWatch, _lostPending;
+
+  // A hash as it is kept, by the hash: made once (each is a handful of HMACs). As many as the file holds: each write
+  // carries over those it used and lets go of the rest, so it is never more and never worked out twice.
+  Map<String, String> _sealedOf = {}, _sealedNext = {};
+  String _seal(PhoneKey pk, String hash) => _sealedNext[hash] ??= _sealedOf[hash] ?? pk.seal(hash, cache: false);
+
+  /// [who] ([whoOf], [establishedPerson]) as it may be kept in a file: a number's `phone|<hash>` with the hash under
+  /// the phone key, anything else as it is. The same every time, so what only compares and keeps it can use it in
+  /// place of the bare one.
+  String keptWho(String who) {
+    final dir = dataDir;
+    if (dir == null || !who.startsWith('phone|') || PhoneKey.off(dir)) return who;
+    final pk = _phoneKey ??= _phoneKeyLost ? null : PhoneKey.of(dir, make: true, random: _random);
+    return pk?.sealWho(who) ?? who;
+  }
+
+  /// [whoOf], for keeping ([keptWho]): for what counts by someone and writes it down (the market, the bridge).
+  String? whoKept(String id) {
+    final who = whoOf(id);
+    return who == null ? null : keptWho(who);
+  }
+
+  /// [establishedPerson], for keeping ([keptWho]).
+  String? establishedKept(String id, {Duration age = const Duration(days: 30)}) {
+    final who = establishedPerson(id, age: age);
+    return who == null ? null : keptWho(who);
+  }
+
+  /// All that is kept, as handles.json holds it: every hash as it is on the wire but a verified number's, which is
+  /// kept under the phone key.
+  Map<String, Object?> _all() {
+    final dir = dataDir;
+    final pk = dir == null || _phoneKeyLost || PhoneKey.off(dir) ? null : (_phoneKey ??= PhoneKey.of(dir, make: true, random: _random));
+    final links = <String, Map<String, Map<String, String>>>{};
+    for (final e in _links.entries) {
+      final phone = e.value['phone'];
+      links[e.key] = phone == null || pk == null ? e.value : {...e.value, 'phone': {...phone, if (phone['k'] != null) 'k': _seal(pk, phone['k']!), if (phone['a'] != null) 'a': _seal(pk, phone['a']!)}};
+    }
+    for (final e in _lostNumbers.entries) {
+      (links[e.key] ??= {})['phone'] = e.value;
+    }
+    Iterable<String> kept(Iterable<String> keys) => pk == null ? keys : keys.map((k) => _seal(pk, k));
+    final watch = _phoneKeyLost ? _lostWatch ?? const {} : {for (final e in _watch.entries) e.key: kept(e.value).toList()};
+    final pending = _phoneKeyLost ? _lostPending ?? const {} : {for (final e in _pending.entries) e.key: kept(e.value).toList()};
+    _sealedOf = _sealedNext;
+    _sealedNext = {};
+    return {
+      if (pk != null || _phoneKeyLost) 'pk': 1,
+      'secret': _secret,
+      'links': links,
+      'listed': _listed.toList(),
+      'watch': watch,
+      'pending': pending,
+      'names': _names,
+      'kept': _kept,
+      'curl': _curl,
+      'shown': _shown,
+      'was': _was,
+      'souls': _souls,
+      'special': _special,
+      'showcase': _showcase,
+      'packs': _packs,
+      'owned': _owned,
+      'grants': _grants,
+      'unseen': _unseen,
+      'sent': _sent,
+      'welcomed': _welcomed.toList(),
+    };
+  }
+
+  late final KeptWhole? _whole = _file == null ? null : KeptWhole(_file as File);
+
+  /// Writes all that is kept to handles.json before this returns (to a file beside, renamed over, owner-only): as
+  /// the relay stops, and where what was just said must be kept (Stardust).
   void save() {
     _saver?.cancel();
     _saver = null;
-    final file = _file;
-    if (file == null) return;
-    try {
-      file.parent.createSync(recursive: true);
-      final tmp = File('${file.path}.tmp');
-      tmp.writeAsStringSync(jsonEncode({
-        'secret': _secret,
-        'links': _links,
-        'listed': _listed.toList(),
-        'watch': {for (final e in _watch.entries) e.key: e.value.toList()},
-        'pending': _pending,
-        'names': _names,
-        'kept': _kept,
-        'curl': _curl,
-        'shown': _shown,
-        'was': _was,
-        'souls': _souls,
-        'special': _special,
-        'showcase': _showcase,
-        'packs': _packs,
-        'owned': _owned,
-        'grants': _grants,
-        'unseen': _unseen,
-        'sent': _sent,
-        'welcomed': _welcomed.toList(),
-      }));
-      tmp.renameSync(file.path);
-    } catch (_) {}
+    _whole?.now(_all());
   }
 
-  /// Something kept has changed: written within two seconds, once for a run of changes.
-  void _changed() => _saver ??= Timer(const Duration(seconds: 2), save);
+  /// Something kept has changed: written within two seconds, once for a run of changes, with the words made and the
+  /// file written off this thread ([KeptWhole.soon]; audit of 2026-12-11, M19: the whole file was put into words on
+  /// the relay's one thread at every change).
+  void _changed() => _saver ??= Timer(const Duration(seconds: 2), () {
+        _saver = null;
+        _whole?.soon(_all);
+      });
 
   /// Someone's Stardust changed: where the buckets are on, written now, since stardust.json is written at once and a
   /// crash between the two would leave a total whose bound part was forgotten, free to withdraw (2026-12-08 audit).
@@ -1190,7 +1381,15 @@ class Handles {
     final now = _now();
     final cutoff = now.subtract(stateLife);
     _asked.removeWhere((_, a) => a.at.isBefore(cutoff));
-    for (final lists in [_textedBy, _textedTo, _tried]) {
+    // The files as they were before the phone key, past their fortnight: looked for once an hour.
+    if (dataDir != null && (_copiesLooked == null || now.difference(_copiesLooked!).abs() >= const Duration(hours: 1))) {
+      _copiesLooked = now;
+      PhoneKey.forgetOldCopies(dataDir!, now);
+    }
+    _keptBy.removeWhere((_, l) => !l.any((p) => now.millisecondsSinceEpoch - p.at <= Duration.millisecondsPerDay));
+    _badgeAsksFrom.removeWhere((_, l) => !l.any((t) => now.difference(t) <= const Duration(hours: 1)));
+    _textedSignIn.removeWhere((t) => now.difference(t) > const Duration(days: 1));
+    for (final lists in [_textedBy, _textedTo, _tried, _textedFrom, _textedToSignIn]) {
       lists.removeWhere((_, list) => !list.any((t) => now.difference(t) <= const Duration(days: 1)));
     }
     _codeFor.removeWhere((_, who) {
@@ -1270,7 +1469,11 @@ class Handles {
   /// [key]: the install's public key in base64, given where it is not connected here: a username message another of
   /// Uplink's relays passed on to this one, the one directory (federation.dart, GHOST_DIR_FOR), with the key that
   /// relay saw it prove.
-  Future<void> said(String id, Map said, [void Function(Map<String, Object?>)? asking, String? key]) async {
+  ///
+  /// [place]: where the connection is from, as the hub counts it (an address, or a linked relay's name and a hash of
+  /// one); empty, or ending in `|`, where that isn't known. Texts to new numbers, what an install keeps and badge
+  /// questions are counted by it as well as by [id], which costs nothing to make (audit of 2026-12-11, M18, M19, L21).
+  Future<void> said(String id, Map said, [void Function(Map<String, Object?>)? asking, String? key, String place = '']) async {
     final tell = asking ?? _here[id];
     if (tell == null) return;
     final givenKey = key;
@@ -1315,6 +1518,8 @@ class Handles {
           // The install's own sealed blob ([_kept]), replaced whole; an empty one forgets it. 'kept' hands it back.
           final blob = said['blob'];
           if (blob is! String || blob.length > maxKept) return err('That is more than can be kept.');
+          if (!_mayKeep(id, place, blob.length - (_kept[id]?.length ?? 0))) return err('That is more than can be kept just now. Try again tomorrow.');
+          _keptBytes += blob.length - (_kept[id]?.length ?? 0);
           if (blob.isEmpty) {
             _kept.remove(id);
           } else {
@@ -1329,6 +1534,8 @@ class Handles {
           // clears it.
           final blob = said['blob'];
           if (blob is! String || blob.length > maxCurl) return err('That is more than can be kept.');
+          if (!_mayKeep(id, place, blob.length - (_curl[id]?.length ?? 0))) return err('That is more than can be kept just now. Try again tomorrow.');
+          _keptBytes += blob.length - (_curl[id]?.length ?? 0);
           if (blob.isEmpty) {
             _curl.remove(id);
           } else {
@@ -1371,6 +1578,9 @@ class Handles {
           // Takes a username for this install, giving up the one it had; refused as taken where another holds it.
           final name = said['name'];
           if (name is! String || !goodName(name)) return err('A username is 3 to 20 letters, numbers, dots or underscores.');
+          // One with a slur or hate in it (the automod's name check): refused as it is claimed. Names held already
+          // still answer for their holders, so goodName is left as it was.
+          if (!fitName(name)) return tell({'dir': 'claim', 'name': tidyName(name), 'ok': false, 'err': 'unfit'});
           final key = _keys[id] ?? givenKey;
           if (key == null) return err('Connect again, then try.');
           final k = nameKey(name);
@@ -1380,7 +1590,13 @@ class Handles {
           if (before != null && before != k) {
             final why = await _chainRelease(id, before, key, said['chain']);
             if (why != null) return tell({'dir': 'claim', 'name': tidyName(name), 'ok': false, 'err': why});
-            _names.remove(before);
+            // Looked at again, the chain having been waited for: another may have claimed the name meanwhile (two
+            // claims of one free name both went through, and the one written over kept a hold that later deleted the
+            // name from whoever claimed it next: audit of 2026-12-11, M16).
+            final now = _names[k];
+            if (now != null && now['id'] != id) return tell({'dir': 'claim', 'name': tidyName(name), 'ok': false, 'err': 'taken'});
+            // The name given up goes only where it is still this install's.
+            if (_names[before]?['id'] == id) _names.remove(before);
           }
           // Claiming the name it holds again (a profile saved again) keeps the day it was first claimed: the
           // Marketplace's week from it can't be started over by accident (market.dart, claimedOn).
@@ -1412,8 +1628,11 @@ class Handles {
           final k = _nameOf.remove(id);
           if (k != null) {
             _remember(id, k);
-            _names.remove(k);
-            _shown.remove(k);
+            // Only where it is still this install's (audit of 2026-12-11, M16).
+            if (_names[k]?['id'] == id) {
+              _names.remove(k);
+              _shown.remove(k);
+            }
           }
           _changed();
           tell({'dir': 'released'});
@@ -1443,6 +1662,13 @@ class Handles {
           final asked = _badgeAsks[id] ??= [];
           asked.removeWhere((t) => now.difference(t) > const Duration(hours: 1));
           if (asked.length >= badgesAnHour) return err('Too many lookups. Try again in a while.');
+          // By where it is asked from too (L21): an identity is made in a moment, and each asked of 128 people.
+          if (_placed(place)) {
+            final from = _badgeAsksFrom[place] ??= [];
+            from.removeWhere((t) => now.difference(t) > const Duration(hours: 1));
+            if (from.length >= badgesAnHourAPlace) return err('Too many lookups. Try again in a while.');
+            from.add(now);
+          }
           asked.add(now);
           final ids = [for (final x in (said['ids'] is List ? said['ids'] as List : const []).take(badgesAtOnce)) if (x is String && x.length <= 128) x];
           final names = [for (final x in (said['names'] is List ? said['names'] as List : const []).take(badgesAtOnce)) if (x is String && goodName(x)) tidyName(x)];
@@ -1632,7 +1858,7 @@ class Handles {
           // A code, texted to a number by the service (texts.dart). Nothing is linked yet.
           if (network != 'phone') return err('Only a phone number is linked by a text.');
           final number = said['handle'] is String ? tidyNumber(said['handle'] as String) : '';
-          final problem = await sendCode(id, number);
+          final problem = await sendCode(id, number, place: place);
           if (problem != null) return err(problem);
           tell({'dir': 'text', 'p': 'phone', 'handle': number});
         case 'code':
@@ -1736,21 +1962,32 @@ class Handles {
   /// Texts [number] (tidied) a code for [id], within every limit on texts; null once sent, else why not, in words to
   /// show. What linking a number says (`text`), and what signing in to an account whose number is verified says
   /// (accounts.dart), so both are held to the same limits.
-  Future<String?> sendCode(String id, String number) async {
+  ///
+  /// [signIn]: the code is for signing in to an account whose verified number this is (accounts.dart has checked it
+  /// is). Those have a day's allowance of their own, for all of them and for each number, apart from the one for
+  /// numbers being verified: anyone can ask for a text to any number, and spending the day's texts that way stopped
+  /// every account with a number from being signed in to (audit of 2026-12-11, M18). [place]: where the asker is, as
+  /// the hub counts it; a number being verified is counted by it too ([textsAnHourAPlace], [textsADayAPlace]), an
+  /// identity costing nothing to make.
+  Future<String?> sendCode(String id, String number, {String place = '', bool signIn = false}) async {
     final texts = _texts;
     if (texts == null) return 'Verifying a number by text is not set up on this server yet.';
+    if (_phoneKeyLost) return 'Verifying a number by text is not working on this server just now.';
     if (!wellFormed('phone', number)) return 'That does not look like a phone number. Write it with its country code, like +1 555 010 0199.';
     if (!config.textTo.any(number.startsWith)) return 'Numbers in that country cannot be verified yet.';
     final k = keyOf('phone', number);
     final now = _now();
     sweep();
+    final to = signIn ? _textedToSignIn : _textedTo, all = signIn ? _textedSignIn : _textedAll;
     if (!_room(_textedBy[id], now, textsAnHour, textsADay)) return 'You have asked for a few codes already. Try again in an hour.';
-    if (!_room(_textedTo[k], now, textsAnHour, textsADay)) return 'That number has been sent a few codes already. Try again in an hour.';
-    if (!_room(_textedAll, now, config.textsADay, config.textsADay)) return 'No more codes can be sent today. Try again tomorrow.';
+    if (!signIn && _placed(place) && !_room(_textedFrom[place], now, textsAnHourAPlace, textsADayAPlace)) return 'A few codes have been asked for from where you are already. Try again in an hour.';
+    if (!_room(to[k], now, textsAnHour, textsADay)) return 'That number has been sent a few codes already. Try again in an hour.';
+    if (!_room(all, now, config.textsADay, config.textsADay)) return 'No more codes can be sent today. Try again tomorrow.';
     // Counted before it is sent: one that fails is still one asked of the service.
     (_textedBy[id] ??= []).add(now);
-    (_textedTo[k] ??= []).add(now);
-    _textedAll.add(now);
+    if (!signIn && _placed(place)) (_textedFrom[place] ??= []).add(now);
+    (to[k] ??= []).add(now);
+    all.add(now);
     switch (await texts.send(number)) {
       case Texted.sent:
         (_codeFor[k] ??= {})[id] = now;

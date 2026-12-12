@@ -170,6 +170,6 @@ class CodesPlugin extends GhostPlugin {
       ];
 }
 
-/// Whether anything here can bring a sign-in code: texts (not an iPhone or a computer standing alone), or a network
+/// Whether anything here can bring a sign-in code: texts (not an iPhone, or a computer standing alone with no phone linked for its texts), or a network
 /// linked and running (lib/inbox).
-bool codeSourcesOn() => !Sms.standalone || Inbox.instance.ready.isNotEmpty;
+bool codeSourcesOn() => Sms.texts || Inbox.instance.ready.isNotEmpty;

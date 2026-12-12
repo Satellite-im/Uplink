@@ -117,7 +117,12 @@ func main() {
 	}
 	_ = os.MkdirAll(dir, 0o700)
 	// libgm's log to standard error, for Uplink's developer log; never standard output, which is the conversation.
-	log = zerolog.New(os.Stderr).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	log = zerolog.New(quietLog{os.Stderr}).With().Timestamp().Logger().Level(zerolog.InfoLevel)
+	// A request line may be long (a Google sign-in's cookies): up to 8 MB.
+	scan := bufio.NewScanner(os.Stdin)
+	scan.Buffer(make([]byte, 1<<20), 8<<20)
+	// Uplink's key for the session file comes before anything else (seal.go).
+	takeSealKey(scan)
 	if loaded := loadSession(); loaded != nil {
 		auth = loaded
 		connect()
@@ -125,6 +130,7 @@ func main() {
 	event("ready", nil)
 	// A Google-account session's cookies change as Google answers: kept every few minutes as well as at events.
 	go func() {
+		defer guard("background")
 		for range time.Tick(5 * time.Minute) {
 			mu.Lock()
 			if auth != nil {
@@ -133,9 +139,6 @@ func main() {
 			mu.Unlock()
 		}
 	}()
-	// A request line may be long (a Google sign-in's cookies): up to 8 MB.
-	scan := bufio.NewScanner(os.Stdin)
-	scan.Buffer(make([]byte, 1<<20), 8<<20)
 	for scan.Scan() {
 		var r request
 		if err := json.Unmarshal(scan.Bytes(), &r); err != nil {
@@ -156,13 +159,12 @@ func sessionPath() string { return filepath.Join(dir, "session.json") }
 
 // loadSession reads the kept session, or nil when there is none or it cannot be read.
 func loadSession() *libgm.AuthData {
-	f, err := os.Open(sessionPath())
+	data, err := readSealed(sessionPath())
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
 	var a libgm.AuthData
-	if json.NewDecoder(f).Decode(&a) != nil {
+	if json.Unmarshal(data, &a) != nil {
 		return nil
 	}
 	return &a
@@ -174,13 +176,12 @@ func saveSession() {
 	if auth == nil {
 		return
 	}
-	tmp := sessionPath() + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-	if err != nil {
-		return
+	data, err := json.Marshal(auth)
+	if err == nil {
+		err = writeSealed(sessionPath(), data)
 	}
-	if json.NewEncoder(f).Encode(auth) == nil && f.Close() == nil {
-		_ = os.Rename(tmp, sessionPath())
+	if err != nil {
+		log.Err(err).Msg("keep the session")
 	}
 }
 
@@ -190,6 +191,7 @@ func connect() {
 	cli.SetEventHandler(onEvent)
 	c := cli
 	go func() {
+		defer guard("background")
 		if err := c.Connect(context.Background()); err != nil {
 			log.Err(err).Msg("connect")
 			return
@@ -201,6 +203,7 @@ func connect() {
 // onEvent takes what libgm hears from Google Messages: remembers SIMs and conversations, and passes messages,
 // conversations and the session's ups and downs on to Uplink as events.
 func onEvent(raw any) {
+	defer guard("onEvent")
 	switch evt := raw.(type) {
 	case *events.ClientReady:
 		mu.Lock()
@@ -232,6 +235,7 @@ func onEvent(raw any) {
 			event("inactive", nil)
 			if takeover {
 				go func() {
+					defer guard("background")
 					time.Sleep(10 * time.Second)
 					if c, err := client(); err == nil {
 						_ = c.SetActiveSession(context.Background())
@@ -263,14 +267,14 @@ func unpaired(why string) {
 	}
 	cli, auth = nil, nil
 	convs = map[string]*gmproto.Conversation{}
-	_ = os.Remove(sessionPath())
+	forgetSealed(sessionPath())
 	mu.Unlock()
 	say(map[string]any{"ev": "unpaired", "why": why})
 }
 
 // handle does one request and says its answer: "ok" (an empty object when there is nothing to tell) or "error".
 func handle(r request) {
-	data, err := do(r)
+	data, err := safely(r.Op, func() (any, error) { return do(r) })
 	if err != nil {
 		say(map[string]any{"id": r.ID, "error": err.Error()})
 		return
@@ -311,11 +315,11 @@ func do(r request) (any, error) {
 	case "pair_google":
 		return nil, pairGoogle(r.Cookies)
 	case "unpair":
-		c, err := client()
-		if err != nil {
-			return nil, err
+		// Google is told where it can be; what is kept here is forgotten either way (a session not yet connected, or one
+		// Google no longer answers for, used to stay on disk with its cookies).
+		if c, err := client(); err == nil {
+			_ = c.Unpair(ctx)
 		}
-		_ = c.Unpair(ctx)
 		unpaired("Unpaired on this computer")
 		return nil, nil
 	case "conversations":
@@ -499,7 +503,7 @@ func do(r request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		_, err = io.Copy(f, body)
+		_, err = io.Copy(&capped{f, mostFile}, body)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
@@ -585,6 +589,7 @@ func pair() error {
 	}
 	say(map[string]any{"ev": "qr", "url": qr})
 	go func() {
+		defer guard("background")
 		defer cancel()
 		for i := 0; i < 10; i++ {
 			select {
@@ -643,6 +648,7 @@ func pairGoogle(cookies map[string]string) error {
 	pairing = cancel
 	mu.Unlock()
 	go func() {
+		defer guard("background")
 		defer cancel()
 		err := c.DoGaiaPairing(ctx, func(emoji string) {
 			say(map[string]any{"ev": "emoji", "emoji": emoji})
@@ -659,6 +665,7 @@ func pairGoogle(cookies map[string]string) error {
 		event("paired", nil)
 		// Connected as soon as libgm's own reconnect is up, whether or not its alert comes (it may have come already).
 		go func() {
+			defer guard("background")
 			for i := 0; i < 30; i++ {
 				time.Sleep(time.Second)
 				if c.IsConnected() && c.IsLoggedIn() {

@@ -66,6 +66,24 @@ class FilesRoster {
   /// The roster in [signed] (with its author's [sig], 64 bytes r then s), where it is one to believe for a space whose
   /// owner key is [owner] (hex, 33 bytes); null where it is not.
   static FilesRoster? check({required String owner, required List<int> signed, required List<int> sig}) {
+    final draft = read(owner: owner, signed: signed, sig: sig);
+    if (draft == null) return null;
+    try {
+      for (final c in draft.checks) {
+        if (!P256.verify(c.key, c.message, c.sig)) return null;
+      }
+      return draft.roster;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The roster in [signed] by every rule that costs no signature, with the signatures still to check ([RosterDraft]):
+  /// [check] is this and then those. Apart so the files store can ask what costs nothing first (its version, who
+  /// signed it), and check the signatures a few at a time, letting everything else on the relay's one thread go on in
+  /// between: all at once, a roster naming [mostAdmins] admins held the whole relay still for 66 checks (audit of
+  /// 2026-12-11, M1). Null where it is not a roster to believe whatever its signatures say.
+  static RosterDraft? read({required String owner, required List<int> signed, required List<int> sig}) {
     if (owner.isEmpty) return null;
     try {
       final text = utf8.decode(signed);
@@ -78,7 +96,8 @@ class FilesRoster {
       if (by is! String || key is! String) return null;
       final k = _unhex(key);
       if (idOf(k) != by) return null;
-      if (!P256.verify(k, signed, sig)) return null;
+      if (sig.length != 64) return null;
+      final checks = <({List<int> key, List<int> message, List<int> sig})>[(key: k, message: signed, sig: sig)];
 
       // The roles as named; none at all is the app's defaults for a voice space, whose roles have no Files permissions.
       final roles = <String, _Role>{};
@@ -102,7 +121,9 @@ class FilesRoster {
       for (final id in admins) {
         final g = grants[id];
         if (g == null) return null;
-        if (!P256.verify(ownerKey, utf8.encode('ghost-hangout admin|$owner|$id'), _unhex(g))) return null;
+        final gs = _unhex(g);
+        if (gs.length != 64) return null;
+        checks.add((key: ownerKey, message: utf8.encode('ghost-hangout admin|$owner|$id'), sig: gs));
         granted.add(id);
       }
       if (banned.contains(ownerId) || muted.contains(ownerId)) return null;
@@ -110,7 +131,7 @@ class FilesRoster {
       final roster = FilesRoster._(m['v'] as int, ownerId, by, roles, assigned, banned, newcomer, granted);
       // Signed by the owner or an admin the owner made.
       if (by != ownerId && roster._roleOf(by).id != 'admin') return null;
-      return roster;
+      return RosterDraft._(roster, checks);
     } catch (_) {
       return null;
     }
@@ -136,6 +157,14 @@ class FilesRoster {
     if (uploader == owner) return false;
     return _roleOf(actor).role.rank > _roleOf(uploader).role.rank;
   }
+}
+
+/// A roster that passed every rule but its signatures ([FilesRoster.read]): it is one to believe once each of [checks]
+/// (its author's signature first, then the owner's grant to each admin it names) checks out with [P256.verify].
+class RosterDraft {
+  RosterDraft._(this.roster, this.checks);
+  final FilesRoster roster;
+  final List<({List<int> key, List<int> message, List<int> sig})> checks;
 }
 
 /// A role: its rank (a higher one outranks a lower) and the permissions it gives, by name.

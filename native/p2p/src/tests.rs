@@ -1305,7 +1305,7 @@ async fn handshaking(dev: &Dev, n: usize) {
 /// Limits for the tests of the door: a small pool, callers stalled for the old ten seconds, and nobody asked to prove
 /// their address, unless a test says otherwise.
 fn door(handshakes: usize, per_source: usize) -> Limits {
-    Limits { handshakes, per_source, identity: Duration::from_secs(10), retry_from: usize::MAX, ..Limits::USUAL }
+    Limits { handshakes, per_source, identity: Duration::from_secs(10), retry_from: usize::MAX, retry_from_source: usize::MAX, ..Limits::USUAL }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2046,3 +2046,5 @@ async fn a_node_never_sends_a_named_probe_to_its_own_loopback() {
         b.off().await;
     }
 }
+
+mod audit_2026_12_11;

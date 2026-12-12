@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../app_lock/app_lock.dart';
 import '../app_state.dart';
+import '../island_notice.dart';
 import '../l10n/words.dart';
 import '../message_format.dart';
 import '../platform_info.dart';
@@ -112,13 +113,20 @@ class DeskNotices {
   }
 
   /// A text came in on the paired phone, in the conversation [c]: its name over its newest line.
-  void text(Conversation c) => _show(keyOf(c.id), c.title, bodyOf([c.snippet]));
+  void text(Conversation c) => _show(keyOf(c.id), c.title, bodyOf([c.snippet]), people: c.people);
 
   /// The conversation was read: its notification goes.
   void read(int thread) => unawaited(clear(keyOf(thread)).catchError((_) {}));
 
-  /// Nothing of the computer's own that fails here reaches the message that came.
-  void _show(String key, String title, String body) => unawaited(show(key, title: title, body: body).then((_) {}).catchError((_) {}));
+  /// Nothing of the computer's own that fails here reaches the message that came. With the app in front, where the
+  /// computer shows no notification, the island at the sidebar's foot says it (lib/ui/profile_island.dart): who wrote
+  /// and the newest of those lines, with the face of whoever is in the conversation ([people], where it is known
+  /// here).
+  void _show(String key, String title, String body, {List<Person>? people}) {
+    final thread = threadOf(key);
+    if (thread != null) IslandNotices.say(thread, title, body.split('\n').last, people: people);
+    unawaited(show(key, title: title, body: body).then((_) {}).catchError((_) {}));
+  }
 
   /// What a notification says for [lines], oldest first: the newest [mostLines] of them without their formatting
   /// marks, one to a line; [hidden] where the words are not to be said, or there are none to say (a picture alone).

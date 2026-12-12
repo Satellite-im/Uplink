@@ -53,7 +53,25 @@ class NetCrypto {
   // throws on anything not hex); SHA-256.
   static Uint8List randomBytes(int n) => random.nextBytes(n);
   static String hex(List<int> bytes) => bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  static Uint8List unhex(String text) => Uint8List.fromList([for (var i = 0; i + 1 < text.length; i += 2) int.parse(text.substring(i, i + 2), radix: 16)]);
+  static Uint8List unhex(String text) {
+    // Hex digits and nothing else: int.parse alone would take a sign or a space for one ("-f" as 241), so two
+    // different strings would name the same bytes (audit 2026-12-11, L4).
+    if (!_hexOnly.hasMatch(text)) throw const FormatException('not hex');
+    return Uint8List.fromList([for (var i = 0; i + 1 < text.length; i += 2) int.parse(text.substring(i, i + 2), radix: 16)]);
+  }
+
+  static final _hexOnly = RegExp(r'^[0-9a-fA-F]*$');
+
+  /// Whether [key] (33 bytes) is a point on the curve: half of all 33-byte strings that start 02 or 03 are not.
+  static bool isPoint(List<int> key) {
+    if (key.length != 33 || (key[0] != 2 && key[0] != 3)) return false;
+    try {
+      final point = curve.curve.decodePoint(key);
+      return point != null && !point.isInfinity;
+    } catch (_) {
+      return false;
+    }
+  }
   static Uint8List sha256(List<int> data) => SHA256Digest().process(Uint8List.fromList(data));
 
   /// HMAC-SHA256 of [data] under [key].
@@ -125,6 +143,35 @@ class NetCrypto {
     }
   }
 
+  // What a packet sealed for one direction is bound to, and what its key is made with.
+  static final Uint8List _aad2 = Uint8List.fromList(utf8.encode('ghost-net-v2'));
+  static final Uint8List _dir2 = Uint8List.fromList(utf8.encode('ghost-net dir v2'));
+
+  /// The key [from] seals for [to] with (ids, 32 hex digits each), made from the pair's [key]: one for each direction.
+  /// [seal]'s key is the same at both ends and nothing in what it seals says which end sealed it, so a relay could
+  /// hand a sender their own packet back as the other's (audit 2026-12-11, M1). Under this key what one end seals
+  /// only the other opens.
+  static Uint8List directedKey(List<int> key, {required String from, required String to}) => hmac(key, [..._dir2, ...unhex(from), ...unhex(to), 1]);
+
+  /// [clear] sealed by [from] for [to] under the pair's [key]: [seal]'s layout, under [directedKey] and bound to both
+  /// names. Travels as a [Packet] flagged directed.
+  static Uint8List sealFrom(List<int> key, List<int> clear, {required String from, required String to}) {
+    if (from == to) throw ArgumentError('a direction has two ends');
+    final nonce = randomBytes(12);
+    return Uint8List.fromList([...nonce, ...FastGcm(directedKey(key, from: from, to: to)).seal(nonce, Uint8List.fromList([..._aad2, ...unhex(from), ...unhex(to)]), Uint8List.fromList(clear))]);
+  }
+
+  /// What [from] sealed for [to] with [sealFrom], or null: changed, cut short, under another key, or sealed the other
+  /// way (this end's own, come back).
+  static Uint8List? openFrom(List<int> key, List<int> sealed, {required String from, required String to}) {
+    if (sealed.length < 12 + 16 || from == to) return null;
+    try {
+      return FastGcm(directedKey(key, from: from, to: to)).open(Uint8List.fromList(sealed.sublist(0, 12)), Uint8List.fromList([..._aad2, ...unhex(from), ...unhex(to)]), Uint8List.fromList(sealed.sublist(12)));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// [n] as 32 bytes, big-endian.
   static Uint8List _fixed(BigInt n) => unhex(n.toRadixString(16).padLeft(64, '0'));
 
@@ -140,6 +187,10 @@ class NetCrypto {
   /// milliseconds of arithmetic in Dart, and was made anew for every message row at every build
   /// (docs/performance-audit.md, finding 7). The newest [_mostChecks] answers are kept.
   static bool verifyOnce(List<int> publicKey, List<int> message, List<int> signature) {
+    // Only a key and a signature of the right lengths are remembered or looked up: the three are joined to make the
+    // name an answer is kept under, and with any other length a different key, signature and message could spell the
+    // same name and be answered with another's yes (audit 2026-12-11, L1).
+    if (signature.length != 64 || publicKey.length != 33) return false;
     final key = '${String.fromCharCodes(publicKey)}\u0000${String.fromCharCodes(signature)}\u0000${String.fromCharCodes(message)}';
     final had = _checks[key];
     if (had != null) return had;

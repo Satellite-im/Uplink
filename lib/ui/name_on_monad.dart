@@ -7,7 +7,8 @@
 /// - [NameOnMonadPill]: on a profile, a pill with Monad's mark where the chain gives the username to that very account;
 ///   a press opens the claim's transaction on the explorer.
 ///
-/// What the chain says is read through the relay ([NameChain.proof]), as every chain read is; the transaction it links
+/// What the chain says is read straight from Monad's own server ([NameChain.proof]), so the relay can't make up a pill
+/// (Matt, 2026-12-11; the contracts' audit, M2); the transaction it links
 /// to is on the explorer for anyone to check without trusting Uplink.
 library;
 

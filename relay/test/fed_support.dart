@@ -118,6 +118,11 @@ class FakeNet {
   final Map<String, Hub> hubs = {};
   final Map<String, TestRelay> relays = {};
 
+  /// Whose each circle is, by its room's hash (an Uplink id), as a relay's Files store says it to its federation
+  /// (Federation.ownerOfRoom); [anyOwner] for a room not named here ('' : no Files space says).
+  final Map<String, String> roomOwners = {};
+  String anyOwner = '';
+
   /// Addresses at which nothing answers for now.
   final Set<String> down = {};
 
@@ -173,7 +178,7 @@ class FakeNet {
 class TestRelay {
   /// [shipped] makes every limit not named the one the relay ships with, where the default here is generous for what
   /// a test is not about: a test of a contest for a shared allowance asks for it.
-  TestRelay(this.net, this.host, {FedMode mode = FedMode.open, Set<String> allow = const {}, Set<String> block = const {}, bool public = true, String via = '', bool standingOpen = false, Set<String> standing = const {}, List<String> keep = const [], String dirVia = '', List<String> dirFor = const [], String roomHome = '', int seed = 1, int? packetsAMinute, int? bytesADay, int? lookupsAnHour, int? queuePackets, int? queueBytes, int? queuedBytes, int? maxLinks, int? maxPeers, int? checksAnHour, int? checksASecond, int? hellosAMinute, int? recordsAMinute, int? newRelaysAnHour, int? dialsAMinute, int? retriesAMinute, int? lookBacksAMinute, Directory? dataDir, int? maxOwn, int? maxOthers, int heldBytes = 96 << 20, bool fed = true, bool shipped = false, Directory? hubData, bool withAccounts = false, TextCodes? texts, bool circles = false, CircleLimits circleLimits = const CircleLimits(), String grantsFile = '', GrantCheck? grantCheck, WithdrawCheck? withdrawCheck, PublicConfig share = const PublicConfig(), this.place = ''}) {
+  TestRelay(this.net, this.host, {FedMode mode = FedMode.open, Set<String> allow = const {}, Set<String> block = const {}, bool public = true, String via = '', bool standingOpen = false, Set<String> standing = const {}, List<String> keep = const [], String dirVia = '', List<String> dirFor = const [], String roomHome = '', int seed = 1, int? packetsAMinute, int? bytesADay, int? lookupsAnHour, int? queuePackets, int? queueBytes, int? queuedBytes, int? maxLinks, int? maxPeers, int? checksAnHour, int? checksASecond, int? hellosAMinute, int? recordsAMinute, int? newRelaysAnHour, int? dialsAMinute, int? retriesAMinute, int? lookBacksAMinute, Directory? dataDir, int? maxOwn, int? maxOthers, int heldBytes = 96 << 20, bool fed = true, bool shipped = false, Directory? hubData, bool withAccounts = false, TextCodes? texts, bool circles = false, CircleLimits circleLimits = const CircleLimits(), String grantsFile = '', GrantCheck? grantCheck, WithdrawCheck? withdrawCheck, PublicConfig share = const PublicConfig(), this.place = '', bool knowsOwners = true}) {
     const d = FedConfig();
     int pick(int? given, int generous, int ships) => given ?? (shipped ? ships : generous);
     this.fed = Federation(
@@ -196,6 +201,7 @@ class TestRelay {
       homes: dataDir == null ? HomeBook(maxOwn: maxOwn ?? 20000, maxOthers: maxOthers ?? 10000, now: net.now) : null,
       grantCheck: grantCheck,
       withdrawCheck: withdrawCheck,
+      ownerOfRoom: knowsOwners ? (room) => net.roomOwners[room] ?? net.anyOwner : null,
     );
     handles = Handles(now: net.now, random: Random(seed + 100), texts: texts)..load();
     moves = Moves(dataDir: hubData, now: net.now);

@@ -129,14 +129,12 @@ When someone adds a friend by username, the app asks the relay as before, then r
 
 ```
   relay says: @maya → id A, key K
-  chain says (read through the relay):
+  chain says (read straight from Monad):
      ├─ id A, key K ...................... same       → "On Monad"
      ├─ nobody ........................... not yet    → nothing alarming
      ├─ old id, and the relay shows a
      │  valid move from it to A .......... moving     → expected, on chain soon
-     └─ a different key .................. differs    → read again straight
-                                                         from Monad, and the
-                                                         chain wins
+     └─ a different key .................. differs    → the chain wins
 ```
 
 The verdicts, and what each does:
@@ -146,10 +144,10 @@ The verdicts, and what each does:
 | **Same** | The chain's key is the relay's | Shows the name as on Monad |
 | **Not on the chain** | A name less than a week old, or not yet signed | Uses the relay's answer; nothing alarming |
 | **Moving** | The relay names new keys and holds a valid move from the chain's key | Uses the new keys; the chain catches up once the move's window closes |
-| **Differs** | The chain names another key and there is no valid move | Reads Monad again directly; if it still differs, uses the chain's key and warns that the relay and Monad disagree |
+| **Differs** | The chain names another key and there is no valid move | Uses the chain's key and warns that the relay and Monad disagree |
 | **Unknown** | The chain could not be read within 6 seconds | Goes on with the relay's word |
 
-The direct read is the important step. A relay that forged its directory could also forge its relay of the chain's answer, so on a disagreement the app bypasses the relay and asks Monad's own public server from the device. That read shows Monad's server the device's address and the name's hash, which is why it happens only on a disagreement or when the person taps "Check on Monad".
+The direct read is the important step. A relay that forged its directory could also forge the chain's answer on its way through, so the app never asks the relay about a name's record: it asks Monad's own public server from the device. That read shows Monad's server the device's address and the name's hash.
 
 If the chain's holder is an identity the app knows has moved to new keys, the chain is not taken at its word, since that identity is no one now. Verdicts are remembered for ten minutes.
 

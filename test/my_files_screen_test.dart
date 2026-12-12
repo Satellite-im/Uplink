@@ -11,6 +11,10 @@ import 'package:ghost_messaging/account/account.dart';
 import 'package:ghost_messaging/account/account_crypto.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/art/lucide.g.dart';
+import 'package:ghost_messaging/desktop/link/link.dart';
+import 'package:ghost_messaging/desktop/own_calls.dart';
+import 'package:ghost_messaging/desktop/remote.dart';
+import 'package:ghost_messaging/desktop/store.dart';
 import 'package:ghost_messaging/files/drive.dart';
 import 'package:ghost_messaging/files/files_store.dart';
 import 'package:ghost_messaging/friends/buddies.dart';
@@ -18,6 +22,7 @@ import 'package:ghost_messaging/friends/file_card.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
+import 'package:ghost_messaging/sms.dart';
 import 'package:ghost_messaging/ui/files_space/files_screen.dart';
 import 'package:ghost_messaging/ui/files_space/my_files.dart';
 import 'package:ghost_messaging/ui/files_space/send_to_chat.dart';
@@ -31,6 +36,22 @@ import 'package:ghost_messaging/voice/voice.dart';
 import 'support/list_harness.dart';
 
 Finder _key(String k) => find.byKey(ValueKey(k));
+
+class _NoStore implements LinkStore {
+  @override
+  Future<PairedPhone?> load() async => null;
+  @override
+  Future<void> save(PairedPhone phone) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+/// The phone across the link, answering nothing.
+class _Phone extends LinkCalls {
+  _Phone(Directory dir) : super(PhoneLink(store: _NoStore(), name: 'Test Mac', app: '0.13.61'), DeskStore(dir, keychain: false));
+  @override
+  Future<T?> invokeMethod<T>(String method, [dynamic arguments]) async => null;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -169,6 +190,30 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  // Matt, 2026-12-11: "the \"my files\" circle isn't showing up on this mac but is on others": a computer paired with a
+  // phone keeps no account of its own; the phone's is its account, and the phone hands it the key the drive is made from.
+  group('a computer paired with a phone', () {
+    test('has My files where the phone is in an account, and not where it is in none', () async {
+      final root = Directory.systemTemp.createTempSync('ghost-my-files-paired');
+      final wasCalls = Sms.calls, wasAccount = Account.instance;
+      addTearDown(() {
+        Sms.calls = wasCalls;
+        Account.instance = wasAccount;
+        root.deleteSync(recursive: true);
+      });
+      Account.instance = Account(relay: HubAccountRelay(), port: SmsAccountPort(), store: MemoryMeStore(), profiles: AppAccountProfiles());
+      final dir = Directory('${root.path}/own')..createSync();
+      final own = DeskOwnCalls(_Phone(root), dir, keychain: false);
+      Sms.calls = own;
+      expect(Account.instance.signedIn, isFalse, reason: 'the computer keeps no account of its own');
+      expect(myFilesHere(), isFalse, reason: 'a phone that has said nothing of an account');
+      own.takePhoneAccount({'a': '0x52908400098527886E0F7030069857D2E4169EE7', 'u': 'matt'});
+      expect(myFilesHere(), isTrue);
+      own.takePhoneAccount({'a': '', 'u': ''});
+      expect(myFilesHere(), isFalse, reason: 'the phone signed out');
+    });
   });
 
   group('a file sent into a space\'s chat', () {

@@ -141,6 +141,8 @@ class GlacierCommandPaletteHint extends StatelessWidget {
 ///   the root overlay, a route pushed over the palette's own covers it. Under an Overlay of the app's own above any
 ///   Navigator, as the kit's test harness has one, nothing does. The app's shell is the place for it.
 /// - [kbdStyle] is laid over the shortcut hints' text; see [GlacierKbd.style].
+/// - [leading] is the port's own: what stands at the start of a row, before its words (an icon, a face), for an app
+///   whose rows are of several kinds. The original's rows are words alone, and so are these where it is not given.
 ///
 /// The original does not use the kit's ScrollArea: the list is a plain `overflow-y: auto`, and is a plain scroll
 /// view here.
@@ -160,6 +162,7 @@ class GlacierCommandPalette extends StatefulWidget {
     this.size = GlacierCommandPaletteSize.md,
     this.shortcut = true,
     this.kbdStyle,
+    this.leading,
   });
 
   final bool open;
@@ -194,6 +197,12 @@ class GlacierCommandPalette extends StatefulWidget {
 
   /// Laid over the shortcut key caps' text style; null leaves the kit's.
   final TextStyle? kbdStyle;
+
+  /// What stands at the start of a command's row, before its words: its icon, or a face. Null, or null answered for
+  /// a row, leaves that row its words alone. It is given an [IconTheme] in the row's quiet ink (the text's on the
+  /// cursor's row) at an icon's size beside the row's words, which an icon that reads the theme follows; it is not
+  /// read out, the row's words being what the row is.
+  final Widget? Function(BuildContext context, CommandDescriptor command)? leading;
 
   /// How many times a palette opening has taken the page behind it to blur once, for a test.
   @visibleForTesting
@@ -810,6 +819,7 @@ class _GlacierCommandPaletteState extends State<GlacierCommandPalette> with Tick
     final keyword = match.matchedKeyword;
     final shortcut = item.shortcut;
     final detail = item.detail;
+    final leading = widget.leading?.call(context, item);
 
     // One node for a screen reader: the row's words, whether it is the selected one, and its tap.
     return MergeSemantics(
@@ -844,6 +854,14 @@ class _GlacierCommandPaletteState extends State<GlacierCommandPalette> with Tick
                 padding: EdgeInsets.symmetric(vertical: t.space(2), horizontal: t.space(3)),
                 child: Row(
                   children: [
+                    // The port's own: the row's icon or face, at the line's start.
+                    if (leading != null) ...[
+                      IconTheme.merge(
+                        data: IconThemeData(color: disabled || !active ? subtle : t.color('glacier-text'), size: t.lenOf('1.125rem')),
+                        child: ExcludeSemantics(child: leading),
+                      ),
+                      SizedBox(width: t.space(3)),
+                    ],
                     Expanded(
                       child: ExactLines.of(
                         Text.rich(

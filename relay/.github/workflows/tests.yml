@@ -1,0 +1,26 @@
+# The relay's own tests, on every push and pull request (audit of 2026-12-11, L30: the repository ran none of them
+# itself). The few that read the app's repository beside this one skip there, saying so.
+#
+# The actions are named by commit, so a tag moved later can't change what runs here; the comment says which tag it was.
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+        with:
+          sdk: 3.11.6
+      - run: dart pub get
+      - run: dart test -j 2 --timeout 4x

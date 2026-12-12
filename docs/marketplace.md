@@ -21,7 +21,7 @@ deployed.
 | Packs | `lib/plugins/pack/` | The format and its checks (`format.dart`, `manifest.dart`, `canonical.dart`, `png.dart`), the phrase language (`phrases.dart`), a pack as a plugin (`pack_plugin.dart`) and the host its buttons run through (`gated_host.dart`), approvals, withdrawals and retirements (`review.dart`) and the keys this build trusts (`review_keys.dart`), what is installed and loaded (`installed.dart`), Try it and the lints (`trial.dart`) |
 | The store | `relay/lib/market.dart`, `market_pack.dart`, `market_store.dart` | `/market` on the relay: the routes, signed requests and limits; the relay's own checks of a pack; the records, files and the daily sweep |
 | The Marketplace and review | `lib/ui/market/`, `lib/market/`, `lib/ui/plugins_page/`, `lib/ui/admin_page.dart` | The ring's place and its sections, Discover, Added and Updates, Submit a plugin, My submissions, Plugins in development (`dev_plugins.dart`), the review queue, an item and reports; the client (`market_api.dart`) and the catalog's checked state (`market_state.dart`) |
-| The docs | `docs-src/pages/build-a-plugin.html` and the eight pages after it, `plugins.html`; `examples/plugins/` | The "Build a plugin" section of satellite.im/docs, for developers; the two example packs, which `tool/build-docs.mjs` copies to `site/docs/examples/` |
+| The docs | `docs-src/pages/build-a-plugin.html` and the eight pages after it, `plugins.html`; `plugins/examples/` (uplink-plugins, a submodule) | The "Build a plugin" section of satellite.im/docs, for developers; the two example packs, which `tool/build-docs.mjs` copies to `site/docs/examples/` |
 
 ## Why packs and not code
 

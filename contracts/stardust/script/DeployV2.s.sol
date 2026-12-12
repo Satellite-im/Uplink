@@ -46,6 +46,9 @@ contract DeployV2 {
         // The keys are four, each for one thing: the payer holding the signer's or the guardian's power too would
         // mean one stolen key did two jobs.
         if (spender == signer || spender == guardian || spender == admin) revert Mismatch("the spender is a key of its own");
+        if (signer == guardian || signer == admin || guardian == admin) revert Mismatch("each role is a key of its own");
+        // Monad's mainnet (143): the owner is a contract (a Safe), never a phrase on a computer (2026-12-11 audit, M3).
+        if (block.chainid == 143 && admin.code.length == 0) revert Mismatch("mainnet's owner is a multisig");
 
         vm.startBroadcast();
         token = new StardustV2(name, symbol, cap, admin, guardian);

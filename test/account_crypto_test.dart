@@ -136,6 +136,13 @@ void main() {
     const address = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94';
 
     test('sealed with the password, opened with it; a wrong password does not open it', () async {
+      // Cheaper settings than an account's, for the test's speed: the package refuses them unless told (PasswordKey.least…).
+      PasswordKey.leastMemoryKiB = 8 * 1024;
+      PasswordKey.leastPasses = 1;
+      addTearDown(() {
+        PasswordKey.leastMemoryKiB = AccountCrypto.argonMemoryKiB;
+        PasswordKey.leastPasses = AccountCrypto.argonPasses;
+      });
       final blob = await AccountCrypto.sealWithPassword(backup, 'correct horse battery', address, memoryKiB: 8 * 1024, passes: 1);
       final m = jsonDecode(blob) as Map;
       expect(m['k'], 'argon2id');

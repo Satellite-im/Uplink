@@ -68,6 +68,11 @@ contract UplinkNames is Ownable2Step, Pausable {
     /// @notice How long a new registrar waits between being proposed and acting.
     uint256 public constant ROLE_DELAY = 7 days;
 
+    /// @notice How long after its wait a proposed registrar may still be accepted, and how long after its notice has
+    /// run a name may still be taken back: left longer, either lapses (2026-12-11 audit, L1 and L6).
+    uint256 public constant ROLE_WINDOW = 30 days;
+    uint256 public constant REVOKE_WINDOW = 30 days;
+
     /// @notice How far ahead of the chain's clock a move statement's time may be, as the relay allows.
     uint256 public constant MOVE_AHEAD = 10 minutes;
 
@@ -117,6 +122,8 @@ contract UplinkNames is Ownable2Step, Pausable {
     error BadMove(string why);
     error NoNotice(bytes32 nameKey);
     error NoticeRunning(uint256 at);
+    error NoticeLapsed(uint256 at);
+    error BadName();
 
     /// @param owner_ Who names the registrar and guardian, and alone may take a name back: a multisig on mainnet.
     /// @param guardian_ The watcher's pausing key.
@@ -163,8 +170,11 @@ contract UplinkNames is Ownable2Step, Pausable {
     {
         if (msg.sender != registrar || msg.sender == address(0)) revert NotRegistrar(msg.sender);
         if (block.timestamp > deadline) revert Expired(deadline);
+        // The zero hash is "no name" in `nameOf`, and the zero id "nobody" in a record: neither is ever given.
+        if (nameKey == bytes32(0)) revert BadName();
         uint8 prefix = _prefix(x, y);
         bytes16 id = idOf(prefix, x);
+        if (id == bytes16(0)) revert BadKey();
         if (retired[id]) revert Retired(id);
         bytes16 holder = _records[nameKey].id;
         if (holder == id) revert AlreadyHeld(nameKey);
@@ -202,7 +212,10 @@ contract UplinkNames is Ownable2Step, Pausable {
         bytes32 theirs = nameOf[m.n];
         if (theirs != bytes32(0)) _drop(theirs, m.n);
         uint8 nkPrefix = _prefix(m.nkX, m.nkY);
-        _records[nameKey] = Record({x: m.nkX, prefix: nkPrefix, since: uint64(m.t / 1000), id: m.n});
+        // The statement's own time, which its signers chose, never dates the record before it was first held.
+        uint64 held = _records[nameKey].since;
+        uint64 said = uint64(m.t / 1000);
+        _records[nameKey] = Record({x: m.nkX, prefix: nkPrefix, since: said > held ? said : held, id: m.n});
         nameOf[m.n] = nameKey;
         emit Moved(nameKey, m.o, m.n, abi.encodePacked(nkPrefix, m.nkX));
     }
@@ -224,6 +237,7 @@ contract UplinkNames is Ownable2Step, Pausable {
             revert BadMove("name");
         }
         if (m.o == m.n) revert BadMove("same");
+        if (m.n == bytes16(0)) revert BadKey();
         if (m.d.length != 0 && m.d.length != 32) revert BadMove("device");
         if (uint256(m.t) > (block.timestamp + MOVE_AHEAD) * 1000) revert BadMove("future");
         if (retired[m.n]) revert Retired(m.n);
@@ -256,6 +270,7 @@ contract UplinkNames is Ownable2Step, Pausable {
         uint256 at = revokeAt[nameKey];
         if (at == 0) revert NoNotice(nameKey);
         if (block.timestamp < at) revert NoticeRunning(at);
+        if (block.timestamp > at + REVOKE_WINDOW) revert NoticeLapsed(at);
         bytes16 id = _records[nameKey].id;
         if (id == bytes16(0)) revert NotHeld(nameKey);
         delete revokeAt[nameKey];
@@ -284,7 +299,9 @@ contract UplinkNames is Ownable2Step, Pausable {
     /// @notice Makes the pending registrar the registrar once its wait is over. Anyone may send it.
     function acceptRegistrar() external {
         address next = pendingRegistrar;
-        if (next == address(0) || block.timestamp < pendingRegistrarAt) revert RoleNotReady(next, pendingRegistrarAt);
+        if (next == address(0) || block.timestamp < pendingRegistrarAt || block.timestamp > pendingRegistrarAt + ROLE_WINDOW) {
+            revert RoleNotReady(next, pendingRegistrarAt);
+        }
         delete pendingRegistrar;
         delete pendingRegistrarAt;
         emit RegistrarChanged(registrar, next);

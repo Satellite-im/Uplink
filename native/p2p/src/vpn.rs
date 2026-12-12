@@ -237,7 +237,9 @@ pub fn parse(text: &str) -> Result<Config, String> {
         let Some((key, value)) = line.split_once('=') else { return Err(format!("line {number}: not a `name = value`")) };
         let (key, value) = (key.trim().to_ascii_lowercase(), value.trim());
         match (&section, key.as_str()) {
-            (Section::None, _) => return Err(format!("line {number}: {key} before any section")),
+            // The name is not said back: on a line that is no `name = value` (`PrivateKey: …=`), what stands before the
+            // one `=` there is, a key's padding, is the key itself.
+            (Section::None, _) => return Err(format!("line {number}: a setting before any section")),
             (Section::Interface, "privatekey") => private_key = Some(key32(value).map_err(|e| format!("PrivateKey: {e}"))?),
             (Section::Interface, "address") => {
                 if address.is_none() {
@@ -1151,7 +1153,7 @@ pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(s: &mut S, user: &[u8]
     let [length] = read_array(s).await?;
     let mut password = vec![0u8; length as usize];
     read(s, &mut password).await?;
-    if given != user {
+    if !same(&given, user) {
         let _ = write(s, &[AUTH_VERSION, 1]).await;
         return Err(Refused::BadAuth);
     }
@@ -1199,6 +1201,12 @@ pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(s: &mut S, user: &[u8]
         return refuse(s, reply::HOST_UNREACHABLE).await;
     }
     Ok(Request { target, port })
+}
+
+/// Whether two byte strings are the same, in a time that says nothing of where they first differ: the username is
+/// the one thing that keeps another program on the device out of the proxy.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && std::hint::black_box(a.iter().zip(b).fold(0u8, |differ, (x, y)| differ | (x ^ y))) == 0
 }
 
 async fn refuse<S: AsyncWrite + Unpin>(s: &mut S, code: u8) -> Result<Request, Refused> {

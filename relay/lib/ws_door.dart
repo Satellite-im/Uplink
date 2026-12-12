@@ -266,6 +266,12 @@ class FrameGuard {
 ///   [outStep], or what comes in not grown by [inStep], for [minStall] or more), then those that have held more than
 ///   [bigShare] for [minStall] or more, the most first, until the rest fit. A device being handed what is kept, a piece
 ///   at a time, is neither, and neither is one reading a burst it is sent as fast as it comes.
+/// - **One place's share of what is coming in** ([inShare]; audit of 2026-12-11, M14: a few dozen connections each
+///   sending a long message a little at a time, never stalled and none of them large, filled the budget, and nothing
+///   the relay kept was handed to anyone meanwhile): the connection whose unfinished message takes its place past
+///   its share is ended. And where everyone together is still past [most] with nobody stalled or large, the
+///   unfinished messages that have been coming longest go ([inLongFor] or more), until the rest fit: a message takes
+///   a moment to send, and one that takes many seconds while the relay is full is what fills it.
 /// - A connection whose own answers wait past [readPauseAbove] is not read from until they go down: a peer flooding pings
 ///   or anything else answered limits itself.
 ///
@@ -336,6 +342,16 @@ class WireBudget {
   /// of [most], and never less than a megabyte, past anything a hand-over a piece at a time holds (a few hundred KB).
   int get bigShare => max(most ~/ 32, 1 << 20);
 
+  /// What the unfinished messages coming in from one place may hold together: an eighth of [most], and never less than
+  /// four of the longest message there is (4 MB), so one person's is never refused for it. And how long a message has
+  /// been coming before, with everyone together past [most], it may be ended for that alone.
+  int get inShare => max(most ~/ 8, 4 << 20);
+  static const inLongFor = Duration(seconds: 5);
+  final Map<String, int> _inBy = {};
+
+  /// What unfinished messages from [place] hold now, for a test.
+  int inFrom(String place) => _inBy[place] ?? 0;
+
   /// The clock (a test's own), the bytes held by everyone together, the connections that hold anything, the hand-overs
   /// waiting for room in the order they began to wait, the once-a-second [sweep] while anything is held, and whether a
   /// round of letting hand-overs go on is due already ([_roomMade]).
@@ -358,7 +374,8 @@ class WireBudget {
   int ended = 0;
 
   /// A connection's share, ended by [end] where it must go.
-  WireHold open(void Function() end) => WireHold._(this, end);
+  /// [place]: where it is from, as the hub counts places (Hub.placeOf); '' where that is not known, or is this machine.
+  WireHold open(void Function() end, {String place = ''}) => WireHold._(this, end, place);
 
   /// [h] holds something other than the [before] bytes it held: the total follows, when it went past [bigShare] is
   /// noted, the sweeper runs while anything is held, and where it holds less, those waiting for room are looked at.
@@ -412,6 +429,17 @@ class WireBudget {
       if (_used <= most) break;
       _end(x);
     }
+    if (_used > most) {
+      // Nobody stalled or large, and still no room: the unfinished messages that have been coming longest.
+      final long = [
+        for (final x in _holding)
+          if (x._in > 0 && now.difference(x._inSince) >= inLongFor) x,
+      ]..sort((a, b) => a._inSince.compareTo(b._inSince));
+      for (final x in long) {
+        if (_used <= most) break;
+        _end(x);
+      }
+    }
     return h == null || !h._gone;
   }
 
@@ -420,6 +448,7 @@ class WireBudget {
     if (h._gone) return;
     final before = h.held;
     h._gone = true;
+    h._inPlace(0);
     h._in = h._out = h._behind = 0;
     h._overAt = h._bigAt = null;
     _waitingForRoom.remove(h);
@@ -462,8 +491,22 @@ class WireBudget {
 
 /// One connection's share of a [WireBudget].
 class WireHold {
-  WireHold._(this.budget, this._end) : _inMoved = budget._now(), _outMoved = budget._now();
+  WireHold._(this.budget, this._end, this.place)
+      : _inMoved = budget._now(),
+        _outMoved = budget._now(),
+        _inSince = budget._now();
   final WireBudget budget;
+
+  /// Where it is from ('' where not known), and since when the message now coming in has been coming.
+  final String place;
+  DateTime _inSince;
+
+  /// The message coming in is [n] bytes now, not [_in]: its place's count follows.
+  void _inPlace(int n) {
+    if (place.isEmpty || n == _in) return;
+    final now = (budget._inBy[place] ?? 0) + n - _in;
+    now > 0 ? budget._inBy[place] = now : budget._inBy.remove(place);
+  }
 
   /// Ends its connection. Then what it holds, in bytes: of a message coming in, in the socket's queue, and behind a
   /// hand-over. The marks a stall is measured from (the incoming length when it last moved, what has gone out since
@@ -515,8 +558,15 @@ class WireHold {
       _inMoved = budget._now();
       _inMark = n;
     }
+    // A message begins: from nothing, or after one that ended within the same read (shorter than it was).
+    if (_in == 0 || n < _in) _inSince = budget._now();
+    _inPlace(n);
     _in = n;
     budget._changed(this, before);
+    if (grew && place.isNotEmpty && (budget._inBy[place] ?? 0) > budget.inShare) {
+      budget._end(this);
+      return false;
+    }
     return !grew || budget._fit(budget._now(), this);
   }
 
@@ -620,11 +670,11 @@ final Expando<WireHold> wireHoldOf = Expando('wireHoldOf');
 /// the part of a message that has come in, and everything written to it until the socket has taken it (nothing is
 /// left waiting where it can't be counted). Everything else is the socket's own.
 class GuardedSocket extends Stream<Uint8List> implements Socket {
-  GuardedSocket(this._socket, this.guard, {Stream<Uint8List>? incoming, WireBudget? budget}) : _incoming = incoming ?? _socket {
+  GuardedSocket(this._socket, this.guard, {Stream<Uint8List>? incoming, WireBudget? budget, String place = ''}) : _incoming = incoming ?? _socket {
     // Destroyed a moment after the budget ends it: never in the middle of the hub's loop over a room's members, which
     // the destroying would change under it (found in the third review, 2026-11-23).
     _budget = budget ?? WireBudget.shared;
-    _hold = _budget.open(() => scheduleMicrotask(_socket.destroy));
+    _hold = _budget.open(() => scheduleMicrotask(_socket.destroy), place: place);
     _socket.done.then((_) => _hold.close(), onError: (_) => _hold.close());
   }
 
@@ -815,7 +865,8 @@ class GuardedSocket extends Stream<Uint8List> implements Socket {
 /// Upgrades [request] to a WebSocket as Dart's own upgrade does (WebSocketTransformer.upgrade: the same answer,
 /// without compression), with a [FrameGuard] holding each message to [most] bytes, the first to [first], before Dart's
 /// parser reads it. Null where it is not a WebSocket's request (answered 400) or the socket could not be had.
-Future<WebSocket?> upgradeGuarded(HttpRequest request, {required int most, int first = firstMost, WireBudget? budget}) async {
+/// [place]: where the request is from, for its place's share of the budget ([WireBudget.inShare]).
+Future<WebSocket?> upgradeGuarded(HttpRequest request, {required int most, int first = firstMost, WireBudget? budget, String place = ''}) async {
   // A key of printable ASCII, said once: a byte past ASCII made the answer throw before it was sent, and the connection
   // hung with nothing said (found in the second review, 2026-11-23); it is refused, as anything not a WebSocket's
   // request is.
@@ -845,7 +896,7 @@ Future<WebSocket?> upgradeGuarded(HttpRequest request, {required int most, int f
   } catch (_) {
     return null;
   }
-  final guarded = GuardedSocket(socket, FrameGuard(most: most, first: first), budget: budget);
+  final guarded = GuardedSocket(socket, FrameGuard(most: most, first: first), budget: budget, place: place);
   final ws = WebSocket.fromUpgradedSocket(guarded, serverSide: true, compression: CompressionOptions.compressionOff);
   wireHoldOf[ws] = guarded.hold;
   return ws;

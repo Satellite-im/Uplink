@@ -622,7 +622,7 @@ class Analytics {
 
   /// How this install runs: a page in a browser, a computer paired with a phone, a device with its own account, or
   /// the phone the texts are on.
-  static String get _mode => Sms.browser ? 'browser' : (Sms.paired ? 'paired' : (Sms.standalone ? 'own' : 'phone'));
+  static String get _mode => Sms.browser ? 'browser' : (Sms.paired ? 'paired' : (Sms.phoneTexts ? 'own+texts' : (Sms.standalone ? 'own' : 'phone')));
 
   // --- the app coming and going ------------------------------------------------------------------------------------
 

@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+# Reads the repository and nothing more (audit of 2026-12-11, L30).
+permissions:
+  contents: read
 jobs:
   build:
     strategy:
@@ -16,8 +19,8 @@ jobs:
           - { os: macos-13, name: macos-x64, exe: uplink-relay }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
         with:
           sdk: 3.11.6
       - run: dart pub get
@@ -30,7 +33,7 @@ jobs:
           ../out/${{ matrix.exe }} init --public relay.example.com
           grep -q '^GHOST_FED=list' relay.env
           grep -q '^GHOST_PUBLIC_HUB=wss://relay.example.com/hub' relay.env
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: uplink-relay-${{ matrix.name }}
           path: out/${{ matrix.exe }}

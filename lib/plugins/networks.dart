@@ -4,7 +4,12 @@
 ///
 /// Its switch is the network's own (lib/inbox/inbox.dart, `inbox_on_<id>`), the one Settings › Connections shows: added
 /// here it is on there, and the other way round. Adding one starts it so it can be signed in to; removing it signs out.
-/// Telegram and Signal are the app's own connections and are not here; Bluesky and Mastodon are not offered yet.
+/// Telegram and Signal were the app's own connections, built in and always started, until 2026-12-11 (Matt: "I'd like
+/// to move telegram and signal to bridge plugins as well instead of baking them in by default"): they are the first
+/// two cards now. Bluesky and Mastodon are not offered yet.
+///
+/// On a computer, what a network runs on (its helper program, or Telegram's library) is fetched when it is first
+/// switched on (lib/inbox/helper_store.dart), so [NetworkPlugin.turn] may take as long as a download does.
 library;
 
 import 'dart:async';
@@ -79,6 +84,8 @@ const _unofficial = 'It signs in the way the network\'s own website does. The ne
 
 /// Every network that is a plugin, in the order the Marketplace lists them.
 const List<NetworkPlugin> networkPlugins = [
+  NetworkPlugin('telegram', 'Telegram', hue: 'blue'),
+  NetworkPlugin('signal', 'Signal', hue: 'indigo'),
   NetworkPlugin('whatsapp', 'WhatsApp', hue: 'green', caution: _unofficial),
   NetworkPlugin('matrix', 'Matrix', hue: 'graphite'),
   NetworkPlugin('teams', 'Microsoft Teams', hue: 'indigo'),

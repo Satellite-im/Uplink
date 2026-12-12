@@ -91,6 +91,27 @@ void main() {
     return updates;
   }
 
+  // Matt, 2026-12-11: "Two downloads" (one Mac app for Apple silicon, one for Intel).
+  test('a Mac takes the release described for its own processor, and the top one where there is none', () {
+    final at = Uri.parse('https://satellite.im/mac.json');
+    final feed = {
+      'version': '0.13.62', 'versionCode': 500, 'sha256': sha, 'bytes': 240000000, 'url': 'ghost-messaging-mac.zip', 'minVersion': '0.13.40',
+      'arm64': {'version': '0.13.70', 'versionCode': 900, 'sha256': sha.replaceAll('a', 'b'), 'bytes': 99000000, 'url': 'ghost-messaging-mac-arm64.zip'},
+    };
+    final arm = MacRelease.parse(jsonEncode(feed), at, own: 'arm64')!;
+    expect([arm.version, arm.build, arm.bytes, arm.url.path, arm.sha256], ['0.13.70', 900, 99000000, '/ghost-messaging-mac-arm64.zip', sha.replaceAll('a', 'b')]);
+    expect(arm.minVersion, '0.13.40', reason: 'the least version let on is the description\'s own, whichever release is taken');
+    // None for an Intel Mac yet: the one at the top, which runs on both.
+    final intel = MacRelease.parse(jsonEncode(feed), at, own: 'x64')!;
+    expect([intel.version, intel.build, intel.url.path], ['0.13.62', 500, '/ghost-messaging-mac.zip']);
+    // A copy that names no kind (one from before the two) reads the top, as it always did.
+    expect(MacRelease.parse(jsonEncode(feed), at)!.version, '0.13.62');
+    // Its own entry is held to the same rules: one that is not a release is refused, not skipped for the top.
+    expect(MacRelease.parse(jsonEncode({...feed, 'arm64': {'version': '0.13.70', 'versionCode': 900, 'sha256': 'abc', 'bytes': 99000000, 'url': 'x.zip'}}), at, own: 'arm64'), isNull);
+    expect(MacRelease.parse(jsonEncode({...feed, 'arm64': {'version': '0.13.70', 'versionCode': 900, 'sha256': sha, 'bytes': 99000000, 'url': 'https://elsewhere.example/x.zip'}}), at, own: 'arm64'), isNull);
+    expect(['arm64', 'x64'], contains(MacUpdates.macKind));
+  });
+
   test('a release\'s description is read, and what is not one is refused', () {
     final at = Uri.parse('https://satellite.im/mac.json');
     final r = MacRelease.parse(jsonEncode({'version': '0.7.0', 'versionCode': 455123, 'sha256': sha.toUpperCase(), 'bytes': 31000000, 'url': 'ghost-messaging-mac.zip'}), at)!;

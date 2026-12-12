@@ -25,6 +25,16 @@
   const form = card.querySelector('form'), email = form.querySelector('input[type=email]');
   const button = form.querySelector('button'), said = card.querySelector('.news-said');
   const say = (text, ok) => { said.textContent = text; said.classList.toggle('is-ok', !!ok); };
+  // The list's real count: /newsletter.json, which a timer on the box keeps from EmailOctopus (tool/deploy-newsletter.mjs;
+  // Matt, 2026-12-11: "tie into the emailoctopus api somehow to show the real ... newsletter user signups"). Where it
+  // doesn't answer (a copy of the site run locally, say) the card shows no count.
+  const count = card.querySelector('.news-count');
+  if (count) fetch('/newsletter.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    const n = d && Number(d.subscribed);
+    if (!Number.isFinite(n) || n <= 0) return;
+    count.querySelector('b').textContent = n.toLocaleString('en-US');
+    count.hidden = false;
+  }).catch(() => {});
   // The card's outcome, never the address (site/stats.js).
   const stat = (result) => { try { window.uplinkStats && window.uplinkStats('site_newsletter_signup', { result }); } catch (_) {} };
 

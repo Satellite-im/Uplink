@@ -24,7 +24,7 @@ void main() {
   late Directory dir;
 
   setUp(() {
-    net = FakeNet();
+    net = FakeNet()..anyOwner = 'a' * 32;
     dir = Directory.systemTemp.createTempSync('circle_link_test');
   });
   tearDown(() => dir.deleteSync(recursive: true));

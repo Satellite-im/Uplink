@@ -8,9 +8,9 @@ const Set<String> reservedPluginNames = {
   'appointments', 'autoleveler', 'claude', 'cleaner', 'codes', 'debtcollectors', 'deliveriestracking', 'discord',
   'fooddelivery', 'gameactivity', 'googlechat', 'humancheck', 'instagram', 'kindsoftext', 'likelyscams', 'linkpreviews',
   'livecaptions', 'matrix', 'messenger', 'microsoftteams', 'musicactivity', 'notificationsreceipts', 'notion', 'paymentreminders',
-  'performance', 'political', 'quickactions', 'quiethours', 'recordcall', 'replies', 'salessolicitors', 'scribe',
-  'slack', 'soundboard', 'spam', 'spamfilter', 'spotify', 'translate', 'unknownnumbers', 'voicechanger',
-  'wallet', 'watchtogether', 'whatsapp', 'x',
+  'performance', 'political', 'quickactions', 'quiethours', 'recordcall', 'replies', 'salessolicitors', 'scribe', 'signal',
+  'slack', 'soundboard', 'spam', 'spamfilter', 'spotify', 'telegram', 'translate', 'unknownnumbers',
+  'voicechanger', 'wallet', 'watchtogether', 'whatsapp', 'x',
 };
 
 /// The icons a pack may name (its symbol, a section's, a button's): the names of the Lucide icons Uplink carries.

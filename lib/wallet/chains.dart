@@ -234,6 +234,11 @@ abstract final class OwnChain {
   /// would mean none: no circle can be made paid, and the screens say so. A test sets its own.
   static String? circlePass = '0x0756914Af1A02F5bfaC391eAEDeCE4d1C57EFF05';
 
+  /// The CirclePasses deployed before a receipt named its post (the contracts' audit of 2026-12-11, L8), in lower case:
+  /// what is signed for them has no post in it. Every other is the contract as it is now
+  /// (lib/circles/paid_circle.dart, CirclePay.namesPosts).
+  static const circlePassesBefore = {'0xa42dd249d9744c80c6354b27045bbae2b0662cb5', '0x0756914af1a02f5bfac391eaedece4d1c57eff05'};
+
   /// UplinkNames (contracts/stardust/src/UplinkNames.sol) on [chain]: usernames as records anyone can read
   /// (lib/me/name_chain.dart, docs/onchain_usernames.md): deployed 2026-12-10 (contracts/stardust/deployments/monad-testnet.json).
   /// Null would mean none: nothing is signed or read, and the relay's word stands alone. A test sets its own.

@@ -25,9 +25,10 @@ import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 ///
 /// **Posts** are paid as a one-way channel. A member deposits from a wallet; the deposit is held here, in an account of
 /// that member and that wallet (so nobody can take a member's place by depositing first: their deposit makes an account
-/// of their own wallet's). Each post the member makes carries a receipt the wallet signed (EIP-712 `Spend`): "I have
-/// spent `total` in this circle, all told, in this `epoch` of my account". Readers check it, so a post without one is
-/// not shown. The circle's payee, or anyone, brings the newest receipt to `collect` and is paid what it says beyond what
+/// of their own wallet's). Each post the member makes carries a receipt the wallet signed (EIP-712 `Spend`): "with
+/// `post` I have spent `total` in this circle, all told, in this `epoch` of my account". Readers check it, so a post
+/// without one is not shown, and one copied from another post is no receipt for this one (2026-12-11 audit, L8).
+/// The circle's payee, or anyone, brings the newest receipt to `collect` and is paid what it says beyond what
 /// was collected before. A member who wants the rest back says `leave`, waits `NOTICE` (so the payee can collect the
 /// receipts already given), and then `withdraw`s it, which ends the account's epoch: no receipt of it pays after.
 ///
@@ -58,7 +59,7 @@ contract CirclePass is EIP712, Ownable2Step {
 
     /// @notice A receipt's EIP-712 type hash: what a member's wallet signs for each post.
     bytes32 public constant SPEND_TYPEHASH =
-        keccak256("Spend(address circleOwner,bytes32 tag,bytes32 member,uint32 epoch,uint256 total)");
+        keccak256("Spend(address circleOwner,bytes32 tag,bytes32 member,uint32 epoch,uint256 total,bytes32 post)");
 
     /// @notice How long after `leave` the rest of a deposit may be withdrawn: time for the payee to collect.
     uint64 public constant NOTICE = 7 days;
@@ -79,6 +80,12 @@ contract CirclePass is EIP712, Ownable2Step {
     uint16 public feeBps;
     address public treasury;
 
+    /// @notice A higher fee proposed, and the time from which `acceptFee` sets it (zero: none). A fee raised waits
+    /// `NOTICE`, as long as a member's leave, so receipts already given are collected at the fee they were given under
+    /// (2026-12-11 audit, L3).
+    uint16 public pendingFeeBps;
+    uint64 public pendingFeeAt;
+
     mapping(bytes32 circle => Terms) internal _terms;
     mapping(bytes32 circle => mapping(bytes32 member => uint64)) internal _until;
     mapping(bytes32 circle => mapping(bytes32 member => mapping(address wallet => Account))) internal _accounts;
@@ -90,6 +97,7 @@ contract CirclePass is EIP712, Ownable2Step {
     event Leaving(address indexed circleOwner, bytes32 indexed tag, bytes32 indexed member, address wallet, uint64 at);
     event Withdrawn(address indexed circleOwner, bytes32 indexed tag, bytes32 indexed member, address wallet, uint256 amount, uint32 epoch);
     event FeeChanged(uint16 feeBps, address treasury);
+    event FeeProposed(uint16 feeBps, uint64 at);
 
     error ZeroAddress();
     error FeeTooHigh(uint16 feeBps);
@@ -107,12 +115,14 @@ contract CirclePass is EIP712, Ownable2Step {
     error BadReceipt();
     error NotLeaving();
     error TooSoon(uint64 at);
+    error NoFeeProposed();
 
     constructor(IERC20 token_, address owner_, address treasury_, uint16 feeBps_)
-        EIP712("Uplink Circle Pass", "1")
+        EIP712("Uplink Circle Pass", "2")
         Ownable(owner_)
     {
         if (address(token_) == address(0) || treasury_ == address(0)) revert ZeroAddress();
+        if (treasury_ == address(token_)) revert BadPayee();
         if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh(feeBps_);
         token = token_;
         treasury = treasury_;
@@ -185,8 +195,9 @@ contract CirclePass is EIP712, Ownable2Step {
     }
 
     /// @notice Pays the circle's payee what `wallet`'s receipt for `member` says was spent beyond what was collected
-    /// before, in the account's current epoch. Anyone may bring it; only the payee (and the treasury) are paid.
-    function collect(address circleOwner, bytes32 tag, bytes32 member, address wallet, uint256 total, bytes calldata signature)
+    /// before, in the account's current epoch. `post` is the post it was signed for (a hash the app makes): the contract
+    /// only checks it was signed. Anyone may bring it; only the payee (and the treasury) are paid.
+    function collect(address circleOwner, bytes32 tag, bytes32 member, address wallet, uint256 total, bytes32 post, bytes calldata signature)
         external
         returns (uint256 paid)
     {
@@ -195,7 +206,7 @@ contract CirclePass is EIP712, Ownable2Step {
         if (a.deposited == 0) revert NothingDeposited();
         if (total > a.deposited) revert ReceiptAboveDeposit(total, a.deposited);
         if (total <= a.collected) revert NothingNew(total, a.collected);
-        if (ECDSA.recover(spendDigest(circleOwner, tag, member, a.epoch, total), signature) != wallet) revert BadReceipt();
+        if (ECDSA.recover(spendDigest(circleOwner, tag, member, a.epoch, total, post), signature) != wallet) revert BadReceipt();
         address payee = _terms[c].payee;
         if (payee == address(0)) revert NoTerms();
         paid = total - a.collected;
@@ -233,8 +244,8 @@ contract CirclePass is EIP712, Ownable2Step {
     }
 
     /// @notice The digest a member's wallet signs for a receipt.
-    function spendDigest(address circleOwner, bytes32 tag, bytes32 member, uint32 epoch, uint256 total) public view returns (bytes32) {
-        return _hashTypedDataV4(keccak256(abi.encode(SPEND_TYPEHASH, circleOwner, tag, member, epoch, total)));
+    function spendDigest(address circleOwner, bytes32 tag, bytes32 member, uint32 epoch, uint256 total, bytes32 post) public view returns (bytes32) {
+        return _hashTypedDataV4(keccak256(abi.encode(SPEND_TYPEHASH, circleOwner, tag, member, epoch, total, post)));
     }
 
     function domainSeparator() external view returns (bytes32) {
@@ -254,12 +265,35 @@ contract CirclePass is EIP712, Ownable2Step {
 
     // ---- the fee ----------------------------------------------------------------------------------------------------
 
+    /// @notice The treasury, and a fee no higher than it is, at once; a fee raised is proposed, and set by `acceptFee`
+    /// after `NOTICE`. A treasury that is this contract or the token is refused: the fee would be stuck there.
     function setFee(uint16 feeBps_, address treasury_) external onlyOwner {
         if (treasury_ == address(0)) revert ZeroAddress();
+        if (treasury_ == address(this) || treasury_ == address(token)) revert BadPayee();
         if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh(feeBps_);
-        feeBps = feeBps_;
         treasury = treasury_;
-        emit FeeChanged(feeBps_, treasury_);
+        delete pendingFeeBps;
+        delete pendingFeeAt;
+        if (feeBps_ <= feeBps) {
+            feeBps = feeBps_;
+            emit FeeChanged(feeBps_, treasury_);
+            return;
+        }
+        emit FeeChanged(feeBps, treasury_);
+        pendingFeeBps = feeBps_;
+        pendingFeeAt = uint64(block.timestamp) + NOTICE;
+        emit FeeProposed(feeBps_, pendingFeeAt);
+    }
+
+    /// @notice Sets the proposed fee once its notice has run. Anyone may send it.
+    function acceptFee() external {
+        uint64 at = pendingFeeAt;
+        if (at == 0) revert NoFeeProposed();
+        if (block.timestamp < at) revert TooSoon(at);
+        feeBps = pendingFeeBps;
+        delete pendingFeeBps;
+        delete pendingFeeAt;
+        emit FeeChanged(feeBps, treasury);
     }
 
     /// @notice Ownership is handed over, never given up: the fee would be stuck as it is.

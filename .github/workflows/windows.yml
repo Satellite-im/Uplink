@@ -161,6 +161,45 @@ jobs:
           description: Uplink
           description-url: https://gogho.st
 
+      # The helpers a computer fetches when a network is first switched on (lib/inbox/helper_store.dart; Matt,
+      # 2026-12-11: "make them download into the app"). Every helper, signed with the rest above, is kept as an
+      # artifact: `node tool/release-helpers.mjs --take windows-x64=<its folder> --publish` puts them on the box and
+      # pins each in lib/inbox/helper_pins.g.dart. One that is pinned for Windows, for the very source this build has
+      # (the version in its pin is what git calls the helper's folder: tool/lib/helper_pins.mjs, sourceVersion), is
+      # then left out of the installer: the app fetches it. With no pin, or a pin for other source, the installer
+      # carries it as before and the app runs the one beside it, so a release never fetches a helper older than its
+      # source.
+      - name: Set the fetched helpers aside
+        shell: pwsh
+        run: |
+          $out = (Resolve-Path build\windows\x64\runner\Release).Path
+          New-Item -ItemType Directory -Force build\windows-helpers | Out-Null
+          # A build from before the helpers were fetched has no pins: it keeps them all in the installer.
+          $pins = if (Test-Path lib\inbox\helper_pins.g.dart) { Get-Content lib\inbox\helper_pins.g.dart -Raw } else { '' }
+          foreach ($f in Get-ChildItem $out -Filter '*sidecar.exe') {
+            Copy-Item $f.FullName build\windows-helpers\
+            $name = if ($f.BaseName -eq 'gmsidecar') { 'gm' } else { $f.BaseName -replace '-sidecar$', '' }
+            $folder = if ($name -eq 'gm') { 'gmessages' } else { $name }
+            $pin = [regex]::Match($pins, "'windows-x64/$name': HelperPin\(file: '[^']+', version: '([0-9a-f]+)'")
+            if (-not $pin.Success) { continue }
+            $tree = git -C "sidecar\$folder" rev-parse --verify -q 'HEAD:./' 2>$null
+            if ($tree -and $tree.StartsWith($pin.Groups[1].Value)) {
+              Remove-Item $f.FullName
+              Remove-Item "$out\$($f.BaseName)-LICENSE.txt", "$out\$($f.BaseName)-SOURCE.txt" -ErrorAction SilentlyContinue
+              Write-Host "$($f.Name): fetched by the app, so left out of the installer"
+            } else {
+              Write-Host "$($f.Name): pinned for other source ($($pin.Groups[1].Value)) than this build's ($tree), so carried in the installer"
+            }
+          }
+          # git's own answer where it could not say is not this step's.
+          $global:LASTEXITCODE = 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghost-messaging-windows-helpers-${{ inputs.version }}
+          path: build/windows-helpers/*.exe
+          if-no-files-found: ignore
+
       - name: Build the installer
         shell: pwsh
         env:
