@@ -33,6 +33,14 @@ void main() {
     return (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': 1, 'result': holder()}));
   });
 
+  /// A Monad reader that says the key asked of holds the name hash [name] (null: none) with [nonce] its next.
+  ChainRpc holding(String? name, {int nonce = 0, List<String>? asked}) => ChainRpc(OwnChain.chain, post: (url, body) async {
+    final data = ((jsonDecode(body) as Map)['params'] as List).first['data'] as String;
+    asked?.add(data);
+    final word = data.startsWith(NameChain.nameOfSelector) ? (name ?? '0' * 64) : nonce.toRadixString(16).padLeft(64, '0');
+    return (status: 200, body: jsonEncode({'jsonrpc': '2.0', 'id': 1, 'result': '0x$word'}));
+  });
+
   late String? was;
   setUp(() {
     was = OwnChain.names;
@@ -128,8 +136,14 @@ void main() {
       final m = Me.forTest();
       await m.start(store ?? MemoryMeStore(), ValueNotifier(0), () => null);
       m.asking = (what) async => relay(what);
+      m.chainVia = holding(null);
       return m;
     }
+
+    /// The relay's answer to `name`, that this install may put [k] on Monad.
+    Map<String, dynamic> ready(String k, {int nonce = 0, bool on = false, String? n}) =>
+        {'dir': 'name', 'k': k, 'n': ?n, 'chain': {'chainId': OwnChain.chain.id, 'contract': contract, 'on': on, 'nonce': nonce, 'ready': !on}};
+    MemoryMeStore named(String name) => MemoryMeStore()..set('me_username', name);
 
     test('the chain wins a lookup where Monad names another key; the relay\'s stands where they agree', () async {
       final m = await me((w) => {'dir': 'whois', 'name': 'matt', 'id': bob.id, 'key': base64Encode(bob.public)});
@@ -159,8 +173,10 @@ void main() {
         sent.add(w);
         if (w['dir'] == 'name') return {'dir': 'name', 'k': k, 'n': 'matt', 'chain': {'chainId': OwnChain.chain.id, 'contract': contractSaid, 'on': false, 'nonce': 4, 'ready': true}};
         return {'dir': 'name-chain', 'op': 'claim', 'ok': true, 'state': 'waiting'};
-      });
-      m.nameSigner = KeysSigner(alice);
+      }, store: named('matt'));
+      m
+        ..nameSigner = KeysSigner(alice)
+        ..chainVia = holding(null, nonce: 4);
       await m.toChain();
       final claim = sent.lastWhere((w) => w['dir'] == 'name-chain');
       final bytes = NameChain.signedBytes(chainId: OwnChain.chain.id, contract: contract, op: 1, nameKey: NetCrypto.unhex(k), key: alice.public, nonce: 4, deadline: claim['deadline'] as int);
@@ -204,7 +220,7 @@ void main() {
         sent.add(w);
         if (w['dir'] == 'name') return {'dir': 'name', 'k': k, 'chain': {'chainId': OwnChain.chain.id, 'contract': contract, 'on': true, 'nonce': 1, 'ready': false}};
         return {'dir': 'released'};
-      });
+      }, store: named('matt'));
       m.nameSigner = KeysSigner(alice);
       await m.releaseUsername();
       final release = sent.lastWhere((w) => w['dir'] == 'release');
@@ -212,7 +228,116 @@ void main() {
       final bytes = NameChain.signedBytes(chainId: OwnChain.chain.id, contract: contract, op: 2, nameKey: NetCrypto.unhex(k), key: alice.public, nonce: 1, deadline: chain['deadline'] as int);
       expect(NetCrypto.verify(alice.public, bytes, base64Decode(chain['sig'] as String)), isTrue);
     });
+
+    // The contracts' second audit (2026-12-12): a claim lets go of the name the key held before, so one signed for a
+    // hash the relay made up freed the real username.
+    group('the relay names another hash than this install\'s own username', () {
+      final junk = NetCrypto.hex(NetCrypto.sha256(utf8.encode('made up')));
+
+      test('no claim is signed for it, nor where this install knows of no username', () async {
+        for (final store in [named('matt'), MemoryMeStore()]) {
+          final sent = <Map<String, Object?>>[];
+          final m = await me((w) {
+            sent.add(w);
+            return w['dir'] == 'name' ? ready(junk) : {'dir': 'name-chain', 'op': 'claim', 'ok': true, 'state': 'waiting'};
+          }, store: store);
+          final signer = _Counting(alice);
+          m.nameSigner = signer;
+          await m.toChain();
+          expect(signer.signed, 0);
+          expect(sent.where((w) => w['dir'] == 'name-chain'), isEmpty);
+          expect(m.ownChain, isNull);
+        }
+      });
+
+      test('a name it had this install take first is not signed for while Monad gives its key another; nor is one while Monad can\'t be read', () async {
+        // Greeted by another relay than the last, the install takes the username that relay says it holds.
+        final store = named('matt');
+        final m = await me((w) => w['dir'] == 'name' ? ready(Me.nameKeyOf('madeup'), n: 'madeup') : {'dir': 'name-chain', 'op': 'claim', 'ok': true, 'state': 'waiting'}, store: store);
+        store.set('me_username', 'madeup');
+        final signer = _Counting(alice);
+        m
+          ..nameSigner = signer
+          ..chainVia = holding(Me.nameKeyOf('matt'), nonce: 1);
+        await m.toChain();
+        expect(signer.signed, 0, reason: 'a claim would let @matt go');
+        expect(m.ownChain, 'failed');
+
+        m.chainVia = ChainRpc(OwnChain.chain, post: (url, body) async => throw const SocketException('away'));
+        await m.toChain();
+        expect(signer.signed, 0);
+        // With nothing held there, there is nothing to lose: signed.
+        m.chainVia = holding(null);
+        await m.toChain();
+        expect(signer.signed, 1);
+      });
+
+      test('no release is signed for it', () async {
+        final sent = <Map<String, Object?>>[];
+        final m = await me((w) {
+          sent.add(w);
+          return w['dir'] == 'name' ? ready(junk, on: true) : {'dir': 'released'};
+        }, store: named('matt'));
+        final signer = _Counting(alice);
+        m.nameSigner = signer;
+        await m.releaseUsername();
+        expect(signer.signed, 0);
+        expect(sent.last.containsKey('chain'), isFalse);
+      });
+    });
+
+    test('the nonce signed is Monad\'s, not the relay\'s; a name Monad has already under this key is only said to be there', () async {
+      final k = Me.nameKeyOf('matt');
+      final sent = <Map<String, Object?>>[];
+      final m = await me((w) {
+        sent.add(w);
+        return w['dir'] == 'name' ? ready(k, nonce: 9) : {'dir': 'name-chain', 'op': 'claim', 'ok': true, 'state': 'waiting'};
+      }, store: named('matt'));
+      final asked = <String>[];
+      m
+        ..nameSigner = KeysSigner(alice)
+        ..chainVia = holding(null, nonce: 2, asked: asked);
+      await m.toChain();
+      expect(asked, [for (final s in [NameChain.nameOfSelector, NameChain.nonceOfSelector]) '$s${alice.id}${'0' * 32}']);
+      final claim = sent.singleWhere((w) => w['dir'] == 'name-chain');
+      final bytes = NameChain.signedBytes(chainId: OwnChain.chain.id, contract: contract, op: 1, nameKey: NetCrypto.unhex(k), key: alice.public, nonce: 2, deadline: claim['deadline'] as int);
+      expect(NetCrypto.verify(alice.public, bytes, base64Decode(claim['sig'] as String)), isTrue);
+
+      sent.clear();
+      m.chainVia = holding(k, nonce: 3);
+      await m.toChain();
+      expect(sent.where((w) => w['dir'] == 'name-chain'), isEmpty);
+      expect(m.ownChain, 'on');
+    });
+
+    test('claiming the username it has again signs no release of it; another username carries one', () async {
+      final k = Me.nameKeyOf('matt');
+      final sent = <Map<String, Object?>>[];
+      final m = await me((w) {
+        sent.add(w);
+        return w['dir'] == 'name' ? ready(k, on: true, nonce: 1) : {'dir': 'claim', 'name': w['name'], 'ok': true};
+      }, store: named('matt'));
+      final signer = _Counting(alice);
+      m.nameSigner = signer;
+      await m.claimUsername('@Matt');
+      expect(signer.signed, 0);
+      expect(sent.last.containsKey('chain'), isFalse);
+      await m.claimUsername('matthew');
+      expect(signer.signed, 1);
+      expect(sent.last['chain'], isA<Map>());
+    });
   });
+}
+
+/// A signer that counts what it signs.
+class _Counting extends KeysSigner {
+  _Counting(super.keys);
+  int signed = 0;
+  @override
+  Future<Uint8List> sign(List<int> message) {
+    signed++;
+    return super.sign(message);
+  }
 }
 
 /// An HttpClient that notes where it is asked to go and goes nowhere.

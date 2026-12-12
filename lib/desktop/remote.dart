@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import '../platform_info.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -630,8 +629,8 @@ class LinkCalls implements SmsCalls, CapableCalls {
       case 'pickFiles':
         return FilePlatform.pickPaths(most: 10);
       case 'openFile':
-        final path = '${a['path']}';
-        await Process.run(PlatformInfo.isWindows ? 'explorer' : 'open', [path]);
+        // Never a program, whoever asks (FilePlatform.open).
+        await FilePlatform.open('${a['path']}', '${a['name'] ?? a['path']}');
         return null;
       case 'emoji':
         await MacPlatform.emoji();

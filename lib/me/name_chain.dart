@@ -231,6 +231,30 @@ abstract final class NameChain {
     return holderFrom(r);
   }
 
+  /// What the chain says of the identity [id] (a hub id, hex): the hash of the name it holds there, or null for none,
+  /// and the nonce its next claim signs. From Monad's own server ([direct]; [via] for a test): the relay's word on
+  /// either is never what a claim is signed on. Throws where it couldn't be asked.
+  static Future<({String? name, int nonce})> holding(String id, {ChainRpc? via}) async {
+    final c = contract;
+    if (c == null) throw const RpcError('no names contract');
+    final rpc = via ?? direct();
+    Future<String> word(String selector) async {
+      final r = await rpc.call('eth_call', [
+        {'to': c, 'data': '$selector${id.padRight(64, '0')}'},
+        'latest',
+      ]);
+      if (r is! String || !RegExp(r'^0x[0-9a-fA-F]{64}$').hasMatch(r)) throw const RpcError('no answer');
+      return r.substring(2).toLowerCase();
+    }
+
+    final name = await word(nameOfSelector), nonce = await word(nonceOfSelector);
+    if (!nonce.startsWith('0' * 50)) throw const RpcError('a nonce that isn\'t one');
+    return (name: name == '0' * 64 ? null : name, nonce: int.parse(nonce.substring(50), radix: 16));
+  }
+
+  /// `nameOf(bytes16)` and `nonceOf(bytes16)`.
+  static const nameOfSelector = '0xcf1d369e', nonceOfSelector = '0xfdf545a4';
+
   /// How the relay's answer to `whois` ([relayId], [relayKey], and a move it came with, [move]) compares with the
   /// chain's record for [nameKey], read straight from Monad's own server ([direct]; [via] for a test).
   static Future<NameOnChain> compare(String nameKey, {required String relayId, required String relayKey, Object? move, ChainRpc? via}) async {

@@ -14,6 +14,7 @@ import '../art/lucide.g.dart';
 import '../art/lucide_more.dart';
 import '../backgrounds.dart' show strongFill;
 import '../files/file_platform.dart';
+import '../files/received_file.dart' show markFromInternet;
 import '../files/file_stream.dart' show StreamedMedia;
 import '../kit/settings_type.dart';
 import 'common.dart';
@@ -39,11 +40,12 @@ import 'video_tracks.dart';
 class VideoScreen extends StatefulWidget implements UsagePage {
   const VideoScreen({super.key, required String this.path, this.title, this.poster, this.desk, this.dropFile = false, this.sync})
       : file = null,
+        received = false,
         stream = null;
 
   /// Opened at once, while its file is still being made or brought down ([file]): a spinner over [poster] until it is
   /// here (Matt, 2026-11-17: "The app has gotten pretty laggy, especially when opening videos and exiting them").
-  const VideoScreen.coming({super.key, required Future<String?> this.file, this.title, this.poster, this.desk, this.dropFile = false, this.sync})
+  const VideoScreen.coming({super.key, required Future<String?> this.file, this.title, this.poster, this.desk, this.dropFile = false, this.sync, this.received = false})
       : path = null,
         stream = null;
 
@@ -52,8 +54,12 @@ class VideoScreen extends StatefulWidget implements UsagePage {
   /// file?"). Let go when the screen goes; what of it has come stays for next time.
   const VideoScreen.stream({super.key, required StreamedMedia this.stream, this.title, this.poster, this.desk, this.sync})
       : path = null,
+        received = false,
         file = null,
         dropFile = false;
+
+  /// Sent by somebody in a chat: marked as from the internet before another app is given it.
+  final bool received;
 
   final String? path;
   final Future<String?>? file;
@@ -464,7 +470,8 @@ class _VideoScreenState extends State<VideoScreen> {
     final path = _path;
     if (path == null) return;
     _handedOn = true;
-    unawaited(FilePlatform.open(path, path.split(PlatformInfo.pathSeparator).last));
+    final name = path.split(PlatformInfo.pathSeparator).last;
+    unawaited((widget.received ? markFromInternet(path) : Future<void>.value()).then((_) => FilePlatform.open(path, name)));
   }
 
   /// A computer's keys (Matt, 2026-11-18): space plays and pauses, the arrows go back and on and turn the sound, F is

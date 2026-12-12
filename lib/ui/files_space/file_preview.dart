@@ -9,7 +9,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../../analytics/analytics.dart';
-import '../../platform_info.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -21,6 +20,7 @@ import '../../art/lucide_more.dart';
 import '../../backgrounds.dart' show strongFill;
 import '../../files/file_platform.dart';
 import '../../files/files_store.dart';
+import '../../files/received_file.dart';
 import '../../kit/settings_kit.dart' show SettingsCallout;
 import '../../kit/settings_type.dart';
 import '../../voice/recorder.dart' show Recording;
@@ -305,7 +305,7 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
       case FileKind.video when playsVideo:
         return _other(t, f, path, play: true);
       default:
-        return _other(t, f, path, runs: FilePlatform.runsCode(f.name));
+        return _other(t, f, path);
     }
   }
 
@@ -321,7 +321,9 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
       };
 
   /// Anything not shown here: its mark, name and size, and the ways to open it elsewhere.
-  Widget _other(Tokens t, SpaceFile f, String path, {bool play = false, bool runs = false, String? note}) => Center(
+  Widget _other(Tokens t, SpaceFile f, String path, {bool play = false, String? note}) {
+    final runs = !play && programEndingOf(path, f.name) != null;
+    return Center(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(t.space(6)),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -331,7 +333,7 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
             SizedBox(height: t.space(1)),
             Text('${f.kind.label} · ${fileSize(f.size)}', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))),
             SizedBox(height: t.space(5)),
-            // A program or a script (FilePlatform.runsCode) is never opened from here: anyone in the space could have
+            // A program or a script (programEndingOf) is never opened from here: anyone in the space could have
             // added it. It says what it is, by its real ending, and can be shown in its folder or saved.
             if (note != null) ...[
               SettingsCallout(icon: AppIcon(Lucide.info, size: 18), child: Text(note)),
@@ -340,7 +342,7 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
             if (runs) ...[
               SettingsCallout(
                 icon: AppIcon(Lucide.triangleAlert, size: 18),
-                child: Text('This is a .${f.name.split('.').last.toLowerCase()} file: it runs a program when opened, so it isn\'t opened from here. Open it yourself only if you trust ${fileWho(f) == 'You' ? 'where it came from' : fileWho(f)}.'),
+                child: Text('This is a .${programEndingOf(path, f.name)} file: it runs a program when opened, so it isn\'t opened from here. Open it yourself only if you trust ${fileWho(f) == 'You' ? 'where it came from' : fileWho(f)}.'),
               ),
               SizedBox(height: t.space(4)),
             ],
@@ -354,11 +356,12 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
                 _Pill(label: 'Open', icon: Lucide.externalLink, strong: true, onPressed: () => FilePlatform.open(path, f.name)),
               if (FilePlatform.canSave) _Pill(label: FilePlatform.canShare ? 'Save' : 'Download', icon: LucideMore.download, onPressed: () => fileAction(context, widget.channel, f, _store, (p) => FilePlatform.save(p, f.name, f.mime), doneWords: true)),
               if (FilePlatform.canShare) _Pill(label: 'Share', icon: Lucide.share2, onPressed: () => FilePlatform.share(path, f.name, f.mime)),
-              if (PlatformInfo.isMacOS) _Pill(label: 'Show in Finder', icon: Lucide.folderOpen, onPressed: () => FilePlatform.reveal(path)),
+              if (FilePlatform.canReveal) _Pill(label: FilePlatform.revealWord, icon: Lucide.folderOpen, onPressed: () => FilePlatform.reveal(path)),
             ]),
           ]),
         ),
       );
+  }
 }
 
 /// A button of the preview (Open, Save, Share, Try again): an icon and a word; the [strong] one is the main action.

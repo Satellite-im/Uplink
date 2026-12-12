@@ -10,7 +10,8 @@ import '../net/crypto.dart';
 import '../net/file_seal.dart';
 import 'files_api.dart';
 import 'files_model.dart';
-import 'files_store.dart' show markFromInternet, shaOfFile;
+import 'files_store.dart' show shaOfFile;
+import 'received_file.dart' show markFromInternet;
 
 /// The sealed bytes [start] to [end] (inclusive) of a file's blob on the relay, as they come: FilesApi.read in the app.
 typedef SealedRead = Future<Stream<List<int>>> Function(int start, int end);

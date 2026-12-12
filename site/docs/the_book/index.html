@@ -2068,7 +2068,7 @@ body { font-size: var(--read-size); }
   <li><a href="#stardust-shop-28" data-ch="stardust-shop-28"><span class="toc-t">22. Stardust, badges and the shop</span><span class="toc-m"><span class="toc-bar"><i></i></span><small>13 min</small></span></a></li>
   <li class="toc-part"><a href="#part-29" data-ch="part-29">Part Seven: Security and privacy</a></li>
   <li><a href="#sealing-30" data-ch="sealing-30"><span class="toc-t">23. How your messages are sealed</span><span class="toc-m"><span class="toc-bar"><i></i></span><small>14 min</small></span></a></li>
-  <li><a href="#privacy-31" data-ch="privacy-31"><span class="toc-t">24. Privacy and staying in control</span><span class="toc-m"><span class="toc-bar"><i></i></span><small>15 min</small></span></a></li>
+  <li><a href="#privacy-31" data-ch="privacy-31"><span class="toc-t">24. Privacy and staying in control</span><span class="toc-m"><span class="toc-bar"><i></i></span><small>16 min</small></span></a></li>
   <li class="toc-part"><a href="#part-32" data-ch="part-32">Part Eight: The network</a></li>
   <li><a href="#relays-routes-33" data-ch="relays-routes-33"><span class="toc-t">25. Relays and routes</span><span class="toc-m"><span class="toc-bar"><i></i></span><small>18 min</small></span></a></li>
   <li><a href="#hosting-34" data-ch="hosting-34"><span class="toc-t">26. Hosting a relay</span><span class="toc-m"><span class="toc-bar"><i></i></span><small>14 min</small></span></a></li>
@@ -4994,10 +4994,10 @@ body { font-size: var(--read-size); }
 <hr>
 <p>The seal is strong. The next chapter is about everything around it: what can still be learned from the outside, and the switches that put that in your hands.</p>
 </section>
-<section class="chapter" id="privacy-31" data-title="24. Privacy and staying in control" data-words="3533" hidden>
+<section class="chapter" id="privacy-31" data-title="24. Privacy and staying in control" data-words="3602" hidden>
 <div class="crumb"><span class="needle" aria-hidden="true"></span>Security and privacy</div>
 <h1>24. Privacy and staying in control</h1>
-<p class="meta">15 minute read · 12 sections</p>
+<p class="meta">16 minute read · 12 sections</p>
 <details class="outline"><summary>In this chapter</summary><ol><li><a href="#the-security-page-1">The Security page</a></li><li><a href="#what-the-relay-sees-and-what-it-doesn-t-2">What the relay sees, and what it doesn't</a></li><li><a href="#your-address-and-the-people-you-talk-to-3">Your address and the people you talk to</a></li><li><a href="#your-address-and-the-relay-itself-6">Your address and the relay itself</a></li><li><a href="#link-previews-11">Link previews</a></li><li><a href="#the-vpn-briefly-12">The VPN, briefly</a></li><li><a href="#share-usage-13">Share usage</a></li><li><a href="#blocking-archiving-and-reporting-14">Blocking, archiving and reporting</a></li><li><a href="#lock-the-app-19">Lock the app</a></li><li><a href="#devices-signing-out-and-removing-20">Devices: signing out and removing</a></li><li><a href="#start-over-with-new-keys-21">Start over with new keys</a></li><li><a href="#keeping-up-to-date-25">Keeping up to date</a></li></ol></details>
 <p>The last chapter was about the seal on your messages. This one is about everything the seal does not cover, and the choices Uplink gives you over it. Even a perfectly sealed message travels from somewhere, at some time, to someone. Devices get lost and copied. Apps report how they are used. People misbehave. For each of these there is something in the app you can do, and most of it lives in one place: <strong>Settings&#8239;›&#8239;Security</strong>.</p>
 <h2 id="the-security-page-1">The Security page</h2>
@@ -5019,6 +5019,7 @@ body { font-size: var(--read-size); }
 <ul><li>which installs talk to each other, and when, and how much, as any server that passes messages must;</li><li>your device's network address (its IP address), as any server you connect to does, unless you hide it from the relay (below);</li><li>your username, and your account backup, sealed with your password, which it never sees;</li><li>your verified phone number, if you verify one, so it can text you a code. It shows it to nobody unless you choose;</li><li>for a call it carries, the network addresses of the devices in it and how much they send;</li><li>your Stardust and what you own in the shop, because it keeps those for you.</li></ul>
 <p>The relay <strong>never sees</strong>: what you write, what you send, your files, your recovery words or your password.</p>
 <p>A relay also passes things on for you, so that others see its address rather than yours: the app's usage reports to PostHog (below), the Wallet's lookups on a blockchain's public servers, and the pages and pictures behind link previews. It keeps no copy and no record of who asked.</p>
+<p>Usernames are the exception. Whose a username is, your device asks Monad's public server itself, so the relay can't change the answer. That server sees your device's address and a scrambled form of the name, which could be worked out if the name is easy to guess. With <strong>Route through Tor</strong> or the <strong>VPN</strong> on, it sees their address instead of yours; <strong>Route through another relay</strong> doesn't cover this.</p>
 <p>Messages for someone who is away are held for up to 30 days, still sealed, then dropped.</p>
 <h2 id="your-address-and-the-people-you-talk-to-3">Your address and the people you talk to</h2>
 <p>Your IP address says roughly where you are, which internet provider you use, and on a home connection, which house. Other people in a call, or friends connected directly, could learn it. Uplink is built so that, by default, only friends ever can, and you can close even that.</p>

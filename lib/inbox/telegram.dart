@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../platform_info.dart';
+import '../files/received_file.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -1101,12 +1102,28 @@ class Telegram extends InboxNetwork {
     return local?['is_downloading_completed'] == true && path != null && path.isNotEmpty ? path : null;
   }
 
+  /// Whether the file at [path] is one Telegram brought down, kept in its own folder ('files_directory'): one sent from
+  /// here is where the person has it, and is not marked as from the internet.
+  bool _broughtDown(String path) {
+    String slashed(String p) => p.replaceAll(r'\', '/');
+    final dir = '${folder ?? _folder()}/files';
+    if (slashed(path).startsWith('${slashed(dir)}/')) return true;
+    try {
+      return slashed(path).startsWith('${slashed(Directory(dir).resolveSymbolicLinksSync())}/');
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// A message's pictures, videos, sounds and files.
   List<InboxMedia> _media(Map c) {
     InboxMedia one(String kind, Map? file, {String? name, Map? dims, int duration = 0, Map? thumb}) {
       final id = _fileId(file)!;
       final path = _localOf(file) ?? _files[id];
-      if (path != null) _files[id] = path;
+      if (path != null && _files[id] != path) {
+        _files[id] = path;
+        if (_broughtDown(path)) unawaited(markFoundFile(path));
+      }
       final thumbFile = thumb?['file'] as Map?;
       final thumbId = _fileId(thumbFile);
       return InboxMedia(
@@ -1156,6 +1173,7 @@ class Telegram extends InboxNetwork {
     final id = _fileId(file);
     final path = _localOf(file);
     if (id == null || path == null) return;
+    if (_files[id] != path && _broughtDown(path)) unawaited(markFromInternet(path));
     _files[id] = path;
     final chats = _fileUsers[id];
     if (chats == null) return;

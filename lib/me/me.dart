@@ -1191,7 +1191,7 @@ class Me extends ChangeNotifier {
     }
     final Map<String, dynamic> got;
     try {
-      final chain = await _chainRelease().catchError((Object _) => null);
+      final chain = await _chainRelease(next: name).catchError((Object _) => null);
       got = await _ask({'dir': 'claim', 'name': tidyHandle(name), 'chain': ?chain}, 'claim');
     } catch (_) {
       // Why a username was not had is said (never the name): taken, refused, or the server not reached.
@@ -1385,6 +1385,12 @@ class Me extends ChangeNotifier {
   /// Puts this install's username on Monad where the relay says it may (held a week, not there, nothing on its way):
   /// signed with the install's own identity key, over the bytes UplinkNames checks, for this app's own contract and
   /// chain only, whatever the relay names.
+  ///
+  /// The name signed for is this install's own ([_ownKey]) and no other, since a claim lets go of the name the key held
+  /// before. This install may have its username from a relay too ([relayGreeted]), so Monad itself is asked as well
+  /// ([NameChain.holding]): nothing is signed while this key holds another name there, or while that can't be read (the
+  /// next hello tries again), and the nonce signed is Monad's. An own name changed by hand was released there first
+  /// ([claimUsername]), so nothing is in its way.
   Future<void> _toChain({bool send = true}) async {
     final c = NameChain.contract, hub = _nameSigner;
     if (c == null || hub == null) return;
@@ -1392,30 +1398,49 @@ class Me extends ChangeNotifier {
     final chain = got['chain'], k = got['k'];
     if (chain is! Map || k is! String || k.length != 64) return;
     if (chain['contract'] != c.toLowerCase() || chain['chainId'] != NameChain.chain.id) return;
+    // Another name than this install's own: nothing it says of that one is this one's.
+    if (k != _ownKey) return _setChain('');
     if (chain['on'] == true) return _setChain('on');
     if (chain['pending'] == true) return _setChain('sending');
     if (chain['ready'] != true) return _setChain(chain['other'] == true ? 'failed' : 'waiting');
     // Read again while one is on its way ([_watchChain]): the relay no longer has it pending, nor on the chain.
     if (!send) return _setChain('failed');
-    final nonce = chain['nonce'];
-    if (nonce is! int) return;
+    final ({String? name, int nonce}) there;
+    try {
+      there = await NameChain.holding(hub.id, via: chainVia).timeout(NameChain.wait);
+    } catch (_) {
+      return;
+    }
+    // Changed or given up while Monad was asked.
+    if (k != _ownKey) return;
+    if (there.name == k) return _setChain('on');
+    if (there.name != null) return _setChain('failed');
     final deadline = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
-    final bytes = NameChain.signedBytes(chainId: NameChain.chain.id, contract: c, op: NameChain.claimOp, nameKey: NetCrypto.unhex(k), key: hub.publicKey, nonce: nonce, deadline: deadline);
+    final bytes = NameChain.signedBytes(chainId: NameChain.chain.id, contract: c, op: NameChain.claimOp, nameKey: NetCrypto.unhex(k), key: hub.publicKey, nonce: there.nonce, deadline: deadline);
     final sig = await hub.sign(bytes);
     final said = await _ask({'dir': 'name-chain', 'op': 'claim', 'deadline': deadline, 'sig': base64Encode(sig)}, 'name-chain');
     _setChain(said['ok'] == true ? 'sending' : said['err'] == 'too-new' ? 'waiting' : 'failed');
   }
 
-  /// The holder's release signature for the name this install holds on Monad, for a release or a new name to carry
-  /// (the relay lets a name on the chain go only with it); null where it holds none there.
-  Future<Map<String, Object?>?> _chainRelease() async {
+  /// The hash of this install's own username ([nameKeyOf]): the only name its key signs for on Monad. Null where it
+  /// knows of none.
+  String? get _ownKey => username == null ? null : nameKeyOf(username!);
+
+  /// The holder's release signature for this install's own username on Monad, for a release or a new name ([next]) to
+  /// carry (the relay lets a name on the chain go only with it). Null where it isn't there, where the relay names
+  /// another than the install's own ([_ownKey]), and where [next] is the name it has: that one isn't being given up.
+  Future<Map<String, Object?>?> _chainRelease({String? next}) async {
+    final own = _ownKey;
+    if (own == null || (next != null && nameKeyOf(next) == own)) return null;
     final c = NameChain.contract, hub = _nameSigner;
     if (c == null || hub == null) return null;
     final got = await _askName();
     final chain = got['chain'], k = got['k'];
-    if (chain is! Map || chain['on'] != true || k is! String || k.length != 64 || chain['nonce'] is! int) return null;
+    if (chain is! Map || chain['on'] != true || k != own || own != _ownKey || chain['nonce'] is! int) return null;
+    // For this app's own contract and chain only, as a claim is.
+    if (chain['contract'] != c.toLowerCase() || chain['chainId'] != NameChain.chain.id) return null;
     final deadline = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
-    final bytes = NameChain.signedBytes(chainId: NameChain.chain.id, contract: c, op: NameChain.releaseOp, nameKey: NetCrypto.unhex(k), key: hub.publicKey, nonce: chain['nonce'] as int, deadline: deadline);
+    final bytes = NameChain.signedBytes(chainId: NameChain.chain.id, contract: c, op: NameChain.releaseOp, nameKey: NetCrypto.unhex(own), key: hub.publicKey, nonce: chain['nonce'] as int, deadline: deadline);
     return {'deadline': deadline, 'sig': base64Encode(await hub.sign(bytes))};
   }
 

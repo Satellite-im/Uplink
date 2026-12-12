@@ -75,6 +75,7 @@ import 'relay_host/hosting.dart' show hostAwayIn;
 import 'ui/relay_host_section.dart' show askToUseRelay;
 import 'ui/computers.dart';
 import 'ui/files_space/share_in.dart';
+import 'ui/sign_in_asks.dart';
 import 'onboarding/onboarding.dart';
 import 'inbox/alerts.dart';
 import 'keep_running.dart';
@@ -516,6 +517,8 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
       // shared in from other apps are offered to a Files space (lib/ui/files_space/share_in.dart).
       unawaited(FilesStore.instance.start());
       FilesShareIn.attach(_navigator);
+      // A new device asking to sign in to this account with its password: Approve or Refuse (lib/ui/sign_in_asks.dart).
+      SignInAsks.attach(_navigator);
       // Spaces' groups (lib/voice/space_groups.dart).
       SpaceGroups.instance.start(app);
       // Telegram's and Bluesky's chats (lib/inbox), each started where it was signed in before, and their Settings.

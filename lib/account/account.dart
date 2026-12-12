@@ -74,6 +74,7 @@ class Account extends ChangeNotifier {
   void start(MeStore store) {
     this.store = store;
     notifyListeners();
+    _hearAsks();
     unawaited(() async {
       if (!keepsWords) await _dropKeptWords();
       await (signedIn ? check() : resume());
@@ -359,16 +360,20 @@ class Account extends ChangeNotifier {
   }
 
   /// The account [username] opened with [password] ([number] and [code] where its number is verified). Throws
-  /// [AccountNeedsCode] where a code is wanted first and [AccountError] where the password is not the one.
+  /// [AccountNeedsCode] where a code is wanted first, [AccountNeedsApproval] where a device already signed in has to
+  /// approve this one first (docs/DEVICE_APPROVAL.md: asked again once it has, [answered]), and [AccountError] where
+  /// the password is not the one. [approve]: on an account with a number, ask its devices rather than text a code.
   ///
   /// The password is stretched here with the settings and salt the relay gives (`acct-find`), and only the proof it
   /// makes ([PasswordKey.auth]) is sent; the relay hands the sealed copy over only for the right one, so nobody can
   /// take the copy away and try passwords against it.
-  Future<AccountRestore> signInWithPassword(String username, String password, {String? number, String? code}) async {
+  Future<AccountRestore> signInWithPassword(String username, String password, {String? number, String? code, bool approve = false}) async {
     final name = tidyHandle(username);
     final found = await relay.ask({'dir': 'acct-find', 'name': name});
     if (found['none'] == true) throw AccountNotFound();
-    if (found['phone'] == true && code == null) throw AccountNeedsCode();
+    // The relay asks the account's devices to approve a new one (`approve`; one from before approvals says nothing).
+    final approves = found['approve'] == true;
+    if (found['phone'] == true && code == null && !(approve && approves)) throw AccountNeedsCode(approves: approves);
     final kdf = found['kdf'];
     // Never weaker than an account is made with: a relay offering cheaper settings would be after a proof it could
     // try passwords against more cheaply than the copy it keeps.
@@ -377,9 +382,22 @@ class Account extends ChangeNotifier {
     }
     final pk = await PasswordKey.forKdf(kdf, password);
     if (pk == null) throw AccountError('That account could not be read.');
-    final m = await relay.ask({'dir': 'acct-get', 'name': name, 'number': ?number, 'code': ?code, 'auth': NetCrypto.hex(pk.auth)});
+    final m = await relay.ask({
+      'dir': 'acct-get',
+      'name': name,
+      'number': ?number,
+      'code': ?code,
+      'auth': NetCrypto.hex(pk.auth),
+      // This app can wait for a device's answer, and what it is, for the prompt on the account's devices.
+      if (approves) 'wait': true,
+      if (approves) 'ask': {'n': profiles.deviceName, 'p': _platform},
+    });
     if (m['blob'] is! String) {
-      if (m['phone'] == true) throw AccountNeedsCode();
+      if (m['phone'] == true) throw AccountNeedsCode(approves: approves);
+      final req = m['wait'] == true ? m['req'] : null;
+      // Nobody is left on the account to approve this device: the password signs in after a wait (`until`).
+      if (req is String && m['until'] is int) throw AccountMustWait(DateTime.fromMillisecondsSinceEpoch(m['until'] as int));
+      if (req is String) throw AccountNeedsApproval(req, SignInAsk.codeOf(req, relay.hubId), online: m['online'] is int ? m['online'] as int : null);
       throw AccountError('That account could not be read.');
     }
     final blob = m['blob'] as String;
@@ -388,6 +406,109 @@ class Account extends ChangeNotifier {
     if (backup == null) throw AccountError('That password isn\'t right.');
     if (_keysOf(backup.words).address != address) throw AccountError('That backup is not this account\'s.');
     return AccountRestore(address, backup, blob, passwordKey: pk);
+  }
+
+  // --- a sign-in approved by a device (docs/DEVICE_APPROVAL.md) ------------------------------------------------------
+
+  /// How long a sign-in waits for a device's answer (the relay's Accounts.askFor).
+  static const askFor = Duration(minutes: 10);
+
+  final List<SignInAsk> _asks = [];
+
+  /// Sign-ins to this account by password, on devices it doesn't know, waiting for this device (or another of the
+  /// account's) to approve or refuse: the relay tells every connected device of the account (`acct-ask`), only after
+  /// the asker gave the right password.
+  List<SignInAsk> get asks {
+    final now = DateTime.now();
+    return [for (final a in _asks) if (a.until != null ? now.isBefore(a.until!) : now.difference(a.at) <= askFor) a];
+  }
+
+  /// What the relay said of each request this device asked ([AccountNeedsApproval.req]): approved, or refused.
+  final Map<String, bool> _went = {};
+  final _goes = StreamController<String>.broadcast();
+  StreamSubscription<Map<String, dynamic>>? _told;
+
+  /// Listens to what the relay says unasked ([AccountTold]): a sign-in waiting, and the answer to one asked here.
+  /// [start] does, and [answered]; a test that starts nothing calls it.
+  @visibleForTesting
+  void hearRelay() => _hearAsks();
+
+  void _hearAsks() {
+    final Object r = relay;
+    if (_told != null || r is! AccountTold) return;
+    _told = r.told.listen(heard);
+  }
+
+  /// Something the relay said unasked about a sign-in: `acct-ask` (one waits on this account, or one is over) and
+  /// `acct-go` (the one this device asked was answered).
+  @visibleForTesting
+  void heard(Map<String, dynamic> m) {
+    final req = m['req'];
+    if (req is! String) return;
+    if (m['dir'] == 'acct-go' && m['ok'] is bool) {
+      _went[req] = m['ok'] as bool;
+      _goes.add(req);
+      return;
+    }
+    if (m['dir'] != 'acct-ask') return;
+    // Only of this device's own account: nothing a relay says of another is shown.
+    final mine = address?.toLowerCase();
+    if (mine == null || m['a'] != mine) return;
+    if (m['done'] != null) {
+      final before = _asks.length;
+      _asks.removeWhere((a) => a.req == req);
+      if (_asks.length != before) notifyListeners();
+      return;
+    }
+    final by = m['by'], at = m['at'];
+    if (by is! String || at is! int || _asks.any((a) => a.req == req)) return;
+    final when = DateTime.fromMillisecondsSinceEpoch(at);
+    // One with nobody on the account's list to approve it waits days, and is let in at the end of them (`until`).
+    final until = m['until'] is int ? DateTime.fromMillisecondsSinceEpoch(m['until'] as int) : null;
+    if (until != null ? !DateTime.now().isBefore(until) : DateTime.now().difference(when).abs() > askFor) return;
+    _asks.add(SignInAsk(req: req, by: by, name: m['n'] is String ? m['n'] as String : '', platform: m['p'] is String ? m['p'] as String : '', at: when, until: until));
+    notifyListeners();
+  }
+
+  /// What a device signs to answer a sign-in (relay/lib/accounts.dart, Accounts.approveText): the asking identity is
+  /// in it, so the answer cannot be said again for anyone else.
+  static String approveText(String address, String req, String by, bool ok, int at) => 'ghost-account approve v1|${address.toLowerCase()}|$req|$by|${ok ? 'yes' : 'no'}|$at';
+
+  /// Approves ([ok]) or refuses [ask]: signed with this account's identity key, for that asking device alone. Approved,
+  /// that device is handed the account's sealed backup, which its password opens: it becomes the account.
+  Future<void> answerAsk(SignInAsk ask, bool ok) async {
+    final address = this.address?.toLowerCase();
+    if (address == null) throw AccountError('This device isn\'t signed in to an account.');
+    final identity = NetKeys.fromScalar(await port.identityExport());
+    final at = DateTime.now().millisecondsSinceEpoch;
+    final sig = NetCrypto.sign(identity, utf8.encode(approveText(address, ask.req, ask.by, ok, at)));
+    try {
+      await relay.ask({'dir': 'acct-answer', 'a': address, 'req': ask.req, 'by': ask.by, 'ok': ok, 'at': at, 'sig': base64Encode(sig)});
+    } on AccountUnanswered {
+      // Lost on the way: still waiting as far as this device knows, to be answered again.
+      rethrow;
+    } catch (_) {
+      // Answered already from another device, or gone: nothing left to answer here.
+      _asks.removeWhere((a) => a.req == ask.req);
+      notifyListeners();
+      rethrow;
+    }
+    _asks.removeWhere((a) => a.req == ask.req);
+    notifyListeners();
+  }
+
+  /// Whether the sign-in [req] this device asked ([AccountNeedsApproval]) was approved (true) or refused (false) by a
+  /// device of the account; null where nobody answered [within].
+  Future<bool?> answered(String req, {Duration within = askFor}) async {
+    _hearAsks();
+    final had = _went.remove(req);
+    if (had != null) return had;
+    try {
+      await _goes.stream.firstWhere((r) => r == req).timeout(within);
+    } on TimeoutException {
+      return null;
+    }
+    return _went.remove(req);
   }
 
   /// The account [words] make, opened with them: no password and no code, the words being the account itself. Where
@@ -1057,7 +1178,59 @@ class AccountNotFound extends AccountError {
 
 /// The account has a verified number, and a code texted to it is wanted before its backup is handed over.
 class AccountNeedsCode extends AccountError {
-  AccountNeedsCode() : super('A code texted to the account\'s number is needed.');
+  AccountNeedsCode({this.approves = false}) : super('A code texted to the account\'s number is needed.');
+
+  /// Whether a device already signed in can approve this sign-in in the code's place (docs/DEVICE_APPROVAL.md).
+  final bool approves;
+}
+
+/// The password was taken and the account's sealed backup is held back until a device already signed in approves this
+/// one (docs/DEVICE_APPROVAL.md). [req] names the request ([Account.answered]); [code] is shown here and on the
+/// approving device, to tell this request from any other; [online] is how many of the account's devices were
+/// connected and told, where the relay says (it does not for an account with a verified number).
+class AccountNeedsApproval extends AccountError {
+  AccountNeedsApproval(this.req, this.code, {this.online}) : super('Approve this sign-in on a device already signed in to your account.');
+  final String req;
+  final String code;
+  final int? online;
+}
+
+/// The password was taken, and nobody is signed in to the account to approve this device: the password alone signs in
+/// here from [until] (three days, the relay's Accounts.laterFor), unless a device of the account refuses before then.
+/// The recovery words sign in at once.
+class AccountMustWait extends AccountError {
+  AccountMustWait(this.until) : super('No device is signed in to this account to approve this one.');
+  final DateTime until;
+}
+
+/// A sign-in to this account waiting for one of its devices to answer ([Account.asks]).
+class SignInAsk {
+  const SignInAsk({required this.req, required this.by, required this.name, required this.platform, required this.at, this.until});
+
+  /// Where the account lists no device to approve it: when its password lets it in, unless a device refuses first
+  /// (the relay's Accounts.laterFor). Null for one that waits for an answer and is gone without.
+  final DateTime? until;
+
+  /// The request's name, and the hub's name for the asking connection: the answer is signed over both.
+  final String req;
+  final String by;
+
+  /// The asking device as it described itself. Nothing vouches for either: someone who is not the person can say
+  /// anything here.
+  final String name;
+  final String platform;
+  final DateTime at;
+
+  /// Six digits both screens show (the relay's Accounts.checkCode), so the person can tell this request from another
+  /// made at the same moment by someone else who knows the password.
+  String get code => codeOf(req, by);
+
+  static String codeOf(String req, String by) {
+    final h = NetCrypto.sha256(utf8.encode('ghost-account ask v1|$req|$by'));
+    final n = (h[0] * 16777216 + h[1] * 65536 + h[2] * 256 + h[3]) % 1000000;
+    final d = n.toString().padLeft(6, '0');
+    return '${d.substring(0, 3)} ${d.substring(3)}';
+  }
 }
 
 // --- what the account is spoken through --------------------------------------------------------------------------------
@@ -1071,10 +1244,46 @@ abstract class AccountRelay {
   String get hubId;
 }
 
+/// A relay that says things unasked: a sign-in to the account waiting for a device's answer (`acct-ask`), and the
+/// answer to one this device asked (`acct-go`).
+abstract class AccountTold {
+  Stream<Map<String, dynamic>> get told;
+}
+
 /// Through the app's hub connection, as Settings › Me speaks to handles (lib/me/me.dart).
-class HubAccountRelay implements AccountRelay {
-  HubAccountRelay({HubCarrier? Function()? hub}) : _hub = hub ?? (() => Net.instance.hub);
+class HubAccountRelay implements AccountRelay, AccountTold {
+  HubAccountRelay({HubCarrier? Function()? hub})
+      : _hub = hub ?? (() => Net.instance.hub),
+        _ofNet = hub == null;
   final HubCarrier? Function() _hub;
+
+  // Whether the hub is the app's own (Net's), which is made a moment after the app starts and again where the relay
+  // changes: followed as Net says it changed.
+  final bool _ofNet;
+  final _told = StreamController<Map<String, dynamic>>.broadcast();
+  HubCarrier? _heardOn;
+  StreamSubscription<Map<String, dynamic>>? _heardSub;
+  bool _following = false;
+
+  @override
+  Stream<Map<String, dynamic>> get told {
+    if (!_following) {
+      _following = true;
+      if (_ofNet) Net.instance.addListener(_follow);
+    }
+    _follow();
+    return _told.stream;
+  }
+
+  /// Listens to the hub there is now, where it is another than the one listened to.
+  void _follow() {
+    if (!_following) return;
+    final hub = _hub();
+    if (identical(hub, _heardOn)) return;
+    _heardSub?.cancel();
+    _heardOn = hub;
+    _heardSub = hub?.handles.where((m) => m['dir'] == 'acct-ask' || m['dir'] == 'acct-go').listen(_told.add);
+  }
 
   @override
   String get hubId => _hub()?.signer.id ?? Net.instance.id ?? '';
@@ -1135,6 +1344,7 @@ class HubAccountRelay implements AccountRelay {
     unawaited(Net.instance.want('account', true));
     final hub = _hub();
     if (hub == null) throw AccountError('The relay server can\'t be reached right now.');
+    _follow();
     await _up(hub);
     // Up as the app sees it is not always up: a connection the phone let die (or a way out that went) says nothing
     // until something is said on it, and what is said on it then goes nowhere. Asked first whether it answers; made

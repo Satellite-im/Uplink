@@ -166,7 +166,9 @@ Matt picked the recommended answer to each of questions 1–4:
 Question 5 (iPhone) wasn't asked. The tick shows there, as recommended, because it involves no wallet or Stardust.
 
 What follows from 1: there is no chain signature in `claim` itself. Once the name is 7 days old, the relay says so in
-`name` (`chainReady`), and the app sends `{"dir": "name-chain", "op": "claim", sig, deadline}`. A name already on the
+`name` (`chainReady`), and the app sends `{"dir": "name-chain", "op": "claim", sig, deadline}`. The app signs for its
+own username and no other, whichever hash the relay says, and asks Monad itself first (`nameOf` and `nonceOf` its id):
+it signs nothing while its key holds another name there, or while Monad can't be read. A name already on the
 chain needs the holder's release signature before the relay lets it go, whether by `release` or by claiming another
 name. Otherwise the relay would hand out a name the chain still gives to someone else.
 

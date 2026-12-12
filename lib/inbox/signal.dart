@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../platform_info.dart';
+import '../files/received_file.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -750,7 +751,7 @@ class Signal extends InboxNetwork {
   /// A copy of a file sent, in Signal's own folder, kept as long as its message is; the file itself where it can't be copied.
   Future<String> _keepSent(String path, int ts, int i, String name) async {
     try {
-      final ext = name.contains('.') ? '.${name.split('.').last}' : '';
+      final ext = keptEnding(name);
       final kept = '$_dir/files/sent-$ts-$i$ext';
       await Directory('$_dir/files').create(recursive: true);
       await File(path).copy(kept);
@@ -792,12 +793,15 @@ class Signal extends InboxNetwork {
     // to fetch it with, and nothing to say: the bubble shows it can't be had.
     final pointer = a['pointer'];
     if (pointer is! Map || pointer['key'] == null) return null;
-    final ext = '${a['name'] ?? ''}'.contains('.') ? '.${'${a['name']}'.split('.').last}' : '';
+    final ext = keptEnding('${a['name'] ?? ''}');
     final path = '$_dir/files/$fileId$ext';
     final size = (a['size'] as num?)?.toInt() ?? 0;
     final have = File(path);
     if (have.existsSync()) {
-      if (size <= 0 || have.lengthSync() >= size) return _files[fileId] = path;
+      if (size <= 0 || have.lengthSync() >= size) {
+        await markFoundFile(path);
+        return _files[fileId] = path;
+      }
       try {
         have.deleteSync();
       } catch (_) {}
@@ -807,6 +811,7 @@ class Signal extends InboxNetwork {
       await Directory('$_dir/files').create(recursive: true);
       await _ask('download', {'pointer': a['pointer'], 'path': coming});
       await File(coming).rename(path);
+      await markFetchedFile(path);
       _files[fileId] = path;
       notifyListeners();
       return path;

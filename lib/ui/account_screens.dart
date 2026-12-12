@@ -36,6 +36,7 @@ import '../sms.dart';
 import 'common.dart';
 import 'computers.dart' show PairButton;
 import 'handover_screens.dart';
+import 'sign_in_asks.dart';
 import 'window_chrome.dart' show MacChrome;
 import '../l10n/words.dart';
 import '../store_build.dart';
@@ -119,6 +120,16 @@ Widget _accountSection(BuildContext context) {
             label: 'Address',
             hint: Text(shortAddress(address)),
             control: _CopyButton(text: address),
+          ),
+        // A sign-in by password on a device the account doesn't know, waiting for an answer (lib/ui/sign_in_asks.dart):
+        // here too, for where its sheet was put away unanswered.
+        for (final ask in account.asks)
+          SettingRow(
+            key: ValueKey('account-ask-${ask.req}'),
+            icon: _icon(Lucide.smartphone),
+            label: 'A new device is asking to sign in',
+            hint: Text(signInAskDevice(ask)),
+            onPress: () => showSignInAsk(context, ask),
           ),
         // Made at sign-up with no password typed (Account.createWithoutPassword): a first one is set, and the words are
         // shown without one.
@@ -723,7 +734,10 @@ String noAccountWords(String hubUrl) => sharedHubFor(hubUrl) == Net.defaultHub
 String noBackupHereWords(String hubUrl) => sharedHubFor(hubUrl) == Net.defaultHub ? '' : ' (${_relayHost(hubUrl)}; if your account was made on another relay, go back and change the relay in Settings › Routes first, or it is made anew here without its friends and circles)';
 
 class SignInScreen extends StatefulWidget implements UsagePage {
-  const SignInScreen({super.key, this.words = false, this.phone = false, this.needsCode = false, this.needsPassword = false, this.username = ''});
+  const SignInScreen({super.key, this.words = false, this.phone = false, this.needsCode = false, this.needsPassword = false, this.username = '', this.waiting});
+
+  /// Starting at the wait for another device to approve this one: for the pictures.
+  final AccountNeedsApproval? waiting;
 
   /// Starting on the tab that shows a code for a phone to scan (GMFB-45).
   final bool phone;
@@ -758,6 +772,11 @@ class _SignInScreenState extends State<SignInScreen> {
   // The account has a verified number, so a texted code is asked for too; and whether one has been sent yet.
   late bool _needsCode = widget.needsCode;
   bool _sent = false;
+  // Whether a device already signed in can approve this sign-in in the code's place, and whether that was chosen;
+  // and the sign-in waiting for a device's answer now (docs/DEVICE_APPROVAL.md).
+  bool _approves = false;
+  bool _approve = false;
+  late AccountNeedsApproval? _waiting = widget.waiting;
   // An account opened by its words with no backup on the server: held here while a new password is chosen.
   AccountRestore? _restored;
   late bool _needsPassword = widget.needsPassword;
@@ -782,8 +801,19 @@ class _SignInScreenState extends State<SignInScreen> {
     });
     try {
       await work();
-    } on AccountNeedsCode {
-      if (mounted) setState(() => _needsCode = true);
+    } on AccountNeedsCode catch (e) {
+      if (mounted) {
+        setState(() {
+          _needsCode = true;
+          _approves = e.approves;
+        });
+      }
+    } on AccountMustWait catch (e) {
+      if (mounted) {
+        setState(() => _problem = 'No device is signed in to this account to approve this one. Your password will sign in here after {day}, unless one of your devices refuses first. Or sign in now with your recovery words.'.tf({'day': signInAskDay(e.until)}));
+      }
+    } on AccountNeedsApproval catch (e) {
+      if (mounted) unawaited(_waitFor(e));
     } catch (e) {
       if (mounted) setState(() => _problem = e is AccountNotFound ? noAccountWords(Net.instance.hubUrl) : e is AccountError ? e.message : 'That did not work. Try again.');
     } finally {
@@ -796,10 +826,28 @@ class _SignInScreenState extends State<SignInScreen> {
         final name = tidyHandle(_username.text);
         if (!Me.goodUsername(name)) throw AccountError('That isn\'t a username.');
         if (_password.text.isEmpty) throw AccountError('Type your password.');
-        if (_needsCode && _code.text.trim().isEmpty) throw AccountError('Type the code from the text.');
-        final restore = await Account.instance.signInWithPassword(name, _password.text, number: _needsCode ? _number.text : null, code: _needsCode ? _code.text.trim() : null);
+        final coded = _needsCode && !_approve;
+        if (coded && _code.text.trim().isEmpty) throw AccountError('Type the code from the text.');
+        final restore = await Account.instance.signInWithPassword(name, _password.text, number: coded ? _number.text : null, code: coded ? _code.text.trim() : null, approve: _approve);
         await _finish(restore);
       });
+
+  /// The password was taken and a device already signed in has to approve this one: waits for its answer, and signs
+  /// in once it approves.
+  Future<void> _waitFor(AccountNeedsApproval asked) async {
+    setState(() => _waiting = asked);
+    final ok = await Account.instance.answered(asked.req);
+    // Stopped, or asked again, meanwhile.
+    if (!mounted || !identical(_waiting, asked)) return;
+    setState(() {
+      _waiting = null;
+      if (ok != true) {
+        _approve = false;
+        _problem = ok == false ? 'That sign-in was refused on your other device.'.t : 'None of your devices answered. Try again, or sign in with your recovery words.'.t;
+      }
+    });
+    if (ok == true) await _withPassword();
+  }
 
   /// Asks for a code to be texted to the number typed.
   Future<void> _text() => _run(() async {
@@ -938,7 +986,30 @@ class _SignInScreenState extends State<SignInScreen> {
           _field(_password, 'Password', 'Password', secret: true, autofill: 'current-password', onSubmitted: (_) => _withPassword()),
         ],
       ),
-      if (_needsCode) ...[
+      if (_waiting != null) ...[
+        _gap(context),
+        PaneSection(
+          key: const ValueKey('sign-in-waiting'),
+          title: 'Approve on another device',
+          description: Text('Open Uplink on a device already signed in to this account and approve this sign-in there. It shows the same code: {code}'.tf({'code': _waiting!.code})),
+          // No device connected just now; or (an account with a number) nothing says whether the password was right.
+          footer: _waiting!.online == 0
+              ? const Tr('None of your devices is connected right now. Open Uplink on one of them.')
+              : _waiting!.online == null
+                  ? const Tr('If nothing shows up there within a minute, check your password.')
+                  : null,
+          children: [
+            SettingRow(
+              icon: _icon(Lucide.x),
+              label: 'Stop waiting',
+              onPress: () => setState(() {
+                _waiting = null;
+                _approve = false;
+              }),
+            ),
+          ],
+        ),
+      ] else if (_needsCode) ...[
         _gap(context),
         PaneSection(
           title: 'Your number',
@@ -948,6 +1019,18 @@ class _SignInScreenState extends State<SignInScreen> {
             _field(_number, '+1 555 010 0199', 'Phone number', keyboard: TextInputType.phone, autofill: 'tel'),
             SettingRow(icon: _icon(Lucide.messageSquare), label: _sent ? 'Text me another code' : 'Text me a code', disabled: busy, onPress: _text),
             if (_sent) _field(_code, 'Code', 'Code from the text', keyboard: TextInputType.number, autofill: 'one-time-code', onSubmitted: (_) => _withPassword()),
+            // The relay asks the account's devices where it is asked to: no text needed.
+            if (_approves)
+              SettingRow(
+                key: const ValueKey('sign-in-approve-instead'),
+                icon: _icon(Lucide.smartphone),
+                label: 'Approve on another device instead',
+                disabled: busy,
+                onPress: () {
+                  _approve = true;
+                  unawaited(_withPassword());
+                },
+              ),
           ],
         ),
       ],
@@ -955,7 +1038,7 @@ class _SignInScreenState extends State<SignInScreen> {
       ...relay,
       warning,
       _gap(context, 8),
-      PairButton(label: busy ? 'Signing in…' : 'Sign in', icon: Lucide.arrowRight, onPressed: busy || (_needsCode && !_sent) ? null : _withPassword),
+      PairButton(label: busy ? 'Signing in…' : _waiting != null ? 'Waiting for your other device…' : 'Sign in', icon: Lucide.arrowRight, onPressed: busy || _waiting != null || (_needsCode && !_sent) ? null : _withPassword),
     ]);
   }
 }

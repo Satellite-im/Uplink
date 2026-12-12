@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../platform_info.dart';
+import '../files/received_file.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -1037,7 +1038,7 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
   /// Copies a file that was sent into this network's folder; the path of the copy, or [path] itself if it could not be.
   Future<String> _keepSent(String path, int ts, int i, String name) async {
     try {
-      final ext = name.contains('.') ? '.${name.split('.').last}' : '';
+      final ext = keptEnding(name);
       final kept = '$_dir/files/sent-$ts-$i$ext';
       await Directory('$_dir/files').create(recursive: true);
       await File(path).copy(kept);
@@ -1753,13 +1754,17 @@ class AccountHelper extends InboxNetwork implements InboxWorkspaces, WorkspaceSw
       'audio/ogg' => '.ogg',
       'audio/mp4' => '.m4a',
       'application/pdf' => '.pdf',
-      _ => '${a['name'] ?? ''}'.contains('.') ? '.${'${a['name']}'.split('.').last}' : '',
+      _ => keptEnding('${a['name'] ?? ''}'),
     };
     final path = '$_dir/files/$fileId$ext';
-    if (File(path).existsSync()) return _files[fileId] = path;
+    if (File(path).existsSync()) {
+      await markFoundFile(path);
+      return _files[fileId] = path;
+    }
     try {
       await Directory('$_dir/files').create(recursive: true);
       await _ask('download', {'pointer': pointer, 'path': path});
+      await markFetchedFile(path);
       _files[fileId] = path;
       notifyListeners();
       return path;

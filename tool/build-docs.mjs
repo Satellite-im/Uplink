@@ -680,7 +680,7 @@ ${[`${aboutMd}\n\nSource: ${aboutUrl}`, ...pages.map((q) => `# ${q.title}${q.soo
 // The sitemap: the home page, the facts, every docs page and the book. No dates, so --check holds it (search engines
 // read the pages' own changes).
 // The site's own pages (site/calls and the rest), since it was dealt onto pages of its own (2026-12-11).
-const SITE_PAGES = ['/calls/', '/inbox/', '/desktop/', '/security/', '/relays/', '/partners/', '/download/', '/provenance/', '/provenance/audits/', '/provenance/contracts/'];
+const SITE_PAGES = ['/calls/', '/inbox/', '/desktop/', '/security/', '/audit/', '/relays/', '/partners/', '/download/', '/provenance/', '/provenance/audits/', '/provenance/contracts/'];
 const sitemapUrls = ['/', ...SITE_PAGES, '/about/', ...pages.map(hrefOf), '/docs/the_book/', '/docs/under_the_hood/'];
 rootWritten.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -72,6 +72,10 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.63: programs sent on a network not opened from the chat (lib/files/received_file.dart), and a username signed
+  // for only where it is this install's own (lib/me/me.dart, lib/me/name_chain.dart).
+  (['safer files from other networks'], Lucide.shieldCheck),
+  (['your username, signed only by you'], Lucide.atSign),
   // 0.13.62: the computer on its own (lib/standalone, desk_texts.dart), the command palette, the profile island, the
   // automod (lib/automod), helpers fetched when switched on (lib/inbox/helper_store.dart), the audits' fixes and the
   // performance audit's first three.

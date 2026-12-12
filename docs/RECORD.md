@@ -37,6 +37,13 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.63** (2026-12-12). Matt, of what the second audit found: "Fix now, release 0.13.63" and "Add it to
+  0.13.63". A program sent in a network's chat is shown in its folder and not opened, and files brought down from a
+  network are marked as from the internet (6d2c07dc); a username is put on Monad, or let go there, only where it is this
+  install's own (1a8c24b5). It also carries the app's side of device approval (25457596), which does nothing while the
+  relays leave it off. Checked by another session each; opening and Show in folder were not tried on a real Windows or
+  Linux computer before it went out.
+
 - **Uplink 0.13.62** (2026-12-11). Matt: "organize a deploy order to get all the fixes from all of these sessions live
   on main and deployed", then "release 0.13.62 once the tests pass". Carries what the audits of 2026-12-11 found and
   fixed: the encryption (keys for each direction, replays; cea9f703), the Rust core (644bd4e9), the bridges (sealed

@@ -178,7 +178,7 @@ class FakeNet {
 class TestRelay {
   /// [shipped] makes every limit not named the one the relay ships with, where the default here is generous for what
   /// a test is not about: a test of a contest for a shared allowance asks for it.
-  TestRelay(this.net, this.host, {FedMode mode = FedMode.open, Set<String> allow = const {}, Set<String> block = const {}, bool public = true, String via = '', bool standingOpen = false, Set<String> standing = const {}, List<String> keep = const [], String dirVia = '', List<String> dirFor = const [], String roomHome = '', int seed = 1, int? packetsAMinute, int? bytesADay, int? lookupsAnHour, int? queuePackets, int? queueBytes, int? queuedBytes, int? maxLinks, int? maxPeers, int? checksAnHour, int? checksASecond, int? hellosAMinute, int? recordsAMinute, int? newRelaysAnHour, int? dialsAMinute, int? retriesAMinute, int? lookBacksAMinute, Directory? dataDir, int? maxOwn, int? maxOthers, int heldBytes = 96 << 20, bool fed = true, bool shipped = false, Directory? hubData, bool withAccounts = false, TextCodes? texts, bool circles = false, CircleLimits circleLimits = const CircleLimits(), String grantsFile = '', GrantCheck? grantCheck, WithdrawCheck? withdrawCheck, PublicConfig share = const PublicConfig(), this.place = '', bool knowsOwners = true}) {
+  TestRelay(this.net, this.host, {FedMode mode = FedMode.open, Set<String> allow = const {}, Set<String> block = const {}, bool public = true, String via = '', bool standingOpen = false, Set<String> standing = const {}, List<String> keep = const [], String dirVia = '', List<String> dirFor = const [], String roomHome = '', int seed = 1, int? packetsAMinute, int? bytesADay, int? lookupsAnHour, int? queuePackets, int? queueBytes, int? queuedBytes, int? maxLinks, int? maxPeers, int? checksAnHour, int? checksASecond, int? hellosAMinute, int? recordsAMinute, int? newRelaysAnHour, int? dialsAMinute, int? retriesAMinute, int? lookBacksAMinute, Directory? dataDir, int? maxOwn, int? maxOthers, int heldBytes = 96 << 20, bool fed = true, bool shipped = false, Directory? hubData, bool withAccounts = false, bool approval = false, TextCodes? texts, bool circles = false, CircleLimits circleLimits = const CircleLimits(), String grantsFile = '', GrantCheck? grantCheck, WithdrawCheck? withdrawCheck, PublicConfig share = const PublicConfig(), this.place = '', bool knowsOwners = true}) {
     const d = FedConfig();
     int pick(int? given, int generous, int ships) => given ?? (shipped ? ships : generous);
     this.fed = Federation(
@@ -206,7 +206,7 @@ class TestRelay {
     handles = Handles(now: net.now, random: Random(seed + 100), texts: texts)..load();
     moves = Moves(dataDir: hubData, now: net.now);
     handles.moves = moves;
-    accounts = withAccounts ? (Accounts(handles: handles, moves: moves, now: net.now)..load()) : null;
+    accounts = withAccounts ? (Accounts(handles: handles, moves: moves, now: net.now, approval: approval)..load()) : null;
     hub = Hub(now: net.now, random: Random(seed + 200), handles: handles, accounts: accounts, federation: fed ? this.fed : null, heldBytes: heldBytes, dataDir: hubData, keepHeld: hubData != null, moves: moves);
     if (public) net.hubs[url] = hub;
     net.relays[host] = this;

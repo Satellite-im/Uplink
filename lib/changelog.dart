@@ -25,6 +25,10 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.63', '2026-12-12', [
+    'Safer files from other networks: a program someone sends you there is shown in its folder, never opened from the chat, and files Uplink saves from those networks are marked as from the internet.',
+    'Your username, signed only by you: Uplink puts a username on Monad, or gives one up there, only when it is your own.',
+  ]),
   ReleaseNotes('0.13.62', '2026-12-11', [
     'A computer on its own: a computer keeps its own account, friends and chats. Linking a phone is now an extra that adds its texts, under Settings › Your phone.',
     'Go anywhere with one press: Cmd+K or Ctrl+K finds any chat, circle or setting and runs what Uplink can do.',

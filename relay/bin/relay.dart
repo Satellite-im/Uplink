@@ -136,7 +136,9 @@ Future<void> _main(List<String> args) async {
   // the hub (the hello, packets), the usernames (a contested one frozen) and the accounts (acct-move, "This wasn't me").
   final moves = Moves(dataDir: data);
   handles.moves = moves;
-  final accounts = Accounts(dataDir: data, handles: handles, moves: moves, verbose: verbose);
+  // GHOST_ACCT_APPROVAL=1: a sign-in by password with no texted code waits for a device already signed in to approve it
+  // (accounts.dart; the app's docs/DEVICE_APPROVAL.md). Off, sign-ins are answered as before.
+  final accounts = Accounts(dataDir: data, handles: handles, moves: moves, verbose: verbose, approval: env['GHOST_ACCT_APPROVAL'] == '1');
   // The account each identity belongs to, on the admin page (handles.dart, accountOf).
   handles.accountOf = accounts.accountOf;
   // The app's Share feedback, filed in a Notion board (feedback.dart): the integration's secret and the board from the

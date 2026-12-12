@@ -32,6 +32,7 @@ import '../ui/call_mini.dart' show CallMiniFrame;
 import '../ui/call_moved_note.dart';
 import '../ui/remote_call_ui.dart';
 import '../ui/files_space/share_in.dart';
+import '../ui/sign_in_asks.dart';
 import '../ui/performance_row.dart';
 import '../ui/window_chrome.dart';
 import 'ui/desk_title_bar.dart';
@@ -252,6 +253,8 @@ Future<void> desktopMain({List<Peer>? peers, String? folder, bool? bonjour, bool
   // GMFB-38). Nothing where none is chosen.
   FolderSync.instance.start();
   FilesShareIn.attach();
+  // A new device asking to sign in to this account with its password: Approve or Refuse (lib/ui/sign_in_asks.dart).
+  SignInAsks.attach();
   SpaceGroups.instance.start(state);
   // Telegram's and Bluesky's chats (lib/inbox): the computer signs in to them itself, as their own apps do.
   addInboxSettings();
@@ -480,6 +483,7 @@ class _DesktopAppState extends State<DesktopApp> {
   void initState() {
     super.initState();
     FilesShareIn.navigateWith(_navigator);
+    SignInAsks.navigateWith(_navigator);
   }
 
   @override

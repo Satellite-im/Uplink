@@ -66,6 +66,9 @@ const KNOWN = {
   // What is held for people away, and what rooms keep, kept on the box's disk too (relay/lib/held_store.dart): 1 on,
   // anything else off. It changes what the relay keeps (relay/README.md, "What it keeps"): Matt's to switch on.
   GHOST_HUB_KEEP_HELD: /^[01]$/,
+  // A sign-in by password with no texted code waits for a device already signed in to approve it
+  // (relay/lib/accounts.dart; docs/DEVICE_APPROVAL.md). Only on the relay that keeps the accounts.
+  GHOST_ACCT_APPROVAL: /^[01]$/,
   GHOST_WIRE_MB: /^[0-9]{1,4}$/,
   GHOST_WIRE_EACH_MB: /^[0-9]{1,4}$/,
   GHOST_WIRE_STALL_S: /^[0-9]{1,3}$/,

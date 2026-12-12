@@ -327,3 +327,12 @@ a.ek-card:hover { border-color: rgba(var(--ac), .85); transform: translateY(-3px
 .prov > .pv-first b { display: flex; align-items: center; gap: .5rem; font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.05rem; text-transform: uppercase; }
 .prov > .pv-first b .u-i { width: 1.05rem; height: 1.05rem; flex: none; }
 .prov > .pv-first p { margin: 0; font-size: .88rem; line-height: 1.45; }
+/* Previous seed round, on the Reorg page: the investors as plain name cards. */
+.pg-about main > .pv-seed { padding-top: .5rem; }
+.pv-inv { display: grid; gap: .75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+@media (max-width: 760px) { .pv-inv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .pv-inv { grid-template-columns: minmax(0, 1fr); } }
+.pv-inv li { display: flex; flex-direction: column; gap: .3rem; min-width: 0; padding: 1rem 1.1rem; box-shadow: none; }
+.pv-inv b { font-family: var(--u-display); font-style: italic; font-weight: 800; font-size: 1.02rem; text-transform: uppercase; overflow-wrap: anywhere; }
+.pv-inv span { font: 600 .72rem/1 var(--u-mono); text-transform: uppercase; letter-spacing: .06em; color: rgb(var(--ac)); }
+.pv-seed { scroll-margin-top: 8rem; }

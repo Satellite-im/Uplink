@@ -1,3 +1,9 @@
+import 'dart:convert';
+
+import 'package:ghost_relay/accounts.dart';
+import 'package:ghost_relay/p256.dart';
+import 'package:ghost_relay/secp256k1.dart';
+import 'package:ghost_relay/sha256.dart';
 import 'package:test/test.dart';
 
 import 'fed_support.dart';
@@ -10,9 +16,9 @@ import 'fed_support.dart';
 void main() {
   const homeUrl = 'wss://home.test/hub', nearUrl = 'wss://near.test/hub';
 
-  Future<(FakeNet, TestRelay, TestRelay)> twoRelays() async {
+  Future<(FakeNet, TestRelay, TestRelay)> twoRelays({bool approval = false}) async {
     final net = FakeNet();
-    final home = TestRelay(net, 'home.test', seed: 1, keep: [homeUrl, nearUrl], dirFor: [nearUrl], withAccounts: true);
+    final home = TestRelay(net, 'home.test', seed: 1, keep: [homeUrl, nearUrl], dirFor: [nearUrl], withAccounts: true, approval: approval);
     final near = TestRelay(net, 'near.test', seed: 2, keep: [homeUrl, nearUrl], roomHome: homeUrl, dirVia: homeUrl);
     await net.pass(const Duration(seconds: 1));
     await net.settle();
@@ -163,5 +169,44 @@ void main() {
     // Maya asks her own relay by its host: the box's answer too.
     final own = await ask(net, maya, {'dir': 'whois', 'name': 'maya', 'at': 'near.test'});
     expect([own['id'], own['here']], [maya.id, true]);
+  });
+
+  // A sign-in by password approved by a device (accounts.dart, `approval`; the app's docs/DEVICE_APPROVAL.md): the
+  // accounts are the box's, the account's device and the new one are each on a near relay, and the asking, the prompt,
+  // the answer and the go-ahead all cross the link.
+  test('a sign-in waiting for a device: asked, answered and told over the link, the asker and the device both on the near relay', () async {
+    final (net, home, near) = await twoRelays(approval: true);
+    final maya = Install(), fresh = Install();
+    await maya.signIn(near);
+    await fresh.signIn(near);
+    expect(await ask(net, maya, {'dir': 'claim', 'name': 'maya'}), containsPair('ok', true));
+    // Her account, made as the app makes one: signed by the account key, agreed by the identity.
+    final account = someBytes(32);
+    final address = Secp256k1.addressOfScalar(account).toLowerCase();
+    Map<String, Object?> signed(String dir, String op, Map<String, Object?> more) {
+      final body = jsonEncode({'op': op, 'a': address, 'by': maya.id, 'at': net.now().millisecondsSinceEpoch, ...more});
+      return {'dir': dir, 'body': body, 'sig': hexOf(Secp256k1.sign(account, utf8.encode(body), someBytes(32)))};
+    }
+
+    final proof = sha256(utf8.encode('the password\'s proof'));
+    final blob = jsonEncode({'v': 1, 'k': 'argon2id', 'm': 65536, 't': 3, 'p': 1, 's': base64Encode(List.filled(16, 1)), 'c': 'PW'});
+    expect(await ask(net, maya, signed('acct-put', 'put', {'id': maya.id, 'key': base64Encode(maya.key), 'bind': base64Encode(P256.sign(maya.scalar, utf8.encode('ghost-account bind v1|$address'), someBytes(32))), 'pw': blob, 'pwv': hexOf(sha256(proof)), 'seed': 'SEED'})), containsPair('ok', true));
+    expect(await ask(net, maya, signed('acct-devices', 'devices', {'add': {'d': 'ab' * 16, 'n': 'Phone', 'p': 'android'}})), containsPair('dir', 'acct-devices'));
+
+    final waits = await ask(net, fresh, {'dir': 'acct-get', 'name': 'maya', 'auth': hexOf(proof), 'wait': true, 'ask': {'n': 'Laptop', 'p': 'macos'}});
+    expect(waits, allOf(containsPair('wait', true), containsPair('online', 1)));
+    await net.settle();
+    final asked = maya.said.lastWhere((m) => m['dir'] == 'acct-ask');
+    expect(asked, allOf(containsPair('req', waits['req']), containsPair('by', fresh.id), containsPair('n', 'Laptop')));
+    final at = net.now().millisecondsSinceEpoch;
+    final sig = P256.sign(maya.scalar, utf8.encode(Accounts.approveText(address, asked['req'] as String, fresh.id, true, at)), someBytes(32));
+    maya.say({'dir': 'acct-answer', 'a': address, 'req': asked['req'], 'by': fresh.id, 'ok': true, 'at': at, 'sig': base64Encode(sig)});
+    for (var i = 0; i < 6; i++) {
+      await net.settle();
+    }
+    expect(maya.said, contains(equals({'dir': 'acct-answer', 'a': address, 'req': asked['req'], 'ok': true})));
+    expect(fresh.said.last, {'dir': 'acct-go', 'req': waits['req'], 'ok': true});
+    expect((await ask(net, fresh, {'dir': 'acct-get', 'name': 'maya', 'auth': hexOf(proof), 'wait': true}))['blob'], blob);
+    expect(near.accounts, isNull, reason: 'nothing of it was the near relay\'s to decide');
   });
 }

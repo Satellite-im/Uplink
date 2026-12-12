@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'handles.dart';
 import 'kept_whole.dart';
@@ -31,13 +32,24 @@ import 'sha256.dart';
 ///   the password: `acct-find` gives the blob's Argon2id settings and salt, the install makes the key and from it a
 ///   proof (HKDF), and `acct-get` carries the proof, whose SHA-256 the account keeps (`pwv`). So nobody can take the
 ///   blob away and try passwords against it; guesses come here, a few an hour for each account.
+/// - **Approved by a device** (`approval`, GHOST_ACCT_APPROVAL=1; the app's docs/DEVICE_APPROVAL.md): a password alone
+///   no longer joins an account. Without a texted code, the blob is handed over only once a device already signed in
+///   has approved the asking identity (`acct-ask` told to the account's connections, `acct-answer` signed with the
+///   identity's key, `acct-go` told to the asker). The recovery words need no approval.
 /// - **Limited**: lookups and downloads per connection and per account each hour; [maxBlob] for each blob, [maxAccounts]
 ///   in all; [maxDevices] each.
 ///
 /// An app from before this (0.9.4 and earlier) never says any `acct-` message, and nothing it does say is answered
 /// differently: the hub sends these here and everything else where it went before.
 class Accounts {
-  Accounts({this.dataDir, this.handles, this.moves, DateTime Function()? now, this.verbose = false}) : _now = now ?? DateTime.now;
+  Accounts({this.dataDir, this.handles, this.moves, DateTime Function()? now, this.verbose = false, this.approval = false, Random? random})
+      : _now = now ?? DateTime.now,
+        _random = random ?? Random.secure();
+
+  /// Whether a sign-in by password with no texted code waits for a device already signed in to approve it
+  /// (GHOST_ACCT_APPROVAL=1). Off, everything is answered as it was before approvals.
+  final bool approval;
+  final Random _random;
 
   /// Retired identities (moves.dart): an account moves with its identity (`acct-move`), and "This wasn't me" is said
   /// here (`acct-wasnt`), being signed by the account. None where null: neither is answered.
@@ -51,7 +63,7 @@ class Accounts {
   final DateTime Function() _now;
 
   /// What this answers.
-  static const dirs = {'acct-put', 'acct-find', 'acct-text', 'acct-get', 'acct-seed', 'acct-devices', 'acct-hello', 'acct-leave', 'acct-delete', 'acct-move', 'acct-wasnt'};
+  static const dirs = {'acct-put', 'acct-find', 'acct-text', 'acct-get', 'acct-answer', 'acct-seed', 'acct-devices', 'acct-hello', 'acct-leave', 'acct-delete', 'acct-move', 'acct-wasnt'};
 
   // --- accounts that moved to new keys (the app's docs/COMPROMISE_RECOVERY.md, section 4) ------------------------------
 
@@ -307,6 +319,193 @@ class Accounts {
   /// `connection|address` -> when a right code was checked for it ([passedFor]).
   final Map<String, DateTime> _passed = {};
 
+  // --- a sign-in waiting for a device to approve it (the app's docs/DEVICE_APPROVAL.md) ---------------------------------
+
+  /// How long a sign-in waits for an answer, and how many may wait on one account at once.
+  static const askFor = Duration(minutes: 10);
+  static const asksAtOnce = 3;
+
+  /// After a device refused an asking identity, how long that identity is not shown to the account's devices again.
+  static const refusedFor = Duration(hours: 1);
+
+  /// What an app that cannot wait (one from before approvals) is told once its password was right: it shows these
+  /// words as they are, and its next try after the approval is handed the blob.
+  static const approveWords = 'Approve this sign-in on a device already signed in to your account, then tap Sign in here again. Or sign in with your recovery words.';
+
+  /// No device left on the account to approve a new one (and no code checked): the password alone signs in only
+  /// after [laterFor], in which any connection under the account's identity is told and can refuse; from then it is
+  /// let in for [laterOpen], and after that the wait starts again (Matt, 2026-12-11: "Allow after a wait"). Kept with
+  /// the account (`late`), so a restart loses none; the same few at once as [asksAtOnce].
+  static const laterFor = Duration(days: 3);
+  static const laterOpen = Duration(days: 7);
+
+  /// What an app that cannot wait is told where nobody is left to approve: the words now, or the password after [due].
+  static String laterWords(DateTime due) =>
+      'No device is signed in to this account to approve a new one. Sign in with your recovery words, or try again here after ${due.toUtc().toIso8601String().substring(0, 16).replaceFirst('T', ' ')} UTC: your password signs in then, unless one of your devices refuses first.';
+  static const refusedWords = 'That sign-in was refused on one of your devices. Sign in with your recovery words, or try again in an hour.';
+
+  /// The sign-ins waiting, by their request's name (`req`, 16 random bytes as hex).
+  final Map<String, _Ask> _asks = {};
+
+  /// `connection|address` -> when a device of the account approved that connection ([passedFor]: one blob), or
+  /// refused it ([refusedFor]).
+  final Map<String, DateTime> _approved = {};
+  final Map<String, DateTime> _refused = {};
+
+  /// The connections here now, by the hub's name for them: an account's devices connect under its identity, and are
+  /// told of a sign-in waiting ([came], [went]; the hub says both, as it does to the handles).
+  final Map<String, List<void Function(Map<String, Object?>)>> _tells = {};
+
+  /// A connection of [id]'s came: where [id] is an account's identity, told of each sign-in waiting on it.
+  void came(String id, void Function(Map<String, Object?>) tell) {
+    (_tells[id] ??= []).add(tell);
+    final address = _byId[id];
+    if (!approval || address == null) return;
+    final now = _now();
+    for (final ask in _asks.values) {
+      if (ask.a == address && now.difference(ask.at) <= askFor) tell(ask.said);
+    }
+    // And of each waiting out its days with nobody left to approve it, not yet let in.
+    for (final x in (_accounts[address]?['late'] as List? ?? const [])) {
+      if (x is Map && x['ok'] != true && now.isBefore(DateTime.fromMillisecondsSinceEpoch(x['at'] as int).add(laterFor))) tell(_lateSaid(address, x.cast<String, Object?>()));
+    }
+  }
+
+  /// That connection went.
+  void went(String id, void Function(Map<String, Object?>) tell) {
+    final list = _tells[id];
+    if (list == null) return;
+    list.remove(tell);
+    if (list.isEmpty) _tells.remove(id);
+  }
+
+  /// Says [what] to every connection under the identity [id]; how many there were.
+  int _tellAll(String id, Map<String, Object?> what) {
+    final list = [...?_tells[id]];
+    for (final tell in list) {
+      try {
+        tell(what);
+      } catch (_) {}
+    }
+    return list.length;
+  }
+
+  /// What a device signs to answer a sign-in: the account, the request, the asking identity, yes or no, and the time.
+  /// The asking identity is in it, so an approval seen on the way cannot be said again for another.
+  static String approveText(String address, String req, String by, bool ok, int at) => 'ghost-account approve v1|${address.toLowerCase()}|$req|$by|${ok ? 'yes' : 'no'}|$at';
+
+  /// The six digits both screens show for a request, so the person can tell which sign-in they are approving.
+  static String checkCode(String req, String by) {
+    final h = sha256(utf8.encode('ghost-account ask v1|$req|$by'));
+    final n = (h[0] * 16777216 + h[1] * 65536 + h[2] * 256 + h[3]) % 1000000;
+    return n.toString().padLeft(6, '0');
+  }
+
+  String _newReq() => hexOf([for (var i = 0; i < 16; i++) _random.nextInt(256)]);
+
+  /// The password was right and nothing yet lets [id] have the blob of the account at [address]: its devices are told
+  /// (once for a request) and the asker hears to wait, or, where it cannot wait, [approveWords]. [quiet]: an account
+  /// with a number asked without a code, where nothing the asker hears may tell a right password from a wrong one.
+  ///
+  /// True where the blob is to be handed over now after all: a wait with nobody left to approve that is over.
+  bool _wait(String id, String address, Map<String, Object?> account, Map said, void Function(Map<String, Object?>) tell, void Function(String) err, DateTime now, {required bool quiet}) {
+    bool no(String why) {
+      err(why);
+      return false;
+    }
+
+    final key = '$id|$address';
+    final refused = _refused[key];
+    if (refused != null && now.difference(refused) <= refusedFor) {
+      if (!quiet) return no(refusedWords);
+      // Only a right password can have been refused: answered as a wrong one is, and no device told.
+      tell({'dir': 'acct-get', 'name': said['name'], 'wait': true, 'req': _quietReq(key, now).req});
+      return false;
+    }
+    final devices = account['devices'];
+    final owner = account['id'] as String;
+    // Asked before with nobody left to approve ([laterFor]): let in once its wait is over, whatever is listed now.
+    final late = [for (final x in (account['late'] as List? ?? const [])) (x as Map).cast<String, Object?>()];
+    final mine = late.where((x) => x['by'] == id).firstOrNull;
+    if (mine != null && !quiet) {
+      final due = mine['ok'] == true ? now : DateTime.fromMillisecondsSinceEpoch(mine['at'] as int).add(laterFor);
+      if (!now.isBefore(due) && now.isBefore(due.add(laterOpen))) {
+        late.remove(mine);
+        _setLate(account, late);
+        _say('${address.substring(0, 8)} let in by its password after the wait');
+        return true;
+      }
+      if (now.isBefore(due)) {
+        if (said['wait'] != true) return no(laterWords(due));
+        tell({'dir': 'acct-get', 'name': said['name'], 'wait': true, 'req': mine['req'], 'until': due.millisecondsSinceEpoch});
+        return false;
+      }
+      // Never taken up while it was open: it starts again below.
+      late.remove(mine);
+      _setLate(account, late);
+    }
+    if (devices is! List || devices.isEmpty) {
+      late.removeWhere((x) => !now.isBefore(DateTime.fromMillisecondsSinceEpoch(x['at'] as int).add(laterFor + laterOpen)));
+      if (late.length >= asksAtOnce) return no('Too many sign-ins are waiting on this account. Try again in a few days, or sign in with your recovery words.');
+      final about = said['ask'];
+      final entry = <String, Object?>{'req': _newReq(), 'by': id, 'n': about is Map ? _short(about['n'], 60) : '', 'p': about is Map ? _short(about['p'], 20) : '', 'at': now.millisecondsSinceEpoch};
+      late.add(entry);
+      _setLate(account, late);
+      _say('${address.substring(0, 8)} a sign-in waits ${laterFor.inDays} days, nobody being left to approve it');
+      // Whoever is connected under the account's identity all the same (a device not on its list) is told.
+      _tellAll(owner, _lateSaid(address, entry));
+      final due = now.add(laterFor);
+      if (said['wait'] != true) return no(laterWords(due));
+      tell({'dir': 'acct-get', 'name': said['name'], 'wait': true, 'req': entry['req'], 'until': due.millisecondsSinceEpoch});
+      return false;
+    }
+    _asks.removeWhere((_, x) => now.difference(x.at) > askFor);
+    var ask = _asks.values.where((x) => x.a == address && x.by == id).firstOrNull;
+    if (ask == null) {
+      final (req: req, at: at) = quiet ? _quietReq(key, now) : (req: _newReq(), at: now);
+      if (_asks.values.where((x) => x.a == address).length >= asksAtOnce) {
+        if (!quiet) return no('Too many sign-ins are waiting on this account. Try again in a few minutes.');
+        // Only a right password could be one too many: answered as a wrong one is.
+        tell({'dir': 'acct-get', 'name': said['name'], 'wait': true, 'req': req});
+        return false;
+      }
+      final about = said['ask'];
+      ask = _asks[req] = _Ask(req, address, id, about is Map ? _short(about['n'], 60) : '', about is Map ? _short(about['p'], 20) : '', at, tell, quiet: quiet);
+      _say('${address.substring(0, 8)} a sign-in waits for a device');
+      _tellAll(owner, ask.said);
+    } else {
+      ask.tell = tell;
+    }
+    if (said['wait'] != true) return no(approveWords);
+    tell({'dir': 'acct-get', 'name': said['name'], 'wait': true, 'req': ask.req, if (!quiet) 'online': _tells[owner]?.length ?? 0});
+    return false;
+  }
+
+  /// The request's name an asker at an account with a number is given ([_wait]'s `quiet`), and since when: one for
+  /// each asker and account for [askFor] from its first try, whatever password it tries, so asking again tells a right
+  /// one from a wrong one by neither the name nor when it changes.
+  ({String req, DateTime at}) _quietReq(String key, DateTime now) {
+    final had = _quiet[key];
+    if (had != null && now.difference(had.at) <= askFor) return had;
+    return _quiet[key] = (req: _newReq(), at: now);
+  }
+
+  final Map<String, ({String req, DateTime at})> _quiet = {};
+
+  /// The sign-ins waiting out [laterFor] on [account], put in place of what it kept.
+  void _setLate(Map<String, Object?> account, List<Map<String, Object?>> late) {
+    if (late.isEmpty) {
+      account.remove('late');
+    } else {
+      account['late'] = late;
+    }
+    _changed();
+  }
+
+  /// One of them as the account's connections are told of it: as any sign-in waiting, with when it is let in (`until`).
+  static Map<String, Object?> _lateSaid(String address, Map<String, Object?> x) =>
+      {'dir': 'acct-ask', 'a': address, 'req': x['req'], 'by': x['by'], 'n': x['n'], 'p': x['p'], 'at': x['at'], 'until': (x['at'] as int) + laterFor.inMilliseconds};
+
   /// The SHA-256 of each signed body taken in the last [skew] twice over, and when: each is taken once, so one seen
   /// on the way (or said twice) cannot be said again inside its ten minutes.
   final Map<String, DateTime> _used = {};
@@ -479,6 +678,15 @@ class Accounts {
     }
     _putBy.removeWhere((_, l) => !l.any((p) => ms - p.at <= Duration.millisecondsPerDay));
     _passed.removeWhere((_, t) => now.difference(t) > passedFor);
+    _approved.removeWhere((_, t) => now.difference(t) > passedFor);
+    _refused.removeWhere((_, t) => now.difference(t) > refusedFor);
+    _quiet.removeWhere((_, q) => now.difference(q.at) > askFor);
+    // A sign-in nobody answered: gone, and the account's devices told so (they take the prompt down).
+    for (final req in [for (final e in _asks.entries) if (now.difference(e.value.at) > askFor) e.key]) {
+      final ask = _asks.remove(req)!;
+      final owner = _accounts[ask.a]?['id'];
+      if (owner is String) _tellAll(owner, {'dir': 'acct-ask', 'a': ask.a, 'req': req, 'done': 'gone'});
+    }
     _used.removeWhere((_, t) => now.difference(t) > skew * 2);
   }
 
@@ -598,6 +806,8 @@ class Accounts {
             // that once a day, and a removed device asking after it was handed nothing to check, so it stayed the account
             // (third review, M1).
             if (had?['gone'] != null) 'gone': had!['gone'],
+            // And the sign-ins waiting out their days ([laterFor]): a backup brought up to date ends none of them.
+            if (had?['late'] != null) 'late': had!['late'],
           };
           final grows = _sizeOf(record) - (had == null ? 0 : _sizeOf(had));
           if ((had == null && _accounts.length >= maxAccounts) || _bytes + grows > maxBytes) return err('No more accounts can be made on this server just now.');
@@ -626,7 +836,7 @@ class Accounts {
           // not this account's can see whether it is the old one's, and say the account moved (acct-get, below).
           final from = _tombTo[account.$1];
           final was = from == null ? null : _tombs[from];
-          tell({'dir': 'acct-find', 'name': name, 'phone': _phoneOf(account.$2) != null, 'kdf': ?_kdfOf(account.$2['pw']), if (was != null && was['kdf'] != null) 'was': {'day': was['day'], 'kdf': was['kdf']}});
+          tell({'dir': 'acct-find', 'name': name, 'phone': _phoneOf(account.$2) != null, if (approval) 'approve': true, 'kdf': ?_kdfOf(account.$2['pw']), if (was != null && was['kdf'] != null) 'was': {'day': was['day'], 'kdf': was['kdf']}});
         case 'acct-text':
           // Texts a code to the account's verified number, for acct-get to check.
           final name = said['name'];
@@ -660,15 +870,29 @@ class Accounts {
           final phone = _phoneOf(account.$2);
           final passedKey = '$id|${account.$1}';
           final passed = _passed[passedKey];
-          if (phone != null && (passed == null || now.difference(passed) > passedFor)) {
+          // A device of the account approved this connection a moment ago ([approval]): no code, no other approval.
+          final okd = _approved[passedKey];
+          final approved = approval && okd != null && now.difference(okd) <= passedFor;
+          // Whether the blob waits for a device to approve: no number and nothing approved; or a number, no code, and
+          // an asker that says it can wait (`wait`), which is then told nothing of whether its password was right
+          // ([quiet]: without the phone, nobody can try passwords against an account with a number, as before).
+          var waits = approval && phone == null && !approved, quiet = false;
+          if (phone != null && !approved && (passed == null || now.difference(passed) > passedFor)) {
             final number = said['number'] is String ? Handles.tidyNumber(said['number'] as String) : '';
-            if (said['code'] == null) return tell({'dir': 'acct-get', 'name': name, 'phone': true});
-            final wrong = _wrongNumber(id, account.$1, phone, number, now, place);
-            if (wrong != null) return err(wrong);
-            final problem = await handles!.checkCode(id, number, said['code']);
-            if (problem != null) return err(problem);
-            // The code is used up: tries at the password for the next few minutes need no other.
-            _passed[passedKey] = now;
+            if (said['code'] == null) {
+              // Nobody to ask on an account with a number: the code, as ever. The wait that lets a password in where
+              // nobody is left to approve ([laterFor]) is never a way round a verified number.
+              final listed = account.$2['devices'];
+              if (!approval || said['wait'] != true || listed is! List || listed.isEmpty) return tell({'dir': 'acct-get', 'name': name, 'phone': true});
+              waits = quiet = true;
+            } else {
+              final wrong = _wrongNumber(id, account.$1, phone, number, now, place);
+              if (wrong != null) return err(wrong);
+              final problem = await handles!.checkCode(id, number, said['code']);
+              if (problem != null) return err(problem);
+              // The code is used up: tries at the password for the next few minutes need no other.
+              _passed[passedKey] = now;
+            }
           }
           if (!_room(_gets, id, now, getsAnHour)) return err('Too many tries for this account. Try again in an hour.');
           // Counted before it is looked at, by the account and by where it comes from ([_mayGuess]; M17, L20).
@@ -678,16 +902,73 @@ class Accounts {
           final pwv = _unhex(account.$2['pwv']);
           if (pwv == null) return err('Sign in to this account with its recovery words.');
           if (auth == null || auth.length != 32 || !_same(sha256(auth), pwv)) {
+            // Answered as a right one is: a request's name that names nothing, and no device told.
+            if (quiet) return tell({'dir': 'acct-get', 'name': name, 'wait': true, 'req': _quietReq(passedKey, now).req});
             // The password of the account this one moved from (made with its settings, `was` in acct-find): said so.
             final from = _tombTo[account.$1];
             final oldPwv = from == null ? null : _unhex(_tombs[from]!['pwv']);
             if (auth != null && auth.length == 32 && oldPwv != null && _same(sha256(auth), oldPwv)) return moved(_tombSaid(_tombs[from]!));
             return err('That password isn\'t right.');
           }
-          _wasRight('p', account.$1, place);
+          // Not said back where the asker is told nothing of its password ([quiet]): a right guess taken off the count
+          // would show which ones were wrong, by the wait that grows.
+          if (!quiet) _wasRight('p', account.$1, place);
+          // The password is right, and that is not enough: the account's devices are asked.
+          if (waits && !_wait(id, account.$1, account.$2, said, tell, err, now, quiet: quiet)) return;
           _passed.remove(passedKey);
+          _approved.remove(passedKey);
+          _quiet.remove(passedKey);
           _say('${account.$1.substring(0, 8)} handed out by username');
           tell({'dir': 'acct-get', 'name': name, 'a': account.$1, 'blob': account.$2['pw']});
+        case 'acct-answer':
+          // A device of the account approving or refusing a sign-in that waits ([_wait]): said from a connection under
+          // the account's identity, and signed with that identity's key over the account, the request, the asking
+          // identity, the answer and the time ([approveText]). The approval is for that asking identity alone, once.
+          if (!approval) return err('This server doesn\'t ask devices to approve sign-ins.');
+          if (!_room(_writes, id, now, writesAnHour)) return err('Too many changes this hour. Try again later.');
+          final address = said['a'] is String ? (said['a'] as String).toLowerCase() : '';
+          final a = _accounts[address];
+          if (a == null || a['id'] != id) return err('That is not this device\'s account.');
+          final req = said['req'], by = said['by'], ok = said['ok'], at = said['at'];
+          if (req is! String || by is! String || ok is! bool || at is! num) return err('That is not an answer.');
+          if (now.difference(DateTime.fromMillisecondsSinceEpoch(at.toInt())).abs() > skew) return err('Your clock is off. Set it to the right time and try again.');
+          List<int>? sig, key;
+          try {
+            sig = base64Decode(said['sig'] as String);
+            key = base64Decode(a['key'] as String);
+          } catch (_) {}
+          if (sig == null || key == null || !P256.verify(key, utf8.encode(approveText(address, req, by, ok, at.toInt())), sig)) return err('That is not signed by the account\'s identity.');
+          // One waiting out its days with nobody left to approve it ([laterFor]): refused, it is gone; approved, it
+          // is let in at its next asking.
+          final late = [for (final x in (a['late'] as List? ?? const [])) (x as Map).cast<String, Object?>()];
+          final later = late.where((x) => x['req'] == req && x['by'] == by).firstOrNull;
+          if (later != null) {
+            if (ok) {
+              later['ok'] = true;
+            } else {
+              late.remove(later);
+              _refused['$by|$address'] = now;
+            }
+            _setLate(a, late);
+            _say('${address.substring(0, 8)} a waiting sign-in ${ok ? 'approved' : 'refused'} by a device');
+            _tellAll(by, {'dir': 'acct-go', 'req': req, 'ok': ok});
+            _tellAll(id, {'dir': 'acct-ask', 'a': address, 'req': req, 'done': ok ? 'approved' : 'refused'});
+            return tell({'dir': 'acct-answer', 'a': address, 'req': req, 'ok': ok});
+          }
+          final ask = _asks[req];
+          if (ask == null || ask.a != address || ask.by != by || now.difference(ask.at) > askFor) return err('That sign-in is no longer waiting.');
+          _asks.remove(req);
+          (ok ? _approved : _refused)['$by|$address'] = now;
+          _say('${address.substring(0, 8)} a sign-in ${ok ? 'approved' : 'refused'} by a device');
+          // On an account with a number a refusal is not said to the asker: only a right password reaches a device, so
+          // it would say the password was right. To the asker it is as if nobody had answered.
+          if (ok || !ask.quiet) {
+            try {
+              ask.tell({'dir': 'acct-go', 'req': req, 'ok': ok});
+            } catch (_) {}
+          }
+          _tellAll(id, {'dir': 'acct-ask', 'a': address, 'req': req, 'done': ok ? 'approved' : 'refused'});
+          tell({'dir': 'acct-answer', 'a': address, 'req': req, 'ok': ok});
         case 'acct-seed':
           // Both blobs, to whoever proves they hold the words (a signature by the account key).
           if (!_room(_gets, id, now, getsAnHour)) return err('Too many tries. Try again in an hour.');
@@ -934,4 +1215,28 @@ class Accounts {
 
   /// The hash of the number the account's identity verified, or null.
   String? _phoneOf(Map<String, Object?> account) => handles?.phoneKeyOf(account['id'] as String);
+}
+
+/// A sign-in by password waiting for one of the account's devices to answer ([Accounts._wait]).
+class _Ask {
+  _Ask(this.req, this.a, this.by, this.n, this.p, this.at, this.tell, {required this.quiet});
+
+  /// Its name (`req`), the account's address, and the hub's name for the asking connection.
+  final String req;
+  final String a;
+  final String by;
+
+  /// The asking device as it described itself (its name and platform): shown as said, nothing vouches for it.
+  final String n;
+  final String p;
+  final DateTime at;
+
+  /// Whether the asker was told nothing of its password ([Accounts._wait]'s `quiet`): then not of a refusal either.
+  final bool quiet;
+
+  /// Says something to the asking connection (its latest).
+  void Function(Map<String, Object?>) tell;
+
+  /// As the account's devices are told of it.
+  Map<String, Object?> get said => {'dir': 'acct-ask', 'a': a, 'req': req, 'by': by, 'n': n, 'p': p, 'at': at.millisecondsSinceEpoch};
 }

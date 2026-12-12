@@ -37,6 +37,7 @@ import 'file_stream.dart';
 import 'files_api.dart';
 import 'files_http.dart';
 import 'files_model.dart';
+import 'received_file.dart' show markFromInternet;
 import '../analytics/analytics.dart';
 
 export 'file_kinds.dart';
@@ -1747,19 +1748,6 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
 
 // The heavy work on an isolate of its own, from functions at the top so that what crosses is the one argument and
 // nothing of the store around it (a closure made inside a method carries that method's whole context with it).
-/// Marks the file at [path] as downloaded from the internet: the quarantine attribute on a Mac, the Zone.Identifier
-/// stream (zone 3, the internet) on Windows. Nothing elsewhere; a failure is no matter (the file is still there).
-Future<void> markFromInternet(String path) async {
-  try {
-    if (PlatformInfo.isMacOS) {
-      final secs = (DateTime.now().millisecondsSinceEpoch ~/ 1000).toRadixString(16);
-      await Process.run('xattr', ['-w', 'com.apple.quarantine', '0081;$secs;Uplink;', path]);
-    } else if (PlatformInfo.isWindows) {
-      await File('$path:Zone.Identifier').writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n');
-    }
-  } catch (_) {}
-}
-
 Future<String> _shaAside(String path, {void Function(int read)? told}) => shaOfFileAside(path, told: told);
 Future<Uint8List> _sealAside(SealRun run) => runAside(() => FileSeal.sealRun(run));
 

@@ -2,6 +2,7 @@ import '../app_seen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../files/received_file.dart';
 
 import '../app_state.dart';
 import 'inbox.dart';
@@ -554,6 +555,7 @@ class Teams extends InboxNetwork {
       }
       await Directory(dir).create(recursive: true);
       await res.pipe(File(path).openWrite());
+      unawaited(markFromInternet(path));
       _files[fileId] = path;
       for (final e in _messages.entries) {
         _messages[e.key] = [for (final m in e.value) m.media.any((x) => x.fileId == fileId) ? _withFile(m, fileId, path) : m];

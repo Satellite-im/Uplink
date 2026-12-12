@@ -29,6 +29,8 @@ final accountThemeScreens = <ThemeScreen>[
   ThemeScreen('account-done', () => CreateAccountScreen(draft: _draft, step: CreateStep.done)),
   ThemeScreen('account-signin', () => const SignInScreen()),
   ThemeScreen('account-signin-code', () => const SignInScreen(needsCode: true)),
+  // Waiting for a device already signed in to approve this one (docs/DEVICE_APPROVAL.md).
+  ThemeScreen('account-signin-waiting', () => SignInScreen(waiting: AccountNeedsApproval('aa' * 16, '482 913', online: 0))),
   ThemeScreen('account-signin-words', () => const SignInScreen(words: true)),
   ThemeScreen('account-show-words', () => ShowWordsScreen(words: _words)),
   ThemeScreen('account-devices', () => const DevicesScreen(devices: _devices)),

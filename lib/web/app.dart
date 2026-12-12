@@ -1,3 +1,4 @@
+import '../ui/sign_in_asks.dart';
 import '../ui/username_prompt.dart' show usernamePromptLive;
 import 'dart:async';
 
@@ -222,6 +223,8 @@ Future<void> _start(Browser b) async {
   if (webFiles) unawaited(FilesStore.instance.start());
   SpaceGroups.instance.start(state);
   watchForRemoval(b);
+  // A new device asking to sign in to this account with its password: Approve or Refuse.
+  SignInAsks.attach(_webNavigator);
   // Usage events to PostHog, under the username (lib/analytics), as the app's own start does (lib/main.dart).
   Analytics.instance.start(state, appVersion: appVersion);
   usernamePromptLive = true;
@@ -283,6 +286,8 @@ void Function() watchForRemoval(Browser b, {DateTime Function()? now}) {
 /// The app in the page: the one frame every device has (lib/ui/shell.dart), which puts the list and what is open side
 /// by side in a wide window and one over the other in a narrow one. A wide window is read at a computer's sizes and a
 /// narrow one at a phone's ([Sms.browserWide]).
+final _webNavigator = GlobalKey<NavigatorState>();
+
 class WebApp extends StatelessWidget {
   const WebApp({super.key, required this.state, required this.accents});
   final AppState state;
@@ -294,6 +299,8 @@ class WebApp extends StatelessWidget {
         child: ListenableBuilder(
           listenable: state,
           builder: (context, _) => WidgetsApp(
+            // What a new device asking to sign in is put to the person on (lib/ui/sign_in_asks.dart).
+            navigatorKey: _webNavigator,
             title: 'Uplink',
             color: const Color(0xFF4F5BD5),
             debugShowCheckedModeBanner: false,

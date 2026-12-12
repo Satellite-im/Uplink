@@ -58,6 +58,7 @@ import 'emoji_suggestions.dart';
 import 'message_hover_bar.dart';
 import 'mention_field.dart' show mentionStyle;
 import 'profile_card.dart';
+import 'received_file_ui.dart';
 import 'composer_box.dart';
 import 'poof.dart';
 import 'sticker_picker.dart' show pickSticker;
@@ -692,7 +693,7 @@ extension on _InboxChatScreenState {
                 edited: group && m.edited ? 'Edited' : null,
                 onEditedTap: () => _showOriginal(m),
                 original: shown == null ? null : OriginalLine(view: shown),
-                media: [for (final x in m.media) InboxMediaView(network: _n, media: x, ink: c.ink)],
+                media: [for (final x in m.media) InboxMediaView(network: _n, media: x, mine: m.mine, ink: c.ink)],
                 // An app's cards (Slack's alerts), then a card for each link.
                 under: [...inboxCards(context, m), ..._linkCards(context, m.text)],
                 status: failed ? 'Not sent' : (m.state == 'sending' ? 'Sending…' : (lastOfRun ? messageWhen(m.date) : null)),
@@ -956,7 +957,7 @@ class InboxLine extends StatelessWidget {
       for (final (i, x) in m.media.indexed)
         Padding(
           padding: EdgeInsets.only(bottom: i + 1 < m.media.length || text.isNotEmpty ? t.space(1) : 0),
-          child: InboxMediaView(network: network, media: x, ink: ink, card: true),
+          child: InboxMediaView(network: network, media: x, mine: m.mine, ink: ink, card: true),
         ),
       // The words as they came, dimmed, over a translation.
       if (shown != null) OriginalCard(view: shown, maxWidth: maxWidth),
@@ -1009,7 +1010,7 @@ class _InboxBubble extends StatelessWidget {
         // brings up by its top corner (lib/ui/message_hover_bar.dart).
         MessageHoverAnchor(mine: m.mine, child: _withReactions(context, m, onReactionsTap,
         // A sticker alone, no words and nothing quoted, is drawn on its own: no bubble behind its see-through parts.
-        isStickerAlone(m) ? Opacity(opacity: m.state == 'sending' ? 0.6 : 1, child: InboxMediaView(network: network, media: m.media.single, ink: m.mine ? mineInk : t.color('app-ink'))) :
+        isStickerAlone(m) ? Opacity(opacity: m.state == 'sending' ? 0.6 : 1, child: InboxMediaView(network: network, media: m.media.single, mine: m.mine, ink: m.mine ? mineInk : t.color('app-ink'))) :
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Opacity(
@@ -1030,7 +1031,7 @@ class _InboxBubble extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 // The message it answers, quoted at its head.
                 if (m.replyTo != null) InboxQuote(sender: m.replySender, text: m.replyText, ink: m.mine ? mineInk : t.color('app-ink')),
-                for (final x in m.media) Padding(padding: EdgeInsets.only(bottom: text.isEmpty ? 0 : t.space(2)), child: InboxMediaView(network: network, media: x, ink: m.mine ? mineInk : t.color('app-ink'))),
+                for (final x in m.media) Padding(padding: EdgeInsets.only(bottom: text.isEmpty ? 0 : t.space(2)), child: InboxMediaView(network: network, media: x, mine: m.mine, ink: m.mine ? mineInk : t.color('app-ink'))),
                 // Links underlined and opened by a press, as in a conversation of texts (Matt, 2026-11-16: "links are
                 // not expanding or clickable on telegram and signal chats").
                 if (text.isNotEmpty)
@@ -1815,7 +1816,10 @@ class _FilesStrip extends StatelessWidget {
 /// picture with Play, a sound or file as its name; a tap opens it full screen, in Uplink's player, or in the app that
 /// reads it.
 class InboxMediaView extends StatelessWidget {
-  const InboxMediaView({super.key, required this.network, required this.media, required this.ink, this.card = false});
+  const InboxMediaView({super.key, required this.network, required this.media, required this.ink, this.card = false, this.mine = false});
+
+  /// The person sent it themselves: theirs to open, and not from the internet.
+  final bool mine;
 
   /// A sound or a file on a card of its own, as a circle's are (lib/ui/space_chat_files.dart): on the page, with no
   /// bubble round it.
@@ -1829,7 +1833,7 @@ class InboxMediaView extends StatelessWidget {
     // gotten pretty laggy, especially when opening videos and exiting them").
     if (media.kind == 'video' || media.kind == 'audio') {
       final known = media.path;
-      await Navigator.of(context, rootNavigator: true).push(videoRoute(VideoScreen.coming(file: known != null ? Future.value(known) : network.fileOf(media.fileId), title: media.name ?? network.name)));
+      await Navigator.of(context, rootNavigator: true).push(videoRoute(VideoScreen.coming(file: known != null ? Future.value(known) : network.fileOf(media.fileId), title: media.name ?? network.name, received: !mine)));
       return;
     }
     final path = media.path ?? await network.fileOf(media.fileId);
@@ -1839,7 +1843,7 @@ class InboxMediaView extends StatelessWidget {
         // The same full-screen overlay as a picture in a space's chat (lib/ui/picture_overlay.dart).
         await showPictureOverlay(context, path: path, title: media.name);
       default:
-        await Sms.instance.openFile(path, name: media.name);
+        await openReceivedFile(context, path, media.name, mine: mine);
     }
   }
 

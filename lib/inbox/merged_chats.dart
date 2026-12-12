@@ -7,6 +7,7 @@ import 'dart:io' show Directory, File;
 import '../app_state.dart';
 import '../files/files_model.dart' show SpaceFile;
 import '../files/files_store.dart';
+import '../files/received_file.dart';
 import '../friends/file_card.dart';
 import '../friends/friend_files.dart';
 import '../platform_info.dart';
@@ -450,6 +451,8 @@ class MergedChats extends InboxNetwork {
           if (bytes != null && bytes.isNotEmpty) {
             await dir.create(recursive: true);
             await file.writeAsBytes(bytes, flush: true);
+            // Drawn at once: a picture doesn't wait for its mark.
+            unawaited(markFromInternet(file.path));
             path = file.path;
           }
         }

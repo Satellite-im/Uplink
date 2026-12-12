@@ -377,6 +377,7 @@ class Hub {
       } catch (_) {}
     }
     handles?.came(e.id, e.tell, key: proved);
+    accounts?.came(e.id, e.tell);
     final first = !_present(e.id);
     list.add(e);
     if (first && mode is String && (mode == 'busy' || mode == 'invisible')) _mode[e.id] = mode;
@@ -397,6 +398,7 @@ class Hub {
   /// connection anywhere here, gone to whoever watches it.
   void _guestLeft(_End e) {
     handles?.went(e.id, e.tell);
+    accounts?.went(e.id, e.tell);
     _outOfRooms(e);
     for (final id in e.watches.toList()) {
       final set = _watching[id];
@@ -1927,6 +1929,7 @@ class Hub {
         if (set != null && set.isEmpty) _watching.remove(id);
       }
       handles?.went(e.id, e.tell);
+      accounts?.went(e.id, e.tell);
       final list = _here[e.id];
       if (list == null || !list.remove(e)) return; // replaced by a newer connection from the same device
       if (list.isEmpty) _here.remove(e.id);
@@ -2099,6 +2102,9 @@ class Hub {
         final home = federation?.config.roomHome ?? '';
         final roomsAt = home.isEmpty ? null : (made.atHome ? home : '');
         _tell(socket, {'ok': true, 'held': fresh.length, 'now': _now().millisecondsSinceEpoch, 'since': started.millisecondsSinceEpoch, if (helpers.isNotEmpty) 'helpers': helpers, 'rooms': ?roomsAt});
+        // An account's device: told of a sign-in to it waiting for a device's answer (accounts.dart, [Accounts.came]),
+        // after the hello's answer, which an app takes to be the first thing said.
+        accounts?.came(made.id, made.tell);
         // Handed over as fast as the device takes them; what isn't written by the time it goes is kept again.
         // Each one written is off the disk too; one not written stays there, held again.
         var given = 0;

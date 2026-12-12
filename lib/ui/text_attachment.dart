@@ -16,6 +16,7 @@ import '../art/lucide.g.dart';
 import '../backgrounds.dart' show lookCorner;
 import '../platform_info.dart';
 import '../files/file_platform.dart';
+import '../files/received_file.dart';
 import '../kit/settings_type.dart';
 import '../sms.dart';
 import 'common.dart';
@@ -76,6 +77,7 @@ class _TextAttachmentPillState extends State<TextAttachmentPill> {
       if (bytes == null || bytes.isEmpty) return null;
       await dir.create(recursive: true);
       await file.writeAsBytes(bytes, flush: true);
+      await markFromInternet(file.path);
       return file.path;
     } catch (_) {
       return null;

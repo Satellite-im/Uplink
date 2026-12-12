@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../platform_info.dart';
+import '../files/received_file.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -763,7 +764,7 @@ class Matrix extends InboxNetwork {
   /// picked from is gone; the copy's path, or [path] itself where it can't be copied.
   Future<String> _keepSent(String path, int ts, int i, String name) async {
     try {
-      final ext = name.contains('.') ? '.${name.split('.').last}' : '';
+      final ext = keptEnding(name);
       final kept = '$_dir/files/sent-$ts-$i$ext';
       await Directory('$_dir/files').create(recursive: true);
       await File(path).copy(kept);
@@ -800,12 +801,16 @@ class Matrix extends InboxNetwork {
     final mxc = a['mxc'] as String?;
     if (mxc == null || mxc.isEmpty) return null;
     final name = '${a['name'] ?? ''}';
-    final ext = name.contains('.') ? '.${name.split('.').last}' : '';
+    final ext = keptEnding(name);
     final path = '$_dir/files/$fileId$ext';
-    if (File(path).existsSync()) return _files[fileId] = path;
+    if (File(path).existsSync()) {
+      await markFoundFile(path);
+      return _files[fileId] = path;
+    }
     try {
       await Directory('$_dir/files').create(recursive: true);
       await _ask('download', {'mxc': mxc, 'file': a['file'], 'path': path});
+      await markFetchedFile(path);
       _files[fileId] = path;
       notifyListeners();
       return path;

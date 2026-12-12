@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import '../desktop/platform.dart' show MacPlatform;
 import 'browser_files.dart';
 import '../sms.dart';
+import '../l10n/words.dart';
+import 'received_file.dart';
 
 /// A file picked to go up: where it is on this device, and whether it is a copy the app made (a phone's), which goes
 /// once it is up.
@@ -122,6 +124,8 @@ class FilePlatform {
       target = File('${dir.path}${PlatformInfo.pathSeparator}${dot > 0 ? '${name.substring(0, dot)} ($n)${name.substring(dot)}' : '$name ($n)'}');
     }
     await File(path).copy(target.path);
+    // A received file's mark goes with it: a copy made in Downloads is as much from the internet as it was.
+    if (PlatformInfo.isWindows && await File(zoneOf(path)).exists()) await markFromInternet(target.path);
     return 'Saved to Downloads';
   }
 
@@ -147,42 +151,71 @@ class FilePlatform {
     if (!kIsWeb && PlatformInfo.isMacOS) await _system.invokeMethod('shareFile', {'path': path});
   }
 
-  /// Endings that run something when opened, rather than show something: a file another member added with one of these
-  /// is never opened from here (it was written by this app, so neither Gatekeeper nor SmartScreen would stop it). It
-  /// can be shown in its folder, with a warning, and saved.
-  static const _runs = {
-    // macOS
-    'app', 'command', 'terminal', 'tool', 'webloc', 'fileloc', 'inetloc', 'jar', 'pkg', 'mpkg', 'workflow', 'scpt', 'scptd', 'applescript', 'action', 'dmg', 'kext', 'prefpane', 'mobileconfig',
-    // Windows
-    'exe', 'com', 'bat', 'cmd', 'lnk', 'url', 'hta', 'js', 'jse', 'vbs', 'vbe', 'wsf', 'wsh', 'ps1', 'psm1', 'scr', 'cpl', 'msi', 'msp', 'msc', 'reg', 'pif', 'appref-ms', 'gadget', 'chm', 'iso', 'img', 'vhd', 'vhdx',
-    // Linux, and anything with a script's ending
-    'sh', 'bash', 'zsh', 'csh', 'ksh', 'desktop', 'run', 'bin', 'appimage', 'deb', 'rpm', 'py', 'pl', 'rb',
-    // Android
-    'apk', 'xapk', 'apks', 'apkm',
-  };
+  /// Whether a file named [name] runs something when opened ([programEnding]): offered as Show in its folder, never Open.
+  static bool runsCode(String name) => programEnding(name) != null;
 
-  /// Whether a file named [name] runs something when opened ([_runs]): offered as Show in its folder, never Open.
-  static bool runsCode(String name) {
-    final dot = name.lastIndexOf('.');
-    return dot >= 0 && _runs.contains(name.substring(dot + 1).toLowerCase());
+  /// Opens the file at [path] in whichever app reads its kind, and says whether it was handed over: never one that runs
+  /// something, by the name it is shown under or by its real one ([programEndingOf]), nor anything that is no file of
+  /// this device's (a folder, an address).
+  static Future<bool> open(String path, String name) async {
+    if (!canOpen || programEndingOf(path, name) != null) return false;
+    if (_phone) {
+      await Sms.instance.openFile(path, name: name);
+      return true;
+    }
+    if (FileSystemEntity.typeSync(path) != FileSystemEntityType.file) return false;
+    final (opener, args) = opening(path, windows: PlatformInfo.isWindows, linux: PlatformInfo.isLinux);
+    await run(opener, args);
+    return true;
   }
 
-  /// Opens the file at [path] in whichever app reads its kind; never one that runs something ([runsCode]).
-  static Future<void> open(String path, String name) async {
-    if (runsCode(name) || !canOpen) return;
-    if (_phone) return Sms.instance.openFile(path, name: name);
-    if (!kIsWeb && PlatformInfo.isWindows) {
-      await Process.run('explorer', [path]);
-    } else if (!kIsWeb && PlatformInfo.isLinux) {
-      await Process.run('xdg-open', [path]);
-    } else {
-      await Process.run('open', [path]);
+  /// What a computer opens the file at [path] with.
+  @visibleForTesting
+  static (String, List<String>) opening(String path, {bool windows = false, bool linux = false}) => 
+      // Windows' explorer takes a / for one of its own switches: a path with one opened the Documents folder instead.
+      windows ? ('explorer', [path.replaceAll('/', r'\')]) : (linux ? 'xdg-open' : 'open', [path]);
+
+  /// Starts a program of the system's and waits for it. Replaced in a test.
+  @visibleForTesting
+  static Future<int> Function(String program, List<String> args) run = started;
+
+  @visibleForTesting
+  static Future<int> started(String program, List<String> args) async {
+    try {
+      return (await Process.run(program, args)).exitCode;
+    } on ProcessException {
+      return -1;
     }
   }
 
-  /// Shows the file at [path] in the Finder (a computer only).
+  /// Whether a file can be shown in its folder: a computer's app.
+  static bool get canReveal => _desktop;
+
+  /// What showing a file in its folder is called here.
+  static String get revealWord => PlatformInfo.isMacOS ? 'Show in Finder'.t : 'Show in folder'.t;
+
+  /// Shows the file at [path] in its folder, selected there; it is not opened.
   static Future<void> reveal(String path) async {
-    if (!kIsWeb && PlatformInfo.isMacOS) await Process.run('open', ['-R', path]);
+    if (!_desktop) return;
+    for (final (program, args) in revealing(path, windows: PlatformInfo.isWindows, linux: PlatformInfo.isLinux)) {
+      final said = await run(program, args);
+      // Windows' explorer answers 1 though it did as it was asked.
+      if (said == 0 || PlatformInfo.isWindows) return;
+    }
+  }
+
+  /// What shows the file at [path] in its folder, each to be tried where the one before could not. On Linux the file
+  /// manager is asked to select it, as browsers ask; one that can't is given the folder alone.
+  @visibleForTesting
+  static List<(String, List<String>)> revealing(String path, {bool windows = false, bool linux = false}) {
+    if (windows) return [('explorer', ['/select,', path.replaceAll('/', r'\')])];
+    if (!linux) return [('open', ['-R', path])];
+    // A comma would end the one address in dbus-send's list of them.
+    final address = Uri.file(path, windows: false).toString().replaceAll(',', '%2C');
+    return [
+      ('dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.FileManager1', '--type=method_call', '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1.ShowItems', 'array:string:$address', 'string:']),
+      ('xdg-open', [path.substring(0, path.lastIndexOf('/') + 1)]),
+    ];
   }
 
   // --- files dropped on the window -----------------------------------------------------------------------------------

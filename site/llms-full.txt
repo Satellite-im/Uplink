@@ -1457,6 +1457,8 @@ It shows Uplink's own screens for all of it, so a change you make there is the s
 
 ## Download
 
+> **Replace version 0.1.0.** If you downloaded Uplink Admin on 11 December 2026, or before 0.1.1 came out on the 12th, download it again and install it over the old one. The automod's rules and approvals are signed in a new form since Uplink 0.13.62, and 0.1.0 and the newer apps don't take each other's. It can't tell you this itself.
+
 | For | Download |
 | --- | --- |
 | A Mac (Apple silicon or Intel, macOS 12 or later) | [uplink-admin-mac.dmg](https://uplinkmessenger.com/uplink-admin-mac.dmg) |
